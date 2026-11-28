@@ -94,7 +94,7 @@ describe('the header menu is operable from the keyboard', () => {
     wrapper = mountMenu()
     await wrapper.get('button').trigger('click')
     await flushPromises()
-    expect(document.activeElement?.textContent?.trim()).toBe('Layouts')
+    expect(document.activeElement?.textContent?.trim()).toBe('Pages')
   })
 
   test('Escape closes it and returns focus to the toggle', async () => {
@@ -202,7 +202,7 @@ describe('the quick links (#518)', () => {
     const menu = await openMenu()
     const links = menu.findAllComponents(MenuPrimaryLink)
 
-    expect(links[1]!.get('#shop-icon').element.parentElement!.getAttribute('aria-hidden')).toBe('true')
+    expect(links[1]!.get('#shop-icon').element.closest('[aria-hidden="true"]')).not.toBeNull()
     for (const link of [links[0]!, links[2]!]) {
       const svg = link.get('svg')
       expect(svg.element.closest('[aria-hidden="true"]')).not.toBeNull()
@@ -229,7 +229,7 @@ describe('the quick links (#518)', () => {
   test('a content admin who is not a user admin gets the content areas and no Users', async () => {
     roles.list = ['ROLE_CMS_ADMIN', 'ROLE_USER']
     const labels = quickLinks(await openMenu()).map(link => link.label)
-    expect(labels).toStrictEqual(['Layouts', 'Pages', 'Data', 'Routes', 'Dashboard'])
+    expect(labels).toStrictEqual(['Pages', 'Data', 'Routes', 'Layouts', 'Dashboard'])
   })
 
   test('a user admin who cannot edit content gets Users and no content areas', async () => {
@@ -241,7 +241,7 @@ describe('the quick links (#518)', () => {
   test('a super admin, reaching both, gets both', async () => {
     roles.list = ['ROLE_SUPER_ADMIN', 'ROLE_ADMIN', 'ROLE_USER_ADMIN', 'ROLE_CMS_ADMIN', 'ROLE_USER']
     const labels = quickLinks(await openMenu()).map(link => link.label)
-    expect(labels).toStrictEqual(['Layouts', 'Pages', 'Data', 'Routes', 'Users', 'Dashboard'])
+    expect(labels).toStrictEqual(['Pages', 'Data', 'Routes', 'Layouts', 'Users', 'Dashboard'])
   })
 })
 
@@ -359,7 +359,7 @@ describe('the Data link', () => {
     resolve(docs.withPageData)
     await flushPromises()
     expect(panel.style.display).toBe('')
-    expect(document.activeElement?.textContent?.trim()).toBe('Layouts')
+    expect(document.activeElement?.textContent?.trim()).toBe('Pages')
 
     await wrapper.get('button').trigger('click')
     await wrapper.get('button').trigger('click')

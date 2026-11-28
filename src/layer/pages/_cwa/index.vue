@@ -1,8 +1,12 @@
 <template>
   <div class="cwa:flex cwa:flex-col cwa:h-full cwa:max-sm:pb-[calc(3.5rem+1px+env(safe-area-inset-bottom))]">
-    <div class="cwa:bg-stone-800 cwa:text-white cwa:grow">
+    <main
+      id="cwa-admin-main"
+      tabindex="-1"
+      class="cwa:bg-stone-800 cwa:text-white cwa:grow cwa:outline-none"
+    >
       <NuxtPage />
-    </div>
+    </main>
     <div class="cwa:text-stone-600 cwa:p-6 cwa:flex cwa:justify-center">
       <NuxtLink
         to="https://cwa.rocks"
@@ -31,6 +35,9 @@ definePageMeta({
 })
 
 useHead({
+  htmlAttrs: {
+    class: 'cwa:scroll-pt-18 cwa:max-sm:scroll-pb-[calc(3.5rem+1px+env(safe-area-inset-bottom))]',
+  },
   bodyAttrs: {
     class: 'cwa:bg-stone-800',
   },

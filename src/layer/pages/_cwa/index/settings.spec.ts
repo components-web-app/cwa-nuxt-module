@@ -23,6 +23,14 @@ const { mockOptions, mockConfirm, mockPurgePageCache, mockPurgeHttpCache, mockWa
   mockSaveConfig: vi.fn(),
 }))
 
+const installed = vi.hoisted(() => ({ areas: [] as { segment: string, label: string, description?: string, pages: unknown[] }[] }))
+
+vi.mock('#build/cwa-extension-areas', () => ({
+  get extensionAreas() {
+    return installed.areas
+  },
+}))
+
 vi.mock('#build/cwa-options', () => ({
   options: mockOptions,
   currentModulePackageInfo: { version: '2.0.0-alpha.32', name: '@cwa/nuxt' },
@@ -998,6 +1006,40 @@ describe('Site settings About the CWA (#518)', () => {
     expect(about.attributes('rel')).toBe('noopener')
     expect(about.classes()).toStrictEqual(wrapper.get('[data-testid="version-app"]').classes())
     expect(about.element.closest('[role="tabpanel"]')).toBe(wrapper.get('[data-testid="version-app"]').element.closest('[role="tabpanel"]'))
+  })
+})
+
+describe('Site settings About: installed extensions (#518)', () => {
+  beforeEach(() => {
+    mockOptions.pageCache = undefined
+    mockFetchOrphanReport.mockReset().mockResolvedValue(undefined)
+    mockFetchFileReport.mockReset().mockResolvedValue(undefined)
+  })
+
+  afterEach(() => {
+    installed.areas = []
+  })
+
+  test('lists every installed extension by name with its description, with admin pages or without', async () => {
+    installed.areas = [
+      { segment: 'ecommerce', label: 'E-commerce', description: 'Orders, products and payments', pages: [{ path: 'orders', label: 'Orders', role: 'ROLE_ADMIN' }] },
+      { segment: 'badges', label: 'Badges', description: 'Trust badges for the footer', pages: [] },
+      { segment: 'seo', label: 'SEO extras', pages: [] },
+    ]
+    const wrapper = await setup({ hash: '#about' })
+    const list = wrapper.get('[data-testid="installed-extensions"]')
+
+    expect(list.findAll('dt').map(term => term.text())).toEqual(['E-commerce', 'Badges', 'SEO extras'])
+    expect(list.findAll('dd').map(detail => detail.text())).toEqual(['Orders, products and payments', 'Trust badges for the footer', ''])
+    expect(list.element.closest('[role="tabpanel"]')).toBe(wrapper.get('[data-testid="version-app"]').element.closest('[role="tabpanel"]'))
+    expect(wrapper.findAll('h2, h3').map(heading => heading.text())).toContain('Installed extensions')
+  })
+
+  test('says so when no extension is installed', async () => {
+    const wrapper = await setup({ hash: '#about' })
+
+    expect(wrapper.find('[data-testid="installed-extensions"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('No extensions are installed.')
   })
 })
 

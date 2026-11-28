@@ -30,17 +30,10 @@
           :aria-current="current === item.id ? 'page' : undefined"
           :class="tabLook"
         >
-          <component
-            :is="builtInIcons[item.id]"
-            v-if="builtInIcons[item.id]"
-            aria-hidden="true"
-            class="cwa:size-5 cwa:shrink-0"
-          />
-          <span
-            v-else
-            aria-hidden="true"
-            class="cwa:block cwa:size-5 cwa:shrink-0 cwa:[&>svg]:size-full"
-            v-html="item.icon"
+          <AreaIcon
+            :id="item.id"
+            :svg="item.icon"
+            class="cwa:size-6 cwa:shrink-0"
           />
           <span
             data-testid="admin-bottom-bar-label"
@@ -107,17 +100,10 @@
           class="cwa:flex cwa:min-h-hit cwa:items-center cwa:gap-3 cwa:px-4 cwa:text-fg cwa:outline-1 cwa:outline-transparent cwa:hover:bg-menu-highlight cwa:focus-visible:bg-menu-highlight cwa:focus-visible:outline-2 cwa:focus-visible:-outline-offset-2 cwa:focus-visible:outline-accent-fg cwa:aria-[current=page]:text-accent-fg"
           @click="moreOpen = false"
         >
-          <component
-            :is="builtInIcons[item.id]"
-            v-if="builtInIcons[item.id]"
-            aria-hidden="true"
-            class="cwa:size-5 cwa:shrink-0"
-          />
-          <span
-            v-else
-            aria-hidden="true"
-            class="cwa:block cwa:size-5 cwa:shrink-0 cwa:[&>svg]:size-full"
-            v-html="item.icon"
+          <AreaIcon
+            :id="item.id"
+            :svg="item.icon"
+            class="cwa:size-6 cwa:shrink-0"
           />
           <span class="cwa:min-w-0 cwa:truncate">{{ item.label }}</span>
         </NuxtLink>
@@ -127,16 +113,11 @@
 </template>
 
 <script setup lang="ts">
+import AreaIcon from '#cwa/templates/components/core/admin/AreaIcon.vue'
 import { computed, ref, useTemplateRef } from 'vue'
-import type { Component } from 'vue'
 import BottomSheet from '../../../../core/ui/BottomSheet.vue'
 import { useCwa, useRoute, useRouter } from '#imports'
 import IconHome from '#cwa/templates/components/core/assets/IconHome.vue'
-import IconLayouts from '#cwa/templates/components/core/assets/IconLayouts.vue'
-import IconPages from '#cwa/templates/components/core/assets/IconPages.vue'
-import IconData from '#cwa/templates/components/core/assets/IconData.vue'
-import IconRoutes from '#cwa/templates/components/core/assets/IconRoutes.vue'
-import IconUsers from '#cwa/templates/components/core/assets/IconUsers.vue'
 import { bottomBar, currentArea, topBarItems } from '#cwa/admin/top-bar'
 import { hasPageDataTypes } from '#cwa/admin/page-data-presence'
 import type { CwaExtensionArea } from '#cwa/admin/extension-areas'
@@ -148,14 +129,6 @@ import { topBarDefault } from '#build/cwa-admin-top-bar'
 const $cwa = useCwa()
 const route = useRoute()
 const router = useRouter()
-
-const builtInIcons: Record<string, Component> = {
-  layouts: IconLayouts,
-  pages: IconPages,
-  data: IconData,
-  routes: IconRoutes,
-  users: IconUsers,
-}
 
 const hasPageData = ref(false)
 hasPageDataTypes($cwa).then((found) => {

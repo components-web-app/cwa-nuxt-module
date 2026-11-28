@@ -477,6 +477,45 @@ describe('Header', () => {
     })
   })
 
+  describe('Skip to content (#518)', () => {
+    const skip = (wrapper: ReturnType<typeof mountHeader>) => wrapper.findAll('a').filter(link => link.text() === 'Skip to content')
+
+    test('on an admin page the first thing to tab to is Skip to content, a link to the admin page\'s main, shown only while focused', async () => {
+      mockRouteMeta.cwa = { admin: true }
+      mockCwa()
+      const wrapper = mountHeader()
+      await flushPromises()
+      const links = skip(wrapper)
+      expect(links).toHaveLength(1)
+      expect(links[0]!.attributes('href')).toBe('#cwa-admin-main')
+      expect(links[0]!.element).toBe(wrapper.element.querySelector('a, button, input, select, textarea, [tabindex]'))
+      expect(links[0]!.classes()).toEqual(expect.arrayContaining(['cwa:sr-only', 'cwa:focus-visible:not-sr-only']))
+    })
+
+    test('Skip to content moves focus into the main landmark without changing the URL\'s hash, which picks a tab on Site settings', async () => {
+      mockRouteMeta.cwa = { admin: true }
+      mockCwa()
+      const main = document.createElement('main')
+      main.id = 'cwa-admin-main'
+      main.tabIndex = -1
+      document.body.append(main)
+      const wrapper = mountHeader({ attachTo: document.body })
+      await flushPromises()
+      const hash = window.location.hash
+      await skip(wrapper)[0]!.trigger('click')
+      expect(document.activeElement).toBe(main)
+      expect(window.location.hash).toBe(hash)
+      expect(pushMock).not.toHaveBeenCalled()
+      main.remove()
+    })
+
+    test('a site page has no Skip to content, since the admin header is not its content\'s lead', () => {
+      mockCwa()
+      const wrapper = mountHeader()
+      expect(skip(wrapper)).toHaveLength(0)
+    })
+  })
+
   describe('View site (#518)', () => {
     const viewSite = (wrapper: ReturnType<typeof mountHeader>) => wrapper.findAllComponents({ name: 'CwaUiButton' }).filter(button => button.props('label') === 'View site')
 
@@ -557,18 +596,18 @@ describe('Header', () => {
       expect(home.get('[data-testid="top-bar-home-icon"]').attributes('aria-hidden')).toBe('true')
     })
 
-    test('after the house come the default items, with an extension that asks for the top bar and its icon', async () => {
+    test('after the house come Pages and Data, an extension that asks for the top bar with its icon, then Routes, Layouts and Users', async () => {
       extensionState.areas = [shop]
       mockCwa()
       const wrapper = await mountAdminBar()
       expect(centreLinks(wrapper)).toEqual([
         ['/_cwa', 'Dashboard'],
-        ['/_cwa/layouts', 'Layouts'],
         ['/_cwa/pages', 'Pages'],
         ['/_cwa/data', 'Data'],
-        ['/_cwa/routes', 'Routes'],
-        ['/_cwa/users', 'Users'],
         ['{"name":"_cwa-shop"}', 'Shop'],
+        ['/_cwa/routes', 'Routes'],
+        ['/_cwa/layouts', 'Layouts'],
+        ['/_cwa/users', 'Users'],
       ])
       expect(wrapper.find('[data-testid="header-centre"] #shop-icon').exists()).toBe(true)
     })
@@ -619,7 +658,7 @@ describe('Header', () => {
     test('Data stays out when the site has no page data types', async () => {
       pageDataState.answer = Promise.resolve(false)
       mockCwa()
-      expect(centreLinks(await mountAdminBar()).map(([, label]) => label)).toEqual(['Dashboard', 'Layouts', 'Pages', 'Routes', 'Users'])
+      expect(centreLinks(await mountAdminBar()).map(([, label]) => label)).toEqual(['Dashboard', 'Pages', 'Routes', 'Layouts', 'Users'])
     })
 
     test('the house and the quick links are one landmark named Admin', async () => {
@@ -647,7 +686,7 @@ describe('Header', () => {
       mockCwa()
       const wrapper = await mountAdminBar()
       const links = wrapper.findAll('nav[aria-label="Admin"] a')
-      expect(links.map(link => link.find('svg').attributes('aria-hidden'))).toEqual(links.map(() => 'true'))
+      expect(links.map(link => !!link.find('svg').element.closest('[aria-hidden="true"]'))).toEqual(links.map(() => true))
       for (const link of links) {
         expect(link.classes()).toEqual(expect.arrayContaining(['cwa:outline-transparent', 'cwa:focus-visible:outline-2', 'cwa:focus-visible:outline-accent-fg', 'cwa:pointer-coarse:min-h-hit', 'cwa:pointer-coarse:min-w-hit']))
         expect(link.classes()).not.toContain('cwa:outline-none')
@@ -709,7 +748,7 @@ describe('Header', () => {
       fitState.available = 250
       mockCwa()
       const wrapper = await mountAdminBar()
-      expect(shownLabels(wrapper)).toEqual(['Layouts', 'Pages', 'Data', 'Routes', 'Users'])
+      expect(shownLabels(wrapper)).toEqual(['Pages', 'Data', 'Routes', 'Layouts', 'Users'])
       expect(more(wrapper).exists()).toBe(false)
       expect(wrapper.find('[aria-label="More quick links"]').exists()).toBe(false)
     })
@@ -718,12 +757,12 @@ describe('Header', () => {
       fitState.available = 249
       mockCwa()
       const wrapper = await mountAdminBar()
-      expect(shownLabels(wrapper)).toEqual(['Layouts', 'Pages', 'Data', 'Routes'])
+      expect(shownLabels(wrapper)).toEqual(['Pages', 'Data', 'Routes', 'Layouts'])
       expect(hiddenLabels(wrapper)).toEqual(['Users'])
       fitState.available = 170
       FakeResizeObserver.all.at(-1)!.callback()
       await flushPromises()
-      expect(shownLabels(wrapper)).toEqual(['Layouts', 'Pages'])
+      expect(shownLabels(wrapper)).toEqual(['Pages', 'Layouts'])
       const menu = more(wrapper)
       expect(menu.props('label')).toBe('More quick links')
       expect(menu.props('items').map((item: { label: string }) => item.label)).toEqual(['Data', 'Routes', 'Users'])
@@ -739,8 +778,8 @@ describe('Header', () => {
       fitState.available = 170
       mockCwa()
       const wrapper = await mountAdminBar('/_cwa/users/some-user')
-      expect(shownLabels(wrapper)).toEqual(['Layouts', 'Users'])
-      expect(more(wrapper).props('items').map((item: { label: string }) => item.label)).toEqual(['Pages', 'Data', 'Routes'])
+      expect(shownLabels(wrapper)).toEqual(['Pages', 'Users'])
+      expect(more(wrapper).props('items').map((item: { label: string }) => item.label)).toEqual(['Data', 'Routes', 'Layouts'])
     })
 
     test('measures again when the bar or a link is resized, keeping the width of a link while it is hidden', async () => {
@@ -755,11 +794,11 @@ describe('Header', () => {
       fitState.available = 200
       observer.callback()
       await flushPromises()
-      expect(shownLabels(wrapper)).toEqual(['Layouts', 'Pages', 'Data'])
+      expect(shownLabels(wrapper)).toEqual(['Pages', 'Data', 'Layouts'])
       fitState.available = 250
       FakeResizeObserver.all.at(-1)!.callback()
       await flushPromises()
-      expect(shownLabels(wrapper)).toEqual(['Layouts', 'Pages', 'Data', 'Routes', 'Users'])
+      expect(shownLabels(wrapper)).toEqual(['Pages', 'Data', 'Routes', 'Layouts', 'Users'])
       expect(more(wrapper).exists()).toBe(false)
     })
 
@@ -1086,7 +1125,7 @@ describe('the header for the narrow admin roles (bundle #611)', () => {
     mockCwa({ roles: ['ROLE_CMS_ADMIN', 'ROLE_USER'] })
     const wrapper = mountHeader()
     await flushPromises()
-    expect(adminLinks(wrapper)).toEqual(['Dashboard', 'Layouts', 'Pages', 'Data', 'Routes'])
+    expect(adminLinks(wrapper)).toEqual(['Dashboard', 'Pages', 'Data', 'Routes', 'Layouts'])
   })
 
   test('on an admin page a user admin who cannot edit content gets Users alone', async () => {

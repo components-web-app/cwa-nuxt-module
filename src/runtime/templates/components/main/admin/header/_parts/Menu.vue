@@ -47,17 +47,10 @@
                     :label="item.label"
                     :to="item.to"
                   >
-                    <component
-                      :is="builtInIcons[item.id]?.icon"
-                      v-if="builtInIcons[item.id]"
-                      aria-hidden="true"
-                      :class="builtInIcons[item.id]?.class"
-                    />
-                    <span
-                      v-else
-                      aria-hidden="true"
-                      class="cwa:block cwa:size-7 cwa:[&>svg]:size-full"
-                      v-html="item.icon"
+                    <AreaIcon
+                      :id="item.id"
+                      :svg="item.icon"
+                      class="cwa:size-7"
                     />
                   </MenuPrimaryLink>
                 </li>
@@ -97,20 +90,15 @@
 </template>
 
 <script setup lang="ts">
+import AreaIcon from '#cwa/templates/components/core/admin/AreaIcon.vue'
 import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
-import type { Component } from 'vue'
 import { onClickOutside } from '@vueuse/core'
 import MenuPrimaryLink from './MenuPrimaryLink.vue'
 import CwaLogo from '#cwa/templates/components/core/assets/CwaLogo.vue'
 import { useCwa } from '#cwa/composables/cwa'
 import { useRoute } from '#app/composables/router'
 import { useTransitions } from '#cwa/composables/transitions'
-import IconLayouts from '#cwa/templates/components/core/assets/IconLayouts.vue'
-import IconPages from '#cwa/templates/components/core/assets/IconPages.vue'
-import IconUsers from '#cwa/templates/components/core/assets/IconUsers.vue'
 import MenuLink from '#cwa/templates/components/main/admin/header/_parts/MenuLink.vue'
-import IconRoutes from '#cwa/templates/components/core/assets/IconRoutes.vue'
-import IconData from '#cwa/templates/components/core/assets/IconData.vue'
 import IconHome from '#cwa/templates/components/core/assets/IconHome.vue'
 import { hasPageDataTypes } from '#cwa/admin/page-data-presence'
 import { topBarItems } from '#cwa/admin/top-bar'
@@ -134,14 +122,6 @@ const quickLinks = computed(() => topBarItems(
   { own: $cwa.auth.user?.adminPreferences?.topBar, developer: topBarDefault },
   { hasRole: role => $cwa.auth.hasRole(role), hasPageData: hasPageData.value },
 ))
-
-const builtInIcons: Record<string, { icon: Component, class: string }> = {
-  layouts: { icon: IconLayouts, class: 'cwa:w-7' },
-  pages: { icon: IconPages, class: 'cwa:w-5 cwa:mx-1' },
-  data: { icon: IconData, class: 'cwa:w-6 cwa:mx-0.5' },
-  routes: { icon: IconRoutes, class: 'cwa:w-7' },
-  users: { icon: IconUsers, class: 'cwa:w-7' },
-}
 
 async function decidePageData() {
   hasPageData.value = await hasPageDataTypes($cwa)
