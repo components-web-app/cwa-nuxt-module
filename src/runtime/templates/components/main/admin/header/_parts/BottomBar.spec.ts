@@ -126,10 +126,10 @@ describe('BottomBar (#518)', () => {
     mockCwa()
     const wrapper = await mountBar()
 
-    expect(tabLabels(wrapper)).toEqual(['Dashboard', 'Layouts', 'Pages', 'Routes', 'More'])
+    expect(tabLabels(wrapper)).toEqual(['Dashboard', 'Pages', 'Routes', 'Layouts', 'More'])
     answer(true)
     await flushPromises()
-    expect(tabLabels(wrapper)).toEqual(['Dashboard', 'Layouts', 'Pages', 'Data', 'More'])
+    expect(tabLabels(wrapper)).toEqual(['Dashboard', 'Pages', 'Data', 'Routes', 'More'])
   })
 
   test.each([

@@ -1,5 +1,11 @@
 <template>
   <div>
+    <a
+      v-if="pageIsAdmin"
+      href="#cwa-admin-main"
+      class="cwa:sr-only cwa:focus-visible:not-sr-only cwa:focus-visible:fixed cwa:focus-visible:start-2 cwa:focus-visible:top-2 cwa:focus-visible:z-notifications cwa:focus-visible:rounded cwa:focus-visible:bg-surface-menu cwa:focus-visible:px-3 cwa:focus-visible:py-2 cwa:focus-visible:text-control cwa:focus-visible:text-fg cwa:focus-visible:outline-2 cwa:focus-visible:outline-accent-fg"
+      @click.prevent="skipToContent"
+    >Skip to content</a>
     <div ref="spacer" />
     <div
       ref="header"
@@ -101,17 +107,10 @@
                   :class="linkClass"
                   :aria-current="item.id === activeId ? 'page' : undefined"
                 >
-                  <component
-                    :is="builtInIcons[item.id]?.icon"
-                    v-if="builtInIcons[item.id]"
-                    aria-hidden="true"
-                    :class="builtInIcons[item.id]?.class"
-                  />
-                  <span
-                    v-else
-                    aria-hidden="true"
-                    class="cwa:block cwa:size-6 cwa:[&>svg]:size-full"
-                    v-html="item.icon"
+                  <AreaIcon
+                    :id="item.id"
+                    :svg="item.icon"
+                    class="cwa:size-7"
                   />
                   <span class="cwa:sr-only">{{ item.label }}</span>
                 </NuxtLink>
@@ -197,8 +196,8 @@
 </template>
 
 <script setup lang="ts">
+import AreaIcon from '#cwa/templates/components/core/admin/AreaIcon.vue'
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
-import type { Component } from 'vue'
 import ResourceLoadingIndicator from '../_common/ResourceLoadingIndicator.vue'
 import SpinnerTick from '../../../utils/SpinnerTick.vue'
 import PathSelector from './_parts/PathSelector.vue'
@@ -208,14 +207,9 @@ import CloneModeBar from './_parts/CloneModeBar.vue'
 import { measureTopBar } from './_parts/top-bar-measure'
 import { useCwa, useError, useRoute, useRouter } from '#imports'
 import OutdatedContentNotice from '#cwa/templates/components/main/admin/header/_parts/OutdatedContentNotice.vue'
-import IconPages from '#cwa/templates/components/core/assets/IconPages.vue'
-import IconLayouts from '#cwa/templates/components/core/assets/IconLayouts.vue'
-import IconUsers from '#cwa/templates/components/core/assets/IconUsers.vue'
 import CogIcon from '#cwa/templates/components/ui/icon/CogIcon.vue'
 import WarningIcon from '#cwa/templates/components/ui/icon/WarningIcon.vue'
 import PageResourceAdminModal from '#cwa/templates/components/core/admin/PageResourceAdminModal.vue'
-import IconRoutes from '#cwa/templates/components/core/assets/IconRoutes.vue'
-import IconData from '#cwa/templates/components/core/assets/IconData.vue'
 import IconHome from '#cwa/templates/components/core/assets/IconHome.vue'
 import EyeIcon from '#cwa/templates/components/ui/icon/EyeIcon.vue'
 import CwaUiMenu from '#cwa/templates/components/ui/Menu.vue'
@@ -258,14 +252,6 @@ watch(() => [route.fullPath, pageIsAdmin.value, isErrorPage.value] as const, ([p
   }
   homePath.value = sitePath($cwa)
 }, { immediate: true })
-
-const builtInIcons: Record<string, { icon: Component, class?: string }> = {
-  layouts: { icon: IconLayouts },
-  pages: { icon: IconPages, class: 'cwa:h-6' },
-  data: { icon: IconData, class: 'cwa:h-6' },
-  routes: { icon: IconRoutes, class: 'cwa:h-6' },
-  users: { icon: IconUsers },
-}
 
 const hasPageData = ref(false)
 
@@ -339,6 +325,10 @@ watch([list, () => topBar.value.map(item => item.id).join(), activeId], () => {
 }, { flush: 'post', immediate: true })
 
 onBeforeUnmount(() => resizes?.disconnect())
+
+function skipToContent() {
+  document.getElementById('cwa-admin-main')?.focus()
+}
 
 function viewSite() {
   router.push(homePath.value)

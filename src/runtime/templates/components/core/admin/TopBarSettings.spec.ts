@@ -44,12 +44,12 @@ describe('TopBarSettings', () => {
   test('with nothing saved lists the default items as shown, in order, then the rest as hidden', () => {
     const { wrapper } = setup()
     expect(rows(wrapper)).toEqual([
-      ['Layouts', 'true'],
       ['Pages', 'true'],
       ['Data', 'true'],
-      ['Routes', 'true'],
-      ['Users', 'true'],
       ['Shop', 'true'],
+      ['Routes', 'true'],
+      ['Layouts', 'true'],
+      ['Users', 'true'],
       ['Reports', 'false'],
     ])
     expect(row(wrapper, 'Shop').find('#shop-icon').exists()).toBe(true)
@@ -58,18 +58,18 @@ describe('TopBarSettings', () => {
   test('with nothing saved follows the developer\'s list when there is one', () => {
     developer.topBar = ['ext:reports', 'data']
     const { wrapper } = setup()
-    expect(rows(wrapper).slice(0, 3)).toEqual([['Reports', 'true'], ['Data', 'true'], ['Layouts', 'false']])
+    expect(rows(wrapper).slice(0, 3)).toEqual([['Reports', 'true'], ['Data', 'true'], ['Pages', 'false']])
   })
 
   test('lists a saved list\'s items first, in its order', () => {
     const { wrapper } = setup(['ext:reports', 'pages'])
-    expect(rows(wrapper).slice(0, 3)).toEqual([['Reports', 'true'], ['Pages', 'true'], ['Layouts', 'false']])
+    expect(rows(wrapper).slice(0, 3)).toEqual([['Reports', 'true'], ['Pages', 'true'], ['Data', 'false']])
   })
 
   test('switching an item off saves every other shown item, in order, so the list no longer follows the default', async () => {
     const { wrapper, value } = setup()
     await row(wrapper, 'Data').get('[role="switch"]').trigger('click')
-    expect(value.value).toEqual(['layouts', 'pages', 'routes', 'users', 'ext:shop'])
+    expect(value.value).toEqual(['pages', 'ext:shop', 'routes', 'layouts', 'users'])
   })
 
   test('switching an item on adds it after the shown items', async () => {

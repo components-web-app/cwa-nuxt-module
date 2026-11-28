@@ -337,6 +337,31 @@
             >View the official CWA website</a>
           </p>
         </CwaUiFormSection>
+        <CwaUiFormSection title="Installed extensions">
+          <dl
+            v-if="installedExtensions.length"
+            class="cwa:m-0 cwa:grid cwa:grid-cols-[auto_1fr] cwa:gap-x-4 cwa:gap-y-1 cwa:text-control"
+            data-testid="installed-extensions"
+          >
+            <template
+              v-for="extension in installedExtensions"
+              :key="extension.segment"
+            >
+              <dt class="cwa:font-medium cwa:text-fg">
+                {{ extension.label }}
+              </dt>
+              <dd class="cwa:m-0 cwa:text-fg-muted">
+                {{ extension.description }}
+              </dd>
+            </template>
+          </dl>
+          <p
+            v-else
+            class="cwa:m-0 cwa:text-control cwa:text-fg-muted"
+          >
+            No extensions are installed.
+          </p>
+        </CwaUiFormSection>
       </template>
     </FormGroup>
   </div>
@@ -348,6 +373,9 @@ import { useRouter } from 'vue-router'
 import ListHeading from '#cwa/templates/components/core/admin/ListHeading.vue'
 import FormGroup from '#cwa/templates/components/core/ui/FormGroup.vue'
 import type { DialogTab } from '#cwa/templates/components/core/ui/dialog-form'
+import type { CwaExtensionArea } from '#cwa/admin/extension-areas'
+// @ts-ignore
+import { extensionAreas } from '#build/cwa-extension-areas'
 import CwaUiFormSection from '#cwa/templates/components/ui/FormSection.vue'
 import CwaUiInput from '#cwa/templates/components/ui/Input.vue'
 import CwaUiToggle from '#cwa/templates/components/ui/Toggle.vue'
@@ -376,6 +404,8 @@ const linkButton = `cwa:inline-flex cwa:h-control cwa:items-center cwa:px-4 cwa:
 const textLink = `cwa:font-mono cwa:text-fg cwa:underline cwa:underline-offset-2 ${focusRing}`
 
 const { form, local, loading, loadError, load, save, robotsWarnings } = useSiteSettingsForm()
+
+const installedExtensions = extensionAreas as CwaExtensionArea[]
 
 const tabs: DialogTab[] = [
   { key: 'general', label: 'General' },

@@ -27,23 +27,32 @@ interface TopBarEntry {
   allowed: (access: AreaAccess) => boolean
 }
 
-const BUILT_IN: { id: string, label: string, role: string, description: string }[] = [
-  { id: 'layouts', label: 'Layouts', role: 'ROLE_CMS_ADMIN', description: 'The shared layouts around your pages.' },
+type BuiltIn = { id: string, label: string, role: string, description: string }
+
+const CONTENT: BuiltIn[] = [
   { id: 'pages', label: 'Pages', role: 'ROLE_CMS_ADMIN', description: 'Pages and the templates that page data uses.' },
   { id: 'data', label: 'Data', role: 'ROLE_CMS_ADMIN', description: 'Page data, such as articles, shown through a template.' },
+]
+
+const SETUP: BuiltIn[] = [
   { id: 'routes', label: 'Routes', role: 'ROLE_CMS_ADMIN', description: 'The site\'s addresses and redirects.' },
+  { id: 'layouts', label: 'Layouts', role: 'ROLE_CMS_ADMIN', description: 'The shared layouts around your pages.' },
   { id: 'users', label: 'Users', role: 'ROLE_USER_ADMIN', description: 'Who can sign in, and their roles.' },
 ]
 
+function builtInEntries(builtIns: BuiltIn[]): TopBarEntry[] {
+  return builtIns.map(({ id, label, role, description }) => ({
+    item: { id, label, to: `/_cwa/${id}` },
+    description,
+    inTopBar: true,
+    isDefault: true,
+    allowed: (access: AreaAccess) => access.hasRole(role) && (id !== 'data' || access.hasPageData),
+  }))
+}
+
 function entries(areas: CwaExtensionArea[]): TopBarEntry[] {
   return [
-    ...BUILT_IN.map(({ id, label, role, description }) => ({
-      item: { id, label, to: `/_cwa/${id}` },
-      description,
-      inTopBar: true,
-      isDefault: true,
-      allowed: (access: AreaAccess) => access.hasRole(role) && (id !== 'data' || access.hasPageData),
-    })),
+    ...builtInEntries(CONTENT),
     ...areas.filter(area => area.pages.length).map(area => ({
       item: { id: `ext:${area.segment}`, label: area.label, to: { name: extensionRouteName(area.segment) }, ...(area.icon ? { icon: area.icon } : {}) },
       description: area.description,
@@ -51,6 +60,7 @@ function entries(areas: CwaExtensionArea[]): TopBarEntry[] {
       isDefault: !!area.topBar,
       allowed: (access: AreaAccess) => openablePages(area, access.hasRole).length > 0,
     })),
+    ...builtInEntries(SETUP),
   ]
 }
 

@@ -12,6 +12,12 @@ import * as cwaComposable from '#cwa/composables/cwa'
 import IconLayouts from '#cwa/templates/components/core/assets/IconLayouts.vue'
 import IconUsers from '#cwa/templates/components/core/assets/IconUsers.vue'
 import IconComponents from '#cwa/templates/components/core/assets/IconComponents.vue'
+import IconAccount from '#cwa/templates/components/core/assets/IconAccount.vue'
+import IconSignOut from '#cwa/templates/components/core/assets/IconSignOut.vue'
+import CogIcon from '#cwa/templates/components/ui/icon/CogIcon.vue'
+import PenIcon from '#cwa/templates/components/ui/icon/PenIcon.vue'
+import ChevronDownIcon from '#cwa/templates/components/ui/icon/ChevronDownIcon.vue'
+import { fillsOnHover } from '../../../../../test/utils/kit-css'
 import { adminShellRoles } from '#build/cwa-extension-menu'
 
 const { mockNavigateTo, mockCwaAdminMiddleware, mockUseHead, mockHasPageDataTypes } = vi.hoisted(() => ({
@@ -77,11 +83,11 @@ function groups(wrapper: Dashboard) {
 }
 
 function group(wrapper: Dashboard, name: string) {
-  const section = wrapper.findAll('section').find(found => found.find('h2').text() === name)
-  if (!section) {
+  const heading = wrapper.findAll('h2').find(found => found.text() === name)
+  if (!heading) {
     throw new Error(`No ${name} group`)
   }
-  return section
+  return wrapper.get(`ul[aria-labelledby="${heading.attributes('id')}"]`)
 }
 
 function rows(section: ReturnType<typeof group>) {
@@ -153,20 +159,26 @@ describe('the Dashboard', () => {
 
     expect(wrapper.findAll('h1').map(heading => heading.text())).toEqual(['Dashboard'])
     expect(mockUseHead).toHaveBeenCalledWith({ title: 'Dashboard' })
-    expect(groups(wrapper)).toEqual(['Areas', 'Installed', 'Site', 'Account'])
+    expect(groups(wrapper)).toEqual(['Areas', 'Site', 'Account'])
     expect(await axe(document.body.innerHTML)).toHaveNoViolations()
   })
 
-  test('lists the built-in areas, then the extensions with pages, each with its link and description', async () => {
+  test('adds no landmarks of its own, so the admin page\'s main is the one landmark around its content', async () => {
+    const { wrapper } = await mountAs(CONTENT_ADMIN)
+
+    expect(wrapper.findAll('section, [role="region"], main, nav, aside').length).toBe(0)
+  })
+
+  test('lists Pages and Data, then the extensions with pages, then Routes, Layouts and Users, each with its link and description', async () => {
     const { wrapper } = await mountAs(CONTENT_ADMIN)
 
     expect(rows(group(wrapper, 'Areas'))).toEqual([
-      { label: 'Layouts', to: '/_cwa/layouts' },
       { label: 'Pages', to: '/_cwa/pages' },
       { label: 'Data', to: '/_cwa/data' },
-      { label: 'Routes', to: '/_cwa/routes' },
-      { label: 'Users', to: '/_cwa/users' },
       { label: 'Reports', to: { name: '_cwa-reports' } },
+      { label: 'Routes', to: '/_cwa/routes' },
+      { label: 'Layouts', to: '/_cwa/layouts' },
+      { label: 'Users', to: '/_cwa/users' },
     ])
     expect(group(wrapper, 'Areas').text()).toContain('The shared layouts around your pages.')
     expect(group(wrapper, 'Areas').text()).toContain('Sales reports')
@@ -175,9 +187,8 @@ describe('the Dashboard', () => {
   test('ties each description to its link without putting it in the link\'s name, and makes the whole row the link\'s target', async () => {
     const { wrapper } = await mountAs(CONTENT_ADMIN)
 
-    const row = group(wrapper, 'Areas').findAll('li')[0]!
+    const row = group(wrapper, 'Areas').findAll('li').find(found => found.find('a').text() === 'Layouts')!
     const link = row.find('a')
-    expect(link.text()).toBe('Layouts')
     const description = row.find(`#${link.attributes('aria-describedby')}`)
     expect(description.text()).toBe('The shared layouts around your pages.')
     expect(link.element.contains(description.element)).toBe(false)
@@ -189,8 +200,8 @@ describe('the Dashboard', () => {
     const { wrapper } = await mountAs([...CONTENT_ADMIN, 'ROLE_SHOP_ORDERS'])
 
     const areaRows = group(wrapper, 'Areas').findAll('li')
-    expect(areaRows[0]!.findComponent(IconLayouts).exists()).toBe(true)
-    expect(areaRows[4]!.findComponent(IconUsers).exists()).toBe(true)
+    expect(areaRows.find(row => row.text().includes('Layouts'))!.findComponent(IconLayouts).exists()).toBe(true)
+    expect(areaRows.find(row => row.text().includes('Users'))!.findComponent(IconUsers).exists()).toBe(true)
     const ecommerce = areaRows.find(row => row.text().includes('E-commerce'))!
     expect(ecommerce.find('[data-testid="cart"]').exists()).toBe(true)
     const reports = areaRows.find(row => row.text().includes('Reports'))!
@@ -223,18 +234,45 @@ describe('the Dashboard', () => {
     expect(rows(group(wrapper, 'Areas')).map(row => row.label)).not.toContain('Data')
   })
 
-  test('lists extensions with no pages under Installed, without a link, for ROLE_ADMIN', async () => {
+  test('an extension with no pages is not on the Dashboard, even for ROLE_ADMIN, since there is nothing to open', async () => {
     const { wrapper } = await mountAs(CONTENT_ADMIN)
 
-    expect(rows(group(wrapper, 'Installed'))).toEqual([{ label: 'Badges', to: undefined }])
-    expect(group(wrapper, 'Installed').text()).toContain('Trust badges for the footer')
-    expect(group(wrapper, 'Installed').find('a').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('Badges')
+    expect(wrapper.text()).not.toContain('Trust badges for the footer')
   })
 
-  test('leaves Installed out for a user without ROLE_ADMIN', async () => {
-    const { wrapper } = await mountAs(['ROLE_CMS_ADMIN', 'ROLE_USER'])
+  test('every row has an icon, so every label starts at the same edge', async () => {
+    const { wrapper } = await mountAs([...CONTENT_ADMIN, 'ROLE_SHOP_ORDERS'])
 
-    expect(groups(wrapper)).toEqual(['Areas', 'Site', 'Account'])
+    const all = wrapper.findAll('li')
+    expect(all.length).toBeGreaterThan(0)
+    for (const row of all) {
+      expect(row.find('[data-testid="dashboard-row-icon"] svg').exists()).toBe(true)
+    }
+    const iconOf = (label: string) => all.find(row => row.find('a, button').text() === label)!
+    expect(iconOf('Site settings').findComponent(CogIcon).exists()).toBe(true)
+    expect(iconOf('My account').findComponent(IconAccount).exists()).toBe(true)
+    expect(iconOf('Edit quick links').findComponent(PenIcon).exists()).toBe(true)
+    expect(iconOf('Sign out').findComponent(IconSignOut).exists()).toBe(true)
+  })
+
+  test('every row opening a page ends in a chevron hidden from assistive technology, fills on hover, and draws its focus ring around the whole row, not the label', async () => {
+    const { wrapper } = await mountAs(CONTENT_ADMIN)
+
+    for (const row of wrapper.findAll('li')) {
+      const control = row.find('a, button')
+      const chevron = row.find('[data-testid="dashboard-row-chevron"]')
+      expect(chevron.exists()).toBe(control.element.tagName === 'A')
+      if (chevron.exists()) {
+        expect(chevron.attributes('aria-hidden')).toBe('true')
+        expect(chevron.findComponent(ChevronDownIcon).exists()).toBe(true)
+      }
+      expect(fillsOnHover(row.element)).toBe(true)
+      expect(row.classes()).toContain('cwa:hover:bg-field-hover')
+      const classes = control.classes()
+      expect(classes).not.toContain('cwa:focus-visible:outline-2')
+      expect(classes).toEqual(expect.arrayContaining(['cwa:after:inset-0', 'cwa:focus-visible:after:outline-2', 'cwa:focus-visible:after:-outline-offset-2', 'cwa:focus-visible:after:outline-accent-fg']))
+    }
   })
 
   test('a user with only an extension page\'s role sees only that area and Account, and is not sent to Pages', async () => {
@@ -250,6 +288,8 @@ describe('the Dashboard', () => {
     const { wrapper } = await mountAs(CONTENT_ADMIN)
 
     expect(rows(group(wrapper, 'Site'))).toEqual([{ label: 'Site settings', to: { name: '_cwa-settings' } }])
+    const link = group(wrapper, 'Site').get('a')
+    expect(group(wrapper, 'Site').get(`#${link.attributes('aria-describedby')}`).text()).toBe('Site name, search engines, maintenance and cache')
   })
 
   test('Account links to My account and its quick links section, and signs out with a button', async () => {

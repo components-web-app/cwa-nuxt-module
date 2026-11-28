@@ -109,7 +109,7 @@ export default defineNuxtConfig({
   aiReady: { enabled: false },
   cwa: {
     admin: {
-      topBar: ['layouts', 'pages', 'data', 'routes', 'users'],
+      topBar: ['pages', 'data', 'routes', 'layouts', 'users'],
     },
     pageData: {
       BlogArticleData: {

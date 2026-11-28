@@ -2384,3 +2384,54 @@ test('80. the Dashboard\'s top bar centres its links on the bar, and on a phone 
   })
   assert(gap >= 0, `The end of the Dashboard is ${-gap}px under the bottom bar`)
 })
+
+test('81. the Dashboard lays its areas in two columns on a wide screen, Skip to content leads into the one main landmark, and a Dashboard link tabbed to on a phone is never under the header or the bottom bar (#518)', async ({ cwa: t }) => {
+  const { page, base, settle } = t
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto(`${base}/_cwa`)
+  await page.getByRole('heading', { name: 'Dashboard', exact: true }).waitFor()
+  await page.getByRole('link', { name: 'Data', exact: true }).first().waitFor()
+  await settle()
+  const layout = await page.evaluate(() => {
+    const heading = [...document.querySelectorAll('h2')].find(found => found.textContent.trim() === 'Areas')
+    const list = document.querySelector(`ul[aria-labelledby="${heading.id}"]`)
+    const rows = [...list.children].map(row => row.getBoundingClientRect())
+    return { columns: new Set(rows.map(rect => Math.round(rect.left))).size, widest: Math.max(...rows.map(rect => rect.width)), list: list.getBoundingClientRect().width, mains: document.querySelectorAll('main, [role="main"]').length }
+  })
+  assert(layout.columns === 2, `Areas has ${layout.columns} columns`)
+  assert(layout.widest <= layout.list / 2, `A row is ${layout.widest}px wide in a ${layout.list}px list`)
+  assert(layout.mains === 1, `${layout.mains} main landmarks`)
+
+  await page.evaluate(() => document.activeElement?.blur())
+  await page.keyboard.press('Tab')
+  const first = await page.evaluate(() => ({ text: document.activeElement?.textContent?.trim(), visible: document.activeElement?.getBoundingClientRect().width > 1 }))
+  assert(first.text === 'Skip to content' && first.visible, `The first Tab reaches ${first.text}, shown: ${first.visible}`)
+  await page.keyboard.press('Enter')
+  assert(await page.evaluate(() => document.activeElement?.closest('main')?.id === 'cwa-admin-main'), 'Skip to content left focus outside main')
+  await page.keyboard.press('Tab')
+  assert(await page.evaluate(() => document.activeElement?.textContent?.trim()) === 'Pages', 'The first Tab after skipping is not the Pages row')
+
+  await page.setViewportSize({ width: 390, height: 480 })
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await settle()
+  await page.locator('main').getByRole('link', { name: 'Pages', exact: true }).focus()
+  for (let step = 0; step < 20; step++) {
+    const placed = await page.evaluate(() => {
+      const focused = document.activeElement
+      if (!focused?.closest('main li')) {
+        return undefined
+      }
+      const fixedEdges = [...document.querySelectorAll('[data-cwa-sticky], nav[aria-label="Admin"]')].filter(element => getComputedStyle(element).position === 'fixed' && element.getClientRects().length).map(element => element.getBoundingClientRect())
+      const top = Math.max(0, ...fixedEdges.filter(rect => rect.top <= 0).map(rect => rect.bottom))
+      const bottom = Math.min(window.innerHeight, ...fixedEdges.filter(rect => rect.top > 0).map(rect => rect.top))
+      const rect = focused.getBoundingClientRect()
+      return { name: focused.textContent.trim(), top: rect.top, bottom: rect.bottom, clearTop: top, clearBottom: bottom }
+    })
+    if (!placed) {
+      break
+    }
+    assert(placed.top >= placed.clearTop - 0.5 && placed.bottom <= placed.clearBottom + 0.5, `${placed.name} is at ${placed.top}–${placed.bottom}, the clear space ${placed.clearTop}–${placed.clearBottom}`)
+    await page.keyboard.press('Tab')
+    await settle()
+  }
+})

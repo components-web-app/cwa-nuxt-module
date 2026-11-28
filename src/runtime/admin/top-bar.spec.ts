@@ -13,11 +13,11 @@ const full = { hasRole: everyRole, hasPageData: true }
 const ids = (items: { id: string }[]) => items.map(item => item.id)
 
 describe('topBarItems', () => {
-  test('with no list chosen shows the built-ins in order, then the extensions that ask for the top bar, linking to their area', () => {
+  test('with no list chosen shows Pages and Data, then the extensions that ask for the top bar, then Routes, Layouts and Users, linking to their area', () => {
     const items = topBarItems([reports, shop], {}, full)
-    expect(ids(items)).toEqual(['layouts', 'pages', 'data', 'routes', 'users', 'ext:shop'])
-    expect(items[0]).toEqual({ id: 'layouts', label: 'Layouts', to: '/_cwa/layouts' })
-    expect(items.at(-1)).toEqual({ id: 'ext:shop', label: 'Shop', to: { name: '_cwa-shop' }, icon: '<svg id="shop" />' })
+    expect(ids(items)).toEqual(['pages', 'data', 'ext:shop', 'routes', 'layouts', 'users'])
+    expect(items[0]).toEqual({ id: 'pages', label: 'Pages', to: '/_cwa/pages' })
+    expect(items[2]).toEqual({ id: 'ext:shop', label: 'Shop', to: { name: '_cwa-shop' }, icon: '<svg id="shop" />' })
   })
 
   test('the developer\'s list replaces the default, and the admin\'s own list replaces the developer\'s', () => {
@@ -28,7 +28,7 @@ describe('topBarItems', () => {
   test('an own list that is not a list of ids is ignored, so a stored value the module did not write never breaks the bar', () => {
     expect(ids(topBarItems([shop], { own: 'pages', developer: ['routes'] }, full))).toEqual(['routes'])
     expect(ids(topBarItems([shop], { own: ['pages', 3], developer: ['routes'] }, full))).toEqual(['routes'])
-    expect(ids(topBarItems([shop], { own: null }, full))).toEqual(['layouts', 'pages', 'data', 'routes', 'users', 'ext:shop'])
+    expect(ids(topBarItems([shop], { own: null }, full))).toEqual(['pages', 'data', 'ext:shop', 'routes', 'layouts', 'users'])
   })
 
   test('a chosen list is the whole list, in its order, so an extension added later is not shown until switched on', () => {
@@ -51,29 +51,29 @@ describe('topBarItems', () => {
   test('the roles still decide: content areas need a content admin, Users a user admin, an extension an openable page', () => {
     const roles = ['ROLE_USER_ADMIN', 'ROLE_ADMIN']
     expect(ids(topBarItems([shop, reports], { own: ['layouts', 'users', 'ext:shop', 'ext:reports'] }, { hasRole: role => roles.includes(role), hasPageData: true }))).toEqual(['users', 'ext:reports'])
-    expect(ids(topBarItems([shop], {}, { hasRole: role => role === 'ROLE_CMS_ADMIN', hasPageData: true }))).toEqual(['layouts', 'pages', 'data', 'routes'])
+    expect(ids(topBarItems([shop], {}, { hasRole: role => role === 'ROLE_CMS_ADMIN', hasPageData: true }))).toEqual(['pages', 'data', 'routes', 'layouts'])
   })
 
   test('Data is left out when the API has no page data types, as the Dashboard and the menu leave it out', () => {
-    expect(ids(topBarItems([], {}, { hasRole: everyRole, hasPageData: false }))).toEqual(['layouts', 'pages', 'routes', 'users'])
+    expect(ids(topBarItems([], {}, { hasRole: everyRole, hasPageData: false }))).toEqual(['pages', 'routes', 'layouts', 'users'])
   })
 })
 
 describe('adminAreas', () => {
-  test('lists every built-in, then every extension with admin pages, an icon or not, in a fixed order whatever the top bar shows', () => {
+  test('lists Pages and Data, then every extension with admin pages, an icon or not, then Routes, Layouts and Users, in a fixed order whatever the top bar shows', () => {
     const areas = adminAreas([reports, noPages, noIcon, shop], full)
-    expect(ids(areas)).toEqual(['layouts', 'pages', 'data', 'routes', 'users', 'ext:reports', 'ext:badges', 'ext:shop'])
+    expect(ids(areas)).toEqual(['pages', 'data', 'ext:reports', 'ext:badges', 'ext:shop', 'routes', 'layouts', 'users'])
     expect(areas.find(area => area.id === 'ext:badges')).toEqual({ id: 'ext:badges', label: 'Badges', to: { name: '_cwa-badges' } })
     expect(areas.find(area => area.id === 'pages')?.description).toEqual(expect.any(String))
   })
 
   test('carries an extension\'s description', () => {
-    expect(adminAreas([{ ...shop, description: 'Orders and products' }], full).at(-1)?.description).toBe('Orders and products')
+    expect(adminAreas([{ ...shop, description: 'Orders and products' }], full).find(area => area.id === 'ext:shop')?.description).toBe('Orders and products')
   })
 
   test('only lists what the roles can open, and Data only when there are page data types', () => {
     expect(ids(adminAreas([shop, reports], { hasRole: role => role === 'ROLE_SHOP_ADMIN', hasPageData: true }))).toEqual(['ext:shop'])
-    expect(ids(adminAreas([], { hasRole: role => role === 'ROLE_CMS_ADMIN', hasPageData: false }))).toEqual(['layouts', 'pages', 'routes'])
+    expect(ids(adminAreas([], { hasRole: role => role === 'ROLE_CMS_ADMIN', hasPageData: false }))).toEqual(['pages', 'routes', 'layouts'])
   })
 })
 
@@ -130,17 +130,17 @@ describe('topBarChoices', () => {
     expect(topBarChoices([reports, shop, noIcon, noPages], { own: ['ext:shop', 'pages'] }).map(({ item, shown }) => [item.id, shown])).toEqual([
       ['ext:shop', true],
       ['pages', true],
-      ['layouts', false],
       ['data', false],
-      ['routes', false],
-      ['users', false],
       ['ext:reports', false],
+      ['routes', false],
+      ['layouts', false],
+      ['users', false],
     ])
   })
 
   test('with no own list shows what the developer\'s list, else the default, shows', () => {
     const shown = (lists: Parameters<typeof topBarChoices>[1]) => topBarChoices([reports, shop], lists).filter(choice => choice.shown).map(choice => choice.item.id)
-    expect(shown({})).toEqual(['layouts', 'pages', 'data', 'routes', 'users', 'ext:shop'])
+    expect(shown({})).toEqual(['pages', 'data', 'ext:shop', 'routes', 'layouts', 'users'])
     expect(shown({ developer: ['ext:reports', 'data'] })).toEqual(['ext:reports', 'data'])
   })
 })

@@ -7,17 +7,10 @@
         data-testid="top-bar-choice"
         class="cwa:flex cwa:items-center cwa:gap-3 cwa:border-b cwa:border-line cwa:py-1"
       >
-        <component
-          :is="builtInIcons[choice.item.id]"
-          v-if="builtInIcons[choice.item.id]"
-          aria-hidden="true"
-          class="cwa:size-5 cwa:shrink-0 cwa:text-fg-muted"
-        />
-        <span
-          v-else
-          aria-hidden="true"
-          class="cwa:block cwa:size-5 cwa:shrink-0 cwa:text-fg-muted cwa:[&>svg]:size-full"
-          v-html="choice.item.icon"
+        <AreaIcon
+          :id="choice.item.id"
+          :svg="choice.item.icon"
+          class="cwa:size-6 cwa:shrink-0 cwa:text-fg-muted"
         />
         <CwaUiToggle
           :label="choice.item.label"
@@ -58,16 +51,11 @@
 </template>
 
 <script setup lang="ts">
+import AreaIcon from '#cwa/templates/components/core/admin/AreaIcon.vue'
 import { computed } from 'vue'
-import type { Component } from 'vue'
 import CwaUiToggle from '#cwa/templates/components/ui/Toggle.vue'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import ChevronDownIcon from '#cwa/templates/components/ui/icon/ChevronDownIcon.vue'
-import IconLayouts from '#cwa/templates/components/core/assets/IconLayouts.vue'
-import IconPages from '#cwa/templates/components/core/assets/IconPages.vue'
-import IconData from '#cwa/templates/components/core/assets/IconData.vue'
-import IconRoutes from '#cwa/templates/components/core/assets/IconRoutes.vue'
-import IconUsers from '#cwa/templates/components/core/assets/IconUsers.vue'
 import { topBarChoices } from '#cwa/admin/top-bar'
 import type { CwaExtensionArea } from '#cwa/admin/extension-areas'
 // @ts-ignore
@@ -80,14 +68,6 @@ const { modelValue } = defineProps<{
 }>()
 
 const emit = defineEmits<{ 'update:modelValue': [value: string[] | null] }>()
-
-const builtInIcons: Record<string, Component> = {
-  layouts: IconLayouts,
-  pages: IconPages,
-  data: IconData,
-  routes: IconRoutes,
-  users: IconUsers,
-}
 
 const choices = computed(() => topBarChoices(extensionAreas as CwaExtensionArea[], { own: modelValue, developer: topBarDefault }))
 const shownIds = computed(() => choices.value.filter(choice => choice.shown).map(choice => choice.item.id))

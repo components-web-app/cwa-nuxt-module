@@ -1,7 +1,12 @@
 // @vitest-environment nuxt
-import { afterEach, describe, expect, test } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vitest'
 import { enableAutoUnmount, mount } from '@vue/test-utils'
+import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import AdminWrapper from './index.vue'
+
+const { mockUseHead } = vi.hoisted(() => ({ mockUseHead: vi.fn() }))
+
+mockNuxtImport('useHead', () => mockUseHead)
 
 enableAutoUnmount(afterEach)
 
@@ -9,7 +14,7 @@ function mountWrapper() {
   return mount(AdminWrapper, {
     global: {
       stubs: {
-        NuxtPage: { template: '<main data-testid="admin-page" />' },
+        NuxtPage: { template: '<div data-testid="admin-page" />' },
         BottomBar: { template: '<nav data-testid="admin-bottom-bar" />' },
         CwaLogo: true,
       },
@@ -29,5 +34,25 @@ describe('the /_cwa wrapper (#518)', () => {
     const wrapper = mountWrapper()
 
     expect(wrapper.classes()).toContain('cwa:max-sm:pb-[calc(3.5rem+1px+env(safe-area-inset-bottom))]')
+  })
+
+  test('puts the admin page alone in the one main landmark, the skip link\'s target, leaving the logo and the bottom bar outside it', () => {
+    const wrapper = mountWrapper()
+
+    const main = wrapper.findAll('main')
+    expect(main).toHaveLength(1)
+    expect(main[0]!.attributes('id')).toBe('cwa-admin-main')
+    expect(main[0]!.attributes('tabindex')).toBe('-1')
+    expect(main[0]!.find('[data-testid="admin-page"]').exists()).toBe(true)
+    expect(main[0]!.find('[data-testid="admin-bottom-bar"]').exists()).toBe(false)
+    expect(main[0]!.find('a[href="https://cwa.rocks"]').exists()).toBe(false)
+  })
+
+  test('pads the page\'s scrolling for the fixed header, and below sm for the bottom bar, so a focused control is never scrolled under either', () => {
+    mountWrapper()
+
+    expect(mockUseHead).toHaveBeenCalledWith(expect.objectContaining({
+      htmlAttrs: { class: 'cwa:scroll-pt-18 cwa:max-sm:scroll-pb-[calc(3.5rem+1px+env(safe-area-inset-bottom))]' },
+    }))
   })
 })
