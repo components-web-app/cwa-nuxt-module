@@ -6,7 +6,7 @@ import { mount } from '@vue/test-utils'
 import AreaIcon from './AreaIcon.vue'
 import IconComponents from '../assets/IconComponents.vue'
 
-const BUILT_IN = ['IconLayouts', 'IconPages', 'IconData', 'IconRoutes', 'IconUsers']
+const BUILT_IN = ['IconHome', 'IconLayouts', 'IconPages', 'IconData', 'IconRoutes', 'IconUsers']
 const assets = resolve(import.meta.dirname, '../assets')
 
 function aspect(name: string) {
@@ -28,6 +28,7 @@ function sources(dir: string): string[] {
 
 describe('AreaIcon', () => {
   test.each([
+    ['dashboard', 'IconHome'],
     ['layouts', 'IconLayouts'],
     ['pages', 'IconPages'],
     ['data', 'IconData'],

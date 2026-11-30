@@ -23,6 +23,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { Component } from 'vue'
+import IconHome from '#cwa/templates/components/core/assets/IconHome.vue'
 import IconLayouts from '#cwa/templates/components/core/assets/IconLayouts.vue'
 import IconPages from '#cwa/templates/components/core/assets/IconPages.vue'
 import IconData from '#cwa/templates/components/core/assets/IconData.vue'
@@ -36,6 +37,7 @@ const { id, svg } = defineProps<{
 }>()
 
 const BUILT_IN: Record<string, { icon: Component, aspect: number }> = {
+  dashboard: { icon: IconHome, aspect: 24 / 24 },
   layouts: { icon: IconLayouts, aspect: 30 / 20 },
   pages: { icon: IconPages, aspect: 18 / 24 },
   data: { icon: IconData, aspect: 26 / 32 },

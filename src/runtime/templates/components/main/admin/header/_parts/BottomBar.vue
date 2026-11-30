@@ -10,9 +10,9 @@
           :aria-current="route.path === '/_cwa' ? 'page' : undefined"
           :class="tabLook"
         >
-          <IconHome
-            aria-hidden="true"
-            class="cwa:size-5 cwa:shrink-0"
+          <AreaIcon
+            id="dashboard"
+            class="cwa:size-6 cwa:shrink-0"
           />
           <span
             data-testid="admin-bottom-bar-label"
@@ -117,7 +117,6 @@ import AreaIcon from '#cwa/templates/components/core/admin/AreaIcon.vue'
 import { computed, ref, useTemplateRef } from 'vue'
 import BottomSheet from '../../../../core/ui/BottomSheet.vue'
 import { useCwa, useRoute, useRouter } from '#imports'
-import IconHome from '#cwa/templates/components/core/assets/IconHome.vue'
 import { bottomBar, currentArea, topBarItems } from '#cwa/admin/top-bar'
 import { hasPageDataTypes } from '#cwa/admin/page-data-presence'
 import type { CwaExtensionArea } from '#cwa/admin/extension-areas'

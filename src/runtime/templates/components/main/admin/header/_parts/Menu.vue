@@ -59,9 +59,9 @@
                     label="Dashboard"
                     to="/_cwa"
                   >
-                    <IconHome
-                      aria-hidden="true"
-                      class="cwa:w-6 cwa:mx-0.5"
+                    <AreaIcon
+                      id="dashboard"
+                      class="cwa:size-7"
                     />
                   </MenuPrimaryLink>
                 </li>
@@ -99,7 +99,6 @@ import { useCwa } from '#cwa/composables/cwa'
 import { useRoute } from '#app/composables/router'
 import { useTransitions } from '#cwa/composables/transitions'
 import MenuLink from '#cwa/templates/components/main/admin/header/_parts/MenuLink.vue'
-import IconHome from '#cwa/templates/components/core/assets/IconHome.vue'
 import { hasPageDataTypes } from '#cwa/admin/page-data-presence'
 import { topBarItems } from '#cwa/admin/top-bar'
 import type { CwaExtensionArea } from '#cwa/admin/extension-areas'
