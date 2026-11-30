@@ -88,9 +88,9 @@
                   :class="linkClass"
                   :aria-current="onDashboard ? 'page' : undefined"
                 >
-                  <IconHome
-                    class="cwa:h-6"
-                    aria-hidden="true"
+                  <AreaIcon
+                    id="dashboard"
+                    class="cwa:size-7"
                     data-testid="top-bar-home-icon"
                   />
                   <span class="cwa:sr-only">Dashboard</span>
@@ -210,7 +210,6 @@ import OutdatedContentNotice from '#cwa/templates/components/main/admin/header/_
 import CogIcon from '#cwa/templates/components/ui/icon/CogIcon.vue'
 import WarningIcon from '#cwa/templates/components/ui/icon/WarningIcon.vue'
 import PageResourceAdminModal from '#cwa/templates/components/core/admin/PageResourceAdminModal.vue'
-import IconHome from '#cwa/templates/components/core/assets/IconHome.vue'
 import EyeIcon from '#cwa/templates/components/ui/icon/EyeIcon.vue'
 import CwaUiMenu from '#cwa/templates/components/ui/Menu.vue'
 import type { MenuItem } from '#cwa/templates/components/core/ui/menu-entries'
