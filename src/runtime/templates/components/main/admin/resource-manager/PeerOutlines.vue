@@ -70,6 +70,9 @@ const outlines = computed(() => {
 })
 
 function onMouseOver(event: MouseEvent) {
+  if (event.target instanceof Element && event.target.closest('[data-cwa-draft-marker]')) {
+    return
+  }
   const target = event.target as Node
   const now = Object.keys(peersByIri.value).filter(iri => instancesOf($cwa, iri).some(instance => instance.value.some(element => element.contains(target))))
   if (now.join(' ') !== hovered.value.join(' ')) {

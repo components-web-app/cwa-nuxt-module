@@ -33,7 +33,7 @@ export default class NavigationGuard {
   }
 
   public get navigationDisabled() {
-    return this.adminStore.state.isEditing
+    return this.adminStore.state.isEditing && !this.router.currentRoute.value.meta.cwa?.admin
   }
 
   public get adminNavigationGuardFn() {
@@ -42,7 +42,7 @@ export default class NavigationGuard {
         const hasCwaForceQuery = !!toRoute.query && 'cwa_force' in toRoute.query
         const isQueryOnlyChange = fromRoute && toRoute.path === fromRoute.path && toRoute.hash === fromRoute.hash
 
-        if (!this.allowNavigation(toRoute) && !isQueryOnlyChange && !fromRoute?.meta?.cwa?.admin) {
+        if (!this.allowNavigation(toRoute) && !isQueryOnlyChange) {
           return false
         }
 

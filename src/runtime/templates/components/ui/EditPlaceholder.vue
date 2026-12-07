@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import { ref, useId, useTemplateRef } from 'vue'
-import { PopoverArrow, PopoverContent, PopoverPortal, PopoverRoot } from 'reka-ui'
-import { infoArrow, infoPopover } from '../core/ui/field-looks'
-import { POPOVER_GAP } from '../core/ui/popover-gap'
+import { useId, useTemplateRef } from 'vue'
+import InfoTooltip from '../core/ui/InfoTooltip.vue'
+import { useHoverTip } from '../core/ui/hover-tip'
 
 const { label, info } = defineProps<{
   label: string
@@ -12,34 +11,7 @@ const { label, info } = defineProps<{
 const labelId = useId()
 const infoId = useId()
 const cue = useTemplateRef<HTMLElement>('cue')
-const open = ref(false)
-const HIDE_DELAY_MS = 150
-let hiding: ReturnType<typeof setTimeout> | undefined
-
-function show() {
-  clearTimeout(hiding)
-  open.value = true
-}
-
-function hideSoon() {
-  clearTimeout(hiding)
-  hiding = setTimeout(() => {
-    open.value = false
-  }, HIDE_DELAY_MS)
-}
-
-function hide() {
-  clearTimeout(hiding)
-  open.value = false
-}
-
-function onPointerenter(event: PointerEvent) {
-  event.pointerType === 'mouse' && show()
-}
-
-function onPointerleave(event: PointerEvent) {
-  event.pointerType === 'mouse' && hideSoon()
-}
+const { open, show, hide, onPointerenter, onPointerleave } = useHoverTip()
 
 function onFocusin(event: FocusEvent) {
   (event.target as HTMLElement).matches?.(':focus-visible') !== false && show()
@@ -82,40 +54,14 @@ function onKeydown(event: KeyboardEvent) {
     >
       <slot :described-by="info ? infoId : undefined" />
     </span>
-    <PopoverRoot
+    <InfoTooltip
       v-if="info"
-      :open="open"
-      @update:open="next => next ? show() : hide()"
-    >
-      <PopoverPortal>
-        <PopoverContent
-          :reference="cue ?? undefined"
-          side="top"
-          :side-offset="POPOVER_GAP"
-          :collision-padding="8"
-          aria-hidden="true"
-          data-testid="edit-placeholder-tooltip"
-          :class="infoPopover"
-          @open-auto-focus.prevent
-          @close-auto-focus.prevent
-          @pointerenter="onPointerenter"
-          @pointerleave="onPointerleave"
-        >
-          <p class="cwa:m-0 cwa:trim-text">
-            {{ info }}
-          </p>
-          <PopoverArrow
-            :width="14"
-            :height="7"
-            :class="infoArrow"
-          >
-            <path
-              d="M0 0L6 6L12 0"
-              vector-effect="non-scaling-stroke"
-            />
-          </PopoverArrow>
-        </PopoverContent>
-      </PopoverPortal>
-    </PopoverRoot>
+      v-model:open="open"
+      :text="info"
+      :reference="cue ?? undefined"
+      data-testid="edit-placeholder-tooltip"
+      @pointerenter="onPointerenter"
+      @pointerleave="onPointerleave"
+    />
   </div>
 </template>

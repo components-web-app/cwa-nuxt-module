@@ -290,6 +290,18 @@ describe('Test route middleware', () => {
     expect(nuxt.navigateTo).toHaveBeenCalledWith('/redirect-path?cwa_force=true', { redirectCode: 308 })
   })
 
+  test.each([
+    { admin: true, visitPath: '/old-address' },
+    { admin: undefined, visitPath: undefined },
+  ])('client-side: leaving an admin page is a visit, so a redirect route is followed there with edit mode still on (from admin: $admin, #526)', async ({ admin, visitPath }) => {
+    const $cwa = { fetchRoute: fetchRouteFn, initClientSide, adminNavigationGuardFn, resourcesManager: { confirmDiscardAddingResource }, admin: { isEditing: true, visitPath: undefined } }
+    vi.spyOn(nuxt, 'useNuxtApp').mockImplementationOnce(() => ({ $cwa }))
+    vi.spyOn(processComposables, 'useProcess').mockImplementationOnce(() => ({ isClient: true, isServer: false }))
+    await routeMiddleware({ ...createToRoute(), path: '/old-address' }, { ...createToRoute(), meta: { cwa: { admin } } })
+    expect(fetchRouteFn).toHaveBeenCalled()
+    expect($cwa.admin.visitPath).toBe(visitPath)
+  })
+
   describe('admin editing guard — redirect suppressed when admin is in edit mode', () => {
     test('server-side: does not redirect when admin is editing', async () => {
       vi.spyOn(nuxt, 'useNuxtApp').mockImplementationOnce(() => ({

@@ -19,8 +19,9 @@ vi.mock('../storage/stores/admin/admin-store', () => {
   }
 })
 
-function createRouterMock() {
+function createRouterMock(admin?: boolean) {
   return {
+    currentRoute: { value: { meta: { cwa: { admin } } } },
     push: vi.fn(),
     go: vi.fn(),
     back: vi.fn(),
@@ -139,6 +140,19 @@ describe('Test NavigationGuard Class', () => {
     },
   )
 
+  test.each([
+    { admin: true, isEditing: true, disabled: false },
+    { admin: undefined, isEditing: true, disabled: true },
+    { admin: undefined, isEditing: false, disabled: false },
+  ])('editing stops links only on the pages being edited, never on an admin page (admin: $admin, isEditing: $isEditing, #526, #528)', ({ admin, isEditing, disabled }) => {
+    const guard = createNavigationGuard(createRouterMock(admin))
+    guard._adminStore = { state: { isEditing } }
+    guard.router.push('/blog')
+
+    expect(guard.navigationDisabled).toBe(disabled)
+    expect(guard.adminNavigationGuardFn({ path: '/blog', query: {}, hash: '' }, { path: '/from', query: {}, hash: '' })).toBe(!disabled)
+  })
+
   describe('adminNavigationGuardFn', () => {
     test.each([
       { allowNavigation: false, result: false, query: {} },
@@ -172,18 +186,6 @@ describe('Test NavigationGuard Class', () => {
         expect(guard.programmatic).toBe(false)
       },
     )
-
-    test.each([
-      { from: 'an admin page, reached with the browser\'s Back', admin: true, response: true },
-      { from: 'a page being edited', admin: false, response: false },
-    ])('while editing, a link or close button on $from gets $response (#528)', ({ admin, response }) => {
-      const guard = createNavigationGuard()
-      guard._adminStore = { state: { isEditing: true } }
-
-      guard.router.push('/_cwa/pages')
-
-      expect(guard.adminNavigationGuardFn({ path: '/_cwa/pages', query: {}, hash: '' }, { path: '/from', query: {}, hash: '', meta: { cwa: { admin } } })).toBe(response)
-    })
 
     test.each([
       { cwaForce: 'true', redirects: 1 },

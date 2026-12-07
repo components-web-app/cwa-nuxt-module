@@ -22,6 +22,8 @@ import { createAnnouncer } from '#cwa/templates/components/core/ui/field-context
 import { announceKey, managerTabMountedKey } from '#cwa/templates/components/core/ui/field-keys'
 import { resourceStackLevels } from '#cwa/templates/components/core/ui/resource-stack'
 import { listenForLongPress } from '#cwa/admin/long-press'
+import { listenForPageFieldKeys, pageFieldAt, pageFieldControl, pageFieldTarget } from '#cwa/admin/page-fields'
+import type { PageFieldTarget } from '#cwa/admin/page-fields'
 import { registerBarFields } from '#cwa/admin/write-violations'
 import type { ResourceStackItem } from '#cwa/admin/resource-stack-manager'
 
@@ -31,6 +33,8 @@ const PeerOutlines = defineAsyncComponent(() => import('#cwa/templates/component
 const ReorderHandles = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/ReorderHandles.vue'))
 const ClonePlacementMenu = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/_parts/ClonePlacementMenu.vue'))
 const HoverOutline = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/HoverOutline.vue'))
+const PageFieldSettings = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/PageFieldSettings.vue'))
+const DraftMarkers = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/DraftMarkers.vue'))
 const LinkMenu = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/_parts/LinkMenu.vue'))
 
 const $cwa = useCwa()
@@ -52,7 +56,8 @@ let mousedownTarget: null | EventTarget = null
 const cloneMode = useCloneMode($cwa)
 type ClickedTarget = { stack: ResourceStackItem[], type: 'page' | 'layout', point: { x: number, y: number }, link?: HTMLAnchorElement, key: number }
 const cloneTarget = shallowRef<ClickedTarget>()
-const linkTarget = shallowRef<ClickedTarget & { link: HTMLAnchorElement }>()
+const linkTarget = shallowRef<ClickedTarget & { link: HTMLAnchorElement, marked?: HTMLElement }>()
+const pageSettings = shallowRef<PageFieldTarget>()
 let clickedTargetKey = 0
 const announcer = createAnnouncer()
 provide(announceKey, announcer.announce)
@@ -110,7 +115,8 @@ function mousedownHandler(e: MouseEvent) {
 }
 
 function clickedLink(e: MouseEvent) {
-  if (!$cwa.admin.isEditing || $cwa.admin.resourceStackManager.isModuleSelect || !(e.target instanceof Element)) {
+  const { isModuleSelect, isPopulating } = $cwa.admin.resourceStackManager
+  if (!$cwa.navigationDisabled || isModuleSelect || !(cloneMode.source.value || isPopulating.value) || !(e.target instanceof Element)) {
     return
   }
   const control = e.target.closest('a[href], button, input, select, textarea, summary, [role="button"], [role="tab"]')
@@ -125,7 +131,48 @@ function clickPoint(e: MouseEvent, link?: HTMLAnchorElement) {
   return { x: box.left, y: box.bottom }
 }
 
+function openPageField(marked: HTMLElement) {
+  if (cloneMode.source.value) {
+    return false
+  }
+  pageSettings.value = pageFieldTarget($cwa, marked)
+  return !!pageSettings.value
+}
+
+function editLinkedPageField() {
+  const { link, marked } = linkTarget.value!
+  link.focus({ preventScroll: true })
+  openPageField(marked!)
+}
+
+function clickPageField(e: MouseEvent, type: 'page' | 'layout') {
+  const stackManager = $cwa.admin.resourceStackManager
+  const marked = $cwa.admin.isEditing && !stackManager.isModuleSelect && !cloneMode.source.value ? pageFieldAt($cwa, e.target) : undefined
+  if (!marked) {
+    return false
+  }
+  const { link, ownControl } = pageFieldControl(marked, e.target as Element)
+  link && e.preventDefault()
+  const selectingText = stackManager.hasActiveTextSelection()
+  if (!selectingText) {
+    completeStack(e, undefined)
+    stackManager.restorePreviousStack()
+  }
+  if (ownControl || (e.detail && (selectingText || e.target !== mousedownTarget))) {
+    return true
+  }
+  if (link) {
+    linkTarget.value = { stack: [], type, point: clickPoint(e, link), link, marked, key: ++clickedTargetKey }
+    return true
+  }
+  openPageField(marked)
+  return true
+}
+
 async function clickHandler(e: MouseEvent, type: 'page' | 'layout') {
+  if (clickPageField(e, type)) {
+    return
+  }
   const link = clickedLink(e)
   link && e.preventDefault()
   // attempt to prevent selecting when dragging mouse over different resources which will not trigger a click on either
@@ -275,6 +322,7 @@ watch(currentStackItem, (newCurrent, oldCurrent) => {
 })
 
 let stopLongPress: (() => void) | undefined
+let stopPageFieldKeys: (() => void) | undefined
 
 function onPaneKey(e: KeyboardEvent) {
   if (e.key !== 'F6' || e.defaultPrevented || e.altKey || e.metaKey || e.ctrlKey || !$cwa.admin.isEditing || !currentStackItem.value) {
@@ -302,19 +350,25 @@ onMounted(() => {
   document.addEventListener('visibilitychange', redrawWhenShown)
   document.addEventListener('keydown', onPaneKey)
   watch(() => $cwa.admin.isEditing, (editing) => {
+    document.documentElement.toggleAttribute('data-cwa-editing', editing)
     stopLongPress?.()
     stopLongPress = editing ? listenForLongPress(document) : undefined
+    stopPageFieldKeys?.()
+    stopPageFieldKeys = editing ? listenForPageFieldKeys(openPageField) : undefined
   }, { immediate: true })
 })
 
 onBeforeUnmount(() => {
   unregisterBarFields()
+  document.documentElement.removeAttribute('data-cwa-editing')
   window.removeEventListener('resize', $cwa.admin.emitRedraw)
   window.removeEventListener('focus', $cwa.admin.emitRedraw)
   document.removeEventListener('visibilitychange', redrawWhenShown)
   document.removeEventListener('keydown', onPaneKey)
   stopLongPress?.()
   stopLongPress = undefined
+  stopPageFieldKeys?.()
+  stopPageFieldKeys = undefined
 })
 
 defineExpose({
@@ -400,6 +454,7 @@ defineExpose({
   />
   <PeerOutlines v-if="$cwa.admin.isEditing && !cloneMode.source.value" />
   <HoverOutline v-if="$cwa.admin.isEditing" />
+  <DraftMarkers v-if="$cwa.admin.isEditing && !cloneMode.source.value && !reorderGroupIri" />
   <ClonePlacementMenu
     v-if="cloneTarget"
     :key="cloneTarget.key"
@@ -416,6 +471,13 @@ defineExpose({
     :type="linkTarget.type"
     :point="linkTarget.point"
     :link="linkTarget.link"
+    :page-settings="!!linkTarget.marked"
+    @page-settings="editLinkedPageField"
     @close="linkTarget = undefined"
+  />
+  <PageFieldSettings
+    v-if="pageSettings"
+    :target="pageSettings"
+    @close="pageSettings = undefined"
   />
 </template>
