@@ -100,6 +100,25 @@ for (const width of widths) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
   })
 
+  test(`kit at ${width}: a list row opens from anywhere but its action, and a table ${width < 480 ? 'stacks its cells' : 'keeps its columns'} without scrolling sideways`, async ({ page }) => {
+    await openKit(page, width)
+    const list = page.getByTestId('kit-item-list')
+    const opened = page.getByTestId('kit-item-opened')
+    const row = list.getByTestId('item-list-row').nth(1)
+    await row.getByRole('button', { name: /^Download the slides/ }).click()
+    await expect(opened).toHaveText('none')
+    const box = await row.boundingBox()
+    await page.mouse.click(box.x + box.width - 6, box.y + 6)
+    await expect(opened).toHaveText('habits')
+
+    const table = page.getByTestId('kit-data-table')
+    const fit = await table.getByTestId('data-table').evaluate(element => element.scrollWidth - element.clientWidth)
+    expect(fit).toBeLessThanOrEqual(0)
+    const cells = await table.getByTestId('data-table-row').first().locator('td').evaluateAll(all => new Set(all.map(cell => Math.round(cell.getBoundingClientRect().top))).size)
+    expect(cells).toBe(width < 480 ? 4 : 1)
+    expect(await table.getByRole('columnheader').count()).toBe(4)
+  })
+
   test(`kit at ${width}: an information popover stands 4 to 6px from its ⓘ glyph, not from the button's hit area (#461)`, async ({ page }) => {
     await openKit(page, width)
     await page.waitForLoadState('networkidle')

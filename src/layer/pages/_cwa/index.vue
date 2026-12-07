@@ -1,9 +1,9 @@
 <template>
-  <div class="cwa:flex cwa:flex-col cwa:h-full cwa:max-sm:pb-[calc(3.5rem+1px+env(safe-area-inset-bottom))]">
+  <div class="cwa:admin-font cwa:grid cwa:grid-cols-[minmax(0,1fr)] cwa:grid-rows-[1fr_auto] cwa:h-full cwa:max-sm:pb-[calc(3.5rem+1px+env(safe-area-inset-bottom))]">
     <main
       id="cwa-admin-main"
       tabindex="-1"
-      class="cwa:bg-stone-800 cwa:text-white cwa:grow cwa:outline-none"
+      class="cwa:bg-stone-800 cwa:text-white cwa:outline-none"
     >
       <NuxtPage />
     </main>

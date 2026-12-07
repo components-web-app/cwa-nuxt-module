@@ -169,7 +169,7 @@ function onCalendarUpdate(date?: DateValue) {
               :collision-padding="8"
               role="dialog"
               :aria-label="`${label}: choose a date`"
-              :class="['cwa:z-context cwa:bg-surface-menu cwa:p-3 cwa:text-fg cwa:shadow-popover cwa:outline-none', popoverOpen]"
+              :class="['cwa:admin-font cwa:z-context cwa:bg-surface-menu cwa:p-3 cwa:text-fg cwa:shadow-popover cwa:outline-none', popoverOpen]"
             >
               <Calendar
                 :model-value="calendarValue"

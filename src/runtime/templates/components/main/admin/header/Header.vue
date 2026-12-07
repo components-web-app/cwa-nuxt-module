@@ -1,5 +1,5 @@
 <template>
-  <div>
+  <div class="cwa:admin-font">
     <a
       v-if="pageIsAdmin"
       href="#cwa-admin-main"

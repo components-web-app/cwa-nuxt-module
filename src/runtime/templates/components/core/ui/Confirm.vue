@@ -111,7 +111,7 @@ function onEnter() {
       <AlertDialogContent
         data-testid="confirm"
         :class="[extra && alternative ? 'cwa:w-[min(40rem,calc(100vw-2rem))]' : multiple ? 'cwa:w-[min(32rem,calc(100vw-2rem))]' : 'cwa:w-[min(24rem,calc(100vw-2rem))]', dialogOpen]"
-        class="cwa:fixed cwa:top-1/2 cwa:left-1/2 cwa:z-context cwa:-translate-x-1/2 cwa:-translate-y-1/2 cwa:bg-surface-menu cwa:p-5 cwa:text-control cwa:text-fg cwa:shadow-popover cwa:outline-none"
+        class="cwa:admin-font cwa:fixed cwa:top-1/2 cwa:left-1/2 cwa:z-context cwa:-translate-x-1/2 cwa:-translate-y-1/2 cwa:bg-surface-menu cwa:p-5 cwa:text-control cwa:text-fg cwa:shadow-popover cwa:outline-none"
         @open-auto-focus="onOpenAutoFocus"
         @escape-key-down="answer('cancel')"
       >

@@ -3286,3 +3286,171 @@ test('102. Go back home on an error page opens the home page, for an admin, in e
   await goBackHome()
   await fromMissingPage()
 })
+
+test('105. no admin page is wider than a 390 phone in an app whose body is a flex row, whatever its filters and rows hold', async ({ cwa: t }) => {
+  const { page, base, settle, allowConsoleErrors } = t
+  allowConsoleErrors(notFoundResource)
+  const order = { '@id': '/fixture/orders/1', '@type': 'FixtureOrder', 'number': 'ORDER-0001', 'customerEmail': `${'a-customer-with-a-long-name-'.repeat(4)}@example.com`, 'state': 'paid', 'total': 2499, 'currency': 'GBP' }
+  await page.route('**/fixture/orders**', route => route.request().resourceType() === 'document' ? route.fallback() : route.fulfill({ contentType: 'application/ld+json', body: JSON.stringify({ '@id': '/fixture/orders', '@type': 'Collection', 'totalItems': 1, 'member': [order] }), headers: { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true' } }))
+  await page.setViewportSize({ width: 390, height: 844 })
+  const wide = []
+  for (const path of ['', '/pages', '/layouts', '/data', '/data/blogArticleData', '/routes', '/users', '/fixture/orders', '/fixture/products', '/orphaned', '/settings', '/account']) {
+    await page.goto(`${base}/_cwa${path}`)
+    await page.locator('#cwa-admin-main').locator('h1, h2').first().waitFor()
+    await settle()
+    const width = await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.getElementById('__nuxt').offsetWidth))
+    width > 390 && wide.push(`/_cwa${path} is ${width}px`)
+    if (path === '/fixture/orders') {
+      await page.getByText(order.number).waitFor()
+      const row = await page.getByTestId('list-toolbar').evaluate(toolbar => Math.max(...[...toolbar.querySelectorAll('div')].map(element => element.scrollWidth - element.clientWidth)))
+      assert(row > 0, 'The filters fit at 390, so they prove nothing')
+      process.env.FONT_SHOTS && await page.screenshot({ path: `${process.env.FONT_SHOTS}/orders-390.png` })
+    }
+  }
+  assert(!wide.length, wide.join(', '))
+})
+
+test('106. the admin takes the site\'s fonts until the site sets --cwa-admin-font, which changes the header, bar, menu, dialog, /_cwa pages and toasts but never the page, its in-page editor or the login page', async ({ cwa: t }) => {
+  const { page, base, settle } = t
+  t.allowConsoleErrors(signedOutResource)
+  const siteFonts = () => page.addStyleTag({ content: '@layer base { html, body { font-family: Georgia } h1, h2, h3 { font-family: Palatino } }' })
+  const setAdminFont = font => page.evaluate(value => value ? document.documentElement.style.setProperty('--cwa-admin-font', value) : document.documentElement.style.removeProperty('--cwa-admin-font'), font)
+  const fontsIn = locator => locator.first().evaluate(root => [root, ...root.querySelectorAll('*')].filter(element => !element.closest('svg, code, kbd, .cwa\\:font-mono')).map(element => getComputedStyle(element).fontFamily))
+  const withoutTheClass = async (locator) => {
+    const marked = await page.evaluateHandle(() => [...document.getElementsByClassName('cwa:admin-font')])
+    await marked.evaluate(elements => elements.forEach(element => element.classList.remove('cwa:admin-font')))
+    const fonts = await fontsIn(locator)
+    await marked.evaluate(elements => elements.forEach(element => element.classList.add('cwa:admin-font')))
+    return fonts
+  }
+  const isAdmin = async (what, locator) => {
+    await locator.first().waitFor()
+    const unset = await fontsIn(locator)
+    expect(unset, `${what} with no admin font`).toEqual(await withoutTheClass(locator))
+    assert(unset.every(font => ['Georgia', 'Palatino'].includes(font)), `${what} is in ${[...new Set(unset)]} with no admin font`)
+    await setAdminFont('Verdana')
+    const set = [...new Set(await fontsIn(locator))]
+    await setAdminFont()
+    expect(set, `${what} with an admin font`).toEqual(['Verdana'])
+  }
+  const isSite = async (what, locator) => {
+    await locator.first().waitFor()
+    await setAdminFont('Verdana')
+    const fonts = await fontsIn(locator)
+    await setAdminFont()
+    assert(fonts.every(font => ['Georgia', 'Palatino'].includes(font)), `${what} is in ${[...new Set(fonts)]}`)
+  }
+
+  await openEditMode(t)
+  await siteFonts()
+  await select(page, texts.source)
+  await isAdmin('The header', page.getByRole('button', { name: 'Done', exact: true }))
+  await isAdmin('The bar', page.getByTestId('manager-bar'))
+  await isSite('The in-page editor', page.locator('.ProseMirror[contenteditable=true]').filter({ hasText: texts.source }))
+  await isSite('The page', page.getByText(texts.pageAOther, { exact: true }))
+  await page.getByTestId('component-menu').getByTestId('button-options').click()
+  await isAdmin('The menu', page.getByRole('menu'))
+  await page.keyboard.press('Escape')
+
+  await page.goto(`${base}${adminPagesPath(t)}`)
+  await siteFonts()
+  await page.getByRole('link', { name: /page-a/ }).first().waitFor()
+  await settle()
+  await isAdmin('The list', page.locator('#cwa-admin-main'))
+  await page.getByRole('link', { name: /page-a/ }).first().click()
+  const dialog = page.getByTestId('dialog')
+  const title = dialog.getByRole('textbox', { name: 'SEO page title' })
+  await title.waitFor()
+  await settle()
+  await isAdmin('The dialog', dialog)
+  await title.fill('E2E page in another font')
+  await dialog.getByRole('button', { name: /^Save/ }).click()
+  await isAdmin('The toast', page.locator('[data-toast-id]').filter({ hasText: 'Page saved' }))
+  await settle()
+
+  await page.context().clearCookies()
+  await page.goto(`${base}/login`)
+  await siteFonts()
+  await page.locator('input[name="username"]').waitFor()
+  await settle()
+  await isSite('The login page', page.locator('form'))
+  await isSite('The login page\'s heading', page.locator('h1, h2'))
+})
+
+test('107. a private file on an extension\'s own resource, in its dialog: a file over the server\'s limit is refused with Retry, the upload names its file, its name downloads it, and Remove asks first', async ({ cwa: t }) => {
+  const { page, base, allowConsoleErrors } = t
+  allowConsoleErrors(/413/)
+  const headers = { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'accept,content-type,path,x-cwa-client-id,if-match', 'access-control-allow-methods': 'GET,POST,PATCH' }
+  const uploads = []
+  let invoice = false
+  let release
+  const order = () => ({
+    '@id': '/fixture/orders/1', '@type': 'Order', 'number': 'ORDER-0001', 'customerEmail': 'reader@example.com', 'state': 'cancelled', 'total': 2499, 'currency': 'GBP', 'lines': [],
+    '_metadata': { persisted: true, ...(invoice && { mediaObjects: { invoice: [{ contentUrl: `${base}/fixture/orders/1/download/invoice`, formattedFileSize: '12 KB', mimeType: 'application/pdf' }] } }) },
+  })
+  await page.route('**/fixture/orders**', async (route) => {
+    const request = route.request()
+    const path = new URL(request.url()).pathname
+    const json = (body, status = 200) => route.fulfill({ status, contentType: 'application/ld+json', body: JSON.stringify(body), headers })
+    if (path.endsWith('/download/invoice')) {
+      return route.fulfill({ contentType: 'application/pdf', body: '%PDF-1.4 invoice', headers: { 'content-disposition': 'attachment; filename="invoice-0001.pdf"' } })
+    }
+    if (request.resourceType() === 'document') {
+      return route.fallback()
+    }
+    if (request.method() === 'OPTIONS') {
+      return route.fulfill({ status: 204, headers })
+    }
+    if (path.endsWith('/upload')) {
+      uploads.push(request.postData() ?? '')
+      if (uploads.length === 1) {
+        return json({}, 413)
+      }
+      await new Promise((resolve) => {
+        release = resolve
+      })
+      invoice = true
+      return json(order())
+    }
+    if (request.method() === 'PATCH') {
+      assert(request.postDataJSON().invoice === null, `Remove sent ${request.postData()}`)
+      invoice = false
+      return json(order())
+    }
+    return json(path.endsWith('/1') ? order() : { '@id': '/fixture/orders', '@type': 'Collection', 'totalItems': 1, 'member': [order()] })
+  })
+  await page.goto(`${base}/_cwa/fixture/orders`)
+  await page.getByRole('link', { name: 'ORDER-0001' }).click()
+  const dialog = page.getByTestId('dialog')
+  const field = dialog.getByTestId('file-upload')
+  const name = field.getByTestId('file-name')
+  await name.getByText('No file').waitFor()
+
+  await field.getByTestId('file-picker').setInputFiles({ name: 'invoice.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') })
+  await dialog.getByTestId('field-error').getByText('The file is larger than the server accepts.').waitFor()
+  await dialog.getByTestId('file-retry').click()
+  await page.locator('[data-testid="file-choose"][aria-busy="true"]').waitFor()
+  await expect.poll(() => !!release).toBe(true)
+  release()
+  await name.getByText('Invoice · 12 KB').waitFor()
+  assert(uploads.length === 2 && uploads.every(body => body.includes('name="invoice"; filename="invoice.pdf"')), 'The file was not sent as the invoice field')
+  assert(await dialog.getByTestId('file-retry').count() === 0, 'Retry is still offered')
+  process.env.FONT_SHOTS && await page.screenshot({ path: `${process.env.FONT_SHOTS}/file-field.png` })
+
+  const desktop = page.viewportSize()
+  await page.setViewportSize({ width: 390, height: 844 })
+  for (const font of ['Verdana', 'Georgia']) {
+    const style = await page.addStyleTag({ content: `html, body, button { font-family: ${font} }` })
+    const right = await field.evaluate(root => Math.max(...[root, ...root.querySelectorAll('a, button')].map(element => element.getBoundingClientRect().right)))
+    assert(right <= 390, `In ${font} the file field ends at ${right}px on a 390 phone`)
+    process.env.FONT_SHOTS && await page.screenshot({ path: `${process.env.FONT_SHOTS}/file-field-390-${font}.png` })
+    await style.evaluate(element => element.remove())
+  }
+  await page.setViewportSize(desktop)
+
+  const href = await name.getAttribute('href')
+  assert(href === `${base}/fixture/orders/1/download/invoice?download=true`, `The download is ${href}`)
+  await field.getByTestId('file-remove').click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete', exact: true }).click()
+  await name.getByText('No file').waitFor()
+})

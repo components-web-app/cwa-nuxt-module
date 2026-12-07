@@ -1,15 +1,16 @@
 <script setup lang="ts">
-import { computed, inject, useId, useTemplateRef } from 'vue'
+import { computed, inject, ref, useId, useTemplateRef, watch } from 'vue'
 import Field from '../core/ui/Field.vue'
+import FileGlyph from '../core/ui/FileGlyph.vue'
 import CwaUiButton from './Button.vue'
-import { IDLE_STATE } from '../core/ui/field-context'
-import { managerTabKey, tabMetaOnlyKey } from '../core/ui/field-keys'
+import { IDLE_STATE, useAnnounce } from '../core/ui/field-context'
+import { formSurfaceKey, managerTabKey, tabMetaOnlyKey } from '../core/ui/field-keys'
 import { useCwaResourceUpload } from '#cwa/composables/cwa-resource-upload'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
 import type { CwaFieldState } from '#cwa/storage/stores/resources/state'
 
 export interface CwaUploadField {
-  file: { readonly value: { name: string, size: string, url?: string, mimeType?: string } | undefined }
+  file: { readonly value: { name: string, size: string, url?: string, downloadUrl?: string, mimeType?: string } | undefined }
   state: { readonly value: CwaFieldState }
   updating: { readonly value: boolean }
   handleInputChangeFile: (file: File | undefined) => Promise<void>
@@ -50,8 +51,23 @@ const id = useId()
 const picker = useTemplateRef<HTMLInputElement>('picker')
 const state = computed(() => bound.value?.state.value ?? IDLE_STATE)
 const file = computed(() => bound.value?.file.value)
-const isImage = computed(() => !!file.value?.mimeType?.startsWith('image/') && !!file.value.url)
+const brokenUrl = ref<string>()
+const isImage = computed(() => !!file.value?.mimeType?.startsWith('image/') && !!file.value.url && file.value.url !== brokenUrl.value)
 const inactive = computed(() => props.disabled || !bound.value || !!bound.value.updating.value)
+
+const surface = inject(formSurfaceKey, undefined)
+const announce = useAnnounce()
+const sending = ref<string>()
+const canRetry = computed(() => !!surface && state.value.status === 'error' && state.value.error?.kind !== 'violation')
+
+watch(() => state.value.status, (status) => {
+  if (!surface) {
+    return
+  }
+  status === 'saving' && sending.value && announce(`Uploading ${sending.value}`)
+  status === 'saved' && announce(`${props.label} saved`)
+  status === 'error' && announce(`${props.label} wasn't saved. ${state.value.error?.message ?? ''}`)
+})
 
 const statusModel = computed<ResourceModelField<string>>(() => ({
   model: { value: file.value?.name },
@@ -64,11 +80,21 @@ function choose() {
   picker.value?.click()
 }
 
-function onPicked(event: Event) {
+async function onPicked(event: Event) {
   const input = event.target as HTMLInputElement
   const picked = input.files?.[0]
   input.value = ''
-  picked && bound.value?.handleInputChangeFile(picked)
+  if (!picked || !bound.value) {
+    return
+  }
+  sending.value = picked.name
+  try {
+    await bound.value.handleInputChangeFile(picked)
+  }
+  finally {
+    sending.value = undefined
+  }
+  surface && state.value.status === 'idle' && announce(`${picked.name} chosen`)
 }
 
 function remove() {
@@ -103,12 +129,16 @@ function remove() {
           :src="file!.url"
           alt=""
           class="cwa:size-control cwa:shrink-0 cwa:bg-field cwa:object-cover cwa:pointer-coarse:size-hit"
+          @error="brokenUrl = file!.url"
         >
         <span
           v-else-if="file"
           aria-hidden="true"
-          class="cwa:size-control cwa:shrink-0 cwa:bg-field cwa:pointer-coarse:size-hit"
-        />
+          data-testid="file-thumbnail-file"
+          class="cwa:grid cwa:size-control cwa:shrink-0 cwa:place-items-center cwa:bg-field cwa:text-muted-on-field cwa:pointer-coarse:size-hit"
+        >
+          <FileGlyph />
+        </span>
         <span
           v-else
           aria-hidden="true"
@@ -131,14 +161,25 @@ function remove() {
             />
           </svg>
         </span>
+        <a
+          v-if="file?.downloadUrl && !sending"
+          :href="file.downloadUrl"
+          download
+          target="_blank"
+          rel="noopener"
+          data-testid="file-name"
+          class="cwa:flex cwa:h-full cwa:min-w-0 cwa:max-w-[6rem] cwa:items-center cwa:text-control cwa:text-fg cwa:underline cwa:underline-offset-2 cwa:outline-1 cwa:outline-transparent cwa:hover:text-accent-fg cwa:focus-visible:outline-2 cwa:focus-visible:outline-accent-fg cwa:sm:max-w-[12rem]"
+        ><span class="cwa:truncate"><span class="cwa:sr-only">Download </span>{{ `${file.name} · ${file.size}` }}</span></a>
         <span
+          v-else
           class="cwa:min-w-0 cwa:max-w-[6rem] cwa:truncate cwa:text-control cwa:sm:max-w-[12rem]"
           :class="file ? 'cwa:text-fg' : 'cwa:text-fg-muted'"
           data-testid="file-name"
-        >{{ file ? `${file.name} · ${file.size}` : 'No file' }}</span>
+        >{{ sending ? `Uploading ${sending}` : file ? `${file.name} · ${file.size}` : 'No file' }}</span>
         <CwaUiButton
           :label="file ? 'Replace' : 'Upload'"
           :disabled="inactive"
+          :loading="!!bound?.updating.value"
           data-testid="file-choose"
           @click="choose"
         />
@@ -160,6 +201,19 @@ function remove() {
           @change="onPicked"
         >
       </div>
+    </template>
+    <template
+      v-if="canRetry"
+      #after
+    >
+      <CwaUiButton
+        label="Retry"
+        size="sm"
+        :disabled="inactive"
+        class="cwa:mt-2 cwa:self-start"
+        data-testid="file-retry"
+        @click="bound?.retry()"
+      />
     </template>
     <template
       v-if="$slots.beside"
