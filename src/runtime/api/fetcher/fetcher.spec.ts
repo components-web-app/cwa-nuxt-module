@@ -115,6 +115,16 @@ describe('Fetcher -> fetchRoute', () => {
     expect(result).toStrictEqual(validCwaResource)
   })
 
+  test.each([
+    ['the IRI and manifest its page meta names', { params: {}, meta: { cwa: { fetch: { iri: '/_/pages/named', manifestPath: '/_/resource_manifest/named' } } } }, { path: '/_/pages/named', manifestPath: '/_/resource_manifest/named' }],
+    ['the IRI its page meta names, with no manifest', { params: {}, meta: { cwa: { fetch: { iri: '/_/pages/named' } } } }, { path: '/_/pages/named', manifestPath: undefined }],
+    ['the page a param split into segments names', { params: { cwaPage0: ['_', 'pages', 'abcdefg'] }, meta: {} }, { path: '/_/pages/abcdefg', manifestPath: '/_/resource_manifest/abcdefg' }],
+  ])('fetchRoute fetches %s', async (_name, route, expected) => {
+    await fetcher.fetchRoute({ path: '/anything', matched: [], fullPath: '', query: {}, hash: '', name: '', redirectedFrom: undefined, ...route } as any)
+
+    expect(fetcher.fetchResource).toHaveBeenCalledWith({ ...expected, isPrimary: true })
+  })
+
   test('should NOT fetch resource IF route meta cwa is false', async () => {
     const fetchResourceSpy = vi.spyOn(fetcher, 'fetchResource')
 
