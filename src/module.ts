@@ -35,6 +35,7 @@ import { adminResourcesTemplate, lucideIconSvg, lucideNamesTypeTemplate } from '
 import type { LucideIconSet } from './admin-resources'
 import { addExtensionAdminPages, adminShellRoles, checkExtensions, extensionAdminRoles, extensionAreas, extensionPageDataTemplate, extensionRouteRules } from './extensions'
 import type { CwaExtension, ExtensionNames } from './extensions'
+import { moveLoginPage, resolveLoginPath } from './login-path'
 import type { CwaModuleOptions, CwaResourcesConfig, CwaResourcesMeta, CwaStyleClasses, CwaStyles, CwaUiVariantConfig, GlobalComponentNames } from './runtime/types'
 
 export type { CwaExtension, CwaExtensionAdminPage, CwaExtensionPageDataList, CwaExtensionPageDataTab } from './extensions'
@@ -205,9 +206,11 @@ export default defineNuxtModule<CwaModuleOptions>({
     nuxt.options.alias['#cwa-layer'] = resolve('./layer')
     const appDir = resolve(`${nuxt.options.dir.app}`)
 
+    const loginPath = resolveLoginPath(options.auth?.loginPath)
+
     // do not server-side render internal routes. Use with client-side auth values
     extendRouteRules('/_cwa/**', { ssr: false, robots: false })
-    extendRouteRules('/login', { appMiddleware: { 'cwa-login': true } })
+    extendRouteRules(loginPath, { appMiddleware: { 'cwa-login': true } })
 
     // transpile runtime
     const runtimeDir = resolve('./runtime')
@@ -225,6 +228,7 @@ export default defineNuxtModule<CwaModuleOptions>({
     const vueTemplatesDir = resolve('./runtime/templates')
 
     extendPages((pages: NuxtPage[]) => {
+      moveLoginPage(pages, loginPath, resolve('./layer/pages/login.vue'))
       const pageComponent = resolve(vueTemplatesDir, 'cwa-page.vue')
       createDefaultCwaPages(pages, pageComponent, options.pagesDepth || 4, options.layoutName)
     })
@@ -598,7 +602,7 @@ export default defineNuxtModule<CwaModuleOptions>({
 
       const sessionEndCaches = resolveSessionEndCaches()
       if (sessionEndCaches.length) {
-        options.auth = { ...options.auth, clearCachesOnSessionEnd: sessionEndCaches }
+        options.auth = { clearCachesOnSessionEnd: sessionEndCaches }
         addPlugin({
           src: resolve('./runtime/plugin-session-caches.client'),
           mode: 'client',
@@ -627,6 +631,11 @@ export const CwaComponentStyles = ${styles} as const
 export type CwaComponentStyles = { [Name in CwaComponentName]: typeof CwaComponentStyles[Name][keyof typeof CwaComponentStyles[Name]] }
 `
         },
+      })
+      addTemplate({
+        filename: 'cwa-login-path.ts',
+        write: true,
+        getContents: () => `export const loginPath: string = ${JSON.stringify(loginPath)}\n`,
       })
       addTemplate({
         filename: 'cwa-extension-menu.ts',
@@ -842,6 +851,7 @@ declare module '#app' {
           const serverOps = {
             siteConfig: options.siteConfig,
             sitemapCache: options.sitemapCache,
+            loginPath,
           }
           return `export const options = ${JSON.stringify(serverOps, undefined, 2)}
 `

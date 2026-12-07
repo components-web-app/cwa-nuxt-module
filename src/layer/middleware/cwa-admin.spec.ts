@@ -6,6 +6,8 @@ import cwaAdminMiddleware from './cwa-admin'
 import * as nuxt from 'nuxt/app'
 import * as processComposables from '#cwa/composables/process'
 
+vi.mock('#build/cwa-login-path', () => ({ loginPath: '/sign-in' }))
+
 function createRoute(fullPath = '/reports', meta: Record<string, unknown> = {}): RouteLocationNormalizedLoaded {
   return {
     name: '',
@@ -88,7 +90,7 @@ describe('cwa-admin middleware', () => {
     mockCwa({ signedIn: false, isAdmin: false })
     await cwaAdminMiddleware(createRoute('/reports?range=30d'), createRoute())
     expect(nuxt.navigateTo).toHaveBeenCalledWith({
-      path: '/login',
+      path: '/sign-in',
       query: { redirect: '/reports?range=30d' },
     })
   })

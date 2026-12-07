@@ -6,6 +6,8 @@ import cwaAuthMiddleware from './cwa-auth'
 import * as nuxt from 'nuxt/app'
 import * as processComposables from '#cwa/composables/process'
 
+vi.mock('#build/cwa-login-path', () => ({ loginPath: '/sign-in' }))
+
 function createRoute(fullPath = '/members/area'): RouteLocationNormalizedLoaded {
   return {
     name: '',
@@ -56,7 +58,7 @@ describe('cwa-auth middleware', () => {
     mockCwa({ signedIn: false })
     await cwaAuthMiddleware(createRoute('/members/area?tab=2'), createRoute())
     expect(nuxt.navigateTo).toHaveBeenCalledWith({
-      path: '/login',
+      path: '/sign-in',
       query: { redirect: '/members/area?tab=2' },
     })
   })
