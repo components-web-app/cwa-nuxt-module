@@ -2621,13 +2621,26 @@ async function backToAdminPages({ page, settle }) {
   await settle()
 }
 
-test('82. in edit mode a link outside every component opens no menu and stays on the page, and on an admin page the links work as usual, View following at once with edit mode still on (#526)', async ({ cwa: t }) => {
+async function addPlainLink(page, href) {
+  await page.evaluate((href) => {
+    const link = Object.assign(document.createElement('a'), { href, textContent: 'Plain link' })
+    document.querySelector('header a[href="/"]').after(link)
+  }, href)
+  return page.getByRole('link', { name: 'Plain link', exact: true })
+}
+
+test('82. in edit mode a link outside every component, a plain one too, opens the link menu for Visit alone and stays on the page until Visit, and on an admin page the links work as usual, View following at once with edit mode still on (#526)', async ({ cwa: t }) => {
   const { page, base, settle } = t
   await openEditModeFromAdmin(t)
-  await page.locator('header a[href="/"]').first().click()
-  await settle()
-  assert(!(await linkMenu(page).count()), 'A link outside every component opened the link menu')
-  assert(page.url() === `${base}${t.seed.paths.home}`, `A link outside every component navigated to ${page.url()}`)
+  for (const link of [page.locator('header a[href="/"]').first(), await addPlainLink(page, t.seed.paths.second)]) {
+    await link.click()
+    await linkMenu(page).getByRole('menuitem', { name: /^Visit / }).waitFor()
+    assert(await linkMenu(page).getByRole('menuitem').count() === 1, 'A link outside every component offers more than Visit')
+    await page.keyboard.press('Escape')
+    await linkMenu(page).waitFor({ state: 'detached' })
+    await settle()
+    assert(page.url() === `${base}${t.seed.paths.home}`, `A link outside every component navigated to ${page.url()}`)
+  }
 
   await backToAdminPages(t)
   await page.getByRole('link', { name: /^View .*page-b/ }).click()
@@ -2643,6 +2656,11 @@ test('82. in edit mode a link outside every component opens no menu and stays on
   await backToAdminPages(t)
   await page.evaluate(path => document.querySelector('#__nuxt').__vue_app__.config.globalProperties.$router.push(path), t.seed.paths.redirect)
   await assertOnSecondPage(t)
+  await page.getByRole('button', { name: 'Done', exact: true }).waitFor()
+
+  await (await addPlainLink(page, t.seed.paths.home)).click()
+  await linkMenu(page).getByRole('menuitem', { name: /^Visit / }).click()
+  await page.getByText(texts.pageAOther, { exact: true }).waitFor()
   await page.getByRole('button', { name: 'Done', exact: true }).waitFor()
 })
 
