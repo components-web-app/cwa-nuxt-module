@@ -2435,3 +2435,129 @@ test('81. the Dashboard lays its areas in two columns on a wide screen, Skip to 
     await settle()
   }
 })
+
+function stateWrites(t) {
+  return t.rehearsal.writes.filter(write => write.method === 'PATCH' && write.path.includes('/_/collaboration_states'))
+}
+
+function nextStateWrite(t, from, message) {
+  return eventually(() => stateWrites(t).length > from, message)
+}
+
+async function htmlOnPage(page, text) {
+  return (await editorTexts(page)).includes(text)
+}
+
+async function seedDrafts(t, { drafted }) {
+  const created = {}
+  for (const [key, path, field, value] of [['html', 'html_contents', 'html', text => `<p>${text} text</p>`], ['title', 'titles', 'title', text => `${text} title`]]) {
+    const live = (await t.api.create(`/component/${path}`, { [field]: value('Live'), publishedAt: 'now' }))['@id']
+    await t.api.create('/_/component_positions', { componentGroup: t.seed.iris.pageAGroup, component: live })
+    created[key] = { live }
+    if (drafted) {
+      created[key].draft = (await t.api.patch(live, { [field]: value('Draft') }))['@id']
+      t.api.track(created[key].draft)
+    }
+  }
+  t.rehearsal.writes.length = 0
+  return created
+}
+
+test('86. Edit published version shows the published rich text and title on the page and the drafts again when switched back, and neither version is ever written with the other\'s content (#532)', async ({ cwa: t }) => {
+  const { page } = t
+  const { html, title } = await seedDrafts(t, { drafted: true })
+  const toggle = page.getByRole('switch', { name: 'Edit published version' })
+  const publishTab = page.getByRole('tab', { name: 'Publish', exact: true })
+  const shownTitle = text => page.getByTestId('inline-edit-value').filter({ hasText: text })
+  await openEditMode(t)
+
+  await shownTitle('Draft title').click()
+  await page.keyboard.press('Enter')
+  await publishTab.click()
+  await toggle.click()
+  await shownTitle('Live title').waitFor()
+  assert(await shownTitle('Draft title').count() === 0, 'The draft title is still on the page')
+  await toggle.click()
+  await shownTitle('Draft title').waitFor()
+  assert(await shownTitle('Live title').count() === 0, 'The published title is still on the page')
+
+  await select(page, 'Draft text')
+  await stateCreated(t)
+  await placeCaret(page, 'Draft text', 'end')
+  await page.keyboard.type(' typed')
+  await htmlWrite(t, html.draft, 'Draft text typed')
+  await publishTab.click()
+  await toggle.click()
+  await eventually(() => htmlOnPage(page, 'Live text'), `The published text never showed: ${JSON.stringify(await editorTexts(page))}`)
+  assert(!await htmlOnPage(page, 'Draft text typed'), 'The draft text is still on the page')
+
+  await page.locator('.ProseMirror[contenteditable=true]').filter({ hasText: 'Live text' }).waitFor()
+  await placeCaret(page, 'Live text', 'end')
+  await page.keyboard.type(' typed')
+  const liveWrite = await eventually(() => t.rehearsal.writes.find(w => w.method === 'PATCH' && w.path.startsWith(html.live)), `The published text was never saved: ${JSON.stringify(t.rehearsal.writes)}`)
+  assert(liveWrite.path === `${html.live}?published=true` && liveWrite.body.html === '<p>Live text typed</p>', `Sent ${JSON.stringify(liveWrite)}`)
+  await t.settle()
+
+  const before = stateWrites(t).length
+  await toggle.click()
+  await eventually(() => htmlOnPage(page, 'Draft text typed'), `The draft text never came back: ${JSON.stringify(await editorTexts(page))}`)
+  assert(!await htmlOnPage(page, 'Live text typed'), 'The published text is still on the page')
+  await nextStateWrite(t, before, 'The draft\'s editor never settled')
+  await t.settle()
+
+  expect((await t.api.get(`${html.live}?published=true`)).html).toBe('<p>Live text typed</p>')
+  expect((await t.api.get(html.draft)).html).toBe('<p>Draft text typed</p>')
+  expect((await t.api.get(`${title.live}?published=true`)).title).toBe('Live title')
+  expect((await t.api.get(title.draft)).title).toBe('Draft title')
+})
+
+test('87. after Delete draft the published rich text and title are on the page, and selecting them again, at once or after leaving edit mode, never brings the draft back (#542)', async ({ cwa: t }) => {
+  const { page } = t
+  const { html, title } = await seedDrafts(t, { drafted: false })
+  const shownTitle = text => page.getByTestId('inline-edit-value').filter({ hasText: text })
+  const deleteDraft = async () => {
+    await page.getByRole('tab', { name: 'Info', exact: true }).click()
+    await page.getByTestId('component-delete').getByRole('button', { name: 'Delete', exact: true }).click()
+    await dialogWith(page, 'Delete this component?').getByRole('button', { name: 'Delete draft', exact: true }).click()
+    await waitForNoDialog(page, 'The delete dialog did not close')
+  }
+  await openEditMode(t)
+
+  await shownTitle('Live title').click()
+  await page.keyboard.type(' typed')
+  await eventually(() => t.rehearsal.writes.find(w => w.body?.title === 'Live title typed'), 'The title was never saved')
+  await t.settle()
+  await page.keyboard.press('Enter')
+  await deleteDraft()
+  await eventually(async () => await shownTitle('Live title').innerText() === 'Live title', 'The published title never came back')
+  await shownTitle('Live title').click()
+  await page.keyboard.press('Enter')
+
+  await select(page, 'Live text')
+  await stateCreated(t)
+  await placeCaret(page, 'Live text', 'end')
+  await page.keyboard.type(' typed')
+  await htmlWrite(t, html.live, 'Live text typed')
+  await nextStateWrite(t, 0, 'The draft\'s state was never stored')
+  await t.settle()
+  await deleteDraft()
+  await eventually(() => htmlOnPage(page, 'Live text'), `The published text never came back: ${JSON.stringify(await editorTexts(page))}`)
+  const deletedAt = t.rehearsal.writes.length
+  const statesBefore = stateWrites(t).length
+
+  await select(page, 'Live text')
+  await nextStateWrite(t, statesBefore, 'The editor never settled on the published text')
+  await t.settle()
+  assert(await htmlOnPage(page, 'Live text'), `The page shows ${JSON.stringify(await editorTexts(page))}`)
+
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await select(page, 'Live text')
+  await t.settle()
+  const written = t.rehearsal.writes.slice(deletedAt).filter(w => !w.path.includes('/_/collaboration_states'))
+  assert(written.length === 0, `Something was written after the draft was deleted: ${JSON.stringify(written)}`)
+  for (const iri of [html.live, title.live]) {
+    const resource = await t.api.get(iri)
+    assert(resource['@id'] === iri && resource._metadata.publishable.published === true, `A draft is back: ${JSON.stringify(resource)}`)
+  }
+})

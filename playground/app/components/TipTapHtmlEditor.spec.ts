@@ -152,6 +152,7 @@ function cwaFor(model: ReturnType<typeof resourceModel>, drafts: Record<string, 
     resources: {
       getResource: (iri: string) => computed(() => ({ data: { '@id': iri, 'html': model.stored.value, '_metadata': { lastWrite: model.lastWrite.value ? { clientId: model.lastWrite.value } : undefined } } })),
       findPublishedComponentIri: (iri: string) => computed(() => drafts[iri]),
+      findDraftComponentIri: () => computed(() => undefined),
       isIriPublishableEquivalent: () => false,
     },
   }
@@ -609,15 +610,6 @@ describe('TipTapHtmlEditor: edits that merge, over Yjs (#435)', () => {
     expect(yjsSent().some(sent => sent.data.bye)).toBe(false)
   })
 
-  test('an editor on the draft and one on its live component in one tab share one document', async () => {
-    const live = await mountEditor('<p>Hello</p>', { drafts: { [DRAFT]: LIVE } })
-    const draft = await mountEditor('<p>Hello</p>', { sameTabAs: live, iri: DRAFT })
-
-    live.editor().commands.insertContentAt(6, ' world')
-
-    expect(draft.editor().getHTML()).toBe('<p>Hello world</p>')
-  })
-
   test('sends the Yjs updates as an event named after the field', async () => {
     const { editor } = await mountEditor('<p>Hello</p>')
 
@@ -877,5 +869,160 @@ describe('TipTapHtmlEditor: cursors (#435)', () => {
     theirs.editor().view.dom.dispatchEvent(new FocusEvent('focusout'))
 
     await vi.waitFor(() => expect(carets()).toEqual([]))
+  })
+})
+
+const STATE = `${LIVE}|html`
+
+async function mountVersions({ live, draft, selected }: { live: string, draft?: string, selected: string }) {
+  const stored = reactive<Record<string, string | null>>({ [LIVE]: live, ...(draft === undefined ? {} : { [DRAFT]: draft }) })
+  const iri = ref(selected)
+  const writes: [string, string | null | undefined][] = []
+  const model = resourceModel(null)
+  model.field.model = computed<string | null | undefined>({ get: () => stored[iri.value] ?? null, set: (value) => {
+    writes.push([iri.value, value])
+    stored[iri.value] = value ?? null
+  } })
+  const on = tab('me')
+  realtime.current = { tab: on, cwa: {
+    cwaFetch: { fetch: api.fetch },
+    resources: {
+      getResource: (at: string) => computed(() => at in stored ? { data: { '@id': at, 'html': stored[at], '_metadata': {} } } : undefined),
+      findPublishedComponentIri: (at: string) => computed(() => at === LIVE || DRAFT in stored ? LIVE : undefined),
+      findDraftComponentIri: (at: string) => computed(() => at === DRAFT || DRAFT in stored ? DRAFT : undefined),
+    },
+  } }
+  const wrapper = mount(TipTapHtmlEditor, { props: { model: model.field as any, iri: selected, field: 'html', disabled: false }, attachTo: document.body })
+  mounted.push(wrapper)
+  const editor = () => editorOf(wrapper)!
+  const editable = () => vi.waitFor(() => expect([editor()?.isEditable, editor()?.isInitialized]).toEqual([true, true]), { timeout: 4000 })
+  await editable()
+  return {
+    stored,
+    writes,
+    editor,
+    editable,
+    async show(at: string, disabled = false) {
+      iri.value = at
+      await wrapper.setProps({ iri: at, disabled })
+    },
+  }
+}
+
+describe('TipTapHtmlEditor: a draft and its published version', () => {
+  test('switching to the published version shows it at once and writes nothing, even with the draft\'s typing still settling, and switching back shows the draft (#532)', async () => {
+    const { editor, editable, writes, stored, show } = await mountVersions({ live: '<p>Live</p>', draft: '<p>Draft</p>', selected: DRAFT })
+    editor().commands.insertContentAt(6, ' typed')
+    expect(writes).toEqual([[DRAFT, '<p>Draft typed</p>']])
+
+    await show(LIVE)
+    expect(editor().getHTML()).toBe('<p>Live</p>')
+    await wait(1800)
+    expect(editor().getHTML()).toBe('<p>Live</p>')
+
+    await show(DRAFT)
+    expect(editor().getHTML()).toBe('<p>Draft typed</p>')
+    await editable()
+    await wait(1800)
+    expect(editor().getHTML()).toBe('<p>Draft typed</p>')
+    expect(writes).toHaveLength(1)
+    expect(stored).toEqual({ [LIVE]: '<p>Live</p>', [DRAFT]: '<p>Draft typed</p>' })
+  }, 10_000)
+
+  test('the published version of a drafted component is edited on its own: its typing is saved to it alone and reaches neither the draft\'s shared document nor its stored state (#532)', async () => {
+    const { editor, editable, writes, show } = await mountVersions({ live: '<p>Live</p>', draft: '<p>Draft</p>', selected: LIVE })
+    expect(api.fetch).not.toHaveBeenCalled()
+    expect(yjsSent()).toEqual([])
+
+    editor().commands.insertContentAt(5, ' typed')
+    await wait(1800)
+    expect(writes).toEqual([[LIVE, '<p>Live typed</p>']])
+    expect(api.fetch).not.toHaveBeenCalled()
+    expect(yjsSent()).toEqual([])
+
+    await show(DRAFT)
+    await editable()
+    await wait(1800)
+    expect(editor().getHTML()).toBe('<p>Draft</p>')
+    expect(writes).toHaveLength(1)
+  }, 10_000)
+
+  test('while the draft\'s shared document loads after switching back, nothing can be typed into the published text still being replaced (#532)', async () => {
+    const { editor, show } = await mountVersions({ live: '<p>Live</p>', draft: '<p>Draft</p>', selected: LIVE })
+    api.latency.ms = 50
+
+    await show(DRAFT)
+
+    expect([editor().getHTML(), editor().isEditable]).toEqual(['<p>Draft</p>', false])
+  })
+
+  test('a read-only editor follows its component to a draft made elsewhere and back (#532)', async () => {
+    const { editor, stored, show } = await mountVersions({ live: '<p>Live</p>', selected: LIVE })
+    await show(LIVE, true)
+
+    stored[DRAFT] = '<p>Draft</p>'
+    await show(DRAFT, true)
+    expect(editor().getHTML()).toBe('<p>Draft</p>')
+
+    Reflect.deleteProperty(stored, DRAFT)
+    await show(LIVE, true)
+    expect(editor().getHTML()).toBe('<p>Live</p>')
+  })
+
+  test.each([
+    ['selected again at once', async ({ show }: Awaited<ReturnType<typeof mountVersions>>) => {
+      await show(LIVE, true)
+      await show(LIVE)
+    }],
+    ['still selected', async ({ show }: Awaited<ReturnType<typeof mountVersions>>) => {
+      await show(LIVE)
+    }],
+  ])('a deleted draft never comes back from the shared document when its component is %s, even if the published text was typed on the way to it (#542)', async (_, reselect) => {
+    const versions = await mountVersions({ live: '<p>Live</p>', draft: '<p>Live!</p>', selected: DRAFT })
+    const { editor, editable, writes, stored } = versions
+    editor().commands.deleteRange({ from: 5, to: 6 })
+    editor().commands.insertContentAt(5, ' draft')
+    expect(writes.map(([, value]) => value)).toEqual(['<p>Live</p>', '<p>Live draft</p>'])
+
+    Reflect.deleteProperty(stored, DRAFT)
+    await reselect(versions)
+    await editable()
+    await wait(1800)
+
+    expect(editor().getHTML()).toBe('<p>Live</p>')
+    expect(writes).toHaveLength(2)
+    expect(stored).toEqual({ [LIVE]: '<p>Live</p>' })
+  }, 10_000)
+
+  test('a deleted draft never comes back from a stored state written while its first save was still on its way (#542)', async () => {
+    api.store(LIVE, '<p>Live</p>', doc => (doc.getXmlFragment(FIELD).get(0) as Y.XmlElement).insert(1, [new Y.XmlText(' draft')]))
+    const { editor, editable, writes, stored, show } = await mountVersions({ live: '<p>Live</p>', draft: '<p>Live draft</p>', selected: DRAFT })
+    expect(api.items.get(STATE)!.htmlHash).toBe(htmlHash('<p>Live</p>'))
+
+    Reflect.deleteProperty(stored, DRAFT)
+    await show(LIVE, true)
+    await vi.waitFor(() => expect(api.items.get(STATE)!.htmlHash).toBe(htmlHash('<p>Live draft</p>')))
+    await show(LIVE)
+    await editable()
+    await wait(1800)
+
+    expect(editor().getHTML()).toBe('<p>Live</p>')
+    expect(writes).toEqual([])
+  }, 10_000)
+
+  test('publishing a draft keeps its shared document, with typing not saved yet (#542)', async () => {
+    const { editor, editable, stored, show } = await mountVersions({ live: '<p>Live</p>', draft: '<p>Draft</p>', selected: DRAFT })
+    const doc = docOf(editor())
+    editor().commands.insertContentAt(6, ' unsaved')
+
+    stored[DRAFT] = '<p>Draft</p>'
+    stored[LIVE] = '<p>Draft</p>'
+    Reflect.deleteProperty(stored, DRAFT)
+    await show(LIVE, true)
+    await show(LIVE)
+    await editable()
+
+    expect(docOf(editor())).toBe(doc)
+    expect(editor().getHTML()).toBe('<p>Draft unsaved</p>')
   })
 })
