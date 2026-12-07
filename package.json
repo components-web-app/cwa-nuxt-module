@@ -5,6 +5,7 @@
   "type": "module",
   "description": "Components Web Apps Nuxt Module. UI for creating component-driven web apps with the API Components Bundle",
   "author": "Daniel West <daniel@silverback.is>",
+  "homepage": "https://cwa.rocks",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/components-web-app/cwa-nuxt-module.git"
