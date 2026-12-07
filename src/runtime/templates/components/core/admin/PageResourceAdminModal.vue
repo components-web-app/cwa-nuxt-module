@@ -12,7 +12,8 @@
     :kind="kind"
     :noun="createNoun"
     :create-noun="isAdding ? createNoun : undefined"
-    :open-field="openField"
+    :open-field="fieldToOpen"
+    :open-field-tab="openFieldTab"
     data-testid="page-dialog"
     @close="onClose"
     @retry="loadResource()"
@@ -312,6 +313,7 @@ import RoutesTabManage from '#cwa/templates/components/core/admin/RoutesTabManag
 import { useRouteDefaults } from '#cwa/templates/components/core/admin/route-defaults'
 import PagePurgeCache from '#cwa/templates/components/core/admin/PagePurgeCache.vue'
 import ExtensionTabSurface from '#cwa/templates/components/core/admin/ExtensionTabSurface.vue'
+import { warnUnknownPageMark } from '#cwa/admin/page-mark-warning'
 import { pageDataTabsFor } from '#cwa/admin/extension-page-data'
 import type { ExtensionPageDataTab } from '#cwa/admin/extension-page-data'
 import type { CwaApiDocumentationDataInterface } from '#cwa/storage/stores/api-documentation/state'
@@ -833,6 +835,18 @@ watch(wantedTab, (wanted) => {
   tab.value = tabFromHash(wanted)
 })
 
+const docsSettled = ref(false)
+const tabsSettled = computed(() => docsSettled.value && !!resource.value)
+const namedTab = computed(() => props.openTab === 'details' ? undefined : props.openTab)
+const openFieldTab = computed(() => tabs.value.find(item => item.key === namedTab.value)?.key)
+const fieldToOpen = computed(() => !namedTab.value || openFieldTab.value || tabsSettled.value ? props.openField : undefined)
+
+if (import.meta.env.DEV) {
+  watch(tabsSettled, (settled) => {
+    settled && namedTab.value && !openFieldTab.value && warnUnknownPageMark('data-cwa-page-tab', namedTab.value)
+  })
+}
+
 watch(() => tabs.value.map(item => item.key).join(), () => {
   const fromHash = tabFromHash(wantedTab.value)
   if (!tabs.value.some(item => item.key === tab.value) || (tab.value === 'details' && fromHash !== 'details')) {
@@ -884,7 +898,9 @@ onMounted(async () => {
     loadDataTypes().catch(logFailure('page data types')),
     $cwa.getApiDocumentation().then((docs) => {
       apiDocs.value = docs
-    }).catch(logFailure('API documentation')),
+    }).catch(logFailure('API documentation')).finally(() => {
+      docsSettled.value = true
+    }),
   ])
   if (!isAdding.value || !localResourceData.value) {
     return

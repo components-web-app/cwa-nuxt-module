@@ -169,7 +169,7 @@ vi.mock('./admin/navigation-guard', function () {
 
 const storeName = 'dummystore'
 const $router = vi.fn()
-const requestNuxtApp = { name: 'REQUEST_NUXT_APP', vueApp: { name: 'REQUEST_VUE_APP' } }
+const requestNuxtApp = { name: 'REQUEST_NUXT_APP', vueApp: { name: 'REQUEST_VUE_APP' }, payload: {} }
 
 type CwaTestOptions = CwaModuleOptions & {
   apiUrl?: string
@@ -380,7 +380,7 @@ describe('Cwa class test', () => {
   test('Admin navigation guard is initialised', () => {
     const $cwa = createCwa({ storeName })
     const stores = Storage.mock.results[0].value.stores
-    expect(NavigationGuard).toBeCalledWith($router, stores.admin)
+    expect(NavigationGuard).toBeCalledWith($router, stores.admin, requestNuxtApp.payload)
     expect($cwa.adminNavGuard).toBe(NavigationGuard.mock.results[0].value)
     expect($cwa.adminNavigationGuardFn).toBe(NavigationGuard.mock.results[0].value.adminNavigationGuardFn)
   })

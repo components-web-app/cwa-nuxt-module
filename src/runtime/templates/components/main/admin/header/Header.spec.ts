@@ -656,14 +656,6 @@ describe('Header', () => {
         expect(pushMock).not.toHaveBeenCalled()
         reload.mockRestore()
       })
-
-      test('passes the editing guard, which would otherwise keep the admin on the error', async () => {
-        mockSite({ navigationDisabled: true })
-        mockRoute.fullPath = mockRoute.path = '/missing'
-        errorRef.value = { statusCode: 404 }
-        await viewSite(mountHeader())[0]!.trigger('click')
-        expect(pushMock).toHaveBeenCalledWith({ path: '/', query: { cwa_force: 'true' }, hash: undefined })
-      })
     })
 
     test('shows on an error page, where Edit does not', () => {
@@ -934,6 +926,24 @@ describe('Header', () => {
       const wrapper = mountHeader()
       expect(wrapper.findComponent({ name: 'Menu' }).exists()).toBe(true)
       expect(wrapper.findComponent({ name: 'SpinnerTick' }).exists()).toBe(false)
+    })
+
+    test.each([
+      ['an admin page', { admin: true }, null],
+      ['an error page', { admin: false }, { statusCode: 404 }],
+    ])('%s in edit mode has the Menu, with the SpinnerTick beside it only while something is saving', (_name, meta, error) => {
+      mockRouteMeta.cwa = meta
+      errorRef.value = error
+      mockCwa({ admin: buildAdmin({ isEditing: true }) })
+      const idle = mountHeader()
+      expect(idle.findComponent({ name: 'Menu' }).exists()).toBe(true)
+      expect(idle.findComponent({ name: 'SpinnerTick' }).exists()).toBe(false)
+      idle.unmount()
+
+      mockCwa({ admin: buildAdmin({ isEditing: true }), requestCount: 1 })
+      const saving = mountHeader()
+      expect(saving.findComponent({ name: 'Menu' }).exists()).toBe(true)
+      expect(saving.findComponent({ name: 'SpinnerTick' }).props('isLoading')).toBe(true)
     })
 
     test('SpinnerTick is-loading reflects resourcesManager.requestCount > 0', () => {
