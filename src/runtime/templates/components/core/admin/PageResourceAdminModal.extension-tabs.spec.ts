@@ -275,6 +275,20 @@ describe('an extension\'s page-data tabs in the page-data dialog', () => {
     await vi.waitFor(() => expect(focusedField()).toBe('price'))
   })
 
+  test.each([
+    ['a plain input carrying data-cwa-field itself', '<input data-cwa-field="price">', 'INPUT'],
+    ['a native select inside the marked element', '<div data-cwa-field="price"><select></select><input></div>', 'SELECT'],
+  ])('opened at an extension\'s tab and a field it focuses %s, though Details has the same markup', async (_, markup, control) => {
+    setup({ iri: BOOK, type: 'BookPageData', props: { openTab: 'formats', openField: 'price' } })
+    await vi.waitFor(() => expect(selectedTab()).toBe('Formats and prices'))
+    document.querySelector('[data-tab="details"]')!.insertAdjacentHTML('beforeend', markup)
+    document.querySelector('[data-testid="formats-tab"]')!.insertAdjacentHTML('beforeend', markup)
+
+    await vi.waitFor(() => expect(focusedField()).toBe('price'))
+    expect(document.activeElement?.tagName).toBe(control)
+    expect(document.activeElement?.closest('[data-testid="formats-tab"]')).not.toBeNull()
+  })
+
   test('a field that arrives after the editor has moved on never takes the focus', async () => {
     setup({ iri: BOOK, type: 'BookPageData', props: { openTab: 'formats', openField: 'price' } })
     await vi.waitFor(() => expect(selectedTab()).toBe('Formats and prices'))
