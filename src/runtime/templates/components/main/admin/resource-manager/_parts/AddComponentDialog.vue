@@ -10,6 +10,8 @@ import type { CwaResourceMeta } from '#cwa/types'
 import { CwaResourceTypes, getResourceTypeFromIri, ResourceTypeFromIri } from '#cwa/resources/resource-utils'
 import { useDynamicPositionSelectOptions } from '#cwa/templates/components/main/admin/_common/useDynamicPositionSelectOptions'
 import { isComponentAllowedInGroup } from '#cwa/templates/components/main/admin/resource-manager/_parts/available-components'
+import { instancesOf } from '#cwa/admin/manageable-instances'
+import { excerptOf } from '#cwa/admin/clone-mode'
 import { componentUiAllowance } from '#cwa/resources/component-ui-allowance'
 import { canInsertSelection } from '#cwa/templates/components/main/admin/resource-manager/_parts/add-component-selection'
 import {
@@ -35,12 +37,17 @@ interface AvailableComponent {
   config: CwaResourceMeta
 }
 
+interface Neighbour {
+  name: string
+  text?: string
+}
+
 interface DisplayData {
   event: AddResourceEvent
   available: Record<string, AvailableComponent>
   choices: AddComponentChoice[]
   dynamic?: AddComponentChoice
-  neighbour?: string
+  neighbour?: Neighbour
   only?: string
   hideSearch: boolean
 }
@@ -128,7 +135,7 @@ const addReason = computed(() => ready.value ? undefined : 'Choose a data type a
 
 const side = computed(() => displayData.value?.event.addAfter ? 'after' : 'before')
 
-function neighbourName(event: AddResourceEvent): string | undefined {
+function neighbourOf(event: AddResourceEvent): Neighbour | undefined {
   if (event.addAfter === null) {
     return
   }
@@ -136,7 +143,7 @@ function neighbourName(event: AddResourceEvent): string | undefined {
     const position = $cwa.resources.getOrderedPositionsForGroup(event.targetIri, false)?.at(event.addAfter ? -1 : 0)
     const component = position && $cwa.resources.getResource(position).value?.data?.component
     const type = component && $cwa.resources.getResource(component).value?.data?.['@type']
-    return type && (resourcesConfig[type]?.name || type)
+    return type && { name: resourcesConfig[type]?.name || type, text: excerptOf(unref(instancesOf($cwa, component)[0]) ?? []) }
   }
   const stack = $cwa.admin.resourceStackManager.resourceStack.value
   const index = stack.findIndex(item => item.iri === event.targetIri)
@@ -145,7 +152,8 @@ function neighbourName(event: AddResourceEvent): string | undefined {
   }
   const isComponent = (at: number) => stack[at] && getResourceTypeFromIri(stack[at].iri) === CwaResourceTypes.COMPONENT
   const at = isComponent(index) ? index : isComponent(index - 1) ? index - 1 : -1
-  return stack[at]?.displayName
+  const item = stack[at]
+  return item?.displayName ? { name: item.displayName, text: excerptOf(unref(item.domElements)) } : undefined
 }
 
 async function createDisplayData(event: AddResourceEvent): Promise<DisplayData> {
@@ -199,7 +207,7 @@ async function createDisplayData(event: AddResourceEvent): Promise<DisplayData> 
     available,
     choices,
     dynamic,
-    neighbour: neighbourName(event),
+    neighbour: neighbourOf(event),
     only: listed.length === 1 ? listed[0]!.name : undefined,
     hideSearch: !!unref(groupItem?.resourceOps)?.hideComponentSearch,
   }
@@ -221,7 +229,8 @@ function openDetail(name: string, opener?: HTMLElement) {
     loadDynamicTypeOptions()
   }
   const label = detail.value?.label
-  label && dialog.value?.announce(displayData.value?.neighbour ? `${label}. Adding ${side.value} ${displayData.value.neighbour}.` : `${label}.`)
+  const neighbour = displayData.value?.neighbour
+  label && dialog.value?.announce(neighbour ? `${label}. Adding ${side.value} ${neighbour.name}${neighbour.text ? ` “${neighbour.text}”` : ''}.` : `${label}.`)
 }
 
 function back() {
@@ -447,7 +456,7 @@ watch(open, async (isOpen: boolean) => {
               role="group"
               aria-labelledby="add-component-quick-heading"
               data-testid="add-component-quick"
-              class="cwa:mx-3 cwa:px-4 cwa:pb-3 cwa:shadow-[inset_0_-1px_0_var(--cwa-color-line)] cwa:max-sm:mx-1"
+              class="cwa:mx-3 cwa:px-3 cwa:pb-3 cwa:shadow-[inset_0_-1px_0_var(--cwa-color-line)] cwa:max-sm:mx-1"
             >
               <div
                 id="add-component-quick-heading"
@@ -485,7 +494,7 @@ watch(open, async (isOpen: boolean) => {
           </template>
           <template #empty>
             <div
-              class="cwa:flex cwa:min-h-hit cwa:flex-wrap cwa:items-center cwa:gap-x-4 cwa:gap-y-1 cwa:px-4 cwa:py-2 cwa:text-fg-muted"
+              class="cwa:flex cwa:min-h-hit cwa:flex-wrap cwa:items-center cwa:gap-x-4 cwa:gap-y-1 cwa:px-3 cwa:py-2 cwa:text-fg-muted"
               data-testid="add-component-none"
             >
               <span v-if="list.blocked"><b class="cwa:font-medium cwa:text-fg">{{ list.blocked.label }}</b> isn't allowed here</span>
@@ -561,7 +570,9 @@ watch(open, async (isOpen: boolean) => {
           v-if="displayData.neighbour"
           data-testid="add-component-place"
         >
-          Adding {{ side }} <b class="cwa:font-semibold cwa:text-fg">{{ displayData.neighbour }}</b>
+          Adding {{ side }} <b class="cwa:font-semibold cwa:text-fg">{{ displayData.neighbour.name }}</b><template v-if="displayData.neighbour.text">
+            “{{ displayData.neighbour.text }}”
+          </template>
         </CwaUiAlert>
       </div>
     </CwaUiSubView>

@@ -297,4 +297,19 @@ describe('excerptOf', () => {
     expect(excerptOf(elements('<img src="a.png">'))).toBeUndefined()
     expect(excerptOf([])).toBeUndefined()
   })
+
+  describe('on the page', () => {
+    afterEach(() => {
+      document.body.innerHTML = ''
+    })
+
+    test.each([
+      ['a heading and its paragraph are separate words', '<div><h2>News</h2><p>Read on</p></div>', 'News Read on'],
+      ['an edit mode placeholder is never quoted', '<div><div data-testid="edit-placeholder"><span>Empty group</span></div><p>Footer</p></div>', 'Footer'],
+      ['a component showing only its placeholder has no text', '<div data-testid="edit-placeholder"><span>No image</span></div>', undefined],
+    ])('%s (#534)', (_, html, text) => {
+      document.body.innerHTML = html
+      expect(excerptOf([...document.body.children])).toBe(text)
+    })
+  })
 })

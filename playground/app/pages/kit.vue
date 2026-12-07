@@ -230,7 +230,7 @@ const treeActions = (node: { key: string, label: string }) => [
 const menuOptions: MenuEntry[] = [
   { label: 'Cancel schedule', value: 'cancel-schedule' },
   { group: null, items: [{ label: 'Add before', value: 'add-before' }, { label: 'Add after', value: 'add-after' }] },
-  { group: null, items: [{ label: 'Add to start or end', value: 'add-full', disabled: true, disabledReason: 'Main content is full: 6 of 6 components.' }] },
+  { group: null, items: [{ label: 'Add to start or end', value: 'add-full', disabled: true, disabledReason: 'This group is full: 6 of 6 components.' }] },
   { group: null, items: [{ label: 'Clone', value: 'clone' }, { label: 'Move', value: 'move' }, { label: 'Discard', value: 'discard', tone: 'danger' }] },
 ]
 

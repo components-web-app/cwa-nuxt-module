@@ -3,7 +3,8 @@ import { computed, nextTick, onBeforeUnmount, ref, useId, useTemplateRef, watch 
 import { ComboboxGroup, ComboboxInput, ComboboxItem, ComboboxLabel, ComboboxRoot, ListboxContent } from 'reka-ui'
 import SearchIcon from './icon/SearchIcon.vue'
 import { useAnnounce } from '../core/ui/field-context'
-import { fieldBox, fieldFill } from '../core/ui/field-looks'
+import SearchMatch from '../core/ui/SearchMatch.vue'
+import { excerptAround, matchIndex } from '../core/ui/search-match'
 
 export interface ComboboxOption {
   value: string
@@ -88,7 +89,13 @@ function highlightFirst(byKeyboard = false) {
 const ownLeaves = new WeakSet<Event>()
 
 function stopPointerLeave(event: Event) {
-  !ownLeaves.has(event) && event.stopPropagation()
+  if (ownLeaves.has(event)) {
+    return
+  }
+  event.stopPropagation()
+  if (!props.hideSearch && !keyboard.value && highlighted.value !== undefined) {
+    clearHighlight()
+  }
 }
 
 function clearHighlight() {
@@ -130,6 +137,10 @@ function onHighlight(payload: { value: unknown } | undefined) {
 }
 
 function keepHighlight() {
+  if (!keyboard.value) {
+    clearHighlight()
+    return
+  }
   nextTick(() => {
     const value = highlighted.value
     value && flat.value.some(entry => entry.option.value === value) && root.value?.highlightItem(value)
@@ -197,14 +208,6 @@ function onSelect(event: Event, value: string) {
   emit('choose', value)
 }
 
-function parts(text: string) {
-  const at = term.value ? text.toLowerCase().indexOf(term.value.toLowerCase()) : -1
-  if (at < 0) {
-    return { before: text }
-  }
-  return { before: text.slice(0, at), match: text.slice(at, at + term.value.length), after: text.slice(at + term.value.length) }
-}
-
 function described(option: ComboboxOption, section: ComboboxSection) {
   return [option.description, section.label].filter(Boolean).join(', ')
 }
@@ -241,12 +244,12 @@ defineExpose({ focus, highlighted })
       <div
         v-if="!hideSearch"
         data-cwa-sticky
-        class="cwa:sticky cwa:top-0 cwa:z-1 cwa:bg-surface cwa:px-6 cwa:pt-5 cwa:pb-3 cwa:max-sm:px-4 cwa:max-sm:pt-4"
+        class="cwa:sticky cwa:top-0 cwa:z-1 cwa:bg-surface cwa:px-6 cwa:pt-2 cwa:pb-3 cwa:max-sm:px-4"
       >
-        <div :class="[fieldBox, fieldFill(undefined, false), 'cwa:gap-2 cwa:px-3']">
+        <div class="cwa:flex cwa:h-control cwa:items-center cwa:gap-2 cwa:border-0 cwa:border-b cwa:border-solid cwa:border-line cwa:text-control cwa:text-fg cwa:transition-colors cwa:duration-(--cwa-duration-fast) cwa:focus-within:border-accent-fg cwa:focus-within:shadow-[0_1px_0_var(--cwa-color-accent-fg)] cwa:motion-reduce:transition-none cwa:max-sm:h-hit cwa:pointer-coarse:h-hit">
           <SearchIcon
             aria-hidden="true"
-            class="cwa:size-4 cwa:shrink-0 cwa:text-muted-on-field"
+            class="cwa:size-4 cwa:shrink-0 cwa:text-fg-muted"
           />
           <ComboboxInput
             :id="`${id}-input`"
@@ -258,7 +261,7 @@ defineExpose({ focus, highlighted })
             :placeholder="placeholder ?? label"
             spellcheck="false"
             data-testid="combobox-input"
-            class="cwa:h-full cwa:min-w-0 cwa:flex-1 cwa:border-0 cwa:bg-transparent cwa:p-0 cwa:text-inherit cwa:outline-none cwa:placeholder:text-muted-on-field cwa:focus:ring-0"
+            class="cwa:h-full cwa:min-w-0 cwa:flex-1 cwa:border-0 cwa:bg-transparent cwa:p-0 cwa:text-inherit cwa:outline-none cwa:placeholder:text-fg-muted cwa:focus:ring-0"
             @update:model-value="emit('update:query', $event)"
             @focus="keepHighlight"
           />
@@ -284,8 +287,11 @@ defineExpose({ focus, highlighted })
           :key="section.key"
           data-testid="combobox-section"
         >
-          <ComboboxLabel class="cwa:px-4 cwa:pt-3 cwa:pb-1 cwa:text-helper cwa:text-fg-muted">
-            {{ section.label }}
+          <ComboboxLabel class="cwa:px-3 cwa:pt-3 cwa:pb-1 cwa:text-helper cwa:text-fg-muted">
+            <SearchMatch
+              :text="section.label"
+              :term="term"
+            />
           </ComboboxLabel>
           <ComboboxItem
             v-for="option in section.options"
@@ -296,7 +302,7 @@ defineExpose({ focus, highlighted })
             :aria-describedby="described(option, section) ? `${optionId(option.value)}-about` : undefined"
             :data-value="option.value"
             data-testid="combobox-option"
-            class="cwa:group cwa:relative cwa:flex cwa:min-h-hit cwa:cursor-pointer cwa:items-center cwa:gap-3 cwa:px-4 cwa:py-1.5 cwa:text-control cwa:text-fg cwa:select-none cwa:hover:bg-menu-highlight cwa:data-highlighted:bg-menu-highlight"
+            class="cwa:group cwa:relative cwa:flex cwa:min-h-hit cwa:cursor-pointer cwa:items-center cwa:gap-3 cwa:px-3 cwa:py-1.5 cwa:text-control cwa:text-fg cwa:select-none cwa:hover:bg-menu-highlight cwa:data-highlighted:bg-menu-highlight"
             :class="keyboard && highlighted === option.value ? 'cwa:outline-2 cwa:-outline-offset-2 cwa:outline-accent-fg' : 'cwa:outline-1 cwa:outline-transparent'"
             @mousedown.prevent
             @pointermove="onPointerMove($event, option.value)"
@@ -314,16 +320,20 @@ defineExpose({ focus, highlighted })
             <span class="cwa:flex cwa:min-w-0 cwa:flex-1 cwa:flex-col">
               <span
                 :id="`${optionId(option.value)}-name`"
-                class="cwa:truncate"
-              >{{ parts(option.label).before }}<mark
-                v-if="parts(option.label).match"
-                class="cwa:bg-transparent cwa:font-[650] cwa:text-inherit"
-              >{{ parts(option.label).match }}</mark>{{ parts(option.label).after }}</span>
+                :class="matchIndex(option.label, term) < 0 ? 'cwa:truncate' : 'cwa:wrap-anywhere'"
+              ><SearchMatch
+                :text="option.label"
+                :term="term"
+              /></span>
               <span
                 v-if="option.description"
                 aria-hidden="true"
+                data-testid="combobox-description"
                 class="cwa:text-helper cwa:text-fg-muted cwa:group-hover:text-muted-on-field cwa:group-data-highlighted:text-muted-on-field cwa:max-sm:line-clamp-2 cwa:sm:truncate"
-              >{{ option.description }}</span>
+              ><SearchMatch
+                :text="excerptAround(option.description, term)"
+                :term="term"
+              /></span>
             </span>
             <span
               v-if="described(option, section)"

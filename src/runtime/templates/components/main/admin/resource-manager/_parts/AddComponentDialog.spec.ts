@@ -8,6 +8,7 @@ import { axe } from '../../../../../../../../test/utils/axe'
 import { drawsFocusRing } from '../../../../../../../../test/utils/focus-ring'
 import { shownColour, shownFill } from '../../../../../../../../test/utils/kit-css'
 import { contrastRatio, resolveKitColour } from '../../../../../../../../src/tailwind/kit-tokens'
+import { registerInstance } from '#cwa/admin/manageable-instances'
 import type { KitColour } from '../../../../../../../../src/tailwind/kit-tokens'
 
 const { dynamicOptions, cwaState, cwaConfig } = vi.hoisted(() => ({
@@ -107,6 +108,7 @@ function makeCwa() {
       pageData: ref({ data: { '@type': 'BlogArticleData' } }),
       getOrderedPositionsForGroup: vi.fn((iri: string) => store[iri]?.data.componentPositions),
       getResource: vi.fn((iri: string) => ({ get value() { return store[iri] } })),
+      findAllPublishableIris: vi.fn((iri: string) => iri === '/component/images/1' ? [iri, '/component/images/1-draft'] : [iri]),
     },
     admin: {
       eventBus: { emit: vi.fn() },
@@ -499,6 +501,31 @@ describe('the add component dialog (#461)', () => {
 
       expect(shown(q('[data-testid="add-component-place"]'))).toBe(text)
       expect(announcer()).toBe(`Hero section. ${text}.`)
+    })
+
+    test.each([
+      ['the selected component', { addAfter: true }, 'Adding after Rich text “Opening hours”'],
+      ['the first component of a selected group, shown as its draft', { targetIri: GROUP, addAfter: false }, 'Adding before Image “Harbour at dawn”'],
+    ])('quotes the text on the page of %s, on the detail screen only (#534)', async (_, event, text) => {
+      const textOnPage = (html: string) => {
+        const element = document.createElement('div')
+        element.innerHTML = html
+        document.body.append(element)
+        return ref([element])
+      }
+      cwaState.cwa.admin.resourceStackManager.resourceStack.value[0].domElements = textOnPage('<h2>Opening hours</h2>')
+      registerInstance(cwaState.cwa, '/component/images/1-draft', textOnPage('<figcaption>Harbour at dawn</figcaption>'))
+      await mountDialog()
+      await openDialog(event)
+      expect(dialog()!.textContent).not.toMatch(/Opening hours|Harbour at dawn/)
+
+      await choose('Hero')
+      expect(shown(q('[data-testid="add-component-place"]'))).toBe(text)
+      expect(announcer()).toBe(`Hero section. ${text}.`)
+
+      q('[data-testid="sub-view-back"]')!.click()
+      await flushPromises()
+      expect(q('[data-testid="add-component-place"]')).toBeNull()
     })
 
     test.each([
