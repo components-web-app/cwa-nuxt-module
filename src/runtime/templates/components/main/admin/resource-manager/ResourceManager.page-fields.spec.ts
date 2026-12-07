@@ -39,6 +39,9 @@ function makeCwa() {
   editing = ref(true)
   selection = ref(false)
   return {
+    get navigationDisabled() {
+      return editing.value
+    },
     admin: {
       get isEditing() {
         return editing.value
@@ -88,7 +91,7 @@ function page(html: string) {
 async function mountManager() {
   wrapper = mount(ResourceManager, {
     attachTo: document.body,
-    global: { stubs: { CwaAdminResourceManagerContextMenu: true, AddComponentDialog: true, PeerOutlines: true } },
+    global: { stubs: { CwaAdminResourceManagerContextMenu: true, AddComponentDialog: true, PeerOutlines: true, DraftMarkers: true } },
   })
   await vi.dynamicImportSettled()
   await flushPromises()
