@@ -957,9 +957,9 @@ describe('ResourceManager', () => {
       return element
     }
 
-    async function click(target: Element, opts: { isEditing?: boolean, isModuleSelect?: boolean, isPopulating?: boolean, stack?: { iri: string }[], event?: Record<string, unknown> } = {}) {
+    async function click(target: Element, opts: { isEditing?: boolean, navigationDisabled?: boolean, isModuleSelect?: boolean, isPopulating?: boolean, stack?: { iri: string }[], event?: Record<string, unknown> } = {}) {
       const stackManager = makeStackManager({ isPopulating: ref(opts.isPopulating ?? true), resourceStack: ref(opts.stack ?? linkStack), isModuleSelect: !!opts.isModuleSelect })
-      cwaState.cwa = makeCwa({ isEditing: opts.isEditing ?? true, stackManager })
+      cwaState.cwa = makeCwa({ isEditing: opts.isEditing ?? true, navigationDisabled: opts.navigationDisabled, stackManager })
       const wrapper = await mountManager()
       const preventDefault = vi.fn()
       pressOn(target)
@@ -1012,13 +1012,22 @@ describe('ResourceManager', () => {
       expect(wrapper.findComponent({ name: 'LinkMenu' }).exists()).toBe(false)
     })
 
-    test('a link outside every component is left alone: no menu, and the click counts as one on no component (#526)', async () => {
-      const { inner } = linkWith()
+    test('a link outside every component opens the menu too, for Visit alone, asking about no scope and keeping the selection, and the browser does not follow it', async () => {
+      const { link, inner } = linkWith()
       const { wrapper, stackManager, preventDefault } = await click(inner, { stack: [], isPopulating: false })
 
-      expect(preventDefault).not.toHaveBeenCalled()
+      expect(preventDefault).toHaveBeenCalled()
       expect(stackManager.switchScope).not.toHaveBeenCalled()
-      expect(stackManager.selectStackIndex).toHaveBeenCalledWith(0, false)
+      expect(stackManager.selectStackIndex).not.toHaveBeenCalled()
+      expect(stackManager.restorePreviousStack).toHaveBeenCalled()
+      expect(wrapper.findComponent({ name: 'LinkMenu' }).props()).toEqual({ stack: [], type: 'layout', point: { x: 120, y: 80 }, link })
+    })
+
+    test('a link on an admin page, where links work as usual, opens no menu with edit mode still on (#526)', async () => {
+      const { inner } = linkWith()
+      const { wrapper, preventDefault } = await click(inner, { stack: [], isPopulating: false, navigationDisabled: false })
+
+      expect(preventDefault).not.toHaveBeenCalled()
       expect(wrapper.findComponent({ name: 'LinkMenu' }).exists()).toBe(false)
     })
 
@@ -1059,10 +1068,10 @@ describe('ResourceManager', () => {
       expect(wrapper.findComponent({ name: 'LinkMenu' }).exists()).toBe(false)
     })
 
-    test('Enter on a focused link, a click with no pointer, opens the menu at the link\'s lower left corner', async () => {
+    test('Enter on a focused link, a click with no pointer, opens the menu at the link\'s lower left corner even when no component is under it', async () => {
       const { link } = linkWith()
       link.getBoundingClientRect = () => ({ left: 30, bottom: 64, top: 40, right: 90, width: 60, height: 24 }) as DOMRect
-      const stackManager = makeStackManager({ isPopulating: ref(true), resourceStack: ref(linkStack) })
+      const stackManager = makeStackManager({ isPopulating: ref(false), resourceStack: ref([]) })
       cwaState.cwa = makeCwa({ isEditing: true, stackManager })
       const wrapper = await mountManager()
       ;(wrapper.vm as any).clickHandler({ target: link, clientX: 0, clientY: 0, detail: 0, preventDefault: vi.fn() } as unknown as MouseEvent, 'page')
