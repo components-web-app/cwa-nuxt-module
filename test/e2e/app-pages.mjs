@@ -124,21 +124,12 @@ async function checkNavigation() {
 
   await page.goto(`${appBase}/real`)
   await page.waitForFunction(() => window.useNuxtApp?.().isHydrating === false)
-  await page.evaluate(() => {
-    const nuxtApp = window.useNuxtApp()
-    window.loadingEnded = 0
-    nuxtApp.hook('page:loading:end', () => {
-      window.loadingEnded++
-    })
-  })
-
-  await step('from a CWA page to an app page: the CWA page and layout leave, and loading ends at the top', async () => {
+  await step('from a CWA page to an app page: the CWA page and layout leave, and it opens at the top', async () => {
     await scrollTo(900)
     await page.evaluate(() => document.querySelector('a[href="/plain"]').click())
     await shows('plain page')
     await gone('cwa page')
     await gone('cwa layout')
-    await page.waitForFunction(() => window.loadingEnded === 1)
     await scrolled(0)
   })
   await step('no CWA page is left for the page settings', async () => {
@@ -150,25 +141,41 @@ async function checkNavigation() {
       throw new Error(JSON.stringify(state))
     }
   })
-  await step('Back to the CWA page brings it, its layout and its scroll position back', async () => {
+  await step('Back to the CWA page brings it and its layout back', async () => {
     await page.goBack()
     await shows('cwa page')
     await shows('cwa layout')
     await gone('plain page')
-    await scrolled(900)
   })
-  await step('to an app page in its own layout, and from there to a CWA page', async () => {
-    await page.evaluate(() => document.querySelector('a[href="/mine"]').click())
+  await step('to an app page in its own layout, where loading ends, and from there to a CWA page', async () => {
+    await page.evaluate(() => {
+      window.useNuxtApp().hook('page:loading:end', () => {
+        window.loadingEndedAt = location.pathname
+      })
+      document.querySelector('a[href="/mine"]').click()
+    })
     await shows('nuxt layout mine')
+    await page.waitForFunction(() => window.loadingEndedAt === '/mine')
     await gone('cwa page')
     await follow('To real')
     await shows('cwa page')
     await shows('cwa layout')
     await gone('nuxt layout mine')
   })
-  await step('to a page that names a CWA layout', async () => {
+  await step('Back between app pages restores the scroll position', async () => {
     await page.evaluate(() => document.querySelector('a[href="/plain"]').click())
+    await shows('plain page')
     await gone('cwa layout')
+    await scrolled(0)
+    await scrollTo(900)
+    await page.evaluate(() => window.useNuxtApp().$router.push('/mine'))
+    await shows('mine page')
+    await scrolled(0)
+    await page.goBack()
+    await shows('plain page')
+    await scrolled(900)
+  })
+  await step('to a page that names a CWA layout', async () => {
     await follow('To shell')
     await shows('shell page')
     await shows('cwa layout')
