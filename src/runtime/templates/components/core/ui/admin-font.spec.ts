@@ -23,7 +23,7 @@ const surfaces = vueFiles(runtime).flatMap((file) => {
 
 describe('the admin\'s own font', () => {
   test('is the system font, which the headings an app styles in its base layer take too', () => {
-    expect(compiled).toMatch(/\.cwa\\:admin-font \{ font-family: ui-sans-serif, system-ui, sans-serif,[^;]*; & :where\(h1, h2, h3, h4, h5, h6\) \{ font-family: inherit; \} \}/)
+    expect(compiled).toMatch(/\.cwa\\:admin-font \{ font-family: ui-sans-serif, -apple-system, (?![^;]*system-ui)[^;]*; & :where\(h1, h2, h3, h4, h5, h6\) \{ font-family: inherit; \} \}/)
   })
 
   test('menus and information popovers share it', () => {
