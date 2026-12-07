@@ -3,18 +3,10 @@ import type { MaybeRefOrGetter } from 'vue'
 import { FetchError } from 'ofetch'
 import { navigateTo, useRoute } from '#imports'
 import { useCwa } from '#cwa/composables/cwa'
+import { resolveRedirectTarget } from '#cwa/api/login-redirect'
 
 export interface UseLoginOps {
   redirect?: MaybeRefOrGetter<string | undefined>
-}
-
-export const DEFAULT_LOGIN_REDIRECT = '/'
-
-function resolveRedirectTarget(target: unknown): string {
-  if (typeof target !== 'string' || !target.startsWith('/') || target.startsWith('//') || target.startsWith('/\\')) {
-    return DEFAULT_LOGIN_REDIRECT
-  }
-  return target
 }
 
 const INVALID_CREDENTIALS = 'Invalid credentials.'
@@ -66,7 +58,7 @@ export const useLogin = (ops: UseLoginOps = {}) => {
       error.value = signInFailure(user)
     }
     else {
-      navigateTo(getRedirectTarget())
+      navigateTo(getRedirectTarget(), { replace: true })
     }
     submitting.value = false
   }
