@@ -143,7 +143,7 @@ describe('CwaUiFileUpload (#460)', () => {
     expect(wrapper.find('[data-testid="file-remove"]').exists()).toBe(false)
   })
 
-  test('with no file the thumbnail square, the same size, carries one hidden diagonal corner to corner in the muted text colour; a file that is not an image keeps a plain square (#461)', () => {
+  test('with no file the thumbnail square, the same size, carries one hidden diagonal corner to corner in the muted text colour; a file that is not an image has the file icon instead (#461)', () => {
     const empty = mount(FileUpload, { props: { label: 'Image', upload: fakeUpload() } })
     const square = empty.get('[data-testid="file-thumbnail-empty"]')
 
@@ -158,6 +158,27 @@ describe('CwaUiFileUpload (#460)', () => {
     const pdf = mount(FileUpload, { props: { label: 'File', upload: fakeUpload({ name: 'plan.pdf', size: '1 MB', url: '/files/plan.pdf', mimeType: 'application/pdf' }) } })
     expect(pdf.find('[data-testid="file-thumbnail-empty"]').exists()).toBe(false)
     expect(pdf.find('svg line').exists()).toBe(false)
+    const icon = pdf.get('[data-testid="file-thumbnail-file"]')
+    expect(icon.attributes('aria-hidden')).toBe('true')
+    expect(icon.classes()).toEqual(expect.arrayContaining(['cwa:size-control', 'cwa:bg-field', 'cwa:pointer-coarse:size-hit']))
+    expect(icon.find('svg path').exists()).toBe(true)
+  })
+
+  test('an image that cannot be loaded, such as one deleted from storage, shows the file icon, and its replacement is previewed again', async () => {
+    const file = ref<CwaUploadField['file']['value']>(bench)
+    const wrapper = mount(FileUpload, { props: { label: 'Image', upload: { ...fakeUpload(), file } } })
+    await wrapper.get('img').trigger('error')
+
+    expect(wrapper.find('img').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="file-thumbnail-file"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="file-name"]').text()).toContain('workshop-bench.jpg')
+    file.value = { ...bench, url: '/files/new.jpg' }
+    await flushPromises()
+    expect(wrapper.get('img').attributes('src')).toBe('/files/new.jpg')
+
+    file.value = undefined
+    await flushPromises()
+    expect(wrapper.find('[data-testid="file-thumbnail-empty"]').exists()).toBe(true)
   })
 
   test('a picked file is sent, and Remove removes', async () => {

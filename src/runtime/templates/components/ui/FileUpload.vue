@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, inject, ref, useId, useTemplateRef, watch } from 'vue'
 import Field from '../core/ui/Field.vue'
+import FileGlyph from '../core/ui/FileGlyph.vue'
 import CwaUiButton from './Button.vue'
 import { IDLE_STATE, useAnnounce } from '../core/ui/field-context'
 import { formSurfaceKey, managerTabKey, tabMetaOnlyKey } from '../core/ui/field-keys'
@@ -50,7 +51,8 @@ const id = useId()
 const picker = useTemplateRef<HTMLInputElement>('picker')
 const state = computed(() => bound.value?.state.value ?? IDLE_STATE)
 const file = computed(() => bound.value?.file.value)
-const isImage = computed(() => !!file.value?.mimeType?.startsWith('image/') && !!file.value.url)
+const brokenUrl = ref<string>()
+const isImage = computed(() => !!file.value?.mimeType?.startsWith('image/') && !!file.value.url && file.value.url !== brokenUrl.value)
 const inactive = computed(() => props.disabled || !bound.value || !!bound.value.updating.value)
 
 const surface = inject(formSurfaceKey, undefined)
@@ -127,12 +129,16 @@ function remove() {
           :src="file!.url"
           alt=""
           class="cwa:size-control cwa:shrink-0 cwa:bg-field cwa:object-cover cwa:pointer-coarse:size-hit"
+          @error="brokenUrl = file!.url"
         >
         <span
           v-else-if="file"
           aria-hidden="true"
-          class="cwa:size-control cwa:shrink-0 cwa:bg-field cwa:pointer-coarse:size-hit"
-        />
+          data-testid="file-thumbnail-file"
+          class="cwa:grid cwa:size-control cwa:shrink-0 cwa:place-items-center cwa:bg-field cwa:text-muted-on-field cwa:pointer-coarse:size-hit"
+        >
+          <FileGlyph />
+        </span>
         <span
           v-else
           aria-hidden="true"
