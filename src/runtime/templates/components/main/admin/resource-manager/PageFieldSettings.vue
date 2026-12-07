@@ -26,8 +26,15 @@ const resourceType = getResourceTypeFromIri(target.iri) === CwaResourceTypes.PAG
   ? 'Page'
   : $cwa.resources.getResource(target.iri).value?.data?.['@type']
 
+function shownPageIsGone() {
+  const { resources } = $cwa
+  return Array.from({ length: resources.depthCount.value }, (_, depth) => [resources.pageIriAtDepth(depth).value, resources.pageDataIriAtDepth(depth).value])
+    .flat()
+    .some(iri => !!iri && !resources.getResource(iri).value)
+}
+
 function leaveDeletedPage() {
-  if (!router.currentRoute.value.meta.cwa?.admin) {
+  if (!router.currentRoute.value.meta.cwa?.admin && shownPageIsGone()) {
     router.replace({ path: '/_cwa/pages', query: { cwa_force: 'true' } })
   }
 }

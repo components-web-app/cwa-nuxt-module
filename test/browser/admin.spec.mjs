@@ -3165,6 +3165,128 @@ test('99. View site on an error page loads the home page again when the home pag
   await page.getByText('Loaded again', { exact: true }).waitFor()
 })
 
+test('100. with edit mode on, an admin page and an error page have the header menu, whose links work, and a phone\'s admin page keeps its bottom bar', async ({ cwa: t }) => {
+  const { page, seed, settle } = t
+  t.allowConsoleErrors(notFoundResource)
+  const missing = `${seed.paths.home}-missing`
+  await page.route(url => url.pathname.endsWith(`/_/routes/${missing}`), async (route) => {
+    await expectPath(page, missing)
+    await route.fallback()
+  })
+  const menu = page.getByRole('button', { name: 'Menu', exact: true })
+  const openDashboard = async () => {
+    await menu.click()
+    await page.getByRole('navigation', { name: 'Admin menu' }).getByRole('link', { name: 'Dashboard', exact: true }).click()
+    await expectPath(page, '/_cwa')
+    await settle()
+  }
+
+  await openEditModeFromAdmin(t)
+  assert(await menu.count() === 0, 'The page being edited has the menu')
+  await backToAdminPages(t)
+  await openDashboard()
+  assert(await page.evaluate(() => document.documentElement.hasAttribute('data-cwa-editing')), 'Edit mode ended')
+
+  await pushInApp(page, missing)
+  await page.getByText('404', { exact: true }).waitFor()
+  await settle()
+  await openDashboard()
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  assert(!await menu.isVisible(), 'A phone has the header menu as well as the bottom bar')
+  await page.getByTestId('admin-bottom-bar-label').filter({ hasText: 'Dashboard' }).waitFor()
+  await pushInApp(page, missing)
+  await page.getByText('404', { exact: true }).waitFor()
+  await settle()
+  await openDashboard()
+})
+
+test('101. deleting another page from settings opened through data-cwa-page stays on the page being edited, and deleting the parent on screen leaves for the Pages list', async ({ cwa: t }) => {
+  const { page, base, seed, settle } = t
+  t.allowConsoleErrors(notFoundResource)
+  const name = key => `e2e-${t.rehearsal.token}-${key}`
+  const createPage = (key, data = {}) => t.api.create('/_/pages', { reference: name(key), title: `E2E ${key}`, layout: seed.iris.layout, uiComponent: 'CwaPageArticlePageTemplate', isTemplate: false, ...data })
+  const other = await createPage('other')
+  const parent = await createPage('parent')
+  const child = await createPage('child', { parentPage: parent['@id'] })
+  const path = `/${name('child')}`
+  await t.api.create('/_/routes', { path, name: name('child'), page: child['@id'] })
+  const deleteThroughMark = async ({ '@id': iri, reference }) => {
+    const title = page.getByRole('heading', { level: 1 }).first()
+    await title.evaluate((el, value) => el.setAttribute('data-cwa-page', value), iri)
+    await title.click()
+    const dialog = page.getByTestId('dialog')
+    await dialog.waitFor()
+    await settle()
+    await dialog.getByRole('tab', { name: 'Info', exact: true }).click()
+    await page.getByTestId('page-delete').click()
+    await page.getByTestId('confirm-typed').fill(reference)
+    await page.getByTestId('confirm').getByRole('button', { name: 'Delete page', exact: true }).click()
+    await dialog.waitFor({ state: 'detached' })
+    assert(t.rehearsal.writes.some(w => w.method === 'DELETE' && w.path.startsWith(iri)), `${reference} was not deleted`)
+    await settle()
+  }
+
+  await page.route(url => url.pathname.endsWith('/_/pages') && !url.search, route => route.fulfill({ headers: { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true' }, contentType: 'application/ld+json', body: '{"member":[],"totalItems":0}' }))
+  await openEditMode(t, path)
+  await settle()
+  await deleteThroughMark(other)
+  await expectPath(page, path)
+  await page.getByRole('button', { name: 'Done', exact: true }).waitFor()
+
+  await deleteThroughMark(parent)
+  await expectPath(page, '/_cwa/pages')
+  await page.getByText(name('child'), { exact: true }).first().waitFor()
+  await settle()
+})
+
+test('102. Go back home on an error page opens the home page, for an admin, in edit mode and for a visitor, and shows its error when the home page fails too', async ({ cwa: t }) => {
+  const { page, base, seed, settle } = t
+  t.allowConsoleErrors(signedOutResource)
+  const missing = `${seed.paths.home}-missing`
+  let homeFails = false
+  await page.route(url => ['/_/routes//', '/_/resource_manifest//'].some(path => url.pathname.endsWith(path)), async (route) => {
+    await expectPath(page, '/')
+    if (homeFails) {
+      return route.fulfill({ status: 404, headers: { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true' }, contentType: 'application/ld+json', body: '{}' })
+    }
+    await route.fulfill({ response: await route.fetch({ url: route.request().url().replace(/\/$/, seed.paths.home) }) })
+  })
+  await page.route(url => url.pathname.endsWith(`/_/routes/${missing}`), async (route) => {
+    await expectPath(page, missing)
+    await route.fallback()
+  })
+  const goBackHome = async () => {
+    await page.getByText('404', { exact: true }).waitFor()
+    await settle()
+    await page.getByRole('button', { name: 'Go back home', exact: true }).click()
+    await expectPath(page, '/')
+    await page.getByText(homeFails ? 'No page here yet' : texts.pageAOther, { exact: true }).waitFor()
+    await settle()
+  }
+  const fromMissingPage = async () => {
+    for (const fails of [true, false]) {
+      homeFails = fails
+      await pushInApp(page, { path: missing, query: { cwa_force: 'true' } })
+      await goBackHome()
+    }
+  }
+
+  await page.goto(`${base}${seed.paths.home}`)
+  await page.getByText(texts.pageAOther, { exact: true }).waitFor()
+  await settle()
+  await fromMissingPage()
+
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await page.getByRole('button', { name: 'Done', exact: true }).waitFor()
+  await fromMissingPage()
+
+  await page.context().clearCookies()
+  await page.goto(`${base}${missing}`)
+  await goBackHome()
+  await fromMissingPage()
+})
+
 test('105. no admin page is wider than a 390 phone in an app whose body is a flex row, whatever its filters and rows hold', async ({ cwa: t }) => {
   const { page, base, settle, allowConsoleErrors } = t
   allowConsoleErrors(notFoundResource)
