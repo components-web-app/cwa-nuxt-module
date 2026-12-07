@@ -27,11 +27,13 @@ const props = withDefaults(defineProps<{
   noun?: [string, string]
   noneText?: string
   upLeaves?: boolean
+  hideSearch?: boolean
 }>(), {
   placeholder: undefined,
   noun: () => ['result', 'results'],
   noneText: 'No results',
   upLeaves: false,
+  hideSearch: false,
 })
 
 const emit = defineEmits<{
@@ -41,7 +43,6 @@ const emit = defineEmits<{
 }>()
 
 defineSlots<{
-  header?: () => any
   before?: () => any
   empty?: () => any
   lead?: (props: { option: ComboboxOption }) => any
@@ -54,6 +55,7 @@ interface RekaCombobox {
 const id = useId()
 const root = useTemplateRef<RekaCombobox>('root')
 const input = useTemplateRef<{ $el: HTMLInputElement }>('input')
+const listbox = useTemplateRef<{ $el: HTMLElement }>('listbox')
 const wrapper = useTemplateRef<HTMLElement>('wrapper')
 const announce = useAnnounce()
 const highlighted = ref<string>()
@@ -134,12 +136,17 @@ function keepHighlight() {
   })
 }
 
+function keepEntry(event: Event) {
+  highlighted.value === undefined && event.preventDefault()
+}
+
 function indexOfHighlight() {
   return flat.value.findIndex(entry => entry.option.value === highlighted.value)
 }
 
 function onKeydownCapture(event: KeyboardEvent) {
-  if (event.target !== input.value?.$el) {
+  const inList = props.hideSearch && !!listbox.value?.$el.contains(event.target as Node)
+  if (!inList && event.target !== input.value?.$el) {
     return
   }
   if (props.upLeaves && event.key === 'ArrowUp' && indexOfHighlight() <= 0) {
@@ -147,6 +154,13 @@ function onKeydownCapture(event: KeyboardEvent) {
     event.stopPropagation()
     keyboard.value = false
     emit('leaveTop')
+    return
+  }
+  if (inList) {
+    if (event.key.length === 1 || event.key.startsWith('Arrow') || event.key === 'Home' || event.key === 'End') {
+      chosenByUser = true
+      keyboard.value = true
+    }
     return
   }
   if (event.key === 'Home' || event.key === 'End') {
@@ -169,8 +183,9 @@ function onKeydownCapture(event: KeyboardEvent) {
   }
 }
 
-function onPointerMove(value: string) {
+function onPointerMove(event: PointerEvent, value: string) {
   chosenByUser = true
+  props.hideSearch && (event.currentTarget as HTMLElement).focus({ preventScroll: true })
   if (highlighted.value !== value || keyboard.value) {
     highlighted.value = value
     keyboard.value = false
@@ -195,7 +210,7 @@ function described(option: ComboboxOption, section: ComboboxSection) {
 }
 
 function focus(byKeyboard = false) {
-  input.value?.$el.focus({ preventScroll: true })
+  (input.value ?? listbox.value)?.$el.focus({ preventScroll: true })
   if (byKeyboard) {
     highlightFirst(true)
   }
@@ -208,6 +223,7 @@ defineExpose({ focus, highlighted })
   <div
     ref="wrapper"
     data-testid="combobox"
+    :class="{ 'cwa:pt-3': hideSearch }"
     @keydown.capture="onKeydownCapture"
     @pointerleave.capture="stopPointerLeave"
   >
@@ -220,12 +236,13 @@ defineExpose({ focus, highlighted })
       :reset-search-term-on-select="false"
       :model-value="undefined"
       @highlight="onHighlight"
+      @entry-focus="keepEntry"
     >
       <div
+        v-if="!hideSearch"
         data-cwa-sticky
         class="cwa:sticky cwa:top-0 cwa:z-1 cwa:bg-surface cwa:px-6 cwa:pt-5 cwa:pb-3 cwa:max-sm:px-4 cwa:max-sm:pt-4"
       >
-        <slot name="header" />
         <div :class="[fieldBox, fieldFill(undefined, false), 'cwa:gap-2 cwa:px-3']">
           <SearchIcon
             aria-hidden="true"
@@ -257,9 +274,10 @@ defineExpose({ focus, highlighted })
       </div>
       <ListboxContent
         :id="`${id}-listbox`"
+        ref="listbox"
         :aria-label="label"
         data-testid="combobox-listbox"
-        class="cwa:px-3 cwa:pb-4 cwa:max-sm:px-1"
+        class="cwa:px-3 cwa:pb-4 cwa:outline-1 cwa:outline-transparent cwa:focus-visible:outline-2 cwa:focus-visible:-outline-offset-2 cwa:focus-visible:outline-accent-fg cwa:max-sm:px-1"
       >
         <ComboboxGroup
           v-for="section in sections"
@@ -279,9 +297,9 @@ defineExpose({ focus, highlighted })
             :data-value="option.value"
             data-testid="combobox-option"
             class="cwa:group cwa:relative cwa:flex cwa:min-h-hit cwa:cursor-pointer cwa:items-center cwa:gap-3 cwa:px-4 cwa:py-1.5 cwa:text-control cwa:text-fg cwa:select-none cwa:hover:bg-menu-highlight cwa:data-highlighted:bg-menu-highlight"
-            :class="{ 'cwa:outline-2 cwa:-outline-offset-2 cwa:outline-accent-fg': keyboard && highlighted === option.value }"
+            :class="keyboard && highlighted === option.value ? 'cwa:outline-2 cwa:-outline-offset-2 cwa:outline-accent-fg' : 'cwa:outline-1 cwa:outline-transparent'"
             @mousedown.prevent
-            @pointermove="onPointerMove(option.value)"
+            @pointermove="onPointerMove($event, option.value)"
             @select="onSelect($event, option.value)"
           >
             <span

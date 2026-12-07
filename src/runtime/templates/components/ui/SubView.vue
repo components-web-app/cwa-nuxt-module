@@ -5,7 +5,7 @@ const { open, title = '', backLabel, initialFocus, returnFocus, padded = false }
   open: boolean
   padded?: boolean
   title?: string
-  backLabel: string
+  backLabel?: string
   initialFocus?: () => HTMLElement | null | undefined
   returnFocus?: () => HTMLElement | null | undefined
 }>()
@@ -41,7 +41,7 @@ function scroller() {
 
 watch(() => open, async (isOpen, wasOpen) => {
   const container = scroller()
-  listen(isOpen)
+  listen(isOpen && !!backLabel)
   if (isOpen) {
     opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
     scrollTop = container?.scrollTop ?? 0
@@ -106,7 +106,7 @@ function onKeydown(event: KeyboardEvent) {
       role="group"
       :aria-labelledby="titleId"
       data-testid="sub-view"
-      class="cwa:motion-safe:animate-[cwa-sub-view-in_var(--cwa-duration-base)_ease]"
+      :class="{ 'cwa:motion-safe:animate-[cwa-sub-view-in_var(--cwa-duration-base)_ease]': backLabel }"
     >
       <div
         data-testid="sub-view-header"
@@ -115,6 +115,7 @@ function onKeydown(event: KeyboardEvent) {
         :class="padded ? 'cwa:-mx-6 cwa:-mt-6 cwa:mb-6 cwa:-top-6' : 'cwa:top-0 cwa:max-sm:px-4'"
       >
         <button
+          v-if="backLabel"
           type="button"
           :aria-label="`Back to ${backLabel}`"
           data-testid="sub-view-back"
@@ -128,7 +129,10 @@ function onKeydown(event: KeyboardEvent) {
           ><path d="M6 0v10L0 5z" /></svg>
           {{ backLabel }}
         </button>
-        <div class="cwa:mt-2 cwa:flex cwa:items-center cwa:gap-3">
+        <div
+          class="cwa:flex cwa:items-center cwa:gap-3"
+          :class="{ 'cwa:mt-2': backLabel }"
+        >
           <slot name="lead" />
           <h3
             :id="titleId"

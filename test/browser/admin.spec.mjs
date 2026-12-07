@@ -2456,3 +2456,77 @@ test('81. the Dashboard lays its areas in two columns on a wide screen, Skip to 
     await settle()
   }
 })
+
+async function addNextTo(page, option) {
+  await page.getByTestId('component-menu').getByTestId('button-options').focus()
+  await page.keyboard.press('Enter')
+  const item = page.getByRole('menuitem', { name: option, exact: true })
+  await item.waitFor()
+  while (!(await item.evaluate(el => el === document.activeElement))) {
+    await page.keyboard.press('ArrowDown')
+  }
+  await page.keyboard.press('Enter')
+  return dialogWith(page, 'Add a component')
+}
+
+test('89. adding to a group with one allowed component opens on its detail from the keyboard, adds nothing until Add and closes on Escape; elsewhere the list comes first and only the detail says what it goes after (#533, #534, #536)', async ({ cwa: t }) => {
+  const { page, settle } = t
+  await openEditMode(t)
+  await editLayoutLink(page, 'Second')
+  await page.getByTestId('component-menu').waitFor()
+  const single = await addNextTo(page, 'Add after')
+  await single.getByTestId('add-component-place').waitFor()
+  await settle()
+  assert(await single.getByTestId('sub-view-back').count() === 0, 'The only component has a Back')
+  assert(await page.evaluate(() => document.activeElement?.dataset.testid) === 'add-component-add', 'Add does not have the opening focus')
+  assert(/^Adding after Link$/.test((await single.getByTestId('add-component-place').innerText()).trim()), `The detail says ${await single.getByTestId('add-component-place').innerText()}`)
+  assert(!/\btop\b/.test(await single.innerText()), `The dialog names the group: ${await single.innerText()}`)
+  assert(t.rehearsal.writes.length === 0, 'Opening the dialog wrote something')
+  await page.keyboard.press('Escape')
+  await waitForNoDialog(page, 'Escape left the dialog open')
+
+  await openEditMode(t)
+  await select(page, texts.source)
+  const list = await addNextTo(page, 'Add before')
+  await list.getByTestId('combobox-input').waitFor()
+  assert(await list.getByTestId('add-component-place').count() === 0 && !/primary|before/.test(await list.innerText()), `The list says where it adds: ${await list.innerText()}`)
+  await list.locator('[role="option"][data-value="HtmlContent"]').click()
+  await list.getByTestId('add-component-place').filter({ hasText: /^\s*Adding before / }).waitFor()
+})
+
+test('90. a group with hide-component-search shows the add dialog\'s list without its search, focused, ringed and worked with the keyboard alone (#535)', async ({ cwa: t }) => {
+  const { page, seed, settle } = t
+  const reference = `${seed.paths.home.slice(1)}-no-search`
+  const created = await t.api.create('/_/pages', { reference, title: 'E2E no search', layout: seed.iris.layout, uiComponent: 'CwaPageNestedSubPageTemplate', isTemplate: false })
+  const group = await t.api.create('/_/component_groups', { reference: `primary_${created['@id']}`, location: created['@id'], pages: [created['@id']] })
+  await t.api.create('/_/component_positions', { componentGroup: group['@id'], component: seed.iris.third })
+  await t.api.create('/_/routes', { path: `/${reference}`, name: reference, page: created['@id'] })
+
+  await openEditMode(t, `/${reference}`)
+  await select(page, texts.third)
+  const dialog = await addNextTo(page, 'Add after')
+  await dialog.getByRole('listbox', { name: 'Components', exact: true }).waitFor()
+  await settle()
+  assert(await dialog.getByTestId('combobox-input').count() === 0, 'The search is shown')
+  const focused = () => page.evaluate(() => {
+    const style = getComputedStyle(document.activeElement)
+    return { role: document.activeElement.getAttribute('role'), value: document.activeElement.dataset.value, ring: style.outlineStyle === 'solid' && style.outlineWidth === '2px' && !/, 0\)$|\/ 0\)$/.test(style.outlineColor) }
+  })
+  const opened = await focused()
+  assert(opened.role === 'listbox' && opened.ring, `The dialog opened with focus on ${JSON.stringify(opened)}`)
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowDown')
+  const row = await focused()
+  assert(row.role === 'option' && row.ring && await dialog.locator('[role="option"]').nth(1).getAttribute('data-value') === row.value, `Two Downs reached ${JSON.stringify(row)}`)
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('End')
+  const last = await focused()
+  assert(last.value === await dialog.locator('[role="option"]').last().getAttribute('data-value'), `End reached ${JSON.stringify(last)}`)
+  await page.keyboard.press('Enter')
+  await dialog.getByTestId('sub-view').waitFor()
+  await page.keyboard.press('Escape')
+  await eventually(async () => (await focused()).value === last.value, 'Back did not return focus to the row')
+  await page.keyboard.press('Escape')
+  await waitForNoDialog(page, 'Escape left the dialog open')
+})

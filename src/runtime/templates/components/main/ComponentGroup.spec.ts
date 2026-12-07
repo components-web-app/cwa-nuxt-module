@@ -58,6 +58,7 @@ function createWrapper(ops: {
   location?: string
   allowedComponents?: string[] | null
   maxComponents?: number | null
+  hideComponentSearch?: boolean
   signedIn?: boolean
   isEditing?: boolean
 } = {}) {
@@ -105,6 +106,7 @@ function createWrapper(ops: {
       reference,
       location,
       allowedComponents,
+      hideComponentSearch: ops.hideComponentSearch,
       ...('maxComponents' in ops ? { maxComponents: ops.maxComponents } : {}),
     },
     shallow: true,
@@ -635,6 +637,16 @@ describe('ComponentGroup', () => {
   })
 
   describe('Initialise manager when resource is available', () => {
+    test('hideComponentSearch reaches the manager and is never synced to the API (#535)', () => {
+      const manageable = vi.spyOn(cwaResourceManageableComposables, 'useCwaResourceManageable')
+      createWrapper({ hideComponentSearch: true })
+
+      expect(manageable.mock.lastCall![1]!.value).toEqual({ hideComponentSearch: true })
+      const synced = vi.mocked(ComponentGroupUtilSynchronizer).mock.results[0]!.value.createSyncWatcher
+      expect(synced).toHaveBeenCalledOnce()
+      expect(synced.mock.lastCall[0]).not.toHaveProperty('hideComponentSearch')
+    })
+
     // todo: intermittent issues with this test failing and I think is also causing hanging process sometimes
     test.todo('Watcher is called with correct options', () => {
       const resourceWatchHandler = vi.fn()
