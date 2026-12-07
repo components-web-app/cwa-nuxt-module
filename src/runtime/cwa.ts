@@ -101,7 +101,7 @@ export default class Cwa {
     this.orphanedResources = new OrphanedResources(this.cwaFetch)
     this.mercure.setFetcher(this.fetcher)
     this.mercure.setRequestCount(this.resourcesManager.requestCount)
-    this.adminNavGuard = new NavigationGuard($router, this.storage.stores.admin)
+    this.adminNavGuard = new NavigationGuard($router, this.storage.stores.admin, nuxtApp.payload)
   }
 
   public get apiHttpCacheState() {

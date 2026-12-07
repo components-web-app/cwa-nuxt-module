@@ -14,15 +14,6 @@ import { useProcess } from '#cwa/composables/process'
 let middlewareToken = ''
 
 export default defineNuxtRouteMiddleware(async (to: RouteLocationNormalized, from: RouteLocationNormalized) => {
-  // const err = useError()
-  // this line is because when we clearError and redirect from the error page, the error still seems to exist at the
-  // time this middleware is being called. So instead we must not use the clearError and redirect option or keep this fix
-  // our error page will clear error first and then redirect.
-  // todo: check removal of this as .url is no longer a prop on the error
-  // if (err.value && err.value.url === to.fullPath) {
-  //   return
-  // }
-
   const { isClient } = useProcess()
   middlewareToken = uuidv4()
   const nuxtApp = useNuxtApp()

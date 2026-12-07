@@ -186,6 +186,14 @@ describe('elements marked as page settings fields (#540)', () => {
     expect(isOpen()).toBe(false)
   })
 
+  test('an element marked with a tab and a field opens that tab at that field', async () => {
+    const at = page('<p id="at" data-cwa-page-tab="formats" data-cwa-page-field="price">£5</p>')
+    await mountManager()
+
+    await click(at)
+    expect(opened()).toEqual({ iri: SHOWN, tab: 'formats', field: 'price' })
+  })
+
   test('a marked element in the layout keeps the selection and its scope, and asks nothing', async () => {
     const at = page('<h1 id="at" data-cwa-page-field="title">T</h1>')
     await mountManager()
