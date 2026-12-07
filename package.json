@@ -99,6 +99,7 @@
     "reka-ui": "^2.11.0",
     "set-cookie-parser": "^4.0.0",
     "slugify": "^1.6.9",
+    "ufo": "^1.6.4",
     "uuid": "^14.0.3",
     "vue": "^3.5.47",
     "vuejs-confirm-dialog": "^1.1.0"
