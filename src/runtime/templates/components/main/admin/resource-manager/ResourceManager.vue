@@ -31,6 +31,7 @@ const PeerOutlines = defineAsyncComponent(() => import('#cwa/templates/component
 const ReorderHandles = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/ReorderHandles.vue'))
 const ClonePlacementMenu = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/_parts/ClonePlacementMenu.vue'))
 const HoverOutline = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/HoverOutline.vue'))
+const DraftMarkers = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/DraftMarkers.vue'))
 const LinkMenu = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/_parts/LinkMenu.vue'))
 
 const $cwa = useCwa()
@@ -400,6 +401,7 @@ defineExpose({
   />
   <PeerOutlines v-if="$cwa.admin.isEditing && !cloneMode.source.value" />
   <HoverOutline v-if="$cwa.admin.isEditing" />
+  <DraftMarkers v-if="$cwa.admin.isEditing && !cloneMode.source.value && !reorderGroupIri" />
   <ClonePlacementMenu
     v-if="cloneTarget"
     :key="cloneTarget.key"

@@ -145,6 +145,7 @@ async function mountManager(attachTo?: HTMLElement) {
         ComponentUsageBadge: { template: '<span class="usage-badge-stub" />' },
         SharedInstancesHighlight: { template: '<div class="shared-instances-stub" />' },
         PeerOutlines: { template: '<div class="peer-outlines-stub" />' },
+        DraftMarkers: { template: '<div class="draft-markers-stub" />' },
         HoverOutline: { template: '<div class="hover-outline-stub" />' },
         ReorderHandles: { name: 'ReorderHandles', props: ['groupIri'], template: '<div class="reorder-handles-stub" />' },
         AddComponentDialog: { template: '<div class="add-dialog-stub" />' },
@@ -266,6 +267,23 @@ describe('ResourceManager', () => {
       await flushPromises()
 
       expect(wrapper.find('.peer-outlines-stub').exists()).toBe(shown)
+      cloning && useCloneMode(cwaState.cwa).end()
+    })
+
+    test.each([
+      ['editing', true, false, false, true],
+      ['not editing', false, false, false, false],
+      ['cloning', true, true, false, false],
+      ['reordering', true, false, true, false],
+    ])('marks drafts only while editing, never while cloning or reordering: %s (#531)', async (_label, isEditing, cloning, reordering, shown) => {
+      cwaState.cwa = makeCwa({ isEditing, stackManager: makeStackManager(reordering
+        ? { currentStackItem: ref({ iri: '/_/component_groups/1', managerTabs: [] }), getState: vi.fn((key: string) => key === 'reordering') }
+        : {}) })
+      cloning && useCloneMode(cwaState.cwa).start('/component/source')
+      const wrapper = await mountManager()
+      await flushPromises()
+
+      expect(wrapper.find('.draft-markers-stub').exists()).toBe(shown)
       cloning && useCloneMode(cwaState.cwa).end()
     })
 

@@ -66,14 +66,12 @@ export function registeredIriOf($cwa: Cwa, iri: string): string | undefined {
   return [iri, ...$cwa.resources.findAllPublishableIris(iri)].find(each => !!instances.get(each)?.size)
 }
 
-export function instancesAt($cwa: Cwa, node: Node): { iri: string, elements: Ref<HTMLElement[]> }[] {
-  const found: { iri: string, elements: Ref<HTMLElement[]> }[] = []
-  for (const [iri, instances] of registryOf($cwa).instances) {
-    for (const elements of instances) {
-      elements.value.some(element => element.contains?.(node)) && found.push({ iri, elements })
-    }
-  }
-  return found
+export function allInstances($cwa: Cwa): { iri: string, elements: Ref<HTMLElement[]> }[] {
+  return [...registryOf($cwa).instances].flatMap(([iri, instances]) => [...instances].map(elements => ({ iri, elements })))
+}
+
+export function instancesAt($cwa: Cwa, node: Node) {
+  return allInstances($cwa).filter(({ elements }) => elements.value.some(element => element.contains?.(node)))
 }
 
 export function onInstancesChange($cwa: Cwa, listener: () => void): () => void {

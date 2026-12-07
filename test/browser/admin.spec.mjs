@@ -2435,3 +2435,82 @@ test('81. the Dashboard lays its areas in two columns on a wide screen, Skip to 
     await settle()
   }
 })
+
+test('88. in edit mode a component shown as a draft has an orange dot that names it a draft on hover and to a screen reader and selects it on a click; the selected one has none, a first edit adds one, publishing takes it away, and a draft layout link\'s dot asks to edit the layout (#531)', async ({ cwa: t }) => {
+  const { page, settle } = t
+  const draftText = 'Shared source component, unpublished'
+  const draft = await t.api.patch(t.seed.iris.source, { html: `<p>${draftText}</p>` })
+  t.api.track(draft['@id'])
+  const scheduled = await t.api.create('/component/navigation_links', { label: 'Scheduled link', rawPath: '/scheduled', publishedAt: '2099-01-02T12:00:00.000Z' })
+  t.api.track(scheduled['@id'])
+  t.api.track((await t.api.create('/_/component_positions', { componentGroup: t.seed.iris.bottomGroup, component: scheduled['@id'] }))['@id'])
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await openEditMode(t)
+  await settle()
+  const dots = page.getByTestId('draft-marker')
+  const tooltip = page.getByTestId('draft-marker-tooltip')
+  const dotOn = async (text) => {
+    const [box] = await boxesOf(page, text)
+    const found = await dots.evaluateAll((els, rect) => els.findIndex((el) => {
+      const r = el.getBoundingClientRect()
+      const x = (r.left + r.right) / 2
+      const y = (r.top + r.bottom) / 2
+      return Math.abs(x - rect.left - rect.width) < 16 && y > rect.top - 4 && y < rect.top + 14
+    }), box)
+    return found < 0 ? undefined : dots.nth(found)
+  }
+  await eventually(async () => await dots.count() === 2, 'The draft and the scheduled link are not the only two marked')
+  assert(!await dotOn(texts.pageAOther), 'A live component has a dot')
+
+  const sourceDot = await dotOn(draftText)
+  await sourceDot.hover()
+  await tooltip.getByText('Draft. Visitors don\'t see this version.', { exact: true }).waitFor()
+  assert(await page.getByTestId('hover-outline').count() === 1, 'The component\'s hover outline went while the pointer was on its dot')
+  await page.mouse.move(0, 0)
+  await tooltip.waitFor({ state: 'detached' })
+  const described = await page.getByText(draftText, { exact: true }).evaluate((el) => {
+    const id = el.closest('[aria-describedby]')?.getAttribute('aria-describedby')
+    return id && document.getElementById(id)?.textContent
+  })
+  assert(described === 'Draft. Visitors don\'t see this version.', `The draft is described as ${described}`)
+
+  await page.setViewportSize({ width: 390, height: 800 })
+  await settle()
+  await eventually(() => dotOn(draftText), 'The dot did not follow its component at 390')
+  const widened = await dots.evaluateAll((els) => {
+    const width = document.documentElement.scrollWidth
+    els.forEach(el => el.style.display = 'none')
+    const without = document.documentElement.scrollWidth
+    els.forEach(el => el.style.display = '')
+    return width - without
+  })
+  assert(widened === 0, `The dots widen the page by ${widened}px at 390`)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await settle()
+
+  await select(page, texts.pageAOther)
+  await page.locator('.ProseMirror[contenteditable=true]').press('End')
+  await page.keyboard.type('!')
+  const edited = `${texts.pageAOther}!`
+  await eventually(() => t.rehearsal.writes.find(w => w.method === 'PATCH'), 'The edit was not saved')
+  await settle()
+  assert(!await dotOn(edited), 'The selected component has a dot')
+
+  await (await dotOn(draftText)).click()
+  await page.locator('.ProseMirror[contenteditable=true]').filter({ hasText: draftText }).waitFor()
+  await eventually(() => dotOn(edited), 'The component edited for the first time has no dot once deselected')
+  assert(!await dotOn(draftText), 'The component selected from its dot still has it')
+
+  await page.getByTestId('component-menu').getByRole('button', { name: 'Publish now', exact: true }).click()
+  await eventually(async () => !await page.getByTestId('component-menu').count(), 'Publishing did not finish')
+  await settle()
+  assert(!await dotOn(draftText), 'The published component still has a dot')
+  assert(await dots.count() === 2, `${await dots.count()} components are marked after publishing`)
+
+  const linkDot = await dotOn('Scheduled link')
+  await linkDot.hover()
+  await tooltip.getByText(/^Draft, scheduled to go live on 2 Jan 2099, /).waitFor()
+  await linkDot.click()
+  await dialogWith(page, 'Edit the shared layout?').waitFor()
+  assert(new URL(page.url()).pathname === t.seed.paths.home, `The link's dot navigated to ${page.url()}`)
+})
