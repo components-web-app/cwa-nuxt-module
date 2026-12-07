@@ -2621,13 +2621,26 @@ async function backToAdminPages({ page, settle }) {
   await settle()
 }
 
-test('82. in edit mode a link outside every component opens no menu and stays on the page, and on an admin page the links work as usual, View following at once with edit mode still on (#526)', async ({ cwa: t }) => {
+async function addPlainLink(page, href) {
+  await page.evaluate((href) => {
+    const link = Object.assign(document.createElement('a'), { href, textContent: 'Plain link' })
+    document.querySelector('header a[href="/"]').after(link)
+  }, href)
+  return page.getByRole('link', { name: 'Plain link', exact: true })
+}
+
+test('82. in edit mode a link outside every component, a plain one too, opens the link menu for Visit alone and stays on the page until Visit, and on an admin page the links work as usual, View following at once with edit mode still on (#526)', async ({ cwa: t }) => {
   const { page, base, settle } = t
   await openEditModeFromAdmin(t)
-  await page.locator('header a[href="/"]').first().click()
-  await settle()
-  assert(!(await linkMenu(page).count()), 'A link outside every component opened the link menu')
-  assert(page.url() === `${base}${t.seed.paths.home}`, `A link outside every component navigated to ${page.url()}`)
+  for (const link of [page.locator('header a[href="/"]').first(), await addPlainLink(page, t.seed.paths.second)]) {
+    await link.click()
+    await linkMenu(page).getByRole('menuitem', { name: /^Visit / }).waitFor()
+    assert(await linkMenu(page).getByRole('menuitem').count() === 1, 'A link outside every component offers more than Visit')
+    await page.keyboard.press('Escape')
+    await linkMenu(page).waitFor({ state: 'detached' })
+    await settle()
+    assert(page.url() === `${base}${t.seed.paths.home}`, `A link outside every component navigated to ${page.url()}`)
+  }
 
   await backToAdminPages(t)
   await page.getByRole('link', { name: /^View .*page-b/ }).click()
@@ -2643,6 +2656,11 @@ test('82. in edit mode a link outside every component opens no menu and stays on
   await backToAdminPages(t)
   await page.evaluate(path => document.querySelector('#__nuxt').__vue_app__.config.globalProperties.$router.push(path), t.seed.paths.redirect)
   await assertOnSecondPage(t)
+  await page.getByRole('button', { name: 'Done', exact: true }).waitFor()
+
+  await (await addPlainLink(page, t.seed.paths.home)).click()
+  await linkMenu(page).getByRole('menuitem', { name: /^Visit / }).click()
+  await page.getByText(texts.pageAOther, { exact: true }).waitFor()
   await page.getByRole('button', { name: 'Done', exact: true }).waitFor()
 })
 
@@ -3170,39 +3188,71 @@ test('105. no admin page is wider than a 390 phone in an app whose body is a fle
   assert(!wide.length, wide.join(', '))
 })
 
-test('106. in an app with a serif font the admin keeps its own: header, bar, menu, dialog and /_cwa pages, while the page, its headings and its in-page editor keep the app\'s', async ({ cwa: t }) => {
+test('106. the admin takes the site\'s fonts until the site sets --cwa-admin-font, which changes the header, bar, menu, dialog, /_cwa pages and toasts but never the page, its in-page editor or the login page', async ({ cwa: t }) => {
   const { page, base, settle } = t
-  const serif = () => page.addStyleTag({ content: '@layer base { html, body, h1, h2, h3 { font-family: Georgia, serif } }' })
-  const fontOf = locator => locator.first().evaluate(element => getComputedStyle(element).fontFamily)
-  const shot = name => process.env.FONT_SHOTS && page.screenshot({ path: `${process.env.FONT_SHOTS}/${name}.png` })
-  const admin = async (what, locator) => {
-    await locator.first().waitFor()
-    const font = await fontOf(locator)
-    assert(font.startsWith('ui-sans-serif'), `${what} is in ${font}`)
+  t.allowConsoleErrors(signedOutResource)
+  const siteFonts = () => page.addStyleTag({ content: '@layer base { html, body { font-family: Georgia } h1, h2, h3 { font-family: Palatino } }' })
+  const setAdminFont = font => page.evaluate(value => value ? document.documentElement.style.setProperty('--cwa-admin-font', value) : document.documentElement.style.removeProperty('--cwa-admin-font'), font)
+  const fontsIn = locator => locator.first().evaluate(root => [root, ...root.querySelectorAll('*')].filter(element => !element.closest('svg, code, kbd, .cwa\\:font-mono')).map(element => getComputedStyle(element).fontFamily))
+  const withoutTheClass = async (locator) => {
+    const marked = await page.evaluateHandle(() => [...document.getElementsByClassName('cwa:admin-font')])
+    await marked.evaluate(elements => elements.forEach(element => element.classList.remove('cwa:admin-font')))
+    const fonts = await fontsIn(locator)
+    await marked.evaluate(elements => elements.forEach(element => element.classList.add('cwa:admin-font')))
+    return fonts
   }
+  const isAdmin = async (what, locator) => {
+    await locator.first().waitFor()
+    const unset = await fontsIn(locator)
+    expect(unset, `${what} with no admin font`).toEqual(await withoutTheClass(locator))
+    assert(unset.every(font => ['Georgia', 'Palatino'].includes(font)), `${what} is in ${[...new Set(unset)]} with no admin font`)
+    await setAdminFont('Verdana')
+    const set = [...new Set(await fontsIn(locator))]
+    await setAdminFont()
+    expect(set, `${what} with an admin font`).toEqual(['Verdana'])
+  }
+  const isSite = async (what, locator) => {
+    await locator.first().waitFor()
+    await setAdminFont('Verdana')
+    const fonts = await fontsIn(locator)
+    await setAdminFont()
+    assert(fonts.every(font => ['Georgia', 'Palatino'].includes(font)), `${what} is in ${[...new Set(fonts)]}`)
+  }
+
   await openEditMode(t)
-  await serif()
+  await siteFonts()
   await select(page, texts.source)
-  await admin('The header', page.getByRole('button', { name: 'Done', exact: true }))
-  await admin('The bar', page.getByTestId('manager-bar').getByRole('tab'))
-  const editor = page.locator('.ProseMirror[contenteditable=true]').filter({ hasText: texts.source })
-  assert((await fontOf(editor)).startsWith('Georgia'), `The in-page editor is in ${await fontOf(editor)}`)
-  assert((await fontOf(page.getByText(texts.pageAOther, { exact: true }))).startsWith('Georgia'), 'The page lost the app\'s font')
+  await isAdmin('The header', page.getByRole('button', { name: 'Done', exact: true }))
+  await isAdmin('The bar', page.getByTestId('manager-bar'))
+  await isSite('The in-page editor', page.locator('.ProseMirror[contenteditable=true]').filter({ hasText: texts.source }))
+  await isSite('The page', page.getByText(texts.pageAOther, { exact: true }))
   await page.getByTestId('component-menu').getByTestId('button-options').click()
-  await admin('The menu', page.getByRole('menuitem'))
-  await shot('menu')
+  await isAdmin('The menu', page.getByRole('menu'))
   await page.keyboard.press('Escape')
 
-  await page.goto(`${base}/_cwa/layouts`)
-  await serif()
-  await page.locator('#cwa-admin-main').getByRole('link').first().waitFor()
+  await page.goto(`${base}${adminPagesPath(t)}`)
+  await siteFonts()
+  await page.getByRole('link', { name: /page-a/ }).first().waitFor()
   await settle()
-  await admin('The list\'s heading', page.locator('#cwa-admin-main').locator('h1, h2'))
-  await shot('list')
-  await page.getByTestId('list-create').click()
-  await admin('The dialog\'s title', page.getByTestId('dialog').locator('h2'))
-  await admin('A dialog field', page.getByTestId('dialog').locator('input'))
-  await shot('dialog')
+  await isAdmin('The list', page.locator('#cwa-admin-main'))
+  await page.getByRole('link', { name: /page-a/ }).first().click()
+  const dialog = page.getByTestId('dialog')
+  const title = dialog.getByLabel('Title', { exact: true })
+  await title.waitFor()
+  await settle()
+  await isAdmin('The dialog', dialog)
+  await title.fill('E2E page in another font')
+  await dialog.getByRole('button', { name: /^Save/ }).click()
+  await isAdmin('The toast', page.locator('[data-toast-id]').filter({ hasText: 'Page saved' }))
+  await settle()
+
+  await page.context().clearCookies()
+  await page.goto(`${base}/login`)
+  await siteFonts()
+  await page.locator('input[name="username"]').waitFor()
+  await settle()
+  await isSite('The login page', page.locator('form'))
+  await isSite('The login page\'s heading', page.locator('h1, h2'))
 })
 
 test('107. a private file on an extension\'s own resource, in its dialog: a file over the server\'s limit is refused with Retry, the upload names its file, its name downloads it, and Remove asks first', async ({ cwa: t }) => {

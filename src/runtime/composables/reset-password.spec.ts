@@ -4,6 +4,8 @@ import { FetchError } from 'ofetch'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { useResetPassword } from '#cwa/composables/reset-password'
 
+vi.mock('#build/cwa-login-path', () => ({ loginPath: '/sign-in' }))
+
 // vi.hoisted runs before imports — plain object, no reactive needed
 const mockParams = vi.hoisted(() => ({} as Record<string, string | string[]>))
 const mockNavigateTo = vi.hoisted(() => vi.fn())
@@ -66,7 +68,7 @@ describe('useResetPassword', () => {
       const { resetPassword, success } = useResetPassword()
       success.value = true
       await resetPassword()
-      expect(mockNavigateTo).toHaveBeenCalledWith('/login')
+      expect(mockNavigateTo).toHaveBeenCalledWith('/sign-in')
     })
 
     test('calls auth.resetPassword with username, token, and passwords', async () => {
