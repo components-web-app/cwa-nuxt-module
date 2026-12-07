@@ -23,7 +23,6 @@ import { definePageMeta, useLogin } from '#imports'
 const { error, submitting, signIn, credentials } = useLogin()
 
 definePageMeta({
-  middleware: 'cwa-login',
   cwa: {
     disabled: true,
   },

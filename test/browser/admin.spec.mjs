@@ -2781,3 +2781,25 @@ test('95. the add component dialog\'s empty search shows no highlighted row once
     await search.fill('')
   }
 })
+
+test('96. a direct load of the login page whose server never gets the API\'s cookie gets the form from the server, and the browser sends someone signed in on (#539)', async ({ cwa: t }) => {
+  const { page, base, seed, settle } = t
+  const context = page.context()
+  const cookies = (await context.cookies()).filter(({ name }) => name !== 'cwa_auth')
+  for (const cookie of cookies) {
+    await context.clearCookies({ name: cookie.name })
+  }
+  await context.addCookies(cookies.map(cookie => ({ ...cookie, path: apiPrefix })))
+  const response = await page.goto(`${base}/login?redirect=${seed.paths.home}`)
+  const html = await response.text()
+  assert(response.status() === 200 && html.includes('name="username"'), `The server answered ${response.status()} without the sign-in form`)
+  await page.getByRole('button', { name: 'Edit', exact: true }).waitFor()
+  await expectPath(page, seed.paths.home)
+  await page.getByText(texts.pageAOther, { exact: true }).waitFor()
+  await settle()
+  assert(await page.locator('input[name="username"]').count() === 0, 'The sign-in form is still there')
+
+  await page.goto(`${base}/_cwa`)
+  await page.getByRole('heading', { name: 'Dashboard', exact: true }).waitFor()
+  await settle()
+})

@@ -10,7 +10,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Fixed
 
-- Someone already signed in who opens the login page goes to `?redirect=`, or home, and Back after signing in no longer lands on it; an app with its own `pages/login.vue` adds `middleware: 'cwa-login'` ([#551](https://github.com/components-web-app/cwa-nuxt-module/pull/551), [#539](https://github.com/components-web-app/cwa-nuxt-module/issues/539))
+- Someone already signed in who opens the login page goes to `?redirect=`, or home, and Back after signing in no longer lands on it, with an app's own `pages/login.vue` too ([#551](https://github.com/components-web-app/cwa-nuxt-module/pull/551), [#539](https://github.com/components-web-app/cwa-nuxt-module/issues/539))
 - Sign out on the Dashboard works while edit mode is on ([#551](https://github.com/components-web-app/cwa-nuxt-module/pull/551), [#539](https://github.com/components-web-app/cwa-nuxt-module/issues/539))
 - `CwaComponentNames` names the module's own `Form` type, with an app's `Form/ui/` variants and styles in `CwaComponentUis`/`CwaComponentStyles`, so `allowedComponents` can name it instead of `/component/forms` ([#521](https://github.com/components-web-app/cwa-nuxt-module/pull/521), [#520](https://github.com/components-web-app/cwa-nuxt-module/issues/520)).
 - In edit mode the link menu opens only for links inside a component, and links on admin pages work as usual ([#547](https://github.com/components-web-app/cwa-nuxt-module/pull/547), [#526](https://github.com/components-web-app/cwa-nuxt-module/issues/526)).
