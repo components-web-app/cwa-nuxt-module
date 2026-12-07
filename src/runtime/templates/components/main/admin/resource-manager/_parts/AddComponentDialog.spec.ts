@@ -84,11 +84,11 @@ function makeCwa() {
     '/_/component_positions/1': { data: { component: '/component/images/1' } },
     '/_/component_positions/2': { data: { component: '/component/images/2' } },
     '/_/component_positions/3': { data: { component: '/component/html_contents/3' } },
+    '/component/images/1': { data: { '@type': 'Image' } },
+    '/component/html_contents/3': { data: { '@type': 'HtmlContent' } },
   })
   const addResourceEvent = ref<any>(undefined)
   const newResource = ref<any>(undefined)
-  const intro = document.createElement('p')
-  intro.textContent = 'Intro text'
   return {
     store,
     getComponentMetadata: vi.fn(async () => componentMetadata),
@@ -105,6 +105,7 @@ function makeCwa() {
       newResource,
       isDynamicPage: ref(false),
       pageData: ref({ data: { '@type': 'BlogArticleData' } }),
+      getOrderedPositionsForGroup: vi.fn((iri: string) => store[iri]?.data.componentPositions),
       getResource: vi.fn((iri: string) => ({ get value() { return store[iri] } })),
     },
     admin: {
@@ -112,9 +113,9 @@ function makeCwa() {
       resourceStackManager: {
         isEditingLayout: ref(false),
         resourceStack: ref([
-          { iri: '/component/html_contents/3', displayName: 'Rich text', domElements: ref([intro]) },
+          { iri: '/component/html_contents/3', displayName: 'Rich text', domElements: ref([]) },
           { iri: '/_/component_positions/3', displayName: 'Position', domElements: ref([]) },
-          { iri: GROUP, displayName: 'Group', domElements: ref([]) },
+          { iri: GROUP, displayName: 'Group', domElements: ref([]), resourceOps: undefined as { hideComponentSearch: boolean } | undefined },
         ]),
       },
     },
@@ -231,20 +232,14 @@ describe('the add component dialog (#461)', () => {
   })
 
   describe('the list', () => {
-    test('is titled Add a component, says where it adds, and focuses the search', async () => {
+    test('is titled Add a component, says nothing about where it adds, and focuses the search', async () => {
       await mountDialog()
       await openDialog()
 
       expect(document.getElementById(dialog()!.getAttribute('aria-labelledby')!)!.textContent!.trim()).toBe('Add a component')
-      expect(shown(q('[data-testid="add-component-target"]'))).toBe('To Main content, after “Intro text”')
+      expect(dialog()!.textContent).not.toContain('Main content')
+      expect(dialog()!.textContent).not.toMatch(/\bafter\b/)
       expect(document.activeElement).toBe(search())
-    })
-
-    test('a selected group says at the start or the end', async () => {
-      await mountDialog()
-      await openDialog({ targetIri: GROUP, addAfter: false })
-
-      expect(shown(q('[data-testid="add-component-target"]'))).toBe('To Main content, at the start')
     })
 
     test('the components already in the group are chips, and are still in the list below', async () => {
@@ -388,7 +383,7 @@ describe('the add component dialog (#461)', () => {
 
       await type('map')
 
-      expect(shown(q('[data-testid="add-component-none"] span'))).toBe('Map location isn\'t allowed in Main content')
+      expect(shown(q('[data-testid="add-component-none"] span'))).toBe('Map location isn\'t allowed here')
     })
 
     test('Clear search empties the search and puts focus back in it', async () => {
@@ -433,7 +428,7 @@ describe('the add component dialog (#461)', () => {
       expect(shown(q('[data-testid="add-component-description"]'))).toBe('Title, subtitle and image')
       expect(document.activeElement).toBe(add())
       expect(q('[data-testid="sub-view-main"]')!.hidden).toBe(true)
-      expect(announcer()).toBe('Hero section. Adding to Main content, after “Intro text”.')
+      expect(announcer()).toBe('Hero section. Adding after Rich text.')
     })
 
     test('the description is its Markdown\'s HTML, with links in the kit link look and code in the kit mono look, readable in both themes', async () => {
@@ -477,19 +472,49 @@ describe('the add component dialog (#461)', () => {
       expect(q('[data-testid="add-component-style"]')).toBeNull()
     })
 
-    test('where it adds is an info box in the detail, and is still announced', async () => {
+    test('where it adds is an info box last in the detail, just before Add, announced, and never names the group (#533, #534)', async () => {
       await mountDialog()
       await openDialog()
 
       await choose('Hero')
 
-      const box = q('[data-testid="add-component-detail"] [data-testid="add-component-adding-to"]')!
+      const box = q('[data-testid="add-component-detail"] > [data-testid="add-component-place"]:last-child')!
       expect(box.dataset.tone).toBe('info')
-      expect(shown(box)).toBe('Adding to Main content, after “Intro text”')
-      expect(box.querySelector('b')!.textContent).toBe('Main content')
+      expect(shown(box)).toBe('Adding after Rich text')
+      expect(dialog()!.textContent).not.toContain('Main content')
       expect(q('[data-testid="sub-view-header"] [data-testid="field-info"]')).toBeNull()
-      expect(announcer()).toBe('Hero section. Adding to Main content, after “Intro text”.')
+      expect(announcer()).toBe('Hero section. Adding after Rich text.')
       expect(await axe(document.body)).toHaveNoViolations()
+    })
+
+    test.each([
+      ['before the selected component', { addAfter: false }, 'Adding before Rich text'],
+      ['after the last component of a selected group', { targetIri: GROUP, addAfter: true }, 'Adding after Rich text'],
+      ['before the first component of a selected group', { targetIri: GROUP, addAfter: false }, 'Adding before Image'],
+    ])('names the component it goes next to: %s (#534)', async (_, event, text) => {
+      await mountDialog()
+      await openDialog(event)
+
+      await choose('Hero')
+
+      expect(shown(q('[data-testid="add-component-place"]'))).toBe(text)
+      expect(announcer()).toBe(`Hero section. ${text}.`)
+    })
+
+    test.each([
+      ['an empty group', { targetIri: GROUP, addAfter: true }, []],
+      ['a position\'s fallback component', { targetIri: '/_/component_positions/3', addAfter: null }, ['/_/component_positions/3']],
+      ['a group ending in a position with no component', { targetIri: GROUP, addAfter: true }, ['/_/component_positions/empty']],
+    ])('says nothing about where it adds with no neighbour to name: %s (#534)', async (_, event, positions) => {
+      cwaState.cwa.store['/_/component_positions/empty'] = { data: {} }
+      cwaState.cwa.store[GROUP].data.componentPositions = positions
+      await mountDialog()
+      await openDialog(event)
+
+      await choose('Hero')
+
+      expect(q('[data-testid="add-component-place"]')).toBeNull()
+      expect(announcer()).toBe('Hero section.')
     })
 
     test('shows the icon the list row shows beside its name, hidden from assistive technology', async () => {
