@@ -66,15 +66,10 @@ const moveFrom = computed<MoveFrom | undefined>(() => {
   return { pageData, property }
 })
 
-const groupName = computed(() => {
-  const group = targetGroupIri.value ? $cwa.resources.getResource(targetGroupIri.value).value?.data : undefined
-  return group?.reference || 'This group'
-})
-
 function capacityReason() {
   const group = targetGroupIri.value ? $cwa.resources.getResource(targetGroupIri.value).value?.data : undefined
   const { count, max } = componentGroupCapacity(group)
-  return `${groupName.value} is full: ${count} of ${max} components.`
+  return `This group is full: ${count} of ${max} components.`
 }
 
 const buttonOptions = computed<MenuEntry[]>(() => {

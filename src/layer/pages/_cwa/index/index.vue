@@ -83,7 +83,7 @@ const groups = computed(() => {
   const areas = extensionAreas as CwaExtensionArea[]
   const areaRows: Row[] = adminAreas(areas, { hasRole: role => $cwa.auth.hasRole(role), hasPageData: hasPageData.value })
     .map(area => ({ id: area.id, label: area.label, to: area.to, description: area.description, svg: area.icon }))
-  const siteRows: Row[] = $cwa.auth.isAdmin.value ? [{ id: 'settings', label: 'Site settings', to: { name: '_cwa-settings' }, description: 'Site name, search engines, maintenance and cache', icon: CogIcon }] : []
+  const siteRows: Row[] = $cwa.auth.isAdmin.value ? [{ id: 'settings', label: 'Site settings', to: { name: '_cwa-settings' }, description: 'Site name, search engines, maintenance and cache.', icon: CogIcon }] : []
   const accountRows: Row[] = [
     { id: 'account', label: 'My account', to: { name: '_cwa-account' }, icon: IconAccount },
     { id: 'quick-links', label: 'Edit quick links', to: { name: '_cwa-account', hash: '#quick-links' }, icon: PenIcon },
@@ -97,9 +97,6 @@ const groups = computed(() => {
 })
 
 async function signOut() {
-  if ($cwa.navigationDisabled) {
-    return
-  }
   await $cwa.auth.signOut()
 }
 
