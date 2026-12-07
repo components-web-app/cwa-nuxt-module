@@ -4,7 +4,7 @@ import { consola as logger } from 'consola'
 import { useCwa } from '#cwa/composables/cwa'
 import { formatWait, retryAfterSeconds } from '#cwa/api/retry-after'
 
-export const useResendVerifyEmail = () => {
+export const useCwaResendVerifyEmail = () => {
   const $cwa = useCwa()
 
   const error = ref<string | undefined>()

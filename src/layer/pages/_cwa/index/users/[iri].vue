@@ -220,7 +220,7 @@
 import ResourceIdDetail from '#cwa/templates/components/core/admin/ResourceIdDetail.vue'
 import { computed, ref, watch } from 'vue'
 import { useItemPage } from '#cwa-layer/_composables/useItemPage'
-import { useResendVerifyEmail } from '#cwa/composables/useResendVerifyEmail'
+import { useCwaResendVerifyEmail } from '#cwa/composables/useCwaResendVerifyEmail'
 import { useCwa } from '#cwa/composables/cwa'
 import { useCwaConfirm } from '#cwa/composables/cwa-confirm'
 import { formatCountdown } from '#cwa/api/retry-after'
@@ -426,7 +426,7 @@ const {
   error: requestError,
   success: requestSent,
   retryIn,
-} = useResendVerifyEmail()
+} = useCwaResendVerifyEmail()
 
 const resendLabel = computed(() => retryIn.value > 0 ? `Resend verification email (${formatCountdown(retryIn.value)})` : 'Resend verification email')
 const resendWait = computed(() => `You can send another in ${formatCountdown(retryIn.value)}.`)

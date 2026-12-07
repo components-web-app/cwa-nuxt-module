@@ -9,10 +9,10 @@
 </template>
 
 <script setup lang="ts">
-import { useForgotPassword, useHead } from '#imports'
+import { useCwaForgotPassword, useHead } from '#imports'
 import { CwaAuthForgotPasswordPage } from '#components'
 
-const { doSubmit, credentials, error, submitting, success } = useForgotPassword()
+const { doSubmit, credentials, error, submitting, success } = useCwaForgotPassword()
 
 useHead({
   bodyAttrs: {

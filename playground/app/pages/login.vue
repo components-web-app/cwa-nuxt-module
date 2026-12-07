@@ -18,9 +18,9 @@
 <script setup lang="ts">
 import { useHead } from '#app'
 import { CwaAuthLoginPage } from '#components'
-import { useLogin } from '#imports'
+import { useCwaLogin } from '#imports'
 
-const { error, submitting, signIn, credentials } = useLogin()
+const { error, submitting, signIn, credentials } = useCwaLogin()
 
 useHead({
   title: 'Login',

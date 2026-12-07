@@ -6,7 +6,6 @@ import { defu } from 'defu'
 import {
   addComponent,
   addImports,
-  addImportsDir,
   addPlugin,
   addRouteMiddleware,
   addServerHandler,
@@ -35,6 +34,7 @@ import { adminResourcesTemplate, lucideIconSvg, lucideNamesTypeTemplate } from '
 import type { LucideIconSet } from './admin-resources'
 import { addExtensionAdminPages, adminShellRoles, checkExtensions, extensionAdminRoles, extensionAreas, extensionPageDataTemplate, extensionRouteRules } from './extensions'
 import type { CwaExtension, ExtensionNames } from './extensions'
+import { publicImports } from './public-imports'
 import { moveLoginPage, resolveLoginPath } from './login-path'
 import type { CwaModuleOptions, CwaResourcesConfig, CwaResourcesMeta, CwaStyleClasses, CwaStyles, CwaUiVariantConfig, GlobalComponentNames } from './runtime/types'
 
@@ -219,9 +219,7 @@ export default defineNuxtModule<CwaModuleOptions>({
     nuxt.options.build.transpile.push(runtimeDir)
 
     logger.info(`Configuring auto-imports for CWA composables...`)
-    addImportsDir(resolve('./runtime/composables'))
-    addImportsDir(resolve('./runtime/composables/component'))
-    addImports({ name: 'useCwaAdminItem', from: resolve('./layer/_composables/useCwaAdminItem') })
+    addImports(publicImports(resolve))
     for (const [name, file] of [['CwaAdminListRow', 'ListRow'], ['CwaAdminListCell', 'ListCell'], ['CwaAdminResourceId', 'ResourceIdDetail']]) {
       addComponent({ name: name!, filePath: resolve(`./runtime/templates/components/core/admin/${file}.vue`) })
     }

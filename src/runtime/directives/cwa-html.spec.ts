@@ -5,7 +5,7 @@ import { createApp, createElementVNode, createSSRApp, defineComponent, h, nextTi
 import type { DirectiveBinding, Ref } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import { vCwaHtml } from '#cwa/directives/cwa-html'
-import { useHtmlContent } from '#cwa/composables/component/html-content'
+import { useCwaHtmlContent } from '#cwa/composables/component/html-content'
 
 vi.mock('vue-router', () => ({
   useRouter: () => ({}),
@@ -163,14 +163,14 @@ describe('vCwaHtml', () => {
   })
 })
 
-describe('vCwaHtml with useHtmlContent', () => {
+describe('vCwaHtml with useCwaHtmlContent', () => {
   function mountWithComposable(html: Ref<string>) {
     const inspected: string[] = []
 
     const component = defineComponent({
       setup() {
         const htmlContainer = ref<null | HTMLElement>(null)
-        useHtmlContent(htmlContainer, html)
+        useCwaHtmlContent(htmlContainer, html)
         return () => withDirectives(
           createElementVNode('div', { ref: htmlContainer }, null, 512),
           [[vCwaHtml, html.value]],

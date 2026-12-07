@@ -4,7 +4,7 @@ import { useRouter } from 'vue-router'
 import { CwaLink } from '#components'
 import { vCwaHtml } from '#cwa/directives/cwa-html'
 
-export const useHtmlContent = (container: Ref<null | HTMLElement>, html?: MaybeRefOrGetter<string | undefined>) => {
+export const useCwaHtmlContent = (container: Ref<null | HTMLElement>, html?: MaybeRefOrGetter<string | undefined>) => {
   const router = useRouter()
   let watchStopHandle: undefined | WatchStopHandle
   const mountedApps: App<Element>[] = []

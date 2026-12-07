@@ -10,7 +10,7 @@
 </template>
 
 <script setup lang="ts">
-import { useHead, useResetPassword } from '#imports'
+import { useHead, useCwaResetPassword } from '#imports'
 
 const {
   error,
@@ -19,7 +19,7 @@ const {
   passwords,
   inputErrors,
   resetPassword,
-} = useResetPassword()
+} = useCwaResetPassword()
 
 useHead({
   title: 'Reset password',

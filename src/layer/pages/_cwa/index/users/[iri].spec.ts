@@ -16,8 +16,8 @@ const { mockUseResendVerifyEmail, mockConfirm, showToast, route } = vi.hoisted((
   route: { name: '_cwa-users-user-iri', params: { iri: '/users/uuid-user' } as Record<string, string>, query: {}, hash: '' },
 }))
 
-vi.mock('#cwa/composables/useResendVerifyEmail', () => ({
-  useResendVerifyEmail: mockUseResendVerifyEmail,
+vi.mock('#cwa/composables/useCwaResendVerifyEmail', () => ({
+  useCwaResendVerifyEmail: mockUseResendVerifyEmail,
 }))
 
 vi.mock('#cwa/composables/cwa-toast', () => ({

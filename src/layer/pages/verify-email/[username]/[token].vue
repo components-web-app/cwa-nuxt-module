@@ -2,7 +2,7 @@
 import { onMounted } from 'vue'
 import AuthTemplate from '#cwa/templates/components/main/auth/_parts/AuthTemplate.vue'
 import CwaUiSpinner from '#cwa/templates/components/ui/Spinner.vue'
-import { useHead, useVerifyEmail } from '#imports'
+import { useHead, useCwaVerifyEmail } from '#imports'
 
 useHead({
   title: 'Verify email',
@@ -19,7 +19,7 @@ const {
   error,
   submitting,
   success,
-} = useVerifyEmail()
+} = useCwaVerifyEmail()
 
 onMounted(() => {
   verifyEmail()

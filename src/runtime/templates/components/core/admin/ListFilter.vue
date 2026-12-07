@@ -50,7 +50,7 @@ import SearchField from '#cwa/templates/components/core/ui/SearchField.vue'
 import CwaUiSelect from '#cwa/templates/components/ui/Select.vue'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import PlusIcon from '#cwa/templates/components/ui/icon/PlusIcon.vue'
-import { useQueryBoundModel } from '#cwa/composables/cwa-query-bound-model'
+import { useCwaQueryBoundModel } from '#cwa/composables/cwa-query-bound-model'
 
 const props = defineProps<{
   orderOptions: { label: string, value: Record<string, string | undefined> }[]
@@ -67,11 +67,11 @@ defineSlots<{
   filters?(): any
 }>()
 
-const { model: searchModel } = useQueryBoundModel('search', {
+const { model: searchModel } = useCwaQueryBoundModel('search', {
   delay: 250,
 })
 
-const { model: orderModel } = useQueryBoundModel('order', {
+const { model: orderModel } = useCwaQueryBoundModel('order', {
   defaultValue: props.orderOptions[0]?.value,
 })
 
