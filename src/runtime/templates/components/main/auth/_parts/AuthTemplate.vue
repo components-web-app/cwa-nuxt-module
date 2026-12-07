@@ -1,5 +1,5 @@
 <template>
-  <div class="cwa:admin-font cwa:flex cwa:min-h-full cwa:flex-col cwa:justify-center cwa:bg-stone-950 cwa:py-12 cwa:sm:px-6 cwa:lg:px-8">
+  <div class="cwa:flex cwa:min-h-full cwa:flex-col cwa:justify-center cwa:bg-stone-950 cwa:py-12 cwa:sm:px-6 cwa:lg:px-8">
     <CwaLogo
       aria-hidden="true"
       class="cwa:mx-auto cwa:h-12 cwa:w-auto cwa:max-w-full cwa:px-4 cwa:text-fg-muted"

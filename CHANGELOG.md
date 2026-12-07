@@ -7,6 +7,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 ### Added
 
 - In edit mode an element marked `data-cwa-page-field="title"` or `data-cwa-page-tab="formats"` opens the page settings at that field or tab; `data-cwa-page` names another page than the one on screen. [#550](https://github.com/components-web-app/cwa-nuxt-module/pull/550) ([#540](https://github.com/components-web-app/cwa-nuxt-module/issues/540))
+- A site can give the admin its own font in its CSS: `:root { --cwa-admin-font: 'Inter', sans-serif; }`. Without it the admin keeps the site's font, and the sign-in pages always do. [#555](https://github.com/components-web-app/cwa-nuxt-module/pull/555)
 - `<html>` has `data-cwa-editing` in edit mode, so an app's CSS can hide a chat widget while editing. [#550](https://github.com/components-web-app/cwa-nuxt-module/pull/550) ([#541](https://github.com/components-web-app/cwa-nuxt-module/issues/541))
 - In edit mode a component shown as a draft has an orange dot, with a tooltip saying it is a draft or when it is scheduled to go live ([#548](https://github.com/components-web-app/cwa-nuxt-module/pull/548), [#531](https://github.com/components-web-app/cwa-nuxt-module/issues/531)).
 - `CwaComponentGroup`'s `hideComponentSearch` hides the search in the add component dialog for that group. Use it for a group that allows only a few components; with the list focused, typing a name still jumps to that component ([#544](https://github.com/components-web-app/cwa-nuxt-module/pull/544), [#535](https://github.com/components-web-app/cwa-nuxt-module/issues/535)).
@@ -14,7 +15,6 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Fixed
 
-- The admin keeps its own font on every site: header, bar, dialogs, menus, popovers, toasts, `/_cwa` and the sign-in pages no longer take the app's. [#555](https://github.com/components-web-app/cwa-nuxt-module/pull/555)
 - An admin page is never wider than a phone's screen, whatever an app's `body` layout or an extension's filters hold. [#555](https://github.com/components-web-app/cwa-nuxt-module/pull/555)
 - After Create, page data whose type has an extension tab opens that tab instead of Routes. [#555](https://github.com/components-web-app/cwa-nuxt-module/pull/555)
 - View site on an error page goes back to the last page that loaded, else the home page, instead of leaving a blank page; when the home page is the one that failed, it loads it again ([#552](https://github.com/components-web-app/cwa-nuxt-module/pull/552)).
