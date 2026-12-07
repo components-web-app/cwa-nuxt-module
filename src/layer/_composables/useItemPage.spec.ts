@@ -5,7 +5,7 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { useItemPage } from './useItemPage'
 import * as cwaComposable from '#cwa/composables/cwa'
 
-const push = vi.hoisted(() => vi.fn())
+const replace = vi.hoisted(() => vi.fn())
 const showToast = vi.hoisted(() => vi.fn())
 
 vi.mock('#cwa/composables/cwa-toast', () => ({
@@ -17,7 +17,7 @@ vi.mock('vue-router', async (importOriginal) => {
   return {
     ...mod,
     useRoute: () => ({ name: '_cwa-layouts-iri', params: {}, query: {}, hash: '' }),
-    useRouter: () => ({ push }),
+    useRouter: () => ({ replace }),
   }
 })
 
@@ -617,18 +617,18 @@ describe('useItemPage creating (#461)', () => {
     return { itemPage, createResource, emit, errors, removeError, refuseWith }
   }
 
-  test('after Create the item page opens the new resource, unless it is a part of another resource\'s dialog, such as a route added in page data\'s Routes tab, which stays on that page data (#461)', async () => {
-    push.mockClear()
+  test('after Create the item page opens the new resource in place of the create form, so Back never opens an empty form (#528), unless it is a part of another resource\'s dialog, such as a route added in page data\'s Routes tab, which stays on that page data (#461)', async () => {
+    replace.mockClear()
     const opened = setupAdding(() => ({ reference: 'New' }))
     opened.createResource.mockResolvedValueOnce({ '@id': '/_/pages/new' })
     await opened.itemPage.saveResource()
-    expect(push).toHaveBeenCalledWith(expect.objectContaining({ params: { iri: '/_/pages/new' } }))
+    expect(replace).toHaveBeenCalledWith(expect.objectContaining({ params: { iri: '/_/pages/new' } }))
 
-    push.mockClear()
+    replace.mockClear()
     const part = setupAdding(() => ({ path: '/new' }), { openCreated: false })
     part.createResource.mockResolvedValueOnce({ '@id': '/_/routes//new' })
     expect(await part.itemPage.saveResource()).toEqual({ '@id': '/_/routes//new' })
-    expect(push).not.toHaveBeenCalled()
+    expect(replace).not.toHaveBeenCalled()
     expect(part.emit).toHaveBeenCalledWith('reload')
   })
 

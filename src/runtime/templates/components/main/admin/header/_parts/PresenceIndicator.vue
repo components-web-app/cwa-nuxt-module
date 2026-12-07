@@ -116,25 +116,33 @@ async function goTo(event: MouseEvent, page: string) {
     v-if="active && paused"
     data-testid="presence-unavailable"
     role="status"
-    class="cwa:flex cwa:shrink-0 cwa:items-center cwa:gap-x-1 cwa:self-center cwa:whitespace-nowrap cwa:text-sm cwa:text-stone-400"
+    class="cwa:flex cwa:shrink-0 cwa:items-center cwa:self-center"
   >
-    <svg
-      data-testid="presence-unavailable-glyph"
-      viewBox="0 0 24 24"
-      aria-hidden="true"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="2"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-      class="cwa:size-5 cwa:sm:hidden"
-    ><path d="m2 2 20 20" /><path d="M5.782 5.782A7 7 0 0 0 9 19h8.5a4.5 4.5 0 0 0 1.307-.193" /><path d="M21.532 16.5A4.5 4.5 0 0 0 17.5 10h-1.79A7.008 7.008 0 0 0 10 5.07" /></svg>
-    <span class="cwa:max-sm:hidden">Collaborative editing unavailable</span>
+    <span class="cwa:sr-only">Collaborative editing unavailable</span>
     <InfoPopover
       label="Collaborative editing unavailable"
       text="You can keep editing, and your changes save as normal. Other editors' changes, and who else is here, show again when the connection returns. If someone saved the same thing meanwhile, you'll be asked which version to keep."
       text-id="presence-unavailable-info"
-    />
+      hover
+    >
+      <template #glyph>
+        <svg
+          data-testid="presence-unavailable-glyph"
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          class="cwa:size-5"
+        ><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle
+          cx="9"
+          cy="7"
+          r="4"
+        /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /><path d="m2 2 20 20" /></svg>
+      </template>
+    </InfoPopover>
   </span>
   <PopoverRoot
     v-else-if="active && (here.length || elsewhereCount)"

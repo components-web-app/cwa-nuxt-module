@@ -1595,7 +1595,7 @@ test('61. outside edit mode the header\'s Edit button and menu sit on the header
   }
 })
 
-test('62. with collaborative editing unavailable on a phone, the header\'s status is its glyph and ⓘ beside Edit, clear of the page settings button and the menu, and a tap on the ⓘ explains it', async ({ cwa: t }) => {
+test('62. with collaborative editing unavailable the header shows one icon: on a phone beside Edit, clear of the page settings button and the menu, and on a wide admin page without moving the top bar, whose links stay centred on the header; a click explains it', async ({ cwa: t }) => {
   const { page, base, settle, seed } = t
   t.allowConsoleErrors(/^Failed to load resource: net::ERR_FAILED/)
   await page.route(`**${mercurePath}**`, route => route.abort())
@@ -1625,12 +1625,33 @@ test('62. with collaborative editing unavailable on a phone, the header\'s statu
       assert(boxes[before].right <= boxes[after].left, `At ${width}px the ${before} (${boxes[before].left}–${boxes[before].right}) overlaps the ${after} (${boxes[after].left}–${boxes[after].right})`)
     }
     assert(boxes.menu.right <= width, `At ${width}px the menu ends at ${boxes.menu.right}`)
-    assert(await info.getAttribute('aria-label') === 'About Collaborative editing unavailable', 'The ⓘ is named for the status')
-    assert(await page.evaluate(() => getComputedStyle(document.querySelector('[data-testid="presence-unavailable"] > span')).display) === 'none', 'The status text is hidden on a phone')
+    assert(await info.getAttribute('aria-label') === 'About Collaborative editing unavailable', 'The icon is named for the status')
+    assert(boxes.status.right - boxes.status.left <= 44, `At ${width}px the status is ${boxes.status.right - boxes.status.left}px wide`)
     await info.click()
     await page.getByTestId('field-info-popover').getByText('You can keep editing').waitFor()
     await page.keyboard.press('Escape')
     await page.getByTestId('field-info-popover').waitFor({ state: 'detached' })
+  }
+  for (const width of [1280, 1024]) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto(`${base}${seed.paths.home}`)
+    await page.getByTestId('presence-unavailable').getByTestId('field-info').waitFor()
+    await page.getByRole('button', { name: 'Menu', exact: true }).click()
+    await page.getByRole('link', { name: 'Dashboard', exact: true }).click()
+    await page.getByRole('heading', { name: 'Dashboard', exact: true }).waitFor()
+    await page.getByTestId('presence-unavailable').getByTestId('field-info').waitFor()
+    await settle()
+    const measure = () => page.evaluate(() => {
+      const links = [...document.querySelectorAll('[data-testid="header-centre"] li')].filter(link => link.offsetParent).map(link => link.getBoundingClientRect())
+      return { count: links.length, centre: (links[0].left + links.at(-1).right) / 2, middle: document.documentElement.clientWidth / 2, status: document.querySelector('[data-testid="presence-unavailable"]').getBoundingClientRect().width }
+    })
+    const shown = await measure()
+    assert(shown.count >= 6, `At ${width}px the top bar shows ${shown.count} links`)
+    assert(shown.status > 0 && shown.status <= 44, `At ${width}px the status is ${shown.status}px wide`)
+    assert(Math.abs(shown.centre - shown.middle) <= 1, `At ${width}px the top bar is centred at ${shown.centre}, the header at ${shown.middle}`)
+    await page.evaluate(() => document.querySelector('[data-testid="presence-unavailable"]').style.setProperty('display', 'none'))
+    const without = await measure()
+    assert(without.centre === shown.centre, `At ${width}px the status moves the top bar from ${without.centre} to ${shown.centre}`)
   }
 })
 
@@ -2434,6 +2455,148 @@ test('81. the Dashboard lays its areas in two columns on a wide screen, Skip to 
     await page.keyboard.press('Tab')
     await settle()
   }
+})
+
+async function addNextTo(page, option) {
+  await page.getByTestId('component-menu').getByTestId('button-options').focus()
+  await page.keyboard.press('Enter')
+  const item = page.getByRole('menuitem', { name: option, exact: true })
+  await item.waitFor()
+  while (!(await item.evaluate(el => el === document.activeElement))) {
+    await page.keyboard.press('ArrowDown')
+  }
+  await page.keyboard.press('Enter')
+  return dialogWith(page, 'Add a component')
+}
+
+test('89. adding to a group with one allowed component opens on its detail from the keyboard, adds nothing until Add and closes on Escape; elsewhere the list comes first and only the detail says what it goes after (#533, #534, #536)', async ({ cwa: t }) => {
+  const { page, settle } = t
+  await openEditMode(t)
+  await editLayoutLink(page, 'Second')
+  await page.getByTestId('component-menu').waitFor()
+  const single = await addNextTo(page, 'Add after')
+  await single.getByTestId('add-component-place').waitFor()
+  await settle()
+  assert(await single.getByTestId('sub-view-back').count() === 0, 'The only component has a Back')
+  assert(await page.evaluate(() => document.activeElement?.dataset.testid) === 'add-component-add', 'Add does not have the opening focus')
+  assert(/^Adding after Link$/.test((await single.getByTestId('add-component-place').innerText()).trim()), `The detail says ${await single.getByTestId('add-component-place').innerText()}`)
+  assert(!/\btop\b/.test(await single.innerText()), `The dialog names the group: ${await single.innerText()}`)
+  assert(t.rehearsal.writes.length === 0, 'Opening the dialog wrote something')
+  await page.keyboard.press('Escape')
+  await waitForNoDialog(page, 'Escape left the dialog open')
+
+  await openEditMode(t)
+  await select(page, texts.source)
+  const list = await addNextTo(page, 'Add before')
+  await list.getByTestId('combobox-input').waitFor()
+  assert(await list.getByTestId('add-component-place').count() === 0 && !/primary|before/.test(await list.innerText()), `The list says where it adds: ${await list.innerText()}`)
+  await list.locator('[role="option"][data-value="HtmlContent"]').click()
+  await list.getByTestId('add-component-place').filter({ hasText: /^\s*Adding before / }).waitFor()
+})
+
+test('90. a group with hide-component-search shows the add dialog\'s list without its search, focused, ringed and worked with the keyboard alone (#535)', async ({ cwa: t }) => {
+  const { page, seed, settle } = t
+  const reference = `${seed.paths.home.slice(1)}-no-search`
+  const created = await t.api.create('/_/pages', { reference, title: 'E2E no search', layout: seed.iris.layout, uiComponent: 'CwaPageNestedSubPageTemplate', isTemplate: false })
+  const group = await t.api.create('/_/component_groups', { reference: `primary_${created['@id']}`, location: created['@id'], pages: [created['@id']] })
+  await t.api.create('/_/component_positions', { componentGroup: group['@id'], component: seed.iris.third })
+  await t.api.create('/_/routes', { path: `/${reference}`, name: reference, page: created['@id'] })
+
+  await openEditMode(t, `/${reference}`)
+  await select(page, texts.third)
+  const dialog = await addNextTo(page, 'Add after')
+  await dialog.getByRole('listbox', { name: 'Components', exact: true }).waitFor()
+  await settle()
+  assert(await dialog.getByTestId('combobox-input').count() === 0, 'The search is shown')
+  const focused = () => page.evaluate(() => {
+    const style = getComputedStyle(document.activeElement)
+    return { role: document.activeElement.getAttribute('role'), value: document.activeElement.dataset.value, ring: style.outlineStyle === 'solid' && style.outlineWidth === '2px' && !/, 0\)$|\/ 0\)$/.test(style.outlineColor) }
+  })
+  const opened = await focused()
+  assert(opened.role === 'listbox' && opened.ring, `The dialog opened with focus on ${JSON.stringify(opened)}`)
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowDown')
+  const row = await focused()
+  assert(row.role === 'option' && row.ring && await dialog.locator('[role="option"]').nth(1).getAttribute('data-value') === row.value, `Two Downs reached ${JSON.stringify(row)}`)
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('End')
+  const last = await focused()
+  assert(last.value === await dialog.locator('[role="option"]').last().getAttribute('data-value'), `End reached ${JSON.stringify(last)}`)
+  await page.keyboard.press('Enter')
+  await dialog.getByTestId('sub-view').waitFor()
+  await page.keyboard.press('Escape')
+  await eventually(async () => (await focused()).value === last.value, 'Back did not return focus to the row')
+  await page.keyboard.press('Escape')
+  await waitForNoDialog(page, 'Escape left the dialog open')
+})
+
+async function openPagesList({ page, base, rehearsal, settle }) {
+  await page.goto(`${base}/_cwa`)
+  await settle()
+  await page.goto(`${base}/_cwa/pages?perPage=20&search=${rehearsal.token}`)
+  await page.getByTestId('list-row-edit').first().waitFor()
+  await settle()
+}
+
+async function expectPath(page, path) {
+  await eventually(() => new URL(page.url()).pathname === path, `Expected ${path}`)
+}
+
+test('84. Back from a page left in edit mode to the slide-over it was viewed from leaves a slide-over that closes and a list whose rows open, and once closed Back leaves the list instead of opening it again (#528)', async ({ cwa: t }) => {
+  const { page, settle } = t
+  const dialog = page.getByTestId('dialog')
+  await openPagesList(t)
+  const row = page.getByTestId('list-row').filter({ hasText: `e2e-${t.rehearsal.token}-page-a` }).getByTestId('list-row-edit')
+  await row.click()
+  await settle()
+  await page.getByTestId('page-view-on-site').click()
+  await page.getByText(texts.pageAOther, { exact: true }).waitFor()
+  await settle()
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await page.getByRole('button', { name: 'Done', exact: true }).waitFor()
+
+  await page.goBack()
+  await dialog.waitFor()
+  await settle()
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+  await dialog.waitFor({ state: 'detached' })
+  await expectPath(page, '/_cwa/pages')
+  await settle()
+
+  await row.click()
+  await dialog.waitFor()
+  await settle()
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+  await dialog.waitFor({ state: 'detached' })
+  await expectPath(page, '/_cwa/pages')
+
+  await page.goBack()
+  await expectPath(page, '/_cwa')
+  await settle()
+  assert(await dialog.count() === 0, 'Back opened the slide-over again')
+})
+
+test('85. after Create, closing the new page goes back to the list, and Back then leaves the list, never opening the new page or an empty form (#528)', async ({ cwa: t }) => {
+  const { page, settle } = t
+  const dialog = page.getByTestId('dialog')
+  await openPagesList(t)
+  await page.getByRole('button', { name: 'Create page', exact: true }).click()
+  await page.getByRole('textbox', { name: 'Reference', exact: true }).fill(`e2e-${t.rehearsal.token}-created`)
+  await settle()
+  await page.getByTestId('dialog-save').click()
+  await eventually(() => /\/_cwa\/pages\/.*pages/.test(decodeURIComponent(page.url())), 'The new page did not open')
+  await settle()
+  t.api.track(decodeURIComponent(new URL(page.url()).pathname).replace('/_cwa/pages/', ''))
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+  await dialog.waitFor({ state: 'detached' })
+  await expectPath(page, '/_cwa/pages')
+  await settle()
+
+  await page.goBack()
+  await expectPath(page, '/_cwa')
+  await settle()
+  assert(await dialog.count() === 0, 'Back opened a slide-over')
 })
 
 function adminPagesPath({ rehearsal }) {

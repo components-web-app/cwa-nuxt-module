@@ -16,7 +16,7 @@
     >
       <div
         class="cwa:flex cwa:min-w-0 cwa:flex-1 cwa:justify-between cwa:items-center cwa:max-sm:gap-x-2"
-        :class="{ 'cwa:sm:gap-x-4': adminChrome }"
+        :class="{ 'cwa:sm:grid cwa:sm:grid-cols-[minmax(max-content,1fr)_minmax(0,4fr)_minmax(max-content,1fr)] cwa:sm:gap-x-4': adminChrome }"
       >
         <div class="cwa:flex cwa:shrink-0 cwa:items-center cwa:justify-start cwa:gap-x-4">
           <template v-if="adminChrome">
@@ -157,7 +157,7 @@
         <div
           v-if="$cwa.admin.isEditing"
           ref="status"
-          class="cwa:flex cwa:gap-x-4 cwa:items-center"
+          class="cwa:flex cwa:justify-self-end cwa:gap-x-4 cwa:items-center"
         >
           <SpinnerTick
             :is-loading="isLoading"
@@ -166,7 +166,7 @@
         </div>
         <div
           v-else
-          class="cwa:flex cwa:min-h-9 cwa:items-center"
+          class="cwa:flex cwa:min-h-9 cwa:items-center cwa:justify-self-end"
           :class="{ 'cwa:max-sm:hidden': pageIsAdmin }"
         >
           <Menu />

@@ -102,34 +102,10 @@ export function countComponentsInGroup(componentIris: (string | undefined | null
   return counts
 }
 
-export interface AddTargetInput {
-  targetIsGroup: boolean
-  addAfter: boolean | null
-  groupHasPositions: boolean
-  anchor?: string
-}
-
-export function addTargetPlace({ targetIsGroup, addAfter, groupHasPositions, anchor }: AddTargetInput): string | undefined {
-  if (addAfter === null) {
-    return undefined
-  }
-  if (targetIsGroup) {
-    if (!groupHasPositions) {
-      return undefined
-    }
-    return addAfter ? 'at the end' : 'at the start'
-  }
-  return `${addAfter ? 'after' : 'before'} ${anchor ?? 'the selected component'}`
-}
-
 export function pageDataNoun(pageDataType: string | undefined): string {
   if (!pageDataType) {
     return 'page'
   }
   const words = pageDataType.replace(/Data$/, '').replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase().trim()
   return words || 'page'
-}
-
-export function groupDisplayName(reference: string | undefined): string {
-  return reference?.replace(/_\/.*$/, '') || 'this group'
 }

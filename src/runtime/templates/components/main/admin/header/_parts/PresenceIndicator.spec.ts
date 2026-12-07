@@ -217,42 +217,33 @@ describe('PresenceIndicator (#429)', () => {
     expect(wrapper.get('[data-testid="presence-indicator"]').attributes('aria-label')).toBe('2 other editors elsewhere. Show editors')
   })
 
-  test('while the connection is down it says collaborative editing is unavailable instead of showing anyone, with an ⓘ that explains editing carries on', async () => {
+  test.each(['hovering', 'clicking'])('while the connection is down one icon button replaces everyone, with no visible text at any width, the status still announced, and %s it explains editing carries on', async (how) => {
     mockCwa()
     presence!.start(true)
     arrive(ids[0]!, SAM, {})
     presence!.paused()
     const wrapper = await mountIndicator()
 
-    const notice = wrapper.get('[data-testid="presence-unavailable"]')
-    expect(text(notice.get('span').element)).toBe('Collaborative editing unavailable')
-    expect(notice.attributes('role')).toBe('status')
-    expect(notice.attributes('title')).toBeUndefined()
     expect(wrapper.findAll('[data-testid="presence-avatar"]')).toHaveLength(0)
+    const notice = wrapper.get('[data-testid="presence-unavailable"]')
+    expect(notice.attributes('role')).toBe('status')
+    expect(text(notice.get('span').element)).toBe('Collaborative editing unavailable')
+    const visible = notice.element.cloneNode(true) as HTMLElement
+    visible.querySelectorAll('.cwa\\:sr-only').forEach(hidden => hidden.remove())
+    expect(text(visible)).toBe('')
 
-    const info = notice.get('[data-testid="field-info"]')
-    expect(info.attributes('aria-label')).toBe('About Collaborative editing unavailable')
-    await info.trigger('click')
+    const button = notice.get('button')
+    expect(notice.findAll('button')).toHaveLength(1)
+    expect(button.attributes('aria-label')).toBe('About Collaborative editing unavailable')
+    expect(button.findAll('svg').map(svg => svg.attributes('data-testid'))).toEqual(['presence-unavailable-glyph'])
+    expect(button.get('svg').attributes('aria-hidden')).toBe('true')
+    expect(await axe(wrapper.element as HTMLElement)).toHaveNoViolations()
+
+    await (how === 'hovering' ? button.trigger('pointerenter', { pointerType: 'mouse' }) : button.trigger('click'))
     await flushPromises()
     const popover = document.querySelector<HTMLElement>('[data-testid="field-info-popover"]')!
     expect(popover.querySelector('[data-glyph="info"]')!.nextElementSibling!.textContent).toBe('Collaborative editing unavailable')
     expect(text(popover.querySelector('p')!)).toBe('You can keep editing, and your changes save as normal. Other editors\' changes, and who else is here, show again when the connection returns. If someone saved the same thing meanwhile, you\'ll be asked which version to keep.')
-  })
-
-  test('on a phone the unavailable status keeps its glyph and its ⓘ, and hides its text', async () => {
-    mockCwa()
-    presence!.start(true)
-    presence!.paused()
-    const wrapper = await mountIndicator()
-
-    const notice = wrapper.get('[data-testid="presence-unavailable"]')
-    expect(notice.get('span').classes()).toContain('cwa:max-sm:hidden')
-    const glyph = notice.get('[data-testid="presence-unavailable-glyph"]')
-    expect(glyph.element.tagName).toBe('svg')
-    expect(glyph.attributes('aria-hidden')).toBe('true')
-    expect(glyph.classes()).toContain('cwa:sm:hidden')
-    expect(notice.find('[data-testid="field-info"]').exists()).toBe(true)
-    expect(await axe(wrapper.element as HTMLElement)).toHaveNoViolations()
   })
 
   test('the list names each person, their page and what they are doing', async () => {

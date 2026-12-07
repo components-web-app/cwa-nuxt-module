@@ -144,7 +144,7 @@ describe('Test NavigationGuard Class', () => {
     { admin: true, isEditing: true, disabled: false },
     { admin: undefined, isEditing: true, disabled: true },
     { admin: undefined, isEditing: false, disabled: false },
-  ])('editing stops links only on the pages being edited, never on an admin page (admin: $admin, isEditing: $isEditing, #526)', ({ admin, isEditing, disabled }) => {
+  ])('editing stops links only on the pages being edited, never on an admin page (admin: $admin, isEditing: $isEditing, #526, #528)', ({ admin, isEditing, disabled }) => {
     const guard = createNavigationGuard(createRouterMock(admin))
     guard._adminStore = { state: { isEditing } }
     guard.router.push('/blog')
