@@ -6,7 +6,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Added
 
-- In edit mode an element marked `data-cwa-page-field="title"` or `data-cwa-page-tab="formats"` opens the page settings at that field or tab ([#550](https://github.com/components-web-app/cwa-nuxt-module/pull/550), PRNUM, [#540](https://github.com/components-web-app/cwa-nuxt-module/issues/540)):
+- In edit mode an element marked `data-cwa-page-field="title"` or `data-cwa-page-tab="formats"` opens the page settings at that field or tab ([#550](https://github.com/components-web-app/cwa-nuxt-module/pull/550), [#559](https://github.com/components-web-app/cwa-nuxt-module/pull/559), [#540](https://github.com/components-web-app/cwa-nuxt-module/issues/540)):
   - With both, it opens that tab at that field. In an extension's tab, put `data-cwa-field="<name>"` on or around the control.
   - `data-cwa-page="<IRI>"` on it or around it names the page. Without it the settings are those of the page at the current URL, so in a parent page's template name the parent, or an editor changes the child page.
   - A field or tab the settings don't have is warned about in development.
@@ -17,8 +17,8 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Fixed
 
-- On an admin page or an error page with edit mode on, the header has its menu, and an error page no longer refuses links (PRNUM).
-- Deleting another page from settings opened with `data-cwa-page` stays on the page you were editing, unless the page on screen needs the one deleted (PRNUM).
+- On an admin page or an error page with edit mode on, the header has its menu, and an error page no longer refuses links ([#559](https://github.com/components-web-app/cwa-nuxt-module/pull/559)).
+- Deleting another page from settings opened with `data-cwa-page` stays on the page you were editing, unless the page on screen needs the one deleted ([#559](https://github.com/components-web-app/cwa-nuxt-module/pull/559)).
 - View site on an error page goes back to the last page that loaded, else the home page, instead of leaving a blank page; when the home page is the one that failed, it loads it again ([#552](https://github.com/components-web-app/cwa-nuxt-module/pull/552)).
 - **If your app copied the playground's TipTap editor, update your copy.** With Edit published version on, typing saved the draft's text onto the live version, and a deleted draft could come back when its component was selected again. Merge the changes to `playground/app/components/TipTapHtmlEditor.vue` and `playground/app/tiptap/y-session.ts` into your files; don't replace a customised copy ([#549](https://github.com/components-web-app/cwa-nuxt-module/pull/549), [#532](https://github.com/components-web-app/cwa-nuxt-module/issues/532), [#542](https://github.com/components-web-app/cwa-nuxt-module/issues/542)).
 - Someone already signed in who opens the login page goes to `?redirect=`, or home, and Back after signing in no longer lands on it, with an app's own `pages/login.vue` too ([#551](https://github.com/components-web-app/cwa-nuxt-module/pull/551), [#539](https://github.com/components-web-app/cwa-nuxt-module/issues/539))
