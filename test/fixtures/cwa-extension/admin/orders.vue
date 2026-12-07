@@ -57,7 +57,7 @@ const orderOptions = [
   { label: 'Highest total', value: { total: 'desc' } },
 ]
 const stateOptions = ['awaiting_payment', 'paid', 'cancelled', 'refunded'].map(state => ({ label: state, value: state }))
-const placed = ref<{ from: string, to: string } | null>(null)
+const placed = ref<[string, string] | null>(null)
 const { model: stateModel } = useQueryBoundModel('state[]', { defaultValue: [] })
 const states = computed({
   get: () => (stateModel.value ?? []) as string[],
