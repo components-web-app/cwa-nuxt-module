@@ -6,6 +6,8 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Fixed
 
+- The playground's TipTap reference shows the published text when Edit published version is on, and edits it apart from the draft's shared document, so neither version is saved over the other; an app that copied the reference should take `components/TipTapHtmlEditor.vue` and `tiptap/y-session.ts` again. [#549](https://github.com/components-web-app/cwa-nuxt-module/pull/549), [#532](https://github.com/components-web-app/cwa-nuxt-module/issues/532)
+- The playground's TipTap reference no longer saves a deleted draft back when its component is selected again (same files to copy). [#549](https://github.com/components-web-app/cwa-nuxt-module/pull/549), [#542](https://github.com/components-web-app/cwa-nuxt-module/issues/542)
 - `CwaComponentNames` names the module's own `Form` type, with an app's `Form/ui/` variants and styles in `CwaComponentUis`/`CwaComponentStyles`, so `allowedComponents` can name it instead of `/component/forms` ([#521](https://github.com/components-web-app/cwa-nuxt-module/pull/521), [#520](https://github.com/components-web-app/cwa-nuxt-module/issues/520)).
 
 ### Changed
