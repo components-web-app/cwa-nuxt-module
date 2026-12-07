@@ -3315,6 +3315,17 @@ test('107. a private file on an extension\'s own resource, in its dialog: a file
   assert(await dialog.getByTestId('file-retry').count() === 0, 'Retry is still offered')
   process.env.FONT_SHOTS && await page.screenshot({ path: `${process.env.FONT_SHOTS}/file-field.png` })
 
+  const desktop = page.viewportSize()
+  await page.setViewportSize({ width: 390, height: 844 })
+  for (const font of ['Verdana', 'Georgia']) {
+    const style = await page.addStyleTag({ content: `html, body, button { font-family: ${font} }` })
+    const right = await field.evaluate(root => Math.max(...[root, ...root.querySelectorAll('a, button')].map(element => element.getBoundingClientRect().right)))
+    assert(right <= 390, `In ${font} the file field ends at ${right}px on a 390 phone`)
+    process.env.FONT_SHOTS && await page.screenshot({ path: `${process.env.FONT_SHOTS}/file-field-390-${font}.png` })
+    await style.evaluate(element => element.remove())
+  }
+  await page.setViewportSize(desktop)
+
   const href = await name.getAttribute('href')
   assert(href === `${base}/fixture/orders/1/download/invoice?download=true`, `The download is ${href}`)
   await field.getByTestId('file-remove').click()
