@@ -4,6 +4,11 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Added
+
+- In edit mode an element marked `data-cwa-page-field="title"` or `data-cwa-page-tab="formats"` opens the page settings at that field or tab; `data-cwa-page` names another page than the one on screen. [#550](https://github.com/components-web-app/cwa-nuxt-module/pull/550) ([#540](https://github.com/components-web-app/cwa-nuxt-module/issues/540))
+- `<html>` has `data-cwa-editing` in edit mode, so an app's CSS can hide a chat widget while editing. [#550](https://github.com/components-web-app/cwa-nuxt-module/pull/550) ([#541](https://github.com/components-web-app/cwa-nuxt-module/issues/541))
+
 ### Fixed
 
 - `CwaComponentNames` names the module's own `Form` type, with an app's `Form/ui/` variants and styles in `CwaComponentUis`/`CwaComponentStyles`, so `allowedComponents` can name it instead of `/component/forms` ([#521](https://github.com/components-web-app/cwa-nuxt-module/pull/521), [#520](https://github.com/components-web-app/cwa-nuxt-module/issues/520)).
