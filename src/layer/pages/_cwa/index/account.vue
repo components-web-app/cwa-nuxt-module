@@ -198,8 +198,8 @@
       <CwaUiFormSection
         v-if="'adminPreferences' in account"
         id="quick-links"
-        title="Admin top bar"
-        description="Choose and order the shortcuts in your top bar. Only you see this choice."
+        title="Quick links"
+        description="Choose and order the quick links in your admin bar and menu. Only you see this choice."
       >
         <TopBarSettings
           :model-value="topBar"
@@ -266,7 +266,7 @@ async function saveTopBar(next: string[] | null) {
   const { user, failure } = await writeOwnUser($cwa, { adminPreferences }, ['adminPreferences'])
   if (!user) {
     topBar.value = savedTopBar()
-    toast.show({ tone: 'error', title: 'Your top bar wasn\'t saved.', description: failure })
+    toast.show({ tone: 'error', title: 'Your quick links weren\'t saved.', description: failure })
     return
   }
   account.value = { ...account.value!, adminPreferences: user.adminPreferences }
