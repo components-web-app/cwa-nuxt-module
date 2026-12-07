@@ -167,6 +167,12 @@ describe('CWA module', () => {
       expect(nuxtKit.addRouteMiddleware).toHaveBeenCalledWith({ name: 'cwa-extension-area', path: expect.stringMatching(/runtime\/extension-area-middleware$/) })
     })
 
+    test('sends someone signed in on from /login through a route rule, so an app\'s own login page needs nothing and keeps the middleware it declares (#539)', async () => {
+      await setupWithExtension()
+
+      expect(nuxtKit.extendRouteRules).toHaveBeenCalledWith('/login', { appMiddleware: { 'cwa-login': true } })
+    })
+
     test('turns an extension\'s page cache rules into route rules', async () => {
       const { mockNuxt } = await setupWithExtension()
 

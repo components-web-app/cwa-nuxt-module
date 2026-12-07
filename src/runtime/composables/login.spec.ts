@@ -61,11 +61,11 @@ describe('useLogin', () => {
     expect(submitting.value).toBe(false)
   })
 
-  test('signIn success calls navigateTo("/")', async () => {
+  test('signing in goes home in place of the login page, so Back never returns to it (#539)', async () => {
     mockAuth.signIn.mockResolvedValue({ '@id': '/user/1' })
     const { signIn } = useLogin()
     await signIn()
-    expect(mockNavigateTo).toHaveBeenCalledWith('/')
+    expect(mockNavigateTo).toHaveBeenCalledWith('/', { replace: true })
   })
 
   describe('sign-in failures are explained in plain words, never in the server\'s', () => {
@@ -108,14 +108,14 @@ describe('useLogin', () => {
       mockRoute.query = { redirect: '/conference/programme' }
       const { signIn } = useLogin()
       await signIn()
-      expect(mockNavigateTo).toHaveBeenCalledWith('/conference/programme')
+      expect(mockNavigateTo).toHaveBeenCalledWith('/conference/programme', { replace: true })
     })
 
     test('an explicit redirect option beats the query parameter', async () => {
       mockRoute.query = { redirect: '/from-query' }
       const { signIn } = useLogin({ redirect: '/from-option' })
       await signIn()
-      expect(mockNavigateTo).toHaveBeenCalledWith('/from-option')
+      expect(mockNavigateTo).toHaveBeenCalledWith('/from-option', { replace: true })
     })
 
     test('the redirect option can be a getter, resolved at sign-in time', async () => {
@@ -123,7 +123,7 @@ describe('useLogin', () => {
       const { signIn } = useLogin({ redirect: () => target })
       target = '/second'
       await signIn()
-      expect(mockNavigateTo).toHaveBeenCalledWith('/second')
+      expect(mockNavigateTo).toHaveBeenCalledWith('/second', { replace: true })
     })
 
     test('the redirect option can be a ref, resolved at sign-in time', async () => {
@@ -131,14 +131,14 @@ describe('useLogin', () => {
       const { signIn } = useLogin({ redirect: target })
       target.value = '/second'
       await signIn()
-      expect(mockNavigateTo).toHaveBeenCalledWith('/second')
+      expect(mockNavigateTo).toHaveBeenCalledWith('/second', { replace: true })
     })
 
     test('an undefined redirect option falls back to the query parameter', async () => {
       mockRoute.query = { redirect: '/from-query' }
       const { signIn } = useLogin({ redirect: undefined })
       await signIn()
-      expect(mockNavigateTo).toHaveBeenCalledWith('/from-query')
+      expect(mockNavigateTo).toHaveBeenCalledWith('/from-query', { replace: true })
     })
 
     test.each([
@@ -151,14 +151,14 @@ describe('useLogin', () => {
       mockRoute.query = { redirect: target }
       const { signIn } = useLogin()
       await signIn()
-      expect(mockNavigateTo).toHaveBeenCalledWith('/')
+      expect(mockNavigateTo).toHaveBeenCalledWith('/', { replace: true })
     })
 
     test('ignores a repeated query parameter (array) and falls back to "/"', async () => {
       mockRoute.query = { redirect: ['/one', '/two'] }
       const { signIn } = useLogin()
       await signIn()
-      expect(mockNavigateTo).toHaveBeenCalledWith('/')
+      expect(mockNavigateTo).toHaveBeenCalledWith('/', { replace: true })
     })
 
     test('does not redirect at all when sign-in fails', async () => {
