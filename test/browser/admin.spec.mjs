@@ -2435,3 +2435,71 @@ test('81. the Dashboard lays its areas in two columns on a wide screen, Skip to 
     await settle()
   }
 })
+
+async function openPagesList({ page, base, rehearsal, settle }) {
+  await page.goto(`${base}/_cwa`)
+  await settle()
+  await page.goto(`${base}/_cwa/pages?perPage=20&search=${rehearsal.token}`)
+  await page.getByTestId('list-row-edit').first().waitFor()
+  await settle()
+}
+
+async function expectPath(page, path) {
+  await eventually(() => new URL(page.url()).pathname === path, `Expected ${path}`)
+}
+
+test('84. Back from a page left in edit mode to the slide-over it was viewed from leaves a slide-over that closes and a list whose rows open, and once closed Back leaves the list instead of opening it again (#528)', async ({ cwa: t }) => {
+  const { page, settle } = t
+  const dialog = page.getByTestId('dialog')
+  await openPagesList(t)
+  const row = page.getByTestId('list-row').filter({ hasText: `e2e-${t.rehearsal.token}-page-a` }).getByTestId('list-row-edit')
+  await row.click()
+  await settle()
+  await page.getByTestId('page-view-on-site').click()
+  await page.getByText(texts.pageAOther, { exact: true }).waitFor()
+  await settle()
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await page.getByRole('button', { name: 'Done', exact: true }).waitFor()
+
+  await page.goBack()
+  await dialog.waitFor()
+  await settle()
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+  await dialog.waitFor({ state: 'detached' })
+  await expectPath(page, '/_cwa/pages')
+  await settle()
+
+  await row.click()
+  await dialog.waitFor()
+  await settle()
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+  await dialog.waitFor({ state: 'detached' })
+  await expectPath(page, '/_cwa/pages')
+
+  await page.goBack()
+  await expectPath(page, '/_cwa')
+  await settle()
+  assert(await dialog.count() === 0, 'Back opened the slide-over again')
+})
+
+test('85. after Create, closing the new page goes back to the list, and Back then leaves the list, never opening the new page or an empty form (#528)', async ({ cwa: t }) => {
+  const { page, settle } = t
+  const dialog = page.getByTestId('dialog')
+  await openPagesList(t)
+  await page.getByRole('button', { name: 'Create page', exact: true }).click()
+  await page.getByRole('textbox', { name: 'Reference', exact: true }).fill(`e2e-${t.rehearsal.token}-created`)
+  await settle()
+  await page.getByTestId('dialog-save').click()
+  await eventually(() => /\/_cwa\/pages\/.*pages/.test(decodeURIComponent(page.url())), 'The new page did not open')
+  await settle()
+  t.api.track(decodeURIComponent(new URL(page.url()).pathname).replace('/_cwa/pages/', ''))
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+  await dialog.waitFor({ state: 'detached' })
+  await expectPath(page, '/_cwa/pages')
+  await settle()
+
+  await page.goBack()
+  await expectPath(page, '/_cwa')
+  await settle()
+  assert(await dialog.count() === 0, 'Back opened a slide-over')
+})

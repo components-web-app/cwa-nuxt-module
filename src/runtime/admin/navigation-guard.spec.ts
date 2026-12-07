@@ -174,6 +174,18 @@ describe('Test NavigationGuard Class', () => {
     )
 
     test.each([
+      { from: 'an admin page, reached with the browser\'s Back', admin: true, response: true },
+      { from: 'a page being edited', admin: false, response: false },
+    ])('while editing, a link or close button on $from gets $response (#528)', ({ admin, response }) => {
+      const guard = createNavigationGuard()
+      guard._adminStore = { state: { isEditing: true } }
+
+      guard.router.push('/_cwa/pages')
+
+      expect(guard.adminNavigationGuardFn({ path: '/_cwa/pages', query: {}, hash: '' }, { path: '/from', query: {}, hash: '', meta: { cwa: { admin } } })).toBe(response)
+    })
+
+    test.each([
       { cwaForce: 'true', redirects: 1 },
       { cwaForce: 'x', redirects: 1 },
       { cwaForce: '', redirects: 1 },
