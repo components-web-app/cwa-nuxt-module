@@ -1,0 +1,32 @@
+<template>
+  <svg
+    viewBox="0 0 20 20"
+    xmlns="http://www.w3.org/2000/svg"
+    fill="currentColor"
+  >
+    <rect
+      width="9"
+      height="11"
+      rx="2"
+    />
+    <rect
+      x="11"
+      width="9"
+      height="7"
+      rx="2"
+    />
+    <rect
+      x="11"
+      y="9"
+      width="9"
+      height="11"
+      rx="2"
+    />
+    <rect
+      y="13"
+      width="9"
+      height="7"
+      rx="2"
+    />
+  </svg>
+</template>
