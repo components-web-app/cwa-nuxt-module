@@ -230,6 +230,7 @@
       <RoutesTab
         v-else-if="resource && resource.hasOwnProperty('@id')"
         :page-resource="resource as CwaResource"
+        :draft="localResourceData"
         @reload="loadResource"
         @open-page="openPage"
         @go-to="goToPath"
