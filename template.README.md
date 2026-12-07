@@ -4,6 +4,36 @@
 
 This module is designed to work with the [API Component Bundle](https://github.com/components-web-app/api-components-bundle) and will provide a full user-interface and utilities to easily create custom web apps with an advanced in-line content management system
 
+Documentation: https://cwa.rocks
+
+## Install
+
+For a new site, scaffold the API, the Nuxt app and Docker together ([installation guide](https://cwa.rocks/getting-started/installation)):
+
+```bash
+pnpm create cwa my-project
+```
+
+To add the module to a Nuxt app (4.6 or later) that has an API running the API Components Bundle:
+
+```bash
+pnpm add @cwa/nuxt
+```
+
+Extend the layer, which registers the module, and set the API's URLs in `nuxt.config.ts`:
+
+```ts
+export default defineNuxtConfig({
+  extends: ['@cwa/nuxt/layer'],
+  runtimeConfig: {
+    cwa: { apiUrl: 'http://api-internal' }, // used by the Nuxt server
+    public: {
+      cwa: { apiUrlBrowser: 'https://api.example.com' }, // used by the browser
+    },
+  },
+})
+```
+
 ## CWA Module in Action
 
 ### Template using this module for front-end and API Components Bundle for back-end
@@ -30,7 +60,7 @@ Components, UI variants, layouts and pages now declare their own config in the S
    </script>
    ```
 
-   Components take `name`, `description` (plain text: HTML tags are removed), `instantAdd`, `defaultData`, `styles` and `allowMultiple`, and, for the add component dialog, `icon` (a component kind such as `'rich-text'`, or `'lucide:<name>'`), `group` and `image` (a `<Type>/preview.webp` beside the SFC is used when there is no `image`). Layouts and pages take `name` and `styles`. A `ui/<Variant>.vue` takes `name` (shown in the Ui tab), `styles` and `allowMultiple`: a variant declaring `styles` offers only its own, and one that does not inherits the primary component's. Any other key is reported when the app builds and ignored. A resource type is configured only by `<Type>/<Type>.vue`; other SFCs in its folder (helpers in `_parts/`, say) are neither resource types nor variants. Manager tabs and UI variants are still found from the `admin/` and `ui/` folders. The argument must be a single object literal: a variable, spread, function call, computed key or interpolated template literal, or a second call in the same file, is reported when the app builds and that file's config is ignored. Called in any other file it has no effect, and the build warns once for that file. With implicit auto-imports off, import it: `import { defineCwaConfig } from '#imports'`.
+   Components take `name`, `description`, `instantAdd`, `defaultData`, `styles` and `allowMultiple`, and, for the add component dialog, `icon`, `group` and `image`. The `description` is inline Markdown: `**bold**`, `*italic*` or `_italic_`, `` `code` ``, `[text](url)` links, line breaks and blank-line paragraphs (no headings, lists, images, tables or HTML; HTML tags are removed with a build warning, and `\` keeps a Markdown character literal). The add component dialog shows it as plain text in the list and formatted in the detail view. It is converted when the app builds and written only to admin code, so visitors never load it. A link may be `http(s):`, `mailto:`, relative or `#…`; any other URL (such as `javascript:`) shows only its text, and `http(s):` links open in a new tab. The icon is shown in the component's list row and beside its name in the detail view: a component kind such as `'rich-text'`, `'lucide:<name>'`, or, when no built-in icon fits, a path to an SVG in the component's folder such as `'./icon.svg'` (a `<Type>/icon.svg` is used when there is no `icon`; with neither, the generic component icon is shown). A custom SVG is inlined at build time into admin-only code, so visitors never load it; scripts, event handlers, `foreignObject`, styles, animations and links outside the file are removed, and only its `viewBox` and root `fill`/`stroke` attributes are kept, so draw it with `currentColor` to match the built-in icons. The `image` (a `<Type>/preview.webp` beside the SFC is used when there is no `image`) is an extra preview shown in the detail view only; it never replaces the icon. Layouts and pages take `name` and `styles`. A `ui/<Variant>.vue` takes `name` (shown in the Ui tab), `styles` and `allowMultiple`: a variant declaring `styles` offers only its own, and one that does not inherits the primary component's. Any other key is reported when the app builds and ignored. A resource type is configured only by `<Type>/<Type>.vue`; other SFCs in its folder (helpers in `_parts/`, say) are neither resource types nor variants. Manager tabs and UI variants are still found from the `admin/` and `ui/` folders. The argument must be a single object literal: a variable, spread, function call, computed key or interpolated template literal, or a second call in the same file, is reported when the app builds and that file's config is ignored. Called in any other file it has no effect, and the build warns once for that file. With implicit auto-imports off, import it: `import { defineCwaConfig } from '#imports'`.
 
 2. **Convert each style to a key with a label and classes.** The key is what content stores, so pick one you will not need to rename; the label can change freely.
 
