@@ -5,6 +5,8 @@ import { h, nextTick } from 'vue'
 import { axe } from '../../../../../../test/utils/axe'
 import ForgotPasswordPage from './ForgotPasswordPage.vue'
 
+vi.mock('#build/cwa-login-path', () => ({ loginPath: '/sign-in' }))
+
 enableAutoUnmount(afterEach)
 
 function mountPage(props: Record<string, unknown> = {}) {
@@ -23,7 +25,7 @@ describe('ForgotPasswordPage', () => {
     expect(input.attributes('autocomplete')).toBe('username')
     expect(input.element.required).toBe(true)
     expect(wrapper.get('button[type="submit"]').text()).toBe('Reset password')
-    expect(wrapper.getComponent(RouterLinkStub).props('to')).toBe('/login')
+    expect(wrapper.getComponent(RouterLinkStub).props('to')).toBe('/sign-in')
   })
 
   test('reports what is typed', async () => {

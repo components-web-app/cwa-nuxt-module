@@ -6,6 +6,8 @@ import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import ErrorPage from './ErrorPage.vue'
 import { drawsFocusRing } from '../../../../../test/utils/focus-ring'
 
+vi.mock('#build/cwa-login-path', () => ({ loginPath: '/sign-in' }))
+
 const mockRoute = reactive({ path: '/' })
 
 mockNuxtImport('useRoute', () => () => mockRoute)
@@ -59,28 +61,28 @@ describe('ErrorPage', () => {
     const wrapper = createWrapper({ statusCode: 404 })
 
     expect(wrapper.text()).toContain('No page here yet')
-    expect(actions(wrapper).find('a[href="/login"]').exists()).toBe(true)
+    expect(actions(wrapper).find('a[href="/sign-in"]').exists()).toBe(true)
   })
 
   test('a 404 elsewhere does not offer a way in', () => {
     const wrapper = createWrapper({ statusCode: 404 }, '/typo')
 
     expect(wrapper.text()).toContain('This Page Doesn’t Exist')
-    expect(actions(wrapper).find('a[href="/login"]').exists()).toBe(false)
+    expect(actions(wrapper).find('a[href="/sign-in"]').exists()).toBe(false)
     expect(actions(wrapper).text()).toContain('Go back home')
   })
 
   test('the owner footer link is not what the sign in assertions are reading', () => {
     const wrapper = createWrapper({ statusCode: 404 }, '/typo')
 
-    expect(wrapper.html()).toContain('/login')
-    expect(actions(wrapper).html()).not.toContain('/login')
+    expect(wrapper.html()).toContain('/sign-in')
+    expect(actions(wrapper).html()).not.toContain('/sign-in')
   })
 
   test('a 401 still offers a way in', () => {
     const wrapper = createWrapper({ statusCode: 401 }, '/private')
 
-    expect(actions(wrapper).find('a[href="/login"]').exists()).toBe(true)
+    expect(actions(wrapper).find('a[href="/sign-in"]').exists()).toBe(true)
   })
 
   test('an API that did not respond says so', () => {
@@ -100,7 +102,7 @@ describe('ErrorPage', () => {
     const wrapper = createWrapper({ statusCode: 500, data: { apiUnreachable: true } })
 
     expect(wrapper.text()).toContain('isn’t responding yet')
-    expect(actions(wrapper).find('a[href="/login"]').exists()).toBe(false)
+    expect(actions(wrapper).find('a[href="/sign-in"]').exists()).toBe(false)
   })
 
   test('a maintenance 503 is not reported as an API failure', () => {
