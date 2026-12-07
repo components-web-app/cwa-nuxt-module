@@ -6,6 +6,9 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Added
 
+- `CwaUiInput` has `prefix` and `suffix` text, such as a currency or a unit, read as part of the field's name; its unused `prefix` slot is gone. [#556](https://github.com/components-web-app/cwa-nuxt-module/pull/556)
+- `CwaUiItemList` lists things an admin opens inside a form section: loading, empty and failed states, one action beside each row, and `focusItem` for after an add or a delete. [#556](https://github.com/components-web-app/cwa-nuxt-module/pull/556)
+- `CwaUiDataTable` columns can be `nowrap`, a `note` slot adds a line under a row, and in a narrow box each row stacks. [#556](https://github.com/components-web-app/cwa-nuxt-module/pull/556)
 - In edit mode an element marked `data-cwa-page-field="title"` or `data-cwa-page-tab="formats"` opens the page settings at that field or tab; `data-cwa-page` names another page than the one on screen. [#550](https://github.com/components-web-app/cwa-nuxt-module/pull/550) ([#540](https://github.com/components-web-app/cwa-nuxt-module/issues/540))
 - `<html>` has `data-cwa-editing` in edit mode, so an app's CSS can hide a chat widget while editing. [#550](https://github.com/components-web-app/cwa-nuxt-module/pull/550) ([#541](https://github.com/components-web-app/cwa-nuxt-module/issues/541))
 - In edit mode a component shown as a draft has an orange dot, with a tooltip saying it is a draft or when it is scheduled to go live ([#548](https://github.com/components-web-app/cwa-nuxt-module/pull/548), [#531](https://github.com/components-web-app/cwa-nuxt-module/issues/531)).
@@ -14,9 +17,9 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Fixed
 
-- The admin keeps its own font on every site: header, bar, dialogs, menus, popovers, toasts, `/_cwa` and the sign-in pages no longer take the app's. [#PRNUM](https://github.com/components-web-app/cwa-nuxt-module/pull/PRNUM)
-- An admin page is never wider than a phone's screen, whatever an app's `body` layout or an extension's filters hold. [#PRNUM](https://github.com/components-web-app/cwa-nuxt-module/pull/PRNUM)
-- After Create, page data whose type has an extension tab opens that tab instead of Routes. [#PRNUM](https://github.com/components-web-app/cwa-nuxt-module/pull/PRNUM)
+- The admin keeps its own font on every site: header, bar, dialogs, menus, popovers, toasts, `/_cwa` and the sign-in pages no longer take the app's. [#555](https://github.com/components-web-app/cwa-nuxt-module/pull/555)
+- An admin page is never wider than a phone's screen, whatever an app's `body` layout or an extension's filters hold. [#555](https://github.com/components-web-app/cwa-nuxt-module/pull/555)
+- After Create, page data whose type has an extension tab opens that tab instead of Routes. [#555](https://github.com/components-web-app/cwa-nuxt-module/pull/555)
 - View site on an error page goes back to the last page that loaded, else the home page, instead of leaving a blank page; when the home page is the one that failed, it loads it again ([#552](https://github.com/components-web-app/cwa-nuxt-module/pull/552)).
 - The playground's TipTap reference shows the published text when Edit published version is on, and edits it apart from the draft's shared document, so neither version is saved over the other; an app that copied the reference should take `components/TipTapHtmlEditor.vue` and `tiptap/y-session.ts` again. [#549](https://github.com/components-web-app/cwa-nuxt-module/pull/549), [#532](https://github.com/components-web-app/cwa-nuxt-module/issues/532)
 - The playground's TipTap reference no longer saves a deleted draft back when its component is selected again (same files to copy). [#549](https://github.com/components-web-app/cwa-nuxt-module/pull/549), [#542](https://github.com/components-web-app/cwa-nuxt-module/issues/542)
