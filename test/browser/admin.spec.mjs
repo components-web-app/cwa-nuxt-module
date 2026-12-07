@@ -3184,7 +3184,8 @@ test('100. with edit mode on, an admin page and an error page have the header me
 })
 
 test('101. deleting another page from settings opened through data-cwa-page stays on the page being edited, and deleting the parent on screen leaves for the Pages list', async ({ cwa: t }) => {
-  const { page, seed, settle } = t
+  const { page, base, seed, settle } = t
+  t.allowConsoleErrors(notFoundResource)
   const name = key => `e2e-${t.rehearsal.token}-${key}`
   const createPage = (key, data = {}) => t.api.create('/_/pages', { reference: name(key), title: `E2E ${key}`, layout: seed.iris.layout, uiComponent: 'CwaPageArticlePageTemplate', isTemplate: false, ...data })
   const other = await createPage('other')
@@ -3208,6 +3209,7 @@ test('101. deleting another page from settings opened through data-cwa-page stay
     await settle()
   }
 
+  await page.route(url => url.pathname.endsWith('/_/pages') && !url.search, route => route.fulfill({ headers: { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true' }, contentType: 'application/ld+json', body: '{"member":[],"totalItems":0}' }))
   await openEditMode(t, path)
   await settle()
   await deleteThroughMark(other)
@@ -3216,4 +3218,6 @@ test('101. deleting another page from settings opened through data-cwa-page stay
 
   await deleteThroughMark(parent)
   await expectPath(page, '/_cwa/pages')
+  await page.getByText(name('child'), { exact: true }).first().waitFor()
+  await settle()
 })
