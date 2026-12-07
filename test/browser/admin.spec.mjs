@@ -3237,7 +3237,7 @@ test('106. the admin takes the site\'s fonts until the site sets --cwa-admin-fon
   await isAdmin('The list', page.locator('#cwa-admin-main'))
   await page.getByRole('link', { name: /page-a/ }).first().click()
   const dialog = page.getByTestId('dialog')
-  const title = dialog.getByLabel('Title', { exact: true })
+  const title = dialog.getByRole('textbox', { name: 'SEO page title' })
   await title.waitFor()
   await settle()
   await isAdmin('The dialog', dialog)
