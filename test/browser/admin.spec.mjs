@@ -3221,3 +3221,50 @@ test('101. deleting another page from settings opened through data-cwa-page stay
   await page.getByText(name('child'), { exact: true }).first().waitFor()
   await settle()
 })
+
+test('102. Go back home on an error page opens the home page, for an admin, in edit mode and for a visitor, and shows its error when the home page fails too', async ({ cwa: t }) => {
+  const { page, base, seed, settle } = t
+  t.allowConsoleErrors(signedOutResource)
+  const missing = `${seed.paths.home}-missing`
+  let homeFails = false
+  await page.route(url => ['/_/routes//', '/_/resource_manifest//'].some(path => url.pathname.endsWith(path)), async (route) => {
+    await expectPath(page, '/')
+    if (homeFails) {
+      return route.fulfill({ status: 404, headers: { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true' }, contentType: 'application/ld+json', body: '{}' })
+    }
+    await route.fulfill({ response: await route.fetch({ url: route.request().url().replace(/\/$/, seed.paths.home) }) })
+  })
+  await page.route(url => url.pathname.endsWith(`/_/routes/${missing}`), async (route) => {
+    await expectPath(page, missing)
+    await route.fallback()
+  })
+  const goBackHome = async () => {
+    await page.getByText('404', { exact: true }).waitFor()
+    await settle()
+    await page.getByRole('button', { name: 'Go back home', exact: true }).click()
+    await expectPath(page, '/')
+    await page.getByText(homeFails ? 'No page here yet' : texts.pageAOther, { exact: true }).waitFor()
+    await settle()
+  }
+  const fromMissingPage = async () => {
+    for (const fails of [true, false]) {
+      homeFails = fails
+      await pushInApp(page, { path: missing, query: { cwa_force: 'true' } })
+      await goBackHome()
+    }
+  }
+
+  await page.goto(`${base}${seed.paths.home}`)
+  await page.getByText(texts.pageAOther, { exact: true }).waitFor()
+  await settle()
+  await fromMissingPage()
+
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await page.getByRole('button', { name: 'Done', exact: true }).waitFor()
+  await fromMissingPage()
+
+  await page.context().clearCookies()
+  await page.goto(`${base}${missing}`)
+  await goBackHome()
+  await fromMissingPage()
+})
