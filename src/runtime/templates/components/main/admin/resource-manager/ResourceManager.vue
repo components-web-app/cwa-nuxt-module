@@ -110,7 +110,8 @@ function mousedownHandler(e: MouseEvent) {
 }
 
 function clickedLink(e: MouseEvent) {
-  if (!$cwa.admin.isEditing || $cwa.admin.resourceStackManager.isModuleSelect || !(e.target instanceof Element)) {
+  const { isModuleSelect, isPopulating } = $cwa.admin.resourceStackManager
+  if (!$cwa.navigationDisabled || isModuleSelect || !(cloneMode.source.value || isPopulating.value) || !(e.target instanceof Element)) {
     return
   }
   const control = e.target.closest('a[href], button, input, select, textarea, summary, [role="button"], [role="tab"]')

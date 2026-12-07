@@ -19,8 +19,9 @@ vi.mock('../storage/stores/admin/admin-store', () => {
   }
 })
 
-function createRouterMock() {
+function createRouterMock(admin?: boolean) {
   return {
+    currentRoute: { value: { meta: { cwa: { admin } } } },
     push: vi.fn(),
     go: vi.fn(),
     back: vi.fn(),
@@ -138,6 +139,19 @@ describe('Test NavigationGuard Class', () => {
       expect(result).toBe(response)
     },
   )
+
+  test.each([
+    { admin: true, isEditing: true, disabled: false },
+    { admin: undefined, isEditing: true, disabled: true },
+    { admin: undefined, isEditing: false, disabled: false },
+  ])('editing stops links only on the pages being edited, never on an admin page (admin: $admin, isEditing: $isEditing, #526)', ({ admin, isEditing, disabled }) => {
+    const guard = createNavigationGuard(createRouterMock(admin))
+    guard._adminStore = { state: { isEditing } }
+    guard.router.push('/blog')
+
+    expect(guard.navigationDisabled).toBe(disabled)
+    expect(guard.adminNavigationGuardFn({ path: '/blog', query: {}, hash: '' }, { path: '/from', query: {}, hash: '' })).toBe(!disabled)
+  })
 
   describe('adminNavigationGuardFn', () => {
     test.each([

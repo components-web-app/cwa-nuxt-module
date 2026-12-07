@@ -2435,3 +2435,77 @@ test('81. the Dashboard lays its areas in two columns on a wide screen, Skip to 
     await settle()
   }
 })
+
+function adminPagesPath({ rehearsal }) {
+  return `/_cwa/pages?search=e2e-${rehearsal.token}`
+}
+
+async function openEditModeFromAdmin(t) {
+  const { page, base, settle, seed } = t
+  await page.goto(`${base}${adminPagesPath(t)}`)
+  await page.getByRole('link', { name: /page-a/ }).first().waitFor()
+  await settle()
+  await page.evaluate(path => document.querySelector('#__nuxt').__vue_app__.config.globalProperties.$router.push(path), seed.paths.home)
+  await page.getByText(texts.pageAOther, { exact: true }).waitFor()
+  await settle()
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await page.getByRole('button', { name: 'Done', exact: true }).waitFor()
+}
+
+async function backToAdminPages({ page, settle }) {
+  await page.goBack()
+  await page.getByRole('link', { name: /page-a/ }).first().waitFor()
+  await settle()
+}
+
+test('82. in edit mode a link outside every component opens no menu and stays on the page, and on an admin page the links work as usual, View following at once with edit mode still on (#526)', async ({ cwa: t }) => {
+  const { page, base, settle } = t
+  await openEditModeFromAdmin(t)
+  await page.locator('header a[href="/"]').first().click()
+  await settle()
+  assert(!(await linkMenu(page).count()), 'A link outside every component opened the link menu')
+  assert(page.url() === `${base}${t.seed.paths.home}`, `A link outside every component navigated to ${page.url()}`)
+
+  await backToAdminPages(t)
+  await page.getByRole('link', { name: /^View .*page-b/ }).click()
+  await page.getByText(texts.pageBOther, { exact: true }).waitFor()
+  assert(!(await linkMenu(page).count()), 'View on an admin page opened the link menu')
+  await page.getByRole('button', { name: 'Done', exact: true }).waitFor()
+
+  await backToAdminPages(t)
+  await page.getByRole('button', { name: 'View site', exact: true }).click()
+  await page.getByText(texts.pageBOther, { exact: true }).waitFor()
+  await page.getByRole('button', { name: 'Done', exact: true }).waitFor()
+
+  await backToAdminPages(t)
+  await page.evaluate(path => document.querySelector('#__nuxt').__vue_app__.config.globalProperties.$router.push(path), t.seed.paths.redirect)
+  await assertOnSecondPage(t)
+  await page.getByRole('button', { name: 'Done', exact: true }).waitFor()
+})
+
+for (const [scope, selectIn, selectAgain] of [
+  ['page', page => select(page, texts.pageAOther), page => select(page, texts.pageAOther)],
+  ['layout', async (page) => {
+    await editLayoutLink(page, 'Second')
+    await page.getByTestId('component-menu').waitFor()
+  }, async (page) => {
+    await layoutLink(page, 'Second').click()
+    await linkMenu(page).getByTestId('link-menu-edit').click()
+    await page.getByTestId('component-menu').waitFor()
+  }],
+]) {
+  test(`83. going to an admin page with a ${scope} component selected closes the manager bar, and back on the page edit mode is on and the component can be selected again (#527)`, async ({ cwa: t }) => {
+    const { page, settle } = t
+    await openEditModeFromAdmin(t)
+    await selectIn(page)
+    await settle()
+    await backToAdminPages(t)
+    await eventually(async () => await page.getByTestId('manager-bar').count() === 0, 'The manager bar is still open on the admin page')
+    await page.goForward()
+    await page.getByText(texts.pageAOther, { exact: true }).waitFor()
+    await settle()
+    await page.getByRole('button', { name: 'Done', exact: true }).waitFor()
+    assert(!(await page.getByTestId('manager-bar').count()), 'The manager bar opened by itself on the way back')
+    await selectAgain(page)
+  })
+}
