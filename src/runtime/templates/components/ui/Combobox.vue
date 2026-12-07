@@ -287,7 +287,7 @@ defineExpose({ focus, highlighted })
           :key="section.key"
           data-testid="combobox-section"
         >
-          <ComboboxLabel class="cwa:px-4 cwa:pt-3 cwa:pb-1 cwa:text-helper cwa:text-fg-muted">
+          <ComboboxLabel class="cwa:px-3 cwa:pt-3 cwa:pb-1 cwa:text-helper cwa:text-fg-muted">
             <SearchMatch
               :text="section.label"
               :term="term"
@@ -302,7 +302,7 @@ defineExpose({ focus, highlighted })
             :aria-describedby="described(option, section) ? `${optionId(option.value)}-about` : undefined"
             :data-value="option.value"
             data-testid="combobox-option"
-            class="cwa:group cwa:relative cwa:flex cwa:min-h-hit cwa:cursor-pointer cwa:items-center cwa:gap-3 cwa:px-4 cwa:py-1.5 cwa:text-control cwa:text-fg cwa:select-none cwa:hover:bg-menu-highlight cwa:data-highlighted:bg-menu-highlight"
+            class="cwa:group cwa:relative cwa:flex cwa:min-h-hit cwa:cursor-pointer cwa:items-center cwa:gap-3 cwa:px-3 cwa:py-1.5 cwa:text-control cwa:text-fg cwa:select-none cwa:hover:bg-menu-highlight cwa:data-highlighted:bg-menu-highlight"
             :class="keyboard && highlighted === option.value ? 'cwa:outline-2 cwa:-outline-offset-2 cwa:outline-accent-fg' : 'cwa:outline-1 cwa:outline-transparent'"
             @mousedown.prevent
             @pointermove="onPointerMove($event, option.value)"

@@ -456,7 +456,7 @@ watch(open, async (isOpen: boolean) => {
               role="group"
               aria-labelledby="add-component-quick-heading"
               data-testid="add-component-quick"
-              class="cwa:mx-3 cwa:px-4 cwa:pb-3 cwa:shadow-[inset_0_-1px_0_var(--cwa-color-line)] cwa:max-sm:mx-1"
+              class="cwa:mx-3 cwa:px-3 cwa:pb-3 cwa:shadow-[inset_0_-1px_0_var(--cwa-color-line)] cwa:max-sm:mx-1"
             >
               <div
                 id="add-component-quick-heading"
@@ -494,7 +494,7 @@ watch(open, async (isOpen: boolean) => {
           </template>
           <template #empty>
             <div
-              class="cwa:flex cwa:min-h-hit cwa:flex-wrap cwa:items-center cwa:gap-x-4 cwa:gap-y-1 cwa:px-4 cwa:py-2 cwa:text-fg-muted"
+              class="cwa:flex cwa:min-h-hit cwa:flex-wrap cwa:items-center cwa:gap-x-4 cwa:gap-y-1 cwa:px-3 cwa:py-2 cwa:text-fg-muted"
               data-testid="add-component-none"
             >
               <span v-if="list.blocked"><b class="cwa:font-medium cwa:text-fg">{{ list.blocked.label }}</b> isn't allowed here</span>
