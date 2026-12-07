@@ -97,9 +97,6 @@ const groups = computed(() => {
 })
 
 async function signOut() {
-  if ($cwa.navigationDisabled) {
-    return
-  }
   await $cwa.auth.signOut()
 }
 

@@ -207,6 +207,7 @@ export default defineNuxtModule<CwaModuleOptions>({
 
     // do not server-side render internal routes. Use with client-side auth values
     extendRouteRules('/_cwa/**', { ssr: false, robots: false })
+    extendRouteRules('/login', { appMiddleware: { 'cwa-login': true } })
 
     // transpile runtime
     const runtimeDir = resolve('./runtime')

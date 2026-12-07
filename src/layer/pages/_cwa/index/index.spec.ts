@@ -307,10 +307,10 @@ describe('the Dashboard', () => {
     expect(signOut).toHaveBeenCalledTimes(1)
   })
 
-  test('does not sign out while navigation is disabled', async () => {
+  test('signs out with edit mode still on, as when the browser\'s Back led here from a page being edited (#539)', async () => {
     const { wrapper, signOut } = await mountAs(CONTENT_ADMIN, { navigationDisabled: true })
 
     await group(wrapper, 'Account').find('button').trigger('click')
-    expect(signOut).not.toHaveBeenCalled()
+    expect(signOut).toHaveBeenCalledTimes(1)
   })
 })

@@ -2479,7 +2479,7 @@ test('89. adding to a group with one allowed component opens on its detail from 
   await settle()
   assert(await single.getByTestId('sub-view-back').count() === 0, 'The only component has a Back')
   assert(await page.evaluate(() => document.activeElement?.dataset.testid) === 'add-component-add', 'Add does not have the opening focus')
-  assert(/^Adding after Link$/.test((await single.getByTestId('add-component-place').innerText()).trim()), `The detail says ${await single.getByTestId('add-component-place').innerText()}`)
+  assert(/^Adding after Link “Second”$/.test((await single.getByTestId('add-component-place').innerText()).trim()), `The detail says ${await single.getByTestId('add-component-place').innerText()}`)
   assert(!/\btop\b/.test(await single.innerText()), `The dialog names the group: ${await single.innerText()}`)
   assert(t.rehearsal.writes.length === 0, 'Opening the dialog wrote something')
   await page.keyboard.press('Escape')
@@ -2491,7 +2491,7 @@ test('89. adding to a group with one allowed component opens on its detail from 
   await list.getByTestId('combobox-input').waitFor()
   assert(await list.getByTestId('add-component-place').count() === 0 && !/primary|before/.test(await list.innerText()), `The list says where it adds: ${await list.innerText()}`)
   await list.locator('[role="option"][data-value="HtmlContent"]').click()
-  await list.getByTestId('add-component-place').filter({ hasText: /^\s*Adding before / }).waitFor()
+  await list.getByTestId('add-component-place').filter({ hasText: `“${texts.source}”` }).waitFor()
 })
 
 test('90. a group with hide-component-search shows the add dialog\'s list without its search, focused, ringed and worked with the keyboard alone (#535)', async ({ cwa: t }) => {
@@ -2945,6 +2945,137 @@ test('92. an element an app hides with [data-cwa-editing] is gone while editing 
   assert(await page.locator('#other').isVisible(), 'An element no rule names is hidden while editing')
   await page.getByRole('button', { name: 'Done', exact: true }).click()
   await page.locator('#chat').waitFor({ state: 'visible' })
+})
+
+const signedOutResource = /^Failed to load resource: the server responded with a status of (401|404)/
+
+function pushInApp(page, path) {
+  return page.evaluate(to => void document.querySelector('#__nuxt').__vue_app__.$nuxt.$router.push(to), path)
+}
+
+test('93. the login page sends someone signed in on to where they were going, in edit mode too and without a place in the history, and shows its form with no admin bar once the session is gone (#539)', async ({ cwa: t, stack }) => {
+  const { page, base, seed, settle } = t
+  const { home, second } = seed.paths
+  const edit = page.getByRole('button', { name: 'Edit', exact: true })
+  const username = page.locator('input[name="username"]')
+  t.allowConsoleErrors(signedOutResource)
+
+  await page.goto(`${base}/login?redirect=${home}`)
+  await edit.waitFor()
+  await expectPath(page, home)
+  assert(await username.count() === 0, 'A signed-in admin got the sign-in form')
+  await settle()
+
+  await pushInApp(page, `/login?redirect=${second}`)
+  await expectPath(page, second)
+  await settle()
+  await page.goBack()
+  await expectPath(page, home)
+  await settle()
+
+  await edit.click()
+  await page.getByRole('button', { name: 'Done', exact: true }).waitFor()
+  await pushInApp(page, `/login?redirect=${second}&cwa_force=true`)
+  await expectPath(page, second)
+  await settle()
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
+  await edit.waitFor()
+
+  await page.evaluate(url => fetch(url, { method: 'POST', credentials: 'include' }), `${stack.rehearsal.origin}${apiPrefix}/logout`)
+  await pushInApp(page, `/login?redirect=${home}`)
+  await username.waitFor()
+  await settle()
+  await expectPath(page, '/login')
+  assert(await edit.count() === 0, 'The login page shows the admin bar')
+
+  await username.fill('admin')
+  await page.locator('input[type="password"]').fill('admin')
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await edit.waitFor()
+  await expectPath(page, home)
+  await settle()
+  await page.goBack()
+  await expectPath(page, second)
+})
+
+test('94. Sign out on the Dashboard works with edit mode still on, after the browser\'s Back from a page being edited (#539)', async ({ cwa: t }) => {
+  const { page, base, seed, settle } = t
+  t.allowConsoleErrors(signedOutResource)
+  await page.goto(`${base}/_cwa`)
+  await page.getByRole('heading', { name: 'Dashboard', exact: true }).waitFor()
+  await settle()
+  await pushInApp(page, seed.paths.home)
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await page.getByRole('button', { name: 'Done', exact: true }).waitFor()
+  await settle()
+  await page.goBack()
+  await page.getByRole('heading', { name: 'Dashboard', exact: true }).waitFor()
+  await settle()
+
+  await page.locator('#cwa-admin-main').getByRole('button', { name: 'Sign out', exact: true }).click()
+  await expectPath(page, '/')
+  await settle()
+  assert(t.rehearsal.writes.some(write => write.path.endsWith('/logout')), 'Nothing signed out')
+  assert(await page.getByRole('button', { name: /^(Edit|Done)$/ }).count() === 0, 'The admin bar is still there')
+})
+
+test('95. the add component dialog\'s empty search shows no highlighted row once the pointer has left the list, and found text is marked where it was found, in sight (#533)', async ({ cwa: t }) => {
+  const { page, settle } = t
+  await openEditMode(t)
+  await select(page, texts.source)
+  const dialog = await addNextTo(page, 'Add before')
+  const search = dialog.getByTestId('combobox-input')
+  await search.waitFor()
+  await settle()
+  const highlighted = dialog.locator('[role="option"][data-highlighted]')
+  await dialog.locator('[role="option"]').nth(1).hover()
+  await highlighted.waitFor()
+  await search.click()
+  await eventually(async () => await highlighted.count() === 0, 'A row is still highlighted after the pointer left it')
+
+  await page.keyboard.press('ArrowDown')
+  await highlighted.waitFor()
+  const chosen = await highlighted.getAttribute('data-value')
+  await page.keyboard.press('Enter')
+  await dialog.getByTestId('add-component-detail').waitFor()
+  await page.keyboard.press('Escape')
+  await eventually(async () => await highlighted.count() === 1 && await highlighted.getAttribute('data-value') === chosen, 'Back from the detail lost the keyboard\'s row')
+
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 800 })
+    await search.fill('text')
+    const marks = dialog.locator('[role="option"] mark')
+    await marks.first().waitFor()
+    const hidden = await marks.evaluateAll(all => all.filter((mark) => {
+      const box = mark.getBoundingClientRect()
+      const row = mark.closest('[aria-hidden], [id$="-name"]').getBoundingClientRect()
+      return box.right > row.right + 1 || box.bottom > row.bottom + 4
+    }).map(mark => mark.parentElement.textContent))
+    assert(!hidden.length, `At ${width}px the found text is cut off in ${hidden}`)
+    await search.fill('')
+  }
+})
+
+test('96. a direct load of the login page whose server never gets the API\'s cookie gets the form from the server, and the browser sends someone signed in on (#539)', async ({ cwa: t }) => {
+  const { page, base, seed, settle } = t
+  const context = page.context()
+  const cookies = (await context.cookies()).filter(({ name }) => name !== 'cwa_auth')
+  for (const cookie of cookies) {
+    await context.clearCookies({ name: cookie.name })
+  }
+  await context.addCookies(cookies.map(cookie => ({ ...cookie, path: apiPrefix })))
+  const response = await page.goto(`${base}/login?redirect=${seed.paths.home}`)
+  const html = await response.text()
+  assert(response.status() === 200 && html.includes('name="username"'), `The server answered ${response.status()} without the sign-in form`)
+  await page.getByRole('button', { name: 'Edit', exact: true }).waitFor()
+  await expectPath(page, seed.paths.home)
+  await page.getByText(texts.pageAOther, { exact: true }).waitFor()
+  await settle()
+  assert(await page.locator('input[name="username"]').count() === 0, 'The sign-in form is still there')
+
+  await page.goto(`${base}/_cwa`)
+  await page.getByRole('heading', { name: 'Dashboard', exact: true }).waitFor()
+  await settle()
 })
 
 test('105. no admin page is wider than a 390 phone in an app whose body is a flex row, whatever its filters and rows hold', async ({ cwa: t }) => {
