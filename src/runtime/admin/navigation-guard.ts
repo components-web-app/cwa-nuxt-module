@@ -33,7 +33,7 @@ export default class NavigationGuard {
   }
 
   public get navigationDisabled() {
-    return this.adminStore.state.isEditing
+    return this.adminStore.state.isEditing && !this.router.currentRoute.value.meta.cwa?.admin
   }
 
   public get adminNavigationGuardFn() {

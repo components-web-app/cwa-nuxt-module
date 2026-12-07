@@ -548,6 +548,35 @@ describe('PageResourceAdminModal on the kit dialog (#461)', () => {
     expect(setup().wrapper.find('[data-testid="page-view-on-site"]').exists()).toBe(false)
   })
 
+  test.each([
+    { where: 'a list\'s item route leaves closing to that navigation, which a close to the list would race (#528)', routeIri: '/_/pages/uuid-self', closes: undefined },
+    { where: 'the page on screen still closes', routeIri: undefined, closes: [[]] },
+  ])('going elsewhere from a dialog on $where', async ({ routeIri, closes }) => {
+    const { wrapper } = setup({ routeIri, hideViewLink: false })
+    const dialog = wrapper.findComponent(DialogStub)
+    requestClose.mockImplementationOnce(async () => {
+      dialog.vm.$emit('close')
+      return true
+    })
+
+    await wrapper.get('[data-testid="page-view-on-site"]').trigger('click')
+    await flushPromises()
+
+    expect(mockNavigateTo).toHaveBeenCalledOnce()
+    expect(wrapper.emitted('close')).toEqual(closes)
+  })
+
+  test('after Keep editing, a dialog on an item route still closes when asked to', async () => {
+    const { wrapper } = setup({ routeIri: '/_/pages/uuid-self', hideViewLink: false })
+    requestClose.mockResolvedValueOnce(false)
+    await wrapper.get('[data-testid="page-view-on-site"]').trigger('click')
+    await flushPromises()
+
+    wrapper.findComponent(DialogStub).vm.$emit('close')
+
+    expect(wrapper.emitted('close')).toHaveLength(1)
+  })
+
   test('the view button stays put when Keep editing is chosen', async () => {
     requestClose.mockResolvedValueOnce(false)
     const { wrapper } = setup({ hideViewLink: false })

@@ -97,11 +97,13 @@ function makeStackManager(overrides: Record<string, any> = {}) {
 
 function makeCwa(opts: {
   isEditing?: boolean
+  navigationDisabled?: boolean
   hasRole?: boolean
   stackManager?: ReturnType<typeof makeStackManager>
 } = {}) {
   const stackManager = opts.stackManager ?? makeStackManager()
   return {
+    navigationDisabled: opts.navigationDisabled ?? opts.isEditing ?? false,
     admin: {
       isEditing: opts.isEditing ?? false,
       resourceStackManager: stackManager,
@@ -118,6 +120,13 @@ function makeCwa(opts: {
       getResource: vi.fn(() => ({ value: undefined })),
     },
   }
+}
+
+function pressOn(target: Element) {
+  const root = target.getRootNode() as Element
+  document.body.append(root)
+  target.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+  root.remove()
 }
 
 async function mountManager(attachTo?: HTMLElement) {
@@ -825,13 +834,15 @@ describe('ResourceManager', () => {
 
     const clonedStack = [{ iri: '/component/target' }, { iri: '/_/component_positions/p1' }, { iri: '/_/component_groups/g1' }]
 
-    async function clickInCloneMode(opts: { stack?: { iri: string }[], target?: Element } = {}) {
-      const stackManager = makeStackManager({ isPopulating: ref(true), resourceStack: ref(opts.stack ?? clonedStack) })
-      cwaState.cwa = makeCwa({ isEditing: true, stackManager })
+    async function clickInCloneMode(opts: { stack?: { iri: string }[], target?: Element, navigationDisabled?: boolean } = {}) {
+      const stackManager = makeStackManager({ isPopulating: ref(opts.stack?.length !== 0), resourceStack: ref(opts.stack ?? clonedStack) })
+      cwaState.cwa = makeCwa({ isEditing: true, navigationDisabled: opts.navigationDisabled, stackManager })
       useCloneMode(cwaState.cwa as Cwa).start('/component/source', 'Source')
       const wrapper = await mountManager()
       const preventDefault = vi.fn()
-      ;(wrapper.vm as any).clickHandler({ target: opts.target ?? document.createElement('span'), clientX: 310, clientY: 420, detail: 1, preventDefault } as unknown as MouseEvent, 'layout')
+      const target = opts.target ?? document.createElement('span')
+      pressOn(target)
+      ;(wrapper.vm as any).clickHandler({ target, clientX: 310, clientY: 420, detail: 1, preventDefault } as unknown as MouseEvent, 'layout')
       await flushPromises()
       return { wrapper, stackManager, preventDefault }
     }
@@ -872,6 +883,14 @@ describe('ResourceManager', () => {
       const { wrapper } = await clickInCloneMode({ stack: [], target: inner })
 
       expect(wrapper.findComponent({ name: 'ClonePlacementMenu' }).props()).toEqual({ stack: [], type: 'layout', point: { x: 310, y: 420 }, link })
+    })
+
+    test('in clone mode a link on an admin page, where links work as usual, opens no placement menu (#526)', async () => {
+      const { inner } = linkWith()
+      const { wrapper, preventDefault } = await clickInCloneMode({ stack: [], target: inner, navigationDisabled: false })
+
+      expect(preventDefault).not.toHaveBeenCalled()
+      expect(wrapper.findComponent({ name: 'ClonePlacementMenu' }).exists()).toBe(false)
     })
 
     test('in clone mode a click on nothing opens no menu and selects nothing', async () => {
@@ -920,11 +939,12 @@ describe('ResourceManager', () => {
       return element
     }
 
-    async function click(target: Element, opts: { isEditing?: boolean, isModuleSelect?: boolean, stack?: { iri: string }[], event?: Record<string, unknown> } = {}) {
-      const stackManager = makeStackManager({ isPopulating: ref(true), resourceStack: ref(opts.stack ?? linkStack), isModuleSelect: !!opts.isModuleSelect })
+    async function click(target: Element, opts: { isEditing?: boolean, isModuleSelect?: boolean, isPopulating?: boolean, stack?: { iri: string }[], event?: Record<string, unknown> } = {}) {
+      const stackManager = makeStackManager({ isPopulating: ref(opts.isPopulating ?? true), resourceStack: ref(opts.stack ?? linkStack), isModuleSelect: !!opts.isModuleSelect })
       cwaState.cwa = makeCwa({ isEditing: opts.isEditing ?? true, stackManager })
       const wrapper = await mountManager()
       const preventDefault = vi.fn()
+      pressOn(target)
       ;(wrapper.vm as any).clickHandler({ target, clientX: 120, clientY: 80, detail: 1, preventDefault, ...opts.event } as unknown as MouseEvent, 'layout')
       await flushPromises()
       return { wrapper, stackManager, preventDefault }
@@ -974,7 +994,17 @@ describe('ResourceManager', () => {
       expect(wrapper.findComponent({ name: 'LinkMenu' }).exists()).toBe(false)
     })
 
-    test('a link outside every component opens the menu too, for Visit alone, asking about no scope', async () => {
+    test('a link outside every component is left alone: no menu, and the click counts as one on no component (#526)', async () => {
+      const { inner } = linkWith()
+      const { wrapper, stackManager, preventDefault } = await click(inner, { stack: [], isPopulating: false })
+
+      expect(preventDefault).not.toHaveBeenCalled()
+      expect(stackManager.switchScope).not.toHaveBeenCalled()
+      expect(stackManager.selectStackIndex).toHaveBeenCalledWith(0, false)
+      expect(wrapper.findComponent({ name: 'LinkMenu' }).exists()).toBe(false)
+    })
+
+    test('a link in a component that cannot be edited here, as a template\'s on a data page, opens the menu for Visit alone, asking about no scope', async () => {
       const { link, inner } = linkWith()
       const { wrapper, stackManager } = await click(inner, { stack: [] })
 
@@ -1011,10 +1041,10 @@ describe('ResourceManager', () => {
       expect(wrapper.findComponent({ name: 'LinkMenu' }).exists()).toBe(false)
     })
 
-    test('Enter on a focused link, a click with no pointer, opens the menu at the link\'s lower left corner even when no component is under it', async () => {
+    test('Enter on a focused link, a click with no pointer, opens the menu at the link\'s lower left corner', async () => {
       const { link } = linkWith()
       link.getBoundingClientRect = () => ({ left: 30, bottom: 64, top: 40, right: 90, width: 60, height: 24 }) as DOMRect
-      const stackManager = makeStackManager({ isPopulating: ref(false), resourceStack: ref([]) })
+      const stackManager = makeStackManager({ isPopulating: ref(true), resourceStack: ref(linkStack) })
       cwaState.cwa = makeCwa({ isEditing: true, stackManager })
       const wrapper = await mountManager()
       ;(wrapper.vm as any).clickHandler({ target: link, clientX: 0, clientY: 0, detail: 0, preventDefault: vi.fn() } as unknown as MouseEvent, 'page')

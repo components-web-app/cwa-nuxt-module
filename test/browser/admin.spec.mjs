@@ -2531,14 +2531,152 @@ test('90. a group with hide-component-search shows the add dialog\'s list withou
   await waitForNoDialog(page, 'Escape left the dialog open')
 })
 
+async function openPagesList({ page, base, rehearsal, settle }) {
+  await page.goto(`${base}/_cwa`)
+  await settle()
+  await page.goto(`${base}/_cwa/pages?perPage=20&search=${rehearsal.token}`)
+  await page.getByTestId('list-row-edit').first().waitFor()
+  await settle()
+}
+
+async function expectPath(page, path) {
+  await eventually(() => new URL(page.url()).pathname === path, `Expected ${path}`)
+}
+
+test('84. Back from a page left in edit mode to the slide-over it was viewed from leaves a slide-over that closes and a list whose rows open, and once closed Back leaves the list instead of opening it again (#528)', async ({ cwa: t }) => {
+  const { page, settle } = t
+  const dialog = page.getByTestId('dialog')
+  await openPagesList(t)
+  const row = page.getByTestId('list-row').filter({ hasText: `e2e-${t.rehearsal.token}-page-a` }).getByTestId('list-row-edit')
+  await row.click()
+  await settle()
+  await page.getByTestId('page-view-on-site').click()
+  await page.getByText(texts.pageAOther, { exact: true }).waitFor()
+  await settle()
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await page.getByRole('button', { name: 'Done', exact: true }).waitFor()
+
+  await page.goBack()
+  await dialog.waitFor()
+  await settle()
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+  await dialog.waitFor({ state: 'detached' })
+  await expectPath(page, '/_cwa/pages')
+  await settle()
+
+  await row.click()
+  await dialog.waitFor()
+  await settle()
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+  await dialog.waitFor({ state: 'detached' })
+  await expectPath(page, '/_cwa/pages')
+
+  await page.goBack()
+  await expectPath(page, '/_cwa')
+  await settle()
+  assert(await dialog.count() === 0, 'Back opened the slide-over again')
+})
+
+test('85. after Create, closing the new page goes back to the list, and Back then leaves the list, never opening the new page or an empty form (#528)', async ({ cwa: t }) => {
+  const { page, settle } = t
+  const dialog = page.getByTestId('dialog')
+  await openPagesList(t)
+  await page.getByRole('button', { name: 'Create page', exact: true }).click()
+  await page.getByRole('textbox', { name: 'Reference', exact: true }).fill(`e2e-${t.rehearsal.token}-created`)
+  await settle()
+  await page.getByTestId('dialog-save').click()
+  await eventually(() => /\/_cwa\/pages\/.*pages/.test(decodeURIComponent(page.url())), 'The new page did not open')
+  await settle()
+  t.api.track(decodeURIComponent(new URL(page.url()).pathname).replace('/_cwa/pages/', ''))
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+  await dialog.waitFor({ state: 'detached' })
+  await expectPath(page, '/_cwa/pages')
+  await settle()
+
+  await page.goBack()
+  await expectPath(page, '/_cwa')
+  await settle()
+  assert(await dialog.count() === 0, 'Back opened a slide-over')
+})
+
+function adminPagesPath({ rehearsal }) {
+  return `/_cwa/pages?search=e2e-${rehearsal.token}`
+}
+
+async function openEditModeFromAdmin(t) {
+  const { page, base, settle, seed } = t
+  await page.goto(`${base}${adminPagesPath(t)}`)
+  await page.getByRole('link', { name: /page-a/ }).first().waitFor()
+  await settle()
+  await page.evaluate(path => document.querySelector('#__nuxt').__vue_app__.config.globalProperties.$router.push(path), seed.paths.home)
+  await page.getByText(texts.pageAOther, { exact: true }).waitFor()
+  await settle()
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await page.getByRole('button', { name: 'Done', exact: true }).waitFor()
+}
+
+async function backToAdminPages({ page, settle }) {
+  await page.goBack()
+  await page.getByRole('link', { name: /page-a/ }).first().waitFor()
+  await settle()
+}
+
+test('82. in edit mode a link outside every component opens no menu and stays on the page, and on an admin page the links work as usual, View following at once with edit mode still on (#526)', async ({ cwa: t }) => {
+  const { page, base, settle } = t
+  await openEditModeFromAdmin(t)
+  await page.locator('header a[href="/"]').first().click()
+  await settle()
+  assert(!(await linkMenu(page).count()), 'A link outside every component opened the link menu')
+  assert(page.url() === `${base}${t.seed.paths.home}`, `A link outside every component navigated to ${page.url()}`)
+
+  await backToAdminPages(t)
+  await page.getByRole('link', { name: /^View .*page-b/ }).click()
+  await page.getByText(texts.pageBOther, { exact: true }).waitFor()
+  assert(!(await linkMenu(page).count()), 'View on an admin page opened the link menu')
+  await page.getByRole('button', { name: 'Done', exact: true }).waitFor()
+
+  await backToAdminPages(t)
+  await page.getByRole('button', { name: 'View site', exact: true }).click()
+  await page.getByText(texts.pageBOther, { exact: true }).waitFor()
+  await page.getByRole('button', { name: 'Done', exact: true }).waitFor()
+
+  await backToAdminPages(t)
+  await page.evaluate(path => document.querySelector('#__nuxt').__vue_app__.config.globalProperties.$router.push(path), t.seed.paths.redirect)
+  await assertOnSecondPage(t)
+  await page.getByRole('button', { name: 'Done', exact: true }).waitFor()
+})
+
+for (const [scope, selectIn, selectAgain] of [
+  ['page', page => select(page, texts.pageAOther), page => select(page, texts.pageAOther)],
+  ['layout', async (page) => {
+    await editLayoutLink(page, 'Second')
+    await page.getByTestId('component-menu').waitFor()
+  }, async (page) => {
+    await layoutLink(page, 'Second').click()
+    await linkMenu(page).getByTestId('link-menu-edit').click()
+    await page.getByTestId('component-menu').waitFor()
+  }],
+]) {
+  test(`83. going to an admin page with a ${scope} component selected closes the manager bar, and back on the page edit mode is on and the component can be selected again (#527)`, async ({ cwa: t }) => {
+    const { page, settle } = t
+    await openEditModeFromAdmin(t)
+    await selectIn(page)
+    await settle()
+    await backToAdminPages(t)
+    await eventually(async () => await page.getByTestId('manager-bar').count() === 0, 'The manager bar is still open on the admin page')
+    await page.goForward()
+    await page.getByText(texts.pageAOther, { exact: true }).waitFor()
+    await settle()
+    await page.getByRole('button', { name: 'Done', exact: true }).waitFor()
+    assert(!(await page.getByTestId('manager-bar').count()), 'The manager bar opened by itself on the way back')
+    await selectAgain(page)
+  })
+}
+
 const signedOutResource = /^Failed to load resource: the server responded with a status of (401|404)/
 
 function pushInApp(page, path) {
   return page.evaluate(to => void document.querySelector('#__nuxt').__vue_app__.$nuxt.$router.push(to), path)
-}
-
-async function expectPathname(page, path) {
-  await eventually(() => new URL(page.url()).pathname === path, `Expected ${path}`)
 }
 
 test('93. the login page sends someone signed in on to where they were going, in edit mode too and without a place in the history, and shows its form with no admin bar once the session is gone (#539)', async ({ cwa: t, stack }) => {
@@ -2550,21 +2688,21 @@ test('93. the login page sends someone signed in on to where they were going, in
 
   await page.goto(`${base}/login?redirect=${home}`)
   await edit.waitFor()
-  await expectPathname(page, home)
+  await expectPath(page, home)
   assert(await username.count() === 0, 'A signed-in admin got the sign-in form')
   await settle()
 
   await pushInApp(page, `/login?redirect=${second}`)
-  await expectPathname(page, second)
+  await expectPath(page, second)
   await settle()
   await page.goBack()
-  await expectPathname(page, home)
+  await expectPath(page, home)
   await settle()
 
   await edit.click()
   await page.getByRole('button', { name: 'Done', exact: true }).waitFor()
   await pushInApp(page, `/login?redirect=${second}&cwa_force=true`)
-  await expectPathname(page, second)
+  await expectPath(page, second)
   await settle()
   await page.getByRole('button', { name: 'Done', exact: true }).click()
   await edit.waitFor()
@@ -2573,17 +2711,17 @@ test('93. the login page sends someone signed in on to where they were going, in
   await pushInApp(page, `/login?redirect=${home}`)
   await username.waitFor()
   await settle()
-  await expectPathname(page, '/login')
+  await expectPath(page, '/login')
   assert(await edit.count() === 0, 'The login page shows the admin bar')
 
   await username.fill('admin')
   await page.locator('input[type="password"]').fill('admin')
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
   await edit.waitFor()
-  await expectPathname(page, home)
+  await expectPath(page, home)
   await settle()
   await page.goBack()
-  await expectPathname(page, second)
+  await expectPath(page, second)
 })
 
 test('94. Sign out on the Dashboard works with edit mode still on, after the browser\'s Back from a page being edited (#539)', async ({ cwa: t }) => {
@@ -2601,7 +2739,7 @@ test('94. Sign out on the Dashboard works with edit mode still on, after the bro
   await settle()
 
   await page.locator('#cwa-admin-main').getByRole('button', { name: 'Sign out', exact: true }).click()
-  await expectPathname(page, '/')
+  await expectPath(page, '/')
   await settle()
   assert(t.rehearsal.writes.some(write => write.path.endsWith('/logout')), 'Nothing signed out')
   assert(await page.getByRole('button', { name: /^(Edit|Done)$/ }).count() === 0, 'The admin bar is still there')
