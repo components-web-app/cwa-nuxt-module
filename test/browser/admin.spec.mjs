@@ -2435,3 +2435,72 @@ test('81. the Dashboard lays its areas in two columns on a wide screen, Skip to 
     await settle()
   }
 })
+
+test('91. in edit mode a title marked as a page settings field is outlined and opened by a click, and by keyboard is edited and saved onto the page, with focus back on it and edit mode still on, while a component inside a marked element is outlined and selected itself (#540)', async ({ cwa: t }) => {
+  const { page, base, settle, seed } = t
+  const name = key => `e2e-${t.rehearsal.token}-${key}`
+  const path = `/${name('marked')}`
+  const marked = await t.api.create('/_/pages', { reference: name('marked'), title: 'E2E marked title', layout: seed.iris.layout, uiComponent: 'CwaPageArticlePageTemplate', isTemplate: false })
+  const group = await t.api.create('/_/component_groups', { reference: `primary_${marked['@id']}`, location: marked['@id'], pages: [marked['@id']] })
+  await t.api.create('/_/component_positions', { componentGroup: group['@id'], component: seed.iris.third })
+  await t.api.create('/_/routes', { path, name: name('marked'), page: marked['@id'] })
+
+  await openEditMode({ page, base, settle, seed }, path)
+  await settle()
+  const title = page.getByRole('heading', { level: 1 })
+  const dialog = page.getByTestId('dialog')
+  const fieldFocused = field => eventually(() => page.evaluate(wanted => document.activeElement?.closest('[data-cwa-field]')?.getAttribute('data-cwa-field') === wanted, field), `The ${field} field is not focused`)
+  const outlined = selector => eventually(() => page.evaluate(wanted => document.querySelectorAll('[data-cwa-hovered]').length === 1 && !!document.querySelector('[data-cwa-hovered]').matches(wanted), selector), `${selector} is not the one outlined`)
+
+  await title.hover()
+  await outlined('h1[data-cwa-page-field="title"]')
+  await title.click()
+  await dialog.waitFor()
+  await fieldFocused('title')
+  await settle()
+  await page.keyboard.press('Escape')
+  await dialog.waitFor({ state: 'detached' })
+
+  await page.getByRole('link', { name: 'No description yet' }).focus()
+  await page.keyboard.press('Enter')
+  await linkMenu(page).getByTestId('link-menu-page-settings').waitFor()
+  await page.keyboard.press('Enter')
+  await dialog.waitFor()
+  await fieldFocused('metaDescription')
+  await settle()
+  await page.keyboard.press('Escape')
+  await dialog.waitFor({ state: 'detached' })
+  await eventually(() => page.evaluate(() => document.activeElement?.textContent?.trim() === 'No description yet'), 'Focus did not return to the link')
+
+  await title.focus()
+  await page.keyboard.press('Enter')
+  await dialog.waitFor()
+  await fieldFocused('title')
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('E2E new title')
+  await settle()
+  await page.getByTestId('dialog-save').click()
+  await dialog.waitFor({ state: 'detached' })
+  await eventually(async () => (await title.innerText()) === 'E2E new title', 'The title on the page did not change')
+  await eventually(() => title.evaluate(el => document.activeElement === el), 'Focus did not return to the title')
+  await page.getByRole('button', { name: 'Done', exact: true }).waitFor()
+
+  const component = page.getByText(texts.third, { exact: true })
+  await component.hover()
+  await outlined(':not([data-cwa-page-field])')
+  await select(page, texts.third)
+  assert(await dialog.count() === 0, 'The page settings opened for a component inside a marked element')
+})
+
+test('92. an element an app hides with [data-cwa-editing] is gone while editing and back after Done, and nothing is hidden by default (#541)', async ({ cwa: t }) => {
+  const { page } = t
+  await openEditMode(t)
+  await page.evaluate(() => {
+    document.body.insertAdjacentHTML('beforeend', '<div id="chat" style="position:fixed;bottom:0;right:0">Chat</div><div id="other" style="position:fixed;bottom:0;left:0">Other</div>')
+    document.head.insertAdjacentHTML('beforeend', '<style>[data-cwa-editing] #chat { display: none !important; }</style>')
+  })
+  await page.locator('#chat').waitFor({ state: 'hidden' })
+  assert(await page.locator('#other').isVisible(), 'An element no rule names is hidden while editing')
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
+  await page.locator('#chat').waitFor({ state: 'visible' })
+})
