@@ -104,6 +104,7 @@ export interface CwaModuleOptions {
   staticRender?: boolean
   auth?: {
     clearCachesOnSessionEnd?: string[]
+    loginPath?: string
   }
   realtime?: {
     enabled?: boolean

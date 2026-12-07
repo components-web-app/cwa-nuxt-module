@@ -1,9 +1,11 @@
 import { reactive, ref, toValue } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 import { FetchError } from 'ofetch'
+import { withoutTrailingSlash } from 'ufo'
 import { navigateTo, useRoute } from '#imports'
 import { useCwa } from '#cwa/composables/cwa'
 import { resolveRedirectTarget } from '#cwa/api/login-redirect'
+import { loginPath } from '#build/cwa-login-path'
 
 export interface UseLoginOps {
   redirect?: MaybeRefOrGetter<string | undefined>
@@ -58,7 +60,7 @@ export const useLogin = (ops: UseLoginOps = {}) => {
       error.value = signInFailure(user)
     }
     else {
-      navigateTo(getRedirectTarget(), { replace: true })
+      navigateTo(getRedirectTarget(), { replace: withoutTrailingSlash(route.path) === loginPath })
     }
     submitting.value = false
   }
