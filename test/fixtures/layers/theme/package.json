@@ -1,0 +1,6 @@
+{
+  "name": "@fixture/theme",
+  "version": "1.0.0",
+  "type": "module",
+  "main": "./nuxt.config.mjs"
+}

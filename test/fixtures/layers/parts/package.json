@@ -1,0 +1,8 @@
+{
+  "name": "@fixture/parts",
+  "version": "1.0.0",
+  "type": "module",
+  "exports": {
+    "./*": { "import": "./*" }
+  }
+}
