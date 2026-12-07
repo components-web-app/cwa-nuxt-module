@@ -90,7 +90,7 @@ function affixLook(tone: FieldTone) {
   return [
     'cwa:shrink-0 cwa:truncate cwa:cursor-text cwa:select-none cwa:pointer-coarse:text-base',
     props.prefix && props.suffix ? 'cwa:max-w-1/4' : 'cwa:max-w-1/2',
-    props.disabled || unbound.value ? 'cwa:text-fg-disabled' : tone ? 'cwa:text-fg' : 'cwa:text-muted-on-field',
+    props.disabled || unbound ? 'cwa:text-fg-disabled' : tone ? 'cwa:text-fg' : 'cwa:text-muted-on-field',
   ]
 }
 
