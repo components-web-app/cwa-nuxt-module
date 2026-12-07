@@ -79,7 +79,7 @@ export default defineNuxtRouteMiddleware(async (to: RouteLocationNormalized, fro
   // need to await this, but if we do then returning to original page will not be triggered
   if (!isClient) {
     // the promise will be returned fast and nested fetches/manifest resource fetches not waited for if we are redirecting
-    nuxtApp.$cwa.siteConfig.loadConfig(useRequestEvent()?.context).catch((error: unknown) => {
+    nuxtApp.$cwa.siteConfig.loadRenderConfig(useRequestEvent()?.context).catch((error: unknown) => {
       logger.error('Could not load the site configuration', error)
     })
     const resource = await nuxtApp.$cwa.fetchRoute(to)
