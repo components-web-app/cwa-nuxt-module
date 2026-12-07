@@ -159,7 +159,7 @@ defineExpose({ statusElement: () => statusLine.value?.element() ?? null })
         <CwaUiToggle
           field="isReachableWithoutRoute"
           label="Public without a route"
-          info="Like a file-sharing link: this page has no address in your site, but anyone with a link to it, such as the one View opens, can view it. It isn't in the sitemap. Having a parent page doesn't make a page public. If a parent has a route, the link works only while that route is live."
+          info="Like a file-sharing link: no address in your site and not in the sitemap, but anyone with the link can view it. Use it for a page your app shows on its own URL. If a parent page has a route, that route must be live."
         />
         <CwaUiAlert
           v-if="parentHasNoRoute"

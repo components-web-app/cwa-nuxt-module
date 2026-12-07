@@ -289,7 +289,7 @@ describe('the Dashboard', () => {
 
     expect(rows(group(wrapper, 'Site'))).toEqual([{ label: 'Site settings', to: { name: '_cwa-settings' } }])
     const link = group(wrapper, 'Site').get('a')
-    expect(group(wrapper, 'Site').get(`#${link.attributes('aria-describedby')}`).text()).toBe('Site name, search engines, maintenance and cache')
+    expect(group(wrapper, 'Site').get(`#${link.attributes('aria-describedby')}`).text()).toBe('Site name, search engines, maintenance and cache.')
   })
 
   test('Account links to My account and its quick links section, and signs out with a button', async () => {

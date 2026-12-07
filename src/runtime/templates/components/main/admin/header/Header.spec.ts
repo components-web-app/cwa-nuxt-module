@@ -8,6 +8,7 @@ import { useCloneMode } from '#cwa/admin/clone-mode'
 import type Cwa from '#cwa/cwa'
 import * as cwaComposable from '#cwa/composables/cwa'
 import { hasPageDataTypes } from '#cwa/admin/page-data-presence'
+import { CwaResourceApiStatuses } from '#cwa/storage/stores/resources/state'
 
 const strandedState = reactive({
   stranded: [] as any[],
@@ -91,16 +92,17 @@ const replaceMock = vi.fn()
 const pushMock = vi.fn()
 
 function resolveRoute(to: string | { name: string }) {
-  return { path: typeof to === 'string' ? to : `/_cwa/${to.name.slice('_cwa-'.length)}` }
+  const path = typeof to === 'string' ? to : `/_cwa/${to.name.slice('_cwa-'.length)}`
+  return { path, fullPath: path }
 }
 
-const mockRouteMeta = reactive<{ cwa?: { admin?: boolean } }>({ cwa: { admin: false } })
+const mockRouteMeta = reactive<{ cwa?: { admin?: boolean, disabled?: boolean } }>({ cwa: { admin: false } })
 
 mockNuxtImport('useError', () => () => errorRef)
-const mockRoute = reactive({ meta: mockRouteMeta, fullPath: '/', path: '/' })
+const mockRoute = reactive<{ meta: { cwa?: { admin?: boolean } }, fullPath: string, path: string, params: Record<string, string> }>({ meta: mockRouteMeta, fullPath: '/', path: '/', params: {} })
 
 mockNuxtImport('useRoute', () => () => mockRoute)
-mockNuxtImport('useRouter', () => () => ({ replace: replaceMock, push: pushMock, resolve: resolveRoute }))
+mockNuxtImport('useRouter', () => () => ({ replace: replaceMock, push: pushMock, resolve: resolveRoute, currentRoute: { value: mockRoute } }))
 
 function buildResources(overrides: Record<string, any> = {}) {
   return reactive({
@@ -111,6 +113,7 @@ function buildResources(overrides: Record<string, any> = {}) {
     isLoading: { value: false },
     newResource: { value: null },
     displayPageIri: { value: '/_/pages/uuid-self' },
+    getResource: () => computed(() => ({ apiState: { status: CwaResourceApiStatuses.SUCCESS } })),
     ...overrides,
   })
 }
@@ -558,6 +561,109 @@ describe('Header', () => {
       mockCwa()
       await viewSite(mountHeader())[0]!.trigger('click')
       expect(pushMock).toHaveBeenCalledWith('/')
+    })
+
+    describe('on an error page', () => {
+      const states = reactive<Record<string, { data?: Record<string, unknown>, apiState: { status: number } }>>({})
+
+      function mockSite({ navigationDisabled = false } = {}) {
+        const { cwa } = mockCwa({ resources: buildResources({ getResource: (iri: string) => computed(() => states[iri]) }) })
+        Object.assign(cwa, { navigationDisabled, followsRedirect: () => !navigationDisabled })
+      }
+
+      async function goTo(path: string, status: number, data?: Record<string, unknown>) {
+        states[`/_/routes/${path}`] = { data, apiState: { status: CwaResourceApiStatuses.IN_PROGRESS } }
+        mockRoute.fullPath = mockRoute.path = path
+        await flushPromises()
+        states[`/_/routes/${path}`]!.apiState.status = status
+        await flushPromises()
+      }
+
+      beforeEach(() => {
+        Object.keys(states).forEach(key => delete states[key])
+      })
+
+      test('goes to the last page that loaded, not the one that failed, even once the error is cleared', async () => {
+        mockSite()
+        const wrapper = mountHeader()
+        await goTo('/about', CwaResourceApiStatuses.SUCCESS)
+        await goTo('/missing', CwaResourceApiStatuses.ERROR)
+        errorRef.value = { statusCode: 404 }
+        await flushPromises()
+        await viewSite(wrapper)[0]!.trigger('click')
+        expect(pushMock).toHaveBeenLastCalledWith('/about')
+
+        errorRef.value = null
+        await flushPromises()
+        wrapper.unmount()
+        errorRef.value = { statusCode: 404 }
+        await viewSite(mountHeader())[0]!.trigger('click')
+        expect(pushMock).toHaveBeenLastCalledWith('/about')
+      })
+
+      test('goes back to an app\'s own page, which the API has no route for', async () => {
+        mockSite()
+        mockRouteMeta.cwa = { disabled: true }
+        mockRoute.fullPath = mockRoute.path = '/search'
+        const wrapper = mountHeader()
+        mockRouteMeta.cwa = {}
+        await goTo('/missing', CwaResourceApiStatuses.ERROR)
+        errorRef.value = { statusCode: 404 }
+        await flushPromises()
+        await viewSite(wrapper)[0]!.trigger('click')
+        expect(pushMock).toHaveBeenLastCalledWith('/search')
+      })
+
+      test('never goes back to a redirect whose target failed', async () => {
+        mockSite()
+        const wrapper = mountHeader()
+        await goTo('/about', CwaResourceApiStatuses.SUCCESS)
+        await goTo('/old', CwaResourceApiStatuses.SUCCESS, { redirectPath: '/new' })
+        await goTo('/new', CwaResourceApiStatuses.ERROR)
+        errorRef.value = { statusCode: 500 }
+        await flushPromises()
+        await viewSite(wrapper)[0]!.trigger('click')
+        expect(pushMock).toHaveBeenLastCalledWith('/about')
+      })
+
+      test('a redirect an admin stays on while editing is a page that loaded', async () => {
+        mockSite({ navigationDisabled: true })
+        const wrapper = mountHeader()
+        await goTo('/old', CwaResourceApiStatuses.SUCCESS, { redirectPath: '/new' })
+        mockRouteMeta.cwa = { admin: true }
+        mockRoute.fullPath = mockRoute.path = '/_cwa/pages'
+        await flushPromises()
+        await viewSite(wrapper)[0]!.trigger('click')
+        expect(pushMock).toHaveBeenLastCalledWith('/old')
+      })
+
+      test('goes home when the last page that loaded is the one that now fails', async () => {
+        mockSite()
+        const wrapper = mountHeader()
+        await goTo('/about', CwaResourceApiStatuses.SUCCESS)
+        errorRef.value = { statusCode: 500 }
+        await flushPromises()
+        await viewSite(wrapper)[0]!.trigger('click')
+        expect(pushMock).toHaveBeenLastCalledWith('/')
+      })
+
+      test('loads the page again when the home page is the one that failed', async () => {
+        const reload = vi.spyOn(window.location, 'reload').mockImplementation(() => {})
+        mockSite()
+        errorRef.value = { statusCode: 404 }
+        await viewSite(mountHeader())[0]!.trigger('click')
+        expect(reload).toHaveBeenCalledOnce()
+        expect(pushMock).not.toHaveBeenCalled()
+        reload.mockRestore()
+      })
+
+      test('passes the editing guard, which would otherwise keep the admin on the error', async () => {
+        mockSite({ navigationDisabled: true })
+        mockRoute.fullPath = mockRoute.path = '/missing'
+        errorRef.value = { statusCode: 404 }
+        await viewSite(mountHeader())[0]!.trigger('click')
+        expect(pushMock).toHaveBeenCalledWith({ path: '/', query: { cwa_force: 'true' }, hash: undefined })
+      })
     })
 
     test('shows on an error page, where Edit does not', () => {
