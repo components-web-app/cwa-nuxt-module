@@ -42,7 +42,7 @@ export default class NavigationGuard {
         const hasCwaForceQuery = !!toRoute.query && 'cwa_force' in toRoute.query
         const isQueryOnlyChange = fromRoute && toRoute.path === fromRoute.path && toRoute.hash === fromRoute.hash
 
-        if (!this.allowNavigation(toRoute) && !isQueryOnlyChange) {
+        if (!this.allowNavigation(toRoute) && !isQueryOnlyChange && !fromRoute?.meta?.cwa?.admin) {
           return false
         }
 
