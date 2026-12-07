@@ -12,8 +12,9 @@ const mockRoute = reactive({ path: '/' })
 
 mockNuxtImport('useRoute', () => () => mockRoute)
 mockNuxtImport('useHead', () => () => {})
-mockNuxtImport('clearError', () => () => {})
-mockNuxtImport('navigateTo', () => () => {})
+const { clearError, navigateTo } = vi.hoisted(() => ({ clearError: vi.fn(), navigateTo: vi.fn() }))
+mockNuxtImport('clearError', () => clearError)
+mockNuxtImport('navigateTo', () => navigateTo)
 
 const roles = vi.hoisted(() => ({ list: [] as string[] }))
 vi.mock('#cwa/composables/cwa', async () => {
@@ -55,6 +56,12 @@ describe('ErrorPage', () => {
     for (const control of controls) {
       expect(drawsFocusRing([...control.element.classList])).toBe(true)
     }
+  })
+
+  test('Go back home leaves the error standing while it navigates, or edit mode refuses it on a page already blank', async () => {
+    await actions(createWrapper({ statusCode: 404 }, '/missing')).find('button').trigger('click')
+    expect(clearError).not.toHaveBeenCalled()
+    expect(navigateTo).toHaveBeenCalledExactlyOnceWith('/')
   })
 
   test('a 404 at the site root says there is no page yet and offers a way in', () => {

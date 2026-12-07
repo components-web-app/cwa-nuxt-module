@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { computed, reactive, ref } from 'vue'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { consola } from 'consola'
 import PageResourceAdminModal from './PageResourceAdminModal.vue'
 import CwaUiDialog from '#cwa/templates/components/ui/Dialog.vue'
 import * as cwaComposable from '#cwa/composables/cwa'
@@ -35,6 +36,7 @@ vi.mock('#build/cwa-extension-page-data', async () => {
           h('p', { 'data-testid': 'formats-count' }, `${(props.data?.variants ?? []).length} formats`),
           h('button', { 'data-testid': 'formats-save', 'onClick': () => mocks.ownSave(props.iri) }, 'Add format'),
           h(CwaUiInput, { field: 'title', label: 'Format name' }),
+          h(CwaUiInput, { 'modelValue': '', 'label': 'Format description', 'data-cwa-field': 'metaDescription' }),
         ])
       }
     },
@@ -241,11 +243,63 @@ describe('an extension\'s page-data tabs in the page-data dialog', () => {
     await vi.waitFor(() => expect(selectedTab()).toBe('Routes'))
   })
 
-  test('opened at a field or tab it does not have it shows Details with its title focused (#540)', async () => {
-    setup({ iri: BOOK, type: 'BookPageData', props: { openTab: 'nothing', openField: 'unknown' } })
-    await flushPromises()
+  test('opened at an extension\'s tab and a field it focuses the field in that tab, though Details has one of the same name', async () => {
+    setup({ iri: BOOK, type: 'BookPageData', props: { openTab: 'formats', openField: 'metaDescription' } })
 
+    await vi.waitFor(() => expect(focusedField()).toBe('metaDescription'))
+    expect(selectedTab()).toBe('Formats and prices')
+    expect(document.activeElement?.closest('[data-testid="formats-tab"]')).not.toBeNull()
+  })
+
+  test('opened at an extension\'s tab and a field that tab adds later it focuses it then', async () => {
+    const add = (field: string) => document.querySelector('[data-testid="formats-tab"]')!.insertAdjacentHTML('beforeend', `<div data-cwa-field="${field}"><input></div>`)
+    setup({ iri: BOOK, type: 'BookPageData', props: { openTab: 'formats', openField: 'price' } })
+    await vi.waitFor(() => expect(selectedTab()).toBe('Formats and prices'))
+    add('price')
+    await vi.waitFor(() => expect(focusedField()).toBe('price'))
+  })
+
+  test('a field that arrives after the editor has moved on never takes the focus', async () => {
+    setup({ iri: BOOK, type: 'BookPageData', props: { openTab: 'formats', openField: 'price' } })
+    await vi.waitFor(() => expect(selectedTab()).toBe('Formats and prices'))
+    await flushPromises()
+    const save = document.querySelector<HTMLElement>('[data-testid="formats-save"]')!
+    save.focus()
+    document.querySelector('[data-testid="formats-tab"]')!.insertAdjacentHTML('beforeend', '<div data-cwa-field="price"><input></div>')
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect(document.activeElement).toBe(save)
+  })
+
+  test('a tab it does not have with a field it has shows the field\'s own tab', async () => {
+    vi.spyOn(consola, 'warn').mockImplementation(() => undefined)
+    setup({ iri: BOOK, type: 'BookPageData', props: { openTab: 'fromats', openField: 'metaDescription' } })
+
+    await vi.waitFor(() => expect(focusedField()).toBe('metaDescription'))
     expect(selectedTab()).toBe('Details')
-    await vi.waitFor(() => expect(document.activeElement?.tagName).toBe('H2'))
+  })
+
+  test('opened at a field or tab it does not have it shows Details with its title focused, and warns once for each in development (#540)', async () => {
+    const warn = vi.spyOn(consola, 'warn').mockImplementation(() => undefined)
+    for (let opened = 0; opened < 2; opened++) {
+      const { wrapper } = setup({ iri: BOOK, type: 'BookPageData', props: { openTab: 'nothing', openField: 'unknown' } })
+      await vi.waitFor(() => expect(warn).toHaveBeenCalledTimes(2))
+      await flushPromises()
+
+      expect(selectedTab()).toBe('Details')
+      await vi.waitFor(() => expect(document.activeElement?.tagName).toBe('H2'))
+      wrapper.unmount()
+    }
+    expect(warn.mock.calls.map(([message]) => String(message).match(/data-cwa-page-\w+="\w+"/)?.[0]).sort()).toEqual(['data-cwa-page-field="unknown"', 'data-cwa-page-tab="nothing"'])
+  })
+
+  test('a tab and fields it has warn of nothing', async () => {
+    const warn = vi.spyOn(consola, 'warn').mockImplementation(() => undefined)
+    for (const props of [{ openTab: 'formats' }, { openTab: 'details', openField: 'parentPage' }, { openTab: 'details', openField: 'isReachableWithoutRoute' }]) {
+      const { wrapper } = setup({ iri: BOOK, type: 'BookPageData', props })
+      await flushPromises()
+      await flushPromises()
+      wrapper.unmount()
+    }
+    expect(warn).not.toHaveBeenCalled()
   })
 })
