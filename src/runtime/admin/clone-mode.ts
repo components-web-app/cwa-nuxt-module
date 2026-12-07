@@ -34,9 +34,21 @@ export interface CloneMode {
 export const PLACED_FLASH_MS = 1500
 
 const EXCERPT_LENGTH = 24
+const PLACEHOLDER = '[data-testid="edit-placeholder"]'
+
+function textOf(node: Node) {
+  const text = (node as HTMLElement).innerText ?? node.textContent ?? ''
+  if (!(node instanceof Element)) {
+    return text
+  }
+  if (node.matches(PLACEHOLDER)) {
+    return ''
+  }
+  return [...node.querySelectorAll<HTMLElement>(PLACEHOLDER)].reduce((rest, placeholder) => rest.replace(placeholder.innerText, ''), text)
+}
 
 export function excerptOf(elements: readonly Node[]): string | undefined {
-  const text = elements.map(element => element.textContent ?? '').join(' ').replace(/\s+/g, ' ').trim()
+  const text = elements.map(textOf).join(' ').replace(/\s+/g, ' ').trim()
   if (!text) {
     return
   }
