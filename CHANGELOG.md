@@ -12,7 +12,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 - `CwaUiItemList` lists things an admin opens inside a form section: loading, empty and failed states, one action beside each row, and `focusItem` for after an add or a delete. [#556](https://github.com/components-web-app/cwa-nuxt-module/pull/556)
 - `CwaUiDataTable` columns can be `nowrap`, a `note` slot adds a line under a row, and in a narrow box each row stacks. [#556](https://github.com/components-web-app/cwa-nuxt-module/pull/556)
 - A site can give the admin its own font in its CSS: `:root { --cwa-admin-font: 'Inter', sans-serif; }`. Without it the admin keeps the site's font, and the sign-in pages always do. [#555](https://github.com/components-web-app/cwa-nuxt-module/pull/555)
-- In edit mode an element marked `data-cwa-page-field="title"` or `data-cwa-page-tab="formats"` opens the page settings at that field or tab ([#550](https://github.com/components-web-app/cwa-nuxt-module/pull/550), [#559](https://github.com/components-web-app/cwa-nuxt-module/pull/559), [#540](https://github.com/components-web-app/cwa-nuxt-module/issues/540)):
+- In edit mode an element marked `data-cwa-page-field="title"` or `data-cwa-page-tab="formats"` opens the page settings at that field or tab ([#550](https://github.com/components-web-app/cwa-nuxt-module/pull/550), [#559](https://github.com/components-web-app/cwa-nuxt-module/pull/559), [#560](https://github.com/components-web-app/cwa-nuxt-module/pull/560), [#540](https://github.com/components-web-app/cwa-nuxt-module/issues/540)):
   - With both, it opens that tab at that field. In an extension's tab, put `data-cwa-field="<name>"` on or around the control.
   - `data-cwa-page="<IRI>"` on it or around it names the page. Without it the settings are those of the page at the current URL, so in a parent page's template name the parent, or an editor changes the child page.
   - A field or tab the settings don't have is warned about in development.
@@ -24,6 +24,9 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Fixed
 
+- Signing in and out no longer throws with `future.compatibilityVersion: 5`, or `asyncCallHook` off ([#560](https://github.com/components-web-app/cwa-nuxt-module/pull/560)).
+- A visitor who scrolls before the page hydrates stays there instead of going back to the top, and so does one who reloads partway down ([#560](https://github.com/components-web-app/cwa-nuxt-module/pull/560)).
+- npm shows the module's README, now with install steps, instead of its template ([#560](https://github.com/components-web-app/cwa-nuxt-module/pull/560)).
 - An admin page is never wider than a phone's screen, whatever an app's `body` layout or an extension's filters hold. [#555](https://github.com/components-web-app/cwa-nuxt-module/pull/555)
 - After Create, page data whose type has an extension tab opens that tab instead of Routes. [#555](https://github.com/components-web-app/cwa-nuxt-module/pull/555)
 - On an admin page or an error page with edit mode on, the header has its menu, and an error page no longer refuses links or goes blank on Go back home ([#559](https://github.com/components-web-app/cwa-nuxt-module/pull/559)).
