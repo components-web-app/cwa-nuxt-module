@@ -6,8 +6,8 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Added
 
-- In edit mode, hovering a component with a mouse shows a handle to drag it to another place in its group, with Undo after the drop; this replaces the Group tab's Enable reordering. [#PR](https://github.com/components-web-app/cwa-nuxt-module/pull/PR)
-- `useCwaToast()`'s `show` takes a `duration`, after which a toast with actions goes by itself. [#PR](https://github.com/components-web-app/cwa-nuxt-module/pull/PR)
+- In edit mode, hovering a component with a mouse shows a handle to drag it to another place in its group, with Undo after the drop; this replaces the Group tab's Enable reordering. ([#558](https://github.com/components-web-app/cwa-nuxt-module/pull/558))
+- `useCwaToast()`'s `show` takes a `duration`, after which a toast with actions goes by itself. ([#558](https://github.com/components-web-app/cwa-nuxt-module/pull/558))
 - In edit mode an element marked `data-cwa-page-field="title"` or `data-cwa-page-tab="formats"` opens the page settings at that field or tab; `data-cwa-page` names another page than the one on screen. [#550](https://github.com/components-web-app/cwa-nuxt-module/pull/550) ([#540](https://github.com/components-web-app/cwa-nuxt-module/issues/540))
 - `<html>` has `data-cwa-editing` in edit mode, so an app's CSS can hide a chat widget while editing. [#550](https://github.com/components-web-app/cwa-nuxt-module/pull/550) ([#541](https://github.com/components-web-app/cwa-nuxt-module/issues/541))
 - In edit mode a component shown as a draft has an orange dot, with a tooltip saying it is a draft or when it is scheduled to go live ([#548](https://github.com/components-web-app/cwa-nuxt-module/pull/548), [#531](https://github.com/components-web-app/cwa-nuxt-module/issues/531)).
@@ -27,7 +27,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Changed
 
-- The outline on the component under the pointer is dashed and shows on dark and light pages, and dialogs dim the page behind them without blurring it. [#PR](https://github.com/components-web-app/cwa-nuxt-module/pull/PR)
+- The outline on the component under the pointer is dashed and shows on dark and light pages, and dialogs dim the page behind them without blurring it. ([#558](https://github.com/components-web-app/cwa-nuxt-module/pull/558))
 - The add component dialog's detail screen quotes the component the new one goes next to, as in "Adding after Link “About”" ([#551](https://github.com/components-web-app/cwa-nuxt-module/pull/551), [#534](https://github.com/components-web-app/cwa-nuxt-module/issues/534))
 - The add component dialog's search is a quieter row, marks the found text, and highlights no row while empty unless the arrow keys or the pointer are on it ([#551](https://github.com/components-web-app/cwa-nuxt-module/pull/551))
 - A full component group's reason no longer shows its reference ([#551](https://github.com/components-web-app/cwa-nuxt-module/pull/551), [#533](https://github.com/components-web-app/cwa-nuxt-module/issues/533))
