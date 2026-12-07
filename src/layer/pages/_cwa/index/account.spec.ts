@@ -194,7 +194,7 @@ describe('the account page', () => {
 
     test('saves the admin\'s own list on their user as soon as it changes, and refreshes the signed-in user so the header follows', async () => {
       const { updateResource, refreshUser } = await setup({ ...me, adminPreferences: null })
-      expect(headings()).toEqual(['Email', 'Password', 'Admin top bar'])
+      expect(headings()).toEqual(['Email', 'Password', 'Quick links'])
 
       switchOf('Layouts').click()
       await flushPromises()
@@ -224,7 +224,7 @@ describe('the account page', () => {
       switchOf('Data').click()
       await flushPromises()
 
-      expect(showToast).toHaveBeenCalledWith(expect.objectContaining({ tone: 'error', title: 'Your top bar wasn\'t saved.' }))
+      expect(showToast).toHaveBeenCalledWith(expect.objectContaining({ tone: 'error', title: 'Your quick links weren\'t saved.' }))
       expect(refreshUser).not.toHaveBeenCalled()
       expect(switchOf('Data').getAttribute('aria-checked')).toBe('false')
     })

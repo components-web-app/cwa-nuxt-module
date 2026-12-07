@@ -3078,6 +3078,75 @@ test('96. a direct load of the login page whose server never gets the API\'s coo
   await settle()
 })
 
+async function viewSiteFromError({ page, settle }, status) {
+  await page.getByText(status, { exact: true }).waitFor()
+  await settle()
+  await page.getByRole('button', { name: 'View site', exact: true }).click()
+}
+
+test('98. View site on an error page goes back to the last page that loaded, after a missing page, an API failure, a redirect to a page that fails, and while editing', async ({ cwa: t }) => {
+  const { page, base, settle, seed } = t
+  t.allowConsoleErrors(notFoundResource, /^Failed to load resource: the server responded with a status of 500/)
+  let failing = true
+  await page.route(url => url.pathname.endsWith(`/_/routes/${seed.paths.second}`), async (route) => {
+    if (!failing) {
+      return route.fallback()
+    }
+    await expectPath(page, seed.paths.second)
+    await route.fulfill({ status: 500, headers: { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true' }, contentType: 'application/ld+json', body: '{}' })
+  })
+  await page.route(url => url.pathname.endsWith(`/_/routes/${seed.paths.home}-missing`), async (route) => {
+    await expectPath(page, `${seed.paths.home}-missing`)
+    await route.fallback()
+  })
+  const onPageA = async () => {
+    await expectPath(page, seed.paths.home)
+    await page.getByText(texts.pageAOther, { exact: true }).waitFor()
+    await settle()
+  }
+
+  await page.goto(`${base}${seed.paths.home}`)
+  await onPageA()
+  await pushInApp(page, `${seed.paths.home}-missing`)
+  await viewSiteFromError(t, '404')
+  await onPageA()
+
+  await pushInApp(page, seed.paths.second)
+  await viewSiteFromError(t, '500')
+  await onPageA()
+
+  await pushInApp(page, seed.paths.redirect)
+  await viewSiteFromError(t, '500')
+  await onPageA()
+
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await page.getByRole('button', { name: 'Done', exact: true }).waitFor()
+  await pushInApp(page, { path: `${seed.paths.home}-missing`, query: { cwa_force: 'true' } })
+  await viewSiteFromError(t, '404')
+  await onPageA()
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
+
+  failing = false
+  await pushInApp(page, seed.paths.redirect)
+  await assertOnSecondPage(t)
+})
+
+test('99. View site on an error page loads the home page again when the home page is the one that failed', async ({ cwa: t }) => {
+  const { page, base, settle } = t
+  t.allowConsoleErrors(notFoundResource)
+  await page.route(url => ['/_/routes//', '/_/resource_manifest//'].some(path => url.pathname.endsWith(path)), async (route) => {
+    await expectPath(page, '/')
+    await route.fulfill({ status: 404, headers: { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true' }, contentType: 'application/ld+json', body: '{}' })
+  })
+  await page.route(`${base}/`, route => route.request().isNavigationRequest() ? route.fulfill({ contentType: 'text/html', body: '<p>Loaded again</p>' }) : route.fallback())
+  await page.goto(`${base}/_cwa/account`)
+  await page.getByRole('heading', { name: 'My account' }).waitFor()
+  await settle()
+  await pushInApp(page, '/')
+  await viewSiteFromError(t, '404')
+  await page.getByText('Loaded again', { exact: true }).waitFor()
+})
+
 test('105. no admin page is wider than a 390 phone in an app whose body is a flex row, whatever its filters and rows hold', async ({ cwa: t }) => {
   const { page, base, settle, allowConsoleErrors } = t
   allowConsoleErrors(notFoundResource)

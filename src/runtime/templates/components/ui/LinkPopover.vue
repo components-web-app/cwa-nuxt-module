@@ -39,7 +39,7 @@ const content = useTemplateRef<{ $el: HTMLElement }>('content')
 const paths = new Map<string, string>()
 
 const valid = computed(() => isLinkUrl(url.value))
-const invalid = computed(() => touched.value && !!url.value && !valid.value ? 'Use https://…' : undefined)
+const invalid = computed(() => touched.value && !!url.value && !valid.value ? 'Use a full address, starting https://, or choose a page' : undefined)
 
 const reference = computed(() => {
   if (at instanceof HTMLElement) {
