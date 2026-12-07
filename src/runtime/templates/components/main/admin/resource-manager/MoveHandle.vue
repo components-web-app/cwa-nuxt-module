@@ -64,6 +64,8 @@ const gapOf: Record<HandleSide, string> = {
   above: 'paddingBottom',
 }
 
+const tooltipSideOf = { inside: 'top', below: 'bottom', right: 'right', above: 'top' } as const
+
 const handleStyle = computed(() => place.value && {
   ...place.value.style,
   ...(gapOf[place.value.side] ? { [gapOf[place.value.side]]: `${HANDLE_GAP_PX}px` } : {}),
@@ -144,7 +146,7 @@ defineExpose({ isHeld: positionDrag.isHeld, outside: computed(() => !!place.valu
     @mousedown.prevent
     @click.stop="select"
     @contextmenu.stop="openStack"
-    @pointerenter="onPointerenter"
+    @pointerenter="!drag && onPointerenter($event)"
     @pointerleave="onPointerleave"
   >
     <div
@@ -176,6 +178,7 @@ defineExpose({ isHeld: positionDrag.isHeld, outside: computed(() => !!place.valu
     v-model:open="open"
     text="Drag to reorder"
     :reference="grip ?? undefined"
+    :side="place ? tooltipSideOf[place.side] : undefined"
     data-testid="move-handle-tooltip"
   />
 </template>

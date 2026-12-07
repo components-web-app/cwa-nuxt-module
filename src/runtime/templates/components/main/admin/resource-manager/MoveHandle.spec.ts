@@ -5,6 +5,7 @@ import type { Ref } from 'vue'
 import mitt from 'mitt'
 import { flushPromises, mount } from '@vue/test-utils'
 import HoverOutline from './HoverOutline.vue'
+import InfoTooltip from '#cwa/templates/components/core/ui/InfoTooltip.vue'
 import * as cwaComposable from '#cwa/composables/cwa'
 import { registerInstance, unregisterInstance } from '#cwa/admin/manageable-instances'
 import { useCloneMode } from '#cwa/admin/clone-mode'
@@ -282,6 +283,12 @@ describe('the move handle', () => {
       expect(handle()).toBeNull()
     })
 
+    test('its tooltip opens away from the link, never over it', async () => {
+      const { elements } = await setup({ rect: row })
+      await hover(elements.a!)
+      expect(wrapper!.findComponent(InfoTooltip).props('side')).toBe('bottom')
+    })
+
     test('on the way past another link the one left last wins after the 200 ms', async () => {
       const { elements } = await setup({ rect: row })
       vi.useFakeTimers()
@@ -321,6 +328,14 @@ describe('dragging by the move handle', () => {
     await hover(elements.c!)
     expect(handle()).toBe(held)
     expect(find('move-ghost')).not.toBeNull()
+  })
+
+  test('its tooltip stays away while dragging, though capturing the pointer enters the handle again', async () => {
+    const { elements } = await setup()
+    await drag(elements.a!, 100, 260)
+    handle()!.dispatchEvent(pointer('pointerenter', 100, 260))
+    await flushPromises()
+    expect(find('move-handle-tooltip')).toBeNull()
   })
 
   test('a quick flick, which reaches the next component before the drag has started, still drags', async () => {
