@@ -154,22 +154,24 @@
             </ul>
           </nav>
         </div>
-        <div
-          v-if="$cwa.admin.isEditing"
-          ref="status"
-          class="cwa:flex cwa:justify-self-end cwa:gap-x-4 cwa:items-center"
-        >
-          <SpinnerTick
-            :is-loading="isLoading"
-            :is-pending="!!$cwa.resources.newResource.value"
-          />
-        </div>
-        <div
-          v-else
-          class="cwa:flex cwa:min-h-9 cwa:items-center cwa:justify-self-end"
-          :class="{ 'cwa:max-sm:hidden': pageIsAdmin }"
-        >
-          <Menu />
+        <div class="cwa:flex cwa:items-center cwa:justify-self-end cwa:gap-x-4">
+          <div
+            v-if="$cwa.admin.isEditing && (!adminChrome || isLoading || $cwa.resources.newResource.value)"
+            ref="status"
+            class="cwa:flex cwa:items-center"
+          >
+            <SpinnerTick
+              :is-loading="isLoading"
+              :is-pending="!!$cwa.resources.newResource.value"
+            />
+          </div>
+          <div
+            v-if="!$cwa.admin.isEditing || adminChrome"
+            class="cwa:flex cwa:min-h-9 cwa:items-center"
+            :class="{ 'cwa:max-sm:hidden': pageIsAdmin }"
+          >
+            <Menu />
+          </div>
         </div>
       </div>
       <OutdatedContentNotice class="cwa:absolute cwa:top-full cwa:mt-1.5 cwa:left-1/2 cwa:-translate-x-1/2 cwa:z-notifications" />
@@ -342,8 +344,7 @@ function viewSite() {
     window.location.reload()
     return
   }
-  const { path, query, hash } = target
-  router.push($cwa.navigationDisabled ? { path, query: { ...query, cwa_force: 'true' }, hash } : target.fullPath)
+  router.push(target.fullPath)
 }
 
 const showEditModal = ref(false)

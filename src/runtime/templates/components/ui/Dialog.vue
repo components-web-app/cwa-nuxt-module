@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, provide, reactive, ref, shallowRef, useId, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, provide, reactive, ref, shallowRef, useId, useTemplateRef, watch } from 'vue'
 import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
 import CwaUiButton from './Button.vue'
 import CwaUiAlert from './Alert.vue'
@@ -15,8 +15,10 @@ import type { DialogSubViewClaim, DialogSubViewGuard } from '../core/ui/field-ke
 import { changesText, dialogTabBadge, dialogTabWords, listText } from '../core/ui/dialog-form'
 import type { DialogForm, DialogTab } from '../core/ui/dialog-form'
 import { useCwaConfirm } from '#cwa/composables/cwa-confirm'
+import { warnUnknownPageMark } from '#cwa/admin/page-mark-warning'
 
 const SAVED_FOR = 1500
+const OPEN_FIELD_WAIT = 5000
 const SLIDE_OUT_FALLBACK = 400
 
 const props = withDefaults(defineProps<{
@@ -35,6 +37,8 @@ const props = withDefaults(defineProps<{
   placement?: 'center' | 'right'
   /** @internal */
   openField?: string
+  /** @internal */
+  openFieldTab?: string
 }>(), {
   size: 'md',
   tabs: undefined,
@@ -48,6 +52,7 @@ const props = withDefaults(defineProps<{
   kind: undefined,
   placement: 'center',
   openField: undefined,
+  openFieldTab: undefined,
 })
 
 const emit = defineEmits<{
@@ -80,10 +85,39 @@ function showOpenField() {
     return
   }
   openFieldShown = true
-  showField(props.openField)
+  const field = props.openField
+  if (props.openFieldTab) {
+    currentTab.value = props.openFieldTab
+    focusOnceShown(props.openFieldTab, field)
+    return
+  }
+  showField(field)
+  import.meta.env.DEV && !tabOf(field) && warnUnknownPageMark('data-cwa-page-field', field)
 }
 
-watch(() => props.loading, showOpenField, { flush: 'post' })
+let stopWaiting: (() => void) | undefined
+onBeforeUnmount(() => stopWaiting?.())
+
+function focusOnceShown(tab: string, field: string) {
+  const tryFocus = () => {
+    if (document.activeElement?.id !== titleId.value || focusField(field, `[data-tab="${CSS.escape(tab)}"] `)) {
+      stopWaiting?.()
+    }
+  }
+  const observer = new MutationObserver(tryFocus)
+  const timer = setTimeout(() => {
+    stopWaiting?.()
+    import.meta.env.DEV && warnUnknownPageMark('data-cwa-page-field', field)
+  }, OPEN_FIELD_WAIT)
+  stopWaiting = () => {
+    observer.disconnect()
+    clearTimeout(timer)
+  }
+  observer.observe(body.value!, { subtree: true, childList: true })
+  nextTick(tryFocus)
+}
+
+watch([() => props.loading, () => props.openField], showOpenField, { flush: 'post' })
 const presenceLayer = useTemplateRef<HTMLElement>('presenceLayer')
 provide(presenceLayerKey, { el: presenceLayer, align: 'end' })
 const alert = useTemplateRef<InstanceType<typeof CwaUiAlert>>('alert')
@@ -348,8 +382,13 @@ async function showField(field: string) {
   const tab = tabOf(field)
   tab && (currentTab.value = tab)
   await nextTick()
-  const target = body.value?.querySelector<HTMLElement>(`[data-cwa-field="${CSS.escape(field)}"] :is(input, textarea, button, [tabindex]:not([tabindex="-1"]))`)
+  focusField(field)
+}
+
+function focusField(field: string, within = '') {
+  const target = body.value?.querySelector<HTMLElement>(`${within}[data-cwa-field="${CSS.escape(field)}"] :is(input, textarea, button, [tabindex]:not([tabindex="-1"]))`)
   target?.focus()
+  return !!target
 }
 
 let confirming = false
