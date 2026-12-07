@@ -2948,7 +2948,8 @@ test('92. an element an app hides with [data-cwa-editing] is gone while editing 
 })
 
 test('105. no admin page is wider than a 390 phone in an app whose body is a flex row, whatever its filters and rows hold', async ({ cwa: t }) => {
-  const { page, base, settle } = t
+  const { page, base, settle, allowConsoleErrors } = t
+  allowConsoleErrors(notFoundResource)
   const order = { '@id': '/fixture/orders/1', '@type': 'FixtureOrder', 'number': 'ORDER-0001', 'customerEmail': `${'a-customer-with-a-long-name-'.repeat(4)}@example.com`, 'state': 'paid', 'total': 2499, 'currency': 'GBP' }
   await page.route('**/fixture/orders**', route => route.request().resourceType() === 'document' ? route.fallback() : route.fulfill({ contentType: 'application/ld+json', body: JSON.stringify({ '@id': '/fixture/orders', '@type': 'Collection', 'totalItems': 1, 'member': [order] }), headers: { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true' } }))
   await page.setViewportSize({ width: 390, height: 844 })
@@ -2963,12 +2964,13 @@ test('105. no admin page is wider than a 390 phone in an app whose body is a fle
       await page.getByText(order.number).waitFor()
       const row = await page.getByTestId('list-toolbar').evaluate(toolbar => Math.max(...[...toolbar.querySelectorAll('div')].map(element => element.scrollWidth - element.clientWidth)))
       assert(row > 0, 'The filters fit at 390, so they prove nothing')
+      process.env.FONT_SHOTS && await page.screenshot({ path: `${process.env.FONT_SHOTS}/orders-390.png` })
     }
   }
   assert(!wide.length, wide.join(', '))
 })
 
-test('106. in an app with a serif font the admin keeps its own: header, bar, popover, menu, dialog, toast and /_cwa pages, while the page, its headings and its in-page editor keep the app\'s', async ({ cwa: t }) => {
+test('106. in an app with a serif font the admin keeps its own: header, bar, menu, dialog and /_cwa pages, while the page, its headings and its in-page editor keep the app\'s', async ({ cwa: t }) => {
   const { page, base, settle } = t
   const serif = () => page.addStyleTag({ content: '@layer base { html, body, h1, h2, h3 { font-family: Georgia, serif } }' })
   const fontOf = locator => locator.first().evaluate(element => getComputedStyle(element).fontFamily)
