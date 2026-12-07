@@ -386,7 +386,9 @@ async function showField(field: string) {
 }
 
 function focusField(field: string, within = '') {
-  const target = body.value?.querySelector<HTMLElement>(`${within}[data-cwa-field="${CSS.escape(field)}"] :is(input, textarea, button, [tabindex]:not([tabindex="-1"]))`)
+  const marked = `${within}[data-cwa-field="${CSS.escape(field)}"]`
+  const control = ':is(input, select, textarea, button, [tabindex]:not([tabindex="-1"]))'
+  const target = body.value?.querySelector<HTMLElement>(`${marked}${control}, ${marked} ${control}`)
   target?.focus()
   return !!target
 }
