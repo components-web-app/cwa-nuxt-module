@@ -1097,8 +1097,14 @@
 .cwa\:grid-cols-\[auto_minmax\(0\,1fr\)\] {
   grid-template-columns: auto minmax(0,1fr);
 }
+.cwa\:grid-cols-\[minmax\(0\,1fr\)\] {
+  grid-template-columns: minmax(0,1fr);
+}
 .cwa\:grid-cols-\[minmax\(0\,1fr\)_auto\] {
   grid-template-columns: minmax(0,1fr) auto;
+}
+.cwa\:grid-rows-\[1fr_auto\] {
+  grid-template-rows: 1fr auto;
 }
 .cwa\:grid-rows-\[var\(--cwa-spacing-manager-tabs\)_minmax\(var\(--cwa-spacing-manager-row\)\,auto\)\] {
   grid-template-rows: var(--cwa-spacing-manager-tabs) minmax(var(--cwa-spacing-manager-row),auto);
@@ -1838,6 +1844,12 @@
 }
 .cwa\:align-top {
   vertical-align: top;
+}
+.cwa\:admin-font {
+  font-family: ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+  & :where(h1, h2, h3, h4, h5, h6) {
+    font-family: inherit;
+  }
 }
 .cwa\:font-mono {
   font-family: var(--cwa-font-mono);

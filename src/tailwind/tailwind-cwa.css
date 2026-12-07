@@ -610,6 +610,14 @@
   }
 }
 
+@utility admin-font {
+  font-family: ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+
+  & :where(h1, h2, h3, h4, h5, h6) {
+    font-family: inherit;
+  }
+}
+
 @utility trim-text {
   text-box: trim-both cap alphabetic;
 

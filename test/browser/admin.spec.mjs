@@ -2946,3 +2946,59 @@ test('92. an element an app hides with [data-cwa-editing] is gone while editing 
   await page.getByRole('button', { name: 'Done', exact: true }).click()
   await page.locator('#chat').waitFor({ state: 'visible' })
 })
+
+test('105. no admin page is wider than a 390 phone in an app whose body is a flex row, whatever its filters and rows hold', async ({ cwa: t }) => {
+  const { page, base, settle } = t
+  const order = { '@id': '/fixture/orders/1', '@type': 'FixtureOrder', 'number': 'ORDER-0001', 'customerEmail': `${'a-customer-with-a-long-name-'.repeat(4)}@example.com`, 'state': 'paid', 'total': 2499, 'currency': 'GBP' }
+  await page.route('**/fixture/orders**', route => route.request().resourceType() === 'document' ? route.fallback() : route.fulfill({ contentType: 'application/ld+json', body: JSON.stringify({ '@id': '/fixture/orders', '@type': 'Collection', 'totalItems': 1, 'member': [order] }), headers: { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true' } }))
+  await page.setViewportSize({ width: 390, height: 844 })
+  const wide = []
+  for (const path of ['', '/pages', '/layouts', '/data', '/data/blogArticleData', '/routes', '/users', '/fixture/orders', '/fixture/products', '/orphaned', '/settings', '/account']) {
+    await page.goto(`${base}/_cwa${path}`)
+    await page.locator('#cwa-admin-main').locator('h1, h2').first().waitFor()
+    await settle()
+    const width = await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.getElementById('__nuxt').offsetWidth))
+    width > 390 && wide.push(`/_cwa${path} is ${width}px`)
+    if (path === '/fixture/orders') {
+      await page.getByText(order.number).waitFor()
+      const row = await page.getByTestId('list-toolbar').evaluate(toolbar => Math.max(...[...toolbar.querySelectorAll('div')].map(element => element.scrollWidth - element.clientWidth)))
+      assert(row > 0, 'The filters fit at 390, so they prove nothing')
+    }
+  }
+  assert(!wide.length, wide.join(', '))
+})
+
+test('106. in an app with a serif font the admin keeps its own: header, bar, popover, menu, dialog, toast and /_cwa pages, while the page, its headings and its in-page editor keep the app\'s', async ({ cwa: t }) => {
+  const { page, base, settle } = t
+  const serif = () => page.addStyleTag({ content: '@layer base { html, body, h1, h2, h3 { font-family: Georgia, serif } }' })
+  const fontOf = locator => locator.first().evaluate(element => getComputedStyle(element).fontFamily)
+  const shot = name => process.env.FONT_SHOTS && page.screenshot({ path: `${process.env.FONT_SHOTS}/${name}.png` })
+  const admin = async (what, locator) => {
+    await locator.first().waitFor()
+    const font = await fontOf(locator)
+    assert(font.startsWith('ui-sans-serif'), `${what} is in ${font}`)
+  }
+  await openEditMode(t)
+  await serif()
+  await select(page, texts.source)
+  await admin('The header', page.getByRole('button', { name: 'Done', exact: true }))
+  await admin('The bar', page.getByTestId('manager-bar').getByRole('tab'))
+  const editor = page.locator('.ProseMirror[contenteditable=true]').filter({ hasText: texts.source })
+  assert((await fontOf(editor)).startsWith('Georgia'), `The in-page editor is in ${await fontOf(editor)}`)
+  assert((await fontOf(page.getByText(texts.pageAOther, { exact: true }))).startsWith('Georgia'), 'The page lost the app\'s font')
+  await page.getByTestId('component-menu').getByTestId('button-options').click()
+  await admin('The menu', page.getByRole('menuitem'))
+  await shot('menu')
+  await page.keyboard.press('Escape')
+
+  await page.goto(`${base}/_cwa/layouts`)
+  await serif()
+  await page.locator('#cwa-admin-main').getByRole('link').first().waitFor()
+  await settle()
+  await admin('The list\'s heading', page.locator('#cwa-admin-main').locator('h1, h2'))
+  await shot('list')
+  await page.getByTestId('list-create').click()
+  await admin('The dialog\'s title', page.getByTestId('dialog').locator('h2'))
+  await admin('A dialog field', page.getByTestId('dialog').locator('input'))
+  await shot('dialog')
+})

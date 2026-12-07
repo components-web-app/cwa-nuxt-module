@@ -478,7 +478,7 @@ defineExpose({ requestClose, confirmDiscard, showField, announce })
         :data-placement="placement"
         :data-closing="closing ? 'true' : undefined"
         :inert="closing || undefined"
-        class="cwa:fixed cwa:inset-0 cwa:z-dialog cwa:flex cwa:flex-col cwa:bg-surface cwa:text-fg cwa:shadow-popover cwa:outline-none cwa:[--cwa-spacing-control:var(--cwa-spacing-control-lg)] cwa:[--cwa-text-control:var(--cwa-text-control-lg)]"
+        class="cwa:admin-font cwa:fixed cwa:inset-0 cwa:z-dialog cwa:flex cwa:flex-col cwa:bg-surface cwa:text-fg cwa:shadow-popover cwa:outline-none cwa:[--cwa-spacing-control:var(--cwa-spacing-control-lg)] cwa:[--cwa-text-control:var(--cwa-text-control-lg)]"
         :class="placement === 'right' ? [slideOver, closing ? slideOut : slideIn] : [centred, riseIn, widths[size]]"
         @open-auto-focus="focusTitle"
         @animationend="onAnimationEnd"

@@ -183,7 +183,7 @@ async function goTo(event: MouseEvent, page: string) {
         align="start"
         :side-offset="POPOVER_GAP"
         data-testid="presence-list"
-        :class="['cwa:z-context cwa:min-w-[220px] cwa:max-w-sm cwa:max-h-[50vh] cwa:overflow-y-auto cwa:p-3 cwa:rounded-lg cwa:bg-surface-menu cwa:border cwa:border-line cwa:shadow-lg cwa:text-sm cwa:text-light', popoverOpen]"
+        :class="['cwa:admin-font cwa:z-context cwa:min-w-[220px] cwa:max-w-sm cwa:max-h-[50vh] cwa:overflow-y-auto cwa:p-3 cwa:rounded-lg cwa:bg-surface-menu cwa:border cwa:border-line cwa:shadow-lg cwa:text-sm cwa:text-light', popoverOpen]"
       >
         <ul class="cwa:flex cwa:flex-col cwa:gap-y-2">
           <li

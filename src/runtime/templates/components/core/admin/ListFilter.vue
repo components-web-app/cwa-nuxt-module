@@ -22,7 +22,7 @@
           @click="$emit('add')"
         />
       </div>
-      <div class="cwa:flex cwa:items-center cwa:gap-3 cwa:max-md:-mx-4 cwa:max-md:overflow-x-auto cwa:max-md:px-4 cwa:max-md:[scrollbar-width:none]">
+      <div class="cwa:relative cwa:flex cwa:items-center cwa:gap-3 cwa:max-md:-mx-4 cwa:max-md:overflow-x-auto cwa:max-md:px-4 cwa:max-md:[scrollbar-width:none]">
         <slot name="filters" />
         <CwaUiSelect
           v-model="sortModel"

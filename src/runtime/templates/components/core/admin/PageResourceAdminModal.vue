@@ -484,7 +484,7 @@ const { isAdding, isLoading, loadFailed, isUpdating, localResourceData, resource
     ? { isTemplate: false, uiComponent: pageComponentNames.value[0], layout: layouts.value?.[0]?.['@id'] }
     : { ...linkDefaults, page: linkDefaults.page ?? dynamicPages.value?.[0]?.['@id'] },
   endpoint: displayIri,
-  routeHashAfterAdd: computed(() => (localResourceData.value?.isTemplate ? '#details' : '#routes')),
+  routeHashAfterAdd: computed(() => (localResourceData.value?.isTemplate ? '#details' : `#${extensionTabs.value[0]?.key ?? 'routes'}`)),
   excludeFields: ['componentGroups'],
   dismissStoredErrors: true,
   validate: (data): Record<string, string> => data.route && newRouteAwaitingDate.value ? { route: 'Choose when the route goes live.' } : {},

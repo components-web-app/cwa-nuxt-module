@@ -326,7 +326,7 @@ defineExpose({ show, dismiss: remove })
     role="region"
     aria-label="Notifications"
     tabindex="-1"
-    class="cwa:fixed cwa:outline-none cwa:top-20 cwa:right-4 cwa:z-notifications cwa:flex cwa:w-[22rem] cwa:max-w-[calc(100vw-2rem)] cwa:flex-col cwa:gap-3 cwa:pointer-events-none cwa:transition-opacity cwa:duration-(--cwa-duration-fast) cwa:ease-out cwa:motion-reduce:transition-none cwa:max-sm:left-2 cwa:max-sm:right-2 cwa:max-sm:w-auto cwa:max-sm:max-w-none cwa:max-sm:in-[.cwa-fullscreen-dialog]:top-26"
+    class="cwa:admin-font cwa:fixed cwa:outline-none cwa:top-20 cwa:right-4 cwa:z-notifications cwa:flex cwa:w-[22rem] cwa:max-w-[calc(100vw-2rem)] cwa:flex-col cwa:gap-3 cwa:pointer-events-none cwa:transition-opacity cwa:duration-(--cwa-duration-fast) cwa:ease-out cwa:motion-reduce:transition-none cwa:max-sm:left-2 cwa:max-sm:right-2 cwa:max-sm:w-auto cwa:max-sm:max-w-none cwa:max-sm:in-[.cwa-fullscreen-dialog]:top-26"
     :class="{ 'cwa:opacity-15': seeThrough }"
   >
     <div
