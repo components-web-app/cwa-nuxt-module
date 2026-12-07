@@ -587,7 +587,7 @@ describe('Header', () => {
       return wrapper
     }
 
-    test('starts with a house named Dashboard that goes to the Dashboard', async () => {
+    test('starts with a link named Dashboard that goes to the Dashboard', async () => {
       mockCwa()
       const wrapper = await mountAdminBar()
       const home = wrapper.get('[data-testid="header-centre"] a')
@@ -596,7 +596,7 @@ describe('Header', () => {
       expect(home.get('[data-testid="top-bar-home-icon"]').attributes('aria-hidden')).toBe('true')
     })
 
-    test('after the house come Pages and Data, an extension that asks for the top bar with its icon, then Routes, Layouts and Users', async () => {
+    test('after the Dashboard link come Pages and Data, an extension that asks for the top bar with its icon, then Routes, Layouts and Users', async () => {
       extensionState.areas = [shop]
       mockCwa()
       const wrapper = await mountAdminBar()
@@ -612,7 +612,7 @@ describe('Header', () => {
       expect(wrapper.find('[data-testid="header-centre"] #shop-icon').exists()).toBe(true)
     })
 
-    test('follows the developer\'s default when the admin has chosen nothing, keeping the house first', async () => {
+    test('follows the developer\'s default when the admin has chosen nothing, keeping the Dashboard link first', async () => {
       extensionState.areas = [shop]
       extensionState.topBarDefault = ['routes', 'ext:shop']
       mockCwa()
@@ -661,7 +661,7 @@ describe('Header', () => {
       expect(centreLinks(await mountAdminBar()).map(([, label]) => label)).toEqual(['Dashboard', 'Pages', 'Routes', 'Layouts', 'Users'])
     })
 
-    test('the house and the quick links are one landmark named Admin', async () => {
+    test('the Dashboard link and the quick links are one landmark named Admin', async () => {
       mockCwa()
       const wrapper = await mountAdminBar()
       const nav = wrapper.get('nav[aria-label="Admin"]')
