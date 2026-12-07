@@ -246,7 +246,7 @@ export const useItemPage = ({ emit, resourceType, defaultResource, createEndpoin
             emit('close')
           }
           else if (openCreated) {
-            router.push({ name: route.name, params: { iri: newResource['@id'] }, query: route.query, hash: routeHashAfterAdd?.value })
+            router.replace({ name: route.name, params: { iri: newResource['@id'] }, query: route.query, hash: routeHashAfterAdd?.value })
           }
         }
         return newResource

@@ -154,7 +154,7 @@ describe('RoutesTabView', () => {
       expect(toggle.props()).toMatchObject({
         field: 'isReachableWithoutRoute',
         description: undefined,
-        info: 'For a page your app shows on its own URL, loaded by reference. Visitors can read it without a route. It stays private while a parent page isn\'t live.',
+        info: 'Like a file-sharing link: this page has no address in your site, but anyone with a link to it, such as the one View opens, can view it. It isn\'t in the sitemap. Having a parent page doesn\'t make a page public. If a parent has a route, the link works only while that route is live.',
       })
       expect(toggle.props('disabled')).toBe(false)
       expect(wrapper.find('[data-testid="routes-none"]').element.compareDocumentPosition(toggle.element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -166,7 +166,7 @@ describe('RoutesTabView', () => {
 
     test('with Public without a route on, the no-route sentence says the page is public without one', () => {
       const { wrapper } = mountInForm({}, { isReachableWithoutRoute: true })
-      expect(wrapper.find('[data-testid="routes-none"]').text()).toBe('No route yet. This page is public without a route: visitors can read it where your app loads it.')
+      expect(wrapper.find('[data-testid="routes-none"]').text()).toBe('No route yet. This page is public without a route: anyone with a link to it can view it.')
     })
 
     test('is still offered under a parent with no route, where the flag still applies when no ancestor has a route', () => {

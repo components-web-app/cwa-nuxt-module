@@ -38,6 +38,17 @@ describe('InfoPopover (#461)', () => {
     expect(shownColour(glyph)).toBe('fg-muted')
   })
 
+  test('a glyph of its own replaces the ⓘ on the button, and the popover\'s title keeps the ⓘ', async () => {
+    const wrapper = mount(InfoPopover, { props: { label: 'Offline', text: 'Nothing is lost.', textId: 'offline-info' }, slots: { glyph: '<svg data-testid="own-glyph" />' }, attachTo: document.body })
+    const trigger = wrapper.get('[data-testid="field-info"]')
+    expect(trigger.find('[data-testid="own-glyph"]').exists()).toBe(true)
+    expect(trigger.find('[data-glyph="info"]').exists()).toBe(false)
+
+    await trigger.trigger('click')
+    await flushPromises()
+    expect(document.querySelector('[data-testid="field-info-popover"] [data-glyph="info"]')).not.toBeNull()
+  })
+
   test('the open popover takes the shared opening motion, with the side reka placed it on, so it rises away from its ⓘ (#461)', async () => {
     const wrapper = mount(InfoPopover, { props: { label: 'Reference', text: 'Only admins see this.', textId: 'reference-info' }, attachTo: document.body })
 

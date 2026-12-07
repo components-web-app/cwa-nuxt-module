@@ -169,24 +169,6 @@ Until then a 404 is the normal answer, not a fault.
 
 ---
 
-## Remove when the lint tooling takes minimatch 11
-
-### The ignored minimatch advisory in `pnpm-workspace.yaml`
-
-`auditConfig.ignoreGhsas` ignores `GHSA-g3hv-75wg-m249` (moderate, minimatch
-`<11.0.1`, globparts amplification). The fix is only in minimatch 11. The
-vulnerable minimatch 10 comes from `@stryker-mutator/core`,
-`@typescript-eslint/typescript-estree`, `editorconfig` and
-`eslint-plugin-import-x`, and an override cannot move them: minimatch 11
-removed `makeRe()`, which `eslint-plugin-import-x` calls. Every path is test or
-lint tooling; nothing in `src/runtime` or `src/layer` imports it.
-
-**Delete:** the ID (and `auditConfig` if it is empty).
-
-**When:** `pnpm audit` passes without it after `pnpm up --latest`.
-
----
-
 ## Remove when `js-beautify` takes glob 14
 
 ### The `js-beautify>glob` override in `pnpm-workspace.yaml`

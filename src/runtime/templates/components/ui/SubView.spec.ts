@@ -299,4 +299,16 @@ describe('CwaUiSubView (#461)', () => {
     await openFrom(document.querySelector('[data-testid="opener"]')!, open)
     expect(await axe(wrapper.element as HTMLElement)).toHaveNoViolations()
   })
+
+  test('with no back label it has no Back, does not slide in, and leaves Escape to its dialog (#536)', async () => {
+    const { open, onBack } = mountSubView({ backLabel: undefined })
+    await openFrom(document.querySelector('[data-testid="opener"]')!, open)
+
+    expect(sub()!.querySelector('[data-testid="sub-view-back"]')).toBeNull()
+    expect(sub()!.className).not.toContain('animate')
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    document.querySelector('[data-testid="add"]')!.dispatchEvent(escape)
+    expect(escape.defaultPrevented).toBe(false)
+    expect(onBack).not.toHaveBeenCalled()
+  })
 })

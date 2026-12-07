@@ -436,9 +436,6 @@
 .cwa\:mb-2 {
   margin-bottom: calc(var(--cwa-spacing) * 2);
 }
-.cwa\:mb-3 {
-  margin-bottom: calc(var(--cwa-spacing) * 3);
-}
 .cwa\:mb-4 {
   margin-bottom: calc(var(--cwa-spacing) * 4);
 }
@@ -1230,6 +1227,9 @@
 }
 .cwa\:self-stretch {
   align-self: stretch;
+}
+.cwa\:justify-self-end {
+  justify-self: flex-end;
 }
 .cwa\:truncate {
   overflow: hidden;
@@ -3075,6 +3075,9 @@
   .cwa\:sm\:flex {
     display: flex;
   }
+  .cwa\:sm\:grid {
+    display: grid;
+  }
   .cwa\:sm\:hidden {
     display: none;
   }
@@ -3138,6 +3141,9 @@
     .cwa\:sm\:dialog-in[data-state='open'] {
       animation: none;
     }
+  }
+  .cwa\:sm\:grid-cols-\[minmax\(max-content\,1fr\)_minmax\(0\,4fr\)_minmax\(max-content\,1fr\)\] {
+    grid-template-columns: minmax(max-content,1fr) minmax(0,4fr) minmax(max-content,1fr);
   }
   .cwa\:sm\:flex-row {
     flex-direction: row;
