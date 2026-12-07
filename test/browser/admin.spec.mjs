@@ -3454,3 +3454,32 @@ test('107. a private file on an extension\'s own resource, in its dialog: a file
   await page.getByRole('alertdialog').getByRole('button', { name: 'Delete', exact: true }).click()
   await name.getByText('No file').waitFor()
 })
+
+test('110. a layout group whose response comes after the page is shown is waited for, never looked up by its reference', async ({ cwa: t }) => {
+  const { page, base, settle, seed } = t
+  const lookups = []
+  page.on('request', (request) => {
+    if (/\/component_groups\/[a-z]+_\//.test(request.url())) {
+      lookups.push(request.url())
+    }
+  })
+  let release
+  const released = new Promise((resolve) => {
+    release = resolve
+  })
+  await page.route(url => url.pathname.endsWith(seed.iris.topGroup), async (route) => {
+    await released
+    await route.fallback()
+  })
+  await page.goto(`${base}/_cwa/account`)
+  await page.getByRole('heading', { name: 'My account' }).waitFor()
+  await settle()
+  await pushInApp(page, seed.paths.home)
+  await page.getByText(texts.pageAOther, { exact: true }).waitFor()
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+  assert(!await layoutLink(page, 'Second').count(), 'The top group was shown before its response')
+  release()
+  await layoutLink(page, 'Second').waitFor()
+  await settle()
+  assert(!lookups.length, `Looked up by reference: ${lookups.join(', ')}`)
+})
