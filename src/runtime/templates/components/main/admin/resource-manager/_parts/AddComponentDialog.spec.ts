@@ -1001,6 +1001,64 @@ describe('the add component dialog (#461)', () => {
     })
   })
 
+  describe('a group with one component to add (#536)', () => {
+    test('opens on its detail with no Back, focus on Add and nothing added until Add is clicked', async () => {
+      cwaState.cwa.store[GROUP].data.allowedComponents = ['/component/maps', '/component/no_front_ends']
+      await mountDialog()
+      await openDialog()
+
+      expect(q('[data-testid="sub-view-title"]')!.textContent!.trim()).toBe('Map location')
+      expect(q('[data-testid="sub-view-back"]')).toBeNull()
+      expect(document.activeElement).toBe(add())
+      expect(announcer()).toBe('Map location. Adding after Rich text.')
+      expect(await axe(document.body)).toHaveNoViolations()
+      expect(cwaState.cwa.resourcesManager.setAddResourceEventResource).not.toHaveBeenCalled()
+
+      add().click()
+      expect(cwaState.cwa.resourcesManager.setAddResourceEventResource).toHaveBeenCalledWith('Map', '/component/maps', false, false, {})
+    })
+
+    test('Escape closes the dialog', async () => {
+      cwaState.cwa.store[GROUP].data.allowedComponents = ['/component/heroes']
+      await mountDialog()
+      await openDialog()
+
+      await key(add(), 'Escape')
+
+      expect(cwaState.cwa.resourcesManager.clearAddResource).toHaveBeenCalled()
+      expect(dialog()).toBeNull()
+    })
+
+    test('lists them when Dynamic is offered beside the one component', async () => {
+      cwaState.cwa.resources.isDynamicPage.value = true
+      cwaState.cwa.store[GROUP].data.allowedComponents = ['/component/heroes', '/_/component_positions']
+      await mountDialog()
+      await openDialog()
+
+      expect(q('[data-testid="sub-view"]')).toBeNull()
+      expect(optionValues()).toEqual(['Hero', 'ComponentPosition'])
+    })
+
+    test('opens on Dynamic, with focus on Data type, when that is all there is', async () => {
+      cwaState.cwa.resources.isDynamicPage.value = true
+      cwaState.cwa.store[GROUP].data.allowedComponents = ['/_/component_positions']
+      await mountDialog()
+      await openDialog()
+
+      expect(q('[data-testid="sub-view-title"]')!.textContent!.trim()).toBe('Dynamic')
+      expect(document.activeElement).toBe(q('[data-testid="add-component-data-type"] [data-testid="select-trigger"]'))
+    })
+
+    test('a search that leaves one match still lists it', async () => {
+      await mountDialog()
+      await openDialog()
+      await type('spacer')
+
+      expect(optionValues()).toEqual(['Spacer'])
+      expect(q('[data-testid="sub-view"]')).toBeNull()
+    })
+  })
+
   test('an instant add, once saved, is added and selected, as before', async () => {
     await mountDialog()
     await openDialog()

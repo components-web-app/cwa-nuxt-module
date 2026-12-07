@@ -41,6 +41,7 @@ interface DisplayData {
   choices: AddComponentChoice[]
   dynamic?: AddComponentChoice
   neighbour?: string
+  only?: string
   hideSearch: boolean
 }
 
@@ -191,6 +192,7 @@ async function createDisplayData(event: AddResourceEvent): Promise<DisplayData> 
     ? { name: DYNAMIC_COMPONENT, label: 'Dynamic', description: `Changes per ${noun}: each ${noun} picks what shows here`, count: 0, allowed: true }
     : undefined
 
+  const listed = buildAddComponentList(choices, '', dynamic).sections.flatMap(section => section.options)
   const groupItem = $cwa.admin.resourceStackManager.resourceStack.value.find(item => item.iri === groupIri)
   return {
     event,
@@ -198,6 +200,7 @@ async function createDisplayData(event: AddResourceEvent): Promise<DisplayData> 
     choices,
     dynamic,
     neighbour: neighbourName(event),
+    only: listed.length === 1 ? listed[0]!.name : undefined,
     hideSearch: !!unref(groupItem?.resourceOps)?.hideComponentSearch,
   }
 }
@@ -379,6 +382,10 @@ watch(open, async (isOpen: boolean) => {
     loadingComponents.value = false
   }
   await nextTick()
+  if (displayData.value?.only) {
+    openDetail(displayData.value.only)
+    return
+  }
   combobox.value?.focus()
 }, { immediate: true })
 </script>
@@ -406,7 +413,7 @@ watch(open, async (isOpen: boolean) => {
       v-else-if="displayData"
       :open="!!detail"
       :title="detail?.label"
-      back-label="Components"
+      :back-label="displayData.only ? undefined : 'Components'"
       :initial-focus="initialFocus"
       :return-focus="returnFocus"
       @back="back"
