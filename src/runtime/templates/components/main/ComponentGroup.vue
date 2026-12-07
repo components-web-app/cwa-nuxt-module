@@ -101,10 +101,10 @@ const EditPlaceholder = defineAsyncComponent({
 const iri = computed<string | undefined>(() => resource.value?.data?.['@id'])
 const $cwa = useCwa()
 
-useCwaResourceManageable(iri)
-
-type PropsType = { reference: string, locationReference?: string, location?: string, allowedComponents?: CwaAllowedComponent[] | null, maxComponents?: number | null }
+type PropsType = { reference: string, locationReference?: string, location?: string, allowedComponents?: CwaAllowedComponent[] | null, maxComponents?: number | null, hideComponentSearch?: boolean }
 const props = defineProps<PropsType>()
+
+useCwaResourceManageable(iri, computed(() => ({ hideComponentSearch: props.hideComponentSearch })))
 
 const hasLocation = computed(() => props.location !== undefined)
 

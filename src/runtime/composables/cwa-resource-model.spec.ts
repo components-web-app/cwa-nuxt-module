@@ -293,6 +293,36 @@ describe('useCwaResourceModel', () => {
       expect(mockUpdateResource).not.toHaveBeenCalled()
     })
 
+    test.each([
+      { stored: null, cleared: '' },
+      { stored: undefined, cleared: '' },
+      { stored: '', cleared: null },
+    ])('an empty field ($stored) typed in and cleared again ($cleared) before it saves sends nothing, so it never makes a draft (#506)', async ({ stored, cleared }) => {
+      mockGetResource.mockReturnValue(ref({ data: { title: stored } }))
+      const { model, states } = useCwaResourceModel<string>(iri, 'title')
+
+      model.value = 'a'
+      await nextTick()
+      model.value = cleared
+      await nextTick()
+      await vi.runAllTimersAsync()
+
+      expect(mockUpdateResource).not.toHaveBeenCalled()
+      expect(states.isBusy.value).toBe(false)
+      expect(model.value).toBe(stored ?? null)
+    })
+
+    test('clearing a stored value is sent', async () => {
+      mockGetResource.mockReturnValue(ref({ data: { title: 'Stored' } }))
+      const { model } = useCwaResourceModel(iri, 'title')
+
+      model.value = ''
+      await nextTick()
+      await vi.runAllTimersAsync()
+
+      expect(mockUpdateResource).toHaveBeenCalledWith(expect.objectContaining({ data: { title: '' } }))
+    })
+
     test('calls updateResource with scalar value', async () => {
       mockGetResource.mockReturnValue(ref({ data: { title: 'Store' } }))
       const { model } = useCwaResourceModel(iri, 'title')

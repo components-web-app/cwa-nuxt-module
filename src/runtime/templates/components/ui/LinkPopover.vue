@@ -39,7 +39,7 @@ const content = useTemplateRef<{ $el: HTMLElement }>('content')
 const paths = new Map<string, string>()
 
 const valid = computed(() => isLinkUrl(url.value))
-const invalid = computed(() => touched.value && !!url.value && !valid.value ? 'Use /path or https://…' : undefined)
+const invalid = computed(() => touched.value && !!url.value && !valid.value ? 'Use https://…' : undefined)
 
 const reference = computed(() => {
   if (at instanceof HTMLElement) {
@@ -165,7 +165,7 @@ function onUrlKeydown(event: KeyboardEvent) {
           type="url"
           nullable
           width="full"
-          placeholder="/path or https://…"
+          placeholder="https://…"
           :invalid="invalid"
           @keydown="onUrlKeydown"
           @focusout="touched = true"

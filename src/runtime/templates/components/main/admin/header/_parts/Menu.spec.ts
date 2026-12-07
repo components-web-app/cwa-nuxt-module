@@ -207,7 +207,7 @@ describe('the quick links (#518)', () => {
       const svg = link.get('svg')
       expect(svg.element.closest('[aria-hidden="true"]')).not.toBeNull()
     }
-    expect(links[2]!.find('svg path').exists()).toBe(true)
+    expect(links[2]!.get('svg').element.children.length).toBeGreaterThan(0)
   })
 
   test('has a Quick links heading over them', async () => {

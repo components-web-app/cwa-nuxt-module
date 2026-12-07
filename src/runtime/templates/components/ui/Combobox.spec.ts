@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h, provide, ref } from 'vue'
 import { axe } from '../../../../../test/utils/axe'
+import { drawsFocusRing } from '../../../../../test/utils/focus-ring'
 import { announceKey } from '../core/ui/field-keys'
 import Combobox from './Combobox.vue'
 import type { ComboboxSection } from './Combobox.vue'
@@ -364,5 +365,61 @@ describe('CwaUiCombobox, inline-open (#461)', () => {
     sections.value = []
     await type('map')
     expect(await axe(wrapper.element as HTMLElement)).toHaveNoViolations()
+  })
+
+  describe('with the search hidden (#535)', () => {
+    async function press(name: string) {
+      document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }))
+      await flushPromises()
+    }
+
+    const focusedRow = () => (document.activeElement as HTMLElement).dataset.value
+
+    async function focusList(props: Record<string, unknown> = {}) {
+      const mounted = mountCombobox({ hideSearch: true, ...props })
+      await flushPromises()
+      const listbox = document.querySelector<HTMLElement>('[role="listbox"]')!
+      listbox.focus()
+      await flushPromises()
+      return { ...mounted, listbox }
+    }
+
+    test('the list is a tab stop drawing a focus ring, and focusing it highlights nothing', async () => {
+      const { listbox, wrapper } = await focusList()
+
+      expect(input()).toBeNull()
+      expect(listbox.tabIndex).toBe(0)
+      expect(document.activeElement).toBe(listbox)
+      expect(highlighted()).toBeUndefined()
+      expect(drawsFocusRing([...listbox.classList])).toBe(true)
+      expect(await axe(wrapper.element as HTMLElement)).toHaveNoViolations()
+    })
+
+    test('arrows, Home, End and typing a name move focus between the rows, and Enter chooses', async () => {
+      const { onChoose } = await focusList()
+
+      await press('i')
+      expect(focusedRow()).toBe('Image')
+      expect(highlighted()).toBe('Image')
+      await press('ArrowDown')
+      expect(focusedRow()).toBe('RichText')
+      await press('End')
+      expect(focusedRow()).toBe('Image')
+      await press('Home')
+      expect(focusedRow()).toBe('RichText')
+      await press('Enter')
+      expect(onChoose).toHaveBeenCalledExactlyOnceWith('RichText')
+    })
+
+    test('the pointer moves focus to the row under it, so Enter and Space choose that row', async () => {
+      await focusList()
+      await press('ArrowDown')
+
+      options()[2]!.dispatchEvent(new PointerEvent('pointermove', { bubbles: true }))
+      await flushPromises()
+
+      expect(focusedRow()).toBe('Image')
+      expect(highlighted()).toBe('Image')
+    })
   })
 })

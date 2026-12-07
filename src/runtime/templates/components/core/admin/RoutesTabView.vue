@@ -148,7 +148,7 @@ defineExpose({ statusElement: () => statusLine.value?.element() ?? null })
           class="cwa:m-0 cwa:text-control cwa:text-fg-muted"
         >
           <template v-if="publicWithoutRoute">
-            No route yet. This {{ noun }} is public without a route: visitors can read it where your app loads it.
+            No route yet. This {{ noun }} is public without a route: anyone with a link to it can view it.
           </template>
           <template v-else>
             No route yet. Visitors can't open this {{ noun }} at its own address.<template v-if="!parentHasNoRoute && childCount">
@@ -159,7 +159,7 @@ defineExpose({ statusElement: () => statusLine.value?.element() ?? null })
         <CwaUiToggle
           field="isReachableWithoutRoute"
           label="Public without a route"
-          info="For a page your app shows on its own URL, loaded by reference. Visitors can read it without a route. It stays private while a parent page isn't live."
+          info="Like a file-sharing link: this page has no address in your site, but anyone with a link to it, such as the one View opens, can view it. It isn't in the sitemap. Having a parent page doesn't make a page public. If a parent has a route, the link works only while that route is live."
         />
         <CwaUiAlert
           v-if="parentHasNoRoute"
