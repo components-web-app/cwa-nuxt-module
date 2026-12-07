@@ -12,6 +12,7 @@
     :kind="kind"
     :noun="createNoun"
     :create-noun="isAdding ? createNoun : undefined"
+    :open-field="openField"
     data-testid="page-dialog"
     @close="$emit('close')"
     @retry="loadResource()"
@@ -337,7 +338,7 @@ const emit = defineEmits<{
   close: []
   reload: []
 }>()
-const props = defineProps<{ iri?: string, hideViewLink?: boolean, resourceType?: string }>()
+const props = defineProps<{ iri?: string, hideViewLink?: boolean, resourceType?: string, openTab?: string, openField?: string }>()
 
 const $cwa = useCwa()
 const confirm = useCwaConfirm()
@@ -822,14 +823,15 @@ function tabFromHash(hash: string) {
   return tabs.value.some(item => item.key === key && !item.disabled) ? key : 'details'
 }
 
-const tab = ref(tabFromHash(route.hash ?? ''))
+const wantedTab = computed(() => props.openTab ?? route.hash ?? '')
+const tab = ref(tabFromHash(wantedTab.value))
 
-watch(() => route.hash, (hash) => {
-  tab.value = tabFromHash(hash ?? '')
+watch(wantedTab, (wanted) => {
+  tab.value = tabFromHash(wanted)
 })
 
 watch(() => tabs.value.map(item => item.key).join(), () => {
-  const fromHash = tabFromHash(route.hash ?? '')
+  const fromHash = tabFromHash(wantedTab.value)
   if (!tabs.value.some(item => item.key === tab.value) || (tab.value === 'details' && fromHash !== 'details')) {
     tab.value = fromHash
   }

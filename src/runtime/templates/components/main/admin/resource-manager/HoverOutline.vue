@@ -4,12 +4,13 @@ import type { Ref } from 'vue'
 import { useCwa } from '#cwa/composables/cwa'
 import { boundsOf, instancesAt } from '#cwa/admin/manageable-instances'
 import { useCloneMode } from '#cwa/admin/clone-mode'
+import { pageFieldAt, pageFieldControl } from '#cwa/admin/page-fields'
 import { CwaResourceTypes, getResourceTypeFromIri } from '#cwa/resources/resource-utils'
 import { useNuxtApp } from '#app/nuxt'
 
 const $cwa = useCwa()
 const teleportTarget: Element | string = useNuxtApp().vueApp._container ?? 'body'
-const cloneTarget = useCloneMode($cwa).target
+const { target: cloneTarget, source: cloneSource } = useCloneMode($cwa)
 const hovered = shallowRef<Ref<HTMLElement[]>>()
 const hoverKey = ref(0)
 const redrawCount = ref(0)
@@ -29,8 +30,22 @@ function innermostComponentAt(node: Node) {
   return innermost?.elements
 }
 
+const markedElements = new WeakMap<HTMLElement, Ref<HTMLElement[]>>()
+
+function clickableAt(node: Node) {
+  const marked = cloneSource.value ? undefined : pageFieldAt($cwa, node)
+  if (!marked) {
+    return innermostComponentAt(node)
+  }
+  if (pageFieldControl(marked, node as Element).ownControl) {
+    return
+  }
+  markedElements.has(marked) || markedElements.set(marked, shallowRef([marked]))
+  return markedElements.get(marked)
+}
+
 function onMouseOver(event: MouseEvent) {
-  const now = event.target instanceof Node ? innermostComponentAt(event.target) : undefined
+  const now = event.target instanceof Node ? clickableAt(event.target) : undefined
   if (now !== hovered.value) {
     hovered.value = now
     hoverKey.value++

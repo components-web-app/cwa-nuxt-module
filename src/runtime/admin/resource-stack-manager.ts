@@ -279,7 +279,7 @@ export default class ResourceStackManager {
     return isContext ? this.lastContextTarget : this.currentClickTarget
   }
 
-  private hasActiveTextSelection() {
+  public hasActiveTextSelection() {
     const selection = typeof window !== 'undefined' ? window.getSelection() : null
     return !!selection && !selection.isCollapsed && selection.toString().trim().length > 0
   }
