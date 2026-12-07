@@ -4,12 +4,20 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Added
+
+- `CwaComponentGroup`'s `hideComponentSearch` hides the search in the add component dialog for that group ([#544](https://github.com/components-web-app/cwa-nuxt-module/pull/544), [#535](https://github.com/components-web-app/cwa-nuxt-module/issues/535)).
+
 ### Fixed
 
 - `CwaComponentNames` names the module's own `Form` type, with an app's `Form/ui/` variants and styles in `CwaComponentUis`/`CwaComponentStyles`, so `allowedComponents` can name it instead of `/component/forms` ([#521](https://github.com/components-web-app/cwa-nuxt-module/pull/521), [#520](https://github.com/components-web-app/cwa-nuxt-module/issues/520)).
 
 ### Changed
 
+- The add component dialog never shows a component group's reference ([#544](https://github.com/components-web-app/cwa-nuxt-module/pull/544), [#533](https://github.com/components-web-app/cwa-nuxt-module/issues/533)).
+- The add component dialog says which component the new one goes after or before only on the detail screen, just before Add ([#544](https://github.com/components-web-app/cwa-nuxt-module/pull/544), [#534](https://github.com/components-web-app/cwa-nuxt-module/issues/534)).
+- The add component dialog opens straight on the detail screen when there is only one component to add ([#544](https://github.com/components-web-app/cwa-nuxt-module/pull/544), [#536](https://github.com/components-web-app/cwa-nuxt-module/issues/536)).
+- Link URL fields suggest only `https://…`; a `/path` is still accepted ([#544](https://github.com/components-web-app/cwa-nuxt-module/pull/544), [#538](https://github.com/components-web-app/cwa-nuxt-module/issues/538)).
 - The admin has a Dashboard at `/_cwa` listing every area you can open, Site settings and your account, in place of the Extensions page; on admin pages the bar's Home opens it and View site goes back to the site, the quick links overflow into ⋯, the menu lists your quick links, and phones get a bottom bar ([#519](https://github.com/components-web-app/cwa-nuxt-module/pull/519), [#518](https://github.com/components-web-app/cwa-nuxt-module/issues/518)). The CWA's website is linked from Site settings → About as View the official CWA website; the top bar's links are centred on it, phones show View site with its label and a bottom bar of 56px tabs, and a bottom sheet's handle is visible ([#522](https://github.com/components-web-app/cwa-nuxt-module/pull/522)). Areas and the top bar's default now go Pages, Data, extensions, Routes, Layouts, Users, in two columns on a wide screen, with an icon and a chevron on every row; installed extensions are listed in Site settings → About instead; built-in area icons are drawn at one visual size everywhere; and admin pages have a main landmark, Skip to content, and focus kept clear of the header and bottom bar ([#523](https://github.com/components-web-app/cwa-nuxt-module/pull/523)); the Dashboard's house is drawn at that size too ([#524](https://github.com/components-web-app/cwa-nuxt-module/pull/524)).
 
 ## [2.0.0-alpha.44] - 2026-11-27
