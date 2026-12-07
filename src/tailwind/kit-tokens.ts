@@ -130,6 +130,7 @@ export const kitContrastPairs: KitContrastPair[] = [
   { fg: 'fg-muted', bg: 'surface', min: 4.5, use: 'Bar label, helper text, secondary link' },
   { fg: 'accent-fg', bg: 'surface', min: 4.5, use: 'Link, focus ring' },
   { fg: 'danger-fg', bg: 'surface', min: 4.5, use: 'Error text' },
+  { fg: 'fg', bg: 'accent-tint', min: 4.5, use: 'Found text in a searched list' },
   { fg: 'success', bg: 'field', min: 3, use: 'Saved glyph' },
   { fg: 'fg-muted', bg: 'field', min: 3, use: 'Empty file thumbnail mark' },
   { fg: 'line-saving', bg: 'field', min: 3, use: 'Saving line' },
