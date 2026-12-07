@@ -14,9 +14,9 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Fixed
 
-- The admin keeps its own font on every site: header, bar, dialogs, menus, popovers, toasts, `/_cwa` and the sign-in pages no longer take the app's. [#PRNUM](https://github.com/components-web-app/cwa-nuxt-module/pull/PRNUM)
-- An admin page is never wider than a phone's screen, whatever an app's `body` layout or an extension's filters hold. [#PRNUM](https://github.com/components-web-app/cwa-nuxt-module/pull/PRNUM)
-- After Create, page data whose type has an extension tab opens that tab instead of Routes. [#PRNUM](https://github.com/components-web-app/cwa-nuxt-module/pull/PRNUM)
+- The admin keeps its own font on every site: header, bar, dialogs, menus, popovers, toasts, `/_cwa` and the sign-in pages no longer take the app's. [#555](https://github.com/components-web-app/cwa-nuxt-module/pull/555)
+- An admin page is never wider than a phone's screen, whatever an app's `body` layout or an extension's filters hold. [#555](https://github.com/components-web-app/cwa-nuxt-module/pull/555)
+- After Create, page data whose type has an extension tab opens that tab instead of Routes. [#555](https://github.com/components-web-app/cwa-nuxt-module/pull/555)
 - View site on an error page goes back to the last page that loaded, else the home page, instead of leaving a blank page; when the home page is the one that failed, it loads it again ([#552](https://github.com/components-web-app/cwa-nuxt-module/pull/552)).
 - The playground's TipTap reference shows the published text when Edit published version is on, and edits it apart from the draft's shared document, so neither version is saved over the other; an app that copied the reference should take `components/TipTapHtmlEditor.vue` and `tiptap/y-session.ts` again. [#549](https://github.com/components-web-app/cwa-nuxt-module/pull/549), [#532](https://github.com/components-web-app/cwa-nuxt-module/issues/532)
 - The playground's TipTap reference no longer saves a deleted draft back when its component is selected again (same files to copy). [#549](https://github.com/components-web-app/cwa-nuxt-module/pull/549), [#542](https://github.com/components-web-app/cwa-nuxt-module/issues/542)
