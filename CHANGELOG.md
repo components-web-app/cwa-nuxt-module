@@ -6,6 +6,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Added
 
+- A file field's name downloads the stored file; in a dialog or form it names the file while it uploads and has Retry. `useCwaResourceUpload` keeps a file chosen before its resource exists until `sendTo(iri)`. [#PRC](https://github.com/components-web-app/cwa-nuxt-module/pull/PRC)
 - `CwaUiInput` has `prefix` and `suffix` text, such as a currency or a unit, read as part of the field's name; its unused `prefix` slot is gone. [#556](https://github.com/components-web-app/cwa-nuxt-module/pull/556)
 - `CwaUiItemList` lists things an admin opens inside a form section: loading, empty and failed states, one action beside each row, and `focusItem` for after an add or a delete. [#556](https://github.com/components-web-app/cwa-nuxt-module/pull/556)
 - `CwaUiDataTable` columns can be `nowrap`, a `note` slot adds a line under a row, and in a narrow box each row stacks. [#556](https://github.com/components-web-app/cwa-nuxt-module/pull/556)
