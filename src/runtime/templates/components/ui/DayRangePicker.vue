@@ -152,7 +152,7 @@ function clear() {
               role="dialog"
               :aria-label="`${label}: choose days`"
               data-testid="day-range-popover"
-              :class="['cwa:z-context cwa:bg-surface-menu cwa:p-3 cwa:text-fg cwa:shadow-popover cwa:outline-1 cwa:outline-transparent', popoverOpen]"
+              :class="['cwa:admin-font cwa:z-context cwa:bg-surface-menu cwa:p-3 cwa:text-fg cwa:shadow-popover cwa:outline-1 cwa:outline-transparent', popoverOpen]"
             >
               <Calendar
                 range

@@ -142,7 +142,7 @@ function onUrlKeydown(event: KeyboardEvent) {
         role="dialog"
         aria-label="Link"
         data-testid="link-popover"
-        :class="['cwa:z-context cwa:flex cwa:w-[min(22rem,calc(100vw-1rem))] cwa:flex-col cwa:gap-3 cwa:bg-surface-menu cwa:p-3 cwa:text-fg cwa:shadow-popover cwa:outline-1 cwa:outline-transparent', popoverOpen]"
+        :class="['cwa:admin-font cwa:z-context cwa:flex cwa:w-[min(22rem,calc(100vw-1rem))] cwa:flex-col cwa:gap-3 cwa:bg-surface-menu cwa:p-3 cwa:text-fg cwa:shadow-popover cwa:outline-1 cwa:outline-transparent', popoverOpen]"
         @open-auto-focus="onOpenAutoFocus"
         @focus-outside.prevent
         @pointer-down-outside="keepForAnchor"

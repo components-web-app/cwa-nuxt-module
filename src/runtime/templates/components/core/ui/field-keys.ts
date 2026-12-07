@@ -75,3 +75,5 @@ export interface DialogSubViewClaim {
 }
 
 export const dialogSubViewKey: InjectionKey<DialogSubViewContext> = Symbol('cwa-dialog-sub-view')
+
+export const dataTableKey: InjectionKey<boolean> = Symbol('cwa-data-table')

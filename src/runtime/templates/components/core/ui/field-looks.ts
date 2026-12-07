@@ -18,9 +18,9 @@ export function fieldFill(tone: FieldTone, inactive: boolean) {
   return inactive ? 'cwa:bg-field' : 'cwa:bg-field cwa:hover:bg-field-hover'
 }
 
-export const menuPanel = `cwa:z-context cwa:max-h-72 cwa:max-w-[min(22rem,calc(100vw-1rem))] cwa:overflow-hidden cwa:bg-surface-menu cwa:text-control cwa:text-fg cwa:shadow-popover cwa:outline-none ${popoverOpen}`
+export const menuPanel = `cwa:admin-font cwa:z-context cwa:max-h-72 cwa:max-w-[min(22rem,calc(100vw-1rem))] cwa:overflow-hidden cwa:bg-surface-menu cwa:text-control cwa:text-fg cwa:shadow-popover cwa:outline-none ${popoverOpen}`
 
-export const infoPanel = `cwa:bg-surface-info cwa:text-white cwa:leading-normal cwa:shadow-popover cwa:ring-1 cwa:ring-white/15 ${popoverOpen}`
+export const infoPanel = `cwa:admin-font cwa:bg-surface-info cwa:text-white cwa:leading-normal cwa:shadow-popover cwa:ring-1 cwa:ring-white/15 ${popoverOpen}`
 
 export const infoPopover = `cwa:z-context cwa:w-max cwa:max-w-[min(20rem,calc(100vw-1rem))] cwa:p-popover cwa:text-control cwa:outline-none ${infoPanel}`
 

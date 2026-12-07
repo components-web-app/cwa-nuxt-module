@@ -6,6 +6,7 @@ import type { Ref } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import { axe } from '../../../../../test/utils/axe'
 import { drawsFocusRing } from '../../../../../test/utils/focus-ring'
+import { shownColour } from '../../../../../test/utils/kit-css'
 import { fieldGroupKey, formSurfaceKey } from '../core/ui/field-keys'
 import Input from './Input.vue'
 
@@ -32,15 +33,14 @@ describe('CwaUiInput (#459)', () => {
     expect(plain.emitted('update:modelValue')).toEqual([['']])
   })
 
-  test('a hidden label still names the field, and prefix and suffix sit in the box', () => {
+  test('a hidden label still names the field, and the suffix slot sits in the box', () => {
     const wrapper = mount(Input, {
       props: { label: 'Search', labelHidden: true, modelValue: '' },
-      slots: { prefix: () => h('span', { 'data-testid': 'prefix' }, '#'), suffix: () => h('span', { 'data-testid': 'suffix' }, 'px') },
+      slots: { suffix: () => h('span', { 'data-testid': 'suffix' }, 'px') },
     })
 
     expect(wrapper.get('label').classes()).toContain('cwa:sr-only')
     const box = wrapper.get('input').element.parentElement!
-    expect(box.querySelector('[data-testid="prefix"]')).not.toBeNull()
     expect(box.querySelector('[data-testid="suffix"]')).not.toBeNull()
   })
 
@@ -48,6 +48,52 @@ describe('CwaUiInput (#459)', () => {
     const wrapper = mount(Input, { props: { label: 'Title', description: 'Shown as the heading.', modelValue: 'x' }, attachTo: document.body })
 
     expect(await axe(wrapper.element as HTMLElement)).toHaveNoViolations()
+  })
+
+  describe('a prefix and a suffix', () => {
+    const named = (wrapper: ReturnType<typeof mount>) => wrapper.get('input').attributes('aria-labelledby')?.split(' ').map(id => document.getElementById(id)!.textContent?.trim())
+
+    test.each([
+      [{ prefix: '£' }, ['Price', '£']],
+      [{ suffix: 'kg' }, ['Price', 'kg']],
+      [{ prefix: '£', suffix: 'each' }, ['Price', '£', 'each']],
+    ])('%o is read once, as part of the name, and never joins the value', async (affixes, name) => {
+      const wrapper = mount(Input, { props: { label: 'Price', modelValue: '20.99', ...affixes }, attachTo: document.body })
+
+      expect(named(wrapper)).toEqual(name)
+      wrapper.findAll('[data-testid="input-prefix"], [data-testid="input-suffix"]').forEach(affix => expect(affix.attributes('aria-hidden')).toBe('true'))
+      expect(wrapper.get('input').element.value).toBe('20.99')
+      await wrapper.get('input').setValue('21')
+      expect(wrapper.emitted('update:modelValue')).toEqual([['21']])
+      expect(await axe(wrapper.element as HTMLElement)).toHaveNoViolations()
+    })
+
+    test('a field with neither keeps its label alone as its name', () => {
+      const wrapper = mount(Input, { props: { label: 'Title', modelValue: '' }, attachTo: document.body })
+
+      expect(wrapper.get('input').attributes('aria-labelledby')).toBeUndefined()
+    })
+
+    test.each(['input-prefix', 'input-suffix'])('a click on the %s focuses the input', async (testId) => {
+      const wrapper = mount(Input, { props: { label: 'Price', modelValue: '', prefix: '£', suffix: 'each' }, attachTo: document.body })
+      await wrapper.get(`[data-testid="${testId}"]`).trigger('click')
+
+      expect(document.activeElement).toBe(wrapper.get('input').element)
+    })
+
+    test('a long one is cut at half the field, or at a quarter each when there are two, so the value keeps its room', () => {
+      const one = mount(Input, { props: { label: 'Website', modelValue: '', prefix: 'https://www.example.com/a/long/path/' } })
+      expect(one.get('[data-testid="input-prefix"]').classes()).toEqual(expect.arrayContaining(['cwa:truncate', 'cwa:max-w-1/2']))
+
+      const two = mount(Input, { props: { label: 'Website', modelValue: '', prefix: 'https://', suffix: '.example.com' } })
+      two.findAll('[data-testid="input-prefix"], [data-testid="input-suffix"]').forEach(affix => expect(affix.classes()).toContain('cwa:max-w-1/4'))
+    })
+
+    test('it is muted, full strength on a refused field, where muted fails contrast, and as faint as the value when disabled', () => {
+      const colour = (props: Record<string, unknown>) => shownColour(mount(Input, { props: { label: 'Price', modelValue: '', prefix: '£', ...props }, global: { provide: { [formSurfaceKey as symbol]: { unsaved: () => false, register: () => () => {} } } } }).get('[data-testid="input-prefix"]').element)
+
+      expect([colour({}), colour({ invalid: 'Enter a price.' }), colour({ disabled: true })]).toEqual(['muted-on-field', 'fg', 'fg-disabled'])
+    })
   })
 
   describe('a revealable password', () => {

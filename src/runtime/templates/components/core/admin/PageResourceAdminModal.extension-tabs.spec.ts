@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   route: undefined as unknown as { name: string, params: Record<string, string>, query: Record<string, string>, hash: string },
   confirm: vi.fn(),
   ownSave: vi.fn(),
+  replace: vi.fn(),
   received: [] as { iri: unknown, data: unknown }[],
 }))
 
@@ -18,7 +19,7 @@ vi.mock('vue-router', async (importOriginal) => {
   const mod = await importOriginal<typeof import('vue-router')>()
   const { reactive } = await import('vue')
   mocks.route = reactive({ name: '_cwa-data-type-iri', params: { iri: 'add' }, query: {}, hash: '' })
-  return { ...mod, useRoute: () => mocks.route, useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }
+  return { ...mod, useRoute: () => mocks.route, useRouter: () => ({ push: vi.fn(), replace: mocks.replace }) }
 })
 vi.mock('#cwa/composables/cwa-confirm', () => ({ useCwaConfirm: () => mocks.confirm }))
 vi.mock('#cwa/resources/realtime-view', () => ({
@@ -54,6 +55,7 @@ enableAutoUnmount(afterEach)
 afterEach(() => {
   mocks.confirm.mockReset()
   mocks.ownSave.mockReset()
+  mocks.replace.mockReset()
   mocks.received.length = 0
   vi.restoreAllMocks()
   Object.assign(mocks.route, { params: { iri: 'add' }, hash: '' })
@@ -87,7 +89,7 @@ function setup({ iri, type, data = {}, roles = ['ROLE_ADMIN'], pageDataConfig = 
       displayPageIri: ref(undefined),
       getResource: (path: string) => computed(() => store[path]),
     },
-    resourcesManager: { errors: reactive([]), removeError: vi.fn(), addError: vi.fn(), createResource: vi.fn() },
+    resourcesManager: { errors: reactive([]), removeError: vi.fn(), addError: vi.fn(), createResource: vi.fn(async () => ({ '@id': BOOK })) },
     auth: { hasRole: (role: string) => roles.includes(role) },
     fetch: vi.fn(() => ({ response: Promise.resolve({ _data: { member: [] } }) })),
     fetchResource: vi.fn(async ({ path }: { path: string }) => {
@@ -217,6 +219,20 @@ describe('an extension\'s page-data tabs in the page-data dialog', () => {
     await flushPromises()
 
     expect(wrapper.findComponent(CwaUiDialog).props('form')!.unsavedFields).toEqual([])
+  })
+
+  test.each([
+    ['its first extension tab shown to this admin', 'BookPageData', ['ROLE_ADMIN', 'ROLE_STOCK'], '#formats'],
+    ['the next one when the first needs a role they lack', 'BookPageData', ['ROLE_STOCK'], '#stock'],
+    ['Routes when none is shown to them', 'BookPageData', [], '#routes'],
+    ['Routes when its type has none', 'BlogArticleData', ['ROLE_ADMIN', 'ROLE_STOCK'], '#routes'],
+  ])('after Create the new page data opens %s', async (_where, type, roles, hash) => {
+    const { wrapper } = setup({ iri: 'add', type, roles })
+    await flushPromises()
+    wrapper.findComponent(CwaUiDialog).vm.$emit('save')
+    await flushPromises()
+
+    expect(mocks.replace).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ params: { iri: BOOK }, hash }))
   })
 
   const selectedTab = () => document.querySelector('[role="tab"][aria-selected="true"]')?.textContent?.trim()

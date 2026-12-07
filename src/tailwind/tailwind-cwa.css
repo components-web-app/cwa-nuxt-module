@@ -610,6 +610,13 @@
   }
 }
 
+@utility admin-font {
+  &,
+  & :where(h1, h2, h3, h4, h5, h6) {
+    font-family: var(--cwa-admin-font, revert-layer);
+  }
+}
+
 @utility trim-text {
   text-box: trim-both cap alphabetic;
 

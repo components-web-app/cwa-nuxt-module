@@ -150,7 +150,7 @@ onBeforeUnmount(() => {
         :data-faded="outline.faded || undefined"
         :style="{ backgroundColor: outline.colour }"
         :class="[outline.faded ? 'cwa:opacity-0' : 'cwa:opacity-100', outline.inside ? 'cwa:top-0 cwa:rounded-b-sm' : 'cwa:bottom-full cwa:mb-px cwa:rounded-t-sm']"
-        class="cwa:absolute cwa:left-0 cwa:px-1.5 cwa:py-0.5 cwa:max-w-60 cwa:truncate cwa:whitespace-nowrap cwa:text-xs cwa:font-medium cwa:text-dark cwa:transition-opacity cwa:duration-300"
+        class="cwa:admin-font cwa:absolute cwa:left-0 cwa:px-1.5 cwa:py-0.5 cwa:max-w-60 cwa:truncate cwa:whitespace-nowrap cwa:text-xs cwa:font-medium cwa:text-dark cwa:transition-opacity cwa:duration-300"
       >{{ outline.label }}</span>
     </div>
   </Teleport>
