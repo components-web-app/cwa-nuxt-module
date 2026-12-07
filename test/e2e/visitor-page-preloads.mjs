@@ -27,6 +27,7 @@ const forbidden = [
   { marker: 'Real-time presence is turned off on the API', source: 'admin/presence.ts' },
   { marker: 'Collaborative editing unavailable', source: 'header/_parts/PresenceIndicator.vue' },
   { marker: 'cwa:z-peer-outline', source: 'resource-manager/PeerOutlines.vue' },
+  { marker: 'draft-marker-tooltip', source: 'resource-manager/DraftMarkers.vue' },
   { marker: 'field-presence-flag', source: 'ui/FieldPresence.vue' },
   { marker: 'remote-change-accept', source: 'ui/RemoteChangeConflict.vue' },
   { marker: 'Formats and prices', source: 'cwa-extension-page-data' },

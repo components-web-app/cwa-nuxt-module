@@ -88,6 +88,21 @@ describe('HoverOutline', () => {
     vi.restoreAllMocks()
   })
 
+  test('keeps the outline while the pointer is on the component\'s draft dot, which sits outside it in the page (#531)', async () => {
+    const { cwa } = mockCwa()
+    const component = elementAt({ top: 10, left: 10, right: 390, bottom: 290 })
+    register(cwa, COMPONENT, component)
+    const dot = document.createElement('div')
+    dot.setAttribute('data-cwa-draft-marker', '')
+    document.body.appendChild(dot)
+    await mountOutline()
+
+    await hover(component)
+    await hover(dot)
+
+    expect(outlines()).toHaveLength(1)
+  })
+
   test('outlines the innermost component under a fine pointer, thinly, fading in, below the selection\'s layer, in the app\'s container', async () => {
     const { cwa } = mockCwa()
     appContainer.element = document.createElement('div')

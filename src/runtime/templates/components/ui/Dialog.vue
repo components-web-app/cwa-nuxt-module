@@ -33,6 +33,8 @@ const props = withDefaults(defineProps<{
   /** @internal */
   kind?: { tone: 'static' | 'dynamic' | 'success' | 'warning', label?: string }
   placement?: 'center' | 'right'
+  /** @internal */
+  openField?: string
 }>(), {
   size: 'md',
   tabs: undefined,
@@ -45,6 +47,7 @@ const props = withDefaults(defineProps<{
   flush: false,
   kind: undefined,
   placement: 'center',
+  openField: undefined,
 })
 
 const emit = defineEmits<{
@@ -67,7 +70,20 @@ const body = useTemplateRef<HTMLElement>('body')
 function focusTitle(event: Event) {
   event.preventDefault()
   document.getElementById(titleId.value ?? '')?.focus({ preventScroll: true })
+  showOpenField()
 }
+
+let openFieldShown = false
+
+function showOpenField() {
+  if (!props.openField || props.loading || openFieldShown || document.activeElement?.id !== titleId.value) {
+    return
+  }
+  openFieldShown = true
+  showField(props.openField)
+}
+
+watch(() => props.loading, showOpenField, { flush: 'post' })
 const presenceLayer = useTemplateRef<HTMLElement>('presenceLayer')
 provide(presenceLayerKey, { el: presenceLayer, align: 'end' })
 const alert = useTemplateRef<InstanceType<typeof CwaUiAlert>>('alert')

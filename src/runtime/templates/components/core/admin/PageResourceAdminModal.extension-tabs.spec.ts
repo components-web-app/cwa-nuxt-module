@@ -69,13 +69,14 @@ const docs = {
   pageDataMetadata: { member: [] },
 }
 
-function setup({ iri, type, data = {}, roles = ['ROLE_ADMIN'], pageDataConfig = {}, hash = '' }: {
+function setup({ iri, type, data = {}, roles = ['ROLE_ADMIN'], pageDataConfig = {}, hash = '', props = {} }: {
   iri: string
   type: string
   data?: Record<string, unknown>
   roles?: string[]
   pageDataConfig?: Record<string, unknown>
   hash?: string
+  props?: { openTab?: string, openField?: string }
 }) {
   const resource = { '@id': iri, '@type': type, 'title': 'Dune', 'page': '/_/pages/template', ...data }
   const store = reactive<Record<string, any>>({})
@@ -98,7 +99,7 @@ function setup({ iri, type, data = {}, roles = ['ROLE_ADMIN'], pageDataConfig = 
     admin: { toggleEdit: vi.fn() },
   }) as unknown as ReturnType<typeof cwaComposable.useCwa>)
   Object.assign(mocks.route, { params: { iri }, hash })
-  const wrapper = mount(PageResourceAdminModal, { props: { resourceType: iri === 'add' ? type : undefined }, attachTo: document.body })
+  const wrapper = mount(PageResourceAdminModal, { props: { resourceType: iri === 'add' ? type : undefined, ...props }, attachTo: document.body })
   return { wrapper, store }
 }
 
@@ -214,5 +215,37 @@ describe('an extension\'s page-data tabs in the page-data dialog', () => {
     await flushPromises()
 
     expect(wrapper.findComponent(CwaUiDialog).props('form')!.unsavedFields).toEqual([])
+  })
+
+  const selectedTab = () => document.querySelector('[role="tab"][aria-selected="true"]')?.textContent?.trim()
+  const focusedField = () => document.activeElement?.closest('[data-cwa-field]')?.getAttribute('data-cwa-field')
+
+  test('opened at an extension\'s tab it shows that tab once the API docs bring it, whatever the page\'s own hash (#540)', async () => {
+    setup({ iri: BOOK, type: 'BookPageData', hash: '#info', props: { openTab: 'formats' } })
+    await flushPromises()
+
+    expect(selectedTab()).toBe('Formats and prices')
+  })
+
+  test.each(['metaDescription', 'subtitle'])('opened at the field %s it focuses it once the page has loaded (#540)', async (field) => {
+    setup({ iri: BOOK, type: 'BookPageData', hash: '#info', props: { openTab: 'details', openField: field }, pageDataConfig: { BookPageData: { metaFields: [{ field: 'subtitle', type: 'input', label: 'Subtitle' }] } } })
+    await flushPromises()
+
+    expect(selectedTab()).toBe('Details')
+    await vi.waitFor(() => expect(focusedField()).toBe(field))
+  })
+
+  test('opened at a field another tab declares it shows that tab (#540)', async () => {
+    setup({ iri: BOOK, type: 'BookPageData', props: { openTab: 'details', openField: 'isReachableWithoutRoute' } })
+
+    await vi.waitFor(() => expect(selectedTab()).toBe('Routes'))
+  })
+
+  test('opened at a field or tab it does not have it shows Details with its title focused (#540)', async () => {
+    setup({ iri: BOOK, type: 'BookPageData', props: { openTab: 'nothing', openField: 'unknown' } })
+    await flushPromises()
+
+    expect(selectedTab()).toBe('Details')
+    await vi.waitFor(() => expect(document.activeElement?.tagName).toBe('H2'))
   })
 })

@@ -6,10 +6,15 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Added
 
+- In edit mode an element marked `data-cwa-page-field="title"` or `data-cwa-page-tab="formats"` opens the page settings at that field or tab; `data-cwa-page` names another page than the one on screen. [#550](https://github.com/components-web-app/cwa-nuxt-module/pull/550) ([#540](https://github.com/components-web-app/cwa-nuxt-module/issues/540))
+- `<html>` has `data-cwa-editing` in edit mode, so an app's CSS can hide a chat widget while editing. [#550](https://github.com/components-web-app/cwa-nuxt-module/pull/550) ([#541](https://github.com/components-web-app/cwa-nuxt-module/issues/541))
+- In edit mode a component shown as a draft has an orange dot, with a tooltip saying it is a draft or when it is scheduled to go live ([#548](https://github.com/components-web-app/cwa-nuxt-module/pull/548), [#531](https://github.com/components-web-app/cwa-nuxt-module/issues/531)).
 - `CwaComponentGroup`'s `hideComponentSearch` hides the search in the add component dialog for that group ([#544](https://github.com/components-web-app/cwa-nuxt-module/pull/544), [#535](https://github.com/components-web-app/cwa-nuxt-module/issues/535)).
 
 ### Fixed
 
+- The playground's TipTap reference shows the published text when Edit published version is on, and edits it apart from the draft's shared document, so neither version is saved over the other; an app that copied the reference should take `components/TipTapHtmlEditor.vue` and `tiptap/y-session.ts` again. [#549](https://github.com/components-web-app/cwa-nuxt-module/pull/549), [#532](https://github.com/components-web-app/cwa-nuxt-module/issues/532)
+- The playground's TipTap reference no longer saves a deleted draft back when its component is selected again (same files to copy). [#549](https://github.com/components-web-app/cwa-nuxt-module/pull/549), [#542](https://github.com/components-web-app/cwa-nuxt-module/issues/542)
 - Someone already signed in who opens the login page goes to `?redirect=`, or home, and Back after signing in no longer lands on it, with an app's own `pages/login.vue` too ([#551](https://github.com/components-web-app/cwa-nuxt-module/pull/551), [#539](https://github.com/components-web-app/cwa-nuxt-module/issues/539))
 - Sign out on the Dashboard works while edit mode is on ([#551](https://github.com/components-web-app/cwa-nuxt-module/pull/551), [#539](https://github.com/components-web-app/cwa-nuxt-module/issues/539))
 - `CwaComponentNames` names the module's own `Form` type, with an app's `Form/ui/` variants and styles in `CwaComponentUis`/`CwaComponentStyles`, so `allowedComponents` can name it instead of `/component/forms` ([#521](https://github.com/components-web-app/cwa-nuxt-module/pull/521), [#520](https://github.com/components-web-app/cwa-nuxt-module/issues/520)).

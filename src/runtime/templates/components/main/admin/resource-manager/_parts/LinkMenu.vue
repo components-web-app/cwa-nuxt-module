@@ -25,10 +25,12 @@ const props = defineProps<{
   type: 'page' | 'layout'
   point: { x: number, y: number }
   link: HTMLAnchorElement
+  pageSettings?: boolean
 }>()
 
 const emit = defineEmits<{
-  close: []
+  'close': []
+  'page-settings': []
 }>()
 
 const $cwa = useCwa()
@@ -40,6 +42,9 @@ const pageLink = pageLinkOf(props.link, router.options.history.base)
 const items = computed<MenuItem[]>(() => {
   const list: MenuItem[] = []
   const selected = props.stack[0]
+  if (props.pageSettings) {
+    list.push({ label: 'Edit in page settings', testId: 'link-menu-page-settings', onSelect: () => emit('page-settings') })
+  }
   if (selected) {
     list.push({
       label: selected.displayName ? `Edit ${selected.displayName}` : 'Edit',

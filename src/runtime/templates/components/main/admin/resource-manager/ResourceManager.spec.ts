@@ -154,6 +154,7 @@ async function mountManager(attachTo?: HTMLElement) {
         ComponentUsageBadge: { template: '<span class="usage-badge-stub" />' },
         SharedInstancesHighlight: { template: '<div class="shared-instances-stub" />' },
         PeerOutlines: { template: '<div class="peer-outlines-stub" />' },
+        DraftMarkers: { template: '<div class="draft-markers-stub" />' },
         HoverOutline: { template: '<div class="hover-outline-stub" />' },
         ReorderHandles: { name: 'ReorderHandles', props: ['groupIri'], template: '<div class="reorder-handles-stub" />' },
         AddComponentDialog: { template: '<div class="add-dialog-stub" />' },
@@ -275,6 +276,23 @@ describe('ResourceManager', () => {
       await flushPromises()
 
       expect(wrapper.find('.peer-outlines-stub').exists()).toBe(shown)
+      cloning && useCloneMode(cwaState.cwa).end()
+    })
+
+    test.each([
+      ['editing', true, false, false, true],
+      ['not editing', false, false, false, false],
+      ['cloning', true, true, false, false],
+      ['reordering', true, false, true, false],
+    ])('marks drafts only while editing, never while cloning or reordering: %s (#531)', async (_label, isEditing, cloning, reordering, shown) => {
+      cwaState.cwa = makeCwa({ isEditing, stackManager: makeStackManager(reordering
+        ? { currentStackItem: ref({ iri: '/_/component_groups/1', managerTabs: [] }), getState: vi.fn((key: string) => key === 'reordering') }
+        : {}) })
+      cloning && useCloneMode(cwaState.cwa).start('/component/source')
+      const wrapper = await mountManager()
+      await flushPromises()
+
+      expect(wrapper.find('.draft-markers-stub').exists()).toBe(shown)
       cloning && useCloneMode(cwaState.cwa).end()
     })
 
@@ -1299,6 +1317,29 @@ describe('ResourceManager', () => {
       expect(cwa.admin.emitRedraw).toHaveBeenCalledTimes(2)
     })
   })
+
+  test('<html> carries data-cwa-editing only in edit mode and while the manager is mounted, so an app\'s CSS can hide a chat widget while editing (#541)', async () => {
+    const cwa = makeCwa({ hasRole: true })
+    const editing = ref(false)
+    Object.defineProperty(cwa.admin, 'isEditing', { get: () => editing.value })
+    cwaState.cwa = cwa
+    const marked = () => document.documentElement.hasAttribute('data-cwa-editing')
+    const wrapper = await mountManager()
+    expect(marked()).toBe(false)
+
+    editing.value = true
+    await nextTick()
+    expect(marked()).toBe(true)
+    editing.value = false
+    await nextTick()
+    expect(marked()).toBe(false)
+
+    editing.value = true
+    await nextTick()
+    wrapper.unmount()
+    expect(marked()).toBe(false)
+  })
+
   describe('long press (#461)', () => {
     test('a long touch press on the page is a right-click while the manager is mounted, and not after', async () => {
       cwaState.cwa = makeCwa({ hasRole: true, isEditing: true })

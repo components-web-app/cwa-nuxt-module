@@ -2673,6 +2673,280 @@ for (const [scope, selectIn, selectAgain] of [
   })
 }
 
+test('88. in edit mode a component shown as a draft has an orange dot that names it a draft on hover and to a screen reader and selects it on a click; the selected one has none, a first edit adds one, publishing takes it away, and a draft layout link\'s dot asks to edit the layout (#531)', async ({ cwa: t }) => {
+  const { page, settle } = t
+  const draftText = 'Shared source component, unpublished'
+  const draft = await t.api.patch(t.seed.iris.source, { html: `<p>${draftText}</p>` })
+  t.api.track(draft['@id'])
+  const scheduled = await t.api.create('/component/navigation_links', { label: 'Scheduled link', rawPath: '/scheduled', publishedAt: '2099-01-02T12:00:00.000Z' })
+  t.api.track(scheduled['@id'])
+  t.api.track((await t.api.create('/_/component_positions', { componentGroup: t.seed.iris.bottomGroup, component: scheduled['@id'] }))['@id'])
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await openEditMode(t)
+  await settle()
+  const dots = page.getByTestId('draft-marker')
+  const tooltip = page.getByTestId('draft-marker-tooltip')
+  const dotOn = async (text) => {
+    const [box] = await boxesOf(page, text)
+    const found = await dots.evaluateAll((els, rect) => els.findIndex((el) => {
+      const r = el.getBoundingClientRect()
+      const x = (r.left + r.right) / 2
+      const y = (r.top + r.bottom) / 2
+      return Math.abs(x - rect.left - rect.width) < 16 && y > rect.top - 4 && y < rect.top + 14
+    }), box)
+    return found < 0 ? undefined : dots.nth(found)
+  }
+  await eventually(async () => await dots.count() === 2, 'The draft and the scheduled link are not the only two marked')
+  assert(!await dotOn(texts.pageAOther), 'A live component has a dot')
+
+  const sourceDot = await dotOn(draftText)
+  await sourceDot.hover()
+  await tooltip.getByText('Draft. Visitors don\'t see this version.', { exact: true }).waitFor()
+  assert(await page.getByTestId('hover-outline').count() === 1, 'The component\'s hover outline went while the pointer was on its dot')
+  await page.mouse.move(0, 0)
+  await tooltip.waitFor({ state: 'detached' })
+  const described = await page.getByText(draftText, { exact: true }).evaluate((el) => {
+    const id = el.closest('[aria-describedby]')?.getAttribute('aria-describedby')
+    return id && document.getElementById(id)?.textContent
+  })
+  assert(described === 'Draft. Visitors don\'t see this version.', `The draft is described as ${described}`)
+
+  await page.setViewportSize({ width: 390, height: 800 })
+  await settle()
+  await eventually(() => dotOn(draftText), 'The dot did not follow its component at 390')
+  const widened = await dots.evaluateAll((els) => {
+    const width = document.documentElement.scrollWidth
+    els.forEach(el => el.style.display = 'none')
+    const without = document.documentElement.scrollWidth
+    els.forEach(el => el.style.display = '')
+    return width - without
+  })
+  assert(widened === 0, `The dots widen the page by ${widened}px at 390`)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await settle()
+
+  await select(page, texts.pageAOther)
+  await page.locator('.ProseMirror[contenteditable=true]').press('End')
+  await page.keyboard.type('!')
+  const edited = `${texts.pageAOther}!`
+  await eventually(() => t.rehearsal.writes.find(w => w.method === 'PATCH'), 'The edit was not saved')
+  await settle()
+  assert(!await dotOn(edited), 'The selected component has a dot')
+
+  await (await dotOn(draftText)).click()
+  await page.locator('.ProseMirror[contenteditable=true]').filter({ hasText: draftText }).waitFor()
+  await eventually(() => dotOn(edited), 'The component edited for the first time has no dot once deselected')
+  assert(!await dotOn(draftText), 'The component selected from its dot still has it')
+
+  await page.getByTestId('component-menu').getByRole('button', { name: 'Publish now', exact: true }).click()
+  await eventually(async () => !await page.getByTestId('component-menu').count(), 'Publishing did not finish')
+  await settle()
+  assert(!await dotOn(draftText), 'The published component still has a dot')
+  assert(await dots.count() === 2, `${await dots.count()} components are marked after publishing`)
+
+  const linkDot = await dotOn('Scheduled link')
+  await linkDot.hover()
+  await tooltip.getByText(/^Draft, scheduled to go live on 2 Jan 2099, /).waitFor()
+  await linkDot.click()
+  await dialogWith(page, 'Edit the shared layout?').waitFor()
+  assert(new URL(page.url()).pathname === t.seed.paths.home, `The link's dot navigated to ${page.url()}`)
+})
+
+function stateWrites(t) {
+  return t.rehearsal.writes.filter(write => write.method === 'PATCH' && write.path.includes('/_/collaboration_states'))
+}
+
+function nextStateWrite(t, from, message) {
+  return eventually(() => stateWrites(t).length > from, message)
+}
+
+async function htmlOnPage(page, text) {
+  return (await editorTexts(page)).includes(text)
+}
+
+async function seedDrafts(t, { drafted }) {
+  const created = {}
+  for (const [key, path, field, value] of [['html', 'html_contents', 'html', text => `<p>${text} text</p>`], ['title', 'titles', 'title', text => `${text} title`]]) {
+    const live = (await t.api.create(`/component/${path}`, { [field]: value('Live'), publishedAt: 'now' }))['@id']
+    await t.api.create('/_/component_positions', { componentGroup: t.seed.iris.pageAGroup, component: live })
+    created[key] = { live }
+    if (drafted) {
+      created[key].draft = (await t.api.patch(live, { [field]: value('Draft') }))['@id']
+      t.api.track(created[key].draft)
+    }
+  }
+  t.rehearsal.writes.length = 0
+  return created
+}
+
+test('86. Edit published version shows the published rich text and title on the page and the drafts again when switched back, and neither version is ever written with the other\'s content (#532)', async ({ cwa: t }) => {
+  const { page } = t
+  const { html, title } = await seedDrafts(t, { drafted: true })
+  const toggle = page.getByRole('switch', { name: 'Edit published version' })
+  const publishTab = page.getByRole('tab', { name: 'Publish', exact: true })
+  const shownTitle = text => page.getByTestId('inline-edit-value').filter({ hasText: text })
+  await openEditMode(t)
+
+  await shownTitle('Draft title').click()
+  await page.keyboard.press('Enter')
+  await publishTab.click()
+  await toggle.click()
+  await shownTitle('Live title').waitFor()
+  assert(await shownTitle('Draft title').count() === 0, 'The draft title is still on the page')
+  await toggle.click()
+  await shownTitle('Draft title').waitFor()
+  assert(await shownTitle('Live title').count() === 0, 'The published title is still on the page')
+
+  await select(page, 'Draft text')
+  await stateCreated(t)
+  await placeCaret(page, 'Draft text', 'end')
+  await page.keyboard.type(' typed')
+  await htmlWrite(t, html.draft, 'Draft text typed')
+  await publishTab.click()
+  await toggle.click()
+  await eventually(() => htmlOnPage(page, 'Live text'), `The published text never showed: ${JSON.stringify(await editorTexts(page))}`)
+  assert(!await htmlOnPage(page, 'Draft text typed'), 'The draft text is still on the page')
+
+  await page.locator('.ProseMirror[contenteditable=true]').filter({ hasText: 'Live text' }).waitFor()
+  await placeCaret(page, 'Live text', 'end')
+  await page.keyboard.type(' typed')
+  const liveWrite = await eventually(() => t.rehearsal.writes.find(w => w.method === 'PATCH' && w.path.startsWith(html.live)), `The published text was never saved: ${JSON.stringify(t.rehearsal.writes)}`)
+  assert(liveWrite.path === `${html.live}?published=true` && liveWrite.body.html === '<p>Live text typed</p>', `Sent ${JSON.stringify(liveWrite)}`)
+  await t.settle()
+
+  const before = stateWrites(t).length
+  await toggle.click()
+  await eventually(() => htmlOnPage(page, 'Draft text typed'), `The draft text never came back: ${JSON.stringify(await editorTexts(page))}`)
+  assert(!await htmlOnPage(page, 'Live text typed'), 'The published text is still on the page')
+  await nextStateWrite(t, before, 'The draft\'s editor never settled')
+  await t.settle()
+
+  expect((await t.api.get(`${html.live}?published=true`)).html).toBe('<p>Live text typed</p>')
+  expect((await t.api.get(html.draft)).html).toBe('<p>Draft text typed</p>')
+  expect((await t.api.get(`${title.live}?published=true`)).title).toBe('Live title')
+  expect((await t.api.get(title.draft)).title).toBe('Draft title')
+})
+
+test('87. after Delete draft the published rich text and title are on the page, and selecting them again, at once or after leaving edit mode, never brings the draft back (#542)', async ({ cwa: t }) => {
+  const { page } = t
+  const { html, title } = await seedDrafts(t, { drafted: false })
+  const shownTitle = text => page.getByTestId('inline-edit-value').filter({ hasText: text })
+  const deleteDraft = async () => {
+    await page.getByRole('tab', { name: 'Info', exact: true }).click()
+    await page.getByTestId('component-delete').getByRole('button', { name: 'Delete', exact: true }).click()
+    await dialogWith(page, 'Delete this component?').getByRole('button', { name: 'Delete draft', exact: true }).click()
+    await waitForNoDialog(page, 'The delete dialog did not close')
+  }
+  await openEditMode(t)
+
+  await shownTitle('Live title').click()
+  await page.keyboard.type(' typed')
+  await eventually(() => t.rehearsal.writes.find(w => w.body?.title === 'Live title typed'), 'The title was never saved')
+  await t.settle()
+  await page.keyboard.press('Enter')
+  await deleteDraft()
+  await eventually(async () => await shownTitle('Live title').innerText() === 'Live title', 'The published title never came back')
+  await shownTitle('Live title').click()
+  await page.keyboard.press('Enter')
+
+  await select(page, 'Live text')
+  await stateCreated(t)
+  await placeCaret(page, 'Live text', 'end')
+  await page.keyboard.type(' typed')
+  await htmlWrite(t, html.live, 'Live text typed')
+  await nextStateWrite(t, 0, 'The draft\'s state was never stored')
+  await t.settle()
+  await deleteDraft()
+  await eventually(() => htmlOnPage(page, 'Live text'), `The published text never came back: ${JSON.stringify(await editorTexts(page))}`)
+  const deletedAt = t.rehearsal.writes.length
+  const statesBefore = stateWrites(t).length
+
+  await select(page, 'Live text')
+  await nextStateWrite(t, statesBefore, 'The editor never settled on the published text')
+  await t.settle()
+  assert(await htmlOnPage(page, 'Live text'), `The page shows ${JSON.stringify(await editorTexts(page))}`)
+
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await select(page, 'Live text')
+  await t.settle()
+  const written = t.rehearsal.writes.slice(deletedAt).filter(w => !w.path.includes('/_/collaboration_states'))
+  assert(written.length === 0, `Something was written after the draft was deleted: ${JSON.stringify(written)}`)
+  for (const iri of [html.live, title.live]) {
+    const resource = await t.api.get(iri)
+    assert(resource['@id'] === iri && resource._metadata.publishable.published === true, `A draft is back: ${JSON.stringify(resource)}`)
+  }
+})
+
+test('91. in edit mode a title marked as a page settings field is outlined and opened by a click, and by keyboard is edited and saved onto the page, with focus back on it and edit mode still on, while a component inside a marked element is outlined and selected itself (#540)', async ({ cwa: t }) => {
+  const { page, base, settle, seed } = t
+  const name = key => `e2e-${t.rehearsal.token}-${key}`
+  const path = `/${name('marked')}`
+  const marked = await t.api.create('/_/pages', { reference: name('marked'), title: 'E2E marked title', layout: seed.iris.layout, uiComponent: 'CwaPageArticlePageTemplate', isTemplate: false })
+  const group = await t.api.create('/_/component_groups', { reference: `primary_${marked['@id']}`, location: marked['@id'], pages: [marked['@id']] })
+  await t.api.create('/_/component_positions', { componentGroup: group['@id'], component: seed.iris.third })
+  await t.api.create('/_/routes', { path, name: name('marked'), page: marked['@id'] })
+
+  await openEditMode({ page, base, settle, seed }, path)
+  await settle()
+  const title = page.getByRole('heading', { level: 1 })
+  const dialog = page.getByTestId('dialog')
+  const fieldFocused = field => eventually(() => page.evaluate(wanted => document.activeElement?.closest('[data-cwa-field]')?.getAttribute('data-cwa-field') === wanted, field), `The ${field} field is not focused`)
+  const outlined = selector => eventually(() => page.evaluate(wanted => document.querySelectorAll('[data-cwa-hovered]').length === 1 && !!document.querySelector('[data-cwa-hovered]').matches(wanted), selector), `${selector} is not the one outlined`)
+
+  await title.hover()
+  await outlined('h1[data-cwa-page-field="title"]')
+  await title.click()
+  await dialog.waitFor()
+  await fieldFocused('title')
+  await settle()
+  await page.keyboard.press('Escape')
+  await dialog.waitFor({ state: 'detached' })
+
+  await page.getByRole('link', { name: 'No description yet' }).focus()
+  await page.keyboard.press('Enter')
+  await linkMenu(page).getByTestId('link-menu-page-settings').waitFor()
+  await page.keyboard.press('Enter')
+  await dialog.waitFor()
+  await fieldFocused('metaDescription')
+  await settle()
+  await page.keyboard.press('Escape')
+  await dialog.waitFor({ state: 'detached' })
+  await eventually(() => page.evaluate(() => document.activeElement?.textContent?.trim() === 'No description yet'), 'Focus did not return to the link')
+
+  await title.focus()
+  await page.keyboard.press('Enter')
+  await dialog.waitFor()
+  await fieldFocused('title')
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('E2E new title')
+  await settle()
+  await page.getByTestId('dialog-save').click()
+  await dialog.waitFor({ state: 'detached' })
+  await eventually(async () => (await title.innerText()) === 'E2E new title', 'The title on the page did not change')
+  await eventually(() => title.evaluate(el => document.activeElement === el), 'Focus did not return to the title')
+  await page.getByRole('button', { name: 'Done', exact: true }).waitFor()
+
+  const component = page.getByText(texts.third, { exact: true })
+  await component.hover()
+  await outlined(':not([data-cwa-page-field])')
+  await select(page, texts.third)
+  assert(await dialog.count() === 0, 'The page settings opened for a component inside a marked element')
+})
+
+test('92. an element an app hides with [data-cwa-editing] is gone while editing and back after Done, and nothing is hidden by default (#541)', async ({ cwa: t }) => {
+  const { page } = t
+  await openEditMode(t)
+  await page.evaluate(() => {
+    document.body.insertAdjacentHTML('beforeend', '<div id="chat" style="position:fixed;bottom:0;right:0">Chat</div><div id="other" style="position:fixed;bottom:0;left:0">Other</div>')
+    document.head.insertAdjacentHTML('beforeend', '<style>[data-cwa-editing] #chat { display: none !important; }</style>')
+  })
+  await page.locator('#chat').waitFor({ state: 'hidden' })
+  assert(await page.locator('#other').isVisible(), 'An element no rule names is hidden while editing')
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
+  await page.locator('#chat').waitFor({ state: 'visible' })
+})
+
 const signedOutResource = /^Failed to load resource: the server responded with a status of (401|404)/
 
 function pushInApp(page, path) {
