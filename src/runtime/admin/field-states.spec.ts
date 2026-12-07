@@ -100,6 +100,14 @@ describe('field states (#458)', () => {
     expect(page.fieldStates?.address?.error?.message).toBe('Add a city.')
   })
 
+  test('a file over the server\'s limit says so, instead of showing the request', () => {
+    const title = entry()
+    started(title, ['file'])
+    failed(title, ['file'], { statusCode: 413, message: '[POST] "https://api.test/files/1/upload": 413 Payload Too Large' })
+
+    expect(title.fieldStates?.file?.error).toEqual({ kind: 'server', status: 413, message: 'The file is larger than the server accepts.' })
+  })
+
   test('a request that never reached the server is a network error', () => {
     const title = entry()
     started(title, ['title'])

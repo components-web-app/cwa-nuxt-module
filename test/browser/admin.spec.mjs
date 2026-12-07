@@ -3002,3 +3002,70 @@ test('106. in an app with a serif font the admin keeps its own: header, bar, pop
   await admin('A dialog field', page.getByTestId('dialog').locator('input'))
   await shot('dialog')
 })
+
+test('107. a private file on an extension\'s own resource, in its dialog: a file over the server\'s limit is refused with Retry, the upload names its file, its name downloads it, and Remove asks first', async ({ cwa: t }) => {
+  const { page, base, allowConsoleErrors } = t
+  allowConsoleErrors(/413/)
+  const headers = { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'accept,content-type,path,x-cwa-client-id,if-match', 'access-control-allow-methods': 'GET,POST,PATCH' }
+  const uploads = []
+  let invoice = false
+  let release
+  const order = () => ({
+    '@id': '/fixture/orders/1', '@type': 'Order', 'number': 'ORDER-0001', 'customerEmail': 'reader@example.com', 'state': 'cancelled', 'total': 2499, 'currency': 'GBP', 'lines': [],
+    '_metadata': { persisted: true, ...(invoice && { mediaObjects: { invoice: [{ contentUrl: `${base}/fixture/orders/1/download/invoice`, formattedFileSize: '12 KB', mimeType: 'application/pdf' }] } }) },
+  })
+  await page.route('**/fixture/orders**', async (route) => {
+    const request = route.request()
+    const path = new URL(request.url()).pathname
+    const json = (body, status = 200) => route.fulfill({ status, contentType: 'application/ld+json', body: JSON.stringify(body), headers })
+    if (path.endsWith('/download/invoice')) {
+      return route.fulfill({ contentType: 'application/pdf', body: '%PDF-1.4 invoice', headers: { 'content-disposition': 'attachment; filename="invoice-0001.pdf"' } })
+    }
+    if (request.resourceType() === 'document') {
+      return route.fallback()
+    }
+    if (request.method() === 'OPTIONS') {
+      return route.fulfill({ status: 204, headers })
+    }
+    if (path.endsWith('/upload')) {
+      uploads.push(request.postData() ?? '')
+      if (uploads.length === 1) {
+        return json({}, 413)
+      }
+      await new Promise((resolve) => {
+        release = resolve
+      })
+      invoice = true
+      return json(order())
+    }
+    if (request.method() === 'PATCH') {
+      assert(request.postDataJSON().invoice === null, `Remove sent ${request.postData()}`)
+      invoice = false
+      return json(order())
+    }
+    return json(path.endsWith('/1') ? order() : { '@id': '/fixture/orders', '@type': 'Collection', 'totalItems': 1, 'member': [order()] })
+  })
+  await page.goto(`${base}/_cwa/fixture/orders`)
+  await page.getByRole('link', { name: 'ORDER-0001' }).click()
+  const dialog = page.getByTestId('dialog')
+  const field = dialog.getByTestId('file-upload')
+  const name = field.getByTestId('file-name')
+  await name.getByText('No file').waitFor()
+
+  await field.getByTestId('file-picker').setInputFiles({ name: 'invoice.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') })
+  await dialog.getByTestId('field-error').getByText('The file is larger than the server accepts.').waitFor()
+  await dialog.getByTestId('file-retry').click()
+  await page.locator('[data-testid="file-choose"][aria-busy="true"]').waitFor()
+  await expect.poll(() => !!release).toBe(true)
+  release()
+  await name.getByText('Invoice · 12 KB').waitFor()
+  assert(uploads.length === 2 && uploads.every(body => body.includes('name="invoice"; filename="invoice.pdf"')), 'The file was not sent as the invoice field')
+  assert(await dialog.getByTestId('file-retry').count() === 0, 'Retry is still offered')
+  process.env.FONT_SHOTS && await page.screenshot({ path: `${process.env.FONT_SHOTS}/file-field.png` })
+
+  const href = await name.getAttribute('href')
+  assert(href === `${base}/fixture/orders/1/download/invoice?download=true`, `The download is ${href}`)
+  await field.getByTestId('file-remove').click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete', exact: true }).click()
+  await name.getByText('No file').waitFor()
+})

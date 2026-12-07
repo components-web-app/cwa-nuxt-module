@@ -1252,6 +1252,9 @@
 .cwa\:self-center {
   align-self: center;
 }
+.cwa\:self-start {
+  align-self: flex-start;
+}
 .cwa\:self-stretch {
   align-self: stretch;
 }

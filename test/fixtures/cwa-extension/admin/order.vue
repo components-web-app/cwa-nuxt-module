@@ -13,6 +13,11 @@
     <template #details>
       <CwaUiFormSection title="Order">
         <CwaUiDetailList :items="summary" />
+        <CwaUiFileUpload
+          label="Invoice"
+          accept=".pdf,application/pdf"
+          :upload="invoice"
+        />
       </CwaUiFormSection>
       <CwaUiFormSection title="Lines">
         <CwaUiDataTable
@@ -46,7 +51,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useCwaAdminItem } from '#imports'
+import { useCwaAdminItem, useCwaResourceUpload } from '#imports'
 import { money } from '../order-format'
 
 const emit = defineEmits<{ close: [], reload: [] }>()
@@ -57,6 +62,8 @@ const { localResourceData, isLoading, loadFailed, loadResource, runAction, actio
   resourceType: 'Order',
   defaultResource: () => ({}),
 })
+
+const invoice = useCwaResourceUpload(computed(() => localResourceData.value?.['@id']), 'invoice', 'Invoice')
 
 const tabs = [{ key: 'details', label: 'Details' }, { key: 'info', label: 'Info' }]
 const lineColumns = [
