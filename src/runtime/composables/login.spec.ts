@@ -11,8 +11,10 @@ import { useLogin } from '#cwa/composables/login'
 const mockNavigateTo = vi.hoisted(() => vi.fn())
 mockNuxtImport('navigateTo', () => mockNavigateTo)
 
-const mockRoute = vi.hoisted(() => ({ query: {} as Record<string, unknown> }))
+const mockRoute = vi.hoisted(() => ({ path: '/sign-in', query: {} as Record<string, unknown> }))
 mockNuxtImport('useRoute', () => () => mockRoute)
+
+vi.mock('#build/cwa-login-path', () => ({ loginPath: '/sign-in' }))
 
 function makeFetchError(opts: { status?: number, message?: string, statusMessage?: string, request?: string } = {}): FetchError {
   return createFetchError({
@@ -36,6 +38,7 @@ describe('useLogin', () => {
     vi.spyOn(cwaComposable, 'useCwa').mockReturnValue(mockCwa)
     mockNavigateTo.mockReset()
     mockAuth.signIn.mockReset()
+    mockRoute.path = '/sign-in'
     mockRoute.query = {}
   })
 
@@ -66,6 +69,18 @@ describe('useLogin', () => {
     const { signIn } = useLogin()
     await signIn()
     expect(mockNavigateTo).toHaveBeenCalledWith('/', { replace: true })
+  })
+
+  test.each([
+    ['replaces the login page in the history', '/sign-in', true],
+    ['replaces the login page opened with a trailing slash', '/sign-in/', true],
+    ['keeps the page a header or modal form is on in the history', '/products', false],
+    ['keeps a /login page that is not the login page in the history', '/login', false],
+  ])('signing in %s (#539)', async (_, path, replace) => {
+    mockRoute.path = path
+    mockAuth.signIn.mockResolvedValue({ '@id': '/users/1' })
+    await useLogin({ redirect: '/members' }).signIn()
+    expect(mockNavigateTo).toHaveBeenCalledExactlyOnceWith('/members', { replace })
   })
 
   describe('sign-in failures are explained in plain words, never in the server\'s', () => {

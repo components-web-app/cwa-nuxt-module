@@ -11,7 +11,7 @@ const flatConfigComposer = createConfigForNuxt({
 // })
 
 flatConfigComposer.prepend({
-  ignores: ['.claude/**', 'coverage/**', 'playground/.output/**'],
+  ignores: ['.claude/**', 'coverage/**', 'playground/.output/**', 'test/fixtures/**/.output/**'],
 }, {
   ignores: ['dist', 'node_modules', '**/*.spec.ts'],
   files: [

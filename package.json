@@ -54,7 +54,7 @@
     "lint:fix": "eslint --fix .",
     "test": "vitest --run --reporter=verbose",
     "test:e2e": "pnpm run dev:build && pnpm run test:e2e:guards",
-    "test:e2e:guards": "node test/e2e/entry-bundle-markers.mjs && node test/e2e/prefetch-hints.mjs && node test/e2e/visitor-page-preloads.mjs && node test/e2e/ssr-concurrent-status.mjs && node test/e2e/page-cache-error-headers.mjs && node test/e2e/api-url-not-published.mjs && node test/e2e/sitemap-cache-headers.mjs && node test/e2e/extension-fixture.mjs",
+    "test:e2e:guards": "node test/e2e/entry-bundle-markers.mjs && node test/e2e/prefetch-hints.mjs && node test/e2e/visitor-page-preloads.mjs && node test/e2e/ssr-concurrent-status.mjs && node test/e2e/page-cache-error-headers.mjs && node test/e2e/api-url-not-published.mjs && node test/e2e/sitemap-cache-headers.mjs && node test/e2e/extension-fixture.mjs && node test/e2e/login-path.mjs",
     "test:watch": "vitest --watch --reporter=verbose",
     "test:watch:coverage": "vitest --watch --coverage --reporter=verbose",
     "test:coverage": "vitest --run --coverage --reporter=verbose",
@@ -99,6 +99,7 @@
     "reka-ui": "^2.11.0",
     "set-cookie-parser": "^4.0.0",
     "slugify": "^1.6.9",
+    "ufo": "^1.6.4",
     "uuid": "^14.0.3",
     "vue": "^3.5.47",
     "vuejs-confirm-dialog": "^1.1.0"

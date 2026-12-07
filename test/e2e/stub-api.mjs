@@ -114,6 +114,7 @@ export function setScheduledRouteLive(isLive) {
   scheduledRouteIsLive = isLive
 }
 
+const siteConfigIri = `${prefix}/_/site_config_parameters`
 const routeCollectionIri = `${prefix}/_/routes`
 
 let sitemapRoutePaths = ['/real']
@@ -153,12 +154,27 @@ const serverError = {
   'status': 500,
 }
 
+let maintenanceMode = false
+
+export function setMaintenanceMode(isOn) {
+  maintenanceMode = isOn
+}
+
+function siteConfigParameters() {
+  const member = maintenanceMode ? [{ key: 'maintenanceModeEnabled', value: '1' }] : []
+  return { ...resources[siteConfigIri], member, 'hydra:member': member, 'totalItems': member.length }
+}
+
 export function startStubApi(port) {
   const server = http.createServer((req, res) => {
     const path = new URL(req.url, 'http://stub').pathname
     const body = path === routeCollectionIri
       ? routeCollection()
-      : resources[path] || (scheduledRouteIsLive ? scheduledResources[path] : undefined)
+      : path === siteConfigIri
+        ? siteConfigParameters()
+        : path === `${prefix}/me` && /\bapi_component=/.test(req.headers.cookie ?? '')
+          ? { '@id': `${prefix}/users/e2e`, '@type': 'User', 'roles': ['ROLE_USER'] }
+          : resources[path] || (scheduledRouteIsLive ? scheduledResources[path] : undefined)
     setTimeout(() => {
       if (path === brokenRouteIri || path === `${prefix}/_/resource_manifest//broken`) {
         res.writeHead(500, { 'content-type': 'application/ld+json', 'cache-control': 'no-store, private' })
