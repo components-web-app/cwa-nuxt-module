@@ -1269,6 +1269,29 @@ describe('ResourceManager', () => {
       expect(cwa.admin.emitRedraw).toHaveBeenCalledTimes(2)
     })
   })
+
+  test('<html> carries data-cwa-editing only in edit mode and while the manager is mounted, so an app\'s CSS can hide a chat widget while editing (#541)', async () => {
+    const cwa = makeCwa({ hasRole: true })
+    const editing = ref(false)
+    Object.defineProperty(cwa.admin, 'isEditing', { get: () => editing.value })
+    cwaState.cwa = cwa
+    const marked = () => document.documentElement.hasAttribute('data-cwa-editing')
+    const wrapper = await mountManager()
+    expect(marked()).toBe(false)
+
+    editing.value = true
+    await nextTick()
+    expect(marked()).toBe(true)
+    editing.value = false
+    await nextTick()
+    expect(marked()).toBe(false)
+
+    editing.value = true
+    await nextTick()
+    wrapper.unmount()
+    expect(marked()).toBe(false)
+  })
+
   describe('long press (#461)', () => {
     test('a long touch press on the page is a right-click while the manager is mounted, and not after', async () => {
       cwaState.cwa = makeCwa({ hasRole: true, isEditing: true })

@@ -348,6 +348,7 @@ onMounted(() => {
   document.addEventListener('visibilitychange', redrawWhenShown)
   document.addEventListener('keydown', onPaneKey)
   watch(() => $cwa.admin.isEditing, (editing) => {
+    document.documentElement.toggleAttribute('data-cwa-editing', editing)
     stopLongPress?.()
     stopLongPress = editing ? listenForLongPress(document) : undefined
     stopPageFieldKeys?.()
@@ -357,6 +358,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   unregisterBarFields()
+  document.documentElement.removeAttribute('data-cwa-editing')
   window.removeEventListener('resize', $cwa.admin.emitRedraw)
   window.removeEventListener('focus', $cwa.admin.emitRedraw)
   document.removeEventListener('visibilitychange', redrawWhenShown)
