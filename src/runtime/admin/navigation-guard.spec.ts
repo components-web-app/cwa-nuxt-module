@@ -153,6 +153,14 @@ describe('Test NavigationGuard Class', () => {
     expect(guard.adminNavigationGuardFn({ path: '/blog', query: {}, hash: '' }, { path: '/from', query: {}, hash: '' })).toBe(!disabled)
   })
 
+  test('an error page in edit mode never keeps the admin there', () => {
+    const payload: { error?: unknown } = {}
+    const guard = new NavigationGuard(createRouterMock() as any, { useStore: () => ({ state: { isEditing: true } }) } as unknown as AdminStore, payload)
+    expect(guard.navigationDisabled).toBe(true)
+    payload.error = { statusCode: 404 }
+    expect(guard.navigationDisabled).toBe(false)
+  })
+
   describe('adminNavigationGuardFn', () => {
     test.each([
       { allowNavigation: false, result: false, query: {} },

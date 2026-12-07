@@ -6,6 +6,8 @@ import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import * as cwaComposable from '#cwa/composables/cwa'
 import { useForgotPassword } from '#cwa/composables/forgot-password'
 
+vi.mock('#build/cwa-login-path', () => ({ loginPath: '/sign-in' }))
+
 // `vi.mock('#imports')` does NOT intercept — see #265. Use mockNuxtImport.
 const mockNavigateTo = vi.hoisted(() => vi.fn())
 mockNuxtImport('navigateTo', () => mockNavigateTo)
@@ -97,7 +99,7 @@ describe('useForgotPassword', () => {
     expect(error.value).toBe('Unexpected error')
   })
 
-  test('doSubmit calls navigateTo("/login") when already successful', async () => {
+  test('doSubmit calls navigateTo with the login path when already successful', async () => {
     mockAuth.forgotPassword.mockResolvedValue({})
     const { doSubmit, credentials, success } = useForgotPassword()
     credentials.username = 'user@example.com'
@@ -106,7 +108,7 @@ describe('useForgotPassword', () => {
 
     mockNavigateTo.mockClear()
     await doSubmit()
-    expect(mockNavigateTo).toHaveBeenCalledWith('/login')
+    expect(mockNavigateTo).toHaveBeenCalledWith('/sign-in')
   })
 
   test('Back to login after a success only navigates, sending no second reset request (#355)', async () => {

@@ -42,6 +42,8 @@ vi.mock('#cwa/server/useFetcher', () => ({
   fallbackSiteConfig: () => mockFallbackSiteConfig(),
 }))
 
+vi.mock('#cwa/server/login-path', () => ({ loginPath: '/sign-in' }))
+
 vi.mock('#cwa/server/is-admin', async importOriginal => ({
   ...await importOriginal<typeof import('./is-admin')>(),
   isAdmin: (...args: any[]) => mockIsAdmin(...args),
@@ -282,13 +284,22 @@ describe('server-middleware', () => {
     await expect(handler(createEvent({ path: '/some-page' }))).rejects.toMatchObject({ statusCode: 503 })
   })
 
-  test.each(['/__nuxt_error', '/login'])('does not throw for allowed path %s during maintenance', async (pathname) => {
+  test.each(['/__nuxt_error', '/sign-in'])('does not throw for allowed path %s during maintenance', async (pathname) => {
     mockResolveConfigEventHandler.mockResolvedValue({ maintenanceModeEnabled: true })
     mockParseCookies.mockReturnValue({})
     mockGetRequestURL.mockReturnValue(new URL(`https://example.com${pathname}`))
     const handler = await importHandler()
 
     await expect(handler(createEvent({ path: pathname }))).resolves.toBeUndefined()
+  })
+
+  test('blocks /login during maintenance once the login page has moved', async () => {
+    mockResolveConfigEventHandler.mockResolvedValue({ maintenanceModeEnabled: true })
+    mockParseCookies.mockReturnValue({})
+    mockGetRequestURL.mockReturnValue(new URL('https://example.com/login'))
+    const handler = await importHandler()
+
+    await expect(handler(createEvent({ path: '/login' }))).rejects.toMatchObject({ statusCode: 503 })
   })
 
   test('does not throw for /_cwa paths during maintenance', async () => {

@@ -427,7 +427,7 @@ defineExpose({ close, contentId: computed(() => position.value && dialogId()) })
         :avoid-collisions="false"
         :aria-label="label"
         data-testid="resource-stack"
-        class="cwa:z-context cwa:flex cwa:max-h-[calc(100dvh-1rem)] cwa:flex-col cwa:overflow-y-auto cwa:bg-surface-menu cwa:text-fg cwa:shadow-popover cwa:outline-1 cwa:outline-transparent"
+        class="cwa:admin-font cwa:z-context cwa:flex cwa:max-h-[calc(100dvh-1rem)] cwa:flex-col cwa:overflow-y-auto cwa:bg-surface-menu cwa:text-fg cwa:shadow-popover cwa:outline-1 cwa:outline-transparent"
         :style="{ visibility: revealed ? undefined : 'hidden', maxWidth: maxWidth === undefined ? undefined : `${maxWidth}px` }"
         @open-auto-focus.prevent
         @close-auto-focus.prevent

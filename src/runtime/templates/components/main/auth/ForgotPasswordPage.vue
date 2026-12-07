@@ -23,7 +23,7 @@
       <div class="cwa:flex cwa:items-center cwa:justify-between">
         <slot>
           <AuthPageLink
-            link-to="/login"
+            :link-to="loginPath"
             link-text="< Back to login"
           />
         </slot>
@@ -36,6 +36,7 @@
 import { computed } from 'vue'
 import AuthTemplate from './_parts/AuthTemplate.vue'
 import AuthPageLink from './_parts/AuthPageLink.vue'
+import { loginPath } from '#build/cwa-login-path'
 import CwaUiInput from '../../ui/Input.vue'
 
 const props = defineProps<{

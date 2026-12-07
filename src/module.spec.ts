@@ -458,7 +458,8 @@ describe('CWA module', () => {
       expect(getContents()).toEqual(`export const options = {
   "siteConfig": {
     "opA": "valA"
-  }
+  },
+  "loginPath": "/login"
 }
 `)
 

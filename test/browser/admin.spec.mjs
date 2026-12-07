@@ -2090,7 +2090,7 @@ test('67. a component dragged by the handle that shows over it moves nothing unt
   assert(await page.getByTestId('move-handle').count() === 0, 'The selected component has a move handle')
 })
 
-test('105. Undo after another admin changed the same group overwrites nothing and says so', async ({ cwa: t }) => {
+test('115. Undo after another admin changed the same group overwrites nothing and says so', async ({ cwa: t }) => {
   const { page, settle } = t
   const third = (await t.api.create('/component/titles', { title: 'Third in the group' }))['@id']
   const thirdPosition = (await t.api.create('/_/component_positions', { componentGroup: t.seed.iris.pageAGroup, component: third }))['@id']
@@ -2114,7 +2114,7 @@ test('105. Undo after another admin changed the same group overwrites nothing an
   assert(tops[0] < tops[1] && tops[1] < tops[2], `The page does not show their order: ${tops}`)
 })
 
-test('106. while editing the layout a small link has its handle below it, reached without losing it, and drops beside another link at an upright line; while editing the page the links have none', async ({ cwa: t }) => {
+test('116. while editing the layout a small link has its handle below it, reached without losing it, and drops beside another link at an upright line; while editing the page the links have none', async ({ cwa: t }) => {
   const { page, settle } = t
   await page.setViewportSize({ width: 1280, height: 800 })
   await openEditMode(t)
@@ -2141,7 +2141,7 @@ test('106. while editing the layout a small link has its handle below it, reache
   assert(new URL(page.url()).pathname === t.seed.paths.home, `The drop navigated to ${page.url()}`)
 })
 
-test('108. a quick flick from the handle inside a card drags it, and between cards side by side the drop line is upright', async ({ cwa: t }) => {
+test('118. a quick flick from the handle inside a card drags it, and between cards side by side the drop line is upright', async ({ cwa: t }) => {
   const { page, settle } = t
   await openEditMode(t)
   await page.addStyleTag({ content: ':has(> [aria-label="Body Text component"]) { display: grid !important; grid-template-columns: 1fr 1fr; gap: 24px } [aria-label="Body Text component"] { min-height: 120px }' })
@@ -2161,7 +2161,7 @@ test('108. a quick flick from the handle inside a card drags it, and between car
   assert((await other.boundingBox()).x < (await source.boundingBox()).x, 'The card did not move')
 })
 
-test('107. a drag held near the bottom of the window scrolls the page to the rest of a long group', async ({ cwa: t }) => {
+test('117. a drag held near the bottom of the window scrolls the page to the rest of a long group', async ({ cwa: t }) => {
   const { page, settle } = t
   await openEditMode(t)
   await page.addStyleTag({ content: '[data-cwa-page-area] [aria-label="Body Text component"] { min-height: 70vh !important }' })
@@ -2733,13 +2733,26 @@ async function backToAdminPages({ page, settle }) {
   await settle()
 }
 
-test('82. in edit mode a link outside every component opens no menu and stays on the page, and on an admin page the links work as usual, View following at once with edit mode still on (#526)', async ({ cwa: t }) => {
+async function addPlainLink(page, href) {
+  await page.evaluate((href) => {
+    const link = Object.assign(document.createElement('a'), { href, textContent: 'Plain link' })
+    document.querySelector('header a[href="/"]').after(link)
+  }, href)
+  return page.getByRole('link', { name: 'Plain link', exact: true })
+}
+
+test('82. in edit mode a link outside every component, a plain one too, opens the link menu for Visit alone and stays on the page until Visit, and on an admin page the links work as usual, View following at once with edit mode still on (#526)', async ({ cwa: t }) => {
   const { page, base, settle } = t
   await openEditModeFromAdmin(t)
-  await page.locator('header a[href="/"]').first().click()
-  await settle()
-  assert(!(await linkMenu(page).count()), 'A link outside every component opened the link menu')
-  assert(page.url() === `${base}${t.seed.paths.home}`, `A link outside every component navigated to ${page.url()}`)
+  for (const link of [page.locator('header a[href="/"]').first(), await addPlainLink(page, t.seed.paths.second)]) {
+    await link.click()
+    await linkMenu(page).getByRole('menuitem', { name: /^Visit / }).waitFor()
+    assert(await linkMenu(page).getByRole('menuitem').count() === 1, 'A link outside every component offers more than Visit')
+    await page.keyboard.press('Escape')
+    await linkMenu(page).waitFor({ state: 'detached' })
+    await settle()
+    assert(page.url() === `${base}${t.seed.paths.home}`, `A link outside every component navigated to ${page.url()}`)
+  }
 
   await backToAdminPages(t)
   await page.getByRole('link', { name: /^View .*page-b/ }).click()
@@ -2755,6 +2768,11 @@ test('82. in edit mode a link outside every component opens no menu and stays on
   await backToAdminPages(t)
   await page.evaluate(path => document.querySelector('#__nuxt').__vue_app__.config.globalProperties.$router.push(path), t.seed.paths.redirect)
   await assertOnSecondPage(t)
+  await page.getByRole('button', { name: 'Done', exact: true }).waitFor()
+
+  await (await addPlainLink(page, t.seed.paths.home)).click()
+  await linkMenu(page).getByRole('menuitem', { name: /^Visit / }).click()
+  await page.getByText(texts.pageAOther, { exact: true }).waitFor()
   await page.getByRole('button', { name: 'Done', exact: true }).waitFor()
 })
 
@@ -3257,4 +3275,294 @@ test('99. View site on an error page loads the home page again when the home pag
   await pushInApp(page, '/')
   await viewSiteFromError(t, '404')
   await page.getByText('Loaded again', { exact: true }).waitFor()
+})
+
+test('100. with edit mode on, an admin page and an error page have the header menu, whose links work, and a phone\'s admin page keeps its bottom bar', async ({ cwa: t }) => {
+  const { page, seed, settle } = t
+  t.allowConsoleErrors(notFoundResource)
+  const missing = `${seed.paths.home}-missing`
+  await page.route(url => url.pathname.endsWith(`/_/routes/${missing}`), async (route) => {
+    await expectPath(page, missing)
+    await route.fallback()
+  })
+  const menu = page.getByRole('button', { name: 'Menu', exact: true })
+  const openDashboard = async () => {
+    await menu.click()
+    await page.getByRole('navigation', { name: 'Admin menu' }).getByRole('link', { name: 'Dashboard', exact: true }).click()
+    await expectPath(page, '/_cwa')
+    await settle()
+  }
+
+  await openEditModeFromAdmin(t)
+  assert(await menu.count() === 0, 'The page being edited has the menu')
+  await backToAdminPages(t)
+  await openDashboard()
+  assert(await page.evaluate(() => document.documentElement.hasAttribute('data-cwa-editing')), 'Edit mode ended')
+
+  await pushInApp(page, missing)
+  await page.getByText('404', { exact: true }).waitFor()
+  await settle()
+  await openDashboard()
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  assert(!await menu.isVisible(), 'A phone has the header menu as well as the bottom bar')
+  await page.getByTestId('admin-bottom-bar-label').filter({ hasText: 'Dashboard' }).waitFor()
+  await pushInApp(page, missing)
+  await page.getByText('404', { exact: true }).waitFor()
+  await settle()
+  await openDashboard()
+})
+
+test('101. deleting another page from settings opened through data-cwa-page stays on the page being edited, and deleting the parent on screen leaves for the Pages list', async ({ cwa: t }) => {
+  const { page, base, seed, settle } = t
+  t.allowConsoleErrors(notFoundResource)
+  const name = key => `e2e-${t.rehearsal.token}-${key}`
+  const createPage = (key, data = {}) => t.api.create('/_/pages', { reference: name(key), title: `E2E ${key}`, layout: seed.iris.layout, uiComponent: 'CwaPageArticlePageTemplate', isTemplate: false, ...data })
+  const other = await createPage('other')
+  const parent = await createPage('parent')
+  const child = await createPage('child', { parentPage: parent['@id'] })
+  const path = `/${name('child')}`
+  await t.api.create('/_/routes', { path, name: name('child'), page: child['@id'] })
+  const deleteThroughMark = async ({ '@id': iri, reference }) => {
+    const title = page.getByRole('heading', { level: 1 }).first()
+    await title.evaluate((el, value) => el.setAttribute('data-cwa-page', value), iri)
+    await title.click()
+    const dialog = page.getByTestId('dialog')
+    await dialog.waitFor()
+    await settle()
+    await dialog.getByRole('tab', { name: 'Info', exact: true }).click()
+    await page.getByTestId('page-delete').click()
+    await page.getByTestId('confirm-typed').fill(reference)
+    await page.getByTestId('confirm').getByRole('button', { name: 'Delete page', exact: true }).click()
+    await dialog.waitFor({ state: 'detached' })
+    assert(t.rehearsal.writes.some(w => w.method === 'DELETE' && w.path.startsWith(iri)), `${reference} was not deleted`)
+    await settle()
+  }
+
+  await page.route(url => url.pathname.endsWith('/_/pages') && !url.search, route => route.fulfill({ headers: { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true' }, contentType: 'application/ld+json', body: '{"member":[],"totalItems":0}' }))
+  await openEditMode(t, path)
+  await settle()
+  await deleteThroughMark(other)
+  await expectPath(page, path)
+  await page.getByRole('button', { name: 'Done', exact: true }).waitFor()
+
+  await deleteThroughMark(parent)
+  await expectPath(page, '/_cwa/pages')
+  await page.getByText(name('child'), { exact: true }).first().waitFor()
+  await settle()
+})
+
+test('102. Go back home on an error page opens the home page, for an admin, in edit mode and for a visitor, and shows its error when the home page fails too', async ({ cwa: t }) => {
+  const { page, base, seed, settle } = t
+  t.allowConsoleErrors(signedOutResource)
+  const missing = `${seed.paths.home}-missing`
+  let homeFails = false
+  await page.route(url => ['/_/routes//', '/_/resource_manifest//'].some(path => url.pathname.endsWith(path)), async (route) => {
+    await expectPath(page, '/')
+    if (homeFails) {
+      return route.fulfill({ status: 404, headers: { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true' }, contentType: 'application/ld+json', body: '{}' })
+    }
+    await route.fulfill({ response: await route.fetch({ url: route.request().url().replace(/\/$/, seed.paths.home) }) })
+  })
+  await page.route(url => url.pathname.endsWith(`/_/routes/${missing}`), async (route) => {
+    await expectPath(page, missing)
+    await route.fallback()
+  })
+  const goBackHome = async () => {
+    await page.getByText('404', { exact: true }).waitFor()
+    await settle()
+    await page.getByRole('button', { name: 'Go back home', exact: true }).click()
+    await expectPath(page, '/')
+    await page.getByText(homeFails ? 'No page here yet' : texts.pageAOther, { exact: true }).waitFor()
+    await settle()
+  }
+  const fromMissingPage = async () => {
+    for (const fails of [true, false]) {
+      homeFails = fails
+      await pushInApp(page, { path: missing, query: { cwa_force: 'true' } })
+      await goBackHome()
+    }
+  }
+
+  await page.goto(`${base}${seed.paths.home}`)
+  await page.getByText(texts.pageAOther, { exact: true }).waitFor()
+  await settle()
+  await fromMissingPage()
+
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await page.getByRole('button', { name: 'Done', exact: true }).waitFor()
+  await fromMissingPage()
+
+  await page.context().clearCookies()
+  await page.goto(`${base}${missing}`)
+  await goBackHome()
+  await fromMissingPage()
+})
+
+test('105. no admin page is wider than a 390 phone in an app whose body is a flex row, whatever its filters and rows hold', async ({ cwa: t }) => {
+  const { page, base, settle, allowConsoleErrors } = t
+  allowConsoleErrors(notFoundResource)
+  const order = { '@id': '/fixture/orders/1', '@type': 'FixtureOrder', 'number': 'ORDER-0001', 'customerEmail': `${'a-customer-with-a-long-name-'.repeat(4)}@example.com`, 'state': 'paid', 'total': 2499, 'currency': 'GBP' }
+  await page.route('**/fixture/orders**', route => route.request().resourceType() === 'document' ? route.fallback() : route.fulfill({ contentType: 'application/ld+json', body: JSON.stringify({ '@id': '/fixture/orders', '@type': 'Collection', 'totalItems': 1, 'member': [order] }), headers: { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true' } }))
+  await page.setViewportSize({ width: 390, height: 844 })
+  const wide = []
+  for (const path of ['', '/pages', '/layouts', '/data', '/data/blogArticleData', '/routes', '/users', '/fixture/orders', '/fixture/products', '/orphaned', '/settings', '/account']) {
+    await page.goto(`${base}/_cwa${path}`)
+    await page.locator('#cwa-admin-main').locator('h1, h2').first().waitFor()
+    await settle()
+    const width = await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.getElementById('__nuxt').offsetWidth))
+    width > 390 && wide.push(`/_cwa${path} is ${width}px`)
+    if (path === '/fixture/orders') {
+      await page.getByText(order.number).waitFor()
+      const row = await page.getByTestId('list-toolbar').evaluate(toolbar => Math.max(...[...toolbar.querySelectorAll('div')].map(element => element.scrollWidth - element.clientWidth)))
+      assert(row > 0, 'The filters fit at 390, so they prove nothing')
+      process.env.FONT_SHOTS && await page.screenshot({ path: `${process.env.FONT_SHOTS}/orders-390.png` })
+    }
+  }
+  assert(!wide.length, wide.join(', '))
+})
+
+test('106. the admin takes the site\'s fonts until the site sets --cwa-admin-font, which changes the header, bar, menu, dialog, /_cwa pages and toasts but never the page, its in-page editor or the login page', async ({ cwa: t }) => {
+  const { page, base, settle } = t
+  t.allowConsoleErrors(signedOutResource)
+  const siteFonts = () => page.addStyleTag({ content: '@layer base { html, body { font-family: Georgia } h1, h2, h3 { font-family: Palatino } }' })
+  const setAdminFont = font => page.evaluate(value => value ? document.documentElement.style.setProperty('--cwa-admin-font', value) : document.documentElement.style.removeProperty('--cwa-admin-font'), font)
+  const fontsIn = locator => locator.first().evaluate(root => [root, ...root.querySelectorAll('*')].filter(element => !element.closest('svg, code, kbd, .cwa\\:font-mono')).map(element => getComputedStyle(element).fontFamily))
+  const withoutTheClass = async (locator) => {
+    const marked = await page.evaluateHandle(() => [...document.getElementsByClassName('cwa:admin-font')])
+    await marked.evaluate(elements => elements.forEach(element => element.classList.remove('cwa:admin-font')))
+    const fonts = await fontsIn(locator)
+    await marked.evaluate(elements => elements.forEach(element => element.classList.add('cwa:admin-font')))
+    return fonts
+  }
+  const isAdmin = async (what, locator) => {
+    await locator.first().waitFor()
+    const unset = await fontsIn(locator)
+    expect(unset, `${what} with no admin font`).toEqual(await withoutTheClass(locator))
+    assert(unset.every(font => ['Georgia', 'Palatino'].includes(font)), `${what} is in ${[...new Set(unset)]} with no admin font`)
+    await setAdminFont('Verdana')
+    const set = [...new Set(await fontsIn(locator))]
+    await setAdminFont()
+    expect(set, `${what} with an admin font`).toEqual(['Verdana'])
+  }
+  const isSite = async (what, locator) => {
+    await locator.first().waitFor()
+    await setAdminFont('Verdana')
+    const fonts = await fontsIn(locator)
+    await setAdminFont()
+    assert(fonts.every(font => ['Georgia', 'Palatino'].includes(font)), `${what} is in ${[...new Set(fonts)]}`)
+  }
+
+  await openEditMode(t)
+  await siteFonts()
+  await select(page, texts.source)
+  await isAdmin('The header', page.getByRole('button', { name: 'Done', exact: true }))
+  await isAdmin('The bar', page.getByTestId('manager-bar'))
+  await isSite('The in-page editor', page.locator('.ProseMirror[contenteditable=true]').filter({ hasText: texts.source }))
+  await isSite('The page', page.getByText(texts.pageAOther, { exact: true }))
+  await page.getByTestId('component-menu').getByTestId('button-options').click()
+  await isAdmin('The menu', page.getByRole('menu'))
+  await page.keyboard.press('Escape')
+
+  await page.goto(`${base}${adminPagesPath(t)}`)
+  await siteFonts()
+  await page.getByRole('link', { name: /page-a/ }).first().waitFor()
+  await settle()
+  await isAdmin('The list', page.locator('#cwa-admin-main'))
+  await page.getByRole('link', { name: /page-a/ }).first().click()
+  const dialog = page.getByTestId('dialog')
+  const title = dialog.getByRole('textbox', { name: 'SEO page title' })
+  await title.waitFor()
+  await settle()
+  await isAdmin('The dialog', dialog)
+  await title.fill('E2E page in another font')
+  await dialog.getByRole('button', { name: /^Save/ }).click()
+  await isAdmin('The toast', page.locator('[data-toast-id]').filter({ hasText: 'Page saved' }))
+  await settle()
+
+  await page.context().clearCookies()
+  await page.goto(`${base}/login`)
+  await siteFonts()
+  await page.locator('input[name="username"]').waitFor()
+  await settle()
+  await isSite('The login page', page.locator('form'))
+  await isSite('The login page\'s heading', page.locator('h1, h2'))
+})
+
+test('107. a private file on an extension\'s own resource, in its dialog: a file over the server\'s limit is refused with Retry, the upload names its file, its name downloads it, and Remove asks first', async ({ cwa: t }) => {
+  const { page, base, allowConsoleErrors } = t
+  allowConsoleErrors(/413/)
+  const headers = { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'accept,content-type,path,x-cwa-client-id,if-match', 'access-control-allow-methods': 'GET,POST,PATCH' }
+  const uploads = []
+  let invoice = false
+  let release
+  const order = () => ({
+    '@id': '/fixture/orders/1', '@type': 'Order', 'number': 'ORDER-0001', 'customerEmail': 'reader@example.com', 'state': 'cancelled', 'total': 2499, 'currency': 'GBP', 'lines': [],
+    '_metadata': { persisted: true, ...(invoice && { mediaObjects: { invoice: [{ contentUrl: `${base}/fixture/orders/1/download/invoice`, formattedFileSize: '12 KB', mimeType: 'application/pdf' }] } }) },
+  })
+  await page.route('**/fixture/orders**', async (route) => {
+    const request = route.request()
+    const path = new URL(request.url()).pathname
+    const json = (body, status = 200) => route.fulfill({ status, contentType: 'application/ld+json', body: JSON.stringify(body), headers })
+    if (path.endsWith('/download/invoice')) {
+      return route.fulfill({ contentType: 'application/pdf', body: '%PDF-1.4 invoice', headers: { 'content-disposition': 'attachment; filename="invoice-0001.pdf"' } })
+    }
+    if (request.resourceType() === 'document') {
+      return route.fallback()
+    }
+    if (request.method() === 'OPTIONS') {
+      return route.fulfill({ status: 204, headers })
+    }
+    if (path.endsWith('/upload')) {
+      uploads.push(request.postData() ?? '')
+      if (uploads.length === 1) {
+        return json({}, 413)
+      }
+      await new Promise((resolve) => {
+        release = resolve
+      })
+      invoice = true
+      return json(order())
+    }
+    if (request.method() === 'PATCH') {
+      assert(request.postDataJSON().invoice === null, `Remove sent ${request.postData()}`)
+      invoice = false
+      return json(order())
+    }
+    return json(path.endsWith('/1') ? order() : { '@id': '/fixture/orders', '@type': 'Collection', 'totalItems': 1, 'member': [order()] })
+  })
+  await page.goto(`${base}/_cwa/fixture/orders`)
+  await page.getByRole('link', { name: 'ORDER-0001' }).click()
+  const dialog = page.getByTestId('dialog')
+  const field = dialog.getByTestId('file-upload')
+  const name = field.getByTestId('file-name')
+  await name.getByText('No file').waitFor()
+
+  await field.getByTestId('file-picker').setInputFiles({ name: 'invoice.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') })
+  await dialog.getByTestId('field-error').getByText('The file is larger than the server accepts.').waitFor()
+  await dialog.getByTestId('file-retry').click()
+  await page.locator('[data-testid="file-choose"][aria-busy="true"]').waitFor()
+  await expect.poll(() => !!release).toBe(true)
+  release()
+  await name.getByText('Invoice · 12 KB').waitFor()
+  assert(uploads.length === 2 && uploads.every(body => body.includes('name="invoice"; filename="invoice.pdf"')), 'The file was not sent as the invoice field')
+  assert(await dialog.getByTestId('file-retry').count() === 0, 'Retry is still offered')
+  process.env.FONT_SHOTS && await page.screenshot({ path: `${process.env.FONT_SHOTS}/file-field.png` })
+
+  const desktop = page.viewportSize()
+  await page.setViewportSize({ width: 390, height: 844 })
+  for (const font of ['Verdana', 'Georgia']) {
+    const style = await page.addStyleTag({ content: `html, body, button { font-family: ${font} }` })
+    const right = await field.evaluate(root => Math.max(...[root, ...root.querySelectorAll('a, button')].map(element => element.getBoundingClientRect().right)))
+    assert(right <= 390, `In ${font} the file field ends at ${right}px on a 390 phone`)
+    process.env.FONT_SHOTS && await page.screenshot({ path: `${process.env.FONT_SHOTS}/file-field-390-${font}.png` })
+    await style.evaluate(element => element.remove())
+  }
+  await page.setViewportSize(desktop)
+
+  const href = await name.getAttribute('href')
+  assert(href === `${base}/fixture/orders/1/download/invoice?download=true`, `The download is ${href}`)
+  await field.getByTestId('file-remove').click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete', exact: true }).click()
+  await name.getByText('No file').waitFor()
 })

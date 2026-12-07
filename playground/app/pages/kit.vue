@@ -50,6 +50,7 @@ import { badgeTintPercent } from '../../../src/runtime/templates/components/ui/k
 import { kitColourLabel, kitColourTokens, kitContrastPairs, kitThemeStyle, kitTokenCss, measureKitPair } from '../../../src/tailwind/kit-tokens'
 import KitWorkbench from '../kit/KitWorkbench.vue'
 import KitLabs from '../kit/KitLabs.vue'
+import KitItemList from '../kit/KitItemList.vue'
 import KitImageAlt from '../kit/KitImageAlt.vue'
 import { useKitWorkbench } from '../kit/workbench-state'
 import KitPractice from '../kit/KitPractice.vue'
@@ -204,6 +205,7 @@ const uploadSamples = [
   { status: 'error' as const, upload: fakeUpload({ name: 'workshop-bench.jpg', size: '240 KB', url: kitImage, mimeType: 'image/jpeg' }, 'error') },
 ]
 const plainText = ref('')
+const priceText = ref('20.99')
 const passwordText = ref('kitchens')
 const nullableText = ref<string | null>('Can be emptied')
 const plainToggle = ref(false)
@@ -613,6 +615,31 @@ const badgeTones = [
             <CwaUiInput
               model-value="Disabled"
               label="Disabled"
+              disabled
+            />
+            <CwaUiInput
+              v-model="priceText"
+              label="Price"
+              prefix="£"
+              inputmode="decimal"
+              data-testid="kit-input-prefix"
+            />
+            <CwaUiInput
+              v-model="priceText"
+              label="Weight"
+              suffix="kg"
+              inputmode="decimal"
+            />
+            <CwaUiInput
+              model-value="opening-keynote"
+              label="Long prefix"
+              prefix="https://www.example.com/events/2027/"
+              data-testid="kit-input-long-prefix"
+            />
+            <CwaUiInput
+              model-value="20.99"
+              label="Disabled price"
+              prefix="£"
               disabled
             />
             <CwaUiInput
@@ -1299,6 +1326,16 @@ const badgeTones = [
             </CwaUiFormSection>
           </FormGroup>
         </div>
+      </section>
+
+      <section aria-labelledby="kit-item-lists">
+        <h2 id="kit-item-lists">
+          Item lists and tables
+        </h2>
+        <p class="kit-note">
+          <code>CwaUiItemList</code> lists things an admin opens, up to about 50, inside a <code>CwaUiFormSection</code> whose <code>#action</code> holds Add. No <code>items</code> means loading. After an add or a delete call <code>focusItem(key)</code>. <code>CwaUiDataTable</code> is for figures to read: below 30rem each row stacks.
+        </p>
+        <KitItemList />
       </section>
 
       <section aria-labelledby="kit-descriptor-fields">

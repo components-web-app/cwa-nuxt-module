@@ -2,6 +2,7 @@ import { computed, reactive, ref } from 'vue'
 import { FetchError } from 'ofetch'
 import { navigateTo, useRoute } from '#imports'
 import { useCwa } from '#cwa/composables/cwa'
+import { loginPath } from '#build/cwa-login-path'
 
 export const useResetPassword = () => {
   const route = useRoute()
@@ -51,7 +52,7 @@ export const useResetPassword = () => {
 
   async function resetPassword() {
     if (success.value) {
-      navigateTo('/login')
+      navigateTo(loginPath)
     }
     const previousFormIri = submittedFormIri.value
     if (previousFormIri) {

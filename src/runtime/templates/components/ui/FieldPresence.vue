@@ -6,7 +6,7 @@ import type { ResourceModelField } from '#cwa/resources/model-editors'
 import { presenceLayerKey } from '../core/ui/field-keys'
 
 const FLAG_RISE_PX = 9
-const FLAG_CLASSES = 'cwa:max-w-60 cwa:px-1 cwa:truncate cwa:whitespace-nowrap cwa:text-[0.6875rem] cwa:leading-[0.875rem] cwa:font-medium cwa:text-dark cwa:pointer-events-none cwa:transition-opacity cwa:duration-300'
+const FLAG_CLASSES = 'cwa:admin-font cwa:max-w-60 cwa:px-1 cwa:truncate cwa:whitespace-nowrap cwa:text-[0.6875rem] cwa:leading-[0.875rem] cwa:font-medium cwa:text-dark cwa:pointer-events-none cwa:transition-opacity cwa:duration-300'
 
 const { model } = defineProps<{
   model?: ResourceModelField<any>

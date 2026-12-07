@@ -160,7 +160,7 @@ function hideReasons() {
         :avoid-collisions="true"
         :aria-label="label"
         data-testid="kit-menu"
-        :class="['cwa:z-context cwa:min-w-48 cwa:max-w-72 cwa:max-h-72 cwa:overflow-y-auto cwa:bg-surface-menu cwa:py-1 cwa:text-control cwa:text-fg cwa:shadow-popover cwa:outline-none', popoverOpen]"
+        :class="['cwa:admin-font cwa:z-context cwa:min-w-48 cwa:max-w-72 cwa:max-h-72 cwa:overflow-y-auto cwa:bg-surface-menu cwa:py-1 cwa:text-control cwa:text-fg cwa:shadow-popover cwa:outline-none', popoverOpen]"
         v-bind="$attrs"
         @focus-outside="keepOpenForReasons"
         @pointer-down-outside="keepOpenForReasons"

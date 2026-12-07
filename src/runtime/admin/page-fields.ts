@@ -16,8 +16,8 @@ export function pageFieldTarget($cwa: Cwa, marked: HTMLElement): PageFieldTarget
   if (!iri) {
     return
   }
-  const tab = marked.dataset.cwaPageTab
-  return tab ? { iri, tab } : { iri, field: marked.dataset.cwaPageField }
+  const { cwaPageTab: tab, cwaPageField: field } = marked.dataset
+  return { iri, ...(tab && { tab }), ...(field && { field }) }
 }
 
 export function pageFieldAt($cwa: Cwa, node: EventTarget | null): HTMLElement | undefined {
