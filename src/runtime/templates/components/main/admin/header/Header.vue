@@ -214,6 +214,7 @@ import EyeIcon from '#cwa/templates/components/ui/icon/EyeIcon.vue'
 import CwaUiMenu from '#cwa/templates/components/ui/Menu.vue'
 import type { MenuItem } from '#cwa/templates/components/core/ui/menu-entries'
 import { currentArea, fitTopBar, rememberSitePath, sitePath, topBarItems } from '#cwa/admin/top-bar'
+import { sitePageLoaded } from '#cwa/admin/site-page-loaded'
 import { hasPageDataTypes } from '#cwa/admin/page-data-presence'
 import type { CwaExtensionArea } from '#cwa/admin/extension-areas'
 // @ts-ignore
@@ -245,8 +246,8 @@ const isErrorPage = computed(() => !!error.value)
 const adminChrome = computed(() => !!pageIsAdmin.value || isErrorPage.value)
 const homePath = ref(sitePath($cwa))
 
-watch(() => [route.fullPath, pageIsAdmin.value, isErrorPage.value] as const, ([path, admin, failed]) => {
-  if (!admin && !failed) {
+watch(() => [route.fullPath, !pageIsAdmin.value && !isErrorPage.value && sitePageLoaded($cwa, route)] as const, ([path, loaded]) => {
+  if (loaded) {
     rememberSitePath($cwa, path)
   }
   homePath.value = sitePath($cwa)
@@ -330,7 +331,19 @@ function skipToContent() {
 }
 
 function viewSite() {
-  router.push(homePath.value)
+  if (!isErrorPage.value) {
+    router.push(homePath.value)
+    return
+  }
+  const failedPath = router.currentRoute.value.path
+  const lastLoaded = router.resolve(homePath.value)
+  const target = lastLoaded.path === failedPath ? router.resolve('/') : lastLoaded
+  if (target.path === failedPath) {
+    window.location.reload()
+    return
+  }
+  const { path, query, hash } = target
+  router.push($cwa.navigationDisabled ? { path, query: { ...query, cwa_force: 'true' }, hash } : target.fullPath)
 }
 
 const showEditModal = ref(false)

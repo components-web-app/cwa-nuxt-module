@@ -85,7 +85,7 @@ describe('CwaUiLinkPopover (#461)', () => {
     url.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
     await flushPromises()
     expect(onApply).not.toHaveBeenCalled()
-    expect(panel.textContent).toContain('Use https://…')
+    expect(panel.textContent).toContain('Use a full address, starting https://, or choose a page')
     expect(url.placeholder).toBe('https://…')
   })
 

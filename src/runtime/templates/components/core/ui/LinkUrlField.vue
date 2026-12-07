@@ -13,7 +13,7 @@ const { field, label } = defineProps<{
 const group = inject(fieldGroupKey, undefined)
 const touched = ref(false)
 const value = computed(() => group?.model(field)?.model.value)
-const invalid = computed(() => touched.value && value.value && !isLinkUrl(value.value) ? 'Use https://…' : undefined)
+const invalid = computed(() => touched.value && value.value && !isLinkUrl(value.value) ? 'Use a full address, starting https://, or choose a page' : undefined)
 const announce = useAnnounce()
 
 watch(invalid, (message, previous) => {
