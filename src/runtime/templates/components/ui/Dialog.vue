@@ -469,7 +469,7 @@ defineExpose({ requestClose, confirmDiscard, showField, announce })
     <DialogPortal>
       <DialogOverlay
         data-testid="dialog-overlay"
-        class="cwa:fixed cwa:inset-0 cwa:z-dialog cwa:bg-black/60 cwa:backdrop-blur-sm"
+        class="cwa:fixed cwa:inset-0 cwa:z-dialog cwa:bg-black/70"
         :class="closing ? 'cwa:pointer-events-none cwa:motion-safe:animate-[cwa-fade-out_var(--cwa-duration-slow)_cubic-bezier(0.8,0,0.8,0.2)_forwards]' : overlayOpen"
       />
       <DialogContent

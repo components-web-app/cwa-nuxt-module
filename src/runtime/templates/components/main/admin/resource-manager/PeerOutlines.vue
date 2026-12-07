@@ -142,6 +142,7 @@ onBeforeUnmount(() => {
       v-for="(outline, index) of outlines"
       :key="index"
       :style="outline.style"
+      data-cwa-peer-outline
       data-testid="peer-outline"
       class="cwa:absolute cwa:z-peer-outline cwa:outline-2 cwa:outline-solid cwa:outline-offset-1 cwa:pointer-events-none cwa:rounded-[1px]"
     >
