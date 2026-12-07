@@ -1,4 +1,5 @@
 import { execFileSync, spawn } from 'node:child_process'
+import { once } from 'node:events'
 import { createServer } from 'node:net'
 import { fileURLToPath } from 'node:url'
 import { setMaintenanceMode, startStubApi } from './stub-api.mjs'
@@ -46,11 +47,9 @@ function expect(condition, message) {
   }
 }
 
-async function main() {
-  execFileSync('pnpm', ['exec', 'nuxi', 'build', fixture], { stdio: ['ignore', 'ignore', 'inherit'] })
-  await assertPortFree(apiPort)
+async function startFixture(env) {
+  execFileSync('pnpm', ['exec', 'nuxi', 'build', fixture], { stdio: ['ignore', 'ignore', 'inherit'], env: { ...process.env, ...env } })
   await assertPortFree(appPort)
-  stub = await startStubApi(apiPort)
   const apiUrl = `http://127.0.0.1:${apiPort}/_api`
   app = spawn(process.execPath, [`${fixture}/.output/server/index.mjs`], {
     env: { ...process.env, HOST: '127.0.0.1', PORT: String(appPort), NUXT_CWA_API_URL: apiUrl, NUXT_PUBLIC_CWA_API_URL_BROWSER: apiUrl },
@@ -58,6 +57,12 @@ async function main() {
   app.stdout.on('data', chunk => appLog += chunk)
   app.stderr.on('data', chunk => appLog += chunk)
   await waitForApp()
+}
+
+async function main() {
+  await assertPortFree(apiPort)
+  stub = await startStubApi(apiPort)
+  await startFixture({})
 
   const page = await get('/sign-in')
   expect(page.status === 200 && page.html.includes(form), `/sign-in answered ${page.status} without the sign-in form`)
@@ -73,7 +78,13 @@ async function main() {
   expect(closed.status === 503, `Maintenance mode is not on: /real answered ${closed.status}`)
   const open = await get('/sign-in')
   expect(open.status === 200 && open.html.includes(form), `In maintenance mode /sign-in answered ${open.status}, so an admin cannot sign in`)
-  console.log('PASS: cwa.auth.loginPath moved the login page, its redirect, its links and its maintenance mode exception.')
+  setMaintenanceMode(false)
+  app.kill()
+  await once(app, 'exit')
+  await startFixture({ E2E_LOGIN_RULE_OFF: '1' })
+  const off = await get('/sign-in?redirect=/real', 'cwa_auth=1; api_component=e2e')
+  expect(off.status === 200 && off.html.includes(form), `With cwa-login off in the app's route rules, /sign-in answered ${off.status} to ${off.location}`)
+  console.log('PASS: cwa.auth.loginPath moved the login page, its redirect, its links and its maintenance mode exception, and an app\'s route rule turns the redirect off.')
 }
 
 main()
