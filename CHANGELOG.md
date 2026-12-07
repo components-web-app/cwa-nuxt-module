@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Added
+
+- In edit mode a component shown as a draft has an orange dot, with a tooltip saying it is a draft or when it is scheduled to go live ([#548](https://github.com/components-web-app/cwa-nuxt-module/pull/548), [#531](https://github.com/components-web-app/cwa-nuxt-module/issues/531)).
+
 ### Fixed
 
 - `CwaComponentNames` names the module's own `Form` type, with an app's `Form/ui/` variants and styles in `CwaComponentUis`/`CwaComponentStyles`, so `allowedComponents` can name it instead of `/component/forms` ([#521](https://github.com/components-web-app/cwa-nuxt-module/pull/521), [#520](https://github.com/components-web-app/cwa-nuxt-module/issues/520)).
