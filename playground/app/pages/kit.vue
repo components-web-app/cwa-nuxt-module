@@ -58,9 +58,7 @@ import KitRevealSim from '../kit/KitRevealSim.vue'
 import { useKitTab } from '../kit/kit-tab'
 
 definePageMeta({
-  cwa: {
-    disabled: true,
-  },
+  layout: false,
 })
 
 const { theme, remountKey } = useKitWorkbench()

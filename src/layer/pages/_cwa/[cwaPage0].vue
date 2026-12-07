@@ -6,8 +6,7 @@ import { options } from '#build/cwa-options'
 definePageMeta({
   name: '_cwa-resource-page',
   cwa: {
-    disabled: false,
-    admin: false,
+    fetch: true,
   },
   layout: options.layoutName || 'cwa-root-layout',
 })

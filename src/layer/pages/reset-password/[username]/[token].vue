@@ -10,7 +10,7 @@
 </template>
 
 <script setup lang="ts">
-import { definePageMeta, useHead, useResetPassword } from '#imports'
+import { useHead, useResetPassword } from '#imports'
 
 const {
   error,
@@ -20,12 +20,6 @@ const {
   inputErrors,
   resetPassword,
 } = useResetPassword()
-
-definePageMeta({
-  cwa: {
-    disabled: true,
-  },
-})
 
 useHead({
   title: 'Reset password',

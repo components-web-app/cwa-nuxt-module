@@ -6,7 +6,7 @@ import { createHooks } from 'hookable'
 import LoadingIndicator from './LoadingIndicator.vue'
 
 const progress = vi.hoisted(() => ({ state: { resources: [] as string[], percent: 100 } }))
-const currentRoute = vi.hoisted(() => ({ value: { meta: {} as Record<string, any> } }))
+const currentRoute = vi.hoisted(() => ({ value: { matched: [{}], meta: {} as Record<string, any> } }))
 const hooks = createHooks<Record<string, () => any>>()
 
 vi.mock('#cwa/composables/cwa', async () => {
@@ -43,7 +43,7 @@ function nuxtCurve(duration: number, elapsed: number) {
 
 describe('CwaLoadingIndicator', () => {
   test('during a CWA page load the bar shows CWA\'s real percentage, never below 3 (#396)', () => {
-    currentRoute.value = { meta: {} }
+    currentRoute.value = { matched: [{}], meta: { cwa: { fetch: true } } }
     const { estimatedProgress } = mountIndicator()
     progress.state.resources = ['/_/routes/a', '/_/pages/a', '/_/layouts/a', '/page_data/a']
     progress.state.percent = 0
@@ -53,15 +53,15 @@ describe('CwaLoadingIndicator', () => {
   })
 
   test('on a plain Nuxt page it shows Nuxt\'s own time-based estimate', () => {
-    currentRoute.value = { meta: {} }
+    currentRoute.value = { matched: [{}], meta: { cwa: { fetch: true } } }
     const { estimatedProgress } = mountIndicator()
     progress.state.resources = []
     progress.state.percent = 100
     expect(estimatedProgress(2000, 1000)).toBeCloseTo(nuxtCurve(2000, 1000))
   })
 
-  test('on a page with cwa.disabled it shows Nuxt\'s estimate even while a CWA fetch from the page left is running', () => {
-    currentRoute.value = { meta: { cwa: { disabled: true } } }
+  test('on an app\'s own page it shows Nuxt\'s estimate even while a CWA fetch from the page left is running', () => {
+    currentRoute.value = { matched: [{}], meta: {} }
     const { estimatedProgress } = mountIndicator()
     progress.state.resources = ['/_/routes/a']
     progress.state.percent = 0
@@ -69,7 +69,7 @@ describe('CwaLoadingIndicator', () => {
   })
 
   test('the bar never goes back during a navigation when the page load finds more resources (#397)', () => {
-    currentRoute.value = { meta: {} }
+    currentRoute.value = { matched: [{}], meta: { cwa: { fetch: true } } }
     const { estimatedProgress } = mountIndicator()
     progress.state.resources = ['/_/routes/a', '/_/pages/a', '/_/layouts/a']
     progress.state.percent = 67
@@ -82,7 +82,7 @@ describe('CwaLoadingIndicator', () => {
   })
 
   test('a new navigation starts the bar again from CWA\'s percentage', async () => {
-    currentRoute.value = { meta: {} }
+    currentRoute.value = { matched: [{}], meta: { cwa: { fetch: true } } }
     const { estimatedProgress } = mountIndicator()
     progress.state.resources = ['/_/routes/a', '/_/pages/a', '/_/layouts/a']
     progress.state.percent = 67

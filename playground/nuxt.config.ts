@@ -17,14 +17,9 @@ export default defineNuxtConfig({
     (_options, nuxt) => {
       nuxt.hook('pages:extend', (pages) => {
         const kit = pages.findIndex(page => page.path === '/kit')
-        if (kit === -1) {
-          return
-        }
-        if (!nuxt.options.dev && !nuxt.options.test) {
+        if (kit !== -1 && !nuxt.options.dev && !nuxt.options.test) {
           pages.splice(kit, 1)
-          return
         }
-        pages[kit]!.meta = { ...pages[kit]!.meta, layout: false }
       })
     },
   ],

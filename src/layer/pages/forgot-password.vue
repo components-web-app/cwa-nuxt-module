@@ -9,16 +9,10 @@
 </template>
 
 <script setup lang="ts">
-import { definePageMeta, useForgotPassword, useHead } from '#imports'
+import { useForgotPassword, useHead } from '#imports'
 import { CwaAuthForgotPasswordPage } from '#components'
 
 const { doSubmit, credentials, error, submitting, success } = useForgotPassword()
-
-definePageMeta({
-  cwa: {
-    disabled: true,
-  },
-})
 
 useHead({
   bodyAttrs: {

@@ -28,7 +28,6 @@ import BottomBar from '#cwa/templates/components/main/admin/header/_parts/Bottom
 definePageMeta({
   middleware: cwaAdmin,
   cwa: {
-    disabled: true,
     admin: true,
   },
   layout: 'cwa-root-layout',

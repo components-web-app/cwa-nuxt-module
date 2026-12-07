@@ -96,7 +96,7 @@ describe('the login page for someone already signed in (#539)', () => {
       const hooks = createHooks()
       const app = { $cwa, hooks, isHydrating: side === 'client', payload: { serverRendered: true }, runWithContext: (fn: () => unknown) => fn() }
       vi.spyOn(nuxt, 'useNuxtApp').mockImplementation(() => app as never)
-      const to = { ...login({ redirect: '/members' }), meta: { cwa: { disabled: true } } } as RouteLocationNormalizedLoaded
+      const to = { ...login({ redirect: '/members' }), matched: [{}] } as RouteLocationNormalizedLoaded
       return {
         raw,
         hydrated: () => hooks.callHook('app:suspense:resolve'),
