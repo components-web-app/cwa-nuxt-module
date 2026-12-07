@@ -946,6 +946,61 @@ describe('the add component dialog (#461)', () => {
     })
   })
 
+  describe('a group that hides the search (#535)', () => {
+    const listbox = () => q('[role="listbox"]')!
+
+    beforeEach(() => {
+      cwaState.cwa.admin.resourceStackManager.resourceStack.value[2].resourceOps = { hideComponentSearch: true }
+    })
+
+    test('has no search, and its list is named Components and takes the opening focus with nothing highlighted', async () => {
+      await mountDialog()
+      await openDialog()
+
+      expect(search()).toBeNull()
+      expect(listbox().getAttribute('aria-label')).toBe('Components')
+      expect(document.activeElement).toBe(listbox())
+      expect(qa('[role="option"][data-highlighted]')).toHaveLength(0)
+      expect(await axe(document.body)).toHaveNoViolations()
+    })
+
+    test('arrows and Enter choose a component, Back returns focus to its row, and Enter there opens it again', async () => {
+      await mountDialog()
+      await openDialog()
+
+      await key(listbox(), 'ArrowDown')
+      await key(document.activeElement as HTMLElement, 'ArrowDown')
+      expect((document.activeElement as HTMLElement).dataset.value).toBe('Image')
+      await key(document.activeElement as HTMLElement, 'Enter')
+      expect(q('[data-testid="sub-view-title"]')!.textContent!.trim()).toBe('Image')
+      expect(document.activeElement).toBe(add())
+
+      await key(add(), 'Escape')
+      expect((document.activeElement as HTMLElement).dataset.value).toBe('Image')
+      await key(document.activeElement as HTMLElement, 'Enter')
+      expect(q('[data-testid="sub-view-title"]')!.textContent!.trim()).toBe('Image')
+    })
+
+    test('Up from the list reaches the chips, and Down from them the first row', async () => {
+      await mountDialog()
+      await openDialog()
+
+      await key(listbox(), 'ArrowUp')
+      const chip = qa('[data-testid="add-component-chip"]')[0]!
+      expect(document.activeElement).toBe(chip)
+      await key(chip, 'ArrowDown')
+      expect(document.activeElement).toBe(qa('[role="option"]')[0])
+    })
+
+    test('with nothing to add it says so and offers no search to clear', async () => {
+      cwaState.cwa.store[GROUP].data.allowedComponents = ['/component/no_front_ends']
+      await mountDialog()
+      await openDialog()
+
+      expect(shown(q('[data-testid="add-component-none"]'))).toBe('No components can be added here')
+    })
+  })
+
   test('an instant add, once saved, is added and selected, as before', async () => {
     await mountDialog()
     await openDialog()

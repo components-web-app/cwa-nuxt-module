@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { resourcesConfig } from '#build/cwa-config'
-import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, ref, unref, useTemplateRef, watch } from 'vue'
 import { consola as logger } from 'consola'
 import { useCwa } from '#imports'
 import { adminResources } from '#build/cwa-admin-resources'
@@ -41,6 +41,7 @@ interface DisplayData {
   choices: AddComponentChoice[]
   dynamic?: AddComponentChoice
   neighbour?: string
+  hideSearch: boolean
 }
 
 const $cwa = useCwa()
@@ -190,12 +191,14 @@ async function createDisplayData(event: AddResourceEvent): Promise<DisplayData> 
     ? { name: DYNAMIC_COMPONENT, label: 'Dynamic', description: `Changes per ${noun}: each ${noun} picks what shows here`, count: 0, allowed: true }
     : undefined
 
+  const groupItem = $cwa.admin.resourceStackManager.resourceStack.value.find(item => item.iri === groupIri)
   return {
     event,
     available,
     choices,
     dynamic,
     neighbour: neighbourName(event),
+    hideSearch: !!unref(groupItem?.resourceOps)?.hideComponentSearch,
   }
 }
 
@@ -233,7 +236,7 @@ function initialFocus() {
 }
 
 function returnFocus() {
-  return detailOpener.value?.isConnected ? detailOpener.value : dialogElement('combobox-input')
+  return detailOpener.value?.isConnected ? detailOpener.value : dialogElement('combobox-input') ?? dialogElement('combobox-listbox')
 }
 
 function chips() {
@@ -422,7 +425,8 @@ watch(open, async (isOpen: boolean) => {
         <CwaUiCombobox
           ref="combobox"
           v-model:query="query"
-          label="Search components"
+          :label="displayData.hideSearch ? 'Components' : 'Search components'"
+          :hide-search="displayData.hideSearch"
           :sections="sections"
           :noun="['component', 'components']"
           :none-text="noneText"
@@ -478,8 +482,10 @@ watch(open, async (isOpen: boolean) => {
               data-testid="add-component-none"
             >
               <span v-if="list.blocked"><b class="cwa:font-medium cwa:text-fg">{{ list.blocked.label }}</b> isn't allowed here</span>
+              <span v-else-if="!term">No components can be added here</span>
               <span v-else>No component called <b class="cwa:font-medium cwa:text-fg">{{ term }}</b></span>
               <CwaUiButton
+                v-if="term"
                 label="Clear search"
                 size="sm"
                 data-testid="add-component-clear"

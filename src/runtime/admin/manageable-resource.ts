@@ -25,6 +25,7 @@ const NATIVELY_FOCUSABLE = 'a[href], button, input, select, textarea, summary, [
 
 export type ManageableResourceOps = Ref<{
   disabled?: boolean
+  hideComponentSearch?: boolean
 }>
 
 export default class ManageableResource {

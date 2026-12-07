@@ -3,6 +3,7 @@
     <CwaComponentGroup
       reference="primary"
       :location="props.iri"
+      hide-component-search
     />
   </div>
 </template>

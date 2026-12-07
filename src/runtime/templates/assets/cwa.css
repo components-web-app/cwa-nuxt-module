@@ -436,9 +436,6 @@
 .cwa\:mb-2 {
   margin-bottom: calc(var(--cwa-spacing) * 2);
 }
-.cwa\:mb-3 {
-  margin-bottom: calc(var(--cwa-spacing) * 3);
-}
 .cwa\:mb-4 {
   margin-bottom: calc(var(--cwa-spacing) * 4);
 }
