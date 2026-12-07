@@ -45,6 +45,9 @@ function clickableAt(node: Node) {
 }
 
 function onMouseOver(event: MouseEvent) {
+  if (event.target instanceof Element && event.target.closest('[data-cwa-draft-marker]')) {
+    return
+  }
   const now = event.target instanceof Node ? clickableAt(event.target) : undefined
   if (now !== hovered.value) {
     hovered.value = now

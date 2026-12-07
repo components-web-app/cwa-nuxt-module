@@ -37,9 +37,15 @@ function hideModal() {
   if (!route.name) {
     return
   }
-  router.push({
+  const list = {
     name: route.name.toString().replace(/-iri$/, ''),
     query: route.query,
-  })
+  }
+  const previous = router.options.history.state.back
+  if (typeof previous === 'string' && router.resolve(previous).path === router.resolve(list).path) {
+    router.back()
+    return
+  }
+  router.replace(list)
 }
 </script>

@@ -103,7 +103,7 @@ describe('LinkMenu', () => {
     expect(items().map(item => item.textContent!.trim())).toEqual(['Edit Call to action', 'Open in new tab ↗'])
   })
 
-  test('a link outside every component offers Visit alone', async () => {
+  test('a link in a component that cannot be edited here offers Visit alone', async () => {
     await mountMenu({ stack: [] })
 
     expect(items().map(item => item.textContent!.trim())).toEqual(['Visit /blog/post'])

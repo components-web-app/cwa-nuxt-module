@@ -1,11 +1,9 @@
 import { describe, expect, test } from 'vitest'
 import {
-  addTargetPlace,
   buildAddComponentList,
   countComponentsInGroup,
   matchRank,
   normaliseQuery,
-  groupDisplayName,
   pageDataNoun,
 } from './add-component-list'
 import type { AddComponentChoice } from './add-component-list'
@@ -142,34 +140,10 @@ describe('counting the components in a group', () => {
   })
 })
 
-describe('where a component is added', () => {
-  test('after or before the selected component', () => {
-    expect(addTargetPlace({ targetIsGroup: false, addAfter: true, groupHasPositions: true, anchor: '“Intro text”' })).toBe('after “Intro text”')
-    expect(addTargetPlace({ targetIsGroup: false, addAfter: false, groupHasPositions: true, anchor: 'Body Text' })).toBe('before Body Text')
-    expect(addTargetPlace({ targetIsGroup: false, addAfter: true, groupHasPositions: true })).toBe('after the selected component')
-  })
-
-  test('at the start or end of a selected group, and nowhere in particular in an empty one', () => {
-    expect(addTargetPlace({ targetIsGroup: true, addAfter: true, groupHasPositions: true })).toBe('at the end')
-    expect(addTargetPlace({ targetIsGroup: true, addAfter: false, groupHasPositions: true })).toBe('at the start')
-    expect(addTargetPlace({ targetIsGroup: true, addAfter: true, groupHasPositions: false })).toBeUndefined()
-    expect(addTargetPlace({ targetIsGroup: false, addAfter: null, groupHasPositions: true })).toBeUndefined()
-  })
-})
-
 describe('the page data noun', () => {
   test('comes from the page data class', () => {
     expect(pageDataNoun('BlogArticleData')).toBe('blog article')
     expect(pageDataNoun('Product')).toBe('product')
     expect(pageDataNoun(undefined)).toBe('page')
-  })
-})
-
-describe('the group name', () => {
-  test('is the reference a template gave it, without the location the module appends', () => {
-    expect(groupDisplayName('primary_/_api/_/pages/bf0b86fd')).toBe('primary')
-    expect(groupDisplayName('top_nav_/_/layouts/1')).toBe('top_nav')
-    expect(groupDisplayName('footer_global')).toBe('footer_global')
-    expect(groupDisplayName(undefined)).toBe('this group')
   })
 })

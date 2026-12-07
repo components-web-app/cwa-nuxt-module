@@ -76,11 +76,9 @@ export default class ResourceStackManager {
   }
 
   private dropDetachedSelection() {
-    const detached = this.currentResourceStack.value.some((item) => {
-      const elements = unref(item.domElements)
-      return elements.length > 0 && elements.every(element => !element.isConnected)
-    })
-    if (detached) {
+    const levels = this.currentResourceStack.value.map(item => unref(item.domElements))
+    const detached = levels.some(elements => elements.length > 0 && elements.every(element => !element.isConnected))
+    if (detached || levels.every(elements => !elements.length)) {
       this.completeStack({ clickTarget: window }, false)
       this.showManager.value = false
     }

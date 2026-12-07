@@ -34,7 +34,7 @@ describe('measureTopBar (#518)', () => {
     document.body.innerHTML = ''
   })
 
-  test('gives each shown link its width with one gap, the room left after the house, and leaves hidden links out', () => {
+  test('gives each shown link its width with one gap, the room left after the Dashboard link, and leaves hidden links out', () => {
     expect(measureTopBar(bar())).toEqual({
       available: 300 + 8 - (24 + 8),
       widths: { pages: 48, users: 38 },

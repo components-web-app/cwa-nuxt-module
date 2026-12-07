@@ -14,7 +14,7 @@
     :create-noun="isAdding ? createNoun : undefined"
     :open-field="openField"
     data-testid="page-dialog"
-    @close="$emit('close')"
+    @close="onClose"
     @retry="loadResource()"
     @save="saveResource()"
   >
@@ -67,7 +67,7 @@
           <CwaUiButton
             :label="missing.action"
             data-testid="page-missing-prerequisite-link"
-            @click="goToCreate(missing.to)"
+            @click="leaveTo(missing.to)"
           />
         </template>
       </CwaUiAlert>
@@ -632,12 +632,30 @@ async function handleDeleteClick() {
   return deleteResource(undefined, onDeleted, true)
 }
 
+let leaving = false
+
+function onClose() {
+  if (!leaving || props.iri) {
+    emit('close')
+  }
+}
+
+async function leaveTo(to: RouteLocationRaw) {
+  leaving = true
+  const closed = await dialog.value?.requestClose()
+  leaving = false
+  if (!closed) {
+    return false
+  }
+  await navigateTo(to)
+  return true
+}
+
 async function viewOnSite() {
   const iri = resource.value?.['@id']
-  if (!iri || !await dialog.value?.requestClose()) {
-    return
+  if (iri) {
+    await leaveTo({ ...getInternalResourceLink(iri), query: { cwa_force: 'true' } })
   }
-  await navigateTo({ ...getInternalResourceLink(iri), query: { cwa_force: 'true' } })
 }
 
 async function openPage(iri: string) {
@@ -645,26 +663,18 @@ async function openPage(iri: string) {
     displayIriModel.value = iri
     return
   }
-  if (!await dialog.value?.requestClose()) {
-    return
-  }
-  await navigateTo({ name: '_cwa-routes-iri', params: { iri }, query: { cwa_force: 'true' } })
+  await leaveTo({ name: '_cwa-routes-iri', params: { iri }, query: { cwa_force: 'true' } })
 }
 
 async function goToPath(path: string) {
-  if (!await dialog.value?.requestClose()) {
-    return
-  }
-  await navigateTo({ path, query: { cwa_force: 'true' } })
+  await leaveTo({ path, query: { cwa_force: 'true' } })
 }
 
 async function goToTemplate() {
-  if (!localResourceData.value?.page || !await dialog.value?.requestClose()) return
-  await navigateTo({
-    ...getInternalResourceLink(localResourceData.value.page),
-    query: { cwa_force: 'true' },
-  })
-  $cwa.admin.toggleEdit(false)
+  const page = localResourceData.value?.page
+  if (page && await leaveTo({ ...getInternalResourceLink(page), query: { cwa_force: 'true' } })) {
+    $cwa.admin.toggleEdit(false)
+  }
 }
 
 const history = computed(() => [
@@ -691,13 +701,6 @@ const missing = computed<{ title: string, text: string, action: string, to: Rout
     ? { title: 'Create a template page first', text: `A ${createNoun.value} is built from a template page, and there are none yet.`, action: 'Create a template page', to: { name: '_cwa-pages-iri', params: { iri: 'add' }, query: { cwa_force: 'true' } } }
     : undefined
 })
-
-async function goToCreate(to: RouteLocationRaw) {
-  if (!await dialog.value?.requestClose()) {
-    return
-  }
-  await navigateTo(to)
-}
 
 const layoutOptions = computed<MenuEntry[]>(() => (layouts.value ?? []).map(layout => ({
   label: layout.reference,

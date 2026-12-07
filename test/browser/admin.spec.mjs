@@ -1595,7 +1595,7 @@ test('61. outside edit mode the header\'s Edit button and menu sit on the header
   }
 })
 
-test('62. with collaborative editing unavailable on a phone, the header\'s status is its glyph and ⓘ beside Edit, clear of the page settings button and the menu, and a tap on the ⓘ explains it', async ({ cwa: t }) => {
+test('62. with collaborative editing unavailable the header shows one icon: on a phone beside Edit, clear of the page settings button and the menu, and on a wide admin page without moving the top bar, whose links stay centred on the header; a click explains it', async ({ cwa: t }) => {
   const { page, base, settle, seed } = t
   t.allowConsoleErrors(/^Failed to load resource: net::ERR_FAILED/)
   await page.route(`**${mercurePath}**`, route => route.abort())
@@ -1625,12 +1625,33 @@ test('62. with collaborative editing unavailable on a phone, the header\'s statu
       assert(boxes[before].right <= boxes[after].left, `At ${width}px the ${before} (${boxes[before].left}–${boxes[before].right}) overlaps the ${after} (${boxes[after].left}–${boxes[after].right})`)
     }
     assert(boxes.menu.right <= width, `At ${width}px the menu ends at ${boxes.menu.right}`)
-    assert(await info.getAttribute('aria-label') === 'About Collaborative editing unavailable', 'The ⓘ is named for the status')
-    assert(await page.evaluate(() => getComputedStyle(document.querySelector('[data-testid="presence-unavailable"] > span')).display) === 'none', 'The status text is hidden on a phone')
+    assert(await info.getAttribute('aria-label') === 'About Collaborative editing unavailable', 'The icon is named for the status')
+    assert(boxes.status.right - boxes.status.left <= 44, `At ${width}px the status is ${boxes.status.right - boxes.status.left}px wide`)
     await info.click()
     await page.getByTestId('field-info-popover').getByText('You can keep editing').waitFor()
     await page.keyboard.press('Escape')
     await page.getByTestId('field-info-popover').waitFor({ state: 'detached' })
+  }
+  for (const width of [1280, 1024]) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto(`${base}${seed.paths.home}`)
+    await page.getByTestId('presence-unavailable').getByTestId('field-info').waitFor()
+    await page.getByRole('button', { name: 'Menu', exact: true }).click()
+    await page.getByRole('link', { name: 'Dashboard', exact: true }).click()
+    await page.getByRole('heading', { name: 'Dashboard', exact: true }).waitFor()
+    await page.getByTestId('presence-unavailable').getByTestId('field-info').waitFor()
+    await settle()
+    const measure = () => page.evaluate(() => {
+      const links = [...document.querySelectorAll('[data-testid="header-centre"] li')].filter(link => link.offsetParent).map(link => link.getBoundingClientRect())
+      return { count: links.length, centre: (links[0].left + links.at(-1).right) / 2, middle: document.documentElement.clientWidth / 2, status: document.querySelector('[data-testid="presence-unavailable"]').getBoundingClientRect().width }
+    })
+    const shown = await measure()
+    assert(shown.count >= 6, `At ${width}px the top bar shows ${shown.count} links`)
+    assert(shown.status > 0 && shown.status <= 44, `At ${width}px the status is ${shown.status}px wide`)
+    assert(Math.abs(shown.centre - shown.middle) <= 1, `At ${width}px the top bar is centred at ${shown.centre}, the header at ${shown.middle}`)
+    await page.evaluate(() => document.querySelector('[data-testid="presence-unavailable"]').style.setProperty('display', 'none'))
+    const without = await measure()
+    assert(without.centre === shown.centre, `At ${width}px the status moves the top bar from ${without.centre} to ${shown.centre}`)
   }
 })
 
@@ -2433,6 +2454,427 @@ test('81. the Dashboard lays its areas in two columns on a wide screen, Skip to 
     assert(placed.top >= placed.clearTop - 0.5 && placed.bottom <= placed.clearBottom + 0.5, `${placed.name} is at ${placed.top}–${placed.bottom}, the clear space ${placed.clearTop}–${placed.clearBottom}`)
     await page.keyboard.press('Tab')
     await settle()
+  }
+})
+
+async function addNextTo(page, option) {
+  await page.getByTestId('component-menu').getByTestId('button-options').focus()
+  await page.keyboard.press('Enter')
+  const item = page.getByRole('menuitem', { name: option, exact: true })
+  await item.waitFor()
+  while (!(await item.evaluate(el => el === document.activeElement))) {
+    await page.keyboard.press('ArrowDown')
+  }
+  await page.keyboard.press('Enter')
+  return dialogWith(page, 'Add a component')
+}
+
+test('89. adding to a group with one allowed component opens on its detail from the keyboard, adds nothing until Add and closes on Escape; elsewhere the list comes first and only the detail says what it goes after (#533, #534, #536)', async ({ cwa: t }) => {
+  const { page, settle } = t
+  await openEditMode(t)
+  await editLayoutLink(page, 'Second')
+  await page.getByTestId('component-menu').waitFor()
+  const single = await addNextTo(page, 'Add after')
+  await single.getByTestId('add-component-place').waitFor()
+  await settle()
+  assert(await single.getByTestId('sub-view-back').count() === 0, 'The only component has a Back')
+  assert(await page.evaluate(() => document.activeElement?.dataset.testid) === 'add-component-add', 'Add does not have the opening focus')
+  assert(/^Adding after Link$/.test((await single.getByTestId('add-component-place').innerText()).trim()), `The detail says ${await single.getByTestId('add-component-place').innerText()}`)
+  assert(!/\btop\b/.test(await single.innerText()), `The dialog names the group: ${await single.innerText()}`)
+  assert(t.rehearsal.writes.length === 0, 'Opening the dialog wrote something')
+  await page.keyboard.press('Escape')
+  await waitForNoDialog(page, 'Escape left the dialog open')
+
+  await openEditMode(t)
+  await select(page, texts.source)
+  const list = await addNextTo(page, 'Add before')
+  await list.getByTestId('combobox-input').waitFor()
+  assert(await list.getByTestId('add-component-place').count() === 0 && !/primary|before/.test(await list.innerText()), `The list says where it adds: ${await list.innerText()}`)
+  await list.locator('[role="option"][data-value="HtmlContent"]').click()
+  await list.getByTestId('add-component-place').filter({ hasText: /^\s*Adding before / }).waitFor()
+})
+
+test('90. a group with hide-component-search shows the add dialog\'s list without its search, focused, ringed and worked with the keyboard alone (#535)', async ({ cwa: t }) => {
+  const { page, seed, settle } = t
+  const reference = `${seed.paths.home.slice(1)}-no-search`
+  const created = await t.api.create('/_/pages', { reference, title: 'E2E no search', layout: seed.iris.layout, uiComponent: 'CwaPageNestedSubPageTemplate', isTemplate: false })
+  const group = await t.api.create('/_/component_groups', { reference: `primary_${created['@id']}`, location: created['@id'], pages: [created['@id']] })
+  await t.api.create('/_/component_positions', { componentGroup: group['@id'], component: seed.iris.third })
+  await t.api.create('/_/routes', { path: `/${reference}`, name: reference, page: created['@id'] })
+
+  await openEditMode(t, `/${reference}`)
+  await select(page, texts.third)
+  const dialog = await addNextTo(page, 'Add after')
+  await dialog.getByRole('listbox', { name: 'Components', exact: true }).waitFor()
+  await settle()
+  assert(await dialog.getByTestId('combobox-input').count() === 0, 'The search is shown')
+  const focused = () => page.evaluate(() => {
+    const style = getComputedStyle(document.activeElement)
+    return { role: document.activeElement.getAttribute('role'), value: document.activeElement.dataset.value, ring: style.outlineStyle === 'solid' && style.outlineWidth === '2px' && !/, 0\)$|\/ 0\)$/.test(style.outlineColor) }
+  })
+  const opened = await focused()
+  assert(opened.role === 'listbox' && opened.ring, `The dialog opened with focus on ${JSON.stringify(opened)}`)
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowDown')
+  const row = await focused()
+  assert(row.role === 'option' && row.ring && await dialog.locator('[role="option"]').nth(1).getAttribute('data-value') === row.value, `Two Downs reached ${JSON.stringify(row)}`)
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('End')
+  const last = await focused()
+  assert(last.value === await dialog.locator('[role="option"]').last().getAttribute('data-value'), `End reached ${JSON.stringify(last)}`)
+  await page.keyboard.press('Enter')
+  await dialog.getByTestId('sub-view').waitFor()
+  await page.keyboard.press('Escape')
+  await eventually(async () => (await focused()).value === last.value, 'Back did not return focus to the row')
+  await page.keyboard.press('Escape')
+  await waitForNoDialog(page, 'Escape left the dialog open')
+})
+
+async function openPagesList({ page, base, rehearsal, settle }) {
+  await page.goto(`${base}/_cwa`)
+  await settle()
+  await page.goto(`${base}/_cwa/pages?perPage=20&search=${rehearsal.token}`)
+  await page.getByTestId('list-row-edit').first().waitFor()
+  await settle()
+}
+
+async function expectPath(page, path) {
+  await eventually(() => new URL(page.url()).pathname === path, `Expected ${path}`)
+}
+
+test('84. Back from a page left in edit mode to the slide-over it was viewed from leaves a slide-over that closes and a list whose rows open, and once closed Back leaves the list instead of opening it again (#528)', async ({ cwa: t }) => {
+  const { page, settle } = t
+  const dialog = page.getByTestId('dialog')
+  await openPagesList(t)
+  const row = page.getByTestId('list-row').filter({ hasText: `e2e-${t.rehearsal.token}-page-a` }).getByTestId('list-row-edit')
+  await row.click()
+  await settle()
+  await page.getByTestId('page-view-on-site').click()
+  await page.getByText(texts.pageAOther, { exact: true }).waitFor()
+  await settle()
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await page.getByRole('button', { name: 'Done', exact: true }).waitFor()
+
+  await page.goBack()
+  await dialog.waitFor()
+  await settle()
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+  await dialog.waitFor({ state: 'detached' })
+  await expectPath(page, '/_cwa/pages')
+  await settle()
+
+  await row.click()
+  await dialog.waitFor()
+  await settle()
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+  await dialog.waitFor({ state: 'detached' })
+  await expectPath(page, '/_cwa/pages')
+
+  await page.goBack()
+  await expectPath(page, '/_cwa')
+  await settle()
+  assert(await dialog.count() === 0, 'Back opened the slide-over again')
+})
+
+test('85. after Create, closing the new page goes back to the list, and Back then leaves the list, never opening the new page or an empty form (#528)', async ({ cwa: t }) => {
+  const { page, settle } = t
+  const dialog = page.getByTestId('dialog')
+  await openPagesList(t)
+  await page.getByRole('button', { name: 'Create page', exact: true }).click()
+  await page.getByRole('textbox', { name: 'Reference', exact: true }).fill(`e2e-${t.rehearsal.token}-created`)
+  await settle()
+  await page.getByTestId('dialog-save').click()
+  await eventually(() => /\/_cwa\/pages\/.*pages/.test(decodeURIComponent(page.url())), 'The new page did not open')
+  await settle()
+  t.api.track(decodeURIComponent(new URL(page.url()).pathname).replace('/_cwa/pages/', ''))
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+  await dialog.waitFor({ state: 'detached' })
+  await expectPath(page, '/_cwa/pages')
+  await settle()
+
+  await page.goBack()
+  await expectPath(page, '/_cwa')
+  await settle()
+  assert(await dialog.count() === 0, 'Back opened a slide-over')
+})
+
+function adminPagesPath({ rehearsal }) {
+  return `/_cwa/pages?search=e2e-${rehearsal.token}`
+}
+
+async function openEditModeFromAdmin(t) {
+  const { page, base, settle, seed } = t
+  await page.goto(`${base}${adminPagesPath(t)}`)
+  await page.getByRole('link', { name: /page-a/ }).first().waitFor()
+  await settle()
+  await page.evaluate(path => document.querySelector('#__nuxt').__vue_app__.config.globalProperties.$router.push(path), seed.paths.home)
+  await page.getByText(texts.pageAOther, { exact: true }).waitFor()
+  await settle()
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await page.getByRole('button', { name: 'Done', exact: true }).waitFor()
+}
+
+async function backToAdminPages({ page, settle }) {
+  await page.goBack()
+  await page.getByRole('link', { name: /page-a/ }).first().waitFor()
+  await settle()
+}
+
+test('82. in edit mode a link outside every component opens no menu and stays on the page, and on an admin page the links work as usual, View following at once with edit mode still on (#526)', async ({ cwa: t }) => {
+  const { page, base, settle } = t
+  await openEditModeFromAdmin(t)
+  await page.locator('header a[href="/"]').first().click()
+  await settle()
+  assert(!(await linkMenu(page).count()), 'A link outside every component opened the link menu')
+  assert(page.url() === `${base}${t.seed.paths.home}`, `A link outside every component navigated to ${page.url()}`)
+
+  await backToAdminPages(t)
+  await page.getByRole('link', { name: /^View .*page-b/ }).click()
+  await page.getByText(texts.pageBOther, { exact: true }).waitFor()
+  assert(!(await linkMenu(page).count()), 'View on an admin page opened the link menu')
+  await page.getByRole('button', { name: 'Done', exact: true }).waitFor()
+
+  await backToAdminPages(t)
+  await page.getByRole('button', { name: 'View site', exact: true }).click()
+  await page.getByText(texts.pageBOther, { exact: true }).waitFor()
+  await page.getByRole('button', { name: 'Done', exact: true }).waitFor()
+
+  await backToAdminPages(t)
+  await page.evaluate(path => document.querySelector('#__nuxt').__vue_app__.config.globalProperties.$router.push(path), t.seed.paths.redirect)
+  await assertOnSecondPage(t)
+  await page.getByRole('button', { name: 'Done', exact: true }).waitFor()
+})
+
+for (const [scope, selectIn, selectAgain] of [
+  ['page', page => select(page, texts.pageAOther), page => select(page, texts.pageAOther)],
+  ['layout', async (page) => {
+    await editLayoutLink(page, 'Second')
+    await page.getByTestId('component-menu').waitFor()
+  }, async (page) => {
+    await layoutLink(page, 'Second').click()
+    await linkMenu(page).getByTestId('link-menu-edit').click()
+    await page.getByTestId('component-menu').waitFor()
+  }],
+]) {
+  test(`83. going to an admin page with a ${scope} component selected closes the manager bar, and back on the page edit mode is on and the component can be selected again (#527)`, async ({ cwa: t }) => {
+    const { page, settle } = t
+    await openEditModeFromAdmin(t)
+    await selectIn(page)
+    await settle()
+    await backToAdminPages(t)
+    await eventually(async () => await page.getByTestId('manager-bar').count() === 0, 'The manager bar is still open on the admin page')
+    await page.goForward()
+    await page.getByText(texts.pageAOther, { exact: true }).waitFor()
+    await settle()
+    await page.getByRole('button', { name: 'Done', exact: true }).waitFor()
+    assert(!(await page.getByTestId('manager-bar').count()), 'The manager bar opened by itself on the way back')
+    await selectAgain(page)
+  })
+}
+
+test('88. in edit mode a component shown as a draft has an orange dot that names it a draft on hover and to a screen reader and selects it on a click; the selected one has none, a first edit adds one, publishing takes it away, and a draft layout link\'s dot asks to edit the layout (#531)', async ({ cwa: t }) => {
+  const { page, settle } = t
+  const draftText = 'Shared source component, unpublished'
+  const draft = await t.api.patch(t.seed.iris.source, { html: `<p>${draftText}</p>` })
+  t.api.track(draft['@id'])
+  const scheduled = await t.api.create('/component/navigation_links', { label: 'Scheduled link', rawPath: '/scheduled', publishedAt: '2099-01-02T12:00:00.000Z' })
+  t.api.track(scheduled['@id'])
+  t.api.track((await t.api.create('/_/component_positions', { componentGroup: t.seed.iris.bottomGroup, component: scheduled['@id'] }))['@id'])
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await openEditMode(t)
+  await settle()
+  const dots = page.getByTestId('draft-marker')
+  const tooltip = page.getByTestId('draft-marker-tooltip')
+  const dotOn = async (text) => {
+    const [box] = await boxesOf(page, text)
+    const found = await dots.evaluateAll((els, rect) => els.findIndex((el) => {
+      const r = el.getBoundingClientRect()
+      const x = (r.left + r.right) / 2
+      const y = (r.top + r.bottom) / 2
+      return Math.abs(x - rect.left - rect.width) < 16 && y > rect.top - 4 && y < rect.top + 14
+    }), box)
+    return found < 0 ? undefined : dots.nth(found)
+  }
+  await eventually(async () => await dots.count() === 2, 'The draft and the scheduled link are not the only two marked')
+  assert(!await dotOn(texts.pageAOther), 'A live component has a dot')
+
+  const sourceDot = await dotOn(draftText)
+  await sourceDot.hover()
+  await tooltip.getByText('Draft. Visitors don\'t see this version.', { exact: true }).waitFor()
+  assert(await page.getByTestId('hover-outline').count() === 1, 'The component\'s hover outline went while the pointer was on its dot')
+  await page.mouse.move(0, 0)
+  await tooltip.waitFor({ state: 'detached' })
+  const described = await page.getByText(draftText, { exact: true }).evaluate((el) => {
+    const id = el.closest('[aria-describedby]')?.getAttribute('aria-describedby')
+    return id && document.getElementById(id)?.textContent
+  })
+  assert(described === 'Draft. Visitors don\'t see this version.', `The draft is described as ${described}`)
+
+  await page.setViewportSize({ width: 390, height: 800 })
+  await settle()
+  await eventually(() => dotOn(draftText), 'The dot did not follow its component at 390')
+  const widened = await dots.evaluateAll((els) => {
+    const width = document.documentElement.scrollWidth
+    els.forEach(el => el.style.display = 'none')
+    const without = document.documentElement.scrollWidth
+    els.forEach(el => el.style.display = '')
+    return width - without
+  })
+  assert(widened === 0, `The dots widen the page by ${widened}px at 390`)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await settle()
+
+  await select(page, texts.pageAOther)
+  await page.locator('.ProseMirror[contenteditable=true]').press('End')
+  await page.keyboard.type('!')
+  const edited = `${texts.pageAOther}!`
+  await eventually(() => t.rehearsal.writes.find(w => w.method === 'PATCH'), 'The edit was not saved')
+  await settle()
+  assert(!await dotOn(edited), 'The selected component has a dot')
+
+  await (await dotOn(draftText)).click()
+  await page.locator('.ProseMirror[contenteditable=true]').filter({ hasText: draftText }).waitFor()
+  await eventually(() => dotOn(edited), 'The component edited for the first time has no dot once deselected')
+  assert(!await dotOn(draftText), 'The component selected from its dot still has it')
+
+  await page.getByTestId('component-menu').getByRole('button', { name: 'Publish now', exact: true }).click()
+  await eventually(async () => !await page.getByTestId('component-menu').count(), 'Publishing did not finish')
+  await settle()
+  assert(!await dotOn(draftText), 'The published component still has a dot')
+  assert(await dots.count() === 2, `${await dots.count()} components are marked after publishing`)
+
+  const linkDot = await dotOn('Scheduled link')
+  await linkDot.hover()
+  await tooltip.getByText(/^Draft, scheduled to go live on 2 Jan 2099, /).waitFor()
+  await linkDot.click()
+  await dialogWith(page, 'Edit the shared layout?').waitFor()
+  assert(new URL(page.url()).pathname === t.seed.paths.home, `The link's dot navigated to ${page.url()}`)
+})
+
+function stateWrites(t) {
+  return t.rehearsal.writes.filter(write => write.method === 'PATCH' && write.path.includes('/_/collaboration_states'))
+}
+
+function nextStateWrite(t, from, message) {
+  return eventually(() => stateWrites(t).length > from, message)
+}
+
+async function htmlOnPage(page, text) {
+  return (await editorTexts(page)).includes(text)
+}
+
+async function seedDrafts(t, { drafted }) {
+  const created = {}
+  for (const [key, path, field, value] of [['html', 'html_contents', 'html', text => `<p>${text} text</p>`], ['title', 'titles', 'title', text => `${text} title`]]) {
+    const live = (await t.api.create(`/component/${path}`, { [field]: value('Live'), publishedAt: 'now' }))['@id']
+    await t.api.create('/_/component_positions', { componentGroup: t.seed.iris.pageAGroup, component: live })
+    created[key] = { live }
+    if (drafted) {
+      created[key].draft = (await t.api.patch(live, { [field]: value('Draft') }))['@id']
+      t.api.track(created[key].draft)
+    }
+  }
+  t.rehearsal.writes.length = 0
+  return created
+}
+
+test('86. Edit published version shows the published rich text and title on the page and the drafts again when switched back, and neither version is ever written with the other\'s content (#532)', async ({ cwa: t }) => {
+  const { page } = t
+  const { html, title } = await seedDrafts(t, { drafted: true })
+  const toggle = page.getByRole('switch', { name: 'Edit published version' })
+  const publishTab = page.getByRole('tab', { name: 'Publish', exact: true })
+  const shownTitle = text => page.getByTestId('inline-edit-value').filter({ hasText: text })
+  await openEditMode(t)
+
+  await shownTitle('Draft title').click()
+  await page.keyboard.press('Enter')
+  await publishTab.click()
+  await toggle.click()
+  await shownTitle('Live title').waitFor()
+  assert(await shownTitle('Draft title').count() === 0, 'The draft title is still on the page')
+  await toggle.click()
+  await shownTitle('Draft title').waitFor()
+  assert(await shownTitle('Live title').count() === 0, 'The published title is still on the page')
+
+  await select(page, 'Draft text')
+  await stateCreated(t)
+  await placeCaret(page, 'Draft text', 'end')
+  await page.keyboard.type(' typed')
+  await htmlWrite(t, html.draft, 'Draft text typed')
+  await publishTab.click()
+  await toggle.click()
+  await eventually(() => htmlOnPage(page, 'Live text'), `The published text never showed: ${JSON.stringify(await editorTexts(page))}`)
+  assert(!await htmlOnPage(page, 'Draft text typed'), 'The draft text is still on the page')
+
+  await page.locator('.ProseMirror[contenteditable=true]').filter({ hasText: 'Live text' }).waitFor()
+  await placeCaret(page, 'Live text', 'end')
+  await page.keyboard.type(' typed')
+  const liveWrite = await eventually(() => t.rehearsal.writes.find(w => w.method === 'PATCH' && w.path.startsWith(html.live)), `The published text was never saved: ${JSON.stringify(t.rehearsal.writes)}`)
+  assert(liveWrite.path === `${html.live}?published=true` && liveWrite.body.html === '<p>Live text typed</p>', `Sent ${JSON.stringify(liveWrite)}`)
+  await t.settle()
+
+  const before = stateWrites(t).length
+  await toggle.click()
+  await eventually(() => htmlOnPage(page, 'Draft text typed'), `The draft text never came back: ${JSON.stringify(await editorTexts(page))}`)
+  assert(!await htmlOnPage(page, 'Live text typed'), 'The published text is still on the page')
+  await nextStateWrite(t, before, 'The draft\'s editor never settled')
+  await t.settle()
+
+  expect((await t.api.get(`${html.live}?published=true`)).html).toBe('<p>Live text typed</p>')
+  expect((await t.api.get(html.draft)).html).toBe('<p>Draft text typed</p>')
+  expect((await t.api.get(`${title.live}?published=true`)).title).toBe('Live title')
+  expect((await t.api.get(title.draft)).title).toBe('Draft title')
+})
+
+test('87. after Delete draft the published rich text and title are on the page, and selecting them again, at once or after leaving edit mode, never brings the draft back (#542)', async ({ cwa: t }) => {
+  const { page } = t
+  const { html, title } = await seedDrafts(t, { drafted: false })
+  const shownTitle = text => page.getByTestId('inline-edit-value').filter({ hasText: text })
+  const deleteDraft = async () => {
+    await page.getByRole('tab', { name: 'Info', exact: true }).click()
+    await page.getByTestId('component-delete').getByRole('button', { name: 'Delete', exact: true }).click()
+    await dialogWith(page, 'Delete this component?').getByRole('button', { name: 'Delete draft', exact: true }).click()
+    await waitForNoDialog(page, 'The delete dialog did not close')
+  }
+  await openEditMode(t)
+
+  await shownTitle('Live title').click()
+  await page.keyboard.type(' typed')
+  await eventually(() => t.rehearsal.writes.find(w => w.body?.title === 'Live title typed'), 'The title was never saved')
+  await t.settle()
+  await page.keyboard.press('Enter')
+  await deleteDraft()
+  await eventually(async () => await shownTitle('Live title').innerText() === 'Live title', 'The published title never came back')
+  await shownTitle('Live title').click()
+  await page.keyboard.press('Enter')
+
+  await select(page, 'Live text')
+  await stateCreated(t)
+  await placeCaret(page, 'Live text', 'end')
+  await page.keyboard.type(' typed')
+  await htmlWrite(t, html.live, 'Live text typed')
+  await nextStateWrite(t, 0, 'The draft\'s state was never stored')
+  await t.settle()
+  await deleteDraft()
+  await eventually(() => htmlOnPage(page, 'Live text'), `The published text never came back: ${JSON.stringify(await editorTexts(page))}`)
+  const deletedAt = t.rehearsal.writes.length
+  const statesBefore = stateWrites(t).length
+
+  await select(page, 'Live text')
+  await nextStateWrite(t, statesBefore, 'The editor never settled on the published text')
+  await t.settle()
+  assert(await htmlOnPage(page, 'Live text'), `The page shows ${JSON.stringify(await editorTexts(page))}`)
+
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await select(page, 'Live text')
+  await t.settle()
+  const written = t.rehearsal.writes.slice(deletedAt).filter(w => !w.path.includes('/_/collaboration_states'))
+  assert(written.length === 0, `Something was written after the draft was deleted: ${JSON.stringify(written)}`)
+  for (const iri of [html.live, title.live]) {
+    const resource = await t.api.get(iri)
+    assert(resource['@id'] === iri && resource._metadata.publishable.published === true, `A draft is back: ${JSON.stringify(resource)}`)
   }
 })
 
