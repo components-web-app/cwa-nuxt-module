@@ -1,19 +1,46 @@
 <!---
-This file is auto-generate by a github hook please modify README.template.md if you don't want to lose your work
+This file is auto-generate by a github hook please modify template.README.md if you don't want to lose your work
 -->
-# CWA Nuxt Module (in development)
+# CWA Nuxt Module
 
-[![codecov](https://codecov.io/github/components-web-app/cwa-nuxt-module/branch/feat/manager-tabs/graph/badge.svg?token=Z6GQJN413O)](https://app.codecov.io/gh/components-web-app/cwa-nuxt-module/tree/feat/manager-tabs)
+[![codecov](https://codecov.io/github/components-web-app/cwa-nuxt-module/branch/main/graph/badge.svg?token=Z6GQJN413O)](https://app.codecov.io/gh/components-web-app/cwa-nuxt-module/tree/main)
 
 This module is designed to work with the [API Component Bundle](https://github.com/components-web-app/api-components-bundle) and will provide a full user-interface and utilities to easily create custom web apps with an advanced in-line content management system
+
+Documentation: https://cwa.rocks
+
+## Install
+
+For a new site, scaffold the API, the Nuxt app and Docker together ([installation guide](https://cwa.rocks/getting-started/installation)):
+
+```bash
+pnpm create cwa my-project
+```
+
+To add the module to a Nuxt app (4.6 or later) that has an API running the API Components Bundle:
+
+```bash
+pnpm add @cwa/nuxt
+```
+
+Extend the layer, which registers the module, and set the API's URLs in `nuxt.config.ts`:
+
+```ts
+export default defineNuxtConfig({
+  extends: ['@cwa/nuxt/layer'],
+  runtimeConfig: {
+    cwa: { apiUrl: 'http://api-internal' }, // used by the Nuxt server
+    public: {
+      cwa: { apiUrlBrowser: 'https://api.example.com' }, // used by the browser
+    },
+  },
+})
+```
 
 ## CWA Module in Action
 
 ### Template using this module for front-end and API Components Bundle for back-end
-https://github.com/components-web-app/components-web-app/tree/v3
-
-### Template application deployed online
-https://cwa-v3-silverback-web-apps.vercel.app/
+https://github.com/components-web-app/components-web-app
 
 ## Upgrading
 
@@ -137,6 +164,6 @@ Rules:
 
 `pnpm run lint:fix`, `pnpm run test`, and `pnpm run dev:build && pnpm run test:e2e:guards && pnpm run test:browser`.
 
-## Test coverage for branch `feat/manager-tabs`
+## Test coverage for branch `main`
 
-![Codecov sunburst image](https://codecov.io/github/components-web-app/cwa-nuxt-module/branch/feat/manager-tabs/graphs/sunburst.svg?token=Z6GQJN413O)
+![Codecov sunburst image](https://codecov.io/github/components-web-app/cwa-nuxt-module/branch/main/graphs/sunburst.svg?token=Z6GQJN413O)
