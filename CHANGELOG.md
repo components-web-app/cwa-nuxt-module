@@ -7,6 +7,8 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 ### Fixed
 
 - `CwaComponentNames` names the module's own `Form` type, with an app's `Form/ui/` variants and styles in `CwaComponentUis`/`CwaComponentStyles`, so `allowedComponents` can name it instead of `/component/forms` ([#521](https://github.com/components-web-app/cwa-nuxt-module/pull/521), [#520](https://github.com/components-web-app/cwa-nuxt-module/issues/520)).
+- In edit mode the link menu opens only for links inside a component, and links on admin pages work as usual ([#547](https://github.com/components-web-app/cwa-nuxt-module/pull/547), [#526](https://github.com/components-web-app/cwa-nuxt-module/issues/526)).
+- The manager bar closes when you go from editing a page to an admin page ([#547](https://github.com/components-web-app/cwa-nuxt-module/pull/547), [#527](https://github.com/components-web-app/cwa-nuxt-module/issues/527)).
 
 ### Changed
 
