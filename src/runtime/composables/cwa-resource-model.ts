@@ -295,6 +295,10 @@ export const useCwaResourceModel = <T, S = T>(iri: Ref<string | undefined>, prop
     return getNormalizedValue(value1) === getNormalizedValue(value2)
   }
 
+  function isUnchanged(stored: any, value: any) {
+    return isEqual(stored ?? '', value ?? '')
+  }
+
   async function updateResource(newLocalValue: any, submittingIri: string | undefined, submittingEndpoint: string): Promise<string | undefined> {
     if (!submittingIri) {
       return
@@ -318,7 +322,7 @@ export const useCwaResourceModel = <T, S = T>(iri: Ref<string | undefined>, prop
     const extra = submittingResource && ops?.alsoSend?.(rootValue(newLocalValue, submittingIri), submittingIri)
     const hasExtra = !!extra && Object.keys(extra).length > 0
     // if the resource has been deleted, this will trigger a store value update but we do not need to submit this
-    if (submittingResource === undefined || (!isSubmitting.value && !hasExtra && isEqual(submittingResource.data ? get(submittingResource.data, property) : undefined, newLocalValue))) {
+    if (submittingResource === undefined || (!isSubmitting.value && !hasExtra && isUnchanged(submittingResource.data ? get(submittingResource.data, property) : undefined, newLocalValue))) {
       pendingSubmit.value = debouncing || !!queued.size
       record(submittingIri, (states, entry, field) => states.skipped(entry, field))
       submittingIri === iri.value && !debouncing && isEqual(localValue.value, newLocalValue) && resetValue()
