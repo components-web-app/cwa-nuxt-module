@@ -1595,7 +1595,7 @@ test('61. outside edit mode the header\'s Edit button and menu sit on the header
   }
 })
 
-test('62. with collaborative editing unavailable on a phone, the header\'s status is its glyph and ⓘ beside Edit, clear of the page settings button and the menu, and a tap on the ⓘ explains it', async ({ cwa: t }) => {
+test('62. with collaborative editing unavailable the header shows one icon: on a phone beside Edit, clear of the page settings button and the menu, and on a wide admin page without moving the top bar, whose links stay centred on the header; a click explains it', async ({ cwa: t }) => {
   const { page, base, settle, seed } = t
   t.allowConsoleErrors(/^Failed to load resource: net::ERR_FAILED/)
   await page.route(`**${mercurePath}**`, route => route.abort())
@@ -1625,12 +1625,33 @@ test('62. with collaborative editing unavailable on a phone, the header\'s statu
       assert(boxes[before].right <= boxes[after].left, `At ${width}px the ${before} (${boxes[before].left}–${boxes[before].right}) overlaps the ${after} (${boxes[after].left}–${boxes[after].right})`)
     }
     assert(boxes.menu.right <= width, `At ${width}px the menu ends at ${boxes.menu.right}`)
-    assert(await info.getAttribute('aria-label') === 'About Collaborative editing unavailable', 'The ⓘ is named for the status')
-    assert(await page.evaluate(() => getComputedStyle(document.querySelector('[data-testid="presence-unavailable"] > span')).display) === 'none', 'The status text is hidden on a phone')
+    assert(await info.getAttribute('aria-label') === 'About Collaborative editing unavailable', 'The icon is named for the status')
+    assert(boxes.status.right - boxes.status.left <= 44, `At ${width}px the status is ${boxes.status.right - boxes.status.left}px wide`)
     await info.click()
     await page.getByTestId('field-info-popover').getByText('You can keep editing').waitFor()
     await page.keyboard.press('Escape')
     await page.getByTestId('field-info-popover').waitFor({ state: 'detached' })
+  }
+  for (const width of [1280, 1024]) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto(`${base}${seed.paths.home}`)
+    await page.getByTestId('presence-unavailable').getByTestId('field-info').waitFor()
+    await page.getByRole('button', { name: 'Menu', exact: true }).click()
+    await page.getByRole('link', { name: 'Dashboard', exact: true }).click()
+    await page.getByRole('heading', { name: 'Dashboard', exact: true }).waitFor()
+    await page.getByTestId('presence-unavailable').getByTestId('field-info').waitFor()
+    await settle()
+    const measure = () => page.evaluate(() => {
+      const links = [...document.querySelectorAll('[data-testid="header-centre"] li')].filter(link => link.offsetParent).map(link => link.getBoundingClientRect())
+      return { count: links.length, centre: (links[0].left + links.at(-1).right) / 2, middle: document.documentElement.clientWidth / 2, status: document.querySelector('[data-testid="presence-unavailable"]').getBoundingClientRect().width }
+    })
+    const shown = await measure()
+    assert(shown.count >= 6, `At ${width}px the top bar shows ${shown.count} links`)
+    assert(shown.status > 0 && shown.status <= 44, `At ${width}px the status is ${shown.status}px wide`)
+    assert(Math.abs(shown.centre - shown.middle) <= 1, `At ${width}px the top bar is centred at ${shown.centre}, the header at ${shown.middle}`)
+    await page.evaluate(() => document.querySelector('[data-testid="presence-unavailable"]').style.setProperty('display', 'none'))
+    const without = await measure()
+    assert(without.centre === shown.centre, `At ${width}px the status moves the top bar from ${without.centre} to ${shown.centre}`)
   }
 })
 
