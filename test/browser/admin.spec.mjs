@@ -4058,3 +4058,39 @@ test('122. the Dashboard\'s Needs attention panel appears above the cards withou
   await expect(page.getByRole('tab', { name: 'Maintenance', exact: true })).toHaveAttribute('aria-selected', 'true')
   await settle()
 })
+
+test('124. another admin publishes a draft that was already there when the page loaded: the live component is shown in its place', async ({ cwa: t }) => {
+  const { page, base, settle, seed } = t
+  const draftText = 'Shared source component, unpublished'
+  const draft = await t.api.patch(seed.iris.source, { html: `<p>${draftText}</p>` })
+  t.api.track(draft['@id'])
+  const position = await t.api.get(seed.positions.aSource)
+  assert(position.component === draft['@id'], `The position names ${position.component}, not the draft`)
+  await page.goto(`${base}${seed.paths.home}`)
+  await page.getByText(texts.source, { exact: true }).waitFor()
+  await eventually(() => t.rehearsal.mercureSubscriptions > 0, 'Mercure was never subscribed to')
+  await eventually(() => t.rehearsal.realtime.length > 0, 'This window never announced itself')
+  await settle()
+
+  const requested = []
+  const publishedPosition = { ...position, component: seed.iris.source }
+  await page.route(url => url.pathname.endsWith(seed.positions.aSource), async (route) => {
+    if (route.request().method() !== 'GET') {
+      return route.fallback()
+    }
+    requested.push(route.request().url())
+    const response = await route.fetch()
+    await route.fulfill({ response, json: publishedPosition })
+  })
+  const lastWrite = { clientId: 'b0f5bd0e-6d0c-4a5e-9d0f-0d3f6a1c2b77', userId: '/_api/users/other', at: new Date().toISOString() }
+  const live = { '@id': seed.iris.source, '@type': draft['@type'], 'html': draft.html, 'componentGroups': [], 'componentPositions': [seed.positions.aSource], '_metadata': { persisted: true, publishable: { published: true } } }
+  t.publish(live)
+  t.publish({ ...live, _metadata: { ...live._metadata, lastWrite } })
+  t.publish(publishedPosition)
+  t.publish({ ...publishedPosition, _metadata: { ...publishedPosition._metadata, lastWrite } })
+  t.publish({ '@id': draft['@id'] })
+
+  await eventually(() => requested.length, 'The position was not re-fetched')
+  await settle()
+  await expect(page.getByText(draftText, { exact: true })).toBeVisible()
+})
