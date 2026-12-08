@@ -220,6 +220,10 @@ async function main() {
   console.log('PASS: an app\'s own pages keep their layout and ask the API for nothing unless they opt in.')
 }
 
+process.on('exit', () => app?.kill())
+process.on('SIGINT', () => process.exit(130))
+process.on('SIGTERM', () => process.exit(143))
+
 main()
   .catch((error) => {
     process.exitCode = 1
