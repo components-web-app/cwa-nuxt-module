@@ -18,13 +18,9 @@ function createToRoute(cwa?: boolean | undefined): RouteLocationNormalizedLoaded
     fullPath: '/',
     query: {},
     hash: '',
-    matched: [],
+    matched: [{}] as RouteLocationNormalizedLoaded['matched'],
     params: {},
-    meta: {
-      cwa: {
-        disabled: !cwa,
-      },
-    },
+    meta: cwa ? { cwa: { fetch: true } } : {},
     redirectedFrom: undefined,
   }
 }
@@ -57,7 +53,7 @@ describe('Test route middleware', () => {
     vi.spyOn(nuxt, 'useNuxtApp').mockImplementation(() => {
       return {
         payload: {},
-        $cwa: { fetchRoute: fetchRouteFn, initClientSide, adminNavigationGuardFn, clearPrimaryFetch, resourcesManager: { confirmDiscardAddingResource }, auth: { isAdmin: computed(() => false) }, admin: { isEditing: false }, siteConfig: { loadConfig: vi.fn(async () => {}) } },
+        $cwa: { fetchRoute: fetchRouteFn, initClientSide, adminNavigationGuardFn, clearPrimaryFetch, resourcesManager: { confirmDiscardAddingResource }, auth: { isAdmin: computed(() => false) }, admin: { isEditing: false }, siteConfig: { loadRenderConfig: vi.fn(async () => {}) } },
       }
     })
     vi.spyOn(nuxt, 'callWithNuxt').mockImplementation(() => 'callWithNuxtResponse')
@@ -94,7 +90,7 @@ describe('Test route middleware', () => {
     expect(response).toEqual('navigateToResponse')
   })
 
-  test('Test route middleware is enabled by default', async () => {
+  test('a page that opts in with cwa.fetch is fetched', async () => {
     vi.useFakeTimers()
     const toRoute = createToRoute()
     await routeMiddleware(toRoute)
@@ -106,15 +102,15 @@ describe('Test route middleware', () => {
     vi.useRealTimers()
   })
 
-  test('Test route middleware can be set to true', async () => {
-    const toRoute = createToRoute(true)
+  test('a URL no page matches still asks the API, which may redirect it or answers with the 404', async () => {
+    const toRoute = { ...createToRoute(false), matched: [] }
     await routeMiddleware(toRoute)
     expect(fetchRouteFn).toHaveBeenCalledTimes(1)
     expect(fetchRouteFn).toHaveBeenCalledWith(toRoute)
     expect(nuxt.callWithNuxt).not.toHaveBeenCalled()
   })
 
-  test('Test route middleware can be disabled', async () => {
+  test('a page that does not opt in is left alone: nothing is fetched, and the CWA page left behind is cleared', async () => {
     const toRoute = createToRoute(false)
     await routeMiddleware(toRoute)
     expect(clearPrimaryFetch).toHaveBeenCalled()
@@ -124,7 +120,7 @@ describe('Test route middleware', () => {
 
   test('a page outside CWA that names its layout still fetches, so its layout loads on every navigation', async () => {
     const toRoute = createToRoute(false)
-    toRoute.meta.cwa!.layout = 'main'
+    toRoute.meta.cwa = { layout: 'main' }
     await routeMiddleware(toRoute)
     expect(fetchRouteFn).toHaveBeenCalledExactlyOnceWith(toRoute)
     expect(clearPrimaryFetch).not.toHaveBeenCalled()
@@ -133,7 +129,7 @@ describe('Test route middleware', () => {
   test('a page with staticLayout left in its meta, now removed, is not warned about', async () => {
     const warn = vi.spyOn(consola, 'warn').mockImplementation(() => {})
     const toRoute = createToRoute(false)
-    Object.assign(toRoute.meta.cwa!, { staticLayout: 'CwaLayoutPrimary' })
+    Object.assign(toRoute.meta, { cwa: { staticLayout: 'CwaLayoutPrimary' } })
     await routeMiddleware(toRoute)
     expect(clearPrimaryFetch).toHaveBeenCalled()
     expect(warn).not.toHaveBeenCalled()
@@ -145,10 +141,10 @@ describe('Test route middleware', () => {
     vi.spyOn(nuxt, 'useNuxtApp').mockImplementationOnce(() => {
       return {
         payload: {},
-        $cwa: { fetchRoute: fetchRouteFn, initClientSide, adminNavigationGuardFn, clearPrimaryFetch, resourcesManager: { confirmDiscardAddingResource }, auth: { isAdmin: computed(() => false) }, siteConfig: { loadConfig: loadConfigFn } },
+        $cwa: { fetchRoute: fetchRouteFn, initClientSide, adminNavigationGuardFn, clearPrimaryFetch, resourcesManager: { confirmDiscardAddingResource }, auth: { isAdmin: computed(() => false) }, siteConfig: { loadRenderConfig: loadConfigFn } },
       }
     })
-    const eventContext = { cwaSiteConfig: { maintenanceModeEnabled: false }, cwaSiteConfigServerValues: { maintenanceModeEnabled: false } }
+    const eventContext = { cwaSiteConfig: { maintenanceModeEnabled: false } }
     vi.spyOn(nuxt, 'useRequestEvent').mockReturnValueOnce({ context: eventContext } as any)
     vi.spyOn(processComposables, 'useProcess').mockImplementationOnce(() => ({
       isClient: false,
@@ -165,7 +161,7 @@ describe('Test route middleware', () => {
     vi.spyOn(nuxt, 'useNuxtApp').mockImplementationOnce(() => {
       return {
         payload: {},
-        $cwa: { fetchRoute: fetchRouteFn, initClientSide, adminNavigationGuardFn, clearPrimaryFetch, resourcesManager: { confirmDiscardAddingResource }, auth: { isAdmin: computed(() => false) }, siteConfig: { loadConfig: loadConfigFn } },
+        $cwa: { fetchRoute: fetchRouteFn, initClientSide, adminNavigationGuardFn, clearPrimaryFetch, resourcesManager: { confirmDiscardAddingResource }, auth: { isAdmin: computed(() => false) }, siteConfig: { loadRenderConfig: loadConfigFn } },
       }
     })
     vi.spyOn(nuxt, 'useRequestEvent').mockReturnValueOnce(undefined as any)
@@ -186,7 +182,7 @@ describe('Test route middleware', () => {
     vi.spyOn(nuxt, 'useNuxtApp').mockImplementationOnce(() => {
       return {
         payload: {},
-        $cwa: { fetchRoute: fetchRouteFn, initClientSide, adminNavigationGuardFn, clearPrimaryFetch, resourcesManager: { confirmDiscardAddingResource }, auth: { isAdmin: computed(() => false) }, siteConfig: { loadConfig: loadConfigFn } },
+        $cwa: { fetchRoute: fetchRouteFn, initClientSide, adminNavigationGuardFn, clearPrimaryFetch, resourcesManager: { confirmDiscardAddingResource }, auth: { isAdmin: computed(() => false) }, siteConfig: { loadRenderConfig: loadConfigFn } },
       }
     })
     vi.spyOn(nuxt, 'useRequestEvent').mockReturnValueOnce(undefined)
@@ -237,7 +233,7 @@ describe('Test route middleware', () => {
       return {
         payload: {},
         $config: { app: { baseURL: '/base/' } },
-        $cwa: { fetchRoute: fetchRouteRedirectFn, initClientSide, adminNavigationGuardFn, resourcesManager: { confirmDiscardAddingResource }, auth: { isAdmin: computed(() => false) }, followsRedirect: () => true, siteConfig: { loadConfig: vi.fn(async () => {}) } },
+        $cwa: { fetchRoute: fetchRouteRedirectFn, initClientSide, adminNavigationGuardFn, resourcesManager: { confirmDiscardAddingResource }, auth: { isAdmin: computed(() => false) }, followsRedirect: () => true, siteConfig: { loadRenderConfig: vi.fn(async () => {}) } },
       }
     })
     vi.spyOn(processComposables, 'useProcess').mockImplementation(() => {
@@ -314,7 +310,7 @@ describe('Test route middleware', () => {
           auth: { isAdmin: computed(() => false) },
           admin: { isEditing: true },
           followsRedirect: () => false,
-          siteConfig: { loadConfig: vi.fn(async () => {}) },
+          siteConfig: { loadRenderConfig: vi.fn(async () => {}) },
         },
       }))
       vi.spyOn(processComposables, 'useProcess').mockImplementationOnce(() => ({ isClient: false, isServer: true }))

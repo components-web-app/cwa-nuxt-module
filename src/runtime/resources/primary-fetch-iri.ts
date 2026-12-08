@@ -2,8 +2,9 @@ import type { RouteLocationNormalizedLoaded } from 'vue-router'
 import { CwaResourceTypes, getResourceTypeFromIri, ResourceTypeFromIri } from './resource-utils'
 
 export function primaryFetchIri(route: RouteLocationNormalizedLoaded): string {
-  if (route.meta.cwa?.fetch?.iri) {
-    return route.meta.cwa.fetch.iri
+  const fetch = route.meta.cwa?.fetch
+  if (typeof fetch === 'object') {
+    return fetch.iri
   }
   const routeParam = route.params.cwaPage0 || ''
   const iri = Array.isArray(routeParam) ? `/${routeParam.join('/')}` : routeParam

@@ -10,15 +10,9 @@
 
 <script setup lang="ts">
 import { CwaAuthLoginPage } from '#components'
-import { definePageMeta, useLogin, useHead } from '#imports'
+import { useCwaLogin, useHead } from '#imports'
 
-const { error, submitting, signIn, credentials } = useLogin()
-
-definePageMeta({
-  cwa: {
-    disabled: true,
-  },
-})
+const { error, submitting, signIn, credentials } = useCwaLogin()
 
 useHead({
   title: 'Login',

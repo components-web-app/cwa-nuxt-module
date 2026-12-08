@@ -1,6 +1,9 @@
 // @vitest-environment happy-dom
 
-import { describe, expect, test, vi, beforeEach } from 'vitest'
+import { afterEach, describe, expect, test, vi, beforeEach } from 'vitest'
+import { createHooks } from 'hookable'
+import { ref } from 'vue'
+import { flushPromises } from '@vue/test-utils'
 import type { CwaModuleOptions } from '#cwa/types'
 import type { Router } from 'vue-router'
 import Cwa from './cwa'
@@ -411,16 +414,83 @@ describe('Cwa delegation methods and getters', () => {
     expect(fetcherInstance.fetch).toHaveBeenCalledWith(mockEvent)
   })
 
-  test('initClientSide resolves once auth is ready, without waiting for the Mercure client to load (#382)', async () => {
-    const $cwa = createCwa({ storeName })
-    const authInstance = vi.mocked(Auth).mock.results[0]!.value
-    authInstance.init = vi.fn(() => Promise.resolve())
-    const mercureInstance = vi.mocked(Mercure).mock.results[0]!.value
-    mercureInstance.init = vi.fn(() => new Promise(() => {}))
+  describe('initClientSide', () => {
+    afterEach(() => {
+      vi.useRealTimers()
+      Object.assign(requestNuxtApp, { isHydrating: undefined, hooks: undefined })
+    })
 
-    await expect($cwa.initClientSide()).resolves.toBeUndefined()
-    expect(authInstance.init).toHaveBeenCalledOnce()
-    expect(mercureInstance.init).toHaveBeenCalledOnce()
+    function firstLoad({ signedIn, isHydrating = true }: { signedIn: boolean, isHydrating?: boolean }) {
+      const hooks = createHooks()
+      Object.assign(requestNuxtApp, { isHydrating, hooks })
+      const $cwa = createCwa({ storeName })
+      let answer!: () => void
+      const me = new Promise<void>((resolve) => {
+        answer = resolve
+      })
+      const auth = Object.assign(vi.mocked(Auth).mock.results[0]!.value, { signedIn: ref(signedIn), init: vi.fn(() => me) })
+      const mercure = Object.assign(vi.mocked(Mercure).mock.results[0]!.value, { init: vi.fn(() => new Promise(() => {})) })
+      const settled = vi.fn()
+      return {
+        $cwa,
+        answer,
+        auth,
+        mercure,
+        settled,
+        start: () => $cwa.initClientSide().then(settled),
+        hydrated: () => hooks.callHook('app:suspense:resolve' as never),
+      }
+    }
+
+    test('someone signed in is waited for, then Mercure starts, without waiting for its client to load (#382)', async () => {
+      const { start, settled, answer, mercure } = firstLoad({ signedIn: true })
+      const started = start()
+      await flushPromises()
+      expect(settled).not.toHaveBeenCalled()
+      expect(mercure.init).not.toHaveBeenCalled()
+      answer()
+      await started
+      expect(mercure.init).toHaveBeenCalledOnce()
+    })
+
+    test('after 3 seconds the page goes on, the next navigation does not wait again, and the same check still starts Mercure', async () => {
+      vi.useFakeTimers()
+      const { $cwa, start, settled, answer, auth, mercure } = firstLoad({ signedIn: true })
+      start()
+      await vi.advanceTimersByTimeAsync(2999)
+      expect(settled).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(1)
+      expect(settled).toHaveBeenCalledOnce()
+      await $cwa.initClientSide()
+      expect(auth.init).toHaveBeenCalledOnce()
+      expect(mercure.init).not.toHaveBeenCalled()
+      answer()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(mercure.init).toHaveBeenCalledOnce()
+    })
+
+    test('a visitor never waits: the check starts once the page has hydrated, and holds up no hook', async () => {
+      const { $cwa, start, hydrated, answer, auth, mercure } = firstLoad({ signedIn: false })
+      await start()
+      await flushPromises()
+      expect(auth.init).not.toHaveBeenCalled()
+      await hydrated()
+      await flushPromises()
+      expect(auth.init).toHaveBeenCalledOnce()
+      await $cwa.initClientSide()
+      expect(auth.init).toHaveBeenCalledOnce()
+      expect(mercure.init).not.toHaveBeenCalled()
+      answer()
+      await flushPromises()
+      expect(mercure.init).toHaveBeenCalledOnce()
+    })
+
+    test('with nothing hydrating the check starts at once, still without waiting', async () => {
+      const { start, auth } = firstLoad({ signedIn: false, isHydrating: false })
+      await start()
+      await flushPromises()
+      expect(auth.init).toHaveBeenCalledOnce()
+    })
   })
 
   test('clearPrimaryFetch delegates to fetchStatusManager.clearPrimaryFetch', () => {
@@ -428,12 +498,6 @@ describe('Cwa delegation methods and getters', () => {
     const fsmInstance = FetchStatusManager.mock.results[0].value
     $cwa.clearPrimaryFetch()
     expect(fsmInstance.clearPrimaryFetch).toHaveBeenCalledOnce()
-  })
-
-  test('pageDataConfig returns options.pageData', () => {
-    const pageData = [{ name: 'Conference', label: 'Conference' }]
-    const $cwa = createCwa({ storeName, pageData })
-    expect($cwa.pageDataConfig).toBe(pageData)
   })
 
   test('uploadConfig returns options.upload', () => {

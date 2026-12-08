@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useCwaResourceManagerTab } from '#imports'
+import { pageDataConfig } from '#build/cwa-page-data'
 import { collectionSourceOptions } from '~/collection/collection-sources'
 
 const { exposeMeta, $cwa } = useCwaResourceManagerTab({
@@ -10,7 +11,7 @@ const { exposeMeta, $cwa } = useCwaResourceManagerTab({
 const categoryOptions = ref<{ label: string, value: string }[]>([])
 
 onMounted(async () => {
-  categoryOptions.value = collectionSourceOptions(await $cwa.getApiDocumentation(), $cwa.pageDataConfig)
+  categoryOptions.value = collectionSourceOptions(await $cwa.getApiDocumentation(), pageDataConfig)
 })
 
 defineExpose(exposeMeta)

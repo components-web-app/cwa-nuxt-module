@@ -1,18 +1,23 @@
 import { computed } from 'vue'
 import type { ComputedRef } from 'vue'
 import type { CwaSiteConfigStateInterface } from './state'
-import type { SiteConfigParams } from '#cwa/types'
+import type { CwaRenderSiteConfig, CwaSiteConfig, SiteConfigParams } from '#cwa/types'
 import { useCwaSiteConfig } from '#imports'
 
 export interface CwaSiteConfigGettersInterface {
-  getConfig: ComputedRef<SiteConfigParams>
+  getConfig: ComputedRef<CwaSiteConfig>
+}
+
+export function toRenderConfig({ siteName, fallbackTitle, concatTitle }: SiteConfigParams): CwaRenderSiteConfig {
+  return { siteName, fallbackTitle, concatTitle }
 }
 
 export default function (siteConfigState: CwaSiteConfigStateInterface): CwaSiteConfigGettersInterface {
   return {
-    getConfig: computed<SiteConfigParams>(() => {
+    getConfig: computed<CwaSiteConfig>(() => {
       const { mergeConfig } = useCwaSiteConfig()
-      return mergeConfig(siteConfigState.config.value)
+      const config = mergeConfig(siteConfigState.config.value)
+      return siteConfigState.serverConfig.value ? config : toRenderConfig(config)
     }),
   }
 }

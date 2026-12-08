@@ -2,7 +2,9 @@
 import { createError, definePageMeta } from '#imports'
 
 definePageMeta({
-  layout: 'cwa-root-layout',
+  cwa: {
+    fetch: true,
+  },
 })
 
 throw createError({ statusCode: 500, statusMessage: 'E2E render failure', fatal: true })

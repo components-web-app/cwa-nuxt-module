@@ -2,9 +2,7 @@
 import { definePageMeta } from '#imports'
 
 definePageMeta({
-  layout: 'cwa-root-layout',
   cwa: {
-    disabled: true,
     layout: 'main',
   },
 })

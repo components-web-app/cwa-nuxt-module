@@ -5,7 +5,7 @@ import { navigateTo } from '#imports'
 import { useCwa } from '#cwa/composables/cwa'
 import { loginPath } from '#build/cwa-login-path'
 
-export const useForgotPassword = () => {
+export const useCwaForgotPassword = () => {
   const $cwa = useCwa()
 
   const credentials = reactive({

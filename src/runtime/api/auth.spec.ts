@@ -580,7 +580,7 @@ describe('Auth', () => {
       const result = await auth.refreshUser()
 
       expect(result).toEqual(mockError)
-      expect(cwaFetch.fetch.raw).toHaveBeenCalledWith('/me')
+      expect(cwaFetch.fetch.raw).toHaveBeenCalledWith('/me', { signal: undefined })
       expect(mercure.init).toHaveBeenCalledWith(true)
       expect(fetcherStore.useStore().clearFetches).toHaveBeenCalled()
       expect(resourcesStore.useStore().clearResources).toHaveBeenCalled()
@@ -595,7 +595,7 @@ describe('Auth', () => {
       cwaFetch.fetch.raw = vi.fn().mockRejectedValue(mockError)
 
       await expect(auth.refreshUser()).rejects.toThrow(mockError)
-      expect(cwaFetch.fetch.raw).toHaveBeenCalledWith('/me')
+      expect(cwaFetch.fetch.raw).toHaveBeenCalledWith('/me', { signal: undefined })
     })
 
     test('should return result AND assign it to user store IF request succeeds', async () => {
@@ -613,7 +613,7 @@ describe('Auth', () => {
       const result = await auth.refreshUser()
 
       expect(result).toEqual(mockResult._data)
-      expect(cwaFetch.fetch.raw).toHaveBeenCalledWith('/me')
+      expect(cwaFetch.fetch.raw).toHaveBeenCalledWith('/me', { signal: undefined })
       expect(mockResult.headers.get).toHaveBeenCalledWith('link')
       expect(mercure.setMercureHubFromLinkHeader).toHaveBeenCalledWith('link_header')
       expect(apiDocumentation.setDocsPathFromLinkHeader).toHaveBeenCalledWith('link_header')
@@ -622,48 +622,131 @@ describe('Auth', () => {
   })
 
   describe('init', () => {
-    test('should NOT refresh user IF status is NOT signed in', async () => {
-      const { auth, cookie } = createAuth()
+    const found = { _data: { name: 'test', roles: [] }, headers: new Headers() }
 
-      cookie.value = '0'
-
-      const refreshSpy = vi.spyOn(auth, 'refreshUser')
-      auth.hasCheckedMeEndpointForInit = true
-
-      await auth.init()
-
-      expect(refreshSpy).not.toHaveBeenCalled()
-    })
-
-    test('should NOT refresh user IF user is defined', async () => {
-      const { auth, cookie, authStore } = createAuth()
-
-      cookie.value = '1'
-
-      const refreshSpy = vi.spyOn(auth, 'refreshUser')
-
-      authStore.useStore().data.user = { name: 'test' }
-      auth.hasCheckedMeEndpointForInit = true
-
-      await auth.init()
-
-      expect(refreshSpy).not.toHaveBeenCalled()
-    })
-
-    test('should refresh user IF user is NOT defined AND auth status EQUALS to signed in', async () => {
-      const { auth, cookie, authStore } = createAuth()
-
-      cookie.value = '1'
-
-      const refreshSpy = vi.spyOn(auth, 'refreshUser').mockResolvedValue({})
-
+    function heldCheck(cookieValue: string) {
+      const created = createAuth()
+      created.cookie.value = cookieValue
       // @ts-expect-error
-      authStore.useStore().data.user = undefined
+      created.authStore.useStore().data.user = undefined
+      const answers: { resolve: (value: unknown) => void, reject: (error: unknown) => void, signal?: AbortSignal }[] = []
+      created.cwaFetch.fetch = vi.fn().mockResolvedValue({})
+      created.cwaFetch.fetch.raw = vi.fn((_: string, { signal }: { signal?: AbortSignal }) => new Promise((resolve, reject) => {
+        answers.push({ resolve, reject, signal })
+        signal?.addEventListener('abort', () => reject(new FetchError('aborted')))
+      }))
+      return { ...created, answers, raw: created.cwaFetch.fetch.raw }
+    }
+
+    test.each([
+      ['nobody is signed in', '0', undefined, 0],
+      ['the user is known', '1', { name: 'test' }, 0],
+      ['someone is signed in and the user is not known', '1', undefined, 1],
+    ])('after the first check, when %s', async (_, cookieValue, user, requests) => {
+      const { auth, cookie, authStore, cwaFetch } = createAuth()
+      cookie.value = cookieValue
+      authStore.useStore().data.user = user as never
+      cwaFetch.fetch.raw = vi.fn().mockResolvedValue(found)
       auth.hasCheckedMeEndpointForInit = true
 
       await auth.init()
 
-      expect(refreshSpy).toHaveBeenCalled()
+      expect(cwaFetch.fetch.raw).toHaveBeenCalledTimes(requests)
+    })
+
+    test.each(['0', '1'])('two calls at once share one request, cookie %s', async (cookieValue) => {
+      const { auth, answers, raw } = heldCheck(cookieValue)
+      const calls = Promise.all([auth.init(), auth.init()])
+      answers[0]!.resolve(found)
+      await calls
+      await auth.init()
+      expect(raw).toHaveBeenCalledTimes(1)
+      expect(auth.user).toEqual(found._data)
+    })
+
+    test.each([
+      ['0', CwaAuthStatus.SIGNED_OUT],
+      ['1', CwaAuthStatus.SIGNED_IN],
+    ])('keeps the status the server rendered while /me is held, cookie %s', async (cookieValue, status) => {
+      const { auth, answers } = heldCheck(cookieValue)
+      const check = auth.init()
+      expect(auth.status.value).toBe(status)
+      answers[0]!.resolve(found)
+      await check
+      expect(auth.status.value).toBe(CwaAuthStatus.SIGNED_IN)
+    })
+
+    test.each(['0', '1'])('a refusal after hydration, outside any middleware, keeps the page on screen, cookie %s', async (cookieValue) => {
+      const { auth, answers, cookie, resourcesStore, fetcherStore, fetcher, mercure } = heldCheck(cookieValue)
+      const check = auth.init()
+      answers[0]!.reject(new FetchError('401'))
+      await check
+      expect(cookie.value).toBe('0')
+      expect(resourcesStore.useStore().clearResources).not.toHaveBeenCalled()
+      expect(fetcherStore.useStore().clearFetches).not.toHaveBeenCalled()
+      expect(fetcher.fetchRoute).not.toHaveBeenCalled()
+      expect(mercure.init).toHaveBeenCalledTimes(cookieValue === '1' ? 1 : 0)
+    })
+
+    test('signing in cancels a held check, which can then not sign the user out, and a guard waiting for it gets the new user', async () => {
+      const { auth, answers, cookie, raw } = heldCheck('0')
+      const check = auth.init()
+      const signIn = auth.signIn({ username: 'a', password: 'b' })
+      expect(answers[0]!.signal!.aborted).toBe(true)
+      await vi.waitFor(() => expect(answers).toHaveLength(2))
+      const guard = check.then(() => auth.user)
+      answers[1]!.resolve(found)
+      await signIn
+      expect(await guard).toEqual(found._data)
+      await auth.init()
+      expect(raw).toHaveBeenCalledTimes(2)
+      expect(cookie.value).toBe('1')
+      expect(auth.user).toEqual(found._data)
+    })
+
+    test.each([
+      ['already waiting when the user is refreshed', true],
+      ['that starts while the user is refreshed', false],
+    ])('a guard %s gets the refreshed user, not a signed-out answer', async (_, waiting) => {
+      const { auth, answers } = heldCheck('1')
+      auth.init()
+      const refresh = waiting ? undefined : auth.refreshUser()
+      const guard = auth.init().then(() => auth.user)
+      const done = refresh ?? auth.refreshUser()
+      await new Promise(resolve => setTimeout(resolve))
+      answers[1]!.resolve(found)
+      await done
+      expect(await guard).toEqual(found._data)
+    })
+
+    test('a guard waiting for a refresh that fails goes on signed out, without waiting for the page to be fetched again', async () => {
+      const { auth, answers, cookie, fetcher } = heldCheck('1')
+      fetcher.fetchRoute.mockReturnValue(new Promise(() => undefined))
+      auth.refreshUser()
+      const guard = auth.init()
+      answers[0]!.reject(new FetchError('401'))
+      await guard
+      expect(cookie.value).toBe('0')
+      expect(auth.user).toBeUndefined()
+    })
+
+    test('a failed sign-in leaves the session to be checked again', async () => {
+      const { auth, raw, cwaFetch } = heldCheck('0')
+      const check = auth.init()
+      cwaFetch.fetch.mockRejectedValue(new FetchError('401'))
+      await auth.signIn({ username: 'a', password: 'wrong' })
+      await check
+      auth.init()
+      expect(raw).toHaveBeenCalledTimes(2)
+    })
+
+    test('signing out cancels a held check, whose answer would sign them back in', async () => {
+      const { auth, answers, cookie } = heldCheck('1')
+      const check = auth.init()
+      await Promise.all([auth.signOut(), check])
+      expect(answers[0]!.signal!.aborted).toBe(true)
+      expect(cookie.value).toBe('0')
+      expect(auth.user).toBeUndefined()
     })
   })
 

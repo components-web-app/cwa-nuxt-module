@@ -9,7 +9,7 @@ type ModelOps = {
   asNumber?: boolean
 }
 
-export const useQueryBoundModel = (queryParam: string | string[], ops?: ModelOps) => {
+export const useCwaQueryBoundModel = (queryParam: string | string[], ops?: ModelOps) => {
   const route = useRoute()
   const router = useRouter()
   let debounced: any

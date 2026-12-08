@@ -35,6 +35,14 @@ function option(menu: HTMLElement, label: string) {
 }
 
 describe('CwaUiSelect (#460)', () => {
+  test('an option\'s icon is shown beside it in the menu and on the closed field (#455)', async () => {
+    const wrapper = mountSelect({ options: [{ label: 'Red', value: 'red', icon: '<svg data-red></svg>' }, { label: 'White', value: 'white' }], modelValue: 'red' })
+    const menu = await open(wrapper)
+
+    expect(wrapper.get('[data-testid="select-trigger"]').findAll('[data-red]')).toHaveLength(1)
+    expect([...menu!.querySelectorAll('[role="option"]')].map(item => !!item.querySelector('[data-red]'))).toEqual([true, false])
+  })
+
   test('is a select-only combobox named by its label, showing the chosen option', () => {
     const wrapper = mountSelect()
     const trigger = wrapper.get('[data-testid="select-trigger"]')

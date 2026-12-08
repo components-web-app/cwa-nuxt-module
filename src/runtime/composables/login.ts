@@ -7,7 +7,7 @@ import { useCwa } from '#cwa/composables/cwa'
 import { resolveRedirectTarget } from '#cwa/api/login-redirect'
 import { loginPath } from '#build/cwa-login-path'
 
-export interface UseLoginOps {
+export interface UseCwaLoginOps {
   redirect?: MaybeRefOrGetter<string | undefined>
 }
 
@@ -35,7 +35,7 @@ function signInFailure(error: FetchError) {
   return requestPath(error.request)?.endsWith('/login') ? INVALID_CREDENTIALS : COOKIE_NOT_KEPT
 }
 
-export const useLogin = (ops: UseLoginOps = {}) => {
+export const useCwaLogin = (ops: UseCwaLoginOps = {}) => {
   const $cwa = useCwa()
   const route = useRoute()
 

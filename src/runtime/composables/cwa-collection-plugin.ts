@@ -4,7 +4,7 @@ import { useRoute } from 'vue-router'
 import type { LocationQuery } from 'vue-router'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 import { useCwaResourceRoute } from '#cwa/composables/useCwaResourceRoute'
-import { useQueryBoundModel } from '#imports'
+import { useCwaQueryBoundModel } from '#imports'
 import type { CwaResourcePlugin } from './cwa-component'
 
 export const withCollection = (): CwaResourcePlugin<{
@@ -25,7 +25,7 @@ export const withCollection = (): CwaResourcePlugin<{
     const loadCounter = ref(0)
 
     const route = useRoute()
-    const { model: pageModel } = useQueryBoundModel('page', { defaultValue: 1, asNumber: true })
+    const { model: pageModel } = useCwaQueryBoundModel('page', { defaultValue: 1, asNumber: true })
 
     const collectionItems = computed<CwaResource[] | undefined>(() => {
       return fetchedCollectionItems.value || resource.value?.data?.collection?.['member']

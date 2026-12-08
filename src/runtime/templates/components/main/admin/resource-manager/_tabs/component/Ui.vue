@@ -30,7 +30,7 @@ function storedAt(at: string | undefined) {
 }
 
 function styleConfigOf(type: string | undefined, uiComponent: string | null | undefined): CwaUiVariantConfig | undefined {
-  if (uiComponent) {
+  if (uiComponent && uiConfig[uiComponent]) {
     return uiConfig[uiComponent]
   }
   return type ? resourcesConfig[type] : undefined

@@ -102,12 +102,12 @@ describe('Fetcher -> fetchRoute', () => {
       params: {
         cwaPage0: path,
       },
-      matched: [],
+      matched: [{}] as any,
       fullPath: '',
       query: {},
       hash: '',
       name: '',
-      meta: {},
+      meta: { cwa: { fetch: true } },
       redirectedFrom: undefined,
     })
 
@@ -118,18 +118,19 @@ describe('Fetcher -> fetchRoute', () => {
   test.each([
     ['the IRI and manifest its page meta names', { params: {}, meta: { cwa: { fetch: { iri: '/_/pages/named', manifestPath: '/_/resource_manifest/named' } } } }, { path: '/_/pages/named', manifestPath: '/_/resource_manifest/named' }],
     ['the IRI its page meta names, with no manifest', { params: {}, meta: { cwa: { fetch: { iri: '/_/pages/named' } } } }, { path: '/_/pages/named', manifestPath: undefined }],
-    ['the page a param split into segments names', { params: { cwaPage0: ['_', 'pages', 'abcdefg'] }, meta: {} }, { path: '/_/pages/abcdefg', manifestPath: '/_/resource_manifest/abcdefg' }],
+    ['the route of a URL no page matches, which may be a redirect', { params: {}, matched: [], meta: {} }, { path: '/_/routes//anything', manifestPath: '/_/resource_manifest//anything' }],
+    ['the page a param split into segments names', { params: { cwaPage0: ['_', 'pages', 'abcdefg'] }, meta: { cwa: { fetch: true } } }, { path: '/_/pages/abcdefg', manifestPath: '/_/resource_manifest/abcdefg' }],
   ])('fetchRoute fetches %s', async (_name, route, expected) => {
-    await fetcher.fetchRoute({ path: '/anything', matched: [], fullPath: '', query: {}, hash: '', name: '', redirectedFrom: undefined, ...route } as any)
+    await fetcher.fetchRoute({ path: '/anything', matched: [{}], fullPath: '', query: {}, hash: '', name: '', redirectedFrom: undefined, ...route } as any)
 
     expect(fetcher.fetchResource).toHaveBeenCalledWith({ ...expected, isPrimary: true })
   })
 
-  test('should NOT fetch resource IF route meta cwa is false', async () => {
+  test('fetches nothing for a page that does not opt in', async () => {
     const fetchResourceSpy = vi.spyOn(fetcher, 'fetchResource')
 
     // @ts-expect-error
-    await fetcher.fetchRoute({ meta: { cwa: { disabled: true } } })
+    await fetcher.fetchRoute({ matched: [{}], meta: {} })
 
     expect(fetchResourceSpy).not.toHaveBeenCalled()
   })
@@ -147,7 +148,7 @@ describe('Fetcher -> fetchRoute', () => {
       const fetchResourceSpy = vi.spyOn(fetcher, 'fetchResource').mockResolvedValue(undefined)
 
       // @ts-expect-error partial route
-      await fetcher.fetchRoute({ meta: { cwa: { disabled: true, layout: 'main' } } })
+      await fetcher.fetchRoute({ matched: [{}], meta: { cwa: { layout: 'main' } } })
 
       expect(fetchResourceSpy).toHaveBeenCalledExactlyOnceWith({ path, isPrimary: true })
       expect(FetchStatusManager.mock.instances[0].clearPrimaryFetch).not.toHaveBeenCalled()
@@ -157,7 +158,7 @@ describe('Fetcher -> fetchRoute', () => {
       const fetchResourceSpy = vi.spyOn(fetcher, 'fetchResource').mockResolvedValue(undefined)
 
       // @ts-expect-error partial route
-      await fetcher.fetchRoute({ meta: { cwa: { disabled: true, layout: 'shop/main?x' } } })
+      await fetcher.fetchRoute({ matched: [{}], meta: { cwa: { layout: 'shop/main?x' } } })
 
       expect(fetchResourceSpy).toHaveBeenCalledExactlyOnceWith({ path: '/_/layouts/shop%2Fmain%3Fx', isPrimary: true })
     })

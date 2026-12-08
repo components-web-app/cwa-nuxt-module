@@ -1,9 +1,8 @@
 import { computed, type MaybeRef, toValue } from 'vue'
 import { useRoute } from 'vue-router'
-import { useCwa } from '#cwa/composables/cwa'
+import { pageDataConfig as pageDataConfigs } from '#build/cwa-page-data'
 
 export const useDataType = (dataClass: MaybeRef<string> | undefined = undefined) => {
-  const $cwa = useCwa()
   const route = useRoute()
   // todo: getStringFromParam is a function used localised in a few places, generalise it
   function getStringFromParam(paramName: string): string {
@@ -23,7 +22,7 @@ export const useDataType = (dataClass: MaybeRef<string> | undefined = undefined)
   })
   const pageDataConfig = computed(() => {
     if (!dataTypeClassName.value) return
-    return $cwa.pageDataConfig?.[dataTypeClassName.value]
+    return pageDataConfigs[dataTypeClassName.value]
   })
   const pageDataClassName = computed<string>(() => {
     if (!dataTypeClassName.value) {

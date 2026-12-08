@@ -23,7 +23,7 @@ vi.mock('#cwa-layer/_composables/useListPage', () => ({
   useListPage: () => ({ goToAdd: vi.fn(), triggerReload: vi.fn(), computedItemLink: vi.fn(() => '/_cwa/pages/x') }),
 }))
 vi.mock('#cwa/composables/cwa-query-bound-model', () => ({
-  useQueryBoundModel: (param: string) => {
+  useCwaQueryBoundModel: (param: string) => {
     expect(param).toBe('isTemplate[]')
     const model = ref(typesModel.value)
     return {

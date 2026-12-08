@@ -1,6 +1,6 @@
 import { relative, resolve } from 'node:path'
 import type { CwaComponentKind } from './runtime/types'
-import { hasMarkup, markdownDescription, withoutMarkup } from './markdown-description'
+import { markdownDescription } from './markdown-description'
 
 export const GENERIC_ICON = 'lucide:component'
 
@@ -216,14 +216,11 @@ function resolveIcon(icon: string, lucide: LucideIconSet): ResolvedIcon | undefi
 
 type AdminResourceEntry = { icon?: string, skeleton?: string, group?: string, image?: string, description?: string, descriptionHtml?: string }
 
-function describe(name: string, description: string | undefined, warn: (message: string) => void): Pick<AdminResourceEntry, 'description' | 'descriptionHtml'> {
+function describe(description: string | undefined): Pick<AdminResourceEntry, 'description' | 'descriptionHtml'> {
   if (!description) {
     return {}
   }
-  if (hasMarkup(description)) {
-    warn(`the description in the defineCwaConfig of ${name} contains HTML. Descriptions are Markdown, so the tags are removed.`)
-  }
-  const { html, text } = markdownDescription(hasMarkup(description) ? withoutMarkup(description) : description)
+  const { html, text } = markdownDescription(description)
   return text ? { description: text, descriptionHtml: html } : {}
 }
 
@@ -260,7 +257,7 @@ export function adminResourcesTemplate({ resources, previews, lucide, warn, comp
     if (config.group) {
       entry.group = config.group
     }
-    Object.assign(entry, describe(name, config.description, warn))
+    Object.assign(entry, describe(config.description))
     const asset = config.image || previews[name]
     if (asset && isImageUrl(asset) && asset === config.image) {
       entry.image = asset

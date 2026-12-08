@@ -3,7 +3,7 @@ import { FetchError } from 'ofetch'
 import { useRoute } from '#imports'
 import { useCwa } from '#cwa/composables/cwa'
 
-export const useVerifyEmail = () => {
+export const useCwaVerifyEmail = () => {
   const route = useRoute()
   const $cwa = useCwa()
 
