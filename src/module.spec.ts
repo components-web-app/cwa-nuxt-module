@@ -392,7 +392,25 @@ describe('CWA module', () => {
       expect(logger.warn).not.toHaveBeenCalledWith(expect.stringContaining('has no effect'))
 
       plugin.transform('defineCwaConfig({})', '/base/app/components/Other.vue')
-      expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('/base/app/components/Other.vue'))
+      expect(logger.warn).toHaveBeenCalledWith(expect.stringMatching(/in \/base\/app\/components\/Other\.vue has no effect.* only reads it in \.\.\/base\/app\/cwa\/components\/<Type>/))
+
+      plugin.transform('defineCwaConfig({})', '/site/app/components/Other.vue')
+      expect(logger.warn).toHaveBeenCalledWith(expect.stringMatching(/in \/site\/app\/components\/Other\.vue has no effect.* only reads it in app\/cwa\/components\/<Type>/))
+    })
+
+    test('#build/cwa-theme.css imports each layer\'s theme.css, the lowest layer first, and is empty without any', async () => {
+      const fs = await import('node:fs')
+      const { template } = await setupWithLayers()
+      const withFiles = (files: string[]) => vi.mocked(fs.statSync).mockImplementation(((file: string) => ({ isFile: () => files.includes(file) })) as any)
+
+      withFiles(['/site/theme.css', '/theme/theme.css', '/base/theme.css'])
+      expect(template('cwa-theme.css').getContents()).toBe('@import "/base/theme.css";\n@import "/theme/theme.css";\n@import "/site/theme.css";\n')
+
+      withFiles(['/theme/theme.css'])
+      expect(template('cwa-theme.css').getContents()).toBe('@import "/theme/theme.css";\n')
+
+      withFiles([])
+      expect(template('cwa-theme.css').getContents()).toBe('')
     })
   })
 

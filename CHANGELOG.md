@@ -6,6 +6,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Added
 
+- `@import "#build/cwa-theme.css"` in an app's CSS brings in the `theme.css` at the root of every Nuxt layer, lowest layer first and the app's last. ([#PRN](https://github.com/components-web-app/cwa-nuxt-module/pull/PRN), [#563](https://github.com/components-web-app/cwa-nuxt-module/issues/563))
 - In edit mode, hovering a component with a mouse shows a handle to drag it to another place in its group, with Undo after the drop; this replaces the Group tab's Enable reordering. ([#558](https://github.com/components-web-app/cwa-nuxt-module/pull/558))
 - `useCwaToast()`'s `show` takes a `duration`, after which a toast with actions goes by itself. ([#558](https://github.com/components-web-app/cwa-nuxt-module/pull/558))
 - `cwa/components`, `cwa/layouts` and `cwa/pages` are read from every Nuxt layer, so a theme can be a layer: the highest layer's file wins, `defineCwaConfig` merges through the layers (styles by key), and `admin/` tabs, `ui/` variants, icons and previews are collected across them. A file with the same name in two layers is treated as the same component, so if your site has a different component of that name, delete the lower layer's folder or rename your own. A site whose layers already hold a `cwa/` folder now gets its components. With Tailwind, add an `@source` for a layer installed as a package ([#564](https://github.com/components-web-app/cwa-nuxt-module/pull/564), [#563](https://github.com/components-web-app/cwa-nuxt-module/issues/563)).
@@ -26,6 +27,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Fixed
 
+- Visitors no longer see a "cannot be resolved" message when the app or theme lacks what is stored: a missing UI variant shows the component's default UI, a missing layout the default layout, and a missing component or page template nothing. Content admins still get the warning, once the page has loaded, and the server logs it. ([#PRN](https://github.com/components-web-app/cwa-nuxt-module/pull/PRN), [#563](https://github.com/components-web-app/cwa-nuxt-module/issues/563))
 - For an admin, a component group still loading with its page is no longer requested a second time by its reference ([#571](https://github.com/components-web-app/cwa-nuxt-module/pull/571)).
 - Signing in and out no longer throws with `future.compatibilityVersion: 5`, or `asyncCallHook` off ([#560](https://github.com/components-web-app/cwa-nuxt-module/pull/560)).
 - A visitor who scrolls before the page hydrates stays there instead of going back to the top, and so does one who reloads partway down ([#560](https://github.com/components-web-app/cwa-nuxt-module/pull/560)).
@@ -47,6 +49,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Changed
 
+- The build names the file, in the app or any layer, that replaces an extension's component, layout or page, and the `defineCwaConfig` "has no effect" warning names the layer's own `cwa` folder. ([#PRN](https://github.com/components-web-app/cwa-nuxt-module/pull/PRN), [#563](https://github.com/components-web-app/cwa-nuxt-module/issues/563))
 - The outline on the component under the pointer is dashed and shows on dark and light pages, and dialogs dim the page behind them without blurring it. ([#558](https://github.com/components-web-app/cwa-nuxt-module/pull/558))
 - My account's Admin top bar section is now called Quick links ([#552](https://github.com/components-web-app/cwa-nuxt-module/pull/552)).
 - **Public without a route** says that anyone with a direct link can view the page, and, while a parent page isn't live, that visitors can't see it yet ([#545](https://github.com/components-web-app/cwa-nuxt-module/pull/545), [#552](https://github.com/components-web-app/cwa-nuxt-module/pull/552), [#529](https://github.com/components-web-app/cwa-nuxt-module/issues/529)).

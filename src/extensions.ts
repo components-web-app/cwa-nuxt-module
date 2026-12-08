@@ -1,3 +1,4 @@
+import { relative } from 'node:path'
 import type { NuxtPage } from '@nuxt/schema'
 import type { CwaExtensionArea } from './runtime/admin/extension-areas'
 
@@ -87,12 +88,11 @@ function namePath(dir: string | undefined, kind: typeof KINDS[number], name: str
   return `${dir ?? ''}/${kind}/${name}${kind === 'components' ? '' : '.vue'}`
 }
 
-export function checkExtensions({ extensions, namesOf, appNames, builtInAdminPaths }: {
+export function checkExtensions({ extensions, namesOf, builtInAdminPaths }: {
   extensions: CwaExtension[]
   namesOf: (extension: CwaExtension) => ExtensionNames
-  appNames: ExtensionNames
   builtInAdminPaths: string[]
-}): { overrides: string[] } {
+}) {
   const byName = new Map<string, CwaExtension>()
   const byPrefix = new Map<string, CwaExtension>()
   for (const extension of extensions) {
@@ -114,7 +114,6 @@ export function checkExtensions({ extensions, namesOf, appNames, builtInAdminPat
     byPrefix.set(prefix, extension)
   }
 
-  const overrides: string[] = []
   for (const kind of KINDS) {
     const definedBy = new Map<string, CwaExtension>()
     for (const extension of extensions) {
@@ -127,12 +126,6 @@ export function checkExtensions({ extensions, namesOf, appNames, builtInAdminPat
           throw new Error(`${name} is defined by both ${namePath(first.dir, kind, name)} (${first.name}) and ${namePath(extension.dir, kind, name)} (${extension.name})`)
         }
         definedBy.set(name, extension)
-      }
-    }
-    for (const name of appNames[kind]) {
-      const extension = definedBy.get(name)
-      if (extension) {
-        overrides.push(`${namePath('app/cwa', kind, name)} replaces ${name} from ${extension.name}`)
       }
     }
   }
@@ -218,8 +211,21 @@ export function checkExtensions({ extensions, namesOf, appNames, builtInAdminPat
       }
     }
   }
+}
 
-  return { overrides }
+export function extensionOverrides({ extensions, namesOf, components, rootDir }: {
+  extensions: CwaExtension[]
+  namesOf: (extension: CwaExtension) => ExtensionNames
+  components: { pascalName: string, filePath: string }[]
+  rootDir: string
+}): string[] {
+  const prefixes = { components: 'CwaComponent', layouts: 'CwaLayout', pages: 'CwaPage' }
+  return extensions.flatMap(extension => KINDS.flatMap(kind => namesOf(extension)[kind].flatMap((name) => {
+    const used = components.find(({ pascalName }) => pascalName === `${prefixes[kind]}${name}`)
+    return used && !used.filePath.startsWith(`${extension.dir}/`)
+      ? [`${relative(rootDir, used.filePath)} replaces ${name} from ${extension.name}`]
+      : []
+  })))
 }
 
 function pageRole(page: { role?: string }) {
