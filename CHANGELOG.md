@@ -44,6 +44,20 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Changed
 
+- **Breaking:** every public composable starts `useCwa`; rename them in your app, imports from `#cwa/composables/…` included. [#568](https://github.com/components-web-app/cwa-nuxt-module/pull/568)
+
+  | Old | New |
+  | --- | --- |
+  | `useLogin` | `useCwaLogin` |
+  | `useForgotPassword` | `useCwaForgotPassword` |
+  | `useResetPassword` | `useCwaResetPassword` |
+  | `useVerifyEmail` | `useCwaVerifyEmail` |
+  | `useResendVerifyEmail` | `useCwaResendVerifyEmail` |
+  | `useHtmlContent` | `useCwaHtmlContent` |
+  | `useQueryBoundModel` | `useCwaQueryBoundModel` |
+  | `UseLoginOps` (type) | `UseCwaLoginOps` |
+
+- **Breaking:** the module's internals are no longer auto-imported, such as `useProcess`, `useTransitions`, `useCwaSelect`, `useCwaResourceManageable` and `useCwaFile` (use `useCwaFileField` or `withFile`). [#568](https://github.com/components-web-app/cwa-nuxt-module/pull/568)
 - **Breaking:** an app's own pages, and pages other modules add, no longer ask the API for a route: delete `cwa: { disabled: true }` from them (`cwa: { layout: 'main' }` stays). A page of your own that renders the CWA page at its path needs `definePageMeta({ cwa: { fetch: true } })`. [#565](https://github.com/components-web-app/cwa-nuxt-module/pull/565)
 - **Breaking:** a layout an app's own page names in `definePageMeta` (or `false`), or an app's own `appLayout` route rule, is now used. To keep the CWA root layout, remove it. [#565](https://github.com/components-web-app/cwa-nuxt-module/pull/565)
 - My account's Admin top bar section is now called Quick links ([#552](https://github.com/components-web-app/cwa-nuxt-module/pull/552)).
