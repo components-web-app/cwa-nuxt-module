@@ -2,6 +2,7 @@
 
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { FetchError } from 'ofetch'
+import { flushPromises } from '@vue/test-utils'
 import { CwaUserRoles } from '../storage/stores/auth/state'
 import * as processComposables from '../composables/process'
 import Auth, { CwaAuthStatus } from './auth'
@@ -1224,16 +1225,44 @@ describe('sign-in and sign-out events for apps and extensions (#487)', () => {
     expect(app.callHook).not.toHaveBeenCalled()
   })
 
-  test('a handler that throws is logged and never fails the sign-in', async () => {
-    const app = appWithHooks()
-    app.callHook = vi.fn().mockRejectedValue(new Error('shop broke'))
-    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
-    const { auth } = createAuthWithCapturedApp(app, appWithHooks())
-    const user = { '@id': '/users/1' }
-    vi.spyOn(auth as any, 'loginRequest').mockResolvedValue(undefined)
-    vi.spyOn(auth, 'refreshUser').mockResolvedValue(user as never)
+  describe.each([
+    ['rejects', () => Promise.reject(new Error('shop broke')), true],
+    ['throws at once, as a synchronous handler does with asyncCallHook off', () => {
+      throw new Error('shop broke')
+    }, true],
+    ['returns nothing, as with asyncCallHook off and no asynchronous handler', () => undefined, false],
+    ['never finishes', () => new Promise(() => {}), false],
+  ])('when the hook call %s', (_, callHook, logged) => {
+    test('signing in still returns the user, and a failure is logged', async () => {
+      const app = appWithHooks()
+      app.callHook = vi.fn(callHook)
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+      const { auth } = createAuthWithCapturedApp(app, appWithHooks())
+      const user = { '@id': '/users/1' }
+      vi.spyOn(auth as any, 'loginRequest').mockResolvedValue(undefined)
+      vi.spyOn(auth, 'refreshUser').mockResolvedValue(user as never)
 
-    await expect(auth.signIn({ username: 'a', password: 'b' })).resolves.toBe(user)
-    await vi.waitFor(() => expect(error).toHaveBeenCalled())
+      await expect(auth.signIn({ username: 'a', password: 'b' })).resolves.toBe(user)
+      await flushPromises()
+
+      expect(app.callHook).toHaveBeenCalledTimes(1)
+      expect(error.mock.calls).toEqual(logged ? [[new Error('shop broke')]] : [])
+    })
+
+    test('a session ending still runs to its end, and a failure is logged', async () => {
+      vi.spyOn(processComposables, 'useProcess').mockReturnValue({ isClient: true, isServer: false })
+      const app = appWithHooks()
+      app.callHook = vi.fn(callHook)
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+      const { auth, cookie, mercure } = createAuthWithCapturedApp(app, appWithHooks())
+      cookie.value = '1'
+
+      await (auth as any).clearSession()
+      await flushPromises()
+
+      expect(app.callHook).toHaveBeenCalledTimes(1)
+      expect(mercure.init).toHaveBeenCalledWith(true)
+      expect(error.mock.calls).toEqual(logged ? [[new Error('shop broke')]] : [])
+    })
   })
 })

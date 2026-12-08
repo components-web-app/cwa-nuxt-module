@@ -5,6 +5,7 @@
   "type": "module",
   "description": "Components Web Apps Nuxt Module. UI for creating component-driven web apps with the API Components Bundle",
   "author": "Daniel West <daniel@silverback.is>",
+  "homepage": "https://cwa.rocks",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/components-web-app/cwa-nuxt-module.git"
@@ -54,7 +55,7 @@
     "lint:fix": "eslint --fix .",
     "test": "vitest --run --reporter=verbose",
     "test:e2e": "pnpm run dev:build && pnpm run test:e2e:guards",
-    "test:e2e:guards": "node test/e2e/entry-bundle-markers.mjs && node test/e2e/prefetch-hints.mjs && node test/e2e/visitor-page-preloads.mjs && node test/e2e/ssr-concurrent-status.mjs && node test/e2e/page-cache-error-headers.mjs && node test/e2e/api-url-not-published.mjs && node test/e2e/sitemap-cache-headers.mjs && node test/e2e/extension-fixture.mjs && node test/e2e/login-path.mjs && node test/e2e/app-pages.mjs",
+    "test:e2e:guards": "node test/e2e/entry-bundle-markers.mjs && node test/e2e/prefetch-hints.mjs && node test/e2e/visitor-page-preloads.mjs && node test/e2e/ssr-concurrent-status.mjs && node test/e2e/page-cache-error-headers.mjs && node test/e2e/api-url-not-published.mjs && node test/e2e/sitemap-cache-headers.mjs && node test/e2e/extension-fixture.mjs && node test/e2e/login-path.mjs && node test/e2e/layers.mjs && node test/e2e/app-pages.mjs",
     "test:watch": "vitest --watch --reporter=verbose",
     "test:watch:coverage": "vitest --watch --coverage --reporter=verbose",
     "test:coverage": "vitest --run --coverage --reporter=verbose",

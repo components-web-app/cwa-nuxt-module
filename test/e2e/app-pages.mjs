@@ -5,8 +5,8 @@ import { chromium } from 'playwright-core'
 import { startStubApi } from './stub-api.mjs'
 
 const fixture = fileURLToPath(new URL('../fixtures/app-pages', import.meta.url))
-const apiPort = 45541
-const appPort = 45542
+const apiPort = 45551
+const appPort = 45552
 const apiUrl = `http://127.0.0.1:${apiPort}/_api`
 const appBase = `http://127.0.0.1:${appPort}`
 const ROOT = 'id="cwa-root-layout"'

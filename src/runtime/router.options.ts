@@ -81,6 +81,10 @@ const scrollBehavior: RouterOptions['scrollBehavior'] = (to, from, savedPosition
   const router = useRouter()
   const hashScrollBehaviour = (router.options as { scrollBehaviorType?: ScrollBehavior })?.scrollBehaviorType ?? 'auto'
 
+  if (from === START_LOCATION && !savedPosition && !to.hash) {
+    return false
+  }
+
   if (to.path.replace(TRAILING_SLASH_RE, '') === from.path.replace(TRAILING_SLASH_RE, '')) {
     if (to.meta.hashIsTab) {
       return false
