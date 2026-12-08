@@ -212,7 +212,7 @@ const plainToggle = ref(false)
 const position = ref(2)
 const barScheduling = ref(false)
 const barPosition = ref(1)
-const barReordering = ref(true)
+const barPositioned = ref(true)
 const lastChoice = ref('')
 const treeChoice = ref('')
 const treeNodes = [
@@ -1133,9 +1133,9 @@ const badgeTones = [
         >
           <CwaUiManagerTab>
             <CwaUiToggle
-              v-model="barReordering"
-              label="Enable reordering"
-              info="Drag any component in this group to a new place."
+              v-model="barPositioned"
+              label="Choose its place"
+              info="Turn off to keep it last in its group."
             />
             <CwaUiNumber
               v-model="barPosition"
@@ -1147,7 +1147,7 @@ const badgeTones = [
               increment-label="Move down"
               min-reason="Already first in this group"
               max-reason="Already last in this group"
-              :disabled="!barReordering"
+              :disabled="!barPositioned"
             />
             <CwaUiManagerRowDivider />
             <CwaUiToggle

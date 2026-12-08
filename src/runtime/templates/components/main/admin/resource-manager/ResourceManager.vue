@@ -30,7 +30,6 @@ import type { ResourceStackItem } from '#cwa/admin/resource-stack-manager'
 const ComponentUsageBadge = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/cta/ComponentUsageBadge.vue'))
 const SharedInstancesHighlight = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/SharedInstancesHighlight.vue'))
 const PeerOutlines = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/PeerOutlines.vue'))
-const ReorderHandles = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/ReorderHandles.vue'))
 const ClonePlacementMenu = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/_parts/ClonePlacementMenu.vue'))
 const HoverOutline = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/HoverOutline.vue'))
 const PageFieldSettings = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/PageFieldSettings.vue'))
@@ -238,14 +237,6 @@ const showSharedInstances = computed(() => {
     && getResourceTypeFromIri(iri) === CwaResourceTypes.COMPONENT
 })
 
-const reorderGroupIri = computed(() => {
-  const iri = currentStackItem.value?.iri
-  if (!iri || !$cwa.admin.isEditing || cloneMode.source.value || getResourceTypeFromIri(iri) !== CwaResourceTypes.COMPONENT_GROUP || !$cwa.admin.resourceStackManager.getState('reordering')) {
-    return
-  }
-  return iri
-})
-
 const showAdmin = computed(() => {
   return $cwa.auth.isAdmin.value
 })
@@ -447,13 +438,9 @@ defineExpose({
   />
   <AddComponentDialog />
   <SharedInstancesHighlight v-if="showSharedInstances" />
-  <ReorderHandles
-    v-if="reorderGroupIri"
-    :group-iri="reorderGroupIri"
-  />
   <PeerOutlines v-if="$cwa.admin.isEditing && !cloneMode.source.value" />
   <HoverOutline v-if="$cwa.admin.isEditing" />
-  <DraftMarkers v-if="$cwa.admin.isEditing && !cloneMode.source.value && !reorderGroupIri" />
+  <DraftMarkers v-if="$cwa.admin.isEditing && !cloneMode.source.value" />
   <ClonePlacementMenu
     v-if="cloneTarget"
     :key="cloneTarget.key"

@@ -345,7 +345,6 @@ test('12. Move up in the Order tab PATCHes the group order and the page keeps th
   await eventually(async () => await sourceAbove(page, texts.pageAOther) === true, 'The fixture order is wrong')
   await select(page, texts.pageAOther)
   await page.getByRole('tab', { name: 'Order', exact: true }).click()
-  assert(await page.getByRole('switch', { name: 'Enable reordering' }).count() === 0, 'A component\'s Order tab offers Enable reordering')
   let release
   const held = new Promise((resolve) => {
     release = resolve
@@ -1902,7 +1901,7 @@ test('68. in edit mode a layout link asks to edit the layout first; Cancel opens
   await page.getByRole('button', { name: 'Done', exact: true }).waitFor()
 })
 
-test('69. in edit mode and clone mode a faint outline fades in on the component under the pointer, never on the selected one', async ({ cwa: t }) => {
+test('69. in edit mode and clone mode a dashed outline fades in on the component under the pointer, never on the selected one', async ({ cwa: t }) => {
   const { page, settle } = t
   await openEditMode(t)
   await settle()
@@ -1916,7 +1915,7 @@ test('69. in edit mode and clone mode a faint outline fades in on the component 
       const [drawn] = await hoverOutline.evaluateAll(els => els.map((el) => {
         const r = el.getBoundingClientRect()
         const style = getComputedStyle(el)
-        return { top: r.top, left: r.left, width: r.width, height: r.height, opacity: Number(style.opacity), width_: Number.parseFloat(style.outlineWidth), animation: style.animationName }
+        return { top: r.top, left: r.left, width: r.width, height: r.height, opacity: Number(style.opacity), width_: Number.parseFloat(style.outlineWidth), line: style.outlineStyle, animation: style.animationName }
       }))
       return drawn && covers(drawn, rect) && drawn.opacity === 1 ? drawn : undefined
     }, `No outline was drawn over "${text}"`)
@@ -1929,6 +1928,7 @@ test('69. in edit mode and clone mode a faint outline fades in on the component 
 
   const drawn = await outlineOver(texts.pageAOther)
   assert(drawn.width_ === 1, `The hover outline is ${drawn.width_}px, not 1px`)
+  assert(drawn.line === 'dashed', `The hover outline is ${drawn.line}`)
   assert(drawn.animation === 'cwa-line-in', `The hover outline does not fade in (${drawn.animation})`)
   const outlinedCursor = await cursorOver(texts.pageAOther)
   assert(outlinedCursor === 'crosshair', `The cursor over the outlined component is ${outlinedCursor}`)
@@ -2007,63 +2007,175 @@ test('72. selecting another component paints no outline and lightens no part of 
   assert(outlines.length === 1 && Math.abs(outlines[0] - to.top) <= 1, `The selection outline ended at ${JSON.stringify(outlines)}`)
 })
 
-test('67. with the group selected and Enable reordering on, a component dragged by its body shows one drop line and a ghost, moves nothing until the drop, PATCHes the group order once and survives a reload; with a component selected nothing is draggable', async ({ cwa: t }) => {
+async function moveHandleOf(page, target) {
+  const box = await target.boundingBox()
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 4 })
+  const handle = page.getByTestId('move-handle')
+  return eventually(async () => {
+    const [grip] = await handle.locator('> div').evaluateAll(els => els.map((el) => {
+      const r = el.getBoundingClientRect()
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2, side: el.parentElement.dataset.side }
+    }))
+    return grip && Math.abs(grip.y - box.y - box.height / 2) < box.height / 2 + 40 && grip.x > box.x - 5 && grip.x < box.x + box.width + 40 ? grip : undefined
+  }, 'The component under the pointer has no move handle')
+}
+
+async function grabHandle(page, target) {
+  const grip = await moveHandleOf(page, target)
+  await page.mouse.move(grip.x, grip.y, { steps: 8 })
+  await page.getByTestId('move-handle-tooltip').getByText('Drag to reorder', { exact: true }).waitFor()
+  await page.mouse.down()
+  return grip
+}
+
+function orderWrites(t, group) {
+  return t.rehearsal.writes.filter(w => w.method === 'PATCH' && w.path === `${group}/order`)
+}
+
+test('67. a component dragged by the handle that shows over it moves nothing until the drop, Escape cancels it, the drop PATCHes the group order once and Undo puts it back; a click on the handle selects, and a selected component has none', async ({ cwa: t }) => {
   const { page, settle } = t
   await openEditMode(t)
-  await eventually(async () => await sourceAbove(page, texts.pageAOther) === true, 'The fixture order is wrong')
-  const draggable = () => page.evaluate(() => ({ marked: document.querySelectorAll('[data-cwa-reorderable]').length, grips: document.querySelectorAll('[data-testid="reorder-grip"]').length }))
-
-  await select(page, texts.pageAOther)
-  await page.getByRole('tab', { name: 'Order', exact: true }).click()
-  assert(await page.getByRole('switch', { name: 'Enable reordering' }).count() === 0, 'A component offers Enable reordering')
   await settle()
-  assert(JSON.stringify(await draggable()) === JSON.stringify({ marked: 0, grips: 0 }), `With a component selected: ${JSON.stringify(await draggable())}`)
-
-  const component = page.getByText(texts.pageAOther, { exact: true }).first()
-  const box = await component.boundingBox()
-  await component.click({ button: 'right', position: { x: 10, y: box.height / 2 } })
-  const stack = page.getByTestId('resource-stack')
-  await stack.waitFor()
-  await stack.locator('[role="treeitem"][aria-label*="group" i] > [data-stack-name]').first().click()
-  await stack.waitFor({ state: 'detached' })
-  const toggle = page.getByRole('switch', { name: 'Enable reordering' })
-  await toggle.waitFor()
-  assert(await toggle.getAttribute('aria-checked') === 'false', 'Enable reordering starts on')
-  await settle()
-  assert((await draggable()).marked === 0, 'The group is draggable before Enable reordering is on')
-  await toggle.click()
-  await eventually(async () => JSON.stringify(await draggable()) === JSON.stringify({ marked: 2, grips: 2 }), `With the group selected and reordering on: ${JSON.stringify(await draggable())}`)
-  assert(await page.evaluate(() => getComputedStyle(document.querySelector('[data-cwa-reorderable]')).cursor) === 'grab', 'A draggable component has no grab cursor')
-  const grips = await page.getByTestId('reorder-grip').evaluateAll(els => els.map(el => ({ hidden: el.getAttribute('aria-hidden'), width: el.getBoundingClientRect().width, pointer: getComputedStyle(el).pointerEvents })))
-  assert(grips.every(grip => grip.hidden === 'true' && grip.width <= 20 && grip.pointer === 'none'), `The grips are ${JSON.stringify(grips)}`)
-
+  const group = t.seed.iris.pageAGroup
+  const other = page.getByText(texts.pageAOther, { exact: true }).first()
   const [sourceBox] = await boxesOf(page, texts.source)
   const [otherBox] = await boxesOf(page, texts.pageAOther)
-  const startX = otherBox.left + otherBox.width / 2
-  const startY = otherBox.top + otherBox.height / 2
-  await page.mouse.move(startX, startY)
-  await page.mouse.down()
-  await page.mouse.move(startX, startY - 10, { steps: 2 })
-  await page.mouse.move(sourceBox.left + 20, sourceBox.top + 5, { steps: 8 })
-  await page.getByTestId('reorder-drop-line').waitFor()
-  assert(await page.getByTestId('reorder-drop-line').count() === 1, 'More than one drop line is drawn')
-  assert(await page.getByTestId('reorder-ghost').isVisible(), 'No ghost follows the pointer')
+  const line = page.getByTestId('move-drop-line')
+  const dragToTop = async () => {
+    await grabHandle(page, other)
+    await page.mouse.move(sourceBox.left + 20, sourceBox.top + 2, { steps: 8 })
+    await line.waitFor()
+  }
+
+  await dragToTop()
+  assert(await line.count() === 1 && await line.getAttribute('data-direction') === 'horizontal', 'There is not one line across the page')
+  assert(await page.getByTestId('move-ghost').isVisible(), 'No ghost follows the pointer')
   const [sourceDuring] = await boxesOf(page, texts.source)
   const [otherDuring] = await boxesOf(page, texts.pageAOther)
-  assert(sourceDuring.top === sourceBox.top && otherDuring.top === otherBox.top, `The page moved before the drop: ${JSON.stringify({ sourceBox, sourceDuring, otherBox, otherDuring })}`)
+  assert(sourceDuring.top === sourceBox.top && otherDuring.top === otherBox.top, 'The page moved before the drop')
+  await page.keyboard.press('Escape')
+  await line.waitFor({ state: 'detached' })
   await page.mouse.up()
-  assert(await sourceAbove(page, texts.pageAOther) === false, 'The screen did not move at once on the drop')
-  const patch = await eventually(() => t.rehearsal.writes.find(w => w.method === 'PATCH' && w.path === `${t.seed.iris.pageAGroup}/order`), 'No PATCH to the group order')
-  assert(JSON.stringify(patch.body.componentPositions) === JSON.stringify([t.seed.positions.aOther, t.seed.positions.aSource]), `PATCHed ${JSON.stringify(patch.body)}`)
   await settle()
-  assert(t.rehearsal.writes.filter(w => w.path === `${t.seed.iris.pageAGroup}/order`).length === 1, 'The drop sent more than one order request')
-  assert(await page.getByTestId('reorder-drop-line').count() === 0 && await page.getByTestId('reorder-ghost').count() === 0, 'The line or ghost stayed after the drop')
-  assert(await toggle.getAttribute('aria-checked') === 'true', 'The drop changed the selection')
-  assert(await sourceAbove(page, texts.pageAOther) === false, 'The order snapped back after the order response')
+  assert(await sourceAbove(page, texts.pageAOther) === true && orderWrites(t, group).length === 0, 'Escape did not cancel the drag')
+  assert(await page.getByTestId('component-menu').count() === 0, 'Letting go after Escape selected something')
+
+  await dragToTop()
+  await page.mouse.up()
+  await eventually(() => sourceAbove(page, texts.pageAOther).then(above => above === false), 'The drop did not move the component')
+  await eventually(() => orderWrites(t, group).length === 1, 'No PATCH to the group order')
+  assert(JSON.stringify(orderWrites(t, group)[0].body.componentPositions) === JSON.stringify([t.seed.positions.aOther, t.seed.positions.aSource]), `PATCHed ${JSON.stringify(orderWrites(t, group)[0].body)}`)
+  await settle()
+  assert(orderWrites(t, group).length === 1, 'The drop sent more than one order request')
+  assert(await page.getByTestId('component-menu').count() === 0, 'The drop selected something')
+
+  await page.getByText('Order changed', { exact: true }).first().waitFor()
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  await eventually(() => orderWrites(t, group).length === 2, 'Undo sent no order')
+  await settle()
+  assert(await sourceAbove(page, texts.pageAOther) === true, 'Undo did not put the component back')
   await page.reload()
   await page.getByText(texts.pageAOther, { exact: true }).waitFor()
   await settle()
-  assert(await sourceAbove(page, texts.pageAOther) === false, 'The new order did not persist')
+  assert(await sourceAbove(page, texts.pageAOther) === true, 'The order Undo saved did not persist')
+
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await page.getByRole('button', { name: 'Done', exact: true }).waitFor()
+  await settle()
+  const grip = await moveHandleOf(page, other)
+  await page.mouse.click(grip.x, grip.y)
+  await page.locator('.ProseMirror[contenteditable=true]').filter({ hasText: texts.pageAOther }).waitFor()
+  await other.hover()
+  await settle()
+  assert(await page.getByTestId('move-handle').count() === 0, 'The selected component has a move handle')
+})
+
+test('115. Undo after another admin changed the same group overwrites nothing and says so', async ({ cwa: t }) => {
+  const { page, settle } = t
+  const third = (await t.api.create('/component/titles', { title: 'Third in the group' }))['@id']
+  const thirdPosition = (await t.api.create('/_/component_positions', { componentGroup: t.seed.iris.pageAGroup, component: third }))['@id']
+  await openEditMode(t)
+  await page.getByText('Third in the group', { exact: true }).waitFor()
+  await settle()
+  const [sourceBox] = await boxesOf(page, texts.source)
+  await grabHandle(page, page.getByText(texts.pageAOther, { exact: true }).first())
+  await page.mouse.move(sourceBox.left + 20, sourceBox.top + 2, { steps: 8 })
+  await page.mouse.up()
+  await eventually(() => orderWrites(t, t.seed.iris.pageAGroup).length === 1, 'No PATCH to the group order')
+  await settle()
+  const theirs = [thirdPosition, t.seed.positions.aOther, t.seed.positions.aSource]
+  await t.api.patch(`${t.seed.iris.pageAGroup}/order`, { componentPositions: theirs })
+  const sent = orderWrites(t, t.seed.iris.pageAGroup).length
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  await page.getByText('Order not undone', { exact: true }).first().waitFor()
+  await settle()
+  assert(orderWrites(t, t.seed.iris.pageAGroup).length === sent, 'Undo overwrote the other admin\'s order')
+  const tops = await Promise.all(['Third in the group', texts.pageAOther, texts.source].map(text => boxesOf(page, text).then(([box]) => box.top)))
+  assert(tops[0] < tops[1] && tops[1] < tops[2], `The page does not show their order: ${tops}`)
+})
+
+test('116. while editing the layout a small link has its handle below it, reached without losing it, and drops beside another link at an upright line; while editing the page the links have none', async ({ cwa: t }) => {
+  const { page, settle } = t
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await openEditMode(t)
+  await settle()
+  await layoutLink(page, 'Second').hover()
+  await page.getByTestId('hover-outline').waitFor()
+  assert(await page.getByTestId('move-handle').count() === 0, 'A layout link has a handle while the page is being edited')
+
+  await editLayoutLink(page, 'Home')
+  await page.getByTestId('component-menu').waitFor()
+  await settle()
+  const grip = await grabHandle(page, layoutLink(page, 'Second'))
+  assert(grip.side === 'below', `The handle is ${grip.side}`)
+  const third = await layoutLink(page, 'Third').boundingBox()
+  await page.mouse.move(third.x + third.width - 2, third.y + third.height / 2, { steps: 8 })
+  const line = page.getByTestId('move-drop-line')
+  await line.waitFor()
+  assert(await line.getAttribute('data-direction') === 'vertical', 'The line between links side by side is not upright')
+  await page.mouse.up()
+  await eventually(() => orderWrites(t, t.seed.iris.topGroup).length === 1, 'No PATCH to the layout group\'s order')
+  await settle()
+  const labels = await page.locator('header').getByRole('link').allInnerTexts()
+  assert(labels.map(label => label.trim()).filter(label => ['Home', 'Second', 'Redirect', 'Third'].includes(label)).join() === 'Home,Redirect,Third,Second', `The links read ${labels.join()}`)
+  assert(new URL(page.url()).pathname === t.seed.paths.home, `The drop navigated to ${page.url()}`)
+})
+
+test('118. a quick flick from the handle inside a card drags it, and between cards side by side the drop line is upright', async ({ cwa: t }) => {
+  const { page, settle } = t
+  await openEditMode(t)
+  await page.addStyleTag({ content: ':has(> [aria-label="Body Text component"]) { display: grid !important; grid-template-columns: 1fr 1fr; gap: 24px } [aria-label="Body Text component"] { min-height: 120px }' })
+  await settle()
+  const source = page.locator('[aria-label="Body Text component"]').filter({ hasText: texts.source })
+  const other = page.locator('[aria-label="Body Text component"]').filter({ hasText: texts.pageAOther })
+  const grip = await grabHandle(page, source)
+  assert(grip.side === 'inside', `The handle is ${grip.side}`)
+  const target = await other.boundingBox()
+  await page.mouse.move(target.x + target.width * 0.8, target.y + target.height / 2)
+  const line = page.getByTestId('move-drop-line')
+  await line.waitFor()
+  assert(await line.getAttribute('data-direction') === 'vertical', 'The line between cards side by side is not upright')
+  await page.mouse.up()
+  await eventually(() => orderWrites(t, t.seed.iris.pageAGroup).length === 1, 'No PATCH to the group order')
+  await settle()
+  assert((await other.boundingBox()).x < (await source.boundingBox()).x, 'The card did not move')
+})
+
+test('117. a drag held near the bottom of the window scrolls the page to the rest of a long group', async ({ cwa: t }) => {
+  const { page, settle } = t
+  await openEditMode(t)
+  await page.addStyleTag({ content: '[data-cwa-page-area] [aria-label="Body Text component"] { min-height: 70vh !important }' })
+  await settle()
+  const height = page.viewportSize().height
+  await grabHandle(page, page.getByText(texts.source, { exact: true }).first())
+  await page.mouse.move(400, height - 5, { steps: 8 })
+  await eventually(() => page.evaluate(() => window.scrollY > 100), 'The page did not scroll')
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  await settle()
+  const at = await page.evaluate(() => window.scrollY)
+  await settle()
+  assert(await page.evaluate(() => window.scrollY) === at, 'The page went on scrolling after the drag')
 })
 
 test('70. a title save that fails once another component is selected raises a toast, which hides while the title is selected again; Retry saves it, and after a second failure Show me selects it with the bar showing the error (#461)', async ({ cwa: t }) => {
@@ -3453,4 +3565,33 @@ test('107. a private file on an extension\'s own resource, in its dialog: a file
   await field.getByTestId('file-remove').click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Delete', exact: true }).click()
   await name.getByText('No file').waitFor()
+})
+
+test('110. a layout group whose response comes after the page is shown is waited for, never looked up by its reference', async ({ cwa: t }) => {
+  const { page, base, settle, seed } = t
+  const lookups = []
+  page.on('request', (request) => {
+    if (/\/component_groups\/[a-z]+_\//.test(request.url())) {
+      lookups.push(request.url())
+    }
+  })
+  let release
+  const released = new Promise((resolve) => {
+    release = resolve
+  })
+  await page.route(url => url.pathname.endsWith(seed.iris.topGroup), async (route) => {
+    await released
+    await route.fallback()
+  })
+  await page.goto(`${base}/_cwa/account`)
+  await page.getByRole('heading', { name: 'My account' }).waitFor()
+  await settle()
+  await pushInApp(page, seed.paths.home)
+  await page.getByText(texts.pageAOther, { exact: true }).waitFor()
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+  assert(!await layoutLink(page, 'Second').count(), 'The top group was shown before its response')
+  release()
+  await layoutLink(page, 'Second').waitFor()
+  await settle()
+  assert(!lookups.length, `Looked up by reference: ${lookups.join(', ')}`)
 })

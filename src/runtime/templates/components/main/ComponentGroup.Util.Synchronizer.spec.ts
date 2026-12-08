@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
-import { computed, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import * as vue from 'vue'
 import { CwaResourceApiStatuses } from '../../../storage/stores/resources/state'
 import * as ResourceUtils from '../../../resources/resource-utils'
@@ -895,6 +895,64 @@ describe('Group synchronizer', () => {
         endpoint: GROUP,
         data: { layouts: [LAYOUT] },
       })
+    })
+  })
+
+  describe('a location whose own groups are still loading, so a group not in the store yet may be one of them', () => {
+    const LAYOUT = '/_api/_/layouts/c7e086b5'
+    const TOP = '/_api/_/component_groups/top'
+    const BOTTOM = '/_api/_/component_groups/bottom'
+    const loading = { apiState: { status: CwaResourceApiStatuses.IN_PROGRESS } }
+    const loaded = { apiState: { status: CwaResourceApiStatuses.SUCCESS }, data: { '@id': BOTTOM } }
+    const failed = { apiState: { status: CwaResourceApiStatuses.ERROR, error: { statusCode: 503 } } }
+
+    afterEach(() => {
+      vi.mocked(ResourceUtils.getResourceTypeFromIri).mockReset()
+    })
+
+    function mountedGroup(groups: Record<string, any>, componentGroups: unknown[] = [TOP, BOTTOM]) {
+      const context = createGroupSynchronizer()
+      const store = reactive<Record<string, any>>({ [LAYOUT]: { data: { '@id': LAYOUT, componentGroups } }, ...groups })
+      const resource = ref()
+      vi.mocked(ResourceUtils.getResourceTypeFromIri).mockReturnValue(CwaResourceTypes.LAYOUT)
+      context.resources.getResource.mockImplementation((iri: string) => computed(() => store[iri]) as any)
+      context.fetchResource.mockResolvedValue({ '@id': TOP, 'layouts': [LAYOUT] })
+      context.auth.signedIn.value = true
+      context.groupSynchronizer.createSyncWatcher({ resource: computed(() => resource.value), location: LAYOUT, fullReference: computed(() => `top_${LAYOUT}`), allowedComponents: undefined })
+      return { ...context, store, resource }
+    }
+
+    test.each([
+      ['IRIs', [TOP, BOTTOM]],
+      ['embedded resources', [{ '@id': TOP }, { '@id': BOTTOM }]],
+    ])('listed as %s, the group is not looked up, and never is once it arrives', async (_name, componentGroups) => {
+      const { fetchResource, resource, store } = mountedGroup({ [TOP]: loading, [BOTTOM]: loaded }, componentGroups)
+      await flushPromises()
+      expect(fetchResource).not.toHaveBeenCalled()
+
+      store[TOP] = { ...loaded, data: { '@id': TOP } }
+      resource.value = store[TOP]
+      await flushPromises()
+      expect(fetchResource).not.toHaveBeenCalled()
+    })
+
+    test.each([
+      ['they are all other groups', { ...loaded, data: { '@id': TOP } }],
+      ['one failed to load', failed],
+    ])('the group is looked up once they have settled and %s', async (_name, settled) => {
+      const { fetchResource, store } = mountedGroup({ [TOP]: loading, [BOTTOM]: loaded })
+      await flushPromises()
+      expect(fetchResource).not.toHaveBeenCalled()
+
+      store[TOP] = settled
+      await flushPromises()
+      expect(fetchResource).toHaveBeenCalledExactlyOnceWith({ path: `/_/component_groups/top_${LAYOUT}` })
+    })
+
+    test('a listed group nothing has requested, or one loading again, holds nothing up', async () => {
+      const { fetchResource } = mountedGroup({ [BOTTOM]: { ...loaded, ...loading } })
+      await flushPromises()
+      expect(fetchResource).toHaveBeenCalledOnce()
     })
   })
 

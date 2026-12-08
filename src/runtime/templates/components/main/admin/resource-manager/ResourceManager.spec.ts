@@ -156,7 +156,6 @@ async function mountManager(attachTo?: HTMLElement) {
         PeerOutlines: { template: '<div class="peer-outlines-stub" />' },
         DraftMarkers: { template: '<div class="draft-markers-stub" />' },
         HoverOutline: { template: '<div class="hover-outline-stub" />' },
-        ReorderHandles: { name: 'ReorderHandles', props: ['groupIri'], template: '<div class="reorder-handles-stub" />' },
         AddComponentDialog: { template: '<div class="add-dialog-stub" />' },
         Transition: false,
       },
@@ -280,14 +279,11 @@ describe('ResourceManager', () => {
     })
 
     test.each([
-      ['editing', true, false, false, true],
-      ['not editing', false, false, false, false],
-      ['cloning', true, true, false, false],
-      ['reordering', true, false, true, false],
-    ])('marks drafts only while editing, never while cloning or reordering: %s (#531)', async (_label, isEditing, cloning, reordering, shown) => {
-      cwaState.cwa = makeCwa({ isEditing, stackManager: makeStackManager(reordering
-        ? { currentStackItem: ref({ iri: '/_/component_groups/1', managerTabs: [] }), getState: vi.fn((key: string) => key === 'reordering') }
-        : {}) })
+      ['editing', true, false, true],
+      ['not editing', false, false, false],
+      ['cloning', true, true, false],
+    ])('marks drafts only while editing, never while cloning: %s (#531)', async (_label, isEditing, cloning, shown) => {
+      cwaState.cwa = makeCwa({ isEditing })
       cloning && useCloneMode(cwaState.cwa).start('/component/source')
       const wrapper = await mountManager()
       await flushPromises()
@@ -670,59 +666,6 @@ describe('ResourceManager', () => {
       await show([{ name: 'PlainTab', render: () => h('div', 'Title') }], ['Title'])
 
       expect(warn).not.toHaveBeenCalled()
-    })
-  })
-
-  describe('dragging the positions of a selected group', () => {
-    function selectingCwa(opts: { iri: string, reordering?: boolean, editing?: boolean }) {
-      const currentStackItem = ref({ iri: opts.iri, managerTabs: [] })
-      const state = reactive<Record<string, any>>({ reordering: opts.reordering ?? true })
-      const stackManager = makeStackManager({
-        showManager: ref(true),
-        currentStackItem,
-        getState: (prop: string) => state[prop],
-        getClosestStackItemByType: vi.fn(() => '/_/component_groups/closest'),
-      })
-      cwaState.cwa = makeCwa({ stackManager, isEditing: opts.editing ?? true })
-      return { current: currentStackItem, state }
-    }
-
-    test('is on only while a component group is the selected resource and its Enable reordering is on, for that group', async () => {
-      const { state } = selectingCwa({ iri: '/_/component_groups/g', reordering: false })
-      const wrapper = await mountManager()
-      await flushPromises()
-      expect(wrapper.find('.reorder-handles-stub').exists()).toBe(false)
-      state.reordering = true
-      await flushPromises()
-      expect(wrapper.findComponent({ name: 'ReorderHandles' }).props('groupIri')).toBe('/_/component_groups/g')
-      state.reordering = false
-      await flushPromises()
-      expect(wrapper.find('.reorder-handles-stub').exists()).toBe(false)
-    })
-
-    test.each([
-      ['a component', '/component/1'],
-      ['a position', '/_/component_positions/p'],
-    ])('is off while %s in the group is selected, even with reordering on', async (_label, iri) => {
-      selectingCwa({ iri })
-      const wrapper = await mountManager()
-      await flushPromises()
-      expect(wrapper.find('.reorder-handles-stub').exists()).toBe(false)
-    })
-
-    test('is off outside edit mode', async () => {
-      selectingCwa({ iri: '/_/component_groups/g', editing: false })
-      const wrapper = await mountManager()
-      await flushPromises()
-      expect(wrapper.find('.reorder-handles-stub').exists()).toBe(false)
-    })
-
-    test('is off while cloning or moving', async () => {
-      selectingCwa({ iri: '/_/component_groups/g' })
-      useCloneMode(cwaState.cwa).start('/component/source')
-      const wrapper = await mountManager()
-      await flushPromises()
-      expect(wrapper.find('.reorder-handles-stub').exists()).toBe(false)
     })
   })
 
