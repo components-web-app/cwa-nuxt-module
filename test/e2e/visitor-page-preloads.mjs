@@ -13,7 +13,7 @@ const serverEntry = resolve(outputDir, 'server/index.mjs')
 const chunkDir = resolve(outputDir, 'public/_nuxt')
 const appBase = `http://127.0.0.1:${appPort}`
 
-const gzipBudget = 165450
+const gzipBudget = 165400
 
 const required = [
   { marker: 'cwa-start', source: 'core/ComponentPosition.vue' },
