@@ -128,7 +128,7 @@ onMounted(() => {
           <h1 class="cwa:mt-4 cwa:text-balance cwa:text-4xl cwa:font-semibold cwa:tracking-tight cwa:text-gray-900 cwa:dark:text-stone-100 cwa:sm:text-6xl">
             {{ statusMessage }}
           </h1>
-          <p class="cwa:mt-6 cwa:text-pretty cwa:text-lg cwa:font-medium cwa:text-stone-400 cwa:sm:text-xl/8">
+          <p class="cwa:mt-6 cwa:text-pretty cwa:wrap-anywhere cwa:text-lg cwa:font-medium cwa:text-stone-400 cwa:sm:text-xl/8">
             {{ statusMessage === description ? '' : description }}
           </p>
           <div
@@ -136,7 +136,7 @@ onMounted(() => {
             class="cwa:text-left cwa:bg-black/5 cwa:bg-white cwa:dark:bg-white/10 cwa:flex-1 cwa:h-auto cwa:overflow-y-auto cwa:rounded-md cwa:text-stone-400 cwa:mt-8"
           >
             <pre
-              class="cwa:font-light cwa:leading-tight cwa:p-4 cwa:text-sm cwa:z-10"
+              class="cwa:font-light cwa:leading-tight cwa:p-4 cwa:text-sm cwa:whitespace-pre-wrap cwa:wrap-anywhere cwa:z-10"
               v-html="stack"
             />
           </div>

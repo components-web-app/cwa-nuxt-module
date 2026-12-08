@@ -48,6 +48,12 @@ describe('ErrorPage', () => {
     mockRoute.path = '/'
   })
 
+  test('a long unbroken address in the message wraps, so the page is never wider than the screen', () => {
+    const address = `https://localhost/${'long'.repeat(100)}`
+    const message = createWrapper({ statusCode: 500, message: address }, '/missing').findAll('p').find(p => p.text() === address)!
+    expect(message.classes()).toContain('cwa:wrap-anywhere')
+  })
+
   test('Go back home and Sign in draw a visible focus ring without hiding the outline for forced colours', () => {
     mockRoute.path = '/missing'
     const wrapper = createWrapper({ statusCode: 401 }, '/missing')

@@ -2039,6 +2039,9 @@
 .cwa\:whitespace-pre-line {
   white-space: pre-line;
 }
+.cwa\:whitespace-pre-wrap {
+  white-space: pre-wrap;
+}
 .cwa\:text-accent {
   color: var(--cwa-color-accent);
 }

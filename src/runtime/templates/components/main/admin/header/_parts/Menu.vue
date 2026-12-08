@@ -39,6 +39,17 @@
                 Quick links
               </h3>
               <ul class="cwa:text-xl cwa:flex cwa:flex-col cwa:gap-y-5">
+                <li>
+                  <MenuPrimaryLink
+                    label="Dashboard"
+                    to="/_cwa"
+                  >
+                    <AreaIcon
+                      id="dashboard"
+                      class="cwa:size-7"
+                    />
+                  </MenuPrimaryLink>
+                </li>
                 <li
                   v-for="item in quickLinks"
                   :key="item.id"
@@ -50,17 +61,6 @@
                     <AreaIcon
                       :id="item.id"
                       :svg="item.icon"
-                      class="cwa:size-7"
-                    />
-                  </MenuPrimaryLink>
-                </li>
-                <li>
-                  <MenuPrimaryLink
-                    label="Dashboard"
-                    to="/_cwa"
-                  >
-                    <AreaIcon
-                      id="dashboard"
                       class="cwa:size-7"
                     />
                   </MenuPrimaryLink>
