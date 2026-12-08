@@ -125,6 +125,7 @@ export const kitContrastPairs: KitContrastPair[] = [
   { fg: 'fg', bg: 'step-hover', min: 3, use: 'A nested control\'s glyph, hovered' },
   { fg: 'muted-on-field', bg: 'field', min: 4.5, use: 'Placeholder' },
   { fg: 'muted-on-field', bg: 'field-hover', min: 4.5, use: 'Placeholder on hover' },
+  { fg: 'fg-secondary', bg: 'button', min: 4.5, use: 'Dashboard card icon and description on hover' },
   { fg: 'fg-disabled', bg: 'field', min: 3, use: 'Disabled value and placeholder' },
   { fg: 'fg-secondary', bg: 'surface', min: 4.5, use: 'Section heading' },
   { fg: 'fg-muted', bg: 'surface', min: 4.5, use: 'Bar label, helper text, secondary link' },
@@ -157,6 +158,9 @@ export const kitContrastPairs: KitContrastPair[] = [
   { fg: 'fg-secondary', bg: { tint: 'accent-fg', percent: 10 }, min: 4.5, use: 'Info alert text' },
   { fg: 'fg-muted', bg: { tint: 'accent-fg', percent: 10 }, min: 4.5, use: 'Route recommendation\'s source line' },
   { fg: 'accent-fg', bg: { tint: 'accent-fg', percent: 10 }, min: 3, use: 'Info alert glyph' },
+  { fg: 'fg', bg: { tint: 'warning', percent: 10 }, min: 4.5, use: 'Warning alert title and the Dashboard\'s Needs attention links' },
+  { fg: 'fg-secondary', bg: { tint: 'warning', percent: 10 }, min: 4.5, use: 'Warning alert text' },
+  { fg: 'warning', bg: { tint: 'warning', percent: 10 }, min: 3, use: 'Warning alert glyph' },
   ...buttonPairs(),
   ...badgePairs(),
 ]
