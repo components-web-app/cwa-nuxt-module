@@ -8,6 +8,7 @@ const layoutIri = `${prefix}/_/layouts/e2e-layout`
 const brokenRouteIri = `${prefix}/_/routes//broken`
 const brokenRenderRouteIri = `${prefix}/_/routes//e2e-broken-render`
 const fixtureBasketRouteIri = `${prefix}/_/routes//fixture-basket`
+const accentedRouteIri = `${prefix}/_/routes//łódź`
 const fixtureAccountRouteIri = `${prefix}/_/routes//fixture-account`
 
 const resources = {
@@ -80,6 +81,19 @@ const resources = {
   [`${prefix}/_/resource_manifest//fixture-account`]: {
     resource_iris: [
       { iri: fixtureAccountRouteIri, children: [{ iri: pageIri, children: [{ iri: layoutIri, children: [] }] }] },
+    ],
+  },
+  [accentedRouteIri]: {
+    '@id': accentedRouteIri,
+    '@type': 'Route',
+    'path': '/łódź',
+    'name': 'łódź',
+    'page': pageIri,
+    '_metadata': { persisted: true },
+  },
+  [`${prefix}/_/resource_manifest//łódź`]: {
+    resource_iris: [
+      { iri: accentedRouteIri, children: [{ iri: pageIri, children: [{ iri: layoutIri, children: [] }] }] },
     ],
   },
   [`${prefix}/_/site_config_parameters`]: {
@@ -167,7 +181,7 @@ function siteConfigParameters() {
 
 export function startStubApi(port) {
   const server = http.createServer((req, res) => {
-    const path = new URL(req.url, 'http://stub').pathname
+    const path = decodeURIComponent(new URL(req.url, 'http://stub').pathname)
     const body = path === routeCollectionIri
       ? routeCollection()
       : path === siteConfigIri

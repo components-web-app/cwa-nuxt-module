@@ -216,7 +216,11 @@ const forwardToPath = computed(() => pathOfRouteIri(redirectIri.value))
 
 const routeIriFromPage = computed(() => (props.pageResource.route))
 const hasRoute = computed(() => !!routeIriFromPage.value)
-const endpoint = computed(() => routeIriFromPage.value ? `${routeIriFromPage.value}/redirects` : 'add')
+const endpoint = computed(() => routeIriFromPage.value ? routeEndpoint(routeIriFromPage.value, 'route_redirects') : 'add')
+
+function routeEndpoint(routeIri: string, name: 'route_redirects' | 'route_children') {
+  return routeIri.replace('/_/routes/', `/_/${name}/`)
+}
 
 const submitting = ref(false)
 const removingForward = ref(false)
@@ -265,7 +269,7 @@ async function loadChildRoutes() {
   }
   childRoutesState.value = 'loading'
   try {
-    const { response } = $cwa.fetch({ path: `${iri}/children` })
+    const { response } = $cwa.fetch({ path: routeEndpoint(iri, 'route_children') })
     const { _data: data } = await response
     if (request === childRoutesRequest) {
       childRoutes.value = data?.children ?? []
@@ -786,7 +790,7 @@ watch(resource, (res) => {
 }, { immediate: true })
 
 watch(apiState, (newState) => {
-  if (newState?.status === CwaResourceApiStatuses.SUCCESS && !newState?.path?.endsWith('/redirects')) {
+  if (newState?.status === CwaResourceApiStatuses.SUCCESS && newState.path !== endpoint.value) {
     isLoadingRoute.value = true
     loadResource()
   }
