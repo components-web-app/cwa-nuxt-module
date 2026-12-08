@@ -197,7 +197,6 @@
       </CwaUiFormSection>
       <CwaUiFormSection
         v-if="'adminPreferences' in account"
-        id="quick-links"
         title="Quick links"
         description="Choose and order the quick links in your admin bar and menu. Only you see this choice."
       >

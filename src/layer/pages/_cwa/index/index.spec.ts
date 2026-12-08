@@ -15,7 +15,6 @@ import IconComponents from '#cwa/templates/components/core/assets/IconComponents
 import IconAccount from '#cwa/templates/components/core/assets/IconAccount.vue'
 import IconSignOut from '#cwa/templates/components/core/assets/IconSignOut.vue'
 import CogIcon from '#cwa/templates/components/ui/icon/CogIcon.vue'
-import PenIcon from '#cwa/templates/components/ui/icon/PenIcon.vue'
 import ChevronDownIcon from '#cwa/templates/components/ui/icon/ChevronDownIcon.vue'
 import { fillsOnHover } from '../../../../../test/utils/kit-css'
 import { adminShellRoles } from '#build/cwa-extension-menu'
@@ -159,7 +158,7 @@ describe('the Dashboard', () => {
 
     expect(wrapper.findAll('h1').map(heading => heading.text())).toEqual(['Dashboard'])
     expect(mockUseHead).toHaveBeenCalledWith({ title: 'Dashboard' })
-    expect(groups(wrapper)).toEqual(['Areas', 'Site', 'Account'])
+    expect(groups(wrapper)).toEqual(['Areas', 'Extensions', 'Site', 'Account'])
     expect(await axe(document.body.innerHTML)).toHaveNoViolations()
   })
 
@@ -169,19 +168,19 @@ describe('the Dashboard', () => {
     expect(wrapper.findAll('section, [role="region"], main, nav, aside').length).toBe(0)
   })
 
-  test('lists Pages and Data, then the extensions with pages, then Routes, Layouts and Users, each with its link and description', async () => {
+  test('lists Pages, Data, Routes, Layouts and Users as areas and the extensions with pages in their own section, each with its link and description', async () => {
     const { wrapper } = await mountAs(CONTENT_ADMIN)
 
     expect(rows(group(wrapper, 'Areas'))).toEqual([
       { label: 'Pages', to: '/_cwa/pages' },
       { label: 'Data', to: '/_cwa/data' },
-      { label: 'Reports', to: { name: '_cwa-reports' } },
       { label: 'Routes', to: '/_cwa/routes' },
       { label: 'Layouts', to: '/_cwa/layouts' },
       { label: 'Users', to: '/_cwa/users' },
     ])
     expect(group(wrapper, 'Areas').text()).toContain('The shared layouts around your pages.')
-    expect(group(wrapper, 'Areas').text()).toContain('Sales reports')
+    expect(rows(group(wrapper, 'Extensions'))).toEqual([{ label: 'Reports', to: { name: '_cwa-reports' } }])
+    expect(group(wrapper, 'Extensions').text()).toContain('Sales reports')
   })
 
   test('ties each description to its link without putting it in the link\'s name, and makes the whole row the link\'s target', async () => {
@@ -199,7 +198,7 @@ describe('the Dashboard', () => {
   test('shows a built-in area with the header\'s icon, an extension with its own SVG, and one without an icon with a generic one, all hidden from assistive technology', async () => {
     const { wrapper } = await mountAs([...CONTENT_ADMIN, 'ROLE_SHOP_ORDERS'])
 
-    const areaRows = group(wrapper, 'Areas').findAll('li')
+    const areaRows = [...group(wrapper, 'Areas').findAll('li'), ...group(wrapper, 'Extensions').findAll('li')]
     expect(areaRows.find(row => row.text().includes('Layouts'))!.findComponent(IconLayouts).exists()).toBe(true)
     expect(areaRows.find(row => row.text().includes('Users'))!.findComponent(IconUsers).exists()).toBe(true)
     const ecommerce = areaRows.find(row => row.text().includes('E-commerce'))!
@@ -252,7 +251,6 @@ describe('the Dashboard', () => {
     const iconOf = (label: string) => all.find(row => row.find('a, button').text() === label)!
     expect(iconOf('Site settings').findComponent(CogIcon).exists()).toBe(true)
     expect(iconOf('My account').findComponent(IconAccount).exists()).toBe(true)
-    expect(iconOf('Edit quick links').findComponent(PenIcon).exists()).toBe(true)
     expect(iconOf('Sign out').findComponent(IconSignOut).exists()).toBe(true)
   })
 
@@ -278,8 +276,8 @@ describe('the Dashboard', () => {
   test('a user with only an extension page\'s role sees only that area and Account, and is not sent to Pages', async () => {
     const { wrapper } = await mountAs(['ROLE_SHOP_PAYMENTS', 'ROLE_USER'])
 
-    expect(groups(wrapper)).toEqual(['Areas', 'Account'])
-    expect(rows(group(wrapper, 'Areas'))).toEqual([{ label: 'E-commerce', to: { name: '_cwa-ecommerce' } }])
+    expect(groups(wrapper)).toEqual(['Extensions', 'Account'])
+    expect(rows(group(wrapper, 'Extensions'))).toEqual([{ label: 'E-commerce', to: { name: '_cwa-ecommerce' } }])
     expect(mockNavigateTo).not.toHaveBeenCalled()
     expect(await axe(document.body.innerHTML)).toHaveNoViolations()
   })
@@ -292,14 +290,15 @@ describe('the Dashboard', () => {
     expect(group(wrapper, 'Site').get(`#${link.attributes('aria-describedby')}`).text()).toBe('Site name, search engines, maintenance and cache.')
   })
 
-  test('Account links to My account and its quick links section, and signs out with a button', async () => {
+  test('Account is for phones only, where admin pages have no menu: it links to My account and signs out with a button', async () => {
     const { wrapper, signOut } = await mountAs(CONTENT_ADMIN)
 
     expect(rows(group(wrapper, 'Account'))).toEqual([
       { label: 'My account', to: { name: '_cwa-account' } },
-      { label: 'Edit quick links', to: { name: '_cwa-account', hash: '#quick-links' } },
       { label: 'Sign out', to: undefined },
     ])
+    const hidden = wrapper.findAll('h2').filter(heading => heading.element.parentElement!.classList.contains('cwa:sm:hidden'))
+    expect(hidden.map(heading => heading.text())).toEqual(['Account'])
     const button = group(wrapper, 'Account').find('button')
     expect(button.text()).toBe('Sign out')
     expect(button.attributes('type')).toBe('button')

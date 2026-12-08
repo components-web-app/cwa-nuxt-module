@@ -3142,6 +3142,7 @@ test('94. Sign out on the Dashboard works with edit mode still on, after the bro
   await page.getByRole('heading', { name: 'Dashboard', exact: true }).waitFor()
   await settle()
 
+  await page.setViewportSize({ width: 390, height: 844 })
   await page.locator('#cwa-admin-main').getByRole('button', { name: 'Sign out', exact: true }).click()
   await expectPath(page, '/')
   await settle()

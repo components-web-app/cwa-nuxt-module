@@ -67,20 +67,32 @@
                 </li>
               </ul>
             </div>
-            <div>
-              <h3>Account</h3>
-              <ul class="cwa:text-sm">
-                <li>
-                  <MenuLink :to="{ name: '_cwa-account' }">
-                    My account
-                  </MenuLink>
-                </li>
-                <li>
-                  <MenuLink @click="signOut">
-                    Sign out
-                  </MenuLink>
-                </li>
-              </ul>
+            <div class="cwa:flex cwa:flex-col cwa:gap-y-5">
+              <div v-if="$cwa.auth.isAdmin.value">
+                <h3>Site</h3>
+                <ul class="cwa:text-sm">
+                  <li>
+                    <MenuLink :to="{ name: '_cwa-settings' }">
+                      Site settings
+                    </MenuLink>
+                  </li>
+                </ul>
+              </div>
+              <div>
+                <h3>Account</h3>
+                <ul class="cwa:text-sm">
+                  <li>
+                    <MenuLink :to="{ name: '_cwa-account' }">
+                      My account
+                    </MenuLink>
+                  </li>
+                  <li>
+                    <MenuLink @click="signOut">
+                      Sign out
+                    </MenuLink>
+                  </li>
+                </ul>
+              </div>
             </div>
           </div>
         </div>

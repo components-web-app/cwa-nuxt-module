@@ -190,6 +190,6 @@ describe('the fixture extension\'s area', () => {
     })
     await flushPromises()
 
-    expect([...document.querySelectorAll('h1')].map(heading => heading.textContent?.trim())).toEqual(['Fixture shop'])
+    expect([...document.querySelectorAll('h1')].map(heading => heading.textContent?.trim())).toEqual(['Ecommerce'])
   })
 })

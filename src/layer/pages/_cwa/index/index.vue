@@ -4,6 +4,7 @@
     <div
       v-for="group in groups"
       :key="group.id"
+      :class="{ 'cwa:sm:hidden': group.id === 'account' }"
     >
       <h2
         :id="`${idPrefix}-${group.id}`"
@@ -52,7 +53,6 @@ import AreaIcon from '#cwa/templates/components/core/admin/AreaIcon.vue'
 import IconAccount from '#cwa/templates/components/core/assets/IconAccount.vue'
 import IconSignOut from '#cwa/templates/components/core/assets/IconSignOut.vue'
 import CogIcon from '#cwa/templates/components/ui/icon/CogIcon.vue'
-import PenIcon from '#cwa/templates/components/ui/icon/PenIcon.vue'
 import { useCwa } from '#cwa/composables/cwa'
 import { adminAreas } from '#cwa/admin/top-bar'
 import { hasPageDataTypes } from '#cwa/admin/page-data-presence'
@@ -79,6 +79,8 @@ onMounted(async () => {
   hasPageData.value = await hasPageDataTypes($cwa)
 })
 
+const isExtension = (row: Row) => row.id.startsWith('ext:')
+
 const groups = computed(() => {
   const areas = extensionAreas as CwaExtensionArea[]
   const areaRows: Row[] = adminAreas(areas, { hasRole: role => $cwa.auth.hasRole(role), hasPageData: hasPageData.value })
@@ -86,11 +88,11 @@ const groups = computed(() => {
   const siteRows: Row[] = $cwa.auth.isAdmin.value ? [{ id: 'settings', label: 'Site settings', to: { name: '_cwa-settings' }, description: 'Site name, search engines, maintenance and cache.', icon: CogIcon }] : []
   const accountRows: Row[] = [
     { id: 'account', label: 'My account', to: { name: '_cwa-account' }, icon: IconAccount },
-    { id: 'quick-links', label: 'Edit quick links', to: { name: '_cwa-account', hash: '#quick-links' }, icon: PenIcon },
     { id: 'sign-out', label: 'Sign out', icon: IconSignOut },
   ]
   return [
-    { id: 'areas', title: 'Areas', rows: areaRows },
+    { id: 'areas', title: 'Areas', rows: areaRows.filter(row => !isExtension(row)) },
+    { id: 'extensions', title: 'Extensions', rows: areaRows.filter(isExtension) },
     { id: 'site', title: 'Site', rows: siteRows },
     { id: 'account', title: 'Account', rows: accountRows },
   ].filter(group => group.rows.length)

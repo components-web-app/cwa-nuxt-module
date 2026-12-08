@@ -57,6 +57,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Changed
 
+- The Dashboard lists extensions in their own section, and its Account section shows only on phones, where admin pages have no menu. Site settings is back in the admin menu ([#583](https://github.com/components-web-app/cwa-nuxt-module/pull/583)).
 - **Breaking:** every public composable starts `useCwa`; rename them in your app, imports from `#cwa/composables/…` included. [#568](https://github.com/components-web-app/cwa-nuxt-module/pull/568)
 
   | Old | New |

@@ -246,15 +246,25 @@ describe('the quick links (#518)', () => {
 })
 
 describe('the menu\'s other column (#518)', () => {
-  test('Site settings, Extensions and About the CWA have moved out of it', async () => {
+  test('Extensions and About the CWA have moved out of it', async () => {
     extensions.areas = [shop]
     const menu = await openMenu()
     const text = menu.text()
 
-    for (const gone of ['Site settings', 'Extensions', 'About the CWA']) {
+    for (const gone of ['Extensions', 'About the CWA']) {
       expect(text).not.toContain(gone)
     }
     expect(menu.findAll('h3').map(heading => heading.text())).not.toContain('CWA')
+  })
+
+  test('Site settings is always there for a content admin, whatever their quick links, and for no one else', async () => {
+    account.user = { '@id': '/_/users/admin', 'adminPreferences': { topBar: [] } }
+    const link = (await openMenu()).findAllComponents(LinkStub).find(candidate => candidate.text() === 'Site settings')
+    expect(link?.props('to')).toStrictEqual({ name: '_cwa-settings' })
+    wrapper!.unmount()
+
+    roles.list = ['ROLE_USER_ADMIN', 'ROLE_USER']
+    expect((await openMenu()).text()).not.toContain('Site settings')
   })
 
   test.each([
@@ -294,7 +304,7 @@ describe('the menu is accessible and touch friendly (#518)', () => {
     const panel = document.getElementById(menu.get('button').attributes('aria-controls')!)!
     const controls = [...panel.querySelectorAll('a, button')]
 
-    expect(controls.length).toBe(7)
+    expect(controls.length).toBe(8)
     for (const control of controls) {
       const classes = [...control.classList]
       expect(drawsFocusRing(classes)).toBe(true)
