@@ -108,23 +108,13 @@
       class="cwa:sr-only"
       data-testid="list-announcer"
     >{{ announcement }}</span>
-    <template v-if="dragged">
-      <div
-        v-if="dragged.line"
-        :style="{ top: `${dragged.line.top}px`, left: `${dragged.line.left}px`, width: `${dragged.line.right - dragged.line.left}px`, height: `${dragged.line.bottom - dragged.line.top}px` }"
-        aria-hidden="true"
-        data-testid="list-drop-line"
-        class="cwa:pointer-events-none cwa:fixed cwa:z-overlay cwa:rounded-full cwa:bg-highlight"
-      />
-      <div
-        :style="{ top: `${dragged.y}px`, left: `${dragged.x}px` }"
-        aria-hidden="true"
-        data-testid="list-drag-ghost"
-        class="cwa:pointer-events-none cwa:fixed cwa:z-overlay cwa:ms-4 cwa:max-w-60 cwa:-translate-y-1/2 cwa:truncate cwa:bg-surface-menu cwa:px-3 cwa:py-2 cwa:text-control cwa:font-medium cwa:text-fg cwa:shadow-popover cwa:ring-1 cwa:ring-white/25"
-      >
-        {{ dragged.name }}
-      </div>
-    </template>
+    <div
+      v-if="dragged?.line"
+      :style="{ top: `${dragged.line.top}px`, left: `${dragged.line.left}px`, width: `${dragged.line.right - dragged.line.left}px`, height: `${dragged.line.bottom - dragged.line.top}px` }"
+      aria-hidden="true"
+      data-testid="list-drop-line"
+      class="cwa:pointer-events-none cwa:fixed cwa:z-manager-focus cwa:rounded-full cwa:bg-highlight"
+    />
   </div>
 </template>
 

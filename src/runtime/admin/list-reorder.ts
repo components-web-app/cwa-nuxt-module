@@ -1,4 +1,4 @@
-import { nextTick, onBeforeUnmount, ref, shallowRef } from 'vue'
+import { nextTick, onBeforeUnmount, shallowRef } from 'vue'
 import type { Ref } from 'vue'
 import { consola as logger } from 'consola'
 import { useCwa } from '#cwa/composables/cwa'
@@ -20,10 +20,7 @@ export interface ListReorderContext {
 
 export interface ListRowDrag {
   iri: string
-  name: string
   line: DropLine | undefined
-  x: number
-  y: number
 }
 
 interface ListReorderOptions {
@@ -61,8 +58,8 @@ export function useListReorder({ items, itemFor, shown, enabled, save, reload, a
   const toast = useCwaToast()
   const rows = new Map<string, HTMLElement>()
   const dragged = shallowRef<ListRowDrag>()
-  const draggedName = ref('')
 
+  let draggedName = ''
   let mounted = true
   let before: string[] | undefined
   let saved: string[] = []
@@ -198,10 +195,14 @@ export function useListReorder({ items, itemFor, shown, enabled, save, reload, a
   const drag = createPositionDrag({
     positions: order,
     boxOf,
+    ghostOf: (iri) => {
+      const row = rows.get(iri)!
+      return { elements: [row], container: row.closest<HTMLElement>('[role="table"]')! }
+    },
     viewport: visibleArea,
-    onReorder: ({ from, to }) => shown() && enabled() && move(from, to, draggedName.value),
+    onReorder: ({ from, to }) => shown() && enabled() && move(from, to, draggedName),
     onChange: (state) => {
-      dragged.value = state && { iri: state.positionIri, name: draggedName.value, line: state.line, x: state.x, y: state.y }
+      dragged.value = state && { iri: state.positionIri, line: state.line }
     },
   })
 
@@ -215,7 +216,7 @@ export function useListReorder({ items, itemFor, shown, enabled, save, reload, a
     },
     press: (event, iri, name) => {
       if (enabled()) {
-        draggedName.value = name
+        draggedName = name
         drag.start(event, iri, event.currentTarget as HTMLElement)
       }
     },

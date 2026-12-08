@@ -18,7 +18,7 @@ function isEditable(element: HTMLElement) {
   return element.getAttribute('contenteditable') === 'true' || element.getAttribute('contenteditable') === ''
 }
 
-function focusAtEnd(element: HTMLElement) {
+export function focusAtEnd(element: HTMLElement) {
   element.focus({ preventScroll: true })
   const selection = window.getSelection?.()
   if (!selection || !element.isContentEditable) {

@@ -128,7 +128,7 @@ const movable = computed(() => {
     return
   }
   const movable = movablePosition($cwa, component.iri, component.element)
-  return movable && { movable, element: component.element, componentIri: component.iri }
+  return movable && { movable, element: component.element }
 })
 
 function setDragged(positionIri: string | undefined) {

@@ -17,6 +17,13 @@ function pointer(type: string, init: { x?: number, y?: number, pointerId?: numbe
   return new PointerEvent(type, { bubbles: true, cancelable: true, clientX: init.x ?? 10, clientY: init.y ?? 0, pointerId: init.pointerId ?? 1, button: init.button ?? 0 })
 }
 
+function ghostOf(iri: string) {
+  const element = document.createElement('div')
+  const { top, left, right, bottom } = boxes[iri]!
+  element.getBoundingClientRect = () => new DOMRect(left, top, right - left, bottom - top)
+  return { elements: [element], container: document.body }
+}
+
 function setup(positions = () => [A, B, C]) {
   const handle = document.createElement('div')
   handle.setPointerCapture = vi.fn()
@@ -27,6 +34,7 @@ function setup(positions = () => [A, B, C]) {
   const drag = createPositionDrag({
     positions,
     boxOf: iri => boxes[iri],
+    ghostOf,
     viewport: () => ({ top: -1000, bottom: 1000 }),
     onReorder,
     onChange: state => states.push(state),
@@ -80,15 +88,19 @@ describe('dragging a position by its handle', () => {
     expect(handle.setPointerCapture).toHaveBeenCalledWith(1)
   })
 
-  test('while dragging, the one drop line sits between the two it will land between, the pointer is reported for the ghost, and both clear on release', () => {
+  test('while dragging, the one drop line sits between the two it will land between, the component\'s ghost follows the pointer, and both clear on release', () => {
     const { press, moveTo, release, states } = setup()
     press(A, 50)
     moveTo(160)
-    expect(states.at(-1)).toEqual({ positionIri: A, targetIndex: 1, line: { top: 198.5, bottom: 201.5, left: 0, right: 400, vertical: false }, x: 10, y: 160 })
+    expect(states.at(-1)).toEqual({ positionIri: A, targetIndex: 1, line: { top: 198.5, bottom: 201.5, left: 0, right: 400, vertical: false } })
+    const ghost = document.querySelector<HTMLElement>('[data-testid="drag-ghost"]')!
+    expect([ghost.style.width, ghost.style.height, ghost.style.translate]).toEqual(['400px', '100px', '0px 110px'])
     moveTo(260, 30)
-    expect(states.at(-1)).toEqual({ positionIri: A, targetIndex: 2, line: { top: 304.5, bottom: 307.5, left: 0, right: 400, vertical: false }, x: 30, y: 260 })
+    expect(states.at(-1)).toEqual({ positionIri: A, targetIndex: 2, line: { top: 304.5, bottom: 307.5, left: 0, right: 400, vertical: false } })
+    expect(ghost.style.translate).toBe('20px 210px')
     release(260)
     expect(states.at(-1)).toBeUndefined()
+    expect(ghost.isConnected).toBe(false)
   })
 
   test('a press that moves less than the threshold is a click: nothing is reordered and the click still reaches the page', () => {
@@ -132,6 +144,7 @@ describe('dragging a position by its handle', () => {
     moveTo(260)
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     expect(states.at(-1)).toBeUndefined()
+    expect(document.querySelector('[data-testid="drag-ghost"]')).toBeNull()
     expect(handle.releasePointerCapture).toHaveBeenCalledWith(1)
     release(260)
     expect(onReorder).not.toHaveBeenCalled()
@@ -235,7 +248,7 @@ describe('dragging a position by its handle', () => {
       const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => {})
       const handle = document.body.appendChild(document.createElement('div'))
       const onChange = vi.fn()
-      const { start, stop } = createPositionDrag({ positions: () => [A, B, C], boxOf: iri => boxes[iri], viewport: () => viewport, onReorder: vi.fn(), onChange })
+      const { start, stop } = createPositionDrag({ positions: () => [A, B, C], boxOf: iri => boxes[iri], ghostOf, viewport: () => viewport, onReorder: vi.fn(), onChange })
       start(pointer('pointerdown', { y: 150 }), B, handle)
       handle.dispatchEvent(pointer('pointermove', { y }))
       frames.shift()!(1000)

@@ -143,6 +143,7 @@ const emptyDayRange = ref<[string, string] | null>(null)
 const altPresent = fakeFieldModel<string>('A bench in the workshop')
 const altMissing = fakeFieldModel<string>(null as unknown as string)
 const inlineTitle = { ...fakeFieldModel<string>('How we build a kitchen'), editorKey: { iri: () => '/component/kit-title', field: 'title' } }
+const inlineStyled = fakeFieldModel<string>('How we build a kitchen that lasts for years')
 const inlineEmpty = fakeFieldModel<string>(null as unknown as string)
 const handoffHtml = fakeFieldModel<string>('<p>Our kitchens are made in <strong>Norfolk</strong>, by hand, from timber we choose ourselves.</p>')
 const linkAt = ref<HTMLElement>()
@@ -931,7 +932,7 @@ const badgeTones = [
           In-page editing
         </h2>
         <p class="kit-note">
-          InlineEdit edits short text where it sits, in the page's own type: click or Enter to edit, Enter or leaving it saves, Escape puts it back. InlineHandoff is the bar's side of it: Edit on page scrolls to the editor on the page and focuses it, and Escape there comes back to the button; with no editor on the page it opens a dialog.
+          InlineEdit edits short text where it sits, in the page's own type: click or Enter to edit, and typing saves as you go and never changes how the text looks. Enter or Escape stops editing. InlineHandoff is the bar's side of it: Edit on page scrolls to the editor on the page and focuses it, and Escape there comes back to the button; with no editor on the page it opens a dialog.
         </p>
         <h3>InlineEdit</h3>
         <div
@@ -945,7 +946,17 @@ const badgeTones = [
               placeholder="Add a title"
             />
           </h1>
-          <p>
+          <h1
+            class="kit-page-title kit-page-title-styled"
+            data-testid="kit-inline-edit-styled"
+          >
+            <CwaUiInlineEdit
+              :model="inlineStyled"
+              label="Centred title"
+              placeholder="Add a title"
+            />
+          </h1>
+          <p data-testid="kit-inline-edit-empty">
             <CwaUiInlineEdit
               :model="inlineEmpty"
               label="Strapline"
@@ -1595,6 +1606,12 @@ code {
   margin: 0 0 0.5rem;
   font-size: 2rem;
   line-height: 1.2;
+}
+
+.kit-page-title-styled {
+  text-align: center;
+  text-transform: uppercase;
+  text-wrap: balance;
 }
 
 .kit-placeholder {

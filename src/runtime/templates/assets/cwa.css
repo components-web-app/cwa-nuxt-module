@@ -372,9 +372,6 @@
 .cwa\:ms-3 {
   margin-inline-start: calc(var(--cwa-spacing) * 3);
 }
-.cwa\:ms-4 {
-  margin-inline-start: calc(var(--cwa-spacing) * 4);
-}
 .cwa\:ms-auto {
   margin-inline-start: auto;
 }
@@ -893,9 +890,6 @@
 .cwa\:min-w-64 {
   min-width: calc(var(--cwa-spacing) * 64);
 }
-.cwa\:min-w-\[4ch\] {
-  min-width: 4ch;
-}
 .cwa\:min-w-\[220px\] {
   min-width: 220px;
 }
@@ -1320,15 +1314,9 @@
   border-top-left-radius: var(--cwa-radius-sm);
   border-top-right-radius: var(--cwa-radius-sm);
 }
-.cwa\:rounded-tl-sm {
-  border-top-left-radius: var(--cwa-radius-sm);
-}
 .cwa\:rounded-b-sm {
   border-bottom-right-radius: var(--cwa-radius-sm);
   border-bottom-left-radius: var(--cwa-radius-sm);
-}
-.cwa\:rounded-br-sm {
-  border-bottom-right-radius: var(--cwa-radius-sm);
 }
 .cwa\:border {
   border-style: var(--tw-border-style);
@@ -1552,12 +1540,6 @@
 }
 .cwa\:bg-highlight {
   background-color: var(--cwa-color-highlight);
-}
-.cwa\:bg-highlight\/15 {
-  background-color: var(--cwa-color-highlight);
-  @supports (color: color-mix(in lab, red, red)) {
-    background-color: color-mix(in oklab, var(--cwa-color-highlight) 15%, transparent);
-  }
 }
 .cwa\:bg-line {
   background-color: var(--cwa-color-line);
@@ -2023,14 +2005,14 @@
   --tw-tracking: var(--cwa-tracking-tight);
   letter-spacing: var(--cwa-tracking-tight);
 }
-.cwa\:\[letter-spacing\:inherit\] {
-  letter-spacing: inherit;
-}
 .cwa\:text-balance {
   text-wrap: balance;
 }
 .cwa\:text-pretty {
   text-wrap: pretty;
+}
+.cwa\:\[overflow-wrap\:inherit\] {
+  overflow-wrap: inherit;
 }
 .cwa\:break-words {
   overflow-wrap: break-word;
@@ -2301,9 +2283,6 @@
 .cwa\:outline-green {
   outline-color: var(--cwa-color-green);
 }
-.cwa\:outline-highlight {
-  outline-color: var(--cwa-color-highlight);
-}
 .cwa\:outline-magenta {
   outline-color: var(--cwa-color-magenta);
 }
@@ -2461,11 +2440,14 @@
 .cwa\:\[--cwa-text-control\:var\(--cwa-text-control-lg\)\] {
   --cwa-text-control: var(--cwa-text-control-lg);
 }
-.cwa\:\[font\:inherit\] {
-  font: inherit;
+.cwa\:\[line-break\:inherit\] {
+  line-break: inherit;
 }
 .cwa\:\[stroke-linecap\:round\] {
   stroke-linecap: round;
+}
+.cwa\:\[white-space-collapse\:preserve\] {
+  white-space-collapse: preserve;
 }
 .cwa\:not-first\:mt-section:not(:first-child) {
   margin-top: var(--cwa-spacing-section);
@@ -2479,6 +2461,11 @@
 }
 .cwa\:not-empty\:ps-3:not(:empty) {
   padding-inline-start: calc(var(--cwa-spacing) * 3);
+}
+@supports not (white-space-collapse:preserve) {
+  .cwa\:not-supports-\[white-space-collapse\:preserve\]\:whitespace-pre-wrap {
+    white-space: pre-wrap;
+  }
 }
 @media (hover: hover) {
   :is(:where(.cwa\:group):hover .cwa\:group-hover\:text-muted-on-field) {
@@ -2932,6 +2919,14 @@
 }
 .cwa\:data-placeholder\:not-data-disabled\:text-muted-on-field[data-placeholder]:not([data-disabled]) {
   color: var(--cwa-color-muted-on-field);
+}
+.cwa\:data-placeholder\:before\:opacity-60[data-placeholder]::before {
+  content: var(--tw-content);
+  opacity: 60%;
+}
+.cwa\:data-placeholder\:before\:content-\[attr\(data-placeholder\)\][data-placeholder]::before {
+  --tw-content: attr(data-placeholder);
+  content: var(--tw-content);
 }
 .cwa\:data-selected\:bg-light[data-selected] {
   background-color: var(--cwa-color-light);
@@ -3604,6 +3599,27 @@
   }
   [data-cwa-reorder-held] {
     opacity: 0.35 !important;
+  }
+  [data-cwa-drag-ghost] {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: var(--cwa-z-index-peer-outline);
+    overflow: hidden;
+    outline: 1px solid var(--cwa-color-highlight);
+    opacity: 0.6;
+    pointer-events: none;
+  }
+  [data-cwa-drag-ghost='small'] {
+    opacity: 0.9;
+  }
+  [data-cwa-drag-ghost] *,
+  [data-cwa-drag-ghost] *::before,
+  [data-cwa-drag-ghost] *::after {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition: none !important;
   }
   [data-cwa-reordering] :is([data-cwa-draft-marker], [data-cwa-peer-outline], [data-cwa-hover-outline]) {
     visibility: hidden;
