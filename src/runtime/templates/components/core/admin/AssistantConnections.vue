@@ -10,7 +10,7 @@ import CopyButton from '#cwa/templates/components/core/ui/CopyButton.vue'
 import OrphanRow from './OrphanRow.vue'
 import { createAnnouncer } from '#cwa/templates/components/core/ui/field-context'
 import { announceKey } from '#cwa/templates/components/core/ui/field-keys'
-import { addAllowedHost, disconnectAssistant, isConnectedAt, readAssistantConnections, removeAllowedHost } from '#cwa/api/assistant-connections'
+import { addAllowedHost, disconnectAssistant, readAssistantConnections, removeAllowedHost } from '#cwa/api/assistant-connections'
 import type { AssistantAllowedHost, AssistantConnection, AssistantConnections } from '#cwa/api/assistant-connections'
 import { useCwa } from '#cwa/composables/cwa'
 import { useCwaConfirm } from '#cwa/composables/cwa-confirm'
@@ -93,7 +93,7 @@ async function removeHost({ '@id': iri, 'host': removed }: AssistantAllowedHost)
   if (!iri || removing.value) {
     return
   }
-  const names = assistants.value!.connections.filter(connection => isConnectedAt(connection, removed)).map(({ clientName }) => `“${clientName}”`)
+  const names = assistants.value!.connections.filter(({ redirectHost }) => redirectHost === removed).map(({ clientName }) => `“${clientName}”`)
   if (!await confirm({
     title: `Remove ${removed}?`,
     description: names.length ? `This disconnects ${names.join(', ')} at once.` : 'No assistant is connected from there.',
@@ -106,7 +106,7 @@ async function removeHost({ '@id': iri, 'host': removed }: AssistantAllowedHost)
     return
   }
   const { connections, allowedHosts } = assistants.value!
-  await showChange({ ...assistants.value!, connections: connections.filter(connection => !isConnectedAt(connection, removed)), allowedHosts: allowedHosts.filter(other => other['@id'] !== iri) })
+  await showChange({ ...assistants.value!, connections: connections.filter(({ redirectHost }) => redirectHost !== removed), allowedHosts: allowedHosts.filter(other => other['@id'] !== iri) })
   announce(`${removed} removed`)
   await nextTick()
   hostList.value?.focus()
@@ -206,10 +206,7 @@ onMounted(load)
               data-testid="assistant-row"
             >
               <bdi class="cwa:text-control cwa:font-semibold cwa:text-fg cwa:wrap-anywhere">{{ connection.clientName }}</bdi>
-              <bdi
-                v-if="connection.clientHost"
-                class="cwa:text-helper cwa:text-fg-secondary cwa:wrap-anywhere"
-              >{{ connection.clientHost }}</bdi>
+              <bdi class="cwa:text-helper cwa:text-fg-secondary cwa:wrap-anywhere">{{ connection.redirectHost }}</bdi>
               <span class="cwa:text-helper cwa:text-fg-muted">Connected {{ formatDateTime(connection.createdAt) }}</span>
               <span class="cwa:text-helper cwa:text-fg-muted">{{ connection.lastUsedAt ? `Last used ${formatDateTime(connection.lastUsedAt)}` : 'Never used' }}</span>
               <template #actions>

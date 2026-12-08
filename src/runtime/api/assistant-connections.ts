@@ -87,10 +87,6 @@ export async function removeAllowedHost($cwa: AssistantApi, iri: string) {
   await $cwa.cwaFetch.fetch(iri, { method: 'DELETE', timeout: TIMEOUT })
 }
 
-export function isConnectedAt({ redirectHost }: AssistantConnection, host: string) {
-  return redirectHost === host || redirectHost.replace(/:\d+$/, '') === host
-}
-
 function parseUrl(value: unknown) {
   try {
     return typeof value === 'string' ? new URL(value) : undefined

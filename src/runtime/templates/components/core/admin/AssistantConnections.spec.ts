@@ -18,7 +18,7 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-const one = { '@id': '/_api/_/assistant_connections/1', 'clientName': '<b>One</b>', 'clientHost': 'one.example', 'redirectHost': 'own.example:8443', 'permissions': ['content:read'], 'createdAt': '2026-12-01T10:00:00+00:00', 'lastUsedAt': '2026-12-02T10:00:00+00:00' }
+const one = { '@id': '/_api/_/assistant_connections/1', 'clientName': '<b>One</b>', 'clientHost': 'one.example', 'redirectHost': 'own.example', 'permissions': ['content:read'], 'createdAt': '2026-12-01T10:00:00+00:00', 'lastUsedAt': '2026-12-02T10:00:00+00:00' }
 const two = { ...one, '@id': '/_api/_/assistant_connections/2', 'clientName': 'Two', 'clientHost': null, 'redirectHost': 'built-in.example', 'lastUsedAt': null }
 const builtIn = { '@id': null, 'host': 'built-in.example', 'builtIn': true }
 const own = { '@id': '/_api/_/assistant_allowed_hosts/1', 'host': 'own.example', 'builtIn': false }
@@ -65,7 +65,7 @@ test('shows the address as given, and each assistant as text with its host and d
   expect(available()).toEqual([true])
   expect(wrapper.get('[data-testid="assistant-endpoint"]').text()).toBe('https://site.example/_api/mcp')
   expect(wrapper.find('button[aria-label="Copy address"]').exists()).toBe(true)
-  expect(rows()[0]).toMatch(/<b>One<\/b>.*one\.example.*Connected 1 Dec 2026.*Last used 2 Dec 2026/)
+  expect(rows()[0]).toMatch(/<b>One<\/b>.*own\.example.*Connected 1 Dec 2026.*Last used 2 Dec 2026/)
   expect(rows()[1]).toContain('Never used')
   expect(wrapper.find('b, a').exists()).toBe(false)
   expect(await axe(document.body.innerHTML)).toHaveNoViolations()
@@ -174,6 +174,19 @@ test('an Add refused for its token (403) reads the list again for a new one, and
   expect(posts()).toHaveLength(1)
   expect(reads()).toBe(2)
   expect(show).toHaveBeenCalledWith(expect.objectContaining({ tone: 'error' }))
+})
+
+test('a connection shows the address on the allowed list it connected from, and another port is another address', async () => {
+  const otherPort = { ...one, '@id': '/_api/_/assistant_connections/3', 'clientName': 'Three', 'redirectHost': 'own.example:8443' }
+  const { wrapper } = await setup([{ ...answer, connections: [one, otherPort] }])
+
+  const rows = wrapper.findAll('[data-testid="assistant-row"]').map(row => row.text())
+  expect(rows[0]).toContain('own.example')
+  expect(rows[0]).not.toContain('one.example')
+  expect(rows[1]).toContain('own.example:8443')
+
+  await wrapper.get('button[aria-label="Remove own.example"]').trigger('click')
+  expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ description: 'This disconnects “<b>One</b>” at once.' }))
 })
 
 test('Remove names the assistants it disconnects, then deletes the host and reads the list again', async () => {
