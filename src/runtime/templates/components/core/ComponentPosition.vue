@@ -17,7 +17,8 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, ref, toRef, useTemplateRef, watchEffect } from 'vue'
 import ResourceLoader from './ResourceLoader.vue'
-import { useCwa, useCwaResource, useCwaResourceManageable } from '#imports'
+import { useCwa, useCwaResource } from '#imports'
+import { useCwaResourceManageable } from '#cwa/composables/cwa-resource-manageable'
 import type { IriProp } from '#cwa/composables/cwa-resource'
 import type { ManageableResourceOps } from '#cwa/admin/manageable-resource'
 import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'

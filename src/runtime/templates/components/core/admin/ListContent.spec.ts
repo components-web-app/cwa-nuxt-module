@@ -29,7 +29,7 @@ vi.mock('#cwa/composables/cwa-query-bound-model', async () => {
   models.pageModel = ref(1)
   models.perPageModel = ref(null)
   return {
-    useQueryBoundModel: vi.fn((key: string) => {
+    useCwaQueryBoundModel: vi.fn((key: string) => {
       if (key === 'page') return { model: models.pageModel }
       return { model: models.perPageModel }
     }),

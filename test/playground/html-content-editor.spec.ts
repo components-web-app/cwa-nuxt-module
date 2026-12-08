@@ -14,7 +14,7 @@ mockNuxtImport('useCwaComponent', () => () => ({
   $cwa: { admin: { isEditing: isEditing.value } },
 }))
 
-mockNuxtImport('useHtmlContent', () => () => ({ vCwaHtml }))
+mockNuxtImport('useCwaHtmlContent', () => () => ({ vCwaHtml }))
 
 vi.mock('~/composables/useCustomHtmlComponent', () => ({
   useCustomHtmlComponent: () => ({

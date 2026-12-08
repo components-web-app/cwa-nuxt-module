@@ -4,7 +4,7 @@ import { createFetchError } from 'ofetch'
 import { consola as logger } from 'consola'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import * as cwaComposable from '#cwa/composables/cwa'
-import { useForgotPassword } from '#cwa/composables/forgot-password'
+import { useCwaForgotPassword } from '#cwa/composables/forgot-password'
 
 vi.mock('#build/cwa-login-path', () => ({ loginPath: '/sign-in' }))
 
@@ -23,7 +23,7 @@ function makeFetchError(status: number, message?: string, statusMessage?: string
   })
 }
 
-describe('useForgotPassword', () => {
+describe('useCwaForgotPassword', () => {
   const mockAuth = { forgotPassword: vi.fn() }
   const mockCwa = { auth: mockAuth }
 
@@ -34,7 +34,7 @@ describe('useForgotPassword', () => {
   })
 
   test('initial state', () => {
-    const { credentials, error, submitting, success } = useForgotPassword()
+    const { credentials, error, submitting, success } = useCwaForgotPassword()
     expect(credentials.username).toBe('')
     expect(error.value).toBeUndefined()
     expect(submitting.value).toBe(false)
@@ -42,7 +42,7 @@ describe('useForgotPassword', () => {
   })
 
   test('doSubmit with empty username sets validation error without calling API', async () => {
-    const { doSubmit, error } = useForgotPassword()
+    const { doSubmit, error } = useCwaForgotPassword()
     await doSubmit()
     expect(error.value).toBe('Please enter a username')
     expect(mockAuth.forgotPassword).not.toHaveBeenCalled()
@@ -50,7 +50,7 @@ describe('useForgotPassword', () => {
 
   test('doSubmit success sets success to true', async () => {
     mockAuth.forgotPassword.mockResolvedValue({})
-    const { doSubmit, credentials, success } = useForgotPassword()
+    const { doSubmit, credentials, success } = useCwaForgotPassword()
     credentials.username = 'user@example.com'
     await doSubmit()
     expect(success.value).toBe(true)
@@ -59,7 +59,7 @@ describe('useForgotPassword', () => {
   test('doSubmit clears error before each submission', async () => {
     mockAuth.forgotPassword.mockResolvedValueOnce(makeFetchError(500, 'Server error'))
     mockAuth.forgotPassword.mockResolvedValueOnce({})
-    const { doSubmit, credentials, error } = useForgotPassword()
+    const { doSubmit, credentials, error } = useCwaForgotPassword()
     credentials.username = 'user@example.com'
     await doSubmit()
     expect(error.value).toBe('Server error')
@@ -69,7 +69,7 @@ describe('useForgotPassword', () => {
 
   test('doSubmit FetchError 404 sets username not found message', async () => {
     mockAuth.forgotPassword.mockResolvedValue(makeFetchError(404))
-    const { doSubmit, credentials, error } = useForgotPassword()
+    const { doSubmit, credentials, error } = useCwaForgotPassword()
     credentials.username = 'ghost@example.com'
     await doSubmit()
     expect(error.value).toBe('Username not found')
@@ -77,7 +77,7 @@ describe('useForgotPassword', () => {
 
   test('doSubmit FetchError with data.message uses that message', async () => {
     mockAuth.forgotPassword.mockResolvedValue(makeFetchError(500, 'Custom API error'))
-    const { doSubmit, credentials, error } = useForgotPassword()
+    const { doSubmit, credentials, error } = useCwaForgotPassword()
     credentials.username = 'user@example.com'
     await doSubmit()
     expect(error.value).toBe('Custom API error')
@@ -85,7 +85,7 @@ describe('useForgotPassword', () => {
 
   test('doSubmit FetchError with statusMessage falls back to it', async () => {
     mockAuth.forgotPassword.mockResolvedValue(makeFetchError(502, undefined, 'Bad Gateway'))
-    const { doSubmit, credentials, error } = useForgotPassword()
+    const { doSubmit, credentials, error } = useCwaForgotPassword()
     credentials.username = 'user@example.com'
     await doSubmit()
     expect(error.value).toBe('Bad Gateway')
@@ -93,7 +93,7 @@ describe('useForgotPassword', () => {
 
   test('doSubmit FetchError with no message uses fallback', async () => {
     mockAuth.forgotPassword.mockResolvedValue(createFetchError({ options: {}, response: { _data: {} } }))
-    const { doSubmit, credentials, error } = useForgotPassword()
+    const { doSubmit, credentials, error } = useCwaForgotPassword()
     credentials.username = 'user@example.com'
     await doSubmit()
     expect(error.value).toBe('Unexpected error')
@@ -101,7 +101,7 @@ describe('useForgotPassword', () => {
 
   test('doSubmit calls navigateTo with the login path when already successful', async () => {
     mockAuth.forgotPassword.mockResolvedValue({})
-    const { doSubmit, credentials, success } = useForgotPassword()
+    const { doSubmit, credentials, success } = useCwaForgotPassword()
     credentials.username = 'user@example.com'
     await doSubmit()
     expect(success.value).toBe(true)
@@ -113,7 +113,7 @@ describe('useForgotPassword', () => {
 
   test('Back to login after a success only navigates, sending no second reset request (#355)', async () => {
     mockAuth.forgotPassword.mockResolvedValue({})
-    const { doSubmit, credentials, success } = useForgotPassword()
+    const { doSubmit, credentials, success } = useCwaForgotPassword()
     credentials.username = 'user@example.com'
     await doSubmit()
 
@@ -129,7 +129,7 @@ describe('useForgotPassword', () => {
       capturedSubmitting = true
       return {}
     })
-    const { doSubmit, credentials, submitting } = useForgotPassword()
+    const { doSubmit, credentials, submitting } = useCwaForgotPassword()
     credentials.username = 'user@example.com'
     await doSubmit()
     expect(capturedSubmitting).toBe(true)
@@ -141,7 +141,7 @@ describe('useForgotPassword', () => {
       options: {},
       response: Object.assign(new Response(null, { status: 429, headers: { 'Retry-After': '86400' } }), { _data: {} }),
     } as any))
-    const { doSubmit, credentials, error, success } = useForgotPassword()
+    const { doSubmit, credentials, error, success } = useCwaForgotPassword()
     credentials.username = 'user@example.com'
 
     await doSubmit()
@@ -152,7 +152,7 @@ describe('useForgotPassword', () => {
 
   test('a failed send says so, rather than implying an email is on its way (#353)', async () => {
     mockAuth.forgotPassword.mockResolvedValue(makeFetchError(503, 'Symfony mailer transport error'))
-    const { doSubmit, credentials, error, success } = useForgotPassword()
+    const { doSubmit, credentials, error, success } = useCwaForgotPassword()
     credentials.username = 'user@example.com'
 
     await doSubmit()
@@ -164,7 +164,7 @@ describe('useForgotPassword', () => {
   test('a 400 with no body asks the visitor to contact the administrator and warns once (#356)', async () => {
     const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
     mockAuth.forgotPassword.mockResolvedValue(makeFetchError(400, undefined, 'Bad Request'))
-    const { doSubmit, credentials, error, success } = useForgotPassword()
+    const { doSubmit, credentials, error, success } = useCwaForgotPassword()
     credentials.username = 'user@example.com'
 
     await doSubmit()

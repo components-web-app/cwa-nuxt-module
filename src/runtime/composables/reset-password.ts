@@ -4,7 +4,7 @@ import { navigateTo, useRoute } from '#imports'
 import { useCwa } from '#cwa/composables/cwa'
 import { loginPath } from '#build/cwa-login-path'
 
-export const useResetPassword = () => {
+export const useCwaResetPassword = () => {
   const route = useRoute()
   const $cwa = useCwa()
 

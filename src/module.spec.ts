@@ -15,7 +15,6 @@ vi.mock('@nuxt/kit', async () => {
     addPlugin: vi.fn(),
     addRouteMiddleware: vi.fn(),
     addImports: vi.fn(),
-    addImportsDir: vi.fn(),
     addComponent: vi.fn(),
     tryResolveModule: vi.fn(async (id: string) => `/node_modules/${id}`),
     addTemplate: vi.fn(),
@@ -821,21 +820,8 @@ declare module '#app' {
 }`)
     })
 
-    test('should add imports directory', async () => {
-      const mockResolver = vi.fn(path => path)
-      vi.spyOn(nuxtKit, 'createResolver').mockReturnValue({
-        resolve: mockResolver,
-        resolvePath: vi.fn(),
-      })
-
-      await prepareMockNuxt()
-
-      expect(mockResolver).toHaveBeenCalledWith('./runtime/composables')
-
-      expect(nuxtKit.addImportsDir as Mock).toHaveBeenCalledWith(mockResolver('./runtime/composables'))
-    })
-
     test('gives an extension\'s admin pages the building blocks of the built-in lists and dialogs, under public names, so each stays one implementation (#487)', async () => {
+      vi.spyOn(nuxtKit, 'createResolver').mockReturnValue({ resolve: vi.fn(path => path), resolvePath: vi.fn() })
       await prepareMockNuxt()
 
       const added = (nuxtKit.addComponent as Mock).mock.calls.map(([component]) => [component.name, component.filePath])
@@ -844,7 +830,11 @@ declare module '#app' {
         ['CwaAdminListCell', './runtime/templates/components/core/admin/ListCell.vue'],
         ['CwaAdminResourceId', './runtime/templates/components/core/admin/ResourceIdDetail.vue'],
       ]))
-      expect(nuxtKit.addImports as Mock).toHaveBeenCalledWith({ name: 'useCwaAdminItem', from: './layer/_composables/useCwaAdminItem' })
+      expect(nuxtKit.addImports as Mock).toHaveBeenCalledWith(expect.arrayContaining([
+        { name: 'useCwaAdminItem', from: './layer/_composables/useCwaAdminItem' },
+        { name: 'useCwa', from: './runtime/composables/cwa' },
+        { name: 'IriProp', from: './runtime/composables/cwa-resource', type: true },
+      ]))
     })
 
     describe('component names constant (#352)', () => {

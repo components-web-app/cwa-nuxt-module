@@ -35,7 +35,7 @@ vi.mock('#cwa/composables/useCwaResourceRoute', () => ({
 }))
 
 vi.mock('#cwa/composables/cwa-query-bound-model', () => ({
-  useQueryBoundModel: vi.fn((_key: string, opts: { defaultValue: any }) => ({
+  useCwaQueryBoundModel: vi.fn((_key: string, opts: { defaultValue: any }) => ({
     model: ref(opts?.defaultValue ?? null),
   })),
 }))
