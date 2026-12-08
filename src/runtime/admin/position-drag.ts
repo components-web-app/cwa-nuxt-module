@@ -1,5 +1,3 @@
-import type { ReorderEvent } from './admin'
-
 export interface DragBox {
   top: number
   bottom: number
@@ -7,52 +5,72 @@ export interface DragBox {
   right: number
 }
 
+export interface DropLine extends DragBox {
+  vertical: boolean
+}
+
 export interface PositionDragState {
   positionIri: string
   targetIndex: number
-  line: { top: number, left: number, right: number } | undefined
-  ghost: DragBox | undefined
+  line: DropLine | undefined
+  x: number
+  y: number
 }
 
 export interface PositionDragOptions {
   positions: () => string[]
   boxOf: (positionIri: string) => DragBox | undefined
-  onReorder: (event: ReorderEvent) => void
-  onChange?: (state: PositionDragState | undefined) => void
+  viewport: () => { top: number, bottom: number }
+  onReorder: (event: { positionIri: string, from: number, to: number }) => void
+  onChange: (state: PositionDragState | undefined) => void
 }
 
 export const DRAG_THRESHOLD = 4
+const SCROLL_EDGE_PX = 60
+const SCROLL_PX_PER_MS = 0.78
+const LINE_PX = 3
+const LINE_GAP_PX = 6
 
-function overlapsRow(box: DragBox, other: DragBox) {
+export function inSameRow(box: DragBox, other: DragBox) {
   const overlap = Math.min(box.bottom, other.bottom) - Math.max(box.top, other.top)
   return overlap > Math.min(box.bottom - box.top, other.bottom - other.top) / 2
 }
 
-function isPast(box: DragBox, inRow: boolean, x: number, y: number) {
-  if (!inRow) {
-    return y > (box.top + box.bottom) / 2
-  }
-  return y > box.bottom || (y >= box.top && x > (box.left + box.right) / 2)
+function distance(box: DragBox, x: number, y: number) {
+  return Math.hypot(Math.max(box.left - x, 0, x - box.right), Math.max(box.top - y, 0, y - box.bottom))
 }
 
-export function dropTarget(order: string[], positionIri: string, boxOf: PositionDragOptions['boxOf'], x: number, y: number) {
-  const others = order.filter(iri => iri !== positionIri)
-  const boxes = others.map(iri => boxOf(iri))
-  let targetIndex = 0
-  boxes.forEach((box, index) => {
-    if (!box) {
-      return
-    }
-    const inRow = boxes.some((other, otherIndex) => otherIndex !== index && !!other && overlapsRow(box, other))
-    if (isPast(box, inRow, x, y)) {
-      targetIndex = index + 1
-    }
+export function dropTarget(order: string[], positionIri: string, boxOf: PositionDragOptions['boxOf'], x: number, y: number): { targetIndex: number, line: DropLine | undefined } {
+  const from = order.indexOf(positionIri)
+  const shown = order.flatMap((iri, index) => {
+    const box = boxOf(iri)
+    return box ? [{ box, index }] : []
   })
-  const before = boxes[targetIndex]
-  const after = boxes[targetIndex - 1]
-  const anchor = before ?? after
-  const line = anchor ? { top: before ? before.top : anchor.bottom, left: anchor.left, right: anchor.right } : undefined
-  return { targetIndex, line }
+  if (!shown.length) {
+    return { targetIndex: from, line: undefined }
+  }
+  const nearest = shown.reduce((best, each) => distance(each.box, x, y) < distance(best.box, x, y) ? each : best)
+  const { box } = nearest
+  const at = shown.indexOf(nearest)
+  const vertical = shown.some(each => each !== nearest && inSameRow(each.box, box))
+  const [start, end] = vertical ? ['left', 'right'] as const : ['top', 'bottom'] as const
+  const beside = (each?: { box: DragBox }) => each && (vertical ? inSameRow(each.box, box) : each.box.left < box.right && each.box.right > box.left) ? each.box : undefined
+  const previous = beside(shown[at - 1])
+  const next = beside(shown[at + 1])
+  const reversed = next ? next[start] < box[start] : !!previous && previous[start] > box[start]
+  const atEnd = (vertical ? x : y) > (box[start] + box[end]) / 2
+  const after = atEnd !== reversed
+  const insertAt = nearest.index + (after ? 1 : 0)
+  const targetIndex = insertAt > from ? insertAt - 1 : insertAt
+  if (targetIndex === from) {
+    return { targetIndex, line: undefined }
+  }
+  const edge = atEnd ? box[end] : box[start]
+  const neighbour = after ? next : previous
+  const facing = neighbour && (atEnd ? neighbour[start] : neighbour[end])
+  const hasGap = facing !== undefined && (atEnd ? facing >= edge : facing <= edge)
+  const middle = hasGap ? (edge + facing) / 2 : edge + (atEnd ? LINE_GAP_PX : -LINE_GAP_PX)
+  return { targetIndex, line: { ...box, [start]: middle - LINE_PX / 2, [end]: middle + LINE_PX / 2, vertical } }
 }
 
 function attempt(action: () => void) {
@@ -67,40 +85,62 @@ function attempt(action: () => void) {
 export function createPositionDrag(options: PositionDragOptions) {
   let end: ((commit: boolean) => void) | undefined
 
-  function start(down: PointerEvent, positionIri: string, element: HTMLElement) {
+  function start(down: PointerEvent, positionIri: string, handle: HTMLElement) {
     end?.(false)
     if (down.button !== 0) {
       return
     }
     const pointerId = down.pointerId
-    const from = options.positions().indexOf(positionIri)
+    const order = options.positions()
+    const from = order.indexOf(positionIri)
     if (from === -1) {
       return
     }
-    const startBox = options.boxOf(positionIri)
     let dragging = false
-    let state: PositionDragState | undefined
+    let targetIndex = from
+    let x = down.clientX
+    let y = down.clientY
+    let frame: number | undefined
+    let lastFrame: number | undefined
+
+    const update = () => {
+      const target = dropTarget(order, positionIri, options.boxOf, x, y)
+      targetIndex = target.targetIndex
+      options.onChange({ positionIri, ...target, x, y })
+    }
+
+    const scrollAtEdge = (now: number) => {
+      frame = requestAnimationFrame(scrollAtEdge)
+      const elapsed = Math.min(now - (lastFrame ?? now), 50)
+      lastFrame = now
+      const { top, bottom } = options.viewport()
+      const depth = y > bottom - SCROLL_EDGE_PX ? y - bottom + SCROLL_EDGE_PX : Math.min(y - top - SCROLL_EDGE_PX, 0)
+      const boxes = depth ? order.flatMap(iri => options.boxOf(iri) ?? []) : []
+      if (boxes.some(box => depth > 0 ? box.bottom > bottom : box.top < top)) {
+        window.scrollBy({ top: Math.max(-1, Math.min(1, depth / SCROLL_EDGE_PX)) * SCROLL_PX_PER_MS * elapsed, behavior: 'instant' })
+      }
+    }
 
     const move = (event: PointerEvent) => {
       if (event.pointerId !== pointerId) {
         return
       }
-      const dx = event.clientX - down.clientX
-      const dy = event.clientY - down.clientY
-      if (!dragging && Math.max(Math.abs(dx), Math.abs(dy)) < DRAG_THRESHOLD) {
-        return
-      }
+      x = event.clientX
+      y = event.clientY
       if (!dragging) {
+        if (Math.max(Math.abs(x - down.clientX), Math.abs(y - down.clientY)) < DRAG_THRESHOLD) {
+          return
+        }
         dragging = true
-        attempt(() => element.setPointerCapture?.(pointerId))
+        attempt(() => handle.setPointerCapture?.(pointerId))
+        window.addEventListener('scroll', update, true)
+        frame = requestAnimationFrame(scrollAtEdge)
       }
-      const { targetIndex, line } = dropTarget(options.positions(), positionIri, options.boxOf, event.clientX, event.clientY)
-      const ghost = startBox && { top: startBox.top + dy, bottom: startBox.bottom + dy, left: startBox.left + dx, right: startBox.right + dx }
-      state = { positionIri, targetIndex, line: targetIndex === from ? undefined : line, ghost }
-      options.onChange?.(state)
+      update()
     }
     const up = (event: PointerEvent) => {
       if (event.pointerId === pointerId) {
+        dragging && swallowNextClick()
         finish(true)
       }
     }
@@ -113,6 +153,7 @@ export function createPositionDrag(options: PositionDragOptions) {
       if (dragging && event.key === 'Escape') {
         event.preventDefault()
         event.stopPropagation()
+        window.addEventListener('pointerup', swallowNextClick, { capture: true, once: true })
         finish(false)
       }
     }
@@ -125,14 +166,15 @@ export function createPositionDrag(options: PositionDragOptions) {
       window.removeEventListener('pointercancel', cancel, true)
       window.removeEventListener('keydown', keydown, true)
       window.removeEventListener('dragstart', nativeDrag, true)
+      window.removeEventListener('scroll', update, true)
+      frame !== undefined && cancelAnimationFrame(frame)
       if (!dragging) {
         return
       }
-      attempt(() => element.releasePointerCapture?.(pointerId))
-      swallowNextClick()
-      options.onChange?.(undefined)
-      if (commit && state && state.targetIndex !== from) {
-        options.onReorder({ positionIri, location: state.targetIndex + 1 })
+      attempt(() => handle.releasePointerCapture?.(pointerId))
+      options.onChange(undefined)
+      if (commit && targetIndex !== from && options.positions().join() === order.join()) {
+        options.onReorder({ positionIri, from, to: targetIndex })
       }
     }
 
@@ -148,7 +190,7 @@ export function createPositionDrag(options: PositionDragOptions) {
     end?.(false)
   }
 
-  return { start, stop }
+  return { start, stop, isHeld: () => !!end }
 }
 
 function swallowNextClick() {
