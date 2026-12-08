@@ -2563,6 +2563,29 @@ test('81. the Dashboard lays its areas out as cards of one height in three colum
     await expect(totals).toHaveText(['1,042', '42', '0', '2', '3'].map(total => `${total} in total.`))
     await settle()
     expect(await placed(), `At ${width}px the totals moved the cards`).toEqual(before)
+    const badges = await totals.evaluateAll(all => all.map((total) => {
+      const badge = total.getBoundingClientRect()
+      const card = total.closest('li')
+      const { right, top, height } = card.getBoundingClientRect()
+      const text = [...card.querySelectorAll('a, [id]:not([data-testid])')].map((element) => {
+        const range = document.createRange()
+        range.selectNodeContents(element)
+        return range.getBoundingClientRect()
+      })
+      return {
+        shown: total.firstChild.textContent.trim(),
+        square: Math.abs(badge.width - badge.height) < 0.5,
+        fromRight: Math.round(right - badge.right),
+        fromTop: Math.round(badge.top - top),
+        centred: Math.abs(badge.top + badge.height / 2 - top - height / 2) <= 1,
+        covers: text.some(box => box.right > badge.left && box.left < badge.right && box.bottom > badge.top && box.top < badge.bottom),
+        opens: document.elementFromPoint(badge.left + badge.width / 2, badge.top + badge.height / 2)?.closest('a') !== null || badge.top > innerHeight,
+      }
+    }))
+    for (const badge of badges) {
+      const placedRight = width < 640 ? badge.fromRight === 16 && badge.centred : badge.fromRight === 18 && badge.fromTop === 18
+      assert(placedRight && !badge.covers && badge.opens && badge.square === (badge.shown.length < 3), `At ${width}px a total is ${JSON.stringify(badge)}`)
+    }
   }
   for (const [width, columns] of [[1280, 3], [800, 2], [390, 1], [1440, 3]]) {
     await page.setViewportSize({ width, height: 900 })

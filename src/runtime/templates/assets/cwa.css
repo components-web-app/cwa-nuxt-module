@@ -216,6 +216,9 @@
 .cwa\:start-1 {
   inset-inline-start: calc(var(--cwa-spacing) * 1);
 }
+.cwa\:end-4 {
+  inset-inline-end: calc(var(--cwa-spacing) * 4);
+}
 .cwa\:-top-1 {
   top: calc(var(--cwa-spacing) * -1);
 }
@@ -878,6 +881,9 @@
 .cwa\:min-w-0 {
   min-width: 0px;
 }
+.cwa\:min-w-8 {
+  min-width: calc(var(--cwa-spacing) * 8);
+}
 .cwa\:min-w-24 {
   min-width: calc(var(--cwa-spacing) * 24);
 }
@@ -1140,9 +1146,6 @@
 }
 .cwa\:place-items-center {
   place-items: center;
-}
-.cwa\:items-baseline {
-  align-items: baseline;
 }
 .cwa\:items-center {
   align-items: center;
@@ -1772,6 +1775,9 @@
 .cwa\:ps-3 {
   padding-inline-start: calc(var(--cwa-spacing) * 3);
 }
+.cwa\:ps-4 {
+  padding-inline-start: calc(var(--cwa-spacing) * 4);
+}
 .cwa\:ps-5 {
   padding-inline-start: calc(var(--cwa-spacing) * 5);
 }
@@ -1795,6 +1801,9 @@
 }
 .cwa\:pe-3\.5 {
   padding-inline-end: calc(var(--cwa-spacing) * 3.5);
+}
+.cwa\:pe-20 {
+  padding-inline-end: calc(var(--cwa-spacing) * 20);
 }
 .cwa\:pt-1 {
   padding-top: var(--cwa-spacing);
@@ -3159,8 +3168,14 @@
   .cwa\:sm\:inset-y-0 {
     inset-block: 0px;
   }
+  .cwa\:sm\:end-4\.5 {
+    inset-inline-end: calc(var(--cwa-spacing) * 4.5);
+  }
   .cwa\:sm\:top-1\/2 {
     top: calc(1 / 2 * 100%);
+  }
+  .cwa\:sm\:top-4\.5 {
+    top: calc(var(--cwa-spacing) * 4.5);
   }
   .cwa\:sm\:right-0 {
     right: 0px;
