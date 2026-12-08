@@ -125,6 +125,7 @@ export const kitContrastPairs: KitContrastPair[] = [
   { fg: 'fg', bg: 'step-hover', min: 3, use: 'A nested control\'s glyph, hovered' },
   { fg: 'muted-on-field', bg: 'field', min: 4.5, use: 'Placeholder' },
   { fg: 'muted-on-field', bg: 'field-hover', min: 4.5, use: 'Placeholder on hover' },
+  { fg: 'fg-secondary', bg: 'button', min: 4.5, use: 'Dashboard card icon and description on hover' },
   { fg: 'fg-disabled', bg: 'field', min: 3, use: 'Disabled value and placeholder' },
   { fg: 'fg-secondary', bg: 'surface', min: 4.5, use: 'Section heading' },
   { fg: 'fg-muted', bg: 'surface', min: 4.5, use: 'Bar label, helper text, secondary link' },

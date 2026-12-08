@@ -15,8 +15,9 @@ import IconComponents from '#cwa/templates/components/core/assets/IconComponents
 import IconAccount from '#cwa/templates/components/core/assets/IconAccount.vue'
 import IconSignOut from '#cwa/templates/components/core/assets/IconSignOut.vue'
 import CogIcon from '#cwa/templates/components/ui/icon/CogIcon.vue'
-import ChevronDownIcon from '#cwa/templates/components/ui/icon/ChevronDownIcon.vue'
-import { fillsOnHover } from '../../../../../test/utils/kit-css'
+import { contrastRatio, resolveKitColour } from '../../../../tailwind/kit-tokens'
+import type { KitColour } from '../../../../tailwind/kit-tokens'
+import { failingInk, shownColour, shownFill } from '../../../../../test/utils/kit-css'
 import { adminShellRoles } from '#build/cwa-extension-menu'
 
 const { mockNavigateTo, mockCwaAdminMiddleware, mockUseHead, mockHasPageDataTypes } = vi.hoisted(() => ({
@@ -93,7 +94,7 @@ function rows(section: ReturnType<typeof group>) {
   return section.findAll('li').map((item) => {
     const link = item.findComponent({ name: 'NuxtLink' })
     return {
-      label: item.find('a, button, [data-testid="dashboard-row-label"]').text(),
+      label: item.find('a, button, [data-testid="dashboard-card-label"]').text(),
       to: link.exists() ? link.props('to') : undefined,
     }
   })
@@ -183,7 +184,7 @@ describe('the Dashboard', () => {
     expect(group(wrapper, 'Extensions').text()).toContain('Sales reports')
   })
 
-  test('ties each description to its link without putting it in the link\'s name, and makes the whole row the link\'s target', async () => {
+  test('ties each description to its link without putting it in the link\'s name, and makes the whole card the link\'s target', async () => {
     const { wrapper } = await mountAs(CONTENT_ADMIN)
 
     const row = group(wrapper, 'Areas').findAll('li').find(found => found.find('a').text() === 'Layouts')!
@@ -206,7 +207,7 @@ describe('the Dashboard', () => {
     const reports = areaRows.find(row => row.text().includes('Reports'))!
     expect(reports.findComponent(IconComponents).exists()).toBe(true)
     for (const row of areaRows) {
-      expect(row.find('[data-testid="dashboard-row-icon"]').attributes('aria-hidden')).toBe('true')
+      expect(row.find('[data-testid="dashboard-card-icon"]').attributes('aria-hidden')).toBe('true')
     }
   })
 
@@ -240,13 +241,13 @@ describe('the Dashboard', () => {
     expect(wrapper.text()).not.toContain('Trust badges for the footer')
   })
 
-  test('every row has an icon, so every label starts at the same edge', async () => {
+  test('every card has an icon, so every label starts at the same edge', async () => {
     const { wrapper } = await mountAs([...CONTENT_ADMIN, 'ROLE_SHOP_ORDERS'])
 
     const all = wrapper.findAll('li')
     expect(all.length).toBeGreaterThan(0)
     for (const row of all) {
-      expect(row.find('[data-testid="dashboard-row-icon"] svg').exists()).toBe(true)
+      expect(row.find('[data-testid="dashboard-card-icon"] svg').exists()).toBe(true)
     }
     const iconOf = (label: string) => all.find(row => row.find('a, button').text() === label)!
     expect(iconOf('Site settings').findComponent(CogIcon).exists()).toBe(true)
@@ -254,22 +255,34 @@ describe('the Dashboard', () => {
     expect(iconOf('Sign out').findComponent(IconSignOut).exists()).toBe(true)
   })
 
-  test('every row opening a page ends in a chevron hidden from assistive technology, fills on hover, and draws its focus ring around the whole row, not the label', async () => {
+  test('every card has its own fill and another on hover, and its name, description and icon read on both, in both themes', async () => {
     const { wrapper } = await mountAs(CONTENT_ADMIN)
 
-    for (const row of wrapper.findAll('li')) {
-      const control = row.find('a, button')
-      const chevron = row.find('[data-testid="dashboard-row-chevron"]')
-      expect(chevron.exists()).toBe(control.element.tagName === 'A')
-      if (chevron.exists()) {
-        expect(chevron.attributes('aria-hidden')).toBe('true')
-        expect(chevron.findComponent(ChevronDownIcon).exists()).toBe(true)
+    const cards = wrapper.findAll('li')
+    expect(cards.length).toBeGreaterThan(0)
+    for (const card of cards) {
+      const hovered = (kind: 'bg' | 'text') => card.classes().find(name => name.startsWith(`cwa:hover:${kind}-`))?.replace(`cwa:hover:${kind}-`, '')
+      const rest = { fill: shownFill(card.element), text: shownColour(card.get('[data-testid="dashboard-card-icon"]').element), name: shownColour(card.get('a, button').element) }
+      const hover = { fill: hovered('bg'), text: hovered('text'), name: rest.name }
+      expect(hover.fill).not.toBe(rest.fill)
+      expect(failingInk(card.element)).toEqual([])
+      for (const { fill, text, name } of [rest, hover]) {
+        for (const theme of ['dark', 'light'] as const) {
+          for (const colour of [text, name]) {
+            expect(contrastRatio(resolveKitColour(colour as KitColour, theme), resolveKitColour(fill as KitColour, theme))).toBeGreaterThanOrEqual(4.5)
+          }
+        }
       }
-      expect(fillsOnHover(row.element)).toBe(true)
-      expect(row.classes()).toContain('cwa:hover:bg-field-hover')
+    }
+  })
+
+  test('a card draws its focus ring around the whole card, not the label', async () => {
+    const { wrapper } = await mountAs(CONTENT_ADMIN)
+
+    for (const control of wrapper.findAll('li a, li button')) {
       const classes = control.classes()
       expect(classes).not.toContain('cwa:focus-visible:outline-2')
-      expect(classes).toEqual(expect.arrayContaining(['cwa:after:inset-0', 'cwa:focus-visible:after:outline-2', 'cwa:focus-visible:after:-outline-offset-2', 'cwa:focus-visible:after:outline-accent-fg']))
+      expect(classes).toEqual(expect.arrayContaining(['cwa:after:inset-0', 'cwa:focus-visible:after:outline-2', 'cwa:focus-visible:after:outline-offset-2', 'cwa:focus-visible:after:outline-accent-fg']))
     }
   })
 

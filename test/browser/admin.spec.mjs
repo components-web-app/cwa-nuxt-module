@@ -2518,22 +2518,34 @@ test('80. the Dashboard\'s top bar centres its links on the bar, and on a phone 
   assert(gap >= 0, `The end of the Dashboard is ${-gap}px under the bottom bar`)
 })
 
-test('81. the Dashboard lays its areas in two columns on a wide screen, Skip to content leads into the one main landmark, and a Dashboard link tabbed to on a phone is never under the header or the bottom bar (#518)', async ({ cwa: t }) => {
+test('81. the Dashboard lays its areas out as cards of one height in three columns, two or one by width, in line with its heading, Skip to content leads into the one main landmark, and a Dashboard link tabbed to on a phone is never under the header or the bottom bar (#518)', async ({ cwa: t }) => {
   const { page, base, settle } = t
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto(`${base}/_cwa`)
   await page.getByRole('heading', { name: 'Dashboard', exact: true }).waitFor()
   await page.getByRole('link', { name: 'Data', exact: true }).first().waitFor()
   await settle()
-  const layout = await page.evaluate(() => {
-    const heading = [...document.querySelectorAll('h2')].find(found => found.textContent.trim() === 'Areas')
-    const list = document.querySelector(`ul[aria-labelledby="${heading.id}"]`)
-    const rows = [...list.children].map(row => row.getBoundingClientRect())
-    return { columns: new Set(rows.map(rect => Math.round(rect.left))).size, widest: Math.max(...rows.map(rect => rect.width)), list: list.getBoundingClientRect().width, mains: document.querySelectorAll('main, [role="main"]').length }
-  })
-  assert(layout.columns === 2, `Areas has ${layout.columns} columns`)
-  assert(layout.widest <= layout.list / 2, `A row is ${layout.widest}px wide in a ${layout.list}px list`)
-  assert(layout.mains === 1, `${layout.mains} main landmarks`)
+  for (const [width, columns] of [[1280, 3], [800, 2], [390, 1], [1440, 3]]) {
+    await page.setViewportSize({ width, height: 900 })
+    await settle()
+    const layout = await page.evaluate(() => {
+      const heading = [...document.querySelectorAll('h2')].find(found => found.textContent.trim() === 'Areas')
+      const cards = [...document.querySelector(`ul[aria-labelledby="${heading.id}"]`).children].map(card => card.getBoundingClientRect())
+      const heights = Map.groupBy(cards, card => Math.round(card.top))
+      return {
+        lefts: [...new Set(cards.map(card => Math.round(card.left)))],
+        uneven: [...heights.values()].filter(row => row.some(card => Math.abs(card.height - row[0].height) > 0.5)).length,
+        title: Math.round(document.querySelector('h1').getBoundingClientRect().left),
+        wide: document.documentElement.scrollWidth,
+        mains: document.querySelectorAll('main, [role="main"]').length,
+      }
+    })
+    assert(layout.lefts.length === columns, `At ${width}px Areas has ${layout.lefts.length} columns`)
+    assert(layout.lefts[0] === layout.title, `At ${width}px the cards start at ${layout.lefts[0]}, the heading at ${layout.title}`)
+    assert(layout.uneven === 0, `At ${width}px ${layout.uneven} rows have cards of different heights`)
+    assert(layout.wide <= width, `At ${width}px the page is ${layout.wide}px wide`)
+    assert(layout.mains === 1, `${layout.mains} main landmarks`)
+  }
 
   await page.evaluate(() => document.activeElement?.blur())
   await page.keyboard.press('Tab')
@@ -2542,7 +2554,7 @@ test('81. the Dashboard lays its areas in two columns on a wide screen, Skip to 
   await page.keyboard.press('Enter')
   assert(await page.evaluate(() => document.activeElement?.closest('main')?.id === 'cwa-admin-main'), 'Skip to content left focus outside main')
   await page.keyboard.press('Tab')
-  assert(await page.evaluate(() => document.activeElement?.textContent?.trim()) === 'Pages', 'The first Tab after skipping is not the Pages row')
+  assert(await page.evaluate(() => document.activeElement?.textContent?.trim()) === 'Pages', 'The first Tab after skipping is not the Pages card')
 
   await page.setViewportSize({ width: 390, height: 480 })
   await page.evaluate(() => window.scrollTo(0, 0))
