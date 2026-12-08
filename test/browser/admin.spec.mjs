@@ -1332,7 +1332,7 @@ test.describe('co-editing', () => {
     await eventually(async () => (await editorTexts(page)).includes('Peer: Co-edited live text'), 'The peer\'s update never showed')
     const cursor = page.locator('.ProseMirror [data-remote-cursor]')
     await eventually(async () => (await cursor.count()) === 1, `There are ${await cursor.count()} remote cursors`)
-    assert(await cursor.innerText() === 'Pat Peer', `The cursor is labelled "${await cursor.innerText()}"`)
+    assert(await cursor.textContent() === 'Pat Peer', `The cursor is labelled "${await cursor.textContent()}"`)
     const highlighted = page.locator('.ProseMirror [data-remote-selection]')
     assert(await highlighted.innerText() === 'eer:', `The peer's selection covers "${await highlighted.innerText()}"`)
     await settle()
