@@ -1,6 +1,7 @@
 <template>
   <ListHeading title="Dashboard" />
   <div class="cwa:mx-auto cwa:flex cwa:w-full cwa:max-w-6xl cwa:flex-col cwa:gap-section cwa:px-4 cwa:pb-12 cwa:sm:px-8">
+    <DashboardAttention v-if="$cwa.auth.isAdmin.value" />
     <div
       v-for="group in groups"
       :key="group.id"
@@ -48,6 +49,7 @@ import { computed, onMounted, ref, useId } from 'vue'
 import type { Component } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 import ListHeading from '#cwa/templates/components/core/admin/ListHeading.vue'
+import DashboardAttention from '#cwa/templates/components/core/admin/DashboardAttention.vue'
 import DashboardCard from '#cwa/templates/components/core/admin/DashboardCard.vue'
 import AreaIcon from '#cwa/templates/components/core/admin/AreaIcon.vue'
 import IconAccount from '#cwa/templates/components/core/assets/IconAccount.vue'

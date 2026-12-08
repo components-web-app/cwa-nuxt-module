@@ -158,6 +158,9 @@ export const kitContrastPairs: KitContrastPair[] = [
   { fg: 'fg-secondary', bg: { tint: 'accent-fg', percent: 10 }, min: 4.5, use: 'Info alert text' },
   { fg: 'fg-muted', bg: { tint: 'accent-fg', percent: 10 }, min: 4.5, use: 'Route recommendation\'s source line' },
   { fg: 'accent-fg', bg: { tint: 'accent-fg', percent: 10 }, min: 3, use: 'Info alert glyph' },
+  { fg: 'fg', bg: { tint: 'warning', percent: 10 }, min: 4.5, use: 'Warning alert title and the Dashboard\'s Needs attention links' },
+  { fg: 'fg-secondary', bg: { tint: 'warning', percent: 10 }, min: 4.5, use: 'Warning alert text' },
+  { fg: 'warning', bg: { tint: 'warning', percent: 10 }, min: 3, use: 'Warning alert glyph' },
   ...buttonPairs(),
   ...badgePairs(),
 ]

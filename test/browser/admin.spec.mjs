@@ -1594,8 +1594,13 @@ test('61. outside edit mode the header\'s Edit button and menu sit on the header
   }
 })
 
+async function answerFileReport({ page, base }, missingFiles = []) {
+  await page.route('**/_/orphaned_files', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ generatedAt: '2026-12-01T10:00:00.000000+00:00', orphanedFiles: [], missingFiles }), headers: { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true' } }))
+}
+
 test('62. with collaborative editing unavailable the header shows one icon: on a phone beside Edit, clear of the page settings button and the menu, and on a wide admin page without moving the top bar, whose links stay centred on the header; a click explains it', async ({ cwa: t }) => {
   const { page, base, settle, seed } = t
+  await answerFileReport(t)
   t.allowConsoleErrors(/^Failed to load resource: net::ERR_FAILED/)
   await page.route(`**${mercurePath}**`, route => route.abort())
   for (const width of [390, 320]) {
@@ -2482,6 +2487,7 @@ test('79. moving the page on screen to another parent page moves its route under
 
 test('80. the Dashboard\'s top bar centres its links on the bar, and on a phone shows View site with its label and a bottom bar of 56px tabs (#518)', async ({ cwa: t }) => {
   const { page, base, settle } = t
+  await answerFileReport(t)
   await page.goto(`${base}/_cwa`)
   await page.getByRole('heading', { name: 'Dashboard', exact: true }).waitFor()
   await page.getByRole('link', { name: 'Data', exact: true }).first().waitFor()
@@ -2520,6 +2526,7 @@ test('80. the Dashboard\'s top bar centres its links on the bar, and on a phone 
 
 test('81. the Dashboard lays its areas out as cards of one height in three columns, two or one by width, in line with its heading, Skip to content leads into the one main landmark, and a Dashboard link tabbed to on a phone is never under the header or the bottom bar (#518)', async ({ cwa: t }) => {
   const { page, base, settle } = t
+  await answerFileReport(t)
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto(`${base}/_cwa`)
   await page.getByRole('heading', { name: 'Dashboard', exact: true }).waitFor()
@@ -2655,7 +2662,9 @@ test('90. a group with hide-component-search shows the add dialog\'s list withou
   await waitForNoDialog(page, 'Escape left the dialog open')
 })
 
-async function openPagesList({ page, base, rehearsal, settle }) {
+async function openPagesList(t) {
+  const { page, base, rehearsal, settle } = t
+  await answerFileReport(t)
   await page.goto(`${base}/_cwa`)
   await settle()
   await page.goto(`${base}/_cwa/pages?perPage=20&search=${rehearsal.token}`)
@@ -3142,6 +3151,7 @@ test('93. the login page sends someone signed in on to where they were going, in
 
 test('94. Sign out on the Dashboard works with edit mode still on, after the browser\'s Back from a page being edited (#539)', async ({ cwa: t }) => {
   const { page, base, seed, settle } = t
+  await answerFileReport(t)
   t.allowConsoleErrors(signedOutResource)
   await page.goto(`${base}/_cwa`)
   await page.getByRole('heading', { name: 'Dashboard', exact: true }).waitFor()
@@ -3201,6 +3211,7 @@ test('95. the add component dialog\'s empty search shows no highlighted row once
 
 test('96. a direct load of the login page whose server never gets the API\'s cookie gets the form from the server, and the browser sends someone signed in on (#539)', async ({ cwa: t }) => {
   const { page, base, seed, settle } = t
+  await answerFileReport(t)
   const context = page.context()
   const cookies = (await context.cookies()).filter(({ name }) => name !== 'cwa_auth')
   for (const cookie of cookies) {
@@ -3292,6 +3303,7 @@ test('99. View site on an error page loads the home page again when the home pag
 
 test('100. with edit mode on, an admin page and an error page have the header menu, whose links work, and a phone\'s admin page keeps its bottom bar', async ({ cwa: t }) => {
   const { page, seed, settle } = t
+  await answerFileReport(t)
   t.allowConsoleErrors(notFoundResource)
   const missing = `${seed.paths.home}-missing`
   await page.route(url => url.pathname.endsWith(`/_/routes/${missing}`), async (route) => {
@@ -3860,4 +3872,43 @@ test('121. an extension\'s list in its own order: a row is dragged by its handle
 
   await page.getByTestId('list-row-link').first().click()
   await page.getByTestId('dialog').getByText('Pallet').first().waitFor()
+})
+
+test('122. the Dashboard\'s Needs attention panel appears above the cards without taking focus or widening the page, and its maintenance link opens that settings tab', async ({ cwa: t }) => {
+  const { page, base, settle } = t
+  const headers = { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true' }
+  let release
+  const released = new Promise((resolve) => {
+    release = resolve
+  })
+  await answerFileReport(t, ['a', 'b'].map(name => ({ adapter: 'local', path: `${name}.png`, resource: `/component/images/${name}` })))
+  await page.route('**/_/orphaned_resources', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ generatedAt: '2026-12-01T10:00:00.000000+00:00', componentGroups: [], componentPositions: [], components: [] }), headers }))
+  await page.route('**/_/version', route => route.fulfill({ contentType: 'application/json', body: '{"version":"2.0.0"}', headers }))
+  await page.route('**/_/site_config_parameters', async (route) => {
+    await released
+    const member = [['maintenanceModeEnabled', '1'], ['robotsText', 'User-agent: *\nDisallow: /']].map(([key, value]) => ({ '@id': `/_/site_config_parameters/${key}`, '@type': 'SiteConfigParameter', key, value }))
+    await route.fulfill({ contentType: 'application/ld+json', body: JSON.stringify({ member }), headers })
+  })
+  await page.goto(`${base}/_cwa`)
+  const panel = page.getByTestId('dashboard-attention')
+  await panel.getByRole('link', { name: '2 files are missing', exact: true }).waitFor()
+  const card = page.locator('main').getByRole('link', { name: 'Pages', exact: true })
+  await card.focus()
+  release()
+  await panel.getByRole('link', { name: 'Search engines are blocked', exact: true }).waitFor()
+  await settle()
+  await expect(card).toBeFocused()
+  for (const width of [1280, 800, 390]) {
+    await page.setViewportSize({ width, height: 900 })
+    await settle()
+    const placed = await page.evaluate(() => {
+      const box = document.querySelector('[data-testid="dashboard-attention"]').getBoundingClientRect()
+      return { left: Math.round(box.left), bottom: box.bottom, title: Math.round(document.querySelector('h1').getBoundingClientRect().left), cards: [...document.querySelectorAll('h2')].find(found => found.textContent.trim() === 'Areas').getBoundingClientRect().top, wide: document.documentElement.scrollWidth }
+    })
+    assert(placed.left === placed.title && placed.bottom <= placed.cards && placed.wide <= width, `At ${width}px the panel is at ${JSON.stringify(placed)}`)
+    process.env.FONT_SHOTS && await page.screenshot({ path: `${process.env.FONT_SHOTS}/cards-attention-${width}.png`, fullPage: true })
+  }
+  await panel.getByRole('link', { name: 'Maintenance mode is on', exact: true }).click()
+  await expect(page.getByRole('tab', { name: 'Maintenance', exact: true })).toHaveAttribute('aria-selected', 'true')
+  await settle()
 })

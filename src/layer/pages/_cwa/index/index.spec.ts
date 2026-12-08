@@ -1,5 +1,5 @@
 // @vitest-environment nuxt
-import { describe, test, expect, vi, afterEach } from 'vitest'
+import { describe, test, expect, vi, afterEach, beforeEach } from 'vitest'
 import { computed, defineComponent, h } from 'vue'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
@@ -9,6 +9,7 @@ import CwaAdminParentPage from '../index.vue'
 import DashboardPage from './index.vue'
 import { axe } from '../../../../../test/utils/axe'
 import * as cwaComposable from '#cwa/composables/cwa'
+import { defaultSiteConfig } from '#cwa/composables/useCwaSiteConfig'
 import IconLayouts from '#cwa/templates/components/core/assets/IconLayouts.vue'
 import IconUsers from '#cwa/templates/components/core/assets/IconUsers.vue'
 import IconComponents from '#cwa/templates/components/core/assets/IconComponents.vue'
@@ -53,6 +54,10 @@ const NuxtLink = defineComponent({
   },
 })
 
+const mockLoadConfig = vi.fn()
+const mockFetchFileReport = vi.fn()
+const mockRequestFileScan = vi.fn()
+
 const CONTENT_ADMIN = ['ROLE_ADMIN', 'ROLE_CMS_ADMIN', 'ROLE_USER_ADMIN', 'ROLE_USER']
 
 function stubCwa(roles: string[], navigationDisabled = false) {
@@ -64,6 +69,8 @@ function stubCwa(roles: string[], navigationDisabled = false) {
       isAdmin: computed(() => roles.includes('ROLE_CMS_ADMIN')),
       signOut,
     },
+    siteConfig: { loadConfig: mockLoadConfig },
+    orphanedResources: { fetchFileReport: mockFetchFileReport, requestFileScan: mockRequestFileScan },
   }) as never)
   return signOut
 }
@@ -148,6 +155,11 @@ describe('/_cwa', () => {
 })
 
 describe('the Dashboard', () => {
+  beforeEach(() => {
+    mockLoadConfig.mockImplementation(async () => defaultSiteConfig)
+    mockFetchFileReport.mockRejectedValue({ statusCode: 404 })
+  })
+
   afterEach(() => {
     vi.clearAllMocks()
     vi.restoreAllMocks()
@@ -324,5 +336,103 @@ describe('the Dashboard', () => {
 
     await group(wrapper, 'Account').find('button').trigger('click')
     expect(signOut).toHaveBeenCalledTimes(1)
+  })
+
+  describe('Needs attention', () => {
+    const missing = (count: number) => ({ generatedAt: '2026-12-01T10:00:00Z', orphanedFiles: [{ adapter: 'local', path: 'unused.png' }], missingFiles: Array.from({ length: count }, (_, index) => ({ adapter: 'local', path: `${index}.png`, resource: `/component/images/${index}` })), invalidFiles: [{}] })
+    const BLOCK_ALL = 'User-agent: *\nDisallow: /'
+
+    function attention(wrapper: Dashboard) {
+      const panel = wrapper.find('[data-testid="dashboard-attention"]')
+      return panel.exists()
+        ? panel.findAll('li').map((item) => {
+            const link = item.getComponent({ name: 'NuxtLink' })
+            return { label: link.text(), to: link.props('to'), text: item.get(`#${link.attributes('aria-describedby')}`).text() }
+          })
+        : undefined
+    }
+
+    const maintenance = { label: 'Maintenance mode is on', to: { name: '_cwa-settings', hash: '#maintenance' }, text: 'Visitors can\'t see the site.' }
+    const blocked = { label: 'Search engines are blocked', to: { name: '_cwa-settings', hash: '#seo' }, text: 'The custom robots.txt keeps the site out of search results.' }
+    const missingFiles = (label: string) => ({ label, to: { name: '_cwa-orphaned' }, text: 'Pages may have broken images or downloads.' })
+
+    test('lists maintenance mode, blocked search engines and missing files above the groups, each with a line of explanation and a link to its fix, under a heading and a glyph', async () => {
+      mockLoadConfig.mockImplementation(async () => ({ ...defaultSiteConfig, maintenanceModeEnabled: true, robotsText: BLOCK_ALL }))
+      mockFetchFileReport.mockImplementation(async () => missing(3))
+      const { wrapper } = await mountAs(CONTENT_ADMIN)
+
+      expect(attention(wrapper)).toEqual([maintenance, blocked, missingFiles('3 files are missing')])
+      expect(groups(wrapper)).toEqual(['Needs attention', 'Areas', 'Extensions', 'Site', 'Account'])
+      expect(wrapper.get('[data-testid="dashboard-attention"] [data-tone]').attributes('data-tone')).toBe('warning')
+      expect(wrapper.find('[data-testid="dashboard-attention"] svg[data-glyph="conflict"]').exists()).toBe(true)
+      expect(await axe(document.body.innerHTML)).toHaveNoViolations()
+    })
+
+    test('says one file is missing', async () => {
+      mockFetchFileReport.mockImplementation(async () => missing(1))
+      const { wrapper } = await mountAs(CONTENT_ADMIN)
+
+      expect(attention(wrapper)).toEqual([missingFiles('1 file is missing')])
+    })
+
+    test('is not there with nothing to show: a healthy site never scanned, or one whose scan found unused and invalid files but none missing', async () => {
+      const unscanned = await mountAs(CONTENT_ADMIN)
+      expect(attention(unscanned.wrapper)).toBeUndefined()
+      expect(groups(unscanned.wrapper)).not.toContain('Needs attention')
+
+      mockFetchFileReport.mockImplementation(async () => missing(0))
+      expect(attention((await mountAs(CONTENT_ADMIN)).wrapper)).toBeUndefined()
+    })
+
+    test('never says search engines are blocked for a setting that only stops AI or other crawlers, for robots.txt rules about part of the site, or for indexable, which the server does not read', async () => {
+      mockLoadConfig.mockImplementation(async () => ({ ...defaultSiteConfig, indexable: false, robotsAllowAiBots: false, robotsAllowNonSeoCrawlers: false, robotsText: 'User-agent: *\nDisallow: /private\n\nUser-agent: GPTBot\nDisallow: /' }))
+      const { wrapper } = await mountAs(CONTENT_ADMIN)
+
+      expect(mockLoadConfig).toHaveBeenCalledTimes(1)
+      expect(attention(wrapper)).toBeUndefined()
+    })
+
+    test('a source that is slow or fails never holds back the other\'s items', async () => {
+      mockLoadConfig.mockRejectedValue(new Error('offline'))
+      mockFetchFileReport.mockImplementation(async () => missing(2))
+      expect(attention((await mountAs(CONTENT_ADMIN)).wrapper)).toEqual([missingFiles('2 files are missing')])
+
+      mockLoadConfig.mockImplementation(async () => ({ ...defaultSiteConfig, maintenanceModeEnabled: true }))
+      mockFetchFileReport.mockRejectedValue({ statusCode: 500 })
+      expect(attention((await mountAs(CONTENT_ADMIN)).wrapper)).toEqual([maintenance])
+
+      mockFetchFileReport.mockImplementation(() => new Promise(() => {}))
+      expect(attention((await mountAs(CONTENT_ADMIN)).wrapper)).toEqual([maintenance])
+
+      mockLoadConfig.mockImplementation(() => new Promise(() => {}))
+      mockFetchFileReport.mockImplementation(async () => missing(2))
+      expect(attention((await mountAs(CONTENT_ADMIN)).wrapper)).toEqual([missingFiles('2 files are missing')])
+    })
+
+    test('reads the last report once, never starting a scan, and leaves focus where it was', async () => {
+      let answer: (report: unknown) => void = () => {}
+      mockFetchFileReport.mockImplementation(() => new Promise((resolve) => {
+        answer = resolve
+      }))
+      const { wrapper } = await mountAs(CONTENT_ADMIN)
+      const link = group(wrapper, 'Areas').get('a').element as HTMLElement
+      link.focus()
+      answer(missing(1))
+      await flushPromises()
+
+      expect(attention(wrapper)).toHaveLength(1)
+      expect(document.activeElement).toBe(link)
+      expect(mockFetchFileReport).toHaveBeenCalledTimes(1)
+      expect(mockRequestFileScan).not.toHaveBeenCalled()
+    })
+
+    test('asks nothing and shows nothing for a user who is not a content admin', async () => {
+      mockLoadConfig.mockImplementation(async () => ({ ...defaultSiteConfig, maintenanceModeEnabled: true }))
+      const { wrapper } = await mountAs(['ROLE_USER_ADMIN', 'ROLE_USER'])
+
+      expect(attention(wrapper)).toBeUndefined()
+      expect(mockLoadConfig).not.toHaveBeenCalled()
+      expect(mockFetchFileReport).not.toHaveBeenCalled()
+    })
   })
 })
