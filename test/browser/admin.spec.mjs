@@ -2065,7 +2065,7 @@ test('67. a component dragged by the handle that shows over it moves nothing unt
 
   await dragToTop()
   assert(await line.count() === 1 && await line.getAttribute('data-direction') === 'horizontal', 'There is not one line across the page')
-  assert(await page.getByTestId('move-ghost').isVisible(), 'No ghost follows the pointer')
+  assert(await page.getByTestId('drag-ghost').isVisible(), 'No ghost follows the pointer')
   const [sourceDuring] = await boxesOf(page, texts.source)
   const [otherDuring] = await boxesOf(page, texts.pageAOther)
   assert(sourceDuring.top === sourceBox.top && otherDuring.top === otherBox.top, 'The page moved before the drop')
@@ -2144,11 +2144,16 @@ test('116. while editing the layout a small link has its handle below it, reache
   await settle()
   const grip = await grabHandle(page, layoutLink(page, 'Second'))
   assert(grip.side === 'below', `The handle is ${grip.side}`)
+  const second = await layoutLink(page, 'Second').boundingBox()
   const third = await layoutLink(page, 'Third').boundingBox()
   await page.mouse.move(third.x + third.width - 2, third.y + third.height / 2, { steps: 8 })
   const line = page.getByTestId('move-drop-line')
   await line.waitFor()
   assert(await line.getAttribute('data-direction') === 'vertical', 'The line between links side by side is not upright')
+  const ghost = await page.getByTestId('drag-ghost').boundingBox()
+  assert(Math.abs(ghost.width - second.width) < 1 && Math.abs(ghost.height - second.height) < 1, `The ghost is ${JSON.stringify(ghost)}, the link ${JSON.stringify(second)}`)
+  const ghostLink = page.getByTestId('drag-ghost').getByText('Second', { exact: true })
+  assert(await ghostLink.evaluate(el => getComputedStyle(el).color) === await page.locator('header').getByText('Second', { exact: true }).first().evaluate(el => getComputedStyle(el).color), 'The ghost\'s text is another colour')
   await page.mouse.up()
   await eventually(() => orderWrites(t, t.seed.iris.topGroup).length === 1, 'No PATCH to the layout group\'s order')
   await settle()
@@ -2175,6 +2180,81 @@ test('118. a quick flick from the handle inside a card drags it, and between car
   await eventually(() => orderWrites(t, t.seed.iris.pageAGroup).length === 1, 'No PATCH to the group order')
   await settle()
   assert((await other.boundingBox()).x < (await source.boundingBox()).x, 'The card did not move')
+})
+
+test('123. the ghost of a wide component is the component at its own size, under the pointer where it was picked up: nothing in it loads, runs or takes focus, it unchecks nothing and widens nothing, and the drop line shows over a ghost taller than the window', async ({ cwa: t }) => {
+  const { page, settle } = t
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const loads = []
+  await page.route('**/drag-ghost-test/**', (route) => {
+    const path = new URL(route.request().url()).pathname
+    loads.push(path)
+    const [contentType, body] = path.endsWith('.svg')
+      ? ['image/svg+xml', '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="300"><rect width="600" height="300" fill="#0a7d4f"/><circle cx="300" cy="150" r="100" fill="#f4c542"/></svg>']
+      : ['text/html', '<body style="background:#222;color:#fff">Embedded player</body>']
+    return route.fulfill({ contentType, body, headers: { 'cache-control': 'no-store' } })
+  })
+  await openEditMode(t)
+  await page.addStyleTag({ content: '.ghost-test { width: 100vw; margin-inline: calc(50% - 50vw); padding: 40px; background: #123; color: #fff } @keyframes ghost-test { from { opacity: 0 } } .ghost-test h2 { animation: ghost-test 10ms both; font-size: 40px } .ghost-test div { display: flex; gap: 24px }' })
+  await settle()
+  const component = page.locator('[aria-label="Body Text component"]').filter({ hasText: texts.source }).first()
+  await component.evaluate((el) => {
+    window.__started = 0
+    customElements.define('ghost-test', class extends HTMLElement {
+      connectedCallback() {
+        window.__started++
+      }
+    })
+    el.classList.add('ghost-test')
+    el.insertAdjacentHTML('beforeend', '<h2 id="ghost-title">Wide section</h2><div><img src="/drag-ghost-test/a.svg" width="300" height="150" alt=""><iframe src="/drag-ghost-test/embed.html" width="300" height="150"></iframe><ghost-test>Custom</ghost-test><label><input type="radio" name="ghost-size" checked>Small</label><label><input type="radio" name="ghost-size">Large</label></div>')
+  })
+  await settle()
+  const before = { loads: loads.length, box: await component.boundingBox(), width: await page.evaluate(() => document.documentElement.scrollWidth), height: await page.evaluate(() => document.documentElement.scrollHeight) }
+  assert(before.loads === 2 && before.box.width >= 1260, `The component is not set up: ${JSON.stringify(before)}`)
+
+  const grip = await grabHandle(page, component)
+  await page.mouse.move(grip.x - 60, grip.y + 300, { steps: 8 })
+  const ghost = page.getByTestId('drag-ghost')
+  const box = await ghost.boundingBox()
+  for (const [side, expected] of Object.entries({ x: before.box.x - 60, y: before.box.y + 300, width: before.box.width, height: before.box.height })) {
+    assert(Math.abs(box[side] - expected) < 1, `The ghost's ${side} is ${box[side]}, not ${expected}`)
+  }
+  await settle()
+  const found = await page.evaluate(() => {
+    const copy = document.querySelector('[data-testid="drag-ghost"]')
+    copy.querySelector('input').focus()
+    return {
+      focused: copy.contains(document.activeElement),
+      started: window.__started,
+      titles: document.querySelectorAll('#ghost-title').length,
+      titleOpacity: getComputedStyle(copy.querySelector('h2')).opacity,
+      checked: [...document.querySelectorAll('.ghost-test input')].map(input => input.checked),
+      picture: [...copy.querySelector('canvas').getContext('2d').getImageData(150, 75, 1, 1).data],
+      width: document.documentElement.scrollWidth,
+      height: document.documentElement.scrollHeight,
+    }
+  })
+  expect(found).toEqual({ focused: false, started: 1, titles: 1, titleOpacity: '1', checked: [true, false, true, false], picture: [244, 197, 66, 255], width: before.width, height: before.height })
+  assert(loads.length === before.loads, `The ghost loaded ${loads.slice(before.loads)}`)
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  await ghost.waitFor({ state: 'detached' })
+
+  await component.evaluate(el => el.style.setProperty('min-height', '1600px'))
+  await page.mouse.move(5, 795)
+  await component.evaluate(el => window.scrollTo(0, el.getBoundingClientRect().bottom + window.scrollY - 400))
+  await settle()
+  await page.mouse.move(640, 200, { steps: 4 })
+  const handle = await page.getByTestId('move-handle').locator('> div').boundingBox()
+  const other = await page.getByText(texts.pageAOther, { exact: true }).first().boundingBox()
+  await page.mouse.move(handle.x + 12, handle.y + 12, { steps: 4 })
+  await page.mouse.down()
+  await page.mouse.move(640, other.y + other.height - 1, { steps: 8 })
+  await page.getByTestId('move-drop-line').waitFor()
+  const [layers, height] = await page.evaluate(() => [['move-drop-line', 'drag-ghost'].map(id => Number(getComputedStyle(document.querySelector(`[data-testid="${id}"]`)).zIndex)), document.querySelector('[data-testid="drag-ghost"]').offsetHeight])
+  assert(height >= 1600 && layers[0] > layers[1], `The ghost is ${height}px tall, the line and it are on ${layers}`)
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
 })
 
 test('117. a drag held near the bottom of the window scrolls the page to the rest of a long group', async ({ cwa: t }) => {
@@ -3869,8 +3949,10 @@ test('121. an extension\'s list in its own order: a row is dragged by its handle
   await page.mouse.move(over.x, over.y + 10, { steps: 5 })
   const line = await centre(page.getByTestId('list-drop-line'))
   assert(Math.abs(line.y - over.box.y - over.box.height) < 8, `The drop line is at ${line.y}, the row ends at ${over.box.y + over.box.height}`)
-  const ghost = await centre(page.getByTestId('list-drag-ghost'))
-  assert(Math.abs(ghost.y - over.y - 10) < 2, `The ghost is at ${ghost.y}, the pointer at ${over.y + 10}`)
+  const row = await centre(page.getByTestId('list-table').getByTestId('list-row').first())
+  const ghost = await centre(page.getByTestId('drag-ghost'))
+  assert(Math.abs(ghost.box.width - row.box.width) < 1 && Math.abs(ghost.box.height - row.box.height) < 1, `The ghost is ${JSON.stringify(ghost.box)}, the row ${JSON.stringify(row.box)}`)
+  assert(Math.abs(ghost.y - row.y - (over.y + 10 - from.y)) < 1 && Math.abs(ghost.x - row.x - (over.x - from.x)) < 1, `The ghost is at ${ghost.x}, ${ghost.y}, not at the point picked up`)
   process.env.FONT_SHOTS && await page.screenshot({ path: `${process.env.FONT_SHOTS}/list-drag.png` })
   await page.mouse.up()
   await isOrder('Courier', 'Post', 'Collection', 'Pallet')
