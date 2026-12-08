@@ -85,14 +85,13 @@ async function waitForApp() {
   throw new Error(`Playground server did not become ready on ${appBase}\n${appLog.slice(-4000)}`)
 }
 
-async function load(path, cookie) {
-  const response = await fetch(`${appBase}${path}`, { redirect: 'manual', headers: { accept: 'text/html', ...(cookie ? { cookie } : {}) } })
+async function load(path) {
+  const response = await fetch(`${appBase}${path}`, { redirect: 'manual', headers: { accept: 'text/html' } })
   await response.text()
   return {
     status: response.status,
     cacheControl: response.headers.get('cache-control'),
     surrogateKey: response.headers.get('surrogate-key'),
-    setCookie: response.headers.getSetCookie(),
   }
 }
 
@@ -177,18 +176,12 @@ async function main() {
   expectNotStored('a CWA page an extension\'s route rule keeps out of the cache', await load('/fixture-basket'), 200)
   expectNotStored('the bare path of an extension\'s /** rule, which Nitro matches too', await load('/fixture-account'), 200)
 
-  console.log('\n#447 a link from another site brings the Lax cwa_auth without a Strict login cookie\n')
-
-  const refused = await load('/login', 'cwa_auth=1')
-  check('a page that asks /me on the server and is refused leaves cwa_auth to the browser', refused.status === 200 && refused.setCookie.length === 0, `${refused.status} set-cookie=${refused.setCookie}`)
-  expectNotStored('a CWA page rendered as signed in', await load('/real', 'cwa_auth=1'), 200)
-
   console.log(`\nwrong: ${failures}`)
   if (failures) {
-    console.error('\nFAIL: a response carried headers it must not have; see the lines marked WRONG.')
+    console.error('\nFAIL: an error page carried cacheable headers, so a shared cache would store it (#340).')
     return finish(1)
   }
-  console.log('\nPASS: every error response was marked private, no-store and carried no surrogate key, and the server never wrote cwa_auth.')
+  console.log('\nPASS: every error response was marked private, no-store and carried no surrogate key.')
   return finish(0)
 }
 

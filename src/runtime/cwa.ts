@@ -95,7 +95,7 @@ export default class Cwa {
       this.storage.stores.auth,
       this.storage.stores.resources,
       this.storage.stores.fetcher,
-      useCookie('cwa_auth', { sameSite: 'lax', readonly: isServer as false }),
+      useCookie('cwa_auth', { sameSite: 'strict' }),
     )
     this.forms = new Forms(this.storage.stores.resources, this.cwaFetch)
     this.orphanedResources = new OrphanedResources(this.cwaFetch)
