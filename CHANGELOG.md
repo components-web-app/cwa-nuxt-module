@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Fixed
+
+- When another admin publishes a draft that was already there when you opened the page, the component no longer disappears from your page. ([#599](https://github.com/components-web-app/cwa-nuxt-module/pull/599))
+
 ## [2.0.0-alpha.46] - 2026-12-08
 
 ### Fixed

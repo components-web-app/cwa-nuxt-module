@@ -184,7 +184,8 @@ export default function (resourcesState: CwaResourcesStateInterface, resourcesGe
           break
         }
 
-        const alternativeVersions = resourcesGetters.findAllPublishableIris.value(event.resource)
+        const publishedIri = resourcesGetters.findPublishedComponentIri.value(event.resource)
+        const alternativeVersions = [...new Set([...resourcesGetters.findAllPublishableIris.value(event.resource), ...(publishedIri ? [publishedIri] : [])])]
         const hasAlternativeVersion = alternativeVersions.length > 1
         const mappedPositions = [...(resource.data.componentPositions || []), ...(resourcesState.current.positionsByComponent[event.resource] || [])]
         if (hasAlternativeVersion) {

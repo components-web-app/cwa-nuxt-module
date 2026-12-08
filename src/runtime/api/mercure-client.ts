@@ -9,6 +9,7 @@ import type { CwaResource } from '../resources/resource-utils'
 import { CwaResourceTypes, getPublishedResourceIri, getResourceTypeFromIri } from '../resources/resource-utils'
 import type { CwaFetcherStoreInterface, FetcherStore } from '../storage/stores/fetcher/fetcher-store'
 import type Fetcher from './fetcher/fetcher'
+import { encodePathHeader } from './fetcher/path-header'
 import type { RemoteChanges } from '#cwa/admin/remote-changes'
 import type { Presence, RealtimeEvent } from '#cwa/admin/presence'
 import type Cwa from '#cwa/cwa'
@@ -177,9 +178,10 @@ export default class MercureClient {
         return
       }
       const path = this._fetcherStore.primaryFetchPath
+      const depthPaths = this.requestDepthPaths(currentIds)
       const resources = await this.fetch(currentIds)
       for (const resource of resources) {
-        this.save(resource, path)
+        this.save(resource, depthPaths[resource['@id']] ?? path)
       }
     }
 
@@ -273,12 +275,21 @@ export default class MercureClient {
     this.mercureMessageQueue = []
     const path = this._fetcherStore.primaryFetchPath
     const resourceActions = this.collectResourceActions(messages)
+    const depthPaths = this.requestDepthPaths(resourceActions.toFetch)
     const fetchedResources = await this.fetch(resourceActions.toFetch)
     const fetchedComponents = await this.fetch(this.unheldPositionComponents(fetchedResources))
     const toSave = [...resourceActions.toSave, ...fetchedResources, ...fetchedComponents]
     for (const resource of toSave) {
-      this.save(resource, path)
+      this.save(resource, depthPaths[resource['@id']] ?? path)
     }
+  }
+
+  private requestDepthPaths(iris: string[]): Record<string, string | undefined> {
+    const { iriDepths, depthPaths } = this._fetcherStore
+    return Object.fromEntries(iris.map((iri) => {
+      const depth = iriDepths[iri]
+      return [iri, depth === undefined ? undefined : encodePathHeader(depthPaths[depth])]
+    }))
   }
 
   private collectResourceActions(messages: MercureMessageInterface[]) {
