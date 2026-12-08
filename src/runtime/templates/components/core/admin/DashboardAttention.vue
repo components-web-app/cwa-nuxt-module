@@ -61,8 +61,9 @@ const items = computed(() => {
   if (config.value?.maintenanceModeEnabled) {
     found.push({ id: 'maintenance', label: 'Maintenance mode is on', text: 'Visitors can\'t see the site.', to: { name: '_cwa-settings', hash: '#maintenance' } })
   }
-  if (robotsTxtWarnings(config.value?.robotsText).length) {
-    found.push({ id: 'search-engines', label: 'Search engines are blocked', text: 'The custom robots.txt keeps the site out of search results.', to: { name: '_cwa-settings', hash: '#seo' } })
+  const notIndexed = config.value?.indexable === false
+  if (notIndexed || robotsTxtWarnings(config.value?.robotsText).length) {
+    found.push({ id: 'search-engines', label: 'Search engines are blocked', text: notIndexed ? '“Allow your website to be indexed” is off.' : 'The custom robots.txt keeps the site out of search results.', to: { name: '_cwa-settings', hash: '#seo' } })
   }
   if (missingCount.value) {
     found.push({ id: 'missing-files', label: missingCount.value === 1 ? '1 file is missing' : `${missingCount.value} files are missing`, text: 'Pages may have broken images or downloads.', to: { name: '_cwa-orphaned' } })

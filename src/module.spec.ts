@@ -80,7 +80,7 @@ async function prepareMockNuxt(options = {}, nuxt?: any) {
   const defaultOptions = {
     srcDir: 'app', sitemap: {}, runtimeConfig: { public: { cwa: {} } }, alias: {}, css: [], build: { transpile: [] }, dir: { app: '' },
   }
-  const mockNuxt = Object.assign({ hook: vi.fn(), callHook: vi.fn(async () => {}) }, nuxt || {}, { options: { _layers: [], ...defaultOptions, ...(nuxt?.options || {}) } })
+  const mockNuxt = Object.assign({ hook: vi.fn(), callHook: vi.fn(async () => {}) }, nuxt || {}, { options: { _layers: [], serverHandlers: [], ...defaultOptions, ...(nuxt?.options || {}) } })
 
   await setup(options, mockNuxt)
   await new Promise(resolve => setTimeout(resolve))
@@ -642,7 +642,7 @@ export const pageDataConfig: Record<string, CwaPageDataMeta> = {
       expect(mockNuxt.options.build.transpile).toEqual([mockResolver('./runtime')])
     })
 
-    test('should add server template add server handler', async () => {
+    test('adds the server options, and its middleware before every other, so the robots module sees the stored indexable setting', async () => {
       const mockResolver = vi.fn(path => path)
       vi.spyOn(nuxtKit, 'createResolver').mockReturnValueOnce({
         resolve: mockResolver,
@@ -658,7 +658,8 @@ export const pageDataConfig: Record<string, CwaPageDataMeta> = {
           opA: 'valA',
         },
       }
-      await prepareMockNuxt(mockOptions, {
+      const robotsMiddleware = { middleware: true, handler: 'robots' }
+      const mockNuxt = await prepareMockNuxt(mockOptions, {
         hook: vi.fn((hookName, callback) => {
           if (hookName === 'modules:done') {
             callback()
@@ -673,6 +674,7 @@ export const pageDataConfig: Record<string, CwaPageDataMeta> = {
           },
           dir: { app: '' },
           sitemap: {},
+          serverHandlers: [robotsMiddleware],
         },
       })
 
@@ -690,9 +692,7 @@ export const pageDataConfig: Record<string, CwaPageDataMeta> = {
 }
 `)
 
-      expect(nuxtKit.addServerHandler as Mock).toHaveBeenCalledWith({
-        handler: './runtime/server/server-middleware',
-      })
+      expect(mockNuxt.options.serverHandlers).toEqual([{ middleware: true, handler: './runtime/server/server-middleware' }, robotsMiddleware])
     })
 
     /**

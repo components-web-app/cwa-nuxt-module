@@ -929,7 +929,8 @@ declare module '#app' {
 `
         },
       })
-      addServerHandler({
+      nuxt.options.serverHandlers.unshift({
+        middleware: true,
         handler: resolve('./runtime/server/server-middleware'),
       })
       addServerPlugin(resolve('./runtime/server/server-plugin'))

@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, test } from 'vitest'
 import { defaultSiteConfig, useCwaSiteConfig } from '#cwa/composables/useCwaSiteConfig'
+import type { SiteConfigParams } from '#cwa/types'
 
 describe('useCwaSiteConfig', () => {
   describe('processApiConfigValue', () => {
@@ -119,10 +120,12 @@ describe('useCwaSiteConfig', () => {
       })
     })
 
-    test('always sets indexable to true', () => {
-      const config = { ...defaultSiteConfig, indexable: false }
-      const result = resolvedConfigToSiteConfig(config)
-      expect(result.indexable).toBe(true)
+    test('blocks search engines only when the setting is off, never because it is missing', () => {
+      const { indexable, ...withoutIndexable } = defaultSiteConfig
+      expect(indexable).toBe(true)
+      expect(resolvedConfigToSiteConfig({ ...defaultSiteConfig, indexable: false }).indexable).toBe(false)
+      expect(resolvedConfigToSiteConfig(withoutIndexable as SiteConfigParams).indexable).toBe(true)
+      expect(resolvedConfigToSiteConfig({ ...defaultSiteConfig, indexable: null } as unknown as SiteConfigParams).indexable).toBe(true)
     })
   })
 

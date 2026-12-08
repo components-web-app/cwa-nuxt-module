@@ -368,6 +368,12 @@ describe('the Dashboard', () => {
       expect(await axe(document.body.innerHTML)).toHaveNoViolations()
     })
 
+    test.each([undefined, BLOCK_ALL])('says search engines are blocked once when the site is set not to be indexed, whatever the custom robots.txt says (%j)', async (robotsText) => {
+      mockLoadConfig.mockImplementation(async () => ({ ...defaultSiteConfig, indexable: false, robotsText }))
+
+      expect(attention((await mountAs(CONTENT_ADMIN)).wrapper)).toEqual([{ ...blocked, text: '“Allow your website to be indexed” is off.' }])
+    })
+
     test('says one file is missing', async () => {
       mockFetchFileReport.mockImplementation(async () => missing(1))
       const { wrapper } = await mountAs(CONTENT_ADMIN)
@@ -384,8 +390,8 @@ describe('the Dashboard', () => {
       expect(attention((await mountAs(CONTENT_ADMIN)).wrapper)).toBeUndefined()
     })
 
-    test('never says search engines are blocked for a setting that only stops AI or other crawlers, for robots.txt rules about part of the site, or for indexable, which the server does not read', async () => {
-      mockLoadConfig.mockImplementation(async () => ({ ...defaultSiteConfig, indexable: false, robotsAllowAiBots: false, robotsAllowNonSeoCrawlers: false, robotsText: 'User-agent: *\nDisallow: /private\n\nUser-agent: GPTBot\nDisallow: /' }))
+    test('never says search engines are blocked for a setting that only stops AI or other crawlers or for robots.txt rules about part of the site', async () => {
+      mockLoadConfig.mockImplementation(async () => ({ ...defaultSiteConfig, robotsAllowAiBots: false, robotsAllowNonSeoCrawlers: false, robotsText: 'User-agent: *\nDisallow: /private\n\nUser-agent: GPTBot\nDisallow: /' }))
       const { wrapper } = await mountAs(CONTENT_ADMIN)
 
       expect(mockLoadConfig).toHaveBeenCalledTimes(1)

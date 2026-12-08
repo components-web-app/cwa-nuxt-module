@@ -29,6 +29,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Fixed
 
+- **Check before upgrading:** the site setting “Allow your website to be indexed” works again. It has done nothing since July 2025, so a live site where it is off will drop out of search results: open Site settings → SEO and switch it on first. Off now blocks search engines in robots.txt, the `X-Robots-Tag` header and the robots meta tag ([#584](https://github.com/components-web-app/cwa-nuxt-module/pull/584)).
 - An admin can no longer disable their own account in Users and lock themselves out ([#583](https://github.com/components-web-app/cwa-nuxt-module/pull/583)).
 - Dashboard is the first link in the admin menu, as in the top bar ([#583](https://github.com/components-web-app/cwa-nuxt-module/pull/583)).
 - A long address in an error no longer makes the error page wider than the screen ([#583](https://github.com/components-web-app/cwa-nuxt-module/pull/583)).
@@ -59,7 +60,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 ### Changed
 
 - The Dashboard lists extensions in their own section, and its Account section shows only on phones, where admin pages have no menu. Site settings is back in the admin menu ([#583](https://github.com/components-web-app/cwa-nuxt-module/pull/583)).
-- For content admins, the Dashboard says when maintenance mode is on, when the custom robots.txt blocks search engines, and how many files the last file scan found missing, each with a link to where to fix it ([#583](https://github.com/components-web-app/cwa-nuxt-module/pull/583)).
+- For content admins, the Dashboard says when maintenance mode is on, when search engines are blocked, and how many files the last file scan found missing, each with a link to where to fix it ([#583](https://github.com/components-web-app/cwa-nuxt-module/pull/583)).
 - The Dashboard shows each area as a card, in line with its heading: three across on a wide screen, one on a phone ([#583](https://github.com/components-web-app/cwa-nuxt-module/pull/583)).
 - My account is now called My profile, with two tabs: Quick links and Account settings ([#583](https://github.com/components-web-app/cwa-nuxt-module/pull/583)).
 - **Breaking:** every public composable starts `useCwa`; rename them in your app, imports from `#cwa/composables/…` included. [#568](https://github.com/components-web-app/cwa-nuxt-module/pull/568)

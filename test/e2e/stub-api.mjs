@@ -174,8 +174,23 @@ export function setMaintenanceMode(isOn) {
   maintenanceMode = isOn
 }
 
+let indexable = true
+
+export function setIndexable(isIndexable) {
+  indexable = isIndexable
+}
+
+let siteConfigFails = false
+
+export function setSiteConfigFails(fails) {
+  siteConfigFails = fails
+}
+
 function siteConfigParameters() {
-  const member = maintenanceMode ? [{ key: 'maintenanceModeEnabled', value: '1' }] : []
+  const member = [
+    ...(maintenanceMode ? [{ key: 'maintenanceModeEnabled', value: '1' }] : []),
+    ...(indexable ? [] : [{ key: 'indexable', value: 'false' }]),
+  ]
   return { ...resources[siteConfigIri], member, 'hydra:member': member, 'totalItems': member.length }
 }
 
@@ -192,7 +207,7 @@ export function startStubApi(port) {
           ? { '@id': `${prefix}/users/e2e`, '@type': 'User', 'roles': ['ROLE_USER'] }
           : resources[path] || (scheduledRouteIsLive ? scheduledResources[path] : undefined)
     setTimeout(() => {
-      if (path === brokenRouteIri || path === `${prefix}/_/resource_manifest//broken`) {
+      if ((siteConfigFails && path === siteConfigIri) || path === brokenRouteIri || path === `${prefix}/_/resource_manifest//broken`) {
         res.writeHead(500, { 'content-type': 'application/ld+json', 'cache-control': 'no-store, private' })
         res.end(JSON.stringify(serverError))
         return
