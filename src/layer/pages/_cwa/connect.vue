@@ -163,7 +163,7 @@ useHead({
 })
 
 const PERMISSIONS = new Map([
-  ['content:read', 'Read this site\'s content'],
+  ['content:read', 'Read this site\'s content, including drafts and pages that aren\'t live'],
   ['content:draft', 'Make changes as drafts, for someone to check and publish'],
 ])
 const MISCLICK_GUARD = 700

@@ -86,7 +86,7 @@ describe('what the page says', () => {
     const { wrapper, decisions } = await setup()
 
     expect(wrapper.get('[data-testid="assistant-redirect-host"]').text()).toBe('callback.example')
-    for (const text of ['Helpful Assistant', 'assistant.example', 'editor', 'Read this site\'s content', 'Make changes as drafts', 'It can\'t publish or delete anything.', 'Only allow this if you just started connecting an assistant yourself.']) {
+    for (const text of ['Helpful Assistant', 'assistant.example', 'editor', 'Read this site\'s content, including drafts and pages that aren\'t live', 'Make changes as drafts', 'It can\'t publish or delete anything.', 'Only allow this if you just started connecting an assistant yourself.']) {
       expect(wrapper.text()).toContain(text)
     }
     expect(wrapper.text()).not.toContain('an app on this computer')
