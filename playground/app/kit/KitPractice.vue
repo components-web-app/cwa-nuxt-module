@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
-import { useCwa, useRouter } from '#imports'
+import { useCwa, useNuxtApp, useRouter } from '#imports'
 import { CwaComponentGroup, CwaUiButton, CwaUiSelect, CwaUiToggle, LazyCwaAdminHeader, LazyCwaAdminResourceManager, LazyCwaAdminResourceManagerLayoutPageOverlay } from '#components'
 import { Presence } from '#cwa/admin/presence'
 import { RemoteChanges } from '#cwa/admin/remote-changes'
@@ -17,6 +17,7 @@ const MIA = { clientId: 'kit-mia', userId: '/_/users/mia', name: 'Mia' }
 const DISPLAY_TOKEN = 'kit-practice'
 
 const $cwa = useCwa()
+const nuxtApp = useNuxtApp()
 const router = useRouter()
 const internals = $cwa as unknown as {
   storage: { stores: { resources: { useStore: () => any }, auth: { useStore: () => any }, fetcher: { useStore: () => any } } }
@@ -251,7 +252,7 @@ onMounted(async () => {
   fetcherStore.fetches[DISPLAY_TOKEN] = { path: PRACTICE.page, isPrimary: true, resources: Object.values(PRACTICE), timestamp: Date.now() }
   fetcherStore.primaryFetch.displayedToken = DISPLAY_TOKEN
   const wasEditing = $cwa.admin.isEditing
-  remote = new RemoteChanges($cwa, resourcesStore)
+  remote = new RemoteChanges($cwa, resourcesStore, nuxtApp)
   remote.connect()
   ready.value = true
   $cwa.admin.toggleEdit(true)

@@ -36,6 +36,9 @@ const LIVE = '/component/titles/live'
 const DRAFT = '/component/titles/draft'
 const OTHER_TAB = { clientId: 'other-tab', userId: '/users/2' }
 
+const toast = vi.hoisted(() => ({ show: vi.fn(), dismiss: vi.fn() }))
+vi.mock('#cwa/composables/cwa-toast', () => ({ useCwaToast: () => toast }))
+
 const CwaComponentTitle = defineComponent({
   props: { iri: { type: String, required: true } },
   setup(props) {
@@ -175,7 +178,7 @@ async function openPage({ slot = 'static', load = 'server as an admin', admin: s
     expect(admin.resourceStackManager.currentIri.value).toBe(DRAFT)
   }
 
-  const client = new MercureClient(mercureStoreDef, resourcesStoreDef, fetcherStoreDef, { $cwa, $router } as never)
+  const client = new MercureClient(mercureStoreDef, resourcesStoreDef, fetcherStoreDef, { $cwa, $router, runWithContext: (fn: () => unknown) => fn() } as never)
   client.setFetcher(fetcher)
   client.setRequestCount(resourcesManager.requestCount)
   client.init()
@@ -249,6 +252,16 @@ describe('another admin publishes a draft that was there when this page loaded',
         expect(page.store.current.byId[DRAFT]).toBeUndefined()
       })
     })
+  })
+
+  test('an admin with the draft selected is told it was published, not that there was a problem', async () => {
+    const page = await openPage({ editing: true, selected: true })
+    toast.show.mockClear()
+
+    await publishInAnotherTab(page, { order: orders[0]!, gap: 20 })
+
+    expect(toast.show).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ tone: 'info', title: 'Draft published by someone else' }))
+    expect((holder.cwa as any).resourcesManager.errors).toEqual([])
   })
 
   test.each<Load>(['browser', 'server as a visitor', 'browser with a visitor\'s manifest'])('an admin viewing a page loaded by the %s ends on the live component', async (load) => {

@@ -112,7 +112,7 @@ export default class MercureClient {
     if (!this.realtimeAllowed()) {
       return
     }
-    this.realtime ??= new RemoteChanges($cwa, this.resourcesStore)
+    this.realtime ??= new RemoteChanges($cwa, this.resourcesStore, this.nuxtApp!)
     this.realtime.connect()
     this.presence ??= new Presence($cwa, this.resourcesStore, this.nuxtApp!.$router, this.realtime.clientId)
     this.presence.start(this.mercureStore.connected !== false)
