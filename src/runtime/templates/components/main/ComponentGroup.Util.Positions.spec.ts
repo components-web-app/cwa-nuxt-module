@@ -699,6 +699,7 @@ describe('group reorder queue against the server (#400, api-components-bundle#47
           const index = group.displayed().indexOf(nameOf(iri))
           return { top: index * 100, bottom: index * 100 + 100, left: 0, right: 400 }
         },
+        ghostOf: () => ({ elements: [document.createElement('div')], container: document.body }),
         viewport: () => ({ top: -1000, bottom: 5000 }),
         onChange: () => {},
         onReorder: ({ positionIri: iri, to }) => eventBus.emit('reorder', { positionIri: iri, location: to + 1 }),

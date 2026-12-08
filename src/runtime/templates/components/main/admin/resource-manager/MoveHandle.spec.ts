@@ -12,8 +12,6 @@ import { useCloneMode } from '#cwa/admin/clone-mode'
 import type { CwaToastOptions } from '#cwa/admin/toaster'
 import type Cwa from '#cwa/cwa'
 
-vi.mock('#build/cwa-config', () => ({ resourcesConfig: { HtmlContent: { name: 'Rich text' } } }))
-
 const appContainer = vi.hoisted(() => ({ element: undefined as HTMLElement | undefined }))
 vi.mock('#app/nuxt', async importOriginal => ({
   ...await importOriginal<typeof import('#app/nuxt')>(),
@@ -303,12 +301,11 @@ describe('the move handle', () => {
 })
 
 describe('dragging by the move handle', () => {
-  test('shows one drop line and a ghost with the component\'s name, dims the component, hides the outline and the markers, and moves nothing until the drop', async () => {
+  test('shows one drop line and a ghost of the component at its own size, dims the component, hides the outline and the markers, and moves nothing until the drop', async () => {
     const { elements, reorder } = await setup()
     await drag(elements.a!, 100, 260)
     expect(find('move-drop-line')!.dataset.direction).toBe('horizontal')
-    expect(find('move-ghost')!.textContent).toBe('Rich text')
-    expect([find('move-ghost')!.style.width, find('move-ghost')!.style.height]).toEqual(['280px', '100px'])
+    expect([find('drag-ghost')!.style.width, find('drag-ghost')!.style.height]).toEqual(['400px', '100px'])
     expect(elements.a!.hasAttribute('data-cwa-reorder-held')).toBe(true)
     expect(document.documentElement.hasAttribute('data-cwa-reordering')).toBe(true)
     expect(find('hover-outline')).toBeNull()
@@ -316,7 +313,7 @@ describe('dragging by the move handle', () => {
     await drop(100, 260)
     expect(reorder).toHaveBeenCalledExactlyOnceWith({ positionIri: positionOf('a'), location: 3 })
     expect(find('move-drop-line')).toBeNull()
-    expect(find('move-ghost')).toBeNull()
+    expect(find('drag-ghost')).toBeNull()
     expect(elements.a!.hasAttribute('data-cwa-reorder-held')).toBe(false)
     expect(document.documentElement.hasAttribute('data-cwa-reordering')).toBe(false)
   })
@@ -327,7 +324,7 @@ describe('dragging by the move handle', () => {
     const held = handle()
     await hover(elements.c!)
     expect(handle()).toBe(held)
-    expect(find('move-ghost')).not.toBeNull()
+    expect(find('drag-ghost')).not.toBeNull()
   })
 
   test('its tooltip stays away while dragging, though capturing the pointer enters the handle again', async () => {
@@ -345,7 +342,7 @@ describe('dragging by the move handle', () => {
     await hover(elements.c!)
     document.body.dispatchEvent(pointer('pointermove', 100, 260))
     await flushPromises()
-    expect(find('move-ghost')).not.toBeNull()
+    expect(find('drag-ghost')).not.toBeNull()
     await drop(100, 260)
     expect(reorder).toHaveBeenCalledExactlyOnceWith({ positionIri: positionOf('a'), location: 3 })
     await hover(elements.b!)
@@ -359,7 +356,7 @@ describe('dragging by the move handle', () => {
     await drop(100, 260)
     expect(reorder).not.toHaveBeenCalled()
     expect(toast.show).not.toHaveBeenCalled()
-    expect(find('move-ghost')).toBeNull()
+    expect(find('drag-ghost')).toBeNull()
     expect(elements.a!.hasAttribute('data-cwa-reorder-held')).toBe(false)
     expect(document.documentElement.hasAttribute('data-cwa-reordering')).toBe(false)
   })

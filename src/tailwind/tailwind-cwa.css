@@ -202,6 +202,30 @@
     opacity: 0.35 !important;
   }
 
+  [data-cwa-drag-ghost] {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: var(--cwa-z-index-peer-outline);
+    overflow: hidden;
+    outline: 1px solid var(--cwa-color-highlight);
+    opacity: 0.6;
+    pointer-events: none;
+  }
+
+  [data-cwa-drag-ghost='small'] {
+    opacity: 0.9;
+  }
+
+  [data-cwa-drag-ghost] *,
+  [data-cwa-drag-ghost] *::before,
+  [data-cwa-drag-ghost] *::after {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition: none !important;
+  }
+
   [data-cwa-reordering] :is([data-cwa-draft-marker], [data-cwa-peer-outline], [data-cwa-hover-outline]) {
     visibility: hidden;
   }

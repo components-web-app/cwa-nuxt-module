@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Changed
+
+- Dragging a component or an admin list row shows a copy of it at its own size, kept under the pointer where it was picked up, instead of a small box or its name. ([#595](https://github.com/components-web-app/cwa-nuxt-module/pull/595))
+
 ## [2.0.0-alpha.45] - 2026-12-08
 
 ### Added

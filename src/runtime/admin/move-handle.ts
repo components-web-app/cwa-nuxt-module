@@ -43,7 +43,7 @@ export function movablePosition($cwa: Cwa, componentIri: string, element: HTMLEl
   }
 }
 
-function elementsBeside($cwa: Cwa, positionIri: string, element: HTMLElement) {
+export function elementsBeside($cwa: Cwa, positionIri: string, element: HTMLElement) {
   const instances = instancesOf($cwa, positionIri).map(instance => instance.value.filter(each => each.nodeType === 1 && each.isConnected))
   for (let parent: HTMLElement | null = element; parent; parent = parent.parentElement) {
     const found = instances.find(elements => elements.some(each => parent!.contains(each)))

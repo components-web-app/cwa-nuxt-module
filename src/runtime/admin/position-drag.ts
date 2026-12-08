@@ -1,3 +1,5 @@
+import { createDragGhost } from '#cwa/admin/drag-ghost'
+
 export interface DragBox {
   top: number
   bottom: number
@@ -13,13 +15,12 @@ export interface PositionDragState {
   positionIri: string
   targetIndex: number
   line: DropLine | undefined
-  x: number
-  y: number
 }
 
 export interface PositionDragOptions {
   positions: () => string[]
   boxOf: (positionIri: string) => DragBox | undefined
+  ghostOf: (positionIri: string) => { elements: HTMLElement[], container: HTMLElement }
   viewport: () => { top: number, bottom: number }
   onReorder: (event: { positionIri: string, from: number, to: number }) => void
   onChange: (state: PositionDragState | undefined) => void
@@ -101,12 +102,14 @@ export function createPositionDrag(options: PositionDragOptions) {
     let x = down.clientX
     let y = down.clientY
     let frame: number | undefined
+    let ghost: ReturnType<typeof createDragGhost> | undefined
     let lastFrame: number | undefined
 
     const update = () => {
       const target = dropTarget(order, positionIri, options.boxOf, x, y)
       targetIndex = target.targetIndex
-      options.onChange({ positionIri, ...target, x, y })
+      ghost?.moveTo(x, y)
+      options.onChange({ positionIri, ...target })
     }
 
     const scrollAtEdge = (now: number) => {
@@ -132,6 +135,8 @@ export function createPositionDrag(options: PositionDragOptions) {
           return
         }
         dragging = true
+        const { elements, container } = options.ghostOf(positionIri)
+        ghost = createDragGhost(elements, container, down.clientX, down.clientY)
         attempt(() => handle.setPointerCapture?.(pointerId))
         window.addEventListener('scroll', update, true)
         frame = requestAnimationFrame(scrollAtEdge)
@@ -171,6 +176,7 @@ export function createPositionDrag(options: PositionDragOptions) {
       if (!dragging) {
         return
       }
+      ghost?.remove()
       attempt(() => handle.releasePointerCapture?.(pointerId))
       options.onChange(undefined)
       if (commit && targetIndex !== from && options.positions().join() === order.join()) {

@@ -1,22 +1,18 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, shallowRef, useTemplateRef } from 'vue'
-import { resourcesConfig } from '#build/cwa-config'
+import { computed, onBeforeUnmount, shallowRef, useTemplateRef } from 'vue'
 import { useCwa } from '#cwa/composables/cwa'
-import { boxBeside, editableViewport, HANDLE_GAP_PX, HANDLE_PX, placeHandle } from '#cwa/admin/move-handle'
+import { boxBeside, editableViewport, elementsBeside, HANDLE_GAP_PX, placeHandle } from '#cwa/admin/move-handle'
 import type { HandleSide, MovablePosition } from '#cwa/admin/move-handle'
 import { createPositionDrag } from '#cwa/admin/position-drag'
 import type { PositionDragState } from '#cwa/admin/position-drag'
 import InfoTooltip from '#cwa/templates/components/core/ui/InfoTooltip.vue'
 import { useHoverTip } from '#cwa/templates/components/core/ui/hover-tip'
 import GripIcon from '#cwa/templates/components/ui/icon/GripIcon.vue'
+import { useNuxtApp } from '#app/nuxt'
 
-const GHOST_MAX_WIDTH_PX = 280
-const GHOST_MAX_HEIGHT_PX = 160
-
-const { movable, element, componentIri, redrawCount } = defineProps<{
+const { movable, element, redrawCount } = defineProps<{
   movable: MovablePosition
   element: HTMLElement
-  componentIri: string
   redrawCount: number
 }>()
 
@@ -26,18 +22,13 @@ const emit = defineEmits<{
 }>()
 
 const $cwa = useCwa()
+const { vueApp } = useNuxtApp()
 const grip = useTemplateRef<HTMLElement>('grip')
 const { open, hide, onPointerenter, onPointerleave } = useHoverTip()
 const drag = shallowRef<PositionDragState>()
-const grabbed = ref({ width: 0, height: 0, x: 0, y: 0 })
 
 const positions = computed(() => $cwa.resources.getOrderedPositionsForGroup(movable.groupIri) ?? [])
 const boxOf = (positionIri: string) => boxBeside($cwa, positionIri, element)
-
-const name = computed(() => {
-  const type = $cwa.resources.getResource(componentIri).value?.data?.['@type']
-  return type && (resourcesConfig[type]?.name || type)
-})
 
 function inDocument({ top, left }: { top: number, left: number }) {
   return {
@@ -76,15 +67,13 @@ const lineStyle = computed(() => {
   return line && { ...inDocument(line), width: `${line.right - line.left}px`, height: `${line.bottom - line.top}px` }
 })
 
-const ghostStyle = computed(() => drag.value && {
-  ...inDocument({ top: drag.value.y - grabbed.value.y, left: drag.value.x - grabbed.value.x }),
-  width: `${grabbed.value.width}px`,
-  height: `${grabbed.value.height}px`,
-})
-
 const positionDrag = createPositionDrag({
   positions: () => positions.value,
   boxOf,
+  ghostOf: positionIri => ({
+    elements: elementsBeside($cwa, positionIri, element),
+    container: (vueApp._container as HTMLElement | null) ?? document.body,
+  }),
   viewport: editableViewport,
   onReorder: ({ from, to }) => emit('moved', { from, to }),
   onChange: (state) => {
@@ -95,22 +84,6 @@ const positionDrag = createPositionDrag({
     drag.value = state
   },
 })
-
-function press(event: PointerEvent) {
-  const box = boxOf(movable.positionIri)
-  if (!box) {
-    return
-  }
-  const width = Math.min(box.right - box.left, GHOST_MAX_WIDTH_PX)
-  const height = Math.min(box.bottom - box.top, GHOST_MAX_HEIGHT_PX)
-  grabbed.value = {
-    width,
-    height,
-    x: Math.max(0, Math.min(event.clientX - box.left, width - HANDLE_PX / 2)),
-    y: Math.max(0, Math.min(event.clientY - box.top, height - HANDLE_PX / 4)),
-  }
-  positionDrag.start(event, movable.positionIri, event.currentTarget as HTMLElement)
-}
 
 function select() {
   hide()
@@ -142,7 +115,7 @@ defineExpose({ isHeld: positionDrag.isHeld, outside: computed(() => !!place.valu
     data-cwa-move-handle
     data-testid="move-handle"
     class="cwa:group/handle cwa:absolute cwa:z-peer-outline cwa:touch-none cwa:select-none"
-    @pointerdown="press"
+    @pointerdown="positionDrag.start($event, movable.positionIri, $event.currentTarget as HTMLElement)"
     @mousedown.prevent
     @click.stop="select"
     @contextmenu.stop="openStack"
@@ -155,15 +128,6 @@ defineExpose({ isHeld: positionDrag.isHeld, outside: computed(() => !!place.valu
     >
       <GripIcon class="cwa:size-4" />
     </div>
-  </div>
-  <div
-    v-if="ghostStyle"
-    :style="ghostStyle"
-    aria-hidden="true"
-    data-testid="move-ghost"
-    class="cwa:pointer-events-none cwa:absolute cwa:z-manager-focus cwa:rounded-sm cwa:bg-highlight/15 cwa:outline-1 cwa:outline-solid cwa:outline-highlight"
-  >
-    <span class="cwa:absolute cwa:top-0 cwa:left-0 cwa:rounded-tl-sm cwa:rounded-br-sm cwa:bg-highlight cwa:px-1.5 cwa:text-flag cwa:whitespace-nowrap cwa:text-white">{{ name }}</span>
   </div>
   <div
     v-if="lineStyle"
