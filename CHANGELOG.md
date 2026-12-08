@@ -29,6 +29,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Fixed
 
+- An API error that belongs to no field, such as a refused delete of the last super admin, shows its message without a stray colon ([#PRN](https://github.com/components-web-app/cwa-nuxt-module/pull/PRN)).
 - On an iPhone or iPad, tapping an admin popover's, menu's or picker's button again closes it, such as an image's Alt text; in Safari it opened again ([#585](https://github.com/components-web-app/cwa-nuxt-module/pull/585)).
 - **Check before upgrading:** the site setting “Allow your website to be indexed” works again. It has done nothing since July 2025, so a live site where it is off will drop out of search results: open Site settings → SEO and switch it on first. Off now blocks search engines in robots.txt, the `X-Robots-Tag` header and the robots meta tag ([#584](https://github.com/components-web-app/cwa-nuxt-module/pull/584)).
 - An admin can no longer disable their own account in Users and lock themselves out ([#583](https://github.com/components-web-app/cwa-nuxt-module/pull/583)).
