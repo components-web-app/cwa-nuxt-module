@@ -32,6 +32,8 @@ vi.mock('vue', async () => {
   }
 })
 
+const ABC_IRIS = ['/component/a', '/component/b', '/component/c']
+
 function createGroupSynchronizer() {
   const mockResourcesManager = {
     createResource: vi.fn(),
@@ -63,7 +65,7 @@ function createGroupSynchronizer() {
     isAdmin: computed(() => signedIn.value && roles.value.includes('ROLE_ADMIN')),
   }
   const mockFetchResource = vi.fn()
-  const mockGetComponentMetadata = vi.fn()
+  const mockGetComponentMetadata = vi.fn().mockResolvedValue({ A: { endpoint: '/component/a' }, B: { endpoint: '/component/b' }, C: { endpoint: '/component/c' } })
   vi.mocked(ResourceUtils.getResourceTypeFromIri).mockReturnValue(CwaResourceTypes.COMPONENT)
 
   vi.spyOn(cwaComposables, 'useCwa').mockImplementation(() => {
@@ -104,7 +106,7 @@ function createSyncWatcher(groupSynchronizer: ComponentGroupUtilSynchronizer, op
     resource: mockResource,
     location: mockLocation,
     fullReference: mockReference,
-    allowedComponents: ops && 'allowedComponents' in ops ? ops.allowedComponents : ['/component/a', '/component/b', '/component/c'],
+    allowedComponents: ops && 'allowedComponents' in ops ? ops.allowedComponents : ['A', 'B', 'C'],
     maxComponents: ops?.maxComponents,
   }
   groupSynchronizer.createSyncWatcher(syncWatcherOps)
@@ -218,7 +220,7 @@ describe('Group synchronizer', () => {
       data: {
         reference: syncWatcherOps.fullReference.value,
         location: syncWatcherOps.location,
-        allowedComponents: syncWatcherOps.allowedComponents,
+        allowedComponents: ABC_IRIS,
         pages: [syncWatcherOps.location],
       },
     })
@@ -241,7 +243,7 @@ describe('Group synchronizer', () => {
       data: {
         reference: syncWatcherOps.fullReference.value,
         location: syncWatcherOps.location,
-        allowedComponents: syncWatcherOps.allowedComponents,
+        allowedComponents: ABC_IRIS,
         components: [syncWatcherOps.location],
       },
     })
@@ -250,7 +252,7 @@ describe('Group synchronizer', () => {
   test('should update resource IF loading is not in progress, user is signed in, resource exists, but not all allowed components are present', async () => {
     const { auth, resources, groupSynchronizer, resourcesManager } = createGroupSynchronizer()
     const mockId = '/test'
-    const syncWatcherOps = createSyncWatcher(groupSynchronizer, {
+    createSyncWatcher(groupSynchronizer, {
       resource: {
         data: {
           '@id': mockId,
@@ -270,7 +272,7 @@ describe('Group synchronizer', () => {
     expect(resourcesManager.updateResource).toHaveBeenCalledWith({
       endpoint: mockId,
       data: {
-        allowedComponents: syncWatcherOps.allowedComponents,
+        allowedComponents: ABC_IRIS,
       },
     })
   })
@@ -335,7 +337,7 @@ describe('Group synchronizer', () => {
       const { auth, groupSynchronizer, resourcesManager } = createGroupSynchronizer()
       createSyncWatcher(groupSynchronizer, {
         resource: groupWithNoStoredList(),
-        allowedComponents: ['/component/a', '/component/b', '/component/c'],
+        allowedComponents: ['A', 'B', 'C'],
       })
 
       auth.signedIn.value = true
@@ -431,23 +433,6 @@ describe('Group synchronizer', () => {
       expect(resourcesManager.updateResource).not.toHaveBeenCalled()
     })
 
-    test('can be mixed with collection IRIs', async () => {
-      const { auth, groupSynchronizer, resourcesManager, getComponentMetadata } = createGroupSynchronizer()
-      getComponentMetadata.mockResolvedValue(metadata)
-      createSyncWatcher(groupSynchronizer, {
-        resource: existingGroup(),
-        allowedComponents: ['HtmlContent', '/component/navigation_links'],
-      })
-
-      auth.signedIn.value = true
-      await vi.waitFor(() => expect(resourcesManager.updateResource).toHaveBeenCalled())
-
-      expect(resourcesManager.updateResource).toHaveBeenCalledWith({
-        endpoint: '/test',
-        data: { allowedComponents: ['/_api/component/html_contents', '/_api/component/navigation_links'] },
-      })
-    })
-
     test('are resolved when creating a new component group', async () => {
       const { auth, groupSynchronizer, resourcesManager, getComponentMetadata } = createGroupSynchronizer()
       getComponentMetadata.mockResolvedValue(metadata)
@@ -503,6 +488,27 @@ describe('Group synchronizer', () => {
       warn.mockRestore()
     })
 
+    test.each([
+      ['an existing group', () => existingGroup(['/_api/component/html_contents', '/_api/component/watch_past_conferences']), ['/component/html_contents']],
+      ['an existing group, beside a name', () => existingGroup(['/_api/component/html_contents', '/_api/component/watch_past_conferences']), ['WatchPastConference', '/component/html_contents']],
+      ['a missing group', () => null, ['WatchPastConference', '/component/html_contents']],
+      ['an existing group, in a rule', () => existingGroup(), [{ component: '/component/html_contents', styles: ['large'] }]],
+    ])('a collection IRI warns and syncs nothing for %s', async (_, resource, allowedComponents) => {
+      const warn = vi.spyOn(consola, 'warn').mockImplementation(() => undefined)
+      const { auth, groupSynchronizer, resourcesManager, getComponentMetadata } = createGroupSynchronizer()
+      getComponentMetadata.mockResolvedValue(metadata)
+      createSyncWatcher(groupSynchronizer, { resource: resource(), allowedComponents })
+
+      auth.signedIn.value = true
+      await vi.waitFor(() => expect(warn).toHaveBeenCalled())
+      await flushPromises()
+
+      expect(warn).toHaveBeenCalledExactlyOnceWith('[CWA] allowedComponents was not synced: the API has no component named /component/html_contents.')
+      expect(resourcesManager.updateResource).not.toHaveBeenCalled()
+      expect(resourcesManager.createResource).not.toHaveBeenCalled()
+      warn.mockRestore()
+    })
+
     test('nothing is synced when the API docs could not be loaded', async () => {
       const { auth, groupSynchronizer, resourcesManager, getComponentMetadata } = createGroupSynchronizer()
       getComponentMetadata.mockResolvedValue(undefined)
@@ -517,19 +523,6 @@ describe('Group synchronizer', () => {
 
       expect(resourcesManager.createResource).not.toHaveBeenCalled()
       expect(resourcesManager.updateResource).not.toHaveBeenCalled()
-    })
-
-    test('a list of IRIs only never requests the API docs', async () => {
-      const { auth, groupSynchronizer, resourcesManager, getComponentMetadata } = createGroupSynchronizer()
-      createSyncWatcher(groupSynchronizer, {
-        resource: existingGroup(),
-        allowedComponents: ['/component/navigation_links'],
-      })
-
-      auth.signedIn.value = true
-      await vi.waitFor(() => expect(resourcesManager.updateResource).toHaveBeenCalled())
-
-      expect(getComponentMetadata).not.toHaveBeenCalled()
     })
   })
 
@@ -626,20 +619,6 @@ describe('Group synchronizer', () => {
         allowedComponentUi: { '/_api/component/images': { ui: ['CwaComponentImageUiHero'] } },
       })
     })
-
-    test('warns once that a collection IRI entry is the old syntax and will be removed without further warning', async () => {
-      const warn = vi.spyOn(consola, 'warn').mockImplementation(() => undefined)
-      for (let i = 0; i < 2; i++) {
-        const { auth, groupSynchronizer, resourcesManager } = createGroupSynchronizer()
-        createSyncWatcher(groupSynchronizer, { resource: existingGroup(), allowedComponents: ['/component/legacy_things'] })
-        auth.signedIn.value = true
-        await vi.waitFor(() => expect(resourcesManager.updateResource).toHaveBeenCalled())
-      }
-
-      expect(warn.mock.calls.filter(([message]) => String(message).includes('/component/legacy_things'))).toEqual([[
-        '[CWA] The allowedComponents entry \'/component/legacy_things\' is a collection IRI, the old syntax. Use the component name, from CwaComponentNames. IRIs will stop working in the next alpha, without further warning.',
-      ]])
-    })
   })
 
   describe('an omitted allowedComponents prop', () => {
@@ -694,11 +673,12 @@ describe('Group synchronizer', () => {
     })
   })
 
-  describe('allowedComponents path prefix normalisation', () => {
-    test('prepends the API path prefix to prop values before PATCHing when stored values have the prefix', async () => {
+  describe('allowedComponents path prefix', () => {
+    test('is not added to an endpoint the API docs already give with it', async () => {
       ResourceUtils.ResourceTypeFromIri.setPathPrefix('/_api')
       try {
-        const { auth, groupSynchronizer, resourcesManager } = createGroupSynchronizer()
+        const { auth, groupSynchronizer, resourcesManager, getComponentMetadata } = createGroupSynchronizer()
+        getComponentMetadata.mockResolvedValue({ Nav: { endpoint: '/_api/component/nav' } })
         const mockId = '/test'
         createSyncWatcher(groupSynchronizer, {
           resource: {
@@ -708,89 +688,14 @@ describe('Group synchronizer', () => {
             },
             apiState: { status: CwaResourceApiStatuses.SUCCESS },
           },
-          allowedComponents: ['/component/nav'],
+          allowedComponents: ['Nav'],
         })
 
         auth.signedIn.value = true
         await flushPromises()
 
+        expect(getComponentMetadata).toHaveBeenCalled()
         expect(resourcesManager.updateResource).not.toHaveBeenCalled()
-      }
-      finally {
-        ResourceUtils.ResourceTypeFromIri.setPathPrefix(undefined)
-      }
-    })
-
-    test('does not double-prefix values that already include the path prefix', async () => {
-      ResourceUtils.ResourceTypeFromIri.setPathPrefix('/_api')
-      try {
-        const { auth, groupSynchronizer, resourcesManager } = createGroupSynchronizer()
-        const mockId = '/test'
-        createSyncWatcher(groupSynchronizer, {
-          resource: {
-            data: {
-              '@id': mockId,
-              'allowedComponents': ['/_api/component/nav'],
-            },
-            apiState: { status: CwaResourceApiStatuses.SUCCESS },
-          },
-          allowedComponents: ['/_api/component/nav'],
-        })
-
-        auth.signedIn.value = true
-        await flushPromises()
-
-        expect(resourcesManager.updateResource).not.toHaveBeenCalled()
-      }
-      finally {
-        ResourceUtils.ResourceTypeFromIri.setPathPrefix(undefined)
-      }
-    })
-
-    test('sends prefixed allowedComponents in PATCH when values differ', async () => {
-      ResourceUtils.ResourceTypeFromIri.setPathPrefix('/_api')
-      try {
-        const { auth, groupSynchronizer, resourcesManager } = createGroupSynchronizer()
-        const mockId = '/test'
-        createSyncWatcher(groupSynchronizer, {
-          resource: {
-            data: {
-              '@id': mockId,
-              'allowedComponents': ['/_api/component/nav', '/_api/component/buttons'],
-            },
-            apiState: { status: CwaResourceApiStatuses.SUCCESS },
-          },
-          allowedComponents: ['/component/nav'],
-        })
-
-        auth.signedIn.value = true
-        await flushPromises()
-
-        expect(resourcesManager.updateResource).toHaveBeenCalledWith({
-          endpoint: mockId,
-          data: { allowedComponents: ['/_api/component/nav'] },
-        })
-      }
-      finally {
-        ResourceUtils.ResourceTypeFromIri.setPathPrefix(undefined)
-      }
-    })
-
-    test('prefixes allowedComponents when creating a new component group', async () => {
-      ResourceUtils.ResourceTypeFromIri.setPathPrefix('/_api')
-      try {
-        const { auth, groupSynchronizer, resourcesManager } = createGroupSynchronizer()
-
-        createSyncWatcher(groupSynchronizer, {
-          resource: null,
-          allowedComponents: ['/component/nav'],
-        })
-
-        auth.signedIn.value = true
-        await flushPromises()
-
-        const call = resourcesManager.createResource.mock.calls[0][0]
-        expect(call.data.allowedComponents).toEqual(['/_api/component/nav'])
       }
       finally {
         ResourceUtils.ResourceTypeFromIri.setPathPrefix(undefined)
@@ -1095,7 +1000,7 @@ describe('Group synchronizer', () => {
         data: {
           reference: syncWatcherOps.fullReference.value,
           location: syncWatcherOps.location,
-          allowedComponents: syncWatcherOps.allowedComponents,
+          allowedComponents: ABC_IRIS,
           maxComponents: 1,
           components: [syncWatcherOps.location],
         },
@@ -1156,7 +1061,7 @@ describe('Group synchronizer', () => {
       const { auth, groupSynchronizer, resourcesManager } = createGroupSynchronizer()
       createSyncWatcher(groupSynchronizer, {
         resource: loadedGroup({ allowedComponents: ['/component/a'] }),
-        allowedComponents: ['/component/b'],
+        allowedComponents: ['B'],
         maxComponents: 1,
       })
 
@@ -1175,7 +1080,7 @@ describe('Group synchronizer', () => {
       const { auth, groupSynchronizer, resourcesManager } = createGroupSynchronizer()
       createSyncWatcher(groupSynchronizer, {
         resource: loadedGroup({ allowedComponents: ['/component/a'], maxComponents: 3 }),
-        allowedComponents: ['/component/b'],
+        allowedComponents: ['B'],
         maxComponents: invalid,
       })
 
@@ -1222,7 +1127,7 @@ describe('Group synchronizer', () => {
       context.fetchResource.mockResolvedValue(existingGroup)
       createSyncWatcher(context.groupSynchronizer, {
         resource: null,
-        allowedComponents: ['/component/a'],
+        allowedComponents: ['A'],
         location: PAGE_DATA,
         fullReference: REFERENCE,
       })
@@ -1267,7 +1172,7 @@ describe('Group synchronizer', () => {
             data: { '@id': '/test', 'allowedComponents': ['/component/b'] },
             apiState: { status: CwaResourceApiStatuses.SUCCESS },
           },
-          allowedComponents: ['/component/a'],
+          allowedComponents: ['A'],
           location: PAGE_DATA,
           fullReference: REFERENCE,
         })

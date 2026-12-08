@@ -44,6 +44,12 @@ afterEach(() => {
 describe('CwaUiSelect on a phone (#461)', () => {
   beforeEach(() => onPhone())
 
+  test('an option\'s icon is shown beside it in the sheet (#455)', async () => {
+    const { sheet } = await openSelect({ options: [{ label: 'Red', value: 'red', icon: '<svg data-red></svg>' }, { label: 'White', value: 'white' }], modelValue: 'red' })
+
+    expect([...sheet!.querySelectorAll('[role="option"]')].map(item => !!item.querySelector('[data-red]'))).toEqual([true, false])
+  })
+
   test('opens a bottom sheet titled by its label, with Apply and Discard changes, holding the options as a listbox, instead of the anchored menu', async () => {
     const { sheet } = await openSelect()
 

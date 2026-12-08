@@ -8,10 +8,23 @@
   <CwaUiAlertWarning v-else-if="warningPlaceholder">
     <p>{{ warningPlaceholder }}</p>
   </CwaUiAlertWarning>
+  <template v-else-if="missingWarning && isMounted && $cwa.auth.isAdmin.value">
+    <CwaUiAlertWarning @vue:mounted="$cwa.admin.eventBus.emit('componentUpdated', iri)">
+      <p>{{ missingWarning }}</p>
+    </CwaUiAlertWarning>
+    <component
+      v-bind="$attrs"
+      :is="resolvedComponent"
+      v-if="resolvedComponent"
+      ref="resourceComponent"
+      :iri="iri"
+      :class="resourceClassNames"
+    />
+  </template>
   <component
     v-bind="$attrs"
     :is="resolvedComponent"
-    v-else-if="!!resource?.data && iri"
+    v-else-if="resolvedComponent && !!resource?.data && iri"
     ref="resourceComponent"
     :iri="iri"
     :class="resourceClassNames"
@@ -20,6 +33,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, watch, getCurrentInstance, ref, onBeforeMount, useTemplateRef } from 'vue'
+import { consola as logger } from 'consola'
 import { CwaResourceApiStatuses } from '../../../storage/stores/resources/state'
 import type { CwaResourceApiStateError } from '../../../storage/stores/resources/state'
 import { useCwa } from '#imports'
@@ -85,18 +99,19 @@ const warningPlaceholder = computed((): string | undefined => {
     const detail = statusCode ? `${statusCode}${statusMessage ? ` ${statusMessage}` : ''}` : 'Unknown error'
     return `Error loading resource '${props.iri}': ${detail}`
   }
-  if (resourceUiComponent.value && !resolvedComponent.value) {
-    return `The component '${resourceUiComponent.value}' for resource '${props.iri}' cannot be resolved`
-  }
   return undefined
 })
 
-const resourceUiComponent = computed(() => {
-  const data = resource.value?.data
-  if (!data) {
+const missingWarning = computed(() => {
+  if (props.uiComponent || !resourceUiComponent.value || resolvedComponent.value === resourceUiComponent.value) {
     return
   }
-  const rawName = (data.uiComponent || data['@type'])
+  return `The component '${resourceUiComponent.value}' for resource '${props.iri}' cannot be resolved, so visitors see ${resolvedComponent.value ? 'its default UI' : 'nothing here'}`
+})
+
+const isMounted = ref(false)
+
+function prefixedName(rawName?: string) {
   if (!rawName) {
     return
   }
@@ -105,6 +120,11 @@ const resourceUiComponent = computed(() => {
   }
   const regExp = new RegExp(`^${props.componentPrefix}`)
   return props.componentPrefix + rawName.replace(regExp, '')
+}
+
+const resourceUiComponent = computed(() => {
+  const data = resource.value?.data
+  return prefixedName(data?.uiComponent || data?.['@type'])
 })
 
 const resourceClassNames = computed(() => {
@@ -131,16 +151,20 @@ const resolvedComponent = computed(() => {
   if (props.uiComponent) {
     return props.uiComponent
   }
-  if (
-    typeof instance?.appContext.components !== 'object'
-    || !resourceUiComponent.value
-    || !(resourceUiComponent.value in instance.appContext.components)
-  ) {
+  const components = instance?.appContext.components
+  if (typeof components !== 'object') {
     return
   }
-
-  return resourceUiComponent.value
+  const names = [resourceUiComponent.value]
+  if (getResourceTypeFromIri(props.iri) === CwaResourceTypes.COMPONENT) {
+    names.push(prefixedName(resource.value?.data?.['@type']))
+  }
+  return names.find(name => name && name in components)
 })
+
+watch(missingWarning, (warning) => {
+  warning && logger.warn(warning)
+}, { immediate: true })
 
 const ssrNoDataWithSilentError = computed(() => {
   return resource.value?.apiState.ssr
@@ -209,6 +233,7 @@ const methods = {
 }
 
 onMounted(() => {
+  isMounted.value = true
   isStaticRender.value && clientFetchResource()
 
   watch([hasSilentError, resource, () => !!$cwa.auth.user], methods.fetchResource, {

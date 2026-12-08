@@ -8,41 +8,6 @@ entry with no precondition is not a deprecation, it is a todo.
 
 ---
 
-## Remove in the alpha after 2.0.0-alpha.40
-
-### Collection IRIs in `allowedComponents`
-
-A `CwaComponentGroup`'s `allowedComponents` still accepts a collection IRI
-(`/component/images`), the syntax from before component names (#352). The
-synchroniser warns once per entry that IRIs will stop working in the next alpha
-without further warning ([#488](https://github.com/components-web-app/cwa-nuxt-module/issues/488)).
-
-**Delete:** the `` `/${string}` `` member of `CwaAllowedComponent`, the IRI branch
-and `warnedIriEntries` in `ComponentGroup.Util.Synchronizer.ts`, and the IRI tests
-in its spec. An IRI entry then fails like any unknown name.
-
-**First:** 2.0.0-alpha.40 is released, so apps have had one alpha of warnings.
-
----
-
-## Remove in the alpha after 2.0.0-alpha.41
-
-### Full UI names in `allowedComponents`
-
-An `allowedComponents` rule's `ui` still accepts full UI names
-(`CwaComponentImage`, `CwaComponentImageUiHero`), the syntax from before short
-names (`default`, `Hero`, from `CwaComponentUis`). `resolveAllowedComponents`
-warns once per name that full names stop working in the next alpha without
-further warning.
-
-**Delete:** the full-name branch and `warnedFullUiNames` in
-`admin/allowed-components.ts`, and the full-name test in its spec. A full name
-then fails like any unknown UI.
-
-**First:** 2.0.0-alpha.41 is released, so apps have had one alpha of warnings.
-
----
-
 ## Remove when the bundle defaults a page's title to `null`
 
 ### Skipping the `'Unnamed Page'` title
@@ -222,47 +187,3 @@ Until then a short value is still read in places.
 
 **Precondition:** the module requires an api-components-bundle release
 containing #431, and its upgrade notes tell sites to run the prefix command.
-
----
-
-## Remove when every site runs on the admin UI kit
-
-### `states` and `resetValue` on `useCwaResourceModel`
-
-The field model now returns `state` (`CwaFieldState`, read from the resources
-store), `retry()` and `reset()` ([#458](https://github.com/components-web-app/cwa-nuxt-module/issues/458),
-part of [#236](https://github.com/components-web-app/cwa-nuxt-module/issues/236)).
-The old names stay, unchanged, for one minor release so apps and the template
-can move over: `states.pendingSubmit` is `state.value.waiting`,
-`states.submitting` is `state.value.status === 'saving'`, `states.isBusy` is
-either of those, `states.isLongWait` is `state.value.slow`, and `resetValue()`
-is `reset()`.
-
-**Delete:**
-
-- `states` (`pendingSubmit`, `submitting`, `isBusy`, `isLongWait`, with the
-  `isLongWait` timer and the `longWaitThreshold` option) and `resetValue` from
-  the returned object in `composables/cwa-resource-model.ts`, keeping the
-  internal refs the model still needs
-- their tests in `cwa-resource-model.spec.ts`
-- the `states.submitting` watch in `playground/app/components/TipTapHtmlEditor.vue`,
-  moved to `state`
-
-**Precondition:** the template and the sites built on it (CK, bcio) no longer
-read `states` or `resetValue`; this is the kit's removals PR (step 9 of #236).
-
----
-
-## Remove when no app's component description holds HTML
-
-### Stripping HTML from a component's `description`
-
-Descriptions are inline Markdown, converted at build time. Apps wrote them as
-HTML (`'<p>…</p>'`) for the old dialog's `v-html` pane, so the build removes the
-tags (keeping paragraphs and line breaks) and warns once per component.
-
-**Delete:** `hasMarkup` and `withoutMarkup` in `src/markdown-description.ts`, the
-warning in `describe` in `src/admin-resources.ts`, and their tests.
-
-**Precondition:** the template and the sites built on it (CK, bcio) configure
-Markdown descriptions; this is the kit's removals PR (step 9 of #236).

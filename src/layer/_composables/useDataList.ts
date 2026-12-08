@@ -1,4 +1,5 @@
 import { onMounted, ref } from 'vue'
+import { pageDataConfig } from '#build/cwa-page-data'
 import { useCwa } from '#cwa/composables/cwa'
 import type { PageDataMetadataResource } from '#cwa/storage/stores/api-documentation/state'
 import { pageDataTypes } from '#cwa/admin/page-data-types'
@@ -19,7 +20,7 @@ export const useDataList = () => {
 
   function displayPageDataClassName(cls: string) {
     const clsName = cls.split('\\').pop()
-    const configName = clsName ? $cwa.pageDataConfig?.[clsName]?.name : undefined
+    const configName = clsName ? pageDataConfig[clsName]?.name : undefined
     return configName || clsName || cls
   }
 

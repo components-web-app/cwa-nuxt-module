@@ -216,6 +216,13 @@ describe('Ui tab on the kit (#460)', () => {
     expect(store.byId['/component/2'].data.uiClassNames).toEqual(['style:bordered'])
   })
 
+  test('a stored variant the app no longer has offers the styles of the default UI that shows instead (#563)', () => {
+    setStyles(false)
+    put('/component/1', { uiComponent: 'CwaComponentHeroUiGone' })
+
+    expect(mountUi().findComponent(Select).props('options')).toEqual([{ label: 'Bordered', value: 'bordered' }, { label: 'Rounded', value: 'rounded' }])
+  })
+
   describe('a UI variant\'s styles (#453)', () => {
     beforeEach(() => setStyles(false, ['CwaComponentHeroUiTall']))
 

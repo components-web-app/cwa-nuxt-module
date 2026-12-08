@@ -11,6 +11,8 @@ export interface MenuItem {
   onSelect?: () => void
   /** @internal */
   dot?: string
+  /** @internal */
+  icon?: string
 }
 
 export interface MenuGroup {

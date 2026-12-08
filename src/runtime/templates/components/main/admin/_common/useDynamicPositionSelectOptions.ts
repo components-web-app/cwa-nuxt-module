@@ -1,5 +1,6 @@
 import type { SelectOption } from '#cwa/composables/cwa-select'
 import { ResourceTypeFromIri } from '#cwa/resources/resource-utils'
+import { pageDataConfig } from '#build/cwa-page-data'
 import type Cwa from '#cwa/cwa'
 import { isComponentAllowedInGroup } from '#cwa/templates/components/main/admin/resource-manager/_parts/available-components'
 
@@ -16,7 +17,7 @@ export const useDynamicPositionSelectOptions = ($cwa: Cwa) => {
       .filter((m: any) => !m.resourceClass.endsWith('\\AbstractPageData'))
       .map((m: any) => {
         const shortName = m.resourceClass.split('\\').pop() as string
-        const label = $cwa.pageDataConfig?.[shortName]?.name ?? toReadableLabel(shortName)
+        const label = pageDataConfig[shortName]?.name ?? toReadableLabel(shortName)
         return { label, value: m.resourceClass }
       })
   }
@@ -27,7 +28,7 @@ export const useDynamicPositionSelectOptions = ($cwa: Cwa) => {
     if (!member) return []
 
     const shortName = resourceClass.split('\\').pop() as string
-    const propertyLabels = $cwa.pageDataConfig?.[shortName]?.properties ?? {}
+    const propertyLabels = pageDataConfig[shortName]?.properties ?? {}
 
     const componentMeta = await $cwa.getComponentMetadata(false, false) ?? {}
     const prefix = ResourceTypeFromIri.getPathPrefix() ?? ''
@@ -44,7 +45,7 @@ export const useDynamicPositionSelectOptions = ($cwa: Cwa) => {
         return isComponentAllowedInGroup(meta, normalizedAllowed)
       })
       .map(({ property }: { property: string }) => ({
-        label: propertyLabels[property] ?? toReadableLabel(property),
+        label: propertyLabels[property]?.label ?? toReadableLabel(property),
         value: property,
       }))
   }

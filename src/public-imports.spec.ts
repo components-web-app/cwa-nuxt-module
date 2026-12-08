@@ -23,6 +23,6 @@ describe('the auto-imports an app gets', () => {
   })
 
   test('the helpers beside them are only these, so an internal one is never an auto-import', () => {
-    expect(imports.filter(({ name, type }) => !type && !name.startsWith('use')).map(({ name }) => name).sort()).toEqual(['cwaAdminRoute', 'defineCwaConfig', 'onRemoteChange', 'withCollection', 'withFile'])
+    expect(imports.filter(({ name, type }) => !type && !name.startsWith('use')).map(({ name }) => name).sort()).toEqual(['cwaAdminRoute', 'defineCwaConfig', 'defineCwaPageData', 'onRemoteChange', 'withCollection', 'withFile'])
   })
 })

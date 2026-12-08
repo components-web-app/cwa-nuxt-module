@@ -29,7 +29,7 @@
           v-for="type of types"
           :key="type.key"
           :to="{ name: `${listName}-type`, params: { type: type.key } }"
-          :title="pageDataTypeName($cwa, type.className)"
+          :title="pageDataTypeName(type.className)"
         />
       </div>
     </div>

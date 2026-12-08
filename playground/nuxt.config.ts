@@ -106,21 +106,6 @@ export default defineNuxtConfig({
     admin: {
       topBar: ['pages', 'data', 'routes', 'layouts', 'users'],
     },
-    pageData: {
-      BlogArticleData: {
-        name: 'Blog Articles',
-        properties: {
-          image: 'Hero Image',
-          htmlContent: 'Article Body',
-        },
-      },
-      NestedPageData: {
-        name: 'Nested Topics',
-        properties: {
-          introContent: 'Introduction Content',
-        },
-      },
-    },
     siteConfig: {
       siteName: 'CWA Module Test Playground',
     },

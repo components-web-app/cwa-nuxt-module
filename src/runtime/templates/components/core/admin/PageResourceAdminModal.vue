@@ -151,23 +151,6 @@
           >
             No template selected
           </p>
-          <template
-            v-for="metaField of pageDataConfig?.metaFields ?? []"
-            :key="`field-${metaField.field}`"
-          >
-            <CwaUiInput
-              v-if="metaField.type === 'input'"
-              :field="metaField.field"
-              :label="metaField.label"
-            />
-            <CwaUiSelect
-              v-else
-              :model="metaSelects[metaField.field]!.model"
-              :label="metaField.label"
-              :options="metaSelects[metaField.field]!.options"
-              nullable
-            />
-          </template>
         </CwaUiFormSection>
         <CwaUiFormSection title="Nesting">
           <CwaUiSegmented
@@ -200,6 +183,20 @@
           </CwaReveal>
         </CwaUiFormSection>
       </template>
+    </template>
+    <template
+      v-for="declaredTab in declaredTabs"
+      :key="declaredTab.key"
+      #[declaredTab.key]
+    >
+      <CwaUiFormSection :key="resource?.['@type']">
+        <DeclaredField
+          v-for="declaredField in declaredTab.fields"
+          :key="declaredField.field"
+          :field="declaredField"
+          :form="form"
+        />
+      </CwaUiFormSection>
     </template>
     <template
       v-for="extensionTab in extensionTabs"
@@ -293,7 +290,6 @@ import ResourceIdDetail from '#cwa/templates/components/core/admin/ResourceIdDet
 import { pageDataNoun } from './page-data-noun'
 import { computed, onMounted, ref, useTemplateRef, watch, watchEffect } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
-import isEqual from 'lodash-es/isEqual'
 import { consola } from 'consola'
 import { useRoute, useRouter } from 'vue-router'
 import { followMovedRoute } from '#cwa/admin/moved-route'
@@ -313,6 +309,7 @@ import RoutesTab from '#cwa/templates/components/core/admin/RoutesTab.vue'
 import RoutesTabManage from '#cwa/templates/components/core/admin/RoutesTabManage.vue'
 import { useRouteDefaults } from '#cwa/templates/components/core/admin/route-defaults'
 import PagePurgeCache from '#cwa/templates/components/core/admin/PagePurgeCache.vue'
+import DeclaredField from '#cwa/templates/components/core/admin/DeclaredField.vue'
 import ExtensionTabSurface from '#cwa/templates/components/core/admin/ExtensionTabSurface.vue'
 import { warnUnknownPageMark } from '#cwa/admin/page-mark-warning'
 import { pageDataTabsFor } from '#cwa/admin/extension-page-data'
@@ -490,7 +487,10 @@ const { isAdding, isLoading, loadFailed, isUpdating, localResourceData, resource
   routeHashAfterAdd: computed<`#${string}`>(() => (localResourceData.value?.isTemplate ? '#details' : `#${extensionTabs.value[0]?.key ?? 'routes'}`)),
   excludeFields: ['componentGroups'],
   dismissStoredErrors: true,
-  validate: (data): Record<string, string> => data.route && newRouteAwaitingDate.value ? { route: 'Choose when the route goes live.' } : {},
+  validate: (data): Record<string, string> => ({
+    ...(isAdding.value && missingOnCreate()),
+    ...(data.route && newRouteAwaitingDate.value && { route: 'Choose when the route goes live.' }),
+  }),
   savedTitle: () => `${createNoun.value.charAt(0).toUpperCase()}${createNoun.value.slice(1)} saved`,
 })
 
@@ -765,34 +765,20 @@ const pageOptions = computed<MenuEntry[]>(() => (dynamicPages.value ?? []).map(p
 
 const { pageDataConfig } = useDataType(computed(() => resource.value?.['@type']))
 
-function metaSelect(field: string, options: SelectOption[] | undefined) {
-  const values = new Map<string, unknown>()
-  const entries = (options ?? []).map((option, index) => {
-    if (option.value === null || option.value === undefined) {
-      return { label: option.label, value: null }
-    }
-    const key = String(index)
-    values.set(key, option.value)
-    return { label: option.label, value: key }
-  })
-  const model = {
-    ...form.model(field),
-    model: computed({
-      get: () => {
-        const stored = localResourceData.value?.[field]
-        return [...values.entries()].find(([, value]) => isEqual(value, stored))?.[0] ?? null
-      },
-      set: (key: string | null | undefined) => {
-        localResourceData.value && (localResourceData.value[field] = key ? values.get(key) : null)
-      },
-    }),
-  } as unknown as ReturnType<typeof form.model<string>>
-  return { options: entries, model }
+const declaredTabs = computed(() => isDisplayingPage.value ? [] : pageDataConfig.value?.tabs ?? [])
+const declaredFields = computed(() => declaredTabs.value.flatMap(declaredTab => declaredTab.fields))
+
+watch(declaredFields, fields => fields.forEach(({ field }) => form.model(field)), { immediate: true })
+
+function isEmpty(value: unknown) {
+  return value === undefined || value === null || value === '' || (Array.isArray(value) && !value.length)
 }
 
-const metaSelects = computed(() => Object.fromEntries((pageDataConfig.value?.metaFields ?? [])
-  .filter(metaField => metaField.type !== 'input')
-  .map(metaField => [metaField.field, metaSelect(metaField.field, metaField.options)])))
+function missingOnCreate() {
+  return Object.fromEntries(declaredFields.value
+    .filter(({ field, requiredOnCreate }) => requiredOnCreate && isEmpty(form.model(field).model.value))
+    .map(({ field }) => [field, 'This is required.']))
+}
 
 const pageFields: Record<string, string> = { reference: 'Reference', layout: 'Layout', uiComponent: 'Page UI', uiClassNames: 'Style', title: 'SEO page title', metaDescription: 'SEO meta description', parentPage: 'Parent page', parentPageData: 'Parent data' }
 const pageDataFields: Record<string, string> = { title: 'Title', metaDescription: 'SEO meta description', page: 'Dynamic page', parentPage: 'Parent page', parentPageData: 'Parent data' }
@@ -809,15 +795,23 @@ const extensionTabs = computed(() => isDisplayingPage.value
       hidden: pageDataConfig.value?.hideExtensionTabs,
     }))
 
+const declaredDialogTabs = computed<DialogTab[]>(() => declaredTabs.value.map(({ key, label, fields }) => ({
+  key,
+  label,
+  fields: Object.fromEntries(fields.map(declaredField => [declaredField.field, declaredField.label])),
+})))
+
 const tabs = computed<DialogTab[]>(() => {
   if (isAdding.value) {
     return [
       { label: 'Details', key: 'details', fields: detailsFields.value },
+      ...declaredDialogTabs.value.map(declaredTab => missing.value ? { ...declaredTab, disabled: `${missing.value.title}.` } : declaredTab),
       missing.value ? { label: 'Routes', key: 'routes', disabled: `${missing.value.title}.` } : { label: 'Routes', key: 'routes', fields: { route: 'Route path' } },
     ]
   }
   return [
     { label: 'Details', key: 'details', fields: detailsFields.value },
+    ...declaredDialogTabs.value,
     ...extensionTabs.value.map(extensionTab => ({ label: extensionTab.label, key: extensionTab.key })),
     { label: 'Routes', key: 'routes', ...(!isDisplayingPage.value && { fields: { isReachableWithoutRoute: 'Public without a route' } }) },
     { label: 'Info', key: 'info' },

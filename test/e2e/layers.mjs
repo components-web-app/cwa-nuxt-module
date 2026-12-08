@@ -105,8 +105,22 @@ async function checkTemplates() {
 
   expect(/"Banner": \{ icon: "file:Banner", image: preview0 \}/.test(admin) && /import preview0 from ".*base\/app\/assets\/banner\.webp"/.test(admin) && admin.includes('M0 4h8'), 'Banner has the theme\'s icon.svg over base\'s icon, and base\'s ~ image from base')
 
+  const pageData = constantOf(read('cwa-page-data.ts'), 'pageDataConfig')
+  const style = pageData.WineData.tabs[0].fields[0]
+  expect(style.options[0].icon?.startsWith('<svg'), 'an installed theme\'s page data config imports its own list through ~, and its option has an icon (#455)')
+  delete style.options[0].icon
+  equal(pageData, {
+    WineData: {
+      name: 'Site wines',
+      properties: { image: { label: 'Base image' }, html: { label: 'Description' } },
+      tabs: [{ key: 'wine', label: 'Wine', fields: [{ field: 'style', kind: 'segmented', options: [{ label: 'A themed red', value: 'red' }], label: 'Style' }] }],
+    },
+  }, 'a page data class\'s config merges through the site, the theme and base, and the highest list of tabs wins (#455)')
+
   const groups = constantOf(read('cwa-component-group-declarations.ts'), 'componentGroupDeclarations')
   equal([groups.CwaPageBasePage, groups.CwaPagePrimaryPageTemplate, groups.CwaPageLanding].map(list => list?.map(({ reference }) => reference)), [['base-main'], ['theme-main'], ['parts-footer']], 'each layer\'s own ~ and packages are followed to the groups its templates declare')
+
+  expect(/@fixture\/theme\/app\/cwa\/components\/ExtraBadge\/index\.vue replaces ExtraBadge from fixture-extra/.test(log), 'the build says which layer\'s file replaces an extension\'s component')
 
   expect(!/Components directory not found|NUXT_B3001/i.test(log), 'no warning about the layouts and pages folders the site does not have')
   expect(!log.includes('defineCwaConfig') && !log.includes('stranded component group'), 'no warning about a layer\'s valid files')
@@ -125,6 +139,20 @@ async function checkTemplates() {
   }
   finally {
     rmSync(dirname(added), { recursive: true, force: true })
+  }
+
+  const wine = join(site, 'app/cwa/page-data/WineData/WineData.ts')
+  const wineSource = readFileSync(wine, 'utf8')
+  try {
+    writeFileSync(wine, wineSource.replace('Site wines', 'Edited wines'))
+    await nuxt.callHook('builder:watch', 'change', wine)
+    expect(read('cwa-page-data.ts').includes('Edited wines'), 'an edit to a page data config is picked up')
+    writeFileSync(wine, 'export default defineCwaPageData({')
+    await nuxt.callHook('builder:watch', 'change', wine)
+    expect(read('cwa-page-data.ts').includes('Edited wines'), 'a broken page data config keeps the last good one in development')
+  }
+  finally {
+    writeFileSync(wine, wineSource)
   }
 
   const themed = join(nuxt.options._layers[1].config.rootDir, 'app/cwa/components/hero/ui')
@@ -167,6 +195,9 @@ async function checkBuild() {
   const html = await (await fetch(`${appBase}/real`)).text()
   expect(html.includes('data-layout="theme"') && html.includes('data-page="theme"'), 'a page renders through the installed theme\'s layout and page template')
 
+  const css = [html, ...readdirSync(join(site, '.output/public/_nuxt')).filter(file => file.endsWith('.css')).map(file => readFileSync(join(site, '.output/public/_nuxt', file), 'utf8'))].join('\n')
+  expect(css.includes('--fixture-base') && css.match(/--fixture:\s*\w+/g)?.at(-1).endsWith('theme'), 'cwa-theme.css has base\'s theme.css, then the theme\'s over it')
+
   const clientDir = join(site, '.output/public/_nuxt')
   const chunks = readdirSync(clientDir).filter(file => file.endsWith('.js')).map(file => ({ file, code: readFileSync(join(clientDir, file), 'utf8') }))
   const having = marker => chunks.filter(({ code }) => code.includes(marker)).map(({ file }) => file)
@@ -179,6 +210,8 @@ async function checkBuild() {
     const files = having(marker)
     expect(files.length === 1 && !linked.includes(files[0]), `its own chunk, which a visitor's page neither preloads nor prefetches (${marker})`)
   }
+  const wineStyles = having('A themed red')
+  expect(wineStyles.length && !wineStyles.some(file => linked.includes(file)), 'a page data config is in the admin\'s code only (#455)')
   const descriptions = having('What base says of a hero')
   expect(descriptions.length && !descriptions.some(file => linked.includes(file)), 'base\'s description is in the admin\'s code only')
 }
