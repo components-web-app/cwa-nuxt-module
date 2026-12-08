@@ -343,7 +343,7 @@ export default defineNuxtModule<CwaModuleOptions>({
     }
 
     function builtInAdminPaths() {
-      return [...new Set(readdirSync(resolve('./layer/pages/_cwa/index')).filter(name => !name.includes('.spec.')).map(name => name.replace(/\.vue$/, '')))]
+      return ['connect', ...new Set(readdirSync(resolve('./layer/pages/_cwa/index')).filter(name => !name.includes('.spec.')).map(name => name.replace(/\.vue$/, '')))]
     }
 
     async function collectExtensions() {
@@ -934,6 +934,7 @@ declare module '#app' {
         handler: resolve('./runtime/server/server-middleware'),
       })
       addServerPlugin(resolve('./runtime/server/server-plugin'))
+      addServerPlugin(resolve('./runtime/server/assistant-connect-plugin'))
       addServerHandler({
         route: '/__sitemap__/cwa-urls',
         handler: resolve('./runtime/server/cwa-urls.get'),

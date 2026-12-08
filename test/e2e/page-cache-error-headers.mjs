@@ -191,6 +191,15 @@ async function main() {
   expectNotStored('a CWA page an extension\'s route rule keeps out of the cache', await load('/fixture-basket'), 200)
   expectNotStored('the bare path of an extension\'s /** rule, which Nitro matches too', await load('/fixture-account'), 200)
 
+  console.log('\nthe page where an assistant is allowed is never framed, stored or named to another site\n')
+
+  for (const path of ['/_cwa/connect?request=e2e', '/_cwa/connect/', '/_CWA/connect']) {
+    const { status, headers } = await fetch(`${appBase}${path}`, { redirect: 'manual', headers: { accept: 'text/html' } })
+    check(path, status === 200 && headers.get('content-security-policy') === 'frame-ancestors \'none\'' && headers.get('cache-control') === 'private, no-store' && headers.get('referrer-policy') === 'no-referrer' && !headers.has('surrogate-key'), `${status} csp=${headers.get('content-security-policy')} cache-control=${headers.get('cache-control')} referrer-policy=${headers.get('referrer-policy')}`)
+  }
+  const other = await fetch(`${appBase}/_cwa`, { headers: { accept: 'text/html' } })
+  check('another admin page keeps its own headers', !other.headers.has('content-security-policy') && !other.headers.has('referrer-policy'))
+
   console.log('\nsearch engines are blocked only by the stored setting\n')
 
   expectRobots('a site with the setting on, or never saved, can be indexed', await loadRobots(), false)
@@ -203,7 +212,7 @@ async function main() {
 
   console.log(`\nwrong: ${failures}`)
   if (failures) {
-    console.error('\nFAIL: a check above is wrong: a shared cache would store a page it must not (#340), or the indexable setting is not followed.')
+    console.error('\nFAIL: a check above is wrong: a shared cache would store a page it must not (#340), the page where an assistant is allowed is not guarded, or the indexable setting is not followed.')
     return finish(1)
   }
   console.log('\nPASS: every error response was marked private, no-store and carried no surrogate key, and search engines follow the indexable setting.')

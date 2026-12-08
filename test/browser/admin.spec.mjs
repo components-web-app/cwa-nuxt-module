@@ -1603,6 +1603,10 @@ async function answerDashboardTotals({ page, base }) {
   })
 }
 
+function answerNoAssistants(t) {
+  return answerAssistants(t, () => [200, { endpoint: 'https://site.example/_api/mcp', csrfToken: 'list', connections: [], allowedHosts: [] }])
+}
+
 async function answerDashboard(t, missingFiles = []) {
   const { page, base } = t
   await answerDashboardTotals(t)
@@ -3436,6 +3440,7 @@ test('99. View site on an error page loads the home page again when the home pag
     await route.fulfill({ status: 404, headers: { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true' }, contentType: 'application/ld+json', body: '{}' })
   })
   await page.route(`${base}/`, route => route.request().isNavigationRequest() ? route.fulfill({ contentType: 'text/html', body: '<p>Loaded again</p>' }) : route.fallback())
+  await answerNoAssistants(t)
   await page.goto(`${base}/_cwa/account`)
   await page.getByRole('heading', { name: 'My profile' }).waitFor()
   await settle()
@@ -3571,6 +3576,7 @@ test('105. no admin page is wider than a 390 phone in an app whose body is a fle
   const { page, base, settle, allowConsoleErrors } = t
   allowConsoleErrors(notFoundResource)
   await answerDashboardTotals(t)
+  await answerNoAssistants(t)
   const order = { '@id': '/fixture/orders/1', '@type': 'FixtureOrder', 'number': 'ORDER-0001', 'customerEmail': `${'a-customer-with-a-long-name-'.repeat(4)}@example.com`, 'state': 'paid', 'total': 2499, 'currency': 'GBP' }
   await page.route('**/fixture/orders**', route => route.request().resourceType() === 'document' ? route.fallback() : route.fulfill({ contentType: 'application/ld+json', body: JSON.stringify({ '@id': '/fixture/orders', '@type': 'Collection', 'totalItems': 1, 'member': [order] }), headers: { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true' } }))
   await page.setViewportSize({ width: 390, height: 844 })
@@ -3789,6 +3795,7 @@ test('110. a layout group whose response comes after the page is shown is waited
     await released
     await route.fallback()
   })
+  await answerNoAssistants(t)
   await page.goto(`${base}/_cwa/account`)
   await page.getByRole('heading', { name: 'My profile' }).waitFor()
   await settle()
@@ -4093,4 +4100,170 @@ test('124. another admin publishes a draft that was already there when the page 
   await eventually(() => requested.length, 'The position was not re-fetched')
   await settle()
   await expect(page.getByText(draftText, { exact: true })).toBeVisible()
+})
+
+async function answerAssistants(t, answers) {
+  const { page, base } = t
+  const calls = []
+  const headers = { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'content-type,x-cwa-client-id', 'access-control-allow-methods': 'GET,POST,DELETE' }
+  await page.route(/\/_api\/_\/assistant_/, async (route) => {
+    const request = route.request()
+    const method = request.method()
+    if (method === 'OPTIONS') {
+      return route.fulfill({ status: 204, headers })
+    }
+    const path = new URL(request.url()).pathname.replace(`${apiPrefix}/_/assistant_`, '')
+    const body = request.postDataJSON()
+    calls.push({ method, path, body, type: request.headers()['content-type'] })
+    const [status, answer] = answers(method, path, body)
+    await route.fulfill({ status, headers, contentType: 'application/json', body: answer ? JSON.stringify(answer) : '' })
+  })
+  return { calls, writes: () => calls.filter(({ method }) => method !== 'GET') }
+}
+
+async function assistantShot(page, name) {
+  process.env.ASSISTANT_SHOTS && await page.screenshot({ path: `${process.env.ASSISTANT_SHOTS}/${name}.png`, fullPage: true })
+}
+
+test('125. the page where an assistant is allowed cannot be framed, asks nobody else anything, allows nothing on Enter, and goes back once with the answer and no referrer; signed out it comes back after login, and from another page it loads with its own headers', async ({ cwa: t }) => {
+  const { page, base, settle } = t
+  t.allowConsoleErrors(/frame-ancestors/, /^Failed to load resource: the server responded with a status of (401|404)/)
+  const callback = 'https://assistant.example/callback?code=1'
+  const pending = { id: 'abc', status: 'pending', clientName: 'Example Assistant', clientHost: 'assistant.example', redirectHost: 'assistant.example', permissions: ['content:read', 'content:draft'], expiresAt: '2026-12-08T12:00:00+00:00', csrfToken: 'token' }
+  const { writes } = await answerAssistants(t, (method, path) => {
+    if (method === 'POST') {
+      return [200, { redirectUrl: callback }]
+    }
+    return path.endsWith('/abc') ? [200, pending] : path.endsWith('/refused') ? [200, { id: 'refused', status: 'host_not_allowed', redirectHost: 'unknown.example' }] : [404]
+  })
+  const hosts = new Set()
+  page.on('request', request => hosts.add(new URL(request.url()).hostname))
+  const url = `${base}/_cwa/connect?request=abc`
+  const allow = page.getByRole('button', { name: 'Allow', exact: true })
+  const isGuarded = response => response.headers()['content-security-policy'] === 'frame-ancestors \'none\'' && response.headers()['cache-control'] === 'private, no-store' && response.headers()['referrer-policy'] === 'no-referrer'
+
+  await page.setViewportSize({ width: 1280, height: 900 })
+  assert(isGuarded(await page.goto(url)), 'The page is served without its headers')
+  await allow.waitFor()
+  await settle()
+  assert([...hosts].every(host => ['127.0.0.1', ''].includes(host)), `The page asked ${[...hosts].join(', ')}`)
+  assert(await page.getByRole('button', { name: 'Edit', exact: true }).count() === 0 && await page.getByRole('link').count() === 0, 'The page has the admin header or a link')
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Space')
+  await settle()
+  assert(writes().length === 0, `A key as the page opened sent ${JSON.stringify(writes())}`)
+  await assistantShot(page, 'assistant-allow')
+  await page.setViewportSize({ width: 390, height: 844 })
+  assert(await page.evaluate(() => document.documentElement.scrollWidth) <= 390, 'The page is wider than a phone')
+  await assistantShot(page, 'assistant-allow-phone')
+  await page.setViewportSize({ width: 1280, height: 900 })
+
+  let referrer
+  await page.route('https://assistant.example/**', (route) => {
+    referrer = route.request().headers().referer
+    return route.fulfill({ contentType: 'text/html', body: '<p>Connected</p>' })
+  })
+  await eventually(async () => {
+    await allow.click({ timeout: 1000 }).catch(() => undefined)
+    return writes().length
+  }, 'Allow sent nothing')
+  await page.getByText('Connected', { exact: true }).waitFor()
+  expect(page.url()).toBe(callback)
+  expect(writes()).toEqual([{ method: 'POST', path: 'authorization_requests/abc/decision', body: { approved: true, csrfToken: 'token' }, type: 'application/json' }])
+  assert(referrer === undefined, `The assistant was told ${referrer}`)
+
+  await page.route('http://framer.example/**', route => route.fulfill({ contentType: 'text/html', body: `<iframe src="${url}"></iframe>` }))
+  await page.goto('http://framer.example/')
+  await eventually(() => page.frames().length === 2 && page.frames()[1].url().startsWith('chrome-error:'), 'The page opened in a frame')
+
+  await page.goto(`${base}/_cwa/connect?request=gone`)
+  await page.getByRole('heading', { name: 'This request can\'t be used', exact: true }).waitFor()
+  await settle()
+  await assistantShot(page, 'assistant-expired')
+  await page.goto(`${base}/_cwa/connect?request=refused`)
+  await page.getByRole('heading', { name: 'This assistant isn\'t on your list', exact: true }).waitFor()
+  await settle()
+  assert(await page.getByText('unknown.example').count() === 1 && await page.locator('a, button, input').count() === 0, 'The refused page offers a way on')
+  await assistantShot(page, 'assistant-refused')
+
+  const guarded = []
+  page.on('response', response => response.request().isNavigationRequest() && new URL(response.url()).pathname === '/_cwa/connect' && guarded.push(isGuarded(response)))
+  await page.goto(`${base}/login?redirect=${encodeURIComponent('/_cwa/connect?request=abc')}`)
+  await allow.waitFor()
+  await settle()
+  expect(guarded).toEqual([true])
+  expect(page.url()).toBe(url)
+
+  let signedIn = false
+  const headers = { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'content-type' }
+  await page.route(`**${apiPrefix}/me`, route => signedIn ? route.fallback() : route.fulfill({ status: 401, headers, contentType: 'application/json', body: '{}' }))
+  await page.route(`**${apiPrefix}/login`, (route) => {
+    signedIn = route.request().method() === 'POST' || signedIn
+    return route.fulfill({ status: 200, headers, contentType: 'application/json', body: '{}' })
+  })
+  await page.goto(url)
+  await page.locator('input[name="username"]').fill('admin')
+  await page.locator('input[type="password"]').fill('admin')
+  await page.locator('input[type="password"]').press('Enter')
+  await allow.waitFor()
+  await settle()
+  expect(page.url()).toBe(url)
+  expect(writes()).toHaveLength(1)
+})
+
+test('126. My profile lists the connected assistants and the allowed hosts: a refused host shows why on its field, an added one can be removed, and Disconnect asks first', async ({ cwa: t }) => {
+  const { page, base, settle } = t
+  t.allowConsoleErrors(refusedResource)
+  const connection = (id, clientName, host, lastUsedAt) => ({ '@id': `${apiPrefix}/_/assistant_connections/${id}`, clientName, 'clientHost': host, 'redirectHost': host, 'permissions': ['content:read'], 'createdAt': '2026-12-01T10:00:00+00:00', lastUsedAt })
+  let connections = [connection(1, 'Example Assistant', 'assistant.example', '2026-12-08T09:30:00+00:00'), connection(2, 'Writing Helper', 'helper.example', null)]
+  let allowedHosts = [{ '@id': null, 'host': 'assistant.example', 'builtIn': true }, { '@id': `${apiPrefix}/_/assistant_allowed_hosts/1`, 'host': 'helper.example', 'builtIn': false }]
+  const { writes } = await answerAssistants(t, (method, path, body) => {
+    if (method === 'GET') {
+      return [200, { '@id': `${apiPrefix}/_/assistant_connections`, '@type': 'AssistantConnections', 'endpoint': 'https://site.example/_api/mcp', 'csrfToken': 'list', connections, allowedHosts }]
+    }
+    if (method === 'POST') {
+      if (body.host.includes('/')) {
+        return [422, { violations: [{ propertyPath: 'host', message: 'Enter only the host, such as assistant.example.' }] }]
+      }
+      const added = { '@id': `${apiPrefix}/_/assistant_allowed_hosts/2`, 'host': body.host, 'builtIn': false }
+      allowedHosts = [...allowedHosts, added]
+      return [201, added]
+    }
+    const removed = allowedHosts.find(host => host['@id']?.endsWith(path))
+    allowedHosts = allowedHosts.filter(host => host !== removed)
+    connections = connections.filter(({ '@id': iri, redirectHost }) => !iri.endsWith(path) && redirectHost !== removed?.host)
+    return [204]
+  })
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto(`${base}/_cwa/account?host=scam.example#assistants`)
+  await expect(page.getByRole('tab', { name: 'Assistants', exact: true })).toHaveAttribute('aria-selected', 'true')
+  const field = page.getByLabel('Add an address', { exact: true })
+  await expect(field).toHaveValue('')
+  await settle()
+  await assistantShot(page, 'assistant-profile')
+  await page.setViewportSize({ width: 390, height: 844 })
+  assert(await page.evaluate(() => document.documentElement.scrollWidth) <= 390, 'My profile is wider than a phone')
+  await assistantShot(page, 'assistant-profile-phone')
+  await page.setViewportSize({ width: 1280, height: 900 })
+
+  await field.fill('https://new.example/')
+  await field.press('Enter')
+  await expect(page.getByTestId('field-error')).toContainText('Enter only the host')
+  await field.fill('new.example')
+  await page.getByTestId('add-allowed-host').click()
+  await page.getByRole('button', { name: 'Remove new.example', exact: true }).waitFor()
+  await expect(field).toHaveValue('')
+
+  await page.getByRole('button', { name: 'Remove helper.example', exact: true }).click()
+  const dialog = page.getByRole('alertdialog')
+  await expect(dialog).toContainText('This disconnects “Writing Helper” at once.')
+  await dialog.getByRole('button', { name: 'Remove', exact: true }).click()
+  await expect(page.getByTestId('assistant-row')).toHaveCount(1)
+  await page.getByRole('button', { name: 'Disconnect Example Assistant', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Disconnect', exact: true }).click()
+  await page.getByText('No assistants are connected.', { exact: true }).waitFor()
+  await settle()
+  expect(writes().map(({ method, path }) => `${method} ${path}`)).toEqual(['POST allowed_hosts', 'POST allowed_hosts', 'DELETE allowed_hosts/1', 'DELETE connections/1'])
+  expect(writes()[1].body).toEqual({ host: 'new.example', csrfToken: 'list' })
 })

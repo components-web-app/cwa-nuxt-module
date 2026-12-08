@@ -335,6 +335,14 @@ On by default (`cwa.pageCache.enabled`; the `?? true` in `module.ts` and `resolv
 - **Cancelling a pending email change** is a dedicated `PATCH { newEmailAddress: null }` via `resourcesManager.updateResource`, not the page's Save, which would also send any unsaved edits. **Changing** the email needs the admin's own password as `oldPassword` in the same PATCH ([#449](https://github.com/components-web-app/cwa-nuxt-module/issues/449), api-components-bundle#571); cancelling needs none.
 - The error page flags `apiUnreachable` (no status + a request, or 502/503/504) via `data` only; `error.request` must never reach the browser ([#346](https://github.com/components-web-app/cwa-nuxt-module/issues/346)).
 
+## Connecting an assistant ([api-components-bundle#333](https://github.com/components-web-app/api-components-bundle/issues/333))
+
+- The whole API contract is `api/assistant-connections.ts`. `/_cwa/connect` is outside the `/_cwa` page, so it has no layout, header or `cwa-admin` guard; it decides everything in the browser. Only a 401 from `/me` goes to the login page, or a 401 from another call would bounce between the two.
+- **`assistantRedirectTarget` is the only way to the assistant's site**: the host shown, `https:` (or `http:` on `localhost`, `127.0.0.1`, `[::1]`), no username, password or hash.
+- **Its headers are added by `server/assistant-connect-plugin.ts`, never by route rules**: a rule would replace an app's own CSP, and is case sensitive where the router is not. It hooks `beforeResponse` on the first request, so it runs after an app's own plugins. They belong to a document, so the page reloads when its document was served for another path (the login page).
+- Allow never has the opening focus and ignores a press within 700 ms of the page showing or the window getting the focus (a double click started in another window). `/me` is read before each answer, and a token read for another user is never sent.
+- **A refused host gets no button, link or prefill anywhere**, so one scam link can't lead someone through adding it and allowing it.
+
 ## Bundle and packaging
 
 - **Admin code stays out of the entry chunk** ([#331](https://github.com/components-web-app/cwa-nuxt-module/issues/331)): `ConfirmDialog`, `ComponentFocus`, `fast-xml-parser` are `await import()`ed; no `luxon` (use `toISOString()`, `publishedAt` is string-compared). Guarded by `test/e2e/entry-bundle-markers.mjs`. Don't `createApp(defineAsyncComponent(...))` — it loses `defineExpose`. `createFocusComponent`'s `focusGeneration` increment and synchronous unmount+mount are load-bearing.

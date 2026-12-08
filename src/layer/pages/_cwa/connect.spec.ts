@@ -1,0 +1,310 @@
+// @vitest-environment nuxt
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { mockNuxtImport } from '@nuxt/test-utils/runtime'
+import ConnectPage from './connect.vue'
+import { axe } from '../../../../test/utils/axe'
+import { useRouter } from '#app/composables/router'
+import * as cwaComposable from '#cwa/composables/cwa'
+import { resolveRedirectTarget } from '#cwa/api/login-redirect'
+
+const { navigateTo, route } = vi.hoisted(() => ({ navigateTo: vi.fn(), route: { path: '/_cwa/connect', query: {} as Record<string, unknown> } }))
+mockNuxtImport('navigateTo', () => navigateTo)
+mockNuxtImport('useRoute', () => () => route)
+
+enableAutoUnmount(afterEach)
+
+const ME = { '@id': '/_/users/1', 'username': 'editor' }
+const OTHER = { '@id': '/_/users/2', 'username': 'someone-else' }
+const request = {
+  id: 'abc-1',
+  status: 'pending',
+  clientName: 'Helpful Assistant',
+  clientHost: 'assistant.example',
+  redirectHost: 'callback.example',
+  permissions: ['content:read', 'content:draft'],
+  expiresAt: '2026-12-08T12:00:00+00:00',
+  csrfToken: 'token-1',
+}
+const REDIRECT = 'https://callback.example/done?code=1'
+
+let replace: ReturnType<typeof vi.spyOn>
+let reload: ReturnType<typeof vi.spyOn>
+let now = 0
+
+function fail(statusCode?: number, data?: unknown) {
+  return Object.assign(new Error(`${statusCode}`), { statusCode, data })
+}
+
+type Answer = unknown | (() => unknown)
+
+async function setup({ me = [ME], read = [request], decision = [{ redirectUrl: REDIRECT }], query = { request: 'abc-1' }, wait = 1000 }: { me?: Answer[], read?: Answer[], decision?: Answer[], query?: Record<string, unknown>, wait?: number } = {}) {
+  route.query = query
+  const answers = { me: [...me], read: [...read], decision: [...decision] }
+  const fetch = vi.fn(async (path: string, _options?: any) => {
+    const left = answers[path === '/me' ? 'me' : path.endsWith('/decision') ? 'decision' : 'read']
+    const answer = left.length > 1 ? left.shift() : left[0]
+    const value = typeof answer === 'function' ? await answer() : answer
+    if (value instanceof Error) {
+      throw value
+    }
+    return value
+  })
+  vi.spyOn(cwaComposable, 'useCwa').mockImplementation(() => ({ cwaFetch: { fetch } }) as never)
+  const wrapper = mount(ConnectPage, { attachTo: document.body })
+  await flushPromises()
+  now += wait
+  return {
+    wrapper,
+    fetch,
+    state: () => wrapper.get('[data-testid="assistant-connect"]').attributes('data-state'),
+    decisions: () => fetch.mock.calls.filter(([path]) => path.endsWith('/decision')).map(([, options]) => options.body),
+    reads: () => fetch.mock.calls.filter(([path]) => path.endsWith('/abc-1')).length,
+    async press(name: string) {
+      await wrapper.get(`[data-testid="assistant-${name}"]`).trigger('click')
+      await flushPromises()
+    },
+  }
+}
+
+beforeEach(() => {
+  navigateTo.mockReset()
+  now = 10000
+  vi.spyOn(performance, 'now').mockImplementation(() => now)
+  vi.spyOn(performance, 'getEntriesByType').mockImplementation(() => [{ name: window.location.href }] as never)
+  replace = vi.spyOn(window.location, 'replace').mockImplementation(() => {})
+  reload = vi.spyOn(window.location, 'reload').mockImplementation(() => {})
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
+  document.body.innerHTML = ''
+})
+
+describe('what the page says', () => {
+  test('who asks, where the answer goes, who is signed in, what it may do and what it cannot', async () => {
+    const { wrapper, decisions } = await setup()
+
+    expect(wrapper.get('[data-testid="assistant-redirect-host"]').text()).toBe('callback.example')
+    for (const text of ['Helpful Assistant', 'assistant.example', 'editor', 'Read this site\'s content', 'Make changes as drafts', 'It can\'t publish or delete anything.', 'Only allow this if you just started connecting an assistant yourself.']) {
+      expect(wrapper.text()).toContain(text)
+    }
+    expect(wrapper.text()).not.toContain('an app on this computer')
+    expect(decisions()).toEqual([])
+    expect(await axe(document.body.innerHTML)).toHaveNoViolations()
+  })
+
+  test('an app on this computer is called that', async () => {
+    const { wrapper } = await setup({ read: [{ ...request, redirectHost: '127.0.0.1:5123' }] })
+    expect(wrapper.text()).toContain('an app on this computer')
+  })
+
+  test('an unknown permission shows its raw name, and then nothing is promised about publishing', async () => {
+    const { wrapper } = await setup({ read: [{ ...request, permissions: ['content:read', 'content:publish', 'constructor'] }] })
+    expect(wrapper.findAll('[data-testid="assistant-permissions"] li').map(item => item.text()).slice(1)).toEqual(['content:publish', 'constructor'])
+    expect(wrapper.text()).not.toContain('It can\'t publish')
+  })
+
+  test('every value is text, never HTML or a link', async () => {
+    const html = '<a href="https://evil.example"><img src=x></a>'
+    const { wrapper } = await setup({ me: [{ ...ME, username: html }], read: [{ ...request, clientName: html, clientHost: html, redirectHost: html, permissions: [html] }] })
+    expect(wrapper.find('a, img').exists()).toBe(false)
+    expect(wrapper.text().split(html)).toHaveLength(6)
+  })
+})
+
+describe('answering', () => {
+  test('nothing is allowed on load, and the heading has the focus, so Enter does nothing', async () => {
+    const { wrapper, decisions } = await setup()
+    expect(document.activeElement).toBe(wrapper.get('h1').element)
+    expect(wrapper.find('form, [autofocus], [type="submit"]').exists()).toBe(false)
+    expect(decisions()).toEqual([])
+  })
+
+  test.each([['allow', true], ['cancel', false]])('%s sends one answer and goes where it says', async (button, approved) => {
+    const { press, decisions } = await setup()
+    await press(button as string)
+    await press(button as string)
+    expect(decisions()).toEqual([{ approved, csrfToken: 'token-1' }])
+    expect(replace.mock.calls).toEqual([[REDIRECT]])
+  })
+
+  test('two presses at once, or Cancel after Allow, send one answer', async () => {
+    const { wrapper, decisions } = await setup()
+    const allow = wrapper.get<HTMLElement>('[data-testid="assistant-allow"]').element
+    allow.click()
+    allow.click()
+    wrapper.get<HTMLElement>('[data-testid="assistant-cancel"]').element.click()
+    await flushPromises()
+    expect(decisions()).toEqual([{ approved: true, csrfToken: 'token-1' }])
+  })
+
+  test('a click meant for another window allows nothing: Allow waits a moment after the page shows or gets the focus', async () => {
+    const { wrapper, press, decisions } = await setup({ wait: 100 })
+    await press('allow')
+    expect(decisions()).toEqual([])
+    expect(wrapper.get('[data-testid="assistant-notice"]').text()).toBe('Check the details, then press Allow again.')
+
+    now += 1000
+    window.dispatchEvent(new Event('focus'))
+    await press('allow')
+    expect(decisions()).toEqual([])
+
+    now += 1000
+    await press('allow')
+    expect(decisions()).toHaveLength(1)
+  })
+
+  test.each(['https://evil.example/', 'javascript:alert(1)', 'http://callback.example/', undefined])('it never goes to %s, and says so', async (redirectUrl) => {
+    const { wrapper, press, state } = await setup({ decision: [{ redirectUrl }] })
+    await press('allow')
+    expect(replace).not.toHaveBeenCalled()
+    expect(state()).toBe('unsafe')
+    expect(wrapper.text()).toContain('callback.example')
+    expect(await axe(document.body.innerHTML)).toHaveNoViolations()
+  })
+
+  test.each([undefined, 415, 422, 500])('a failed answer (%s) is kept for Retry, which sends it once more', async (status) => {
+    const { wrapper, press, decisions } = await setup({ decision: [fail(status), { redirectUrl: REDIRECT }] })
+    await press('cancel')
+    expect(wrapper.get('[data-testid="assistant-failed"]').text()).toContain('Your answer couldn\'t be sent.')
+    expect(await axe(document.body.innerHTML)).toHaveNoViolations()
+    expect(decisions()).toHaveLength(1)
+    await press('retry')
+    expect(decisions()).toEqual([{ approved: false, csrfToken: 'token-1' }, { approved: false, csrfToken: 'token-1' }])
+    expect(replace).toHaveBeenCalledTimes(1)
+  })
+
+  test('a token read for someone else is never sent: the request is read again for the new user, who answers for themselves', async () => {
+    const { wrapper, press, decisions, reads } = await setup({ me: [ME, OTHER], read: [request, { ...request, csrfToken: 'token-2' }] })
+    await press('allow')
+    expect(decisions()).toEqual([])
+    expect(reads()).toBe(2)
+    expect(wrapper.text()).toContain('someone-else')
+    expect(wrapper.get('[data-testid="assistant-notice"]').text()).toContain('signed in as someone else now')
+
+    now += 1000
+    await press('allow')
+    expect(decisions()).toEqual([{ approved: true, csrfToken: 'token-2' }])
+  })
+
+  test('a refused answer (403) reads the request again and asks again, sending nothing by itself', async () => {
+    const { press, decisions, reads, state } = await setup({ decision: [fail(403)] })
+    await press('allow')
+    expect(decisions()).toHaveLength(1)
+    expect(reads()).toBe(2)
+    expect(state()).toBe('ready')
+  })
+
+  test('a request answered elsewhere meanwhile cannot be used', async () => {
+    const { press, state } = await setup({ decision: [fail(404)] })
+    await press('allow')
+    expect(state()).toBe('expired')
+  })
+
+  test('a session that ended before the press goes to the login page with nothing sent', async () => {
+    const { press, decisions } = await setup({ me: [ME, fail(401)] })
+    await press('allow')
+    expect(decisions()).toEqual([])
+    expect(navigateTo).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('a host that is not on your list', () => {
+  const refused = { id: 'abc-1', status: 'host_not_allowed', redirectHost: 'scam.example' }
+
+  test.each([
+    ['on load', undefined, { read: [refused] }],
+    ['after Allow', 'allow', { decision: [fail(409, refused)] }],
+    ['after Cancel', 'cancel', { decision: [fail(409, refused)] }],
+  ])('is named and refused %s, with no way on from the page and nothing that passes the host along', async (_when, button, options) => {
+    const stored = vi.spyOn(Storage.prototype, 'setItem')
+    const { wrapper, press, state, reads } = await setup(options)
+    button && await press(button)
+
+    expect(state()).toBe('refused')
+    expect(wrapper.text()).toContain('scam.example isn\'t on your list')
+    expect(wrapper.text()).toContain('My profile')
+    expect(wrapper.find('a, button, input, form, iframe, [role="link"], [role="button"], [onclick], [href]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="assistant-connect"]').findAll('[data-testid]').map(element => element.attributes('data-testid'))).toEqual(['assistant-notice'])
+    expect(navigateTo).not.toHaveBeenCalled()
+    expect(replace).not.toHaveBeenCalled()
+    expect(stored).not.toHaveBeenCalled()
+    expect(reads()).toBe(1)
+    expect(await axe(document.body.innerHTML)).toHaveNoViolations()
+  })
+})
+
+describe('when there is nothing to answer', () => {
+  test('someone signed out goes to the login page and comes back with the request', async () => {
+    const { fetch } = await setup({ me: [fail(401)] })
+    expect(fetch.mock.calls.map(([path]) => path)).toEqual(['/me'])
+    const [target, options] = navigateTo.mock.calls[0]!
+    expect(target).toEqual({ path: '/login', query: { redirect: '/_cwa/connect?request=abc-1' } })
+    expect(options).toEqual({ replace: true })
+    expect(resolveRedirectTarget(target.query.redirect)).toBe('/_cwa/connect?request=abc-1')
+  })
+
+  test.each([
+    ['expired', { read: [fail(404)] }, 'was started in another browser'],
+    ['no-role', { read: [fail(403)] }, 'You\'re signed in as editor.'],
+    ['unreachable', { read: [fail()] }, 'Check your connection'],
+    ['unreachable', { read: [fail(401)] }, 'Check your connection'],
+    ['unreachable', { read: ['<html>'] }, 'Check your connection'],
+    ['unreachable', { me: [fail()] }, 'Check your connection'],
+    ['unreachable', { me: [fail(404)] }, 'Check your connection'],
+    ['missing', { query: {} }, 'connect again'],
+    ['missing', { query: { request: '../me' } }, 'connect again'],
+  ])('%s: %j', async (expected, options, text) => {
+    const { wrapper, state } = await setup(options)
+    expect(state()).toBe(expected)
+    expect(wrapper.text()).toContain(text)
+    expect(wrapper.find('[data-testid="assistant-allow"]').exists()).toBe(false)
+    expect(document.activeElement).toBe(wrapper.get('h1').element)
+    expect(await axe(document.body.innerHTML)).toHaveNoViolations()
+  })
+
+  test('Try again loads it again', async () => {
+    const { press, state } = await setup({ read: [fail(), request] })
+    await press('reload')
+    expect(state()).toBe('ready')
+  })
+
+  test('loading says so', async () => {
+    const { wrapper, state } = await setup({ me: [() => new Promise(() => {})] })
+    expect(state()).toBe('loading')
+    expect(wrapper.get('h1').text()).toBe('Loading the request')
+    expect(await axe(document.body.innerHTML)).toHaveNoViolations()
+  })
+
+  test('back from the browser\'s page cache it is read again', async () => {
+    const { reads } = await setup()
+    window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }))
+    await flushPromises()
+    expect(reads()).toBe(2)
+  })
+})
+
+describe('the document it is in', () => {
+  test('inside a frame it asks the API nothing and offers no answer', async () => {
+    vi.spyOn(window, 'top', 'get').mockReturnValue({} as never)
+    const { fetch, state } = await setup()
+    expect(state()).toBe('framed')
+    expect(fetch).not.toHaveBeenCalled()
+    expect(await axe(document.body.innerHTML)).toHaveNoViolations()
+  })
+
+  test('reached from another page of the site, it is loaded again, so it has its own headers', async () => {
+    vi.spyOn(performance, 'getEntriesByType').mockImplementation(() => [{ name: 'https://site.example/login?redirect=x' }] as never)
+    const { fetch } = await setup()
+    expect(reload).toHaveBeenCalledTimes(1)
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  test('it is outside the admin\'s own page, with no layout', () => {
+    const { matched, meta, name } = useRouter().resolve('/_cwa/connect?request=1')
+    expect(name).toBe('_cwa-connect')
+    expect(matched).toHaveLength(1)
+    expect(meta.layout).toBe(false)
+  })
+})

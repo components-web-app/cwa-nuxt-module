@@ -477,6 +477,12 @@
 .cwa\:box-border {
   box-sizing: border-box;
 }
+.cwa\:line-clamp-3 {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
 .cwa\:block {
   display: block;
 }
@@ -697,6 +703,9 @@
 }
 .cwa\:min-h-40 {
   min-height: calc(var(--cwa-spacing) * 40);
+}
+.cwa\:min-h-dvh {
+  min-height: 100dvh;
 }
 .cwa\:min-h-full {
   min-height: 100%;
@@ -2458,6 +2467,9 @@
 }
 .cwa\:not-first\:pt-section:not(:first-child) {
   padding-top: var(--cwa-spacing-section);
+}
+.cwa\:not-empty\:mt-4:not(:empty) {
+  margin-top: calc(var(--cwa-spacing) * 4);
 }
 .cwa\:not-empty\:ps-3:not(:empty) {
   padding-inline-start: calc(var(--cwa-spacing) * 3);
