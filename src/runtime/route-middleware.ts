@@ -38,7 +38,6 @@ export default defineNuxtRouteMiddleware(async (to: RouteLocationNormalized, fro
   }
 
   if (!isCwaRoute(to) && !to.meta.cwa?.layout) {
-    nuxtApp.$cwa.clearPrimaryFetch()
     return
   }
 
