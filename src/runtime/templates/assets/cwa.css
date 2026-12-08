@@ -1626,9 +1626,6 @@
 .cwa\:fill-none {
   fill: none;
 }
-.cwa\:fill-orange {
-  fill: var(--cwa-color-orange);
-}
 .cwa\:fill-surface-info {
   fill: var(--cwa-color-surface-info);
 }
@@ -1637,12 +1634,6 @@
 }
 .cwa\:stroke-gray-300 {
   stroke: var(--cwa-color-gray-300);
-}
-.cwa\:stroke-green {
-  stroke: var(--cwa-color-green);
-}
-.cwa\:stroke-orange {
-  stroke: var(--cwa-color-orange);
 }
 .cwa\:stroke-white {
   stroke: var(--cwa-color-white);
