@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Fixed
+
+- Another admin in the component you are editing has one readable name tag, clear of your outline and not dimmed, and a dot in their colour once it fades, instead of two tags and a second outline. ([#601](https://github.com/components-web-app/cwa-nuxt-module/pull/601))
+
 ## [2.0.0-alpha.46] - 2026-12-08
 
 ### Fixed
