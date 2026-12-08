@@ -44,6 +44,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Changed
 
+- **Breaking:** a visitor's first load no longer waits for `/me`: it is checked after hydration, and with the auth cookie the page waits 3 s at most. Middleware or setup code that reads `$cwa.auth.user`, `isAdmin`, `hasRole` or `signedIn` on a first load must `await $cwa.auth.init()` first, or react to the value ([#566](https://github.com/components-web-app/cwa-nuxt-module/pull/566)).
 - My account's Admin top bar section is now called Quick links ([#552](https://github.com/components-web-app/cwa-nuxt-module/pull/552)).
 - **Public without a route** says that anyone with a direct link can view the page, and, while a parent page isn't live, that visitors can't see it yet ([#545](https://github.com/components-web-app/cwa-nuxt-module/pull/545), [#552](https://github.com/components-web-app/cwa-nuxt-module/pull/552), [#529](https://github.com/components-web-app/cwa-nuxt-module/issues/529)).
 - The add component dialog's detail screen quotes the component the new one goes next to, as in "Adding after Link “About”" ([#551](https://github.com/components-web-app/cwa-nuxt-module/pull/551), [#534](https://github.com/components-web-app/cwa-nuxt-module/issues/534))
