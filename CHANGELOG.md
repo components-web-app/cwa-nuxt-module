@@ -26,6 +26,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Fixed
 
+- Someone signed in who follows a link from another site is rendered signed in: the `cwa_auth` cookie is `SameSite=Lax`, and only the browser writes it. The API's login cookie must be Lax too (`JWT_COOKIE_SAMESITE=lax` in the template) for the server to know who they are ([#575](https://github.com/components-web-app/cwa-nuxt-module/pull/575), [#447](https://github.com/components-web-app/cwa-nuxt-module/issues/447)).
 - For an admin, a component group still loading with its page is no longer requested a second time by its reference ([#571](https://github.com/components-web-app/cwa-nuxt-module/pull/571)).
 - Signing in and out no longer throws with `future.compatibilityVersion: 5`, or `asyncCallHook` off ([#560](https://github.com/components-web-app/cwa-nuxt-module/pull/560)).
 - A visitor who scrolls before the page hydrates stays there instead of going back to the top, and so does one who reloads partway down ([#560](https://github.com/components-web-app/cwa-nuxt-module/pull/560)).
