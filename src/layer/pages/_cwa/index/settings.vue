@@ -493,11 +493,9 @@ definePageMeta({
 })
 
 async function setApiVersion() {
-  const docs = await $cwa.getApiDocumentation()
-  const version = docs?.docs?.info.version
-  const matches = version?.match(/\(([^\s()@]+)(?:@([^\s()]+))?\)$/)
-  apiVersion.value = matches ? matches[1]! : (version || '')
-  apiVersionRef.value = matches?.[2]?.substring(0, 8) || ''
+  const response = await $cwa.fetch({ path: '/_/version' }).response.catch(() => undefined)
+  apiVersion.value = response?._data?.version || ''
+  apiVersionRef.value = response?._data?.reference?.substring(0, 8) || ''
 }
 
 const displayApiVersion = computed(() => {
