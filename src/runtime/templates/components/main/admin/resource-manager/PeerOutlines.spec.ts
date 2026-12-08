@@ -521,6 +521,37 @@ describe('PeerOutlines (#429)', () => {
       expect(other.hasAttribute('data-cwa-peers')).toBe(false)
     })
 
+    test('the name on a peer\'s text cursor is placed again when the text changes, a font loads or the page scrolls', async () => {
+      const fonts = new EventTarget()
+      Object.defineProperty(document, 'fonts', { configurable: true, value: fonts })
+      const { element } = await selected()
+      element.innerHTML = '<div contenteditable="true"><p><span contenteditable="false" data-remote-cursor="sam"><span>Sam</span></span></p></div>'
+      const caret = element.querySelector<HTMLElement>('[data-remote-cursor]')!
+      const placeAt = (editor: number, top: number) => {
+        element.querySelector('div')!.getBoundingClientRect = () => ({ top: editor, bottom: editor + 100 }) as DOMRect
+        caret.getBoundingClientRect = () => ({ top, bottom: top + 20 }) as DOMRect
+        caret.firstElementChild!.getBoundingClientRect = () => ({ height: 15 }) as DOMRect
+      }
+      placeAt(300, 304)
+      await mountOutlines()
+      expect(caret.dataset.cwaCaretLabel).toBe('below')
+
+      placeAt(300, 332)
+      element.querySelector('p')!.append('typed')
+      await vi.waitFor(() => expect(caret.dataset.cwaCaretLabel).toBe('above'))
+
+      placeAt(300, 304)
+      fonts.dispatchEvent(new Event('loadingdone'))
+      await nextTick()
+      expect(caret.dataset.cwaCaretLabel).toBe('below')
+
+      placeAt(300, 332)
+      window.dispatchEvent(new Event('scroll'))
+      await nextTick()
+      expect(caret.dataset.cwaCaretLabel).toBe('above')
+      Reflect.deleteProperty(document, 'fonts')
+    })
+
     test('makes way for an editor\'s text menu while text in it is selected', async () => {
       const { element } = await selected()
       element.textContent = 'Some text'

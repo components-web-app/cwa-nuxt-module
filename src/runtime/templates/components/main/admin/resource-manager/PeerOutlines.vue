@@ -5,6 +5,7 @@ import { boundsOf, instancesOf, onInstancesChange } from '#cwa/admin/manageable-
 import { peerColour, peerName, usePresence } from '#cwa/admin/presence'
 import type { PresencePeer } from '#cwa/admin/presence'
 import { useFreshFlags } from '#cwa/admin/presence-flags'
+import { placeRemoteCaretLabels } from '#cwa/admin/remote-caret-labels'
 import { useNuxtApp } from '#app/nuxt'
 
 const $cwa = useCwa()
@@ -19,6 +20,7 @@ const SELECTED_CLEARANCE_PX = 104
 const DOT_RADIUS_PX = 7
 const DOT_OUTSET_PX = 5
 const FLAG_GAP_PX = 9
+const INSIDE_FLAG_PX = 24
 const FLAG_CLASSES = 'cwa:admin-font cwa:absolute cwa:px-1.5 cwa:py-0.5 cwa:max-w-60 cwa:truncate cwa:whitespace-nowrap cwa:text-xs cwa:font-medium cwa:text-dark cwa:transition-opacity cwa:duration-300'
 const REACHED = 'data-cwa-peers'
 
@@ -148,6 +150,23 @@ watch(reached, all => markReached(new Map(all.flatMap(({ elements, isSelected })
   .filter(element => element.nodeType === 1)
   .map(element => [element, isSelected ? 'selected' : ''] as const)))), { immediate: true, flush: 'post' })
 
+function placeCaretLabels() {
+  const hasFlag = reached.value.some(({ isSelected }) => isSelected)
+  for (const elements of selectedElements.value) {
+    const top = Number.parseFloat(boundsOf(elements)?.top ?? '0') - window.scrollY
+    placeRemoteCaretLabels(elements, Math.max(HEADER_PX, hasFlag && top < SELECTED_CLEARANCE_PX ? top + INSIDE_FLAG_PX : 0))
+  }
+}
+
+const edits = new MutationObserver(placeCaretLabels)
+
+watch(selectedElements, (all) => {
+  edits.disconnect()
+  all.flat().forEach(element => edits.observe(element, { childList: true, characterData: true, subtree: true }))
+}, { immediate: true })
+
+watch([reached, selectedElements], placeCaretLabels, { immediate: true, flush: 'post' })
+
 function onSelectionChange() {
   const selection = document.getSelection()
   textAnchor.value = selection?.isCollapsed ? undefined : selection?.anchorNode
@@ -205,6 +224,7 @@ onMounted(() => {
   window.addEventListener('scroll', redraw, true)
   document.addEventListener('mouseover', onMouseOver)
   document.addEventListener('selectionchange', onSelectionChange)
+  document.fonts?.addEventListener('loadingdone', redraw)
 })
 
 onBeforeUnmount(() => {
@@ -216,6 +236,8 @@ onBeforeUnmount(() => {
   window.removeEventListener('scroll', redraw, true)
   document.removeEventListener('mouseover', onMouseOver)
   document.removeEventListener('selectionchange', onSelectionChange)
+  document.fonts?.removeEventListener('loadingdone', redraw)
+  edits.disconnect()
   markReached(new Map())
 })
 </script>

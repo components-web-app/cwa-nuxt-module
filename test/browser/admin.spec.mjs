@@ -4117,7 +4117,11 @@ test('125. another admin in the text you are editing has one name tag, clear of 
   const peerDoc = await peerDocument(t, live)
   const caret = Y.createRelativePositionFromTypeIndex(firstText(peerDoc), 9)
   t.publish(realtimeEvent(t, { key: '1', name: 'Pat Peer', event: 'yjs:html', iri: live, data: { id: peerDoc.clientID, sv: base64(Y.encodeStateVector(peerDoc)), ds: 0, cursor: { anchor: caret, head: caret } } }))
-  await page.locator('.ProseMirror [data-remote-cursor]').waitFor()
+  const cursor = page.locator('.ProseMirror [data-remote-cursor]')
+  await cursor.waitFor()
+  const label = cursor.locator('span')
+  await expect(cursor).toHaveAttribute('data-cwa-caret-label', 'none')
+  await expect(label).toBeHidden()
 
   const measure = () => page.evaluate(() => {
     const style = document.createElement('style')
@@ -4184,6 +4188,34 @@ test('125. another admin in the text you are editing has one name tag, clear of 
   await shot('text-menu')
   await placeCaret(page, 'live text', 'end')
   await expect(marks).toHaveCount(1)
+
+  const light = await page.addStyleTag({ content: 'html, body, [data-cwa-page-area] { background: #fff !important } .prose * { color: #1c1917 !important }' })
+  const text = firstText(peerDoc)
+  let known = Y.encodeStateVector(peerDoc)
+  const sendCaret = (at) => {
+    const place = Y.createRelativePositionFromTypeIndex(text, at)
+    t.publish(realtimeEvent(t, { key: '1', name: 'Pat Peer', event: 'yjs:html', iri: live, data: { id: peerDoc.clientID, sv: base64(Y.encodeStateVector(peerDoc)), ds: 0, update: base64(Y.encodeStateAsUpdate(peerDoc, known)), cursor: { anchor: place, head: place } } }))
+    known = Y.encodeStateVector(peerDoc)
+  }
+  text.insert(text.length, ' that goes on for long enough to wrap over several lines'.repeat(8))
+  for (const [at, place] of [[9, 'below'], [250, 'above']]) {
+    sendCaret(at)
+    await expect(cursor).toHaveAttribute('data-cwa-caret-label', place)
+    await expect(label).toBeVisible()
+    await expect(flag).toHaveCSS('opacity', '1')
+    await expect.poll(async () => (await page.getByTestId('focus-outline').boundingBox()).height).toBeGreaterThan(60)
+    const [labelBox, caretBox, flagBox, outlineBox] = await Promise.all([label, cursor, flag, page.getByTestId('focus-outline')].map(each => each.boundingBox()))
+    const says = JSON.stringify({ place, labelBox, caretBox, flagBox, outlineBox })
+    assert(place === 'below' ? labelBox.y >= caretBox.y + caretBox.height - 1 : labelBox.y + labelBox.height <= caretBox.y + 1, says)
+    assert(labelBox.y >= outlineBox.y - 4 && labelBox.y + labelBox.height <= outlineBox.y + outlineBox.height + 4 && labelBox.y >= flagBox.y + flagBox.height, says)
+    await shot(`lines-${place}`)
+  }
+  await light.evaluate(style => style.remove())
+  sendCaret(100)
+  for (const [width, place] of [[1280, 'below'], [390, 'above'], [1280, 'below']]) {
+    await page.setViewportSize({ width, height: 900 })
+    await expect(cursor).toHaveAttribute('data-cwa-caret-label', place)
+  }
 
   t.publish({ ...peer, data: { ...editing, component: seed.iris.pageAOther, componentPosition: seed.positions.aOther } })
   const outline = page.getByTestId('peer-outline')

@@ -227,6 +227,16 @@
     transition: none !important;
   }
 
+  [data-cwa-caret-label='below'] > * {
+    top: 100% !important;
+    bottom: auto !important;
+    border-radius: 0 2px 2px !important;
+  }
+
+  [data-cwa-caret-label='none'] > * {
+    visibility: hidden !important;
+  }
+
   [data-cwa-reordering] :is([data-cwa-draft-marker], [data-cwa-peer-outline], [data-cwa-hover-outline]) {
     visibility: hidden;
   }
