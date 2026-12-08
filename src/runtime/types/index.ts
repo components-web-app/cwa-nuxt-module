@@ -96,6 +96,10 @@ export type SiteConfigParams = {
   canonicalUrl: string
 }
 
+export type CwaRenderSiteConfig = Pick<SiteConfigParams, 'siteName' | 'fallbackTitle' | 'concatTitle'>
+
+export type CwaSiteConfig = CwaRenderSiteConfig & Partial<SiteConfigParams>
+
 export interface CwaModuleOptions {
   storeName: string
   siteConfig: Partial<SiteConfigParams>

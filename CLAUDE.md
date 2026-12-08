@@ -298,6 +298,10 @@ On by default (`cwa.pageCache.enabled`; the `?? true` in `module.ts` and `resolv
 - **Warm** (`POST /_cwa/page-cache/warm`, [#315](https://github.com/components-web-app/cwa-nuxt-module/issues/315)): anonymous, admin-gated via `/me`, single-flight per pod, NDJSON progress, pages from `fetchCwaPagePaths()`. Uses `node:http(s)` because undici replaces `Host`. Behind Caddy's automatic HTTPS, `NUXT_CWA_PAGE_CACHE_WARM_ORIGIN` must be `https://` ([#343](https://github.com/components-web-app/cwa-nuxt-module/issues/343)); never add `rejectUnauthorized: false` or `servername`.
 - ISR/SWR route rules conflict with it; `module.ts` warns.
 
+## Site config in the page
+
+- **A server render sends only the site config that pages read** (`siteName`, `fallbackTitle`, `concatTitle`: `toRenderConfig`), for admins and visitors alike, because the HTML is cached and shared. `route-middleware.ts` calls `loadRenderConfig`; `loadConfig()` fetches everything and is for the browser (site settings call it when opened). Until then `siteConfig.config`'s other keys are `undefined`, never their defaults, and `serverConfig` is unset, so `saveConfig` refuses: a key missing from a trimmed copy would be POSTed over a stored one.
+
 ## Sitemap
 
 - `cwa-urls.get.ts` excludes redirect routes (checked first — they carry the target's `page`) and page-less routes, on positive evidence only ([#278](https://github.com/components-web-app/cwa-nuxt-module/issues/278)). The anonymous fetch is the whole publication filter — if it is ever authenticated, a module-side filter becomes necessary.

@@ -53,7 +53,7 @@ describe('Test route middleware', () => {
     vi.spyOn(nuxt, 'useNuxtApp').mockImplementation(() => {
       return {
         payload: {},
-        $cwa: { fetchRoute: fetchRouteFn, initClientSide, adminNavigationGuardFn, clearPrimaryFetch, resourcesManager: { confirmDiscardAddingResource }, auth: { isAdmin: computed(() => false) }, admin: { isEditing: false }, siteConfig: { loadConfig: vi.fn(async () => {}) } },
+        $cwa: { fetchRoute: fetchRouteFn, initClientSide, adminNavigationGuardFn, clearPrimaryFetch, resourcesManager: { confirmDiscardAddingResource }, auth: { isAdmin: computed(() => false) }, admin: { isEditing: false }, siteConfig: { loadRenderConfig: vi.fn(async () => {}) } },
       }
     })
     vi.spyOn(nuxt, 'callWithNuxt').mockImplementation(() => 'callWithNuxtResponse')
@@ -141,10 +141,10 @@ describe('Test route middleware', () => {
     vi.spyOn(nuxt, 'useNuxtApp').mockImplementationOnce(() => {
       return {
         payload: {},
-        $cwa: { fetchRoute: fetchRouteFn, initClientSide, adminNavigationGuardFn, clearPrimaryFetch, resourcesManager: { confirmDiscardAddingResource }, auth: { isAdmin: computed(() => false) }, siteConfig: { loadConfig: loadConfigFn } },
+        $cwa: { fetchRoute: fetchRouteFn, initClientSide, adminNavigationGuardFn, clearPrimaryFetch, resourcesManager: { confirmDiscardAddingResource }, auth: { isAdmin: computed(() => false) }, siteConfig: { loadRenderConfig: loadConfigFn } },
       }
     })
-    const eventContext = { cwaSiteConfig: { maintenanceModeEnabled: false }, cwaSiteConfigServerValues: { maintenanceModeEnabled: false } }
+    const eventContext = { cwaSiteConfig: { maintenanceModeEnabled: false } }
     vi.spyOn(nuxt, 'useRequestEvent').mockReturnValueOnce({ context: eventContext } as any)
     vi.spyOn(processComposables, 'useProcess').mockImplementationOnce(() => ({
       isClient: false,
@@ -161,7 +161,7 @@ describe('Test route middleware', () => {
     vi.spyOn(nuxt, 'useNuxtApp').mockImplementationOnce(() => {
       return {
         payload: {},
-        $cwa: { fetchRoute: fetchRouteFn, initClientSide, adminNavigationGuardFn, clearPrimaryFetch, resourcesManager: { confirmDiscardAddingResource }, auth: { isAdmin: computed(() => false) }, siteConfig: { loadConfig: loadConfigFn } },
+        $cwa: { fetchRoute: fetchRouteFn, initClientSide, adminNavigationGuardFn, clearPrimaryFetch, resourcesManager: { confirmDiscardAddingResource }, auth: { isAdmin: computed(() => false) }, siteConfig: { loadRenderConfig: loadConfigFn } },
       }
     })
     vi.spyOn(nuxt, 'useRequestEvent').mockReturnValueOnce(undefined as any)
@@ -182,7 +182,7 @@ describe('Test route middleware', () => {
     vi.spyOn(nuxt, 'useNuxtApp').mockImplementationOnce(() => {
       return {
         payload: {},
-        $cwa: { fetchRoute: fetchRouteFn, initClientSide, adminNavigationGuardFn, clearPrimaryFetch, resourcesManager: { confirmDiscardAddingResource }, auth: { isAdmin: computed(() => false) }, siteConfig: { loadConfig: loadConfigFn } },
+        $cwa: { fetchRoute: fetchRouteFn, initClientSide, adminNavigationGuardFn, clearPrimaryFetch, resourcesManager: { confirmDiscardAddingResource }, auth: { isAdmin: computed(() => false) }, siteConfig: { loadRenderConfig: loadConfigFn } },
       }
     })
     vi.spyOn(nuxt, 'useRequestEvent').mockReturnValueOnce(undefined)
@@ -233,7 +233,7 @@ describe('Test route middleware', () => {
       return {
         payload: {},
         $config: { app: { baseURL: '/base/' } },
-        $cwa: { fetchRoute: fetchRouteRedirectFn, initClientSide, adminNavigationGuardFn, resourcesManager: { confirmDiscardAddingResource }, auth: { isAdmin: computed(() => false) }, followsRedirect: () => true, siteConfig: { loadConfig: vi.fn(async () => {}) } },
+        $cwa: { fetchRoute: fetchRouteRedirectFn, initClientSide, adminNavigationGuardFn, resourcesManager: { confirmDiscardAddingResource }, auth: { isAdmin: computed(() => false) }, followsRedirect: () => true, siteConfig: { loadRenderConfig: vi.fn(async () => {}) } },
       }
     })
     vi.spyOn(processComposables, 'useProcess').mockImplementation(() => {
@@ -310,7 +310,7 @@ describe('Test route middleware', () => {
           auth: { isAdmin: computed(() => false) },
           admin: { isEditing: true },
           followsRedirect: () => false,
-          siteConfig: { loadConfig: vi.fn(async () => {}) },
+          siteConfig: { loadRenderConfig: vi.fn(async () => {}) },
         },
       }))
       vi.spyOn(processComposables, 'useProcess').mockImplementationOnce(() => ({ isClient: false, isServer: true }))
