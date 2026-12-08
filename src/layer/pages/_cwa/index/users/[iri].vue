@@ -25,6 +25,8 @@
           field="enabled"
           label="User enabled"
           info="A disabled user can't sign in."
+          :disabled="isSelf"
+          disabled-reason="You can't disable your own account."
         />
       </CwaUiFormSection>
       <CwaUiFormSection title="Email">

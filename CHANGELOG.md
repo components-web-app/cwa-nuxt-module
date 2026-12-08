@@ -29,6 +29,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Fixed
 
+- An admin can no longer disable their own account in Users and lock themselves out ([#583](https://github.com/components-web-app/cwa-nuxt-module/pull/583)).
 - Dashboard is the first link in the admin menu, as in the top bar ([#583](https://github.com/components-web-app/cwa-nuxt-module/pull/583)).
 - A long address in an error no longer makes the error page wider than the screen ([#583](https://github.com/components-web-app/cwa-nuxt-module/pull/583)).
 - Following a second link before the first page has loaded no longer briefly shows an earlier page's component in a page data slot ([d5924492](https://github.com/components-web-app/cwa-nuxt-module/commit/d5924492e13ec7fbbc94c1419e0833f6be3eeb21), [#446](https://github.com/components-web-app/cwa-nuxt-module/issues/446)).
