@@ -26,7 +26,6 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Fixed
 
-- Someone signed in who follows a link from another site is rendered signed in: the `cwa_auth` cookie is `SameSite=Lax`, and only the browser writes it. The API's login cookie must be Lax too (`JWT_COOKIE_SAMESITE=lax` in the template) for the server to know who they are ([#575](https://github.com/components-web-app/cwa-nuxt-module/pull/575), [#447](https://github.com/components-web-app/cwa-nuxt-module/issues/447)).
 - In maintenance mode an admin gets past the maintenance page again: on Nuxt 4.7 they got it too ([#575](https://github.com/components-web-app/cwa-nuxt-module/pull/575)).
 - Pages with non-ASCII characters in their path, such as `/café` or `/łódź`, load, and their cached HTML is purged when they change ([#573](https://github.com/components-web-app/cwa-nuxt-module/pull/573), [#572](https://github.com/components-web-app/cwa-nuxt-module/issues/572)).
 - For an admin, a component group still loading with its page is no longer requested a second time by its reference ([#571](https://github.com/components-web-app/cwa-nuxt-module/pull/571)).

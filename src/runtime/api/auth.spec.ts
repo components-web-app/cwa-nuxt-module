@@ -1102,32 +1102,71 @@ describe('Auth session end handler', () => {
     expect(cookie.value).toBe('1')
   })
 
-  test('a /me refused during the server render signs out that render alone, and the browser, whose /me can carry a Strict login cookie, decides (#447)', async () => {
+  test('a signed-in session ending during the server render records sessionEnded', async () => {
     vi.spyOn(processComposables, 'useProcess').mockReturnValue({ isClient: false, isServer: true })
-    const server = createAuth()
-    const browser = createAuth()
-    server.cookie.value = '1'
+    const { auth, cwaFetch, cookie, authStore } = createAuth()
+    cookie.value = '1'
     nuxtMockState.enabled = true
     nuxtMockState.nuxtApp = { _processingMiddleware: true }
-    server.cwaFetch.fetch.raw = vi.fn().mockRejectedValue(new FetchError('401'))
-    await server.auth.refreshUser()
-    expect(server.auth.signedIn.value).toBe(false)
+    cwaFetch.fetch.raw = vi.fn().mockRejectedValue(new FetchError('401'))
 
+    await auth.refreshUser()
+
+    expect(authStore.useStore().data.sessionEnded).toBe(true)
+  })
+
+  test('an anonymous server render does not record sessionEnded', async () => {
+    vi.spyOn(processComposables, 'useProcess').mockReturnValue({ isClient: false, isServer: true })
+    const { auth, cwaFetch, cookie, authStore } = createAuth()
+    cookie.value = '0'
+    nuxtMockState.enabled = true
+    nuxtMockState.nuxtApp = { _processingMiddleware: true }
+    cwaFetch.fetch.raw = vi.fn().mockRejectedValue(new FetchError('401'))
+
+    await auth.refreshUser()
+
+    expect(authStore.useStore().data.sessionEnded).not.toBe(true)
+  })
+
+  test('a session ending in the browser does not record sessionEnded', async () => {
     vi.spyOn(processComposables, 'useProcess').mockReturnValue({ isClient: true, isServer: false })
-    Object.assign(browser.cwaFetch, { onUnauthorised: vi.fn() })
-    Object.assign(browser.authStore.useStore().data, server.authStore.useStore().data)
-    browser.cookie.value = '1'
-    const handler = vi.fn()
-    browser.auth.onSessionEnd(handler)
-    browser.cwaFetch.fetch.raw = vi.fn().mockResolvedValue({ _data: { roles: [] }, headers: new Headers() })
-    await browser.auth.refreshUser()
-    expect(handler).not.toHaveBeenCalled()
-    expect(browser.auth.signedIn.value).toBe(true)
+    const { auth, cookie, authStore, handler } = createAuthWithHandler()
+    cookie.value = '1'
+    nuxtMockState.enabled = true
+    nuxtMockState.nuxtApp = { _processingMiddleware: true }
 
-    browser.cwaFetch.fetch.raw = vi.fn().mockRejectedValue(new FetchError('401'))
-    await browser.auth.refreshUser()
-    expect(handler).toHaveBeenCalledOnce()
-    expect(browser.cookie.value).toBe('0')
+    await auth.clearSession()
+
+    expect(handler).toHaveBeenCalledTimes(1)
+    expect(authStore.useStore().data.sessionEnded).not.toBe(true)
+  })
+
+  test('registering a handler after the server recorded sessionEnded calls it once and resets the flag', () => {
+    const created = createAuth()
+    Object.assign(created.cwaFetch, { onUnauthorised: vi.fn() })
+    const data = created.authStore.useStore().data as { sessionEnded?: boolean }
+    data.sessionEnded = true
+    const handler = vi.fn()
+
+    created.auth.onSessionEnd(handler)
+
+    expect(handler).toHaveBeenCalledTimes(1)
+    expect(data.sessionEnded).toBe(false)
+
+    created.auth.onSessionEnd(handler)
+    expect(handler).toHaveBeenCalledTimes(1)
+  })
+
+  test('registering a handler without a server-recorded session end calls nothing', () => {
+    const created = createAuth()
+    Object.assign(created.cwaFetch, { onUnauthorised: vi.fn() })
+    const data = created.authStore.useStore().data as { sessionEnded?: boolean }
+    data.sessionEnded = false
+    const handler = vi.fn()
+
+    created.auth.onSessionEnd(handler)
+
+    expect(handler).not.toHaveBeenCalled()
   })
 })
 
