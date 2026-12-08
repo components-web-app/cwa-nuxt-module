@@ -94,7 +94,7 @@ describe('the header menu is operable from the keyboard', () => {
     wrapper = mountMenu()
     await wrapper.get('button').trigger('click')
     await flushPromises()
-    expect(document.activeElement?.textContent?.trim()).toBe('Pages')
+    expect(document.activeElement?.textContent?.trim()).toBe('Dashboard')
   })
 
   test('Escape closes it and returns focus to the toggle', async () => {
@@ -174,18 +174,18 @@ function quickLinks(menu: NonNullable<typeof wrapper>) {
 const shop = { segment: 'shop', label: 'Shop', icon: '<svg id="shop-icon"></svg>', topBar: true, pages: [{ path: '', label: 'Orders', role: 'ROLE_ADMIN' }] }
 
 describe('the quick links (#518)', () => {
-  test('lists the bar\'s quick links in the bar\'s order, then Dashboard', async () => {
+  test('lists Dashboard first, then the bar\'s quick links in the bar\'s order', async () => {
     extensions.areas = [shop]
     extensions.topBarDefault = ['routes', 'ext:shop', 'pages']
     const menu = await openMenu()
 
     expect(quickLinks(menu)).toStrictEqual([
+      { label: 'Dashboard', to: '/_cwa' },
       { label: 'Routes', to: '/_cwa/routes' },
       { label: 'Shop', to: { name: '_cwa-shop' } },
       { label: 'Pages', to: '/_cwa/pages' },
-      { label: 'Dashboard', to: '/_cwa' },
     ])
-    expect(menu.findAllComponents(MenuPrimaryLink).map(link => link.get('a').attributes('href'))).toStrictEqual(['/_cwa/routes', '/route', '/_cwa/pages', '/_cwa'])
+    expect(menu.findAllComponents(MenuPrimaryLink).map(link => link.get('a').attributes('href'))).toStrictEqual(['/_cwa', '/_cwa/routes', '/route', '/_cwa/pages'])
   })
 
   test('follows the admin\'s own list over the developer\'s', async () => {
@@ -193,7 +193,7 @@ describe('the quick links (#518)', () => {
     account.user = { '@id': '/_/users/admin', 'adminPreferences': { topBar: ['data', 'layouts'] } }
     const menu = await openMenu()
 
-    expect(quickLinks(menu).map(link => link.label)).toStrictEqual(['Data', 'Layouts', 'Dashboard'])
+    expect(quickLinks(menu).map(link => link.label)).toStrictEqual(['Dashboard', 'Data', 'Layouts'])
   })
 
   test('an extension\'s icon is its SVG inside a hidden span, and every built-in icon is hidden', async () => {
@@ -202,12 +202,12 @@ describe('the quick links (#518)', () => {
     const menu = await openMenu()
     const links = menu.findAllComponents(MenuPrimaryLink)
 
-    expect(links[1]!.get('#shop-icon').element.closest('[aria-hidden="true"]')).not.toBeNull()
-    for (const link of [links[0]!, links[2]!]) {
+    expect(links[2]!.get('#shop-icon').element.closest('[aria-hidden="true"]')).not.toBeNull()
+    for (const link of [links[0]!, links[1]!]) {
       const svg = link.get('svg')
       expect(svg.element.closest('[aria-hidden="true"]')).not.toBeNull()
     }
-    expect(links[2]!.get('svg').element.children.length).toBeGreaterThan(0)
+    expect(links[0]!.get('svg').element.children.length).toBeGreaterThan(0)
   })
 
   test('has a Quick links heading over them', async () => {
@@ -229,32 +229,42 @@ describe('the quick links (#518)', () => {
   test('a content admin who is not a user admin gets the content areas and no Users', async () => {
     roles.list = ['ROLE_CMS_ADMIN', 'ROLE_USER']
     const labels = quickLinks(await openMenu()).map(link => link.label)
-    expect(labels).toStrictEqual(['Pages', 'Data', 'Routes', 'Layouts', 'Dashboard'])
+    expect(labels).toStrictEqual(['Dashboard', 'Pages', 'Data', 'Routes', 'Layouts'])
   })
 
   test('a user admin who cannot edit content gets Users and no content areas', async () => {
     roles.list = ['ROLE_USER_ADMIN', 'ROLE_USER']
     const labels = quickLinks(await openMenu()).map(link => link.label)
-    expect(labels).toStrictEqual(['Users', 'Dashboard'])
+    expect(labels).toStrictEqual(['Dashboard', 'Users'])
   })
 
   test('a super admin, reaching both, gets both', async () => {
     roles.list = ['ROLE_SUPER_ADMIN', 'ROLE_ADMIN', 'ROLE_USER_ADMIN', 'ROLE_CMS_ADMIN', 'ROLE_USER']
     const labels = quickLinks(await openMenu()).map(link => link.label)
-    expect(labels).toStrictEqual(['Pages', 'Data', 'Routes', 'Layouts', 'Users', 'Dashboard'])
+    expect(labels).toStrictEqual(['Dashboard', 'Pages', 'Data', 'Routes', 'Layouts', 'Users'])
   })
 })
 
 describe('the menu\'s other column (#518)', () => {
-  test('Site settings, Extensions and About the CWA have moved out of it', async () => {
+  test('Extensions and About the CWA have moved out of it', async () => {
     extensions.areas = [shop]
     const menu = await openMenu()
     const text = menu.text()
 
-    for (const gone of ['Site settings', 'Extensions', 'About the CWA']) {
+    for (const gone of ['Extensions', 'About the CWA']) {
       expect(text).not.toContain(gone)
     }
     expect(menu.findAll('h3').map(heading => heading.text())).not.toContain('CWA')
+  })
+
+  test('Site settings is always there for a content admin, whatever their quick links, and for no one else', async () => {
+    account.user = { '@id': '/_/users/admin', 'adminPreferences': { topBar: [] } }
+    const link = (await openMenu()).findAllComponents(LinkStub).find(candidate => candidate.text() === 'Site settings')
+    expect(link?.props('to')).toStrictEqual({ name: '_cwa-settings' })
+    wrapper!.unmount()
+
+    roles.list = ['ROLE_USER_ADMIN', 'ROLE_USER']
+    expect((await openMenu()).text()).not.toContain('Site settings')
   })
 
   test.each([
@@ -265,7 +275,7 @@ describe('the menu\'s other column (#518)', () => {
     roles.list = list
     const menu = await openMenu()
 
-    const link = menu.findAllComponents(LinkStub).find(candidate => candidate.text() === 'My account')
+    const link = menu.findAllComponents(LinkStub).find(candidate => candidate.text() === 'My profile')
     expect(link?.props('to')).toStrictEqual({ name: '_cwa-account' })
   })
 
@@ -294,7 +304,7 @@ describe('the menu is accessible and touch friendly (#518)', () => {
     const panel = document.getElementById(menu.get('button').attributes('aria-controls')!)!
     const controls = [...panel.querySelectorAll('a, button')]
 
-    expect(controls.length).toBe(7)
+    expect(controls.length).toBe(8)
     for (const control of controls) {
       const classes = [...control.classList]
       expect(drawsFocusRing(classes)).toBe(true)
@@ -359,7 +369,7 @@ describe('the Data link', () => {
     resolve(docs.withPageData)
     await flushPromises()
     expect(panel.style.display).toBe('')
-    expect(document.activeElement?.textContent?.trim()).toBe('Pages')
+    expect(document.activeElement?.textContent?.trim()).toBe('Dashboard')
 
     await wrapper.get('button').trigger('click')
     await wrapper.get('button').trigger('click')

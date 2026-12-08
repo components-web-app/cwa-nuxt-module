@@ -171,7 +171,7 @@ describe('CwaRootLayout for the narrow admin roles (bundle #611)', () => {
     expect(shows(wrapper, 'LazyCwaAdminResourceManager')).toBe(false)
   })
 
-  test('the header shows for a role only in the admin roles list the My account guard uses, not only the extension menu\'s (#508)', async () => {
+  test('the header shows for a role only in the admin roles list the My profile guard uses, not only the extension menu\'s (#508)', async () => {
     const { wrapper } = setup({ isAdmin: false, roles: ['ROLE_SHOP_REPORTS', 'ROLE_USER'], registeredComponents: ['CwaLayoutPrimary'] })
     await flushPromises()
     expect(shows(wrapper, 'LazyCwaAdminHeader')).toBe(true)

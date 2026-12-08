@@ -29,6 +29,9 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Fixed
 
+- An admin can no longer disable their own account in Users and lock themselves out ([#583](https://github.com/components-web-app/cwa-nuxt-module/pull/583)).
+- Dashboard is the first link in the admin menu, as in the top bar ([#583](https://github.com/components-web-app/cwa-nuxt-module/pull/583)).
+- A long address in an error no longer makes the error page wider than the screen ([#583](https://github.com/components-web-app/cwa-nuxt-module/pull/583)).
 - Following a second link before the first page has loaded no longer briefly shows an earlier page's component in a page data slot ([d5924492](https://github.com/components-web-app/cwa-nuxt-module/commit/d5924492e13ec7fbbc94c1419e0833f6be3eeb21), [#446](https://github.com/components-web-app/cwa-nuxt-module/issues/446)).
 - In maintenance mode an admin gets past the maintenance page again: on Nuxt 4.7 they got it too ([#575](https://github.com/components-web-app/cwa-nuxt-module/pull/575)).
 - Pages with non-ASCII characters in their path, such as `/café` or `/łódź`, load, and their cached HTML is purged when they change ([#573](https://github.com/components-web-app/cwa-nuxt-module/pull/573), [#572](https://github.com/components-web-app/cwa-nuxt-module/issues/572)).
@@ -55,6 +58,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Changed
 
+- The Dashboard lists extensions in their own section, and its Account section shows only on phones, where admin pages have no menu. Site settings is back in the admin menu ([#583](https://github.com/components-web-app/cwa-nuxt-module/pull/583)).
+- For content admins, the Dashboard says when maintenance mode is on, when the custom robots.txt blocks search engines, and how many files the last file scan found missing, each with a link to where to fix it ([#583](https://github.com/components-web-app/cwa-nuxt-module/pull/583)).
+- The Dashboard shows each area as a card, in line with its heading: three across on a wide screen, one on a phone ([#583](https://github.com/components-web-app/cwa-nuxt-module/pull/583)).
+- My account is now called My profile, with two tabs: Quick links and Account settings ([#583](https://github.com/components-web-app/cwa-nuxt-module/pull/583)).
 - **Breaking:** every public composable starts `useCwa`; rename them in your app, imports from `#cwa/composables/…` included. [#568](https://github.com/components-web-app/cwa-nuxt-module/pull/568)
 
   | Old | New |

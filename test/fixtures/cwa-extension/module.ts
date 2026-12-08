@@ -9,7 +9,7 @@ export default defineNuxtModule({
       register({
         name: 'cwa-fixture-extension',
         prefix: 'Fixture',
-        label: 'Fixture shop',
+        label: 'Ecommerce',
         description: 'Orders and reports',
         icon: 'lucide:shopping-cart',
         dir: resolve('./cwa'),

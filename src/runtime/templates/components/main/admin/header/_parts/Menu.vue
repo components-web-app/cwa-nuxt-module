@@ -39,6 +39,17 @@
                 Quick links
               </h3>
               <ul class="cwa:text-xl cwa:flex cwa:flex-col cwa:gap-y-5">
+                <li>
+                  <MenuPrimaryLink
+                    label="Dashboard"
+                    to="/_cwa"
+                  >
+                    <AreaIcon
+                      id="dashboard"
+                      class="cwa:size-7"
+                    />
+                  </MenuPrimaryLink>
+                </li>
                 <li
                   v-for="item in quickLinks"
                   :key="item.id"
@@ -54,33 +65,34 @@
                     />
                   </MenuPrimaryLink>
                 </li>
-                <li>
-                  <MenuPrimaryLink
-                    label="Dashboard"
-                    to="/_cwa"
-                  >
-                    <AreaIcon
-                      id="dashboard"
-                      class="cwa:size-7"
-                    />
-                  </MenuPrimaryLink>
-                </li>
               </ul>
             </div>
-            <div>
-              <h3>Account</h3>
-              <ul class="cwa:text-sm">
-                <li>
-                  <MenuLink :to="{ name: '_cwa-account' }">
-                    My account
-                  </MenuLink>
-                </li>
-                <li>
-                  <MenuLink @click="signOut">
-                    Sign out
-                  </MenuLink>
-                </li>
-              </ul>
+            <div class="cwa:flex cwa:flex-col cwa:gap-y-5">
+              <div v-if="$cwa.auth.isAdmin.value">
+                <h3>Site</h3>
+                <ul class="cwa:text-sm">
+                  <li>
+                    <MenuLink :to="{ name: '_cwa-settings' }">
+                      Site settings
+                    </MenuLink>
+                  </li>
+                </ul>
+              </div>
+              <div>
+                <h3>Account</h3>
+                <ul class="cwa:text-sm">
+                  <li>
+                    <MenuLink :to="{ name: '_cwa-account' }">
+                      My profile
+                    </MenuLink>
+                  </li>
+                  <li>
+                    <MenuLink @click="signOut">
+                      Sign out
+                    </MenuLink>
+                  </li>
+                </ul>
+              </div>
             </div>
           </div>
         </div>
