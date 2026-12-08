@@ -75,7 +75,7 @@ async function mountList(props: Record<string, unknown> = {}) {
   return wrapper
 }
 
-const rowElements = () => [...document.querySelectorAll<HTMLElement>('[data-testid="list-row"]')]
+const rowElements = () => [...document.querySelectorAll<HTMLElement>('[data-testid="list-row"]')].filter(row => !row.closest('[inert]'))
 const shownOrder = () => rowElements().map(row => row.querySelector('[data-testid="list-row-link"]')!.textContent)
 const handles = () => [...document.querySelectorAll<HTMLElement>('[data-testid="list-row-handle"]')]
 const handle = (name: string) => document.querySelector<HTMLElement>(`[aria-label="Move ${name}"]`)!
@@ -194,7 +194,10 @@ describe('CwaAdminList reorder (#494)', () => {
       await mountList()
       await drag('Card', 170)
       expect(shownOrder()).toEqual(['Card', 'PayPal', 'Invoice', 'Cash'])
-      expect(document.querySelector('[data-testid="list-drag-ghost"]')!.textContent!.trim()).toBe('Card')
+      const ghost = document.querySelector<HTMLElement>('[data-testid="drag-ghost"]')!
+      expect(ghost.textContent!.trim()).toBe('Card')
+      expect([ghost.style.width, ghost.style.height, ghost.style.translate]).toEqual(['600px', '64px', '0px 138px'])
+      expect(ghost.querySelector('[class*="opacity-40"]')).toBeNull()
       expect(document.querySelector<HTMLElement>('[data-testid="list-drop-line"]')!.style).toMatchObject({ top: '190.5px', left: '0px', width: '600px', height: '3px' })
       expect(rowElements()[0]!.classList).toContain('cwa:opacity-40')
       expect(save).not.toHaveBeenCalled()
@@ -203,7 +206,7 @@ describe('CwaAdminList reorder (#494)', () => {
       await flushPromises()
       expect(shownOrder()).toEqual(['PayPal', 'Invoice', 'Card', 'Cash'])
       expect(sentOrders()).toEqual(['PayPal Invoice Card Cash'])
-      expect(document.querySelector('[data-testid="list-drag-ghost"]')).toBeNull()
+      expect(ghost.isConnected).toBe(false)
       expect(announced()).toBe('Card, position 3 of 4')
     })
 

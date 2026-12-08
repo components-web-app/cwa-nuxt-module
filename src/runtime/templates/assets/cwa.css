@@ -372,9 +372,6 @@
 .cwa\:ms-3 {
   margin-inline-start: calc(var(--cwa-spacing) * 3);
 }
-.cwa\:ms-4 {
-  margin-inline-start: calc(var(--cwa-spacing) * 4);
-}
 .cwa\:ms-auto {
   margin-inline-start: auto;
 }
@@ -1320,15 +1317,9 @@
   border-top-left-radius: var(--cwa-radius-sm);
   border-top-right-radius: var(--cwa-radius-sm);
 }
-.cwa\:rounded-tl-sm {
-  border-top-left-radius: var(--cwa-radius-sm);
-}
 .cwa\:rounded-b-sm {
   border-bottom-right-radius: var(--cwa-radius-sm);
   border-bottom-left-radius: var(--cwa-radius-sm);
-}
-.cwa\:rounded-br-sm {
-  border-bottom-right-radius: var(--cwa-radius-sm);
 }
 .cwa\:border {
   border-style: var(--tw-border-style);
@@ -1552,12 +1543,6 @@
 }
 .cwa\:bg-highlight {
   background-color: var(--cwa-color-highlight);
-}
-.cwa\:bg-highlight\/15 {
-  background-color: var(--cwa-color-highlight);
-  @supports (color: color-mix(in lab, red, red)) {
-    background-color: color-mix(in oklab, var(--cwa-color-highlight) 15%, transparent);
-  }
 }
 .cwa\:bg-line {
   background-color: var(--cwa-color-line);
@@ -2300,9 +2285,6 @@
 }
 .cwa\:outline-green {
   outline-color: var(--cwa-color-green);
-}
-.cwa\:outline-highlight {
-  outline-color: var(--cwa-color-highlight);
 }
 .cwa\:outline-magenta {
   outline-color: var(--cwa-color-magenta);
@@ -3604,6 +3586,27 @@
   }
   [data-cwa-reorder-held] {
     opacity: 0.35 !important;
+  }
+  [data-cwa-drag-ghost] {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: var(--cwa-z-index-peer-outline);
+    overflow: hidden;
+    outline: 1px solid var(--cwa-color-highlight);
+    opacity: 0.6;
+    pointer-events: none;
+  }
+  [data-cwa-drag-ghost='small'] {
+    opacity: 0.9;
+  }
+  [data-cwa-drag-ghost] *,
+  [data-cwa-drag-ghost] *::before,
+  [data-cwa-drag-ghost] *::after {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition: none !important;
   }
   [data-cwa-reordering] :is([data-cwa-draft-marker], [data-cwa-peer-outline], [data-cwa-hover-outline]) {
     visibility: hidden;
