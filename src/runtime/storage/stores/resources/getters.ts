@@ -238,7 +238,8 @@ export default function (resourcesState: CwaResourcesStateInterface): CwaResourc
         if (isPublished) {
           return iri
         }
-        return draftToPublishedIris.value[iri]
+        const publishedIri = resourcesState.current.byId[iri]?.data?.publishedResource
+        return draftToPublishedIris.value[iri] ?? (publishedIri && resourcesState.current.byId[publishedIri] ? publishedIri : undefined)
       }
     }),
     findDraftComponentIri: computed(() => {

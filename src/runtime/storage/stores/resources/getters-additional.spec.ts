@@ -213,6 +213,19 @@ describe('getters -> findPublishedComponentIri / findDraftComponentIri', () => {
     expect(getterFns.findPublishedComponentIri.value('/component/unpublished-draft')).toBeUndefined()
   })
 
+  test('findPublishedComponentIri returns a draft\'s own published resource once its mapping is gone, but only while that resource is in the store', () => {
+    const draft = '/component/unmapped-draft'
+    const published = '/component/unmapped-published'
+    state.current.byId[draft] = {
+      apiState: { status: CwaResourceApiStatuses.SUCCESS },
+      data: { '@id': draft, '@type': 'Component', 'publishedResource': published, '_metadata': { persisted: true, publishable: { published: false, publishedAt: '' } } },
+    }
+    expect(getterFns.findPublishedComponentIri.value(draft)).toBeUndefined()
+
+    state.current.byId[published] = { apiState: { status: CwaResourceApiStatuses.SUCCESS } }
+    expect(getterFns.findPublishedComponentIri.value(draft)).toBe(published)
+  })
+
   test('findDraftComponentIri returns iri when resource is draft', () => {
     state.current.byId['/component/draft'] = {
       apiState: { status: CwaResourceApiStatuses.SUCCESS },
