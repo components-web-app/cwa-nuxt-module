@@ -15,8 +15,11 @@ import type { NestedJsonStructure } from '../../storage/stores/fetcher/state'
 import { flattenManifestNode } from '../../storage/stores/fetcher/manifest-utils'
 import type CwaFetch from './cwa-fetch'
 import type FetchStatusManager from './fetch-status-manager'
+import { isCwaRoute } from '../../resources/cwa-route'
+import { primaryFetchIri } from '../../resources/primary-fetch-iri'
 import preloadHeaders from './preload-headers'
 import { mergeQueryIntoPath } from './query-utils'
+import { encodePathHeader } from './path-header'
 
 export interface FetchResourceEvent {
   path: string
@@ -81,8 +84,8 @@ export default class Fetcher {
   }
 
   public async fetchRoute(route: RouteLocationNormalizedLoaded): Promise<CwaResource | undefined> {
-    if (route.meta.cwa?.disabled === true) {
-      if (route.meta.cwa.layout) {
+    if (!isCwaRoute(route)) {
+      if (route.meta.cwa?.layout) {
         return await this.fetchResource({
           path: `${ResourceTypeFromIri.getPathPrefix() || ''}/_/layouts/${encodeURIComponent(route.meta.cwa.layout)}`,
           isPrimary: true,
@@ -91,30 +94,11 @@ export default class Fetcher {
       this.fetchStatusManager.clearPrimaryFetch()
       return
     }
-    let iri: string
-    let manifestPath: string | undefined
-
-    if (route.meta.cwa?.fetch?.iri) {
-      iri = route.meta.cwa.fetch.iri
-      manifestPath = route.meta.cwa.fetch.manifestPath
-    }
-    else {
-      const routeParam = route.params.cwaPage0 || ''
-      // todo: test that we can get the iri from the route
-      iri = Array.isArray(routeParam) ? `/${routeParam.join('/')}` : routeParam
-
-      const resourceType = iri ? getResourceTypeFromIri(iri) : undefined
-
-      const prefix = ResourceTypeFromIri.getPathPrefix() || ''
-      if (!resourceType || ![CwaResourceTypes.PAGE, CwaResourceTypes.PAGE_DATA].includes(resourceType)) {
-        iri = `${prefix}/_/routes/${route.path}`
-        manifestPath = `${prefix}/_/resource_manifest/${route.path}`
-      }
-      else {
-        const id = iri.split('/').pop()
-        manifestPath = `${prefix}/_/resource_manifest/${id}`
-      }
-    }
+    const iri = primaryFetchIri(route)
+    const fetch = route.meta.cwa?.fetch
+    const manifestPath = typeof fetch === 'object'
+      ? fetch.manifestPath
+      : `${ResourceTypeFromIri.getPathPrefix() || ''}/_/resource_manifest/${getResourceTypeFromIri(iri) === CwaResourceTypes.ROUTE ? route.path : iri.split('/').pop()}`
 
     return await this.fetchResource({
       path: iri,
@@ -364,6 +348,7 @@ export default class Fetcher {
           requestHeaders.path = primaryFetchPath
         }
       }
+      requestHeaders.path = encodePathHeader(requestHeaders.path)!
     }
     if (preload) {
       requestHeaders.preload = preload.join(',')

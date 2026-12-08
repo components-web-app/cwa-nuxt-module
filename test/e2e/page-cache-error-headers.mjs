@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs'
 import net from 'node:net'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { setScheduledRouteLive, startStubApi } from './stub-api.mjs'
+import { setIndexable, setScheduledRouteLive, setSiteConfigFails, startStubApi } from './stub-api.mjs'
 
 const apiPort = Number(process.env.E2E_API_PORT || 18314)
 const appPort = Number(process.env.E2E_APP_PORT || 3314)
@@ -95,6 +95,21 @@ async function load(path) {
   }
 }
 
+async function loadRobots() {
+  const page = await fetch(`${appBase}/real`, { headers: { accept: 'text/html' } })
+  const html = await page.text()
+  const robotsTxt = await (await fetch(`${appBase}/robots.txt`)).text()
+  return {
+    header: /noindex/.test(page.headers.get('x-robots-tag') ?? ''),
+    meta: /<meta name="robots" content="[^"]*noindex/.test(html),
+    robotsTxt: /^Disallow: \/$/m.test(robotsTxt),
+  }
+}
+
+function expectRobots(label, robots, blocked) {
+  check(label, Object.values(robots).every(value => value === blocked), JSON.stringify(robots))
+}
+
 function check(label, passed, detail) {
   console.log(`${passed ? 'ok   ' : 'WRONG'} ${label}${detail ? `  ${detail}` : ''}`)
   if (!passed) {
@@ -159,6 +174,9 @@ async function main() {
   console.log('#340 error pages must never be stored in a shared cache\n')
 
   expectStored('a live CWA page is stored and tagged', await load('/real'))
+  const accented = await load('/%C5%82%C3%B3d%C5%BA')
+  expectStored('a page with an accented path is stored (#572)', accented)
+  check('its route is tagged in UTF-8, as the API purges it', Buffer.from(accented.surrogateKey ?? '', 'latin1').toString('utf8').split(', ').includes('/_api/_/routes//łódź'))
   expectNotStored('a URL with no route at all', await load('/nope-123'), 404)
   expectNotStored('a route that is not live yet', await load('/scheduled'), 404)
   expectNotStored('an API failure during the render', await load('/broken'), 500)
@@ -173,12 +191,22 @@ async function main() {
   expectNotStored('a CWA page an extension\'s route rule keeps out of the cache', await load('/fixture-basket'), 200)
   expectNotStored('the bare path of an extension\'s /** rule, which Nitro matches too', await load('/fixture-account'), 200)
 
+  console.log('\nsearch engines are blocked only by the stored setting\n')
+
+  expectRobots('a site with the setting on, or never saved, can be indexed', await loadRobots(), false)
+  setIndexable(false)
+  expectRobots('a site with the setting off blocks search engines', await loadRobots(), true)
+  setIndexable(true)
+  setSiteConfigFails(true)
+  expectRobots('a site whose settings cannot be read is never blocked', await loadRobots(), false)
+  setSiteConfigFails(false)
+
   console.log(`\nwrong: ${failures}`)
   if (failures) {
-    console.error('\nFAIL: an error page carried cacheable headers, so a shared cache would store it (#340).')
+    console.error('\nFAIL: a check above is wrong: a shared cache would store a page it must not (#340), or the indexable setting is not followed.')
     return finish(1)
   }
-  console.log('\nPASS: every error response was marked private, no-store and carried no surrogate key.')
+  console.log('\nPASS: every error response was marked private, no-store and carried no surrogate key, and search engines follow the indexable setting.')
   return finish(0)
 }
 

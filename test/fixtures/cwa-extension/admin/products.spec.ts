@@ -21,6 +21,8 @@ vi.mock('vue-router', async (importOriginal) => {
   return { ...mod, useRoute: () => mocks.route, useRouter: () => ({ push: vi.fn(), replace: mocks.replace }) }
 })
 
+vi.mock('#build/cwa-page-data', () => ({ pageDataConfig: { BookPageData: { name: 'Books' }, MusicPageData: { name: 'Albums' } } }))
+
 const LIST = '_cwa-fixture-products'
 
 function docsWith(withVariants: string[]) {
@@ -56,7 +58,6 @@ function cwa({ withVariants = ['BookPageData', 'MusicPageData'], roles = ['ROLE_
       }
     }),
     getApiDocumentation: vi.fn(async () => docsWith(withVariants)),
-    pageDataConfig: { BookPageData: { name: 'Books' }, MusicPageData: { name: 'Albums' } },
     auth: { hasRole: (role: string) => roles.includes(role) },
     resources: { displayPageIri: ref(undefined), getResource: (iri: string) => computed(() => store[iri]) },
     resourcesManager: { errors: reactive([]), removeError: vi.fn(), addError: vi.fn() },
@@ -189,6 +190,6 @@ describe('the fixture extension\'s area', () => {
     })
     await flushPromises()
 
-    expect([...document.querySelectorAll('h1')].map(heading => heading.textContent?.trim())).toEqual(['Fixture shop'])
+    expect([...document.querySelectorAll('h1')].map(heading => heading.textContent?.trim())).toEqual(['Ecommerce'])
   })
 })

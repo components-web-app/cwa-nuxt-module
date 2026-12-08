@@ -4,7 +4,7 @@ import type { AdminStore, CwaAdminStoreInterface } from '../storage/stores/admin
 export default class NavigationGuard {
   private programmatic = false
   private readonly _adminStore: CwaAdminStoreInterface
-  public constructor(private router: Router, adminStoreDefinition: AdminStore) {
+  public constructor(private router: Router, adminStoreDefinition: AdminStore, private readonly payload?: { error?: unknown }) {
     this.extendRouteMethods()
     this._adminStore = adminStoreDefinition.useStore()
   }
@@ -33,7 +33,7 @@ export default class NavigationGuard {
   }
 
   public get navigationDisabled() {
-    return this.adminStore.state.isEditing
+    return this.adminStore.state.isEditing && !this.payload?.error && !this.router.currentRoute.value.meta.cwa?.admin
   }
 
   public get adminNavigationGuardFn() {

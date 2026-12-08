@@ -1,20 +1,14 @@
 import { reactive, ref, toValue } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 import { FetchError } from 'ofetch'
+import { withoutTrailingSlash } from 'ufo'
 import { navigateTo, useRoute } from '#imports'
 import { useCwa } from '#cwa/composables/cwa'
+import { resolveRedirectTarget } from '#cwa/api/login-redirect'
+import { loginPath } from '#build/cwa-login-path'
 
-export interface UseLoginOps {
+export interface UseCwaLoginOps {
   redirect?: MaybeRefOrGetter<string | undefined>
-}
-
-export const DEFAULT_LOGIN_REDIRECT = '/'
-
-function resolveRedirectTarget(target: unknown): string {
-  if (typeof target !== 'string' || !target.startsWith('/') || target.startsWith('//') || target.startsWith('/\\')) {
-    return DEFAULT_LOGIN_REDIRECT
-  }
-  return target
 }
 
 const INVALID_CREDENTIALS = 'Invalid credentials.'
@@ -41,7 +35,7 @@ function signInFailure(error: FetchError) {
   return requestPath(error.request)?.endsWith('/login') ? INVALID_CREDENTIALS : COOKIE_NOT_KEPT
 }
 
-export const useLogin = (ops: UseLoginOps = {}) => {
+export const useCwaLogin = (ops: UseCwaLoginOps = {}) => {
   const $cwa = useCwa()
   const route = useRoute()
 
@@ -66,7 +60,7 @@ export const useLogin = (ops: UseLoginOps = {}) => {
       error.value = signInFailure(user)
     }
     else {
-      navigateTo(getRedirectTarget())
+      navigateTo(getRedirectTarget(), { replace: withoutTrailingSlash(route.path) === loginPath })
     }
     submitting.value = false
   }

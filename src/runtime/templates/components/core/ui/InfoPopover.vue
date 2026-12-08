@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, ref, useTemplateRef } from 'vue'
+import { ref, useTemplateRef } from 'vue'
 import { PopoverArrow, PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { infoArrow, infoPopover } from './field-looks'
 import { POPOVER_GAP } from './popover-gap'
+import { keepForTriggerArea } from './keep-for-trigger-area'
 import StateGlyph from './StateGlyph.vue'
 import InfoPopoverTitle from './InfoPopoverTitle.vue'
 
@@ -13,8 +14,11 @@ const { label, text, textId, hover = false } = defineProps<{
   hover?: boolean
 }>()
 
-const glyph = useTemplateRef<{ $el: Element }>('glyph')
-const glyphElement = computed(() => glyph.value?.$el)
+defineSlots<{
+  glyph?: () => unknown
+}>()
+
+const glyph = useTemplateRef<HTMLElement>('glyph')
 
 const HIDE_DELAY_MS = 150
 const open = ref(false)
@@ -104,15 +108,21 @@ function onOpenAutoFocus(event: Event) {
       @blur="onBlur"
       @click="onClick"
     >
-      <StateGlyph
+      <span
         ref="glyph"
-        kind="info"
-        inherit
-      />
+        class="cwa:flex"
+      >
+        <slot name="glyph">
+          <StateGlyph
+            kind="info"
+            inherit
+          />
+        </slot>
+      </span>
     </PopoverTrigger>
     <PopoverPortal>
       <PopoverContent
-        :reference="glyphElement"
+        :reference="glyph ?? undefined"
         side="top"
         :side-offset="POPOVER_GAP"
         :collision-padding="8"
@@ -123,6 +133,7 @@ function onOpenAutoFocus(event: Event) {
         @close-auto-focus="onCloseAutoFocus"
         @pointerenter="onPointerenter"
         @pointerleave="onPointerleave"
+        @focus-outside="keepForTriggerArea"
       >
         <InfoPopoverTitle :title="label" />
         <p class="cwa:m-0 cwa:trim-text">

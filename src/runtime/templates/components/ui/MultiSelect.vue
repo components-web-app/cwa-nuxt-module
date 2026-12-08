@@ -13,8 +13,10 @@ import {
   ComboboxViewport,
 } from 'reka-ui'
 import Field from '../core/ui/Field.vue'
+import { keepForTriggerArea } from '../core/ui/keep-for-trigger-area'
 import type { FieldWidth } from '../core/ui/Field.vue'
 import ChevronGlyph from '../core/ui/ChevronGlyph.vue'
+import OptionIcon from '../core/ui/OptionIcon.vue'
 import CheckGlyph from '../core/ui/CheckGlyph.vue'
 import XMarkIcon from './icon/XMarkIcon.vue'
 import SheetSearch from '../core/ui/SheetSearch.vue'
@@ -251,6 +253,7 @@ const inactive = computed(() => props.disabled || unbound)
             :collision-padding="8"
             :class="[menuPanel, 'cwa:min-w-(--reka-combobox-trigger-width)']"
             data-testid="multi-menu"
+            @focus-outside="keepForTriggerArea"
           >
             <ComboboxViewport class="cwa:max-h-72 cwa:overflow-y-auto cwa:py-1">
               <ComboboxEmpty class="cwa:px-3 cwa:py-2 cwa:text-fg-muted">
@@ -264,6 +267,10 @@ const inactive = computed(() => props.disabled || unbound)
                 :text-value="option.label"
                 :class="optionLook"
               >
+                <OptionIcon
+                  v-if="option.icon"
+                  :svg="option.icon"
+                />
                 <span class="cwa:flex cwa:min-w-0 cwa:flex-1 cwa:flex-col">
                   <span :class="{ 'cwa:opacity-50': option.disabled }">{{ option.label }}</span>
                   <span
@@ -328,6 +335,10 @@ const inactive = computed(() => props.disabled || unbound)
           :text-value="option.label"
           :class="sheetOptionLook"
         >
+          <OptionIcon
+            v-if="option.icon"
+            :svg="option.icon"
+          />
           <span class="cwa:flex cwa:min-w-0 cwa:flex-1 cwa:flex-col">
             <span :class="{ 'cwa:opacity-50': option.disabled }">{{ option.label }}</span>
             <span

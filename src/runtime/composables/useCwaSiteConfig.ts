@@ -76,7 +76,7 @@ export function useCwaSiteConfig() {
   function resolvedConfigToSiteConfig(config: SiteConfigParams) {
     return {
       name: config.siteName,
-      indexable: true,
+      indexable: config.indexable !== false,
       url: config.canonicalUrl,
     }
   }

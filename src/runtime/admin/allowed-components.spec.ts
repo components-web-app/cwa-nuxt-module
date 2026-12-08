@@ -7,12 +7,14 @@ vi.mock('#build/cwa-config', () => ({
     Image: { ui: ['CwaComponentImageUiHero', 'CwaComponentImageUiWide'] },
     Title: { ui: ['CwaComponentTitleUiBig'] },
     Text: { ui: [] },
+    Faq: { ui: ['CwaComponentFAQUiCompact'] },
   },
 }))
 
 const metadata = {
   Image: { resourceName: 'Image', endpoint: '/component/images', isPublishable: false, explicitAllowOnly: false },
   Title: { resourceName: 'Title', endpoint: '/component/titles', isPublishable: false, explicitAllowOnly: false },
+  Faq: { resourceName: 'Faq', endpoint: '/component/faqs', isPublishable: false, explicitAllowOnly: false },
   Text: { resourceName: 'Text', endpoint: '/component/texts', isPublishable: false, explicitAllowOnly: false },
 }
 
@@ -37,22 +39,24 @@ describe('resolveAllowedComponents UI names', () => {
     expect(warn).not.toHaveBeenCalled()
   })
 
-  test('full UI names, the old syntax, sync the same and warn once per name that they stop working in the next alpha', async () => {
+  test.each([
+    ['the primary', 'CwaComponentImage'],
+    ['a variant', 'CwaComponentImageUiWide'],
+  ])('%s by its full UI name, even beside a short name, syncs nothing and warns', async (_, ui) => {
     const warn = captureWarnings()
-    const rules = [{ component: 'Image', ui: ['CwaComponentImage', 'CwaComponentImageUiWide'] }]
 
-    const first = await resolveAllowedComponents(rules, getComponentMetadata)
-    const second = await resolveAllowedComponents(rules, getComponentMetadata)
+    expect(await resolveAllowedComponents(['Text', { component: 'Image', ui: ['Hero', ui] }], getComponentMetadata)).toBeUndefined()
+    expect(warn).toHaveBeenCalledExactlyOnceWith(`[CWA] allowedComponents was not synced: Image has no UI named ${ui}. Use a name from CwaComponentUis.Image.`)
+  })
 
-    expect(first).toEqual({
-      allowedComponents: ['/component/images'],
-      allowedComponentUi: { '/component/images': { ui: [null, 'CwaComponentImageUiWide'] } },
+  test('a UI in a folder cased differently from its component (FAQ/Faq.vue), which CwaComponentUis gives its whole name, syncs by that name', async () => {
+    const warn = captureWarnings()
+
+    expect(await resolveAllowedComponents([{ component: 'Faq', ui: ['CwaComponentFAQUiCompact'] }], getComponentMetadata)).toEqual({
+      allowedComponents: ['/component/faqs'],
+      allowedComponentUi: { '/component/faqs': { ui: ['CwaComponentFAQUiCompact'] } },
     })
-    expect(second).toEqual(first)
-    expect(warn.mock.calls).toEqual([
-      ['[CWA] The allowedComponents UI \'CwaComponentImage\' is a full UI name, the old syntax. Use the short name \'default\', from CwaComponentUis.Image. Full UI names will stop working in the next alpha, without further warning.'],
-      ['[CWA] The allowedComponents UI \'CwaComponentImageUiWide\' is a full UI name, the old syntax. Use the short name \'Wide\', from CwaComponentUis.Image. Full UI names will stop working in the next alpha, without further warning.'],
-    ])
+    expect(warn).not.toHaveBeenCalled()
   })
 
   test('a short name that is not that component\'s UI syncs nothing and warns, as an unknown component name does', async () => {

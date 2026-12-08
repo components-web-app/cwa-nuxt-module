@@ -1,5 +1,6 @@
 import type { InjectionKey, Ref } from 'vue'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
+import type { ListReorderContext } from '#cwa/admin/list-reorder'
 
 export interface ManagerTabContext {
   iri: Ref<string | undefined>
@@ -75,3 +76,9 @@ export interface DialogSubViewClaim {
 }
 
 export const dialogSubViewKey: InjectionKey<DialogSubViewContext> = Symbol('cwa-dialog-sub-view')
+
+export const dataTableKey: InjectionKey<boolean> = Symbol('cwa-data-table')
+
+export const listItemKey: InjectionKey<string> = Symbol('cwa-list-item')
+
+export const listReorderKey: InjectionKey<ListReorderContext> = Symbol('cwa-list-reorder')

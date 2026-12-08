@@ -535,7 +535,7 @@ export default function (resourcesState: CwaResourcesStateInterface, resourcesGe
           // not an error and has been successful in the past
           if (currentState.status !== CwaResourceApiStatuses.ERROR && currentState.headers) {
             resourcesState.current.byId[currentId].apiState = {
-              status: currentState.path === currentId ? CwaResourceApiStatuses.SUCCESS : currentState.status, // we had forced this to show as successful. when fetching route though with redirect, right on a tab change, tab changing url will trigger a reset, and then if this is success state, the fetch of redirects would fail with the postfix /redirects
+              status: currentState.path === currentId ? CwaResourceApiStatuses.SUCCESS : currentState.status,
               headers: currentState.headers,
               ssr: currentState.ssr,
               path: currentState.path,
@@ -613,6 +613,9 @@ export default function (resourcesState: CwaResourcesStateInterface, resourcesGe
       if (data.apiState.status === CwaResourceApiStatuses.SUCCESS) {
         newApiState.headers = data.apiState.headers
         newApiState.ssr = data.apiState.ssr
+      }
+      else if (data.data && data.apiState.status === CwaResourceApiStatuses.IN_PROGRESS) {
+        newApiState.headers = data.apiState.headers
       }
       data.apiState = newApiState
     },

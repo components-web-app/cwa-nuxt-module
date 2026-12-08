@@ -132,49 +132,6 @@ describe('useCwaResourceModel', () => {
     })
   })
 
-  describe('model setter and pending state', () => {
-    test('sets pendingSubmit to true when model is changed', async () => {
-      mockGetResource.mockReturnValue(ref({ data: { title: 'Store' } }))
-      const { model, states } = useCwaResourceModel(iri, 'title')
-      model.value = 'New'
-      await nextTick()
-      expect(states.pendingSubmit.value).toBe(true)
-    })
-
-    test('isBusy reflects pendingSubmit', async () => {
-      mockGetResource.mockReturnValue(ref({ data: { title: 'Store' } }))
-      const { model, states } = useCwaResourceModel(iri, 'title')
-      model.value = 'New'
-      await nextTick()
-      expect(states.isBusy.value).toBe(true)
-    })
-  })
-
-  describe('resetValue', () => {
-    test('clears localValueWithIri for current iri', () => {
-      mockGetResource.mockReturnValue(ref({ data: { title: 'Store' } }))
-      const { model, resetValue, localValueWithIri } = useCwaResourceModel(iri, 'title')
-      model.value = 'Local'
-      expect(localValueWithIri.value['/my/resource']).toBe('Local')
-      resetValue()
-      expect(localValueWithIri.value['/my/resource']).toBeUndefined()
-    })
-
-    test('clears localValueWithIri for a specific iri', () => {
-      mockGetResource.mockReturnValue(ref({ data: { title: 'Store' } }))
-      const { model, resetValue, localValueWithIri } = useCwaResourceModel(iri, 'title')
-      model.value = 'Local'
-      resetValue('/my/resource')
-      expect(localValueWithIri.value['/my/resource']).toBeUndefined()
-    })
-
-    test('does nothing when iri is undefined', () => {
-      iri.value = undefined
-      const { resetValue } = useCwaResourceModel(iri, 'title')
-      expect(() => resetValue()).not.toThrow()
-    })
-  })
-
   describe('rootProperty', () => {
     test('extracts root property from dot-notation string', () => {
       mockGetResource.mockReturnValue(ref({ data: { address: { street: '123 Main' } } }))
@@ -293,6 +250,36 @@ describe('useCwaResourceModel', () => {
       expect(mockUpdateResource).not.toHaveBeenCalled()
     })
 
+    test.each([
+      { stored: null, cleared: '' },
+      { stored: undefined, cleared: '' },
+      { stored: '', cleared: null },
+    ])('an empty field ($stored) typed in and cleared again ($cleared) before it saves sends nothing, so it never makes a draft (#506)', async ({ stored, cleared }) => {
+      mockGetResource.mockReturnValue(ref({ data: { title: stored } }))
+      const { model } = useCwaResourceModel<string>(iri, 'title')
+
+      model.value = 'a'
+      await nextTick()
+      model.value = cleared
+      await nextTick()
+      await vi.runAllTimersAsync()
+
+      expect(mockUpdateResource).not.toHaveBeenCalled()
+      expect((registeredEditors.at(-1) as ModelEditor).hasUnsentChange()).toBe(false)
+      expect(model.value).toBe(stored ?? null)
+    })
+
+    test('clearing a stored value is sent', async () => {
+      mockGetResource.mockReturnValue(ref({ data: { title: 'Stored' } }))
+      const { model } = useCwaResourceModel(iri, 'title')
+
+      model.value = ''
+      await nextTick()
+      await vi.runAllTimersAsync()
+
+      expect(mockUpdateResource).toHaveBeenCalledWith(expect.objectContaining({ data: { title: '' } }))
+    })
+
     test('calls updateResource with scalar value', async () => {
       mockGetResource.mockReturnValue(ref({ data: { title: 'Store' } }))
       const { model } = useCwaResourceModel(iri, 'title')
@@ -396,17 +383,6 @@ describe('useCwaResourceModel', () => {
       await flushDebounceAndAsync()
       expect(mockUpdateResource).toHaveBeenCalledOnce()
     })
-
-    test('sets isLongWait after longWaitThreshold when busy', async () => {
-      mockGetResource.mockReturnValue(ref({ data: { title: 'Store' } }))
-      mockUpdateResource.mockImplementation(() => new Promise(() => {}))
-      const { model, states } = useCwaResourceModel(iri, 'title', { longWaitThreshold: 100 })
-      model.value = 'New'
-      await nextTick()
-      vi.runAllTimers()
-      await nextTick()
-      expect(states.isLongWait.value).toBe(true)
-    })
   })
 
   describe('one request in flight per model, with the newest value queued (#458)', () => {
@@ -436,24 +412,22 @@ describe('useCwaResourceModel', () => {
     test('a change whose debounce runs while a save is in flight waits for it, and only the newest value is sent next', async () => {
       mockGetResource.mockReturnValue(ref({ data: { title: 'Store' } }))
       const answers = deferredSaves()
-      const { model, states } = useCwaResourceModel(iri, 'title')
+      const { model } = useCwaResourceModel(iri, 'title')
 
       await type(model, 'A')
       await type(model, 'AB')
       await type(model, 'ABC')
       expect(mockUpdateResource).toHaveBeenCalledOnce()
-      expect(states.pendingSubmit.value).toBe(true)
+      expect((registeredEditors.at(-1) as ModelEditor).hasUnsentChange()).toBe(true)
 
       answers[0]!(undefined)
       await microtasks()
       expect(mockUpdateResource).toHaveBeenCalledTimes(2)
       expect(mockUpdateResource.mock.calls.map(([event]) => event.data)).toStrictEqual([{ title: 'A' }, { title: 'ABC' }])
-      expect(states.pendingSubmit.value).toBe(false)
-      expect(states.submitting.value).toBe(true)
+      expect((registeredEditors.at(-1) as ModelEditor).hasUnsentChange()).toBe(false)
 
       answers[1]!(undefined)
       await microtasks()
-      expect(states.submitting.value).toBe(false)
       expect(mockUpdateResource).toHaveBeenCalledTimes(2)
     })
 
@@ -484,7 +458,7 @@ describe('useCwaResourceModel', () => {
       const stored = ref({ data: { title: 'Store' } })
       mockGetResource.mockReturnValue(stored)
       const answers = deferredSaves()
-      const { model, states } = useCwaResourceModel(iri, 'title')
+      const { model } = useCwaResourceModel(iri, 'title')
 
       await type(model, 'A')
       await type(model, 'AB')
@@ -492,10 +466,9 @@ describe('useCwaResourceModel', () => {
       stored.value = { data: { title: 'A' } }
       answers[0]!({ '@id': '/my/resource', 'title': 'A' })
       await microtasks()
-      expect(states.submitting.value).toBe(false)
 
       expect(mockUpdateResource).toHaveBeenCalledOnce()
-      expect(states.pendingSubmit.value).toBe(false)
+      expect((registeredEditors.at(-1) as ModelEditor).hasUnsentChange()).toBe(false)
     })
 
     test('a publish flushing the waiting saves resolves only once the queued follow-up has settled (#394)', async () => {
@@ -903,16 +876,6 @@ describe('useCwaResourceModel', () => {
 
       expect(accept).toHaveBeenCalledOnce()
     })
-
-    test('the deprecated resetValue() still clears the local value', () => {
-      mockGetResource.mockReturnValue(ref({ data: { title: 'Store' } }))
-      const { model, resetValue } = useCwaResourceModel(iri, 'title')
-      model.value = 'Mine'
-
-      resetValue()
-
-      expect(model.value).toBe('Store')
-    })
   })
 
   describe('the queue after review (#466)', () => {
@@ -1229,12 +1192,12 @@ describe('useCwaResourceModel', () => {
     })
 
     test('the editor has a local change from the first keystroke until the value is reset', () => {
-      const { editor, model, resetValue } = createModel()
+      const { editor, model, reset } = createModel()
 
       expect(editor.hasLocalChange()).toBe(false)
       model.value = 'Mine'
       expect(editor.hasLocalChange()).toBe(true)
-      resetValue()
+      reset()
       expect(editor.hasLocalChange()).toBe(false)
     })
 

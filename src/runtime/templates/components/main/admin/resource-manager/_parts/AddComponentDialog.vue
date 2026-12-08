@@ -8,14 +8,13 @@ import type { AddResourceEvent } from '#cwa/admin/resource-stack-manager'
 import type { ApiDocumentationComponentMetadata } from '#cwa/api/api-documentation'
 import type { CwaResourceMeta } from '#cwa/types'
 import { CwaResourceTypes, getResourceTypeFromIri, ResourceTypeFromIri } from '#cwa/resources/resource-utils'
-import { excerptOf } from '#cwa/admin/clone-mode'
 import { useDynamicPositionSelectOptions } from '#cwa/templates/components/main/admin/_common/useDynamicPositionSelectOptions'
 import { isComponentAllowedInGroup } from '#cwa/templates/components/main/admin/resource-manager/_parts/available-components'
+import { instancesOf } from '#cwa/admin/manageable-instances'
+import { excerptOf } from '#cwa/admin/clone-mode'
 import { componentUiAllowance } from '#cwa/resources/component-ui-allowance'
 import { canInsertSelection } from '#cwa/templates/components/main/admin/resource-manager/_parts/add-component-selection'
 import {
-  addTargetPlace,
-  groupDisplayName,
   buildAddComponentList,
   countComponentsInGroup,
   DYNAMIC_COMPONENT,
@@ -38,13 +37,19 @@ interface AvailableComponent {
   config: CwaResourceMeta
 }
 
+interface Neighbour {
+  name: string
+  text?: string
+}
+
 interface DisplayData {
   event: AddResourceEvent
   available: Record<string, AvailableComponent>
   choices: AddComponentChoice[]
   dynamic?: AddComponentChoice
-  groupName: string
-  place?: string
+  neighbour?: Neighbour
+  only?: string
+  hideSearch: boolean
 }
 
 const $cwa = useCwa()
@@ -99,7 +104,7 @@ const quickShown = computed(() => !normaliseQuery(query.value) && list.value.qui
 const term = computed(() => normaliseQuery(query.value))
 
 const noneText = computed(() => list.value.blocked
-  ? `${list.value.blocked.label} isn't allowed in ${displayData.value?.groupName}`
+  ? `${list.value.blocked.label} isn't allowed here`
   : `No component called ${term.value}`)
 
 const detail = computed(() => {
@@ -128,14 +133,18 @@ const instantAdd = computed(() => !!detailConfig.value?.instantAdd)
 const ready = computed(() => canInsertSelection(detailName.value, selectedDynamicType.value, selectedDynamicProperty.value))
 const addReason = computed(() => ready.value ? undefined : 'Choose a data type and a field first.')
 
-const placeSuffix = computed(() => displayData.value?.place ? `, ${displayData.value.place}` : '')
+const side = computed(() => displayData.value?.event.addAfter ? 'after' : 'before')
 
-const targetText = computed(() => {
-  const data = displayData.value
-  return data ? `${data.groupName}${data.place ? `, ${data.place}` : ''}` : ''
-})
-
-function anchorName(event: AddResourceEvent): string | undefined {
+function neighbourOf(event: AddResourceEvent): Neighbour | undefined {
+  if (event.addAfter === null) {
+    return
+  }
+  if (getResourceTypeFromIri(event.targetIri) === CwaResourceTypes.COMPONENT_GROUP) {
+    const position = $cwa.resources.getOrderedPositionsForGroup(event.targetIri, false)?.at(event.addAfter ? -1 : 0)
+    const component = position && $cwa.resources.getResource(position).value?.data?.component
+    const type = component && $cwa.resources.getResource(component).value?.data?.['@type']
+    return type && { name: resourcesConfig[type]?.name || type, text: excerptOf(unref(instancesOf($cwa, component)[0]) ?? []) }
+  }
   const stack = $cwa.admin.resourceStackManager.resourceStack.value
   const index = stack.findIndex(item => item.iri === event.targetIri)
   if (index < 0) {
@@ -144,11 +153,7 @@ function anchorName(event: AddResourceEvent): string | undefined {
   const isComponent = (at: number) => stack[at] && getResourceTypeFromIri(stack[at].iri) === CwaResourceTypes.COMPONENT
   const at = isComponent(index) ? index : isComponent(index - 1) ? index - 1 : -1
   const item = stack[at]
-  if (!item) {
-    return
-  }
-  const excerpt = excerptOf(unref(item.domElements) ?? [])
-  return excerpt ? `“${excerpt}”` : item.displayName
+  return item?.displayName ? { name: item.displayName, text: excerptOf(unref(item.domElements)) } : undefined
 }
 
 async function createDisplayData(event: AddResourceEvent): Promise<DisplayData> {
@@ -195,19 +200,16 @@ async function createDisplayData(event: AddResourceEvent): Promise<DisplayData> 
     ? { name: DYNAMIC_COMPONENT, label: 'Dynamic', description: `Changes per ${noun}: each ${noun} picks what shows here`, count: 0, allowed: true }
     : undefined
 
-  const targetIsGroup = getResourceTypeFromIri(event.targetIri) === CwaResourceTypes.COMPONENT_GROUP
+  const listed = buildAddComponentList(choices, '', dynamic).sections.flatMap(section => section.options)
+  const groupItem = $cwa.admin.resourceStackManager.resourceStack.value.find(item => item.iri === groupIri)
   return {
     event,
     available,
     choices,
     dynamic,
-    groupName: groupDisplayName(group?.reference),
-    place: addTargetPlace({
-      targetIsGroup,
-      addAfter: event.addAfter,
-      groupHasPositions: !!group?.componentPositions?.length,
-      anchor: targetIsGroup ? undefined : anchorName(event),
-    }),
+    neighbour: neighbourOf(event),
+    only: listed.length === 1 ? listed[0]!.name : undefined,
+    hideSearch: !!unref(groupItem?.resourceOps)?.hideComponentSearch,
   }
 }
 
@@ -227,7 +229,8 @@ function openDetail(name: string, opener?: HTMLElement) {
     loadDynamicTypeOptions()
   }
   const label = detail.value?.label
-  label && dialog.value?.announce(`${label}. Adding to ${targetText.value}.`)
+  const neighbour = displayData.value?.neighbour
+  label && dialog.value?.announce(neighbour ? `${label}. Adding ${side.value} ${neighbour.name}${neighbour.text ? ` “${neighbour.text}”` : ''}.` : `${label}.`)
 }
 
 function back() {
@@ -245,7 +248,7 @@ function initialFocus() {
 }
 
 function returnFocus() {
-  return detailOpener.value?.isConnected ? detailOpener.value : dialogElement('combobox-input')
+  return detailOpener.value?.isConnected ? detailOpener.value : dialogElement('combobox-input') ?? dialogElement('combobox-listbox')
 }
 
 function chips() {
@@ -388,6 +391,10 @@ watch(open, async (isOpen: boolean) => {
     loadingComponents.value = false
   }
   await nextTick()
+  if (displayData.value?.only) {
+    openDetail(displayData.value.only)
+    return
+  }
   combobox.value?.focus()
 }, { immediate: true })
 </script>
@@ -415,7 +422,7 @@ watch(open, async (isOpen: boolean) => {
       v-else-if="displayData"
       :open="!!detail"
       :title="detail?.label"
-      back-label="Components"
+      :back-label="displayData.only ? undefined : 'Components'"
       :initial-focus="initialFocus"
       :return-focus="returnFocus"
       @back="back"
@@ -434,7 +441,8 @@ watch(open, async (isOpen: boolean) => {
         <CwaUiCombobox
           ref="combobox"
           v-model:query="query"
-          label="Search components"
+          :label="displayData.hideSearch ? 'Components' : 'Search components'"
+          :hide-search="displayData.hideSearch"
           :sections="sections"
           :noun="['component', 'components']"
           :none-text="noneText"
@@ -442,21 +450,13 @@ watch(open, async (isOpen: boolean) => {
           @choose="openDetail"
           @leave-top="focusChip(activeChip)"
         >
-          <template #header>
-            <p
-              class="cwa:m-0 cwa:mb-3 cwa:text-fg-muted"
-              data-testid="add-component-target"
-            >
-              To <b class="cwa:font-semibold cwa:text-fg">{{ displayData.groupName }}</b>{{ placeSuffix }}
-            </p>
-          </template>
           <template #before>
             <div
               v-if="quickShown"
               role="group"
               aria-labelledby="add-component-quick-heading"
               data-testid="add-component-quick"
-              class="cwa:mx-3 cwa:px-4 cwa:pb-3 cwa:shadow-[inset_0_-1px_0_var(--cwa-color-line)] cwa:max-sm:mx-1"
+              class="cwa:mx-3 cwa:px-3 cwa:pb-3 cwa:shadow-[inset_0_-1px_0_var(--cwa-color-line)] cwa:max-sm:mx-1"
             >
               <div
                 id="add-component-quick-heading"
@@ -494,12 +494,14 @@ watch(open, async (isOpen: boolean) => {
           </template>
           <template #empty>
             <div
-              class="cwa:flex cwa:min-h-hit cwa:flex-wrap cwa:items-center cwa:gap-x-4 cwa:gap-y-1 cwa:px-4 cwa:py-2 cwa:text-fg-muted"
+              class="cwa:flex cwa:min-h-hit cwa:flex-wrap cwa:items-center cwa:gap-x-4 cwa:gap-y-1 cwa:px-3 cwa:py-2 cwa:text-fg-muted"
               data-testid="add-component-none"
             >
-              <span v-if="list.blocked"><b class="cwa:font-medium cwa:text-fg">{{ list.blocked.label }}</b> isn't allowed in <b class="cwa:font-medium cwa:text-fg">{{ displayData.groupName }}</b></span>
+              <span v-if="list.blocked"><b class="cwa:font-medium cwa:text-fg">{{ list.blocked.label }}</b> isn't allowed here</span>
+              <span v-else-if="!term">No components can be added here</span>
               <span v-else>No component called <b class="cwa:font-medium cwa:text-fg">{{ term }}</b></span>
               <CwaUiButton
+                v-if="term"
                 label="Clear search"
                 size="sm"
                 data-testid="add-component-clear"
@@ -534,11 +536,6 @@ watch(open, async (isOpen: boolean) => {
         >
           {{ detail.description }}
         </p>
-        <CwaUiAlert
-          data-testid="add-component-adding-to"
-        >
-          Adding to <b class="cwa:font-semibold cwa:text-fg">{{ displayData.groupName }}</b>{{ placeSuffix }}
-        </CwaUiAlert>
         <template v-if="isDynamic">
           <CwaUiSelect
             :model-value="selectedDynamicType"
@@ -569,6 +566,14 @@ watch(open, async (isOpen: boolean) => {
           :ui="(detailConfig?.ui ?? []) as string[]"
           :allowance="detailAllowance"
         />
+        <CwaUiAlert
+          v-if="displayData.neighbour"
+          data-testid="add-component-place"
+        >
+          Adding {{ side }} <b class="cwa:font-semibold cwa:text-fg">{{ displayData.neighbour.name }}</b><template v-if="displayData.neighbour.text">
+            “{{ displayData.neighbour.text }}”
+          </template>
+        </CwaUiAlert>
       </div>
     </CwaUiSubView>
     <template #footer>

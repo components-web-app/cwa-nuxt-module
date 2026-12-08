@@ -3,9 +3,8 @@ import 'nuxt'
 
 interface CwaRouteMeta {
   admin?: boolean
-  disabled?: boolean
   layout?: string
-  fetch?: {
+  fetch?: true | {
     iri: string
     manifestPath?: string
   }

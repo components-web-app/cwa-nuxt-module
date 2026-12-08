@@ -10,7 +10,7 @@ const UUID = '88688683-ee11-49df-8d65-da537fd38b2b'
 describe('#246 viewing a resource by IRI', () => {
   test('the _cwa-resource-page route (cwaPage0 param) fetches the page and its manifest by uuid', async () => {
     const h = buildHarness(cassette as never, { manual: true })
-    const route = { path: `/_cwa/${PAGE}`, params: { cwaPage0: PAGE }, meta: {}, query: {}, fullPath: PAGE } as never
+    const route = { path: `/_cwa/${PAGE}`, params: { cwaPage0: PAGE }, matched: [{}], meta: { cwa: { fetch: true } }, query: {}, fullPath: PAGE } as never
     h.fetcher.fetchRoute(route).catch(() => {})
     await flush(20)
 

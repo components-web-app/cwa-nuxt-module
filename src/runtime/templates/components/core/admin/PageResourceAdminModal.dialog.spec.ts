@@ -7,14 +7,14 @@ import CwaUiDialog from '#cwa/templates/components/ui/Dialog.vue'
 import * as cwaComposable from '#cwa/composables/cwa'
 
 const routeState = vi.hoisted(() => ({ route: undefined as unknown as { name: string, params: Record<string, string>, query: Record<string, string>, hash: string } }))
-const push = vi.hoisted(() => vi.fn())
+const replace = vi.hoisted(() => vi.fn())
 const confirm = vi.hoisted(() => vi.fn())
 
 vi.mock('vue-router', async (importOriginal) => {
   const mod = await importOriginal<typeof import('vue-router')>()
   const { reactive } = await import('vue')
   routeState.route = reactive({ name: '_cwa-pages-iri', params: { iri: 'add' }, query: {}, hash: '' })
-  return { ...mod, useRoute: () => routeState.route, useRouter: () => ({ push }) }
+  return { ...mod, useRoute: () => routeState.route, useRouter: () => ({ replace }) }
 })
 vi.mock('#cwa/composables/cwa-confirm', () => ({ useCwaConfirm: () => confirm }))
 vi.mock('#cwa/resources/realtime-view', () => ({
@@ -46,7 +46,6 @@ function setup(resourceType: string, members: Record<string, Record<string, any>
     fetch,
     fetchResource: vi.fn(),
     getApiDocumentation,
-    pageDataConfig: {},
     admin: { toggleEdit: vi.fn() },
   }) as unknown as ReturnType<typeof cwaComposable.useCwa>)
 
@@ -113,7 +112,7 @@ describe('PageResourceAdminModal in the real dialog, creating (#461)', () => {
     const resource = { '@id': created, '@type': resourceType, 'reference': 'New', 'title': 'New' }
     const { createResource } = setup(resourceType, members, { [created]: resource })
     createResource.mockImplementationOnce(async () => resource as any)
-    push.mockImplementationOnce((to: { params: Record<string, string>, hash: string }) => {
+    replace.mockImplementationOnce((to: { params: Record<string, string>, hash: string }) => {
       routeState.route.params = to.params
       routeState.route.hash = to.hash
     })
@@ -122,7 +121,7 @@ describe('PageResourceAdminModal in the real dialog, creating (#461)', () => {
     footerButtons().find(button => button.getAttribute('aria-label')?.startsWith('Create'))!.click()
     await flushPromises()
 
-    expect(push).toHaveBeenCalledWith(expect.objectContaining({ hash: '#routes' }))
+    expect(replace).toHaveBeenCalledWith(expect.objectContaining({ hash: '#routes' }))
     expect(document.querySelector('[data-testid="dialog-announcer"]')!.textContent).toBe(text)
   })
 
@@ -197,7 +196,6 @@ describe('PageResourceAdminModal in the real dialog, editing (#461)', () => {
       fetch: vi.fn(() => ({ response: Promise.resolve({ _data: { member: [] } }) })),
       fetchResource,
       getApiDocumentation: vi.fn(async () => ({ entrypoint: {}, pageDataMetadata: { member: [] } })),
-      pageDataConfig: {},
       admin: { toggleEdit: vi.fn() },
     }) as unknown as ReturnType<typeof cwaComposable.useCwa>)
     routeState.route.params = { iri: '/_/pages/child' }
@@ -232,7 +230,6 @@ describe('PageResourceAdminModal\'s Info tab (#461)', () => {
       }),
       getApiDocumentation: vi.fn(async () => ({ entrypoint: { blogArticleData: '/page_data/blog_article_datas' }, pageDataMetadata: { member: [] } })),
       pagesConfig: {},
-      pageDataConfig: {},
       admin: { toggleEdit: vi.fn() },
     }) as unknown as ReturnType<typeof cwaComposable.useCwa>)
     routeState.route.params = { iri }

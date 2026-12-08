@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import type { NuxtError } from 'nuxt/app'
 import { onMounted, ref, computed } from 'vue'
-import { clearError, navigateTo, useHead, useRoute } from '#imports'
+import { navigateTo, useHead, useRoute } from '#imports'
 import { useCwa } from '#cwa/composables/cwa'
+import { loginPath } from '#build/cwa-login-path'
 
 const props = defineProps<{
   error: NuxtError
@@ -106,12 +107,6 @@ useHead({
   },
 })
 
-const returnHome = async () => {
-  // using the redirect option, the error still exists in the middleware so it is skipped when home page trying to load.
-  await clearError()
-  navigateTo('/')
-}
-
 const showingErrorPage = ref(false)
 onMounted(() => {
   showingErrorPage.value = true
@@ -133,7 +128,7 @@ onMounted(() => {
           <h1 class="cwa:mt-4 cwa:text-balance cwa:text-4xl cwa:font-semibold cwa:tracking-tight cwa:text-gray-900 cwa:dark:text-stone-100 cwa:sm:text-6xl">
             {{ statusMessage }}
           </h1>
-          <p class="cwa:mt-6 cwa:text-pretty cwa:text-lg cwa:font-medium cwa:text-stone-400 cwa:sm:text-xl/8">
+          <p class="cwa:mt-6 cwa:text-pretty cwa:wrap-anywhere cwa:text-lg cwa:font-medium cwa:text-stone-400 cwa:sm:text-xl/8">
             {{ statusMessage === description ? '' : description }}
           </p>
           <div
@@ -141,7 +136,7 @@ onMounted(() => {
             class="cwa:text-left cwa:bg-black/5 cwa:bg-white cwa:dark:bg-white/10 cwa:flex-1 cwa:h-auto cwa:overflow-y-auto cwa:rounded-md cwa:text-stone-400 cwa:mt-8"
           >
             <pre
-              class="cwa:font-light cwa:leading-tight cwa:p-4 cwa:text-sm cwa:z-10"
+              class="cwa:font-light cwa:leading-tight cwa:p-4 cwa:text-sm cwa:whitespace-pre-wrap cwa:wrap-anywhere cwa:z-10"
               v-html="stack"
             />
           </div>
@@ -152,13 +147,13 @@ onMounted(() => {
             <button
               v-if="$route.path !== '/'"
               class="cwa:cursor-pointer cwa:rounded-md cwa:bg-blue-600 cwa:px-3.5 cwa:py-2.5 cwa:text-sm cwa:font-semibold cwa:text-white cwa:shadow-sm cwa:hover:bg-indigo-500 cwa:outline-1 cwa:outline-transparent cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-blue-600"
-              @click="returnHome"
+              @click="navigateTo('/')"
             >
               Go back home
             </button>
             <CwaLink
               v-if="showSignIn"
-              to="/login"
+              :to="loginPath"
               class="cwa:cursor-pointer cwa:rounded-md cwa:bg-white/20 cwa:px-3.5 cwa:py-1.5 cwa:text-xs cwa:font-semibold cwa:text-white cwa:shadow-sm cwa:hover:bg-indigo-500 cwa:outline-1 cwa:outline-transparent cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-blue-600"
             >
               Sign in
@@ -180,7 +175,7 @@ onMounted(() => {
             >Go to admin <span aria-hidden="true">&rarr;</span></NuxtLink>
             <NuxtLink
               v-else
-              to="/login"
+              :to="loginPath"
               class="cwa:font-semibold cwa:hover:text-dark cwa:dark:hover:text-white"
             >Sign in <span aria-hidden="true">&rarr;</span></NuxtLink>
           </div>

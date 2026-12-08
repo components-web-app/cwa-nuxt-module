@@ -42,6 +42,8 @@ vi.mock('#cwa/server/useFetcher', () => ({
   fallbackSiteConfig: () => mockFallbackSiteConfig(),
 }))
 
+vi.mock('#cwa/server/login-path', () => ({ loginPath: '/sign-in' }))
+
 vi.mock('#cwa/server/is-admin', async importOriginal => ({
   ...await importOriginal<typeof import('./is-admin')>(),
   isAdmin: (...args: any[]) => mockIsAdmin(...args),
@@ -156,25 +158,21 @@ describe('server-middleware', () => {
     await expect(handler(createEvent({ path: '/some-page' }))).rejects.toMatchObject({ statusCode: 503 })
   })
 
-  test('throws 503 when cwa_auth cookie is not "1"', async () => {
+  test.each([
+    ['as Nuxt 4.7 writes it', 'cwa_auth=%221%22; api_component=token'],
+    ['as Nuxt 4.6 writes it', 'cwa_auth=1; api_component=token'],
+    ['not sent', 'api_component=token'],
+  ])('an admin the API confirms gets past maintenance mode, with cwa_auth %s', async (_name, cookie) => {
     mockResolveConfigEventHandler.mockResolvedValue({ maintenanceModeEnabled: true })
-    mockParseCookies.mockReturnValue({ cwa_auth: '0', api_component: 'token' })
-    mockGetRequestURL.mockReturnValue(new URL('https://example.com/some-page'))
-    const handler = await importHandler()
-
-    await expect(handler(createEvent({ path: '/some-page' }))).rejects.toMatchObject({ statusCode: 503 })
-    expect(mockJwtDecode).not.toHaveBeenCalled()
-  })
-
-  test('bypasses maintenance for valid admin JWT', async () => {
-    mockResolveConfigEventHandler.mockResolvedValue({ maintenanceModeEnabled: true })
-    mockParseCookies.mockReturnValue({ cwa_auth: '1', api_component: 'token' })
+    mockGetRequestHeader.mockReturnValue(cookie)
+    const { parseCookies } = await vi.importActual<typeof import('h3')>('h3')
+    mockParseCookies.mockReturnValue(parseCookies({ node: { req: { headers: { cookie } } } } as never))
     mockJwtDecode.mockReturnValue(validAdminToken())
     const handler = await importHandler()
 
     await expect(handler(createEvent({ path: '/some-page' }))).resolves.toBeUndefined()
     expect(mockGetRequestURL).not.toHaveBeenCalled()
-    expect(mockIsAdmin).toHaveBeenCalledWith('cwa_auth=1; api_component=token', 3000)
+    expect(mockIsAdmin).toHaveBeenCalledWith(cookie, 3000)
   })
 
   test.each([['ROLE_SUPER_ADMIN'], ['ROLE_ADMIN'], ['ROLE_CMS_ADMIN']])('asks the API for a token storing %s, since a token holds the stored roles, not the ones they reach (bundle #611)', async (role) => {
@@ -201,7 +199,6 @@ describe('server-middleware', () => {
 
   test.each([
     ['there are no auth cookies', {}],
-    ['cwa_auth is not "1"', { cwa_auth: '0', api_component: 'token' }],
     ['there is no token', { cwa_auth: '1' }],
   ])('does not ask the API when %s', async (_name, cookies) => {
     mockResolveConfigEventHandler.mockResolvedValue({ maintenanceModeEnabled: true })
@@ -282,13 +279,22 @@ describe('server-middleware', () => {
     await expect(handler(createEvent({ path: '/some-page' }))).rejects.toMatchObject({ statusCode: 503 })
   })
 
-  test.each(['/__nuxt_error', '/login'])('does not throw for allowed path %s during maintenance', async (pathname) => {
+  test.each(['/__nuxt_error', '/sign-in'])('does not throw for allowed path %s during maintenance', async (pathname) => {
     mockResolveConfigEventHandler.mockResolvedValue({ maintenanceModeEnabled: true })
     mockParseCookies.mockReturnValue({})
     mockGetRequestURL.mockReturnValue(new URL(`https://example.com${pathname}`))
     const handler = await importHandler()
 
     await expect(handler(createEvent({ path: pathname }))).resolves.toBeUndefined()
+  })
+
+  test('blocks /login during maintenance once the login page has moved', async () => {
+    mockResolveConfigEventHandler.mockResolvedValue({ maintenanceModeEnabled: true })
+    mockParseCookies.mockReturnValue({})
+    mockGetRequestURL.mockReturnValue(new URL('https://example.com/login'))
+    const handler = await importHandler()
+
+    await expect(handler(createEvent({ path: '/login' }))).rejects.toMatchObject({ statusCode: 503 })
   })
 
   test('does not throw for /_cwa paths during maintenance', async () => {

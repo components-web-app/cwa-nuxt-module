@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { POPOVER_GAP } from '../core/ui/popover-gap'
+import { keepForTriggerArea } from '../core/ui/keep-for-trigger-area'
 import { popoverOpen } from '../core/ui/open-motion'
 import { computed, ref, useId, watch } from 'vue'
 import { consola as logger } from 'consola'
@@ -169,7 +170,8 @@ function onCalendarUpdate(date?: DateValue) {
               :collision-padding="8"
               role="dialog"
               :aria-label="`${label}: choose a date`"
-              :class="['cwa:z-context cwa:bg-surface-menu cwa:p-3 cwa:text-fg cwa:shadow-popover cwa:outline-none', popoverOpen]"
+              :class="['cwa:admin-font cwa:z-context cwa:bg-surface-menu cwa:p-3 cwa:text-fg cwa:shadow-popover cwa:outline-none', popoverOpen]"
+              @focus-outside="keepForTriggerArea"
             >
               <Calendar
                 :model-value="calendarValue"

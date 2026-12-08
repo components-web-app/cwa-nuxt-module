@@ -14,10 +14,10 @@
         v-else
         class="cwa:absolute cwa:top-0 cwa:mt-1.5 cwa:left-1/2 cwa:-translate-x-1/2 cwa:z-50"
       />
+      <CwaUiAlertWarning v-if="showAdmin && unresolvableWarning">
+        <p>{{ unresolvableWarning }}</p>
+      </CwaUiAlertWarning>
     </ClientOnly>
-    <CwaUiAlertWarning v-if="unresolvableWarning">
-      <p>{{ unresolvableWarning }}</p>
-    </CwaUiAlertWarning>
     <component
       :is="resolvedComponent"
       v-if="resolvedComponent"
@@ -26,6 +26,7 @@
     >
       <div
         ref="page"
+        data-cwa-page-area
         class="cwa:grow"
       >
         <slot />
@@ -122,7 +123,7 @@ const unresolvableWarning = computed(() => {
     return
   }
   const iri = $cwa.resources.layoutIri.value
-  return `The layout component '${unresolvableUiComponent.value}' for resource '${iri}' cannot be resolved`
+  return `The layout component '${unresolvableUiComponent.value}' for resource '${iri}' cannot be resolved, so visitors see the default layout`
 })
 
 watch(unresolvableWarning, (warning) => {

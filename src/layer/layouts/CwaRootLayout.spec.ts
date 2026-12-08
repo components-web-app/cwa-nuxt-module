@@ -171,7 +171,7 @@ describe('CwaRootLayout for the narrow admin roles (bundle #611)', () => {
     expect(shows(wrapper, 'LazyCwaAdminResourceManager')).toBe(false)
   })
 
-  test('the header shows for a role only in the admin roles list the My account guard uses, not only the extension menu\'s (#508)', async () => {
+  test('the header shows for a role only in the admin roles list the My profile guard uses, not only the extension menu\'s (#508)', async () => {
     const { wrapper } = setup({ isAdmin: false, roles: ['ROLE_SHOP_REPORTS', 'ROLE_USER'], registeredComponents: ['CwaLayoutPrimary'] })
     await flushPromises()
     expect(shows(wrapper, 'LazyCwaAdminHeader')).toBe(true)
@@ -188,8 +188,20 @@ describe('CwaRootLayout unresolvable uiComponent', () => {
   const UNRESOLVABLE = 'CwaLayoutDeletedByApp'
   const LAYOUT_IRI = '/_/layouts/abc-123'
 
-  test('renders a warning naming the component and the layout resource', () => {
+  test('a visitor gets the default layout with no warning', () => {
     const { wrapper } = setup({ uiComponent: UNRESOLVABLE, layoutIri: LAYOUT_IRI, registeredComponents: ['CwaLayoutPrimary'] })
+    expect(wrapper.findComponent({ name: 'CwaUiAlertWarning' }).exists()).toBe(false)
+    expect(wrapper.find('.page-content').exists()).toBe(true)
+  })
+
+  test('the server never renders the warning, even for an admin, as its HTML is shared', async () => {
+    const opts = { uiComponent: UNRESOLVABLE, layoutIri: LAYOUT_IRI, isAdmin: true, stubs: { ClientOnly: { template: '<i />' } } }
+    mockCwa(opts)
+    expect(await renderToString(CwaRootLayout, mountOptions(opts))).not.toContain(UNRESOLVABLE)
+  })
+
+  test('warns an admin, naming the component and the layout resource', () => {
+    const { wrapper } = setup({ isAdmin: true, uiComponent: UNRESOLVABLE, layoutIri: LAYOUT_IRI, registeredComponents: ['CwaLayoutPrimary'] })
     const alert = wrapper.findComponent({ name: 'CwaUiAlertWarning' })
     expect(alert.exists()).toBe(true)
     expect(alert.text()).toContain(UNRESOLVABLE)
@@ -204,13 +216,13 @@ describe('CwaRootLayout unresolvable uiComponent', () => {
   })
 
   test('does not warn when the uiComponent resolves', () => {
-    const { wrapper } = setup({ uiComponent: 'CwaLayoutPrimary', layoutIri: LAYOUT_IRI, registeredComponents: ['CwaLayoutPrimary'] })
+    const { wrapper } = setup({ isAdmin: true, uiComponent: 'CwaLayoutPrimary', layoutIri: LAYOUT_IRI, registeredComponents: ['CwaLayoutPrimary'] })
     expect(wrapper.findComponent({ name: 'CwaUiAlertWarning' }).exists()).toBe(false)
     expect(wrapper.find('.page-content').exists()).toBe(true)
   })
 
   test('a page outside CWA that still names its layout component with staticLayout gets the default layout, since only cwa.layout names a layout now', () => {
-    routeMeta.value = { cwa: { disabled: true, staticLayout: 'CwaLayoutPrimary' } }
+    routeMeta.value = { cwa: { staticLayout: 'CwaLayoutPrimary' } }
     try {
       const { wrapper } = setup({ registeredComponents: ['CwaLayoutPrimary'] })
       expect(wrapper.html().toLowerCase()).not.toContain('cwa-layout-primary')
@@ -222,7 +234,7 @@ describe('CwaRootLayout unresolvable uiComponent', () => {
   })
 
   test('does not warn when there is no named layout at all', () => {
-    const { wrapper } = setup({ registeredComponents: ['CwaLayoutPrimary'] })
+    const { wrapper } = setup({ isAdmin: true, registeredComponents: ['CwaLayoutPrimary'] })
     expect(wrapper.findComponent({ name: 'CwaUiAlertWarning' }).exists()).toBe(false)
     expect(wrapper.find('.page-content').exists()).toBe(true)
   })

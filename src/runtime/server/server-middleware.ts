@@ -4,6 +4,7 @@ import useCwaSiteConfig from '#cwa/composables/useCwaSiteConfig'
 import { updateSiteConfig } from '#site-config/server/composables'
 import { fallbackSiteConfig, resolveConfigEventHandler } from '#cwa/server/useFetcher'
 import { ADMIN_TOKEN_ROLES, isAdmin } from '#cwa/server/is-admin'
+import { loginPath } from '#cwa/server/login-path'
 
 const ADMIN_CHECK_TIMEOUT = 3000
 const OPERATIONAL_PATHS = ['/_cwa/healthcheck', '/_cwa/readiness']
@@ -38,7 +39,7 @@ export default defineEventHandler(async (e) => {
   if (resolvedConfig.maintenanceModeEnabled) {
     const claimsLiveAdminToken = () => {
       const cookies = parseCookies(e)
-      if (cookies.cwa_auth !== '1' || !cookies.api_component) {
+      if (!cookies.api_component) {
         return false
       }
       try {
@@ -65,7 +66,7 @@ export default defineEventHandler(async (e) => {
       return
     }
     const url = getRequestURL(e)
-    const allowedPaths2 = ['/__nuxt_error', '/login']
+    const allowedPaths2 = ['/__nuxt_error', loginPath]
     if (!allowedPaths2.includes(url.pathname) && !url.pathname.startsWith('/_cwa')) {
       const maintenanceError = createError({
         statusCode: 503,

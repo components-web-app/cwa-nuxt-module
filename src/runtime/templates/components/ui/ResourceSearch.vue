@@ -10,6 +10,7 @@ import {
   ComboboxViewport,
 } from 'reka-ui'
 import Field from '../core/ui/Field.vue'
+import { keepForTriggerArea } from '../core/ui/keep-for-trigger-area'
 import type { FieldWidth } from '../core/ui/Field.vue'
 import ChevronGlyph from '../core/ui/ChevronGlyph.vue'
 import SearchIcon from './icon/SearchIcon.vue'
@@ -329,6 +330,7 @@ const list = computed(() => ({
             :collision-padding="8"
             :class="[menuPanel, 'cwa:w-(--reka-combobox-trigger-width) cwa:min-w-64']"
             data-testid="search-menu"
+            @focus-outside="keepForTriggerArea"
           >
             <ComboboxViewport
               class="cwa:max-h-72 cwa:overflow-y-auto cwa:py-1"

@@ -328,6 +328,39 @@
               >{{ apiVersionRef }}</span>
             </dd>
           </dl>
+          <p class="cwa:m-0 cwa:mt-3 cwa:text-control">
+            <a
+              href="https://cwa.rocks"
+              target="_blank"
+              rel="noopener"
+              :class="textLink"
+            >View the official CWA website</a>
+          </p>
+        </CwaUiFormSection>
+        <CwaUiFormSection title="Installed extensions">
+          <dl
+            v-if="installedExtensions.length"
+            class="cwa:m-0 cwa:grid cwa:grid-cols-[auto_1fr] cwa:gap-x-4 cwa:gap-y-1 cwa:text-control"
+            data-testid="installed-extensions"
+          >
+            <template
+              v-for="extension in installedExtensions"
+              :key="extension.segment"
+            >
+              <dt class="cwa:font-medium cwa:text-fg">
+                {{ extension.label }}
+              </dt>
+              <dd class="cwa:m-0 cwa:text-fg-muted">
+                {{ extension.description }}
+              </dd>
+            </template>
+          </dl>
+          <p
+            v-else
+            class="cwa:m-0 cwa:text-control cwa:text-fg-muted"
+          >
+            No extensions are installed.
+          </p>
         </CwaUiFormSection>
       </template>
     </FormGroup>
@@ -335,11 +368,13 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, onMounted, ref, useTemplateRef } from 'vue'
 import ListHeading from '#cwa/templates/components/core/admin/ListHeading.vue'
 import FormGroup from '#cwa/templates/components/core/ui/FormGroup.vue'
 import type { DialogTab } from '#cwa/templates/components/core/ui/dialog-form'
+import type { CwaExtensionArea } from '#cwa/admin/extension-areas'
+// @ts-ignore
+import { extensionAreas } from '#build/cwa-extension-areas'
 import CwaUiFormSection from '#cwa/templates/components/ui/FormSection.vue'
 import CwaUiInput from '#cwa/templates/components/ui/Input.vue'
 import CwaUiToggle from '#cwa/templates/components/ui/Toggle.vue'
@@ -358,6 +393,7 @@ import { options } from '#build/cwa-options'
 import { formatDateTime } from '#cwa/resources/date-time-input'
 import { useOrphanedFileReport, useOrphanedResourceReport } from '#cwa-layer/_composables/useOrphanReport'
 import { useSiteSettingsForm } from '#cwa-layer/_composables/useSiteSettingsForm'
+import { useHashTab } from '#cwa-layer/_composables/useHashTab'
 
 const $cwa = useCwa()
 const confirm = useCwaConfirm()
@@ -369,34 +405,16 @@ const textLink = `cwa:font-mono cwa:text-fg cwa:underline cwa:underline-offset-2
 
 const { form, local, loading, loadError, load, save, robotsWarnings } = useSiteSettingsForm()
 
-const tabs: DialogTab[] = [
+const installedExtensions = extensionAreas as CwaExtensionArea[]
+
+const tabs: [DialogTab, ...DialogTab[]] = [
   { key: 'general', label: 'General' },
   { key: 'seo', label: 'SEO' },
   { key: 'maintenance', label: 'Maintenance' },
   { key: 'about', label: 'About' },
 ]
 
-function tabFromHash(hash: string) {
-  const key = hash.replace(/^#/, '')
-  return tabs.some(item => item.key === key) ? key : 'general'
-}
-
-const router = useRouter()
-const route = router.currentRoute
-const shownTab = ref(tabFromHash(route.value.hash))
-
-watch(() => route.value.hash, (hash) => {
-  shownTab.value = tabFromHash(hash)
-})
-
-const tab = computed({
-  get: () => shownTab.value,
-  set: (key: string) => {
-    shownTab.value = key
-    const hash = key === 'general' ? '' : `#${key}`
-    hash !== route.value.hash && router.replace({ path: route.value.path, query: route.value.query, hash })
-  },
-})
+const tab = useHashTab(tabs)
 
 const {
   report: orphanReport,
@@ -455,11 +473,9 @@ definePageMeta({
 })
 
 async function setApiVersion() {
-  const docs = await $cwa.getApiDocumentation()
-  const version = docs?.docs?.info.version
-  const matches = version?.match(/\(([^\s()@]+)(?:@([^\s()]+))?\)$/)
-  apiVersion.value = matches ? matches[1]! : (version || '')
-  apiVersionRef.value = matches?.[2]?.substring(0, 8) || ''
+  const response = await $cwa.fetch({ path: '/_/version' }).response.catch(() => undefined)
+  apiVersion.value = response?._data?.version || ''
+  apiVersionRef.value = response?._data?.reference?.substring(0, 8) || ''
 }
 
 const displayApiVersion = computed(() => {

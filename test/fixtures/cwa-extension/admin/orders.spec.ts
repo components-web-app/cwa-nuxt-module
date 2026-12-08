@@ -32,6 +32,7 @@ function cwa(order: Record<string, unknown>) {
   vi.spyOn(cwaComposable, 'useCwa').mockImplementation(() => ({
     fetch,
     fetchResource,
+    admin: { isEditing: false, resourceStackManager: { forcePublishedVersion: computed(() => undefined) } },
     resources: { getResource: (iri: string) => computed(() => store[iri]) },
     resourcesManager: { send, errors, removeError: vi.fn(), createResource: vi.fn(), updateResource: vi.fn(), deleteResource: vi.fn() },
   }) as unknown as ReturnType<typeof cwaComposable.useCwa>)

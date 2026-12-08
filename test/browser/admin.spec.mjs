@@ -345,7 +345,6 @@ test('12. Move up in the Order tab PATCHes the group order and the page keeps th
   await eventually(async () => await sourceAbove(page, texts.pageAOther) === true, 'The fixture order is wrong')
   await select(page, texts.pageAOther)
   await page.getByRole('tab', { name: 'Order', exact: true }).click()
-  assert(await page.getByRole('switch', { name: 'Enable reordering' }).count() === 0, 'A component\'s Order tab offers Enable reordering')
   let release
   const held = new Promise((resolve) => {
     release = resolve
@@ -1595,8 +1594,24 @@ test('61. outside edit mode the header\'s Edit button and menu sit on the header
   }
 })
 
-test('62. with collaborative editing unavailable on a phone, the header\'s status is its glyph and ⓘ beside Edit, clear of the page settings button and the menu, and a tap on the ⓘ explains it', async ({ cwa: t }) => {
+const listTotals = { pages: 1042, blog_article_datas: 30, nested_page_datas: 12, routes: 0, layouts: 2, users: 3 }
+
+async function answerDashboardTotals({ page, base }) {
+  await page.route(url => url.search === '?perPage=1' && url.pathname.split('/').at(-1) in listTotals, (route) => {
+    const totalItems = listTotals[new URL(route.request().url()).pathname.split('/').at(-1)]
+    return route.fulfill({ contentType: 'application/ld+json', body: JSON.stringify({ member: [], totalItems }), headers: { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true' } })
+  })
+}
+
+async function answerDashboard(t, missingFiles = []) {
+  const { page, base } = t
+  await answerDashboardTotals(t)
+  await page.route('**/_/orphaned_files', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ generatedAt: '2026-12-01T10:00:00.000000+00:00', orphanedFiles: [], missingFiles }), headers: { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true' } }))
+}
+
+test('62. with collaborative editing unavailable the header shows one icon: on a phone beside Edit, clear of the page settings button and the menu, and on a wide admin page without moving the top bar, whose links stay centred on the header; a click explains it', async ({ cwa: t }) => {
   const { page, base, settle, seed } = t
+  await answerDashboard(t)
   t.allowConsoleErrors(/^Failed to load resource: net::ERR_FAILED/)
   await page.route(`**${mercurePath}**`, route => route.abort())
   for (const width of [390, 320]) {
@@ -1625,12 +1640,33 @@ test('62. with collaborative editing unavailable on a phone, the header\'s statu
       assert(boxes[before].right <= boxes[after].left, `At ${width}px the ${before} (${boxes[before].left}–${boxes[before].right}) overlaps the ${after} (${boxes[after].left}–${boxes[after].right})`)
     }
     assert(boxes.menu.right <= width, `At ${width}px the menu ends at ${boxes.menu.right}`)
-    assert(await info.getAttribute('aria-label') === 'About Collaborative editing unavailable', 'The ⓘ is named for the status')
-    assert(await page.evaluate(() => getComputedStyle(document.querySelector('[data-testid="presence-unavailable"] > span')).display) === 'none', 'The status text is hidden on a phone')
+    assert(await info.getAttribute('aria-label') === 'About Collaborative editing unavailable', 'The icon is named for the status')
+    assert(boxes.status.right - boxes.status.left <= 44, `At ${width}px the status is ${boxes.status.right - boxes.status.left}px wide`)
     await info.click()
     await page.getByTestId('field-info-popover').getByText('You can keep editing').waitFor()
     await page.keyboard.press('Escape')
     await page.getByTestId('field-info-popover').waitFor({ state: 'detached' })
+  }
+  for (const width of [1280, 1024]) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto(`${base}${seed.paths.home}`)
+    await page.getByTestId('presence-unavailable').getByTestId('field-info').waitFor()
+    await page.getByRole('button', { name: 'Menu', exact: true }).click()
+    await page.getByRole('link', { name: 'Dashboard', exact: true }).click()
+    await page.getByRole('heading', { name: 'Dashboard', exact: true }).waitFor()
+    await page.getByTestId('presence-unavailable').getByTestId('field-info').waitFor()
+    await settle()
+    const measure = () => page.evaluate(() => {
+      const links = [...document.querySelectorAll('[data-testid="header-centre"] li')].filter(link => link.offsetParent).map(link => link.getBoundingClientRect())
+      return { count: links.length, centre: (links[0].left + links.at(-1).right) / 2, middle: document.documentElement.clientWidth / 2, status: document.querySelector('[data-testid="presence-unavailable"]').getBoundingClientRect().width }
+    })
+    const shown = await measure()
+    assert(shown.count >= 6, `At ${width}px the top bar shows ${shown.count} links`)
+    assert(shown.status > 0 && shown.status <= 44, `At ${width}px the status is ${shown.status}px wide`)
+    assert(Math.abs(shown.centre - shown.middle) <= 1, `At ${width}px the top bar is centred at ${shown.centre}, the header at ${shown.middle}`)
+    await page.evaluate(() => document.querySelector('[data-testid="presence-unavailable"]').style.setProperty('display', 'none'))
+    const without = await measure()
+    assert(without.centre === shown.centre, `At ${width}px the status moves the top bar from ${without.centre} to ${shown.centre}`)
   }
 })
 
@@ -1881,7 +1917,7 @@ test('68. in edit mode a layout link asks to edit the layout first; Cancel opens
   await page.getByRole('button', { name: 'Done', exact: true }).waitFor()
 })
 
-test('69. in edit mode and clone mode a faint outline fades in on the component under the pointer, never on the selected one', async ({ cwa: t }) => {
+test('69. in edit mode and clone mode a dashed outline fades in on the component under the pointer, never on the selected one', async ({ cwa: t }) => {
   const { page, settle } = t
   await openEditMode(t)
   await settle()
@@ -1895,7 +1931,7 @@ test('69. in edit mode and clone mode a faint outline fades in on the component 
       const [drawn] = await hoverOutline.evaluateAll(els => els.map((el) => {
         const r = el.getBoundingClientRect()
         const style = getComputedStyle(el)
-        return { top: r.top, left: r.left, width: r.width, height: r.height, opacity: Number(style.opacity), width_: Number.parseFloat(style.outlineWidth), animation: style.animationName }
+        return { top: r.top, left: r.left, width: r.width, height: r.height, opacity: Number(style.opacity), width_: Number.parseFloat(style.outlineWidth), line: style.outlineStyle, animation: style.animationName }
       }))
       return drawn && covers(drawn, rect) && drawn.opacity === 1 ? drawn : undefined
     }, `No outline was drawn over "${text}"`)
@@ -1908,6 +1944,7 @@ test('69. in edit mode and clone mode a faint outline fades in on the component 
 
   const drawn = await outlineOver(texts.pageAOther)
   assert(drawn.width_ === 1, `The hover outline is ${drawn.width_}px, not 1px`)
+  assert(drawn.line === 'dashed', `The hover outline is ${drawn.line}`)
   assert(drawn.animation === 'cwa-line-in', `The hover outline does not fade in (${drawn.animation})`)
   const outlinedCursor = await cursorOver(texts.pageAOther)
   assert(outlinedCursor === 'crosshair', `The cursor over the outlined component is ${outlinedCursor}`)
@@ -1986,63 +2023,175 @@ test('72. selecting another component paints no outline and lightens no part of 
   assert(outlines.length === 1 && Math.abs(outlines[0] - to.top) <= 1, `The selection outline ended at ${JSON.stringify(outlines)}`)
 })
 
-test('67. with the group selected and Enable reordering on, a component dragged by its body shows one drop line and a ghost, moves nothing until the drop, PATCHes the group order once and survives a reload; with a component selected nothing is draggable', async ({ cwa: t }) => {
+async function moveHandleOf(page, target) {
+  const box = await target.boundingBox()
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 4 })
+  const handle = page.getByTestId('move-handle')
+  return eventually(async () => {
+    const [grip] = await handle.locator('> div').evaluateAll(els => els.map((el) => {
+      const r = el.getBoundingClientRect()
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2, side: el.parentElement.dataset.side }
+    }))
+    return grip && Math.abs(grip.y - box.y - box.height / 2) < box.height / 2 + 40 && grip.x > box.x - 5 && grip.x < box.x + box.width + 40 ? grip : undefined
+  }, 'The component under the pointer has no move handle')
+}
+
+async function grabHandle(page, target) {
+  const grip = await moveHandleOf(page, target)
+  await page.mouse.move(grip.x, grip.y, { steps: 8 })
+  await page.getByTestId('move-handle-tooltip').getByText('Drag to reorder', { exact: true }).waitFor()
+  await page.mouse.down()
+  return grip
+}
+
+function orderWrites(t, group) {
+  return t.rehearsal.writes.filter(w => w.method === 'PATCH' && w.path === `${group}/order`)
+}
+
+test('67. a component dragged by the handle that shows over it moves nothing until the drop, Escape cancels it, the drop PATCHes the group order once and Undo puts it back; a click on the handle selects, and a selected component has none', async ({ cwa: t }) => {
   const { page, settle } = t
   await openEditMode(t)
-  await eventually(async () => await sourceAbove(page, texts.pageAOther) === true, 'The fixture order is wrong')
-  const draggable = () => page.evaluate(() => ({ marked: document.querySelectorAll('[data-cwa-reorderable]').length, grips: document.querySelectorAll('[data-testid="reorder-grip"]').length }))
-
-  await select(page, texts.pageAOther)
-  await page.getByRole('tab', { name: 'Order', exact: true }).click()
-  assert(await page.getByRole('switch', { name: 'Enable reordering' }).count() === 0, 'A component offers Enable reordering')
   await settle()
-  assert(JSON.stringify(await draggable()) === JSON.stringify({ marked: 0, grips: 0 }), `With a component selected: ${JSON.stringify(await draggable())}`)
-
-  const component = page.getByText(texts.pageAOther, { exact: true }).first()
-  const box = await component.boundingBox()
-  await component.click({ button: 'right', position: { x: 10, y: box.height / 2 } })
-  const stack = page.getByTestId('resource-stack')
-  await stack.waitFor()
-  await stack.locator('[role="treeitem"][aria-label*="group" i] > [data-stack-name]').first().click()
-  await stack.waitFor({ state: 'detached' })
-  const toggle = page.getByRole('switch', { name: 'Enable reordering' })
-  await toggle.waitFor()
-  assert(await toggle.getAttribute('aria-checked') === 'false', 'Enable reordering starts on')
-  await settle()
-  assert((await draggable()).marked === 0, 'The group is draggable before Enable reordering is on')
-  await toggle.click()
-  await eventually(async () => JSON.stringify(await draggable()) === JSON.stringify({ marked: 2, grips: 2 }), `With the group selected and reordering on: ${JSON.stringify(await draggable())}`)
-  assert(await page.evaluate(() => getComputedStyle(document.querySelector('[data-cwa-reorderable]')).cursor) === 'grab', 'A draggable component has no grab cursor')
-  const grips = await page.getByTestId('reorder-grip').evaluateAll(els => els.map(el => ({ hidden: el.getAttribute('aria-hidden'), width: el.getBoundingClientRect().width, pointer: getComputedStyle(el).pointerEvents })))
-  assert(grips.every(grip => grip.hidden === 'true' && grip.width <= 20 && grip.pointer === 'none'), `The grips are ${JSON.stringify(grips)}`)
-
+  const group = t.seed.iris.pageAGroup
+  const other = page.getByText(texts.pageAOther, { exact: true }).first()
   const [sourceBox] = await boxesOf(page, texts.source)
   const [otherBox] = await boxesOf(page, texts.pageAOther)
-  const startX = otherBox.left + otherBox.width / 2
-  const startY = otherBox.top + otherBox.height / 2
-  await page.mouse.move(startX, startY)
-  await page.mouse.down()
-  await page.mouse.move(startX, startY - 10, { steps: 2 })
-  await page.mouse.move(sourceBox.left + 20, sourceBox.top + 5, { steps: 8 })
-  await page.getByTestId('reorder-drop-line').waitFor()
-  assert(await page.getByTestId('reorder-drop-line').count() === 1, 'More than one drop line is drawn')
-  assert(await page.getByTestId('reorder-ghost').isVisible(), 'No ghost follows the pointer')
+  const line = page.getByTestId('move-drop-line')
+  const dragToTop = async () => {
+    await grabHandle(page, other)
+    await page.mouse.move(sourceBox.left + 20, sourceBox.top + 2, { steps: 8 })
+    await line.waitFor()
+  }
+
+  await dragToTop()
+  assert(await line.count() === 1 && await line.getAttribute('data-direction') === 'horizontal', 'There is not one line across the page')
+  assert(await page.getByTestId('move-ghost').isVisible(), 'No ghost follows the pointer')
   const [sourceDuring] = await boxesOf(page, texts.source)
   const [otherDuring] = await boxesOf(page, texts.pageAOther)
-  assert(sourceDuring.top === sourceBox.top && otherDuring.top === otherBox.top, `The page moved before the drop: ${JSON.stringify({ sourceBox, sourceDuring, otherBox, otherDuring })}`)
+  assert(sourceDuring.top === sourceBox.top && otherDuring.top === otherBox.top, 'The page moved before the drop')
+  await page.keyboard.press('Escape')
+  await line.waitFor({ state: 'detached' })
   await page.mouse.up()
-  assert(await sourceAbove(page, texts.pageAOther) === false, 'The screen did not move at once on the drop')
-  const patch = await eventually(() => t.rehearsal.writes.find(w => w.method === 'PATCH' && w.path === `${t.seed.iris.pageAGroup}/order`), 'No PATCH to the group order')
-  assert(JSON.stringify(patch.body.componentPositions) === JSON.stringify([t.seed.positions.aOther, t.seed.positions.aSource]), `PATCHed ${JSON.stringify(patch.body)}`)
   await settle()
-  assert(t.rehearsal.writes.filter(w => w.path === `${t.seed.iris.pageAGroup}/order`).length === 1, 'The drop sent more than one order request')
-  assert(await page.getByTestId('reorder-drop-line').count() === 0 && await page.getByTestId('reorder-ghost').count() === 0, 'The line or ghost stayed after the drop')
-  assert(await toggle.getAttribute('aria-checked') === 'true', 'The drop changed the selection')
-  assert(await sourceAbove(page, texts.pageAOther) === false, 'The order snapped back after the order response')
+  assert(await sourceAbove(page, texts.pageAOther) === true && orderWrites(t, group).length === 0, 'Escape did not cancel the drag')
+  assert(await page.getByTestId('component-menu').count() === 0, 'Letting go after Escape selected something')
+
+  await dragToTop()
+  await page.mouse.up()
+  await eventually(() => sourceAbove(page, texts.pageAOther).then(above => above === false), 'The drop did not move the component')
+  await eventually(() => orderWrites(t, group).length === 1, 'No PATCH to the group order')
+  assert(JSON.stringify(orderWrites(t, group)[0].body.componentPositions) === JSON.stringify([t.seed.positions.aOther, t.seed.positions.aSource]), `PATCHed ${JSON.stringify(orderWrites(t, group)[0].body)}`)
+  await settle()
+  assert(orderWrites(t, group).length === 1, 'The drop sent more than one order request')
+  assert(await page.getByTestId('component-menu').count() === 0, 'The drop selected something')
+
+  await page.getByText('Order changed', { exact: true }).first().waitFor()
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  await eventually(() => orderWrites(t, group).length === 2, 'Undo sent no order')
+  await settle()
+  assert(await sourceAbove(page, texts.pageAOther) === true, 'Undo did not put the component back')
   await page.reload()
   await page.getByText(texts.pageAOther, { exact: true }).waitFor()
   await settle()
-  assert(await sourceAbove(page, texts.pageAOther) === false, 'The new order did not persist')
+  assert(await sourceAbove(page, texts.pageAOther) === true, 'The order Undo saved did not persist')
+
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await page.getByRole('button', { name: 'Done', exact: true }).waitFor()
+  await settle()
+  const grip = await moveHandleOf(page, other)
+  await page.mouse.click(grip.x, grip.y)
+  await page.locator('.ProseMirror[contenteditable=true]').filter({ hasText: texts.pageAOther }).waitFor()
+  await other.hover()
+  await settle()
+  assert(await page.getByTestId('move-handle').count() === 0, 'The selected component has a move handle')
+})
+
+test('115. Undo after another admin changed the same group overwrites nothing and says so', async ({ cwa: t }) => {
+  const { page, settle } = t
+  const third = (await t.api.create('/component/titles', { title: 'Third in the group' }))['@id']
+  const thirdPosition = (await t.api.create('/_/component_positions', { componentGroup: t.seed.iris.pageAGroup, component: third }))['@id']
+  await openEditMode(t)
+  await page.getByText('Third in the group', { exact: true }).waitFor()
+  await settle()
+  const [sourceBox] = await boxesOf(page, texts.source)
+  await grabHandle(page, page.getByText(texts.pageAOther, { exact: true }).first())
+  await page.mouse.move(sourceBox.left + 20, sourceBox.top + 2, { steps: 8 })
+  await page.mouse.up()
+  await eventually(() => orderWrites(t, t.seed.iris.pageAGroup).length === 1, 'No PATCH to the group order')
+  await settle()
+  const theirs = [thirdPosition, t.seed.positions.aOther, t.seed.positions.aSource]
+  await t.api.patch(`${t.seed.iris.pageAGroup}/order`, { componentPositions: theirs })
+  const sent = orderWrites(t, t.seed.iris.pageAGroup).length
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  await page.getByText('Order not undone', { exact: true }).first().waitFor()
+  await settle()
+  assert(orderWrites(t, t.seed.iris.pageAGroup).length === sent, 'Undo overwrote the other admin\'s order')
+  const tops = await Promise.all(['Third in the group', texts.pageAOther, texts.source].map(text => boxesOf(page, text).then(([box]) => box.top)))
+  assert(tops[0] < tops[1] && tops[1] < tops[2], `The page does not show their order: ${tops}`)
+})
+
+test('116. while editing the layout a small link has its handle below it, reached without losing it, and drops beside another link at an upright line; while editing the page the links have none', async ({ cwa: t }) => {
+  const { page, settle } = t
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await openEditMode(t)
+  await settle()
+  await layoutLink(page, 'Second').hover()
+  await page.getByTestId('hover-outline').waitFor()
+  assert(await page.getByTestId('move-handle').count() === 0, 'A layout link has a handle while the page is being edited')
+
+  await editLayoutLink(page, 'Home')
+  await page.getByTestId('component-menu').waitFor()
+  await settle()
+  const grip = await grabHandle(page, layoutLink(page, 'Second'))
+  assert(grip.side === 'below', `The handle is ${grip.side}`)
+  const third = await layoutLink(page, 'Third').boundingBox()
+  await page.mouse.move(third.x + third.width - 2, third.y + third.height / 2, { steps: 8 })
+  const line = page.getByTestId('move-drop-line')
+  await line.waitFor()
+  assert(await line.getAttribute('data-direction') === 'vertical', 'The line between links side by side is not upright')
+  await page.mouse.up()
+  await eventually(() => orderWrites(t, t.seed.iris.topGroup).length === 1, 'No PATCH to the layout group\'s order')
+  await settle()
+  const labels = await page.locator('header').getByRole('link').allInnerTexts()
+  assert(labels.map(label => label.trim()).filter(label => ['Home', 'Second', 'Redirect', 'Third'].includes(label)).join() === 'Home,Redirect,Third,Second', `The links read ${labels.join()}`)
+  assert(new URL(page.url()).pathname === t.seed.paths.home, `The drop navigated to ${page.url()}`)
+})
+
+test('118. a quick flick from the handle inside a card drags it, and between cards side by side the drop line is upright', async ({ cwa: t }) => {
+  const { page, settle } = t
+  await openEditMode(t)
+  await page.addStyleTag({ content: ':has(> [aria-label="Body Text component"]) { display: grid !important; grid-template-columns: 1fr 1fr; gap: 24px } [aria-label="Body Text component"] { min-height: 120px }' })
+  await settle()
+  const source = page.locator('[aria-label="Body Text component"]').filter({ hasText: texts.source })
+  const other = page.locator('[aria-label="Body Text component"]').filter({ hasText: texts.pageAOther })
+  const grip = await grabHandle(page, source)
+  assert(grip.side === 'inside', `The handle is ${grip.side}`)
+  const target = await other.boundingBox()
+  await page.mouse.move(target.x + target.width * 0.8, target.y + target.height / 2)
+  const line = page.getByTestId('move-drop-line')
+  await line.waitFor()
+  assert(await line.getAttribute('data-direction') === 'vertical', 'The line between cards side by side is not upright')
+  await page.mouse.up()
+  await eventually(() => orderWrites(t, t.seed.iris.pageAGroup).length === 1, 'No PATCH to the group order')
+  await settle()
+  assert((await other.boundingBox()).x < (await source.boundingBox()).x, 'The card did not move')
+})
+
+test('117. a drag held near the bottom of the window scrolls the page to the rest of a long group', async ({ cwa: t }) => {
+  const { page, settle } = t
+  await openEditMode(t)
+  await page.addStyleTag({ content: '[data-cwa-page-area] [aria-label="Body Text component"] { min-height: 70vh !important }' })
+  await settle()
+  const height = page.viewportSize().height
+  await grabHandle(page, page.getByText(texts.source, { exact: true }).first())
+  await page.mouse.move(400, height - 5, { steps: 8 })
+  await eventually(() => page.evaluate(() => window.scrollY > 100), 'The page did not scroll')
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  await settle()
+  const at = await page.evaluate(() => window.scrollY)
+  await settle()
+  assert(await page.evaluate(() => window.scrollY) === at, 'The page went on scrolling after the drag')
 })
 
 test('70. a title save that fails once another component is selected raises a toast, which hides while the title is selected again; Retry saves it, and after a second failure Show me selects it with the bar showing the error (#461)', async ({ cwa: t }) => {
@@ -2345,4 +2494,1478 @@ test('79. moving the page on screen to another parent page moves its route under
   await page.getByText('E2E post text', { exact: true }).waitFor()
   const old = await t.api.get(`/_/routes/${paths.post}`)
   assert(old.redirectPath === moved, `The old path redirects to ${old.redirectPath}`)
+})
+
+test('80. the Dashboard\'s top bar centres its links on the bar, and on a phone shows View site with its label and a bottom bar of 56px tabs (#518)', async ({ cwa: t }) => {
+  const { page, base, settle } = t
+  await answerDashboard(t)
+  await page.goto(`${base}/_cwa`)
+  await page.getByRole('heading', { name: 'Dashboard', exact: true }).waitFor()
+  await page.getByRole('link', { name: 'Data', exact: true }).first().waitFor()
+  await settle()
+  const centres = await page.evaluate(() => {
+    const centre = (element) => {
+      const rect = element.getBoundingClientRect()
+      return rect.top + rect.height / 2
+    }
+    const nav = document.querySelector('nav[aria-label="Admin"]')
+    return { nav: centre(nav), links: [...nav.querySelectorAll('a')].filter(link => link.offsetParent).map(link => [link.getAttribute('aria-label') || link.textContent.trim(), centre(link)]) }
+  })
+  assert(centres.links.length > 0, 'No top bar links')
+  for (const [name, linkCentre] of centres.links) {
+    assert(Math.abs(linkCentre - centres.nav) <= 1, `${name} is centred at ${linkCentre}, the bar at ${centres.nav}`)
+  }
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await settle()
+  const viewSite = page.getByRole('button', { name: 'View site', exact: true })
+  assert(await viewSite.count() === 1, `${await viewSite.count()} View site buttons`)
+  assert((await viewSite.innerText()).trim() === 'View site', `View site reads ${await viewSite.innerText()}`)
+  const tabHeights = await page.evaluate(() => [...document.querySelectorAll('nav[aria-label="Admin"] li > a, nav[aria-label="Admin"] li > button')].filter(tab => tab.offsetParent).map(tab => tab.getBoundingClientRect().height))
+  assert(tabHeights.length > 0 && tabHeights.every(height => height === 56), `Bottom bar tabs are ${tabHeights.join(', ')}px`)
+  await page.setViewportSize({ width: 390, height: 480 })
+  await page.getByRole('button', { name: 'Sign out', exact: true }).scrollIntoViewIfNeeded()
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+  await settle()
+  const gap = await page.evaluate(() => {
+    const bar = [...document.querySelectorAll('nav[aria-label="Admin"]')].find(nav => getComputedStyle(nav).position === 'fixed' && getComputedStyle(nav).display !== 'none')
+    const content = [...bar.parentElement.querySelectorAll('*')].filter(element => !bar.contains(element) && getComputedStyle(element).position !== 'fixed' && element.getClientRects().length && !element.closest('nuxt-devtools-frame, #nuxt-devtools-container'))
+    return bar.getBoundingClientRect().top - Math.max(...content.map(element => element.getBoundingClientRect().bottom))
+  })
+  assert(gap >= 0, `The end of the Dashboard is ${-gap}px under the bottom bar`)
+})
+
+test('81. the Dashboard lays its areas out as cards of one height in three columns, two or one by width, in line with its heading, Skip to content leads into the one main landmark, and a Dashboard link tabbed to on a phone is never under the header or the bottom bar (#518)', async ({ cwa: t }) => {
+  const { page, base, settle } = t
+  await answerDashboard(t)
+  let release
+  let released
+  await page.route(url => url.search === '?perPage=1', async (route) => {
+    await released
+    await route.fallback()
+  })
+  const placed = () => page.evaluate(() => [...document.querySelectorAll('main li, main li a, main li [id]:not([data-testid])')].map((element) => {
+    const { top, left, height } = element.getBoundingClientRect()
+    return { top, left, height }
+  }))
+  const totals = page.getByTestId('dashboard-card-total')
+  for (const width of [390, 800, 1440]) {
+    released = new Promise((resolve) => {
+      release = resolve
+    })
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto(`${base}/_cwa`)
+    await page.locator('main').getByRole('link', { name: 'Data', exact: true }).waitFor()
+    await page.evaluate(() => document.fonts.ready)
+    const before = await placed()
+    assert(before.length > 0 && await totals.count() === 0, 'The totals were there before the lists answered')
+    release()
+    await expect(totals).toHaveText(['1,042', '42', '0', '2', '3'].map(total => `${total} in total.`))
+    await settle()
+    expect(await placed(), `At ${width}px the totals moved the cards`).toEqual(before)
+    const badges = await totals.evaluateAll(all => all.map((total) => {
+      const badge = total.getBoundingClientRect()
+      const card = total.closest('li')
+      const { right, top, height } = card.getBoundingClientRect()
+      const text = [...card.querySelectorAll('a, [id]:not([data-testid])')].map((element) => {
+        const range = document.createRange()
+        range.selectNodeContents(element)
+        return range.getBoundingClientRect()
+      })
+      return {
+        shown: total.firstChild.textContent.trim(),
+        square: Math.abs(badge.width - badge.height) < 0.5,
+        fromRight: Math.round(right - badge.right),
+        fromTop: Math.round(badge.top - top),
+        centred: Math.abs(badge.top + badge.height / 2 - top - height / 2) <= 1,
+        covers: text.some(box => box.right > badge.left && box.left < badge.right && box.bottom > badge.top && box.top < badge.bottom),
+        opens: document.elementFromPoint(badge.left + badge.width / 2, badge.top + badge.height / 2)?.closest('a') !== null || badge.top > innerHeight,
+      }
+    }))
+    for (const badge of badges) {
+      const placedRight = width < 640 ? badge.fromRight === 16 && badge.centred : badge.fromRight === 18 && badge.fromTop === 18
+      assert(placedRight && !badge.covers && badge.opens && badge.square === (badge.shown.length < 3), `At ${width}px a total is ${JSON.stringify(badge)}`)
+    }
+  }
+  for (const [width, columns] of [[1280, 3], [800, 2], [390, 1], [1440, 3]]) {
+    await page.setViewportSize({ width, height: 900 })
+    await settle()
+    const layout = await page.evaluate(() => {
+      const heading = [...document.querySelectorAll('h2')].find(found => found.textContent.trim() === 'Areas')
+      const cards = [...document.querySelector(`ul[aria-labelledby="${heading.id}"]`).children].map(card => card.getBoundingClientRect())
+      const heights = Map.groupBy(cards, card => Math.round(card.top))
+      return {
+        lefts: [...new Set(cards.map(card => Math.round(card.left)))],
+        uneven: [...heights.values()].filter(row => row.some(card => Math.abs(card.height - row[0].height) > 0.5)).length,
+        title: Math.round(document.querySelector('h1').getBoundingClientRect().left),
+        wide: document.documentElement.scrollWidth,
+        mains: document.querySelectorAll('main, [role="main"]').length,
+      }
+    })
+    assert(layout.lefts.length === columns, `At ${width}px Areas has ${layout.lefts.length} columns`)
+    assert(layout.lefts[0] === layout.title, `At ${width}px the cards start at ${layout.lefts[0]}, the heading at ${layout.title}`)
+    assert(layout.uneven === 0, `At ${width}px ${layout.uneven} rows have cards of different heights`)
+    assert(layout.wide <= width, `At ${width}px the page is ${layout.wide}px wide`)
+    assert(layout.mains === 1, `${layout.mains} main landmarks`)
+    process.env.FONT_SHOTS && await page.screenshot({ path: `${process.env.FONT_SHOTS}/totals-${width}.png`, fullPage: true })
+  }
+
+  await page.evaluate(() => document.activeElement?.blur())
+  await page.keyboard.press('Tab')
+  const first = await page.evaluate(() => ({ text: document.activeElement?.textContent?.trim(), visible: document.activeElement?.getBoundingClientRect().width > 1 }))
+  assert(first.text === 'Skip to content' && first.visible, `The first Tab reaches ${first.text}, shown: ${first.visible}`)
+  await page.keyboard.press('Enter')
+  assert(await page.evaluate(() => document.activeElement?.closest('main')?.id === 'cwa-admin-main'), 'Skip to content left focus outside main')
+  await page.keyboard.press('Tab')
+  assert(await page.evaluate(() => document.activeElement?.textContent?.trim()) === 'Pages', 'The first Tab after skipping is not the Pages card')
+
+  await page.setViewportSize({ width: 390, height: 480 })
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await settle()
+  await page.locator('main').getByRole('link', { name: 'Pages', exact: true }).focus()
+  for (let step = 0; step < 20; step++) {
+    const placed = await page.evaluate(() => {
+      const focused = document.activeElement
+      if (!focused?.closest('main li')) {
+        return undefined
+      }
+      const fixedEdges = [...document.querySelectorAll('[data-cwa-sticky], nav[aria-label="Admin"]')].filter(element => getComputedStyle(element).position === 'fixed' && element.getClientRects().length).map(element => element.getBoundingClientRect())
+      const top = Math.max(0, ...fixedEdges.filter(rect => rect.top <= 0).map(rect => rect.bottom))
+      const bottom = Math.min(window.innerHeight, ...fixedEdges.filter(rect => rect.top > 0).map(rect => rect.top))
+      const rect = focused.getBoundingClientRect()
+      return { name: focused.textContent.trim(), top: rect.top, bottom: rect.bottom, clearTop: top, clearBottom: bottom }
+    })
+    if (!placed) {
+      break
+    }
+    assert(placed.top >= placed.clearTop - 0.5 && placed.bottom <= placed.clearBottom + 0.5, `${placed.name} is at ${placed.top}–${placed.bottom}, the clear space ${placed.clearTop}–${placed.clearBottom}`)
+    await page.keyboard.press('Tab')
+    await settle()
+  }
+})
+
+async function addNextTo(page, option) {
+  await page.getByTestId('component-menu').getByTestId('button-options').focus()
+  await page.keyboard.press('Enter')
+  const item = page.getByRole('menuitem', { name: option, exact: true })
+  await item.waitFor()
+  while (!(await item.evaluate(el => el === document.activeElement))) {
+    await page.keyboard.press('ArrowDown')
+  }
+  await page.keyboard.press('Enter')
+  return dialogWith(page, 'Add a component')
+}
+
+test('89. adding to a group with one allowed component opens on its detail from the keyboard, adds nothing until Add and closes on Escape; elsewhere the list comes first and only the detail says what it goes after (#533, #534, #536)', async ({ cwa: t }) => {
+  const { page, settle } = t
+  await openEditMode(t)
+  await editLayoutLink(page, 'Second')
+  await page.getByTestId('component-menu').waitFor()
+  const single = await addNextTo(page, 'Add after')
+  await single.getByTestId('add-component-place').waitFor()
+  await settle()
+  assert(await single.getByTestId('sub-view-back').count() === 0, 'The only component has a Back')
+  assert(await page.evaluate(() => document.activeElement?.dataset.testid) === 'add-component-add', 'Add does not have the opening focus')
+  assert(/^Adding after Link “Second”$/.test((await single.getByTestId('add-component-place').innerText()).trim()), `The detail says ${await single.getByTestId('add-component-place').innerText()}`)
+  assert(!/\btop\b/.test(await single.innerText()), `The dialog names the group: ${await single.innerText()}`)
+  assert(t.rehearsal.writes.length === 0, 'Opening the dialog wrote something')
+  await page.keyboard.press('Escape')
+  await waitForNoDialog(page, 'Escape left the dialog open')
+
+  await openEditMode(t)
+  await select(page, texts.source)
+  const list = await addNextTo(page, 'Add before')
+  await list.getByTestId('combobox-input').waitFor()
+  assert(await list.getByTestId('add-component-place').count() === 0 && !/primary|before/.test(await list.innerText()), `The list says where it adds: ${await list.innerText()}`)
+  await list.locator('[role="option"][data-value="HtmlContent"]').click()
+  await list.getByTestId('add-component-place').filter({ hasText: `“${texts.source}”` }).waitFor()
+})
+
+test('90. a group with hide-component-search shows the add dialog\'s list without its search, focused, ringed and worked with the keyboard alone (#535)', async ({ cwa: t }) => {
+  const { page, seed, settle } = t
+  const reference = `${seed.paths.home.slice(1)}-no-search`
+  const created = await t.api.create('/_/pages', { reference, title: 'E2E no search', layout: seed.iris.layout, uiComponent: 'CwaPageNestedSubPageTemplate', isTemplate: false })
+  const group = await t.api.create('/_/component_groups', { reference: `primary_${created['@id']}`, location: created['@id'], pages: [created['@id']] })
+  await t.api.create('/_/component_positions', { componentGroup: group['@id'], component: seed.iris.third })
+  await t.api.create('/_/routes', { path: `/${reference}`, name: reference, page: created['@id'] })
+
+  await openEditMode(t, `/${reference}`)
+  await select(page, texts.third)
+  const dialog = await addNextTo(page, 'Add after')
+  await dialog.getByRole('listbox', { name: 'Components', exact: true }).waitFor()
+  await settle()
+  assert(await dialog.getByTestId('combobox-input').count() === 0, 'The search is shown')
+  const focused = () => page.evaluate(() => {
+    const style = getComputedStyle(document.activeElement)
+    return { role: document.activeElement.getAttribute('role'), value: document.activeElement.dataset.value, ring: style.outlineStyle === 'solid' && style.outlineWidth === '2px' && !/, 0\)$|\/ 0\)$/.test(style.outlineColor) }
+  })
+  const opened = await focused()
+  assert(opened.role === 'listbox' && opened.ring, `The dialog opened with focus on ${JSON.stringify(opened)}`)
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowDown')
+  const row = await focused()
+  assert(row.role === 'option' && row.ring && await dialog.locator('[role="option"]').nth(1).getAttribute('data-value') === row.value, `Two Downs reached ${JSON.stringify(row)}`)
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('End')
+  const last = await focused()
+  assert(last.value === await dialog.locator('[role="option"]').last().getAttribute('data-value'), `End reached ${JSON.stringify(last)}`)
+  await page.keyboard.press('Enter')
+  await dialog.getByTestId('sub-view').waitFor()
+  await page.keyboard.press('Escape')
+  await eventually(async () => (await focused()).value === last.value, 'Back did not return focus to the row')
+  await page.keyboard.press('Escape')
+  await waitForNoDialog(page, 'Escape left the dialog open')
+})
+
+async function openPagesList(t) {
+  const { page, base, rehearsal, settle } = t
+  await answerDashboard(t)
+  await page.goto(`${base}/_cwa`)
+  await settle()
+  await page.goto(`${base}/_cwa/pages?perPage=20&search=${rehearsal.token}`)
+  await page.getByTestId('list-row-edit').first().waitFor()
+  await settle()
+}
+
+async function expectPath(page, path) {
+  await eventually(() => new URL(page.url()).pathname === path, `Expected ${path}`)
+}
+
+test('84. Back from a page left in edit mode to the slide-over it was viewed from leaves a slide-over that closes and a list whose rows open, and once closed Back leaves the list instead of opening it again (#528)', async ({ cwa: t }) => {
+  const { page, settle } = t
+  const dialog = page.getByTestId('dialog')
+  await openPagesList(t)
+  const row = page.getByTestId('list-row').filter({ hasText: `e2e-${t.rehearsal.token}-page-a` }).getByTestId('list-row-edit')
+  await row.click()
+  await settle()
+  await page.getByTestId('page-view-on-site').click()
+  await page.getByText(texts.pageAOther, { exact: true }).waitFor()
+  await settle()
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await page.getByRole('button', { name: 'Done', exact: true }).waitFor()
+
+  await page.goBack()
+  await dialog.waitFor()
+  await settle()
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+  await dialog.waitFor({ state: 'detached' })
+  await expectPath(page, '/_cwa/pages')
+  await settle()
+
+  await row.click()
+  await dialog.waitFor()
+  await settle()
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+  await dialog.waitFor({ state: 'detached' })
+  await expectPath(page, '/_cwa/pages')
+
+  await page.goBack()
+  await expectPath(page, '/_cwa')
+  await settle()
+  assert(await dialog.count() === 0, 'Back opened the slide-over again')
+})
+
+test('85. after Create, closing the new page goes back to the list, and Back then leaves the list, never opening the new page or an empty form (#528)', async ({ cwa: t }) => {
+  const { page, settle } = t
+  const dialog = page.getByTestId('dialog')
+  await openPagesList(t)
+  await page.getByRole('button', { name: 'Create page', exact: true }).click()
+  await page.getByRole('textbox', { name: 'Reference', exact: true }).fill(`e2e-${t.rehearsal.token}-created`)
+  await settle()
+  await page.getByTestId('dialog-save').click()
+  await eventually(() => /\/_cwa\/pages\/.*pages/.test(decodeURIComponent(page.url())), 'The new page did not open')
+  await settle()
+  t.api.track(decodeURIComponent(new URL(page.url()).pathname).replace('/_cwa/pages/', ''))
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+  await dialog.waitFor({ state: 'detached' })
+  await expectPath(page, '/_cwa/pages')
+  await settle()
+
+  await page.goBack()
+  await expectPath(page, '/_cwa')
+  await settle()
+  assert(await dialog.count() === 0, 'Back opened a slide-over')
+})
+
+function adminPagesPath({ rehearsal }) {
+  return `/_cwa/pages?search=e2e-${rehearsal.token}`
+}
+
+async function openEditModeFromAdmin(t) {
+  const { page, base, settle, seed } = t
+  await page.goto(`${base}${adminPagesPath(t)}`)
+  await page.getByRole('link', { name: /page-a/ }).first().waitFor()
+  await settle()
+  await page.evaluate(path => document.querySelector('#__nuxt').__vue_app__.config.globalProperties.$router.push(path), seed.paths.home)
+  await page.getByText(texts.pageAOther, { exact: true }).waitFor()
+  await settle()
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await page.getByRole('button', { name: 'Done', exact: true }).waitFor()
+}
+
+async function backToAdminPages({ page, settle }) {
+  await page.goBack()
+  await page.getByRole('link', { name: /page-a/ }).first().waitFor()
+  await settle()
+}
+
+async function addPlainLink(page, href) {
+  await page.evaluate((href) => {
+    const link = Object.assign(document.createElement('a'), { href, textContent: 'Plain link' })
+    document.querySelector('header a[href="/"]').after(link)
+  }, href)
+  return page.getByRole('link', { name: 'Plain link', exact: true })
+}
+
+test('82. in edit mode a link outside every component, a plain one too, opens the link menu for Visit alone and stays on the page until Visit, and on an admin page the links work as usual, View following at once with edit mode still on (#526)', async ({ cwa: t }) => {
+  const { page, base, settle } = t
+  await openEditModeFromAdmin(t)
+  for (const link of [page.locator('header a[href="/"]').first(), await addPlainLink(page, t.seed.paths.second)]) {
+    await link.click()
+    await linkMenu(page).getByRole('menuitem', { name: /^Visit / }).waitFor()
+    assert(await linkMenu(page).getByRole('menuitem').count() === 1, 'A link outside every component offers more than Visit')
+    await page.keyboard.press('Escape')
+    await linkMenu(page).waitFor({ state: 'detached' })
+    await settle()
+    assert(page.url() === `${base}${t.seed.paths.home}`, `A link outside every component navigated to ${page.url()}`)
+  }
+
+  await backToAdminPages(t)
+  await page.getByRole('link', { name: /^View .*page-b/ }).click()
+  await page.getByText(texts.pageBOther, { exact: true }).waitFor()
+  assert(!(await linkMenu(page).count()), 'View on an admin page opened the link menu')
+  await page.getByRole('button', { name: 'Done', exact: true }).waitFor()
+
+  await backToAdminPages(t)
+  await page.getByRole('button', { name: 'View site', exact: true }).click()
+  await page.getByText(texts.pageBOther, { exact: true }).waitFor()
+  await page.getByRole('button', { name: 'Done', exact: true }).waitFor()
+
+  await backToAdminPages(t)
+  await page.evaluate(path => document.querySelector('#__nuxt').__vue_app__.config.globalProperties.$router.push(path), t.seed.paths.redirect)
+  await assertOnSecondPage(t)
+  await page.getByRole('button', { name: 'Done', exact: true }).waitFor()
+
+  await (await addPlainLink(page, t.seed.paths.home)).click()
+  await linkMenu(page).getByRole('menuitem', { name: /^Visit / }).click()
+  await page.getByText(texts.pageAOther, { exact: true }).waitFor()
+  await page.getByRole('button', { name: 'Done', exact: true }).waitFor()
+})
+
+for (const [scope, selectIn, selectAgain] of [
+  ['page', page => select(page, texts.pageAOther), page => select(page, texts.pageAOther)],
+  ['layout', async (page) => {
+    await editLayoutLink(page, 'Second')
+    await page.getByTestId('component-menu').waitFor()
+  }, async (page) => {
+    await layoutLink(page, 'Second').click()
+    await linkMenu(page).getByTestId('link-menu-edit').click()
+    await page.getByTestId('component-menu').waitFor()
+  }],
+]) {
+  test(`83. going to an admin page with a ${scope} component selected closes the manager bar, and back on the page edit mode is on and the component can be selected again (#527)`, async ({ cwa: t }) => {
+    const { page, settle } = t
+    await openEditModeFromAdmin(t)
+    await selectIn(page)
+    await settle()
+    await backToAdminPages(t)
+    await eventually(async () => await page.getByTestId('manager-bar').count() === 0, 'The manager bar is still open on the admin page')
+    await page.goForward()
+    await page.getByText(texts.pageAOther, { exact: true }).waitFor()
+    await settle()
+    await page.getByRole('button', { name: 'Done', exact: true }).waitFor()
+    assert(!(await page.getByTestId('manager-bar').count()), 'The manager bar opened by itself on the way back')
+    await selectAgain(page)
+  })
+}
+
+test('88. in edit mode a component shown as a draft has an orange dot that names it a draft on hover and to a screen reader and selects it on a click; the selected one has none, a first edit adds one, publishing takes it away, and a draft layout link\'s dot asks to edit the layout (#531)', async ({ cwa: t }) => {
+  const { page, settle } = t
+  const draftText = 'Shared source component, unpublished'
+  const draft = await t.api.patch(t.seed.iris.source, { html: `<p>${draftText}</p>` })
+  t.api.track(draft['@id'])
+  const scheduled = await t.api.create('/component/navigation_links', { label: 'Scheduled link', rawPath: '/scheduled', publishedAt: '2099-01-02T12:00:00.000Z' })
+  t.api.track(scheduled['@id'])
+  t.api.track((await t.api.create('/_/component_positions', { componentGroup: t.seed.iris.bottomGroup, component: scheduled['@id'] }))['@id'])
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await openEditMode(t)
+  await settle()
+  const dots = page.getByTestId('draft-marker')
+  const tooltip = page.getByTestId('draft-marker-tooltip')
+  const dotOn = async (text) => {
+    const [box] = await boxesOf(page, text)
+    const found = await dots.evaluateAll((els, rect) => els.findIndex((el) => {
+      const r = el.getBoundingClientRect()
+      const x = (r.left + r.right) / 2
+      const y = (r.top + r.bottom) / 2
+      return Math.abs(x - rect.left - rect.width) < 16 && y > rect.top - 4 && y < rect.top + 14
+    }), box)
+    return found < 0 ? undefined : dots.nth(found)
+  }
+  await eventually(async () => await dots.count() === 2, 'The draft and the scheduled link are not the only two marked')
+  assert(!await dotOn(texts.pageAOther), 'A live component has a dot')
+
+  const sourceDot = await dotOn(draftText)
+  await sourceDot.hover()
+  await tooltip.getByText('Draft. Visitors don\'t see this version.', { exact: true }).waitFor()
+  assert(await page.getByTestId('hover-outline').count() === 1, 'The component\'s hover outline went while the pointer was on its dot')
+  await page.mouse.move(0, 0)
+  await tooltip.waitFor({ state: 'detached' })
+  const described = await page.getByText(draftText, { exact: true }).evaluate((el) => {
+    const id = el.closest('[aria-describedby]')?.getAttribute('aria-describedby')
+    return id && document.getElementById(id)?.textContent
+  })
+  assert(described === 'Draft. Visitors don\'t see this version.', `The draft is described as ${described}`)
+
+  await page.setViewportSize({ width: 390, height: 800 })
+  await settle()
+  await eventually(() => dotOn(draftText), 'The dot did not follow its component at 390')
+  const widened = await dots.evaluateAll((els) => {
+    const width = document.documentElement.scrollWidth
+    els.forEach(el => el.style.display = 'none')
+    const without = document.documentElement.scrollWidth
+    els.forEach(el => el.style.display = '')
+    return width - without
+  })
+  assert(widened === 0, `The dots widen the page by ${widened}px at 390`)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await settle()
+
+  await select(page, texts.pageAOther)
+  await page.locator('.ProseMirror[contenteditable=true]').press('End')
+  await page.keyboard.type('!')
+  const edited = `${texts.pageAOther}!`
+  await eventually(() => t.rehearsal.writes.find(w => w.method === 'PATCH'), 'The edit was not saved')
+  await settle()
+  assert(!await dotOn(edited), 'The selected component has a dot')
+
+  await (await dotOn(draftText)).click()
+  await page.locator('.ProseMirror[contenteditable=true]').filter({ hasText: draftText }).waitFor()
+  await eventually(() => dotOn(edited), 'The component edited for the first time has no dot once deselected')
+  assert(!await dotOn(draftText), 'The component selected from its dot still has it')
+
+  await page.getByTestId('component-menu').getByRole('button', { name: 'Publish now', exact: true }).click()
+  await eventually(async () => !await page.getByTestId('component-menu').count(), 'Publishing did not finish')
+  await settle()
+  assert(!await dotOn(draftText), 'The published component still has a dot')
+  assert(await dots.count() === 2, `${await dots.count()} components are marked after publishing`)
+
+  const linkDot = await dotOn('Scheduled link')
+  await linkDot.hover()
+  await tooltip.getByText(/^Draft, scheduled to go live on 2 Jan 2099, /).waitFor()
+  await linkDot.click()
+  await dialogWith(page, 'Edit the shared layout?').waitFor()
+  assert(new URL(page.url()).pathname === t.seed.paths.home, `The link's dot navigated to ${page.url()}`)
+})
+
+function stateWrites(t) {
+  return t.rehearsal.writes.filter(write => write.method === 'PATCH' && write.path.includes('/_/collaboration_states'))
+}
+
+function nextStateWrite(t, from, message) {
+  return eventually(() => stateWrites(t).length > from, message)
+}
+
+async function htmlOnPage(page, text) {
+  return (await editorTexts(page)).includes(text)
+}
+
+async function seedDrafts(t, { drafted }) {
+  const created = {}
+  for (const [key, path, field, value] of [['html', 'html_contents', 'html', text => `<p>${text} text</p>`], ['title', 'titles', 'title', text => `${text} title`]]) {
+    const live = (await t.api.create(`/component/${path}`, { [field]: value('Live'), publishedAt: 'now' }))['@id']
+    await t.api.create('/_/component_positions', { componentGroup: t.seed.iris.pageAGroup, component: live })
+    created[key] = { live }
+    if (drafted) {
+      created[key].draft = (await t.api.patch(live, { [field]: value('Draft') }))['@id']
+      t.api.track(created[key].draft)
+    }
+  }
+  t.rehearsal.writes.length = 0
+  return created
+}
+
+test('86. Edit published version shows the published rich text and title on the page and the drafts again when switched back, and neither version is ever written with the other\'s content (#532)', async ({ cwa: t }) => {
+  const { page } = t
+  const { html, title } = await seedDrafts(t, { drafted: true })
+  const toggle = page.getByRole('switch', { name: 'Edit published version' })
+  const publishTab = page.getByRole('tab', { name: 'Publish', exact: true })
+  const shownTitle = text => page.getByTestId('inline-edit-value').filter({ hasText: text })
+  await openEditMode(t)
+
+  await shownTitle('Draft title').click()
+  await page.keyboard.press('Enter')
+  await publishTab.click()
+  await toggle.click()
+  await shownTitle('Live title').waitFor()
+  assert(await shownTitle('Draft title').count() === 0, 'The draft title is still on the page')
+  await toggle.click()
+  await shownTitle('Draft title').waitFor()
+  assert(await shownTitle('Live title').count() === 0, 'The published title is still on the page')
+
+  await select(page, 'Draft text')
+  await stateCreated(t)
+  await placeCaret(page, 'Draft text', 'end')
+  await page.keyboard.type(' typed')
+  await htmlWrite(t, html.draft, 'Draft text typed')
+  await publishTab.click()
+  await toggle.click()
+  await eventually(() => htmlOnPage(page, 'Live text'), `The published text never showed: ${JSON.stringify(await editorTexts(page))}`)
+  assert(!await htmlOnPage(page, 'Draft text typed'), 'The draft text is still on the page')
+
+  await page.locator('.ProseMirror[contenteditable=true]').filter({ hasText: 'Live text' }).waitFor()
+  await placeCaret(page, 'Live text', 'end')
+  await page.keyboard.type(' typed')
+  const liveWrite = await eventually(() => t.rehearsal.writes.find(w => w.method === 'PATCH' && w.path.startsWith(html.live)), `The published text was never saved: ${JSON.stringify(t.rehearsal.writes)}`)
+  assert(liveWrite.path === `${html.live}?published=true` && liveWrite.body.html === '<p>Live text typed</p>', `Sent ${JSON.stringify(liveWrite)}`)
+  await t.settle()
+
+  const before = stateWrites(t).length
+  await toggle.click()
+  await eventually(() => htmlOnPage(page, 'Draft text typed'), `The draft text never came back: ${JSON.stringify(await editorTexts(page))}`)
+  assert(!await htmlOnPage(page, 'Live text typed'), 'The published text is still on the page')
+  await nextStateWrite(t, before, 'The draft\'s editor never settled')
+  await t.settle()
+
+  expect((await t.api.get(`${html.live}?published=true`)).html).toBe('<p>Live text typed</p>')
+  expect((await t.api.get(html.draft)).html).toBe('<p>Draft text typed</p>')
+  expect((await t.api.get(`${title.live}?published=true`)).title).toBe('Live title')
+  expect((await t.api.get(title.draft)).title).toBe('Draft title')
+})
+
+test('87. after Delete draft the published rich text and title are on the page, and selecting them again, at once or after leaving edit mode, never brings the draft back (#542)', async ({ cwa: t }) => {
+  const { page } = t
+  const { html, title } = await seedDrafts(t, { drafted: false })
+  const shownTitle = text => page.getByTestId('inline-edit-value').filter({ hasText: text })
+  const deleteDraft = async () => {
+    await page.getByRole('tab', { name: 'Info', exact: true }).click()
+    await page.getByTestId('component-delete').getByRole('button', { name: 'Delete', exact: true }).click()
+    await dialogWith(page, 'Delete this component?').getByRole('button', { name: 'Delete draft', exact: true }).click()
+    await waitForNoDialog(page, 'The delete dialog did not close')
+  }
+  await openEditMode(t)
+
+  await shownTitle('Live title').click()
+  await page.keyboard.type(' typed')
+  await eventually(() => t.rehearsal.writes.find(w => w.body?.title === 'Live title typed'), 'The title was never saved')
+  await t.settle()
+  await page.keyboard.press('Enter')
+  await deleteDraft()
+  await eventually(async () => await shownTitle('Live title').innerText() === 'Live title', 'The published title never came back')
+  await shownTitle('Live title').click()
+  await page.keyboard.press('Enter')
+
+  await select(page, 'Live text')
+  await stateCreated(t)
+  await placeCaret(page, 'Live text', 'end')
+  await page.keyboard.type(' typed')
+  await htmlWrite(t, html.live, 'Live text typed')
+  await nextStateWrite(t, 0, 'The draft\'s state was never stored')
+  await t.settle()
+  await deleteDraft()
+  await eventually(() => htmlOnPage(page, 'Live text'), `The published text never came back: ${JSON.stringify(await editorTexts(page))}`)
+  const deletedAt = t.rehearsal.writes.length
+  const statesBefore = stateWrites(t).length
+
+  await select(page, 'Live text')
+  await nextStateWrite(t, statesBefore, 'The editor never settled on the published text')
+  await t.settle()
+  assert(await htmlOnPage(page, 'Live text'), `The page shows ${JSON.stringify(await editorTexts(page))}`)
+
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await select(page, 'Live text')
+  await t.settle()
+  const written = t.rehearsal.writes.slice(deletedAt).filter(w => !w.path.includes('/_/collaboration_states'))
+  assert(written.length === 0, `Something was written after the draft was deleted: ${JSON.stringify(written)}`)
+  for (const iri of [html.live, title.live]) {
+    const resource = await t.api.get(iri)
+    assert(resource['@id'] === iri && resource._metadata.publishable.published === true, `A draft is back: ${JSON.stringify(resource)}`)
+  }
+})
+
+test('91. in edit mode a title marked as a page settings field is outlined and opened by a click, and by keyboard is edited and saved onto the page, with focus back on it and edit mode still on, while a component inside a marked element is outlined and selected itself (#540)', async ({ cwa: t }) => {
+  const { page, base, settle, seed } = t
+  const name = key => `e2e-${t.rehearsal.token}-${key}`
+  const path = `/${name('marked')}`
+  const marked = await t.api.create('/_/pages', { reference: name('marked'), title: 'E2E marked title', layout: seed.iris.layout, uiComponent: 'CwaPageArticlePageTemplate', isTemplate: false })
+  const group = await t.api.create('/_/component_groups', { reference: `primary_${marked['@id']}`, location: marked['@id'], pages: [marked['@id']] })
+  await t.api.create('/_/component_positions', { componentGroup: group['@id'], component: seed.iris.third })
+  await t.api.create('/_/routes', { path, name: name('marked'), page: marked['@id'] })
+
+  await openEditMode({ page, base, settle, seed }, path)
+  await settle()
+  const title = page.getByRole('heading', { level: 1 })
+  const dialog = page.getByTestId('dialog')
+  const fieldFocused = field => eventually(() => page.evaluate(wanted => document.activeElement?.closest('[data-cwa-field]')?.getAttribute('data-cwa-field') === wanted, field), `The ${field} field is not focused`)
+  const outlined = selector => eventually(() => page.evaluate(wanted => document.querySelectorAll('[data-cwa-hovered]').length === 1 && !!document.querySelector('[data-cwa-hovered]').matches(wanted), selector), `${selector} is not the one outlined`)
+
+  await title.hover()
+  await outlined('h1[data-cwa-page-field="title"]')
+  await title.click()
+  await dialog.waitFor()
+  await fieldFocused('title')
+  await settle()
+  await page.keyboard.press('Escape')
+  await dialog.waitFor({ state: 'detached' })
+
+  await page.getByRole('link', { name: 'No description yet' }).focus()
+  await page.keyboard.press('Enter')
+  await linkMenu(page).getByTestId('link-menu-page-settings').waitFor()
+  await page.keyboard.press('Enter')
+  await dialog.waitFor()
+  await fieldFocused('metaDescription')
+  await settle()
+  await page.keyboard.press('Escape')
+  await dialog.waitFor({ state: 'detached' })
+  await eventually(() => page.evaluate(() => document.activeElement?.textContent?.trim() === 'No description yet'), 'Focus did not return to the link')
+
+  await title.focus()
+  await page.keyboard.press('Enter')
+  await dialog.waitFor()
+  await fieldFocused('title')
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('E2E new title')
+  await settle()
+  await page.getByTestId('dialog-save').click()
+  await dialog.waitFor({ state: 'detached' })
+  await eventually(async () => (await title.innerText()) === 'E2E new title', 'The title on the page did not change')
+  await eventually(() => title.evaluate(el => document.activeElement === el), 'Focus did not return to the title')
+  await page.getByRole('button', { name: 'Done', exact: true }).waitFor()
+
+  const component = page.getByText(texts.third, { exact: true })
+  await component.hover()
+  await outlined(':not([data-cwa-page-field])')
+  await select(page, texts.third)
+  assert(await dialog.count() === 0, 'The page settings opened for a component inside a marked element')
+})
+
+test('92. an element an app hides with [data-cwa-editing] is gone while editing and back after Done, and nothing is hidden by default (#541)', async ({ cwa: t }) => {
+  const { page } = t
+  await openEditMode(t)
+  await page.evaluate(() => {
+    document.body.insertAdjacentHTML('beforeend', '<div id="chat" style="position:fixed;bottom:0;right:0">Chat</div><div id="other" style="position:fixed;bottom:0;left:0">Other</div>')
+    document.head.insertAdjacentHTML('beforeend', '<style>[data-cwa-editing] #chat { display: none !important; }</style>')
+  })
+  await page.locator('#chat').waitFor({ state: 'hidden' })
+  assert(await page.locator('#other').isVisible(), 'An element no rule names is hidden while editing')
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
+  await page.locator('#chat').waitFor({ state: 'visible' })
+})
+
+const signedOutResource = /^Failed to load resource: the server responded with a status of (401|404)/
+
+function pushInApp(page, path) {
+  return page.evaluate(to => void document.querySelector('#__nuxt').__vue_app__.$nuxt.$router.push(to), path)
+}
+
+test('93. the login page sends someone signed in on to where they were going, in edit mode too and without a place in the history, and shows its form with no admin bar once the session is gone (#539)', async ({ cwa: t, stack }) => {
+  const { page, base, seed, settle } = t
+  const { home, second } = seed.paths
+  const edit = page.getByRole('button', { name: 'Edit', exact: true })
+  const username = page.locator('input[name="username"]')
+  t.allowConsoleErrors(signedOutResource)
+
+  await page.goto(`${base}/login?redirect=${home}`)
+  await edit.waitFor()
+  await expectPath(page, home)
+  assert(await username.count() === 0, 'A signed-in admin got the sign-in form')
+  await settle()
+
+  await pushInApp(page, `/login?redirect=${second}`)
+  await expectPath(page, second)
+  await settle()
+  await page.goBack()
+  await expectPath(page, home)
+  await settle()
+
+  await edit.click()
+  await page.getByRole('button', { name: 'Done', exact: true }).waitFor()
+  await pushInApp(page, `/login?redirect=${second}&cwa_force=true`)
+  await expectPath(page, second)
+  await settle()
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
+  await edit.waitFor()
+
+  await page.evaluate(url => fetch(url, { method: 'POST', credentials: 'include' }), `${stack.rehearsal.origin}${apiPrefix}/logout`)
+  await pushInApp(page, `/login?redirect=${home}`)
+  await username.waitFor()
+  await settle()
+  await expectPath(page, '/login')
+  assert(await edit.count() === 0, 'The login page shows the admin bar')
+
+  await username.fill('admin')
+  await page.locator('input[type="password"]').fill('admin')
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await edit.waitFor()
+  await expectPath(page, home)
+  await settle()
+  await page.goBack()
+  await expectPath(page, second)
+})
+
+test('94. Sign out on the Dashboard works with edit mode still on, after the browser\'s Back from a page being edited (#539)', async ({ cwa: t }) => {
+  const { page, base, seed, settle } = t
+  await answerDashboard(t)
+  t.allowConsoleErrors(signedOutResource)
+  await page.goto(`${base}/_cwa`)
+  await page.getByRole('heading', { name: 'Dashboard', exact: true }).waitFor()
+  await settle()
+  await pushInApp(page, seed.paths.home)
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await page.getByRole('button', { name: 'Done', exact: true }).waitFor()
+  await settle()
+  await page.goBack()
+  await page.getByRole('heading', { name: 'Dashboard', exact: true }).waitFor()
+  await settle()
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.locator('#cwa-admin-main').getByRole('button', { name: 'Sign out', exact: true }).click()
+  await expectPath(page, '/')
+  await settle()
+  assert(t.rehearsal.writes.some(write => write.path.endsWith('/logout')), 'Nothing signed out')
+  assert(await page.getByRole('button', { name: /^(Edit|Done)$/ }).count() === 0, 'The admin bar is still there')
+})
+
+test('95. the add component dialog\'s empty search shows no highlighted row once the pointer has left the list, and found text is marked where it was found, in sight (#533)', async ({ cwa: t }) => {
+  const { page, settle } = t
+  await openEditMode(t)
+  await select(page, texts.source)
+  const dialog = await addNextTo(page, 'Add before')
+  const search = dialog.getByTestId('combobox-input')
+  await search.waitFor()
+  await settle()
+  const highlighted = dialog.locator('[role="option"][data-highlighted]')
+  await dialog.locator('[role="option"]').nth(1).hover()
+  await highlighted.waitFor()
+  await search.click()
+  await eventually(async () => await highlighted.count() === 0, 'A row is still highlighted after the pointer left it')
+
+  await page.keyboard.press('ArrowDown')
+  await highlighted.waitFor()
+  const chosen = await highlighted.getAttribute('data-value')
+  await page.keyboard.press('Enter')
+  await dialog.getByTestId('add-component-detail').waitFor()
+  await page.keyboard.press('Escape')
+  await eventually(async () => await highlighted.count() === 1 && await highlighted.getAttribute('data-value') === chosen, 'Back from the detail lost the keyboard\'s row')
+
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 800 })
+    await search.fill('text')
+    const marks = dialog.locator('[role="option"] mark')
+    await marks.first().waitFor()
+    const hidden = await marks.evaluateAll(all => all.filter((mark) => {
+      const box = mark.getBoundingClientRect()
+      const row = mark.closest('[aria-hidden], [id$="-name"]').getBoundingClientRect()
+      return box.right > row.right + 1 || box.bottom > row.bottom + 4
+    }).map(mark => mark.parentElement.textContent))
+    assert(!hidden.length, `At ${width}px the found text is cut off in ${hidden}`)
+    await search.fill('')
+  }
+})
+
+test('96. a direct load of the login page whose server never gets the API\'s cookie gets the form from the server, and the browser sends someone signed in on (#539)', async ({ cwa: t }) => {
+  const { page, base, seed, settle } = t
+  await answerDashboard(t)
+  const context = page.context()
+  const cookies = (await context.cookies()).filter(({ name }) => name !== 'cwa_auth')
+  for (const cookie of cookies) {
+    await context.clearCookies({ name: cookie.name })
+  }
+  await context.addCookies(cookies.map(cookie => ({ ...cookie, path: apiPrefix })))
+  const response = await page.goto(`${base}/login?redirect=${seed.paths.home}`)
+  const html = await response.text()
+  assert(response.status() === 200 && html.includes('name="username"'), `The server answered ${response.status()} without the sign-in form`)
+  await page.getByRole('button', { name: 'Edit', exact: true }).waitFor()
+  await expectPath(page, seed.paths.home)
+  await page.getByText(texts.pageAOther, { exact: true }).waitFor()
+  await settle()
+  assert(await page.locator('input[name="username"]').count() === 0, 'The sign-in form is still there')
+
+  await page.goto(`${base}/_cwa`)
+  await page.getByRole('heading', { name: 'Dashboard', exact: true }).waitFor()
+  await settle()
+})
+
+async function viewSiteFromError({ page, settle }, status) {
+  await page.getByText(status, { exact: true }).waitFor()
+  await settle()
+  await page.getByRole('button', { name: 'View site', exact: true }).click()
+}
+
+test('98. View site on an error page goes back to the last page that loaded, after a missing page, an API failure, a redirect to a page that fails, and while editing', async ({ cwa: t }) => {
+  const { page, base, settle, seed } = t
+  t.allowConsoleErrors(notFoundResource, /^Failed to load resource: the server responded with a status of 500/)
+  let failing = true
+  await page.route(url => url.pathname.endsWith(`/_/routes/${seed.paths.second}`), async (route) => {
+    if (!failing) {
+      return route.fallback()
+    }
+    await expectPath(page, seed.paths.second)
+    await route.fulfill({ status: 500, headers: { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true' }, contentType: 'application/ld+json', body: '{}' })
+  })
+  await page.route(url => url.pathname.endsWith(`/_/routes/${seed.paths.home}-missing`), async (route) => {
+    await expectPath(page, `${seed.paths.home}-missing`)
+    await route.fallback()
+  })
+  const onPageA = async () => {
+    await expectPath(page, seed.paths.home)
+    await page.getByText(texts.pageAOther, { exact: true }).waitFor()
+    await settle()
+  }
+
+  await page.goto(`${base}${seed.paths.home}`)
+  await onPageA()
+  await pushInApp(page, `${seed.paths.home}-missing`)
+  await viewSiteFromError(t, '404')
+  await onPageA()
+
+  await pushInApp(page, seed.paths.second)
+  await viewSiteFromError(t, '500')
+  await onPageA()
+
+  await pushInApp(page, seed.paths.redirect)
+  await viewSiteFromError(t, '500')
+  await onPageA()
+
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await page.getByRole('button', { name: 'Done', exact: true }).waitFor()
+  await pushInApp(page, { path: `${seed.paths.home}-missing`, query: { cwa_force: 'true' } })
+  await viewSiteFromError(t, '404')
+  await onPageA()
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
+
+  failing = false
+  await pushInApp(page, seed.paths.redirect)
+  await assertOnSecondPage(t)
+})
+
+test('99. View site on an error page loads the home page again when the home page is the one that failed', async ({ cwa: t }) => {
+  const { page, base, settle } = t
+  t.allowConsoleErrors(notFoundResource)
+  await page.route(url => ['/_/routes//', '/_/resource_manifest//'].some(path => url.pathname.endsWith(path)), async (route) => {
+    await expectPath(page, '/')
+    await route.fulfill({ status: 404, headers: { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true' }, contentType: 'application/ld+json', body: '{}' })
+  })
+  await page.route(`${base}/`, route => route.request().isNavigationRequest() ? route.fulfill({ contentType: 'text/html', body: '<p>Loaded again</p>' }) : route.fallback())
+  await page.goto(`${base}/_cwa/account`)
+  await page.getByRole('heading', { name: 'My profile' }).waitFor()
+  await settle()
+  await pushInApp(page, '/')
+  await viewSiteFromError(t, '404')
+  await page.getByText('Loaded again', { exact: true }).waitFor()
+})
+
+test('100. with edit mode on, an admin page and an error page have the header menu, whose links work, and a phone\'s admin page keeps its bottom bar', async ({ cwa: t }) => {
+  const { page, seed, settle } = t
+  await answerDashboard(t)
+  t.allowConsoleErrors(notFoundResource)
+  const missing = `${seed.paths.home}-missing`
+  await page.route(url => url.pathname.endsWith(`/_/routes/${missing}`), async (route) => {
+    await expectPath(page, missing)
+    await route.fallback()
+  })
+  const menu = page.getByRole('button', { name: 'Menu', exact: true })
+  const openDashboard = async () => {
+    await menu.click()
+    await page.getByRole('navigation', { name: 'Admin menu' }).getByRole('link', { name: 'Dashboard', exact: true }).click()
+    await expectPath(page, '/_cwa')
+    await settle()
+  }
+
+  await openEditModeFromAdmin(t)
+  assert(await menu.count() === 0, 'The page being edited has the menu')
+  await backToAdminPages(t)
+  await openDashboard()
+  assert(await page.evaluate(() => document.documentElement.hasAttribute('data-cwa-editing')), 'Edit mode ended')
+
+  await pushInApp(page, missing)
+  await page.getByText('404', { exact: true }).waitFor()
+  await settle()
+  await openDashboard()
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  assert(!await menu.isVisible(), 'A phone has the header menu as well as the bottom bar')
+  await page.getByTestId('admin-bottom-bar-label').filter({ hasText: 'Dashboard' }).waitFor()
+  await pushInApp(page, missing)
+  await page.getByText('404', { exact: true }).waitFor()
+  await settle()
+  await openDashboard()
+})
+
+test('101. deleting another page from settings opened through data-cwa-page stays on the page being edited, and deleting the parent on screen leaves for the Pages list', async ({ cwa: t }) => {
+  const { page, base, seed, settle } = t
+  t.allowConsoleErrors(notFoundResource)
+  const name = key => `e2e-${t.rehearsal.token}-${key}`
+  const createPage = (key, data = {}) => t.api.create('/_/pages', { reference: name(key), title: `E2E ${key}`, layout: seed.iris.layout, uiComponent: 'CwaPageArticlePageTemplate', isTemplate: false, ...data })
+  const other = await createPage('other')
+  const parent = await createPage('parent')
+  const child = await createPage('child', { parentPage: parent['@id'] })
+  const path = `/${name('child')}`
+  await t.api.create('/_/routes', { path, name: name('child'), page: child['@id'] })
+  const deleteThroughMark = async ({ '@id': iri, reference }) => {
+    const title = page.getByRole('heading', { level: 1 }).first()
+    await title.evaluate((el, value) => el.setAttribute('data-cwa-page', value), iri)
+    await title.click()
+    const dialog = page.getByTestId('dialog')
+    await dialog.waitFor()
+    await settle()
+    await dialog.getByRole('tab', { name: 'Info', exact: true }).click()
+    await page.getByTestId('page-delete').click()
+    await page.getByTestId('confirm-typed').fill(reference)
+    await page.getByTestId('confirm').getByRole('button', { name: 'Delete page', exact: true }).click()
+    await dialog.waitFor({ state: 'detached' })
+    assert(t.rehearsal.writes.some(w => w.method === 'DELETE' && w.path.startsWith(iri)), `${reference} was not deleted`)
+    await settle()
+  }
+
+  await page.route(url => url.pathname.endsWith('/_/pages') && !url.search, route => route.fulfill({ headers: { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true' }, contentType: 'application/ld+json', body: '{"member":[],"totalItems":0}' }))
+  await openEditMode(t, path)
+  await settle()
+  await deleteThroughMark(other)
+  await expectPath(page, path)
+  await page.getByRole('button', { name: 'Done', exact: true }).waitFor()
+
+  await deleteThroughMark(parent)
+  await expectPath(page, '/_cwa/pages')
+  await page.getByText(name('child'), { exact: true }).first().waitFor()
+  await settle()
+})
+
+test('102. Go back home on an error page opens the home page, for an admin, in edit mode and for a visitor, and shows its error when the home page fails too', async ({ cwa: t }) => {
+  const { page, base, seed, settle } = t
+  t.allowConsoleErrors(signedOutResource)
+  const missing = `${seed.paths.home}-missing`
+  let homeFails = false
+  await page.route(url => ['/_/routes//', '/_/resource_manifest//'].some(path => url.pathname.endsWith(path)), async (route) => {
+    await expectPath(page, '/')
+    if (homeFails) {
+      return route.fulfill({ status: 404, headers: { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true' }, contentType: 'application/ld+json', body: '{}' })
+    }
+    await route.fulfill({ response: await route.fetch({ url: route.request().url().replace(/\/$/, seed.paths.home) }) })
+  })
+  await page.route(url => url.pathname.endsWith(`/_/routes/${missing}`), async (route) => {
+    await expectPath(page, missing)
+    await route.fallback()
+  })
+  const goBackHome = async () => {
+    await page.getByText('404', { exact: true }).waitFor()
+    await settle()
+    await page.getByRole('button', { name: 'Go back home', exact: true }).click()
+    await expectPath(page, '/')
+    await page.getByText(homeFails ? 'No page here yet' : texts.pageAOther, { exact: true }).waitFor()
+    await settle()
+  }
+  const fromMissingPage = async () => {
+    for (const fails of [true, false]) {
+      homeFails = fails
+      await pushInApp(page, { path: missing, query: { cwa_force: 'true' } })
+      await goBackHome()
+    }
+  }
+
+  await page.goto(`${base}${seed.paths.home}`)
+  await page.getByText(texts.pageAOther, { exact: true }).waitFor()
+  await settle()
+  await fromMissingPage()
+
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await page.getByRole('button', { name: 'Done', exact: true }).waitFor()
+  await fromMissingPage()
+
+  await page.context().clearCookies()
+  await page.goto(`${base}${missing}`)
+  await goBackHome()
+  await fromMissingPage()
+})
+
+test('105. no admin page is wider than a 390 phone in an app whose body is a flex row, whatever its filters and rows hold', async ({ cwa: t }) => {
+  const { page, base, settle, allowConsoleErrors } = t
+  allowConsoleErrors(notFoundResource)
+  await answerDashboardTotals(t)
+  const order = { '@id': '/fixture/orders/1', '@type': 'FixtureOrder', 'number': 'ORDER-0001', 'customerEmail': `${'a-customer-with-a-long-name-'.repeat(4)}@example.com`, 'state': 'paid', 'total': 2499, 'currency': 'GBP' }
+  await page.route('**/fixture/orders**', route => route.request().resourceType() === 'document' ? route.fallback() : route.fulfill({ contentType: 'application/ld+json', body: JSON.stringify({ '@id': '/fixture/orders', '@type': 'Collection', 'totalItems': 1, 'member': [order] }), headers: { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true' } }))
+  await page.setViewportSize({ width: 390, height: 844 })
+  const wide = []
+  for (const path of ['', '/pages', '/layouts', '/data', '/data/blogArticleData', '/routes', '/users', '/fixture/orders', '/fixture/products', '/orphaned', '/settings', '/account']) {
+    await page.goto(`${base}/_cwa${path}`)
+    await page.locator('#cwa-admin-main').locator('h1, h2').first().waitFor()
+    await settle()
+    const width = await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.getElementById('__nuxt').offsetWidth))
+    width > 390 && wide.push(`/_cwa${path} is ${width}px`)
+    if (path === '/fixture/orders') {
+      await page.getByText(order.number).waitFor()
+      const row = await page.getByTestId('list-toolbar').evaluate(toolbar => Math.max(...[...toolbar.querySelectorAll('div')].map(element => element.scrollWidth - element.clientWidth)))
+      assert(row > 0, 'The filters fit at 390, so they prove nothing')
+      process.env.FONT_SHOTS && await page.screenshot({ path: `${process.env.FONT_SHOTS}/orders-390.png` })
+    }
+  }
+  assert(!wide.length, wide.join(', '))
+})
+
+test('106. the admin takes the site\'s fonts until the site sets --cwa-admin-font, which changes the header, bar, menu, dialog, /_cwa pages and toasts but never the page, its in-page editor or the login page', async ({ cwa: t }) => {
+  const { page, base, settle } = t
+  t.allowConsoleErrors(signedOutResource)
+  const siteFonts = () => page.addStyleTag({ content: '@layer base { html, body { font-family: Georgia } h1, h2, h3 { font-family: Palatino } }' })
+  const setAdminFont = font => page.evaluate(value => value ? document.documentElement.style.setProperty('--cwa-admin-font', value) : document.documentElement.style.removeProperty('--cwa-admin-font'), font)
+  const fontsIn = locator => locator.first().evaluate(root => [root, ...root.querySelectorAll('*')].filter(element => !element.closest('svg, code, kbd, .cwa\\:font-mono')).map(element => getComputedStyle(element).fontFamily))
+  const withoutTheClass = async (locator) => {
+    const marked = await page.evaluateHandle(() => [...document.getElementsByClassName('cwa:admin-font')])
+    await marked.evaluate(elements => elements.forEach(element => element.classList.remove('cwa:admin-font')))
+    const fonts = await fontsIn(locator)
+    await marked.evaluate(elements => elements.forEach(element => element.classList.add('cwa:admin-font')))
+    return fonts
+  }
+  const isAdmin = async (what, locator) => {
+    await locator.first().waitFor()
+    const unset = await fontsIn(locator)
+    expect(unset, `${what} with no admin font`).toEqual(await withoutTheClass(locator))
+    assert(unset.every(font => ['Georgia', 'Palatino'].includes(font)), `${what} is in ${[...new Set(unset)]} with no admin font`)
+    await setAdminFont('Verdana')
+    const set = [...new Set(await fontsIn(locator))]
+    await setAdminFont()
+    expect(set, `${what} with an admin font`).toEqual(['Verdana'])
+  }
+  const isSite = async (what, locator) => {
+    await locator.first().waitFor()
+    await setAdminFont('Verdana')
+    const fonts = await fontsIn(locator)
+    await setAdminFont()
+    assert(fonts.every(font => ['Georgia', 'Palatino'].includes(font)), `${what} is in ${[...new Set(fonts)]}`)
+  }
+
+  await openEditMode(t)
+  await siteFonts()
+  await select(page, texts.source)
+  await isAdmin('The header', page.getByRole('button', { name: 'Done', exact: true }))
+  await isAdmin('The bar', page.getByTestId('manager-bar'))
+  await isSite('The in-page editor', page.locator('.ProseMirror[contenteditable=true]').filter({ hasText: texts.source }))
+  await isSite('The page', page.getByText(texts.pageAOther, { exact: true }))
+  await page.getByTestId('component-menu').getByTestId('button-options').click()
+  await isAdmin('The menu', page.getByRole('menu'))
+  await page.keyboard.press('Escape')
+
+  await page.goto(`${base}${adminPagesPath(t)}`)
+  await siteFonts()
+  await page.getByRole('link', { name: /page-a/ }).first().waitFor()
+  await settle()
+  await isAdmin('The list', page.locator('#cwa-admin-main'))
+  await page.getByRole('link', { name: /page-a/ }).first().click()
+  const dialog = page.getByTestId('dialog')
+  const title = dialog.getByRole('textbox', { name: 'SEO page title' })
+  await title.waitFor()
+  await settle()
+  await isAdmin('The dialog', dialog)
+  await title.fill('E2E page in another font')
+  await dialog.getByRole('button', { name: /^Save/ }).click()
+  await isAdmin('The toast', page.locator('[data-toast-id]').filter({ hasText: 'Page saved' }))
+  await settle()
+
+  await page.context().clearCookies()
+  await page.goto(`${base}/login`)
+  await siteFonts()
+  await page.locator('input[name="username"]').waitFor()
+  await settle()
+  await isSite('The login page', page.locator('form'))
+  await isSite('The login page\'s heading', page.locator('h1, h2'))
+})
+
+test('107. a private file on an extension\'s own resource, in its dialog: a file over the server\'s limit is refused with Retry, the upload names its file, its name downloads it, and Remove asks first', async ({ cwa: t }) => {
+  const { page, base, allowConsoleErrors } = t
+  allowConsoleErrors(/413/)
+  const headers = { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'accept,content-type,path,x-cwa-client-id,if-match', 'access-control-allow-methods': 'GET,POST,PATCH' }
+  const uploads = []
+  let invoice = false
+  let release
+  const order = () => ({
+    '@id': '/fixture/orders/1', '@type': 'Order', 'number': 'ORDER-0001', 'customerEmail': 'reader@example.com', 'state': 'cancelled', 'total': 2499, 'currency': 'GBP', 'lines': [],
+    '_metadata': { persisted: true, ...(invoice && { mediaObjects: { invoice: [{ contentUrl: `${base}/fixture/orders/1/download/invoice`, formattedFileSize: '12 KB', mimeType: 'application/pdf' }] } }) },
+  })
+  await page.route('**/fixture/orders**', async (route) => {
+    const request = route.request()
+    const path = new URL(request.url()).pathname
+    const json = (body, status = 200) => route.fulfill({ status, contentType: 'application/ld+json', body: JSON.stringify(body), headers })
+    if (path.endsWith('/download/invoice')) {
+      return route.fulfill({ contentType: 'application/pdf', body: '%PDF-1.4 invoice', headers: { 'content-disposition': 'attachment; filename="invoice-0001.pdf"' } })
+    }
+    if (request.resourceType() === 'document') {
+      return route.fallback()
+    }
+    if (request.method() === 'OPTIONS') {
+      return route.fulfill({ status: 204, headers })
+    }
+    if (path.endsWith('/upload')) {
+      uploads.push(request.postData() ?? '')
+      if (uploads.length === 1) {
+        return json({}, 413)
+      }
+      await new Promise((resolve) => {
+        release = resolve
+      })
+      invoice = true
+      return json(order())
+    }
+    if (request.method() === 'PATCH') {
+      assert(request.postDataJSON().invoice === null, `Remove sent ${request.postData()}`)
+      invoice = false
+      return json(order())
+    }
+    return json(path.endsWith('/1') ? order() : { '@id': '/fixture/orders', '@type': 'Collection', 'totalItems': 1, 'member': [order()] })
+  })
+  await page.goto(`${base}/_cwa/fixture/orders`)
+  await page.getByRole('link', { name: 'ORDER-0001' }).click()
+  const dialog = page.getByTestId('dialog')
+  const field = dialog.getByTestId('file-upload')
+  const name = field.getByTestId('file-name')
+  await name.getByText('No file').waitFor()
+
+  await field.getByTestId('file-picker').setInputFiles({ name: 'invoice.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') })
+  await dialog.getByTestId('field-error').getByText('The file is larger than the server accepts.').waitFor()
+  await dialog.getByTestId('file-retry').click()
+  await page.locator('[data-testid="file-choose"][aria-busy="true"]').waitFor()
+  await expect.poll(() => !!release).toBe(true)
+  release()
+  await name.getByText('Invoice · 12 KB').waitFor()
+  assert(uploads.length === 2 && uploads.every(body => body.includes('name="invoice"; filename="invoice.pdf"')), 'The file was not sent as the invoice field')
+  assert(await dialog.getByTestId('file-retry').count() === 0, 'Retry is still offered')
+  process.env.FONT_SHOTS && await page.screenshot({ path: `${process.env.FONT_SHOTS}/file-field.png` })
+
+  const desktop = page.viewportSize()
+  await page.setViewportSize({ width: 390, height: 844 })
+  for (const font of ['Verdana', 'Georgia']) {
+    const style = await page.addStyleTag({ content: `html, body, button { font-family: ${font} }` })
+    const right = await field.evaluate(root => Math.max(...[root, ...root.querySelectorAll('a, button')].map(element => element.getBoundingClientRect().right)))
+    assert(right <= 390, `In ${font} the file field ends at ${right}px on a 390 phone`)
+    process.env.FONT_SHOTS && await page.screenshot({ path: `${process.env.FONT_SHOTS}/file-field-390-${font}.png` })
+    await style.evaluate(element => element.remove())
+  }
+  await page.setViewportSize(desktop)
+
+  const href = await name.getAttribute('href')
+  assert(href === `${base}/fixture/orders/1/download/invoice?download=true`, `The download is ${href}`)
+  await field.getByTestId('file-remove').click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete', exact: true }).click()
+  await name.getByText('No file').waitFor()
+})
+
+test('119. a page data page with an accented path shows its own slot component from the server, after a link and after a Mercure re-fetch, always asked for with the same encoded path', async ({ cwa: t }) => {
+  const { page, base, settle } = t
+  const articles = await seedArticlePages(t.api, t.rehearsal.token, t.seed, { slugA: 'łódź-café' })
+  const slotPaths = []
+  page.on('request', (request) => {
+    if (request.method() === 'GET' && request.url().endsWith(articles.iris.slotPosition)) {
+      slotPaths.push(request.headers().path)
+    }
+  })
+  const slot = page.getByText(articleTexts.slotA, { exact: true })
+  const encoded = encodeURI(articles.paths.articleA)
+
+  const response = await page.goto(`${base}${encoded}`)
+  assert(response.status() === 200, `The page answered ${response.status()}`)
+  assert((await response.text()).includes(`<p>${articleTexts.slotA}</p>`), 'The server did not render the slot component')
+  await slot.waitFor()
+  await settle()
+
+  await layoutLink(page, 'Home').click()
+  await page.getByText(texts.pageAOther, { exact: true }).waitFor()
+  await settle()
+  slotPaths.length = 0
+  await layoutLink(page, 'Article A').click()
+  await slot.waitFor()
+  await settle()
+  expect(new URL(page.url()).pathname).toBe(encoded)
+  expect([...new Set(slotPaths)]).toEqual([encoded])
+
+  slotPaths.length = 0
+  const pageData = await t.api.get(articles.iris.articleA)
+  t.publish({ ...pageData, htmlContent: articles.iris.fallback })
+  await eventually(() => slotPaths.length, 'The slot position was not re-fetched')
+  await settle()
+  expect(slotPaths).toEqual([encoded])
+  await slot.waitFor()
+})
+
+test('110. a layout group whose response comes after the page is shown is waited for, never looked up by its reference', async ({ cwa: t }) => {
+  const { page, base, settle, seed } = t
+  const lookups = []
+  page.on('request', (request) => {
+    if (/\/component_groups\/[a-z]+_\//.test(request.url())) {
+      lookups.push(request.url())
+    }
+  })
+  let release
+  const released = new Promise((resolve) => {
+    release = resolve
+  })
+  await page.route(url => url.pathname.endsWith(seed.iris.topGroup), async (route) => {
+    await released
+    await route.fallback()
+  })
+  await page.goto(`${base}/_cwa/account`)
+  await page.getByRole('heading', { name: 'My profile' }).waitFor()
+  await settle()
+  await pushInApp(page, seed.paths.home)
+  await page.getByText(texts.pageAOther, { exact: true }).waitFor()
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+  assert(!await layoutLink(page, 'Second').count(), 'The top group was shown before its response')
+  release()
+  await layoutLink(page, 'Second').waitFor()
+  await settle()
+  assert(!lookups.length, `Looked up by reference: ${lookups.join(', ')}`)
+})
+
+test('120. while /me is held a visitor\'s page works, an admin with the cookie sees the page move once, for 3 seconds at most before it works, and one without the cookie gets the header when it answers', async ({ cwa: t }) => {
+  test.slow()
+  const { page, base, seed, settle } = t
+  t.allowConsoleErrors(signedOutResource)
+  const context = page.context()
+  const cookies = await context.cookies()
+  const edit = page.getByRole('button', { name: 'Edit', exact: true })
+  let checks = []
+  await page.route(`**${apiPrefix}/me`, async (route) => {
+    await new Promise(resolve => checks.push(resolve))
+    await route.fallback()
+  })
+  await page.addInitScript((text) => {
+    window.tops = []
+    const sample = () => {
+      const found = document.body && [...document.body.querySelectorAll('p')].find(el => el.textContent.trim() === text)
+      const top = found && Math.round(found.getBoundingClientRect().top)
+      if (typeof top === 'number' && window.tops.at(-1) !== top) {
+        window.tops.push(top)
+      }
+      requestAnimationFrame(sample)
+    }
+    sample()
+  }, texts.pageAOther)
+
+  const open = async (path, kept) => {
+    checks = []
+    await context.clearCookies()
+    await context.addCookies(cookies.filter(({ name }) => kept.includes(name)))
+    await page.goto(`${base}${path}`)
+  }
+  const held = () => eventually(() => checks.length === 1, `${checks.length} /me requests are held, not 1`)
+  const release = () => checks.forEach(answer => answer())
+  const hydrated = () => page.evaluate(() => window.useNuxtApp?.().isHydrating === false)
+  const followLink = async (name, text) => {
+    await page.evaluate(() => {
+      window.sameDocument = true
+    })
+    await layoutLink(page, name).click()
+    await page.getByText(text, { exact: true }).waitFor()
+    assert(await page.evaluate(() => window.sameDocument), `${name} loaded a new document`)
+  }
+
+  await open(seed.paths.home, [])
+  await held()
+  await followLink('Second', texts.pageBOther)
+  const shown = await page.getByText(texts.pageBOther, { exact: true }).elementHandle()
+  release()
+  await settle()
+  assert(await shown.evaluate(el => el.isConnected), 'A visitor\'s refused /me redrew the page')
+  assert(checks.length === 1, `A visitor sent ${checks.length} /me requests`)
+  assert(await edit.count() === 0, 'A visitor got the admin header')
+
+  await open(seed.paths.home, ['cwa_auth', 'api_component'])
+  await held()
+  assert(!await hydrated(), 'The page hydrated without waiting for a signed-in admin')
+  release()
+  await edit.waitFor()
+  await settle()
+  const moves = await page.evaluate(() => window.tops)
+  assert(moves.length === 2, `With the cookie the page was at ${moves}`)
+
+  await open(seed.paths.home, ['cwa_auth', 'api_component'])
+  await held()
+  await eventually(hydrated, 'The page never hydrated with /me held')
+  await followLink('Second', texts.pageBOther)
+  assert((await context.cookies()).find(({ name }) => name === 'cwa_auth').value === '1', 'The time limit signed the admin out')
+  assert(checks.length === 1, `The time limit sent /me again: ${checks.length}`)
+  release()
+  await edit.waitFor()
+  await settle()
+
+  const menu = page.getByRole('button', { name: 'Menu', exact: true })
+  for (const [path, text, admin] of [[seed.paths.home, texts.pageAOther, edit], ['/no-such-page', '404', menu]]) {
+    await open(path, ['api_component'])
+    await held()
+    await page.getByText(text, { exact: true }).first().waitFor()
+    release()
+    await admin.waitFor()
+    await settle()
+  }
+
+  await open(`/login?redirect=${seed.paths.home}`, ['api_component'])
+  await held()
+  await page.locator('input[name="username"]').fill('typed while held')
+  release()
+  await edit.waitFor()
+  await expectPath(page, seed.paths.home)
+  await settle()
+
+  await page.route(`${base}${seed.paths.home}`, route => route.continue({ headers: { ...route.request().headers(), 'x-nuxt-no-ssr': '1' } }))
+  await open(seed.paths.home, ['api_component'])
+  await held()
+  await page.getByText(texts.pageAOther, { exact: true }).waitFor()
+  release()
+  await edit.waitFor()
+  await settle()
+})
+
+test('121. an extension\'s list in its own order: a row is dragged by its handle or moved with the arrow keys, saved, undone and put back when the save fails, by touch on a phone too, and never opened by a drag', async ({ cwa: t }) => {
+  const { page, base, settle, allowConsoleErrors } = t
+  allowConsoleErrors(/422/)
+  const headers = { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'accept,content-type,path,x-cwa-client-id,if-match', 'access-control-allow-methods': 'GET,PATCH' }
+  const methods = ['Collection', 'Courier', 'Post', 'Pallet'].map((name, position) => ({ '@id': `/fixture/delivery_methods/${position}`, '@type': 'DeliveryMethod', '_metadata': { persisted: true }, name, position, 'price': 500 }))
+  let refuse = false
+  await page.route('**/fixture/delivery_methods**', async (route) => {
+    const request = route.request()
+    const json = (body, status = 200) => route.fulfill({ status, contentType: 'application/ld+json', body: JSON.stringify(body), headers })
+    if (request.resourceType() === 'document') {
+      return route.fallback()
+    }
+    if (request.method() === 'OPTIONS') {
+      return route.fulfill({ status: 204, headers })
+    }
+    const method = methods.find(each => new URL(request.url()).pathname.endsWith(each['@id']))
+    if (request.method() === 'PATCH') {
+      if (refuse) {
+        return json({ '@type': 'Error', 'detail': 'Post must stay first.' }, 422)
+      }
+      method.position = request.postDataJSON().position
+    }
+    return json(method ?? { '@id': '/fixture/delivery_methods', '@type': 'Collection', 'totalItems': methods.length, 'member': [...methods].sort((a, b) => a.position - b.position) })
+  })
+  const names = () => page.getByTestId('list-row-link').allTextContents()
+  const stored = () => [...methods].sort((a, b) => a.position - b.position).map(({ name }) => name)
+  const isOrder = async (...order) => {
+    await expect.poll(names).toEqual(order)
+    await expect.poll(stored).toEqual(order)
+  }
+  const handle = name => page.getByRole('button', { name: `Move ${name}`, exact: true })
+  const centre = async (locator) => {
+    const box = await locator.boundingBox()
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2, box }
+  }
+  const toast = text => page.locator('[data-toast-id]').filter({ hasText: text })
+  const url = `${base}/_cwa/fixture/delivery`
+  await page.goto(url)
+  await handle('Collection').waitFor()
+  await settle()
+
+  const from = await centre(handle('Collection'))
+  const over = await centre(page.getByTestId('list-row').nth(2))
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.mouse.move(over.x, over.y + 10, { steps: 5 })
+  const line = await centre(page.getByTestId('list-drop-line'))
+  assert(Math.abs(line.y - over.box.y - over.box.height) < 8, `The drop line is at ${line.y}, the row ends at ${over.box.y + over.box.height}`)
+  const ghost = await centre(page.getByTestId('list-drag-ghost'))
+  assert(Math.abs(ghost.y - over.y - 10) < 2, `The ghost is at ${ghost.y}, the pointer at ${over.y + 10}`)
+  process.env.FONT_SHOTS && await page.screenshot({ path: `${process.env.FONT_SHOTS}/list-drag.png` })
+  await page.mouse.up()
+  await isOrder('Courier', 'Post', 'Collection', 'Pallet')
+  assert(page.url().split('?')[0] === url, `The drag opened ${page.url()}`)
+  await toast('Order changed').getByRole('button', { name: 'Undo' }).click()
+  await isOrder('Collection', 'Courier', 'Post', 'Pallet')
+
+  await handle('Pallet').focus()
+  for (const key of ['ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowDown']) {
+    await page.keyboard.press(key)
+  }
+  await expect(handle('Pallet')).toBeFocused()
+  await expect(page.getByTestId('list-announcer')).toHaveText('Pallet, position 2 of 4')
+  await isOrder('Collection', 'Pallet', 'Courier', 'Post')
+  await toast('Order changed').waitFor()
+
+  refuse = true
+  await page.keyboard.press('ArrowUp')
+  await toast('The new order couldn\'t be saved.').getByText('Post must stay first.').waitFor()
+  await isOrder('Collection', 'Pallet', 'Courier', 'Post')
+  await settle()
+  expect(await page.locator('[data-toast-id]').count(), 'One message for the failure').toBe(1)
+  await expect(handle('Pallet')).toBeFocused()
+  process.env.FONT_SHOTS && await page.screenshot({ path: `${process.env.FONT_SHOTS}/list-failed.png` })
+  refuse = false
+
+  await page.getByRole('searchbox', { name: 'Search delivery methods' }).fill('p')
+  await expect(page.getByTestId('list-row-handle')).toHaveCount(0)
+  await page.getByRole('searchbox', { name: 'Search delivery methods' }).fill('')
+  await expect(page.getByTestId('list-row-handle')).toHaveCount(4)
+  await settle()
+
+  const cdp = await page.context().newCDPSession(page)
+  await page.setViewportSize({ width: 390, height: 600 })
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true })
+  await page.reload()
+  await handle('Collection').waitFor()
+  await settle()
+  const touch = (type, point) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: point ? [{ x: point.x, y: point.y }] : [] })
+  const swipe = async (start, by) => {
+    await touch('touchStart', start)
+    for (let step = 1; step <= 8; step++) {
+      await touch('touchMove', { x: start.x, y: start.y + by * step / 8 })
+    }
+  }
+  const grip = await centre(handle('Collection'))
+  assert(grip.box.width >= 44 && grip.box.height >= 44, `The handle is ${grip.box.width} by ${grip.box.height} on a touch screen`)
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth)
+  assert(wide <= 390, `The list is ${wide}px wide on a 390 phone`)
+  await swipe(grip, 80)
+  await page.getByTestId('list-drop-line').waitFor()
+  process.env.FONT_SHOTS && await page.screenshot({ path: `${process.env.FONT_SHOTS}/list-390.png` })
+  await touch('touchEnd')
+  await isOrder('Pallet', 'Collection', 'Courier', 'Post')
+  assert(page.url().split('?')[0] === url, `The touch drag opened ${page.url()}`)
+  await settle()
+
+  const scrolled = await page.evaluate(() => window.scrollY)
+  await swipe(await centre(page.getByTestId('list-row-link').first()), -120)
+  await touch('touchEnd')
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(scrolled)
+  assert((await names())[0] === 'Pallet', 'Scrolling over the rows moved one')
+
+  await page.getByTestId('list-row-link').first().click()
+  await page.getByTestId('dialog').getByText('Pallet').first().waitFor()
+})
+
+test('122. the Dashboard\'s Needs attention panel appears above the cards without taking focus or widening the page, and its maintenance link opens that settings tab', async ({ cwa: t }) => {
+  const { page, base, settle } = t
+  const headers = { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true' }
+  let release
+  const released = new Promise((resolve) => {
+    release = resolve
+  })
+  await answerDashboard(t, ['a', 'b'].map(name => ({ adapter: 'local', path: `${name}.png`, resource: `/component/images/${name}` })))
+  await page.route('**/_/orphaned_resources', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ generatedAt: '2026-12-01T10:00:00.000000+00:00', componentGroups: [], componentPositions: [], components: [] }), headers }))
+  await page.route('**/_/version', route => route.fulfill({ contentType: 'application/json', body: '{"version":"2.0.0"}', headers }))
+  await page.route('**/_/site_config_parameters', async (route) => {
+    await released
+    const member = [['maintenanceModeEnabled', '1'], ['robotsText', 'User-agent: *\nDisallow: /']].map(([key, value]) => ({ '@id': `/_/site_config_parameters/${key}`, '@type': 'SiteConfigParameter', key, value }))
+    await route.fulfill({ contentType: 'application/ld+json', body: JSON.stringify({ member }), headers })
+  })
+  await page.goto(`${base}/_cwa`)
+  const panel = page.getByTestId('dashboard-attention')
+  await panel.getByRole('link', { name: '2 files are missing', exact: true }).waitFor()
+  const card = page.locator('main').getByRole('link', { name: 'Pages', exact: true })
+  await card.focus()
+  release()
+  await panel.getByRole('link', { name: 'Search engines are blocked', exact: true }).waitFor()
+  await settle()
+  await expect(card).toBeFocused()
+  for (const width of [1280, 800, 390]) {
+    await page.setViewportSize({ width, height: 900 })
+    await settle()
+    const placed = await page.evaluate(() => {
+      const box = document.querySelector('[data-testid="dashboard-attention"]').getBoundingClientRect()
+      return { left: Math.round(box.left), bottom: box.bottom, title: Math.round(document.querySelector('h1').getBoundingClientRect().left), cards: [...document.querySelectorAll('h2')].find(found => found.textContent.trim() === 'Areas').getBoundingClientRect().top, wide: document.documentElement.scrollWidth }
+    })
+    assert(placed.left === placed.title && placed.bottom <= placed.cards && placed.wide <= width, `At ${width}px the panel is at ${JSON.stringify(placed)}`)
+    process.env.FONT_SHOTS && await page.screenshot({ path: `${process.env.FONT_SHOTS}/cards-attention-${width}.png`, fullPage: true })
+  }
+  await panel.getByRole('link', { name: 'Maintenance mode is on', exact: true }).click()
+  await expect(page.getByRole('tab', { name: 'Maintenance', exact: true })).toHaveAttribute('aria-selected', 'true')
+  await settle()
 })

@@ -198,19 +198,12 @@
     cursor: auto;
   }
 
-  [data-cwa-reorderable] {
-    cursor: grab !important;
-    touch-action: none;
-    user-select: none;
+  [data-cwa-reorder-held] {
+    opacity: 0.35 !important;
   }
 
-  [data-cwa-reorderable] * {
-    cursor: grab !important;
-  }
-
-  [data-cwa-reorder-held],
-  [data-cwa-reorder-held] * {
-    cursor: grabbing !important;
+  [data-cwa-reordering] :is([data-cwa-draft-marker], [data-cwa-peer-outline], [data-cwa-hover-outline]) {
+    visibility: hidden;
   }
 
   .cwa\:toast {
@@ -607,6 +600,13 @@
   from {
     opacity: 0;
     transform: translateX(-2rem);
+  }
+}
+
+@utility admin-font {
+  &,
+  & :where(h1, h2, h3, h4, h5, h6) {
+    font-family: var(--cwa-admin-font, revert-layer);
   }
 }
 

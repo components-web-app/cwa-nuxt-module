@@ -100,6 +100,25 @@ for (const width of widths) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
   })
 
+  test(`kit at ${width}: a list row opens from anywhere but its action, and a table ${width < 480 ? 'stacks its cells' : 'keeps its columns'} without scrolling sideways`, async ({ page }) => {
+    await openKit(page, width)
+    const list = page.getByTestId('kit-item-list')
+    const opened = page.getByTestId('kit-item-opened')
+    const row = list.getByTestId('item-list-row').nth(1)
+    await row.getByRole('button', { name: /^Download the slides/ }).click()
+    await expect(opened).toHaveText('none')
+    const box = await row.boundingBox()
+    await page.mouse.click(box.x + box.width - 6, box.y + 6)
+    await expect(opened).toHaveText('habits')
+
+    const table = page.getByTestId('kit-data-table')
+    const fit = await table.getByTestId('data-table').evaluate(element => element.scrollWidth - element.clientWidth)
+    expect(fit).toBeLessThanOrEqual(0)
+    const cells = await table.getByTestId('data-table-row').first().locator('td').evaluateAll(all => new Set(all.map(cell => Math.round(cell.getBoundingClientRect().top))).size)
+    expect(cells).toBe(width < 480 ? 4 : 1)
+    expect(await table.getByRole('columnheader').count()).toBe(4)
+  })
+
   test(`kit at ${width}: an information popover stands 4 to 6px from its ⓘ glyph, not from the button's hit area (#461)`, async ({ page }) => {
     await openKit(page, width)
     await page.waitForLoadState('networkidle')
@@ -1145,9 +1164,24 @@ for (const width of widths) {
   })
 }
 
-for (const tab of ['kit', 'practice']) {
-  test(`kit ${tab}: every popover, menu and picker opened by a click closes when its trigger is clicked again (#461)`, async ({ page }) => {
+function focusAreaAroundPressedButton() {
+  document.addEventListener('mousedown', (event) => {
+    const button = event.target.closest?.('button')
+    if (button) {
+      event.preventDefault()
+      const area = button.parentElement.closest('[tabindex], a[href]')
+      area ? area.focus() : document.activeElement?.blur()
+    }
+  })
+}
+
+for (const [tab, safariTouch] of [['kit', false], ['practice', false], ['kit', true], ['practice', true]]) {
+  test(`kit ${tab}: every popover, menu and picker opened by a ${safariTouch ? 'tap in Safari, which focuses the area around a button and never the button,' : 'click'} closes when its trigger is ${safariTouch ? 'tapped' : 'clicked'} again (#461)`, async ({ browser }) => {
     test.setTimeout(240_000)
+    const context = await browser.newContext({ hasTouch: safariTouch })
+    const page = await context.newPage()
+    safariTouch && await page.addInitScript(focusAreaAroundPressedButton)
+    const press = (trigger, options) => safariTouch ? trigger.tap(options) : trigger.click(options)
     if (tab === 'kit') {
       await openKit(page, 1280)
     }
@@ -1165,9 +1199,9 @@ for (const tab of ['kit', 'practice']) {
         continue
       }
       await trigger.scrollIntoViewIfNeeded()
-      await trigger.click()
+      await press(trigger)
       await expect.poll(() => trigger.getAttribute('aria-expanded')).toBe('true')
-      await trigger.click({ force: true })
+      await press(trigger, { force: true })
       const name = await trigger.getAttribute('aria-label') ?? (await trigger.innerText()).trim()
       await expect.poll(() => trigger.getAttribute('aria-expanded')).not.toBe('true').catch(() => stayedOpen.push(name))
       toggled++
@@ -1177,5 +1211,6 @@ for (const tab of ['kit', 'practice']) {
     }
     expect(stayedOpen).toEqual([])
     expect(toggled).toBeGreaterThan(tab === 'kit' ? 40 : 5)
+    await context.close()
   })
 }

@@ -6,6 +6,7 @@ import type { Mock } from 'vitest'
 import * as nuxtKit from '@nuxt/kit'
 import { scanComponentGroupDeclarations } from './component-group-declarations'
 import { scanCwaConfigDeclarations } from './cwa-config-declarations'
+import { loadPageDataConfig } from './page-data-config'
 
 vi.mock('@nuxt/kit', async () => {
   const actual = await vi.importActual<typeof nuxtKit>('@nuxt/kit')
@@ -15,7 +16,6 @@ vi.mock('@nuxt/kit', async () => {
     addPlugin: vi.fn(),
     addRouteMiddleware: vi.fn(),
     addImports: vi.fn(),
-    addImportsDir: vi.fn(),
     addComponent: vi.fn(),
     tryResolveModule: vi.fn(async (id: string) => `/node_modules/${id}`),
     addTemplate: vi.fn(),
@@ -47,6 +47,12 @@ vi.mock('./cwa-config-declarations', () => ({
   scanCwaConfigDeclarations: vi.fn(() => ({ components: {}, ui: {}, layouts: {}, pages: {} })),
 }))
 
+vi.mock('./page-data-config', async importOriginal => ({
+  ...await importOriginal<typeof import('./page-data-config')>(),
+  loadPageDataConfig: vi.fn(async () => ({})),
+  pageDataClassNames: vi.fn(() => []),
+}))
+
 vi.mock('node:fs', async () => {
   const actual = await vi.importActual<typeof import('node:fs')>('node:fs')
   const fs = {
@@ -74,7 +80,7 @@ async function prepareMockNuxt(options = {}, nuxt?: any) {
   const defaultOptions = {
     srcDir: 'app', sitemap: {}, runtimeConfig: { public: { cwa: {} } }, alias: {}, css: [], build: { transpile: [] }, dir: { app: '' },
   }
-  const mockNuxt = Object.assign({ hook: vi.fn(), callHook: vi.fn(async () => {}) }, nuxt || {}, { options: { ...defaultOptions, ...(nuxt?.options || {}) } })
+  const mockNuxt = Object.assign({ hook: vi.fn(), callHook: vi.fn(async () => {}) }, nuxt || {}, { options: { _layers: [], serverHandlers: [], ...defaultOptions, ...(nuxt?.options || {}) } })
 
   await setup(options, mockNuxt)
   await new Promise(resolve => setTimeout(resolve))
@@ -127,10 +133,29 @@ describe('CWA module', () => {
 
       expect(dirs.filter(dir => dir.path.startsWith('/ext/shop'))).toEqual([
         { path: '/ext/shop/components', prefix: 'CwaComponent', global: true, priority: 0, ignore: ['**/*.spec.{cts,mts,ts}'] },
-        { path: '/ext/shop/layouts', prefix: 'CwaLayout', global: true, priority: 0, ignore: ['**/*.spec.{cts,mts,ts}'] },
         { path: '/ext/shop/pages', prefix: 'CwaPage', global: true, priority: 0, ignore: ['**/admin/*', '**/*.spec.{cts,mts,ts}'] },
+        { path: '/ext/shop/layouts', prefix: 'CwaLayout', global: true, priority: 0, ignore: ['**/*.spec.{cts,mts,ts}'] },
       ])
       expect(dirs.filter(dir => !dir.path.startsWith('/ext/shop')).every(dir => dir.priority === undefined)).toBe(true)
+    })
+
+    test('says once which file replaces an extension\'s layout, however often Nuxt scans again in dev', async () => {
+      const fs = await import('node:fs')
+      const logger = { info: vi.fn(), warn: vi.fn(), success: vi.fn() }
+      vi.spyOn(nuxtKit, 'useLogger').mockReturnValue(logger as any)
+      vi.mocked(fs.readdirSync).mockImplementation(((dir: string) => dir === '/ext/shop/layouts' ? [{ name: 'ShopBasket.vue', isFile: () => true }] : []) as never)
+      try {
+        const { hooks } = await setupWithExtension(shop, { rootDir: '/site' })
+        const components = [{ pascalName: 'CwaLayoutShopBasket', filePath: '/theme/app/cwa/layouts/ShopBasket.vue' }]
+
+        hooks['components:extend']!([...components])
+        hooks['components:extend']!([...components])
+
+        expect(logger.info.mock.calls.filter(([message]) => message.includes('theme/app/cwa/layouts/ShopBasket.vue replaces ShopBasket from'))).toHaveLength(1)
+      }
+      finally {
+        vi.mocked(fs.readdirSync).mockImplementation((() => []) as never)
+      }
     })
 
     test('registers only the folders an extension has, so Nuxt never warns about a missing one', async () => {
@@ -149,7 +174,7 @@ describe('CWA module', () => {
       }
     })
 
-    test('adds an extension\'s admin pages under /_cwa before the layout pass, so they sit in the admin layout', async () => {
+    test('adds an extension\'s admin pages under /_cwa, whose layout they inherit', async () => {
       const { pageCallbacks } = await setupWithExtension()
       const pages: any[] = [{ path: '/_cwa', file: '/layer/pages/_cwa/index.vue', children: [] }]
 
@@ -157,8 +182,8 @@ describe('CWA module', () => {
 
       const area = pages[0].children.find((page: { name: string }) => page.name === '_cwa-shop')
       expect(area.file).toMatch(/runtime\/templates\/extension-area\.vue$/)
-      expect(area.meta.layout).toBe('cwa-root-layout')
-      expect(area.children).toEqual([{ path: 'orders', name: '_cwa-shop-orders', file: '/ext/shop/admin/orders.vue', meta: { cwaAdminRole: 'ROLE_ADMIN', layout: 'cwa-root-layout' } }])
+      expect(area.meta).not.toHaveProperty('layout')
+      expect(area.children).toEqual([{ path: 'orders', name: '_cwa-shop-orders', file: '/ext/shop/admin/orders.vue', meta: { cwaAdminRole: 'ROLE_ADMIN' } }])
     })
 
     test('registers the middleware that opens an area on its first openable page as a named middleware, so it is loaded only with the admin', async () => {
@@ -167,18 +192,23 @@ describe('CWA module', () => {
       expect(nuxtKit.addRouteMiddleware).toHaveBeenCalledWith({ name: 'cwa-extension-area', path: expect.stringMatching(/runtime\/extension-area-middleware$/) })
     })
 
+    test('sends someone signed in on from /login through a route rule, so an app\'s own login page needs nothing and keeps the middleware it declares (#539)', async () => {
+      await setupWithExtension()
+
+      expect(nuxtKit.extendRouteRules).toHaveBeenCalledWith('/login', { appMiddleware: { 'cwa-login': true } })
+    })
+
     test('turns an extension\'s page cache rules into route rules', async () => {
       const { mockNuxt } = await setupWithExtension()
 
       expect(mockNuxt.options.routeRules).toEqual({ '/basket': { cwa: { pageCache: false } } })
     })
 
-    test('writes the roles the extensions\' admin pages need to the small template the header reads, and the areas and declared roles to the admin template the area, the Extensions page and the user dialog read', async () => {
+    test('writes the roles the extensions\' admin pages need to the small template the header reads, and the areas and declared roles to the admin template the area, the Dashboard and the user dialog read', async () => {
       await setupWithExtension({ ...shop, description: 'Orders', icon: 'lucide:shopping-cart', adminPages: [...shop.adminPages, { path: 'accounts', label: 'Accounts', file: '/a.vue', role: 'ROLE_SHOP_ACCOUNTS' }] })
       const templates = (nuxtKit.addTemplate as Mock).mock.calls.map(([template]) => template)
 
-      expect(templates.find(template => template.filename === 'cwa-extension-menu.ts').getContents()).toBe(`export const extensionPageRoles: string[] = ["ROLE_ADMIN","ROLE_SHOP_ACCOUNTS"]
-export const adminShellRoles: string[] = ["ROLE_CMS_ADMIN","ROLE_USER_ADMIN","ROLE_ADMIN","ROLE_SHOP_ACCOUNTS"]
+      expect(templates.find(template => template.filename === 'cwa-extension-menu.ts').getContents()).toBe(`export const adminShellRoles: string[] = ["ROLE_CMS_ADMIN","ROLE_USER_ADMIN","ROLE_ADMIN","ROLE_SHOP_ACCOUNTS"]
 `)
       const areas: string = templates.find(template => template.filename === 'cwa-extension-areas.ts').getContents()
       expect(areas).toMatch(/"segment": "shop",\s+"label": "Shop",\s+"description": "Orders",\s+"icon": "<svg data-cwa-admin-icon /)
@@ -188,6 +218,77 @@ export const adminShellRoles: string[] = ["ROLE_CMS_ADMIN","ROLE_USER_ADMIN","RO
     "label": "Accounts"
   }
 ]`)
+    })
+
+    describe('page data config files (#455)', () => {
+      const template = (name: string) => (nuxtKit.addTemplate as Mock).mock.calls.map(([entry]) => entry).findLast(entry => entry.filename === name)
+
+      afterEach(() => {
+        vi.mocked(loadPageDataConfig).mockReset().mockImplementation(async () => ({}))
+      })
+
+      test('are written to a template of their own, read from the app, its layers and its extensions, with the extensions\' tab keys', async () => {
+        vi.mocked(loadPageDataConfig).mockResolvedValue({ WineData: { name: 'Wines' } })
+        await setupWithExtension({ ...shop, pageDataTabs: [{ key: 'formats', label: 'Formats', file: '/f.vue', forTypesWithProperty: 'variants' }] }, { srcDir: '/site/app', rootDir: '/site', dir: { app: '/site/app' }, _layers: ['/site', '/theme'].map(rootDir => ({ cwd: rootDir, config: { rootDir, srcDir: `${rootDir}/app` } })) })
+
+        expect(template('cwa-page-data.ts').write).toBe(true)
+        expect(await template('cwa-page-data.ts').getContents()).toBe(`import type { CwaPageDataMeta } from '#cwa/types'
+export const pageDataConfig: Record<string, CwaPageDataMeta> = {
+  "WineData": {
+    "name": "Wines"
+  }
+}
+`)
+        expect(vi.mocked(loadPageDataConfig).mock.lastCall![0]).toMatchObject({
+          layers: [
+            { root: '/site/app/cwa', alias: { '~': '/site/app', '@': '/site/app', '~~': '/site', '@@': '/site' } },
+            { root: '/theme/app/cwa', alias: { '~': '/theme/app', '@': '/theme/app', '~~': '/theme', '@@': '/theme' } },
+          ],
+          extensionRoots: ['/ext/shop'],
+          extensionTabs: ['formats'],
+        })
+      })
+
+      test('a broken file fails a build, but in development is logged and the last good config is kept', async () => {
+        const logger = { info: vi.fn(), warn: vi.fn(), debug: vi.fn(), error: vi.fn(), success: vi.fn() }
+        vi.spyOn(nuxtKit, 'useLogger').mockReturnValue(logger as any)
+        const broken = new Error('WineData.ts could not be read')
+
+        await setupWithExtension()
+        vi.mocked(loadPageDataConfig).mockRejectedValueOnce(broken)
+        await expect(template('cwa-page-data.ts').getContents()).rejects.toThrow(broken)
+
+        await setupWithExtension(shop, { dev: true })
+        vi.mocked(loadPageDataConfig).mockResolvedValueOnce({ WineData: { name: 'Wines' } }).mockRejectedValueOnce(broken)
+        const good = await template('cwa-page-data.ts').getContents()
+        expect(await template('cwa-page-data.ts').getContents()).toBe(good)
+        expect(logger.error).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('WineData.ts could not be read'))
+      })
+
+      test.each(['add', 'change', 'unlink'])('%s of any file in a page-data folder writes the template again, and only that one', async (event) => {
+        const { hooks } = await setupWithExtension(shop, { dir: { app: '/site/app' } })
+        vi.mocked(nuxtKit.updateTemplates).mockClear()
+
+        await hooks['builder:watch']!(event, 'cwa/page-data/options.ts')
+
+        const { filter } = vi.mocked(nuxtKit.updateTemplates).mock.lastCall![0]!
+        expect(['cwa-page-data.ts', 'cwa-config.ts', 'cwa-options.ts'].filter(filename => filter!({ filename } as any))).toEqual(['cwa-page-data.ts'])
+      })
+
+      test('cwa.pageData left in nuxt.config.ts is not read or shipped to visitors, and one warning says where it moved', async () => {
+        const logger = { info: vi.fn(), warn: vi.fn(), debug: vi.fn(), error: vi.fn(), success: vi.fn() }
+        vi.spyOn(nuxtKit, 'useLogger').mockReturnValue(logger as any)
+
+        await setupWithExtension(shop, {}, { pageData: { WineData: { name: 'Old wines' } } })
+        expect(template('cwa-options.ts').getContents()).not.toContain('Old wines')
+        expect(await template('cwa-page-data.ts').getContents()).not.toContain('Old wines')
+        const warnings = () => logger.warn.mock.calls.filter(([message]) => message.includes('cwa.pageData'))
+        expect(warnings()).toEqual([[expect.stringContaining('app/cwa/page-data/<Class>/<Class>.ts')]])
+
+        logger.warn.mockClear()
+        await setupWithExtension()
+        expect(warnings()).toEqual([])
+      })
     })
 
     describe('the admin top bar default', () => {
@@ -217,12 +318,19 @@ export const adminShellRoles: string[] = ["ROLE_CMS_ADMIN","ROLE_USER_ADMIN","RO
         expect(template().getContents()).toBe('export const topBarDefault: string[] | undefined = undefined\n')
       })
 
-      test('warns once naming each id that is not a built-in or a top-bar extension, and keeps the list as given', async () => {
+      test('warns once that the ids it names are not quick links, saying what a quick link is, and keeps the list as given', async () => {
         const logger = mockLogger()
         await setupWithExtension(shop, {}, { admin: { topBar: ['pages', 'ext:shop', 'page'] } })
 
-        expect(warnings(logger)).toEqual([expect.stringMatching(/admin\.topBar.*"ext:shop", "page"/)])
+        expect(warnings(logger)).toEqual([expect.stringContaining('cwa.admin.topBar names "ext:shop", "page", which are not quick links: quick links are the built-in areas and extensions with an icon and admin pages.')])
         expect(template().getContents()).toContain('["pages","ext:shop","page"]')
+      })
+
+      test('names a single id that is not a quick link in the singular', async () => {
+        const logger = mockLogger()
+        await setupWithExtension(withIcon, {}, { admin: { topBar: ['pages', 'x'] } })
+
+        expect(warnings(logger)).toEqual([expect.stringContaining('cwa.admin.topBar names "x", which is not a quick link: quick links are the built-in areas and extensions with an icon and admin pages.')])
       })
 
       test('warns and is left out when it is not a list of ids', async () => {
@@ -268,6 +376,137 @@ export const adminShellRoles: string[] = ["ROLE_CMS_ADMIN","ROLE_USER_ADMIN","RO
 
       expect(await outcomes[0]).toBe('@acme/shop\'s prefix "shop" must be PascalCase letters and digits')
       expect((nuxtKit.addTemplate as Mock).mock.calls.some(([template]) => template.filename === 'cwa-extension-menu.ts')).toBe(false)
+    })
+  })
+
+  describe('Nuxt layers (#563)', () => {
+    const layer = (root: string) => ({ cwd: root, config: { rootDir: root, srcDir: `${root}/app` } })
+    const none = { components: {}, ui: {}, layouts: {}, pages: {} }
+
+    async function setupWithLayers() {
+      const hooks: Record<string, (...args: any[]) => any> = {}
+      const logger = { info: vi.fn(), warn: vi.fn(), debug: vi.fn(), error: vi.fn(), success: vi.fn() }
+      vi.spyOn(nuxtKit, 'useLogger').mockReturnValue(logger as any)
+      await prepareMockNuxt({}, {
+        hook: vi.fn((name: string, callback: (...args: any[]) => any) => {
+          hooks[name] = callback
+          if (name === 'modules:done') {
+            callback()
+          }
+        }),
+        options: { rootDir: '/site', _layers: [layer('/site'), layer('/theme'), layer('/base')] },
+      })
+      const dirs: any[] = []
+      hooks['components:dirs']!(dirs)
+      const template = (filename: string) => (nuxtKit.addTemplate as Mock).mock.calls.map(([entry]) => entry).findLast(entry => entry.filename === filename)
+      return { hooks, dirs, logger, template }
+    }
+
+    beforeEach(async () => {
+      const fs = await import('node:fs')
+      vi.mocked(fs.statSync).mockImplementation((() => ({ isDirectory: () => true, isFile: () => true })) as any)
+    })
+
+    afterEach(async () => {
+      const fs = await import('node:fs')
+      vi.mocked(fs.statSync).mockImplementation((() => ({ isDirectory: vi.fn(() => true) })) as any)
+      vi.mocked(scanCwaConfigDeclarations).mockReset()
+      vi.mocked(scanCwaConfigDeclarations).mockImplementation(() => ({ components: {}, ui: {}, layouts: {}, pages: {} }))
+      vi.restoreAllMocks()
+    })
+
+    test('registers each layer\'s cwa folders globally below the app\'s, the higher layer first in priority', async () => {
+      const { dirs } = await setupWithLayers()
+      const priorityOf = (path: string) => dirs.find(dir => dir.path === path).priority
+
+      expect(dirs.filter(dir => dir.path.startsWith('/theme/')).map(({ path, prefix, global }) => [path, prefix, global])).toEqual([
+        ['/theme/app/cwa/components', 'CwaComponent', true],
+        ['/theme/app/cwa/pages', 'CwaPage', true],
+        ['/theme/app/cwa/layouts', 'CwaLayout', true],
+      ])
+      expect(priorityOf('cwa/components')).toBeUndefined()
+      expect(priorityOf('/theme/app/cwa/components')).toBeLessThan(1)
+      expect(priorityOf('/base/app/cwa/components')).toBeLessThan(priorityOf('/theme/app/cwa/components'))
+      expect(priorityOf('/base/app/cwa/components')).toBeGreaterThan(0)
+    })
+
+    test('registers no folder the app does not have, so Nuxt never warns about it, and registers it once it exists', async () => {
+      const fs = await import('node:fs')
+      let created = false
+      vi.mocked(fs.statSync).mockImplementation(((dirPath: string) => ({ isDirectory: () => dirPath !== 'cwa/layouts' || created })) as any)
+      const { hooks, dirs } = await setupWithLayers()
+      expect(dirs.some(dir => dir.path === 'cwa/layouts')).toBe(false)
+
+      created = true
+      const rescanned: any[] = []
+      hooks['components:dirs']!(rescanned)
+
+      expect(rescanned.some(dir => dir.path === 'cwa/layouts')).toBe(true)
+    })
+
+    test('reads the config of the file a higher layer replaced, and decides a variant\'s styles after merging its layers', async () => {
+      const { dirs, template } = await setupWithLayers()
+      const style = (label: string) => ({ label, classes: label })
+      dirs.find(dir => dir.path === '/base/app/cwa/components').extendComponent({ filePath: '/base/app/cwa/components/Hero/ui/wide.vue', pascalName: 'CwaComponentHeroUiWide' })
+      vi.mocked(scanCwaConfigDeclarations).mockImplementation(({ templates }) => ({
+        ...none,
+        components: templates.some(({ filePath }) => filePath === '/base/app/cwa/components/Hero/Hero.vue') ? { Hero: { styles: { dark: style('dark') } } } : {},
+        ui: templates.some(({ filePath }) => filePath === '/base/app/cwa/components/Hero/ui/wide.vue') ? { CwaComponentHeroUiWide: { name: 'Wide', styles: { tall: style('tall') } } } : {},
+      }))
+
+      const contents: string = await template('cwa-styles.ts').getContents({ app: { components: [
+        { filePath: '/theme/app/cwa/components/Hero/ui/Wide.vue', pascalName: 'CwaComponentHeroUiWide', global: true },
+        { filePath: '/theme/app/cwa/components/Hero/ui/Plain.vue', pascalName: 'CwaComponentHeroUiPlain', global: true },
+        { filePath: '/base/app/cwa/components/Hero/Hero.vue', pascalName: 'CwaComponentHero', global: true },
+      ] } })
+
+      expect(JSON.parse(contents.slice(contents.indexOf('= ') + 2))).toEqual({
+        CwaComponentHero: { dark: 'dark' },
+        CwaComponentHeroUiWide: { tall: 'tall' },
+        CwaComponentHeroUiPlain: { dark: 'dark' },
+      })
+    })
+
+    test('scans a layer\'s layouts and pages for component groups, resolving ~ in a layer\'s file to that layer', async () => {
+      const { template } = await setupWithLayers()
+      await template('cwa-component-group-declarations.ts').getContents({ app: { components: [
+        { filePath: '/theme/app/cwa/layouts/Primary.vue', pascalName: 'CwaLayoutPrimary' },
+        { filePath: '/base/app/cwa/pages/Landing.vue', pascalName: 'CwaPageLanding' },
+      ] } })
+
+      const [{ templates, resolveImport }] = vi.mocked(scanComponentGroupDeclarations).mock.lastCall!
+      expect(templates.map(({ pascalName }) => pascalName)).toEqual(['CwaLayoutPrimary', 'CwaPageLanding'])
+      expect(resolveImport('~/parts/Main.vue', '/base/app/cwa/pages/Landing.vue')).toBe('/base/app/parts/Main.vue')
+    })
+
+    test('never warns about a defineCwaConfig in a layer\'s component, variant, layout or page, and still does elsewhere in the layer', async () => {
+      const { logger } = await setupWithLayers()
+      const plugin: any = vi.mocked(nuxtKit.addVitePlugin).mock.calls.map(([registered]) => registered as any).findLast(registered => registered?.name === 'cwa:define-cwa-config-call-sites')
+      for (const file of ['components/Hero/Hero.vue', 'components/Hero/ui/Wide.vue', 'layouts/Primary.vue', 'pages/Landing.vue']) {
+        plugin.transform('defineCwaConfig({})', `/base/app/cwa/${file}`)
+      }
+      expect(logger.warn).not.toHaveBeenCalledWith(expect.stringContaining('has no effect'))
+
+      plugin.transform('defineCwaConfig({})', '/base/app/components/Other.vue')
+      expect(logger.warn).toHaveBeenCalledWith(expect.stringMatching(/in \/base\/app\/components\/Other\.vue has no effect.* only reads it in \.\.\/base\/app\/cwa\/components\/<Type>/))
+
+      plugin.transform('defineCwaConfig({})', '/site/app/components/Other.vue')
+      expect(logger.warn).toHaveBeenCalledWith(expect.stringMatching(/in \/site\/app\/components\/Other\.vue has no effect.* only reads it in app\/cwa\/components\/<Type>/))
+    })
+
+    test('#build/cwa-theme.css imports each layer\'s theme.css, the lowest layer first, and is empty without any', async () => {
+      const fs = await import('node:fs')
+      const { template } = await setupWithLayers()
+      const withFiles = (files: string[]) => vi.mocked(fs.statSync).mockImplementation(((file: string) => ({ isFile: () => files.includes(file) })) as any)
+
+      withFiles(['/site/theme.css', '/theme/theme.css', '/base/theme.css'])
+      expect(template('cwa-theme.css').getContents()).toBe('@import "/base/theme.css";\n@import "/theme/theme.css";\n@import "/site/theme.css";\n')
+
+      withFiles(['/theme/theme.css'])
+      expect(template('cwa-theme.css').getContents()).toBe('@import "/theme/theme.css";\n')
+
+      withFiles([])
+      expect(template('cwa-theme.css').getContents()).toBe('')
     })
   })
 
@@ -403,7 +642,7 @@ export const adminShellRoles: string[] = ["ROLE_CMS_ADMIN","ROLE_USER_ADMIN","RO
       expect(mockNuxt.options.build.transpile).toEqual([mockResolver('./runtime')])
     })
 
-    test('should add server template add server handler', async () => {
+    test('adds the server options, and its middleware before every other, so the robots module sees the stored indexable setting', async () => {
       const mockResolver = vi.fn(path => path)
       vi.spyOn(nuxtKit, 'createResolver').mockReturnValueOnce({
         resolve: mockResolver,
@@ -419,7 +658,8 @@ export const adminShellRoles: string[] = ["ROLE_CMS_ADMIN","ROLE_USER_ADMIN","RO
           opA: 'valA',
         },
       }
-      await prepareMockNuxt(mockOptions, {
+      const robotsMiddleware = { middleware: true, handler: 'robots' }
+      const mockNuxt = await prepareMockNuxt(mockOptions, {
         hook: vi.fn((hookName, callback) => {
           if (hookName === 'modules:done') {
             callback()
@@ -434,6 +674,7 @@ export const adminShellRoles: string[] = ["ROLE_CMS_ADMIN","ROLE_USER_ADMIN","RO
           },
           dir: { app: '' },
           sitemap: {},
+          serverHandlers: [robotsMiddleware],
         },
       })
 
@@ -446,13 +687,12 @@ export const adminShellRoles: string[] = ["ROLE_CMS_ADMIN","ROLE_USER_ADMIN","RO
       expect(getContents()).toEqual(`export const options = {
   "siteConfig": {
     "opA": "valA"
-  }
+  },
+  "loginPath": "/login"
 }
 `)
 
-      expect(nuxtKit.addServerHandler as Mock).toHaveBeenCalledWith({
-        handler: './runtime/server/server-middleware',
-      })
+      expect(mockNuxt.options.serverHandlers).toEqual([{ middleware: true, handler: './runtime/server/server-middleware' }, robotsMiddleware])
     })
 
     /**
@@ -674,9 +914,8 @@ export const currentModulePackageInfo:{ version: string, name: string } = {
       expect(write).toEqual(true)
       expect(await tGetContents()).toEqual(`interface CwaRouteMeta {
   admin?: boolean
-  disabled?: boolean
   layout?: string
-  fetch?: {
+  fetch?: true | {
     iri: string
     manifestPath?: string
   }
@@ -696,21 +935,8 @@ declare module '#app' {
 }`)
     })
 
-    test('should add imports directory', async () => {
-      const mockResolver = vi.fn(path => path)
-      vi.spyOn(nuxtKit, 'createResolver').mockReturnValue({
-        resolve: mockResolver,
-        resolvePath: vi.fn(),
-      })
-
-      await prepareMockNuxt()
-
-      expect(mockResolver).toHaveBeenCalledWith('./runtime/composables')
-
-      expect(nuxtKit.addImportsDir as Mock).toHaveBeenCalledWith(mockResolver('./runtime/composables'))
-    })
-
     test('gives an extension\'s admin pages the building blocks of the built-in lists and dialogs, under public names, so each stays one implementation (#487)', async () => {
+      vi.spyOn(nuxtKit, 'createResolver').mockReturnValue({ resolve: vi.fn(path => path), resolvePath: vi.fn() })
       await prepareMockNuxt()
 
       const added = (nuxtKit.addComponent as Mock).mock.calls.map(([component]) => [component.name, component.filePath])
@@ -719,7 +945,11 @@ declare module '#app' {
         ['CwaAdminListCell', './runtime/templates/components/core/admin/ListCell.vue'],
         ['CwaAdminResourceId', './runtime/templates/components/core/admin/ResourceIdDetail.vue'],
       ]))
-      expect(nuxtKit.addImports as Mock).toHaveBeenCalledWith({ name: 'useCwaAdminItem', from: './layer/_composables/useCwaAdminItem' })
+      expect(nuxtKit.addImports as Mock).toHaveBeenCalledWith(expect.arrayContaining([
+        { name: 'useCwaAdminItem', from: './layer/_composables/useCwaAdminItem' },
+        { name: 'useCwa', from: './runtime/composables/cwa' },
+        { name: 'IriProp', from: './runtime/composables/cwa-resource', type: true },
+      ]))
     })
 
     describe('component names constant (#352)', () => {
@@ -759,7 +989,8 @@ declare module '#app' {
         expect(template.write).toBe(true)
         expect(await template.getContents({ app: { components } })).toEqual(`export const CwaComponentNames = {
   "HtmlContent": "HtmlContent",
-  "WatchPastConference": "WatchPastConference"
+  "WatchPastConference": "WatchPastConference",
+  "Form": "Form"
 } as const
 export type CwaComponentName = typeof CwaComponentNames[keyof typeof CwaComponentNames]
 export const CwaComponentUis = {
@@ -768,6 +999,9 @@ export const CwaComponentUis = {
     "AltUi": "AltUi"
   },
   "WatchPastConference": {
+    "default": "default"
+  },
+  "Form": {
     "default": "default"
   }
 } as const
@@ -778,10 +1012,41 @@ export const CwaComponentStyles = {
     "large": "large",
     "wide": "wide"
   },
-  "WatchPastConference": {}
+  "WatchPastConference": {},
+  "Form": {}
 } as const
 export type CwaComponentStyles = { [Name in CwaComponentName]: typeof CwaComponentStyles[Name][keyof typeof CwaComponentStyles[Name]] }
 `)
+      })
+
+      test('names the module\'s own Form type, with an app\'s Form/ui variants and their styles, so allowedComponents can name it without a collection IRI (#520)', async () => {
+        vi.mocked(scanCwaConfigDeclarations).mockReturnValueOnce({
+          components: {},
+          ui: { CwaComponentFormUiContact: { styles: { inline: { name: 'Inline', classes: 'i' } } } },
+          layouts: {},
+          pages: {},
+        } as never)
+        const { template } = await prepare()
+        const withFormVariant = [...components, { filePath: 'cwa/components/Form/ui/Contact.vue', pascalName: 'CwaComponentFormUiContact', global: true }]
+
+        const contents: string = await template.getContents({ app: { components: withFormVariant } })
+
+        expect(contents).toContain(`export const CwaComponentNames = {
+  "HtmlContent": "HtmlContent",
+  "WatchPastConference": "WatchPastConference",
+  "Form": "Form"
+} as const`)
+        expect(contents).toContain(`  "Form": {
+    "default": "default",
+    "Contact": "Contact"
+  }
+} as const
+export type CwaComponentUis`)
+        expect(contents).toContain(`  "Form": {
+    "inline": "inline"
+  }
+} as const
+export type CwaComponentStyles`)
       })
 
       test('a component with no UIs has only default', async () => {
@@ -793,6 +1058,9 @@ export type CwaComponentStyles = { [Name in CwaComponentName]: typeof CwaCompone
     "default": "default"
   },
   "WatchPastConference": {
+    "default": "default"
+  },
+  "Form": {
     "default": "default"
   }
 } as const`)
@@ -1830,11 +2098,11 @@ export const styleClasses: CwaStyleClasses = {
 
       await prepareMockNuxt()
 
-      expect(callbacks).toHaveLength(3)
+      expect(callbacks).toHaveLength(2)
 
       callbacks[0](mockPages)
 
-      const meta = { cwa: { disabled: false }, layout: 'cwa-root-layout', key: 'cwa-page' }
+      const meta = { cwa: { fetch: true }, layout: 'cwa-root-layout', key: 'cwa-page' }
       const file = mockResolver('./runtime/templates')
 
       expect(mockPages).toEqual([
@@ -1870,26 +2138,19 @@ export const styleClasses: CwaStyleClasses = {
       ])
     })
 
-    test('second extendPages pass sets cwa-root-layout as default for pages without explicit layout', async () => {
-      const callbacks: ((pages: any[]) => void)[] = []
-      vi.spyOn(nuxtKit, 'extendPages').mockImplementation((callback) => {
-        callbacks.push(callback)
-      })
+    test.each([
+      ['cwa-root-layout', {}],
+      ['my-root', { layoutName: 'my-root' }],
+    ])('a page that names no layout gets %s from a route rule, which page meta and an app\'s own rule both beat (#197)', async (appLayout, options) => {
+      const { callbacks } = capturePageCallbacks()
+      await prepareMockNuxt(options)
+      const ownPage = { name: 'app-page', path: '/app' }
+      const pages: any[] = [ownPage]
+      callbacks.forEach(callback => callback(pages))
 
-      await prepareMockNuxt()
-
-      const noLayout: any = { name: 'app-page', path: '/app', meta: { cwa: { disabled: true } } }
-      const explicitLayout: any = { name: 'styled-page', path: '/styled', meta: { layout: 'alternate-layout' } }
-      const disabledLayout: any = { name: 'no-layout', path: '/no-layout', meta: { layout: false } }
-      const withChildren: any = { name: 'parent', path: '/parent', children: [{ name: 'child', path: 'child' }] }
-
-      const pages = [noLayout, explicitLayout, disabledLayout, withChildren]
-      callbacks[2](pages)
-
-      expect(noLayout.meta.layout).toBe('cwa-root-layout')
-      expect(explicitLayout.meta.layout).toBe('alternate-layout')
-      expect(disabledLayout.meta.layout).toBe(false)
-      expect(withChildren.children[0].meta.layout).toBe('cwa-root-layout')
+      expect(nuxtKit.extendRouteRules).toHaveBeenCalledWith('/**', { appLayout })
+      expect(ownPage).toEqual({ name: 'app-page', path: '/app' })
+      expect(pages.filter(page => page !== ownPage).map(page => page.meta.layout)).toEqual(Array.from({ length: 5 }, () => appLayout))
     })
 
     describe('scroll behaviour router options', () => {

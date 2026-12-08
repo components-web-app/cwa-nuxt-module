@@ -1,8 +1,11 @@
 <script setup lang="ts">
+import { inject } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 import PenIcon from '../../ui/icon/PenIcon.vue'
 import EyeIcon from '../../ui/icon/EyeIcon.vue'
 import { buttonLooks } from '../../ui/kit-looks'
+import { listItemKey, listReorderKey } from '../ui/field-keys'
+import ListReorderHandle from './ListReorderHandle.vue'
 
 export interface ListRowType {
   label: string
@@ -26,6 +29,9 @@ defineSlots<{
   actions?(): any
 }>()
 
+const reorder = inject(listReorderKey, undefined)
+const itemIri = inject(listItemKey, undefined)
+
 const actionClass = `cwa:grid cwa:size-8 cwa:shrink-0 cwa:place-items-center cwa:pointer-coarse:size-hit cwa:outline-1 cwa:outline-transparent cwa:transition-colors cwa:duration-(--cwa-duration-fast) cwa:ease-out cwa:motion-reduce:transition-none cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-accent-fg ${buttonLooks.ghost.accent.rest} ${buttonLooks.ghost.accent.hover}`
 
 const typeLooks: Record<ListRowType['colour'], string> = {
@@ -39,8 +45,14 @@ const typeLooks: Record<ListRowType['colour'], string> = {
     role="row"
     data-testid="list-row"
     class="cwa:relative cwa:grid cwa:min-h-16 cwa:grid-cols-(--cwa-list-columns) cwa:items-center cwa:gap-x-4 cwa:border-b cwa:border-line cwa:px-4 cwa:py-2.5 cwa:max-md:min-h-[4.25rem] cwa:max-md:grid-cols-[minmax(0,1fr)_auto]"
-    :class="[{ 'cwa:hover:bg-field-hover/50': to }, { 'cwa:text-fg-muted': dim }]"
+    :class="[{ 'cwa:hover:bg-field-hover/50': to }, { 'cwa:text-fg-muted': dim }, reorder?.shown() && 'cwa:ps-11 cwa:pointer-coarse:ps-14', { 'cwa:opacity-40': reorder && reorder.dragged.value?.iri === itemIri }]"
   >
+    <ListReorderHandle
+      v-if="itemIri && reorder?.shown()"
+      :reorder="reorder"
+      :iri="itemIri"
+      :name="name ?? title"
+    />
     <div
       role="cell"
       class="cwa:flex cwa:min-w-0 cwa:flex-col cwa:gap-0.5"

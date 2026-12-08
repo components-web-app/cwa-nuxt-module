@@ -85,7 +85,8 @@ describe('CwaUiLinkPopover (#461)', () => {
     url.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
     await flushPromises()
     expect(onApply).not.toHaveBeenCalled()
-    expect(panel.textContent).toContain('Use /path or https://…')
+    expect(panel.textContent).toContain('Use a full address, starting https://, or choose a page')
+    expect(url.placeholder).toBe('https://…')
   })
 
   test('choosing a page from the search puts its path in the URL, from the results or by fetching the route', async () => {

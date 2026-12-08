@@ -97,11 +97,13 @@ function makeStackManager(overrides: Record<string, any> = {}) {
 
 function makeCwa(opts: {
   isEditing?: boolean
+  navigationDisabled?: boolean
   hasRole?: boolean
   stackManager?: ReturnType<typeof makeStackManager>
 } = {}) {
   const stackManager = opts.stackManager ?? makeStackManager()
   return {
+    navigationDisabled: opts.navigationDisabled ?? opts.isEditing ?? false,
     admin: {
       isEditing: opts.isEditing ?? false,
       resourceStackManager: stackManager,
@@ -118,6 +120,13 @@ function makeCwa(opts: {
       getResource: vi.fn(() => ({ value: undefined })),
     },
   }
+}
+
+function pressOn(target: Element) {
+  const root = target.getRootNode() as Element
+  document.body.append(root)
+  target.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+  root.remove()
 }
 
 async function mountManager(attachTo?: HTMLElement) {
@@ -145,8 +154,8 @@ async function mountManager(attachTo?: HTMLElement) {
         ComponentUsageBadge: { template: '<span class="usage-badge-stub" />' },
         SharedInstancesHighlight: { template: '<div class="shared-instances-stub" />' },
         PeerOutlines: { template: '<div class="peer-outlines-stub" />' },
+        DraftMarkers: { template: '<div class="draft-markers-stub" />' },
         HoverOutline: { template: '<div class="hover-outline-stub" />' },
-        ReorderHandles: { name: 'ReorderHandles', props: ['groupIri'], template: '<div class="reorder-handles-stub" />' },
         AddComponentDialog: { template: '<div class="add-dialog-stub" />' },
         Transition: false,
       },
@@ -266,6 +275,20 @@ describe('ResourceManager', () => {
       await flushPromises()
 
       expect(wrapper.find('.peer-outlines-stub').exists()).toBe(shown)
+      cloning && useCloneMode(cwaState.cwa).end()
+    })
+
+    test.each([
+      ['editing', true, false, true],
+      ['not editing', false, false, false],
+      ['cloning', true, true, false],
+    ])('marks drafts only while editing, never while cloning: %s (#531)', async (_label, isEditing, cloning, shown) => {
+      cwaState.cwa = makeCwa({ isEditing })
+      cloning && useCloneMode(cwaState.cwa).start('/component/source')
+      const wrapper = await mountManager()
+      await flushPromises()
+
+      expect(wrapper.find('.draft-markers-stub').exists()).toBe(shown)
       cloning && useCloneMode(cwaState.cwa).end()
     })
 
@@ -646,59 +669,6 @@ describe('ResourceManager', () => {
     })
   })
 
-  describe('dragging the positions of a selected group', () => {
-    function selectingCwa(opts: { iri: string, reordering?: boolean, editing?: boolean }) {
-      const currentStackItem = ref({ iri: opts.iri, managerTabs: [] })
-      const state = reactive<Record<string, any>>({ reordering: opts.reordering ?? true })
-      const stackManager = makeStackManager({
-        showManager: ref(true),
-        currentStackItem,
-        getState: (prop: string) => state[prop],
-        getClosestStackItemByType: vi.fn(() => '/_/component_groups/closest'),
-      })
-      cwaState.cwa = makeCwa({ stackManager, isEditing: opts.editing ?? true })
-      return { current: currentStackItem, state }
-    }
-
-    test('is on only while a component group is the selected resource and its Enable reordering is on, for that group', async () => {
-      const { state } = selectingCwa({ iri: '/_/component_groups/g', reordering: false })
-      const wrapper = await mountManager()
-      await flushPromises()
-      expect(wrapper.find('.reorder-handles-stub').exists()).toBe(false)
-      state.reordering = true
-      await flushPromises()
-      expect(wrapper.findComponent({ name: 'ReorderHandles' }).props('groupIri')).toBe('/_/component_groups/g')
-      state.reordering = false
-      await flushPromises()
-      expect(wrapper.find('.reorder-handles-stub').exists()).toBe(false)
-    })
-
-    test.each([
-      ['a component', '/component/1'],
-      ['a position', '/_/component_positions/p'],
-    ])('is off while %s in the group is selected, even with reordering on', async (_label, iri) => {
-      selectingCwa({ iri })
-      const wrapper = await mountManager()
-      await flushPromises()
-      expect(wrapper.find('.reorder-handles-stub').exists()).toBe(false)
-    })
-
-    test('is off outside edit mode', async () => {
-      selectingCwa({ iri: '/_/component_groups/g', editing: false })
-      const wrapper = await mountManager()
-      await flushPromises()
-      expect(wrapper.find('.reorder-handles-stub').exists()).toBe(false)
-    })
-
-    test('is off while cloning or moving', async () => {
-      selectingCwa({ iri: '/_/component_groups/g' })
-      useCloneMode(cwaState.cwa).start('/component/source')
-      const wrapper = await mountManager()
-      await flushPromises()
-      expect(wrapper.find('.reorder-handles-stub').exists()).toBe(false)
-    })
-  })
-
   describe('admin context menu visibility', () => {
     test('renders the context menu for a content admin (bundle #611)', async () => {
       cwaState.cwa = makeCwa({ hasRole: true })
@@ -825,13 +795,15 @@ describe('ResourceManager', () => {
 
     const clonedStack = [{ iri: '/component/target' }, { iri: '/_/component_positions/p1' }, { iri: '/_/component_groups/g1' }]
 
-    async function clickInCloneMode(opts: { stack?: { iri: string }[], target?: Element } = {}) {
-      const stackManager = makeStackManager({ isPopulating: ref(true), resourceStack: ref(opts.stack ?? clonedStack) })
-      cwaState.cwa = makeCwa({ isEditing: true, stackManager })
+    async function clickInCloneMode(opts: { stack?: { iri: string }[], target?: Element, navigationDisabled?: boolean } = {}) {
+      const stackManager = makeStackManager({ isPopulating: ref(opts.stack?.length !== 0), resourceStack: ref(opts.stack ?? clonedStack) })
+      cwaState.cwa = makeCwa({ isEditing: true, navigationDisabled: opts.navigationDisabled, stackManager })
       useCloneMode(cwaState.cwa as Cwa).start('/component/source', 'Source')
       const wrapper = await mountManager()
       const preventDefault = vi.fn()
-      ;(wrapper.vm as any).clickHandler({ target: opts.target ?? document.createElement('span'), clientX: 310, clientY: 420, detail: 1, preventDefault } as unknown as MouseEvent, 'layout')
+      const target = opts.target ?? document.createElement('span')
+      pressOn(target)
+      ;(wrapper.vm as any).clickHandler({ target, clientX: 310, clientY: 420, detail: 1, preventDefault } as unknown as MouseEvent, 'layout')
       await flushPromises()
       return { wrapper, stackManager, preventDefault }
     }
@@ -872,6 +844,14 @@ describe('ResourceManager', () => {
       const { wrapper } = await clickInCloneMode({ stack: [], target: inner })
 
       expect(wrapper.findComponent({ name: 'ClonePlacementMenu' }).props()).toEqual({ stack: [], type: 'layout', point: { x: 310, y: 420 }, link })
+    })
+
+    test('in clone mode a link on an admin page, where links work as usual, opens no placement menu (#526)', async () => {
+      const { inner } = linkWith()
+      const { wrapper, preventDefault } = await clickInCloneMode({ stack: [], target: inner, navigationDisabled: false })
+
+      expect(preventDefault).not.toHaveBeenCalled()
+      expect(wrapper.findComponent({ name: 'ClonePlacementMenu' }).exists()).toBe(false)
     })
 
     test('in clone mode a click on nothing opens no menu and selects nothing', async () => {
@@ -920,11 +900,12 @@ describe('ResourceManager', () => {
       return element
     }
 
-    async function click(target: Element, opts: { isEditing?: boolean, isModuleSelect?: boolean, stack?: { iri: string }[], event?: Record<string, unknown> } = {}) {
-      const stackManager = makeStackManager({ isPopulating: ref(true), resourceStack: ref(opts.stack ?? linkStack), isModuleSelect: !!opts.isModuleSelect })
-      cwaState.cwa = makeCwa({ isEditing: opts.isEditing ?? true, stackManager })
+    async function click(target: Element, opts: { isEditing?: boolean, navigationDisabled?: boolean, isModuleSelect?: boolean, isPopulating?: boolean, stack?: { iri: string }[], event?: Record<string, unknown> } = {}) {
+      const stackManager = makeStackManager({ isPopulating: ref(opts.isPopulating ?? true), resourceStack: ref(opts.stack ?? linkStack), isModuleSelect: !!opts.isModuleSelect })
+      cwaState.cwa = makeCwa({ isEditing: opts.isEditing ?? true, navigationDisabled: opts.navigationDisabled, stackManager })
       const wrapper = await mountManager()
       const preventDefault = vi.fn()
+      pressOn(target)
       ;(wrapper.vm as any).clickHandler({ target, clientX: 120, clientY: 80, detail: 1, preventDefault, ...opts.event } as unknown as MouseEvent, 'layout')
       await flushPromises()
       return { wrapper, stackManager, preventDefault }
@@ -974,7 +955,26 @@ describe('ResourceManager', () => {
       expect(wrapper.findComponent({ name: 'LinkMenu' }).exists()).toBe(false)
     })
 
-    test('a link outside every component opens the menu too, for Visit alone, asking about no scope', async () => {
+    test('a link outside every component opens the menu too, for Visit alone, asking about no scope and keeping the selection, and the browser does not follow it', async () => {
+      const { link, inner } = linkWith()
+      const { wrapper, stackManager, preventDefault } = await click(inner, { stack: [], isPopulating: false })
+
+      expect(preventDefault).toHaveBeenCalled()
+      expect(stackManager.switchScope).not.toHaveBeenCalled()
+      expect(stackManager.selectStackIndex).not.toHaveBeenCalled()
+      expect(stackManager.restorePreviousStack).toHaveBeenCalled()
+      expect(wrapper.findComponent({ name: 'LinkMenu' }).props()).toEqual({ stack: [], type: 'layout', point: { x: 120, y: 80 }, link })
+    })
+
+    test('a link on an admin page, where links work as usual, opens no menu with edit mode still on (#526)', async () => {
+      const { inner } = linkWith()
+      const { wrapper, preventDefault } = await click(inner, { stack: [], isPopulating: false, navigationDisabled: false })
+
+      expect(preventDefault).not.toHaveBeenCalled()
+      expect(wrapper.findComponent({ name: 'LinkMenu' }).exists()).toBe(false)
+    })
+
+    test('a link in a component that cannot be edited here, as a template\'s on a data page, opens the menu for Visit alone, asking about no scope', async () => {
       const { link, inner } = linkWith()
       const { wrapper, stackManager } = await click(inner, { stack: [] })
 
@@ -1269,6 +1269,29 @@ describe('ResourceManager', () => {
       expect(cwa.admin.emitRedraw).toHaveBeenCalledTimes(2)
     })
   })
+
+  test('<html> carries data-cwa-editing only in edit mode and while the manager is mounted, so an app\'s CSS can hide a chat widget while editing (#541)', async () => {
+    const cwa = makeCwa({ hasRole: true })
+    const editing = ref(false)
+    Object.defineProperty(cwa.admin, 'isEditing', { get: () => editing.value })
+    cwaState.cwa = cwa
+    const marked = () => document.documentElement.hasAttribute('data-cwa-editing')
+    const wrapper = await mountManager()
+    expect(marked()).toBe(false)
+
+    editing.value = true
+    await nextTick()
+    expect(marked()).toBe(true)
+    editing.value = false
+    await nextTick()
+    expect(marked()).toBe(false)
+
+    editing.value = true
+    await nextTick()
+    wrapper.unmount()
+    expect(marked()).toBe(false)
+  })
+
   describe('long press (#461)', () => {
     test('a long touch press on the page is a right-click while the manager is mounted, and not after', async () => {
       cwaState.cwa = makeCwa({ hasRole: true, isEditing: true })

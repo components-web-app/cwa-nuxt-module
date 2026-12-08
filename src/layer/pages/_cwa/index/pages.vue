@@ -113,7 +113,7 @@ import FilterToggle from '#cwa/templates/components/core/ui/FilterToggle.vue'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import CwaUiAlert from '#cwa/templates/components/ui/Alert.vue'
 import PlusIcon from '#cwa/templates/components/ui/icon/PlusIcon.vue'
-import { useQueryBoundModel } from '#cwa/composables/cwa-query-bound-model'
+import { useCwaQueryBoundModel } from '#cwa/composables/cwa-query-bound-model'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 import { definePageMeta, useCwaResourceRoute, useHead } from '#imports'
 
@@ -137,7 +137,7 @@ const orderOptions = [
   { label: 'Z to A', value: { reference: 'desc' } },
 ]
 
-const { model: selectedTypesModel } = useQueryBoundModel('isTemplate[]', {
+const { model: selectedTypesModel } = useCwaQueryBoundModel('isTemplate[]', {
   defaultValue: [],
 })
 

@@ -1,4 +1,4 @@
-import { computed, ref } from 'vue'
+import { computed, getCurrentScope, onScopeDispose, ref, watch } from 'vue'
 import type { ComputedRef } from 'vue'
 import { useCwaResourceEndpoint } from '#cwa/composables/cwa-resource-endpoint'
 import { useCwa } from '#cwa/composables/cwa'
@@ -13,12 +13,32 @@ export interface CwaResourceUploadOps {
   imageDownscale?: Partial<ImageDownscaleOptions>
 }
 
+let unsaved = 0
+
 export const useCwaResourceUpload = (iri: ComputedRef<string | undefined>, filename: string = 'file', fileDisplayType: string = 'File', ops?: CwaResourceUploadOps) => {
   const $cwa = useCwa()
   const vueApp = useNuxtApp().vueApp
   const resource = computed(() => iri.value ? $cwa.resources.getResource(iri.value).value : undefined)
 
   const fileData = computed(() => resource.value?.data?._metadata.mediaObjects?.[filename]?.[0])
+
+  const unsavedIri = `unsaved:${++unsaved}`
+  const heldIri = computed(() => iri.value ?? unsavedIri)
+  let waiting: File | undefined
+  let preparing: Promise<File> | undefined
+  let closed = false
+  getCurrentScope() && onScopeDispose(() => {
+    closed = true
+    releaseUpload($cwa, unsavedIri, filename)
+  })
+
+  function dropWaiting() {
+    waiting = undefined
+    releaseUpload($cwa, unsavedIri, filename)
+  }
+  watch(iri, (now, before) => {
+    before && !now && dropWaiting()
+  }, { flush: 'sync' })
 
   const updating = ref(false)
 
@@ -36,16 +56,16 @@ export const useCwaResourceUpload = (iri: ComputedRef<string | undefined>, filen
     }
   }
 
-  const held = computed(() => iri.value ? heldUpload($cwa, iri.value, filename) : undefined)
-  const persisted = computed(() => resource.value?.data?._metadata?.persisted !== false)
+  const held = computed(() => heldUpload($cwa, heldIri.value, filename))
+  const persisted = computed(() => !!iri.value && resource.value?.data?._metadata?.persisted !== false)
 
   function retry() {
     if (lastSend) {
       return lastSend()
     }
-    const heldIri = iri.value
-    if (held.value && heldIri) {
-      return send(() => sendHeldUpload($cwa, heldIri, filename, updateEndpoint.value))
+    const sendIri = iri.value
+    if (held.value && sendIri) {
+      return send(() => sendHeldUpload($cwa, sendIri, filename, updateEndpoint.value))
     }
     const entry = resource.value
     entry && writeFieldStates(states => states.retryWrite(entry, filename))
@@ -54,16 +74,22 @@ export const useCwaResourceUpload = (iri: ComputedRef<string | undefined>, filen
 
   async function reset() {
     lastSend = undefined
+    dropWaiting()
     const entry = resource.value
     entry && writeFieldStates(states => states.cleared(entry, filename))
   }
 
   const file = computed(() => {
     if (fileData.value) {
+      const url = fileData.value.contentUrl as string | undefined
+      const path = url?.split('?')[0]
+      const fromApi = !!path?.endsWith(`/download/${filename.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`)}`)
+      const query = [updateEndpoint.value.split('?')[1], 'download=true'].filter(Boolean).join('&')
       return {
-        name: decodeURIComponent(fileData.value.contentUrl?.split('?')[0]?.split('/').pop() || fileDisplayType),
+        name: decodeURIComponent((!fromApi && path?.split('/').pop()) || fileDisplayType),
         size: fileData.value.formattedFileSize as string,
-        url: fileData.value.contentUrl as string | undefined,
+        url,
+        downloadUrl: fromApi ? `${path}?${query}` : url,
         mimeType: fileData.value.mimeType as string | undefined,
       }
     }
@@ -77,16 +103,30 @@ export const useCwaResourceUpload = (iri: ComputedRef<string | undefined>, filen
   const { endpoint: deleteEndpoint } = useCwaResourceEndpoint(iri)
 
   async function handleInputChangeFile(newFile: File | undefined) {
-    if (!newFile || !iri.value) {
+    if (!newFile) {
       return
     }
     updating.value = true
-    const uploadFile = await downscaleImageFile(
+    const isNew = !iri.value
+    const prepared = downscaleImageFile(
       newFile,
       resolveImageDownscaleOptions($cwa.uploadConfig?.image, ops?.imageDownscale),
       createBrowserImageDownscaleDeps(),
     )
-    const uploadIri = iri.value
+    if (isNew) {
+      waiting = newFile
+      preparing = prepared
+    }
+    const uploadFile = await prepared
+    if (isNew) {
+      if (waiting === newFile) {
+        waiting = uploadFile
+        closed || holdUpload($cwa, unsavedIri, filename, uploadFile)
+      }
+      updating.value = false
+      return
+    }
+    const uploadIri = heldIri.value
     if (!persisted.value) {
       holdUpload($cwa, uploadIri, filename, uploadFile)
       const entry = resource.value
@@ -95,7 +135,10 @@ export const useCwaResourceUpload = (iri: ComputedRef<string | undefined>, filen
       return
     }
     const endpoint = updateEndpoint.value
-    lastSend = () => send(() => sendUpload($cwa, uploadIri, filename, uploadFile, endpoint))
+    held.value && holdUpload($cwa, uploadIri, filename, uploadFile)
+    lastSend = () => send(() => heldUpload($cwa, uploadIri, filename)
+      ? sendHeldUpload($cwa, uploadIri, filename, endpoint)
+      : sendUpload($cwa, uploadIri, filename, uploadFile, endpoint))
     await lastSend()
   }
 
@@ -110,11 +153,12 @@ export const useCwaResourceUpload = (iri: ComputedRef<string | undefined>, filen
   }
 
   async function handleInputDeleteFile() {
-    if (!fileExists.value || !iri.value) {
+    if (!fileExists.value) {
       return
     }
     if (!fileData.value) {
-      releaseUpload($cwa, iri.value, filename)
+      dropWaiting()
+      releaseUpload($cwa, heldIri.value, filename)
       return
     }
     if (!await confirmDelete()) {
@@ -130,7 +174,26 @@ export const useCwaResourceUpload = (iri: ComputedRef<string | undefined>, filen
     await lastSend()
   }
 
+  async function sendTo(createdIri: string) {
+    await preparing
+    if (waiting) {
+      lastSend = undefined
+      holdUpload($cwa, createdIri, filename, waiting)
+      dropWaiting()
+    }
+    if (!heldUpload($cwa, createdIri, filename)) {
+      return true
+    }
+    let sent = false
+    await send(async () => {
+      $cwa.resources.getResource(createdIri).value || await $cwa.fetchResource({ path: createdIri, shallowFetch: true })
+      sent = await sendHeldUpload($cwa, createdIri, filename)
+    })
+    return sent
+  }
+
   return {
+    sendTo,
     state,
     retry,
     reset,

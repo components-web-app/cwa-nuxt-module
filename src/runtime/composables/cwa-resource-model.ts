@@ -31,7 +31,6 @@ interface Change {
 }
 
 export interface ResourceModelOps<T = any, S = any> {
-  longWaitThreshold?: number
   debounceTime?: number
   get?: (stored: S | null | undefined) => T | null | undefined
   set?: (shown: T | null | undefined) => S | null | undefined
@@ -79,9 +78,7 @@ export const useCwaResourceModel = <T, S = T>(iri: Ref<string | undefined>, prop
   })
 
   const pendingSubmit = ref(false)
-  const isLongWait = ref(false)
 
-  const longWaitThreshold = ops?.longWaitThreshold || 5000
   const debounceTime = ops?.debounceTime !== undefined ? ops.debounceTime : 250
   let debounced: any
   let waitingIri: string | undefined
@@ -89,7 +86,6 @@ export const useCwaResourceModel = <T, S = T>(iri: Ref<string | undefined>, prop
 
   const requests = ref(0)
   const isSubmitting = computed(() => requests.value > 0)
-  const isBusy = computed(() => pendingSubmit.value || isSubmitting.value)
   let debouncing = false
   let episode: Promise<void> | undefined
   let episodes = 0
@@ -295,6 +291,10 @@ export const useCwaResourceModel = <T, S = T>(iri: Ref<string | undefined>, prop
     return getNormalizedValue(value1) === getNormalizedValue(value2)
   }
 
+  function isUnchanged(stored: any, value: any) {
+    return isEqual(stored ?? '', value ?? '')
+  }
+
   async function updateResource(newLocalValue: any, submittingIri: string | undefined, submittingEndpoint: string): Promise<string | undefined> {
     if (!submittingIri) {
       return
@@ -318,7 +318,7 @@ export const useCwaResourceModel = <T, S = T>(iri: Ref<string | undefined>, prop
     const extra = submittingResource && ops?.alsoSend?.(rootValue(newLocalValue, submittingIri), submittingIri)
     const hasExtra = !!extra && Object.keys(extra).length > 0
     // if the resource has been deleted, this will trigger a store value update but we do not need to submit this
-    if (submittingResource === undefined || (!isSubmitting.value && !hasExtra && isEqual(submittingResource.data ? get(submittingResource.data, property) : undefined, newLocalValue))) {
+    if (submittingResource === undefined || (!isSubmitting.value && !hasExtra && isUnchanged(submittingResource.data ? get(submittingResource.data, property) : undefined, newLocalValue))) {
       pendingSubmit.value = debouncing || !!queued.size
       record(submittingIri, (states, entry, field) => states.skipped(entry, field))
       submittingIri === iri.value && !debouncing && isEqual(localValue.value, newLocalValue) && resetValue()
@@ -408,22 +408,6 @@ export const useCwaResourceModel = <T, S = T>(iri: Ref<string | undefined>, prop
     submit()
   })
 
-  let longWaitTimeoutFn: ReturnType<typeof setTimeout> | undefined
-
-  const unwatchIsBusy = watch(isBusy, (newBusy) => {
-    if (!newBusy) {
-      isLongWait.value = false
-      if (longWaitTimeoutFn) {
-        clearTimeout(longWaitTimeoutFn)
-      }
-      return
-    }
-
-    longWaitTimeoutFn = setTimeout(() => {
-      isLongWait.value = true
-    }, longWaitThreshold)
-  })
-
   const model = computed<T | undefined | null>({
     get() {
       if (localValue.value !== undefined) {
@@ -495,7 +479,6 @@ export const useCwaResourceModel = <T, S = T>(iri: Ref<string | undefined>, prop
     blur()
     unregisterEditor()
     unwatchLocalValue()
-    unwatchIsBusy()
   })
 
   const map = ops?.get || ops?.set
@@ -515,15 +498,6 @@ export const useCwaResourceModel = <T, S = T>(iri: Ref<string | undefined>, prop
     state,
     retry,
     reset,
-    /** @deprecated use `state` */
-    states: {
-      pendingSubmit,
-      submitting: isSubmitting,
-      isBusy,
-      isLongWait,
-    },
-    /** @deprecated use `reset()` */
-    resetValue,
     model: shown,
     localValueWithIri,
     remoteChange: shownRemoteChange,

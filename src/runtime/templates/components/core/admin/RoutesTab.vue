@@ -14,6 +14,7 @@
         :is-loading="isLoadingRoute"
         :parent-has-no-route="parentHasNoRoute && !hasRoute"
         :parent-name="parentName"
+        :held-back-by-parent="heldBackByParent"
         :forward-to-path="forwardToPath"
         :redirect-count="redirectCount"
         :child-count="childCount"
@@ -168,7 +169,7 @@ import { dialogSubViewKey } from '#cwa/templates/components/core/ui/field-keys'
 import type { DialogSubFooter } from '#cwa/templates/components/core/ui/field-keys'
 import { useCwaConfirm } from '#cwa/composables/cwa-confirm'
 import { useCwaResourceRoute } from '#cwa/composables/useCwaResourceRoute'
-import { pathOfRouteIri, useRouteDefaults } from '#cwa/templates/components/core/admin/route-defaults'
+import { pathOfRouteIri, useHeldBackByParent, useRouteDefaults } from '#cwa/templates/components/core/admin/route-defaults'
 import { CwaResourceApiStatuses } from '#cwa/storage/stores/resources/state'
 
 const OLD_ADDRESS = /^\//
@@ -179,8 +180,10 @@ const FIELD_LABELS: Record<string, string> = { path: 'Route path', name: 'Route 
 
 const props = withDefaults(defineProps<{
   pageResource: CwaResource
+  draft?: Record<string, any>
   noun?: string
 }>(), {
+  draft: undefined,
   noun: 'page',
 })
 
@@ -201,6 +204,7 @@ const subBody = useTemplateRef<HTMLElement>('subBody')
 const failureAlert = useTemplateRef<InstanceType<typeof CwaUiAlert>>('failureAlert')
 
 const { parentIri, parentName, parentHasNoRoute, recommendedPath, lockedPrefix } = useRouteDefaults(() => props.pageResource)
+const heldBackByParent = useHeldBackByParent(() => props.draft ?? props.pageResource)
 
 const redirectIri = computed<string | undefined>(() => {
   const r = resource.value?.redirect
@@ -212,7 +216,11 @@ const forwardToPath = computed(() => pathOfRouteIri(redirectIri.value))
 
 const routeIriFromPage = computed(() => (props.pageResource.route))
 const hasRoute = computed(() => !!routeIriFromPage.value)
-const endpoint = computed(() => routeIriFromPage.value ? `${routeIriFromPage.value}/redirects` : 'add')
+const endpoint = computed(() => routeIriFromPage.value ? routeEndpoint(routeIriFromPage.value, 'route_redirects') : 'add')
+
+function routeEndpoint(routeIri: string, name: 'route_redirects' | 'route_children') {
+  return routeIri.replace('/_/routes/', `/_/${name}/`)
+}
 
 const submitting = ref(false)
 const removingForward = ref(false)
@@ -261,7 +269,7 @@ async function loadChildRoutes() {
   }
   childRoutesState.value = 'loading'
   try {
-    const { response } = $cwa.fetch({ path: `${iri}/children` })
+    const { response } = $cwa.fetch({ path: routeEndpoint(iri, 'route_children') })
     const { _data: data } = await response
     if (request === childRoutesRequest) {
       childRoutes.value = data?.children ?? []
@@ -782,7 +790,7 @@ watch(resource, (res) => {
 }, { immediate: true })
 
 watch(apiState, (newState) => {
-  if (newState?.status === CwaResourceApiStatuses.SUCCESS && !newState?.path?.endsWith('/redirects')) {
+  if (newState?.status === CwaResourceApiStatuses.SUCCESS && newState.path !== endpoint.value) {
     isLoadingRoute.value = true
     loadResource()
   }

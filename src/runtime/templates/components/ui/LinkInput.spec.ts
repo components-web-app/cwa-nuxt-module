@@ -116,7 +116,8 @@ describe('CwaUiLinkInput and CwaUiEitherOr (#460)', () => {
     expect(wrapper.find('[data-testid="input-invalid"]').exists()).toBe(false)
 
     await input.trigger('focusout')
-    expect(wrapper.get('[data-testid="input-invalid"]').text()).toContain('Use /path or https://')
+    expect(wrapper.get('[data-testid="input-invalid"]').text()).toBe('Use a full address, starting https://, or choose a page')
+    expect(input.attributes('placeholder')).toBe('https://…')
     expect(input.attributes('aria-invalid')).toBe('true')
     vi.useRealTimers()
   })
@@ -159,7 +160,7 @@ describe('CwaUiLinkInput and CwaUiEitherOr (#460)', () => {
     await input.trigger('focusout')
     await flushPromises()
     expect(announce).toHaveBeenCalledTimes(1)
-    expect(announce).toHaveBeenCalledWith('Link URL: Use /path or https://…')
+    expect(announce).toHaveBeenCalledWith('Link URL: Use a full address, starting https://, or choose a page')
 
     await input.trigger('focusin')
     await input.setValue('about us too')

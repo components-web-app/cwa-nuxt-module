@@ -38,13 +38,13 @@ function anchor(href: string) {
 
 const mounted: { unmount: () => void }[] = []
 
-async function mountMenu(opts: { stack?: typeof STACK, href?: string, type?: 'page' | 'layout' } = {}) {
+async function mountMenu(opts: { stack?: typeof STACK, href?: string, type?: 'page' | 'layout', pageSettings?: boolean } = {}) {
   state.cwa = makeCwa()
   state.router = { options: { history: { base: '' } } }
   const { default: LinkMenu } = await import('./LinkMenu.vue')
   const wrapper = mount(LinkMenu, {
     attachTo: document.body,
-    props: { stack: opts.stack ?? STACK, type: opts.type ?? 'layout', point: { x: 120, y: 80 }, link: anchor(opts.href ?? '/blog/post') },
+    props: { stack: opts.stack ?? STACK, type: opts.type ?? 'layout', point: { x: 120, y: 80 }, link: anchor(opts.href ?? '/blog/post'), pageSettings: opts.pageSettings },
   })
   mounted.push(wrapper)
   await flushPromises()
@@ -103,9 +103,19 @@ describe('LinkMenu', () => {
     expect(items().map(item => item.textContent!.trim())).toEqual(['Edit Call to action', 'Open in new tab ↗'])
   })
 
-  test('a link outside every component offers Visit alone', async () => {
+  test('a link outside every component, or in one that cannot be edited here, offers Visit alone', async () => {
     await mountMenu({ stack: [] })
 
     expect(items().map(item => item.textContent!.trim())).toEqual(['Visit /blog/post'])
+  })
+
+  test('a link marked as a page settings field offers Edit in page settings first, and choosing it says so (#540)', async () => {
+    const wrapper = await mountMenu({ stack: [], pageSettings: true })
+
+    expect(items().map(item => item.textContent!.trim())).toEqual(['Edit in page settings', 'Visit /blog/post'])
+    expect(document.activeElement).toBe(items()[0])
+    items()[0]!.click()
+    await flushPromises()
+    expect(wrapper.emitted('page-settings')).toHaveLength(1)
   })
 })

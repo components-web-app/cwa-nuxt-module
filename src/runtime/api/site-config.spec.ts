@@ -2,6 +2,8 @@
 import { describe, expect, test, vi, beforeEach } from 'vitest'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import SiteConfig from '#cwa/api/site-config'
+import { createPinia, setActivePinia } from 'pinia'
+import { SiteConfigStore } from '#cwa/storage/stores/site-config/site-config-store'
 import { defaultSiteConfig } from '#cwa/composables/useCwaSiteConfig'
 
 const mockUpdateSiteConfig = vi.hoisted(() => vi.fn())
@@ -99,28 +101,6 @@ describe('SiteConfig', () => {
       expect(result).toBeDefined()
       expect(typeof result).toBe('object')
     })
-
-    test('uses preloaded config from event context without making an API call', async () => {
-      const preloadedConfig = { siteName: 'Preloaded' } as any
-      const serverValues = { siteName: 'Preloaded' } as any
-      const { siteConfig, mockFetch, mockPatch } = buildSiteConfig()
-      const result = await siteConfig.loadConfig({ cwaSiteConfig: preloadedConfig, cwaSiteConfigServerValues: serverValues })
-      expect(mockFetch).not.toHaveBeenCalled()
-      expect(mockPatch).toHaveBeenCalledWith({ isLoading: false, config: preloadedConfig, serverConfig: serverValues })
-      expect(result).toBe(preloadedConfig)
-    })
-
-    test('falls back to API fetch when event context has no preloaded config', async () => {
-      const { siteConfig, mockFetch } = buildSiteConfig()
-      await siteConfig.loadConfig({ someOtherKey: 'value' })
-      expect(mockFetch).toHaveBeenCalledWith('/_/site_config_parameters', { credentials: 'omit' })
-    })
-
-    test('falls back to API fetch when event context is undefined', async () => {
-      const { siteConfig, mockFetch } = buildSiteConfig()
-      await siteConfig.loadConfig(undefined)
-      expect(mockFetch).toHaveBeenCalledWith('/_/site_config_parameters', { credentials: 'omit' })
-    })
   })
 
   describe('saveConfig (#461)', () => {
@@ -172,7 +152,7 @@ describe('SiteConfig', () => {
         serverConfig: { siteName: 'New', indexable: false },
         config: { ...defaultSiteConfig, canonicalUrl: 'https://app.example', siteName: 'New', indexable: false },
       })
-      expect(mockUpdateSiteConfig).toHaveBeenCalledWith({ name: 'New', indexable: true, url: 'https://app.example' })
+      expect(mockUpdateSiteConfig).toHaveBeenCalledWith({ name: 'New', indexable: false, url: 'https://app.example' })
     })
 
     test('a key that fails is named with its error, the keys that saved are stored, and the failed one is still unstored', async () => {
@@ -219,11 +199,69 @@ describe('SiteConfig', () => {
       expect(mockPatch).not.toHaveBeenCalled()
       expect(mockUpdateSiteConfig).not.toHaveBeenCalled()
     })
+  })
 
-    test('before the config has loaded, every key fails and nothing is sent', async () => {
-      const { siteConfig, mockFetch } = buildSiteConfig({ serverConfig: null })
-      await expect(siteConfig.saveConfig({ siteName: 'New' })).resolves.toEqual([{ key: 'siteName', error: expect.any(Error) }])
-      expect(mockFetch).not.toHaveBeenCalled()
+  describe('what a server render sends to the browser', () => {
+    const stored = { siteName: 'Kitchens', fallbackTitle: false, concatTitle: false, sitemapXml: '<urlset/>', robotsText: 'User-agent: *', canonicalUrl: 'https://kitchens.example', maintenanceModeEnabled: true }
+    const fetchResponse = { '@id': '/site_config', 'member': Object.entries(stored).map(([key, value]) => ({ key, value: String(value) })) }
+
+    function realStore() {
+      const pinia = createPinia()
+      setActivePinia(pinia)
+      const fetch = vi.fn().mockResolvedValue(fetchResponse)
+      const cwaFetch = { fetch, getRequestOptions: (method: string) => ({ method }) }
+      return { pinia, fetch, siteConfig: new SiteConfig(cwaFetch as never, new SiteConfigStore('render'), {}) }
+    }
+
+    test.each([
+      ['already loaded for the request', { cwaSiteConfig: { ...defaultSiteConfig, ...stored } }, 0],
+      ['fetched because the request has none', { other: true }, 1],
+      ['fetched because there is no request', undefined, 1],
+    ])('is only what pages read, with the config %s', async (_, context, requests) => {
+      const { pinia, fetch, siteConfig } = realStore()
+      await siteConfig.loadRenderConfig(context)
+
+      expect(fetch).toHaveBeenCalledTimes(requests)
+      expect(JSON.parse(JSON.stringify(pinia.state.value))).toEqual({
+        'render.siteConfig': { isLoading: false, config: { siteName: 'Kitchens', fallbackTitle: false, concatTitle: false } },
+      })
+    })
+
+    test('a setting that was not sent is undefined, never its default, until the whole config is loaded', async () => {
+      const { siteConfig } = realStore()
+      await siteConfig.loadRenderConfig()
+      expect(siteConfig.config).toEqual({ siteName: 'Kitchens', fallbackTitle: false, concatTitle: false })
+
+      await siteConfig.loadConfig()
+      expect(siteConfig.config).toEqual({ ...defaultSiteConfig, ...stored })
+    })
+
+    test('a save before loadConfig reads what is stored first, so a stored key is changed, a new one created and an equal one not sent', async () => {
+      const { fetch, siteConfig } = realStore()
+      await siteConfig.loadRenderConfig()
+      fetch.mockReset().mockImplementation(async (_path: string, { body }: any) => body ?? fetchResponse)
+
+      await expect(siteConfig.saveConfig({ siteName: 'Kitchens', robotsText: 'User-agent: x', indexable: false })).resolves.toEqual([])
+
+      expect(fetch.mock.calls.map(([path, { method }]) => [path, method])).toEqual([
+        ['/_/site_config_parameters', undefined],
+        ['/_/site_config_parameters/robotsText', 'PATCH'],
+        ['/_/site_config_parameters', 'POST'],
+      ])
+
+      fetch.mockClear()
+      await siteConfig.saveConfig({ robotsText: 'User-agent: y' })
+      expect(fetch).toHaveBeenCalledExactlyOnceWith('/_/site_config_parameters/robotsText', expect.objectContaining({ method: 'PATCH' }))
+    })
+
+    test('when what is stored cannot be read, every key fails with that error and nothing is sent', async () => {
+      const { fetch, siteConfig } = realStore()
+      await siteConfig.loadRenderConfig()
+      const offline = new Error('offline')
+      fetch.mockReset().mockRejectedValue(offline)
+
+      await expect(siteConfig.saveConfig({ siteName: 'New', robotsText: '' })).resolves.toEqual([{ key: 'siteName', error: offline }, { key: 'robotsText', error: offline }])
+      expect(fetch).toHaveBeenCalledOnce()
     })
   })
 

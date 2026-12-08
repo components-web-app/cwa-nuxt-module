@@ -16,8 +16,8 @@ const { mockUseResendVerifyEmail, mockConfirm, showToast, route } = vi.hoisted((
   route: { name: '_cwa-users-user-iri', params: { iri: '/users/uuid-user' } as Record<string, string>, query: {}, hash: '' },
 }))
 
-vi.mock('#cwa/composables/useResendVerifyEmail', () => ({
-  useResendVerifyEmail: mockUseResendVerifyEmail,
+vi.mock('#cwa/composables/useCwaResendVerifyEmail', () => ({
+  useCwaResendVerifyEmail: mockUseResendVerifyEmail,
 }))
 
 vi.mock('#cwa/composables/cwa-toast', () => ({
@@ -349,22 +349,28 @@ describe('admin user dialog (#461)', () => {
     vi.unstubAllGlobals()
   })
 
-  test('another admin\'s account can have its role changed and be deleted', async () => {
+  test('another admin\'s account can have its role changed, be disabled and be deleted', async () => {
     const { wrapper } = await setup()
     const role = wrapper.findAllComponents(Select).find(select => select.props('label') === 'Role')!
 
+    const enabled = wrapper.findAllComponents(Toggle).find(toggle => toggle.props('label') === 'User enabled')!
+
     expect(role.props('disabled')).toBe(false)
+    expect(enabled.props('disabled')).toBe(false)
     tab('Info').click()
     await flushPromises()
     expect(q('[data-testid="user-delete"]')!.getAttribute('aria-disabled')).toBeNull()
   })
 
-  test('your own account can\'t be demoted or deleted, and says why', async () => {
+  test('your own account can\'t be demoted, disabled or deleted, and says why', async () => {
     const { wrapper, deleteResource } = await setup(stored, { signedInAs: userIri })
     const role = wrapper.findAllComponents(Select).find(select => select.props('label') === 'Role')!
 
     expect(role.props('disabled')).toBe(true)
     expect(role.props('disabledReason')).toBe('You can\'t change your own role.')
+    const enabled = wrapper.findAllComponents(Toggle).find(toggle => toggle.props('label') === 'User enabled')!
+    expect(enabled.props('disabled')).toBe(true)
+    expect(enabled.props('disabledReason')).toBe('You can\'t disable your own account.')
     tab('Info').click()
     await flushPromises()
     const remove = q<HTMLButtonElement>('[data-testid="user-delete"]')!

@@ -28,6 +28,8 @@
     :fetch-url="fetchUrl"
     :noun="noun"
     :columns="columns"
+    :reorder="reorder"
+    :sorted="sorted"
   >
     <template #notice>
       <slot name="notice" />
@@ -60,7 +62,9 @@
 
 <script lang="ts" setup>
 import { computed, inject, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import type { RouteLocationRaw } from 'vue-router'
+import isEqual from 'lodash-es/isEqual'
 import ListHeading from '#cwa/templates/components/core/admin/ListHeading.vue'
 import ListContent from '#cwa/templates/components/core/admin/ListContent.vue'
 import type { ListColumn } from '#cwa/templates/components/core/admin/ListContent.vue'
@@ -69,6 +73,7 @@ import ResourceModalOverlay from '#cwa/templates/components/core/admin/ResourceM
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import PlusIcon from '#cwa/templates/components/ui/icon/PlusIcon.vue'
 import { useListPage } from '#cwa-layer/_composables/useListPage'
+import type { CwaListReorder } from '#cwa/admin/list-reorder'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 import { useHead } from '#imports'
 import { areaHeadingKey } from '#cwa/templates/components/core/ui/field-keys'
@@ -81,6 +86,7 @@ const props = defineProps<{
   columns: ListColumn[]
   orderOptions: { label: string, value: Record<string, string | undefined> }[]
   searchLabel: string
+  reorder?: CwaListReorder
 }>()
 
 defineSlots<{
@@ -96,6 +102,14 @@ const inArea = inject(areaHeadingKey, false)
 const listContent = ref<InstanceType<typeof ListContent> | null>(null)
 
 const { goToAdd, triggerReload, computedItemLink } = useListPage(listContent)
+
+const route = useRoute()
+
+const sorted = computed(() => {
+  const chosen = Object.entries(route.query).filter(([key]) => key === 'order' || key.startsWith('order['))
+  const own = Object.entries(props.orderOptions[0]?.value ?? {}).map(([key, value]) => [`order[${key}]`, value])
+  return !!chosen.length && !isEqual(Object.fromEntries(chosen), Object.fromEntries(own))
+})
 
 const total = computed(() => listContent.value?.total)
 

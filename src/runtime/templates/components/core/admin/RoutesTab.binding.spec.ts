@@ -50,6 +50,7 @@ function mockCwa(extra: Record<string, any> = {}) {
   })
   const createResource = vi.fn().mockResolvedValue({ '@id': '/_/routes//2027', 'path': '/2027' })
   const updateResource = vi.fn().mockResolvedValue({ '@id': '/_/routes//2027', 'path': '/2027' })
+  const fetchResource = vi.fn()
   // @ts-expect-error
   vi.spyOn(cwaComposable, 'useCwa').mockImplementation(() => ({
     resources: {
@@ -59,7 +60,7 @@ function mockCwa(extra: Record<string, any> = {}) {
       pageIri: computed(() => undefined),
     },
     resourcesManager: { createResource, updateResource, deleteResource: vi.fn(), addError: vi.fn() },
-    fetchResource: vi.fn(),
+    fetchResource,
     fetch: vi.fn(() => ({ response: Promise.resolve({ _data: { children: [] } }) })),
     getApiDocumentation: vi.fn().mockResolvedValue(undefined),
   }))
@@ -111,6 +112,23 @@ describe('RoutesTab route binding', () => {
     expect(data.page).toBeUndefined()
   })
 
+  test('the unsaved page decides whether a parent that is not live holds it back', async () => {
+    const draftRoute = { '@id': '/_/routes//2027', '_metadata': {} }
+    mockCwa({ [conferenceIri]: { data: { ...conference, route: draftRoute['@id'] } }, [draftRoute['@id']]: { data: draftRoute } })
+    vi.mocked(cwaComposable.useCwa().fetchResource).mockResolvedValue(draftRoute as any)
+    const wrapper = mount(RoutesTab, {
+      props: { pageResource: childPage as any, draft: { ...childPage } },
+      shallow: true,
+      global: { stubs: { CwaUiSubView: subViewStub } },
+    })
+    await flushPromises()
+    expect(wrapper.findComponent(RoutesTabView).props('heldBackByParent')).toBe(false)
+
+    await wrapper.setProps({ draft: { ...childPage, isReachableWithoutRoute: true } })
+    await flushPromises()
+    expect(wrapper.findComponent(RoutesTabView).props('heldBackByParent')).toBe(true)
+  })
+
   test('the loading state clears once the parent page takes up the route it was given', async () => {
     mockCwa()
     const wrapper = mount(RoutesTab, {
@@ -143,7 +161,7 @@ describe('RoutesTab route binding', () => {
           'page': childPageIri,
           'redirect': '/_/routes//2027/overview',
         },
-        apiState: { status: 'SUCCESS', path: `${parentRouteIri}/redirects` },
+        apiState: { status: 'SUCCESS', path: '/_/route_redirects//2027' },
       },
     })
     const wrapper = mount(RoutesTab, {
@@ -177,7 +195,7 @@ describe('RoutesTab route binding', () => {
           'pageData': conferenceIri,
           'liveAt': '2020-01-01T00:00:00+00:00',
         },
-        apiState: { status: 'SUCCESS', path: `${routeIri}/redirects` },
+        apiState: { status: 'SUCCESS', path: '/_/route_redirects//2027' },
       },
     })
     const wrapper = mount(RoutesTab, {
@@ -210,7 +228,7 @@ describe('RoutesTab route binding', () => {
             'liveAt': liveAt,
             '_metadata': { persisted: true, effectiveLiveAt: liveAt },
           },
-          apiState: { status: 'SUCCESS', path: `${routeIri}/redirects` },
+          apiState: { status: 'SUCCESS', path: '/_/route_redirects//2027' },
         },
       },
     }

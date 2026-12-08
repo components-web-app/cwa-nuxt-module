@@ -50,6 +50,7 @@ import { badgeTintPercent } from '../../../src/runtime/templates/components/ui/k
 import { kitColourLabel, kitColourTokens, kitContrastPairs, kitThemeStyle, kitTokenCss, measureKitPair } from '../../../src/tailwind/kit-tokens'
 import KitWorkbench from '../kit/KitWorkbench.vue'
 import KitLabs from '../kit/KitLabs.vue'
+import KitItemList from '../kit/KitItemList.vue'
 import KitImageAlt from '../kit/KitImageAlt.vue'
 import { useKitWorkbench } from '../kit/workbench-state'
 import KitPractice from '../kit/KitPractice.vue'
@@ -57,9 +58,7 @@ import KitRevealSim from '../kit/KitRevealSim.vue'
 import { useKitTab } from '../kit/kit-tab'
 
 definePageMeta({
-  cwa: {
-    disabled: true,
-  },
+  layout: false,
 })
 
 const { theme, remountKey } = useKitWorkbench()
@@ -204,13 +203,14 @@ const uploadSamples = [
   { status: 'error' as const, upload: fakeUpload({ name: 'workshop-bench.jpg', size: '240 KB', url: kitImage, mimeType: 'image/jpeg' }, 'error') },
 ]
 const plainText = ref('')
+const priceText = ref('20.99')
 const passwordText = ref('kitchens')
 const nullableText = ref<string | null>('Can be emptied')
 const plainToggle = ref(false)
 const position = ref(2)
 const barScheduling = ref(false)
 const barPosition = ref(1)
-const barReordering = ref(true)
+const barPositioned = ref(true)
 const lastChoice = ref('')
 const treeChoice = ref('')
 const treeNodes = [
@@ -230,7 +230,7 @@ const treeActions = (node: { key: string, label: string }) => [
 const menuOptions: MenuEntry[] = [
   { label: 'Cancel schedule', value: 'cancel-schedule' },
   { group: null, items: [{ label: 'Add before', value: 'add-before' }, { label: 'Add after', value: 'add-after' }] },
-  { group: null, items: [{ label: 'Add to start or end', value: 'add-full', disabled: true, disabledReason: 'Main content is full: 6 of 6 components.' }] },
+  { group: null, items: [{ label: 'Add to start or end', value: 'add-full', disabled: true, disabledReason: 'This group is full: 6 of 6 components.' }] },
   { group: null, items: [{ label: 'Clone', value: 'clone' }, { label: 'Move', value: 'move' }, { label: 'Discard', value: 'discard', tone: 'danger' }] },
 ]
 
@@ -613,6 +613,31 @@ const badgeTones = [
             <CwaUiInput
               model-value="Disabled"
               label="Disabled"
+              disabled
+            />
+            <CwaUiInput
+              v-model="priceText"
+              label="Price"
+              prefix="£"
+              inputmode="decimal"
+              data-testid="kit-input-prefix"
+            />
+            <CwaUiInput
+              v-model="priceText"
+              label="Weight"
+              suffix="kg"
+              inputmode="decimal"
+            />
+            <CwaUiInput
+              model-value="opening-keynote"
+              label="Long prefix"
+              prefix="https://www.example.com/events/2027/"
+              data-testid="kit-input-long-prefix"
+            />
+            <CwaUiInput
+              model-value="20.99"
+              label="Disabled price"
+              prefix="£"
               disabled
             />
             <CwaUiInput
@@ -1106,9 +1131,9 @@ const badgeTones = [
         >
           <CwaUiManagerTab>
             <CwaUiToggle
-              v-model="barReordering"
-              label="Enable reordering"
-              info="Drag any component in this group to a new place."
+              v-model="barPositioned"
+              label="Choose its place"
+              info="Turn off to keep it last in its group."
             />
             <CwaUiNumber
               v-model="barPosition"
@@ -1120,7 +1145,7 @@ const badgeTones = [
               increment-label="Move down"
               min-reason="Already first in this group"
               max-reason="Already last in this group"
-              :disabled="!barReordering"
+              :disabled="!barPositioned"
             />
             <CwaUiManagerRowDivider />
             <CwaUiToggle
@@ -1299,6 +1324,16 @@ const badgeTones = [
             </CwaUiFormSection>
           </FormGroup>
         </div>
+      </section>
+
+      <section aria-labelledby="kit-item-lists">
+        <h2 id="kit-item-lists">
+          Item lists and tables
+        </h2>
+        <p class="kit-note">
+          <code>CwaUiItemList</code> lists things an admin opens, up to about 50, inside a <code>CwaUiFormSection</code> whose <code>#action</code> holds Add. No <code>items</code> means loading. After an add or a delete call <code>focusItem(key)</code>. <code>CwaUiDataTable</code> is for figures to read: below 30rem each row stacks.
+        </p>
+        <KitItemList />
       </section>
 
       <section aria-labelledby="kit-descriptor-fields">

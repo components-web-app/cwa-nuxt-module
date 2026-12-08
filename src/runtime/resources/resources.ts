@@ -6,6 +6,7 @@ import type { CwaCurrentResourceInterface } from '../storage/stores/resources/st
 import type { CwaFetcherStoreInterface, FetcherStore } from '../storage/stores/fetcher/fetcher-store'
 import type { FetchStatus, NestedJsonStructure } from '../storage/stores/fetcher/state'
 import { findManifestNode, manifestDepthPath } from '../storage/stores/fetcher/manifest-utils'
+import { encodePathHeader } from '../api/fetcher/path-header'
 import {
   CwaResourceTypes,
   getResourceTypeFromIri,
@@ -264,7 +265,7 @@ export class Resources {
         return storedComponent
       }
       const storedHeaders = position.apiState && 'headers' in position.apiState ? position.apiState.headers : undefined
-      if (storedHeaders?.path === manifestDepthPath(irisAtDepth)) {
+      if (storedHeaders?.path === encodePathHeader(manifestDepthPath(irisAtDepth))) {
         return storedComponent
       }
       return positionNode.children[0]?.iri

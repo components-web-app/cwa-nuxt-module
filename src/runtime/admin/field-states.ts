@@ -83,6 +83,9 @@ function errorOf(error: RequestError, field: string): NonNullable<CwaFieldState[
   if (!status) {
     return { kind: 'network', message: error.message || 'The request could not be sent.' }
   }
+  if (status === 413) {
+    return { kind: 'server', status, message: 'The file is larger than the server accepts.' }
+  }
   const detail = error.data?.detail || error.data?.description || error.message || 'The server could not save it.'
   if (error.data?.violations) {
     return { kind: 'violation', status, message: violationOf(error, field) ?? detail }

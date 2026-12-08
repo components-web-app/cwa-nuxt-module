@@ -24,6 +24,11 @@ export const misspelt: CwaAllowedComponent[] = [
   },
 ]
 
+export const byCollectionIri: CwaAllowedComponent[] = [
+  // @ts-expect-error a collection IRI, not a component name
+  '/component/html_contents',
+]
+
 export const anotherComponentsUi: CwaAllowedComponent[] = [
   {
     component: 'UiComponent',
@@ -36,7 +41,13 @@ export const anotherComponentsUi: CwaAllowedComponent[] = [
 
 definePageMeta({
   cwa: {
+    // @ts-expect-error disabled is removed, a page outside CWA needs no meta
     disabled: true,
+  },
+})
+
+definePageMeta({
+  cwa: {
     // @ts-expect-error staticLayout is removed, the layout is named by its reference with layout
     staticLayout: 'CwaLayoutPrimary',
   },

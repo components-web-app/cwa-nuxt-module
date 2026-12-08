@@ -70,6 +70,9 @@ const outlines = computed(() => {
 })
 
 function onMouseOver(event: MouseEvent) {
+  if (event.target instanceof Element && event.target.closest('[data-cwa-draft-marker]')) {
+    return
+  }
   const target = event.target as Node
   const now = Object.keys(peersByIri.value).filter(iri => instancesOf($cwa, iri).some(instance => instance.value.some(element => element.contains(target))))
   if (now.join(' ') !== hovered.value.join(' ')) {
@@ -139,6 +142,7 @@ onBeforeUnmount(() => {
       v-for="(outline, index) of outlines"
       :key="index"
       :style="outline.style"
+      data-cwa-peer-outline
       data-testid="peer-outline"
       class="cwa:absolute cwa:z-peer-outline cwa:outline-2 cwa:outline-solid cwa:outline-offset-1 cwa:pointer-events-none cwa:rounded-[1px]"
     >
@@ -147,7 +151,7 @@ onBeforeUnmount(() => {
         :data-faded="outline.faded || undefined"
         :style="{ backgroundColor: outline.colour }"
         :class="[outline.faded ? 'cwa:opacity-0' : 'cwa:opacity-100', outline.inside ? 'cwa:top-0 cwa:rounded-b-sm' : 'cwa:bottom-full cwa:mb-px cwa:rounded-t-sm']"
-        class="cwa:absolute cwa:left-0 cwa:px-1.5 cwa:py-0.5 cwa:max-w-60 cwa:truncate cwa:whitespace-nowrap cwa:text-xs cwa:font-medium cwa:text-dark cwa:transition-opacity cwa:duration-300"
+        class="cwa:admin-font cwa:absolute cwa:left-0 cwa:px-1.5 cwa:py-0.5 cwa:max-w-60 cwa:truncate cwa:whitespace-nowrap cwa:text-xs cwa:font-medium cwa:text-dark cwa:transition-opacity cwa:duration-300"
       >{{ outline.label }}</span>
     </div>
   </Teleport>

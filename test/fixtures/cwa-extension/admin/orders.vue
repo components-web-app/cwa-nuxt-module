@@ -17,6 +17,11 @@
         :options="stateOptions"
         data-testid="fixture-order-states"
       />
+      <CwaUiDayRangePicker
+        v-model="placed"
+        label="Placed"
+        label-hidden
+      />
     </template>
     <template #item="{ data, link }">
       <CwaAdminListRow
@@ -38,8 +43,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-import { definePageMeta, useQueryBoundModel } from '#imports'
+import { computed, ref } from 'vue'
+import { definePageMeta, useCwaQueryBoundModel } from '#imports'
 import { money } from '../order-format'
 
 const columns = [
@@ -52,7 +57,8 @@ const orderOptions = [
   { label: 'Highest total', value: { total: 'desc' } },
 ]
 const stateOptions = ['awaiting_payment', 'paid', 'cancelled', 'refunded'].map(state => ({ label: state, value: state }))
-const { model: stateModel } = useQueryBoundModel('state[]', { defaultValue: [] })
+const placed = ref<[string, string] | null>(null)
+const { model: stateModel } = useCwaQueryBoundModel('state[]', { defaultValue: [] })
 const states = computed({
   get: () => (stateModel.value ?? []) as string[],
   set: (value: string[]) => {

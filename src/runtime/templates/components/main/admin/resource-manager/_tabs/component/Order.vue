@@ -76,7 +76,7 @@ const orderModel: ResourceModelField<number> = {
     <CwaUiNumber
       :model="orderModel"
       label="Position"
-      info="Its place in this group, from the top. Select the group and turn on Enable reordering to drag its components."
+      info="Its place in this group, from the top. With a mouse, you can also hover over a component on the page and drag its handle."
       width="sm"
       :min="1"
       :max="Math.max(positions, 1)"

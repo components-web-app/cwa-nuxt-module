@@ -22,7 +22,7 @@
           @click="$emit('add')"
         />
       </div>
-      <div class="cwa:flex cwa:items-center cwa:gap-3 cwa:max-md:-mx-4 cwa:max-md:overflow-x-auto cwa:max-md:px-4 cwa:max-md:[scrollbar-width:none]">
+      <div class="cwa:relative cwa:flex cwa:items-center cwa:gap-3 cwa:max-md:-mx-4 cwa:max-md:overflow-x-auto cwa:max-md:px-4 cwa:max-md:[scrollbar-width:none]">
         <slot name="filters" />
         <CwaUiSelect
           v-model="sortModel"
@@ -50,7 +50,7 @@ import SearchField from '#cwa/templates/components/core/ui/SearchField.vue'
 import CwaUiSelect from '#cwa/templates/components/ui/Select.vue'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import PlusIcon from '#cwa/templates/components/ui/icon/PlusIcon.vue'
-import { useQueryBoundModel } from '#cwa/composables/cwa-query-bound-model'
+import { useCwaQueryBoundModel } from '#cwa/composables/cwa-query-bound-model'
 
 const props = defineProps<{
   orderOptions: { label: string, value: Record<string, string | undefined> }[]
@@ -67,11 +67,11 @@ defineSlots<{
   filters?(): any
 }>()
 
-const { model: searchModel } = useQueryBoundModel('search', {
+const { model: searchModel } = useCwaQueryBoundModel('search', {
   delay: 250,
 })
 
-const { model: orderModel } = useQueryBoundModel('order', {
+const { model: orderModel } = useCwaQueryBoundModel('order', {
   defaultValue: props.orderOptions[0]?.value,
 })
 

@@ -39,12 +39,10 @@ export const resolveConfigEventHandler = async (e?: { context: Record<string, an
       timeout: SITE_CONFIG_TIMEOUT,
     })
 
-    const serverValues = responseToConfig(data, true)
-    const config = mergeConfig(options.siteConfig, serverValues)
+    const config = mergeConfig(options.siteConfig, responseToConfig(data, true))
 
     if (e) {
       e.context.cwaSiteConfig = config
-      e.context.cwaSiteConfigServerValues = serverValues
     }
 
     return config

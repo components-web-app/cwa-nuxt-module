@@ -2,7 +2,7 @@
 import { describe, test, expect, vi, afterEach } from 'vitest'
 import { computed, effectScope, reactive } from 'vue'
 import { flushPromises } from '@vue/test-utils'
-import { useRouteDefaults } from './route-defaults'
+import { useHeldBackByParent, useRouteDefaults } from './route-defaults'
 import * as cwaComposable from '#cwa/composables/cwa'
 
 const announcementsIri = '/_/page_data/announcement_datas/a1'
@@ -67,6 +67,19 @@ describe('useRouteDefaults, a route starts with its nearest routed ancestor\'s p
     expect(result.recommendedPath.value).toBe('/announcements/summer-fair/gates-open')
   })
 
+  test.each([
+    ['/a%20b', '/a%2520b'],
+    ['/a%25b', '/a%2525b'],
+    ['/50%%20off', '/50%%2520off'],
+    ['/50%-off', '/50%-off'],
+  ])('a parent at %s locks its stored path, not the escaped one in its IRI (api-components-bundle#635)', async (path, inIri) => {
+    mockCwa([], {
+      '/_/pages/about': { data: { '@id': '/_/pages/about', 'route': `/_/routes/${inIri}` } },
+    })
+    const result = await defaults({ '@type': 'Page', 'title': 'Our Team', 'parentPage': '/_/pages/about' })
+    expect(result.lockedPrefix.value).toBe(path)
+  })
+
   test('a page under a routed parent page locks the parent\'s path, without reading the API docs', async () => {
     const { getApiDocumentation } = mockCwa([], {
       '/_/pages/about': { data: { '@id': '/_/pages/about', 'route': '/_/routes//about' } },
@@ -128,5 +141,77 @@ describe('useRouteDefaults, a route starts with its nearest routed ancestor\'s p
     await flushPromises()
     expect(fetchResource).toHaveBeenCalledTimes(1)
     expect(fetchResource).toHaveBeenCalledWith({ path: '/_/pages/parent', shallowFetch: true })
+  })
+})
+
+describe('useHeldBackByParent, as the API decides who can view a page that is public without a route', () => {
+  const past = '2020-01-01T00:00:00Z'
+  const future = '2999-01-01T00:00:00Z'
+  const parent = '/_/pages/parent'
+  const top = '/_/pages/top'
+  const other = '/_/pages/other'
+  const live = { liveAt: past, _metadata: { effectiveLiveAt: past } }
+
+  async function heldBack(page: Record<string, any>, resources: Record<string, any>, api: Record<string, any>) {
+    const { store, fetchResource } = mockCwa([], Object.fromEntries(Object.entries(resources).map(([iri, data]) => [iri, { data }])))
+    fetchResource.mockImplementation(async ({ path }: { path: string }) => {
+      api[path] && (store[path] = { data: api[path] })
+      return api[path]
+    })
+    const current = reactive<Record<string, any>>({ isReachableWithoutRoute: true, parentPage: parent, ...page })
+    const result = effectScope().run(() => useHeldBackByParent(() => current))!
+    await flushPromises()
+    return { result, current, store, fetchResource }
+  }
+
+  test.each([
+    ['live', live, false],
+    ['a draft', { _metadata: {} }, true],
+    ['scheduled', { liveAt: future, _metadata: { effectiveLiveAt: future } }, true],
+    ['held back by its own parent\'s schedule', { liveAt: past, _metadata: { effectiveLiveAt: future } }, true],
+    ['held back by its own parent\'s draft', { liveAt: past, _metadata: {} }, true],
+  ])('a parent whose route is %s', async (_name, route, expected) => {
+    const { result } = await heldBack({}, { [parent]: { route: '/_/routes//parent' } }, { '/_/routes//parent': route })
+    expect(result.value).toBe(expected)
+  })
+
+  test('only the nearest ancestor with a route counts, past those without one', async () => {
+    const draftAboveLive = await heldBack({}, { [parent]: { route: '/_/routes//parent', parentPage: top }, [top]: { route: '/_/routes//top' } }, { '/_/routes//parent': live, '/_/routes//top': {} })
+    expect(draftAboveLive.result.value).toBe(false)
+
+    const draftAboveUnrouted = await heldBack({}, { [parent]: { parentPageData: top }, [top]: { route: '/_/routes//top' } }, { '/_/routes//top': {} })
+    expect(draftAboveUnrouted.result.value).toBe(true)
+  })
+
+  test('no ancestor with a route, a route that can\'t be loaded, or a parent that can\'t be loaded, says nothing', async () => {
+    expect((await heldBack({}, { [parent]: {} }, {})).result.value).toBe(false)
+    expect((await heldBack({}, {}, {})).result.value).toBe(false)
+    const stale = await heldBack({}, { [parent]: { route: '/_/routes//parent' }, '/_/routes//parent': {} }, {})
+    expect(stale.fetchResource).toHaveBeenCalledWith({ path: '/_/routes//parent', shallowFetch: true })
+    expect(stale.result.value).toBe(false)
+  })
+
+  test('follows the unsaved switch, a changed parent and the parent\'s go-live, and loads no route while the switch is off', async () => {
+    const { result, current, store, fetchResource } = await heldBack({ isReachableWithoutRoute: false }, { [parent]: { route: '/_/routes//parent' }, [other]: { route: '/_/routes//other' } }, { '/_/routes//parent': {}, '/_/routes//other': live })
+    expect(fetchResource).not.toHaveBeenCalled()
+    expect(result.value).toBe(false)
+
+    current.isReachableWithoutRoute = true
+    await flushPromises()
+    expect(result.value).toBe(true)
+
+    current.parentPage = other
+    await flushPromises()
+    expect(result.value).toBe(false)
+
+    current.parentPage = parent
+    await flushPromises()
+    expect(result.value).toBe(true)
+    store['/_/routes//parent'] = { data: live }
+    expect(result.value).toBe(false)
+  })
+
+  test('a page with its own route is not held back this way', async () => {
+    expect((await heldBack({ route: '/_/routes//own' }, { [parent]: { route: '/_/routes//parent' } }, { '/_/routes//parent': {} })).result.value).toBe(false)
   })
 })

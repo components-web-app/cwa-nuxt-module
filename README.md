@@ -1,25 +1,98 @@
 <!---
-This file is auto-generate by a github hook please modify README.template.md if you don't want to lose your work
+This file is auto-generate by a github hook please modify template.README.md if you don't want to lose your work
 -->
-# CWA Nuxt Module (in development)
+# CWA Nuxt Module
 
-[![codecov](https://codecov.io/github/components-web-app/cwa-nuxt-module/branch/feat/manager-tabs/graph/badge.svg?token=Z6GQJN413O)](https://app.codecov.io/gh/components-web-app/cwa-nuxt-module/tree/feat/manager-tabs)
+[![codecov](https://codecov.io/github/components-web-app/cwa-nuxt-module/branch/main/graph/badge.svg?token=Z6GQJN413O)](https://app.codecov.io/gh/components-web-app/cwa-nuxt-module/tree/main)
 
 This module is designed to work with the [API Component Bundle](https://github.com/components-web-app/api-components-bundle) and will provide a full user-interface and utilities to easily create custom web apps with an advanced in-line content management system
+
+Documentation: https://cwa.rocks
+
+## Install
+
+For a new site, scaffold the API, the Nuxt app and Docker together ([installation guide](https://cwa.rocks/getting-started/installation)):
+
+```bash
+pnpm create cwa my-project
+```
+
+To add the module to a Nuxt app (4.6 or later) that has an API running the API Components Bundle:
+
+```bash
+pnpm add @cwa/nuxt
+```
+
+Extend the layer, which registers the module, and set the API's URLs in `nuxt.config.ts`:
+
+```ts
+export default defineNuxtConfig({
+  extends: ['@cwa/nuxt/layer'],
+  runtimeConfig: {
+    cwa: { apiUrl: 'http://api-internal' }, // used by the Nuxt server
+    public: {
+      cwa: { apiUrlBrowser: 'https://api.example.com' }, // used by the browser
+    },
+  },
+})
+```
 
 ## CWA Module in Action
 
 ### Template using this module for front-end and API Components Bundle for back-end
-https://github.com/components-web-app/components-web-app/tree/v3
-
-### Template application deployed online
-https://cwa-v3-silverback-web-apps.vercel.app/
+https://github.com/components-web-app/components-web-app
 
 ## Upgrading
 
+### To a working “Allow your website to be indexed” ([#584](https://github.com/components-web-app/cwa-nuxt-module/pull/584))
+
+This site setting did nothing from July 2025 until this version. **If it is off on a live site, the site will drop out of search results after upgrading.** Before you upgrade, open Site settings → SEO and make sure it is on. An app that sets `cwa.siteConfig.indexable: false` is affected too, unless the stored setting is on.
+
+### To page data config files ([#455](https://github.com/components-web-app/cwa-nuxt-module/issues/455))
+
+`cwa.pageData` in `nuxt.config.ts` is no longer read. Give each page data class its own file, named after the class: `app/cwa/page-data/<Class>/<Class>.ts`.
+
+```ts
+// before, in nuxt.config.ts
+cwa: {
+  pageData: {
+    WineData: {
+      name: 'Wines',
+      properties: { htmlContent: 'Description' },
+      metaFields: [{ field: 'isHidden', type: 'select', label: 'Show in collections?', options: [{ label: 'Yes', value: false }, { label: 'No', value: true }] }],
+      hideExtensionTabs: ['formats'],
+    },
+  },
+}
+
+// after, in app/cwa/page-data/WineData/WineData.ts
+import { WINE_STYLES } from '../options'
+
+export default defineCwaPageData({
+  name: 'Wines',
+  properties: { htmlContent: { label: 'Description' } },
+  tabs: [
+    { label: 'Wine', fields: [
+      { field: 'style', kind: 'segmented', options: WINE_STYLES, requiredOnCreate: true },
+      { field: 'vintage', kind: 'number', min: 1900 },
+    ] },
+    { label: 'Listing', fields: [
+      { field: 'isHidden', kind: 'select', label: 'Show in collections?', options: [{ label: 'Yes', value: false }, { label: 'No', value: true }] },
+    ] },
+  ],
+  hideExtensionTabs: ['formats'],
+})
+```
+
+- A property's label is now `{ label }`.
+- `metaFields` becomes `tabs`: each is a tab in the page data's settings, after Details, saved by the same Save. `type` becomes `kind`: `input`, `textarea`, `number` (`min`, `max`, `step`), `toggle`, `date`, `select`, `segmented` or `multiSelect`. The last three take `options`, whose `icon` can be `lucide:<name>`. `label` defaults to the property's name, `info` is the help behind the ⓘ, and `requiredOnCreate` stops Create while the field is empty.
+- The file runs when the app builds, so it can import a shared list, relatively or through `~`. Keep shared lists in `app/cwa/page-data/`, where an edit is picked up in development. Only `defineCwaPageData` is available from `#imports` there.
+- Nuxt layers can have these files too: the highest layer wins key by key, `properties` merge by name, and `tabs` are replaced as a whole.
+- `$cwa.pageDataConfig` is gone. In an admin tab, use `import { pageDataConfig } from '#build/cwa-page-data'`; never in a component visitors see, or they download it.
+
 ### To `defineCwaConfig` and keyed styles ([#453](https://github.com/components-web-app/cwa-nuxt-module/issues/453))
 
-Components, UI variants, layouts and pages now declare their own config in the SFC with the `defineCwaConfig` macro. `cwa.resources`, `cwa.layouts` and `cwa.pages` are no longer read from `nuxt.config.ts` (`cwa.pageData` stays there), and the `styles` option of `useCwaResource` / `useCwaComponent` is gone.
+Components, UI variants, layouts and pages now declare their own config in the SFC with the `defineCwaConfig` macro. `cwa.resources`, `cwa.layouts` and `cwa.pages` are no longer read from `nuxt.config.ts`, and the `styles` option of `useCwaResource` / `useCwaComponent` is gone.
 
 1. **Move each config entry into its SFC.** `cwa.resources.<Type>` goes into `app/cwa/components/<Type>/<Type>.vue`, `cwa.layouts.<Name>` into `app/cwa/layouts/<Name>.vue` and `cwa.pages.<Name>` into `app/cwa/pages/<Name>.vue`:
 
@@ -137,6 +210,6 @@ Rules:
 
 `pnpm run lint:fix`, `pnpm run test`, and `pnpm run dev:build && pnpm run test:e2e:guards && pnpm run test:browser`.
 
-## Test coverage for branch `feat/manager-tabs`
+## Test coverage for branch `main`
 
-![Codecov sunburst image](https://codecov.io/github/components-web-app/cwa-nuxt-module/branch/feat/manager-tabs/graphs/sunburst.svg?token=Z6GQJN413O)
+![Codecov sunburst image](https://codecov.io/github/components-web-app/cwa-nuxt-module/branch/main/graphs/sunburst.svg?token=Z6GQJN413O)

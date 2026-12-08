@@ -1,13 +1,61 @@
 import { computed, ref, watch } from 'vue'
 import slugify from 'slugify'
 import { useCwa } from '#cwa/composables/cwa'
+import { getRouteLiveState, routePublicationFromResource } from '#cwa/resources/route-publication'
 
 export function pathOfRouteIri(iri?: string | null) {
-  return iri ? iri.replace(/^.*\/_\/routes\//, '') : undefined
+  return iri ? iri.replace(/^.*\/_\/routes\//, '').replace(/%25(?=[0-9a-f]{2})/gi, '%') : undefined
 }
 
 function isRoutePrefix(value: unknown): value is string {
   return typeof value === 'string' && /^\/[^/]/.test(value) && !value.endsWith('/')
+}
+
+function useRoutedAncestor(firstIri: () => string | undefined) {
+  const $cwa = useCwa()
+  const ancestry = computed(() => {
+    const seen = new Set<string>()
+    let iri = firstIri()
+    while (iri && !seen.has(iri)) {
+      seen.add(iri)
+      const data = $cwa.resources.getResource(iri).value?.data
+      if (!data) {
+        return { unloaded: iri }
+      }
+      if (data.route) {
+        return { route: data.route as string }
+      }
+      iri = data.parentPage || data.parentPageData || undefined
+    }
+    return {}
+  })
+
+  watch(() => ancestry.value.unloaded, (iri) => {
+    iri && $cwa.fetchResource({ path: iri, shallowFetch: true })
+  }, { immediate: true })
+
+  return computed(() => ancestry.value.route)
+}
+
+export function useHeldBackByParent(page: () => Record<string, any> | undefined) {
+  const $cwa = useCwa()
+  const loadedRoute = ref<string>()
+  const ancestorRoute = useRoutedAncestor(() => {
+    const data = page()
+    return data?.isReachableWithoutRoute && !data.route ? data.parentPage || data.parentPageData || undefined : undefined
+  })
+
+  watch(ancestorRoute, async (iri) => {
+    loadedRoute.value = undefined
+    if (iri && await $cwa.fetchResource({ path: iri, shallowFetch: true }) && iri === ancestorRoute.value) {
+      loadedRoute.value = iri
+    }
+  }, { immediate: true })
+
+  return computed(() => {
+    const route = loadedRoute.value ? $cwa.resources.getResource(loadedRoute.value).value?.data : undefined
+    return !!route && getRouteLiveState(routePublicationFromResource(route)) !== 'live'
+  })
 }
 
 export function useRouteDefaults(page: () => Record<string, any> | undefined, className: () => string | undefined = () => page()?.['@type']) {
@@ -32,29 +80,10 @@ export function useRouteDefaults(page: () => Record<string, any> | undefined, cl
   const parentName = computed(() => parentResource.value?.data?.reference || parentResource.value?.data?.title || undefined)
   const parentHasNoRoute = computed(() => !!parentIri.value && !!parentResource.value?.data && !parentResource.value.data.route)
 
-  const ancestry = computed(() => {
-    const seen = new Set<string>()
-    let iri: string | undefined = parentIri.value
-    while (iri && !seen.has(iri)) {
-      seen.add(iri)
-      const data = $cwa.resources.getResource(iri).value?.data
-      if (!data) {
-        return { unloaded: iri }
-      }
-      if (data.route) {
-        return { routedPath: pathOfRouteIri(data.route) }
-      }
-      iri = data.parentPage || data.parentPageData || undefined
-    }
-    return {}
-  })
-
-  watch(() => ancestry.value.unloaded, (iri) => {
-    iri && $cwa.fetchResource({ path: iri, shallowFetch: true })
-  }, { immediate: true })
+  const routedAncestor = useRoutedAncestor(() => parentIri.value)
 
   const startPath = computed(() => {
-    const path = ancestry.value.routedPath
+    const path = pathOfRouteIri(routedAncestor.value)
     return path && path !== '/' ? path : ''
   })
   const lockedPrefix = computed(() => (startPath.value + (classRoutePrefix.value ?? '')) || undefined)

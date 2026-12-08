@@ -13,7 +13,7 @@ const serverEntry = resolve(outputDir, 'server/index.mjs')
 const chunkDir = resolve(outputDir, 'public/_nuxt')
 const appBase = `http://127.0.0.1:${appPort}`
 
-const gzipBudget = 163300
+const gzipBudget = 165930
 
 const required = [
   { marker: 'cwa-start', source: 'core/ComponentPosition.vue' },
@@ -27,6 +27,7 @@ const forbidden = [
   { marker: 'Real-time presence is turned off on the API', source: 'admin/presence.ts' },
   { marker: 'Collaborative editing unavailable', source: 'header/_parts/PresenceIndicator.vue' },
   { marker: 'cwa:z-peer-outline', source: 'resource-manager/PeerOutlines.vue' },
+  { marker: 'draft-marker-tooltip', source: 'resource-manager/DraftMarkers.vue' },
   { marker: 'field-presence-flag', source: 'ui/FieldPresence.vue' },
   { marker: 'remote-change-accept', source: 'ui/RemoteChangeConflict.vue' },
   { marker: 'Formats and prices', source: 'cwa-extension-page-data' },
@@ -38,7 +39,8 @@ const forbidden = [
   { marker: 'data-cwa-admin-icon', source: 'cwa-admin-resources' },
   { marker: 'alt text</strong> for screen readers', source: 'Markdown description HTML in cwa-admin-resources, from playground Image.vue' },
   { marker: 'Already in this group', source: 'resource-manager/_parts/AddComponentDialog.vue' },
-  { marker: '`layouts`,`pages`,`data`,`routes`,`users`', source: 'cwa-admin-top-bar, the playground\'s cwa.admin.topBar' },
+  { marker: '`pages`,`data`,`routes`,`layouts`,`users`', source: 'cwa-admin-top-bar, the playground\'s cwa.admin.topBar' },
+  { marker: 'Introduction Content', source: 'cwa-page-data, the playground\'s NestedPageData.ts (#455)' },
 ]
 
 let stub

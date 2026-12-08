@@ -21,6 +21,7 @@ function setup() {
       { iri: '/_/component_groups/home', domElements, childIris: ref([]) },
     ]
     manager.showManager.value = true
+    return domElements
   }
   return { manager, displayPageIri, select }
 }
@@ -44,6 +45,31 @@ describe('ResourceStackManager when the page on screen changes (#461)', () => {
     expect(manager.resourceStack.value).toEqual([])
     expect(manager.showManager.value).toBe(false)
     expect(manager.getClosestStackItemByType('COMPONENT_POSITION' as any)).toBeUndefined()
+  })
+
+  test('drops the selection whose resources unmounted with the page, as on an admin page, which shows no page resource (#527)', async () => {
+    const { manager, displayPageIri, select } = setup()
+    const domElements = select([document.body.appendChild(document.createElement('div'))])
+
+    domElements.value = []
+    displayPageIri.value = undefined
+    await nextTick()
+    await nextTick()
+
+    expect(manager.resourceStack.value).toEqual([])
+    expect(manager.showManager.value).toBe(false)
+  })
+
+  test('keeps a selected component that renders nothing while its group is still on screen', async () => {
+    const { manager, displayPageIri, select } = setup()
+    select([document.body.appendChild(document.createElement('header'))])
+    ;(manager as any).currentResourceStack.value[0].domElements = ref([])
+
+    displayPageIri.value = '/_/pages/form'
+    await nextTick()
+    await nextTick()
+
+    expect(manager.showManager.value).toBe(true)
   })
 
   test('keeps a selection still on screen, as a layout component is on every page', async () => {

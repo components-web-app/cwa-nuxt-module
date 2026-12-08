@@ -202,7 +202,7 @@ describe('CurrentResourceCta', () => {
       const { labels, disabled } = mountFor('/component/c1', { maxComponents: 1, componentPositions: ['/_/component_positions/p1'], reference: 'Main content' })
 
       expect(labels).toEqual(['Clone', 'Move'])
-      expect(disabled).toEqual([expect.objectContaining({ label: 'Add before or after', disabledReason: 'Main content is full: 1 of 1 components.' })])
+      expect(disabled).toEqual([expect.objectContaining({ label: 'Add before or after', disabledReason: 'This group is full: 1 of 1 components.' })])
     })
 
     test.each([

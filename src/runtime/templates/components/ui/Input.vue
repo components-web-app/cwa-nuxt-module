@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, inject, ref, useId, watch } from 'vue'
+import { computed, inject, ref, useId, useTemplateRef, watch } from 'vue'
 import type { Directive } from 'vue'
 import StateGlyph from '../core/ui/StateGlyph.vue'
 import RevealButton from '../core/ui/RevealButton.vue'
@@ -7,6 +7,7 @@ import Field from '../core/ui/Field.vue'
 import type { FieldWidth } from '../core/ui/Field.vue'
 import { useFieldModel } from '../core/ui/field-context'
 import { fieldBox, fieldDisabled, fieldFill, placeholderLook } from '../core/ui/field-looks'
+import type { FieldTone } from '../core/ui/field-looks'
 import { formSurfaceKey } from '../core/ui/field-keys'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
 
@@ -32,6 +33,8 @@ const props = withDefaults(defineProps<{
   model?: ResourceModelField<string>
   modelValue?: string | null
   revealable?: boolean
+  prefix?: string
+  suffix?: string
 }>(), {
   labelHidden: false,
   info: undefined,
@@ -53,6 +56,8 @@ const props = withDefaults(defineProps<{
   model: undefined,
   modelValue: undefined,
   revealable: false,
+  prefix: undefined,
+  suffix: undefined,
 })
 
 const emit = defineEmits<{ 'update:modelValue': [value: string | null | undefined] }>()
@@ -60,6 +65,9 @@ const emit = defineEmits<{ 'update:modelValue': [value: string | null | undefine
 const { model, value, state, unbound } = useFieldModel<string>(props, emit)
 const id = useId()
 const invalidId = useId()
+const prefixId = useId()
+const suffixId = useId()
+const input = useTemplateRef<HTMLInputElement>('input')
 const onSurface = !!inject(formSurfaceKey, undefined)
 
 const vKeepPrefilledValue: Directive<HTMLInputElement> = {
@@ -77,6 +85,14 @@ const inputType = computed(() => revealed.value ? 'text' : props.type)
 watch(() => value.value, (text) => {
   !text && (revealed.value = false)
 })
+
+function affixLook(tone: FieldTone) {
+  return [
+    'cwa:shrink-0 cwa:truncate cwa:cursor-text cwa:select-none cwa:pointer-coarse:text-base',
+    props.prefix && props.suffix ? 'cwa:max-w-1/4' : 'cwa:max-w-1/2',
+    props.disabled || unbound ? 'cwa:text-fg-disabled' : tone ? 'cwa:text-fg' : 'cwa:text-muted-on-field',
+  ]
+}
 
 function onInput(event: Event) {
   const text = (event.target as HTMLInputElement).value
@@ -100,13 +116,23 @@ function onInput(event: Event) {
     :name="field"
     :invalid="invalid"
   >
-    <template #default="{ describedBy, tone, busy }">
+    <template #default="{ describedBy, tone, busy, labelId }">
       <div
         :class="[fieldBox, readonly ? 'cwa:bg-transparent' : fieldFill(tone, disabled || unbound), { [fieldDisabled]: disabled || unbound }]"
       >
-        <slot name="prefix" />
+        <span
+          v-if="prefix"
+          :id="prefixId"
+          aria-hidden="true"
+          data-testid="input-prefix"
+          :class="affixLook(tone)"
+          class="cwa:ps-3 cwa:pe-1.5"
+          @mousedown.prevent
+          @click="input?.focus()"
+        >{{ prefix }}</span>
         <input
           :id="id"
+          ref="input"
           v-keep-prefilled-value
           :type="inputType"
           :name="name"
@@ -117,13 +143,24 @@ function onInput(event: Event) {
           :placeholder="placeholder"
           :disabled="disabled || unbound"
           :readonly="readonly"
+          :aria-labelledby="prefix || suffix ? [labelId, prefix && prefixId, suffix && suffixId].filter(Boolean).join(' ') : undefined"
           :aria-describedby="[describedBy, invalid && !onSurface ? invalidId : undefined].filter(Boolean).join(' ') || undefined"
           :aria-invalid="tone === 'danger' || invalid ? 'true' : undefined"
           :aria-busy="busy ? 'true' : undefined"
-          class="cwa:h-full cwa:min-w-0 cwa:flex-1 cwa:appearance-none cwa:border-0 cwa:bg-transparent cwa:px-3 cwa:text-control cwa:text-inherit cwa:outline-none cwa:focus:ring-0 cwa:disabled:cursor-not-allowed cwa:pointer-coarse:text-base"
-          :class="placeholderLook(disabled || unbound)"
+          class="cwa:h-full cwa:min-w-0 cwa:flex-1 cwa:appearance-none cwa:border-0 cwa:bg-transparent cwa:text-control cwa:text-inherit cwa:outline-none cwa:focus:ring-0 cwa:disabled:cursor-not-allowed cwa:pointer-coarse:text-base"
+          :class="[placeholderLook(disabled || unbound), prefix ? 'cwa:ps-0' : 'cwa:ps-3', suffix ? 'cwa:pe-0' : 'cwa:pe-3']"
           @input="onInput"
         >
+        <span
+          v-if="suffix"
+          :id="suffixId"
+          aria-hidden="true"
+          data-testid="input-suffix"
+          :class="affixLook(tone)"
+          class="cwa:ps-1.5 cwa:pe-3"
+          @mousedown.prevent
+          @click="input?.focus()"
+        >{{ suffix }}</span>
         <RevealButton
           v-if="canReveal"
           v-model="revealed"

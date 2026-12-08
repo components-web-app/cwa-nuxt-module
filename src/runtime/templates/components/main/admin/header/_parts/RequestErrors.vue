@@ -25,7 +25,7 @@ function onFields(error: CwaErrorEvent) {
 
 function description(error: CwaErrorEvent) {
   if (error.type === ErrorType.VALIDATION) {
-    return violationsOf(error).map(violation => `${violation.property}: ${violation.message}`).join('\n')
+    return violationsOf(error).map(({ property, message }) => property ? `${property}: ${message}` : message).join('\n')
   }
   return `${toDisplayString(error.statusCode || 'Network Error')}: ${toDisplayString(error.detail)}`
 }

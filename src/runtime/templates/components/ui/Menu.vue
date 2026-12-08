@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { POPOVER_GAP } from '../core/ui/popover-gap'
+import { keepForTriggerArea } from '../core/ui/keep-for-trigger-area'
 import { computed, reactive, ref, shallowRef, useId, useTemplateRef, watch } from 'vue'
 import {
   DropdownMenuContent,
@@ -160,9 +161,9 @@ function hideReasons() {
         :avoid-collisions="true"
         :aria-label="label"
         data-testid="kit-menu"
-        :class="['cwa:z-context cwa:min-w-48 cwa:max-w-72 cwa:max-h-72 cwa:overflow-y-auto cwa:bg-surface-menu cwa:py-1 cwa:text-control cwa:text-fg cwa:shadow-popover cwa:outline-none', popoverOpen]"
+        :class="['cwa:admin-font cwa:z-context cwa:min-w-48 cwa:max-w-72 cwa:max-h-72 cwa:overflow-y-auto cwa:bg-surface-menu cwa:py-1 cwa:text-control cwa:text-fg cwa:shadow-popover cwa:outline-none', popoverOpen]"
         v-bind="$attrs"
-        @focus-outside="keepOpenForReasons"
+        @focus-outside="[keepOpenForReasons($event), keepForTriggerArea($event)]"
         @pointer-down-outside="keepOpenForReasons"
       >
         <slot

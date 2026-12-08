@@ -3,8 +3,9 @@ import { FetchError } from 'ofetch'
 import { consola as logger } from 'consola'
 import { navigateTo } from '#imports'
 import { useCwa } from '#cwa/composables/cwa'
+import { loginPath } from '#build/cwa-login-path'
 
-export const useForgotPassword = () => {
+export const useCwaForgotPassword = () => {
   const $cwa = useCwa()
 
   const credentials = reactive({
@@ -36,7 +37,7 @@ export const useForgotPassword = () => {
 
   async function doSubmit() {
     if (success.value) {
-      return navigateTo('/login')
+      return navigateTo(loginPath)
     }
     if (!credentials.username) {
       error.value = 'Please enter a username'

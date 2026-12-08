@@ -17,11 +17,12 @@ import type { TempCwaResource } from '#cwa-layer/_composables/useItemPage'
 
 export type RouteSubView = 'route' | 'to' | 'from' | 'kids'
 
-const { resource, isLoading, parentHasNoRoute = false, parentName, forwardToPath, redirectCount = 0, childCount = 0, recommendedPath, recommendedFrom, noun = 'page', status } = defineProps<{
+const { resource, isLoading, parentHasNoRoute = false, parentName, heldBackByParent = false, forwardToPath, redirectCount = 0, childCount = 0, recommendedPath, recommendedFrom, noun = 'page', status } = defineProps<{
   resource: CwaResource | TempCwaResource | undefined
   isLoading: boolean
   parentHasNoRoute?: boolean
   parentName?: string
+  heldBackByParent?: boolean
   forwardToPath?: string
   redirectCount?: number
   childCount?: number
@@ -38,6 +39,7 @@ const emit = defineEmits<{
 
 const fieldGroup = inject(fieldGroupKey, undefined)
 const publicWithoutRoute = computed(() => !!fieldGroup?.model('isReachableWithoutRoute')?.model.value)
+const hiddenFromVisitors = computed(() => publicWithoutRoute.value && heldBackByParent)
 const headingId = useId()
 const statusLine = ref<InstanceType<typeof RouteSubStatus> | null>(null)
 
@@ -147,8 +149,11 @@ defineExpose({ statusElement: () => statusLine.value?.element() ?? null })
           data-testid="routes-none"
           class="cwa:m-0 cwa:text-control cwa:text-fg-muted"
         >
-          <template v-if="publicWithoutRoute">
-            No route yet. This {{ noun }} is public without a route: visitors can read it where your app loads it.
+          <template v-if="hiddenFromVisitors">
+            No route yet.
+          </template>
+          <template v-else-if="publicWithoutRoute">
+            No route yet. This {{ noun }} is public without a route: anyone with a link to it can view it.
           </template>
           <template v-else>
             No route yet. Visitors can't open this {{ noun }} at its own address.<template v-if="!parentHasNoRoute && childCount">
@@ -159,7 +164,8 @@ defineExpose({ statusElement: () => statusLine.value?.element() ?? null })
         <CwaUiToggle
           field="isReachableWithoutRoute"
           label="Public without a route"
-          info="For a page your app shows on its own URL, loaded by reference. Visitors can read it without a route. It stays private while a parent page isn't live."
+          :description="hiddenFromVisitors ? 'Visitors can\'t see this page yet, because its parent page isn\'t live.' : undefined"
+          info="Anyone with a direct link to this page can view it, even though it has no route."
         />
         <CwaUiAlert
           v-if="parentHasNoRoute"

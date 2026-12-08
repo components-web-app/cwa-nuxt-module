@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h, provide, ref } from 'vue'
 import { axe } from '../../../../../test/utils/axe'
+import { drawsFocusRing } from '../../../../../test/utils/focus-ring'
 import { announceKey } from '../core/ui/field-keys'
 import Combobox from './Combobox.vue'
 import type { ComboboxSection } from './Combobox.vue'
@@ -190,18 +191,88 @@ describe('CwaUiCombobox, inline-open (#461)', () => {
     expect(highlighted()).toBe('Image')
   })
 
-  test('the highlight stays when the pointer leaves the list, so Enter still chooses it', async () => {
+  test('a row the pointer has left is no longer highlighted, so the empty search, still focused, shows none and Enter chooses nothing (#533)', async () => {
     const { onChoose } = mountCombobox()
     await flushPromises()
-    options()[1]!.dispatchEvent(new Event('pointermove'))
+    input().focus()
+    options()[1]!.dispatchEvent(new PointerEvent('pointermove'))
+    await flushPromises()
+    expect(highlighted()).toBe('Button')
+
+    options()[1]!.dispatchEvent(new PointerEvent('pointerleave'))
     await flushPromises()
 
-    input().closest('[data-testid="combobox"]')!.querySelector('[dir]')!.dispatchEvent(new PointerEvent('pointerleave'))
+    expect(highlighted()).toBeUndefined()
+    expect(input().hasAttribute('aria-activedescendant')).toBe(false)
+    await key('Enter')
+    expect(onChoose).not.toHaveBeenCalled()
+  })
+
+  test('a row chosen with the pointer is not highlighted when focus comes back to the search, as from the detail, whose list is hidden with no pointerleave (#533)', async () => {
+    mountCombobox()
+    await flushPromises()
+    options()[1]!.dispatchEvent(new PointerEvent('pointermove'))
+    options()[1]!.click()
+    await flushPromises()
+
+    input().focus()
+    await flushPromises()
+
+    expect(highlighted()).toBeUndefined()
+  })
+
+  test('the pointer leaving a row keeps a highlight the arrow keys made', async () => {
+    mountCombobox()
+    await flushPromises()
+    options()[0]!.dispatchEvent(new PointerEvent('pointermove'))
+    await flushPromises()
+    await key('ArrowDown')
+
+    options()[0]!.dispatchEvent(new PointerEvent('pointerleave'))
+    document.querySelector('[data-testid="combobox"] [dir]')!.dispatchEvent(new PointerEvent('pointerleave'))
     await flushPromises()
 
     expect(highlighted()).toBe('Button')
-    await key('Enter')
-    expect(onChoose).toHaveBeenCalledWith('Button')
+  })
+
+  test('the search is a quiet row: no fill, a thin line that turns accent and thicker on focus, muted text that stays readable', async () => {
+    mountCombobox()
+    await flushPromises()
+    const classes = [...input().parentElement!.classList]
+
+    expect(classes.filter(name => /^cwa:(hover:)?bg-/.test(name))).toEqual([])
+    expect(classes).toEqual(expect.arrayContaining(['cwa:h-control', 'cwa:pointer-coarse:h-hit', 'cwa:max-sm:h-hit', 'cwa:border-b', 'cwa:border-line', 'cwa:focus-within:border-accent-fg', 'cwa:focus-within:shadow-[0_1px_0_var(--cwa-color-accent-fg)]']))
+    expect(input().classList).toContain('cwa:placeholder:text-fg-muted')
+  })
+
+  test.each([
+    ['the name', 'text', [['Rich ', 'text']]],
+    ['the description and the name', 'image', [['', 'Image'], ['One ', 'image']]],
+    ['the section', 'medi', [['', 'Medi']]],
+  ])('the found text is marked in %s (#533)', async (_, term, found) => {
+    mountCombobox()
+    await type(term)
+
+    const marks = [...document.querySelectorAll('[data-testid="combobox-listbox"] mark')]
+    for (const [before, match] of found) {
+      expect(marks.some(mark => mark.textContent === match && (mark.previousSibling?.textContent ?? '').trimStart() === before)).toBe(true)
+    }
+    expect(marks.every(mark => ['cwa:bg-accent-tint', 'cwa:text-fg', 'cwa:font-[650]'].every(name => mark.classList.contains(name)))).toBe(true)
+  })
+
+  test('a description whose match would be cut off starts just before it, while its accessible description stays whole, and a matched name wraps (#533)', async () => {
+    const description = 'Paragraphs, headings, lists, quotes and links, with an optional embedded newsletter form'
+    mountCombobox({ sections: [{ key: 'text', label: 'Text', options: [{ value: 'RichText', label: 'Rich text', description }] }] })
+    await type('newsletter')
+
+    const [option] = options()
+    expect(option!.querySelector('[data-testid="combobox-description"]')!.textContent).toBe('…optional embedded newsletter form')
+    expect(document.getElementById(option!.getAttribute('aria-describedby')!)!.textContent).toBe(`${description}, Text`)
+
+    const name = document.getElementById(option!.getAttribute('aria-labelledby')!)!
+    expect(name.classList).toContain('cwa:truncate')
+    await type('text')
+    expect(name.classList).not.toContain('cwa:truncate')
   })
 
   test('the highlight comes back when focus returns to the search', async () => {
@@ -238,7 +309,7 @@ describe('CwaUiCombobox, inline-open (#461)', () => {
     expect(highlighted()).toBe('Button')
   })
 
-  test('typing clears the highlight, so no result looks chosen, and the match is bold', async () => {
+  test('typing clears the highlight, so no result looks chosen', async () => {
     const { sections, onChoose } = mountCombobox()
     await flushPromises()
     await key('ArrowDown')
@@ -364,5 +435,61 @@ describe('CwaUiCombobox, inline-open (#461)', () => {
     sections.value = []
     await type('map')
     expect(await axe(wrapper.element as HTMLElement)).toHaveNoViolations()
+  })
+
+  describe('with the search hidden (#535)', () => {
+    async function press(name: string) {
+      document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }))
+      await flushPromises()
+    }
+
+    const focusedRow = () => (document.activeElement as HTMLElement).dataset.value
+
+    async function focusList(props: Record<string, unknown> = {}) {
+      const mounted = mountCombobox({ hideSearch: true, ...props })
+      await flushPromises()
+      const listbox = document.querySelector<HTMLElement>('[role="listbox"]')!
+      listbox.focus()
+      await flushPromises()
+      return { ...mounted, listbox }
+    }
+
+    test('the list is a tab stop drawing a focus ring, and focusing it highlights nothing', async () => {
+      const { listbox, wrapper } = await focusList()
+
+      expect(input()).toBeNull()
+      expect(listbox.tabIndex).toBe(0)
+      expect(document.activeElement).toBe(listbox)
+      expect(highlighted()).toBeUndefined()
+      expect(drawsFocusRing([...listbox.classList])).toBe(true)
+      expect(await axe(wrapper.element as HTMLElement)).toHaveNoViolations()
+    })
+
+    test('arrows, Home, End and typing a name move focus between the rows, and Enter chooses', async () => {
+      const { onChoose } = await focusList()
+
+      await press('i')
+      expect(focusedRow()).toBe('Image')
+      expect(highlighted()).toBe('Image')
+      await press('ArrowDown')
+      expect(focusedRow()).toBe('RichText')
+      await press('End')
+      expect(focusedRow()).toBe('Image')
+      await press('Home')
+      expect(focusedRow()).toBe('RichText')
+      await press('Enter')
+      expect(onChoose).toHaveBeenCalledExactlyOnceWith('RichText')
+    })
+
+    test('the pointer moves focus to the row under it, so Enter and Space choose that row', async () => {
+      await focusList()
+      await press('ArrowDown')
+
+      options()[2]!.dispatchEvent(new PointerEvent('pointermove', { bubbles: true }))
+      await flushPromises()
+
+      expect(focusedRow()).toBe('Image')
+      expect(highlighted()).toBe('Image')
+    })
   })
 })

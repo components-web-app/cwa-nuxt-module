@@ -1,8 +1,10 @@
 // @vitest-environment nuxt
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { createMemoryHistory, createRouter, routerKey } from 'vue-router'
 import AccountPage from './account.vue'
 import { axe } from '../../../../../test/utils/axe'
+import { useRouter } from '#app/composables/router'
 import * as cwaComposable from '#cwa/composables/cwa'
 import Select from '#cwa/templates/components/ui/Select.vue'
 import Toggle from '#cwa/templates/components/ui/Toggle.vue'
@@ -16,11 +18,11 @@ vi.mock('#cwa/composables/cwa-toast', () => ({
 vi.mock('#build/cwa-extension-areas', () => ({ extensionAreas: [] }))
 vi.mock('#build/cwa-admin-top-bar', () => ({ topBarDefault: undefined }))
 
-enableAutoUnmount(afterEach)
-
 afterEach(() => {
   document.body.innerHTML = ''
 })
+
+enableAutoUnmount(afterEach)
 
 const ME = '/_/users/me-uuid'
 const me = {
@@ -34,7 +36,7 @@ const me = {
 
 const rejected = 'You have not entered your current password correctly. Please try again.'
 
-async function setup(user: Record<string, any> = me, opts: { loadFails?: boolean } = {}) {
+async function setup(user: Record<string, any> = me, opts: { loadFails?: boolean, hash?: string } = {}) {
   const errors: any[] = []
   const fetch = vi.fn(async () => ({ ...user }))
   if (opts.loadFails) {
@@ -53,7 +55,9 @@ async function setup(user: Record<string, any> = me, opts: { loadFails?: boolean
     auth: { user: { ...user }, hasRole: (role: string) => user.roles.includes(role), resendVerifyNewEmail, resendVerifyEmail: vi.fn(), refreshUser },
     resourcesManager: { updateResource, removeError: vi.fn(), get errors() { return errors } },
   }))
-  const wrapper = mount(AccountPage, { attachTo: document.body })
+  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:any(.*)', component: { render: () => null } }] })
+  await router.push(`/_cwa/account${opts.hash ?? ''}`)
+  const wrapper = mount(AccountPage, { attachTo: document.body, global: { provide: { [routerKey as symbol]: router } } })
   await flushPromises()
 
   function refuseOldPassword() {
@@ -65,7 +69,7 @@ async function setup(user: Record<string, any> = me, opts: { loadFails?: boolean
     })
   }
 
-  return { wrapper, fetch, updateResource, resendVerifyNewEmail, refreshUser, refuseOldPassword }
+  return { wrapper, router, fetch, updateResource, resendVerifyNewEmail, refreshUser, refuseOldPassword }
 }
 
 function fieldByLabel(label: string) {
@@ -90,7 +94,7 @@ async function click(selector: string) {
   await flushPromises()
 }
 
-describe('the account page', () => {
+describe('the profile page', () => {
   beforeEach(() => {
     vi.clearAllMocks()
   })
@@ -99,7 +103,7 @@ describe('the account page', () => {
     const { fetch } = await setup({ ...me, roles: ['ROLE_ADMIN'] })
 
     expect(fetch).toHaveBeenCalledWith('/me')
-    expect(document.querySelector('h1')?.textContent?.trim()).toBe('My account')
+    expect(document.querySelector('h1')?.textContent?.trim()).toBe('My profile')
     expect([...document.querySelectorAll('h2')].map(heading => heading.textContent?.trim())).toEqual(['Email', 'Password'])
     expect(document.body.textContent).toContain('Your email is editor@example.com.')
     expect(await axe(document.body.innerHTML)).toHaveNoViolations()
@@ -182,19 +186,21 @@ describe('the account page', () => {
     expect(fieldByLabel('New password')!.value).toBe('')
   })
 
-  describe('the admin top bar', () => {
+  describe('the quick links', () => {
     const headings = () => [...document.querySelectorAll('h2')].map(heading => heading.textContent?.trim())
+    const shown = (element: Element) => !element.closest('[style*="display: none"]')
     const switchOf = (label: string) => [...document.querySelectorAll('[data-testid="top-bar-choice"]')].find(row => row.querySelector('label')?.textContent?.trim() === label)!.querySelector<HTMLElement>('[role="switch"]')!
 
     test('is left out while the API does not store admin preferences, which /me shows by having no adminPreferences key', async () => {
       await setup()
       expect(headings()).toEqual(['Email', 'Password'])
       expect(document.querySelector('[data-testid="top-bar-choice"]')).toBeNull()
+      expect(document.querySelector('[role="tablist"], [role="tab"], [role="tabpanel"]')).toBeNull()
+      expect(shown(fieldByLabel('New email')!)).toBe(true)
     })
 
     test('saves the admin\'s own list on their user as soon as it changes, and refreshes the signed-in user so the header follows', async () => {
       const { updateResource, refreshUser } = await setup({ ...me, adminPreferences: null })
-      expect(headings()).toEqual(['Email', 'Password', 'Admin top bar'])
 
       switchOf('Layouts').click()
       await flushPromises()
@@ -224,9 +230,96 @@ describe('the account page', () => {
       switchOf('Data').click()
       await flushPromises()
 
-      expect(showToast).toHaveBeenCalledWith(expect.objectContaining({ tone: 'error', title: 'Your top bar wasn\'t saved.' }))
+      expect(showToast).toHaveBeenCalledWith(expect.objectContaining({ tone: 'error', title: 'Your quick links weren\'t saved.' }))
       expect(refreshUser).not.toHaveBeenCalled()
       expect(switchOf('Data').getAttribute('aria-checked')).toBe('false')
+    })
+  })
+
+  describe('the tabs', () => {
+    const withPreferences = { ...me, adminPreferences: null }
+    const tabs = () => [...document.querySelectorAll<HTMLElement>('[role="tab"]')]
+    const tab = (label: string) => tabs().find(item => item.textContent?.trim() === label)!
+    const selected = () => tabs().filter(item => item.getAttribute('aria-selected') === 'true').map(item => item.textContent?.trim())
+    const shownPanels = () => [...document.querySelectorAll<HTMLElement>('[role="tabpanel"]')].filter(panel => panel.style.display !== 'none')
+
+    async function press(key: string) {
+      document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
+      await flushPromises()
+    }
+
+    test('are Quick links, shown first with its description and no heading repeating the tab, and Account settings', async () => {
+      await setup(withPreferences)
+
+      expect(tabs().map(item => item.textContent?.trim())).toEqual(['Quick links', 'Account settings'])
+      expect(document.querySelector('[role="tablist"] [data-testid="tab-indicator"]')).not.toBeNull()
+      expect(selected()).toEqual(['Quick links'])
+      expect(shownPanels()).toHaveLength(1)
+      expect(shownPanels()[0]!.id).toBe(tab('Quick links').getAttribute('aria-controls'))
+      expect(shownPanels()[0]!.textContent).toContain('Choose and order the quick links in your admin bar and menu. Only you see this choice.')
+      expect(shownPanels()[0]!.querySelector('h2')).toBeNull()
+      expect(await axe(document.body.innerHTML)).toHaveNoViolations()
+    })
+
+    test('Account settings shows only Email and Password', async () => {
+      await setup(withPreferences)
+      tab('Account settings').click()
+      await flushPromises()
+
+      expect(selected()).toEqual(['Account settings'])
+      expect(shownPanels()).toHaveLength(1)
+      expect(shownPanels()[0]!.id).toBe(tab('Account settings').getAttribute('aria-controls'))
+      expect([...shownPanels()[0]!.querySelectorAll('h2')].map(heading => heading.textContent?.trim())).toEqual(['Email', 'Password'])
+      expect(await axe(document.body.innerHTML)).toHaveNoViolations()
+    })
+
+    test('the arrow keys, Home and End select as they move and take the focus along', async () => {
+      await setup(withPreferences)
+      tab('Quick links').focus()
+
+      for (const [key, label] of [['ArrowRight', 'Account settings'], ['ArrowRight', 'Quick links'], ['ArrowLeft', 'Account settings'], ['Home', 'Quick links'], ['End', 'Account settings']] as const) {
+        await press(key)
+        expect(selected()).toEqual([label])
+        expect(document.activeElement).toBe(tab(label))
+        expect(tabs().map(item => item.tabIndex)).toEqual(label === 'Quick links' ? [0, -1] : [-1, 0])
+      }
+    })
+
+    test('the hash picks the tab, and choosing one replaces the hash without adding to the history', async () => {
+      const { router } = await setup(withPreferences, { hash: '?from=menu#account' })
+      const push = vi.spyOn(router, 'push')
+      const replace = vi.spyOn(router, 'replace')
+      expect(selected()).toEqual(['Account settings'])
+
+      tab('Quick links').click()
+      await flushPromises()
+      expect(router.currentRoute.value.fullPath).toBe('/_cwa/account?from=menu')
+      tab('Account settings').click()
+      await flushPromises()
+      expect(router.currentRoute.value.fullPath).toBe('/_cwa/account?from=menu#account')
+      expect(replace).toHaveBeenCalledTimes(2)
+      expect(push).not.toHaveBeenCalled()
+
+      await router.push('/_cwa/account#nothing')
+      await flushPromises()
+      expect(selected()).toEqual(['Quick links'])
+      expect(useRouter().resolve({ name: '_cwa-account' }).meta.hashIsTab).toBe(true)
+    })
+
+    test('typed text survives a switch, because both panels stay in the page', async () => {
+      await setup(withPreferences, { hash: '#account' })
+      await type('New email', 'next@example.com')
+      await type('Current password', 'secret')
+      const email = fieldByLabel('New email')!
+
+      tab('Quick links').click()
+      await flushPromises()
+      tab('Account settings').click()
+      await flushPromises()
+
+      expect(fieldByLabel('New email')).toBe(email)
+      expect(email.value).toBe('next@example.com')
+      expect(fieldByLabel('Current password')!.value).toBe('secret')
     })
   })
 })

@@ -6,12 +6,15 @@ import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import ErrorPage from './ErrorPage.vue'
 import { drawsFocusRing } from '../../../../../test/utils/focus-ring'
 
+vi.mock('#build/cwa-login-path', () => ({ loginPath: '/sign-in' }))
+
 const mockRoute = reactive({ path: '/' })
 
 mockNuxtImport('useRoute', () => () => mockRoute)
 mockNuxtImport('useHead', () => () => {})
-mockNuxtImport('clearError', () => () => {})
-mockNuxtImport('navigateTo', () => () => {})
+const { clearError, navigateTo } = vi.hoisted(() => ({ clearError: vi.fn(), navigateTo: vi.fn() }))
+mockNuxtImport('clearError', () => clearError)
+mockNuxtImport('navigateTo', () => navigateTo)
 
 const roles = vi.hoisted(() => ({ list: [] as string[] }))
 vi.mock('#cwa/composables/cwa', async () => {
@@ -45,6 +48,12 @@ describe('ErrorPage', () => {
     mockRoute.path = '/'
   })
 
+  test('a long unbroken address in the message wraps, so the page is never wider than the screen', () => {
+    const address = `https://localhost/${'long'.repeat(100)}`
+    const message = createWrapper({ statusCode: 500, message: address }, '/missing').findAll('p').find(p => p.text() === address)!
+    expect(message.classes()).toContain('cwa:wrap-anywhere')
+  })
+
   test('Go back home and Sign in draw a visible focus ring without hiding the outline for forced colours', () => {
     mockRoute.path = '/missing'
     const wrapper = createWrapper({ statusCode: 401 }, '/missing')
@@ -55,32 +64,38 @@ describe('ErrorPage', () => {
     }
   })
 
+  test('Go back home leaves the error standing while it navigates, or edit mode refuses it on a page already blank', async () => {
+    await actions(createWrapper({ statusCode: 404 }, '/missing')).find('button').trigger('click')
+    expect(clearError).not.toHaveBeenCalled()
+    expect(navigateTo).toHaveBeenCalledExactlyOnceWith('/')
+  })
+
   test('a 404 at the site root says there is no page yet and offers a way in', () => {
     const wrapper = createWrapper({ statusCode: 404 })
 
     expect(wrapper.text()).toContain('No page here yet')
-    expect(actions(wrapper).find('a[href="/login"]').exists()).toBe(true)
+    expect(actions(wrapper).find('a[href="/sign-in"]').exists()).toBe(true)
   })
 
   test('a 404 elsewhere does not offer a way in', () => {
     const wrapper = createWrapper({ statusCode: 404 }, '/typo')
 
     expect(wrapper.text()).toContain('This Page Doesn’t Exist')
-    expect(actions(wrapper).find('a[href="/login"]').exists()).toBe(false)
+    expect(actions(wrapper).find('a[href="/sign-in"]').exists()).toBe(false)
     expect(actions(wrapper).text()).toContain('Go back home')
   })
 
   test('the owner footer link is not what the sign in assertions are reading', () => {
     const wrapper = createWrapper({ statusCode: 404 }, '/typo')
 
-    expect(wrapper.html()).toContain('/login')
-    expect(actions(wrapper).html()).not.toContain('/login')
+    expect(wrapper.html()).toContain('/sign-in')
+    expect(actions(wrapper).html()).not.toContain('/sign-in')
   })
 
   test('a 401 still offers a way in', () => {
     const wrapper = createWrapper({ statusCode: 401 }, '/private')
 
-    expect(actions(wrapper).find('a[href="/login"]').exists()).toBe(true)
+    expect(actions(wrapper).find('a[href="/sign-in"]').exists()).toBe(true)
   })
 
   test('an API that did not respond says so', () => {
@@ -100,7 +115,7 @@ describe('ErrorPage', () => {
     const wrapper = createWrapper({ statusCode: 500, data: { apiUnreachable: true } })
 
     expect(wrapper.text()).toContain('isn’t responding yet')
-    expect(actions(wrapper).find('a[href="/login"]').exists()).toBe(false)
+    expect(actions(wrapper).find('a[href="/sign-in"]').exists()).toBe(false)
   })
 
   test('a maintenance 503 is not reported as an API failure', () => {

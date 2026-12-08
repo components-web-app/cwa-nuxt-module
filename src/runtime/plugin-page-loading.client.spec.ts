@@ -3,10 +3,10 @@ import { computed, nextTick, reactive, ref } from 'vue'
 import { createHooks } from 'hookable'
 import plugin from './plugin-page-loading.client'
 
-function setupApp(meta: Record<string, any> = {}) {
+function setupApp(meta: Record<string, any> = { cwa: { fetch: true } }) {
   const hooks = createHooks<Record<string, () => any>>()
   const progress = reactive({ resources: [] as string[], percent: 100 })
-  const currentRoute = ref({ meta })
+  const currentRoute = ref({ matched: [{}], meta })
   const nuxtApp = {
     hook: hooks.hook,
     $router: { currentRoute },
@@ -42,22 +42,22 @@ describe('page loading plugin', () => {
     expect(laterHandler).toHaveBeenCalledOnce()
   })
 
-  test('a page with cwa.disabled in its meta is never held, even while a CWA fetch from the page left is still running', async () => {
-    const { hooks, progress, laterHandler } = setupApp({ cwa: { disabled: true } })
+  test('an app\'s own page is never held, even while a CWA fetch from the page left is still running', async () => {
+    const { hooks, progress, laterHandler } = setupApp({})
     progress.resources = ['/_/routes/a']
     progress.percent = 0
     await hooks.callHook('page:loading:end')
     expect(laterHandler).toHaveBeenCalledOnce()
   })
 
-  test('navigating to a page with cwa.disabled releases a held page:loading:end', async () => {
+  test('navigating to an app\'s own page releases a held page:loading:end', async () => {
     const { hooks, progress, currentRoute, laterHandler } = setupApp()
     progress.resources = ['/_/routes/a']
     progress.percent = 0
     const ended = hooks.callHook('page:loading:end')
     await settle()
     expect(laterHandler).not.toHaveBeenCalled()
-    currentRoute.value = { meta: { cwa: { disabled: true } } }
+    currentRoute.value = { matched: [{}], meta: {} }
     await ended
     expect(laterHandler).toHaveBeenCalledOnce()
   })

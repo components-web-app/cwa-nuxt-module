@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { Comment, Fragment, Text, inject, useId } from 'vue'
+import { inject, useId } from 'vue'
 import type { VNode } from 'vue'
+import { countItems } from '../core/ui/count-items'
 import { sectionHeadingKey } from '../core/ui/field-keys'
 
 const { title, description, columns = 1 } = defineProps<{
@@ -13,17 +14,6 @@ const slots = defineSlots<{
   default?: () => VNode[]
   action?: () => unknown
 }>()
-
-function countItems(nodes: unknown[] | undefined): number {
-  return (nodes ?? []).reduce<number>((count, node) => {
-    if (!node || typeof node !== 'object') return count
-    const vnode = node as VNode
-    if (vnode.type === Comment) return count
-    if (vnode.type === Text && !String(vnode.children ?? '').trim()) return count
-    if (vnode.type === Fragment) return count + countItems(vnode.children as unknown[])
-    return count + 1
-  }, 0)
-}
 
 function gridClasses() {
   if (columns !== 2) return []

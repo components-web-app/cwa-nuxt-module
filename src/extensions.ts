@@ -1,3 +1,4 @@
+import { relative } from 'node:path'
 import type { NuxtPage } from '@nuxt/schema'
 import type { CwaExtensionArea } from './runtime/admin/extension-areas'
 
@@ -40,16 +41,17 @@ export interface CwaExtension {
 }
 
 export interface ExtensionNames {
-  components: string[]
-  layouts: string[]
-  pages: string[]
+  'components': string[]
+  'layouts': string[]
+  'pages': string[]
+  'page-data': string[]
 }
 
 export const DEFAULT_ADMIN_ROLE = 'ROLE_ADMIN'
 
 export const DEFAULT_PAGE_DATA_TAB_ROLE = 'ROLE_CMS_ADMIN'
 
-const KINDS = ['components', 'layouts', 'pages'] as const
+const KINDS = ['components', 'layouts', 'pages', 'page-data'] as const
 
 const BUILT_IN_PAGE_DATA_TABS: Record<string, string> = { details: 'Details', routes: 'Routes', info: 'Info' }
 
@@ -84,15 +86,14 @@ function adminRouteName(path: string) {
 }
 
 function namePath(dir: string | undefined, kind: typeof KINDS[number], name: string) {
-  return `${dir ?? ''}/${kind}/${name}${kind === 'components' ? '' : '.vue'}`
+  return `${dir ?? ''}/${kind}/${name}${kind === 'layouts' || kind === 'pages' ? '.vue' : ''}`
 }
 
-export function checkExtensions({ extensions, namesOf, appNames, builtInAdminPaths }: {
+export function checkExtensions({ extensions, namesOf, builtInAdminPaths }: {
   extensions: CwaExtension[]
   namesOf: (extension: CwaExtension) => ExtensionNames
-  appNames: ExtensionNames
   builtInAdminPaths: string[]
-}): { overrides: string[] } {
+}) {
   const byName = new Map<string, CwaExtension>()
   const byPrefix = new Map<string, CwaExtension>()
   for (const extension of extensions) {
@@ -114,7 +115,6 @@ export function checkExtensions({ extensions, namesOf, appNames, builtInAdminPat
     byPrefix.set(prefix, extension)
   }
 
-  const overrides: string[] = []
   for (const kind of KINDS) {
     const definedBy = new Map<string, CwaExtension>()
     for (const extension of extensions) {
@@ -127,12 +127,6 @@ export function checkExtensions({ extensions, namesOf, appNames, builtInAdminPat
           throw new Error(`${name} is defined by both ${namePath(first.dir, kind, name)} (${first.name}) and ${namePath(extension.dir, kind, name)} (${extension.name})`)
         }
         definedBy.set(name, extension)
-      }
-    }
-    for (const name of appNames[kind]) {
-      const extension = definedBy.get(name)
-      if (extension) {
-        overrides.push(`${namePath('app/cwa', kind, name)} replaces ${name} from ${extension.name}`)
       }
     }
   }
@@ -218,8 +212,21 @@ export function checkExtensions({ extensions, namesOf, appNames, builtInAdminPat
       }
     }
   }
+}
 
-  return { overrides }
+export function extensionOverrides({ extensions, namesOf, components, rootDir }: {
+  extensions: CwaExtension[]
+  namesOf: (extension: CwaExtension) => ExtensionNames
+  components: { pascalName: string, filePath: string }[]
+  rootDir: string
+}): string[] {
+  const prefixes = { components: 'CwaComponent', layouts: 'CwaLayout', pages: 'CwaPage' }
+  return extensions.flatMap(extension => (['components', 'layouts', 'pages'] as const).flatMap(kind => namesOf(extension)[kind].flatMap((name) => {
+    const used = components.find(({ pascalName }) => pascalName === `${prefixes[kind]}${name}`)
+    return used && !used.filePath.startsWith(`${extension.dir}/`)
+      ? [`${relative(rootDir, used.filePath)} replaces ${name} from ${extension.name}`]
+      : []
+  })))
 }
 
 function pageRole(page: { role?: string }) {
@@ -236,13 +243,8 @@ export function adminShellRoles(extensions: CwaExtension[]): string[] {
 
 export function addExtensionAdminPages(pages: NuxtPage[], extensions: CwaExtension[], areaFile: string, listFiles: PageDataListFiles) {
   const parent = pages.find(page => page.path === '/_cwa')
-  const extensionsPage = parent?.children?.find(page => page.path === 'extensions')
-  if (extensionsPage) {
-    extensionsPage.meta = { ...extensionsPage.meta, cwaAdminRole: [...new Set([DEFAULT_ADMIN_ROLE, ...extensionPageRoles(extensions)])] }
-  }
-  const accountPage = parent?.children?.find(page => page.path === 'account')
-  if (accountPage) {
-    accountPage.meta = { ...accountPage.meta, cwaAdminRole: adminShellRoles(extensions) }
+  for (const shell of parent?.children?.filter(page => page.path === '' || page.path === 'account') ?? []) {
+    shell.meta = { ...shell.meta, cwaAdminRole: adminShellRoles(extensions) }
   }
   const withPages = extensions.filter(extension => areaPages(extension).length)
   if (!withPages.length) {

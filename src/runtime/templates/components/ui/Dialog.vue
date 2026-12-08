@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, provide, reactive, ref, shallowRef, useId, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, provide, reactive, ref, shallowRef, useId, useTemplateRef, watch } from 'vue'
 import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
 import CwaUiButton from './Button.vue'
 import CwaUiAlert from './Alert.vue'
@@ -15,8 +15,10 @@ import type { DialogSubViewClaim, DialogSubViewGuard } from '../core/ui/field-ke
 import { changesText, dialogTabBadge, dialogTabWords, listText } from '../core/ui/dialog-form'
 import type { DialogForm, DialogTab } from '../core/ui/dialog-form'
 import { useCwaConfirm } from '#cwa/composables/cwa-confirm'
+import { warnUnknownPageMark } from '#cwa/admin/page-mark-warning'
 
 const SAVED_FOR = 1500
+const OPEN_FIELD_WAIT = 5000
 const SLIDE_OUT_FALLBACK = 400
 
 const props = withDefaults(defineProps<{
@@ -33,6 +35,10 @@ const props = withDefaults(defineProps<{
   /** @internal */
   kind?: { tone: 'static' | 'dynamic' | 'success' | 'warning', label?: string }
   placement?: 'center' | 'right'
+  /** @internal */
+  openField?: string
+  /** @internal */
+  openFieldTab?: string
 }>(), {
   size: 'md',
   tabs: undefined,
@@ -45,6 +51,8 @@ const props = withDefaults(defineProps<{
   flush: false,
   kind: undefined,
   placement: 'center',
+  openField: undefined,
+  openFieldTab: undefined,
 })
 
 const emit = defineEmits<{
@@ -67,7 +75,49 @@ const body = useTemplateRef<HTMLElement>('body')
 function focusTitle(event: Event) {
   event.preventDefault()
   document.getElementById(titleId.value ?? '')?.focus({ preventScroll: true })
+  showOpenField()
 }
+
+let openFieldShown = false
+
+function showOpenField() {
+  if (!props.openField || props.loading || openFieldShown || document.activeElement?.id !== titleId.value) {
+    return
+  }
+  openFieldShown = true
+  const field = props.openField
+  if (props.openFieldTab) {
+    currentTab.value = props.openFieldTab
+    focusOnceShown(props.openFieldTab, field)
+    return
+  }
+  showField(field)
+  import.meta.env.DEV && !tabOf(field) && warnUnknownPageMark('data-cwa-page-field', field)
+}
+
+let stopWaiting: (() => void) | undefined
+onBeforeUnmount(() => stopWaiting?.())
+
+function focusOnceShown(tab: string, field: string) {
+  const tryFocus = () => {
+    if (document.activeElement?.id !== titleId.value || focusField(field, `[data-tab="${CSS.escape(tab)}"] `)) {
+      stopWaiting?.()
+    }
+  }
+  const observer = new MutationObserver(tryFocus)
+  const timer = setTimeout(() => {
+    stopWaiting?.()
+    import.meta.env.DEV && warnUnknownPageMark('data-cwa-page-field', field)
+  }, OPEN_FIELD_WAIT)
+  stopWaiting = () => {
+    observer.disconnect()
+    clearTimeout(timer)
+  }
+  observer.observe(body.value!, { subtree: true, childList: true })
+  nextTick(tryFocus)
+}
+
+watch([() => props.loading, () => props.openField], showOpenField, { flush: 'post' })
 const presenceLayer = useTemplateRef<HTMLElement>('presenceLayer')
 provide(presenceLayerKey, { el: presenceLayer, align: 'end' })
 const alert = useTemplateRef<InstanceType<typeof CwaUiAlert>>('alert')
@@ -332,8 +382,15 @@ async function showField(field: string) {
   const tab = tabOf(field)
   tab && (currentTab.value = tab)
   await nextTick()
-  const target = body.value?.querySelector<HTMLElement>(`[data-cwa-field="${CSS.escape(field)}"] :is(input, textarea, button, [tabindex]:not([tabindex="-1"]))`)
+  focusField(field)
+}
+
+function focusField(field: string, within = '') {
+  const marked = `${within}[data-cwa-field="${CSS.escape(field)}"]`
+  const control = ':is(input, select, textarea, button, [tabindex]:not([tabindex="-1"]))'
+  const target = body.value?.querySelector<HTMLElement>(`${marked}${control}, ${marked} ${control}`)
   target?.focus()
+  return !!target
 }
 
 let confirming = false
@@ -453,7 +510,7 @@ defineExpose({ requestClose, confirmDiscard, showField, announce })
     <DialogPortal>
       <DialogOverlay
         data-testid="dialog-overlay"
-        class="cwa:fixed cwa:inset-0 cwa:z-dialog cwa:bg-black/60 cwa:backdrop-blur-sm"
+        class="cwa:fixed cwa:inset-0 cwa:z-dialog cwa:bg-black/70"
         :class="closing ? 'cwa:pointer-events-none cwa:motion-safe:animate-[cwa-fade-out_var(--cwa-duration-slow)_cubic-bezier(0.8,0,0.8,0.2)_forwards]' : overlayOpen"
       />
       <DialogContent
@@ -462,7 +519,7 @@ defineExpose({ requestClose, confirmDiscard, showField, announce })
         :data-placement="placement"
         :data-closing="closing ? 'true' : undefined"
         :inert="closing || undefined"
-        class="cwa:fixed cwa:inset-0 cwa:z-dialog cwa:flex cwa:flex-col cwa:bg-surface cwa:text-fg cwa:shadow-popover cwa:outline-none cwa:[--cwa-spacing-control:var(--cwa-spacing-control-lg)] cwa:[--cwa-text-control:var(--cwa-text-control-lg)]"
+        class="cwa:admin-font cwa:fixed cwa:inset-0 cwa:z-dialog cwa:flex cwa:flex-col cwa:bg-surface cwa:text-fg cwa:shadow-popover cwa:outline-none cwa:[--cwa-spacing-control:var(--cwa-spacing-control-lg)] cwa:[--cwa-text-control:var(--cwa-text-control-lg)]"
         :class="placement === 'right' ? [slideOver, closing ? slideOut : slideIn] : [centred, riseIn, widths[size]]"
         @open-auto-focus="focusTitle"
         @animationend="onAnimationEnd"

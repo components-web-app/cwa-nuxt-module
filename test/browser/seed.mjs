@@ -13,9 +13,9 @@ export const articleTexts = {
   slotA: 'Article A slot component',
 }
 
-export async function seedArticlePages(api, token, { iris }) {
+export async function seedArticlePages(api, token, { iris }, { slugA = 'article-a' } = {}) {
   const name = key => `e2e-${token}-${key}`
-  const paths = { articleA: `/${name('article-a')}`, articleB: `/${name('article-b')}` }
+  const paths = { articleA: `/${name(slugA)}`, articleB: `/${name('article-b')}` }
 
   const components = {}
   for (const [key, text] of Object.entries(articleTexts)) {

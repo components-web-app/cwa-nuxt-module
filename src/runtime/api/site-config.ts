@@ -2,6 +2,7 @@ import type {
   CwaSiteConfigStoreInterface,
   SiteConfigStore,
 } from '#cwa/storage/stores/site-config/site-config-store'
+import { toRenderConfig } from '#cwa/storage/stores/site-config/getters'
 import type CwaFetch from '#cwa/api/fetcher/cwa-fetch'
 import { useCwaSiteConfig } from '#cwa/composables/useCwaSiteConfig'
 import type { SiteConfigParams } from '#cwa/types'
@@ -22,16 +23,25 @@ export default class SiteConfig {
     this._store = this.storeDefinition.useStore()
   }
 
-  public async loadConfig(eventContext?: Record<string, any>) {
-    const preloadedConfig = eventContext?.cwaSiteConfig as SiteConfigParams | undefined
-    if (preloadedConfig) {
-      this.store.$patch({
-        isLoading: false,
-        config: preloadedConfig,
-        serverConfig: (eventContext?.cwaSiteConfigServerValues ?? preloadedConfig) as Partial<SiteConfigParams>,
-      })
-      return preloadedConfig
-    }
+  /** @internal */
+  public async loadRenderConfig(eventContext?: Record<string, any>) {
+    const config = (eventContext?.cwaSiteConfig as SiteConfigParams | undefined) ?? (await this.fetchConfig()).config
+    this.store.$patch({
+      isLoading: false,
+      config: toRenderConfig(config),
+    })
+  }
+
+  public async loadConfig() {
+    const loaded = await this.fetchConfig()
+    this.store.$patch({
+      isLoading: false,
+      ...loaded,
+    })
+    return loaded.config
+  }
+
+  private async fetchConfig() {
     this.store.$patch({
       isLoading: true,
     })
@@ -48,18 +58,12 @@ export default class SiteConfig {
       throw error
     }
     const serverConfig = this.utils.responseToConfig(response, true)
-    const resolvedConfig = this.utils.mergeConfig(this.userConfig, serverConfig)
-    this.store.$patch({
-      isLoading: false,
-      config: resolvedConfig,
-      serverConfig: serverConfig,
-    })
-    return resolvedConfig
+    return { serverConfig, config: this.utils.mergeConfig(this.userConfig, serverConfig) }
   }
 
   public async saveConfig(newConfig: Partial<SiteConfigParams>): Promise<SiteConfigSaveFailure[]> {
     const { saveSiteConfig } = await import('#cwa/api/site-config-save')
-    return saveSiteConfig(this.cwaFetch, this.store, this.userConfig, newConfig)
+    return saveSiteConfig(this.cwaFetch, this.store, this.userConfig, newConfig, () => this.loadConfig())
   }
 
   public async purgePageCache(): Promise<void> {
