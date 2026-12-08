@@ -126,11 +126,11 @@ describe('Order tab on the kit (#400, #459)', () => {
     expect(dismiss).toHaveBeenCalledWith('/_/component_groups/g1')
   })
 
-  test('has no Enable reordering toggle, which belongs to the selected group, and the position says so', () => {
+  test('has no toggle, and the position says a mouse can drag a component by its handle', () => {
     const wrapper = mount(Order, { attachTo: document.body })
 
     expect(document.querySelector('[role="switch"]')).toBeNull()
-    expect(wrapper.findComponent(CwaUiNumber).props('info')).toBe('Its place in this group, from the top. Select the group and turn on Enable reordering to drag its components.')
+    expect(wrapper.findComponent(CwaUiNumber).props('info')).toBe('Its place in this group, from the top. With a mouse, you can also hover over a component on the page and drag its handle.')
   })
 
   test('has no axe violations', async () => {

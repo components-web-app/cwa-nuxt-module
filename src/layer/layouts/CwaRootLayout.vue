@@ -26,6 +26,7 @@
     >
       <div
         ref="page"
+        data-cwa-page-area
         class="cwa:grow"
       >
         <slot />

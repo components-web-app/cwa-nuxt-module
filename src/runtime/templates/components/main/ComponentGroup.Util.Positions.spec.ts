@@ -690,7 +690,7 @@ describe('group reorder queue against the server (#400, api-components-bundle#47
     expect(group.displayed()).toEqual(['a', 'b', 'c'])
   })
 
-  describe('dragging a position of the selected group', () => {
+  describe('dragging a position by its handle', () => {
     function dragger(group: ReturnType<typeof createGroup>, eventBus: { emit: (event: 'reorder', data: ReorderEvent) => void }) {
       const handle = document.body.appendChild(document.createElement('div'))
       const drag = createPositionDrag({
@@ -699,7 +699,9 @@ describe('group reorder queue against the server (#400, api-components-bundle#47
           const index = group.displayed().indexOf(nameOf(iri))
           return { top: index * 100, bottom: index * 100 + 100, left: 0, right: 400 }
         },
-        onReorder: event => eventBus.emit('reorder', event),
+        viewport: () => ({ top: -1000, bottom: 5000 }),
+        onChange: () => {},
+        onReorder: ({ positionIri: iri, to }) => eventBus.emit('reorder', { positionIri: iri, location: to + 1 }),
       })
       return (name: string, toY: number) => {
         const fromY = group.displayed().indexOf(name) * 100 + 50

@@ -39,7 +39,10 @@ let count = 0
 let announceTimer: ReturnType<typeof setTimeout> | undefined
 let recheckFrame: number | undefined
 
-function lifetime({ tone, actions }: CwaToastOptions) {
+function lifetime({ tone, actions, duration }: CwaToastOptions) {
+  if (duration) {
+    return duration
+  }
   if (tone === 'error' || actions?.length) {
     return 0
   }

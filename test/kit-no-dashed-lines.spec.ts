@@ -5,6 +5,7 @@ import { describe, expect, test } from 'vitest'
 const root = join(import.meta.dirname, '..')
 const scanned = ['src/runtime/templates/components', 'src/layer', 'src/tailwind', 'playground/app']
 const sources = /\.(?:vue|ts|css)$/
+const hoverOutline = 'src/runtime/templates/components/main/admin/resource-manager/HoverOutline.vue'
 const dashed = /\b(?:dashed|dotted)\b|line-dash/
 
 function filesUnder(path: string): string[] {
@@ -20,13 +21,14 @@ function offences(file: string) {
     .flatMap((line, index) => dashed.test(line) ? [`${relative(root, file)}:${index + 1}`] : [])
 }
 
-describe('the kit draws no dashed or dotted lines', () => {
-  test('no kit, admin or layer source uses a dashed or dotted line, or the line-dash token', () => {
+describe('only the hover outline draws a dashed line', () => {
+  test('no other kit, admin or layer source uses a dashed or dotted line, or the line-dash token', () => {
     const files = scanned
       .flatMap(path => filesUnder(join(root, path)))
       .filter(file => sources.test(file) && !file.endsWith('.spec.ts'))
 
     expect(files.length).toBeGreaterThan(0)
-    expect(files.flatMap(offences)).toEqual([])
+    expect(offences(join(root, hoverOutline))).toHaveLength(1)
+    expect(files.filter(file => relative(root, file) !== hoverOutline).flatMap(offences)).toEqual([])
   })
 })
