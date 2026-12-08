@@ -3180,6 +3180,13 @@ test('93. the login page sends someone signed in on to where they were going, in
   await expectPath(page, home)
   await settle()
 
+  const homeText = await page.locator('#__nuxt').innerText()
+  await pushInApp(page, `/login?redirect=${home}`)
+  await page.waitForResponse(response => response.url().endsWith('/me'))
+  await settle()
+  await expectPath(page, home)
+  expect(await page.locator('#__nuxt').innerText(), 'The login page sent someone back to the page they were on, which went blank').toBe(homeText)
+
   await edit.click()
   await page.getByRole('button', { name: 'Done', exact: true }).waitFor()
   await pushInApp(page, `/login?redirect=${second}&cwa_force=true`)

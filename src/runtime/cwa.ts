@@ -147,6 +147,11 @@ export default class Cwa {
     return this.fetcher.fetch(event)
   }
 
+  /** @internal */
+  public get primaryFetchPath() {
+    return this.fetchStatusManager.primaryFetchPath
+  }
+
   public clearPrimaryFetch() {
     this.fetchStatusManager.clearPrimaryFetch()
   }

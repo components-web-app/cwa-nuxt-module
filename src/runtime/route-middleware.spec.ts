@@ -110,10 +110,10 @@ describe('Test route middleware', () => {
     expect(nuxt.callWithNuxt).not.toHaveBeenCalled()
   })
 
-  test('a page that does not opt in is left alone: nothing is fetched, and the CWA page left behind is cleared', async () => {
+  test('a page that does not opt in is left alone: nothing is fetched, and the CWA page is not cleared before the navigation ends', async () => {
     const toRoute = createToRoute(false)
     await routeMiddleware(toRoute)
-    expect(clearPrimaryFetch).toHaveBeenCalled()
+    expect(clearPrimaryFetch).not.toHaveBeenCalled()
     expect(fetchRouteFn).not.toHaveBeenCalled()
     expect(nuxt.callWithNuxt).not.toHaveBeenCalled()
   })
@@ -131,7 +131,7 @@ describe('Test route middleware', () => {
     const toRoute = createToRoute(false)
     Object.assign(toRoute.meta, { cwa: { staticLayout: 'CwaLayoutPrimary' } })
     await routeMiddleware(toRoute)
-    expect(clearPrimaryFetch).toHaveBeenCalled()
+    expect(fetchRouteFn).not.toHaveBeenCalled()
     expect(warn).not.toHaveBeenCalled()
     warn.mockRestore()
   })
