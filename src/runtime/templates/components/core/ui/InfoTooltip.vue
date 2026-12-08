@@ -5,9 +5,10 @@ import { POPOVER_GAP } from './popover-gap'
 
 defineOptions({ inheritAttrs: false })
 
-const { text, reference } = defineProps<{
+const { text, reference, side = 'top' } = defineProps<{
   text: string
   reference?: HTMLElement
+  side?: 'top' | 'right' | 'bottom'
 }>()
 
 const open = defineModel<boolean>('open', { required: true })
@@ -19,7 +20,7 @@ const open = defineModel<boolean>('open', { required: true })
       <PopoverContent
         v-bind="$attrs"
         :reference="reference"
-        side="top"
+        :side="side"
         :side-offset="POPOVER_GAP"
         :collision-padding="8"
         aria-hidden="true"

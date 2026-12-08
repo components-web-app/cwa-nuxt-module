@@ -267,6 +267,14 @@ describe('CwaUiDialog and the Save model (#461)', () => {
   describe('opening (#461)', () => {
     const overlay = () => document.querySelector<HTMLElement>('[data-testid="dialog-overlay"]')!
 
+    test.each(['centre', 'right'] as const)('the page behind a dialog (%s) is dimmed, never blurred', async (placement) => {
+      mountDialog(form, { placement })
+      await flushPromises()
+
+      expect(overlay().className).toContain('cwa:bg-black/70')
+      expect(overlay().className).not.toContain('blur')
+    })
+
     test('a centred dialog rises into place from sm up, over an overlay that fades in', async () => {
       mountDialog(form)
       await flushPromises()

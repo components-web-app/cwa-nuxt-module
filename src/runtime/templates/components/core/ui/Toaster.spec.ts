@@ -123,6 +123,21 @@ describe('Toaster (#457)', () => {
     expect(wrapper.find('[data-testid="toaster-more"]').exists()).toBe(false)
   })
 
+  test('a toast with an action stays, unless it has a duration, which the pointer still holds', async () => {
+    const { wrapper, api } = mountToaster()
+    const actions = [{ label: 'Undo', onClick: () => {} }]
+    await show(api, { id: 'stays', tone: 'success', title: 'Stays', actions })
+    await show(api, { id: 'goes', tone: 'success', title: 'Goes', actions, duration: 10_000 })
+    await toastEl(wrapper, 'goes').trigger('mouseenter')
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(titles(wrapper)).toEqual(['Stays', 'Goes'])
+    await toastEl(wrapper, 'goes').trigger('mouseleave')
+    await vi.advanceTimersByTimeAsync(9999)
+    expect(titles(wrapper)).toEqual(['Stays', 'Goes'])
+    await vi.advanceTimersByTimeAsync(1)
+    expect(titles(wrapper)).toEqual(['Stays'])
+  })
+
   test('a transient toast waiting behind the cap still goes after its time, and is closed then', async () => {
     const { wrapper, api } = mountToaster()
     const onClose = vi.fn()
