@@ -3731,3 +3731,120 @@ test('120. while /me is held a visitor\'s page works, an admin with the cookie s
   await edit.waitFor()
   await settle()
 })
+
+test('121. an extension\'s list in its own order: a row is dragged by its handle or moved with the arrow keys, saved, undone and put back when the save fails, by touch on a phone too, and never opened by a drag', async ({ cwa: t }) => {
+  const { page, base, settle, allowConsoleErrors } = t
+  allowConsoleErrors(/422/)
+  const headers = { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'accept,content-type,path,x-cwa-client-id,if-match', 'access-control-allow-methods': 'GET,PATCH' }
+  const methods = ['Collection', 'Courier', 'Post', 'Pallet'].map((name, position) => ({ '@id': `/fixture/delivery_methods/${position}`, '@type': 'DeliveryMethod', '_metadata': { persisted: true }, name, position, 'price': 500 }))
+  let refuse = false
+  await page.route('**/fixture/delivery_methods**', async (route) => {
+    const request = route.request()
+    const json = (body, status = 200) => route.fulfill({ status, contentType: 'application/ld+json', body: JSON.stringify(body), headers })
+    if (request.resourceType() === 'document') {
+      return route.fallback()
+    }
+    if (request.method() === 'OPTIONS') {
+      return route.fulfill({ status: 204, headers })
+    }
+    const method = methods.find(each => new URL(request.url()).pathname.endsWith(each['@id']))
+    if (request.method() === 'PATCH') {
+      if (refuse) {
+        return json({ '@type': 'Error', 'detail': 'Post must stay first.' }, 422)
+      }
+      method.position = request.postDataJSON().position
+    }
+    return json(method ?? { '@id': '/fixture/delivery_methods', '@type': 'Collection', 'totalItems': methods.length, 'member': [...methods].sort((a, b) => a.position - b.position) })
+  })
+  const names = () => page.getByTestId('list-row-link').allTextContents()
+  const stored = () => [...methods].sort((a, b) => a.position - b.position).map(({ name }) => name)
+  const isOrder = async (...order) => {
+    await expect.poll(names).toEqual(order)
+    await expect.poll(stored).toEqual(order)
+  }
+  const handle = name => page.getByRole('button', { name: `Move ${name}`, exact: true })
+  const centre = async (locator) => {
+    const box = await locator.boundingBox()
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2, box }
+  }
+  const toast = text => page.locator('[data-toast-id]').filter({ hasText: text })
+  const url = `${base}/_cwa/fixture/delivery`
+  await page.goto(url)
+  await handle('Collection').waitFor()
+  await settle()
+
+  const from = await centre(handle('Collection'))
+  const over = await centre(page.getByTestId('list-row').nth(2))
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.mouse.move(over.x, over.y + 10, { steps: 5 })
+  const line = await centre(page.getByTestId('list-drop-line'))
+  assert(Math.abs(line.y - over.box.y - over.box.height) < 8, `The drop line is at ${line.y}, the row ends at ${over.box.y + over.box.height}`)
+  const ghost = await centre(page.getByTestId('list-drag-ghost'))
+  assert(Math.abs(ghost.y - over.y - 10) < 2, `The ghost is at ${ghost.y}, the pointer at ${over.y + 10}`)
+  process.env.FONT_SHOTS && await page.screenshot({ path: `${process.env.FONT_SHOTS}/list-drag.png` })
+  await page.mouse.up()
+  await isOrder('Courier', 'Post', 'Collection', 'Pallet')
+  assert(page.url().split('?')[0] === url, `The drag opened ${page.url()}`)
+  await toast('Order changed').getByRole('button', { name: 'Undo' }).click()
+  await isOrder('Collection', 'Courier', 'Post', 'Pallet')
+
+  await handle('Pallet').focus()
+  for (const key of ['ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowDown']) {
+    await page.keyboard.press(key)
+  }
+  await expect(handle('Pallet')).toBeFocused()
+  await expect(page.getByTestId('list-announcer')).toHaveText('Pallet, position 2 of 4')
+  await isOrder('Collection', 'Pallet', 'Courier', 'Post')
+  await toast('Order changed').waitFor()
+
+  refuse = true
+  await page.keyboard.press('ArrowUp')
+  await toast('The new order couldn\'t be saved.').getByText('Post must stay first.').waitFor()
+  await isOrder('Collection', 'Pallet', 'Courier', 'Post')
+  await settle()
+  expect(await page.locator('[data-toast-id]').count(), 'One message for the failure').toBe(1)
+  await expect(handle('Pallet')).toBeFocused()
+  process.env.FONT_SHOTS && await page.screenshot({ path: `${process.env.FONT_SHOTS}/list-failed.png` })
+  refuse = false
+
+  await page.getByRole('searchbox', { name: 'Search delivery methods' }).fill('p')
+  await expect(page.getByTestId('list-row-handle')).toHaveCount(0)
+  await page.getByRole('searchbox', { name: 'Search delivery methods' }).fill('')
+  await expect(page.getByTestId('list-row-handle')).toHaveCount(4)
+  await settle()
+
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 500, deviceScaleFactor: 1, mobile: true })
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true })
+  await page.reload()
+  await handle('Collection').waitFor()
+  await settle()
+  const touch = (type, point) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: point ? [{ x: point.x, y: point.y }] : [] })
+  const swipe = async (start, by) => {
+    await touch('touchStart', start)
+    for (let step = 1; step <= 8; step++) {
+      await touch('touchMove', { x: start.x, y: start.y + by * step / 8 })
+    }
+  }
+  const grip = await centre(handle('Collection'))
+  assert(grip.box.width >= 44 && grip.box.height >= 44, `The handle is ${grip.box.width} by ${grip.box.height} on a touch screen`)
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth)
+  assert(wide <= 390, `The list is ${wide}px wide on a 390 phone`)
+  await swipe(grip, 80)
+  await page.getByTestId('list-drop-line').waitFor()
+  process.env.FONT_SHOTS && await page.screenshot({ path: `${process.env.FONT_SHOTS}/list-390.png` })
+  await touch('touchEnd')
+  await isOrder('Pallet', 'Collection', 'Courier', 'Post')
+  assert(page.url().split('?')[0] === url, `The touch drag opened ${page.url()}`)
+  await settle()
+
+  const scrolled = await page.evaluate(() => window.scrollY)
+  await swipe(await centre(page.getByTestId('list-row-link').first()), -120)
+  await touch('touchEnd')
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(scrolled)
+  assert((await names())[0] === 'Pallet', 'Scrolling over the rows moved one')
+
+  await page.getByTestId('list-row-link').first().click()
+  await page.getByTestId('dialog').getByText('Pallet').first().waitFor()
+})
