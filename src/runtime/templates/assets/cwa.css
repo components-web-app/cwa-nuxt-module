@@ -214,6 +214,9 @@
 .cwa\:inset-y-0 {
   inset-block: 0px;
 }
+.cwa\:start-1 {
+  inset-inline-start: calc(var(--cwa-spacing) * 1);
+}
 .cwa\:-top-1 {
   top: calc(var(--cwa-spacing) * -1);
 }
@@ -366,6 +369,9 @@
 }
 .cwa\:ms-3 {
   margin-inline-start: calc(var(--cwa-spacing) * 3);
+}
+.cwa\:ms-4 {
+  margin-inline-start: calc(var(--cwa-spacing) * 4);
 }
 .cwa\:ms-auto {
   margin-inline-start: auto;
@@ -1773,6 +1779,9 @@
 .cwa\:ps-6 {
   padding-inline-start: calc(var(--cwa-spacing) * 6);
 }
+.cwa\:ps-11 {
+  padding-inline-start: calc(var(--cwa-spacing) * 11);
+}
 .cwa\:pe-0 {
   padding-inline-end: 0px;
 }
@@ -2147,6 +2156,9 @@
 }
 .cwa\:opacity-30 {
   opacity: 30%;
+}
+.cwa\:opacity-40 {
+  opacity: 40%;
 }
 .cwa\:opacity-50 {
   opacity: 50%;
@@ -2794,6 +2806,9 @@
 .cwa\:focus-visible\:after\:outline-accent-fg:focus-visible::after {
   content: var(--tw-content);
   outline-color: var(--cwa-color-accent-fg);
+}
+.cwa\:active\:cursor-grabbing:active {
+  cursor: grabbing;
 }
 .cwa\:active\:bg-step-press:active {
   background-color: var(--cwa-color-step-press);
@@ -3456,6 +3471,9 @@
   }
   .cwa\:pointer-coarse\:gap-x-2 {
     column-gap: calc(var(--cwa-spacing) * 2);
+  }
+  .cwa\:pointer-coarse\:ps-14 {
+    padding-inline-start: calc(var(--cwa-spacing) * 14);
   }
   .cwa\:pointer-coarse\:text-base {
     font-size: var(--cwa-text-base);

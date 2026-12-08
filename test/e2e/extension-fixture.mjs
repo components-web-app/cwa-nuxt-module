@@ -29,7 +29,7 @@ check('its component\'s defineCwaConfig is read', /"FixtureBadge": \{\s+"name": 
 check('the header knows the roles its admin pages need', read('cwa-extension-menu.ts').includes('export const adminShellRoles: string[] = ["ROLE_CMS_ADMIN","ROLE_USER_ADMIN","ROLE_ADMIN","ROLE_FIXTURE_REPORTS"]'))
 const areas = read('cwa-extension-areas.ts')
 check('its area is listed with its label, description and lucide icon', /"segment": "fixture",\s+"label": "Fixture shop",\s+"description": "Orders and reports",\s+"icon": "<svg data-cwa-admin-icon/.test(areas))
-check('its admin pages are the area\'s tabs, in order, with their roles', /"path": "orders",\s+"label": "Orders",\s+"role": "ROLE_ADMIN"\s+\},\s+\{\s+"path": "reports",\s+"label": "Reports",\s+"role": "ROLE_FIXTURE_REPORTS"/.test(areas))
+check('its admin pages are the area\'s tabs, in order, with their roles', /"path": "orders",\s+"label": "Orders",\s+"role": "ROLE_ADMIN"\s+\},\s+\{\s+"path": "delivery",\s+"label": "Delivery",\s+"role": "ROLE_ADMIN"\s+\},\s+\{\s+"path": "reports",\s+"label": "Reports",\s+"role": "ROLE_FIXTURE_REPORTS"/.test(areas))
 const pageData = read('cwa-extension-page-data.ts')
 check('its page-data tab is listed with its key, label, the content admin role by default, and property', pageData.includes('{ key: "formats", label: "Formats and prices", role: "ROLE_CMS_ADMIN", property: "variants", component: defineAsyncComponent(() => import('))
 check('its page-data list is listed by its route name with its property and column', /"_cwa-fixture-products": \{ label: "Products", property: "variants", columns: \[\{ label: "From", component: defineAsyncComponent/.test(pageData))

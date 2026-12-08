@@ -15,6 +15,7 @@ export default defineNuxtModule({
         dir: resolve('./cwa'),
         adminPages: [
           { path: 'orders', label: 'Orders', file: resolve('./admin/orders.vue'), item: resolve('./admin/order.vue') },
+          { path: 'delivery', label: 'Delivery', file: resolve('./admin/delivery.vue'), item: resolve('./admin/delivery-method.vue') },
           { path: 'reports', label: 'Reports', file: resolve('./admin/reports.vue'), role: 'ROLE_FIXTURE_REPORTS' },
         ],
         pageDataTabs: [

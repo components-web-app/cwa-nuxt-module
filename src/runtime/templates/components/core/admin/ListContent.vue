@@ -39,7 +39,13 @@
         <div
           role="row"
           class="cwa:grid cwa:h-10 cwa:grid-cols-(--cwa-list-columns) cwa:items-center cwa:gap-x-4 cwa:border-b cwa:border-line cwa:px-4"
+          :class="{ 'cwa:ps-11 cwa:pointer-coarse:ps-14': reorderShown }"
         >
+          <span
+            v-if="reorderShown"
+            role="columnheader"
+            class="cwa:sr-only"
+          >Move</span>
           <span
             v-for="column in columns"
             :key="column.label"
@@ -54,15 +60,16 @@
         :class="{ 'cwa:opacity-60 cwa:transition-opacity': (loading || loadError) && items.length }"
       >
         <template v-if="items.length">
-          <template
+          <ListItem
             v-for="item in items"
             :key="item['@id']"
+            :iri="item['@id']"
           >
             <slot
               name="item"
               v-bind="{ data: getItemFromStore(item), rawData: item }"
             />
-          </template>
+          </ListItem>
         </template>
       </div>
     </div>
@@ -101,21 +108,42 @@
       class="cwa:sr-only"
       data-testid="list-announcer"
     >{{ announcement }}</span>
+    <template v-if="dragged">
+      <div
+        v-if="dragged.line"
+        :style="{ top: `${dragged.line.top}px`, left: `${dragged.line.left}px`, width: `${dragged.line.right - dragged.line.left}px`, height: `${dragged.line.bottom - dragged.line.top}px` }"
+        aria-hidden="true"
+        data-testid="list-drop-line"
+        class="cwa:pointer-events-none cwa:fixed cwa:z-overlay cwa:rounded-full cwa:bg-highlight"
+      />
+      <div
+        :style="{ top: `${dragged.y}px`, left: `${dragged.x}px` }"
+        aria-hidden="true"
+        data-testid="list-drag-ghost"
+        class="cwa:pointer-events-none cwa:fixed cwa:z-overlay cwa:ms-4 cwa:max-w-60 cwa:-translate-y-1/2 cwa:truncate cwa:bg-surface-menu cwa:px-3 cwa:py-2 cwa:text-control cwa:font-medium cwa:text-fg cwa:shadow-popover cwa:ring-1 cwa:ring-white/25"
+      >
+        {{ dragged.name }}
+      </div>
+    </template>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, provide, ref, watch } from 'vue'
 import { consola as logger } from 'consola'
 import { useRoute, useRouter } from 'vue-router'
 import type { LocationQuery } from 'vue-router'
 import CwaUiAlert from '#cwa/templates/components/ui/Alert.vue'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
+import ListItem from '#cwa/templates/components/core/admin/ListItem.vue'
 import ListState from '#cwa/templates/components/core/ui/ListState.vue'
 import Pagination from '#cwa/templates/components/core/ui/Pagination.vue'
 import { useCwa } from '#cwa/composables/cwa'
 import { useCwaQueryBoundModel } from '#cwa/composables/cwa-query-bound-model'
 import { mergeQueryIntoPath } from '#cwa/api/fetcher/query-utils'
+import { useListReorder } from '#cwa/admin/list-reorder'
+import type { CwaListReorder } from '#cwa/admin/list-reorder'
+import { listReorderKey } from '#cwa/templates/components/core/ui/field-keys'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 
 export interface ListColumn {
@@ -151,10 +179,13 @@ const props = withDefaults(defineProps<{
   searchFields?: string[]
   noun?: string
   columns?: ListColumn[]
+  reorder?: CwaListReorder
+  sorted?: boolean
 }>(), {
   searchFields: undefined,
   noun: 'items',
   columns: () => [{ label: 'Name' }],
+  reorder: undefined,
 })
 
 const emit = defineEmits<{
@@ -190,6 +221,22 @@ const emptyTitle = computed(() => {
   }
   return searchText.value ? `No ${props.noun} match “${searchText.value}”.` : undefined
 })
+
+const reorderShown = computed(() => !!props.reorder && !props.sorted && !filterKeys.value.length && items.value.length > 1 && (hydraData.value?.totalItems ?? 0) <= items.value.length)
+
+const reorder = props.reorder && useListReorder({
+  items,
+  itemFor: getItemFromStore,
+  shown: () => reorderShown.value,
+  enabled: () => !loading.value && !loadError.value,
+  save: ordered => props.reorder?.(ordered),
+  reload: reloadItems,
+  announce: (message) => {
+    announcement.value = message
+  },
+})
+const dragged = reorder?.dragged
+reorder && provide(listReorderKey, reorder.context)
 
 function clearFilters() {
   router.replace({ query: Object.fromEntries(Object.entries(route.query).filter(([key]) => key !== 'page' && NOT_A_FILTER.test(key))) })
@@ -234,6 +281,13 @@ async function reloadItems() {
   currentRequestId.value = thisRequestId
   loading.value = true
   items.value.length || (announcement.value = `Loading ${props.noun}`)
+  if (reorder) {
+    reorder.withdrawUndo()
+    await reorder.settle()
+    if (thisRequestId !== currentRequestId.value) {
+      return
+    }
+  }
 
   try {
     const { response } = $cwa.fetch({ path: mergeQueryIntoPath(props.fetchUrl, buildRequestQuery()), noQuery: true })
