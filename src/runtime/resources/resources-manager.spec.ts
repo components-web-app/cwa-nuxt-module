@@ -265,6 +265,14 @@ describe('Resources manager', () => {
         },
       })
     })
+
+    test('a write from a page with an accented path sends the path header percent-encoded (#572)', () => {
+      const { resourcesManager, fetchPath } = createResourcesManager()
+
+      fetchPath.value = '/_/routes//łódź'
+
+      expect(resourcesManager.requestOptions('PATCH').headers.path).toBe('/_/routes//%C5%82%C3%B3d%C5%BA')
+    })
   })
 
   describe('resourcesStore getter', () => {

@@ -12,7 +12,7 @@ export async function followMovedRoute($cwa: Pick<Cwa, 'fetch' | 'navigationDisa
     return
   }
   await router.replace({
-    path: redirectPath,
+    path: redirectPath.replace(/%(?=[0-9a-f]{2})/gi, '%25'),
     query: $cwa.navigationDisabled ? { ...current.query, cwa_force: 'true' } : current.query,
     hash: current.hash,
   })

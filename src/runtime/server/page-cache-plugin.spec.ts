@@ -1,5 +1,8 @@
 // @vitest-environment node
 
+import http from 'node:http'
+import net from 'node:net'
+import type { AddressInfo } from 'node:net'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
 const mockSetResponseHeader = vi.fn()
@@ -21,10 +24,10 @@ const importPlugin = async () => (await import('./page-cache-plugin')).default
 
 async function captureBeforeResponse() {
   const plugin = await importPlugin()
-  let hook: ((event: any) => void) | undefined
+  let hook: ((event: any, response?: any) => void) | undefined
   plugin({
     hooks: {
-      hook: (name: string, fn: (event: any) => void) => {
+      hook: (name: string, fn: (event: any, response?: any) => void) => {
         if (name === 'beforeResponse') {
           hook = fn
         }
@@ -85,6 +88,42 @@ describe('cwa page cache nitro plugin', () => {
 
     expect(mockSetResponseHeader).toHaveBeenCalledWith(event, 'Surrogate-Key', '/_api/_/routes//, /_api/component/titles/abc')
     expect(mockSetResponseHeader).toHaveBeenCalledWith(event, 'Cache-Control', 'public, max-age=0, s-maxage=300')
+  })
+
+  test('an accented route\'s tag reaches the cache as the UTF-8 bytes the API purges it by, and the page is unchanged (#572)', async () => {
+    const beforeResponse = await captureBeforeResponse()
+    const surrogateKey = 'cwa-html, /_api/_/routes//łódź, /_api/_/routes//café'
+    const html = '<p>Łódź café</p>'
+    mockSetResponseHeader.mockImplementation((event: any, name: string, value: string) => event.node.res.setHeader(name, value))
+    const server = http.createServer((_req, res) => {
+      const response = { body: html as string | Uint8Array }
+      beforeResponse({ node: { res }, context: { cwaPageCache: { surrogateKey, cacheControl: 'public, max-age=0, s-maxage=300' } } }, response)
+      res.end(response.body)
+    })
+    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+    const raw = await new Promise<string>((resolve, reject) => {
+      const chunks: Uint8Array[] = []
+      const socket = net.connect((server.address() as AddressInfo).port, '127.0.0.1', () => socket.write('GET / HTTP/1.1\r\nHost: test\r\nConnection: close\r\n\r\n'))
+      socket.on('data', chunk => chunks.push(chunk as Uint8Array))
+      socket.on('error', reject)
+      socket.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')))
+    }).finally(() => {
+      server.close()
+      mockSetResponseHeader.mockReset()
+    })
+
+    expect(raw).toContain(`Surrogate-Key: ${surrogateKey}\r\n`)
+    expect(raw).toContain('Cache-Control: public, max-age=0, s-maxage=300\r\n')
+    expect(raw).toContain(html)
+  })
+
+  test('a page with only ASCII tags keeps its body as it is', async () => {
+    const beforeResponse = await captureBeforeResponse()
+    const response = { body: '<p>Café</p>' }
+
+    beforeResponse(createEvent(200, { surrogateKey: 'cwa-html', cacheControl: 'public, max-age=0, s-maxage=300' }), response)
+
+    expect(response.body).toBe('<p>Café</p>')
   })
 
   test('sends private, no-store when the site config could not be fetched, so a render with the fallback site name is never stored', async () => {

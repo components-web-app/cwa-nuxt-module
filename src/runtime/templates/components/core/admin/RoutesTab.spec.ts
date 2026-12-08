@@ -33,6 +33,8 @@ vi.mock('#cwa/resources/realtime-view', () => ({
 enableAutoUnmount(afterEach)
 
 const ROUTE_IRI = '/_/routes//conference/programme'
+const REDIRECTS_PATH = '/_/route_redirects//conference/programme'
+const CHILDREN_PATH = '/_/route_children//conference/programme'
 
 const children = [
   { route: '/_/routes//conference/programme/day-1', path: '/conference/programme/day-1', children: [
@@ -43,7 +45,7 @@ const children = [
 
 function mockCwa(overrides: Record<string, any> = {}, store: Record<string, any> = {}) {
   const fetch = vi.fn((options: { path: string }) => ({
-    response: Promise.resolve({ _data: options.path.endsWith('/children') ? { children } : { '@id': options.path, 'liveAt': '2020-01-01T00:00:00Z', '_metadata': { effectiveLiveAt: '2020-01-01T00:00:00Z' }, 'page': `/_/pages/${options.path.split('/').pop()}` } }),
+    response: Promise.resolve({ _data: options.path === CHILDREN_PATH ? { children } : { '@id': options.path, 'liveAt': '2020-01-01T00:00:00Z', '_metadata': { effectiveLiveAt: '2020-01-01T00:00:00Z' }, 'page': `/_/pages/${options.path.split('/').pop()}` } }),
   }))
   const cwa = {
     resources: {
@@ -81,7 +83,7 @@ function setupItemPage(options: { path?: string, liveAt?: string | null, effecti
     resetResource: vi.fn(() => {
       localResourceData.value = { ...resource.value }
     }),
-    apiState: ref({ status: 'SUCCESS', path: `${ROUTE_IRI}/redirects` }),
+    apiState: ref({ status: 'SUCCESS', path: REDIRECTS_PATH }),
     form: { fieldErrors: {} as Record<string, string>, formError: undefined as string | undefined },
   }
   mockUseItemPage.mockReturnValue(itemPage)
@@ -143,7 +145,7 @@ describe('RoutesTab', () => {
       const wrapper = mountTab()
       await flushPromises()
 
-      expect(cwa.fetch).toHaveBeenCalledWith({ path: `${ROUTE_IRI}/children` })
+      expect(cwa.fetch).toHaveBeenCalledWith({ path: CHILDREN_PATH })
       const view = wrapper.findComponent(RoutesTabView)
       expect(view.props('redirectCount')).toBe(2)
       expect(view.props('childCount')).toBe(3)
@@ -1078,14 +1080,14 @@ describe('RoutesTab', () => {
     function detailFetch(list: any[]) {
       const pending: Record<string, (value: unknown) => void> = {}
       const fetch = vi.fn((options: { path: string }) => ({
-        response: options.path.endsWith('/children')
+        response: options.path === CHILDREN_PATH
           ? Promise.resolve({ _data: { children: list } })
           : new Promise((resolve) => {
               pending[options.path] = resolve
             }),
       }))
       const answer = (path: string) => pending[path]!({ _data: { '@id': path, 'liveAt': null, 'page': `/_/pages/${path.split('/').pop()}` } })
-      const asked = () => fetch.mock.calls.map(([options]) => options.path).filter(path => !path.endsWith('/children'))
+      const asked = () => fetch.mock.calls.map(([options]) => options.path).filter(path => path !== CHILDREN_PATH)
       return { fetch, answer, asked }
     }
 
@@ -1120,7 +1122,7 @@ describe('RoutesTab', () => {
     test('a child route that fails to load says so and offers Retry, never staying on Still loading', async () => {
       setupItemPage()
       const fetch = vi.fn((options: { path: string }) => ({
-        response: options.path.endsWith('/children')
+        response: options.path === CHILDREN_PATH
           ? Promise.resolve({ _data: { children: [{ route: '/_/routes//conference/elsewhere', path: '/conference/elsewhere', children: [] }] } })
           : Promise.reject(new Error('boom')),
       }))
@@ -1161,7 +1163,7 @@ describe('RoutesTab', () => {
       await flushPromises()
       itemPage.loadResource.mockClear()
 
-      itemPage.apiState.value = { status: CwaResourceApiStatuses.SUCCESS, path: `${ROUTE_IRI}/redirects` }
+      itemPage.apiState.value = { status: CwaResourceApiStatuses.SUCCESS, path: REDIRECTS_PATH }
       await flushPromises()
 
       expect(itemPage.loadResource).not.toHaveBeenCalled()
@@ -1209,7 +1211,7 @@ describe('RoutesTab', () => {
       mockCwa()
       mountTab()
       const options = mockUseItemPage.mock.calls[0]![0]
-      expect(options.endpoint.value).toBe(`${ROUTE_IRI}/redirects`)
+      expect(options.endpoint.value).toBe(REDIRECTS_PATH)
       expect(options.defaultResource.value).toEqual({ path: '', page: '/_/pages/programme-uuid' })
     })
   })

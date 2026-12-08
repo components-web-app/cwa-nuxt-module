@@ -93,6 +93,7 @@ export default class Auth {
       return await this.cwaFetch.fetch(`/password/reset/request/${encodeURIComponent(
         username,
       )}`, {
+        method: 'POST',
         retry: 0,
       })
     }
@@ -109,6 +110,7 @@ export default class Auth {
       return await this.cwaFetch.fetch(`/resend-verify-email/${encodeURIComponent(
         username,
       )}`, {
+        method: 'POST',
         retry: 0,
       })
     }
@@ -125,6 +127,7 @@ export default class Auth {
       return await this.cwaFetch.fetch(`/resend-verify-new-email/${encodeURIComponent(
         username,
       )}`, {
+        method: 'POST',
         retry: 0,
       })
     }

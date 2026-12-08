@@ -819,6 +819,11 @@ describe('Resources', () => {
       expect(resources.positionComponentIri(position, 0).value).toBe('/component/html_contents/just-added')
     })
 
+    test('an accented path is compared as it was sent, percent-encoded, so admin edits are kept there too (#572)', () => {
+      const resources = setup({ storedPath: '/blog/%C5%82%C3%B3d%C5%BA', storedComponent: '/component/html_contents/just-added', tree: [articleTree('łódź', '/component/html_contents/article-2')] })
+      expect(resources.positionComponentIri(position, 0).value).toBe('/component/html_contents/just-added')
+    })
+
     test('renders the component the displayed manifest nests under a dynamic position resolved for another path', () => {
       const resources = setup()
       expect(resources.positionComponentIri(position, 0).value).toBe('/component/html_contents/article-2')
