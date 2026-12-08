@@ -4,6 +4,8 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+## [2.0.0-alpha.45] - 2026-12-08
+
 ### Added
 
 - `CwaAdminList` takes `reorder`, a function that saves the items in their new order: each row gets a handle to drag, or to move with the arrow keys, with Undo. Handles are hidden while the list is searched, filtered, sorted another way or over one page, and the first `orderOptions` entry must be the API's default order ([#581](https://github.com/components-web-app/cwa-nuxt-module/pull/581), [#494](https://github.com/components-web-app/cwa-nuxt-module/issues/494)).
@@ -562,7 +564,8 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 - First tagged release of `@cwa/nuxt`; releases are now published from `v*` tags ([7c61b7c](https://github.com/components-web-app/cwa-nuxt-module/commit/7c61b7ce331ec4a0cb8e76951a5de2ff806ed07a))
 
-[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.44...HEAD
+[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.45...HEAD
+[2.0.0-alpha.45]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.44...v2.0.0-alpha.45
 [2.0.0-alpha.44]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.43...v2.0.0-alpha.44
 [2.0.0-alpha.43]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.42...v2.0.0-alpha.43
 [2.0.0-alpha.42]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.41...v2.0.0-alpha.42
