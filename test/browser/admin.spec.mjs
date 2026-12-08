@@ -3454,3 +3454,102 @@ test('107. a private file on an extension\'s own resource, in its dialog: a file
   await page.getByRole('alertdialog').getByRole('button', { name: 'Delete', exact: true }).click()
   await name.getByText('No file').waitFor()
 })
+
+test('120. while /me is held a visitor\'s page works, an admin with the cookie sees the page move once, for 3 seconds at most before it works, and one without the cookie gets the header when it answers', async ({ cwa: t }) => {
+  test.slow()
+  const { page, base, seed, settle } = t
+  t.allowConsoleErrors(signedOutResource)
+  const context = page.context()
+  const cookies = await context.cookies()
+  const edit = page.getByRole('button', { name: 'Edit', exact: true })
+  let checks = []
+  await page.route(`**${apiPrefix}/me`, async (route) => {
+    await new Promise(resolve => checks.push(resolve))
+    await route.fallback()
+  })
+  await page.addInitScript((text) => {
+    window.tops = []
+    const sample = () => {
+      const found = document.body && [...document.body.querySelectorAll('p')].find(el => el.textContent.trim() === text)
+      const top = found && Math.round(found.getBoundingClientRect().top)
+      if (typeof top === 'number' && window.tops.at(-1) !== top) {
+        window.tops.push(top)
+      }
+      requestAnimationFrame(sample)
+    }
+    sample()
+  }, texts.pageAOther)
+
+  const open = async (path, kept) => {
+    checks = []
+    await context.clearCookies()
+    await context.addCookies(cookies.filter(({ name }) => kept.includes(name)))
+    await page.goto(`${base}${path}`)
+  }
+  const held = () => eventually(() => checks.length === 1, `${checks.length} /me requests are held, not 1`)
+  const release = () => checks.forEach(answer => answer())
+  const hydrated = () => page.evaluate(() => window.useNuxtApp?.().isHydrating === false)
+  const followLink = async (name, text) => {
+    await page.evaluate(() => {
+      window.sameDocument = true
+    })
+    await layoutLink(page, name).click()
+    await page.getByText(text, { exact: true }).waitFor()
+    assert(await page.evaluate(() => window.sameDocument), `${name} loaded a new document`)
+  }
+
+  await open(seed.paths.home, [])
+  await held()
+  await followLink('Second', texts.pageBOther)
+  const shown = await page.getByText(texts.pageBOther, { exact: true }).elementHandle()
+  release()
+  await settle()
+  assert(await shown.evaluate(el => el.isConnected), 'A visitor\'s refused /me redrew the page')
+  assert(checks.length === 1, `A visitor sent ${checks.length} /me requests`)
+  assert(await edit.count() === 0, 'A visitor got the admin header')
+
+  await open(seed.paths.home, ['cwa_auth', 'api_component'])
+  await held()
+  assert(!await hydrated(), 'The page hydrated without waiting for a signed-in admin')
+  release()
+  await edit.waitFor()
+  await settle()
+  const moves = await page.evaluate(() => window.tops)
+  assert(moves.length === 2, `With the cookie the page was at ${moves}`)
+
+  await open(seed.paths.home, ['cwa_auth', 'api_component'])
+  await held()
+  await eventually(hydrated, 'The page never hydrated with /me held')
+  await followLink('Second', texts.pageBOther)
+  assert((await context.cookies()).find(({ name }) => name === 'cwa_auth').value === '1', 'The time limit signed the admin out')
+  assert(checks.length === 1, `The time limit sent /me again: ${checks.length}`)
+  release()
+  await edit.waitFor()
+  await settle()
+
+  const menu = page.getByRole('button', { name: 'Menu', exact: true })
+  for (const [path, text, admin] of [[seed.paths.home, texts.pageAOther, edit], ['/no-such-page', '404', menu]]) {
+    await open(path, ['api_component'])
+    await held()
+    await page.getByText(text, { exact: true }).first().waitFor()
+    release()
+    await admin.waitFor()
+    await settle()
+  }
+
+  await open(`/login?redirect=${seed.paths.home}`, ['api_component'])
+  await held()
+  await page.locator('input[name="username"]').fill('typed while held')
+  release()
+  await edit.waitFor()
+  await expectPath(page, seed.paths.home)
+  await settle()
+
+  await page.route(`${base}${seed.paths.home}`, route => route.continue({ headers: { ...route.request().headers(), 'x-nuxt-no-ssr': '1' } }))
+  await open(seed.paths.home, ['api_component'])
+  await held()
+  await page.getByText(texts.pageAOther, { exact: true }).waitFor()
+  release()
+  await edit.waitFor()
+  await settle()
+})

@@ -379,7 +379,7 @@ describe('ResourceLoader', () => {
       expect(watchSpy.mock.calls[0][0]).toHaveLength(3)
       expect(watchSpy.mock.calls[0][0][0].value).toEqual(wrapper.vm.hasSilentError)
       expect(watchSpy.mock.calls[0][0][1].value).toEqual(wrapper.vm.resource)
-      expect(watchSpy.mock.calls[0][0][2].value).toEqual(true)
+      expect(watchSpy.mock.calls[0][0][2]()).toEqual(true)
       // expect(watchSpy.mock.calls[0][0]).toEqual([wrapper.vm.hasSilentError, wrapper.vm.resource])
       expect(watchSpy.mock.calls[0][1]).toEqual(wrapper.vm.methods.fetchResource)
       expect(watchSpy.mock.calls[0][2]).toEqual({ immediate: true })
@@ -485,6 +485,26 @@ describe('ResourceLoader', () => {
 
       expect(wrapper.element).toMatchSnapshot()
     })
+  })
+
+  test('a published component from the server is fetched again for its draft once the user is known, with the cookie already signed in', async () => {
+    const actual = await vi.importActual<typeof import('vue')>('vue')
+    vi.mocked(vue.watch).mockImplementationOnce(actual.watch as never)
+    const auth = vue.reactive({ user: undefined as object | undefined })
+    const fetchResource = vi.fn()
+    const resource = { data: { '@type': 'GlobalComponent', '_metadata': { publishable: { published: true } } }, apiState: { status: CwaResourceApiStatuses.SUCCESS, ssr: true } }
+    vi.spyOn(cwaComposables, 'useCwa').mockImplementationOnce(() => ({
+      auth: Object.defineProperty({ signedIn: ref(true) }, 'user', { get: () => auth.user }),
+      fetchResource,
+      resources: { getResource: () => ref(resource) },
+      isStaticRender: false,
+    }) as never)
+    mount(ResourceLoader, { shallow: true, props: { iri: '/component/titles/1' } })
+    await vue.nextTick()
+    expect(fetchResource).not.toHaveBeenCalled()
+    auth.user = { roles: [] }
+    await vue.nextTick()
+    expect(fetchResource).toHaveBeenCalledExactlyOnceWith({ path: '/component/titles/1' })
   })
 
   describe('server render of style keys (#453)', () => {
