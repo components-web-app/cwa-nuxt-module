@@ -3454,3 +3454,40 @@ test('107. a private file on an extension\'s own resource, in its dialog: a file
   await page.getByRole('alertdialog').getByRole('button', { name: 'Delete', exact: true }).click()
   await name.getByText('No file').waitFor()
 })
+
+test('119. a page data page with an accented path shows its own slot component from the server, after a link and after a Mercure re-fetch, always asked for with the same encoded path', async ({ cwa: t }) => {
+  const { page, base, settle } = t
+  const articles = await seedArticlePages(t.api, t.rehearsal.token, t.seed, { slugA: 'łódź-café' })
+  const slotPaths = []
+  page.on('request', (request) => {
+    if (request.method() === 'GET' && request.url().endsWith(articles.iris.slotPosition)) {
+      slotPaths.push(request.headers().path)
+    }
+  })
+  const slot = page.getByText(articleTexts.slotA, { exact: true })
+  const encoded = encodeURI(articles.paths.articleA)
+
+  const response = await page.goto(`${base}${encoded}`)
+  assert(response.status() === 200, `The page answered ${response.status()}`)
+  assert((await response.text()).includes(`<p>${articleTexts.slotA}</p>`), 'The server did not render the slot component')
+  await slot.waitFor()
+  await settle()
+
+  await layoutLink(page, 'Home').click()
+  await page.getByText(texts.pageAOther, { exact: true }).waitFor()
+  await settle()
+  slotPaths.length = 0
+  await layoutLink(page, 'Article A').click()
+  await slot.waitFor()
+  await settle()
+  expect(new URL(page.url()).pathname).toBe(encoded)
+  expect([...new Set(slotPaths)]).toEqual([encoded])
+
+  slotPaths.length = 0
+  const pageData = await t.api.get(articles.iris.articleA)
+  t.publish({ ...pageData, htmlContent: articles.iris.fallback })
+  await eventually(() => slotPaths.length, 'The slot position was not re-fetched')
+  await settle()
+  expect(slotPaths).toEqual([encoded])
+  await slot.waitFor()
+})
