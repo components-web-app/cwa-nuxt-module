@@ -117,7 +117,7 @@ function clickedLink(e: MouseEvent) {
   if (!$cwa.navigationDisabled || $cwa.admin.resourceStackManager.isModuleSelect || !(e.target instanceof Element)) {
     return
   }
-  const control = e.target.closest('a[href], button, input, select, textarea, summary, [role="button"], [role="tab"]')
+  const control = e.target.closest('a[href], button, input, select, textarea, summary, [role="button"], [role="tab"], [contenteditable]:not([contenteditable="false"])')
   return control instanceof HTMLAnchorElement ? control : undefined
 }
 

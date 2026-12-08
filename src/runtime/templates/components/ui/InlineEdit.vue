@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, useId, useTemplateRef } from 'vue'
+import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
 import CwaUiRemoteChangeConflict from './RemoteChangeConflict.vue'
 import { useFieldModel } from '../core/ui/field-context'
 import { useCwa } from '#cwa/composables/cwa'
-import { useCwaInlineEditor } from '#cwa/composables/cwa-inline-editor'
+import { focusAtEnd, useCwaInlineEditor } from '#cwa/composables/cwa-inline-editor'
 import { openBarStatus } from '#cwa/admin/inline-editors'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
 
@@ -23,8 +23,9 @@ const { value } = useFieldModel<string>(props, emit)
 
 const root = useTemplateRef<HTMLElement>('root')
 const valueEl = useTemplateRef<HTMLElement>('valueEl')
-const input = useTemplateRef<HTMLInputElement>('input')
+const editor = useTemplateRef<HTMLElement>('editor')
 const editing = ref(false)
+let composing = false
 
 const text = computed(() => value.value ?? '')
 const remoteChange = computed(() => props.model.remoteChange.value)
@@ -33,19 +34,49 @@ const failed = computed(() => props.model.state?.value.status === 'error')
 const failedId = useId()
 const invalid = computed(() => failed.value ? { 'aria-invalid': 'true' as const, 'aria-describedby': failedId } : {})
 
+function singleLine(source: string) {
+  return source.replace(/\r\n|[\r\n\u2028\u2029]/g, ' ')
+}
+
+function selectedRange() {
+  const selection = window.getSelection()
+  return selection?.rangeCount && editor.value?.contains(selection.anchorNode) ? selection.getRangeAt(0) : undefined
+}
+
+function showText() {
+  const el = editor.value
+  const next = singleLine(text.value)
+  if (!el || composing || el.textContent === next) {
+    return
+  }
+  const before = selectedRange()?.cloneRange()
+  before?.setStart(el, 0)
+  const caret = before?.toString().length
+  el.textContent = next
+  if (caret !== undefined) {
+    window.getSelection()?.collapse(el.firstChild ?? el, Math.min(caret, next.length))
+  }
+}
+
+watch(text, showText, { flush: 'post' })
+
 async function start() {
   if (editing.value) {
-    input.value?.focus()
+    editor.value?.focus()
     return
   }
   editing.value = true
+  composing = false
   await nextTick()
-  const el = input.value
+  const el = editor.value
   if (!el) {
     return
   }
-  el.focus({ preventScroll: true })
-  el.setSelectionRange(el.value.length, el.value.length)
+  if (!el.isContentEditable) {
+    el.contentEditable = 'true'
+  }
+  showText()
+  focusAtEnd(el)
 }
 
 async function finish(refocus: boolean) {
@@ -56,9 +87,54 @@ async function finish(refocus: boolean) {
   }
 }
 
-function onInput(event: Event) {
-  const next = (event.target as HTMLInputElement).value
-  value.value = next === '' ? null : next
+function onInput() {
+  value.value = singleLine(editor.value?.textContent ?? '') || null
+}
+
+function onBeforeInput(event: InputEvent) {
+  const { inputType } = event
+  if (inputType === 'insertParagraph' || inputType === 'insertLineBreak') {
+    event.preventDefault()
+    event.isComposing || commit(true)
+    return
+  }
+  if (inputType.startsWith('format')) {
+    event.preventDefault()
+    return
+  }
+  const inserted = event.dataTransfer?.getData('text/plain') || event.data || ''
+  const line = singleLine(inserted)
+  if (event.isComposing || (!/^insertFrom(?:Paste|Drop|Yank)/.test(inputType) && line === inserted)) {
+    return
+  }
+  event.preventDefault()
+  const [at] = event.getTargetRanges()
+  at && window.getSelection()?.setBaseAndExtent(at.startContainer, at.startOffset, at.endContainer, at.endOffset)
+  document.execCommand('insertText', false, line)
+}
+
+function onCompositionStart() {
+  composing = true
+}
+
+function onCompositionEnd() {
+  composing = false
+  showText()
+}
+
+function onCopy(event: ClipboardEvent) {
+  const selected = selectedRange()?.toString()
+  if (!selected) {
+    return
+  }
+  event.preventDefault()
+  event.clipboardData?.setData('text/plain', selected)
+  event.type === 'cut' && document.execCommand('delete')
+}
+
+function onDragstart(event: DragEvent) {
+  const selected = selectedRange()?.toString()
+  selected && event.dataTransfer?.setData('text/plain', selected)
 }
 
 function commit(refocus: boolean) {
@@ -71,7 +147,7 @@ function commit(refocus: boolean) {
 let actedOnEscape = false
 
 function onKeydown(event: KeyboardEvent) {
-  if (event.key === 'Enter' && !event.isComposing) {
+  if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229) {
     event.preventDefault()
     commit(true)
   }
@@ -106,19 +182,29 @@ useCwaInlineEditor(props.model, root, { focus: start, label: props.label })
     v-bind="props.model.focusListeners"
     @keydown="onRootKeydown"
   >
-    <input
+    <span
       v-if="editing"
-      ref="input"
-      :value="text"
-      type="text"
+      ref="editor"
+      contenteditable="plaintext-only"
+      role="textbox"
+      aria-multiline="false"
+      enterkeyhint="done"
+      data-testid="inline-edit-editor"
       :aria-label="label"
-      :placeholder="placeholder"
+      :aria-placeholder="placeholder"
+      :data-placeholder="text ? undefined : placeholder || '\u200B'"
       v-bind="invalid"
-      class="cwa:m-0 cwa:w-full cwa:min-w-[4ch] cwa:appearance-none cwa:border-0 cwa:bg-transparent cwa:p-0 cwa:[font:inherit] cwa:[letter-spacing:inherit] cwa:text-inherit cwa:outline-1 cwa:outline-transparent cwa:focus:ring-0 cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-accent-fg"
+      class="cwa:cursor-text cwa:[line-break:inherit] cwa:[overflow-wrap:inherit] cwa:[white-space-collapse:preserve] cwa:not-supports-[white-space-collapse:preserve]:whitespace-pre-wrap cwa:outline-1 cwa:outline-transparent cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-accent-fg cwa:data-placeholder:before:opacity-60 cwa:data-placeholder:before:content-[attr(data-placeholder)]"
+      @beforeinput="onBeforeInput($event as InputEvent)"
       @input="onInput"
+      @compositionstart="onCompositionStart"
+      @compositionend="onCompositionEnd"
+      @copy="onCopy"
+      @cut="onCopy"
+      @dragstart="onDragstart"
       @keydown="onKeydown"
       @blur="commit(false)"
-    >
+    />
     <span
       v-show="!editing"
       ref="valueEl"

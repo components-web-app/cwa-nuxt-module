@@ -985,6 +985,11 @@ describe('ResourceManager', () => {
     test.each([
       ['a button', () => document.createElement('button')],
       ['a button inside a link', () => linkWith().link.appendChild(document.createElement('button'))],
+      ['text being edited inside a link', () => {
+        const text = linkWith().link.appendChild(document.createElement('span'))
+        text.setAttribute('contenteditable', 'plaintext-only')
+        return text
+      }],
       ['a tab', () => withRole('div', 'tab')],
       ['an anchor with no href', () => document.createElement('a')],
     ])('%s keeps running its own click and selects as before', async (_name, target) => {
