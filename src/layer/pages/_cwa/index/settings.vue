@@ -368,8 +368,7 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, onMounted, ref, useTemplateRef } from 'vue'
 import ListHeading from '#cwa/templates/components/core/admin/ListHeading.vue'
 import FormGroup from '#cwa/templates/components/core/ui/FormGroup.vue'
 import type { DialogTab } from '#cwa/templates/components/core/ui/dialog-form'
@@ -394,6 +393,7 @@ import { options } from '#build/cwa-options'
 import { formatDateTime } from '#cwa/resources/date-time-input'
 import { useOrphanedFileReport, useOrphanedResourceReport } from '#cwa-layer/_composables/useOrphanReport'
 import { useSiteSettingsForm } from '#cwa-layer/_composables/useSiteSettingsForm'
+import { useHashTab } from '#cwa-layer/_composables/useHashTab'
 
 const $cwa = useCwa()
 const confirm = useCwaConfirm()
@@ -407,34 +407,14 @@ const { form, local, loading, loadError, load, save, robotsWarnings } = useSiteS
 
 const installedExtensions = extensionAreas as CwaExtensionArea[]
 
-const tabs: DialogTab[] = [
+const tabs: [DialogTab, ...DialogTab[]] = [
   { key: 'general', label: 'General' },
   { key: 'seo', label: 'SEO' },
   { key: 'maintenance', label: 'Maintenance' },
   { key: 'about', label: 'About' },
 ]
 
-function tabFromHash(hash: string) {
-  const key = hash.replace(/^#/, '')
-  return tabs.some(item => item.key === key) ? key : 'general'
-}
-
-const router = useRouter()
-const route = router.currentRoute
-const shownTab = ref(tabFromHash(route.value.hash))
-
-watch(() => route.value.hash, (hash) => {
-  shownTab.value = tabFromHash(hash)
-})
-
-const tab = computed({
-  get: () => shownTab.value,
-  set: (key: string) => {
-    shownTab.value = key
-    const hash = key === 'general' ? '' : `#${key}`
-    hash !== route.value.hash && router.replace({ path: route.value.path, query: route.value.query, hash })
-  },
-})
+const tab = useHashTab(tabs)
 
 const {
   report: orphanReport,

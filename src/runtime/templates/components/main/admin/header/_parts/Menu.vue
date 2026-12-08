@@ -83,7 +83,7 @@
                 <ul class="cwa:text-sm">
                   <li>
                     <MenuLink :to="{ name: '_cwa-account' }">
-                      My account
+                      My profile
                     </MenuLink>
                   </li>
                   <li>

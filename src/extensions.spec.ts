@@ -273,7 +273,7 @@ describe('addExtensionAdminPages', () => {
     expect(pages[1]!.children!.find(page => page.name === '_cwa')!.meta).toEqual({ cwaAdminRole: ['ROLE_CMS_ADMIN', 'ROLE_USER_ADMIN', 'ROLE_SHOP_ACCOUNTS'] })
   })
 
-  test('opens My account to exactly the roles that get the admin header: content and user admins and every role an extension page needs (#508)', () => {
+  test('opens My profile to exactly the roles that get the admin header: content and user admins and every role an extension page needs (#508)', () => {
     const pages = cwaPages()
     pages[1]!.children!.push({ path: 'account', name: '_cwa-account', file: '/layer/pages/_cwa/index/account.vue' })
     const extensions = [{ ...ecommerce, adminPages: [{ path: 'reports', label: 'Reports', file: '/r.vue', role: 'ROLE_SHOP_ACCOUNTS' }] }]
@@ -284,7 +284,7 @@ describe('addExtensionAdminPages', () => {
     expect(pages[1]!.children!.find(page => page.name === '_cwa-account')!.meta).toEqual({ cwaAdminRole: adminShellRoles(extensions) })
   })
 
-  test('opens My account to content and user admins when no extension has admin pages (#508)', () => {
+  test('opens My profile to content and user admins when no extension has admin pages (#508)', () => {
     const pages = cwaPages()
     pages[1]!.children!.push({ path: 'account', name: '_cwa-account', file: '/layer/pages/_cwa/index/account.vue' })
 
