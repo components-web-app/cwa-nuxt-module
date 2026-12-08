@@ -8,6 +8,7 @@ import isArray from 'lodash-es/isArray'
 import type { CwaResourcesStoreInterface, ResourcesStore } from '../storage/stores/resources/resources-store'
 import type CwaFetch from '../api/fetcher/cwa-fetch'
 import type FetchStatusManager from '../api/fetcher/fetch-status-manager'
+import { encodePathHeader } from '../api/fetcher/path-header'
 import type { DeleteResourceEvent, SaveNewResourceEvent, SaveResourceEvent } from '../storage/stores/resources/actions'
 import type { CwaErrorStoreInterface, ErrorStore } from '../storage/stores/error/error-store'
 import type { CwaErrorEvent } from '../storage/stores/error/state'
@@ -456,7 +457,7 @@ export class ResourcesManager {
       accept: 'application/ld+json,application/json',
     }
     if (this.fetchStatusManager.primaryFetchPath) {
-      headers.path = this.fetchStatusManager.primaryFetchPath
+      headers.path = encodePathHeader(this.fetchStatusManager.primaryFetchPath)
     }
     if (method !== 'GET') {
       headers['content-type'] = method === 'PATCH' ? 'application/merge-patch+json' : 'application/ld+json'

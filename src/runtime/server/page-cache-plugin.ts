@@ -3,7 +3,7 @@ import { removeResponseHeader, setResponseHeader } from 'h3'
 import { defineNitroPlugin, getRouteRules } from 'nitropack/runtime'
 
 export default defineNitroPlugin((nitroApp) => {
-  nitroApp.hooks.hook('beforeResponse', (event: H3Event) => {
+  nitroApp.hooks.hook('beforeResponse', (event: H3Event, response) => {
     const decision = event.context.cwaPageCache
     if (!decision) {
       return
@@ -24,7 +24,11 @@ export default defineNitroPlugin((nitroApp) => {
       return
     }
 
-    setResponseHeader(event, 'Surrogate-Key', decision.surrogateKey)
+    const surrogateKey = Buffer.from(decision.surrogateKey).toString('latin1')
+    if (surrogateKey !== decision.surrogateKey && typeof response.body === 'string') {
+      response.body = Buffer.from(response.body)
+    }
+    setResponseHeader(event, 'Surrogate-Key', surrogateKey)
     setResponseHeader(event, 'Cache-Control', decision.cacheControl)
   })
 })

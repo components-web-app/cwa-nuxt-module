@@ -10,7 +10,7 @@ import * as cwaComposable from '#cwa/composables/cwa'
 import { useRouter } from '#app/composables/router'
 import { PageCacheWarmInterruptedError } from '#cwa/api/page-cache-warm'
 
-const { mockOptions, mockConfirm, mockPurgePageCache, mockPurgeHttpCache, mockWarmPageCache, mockFetchOrphanReport, mockRequestOrphanScan, mockFetchFileReport, mockRequestFileScan, mockSaveConfig } = vi.hoisted(() => ({
+const { mockOptions, mockConfirm, mockPurgePageCache, mockPurgeHttpCache, mockWarmPageCache, mockFetchOrphanReport, mockRequestOrphanScan, mockFetchFileReport, mockRequestFileScan, mockSaveConfig, mockFetch, mockGetApiDocumentation } = vi.hoisted(() => ({
   mockOptions: { pageCache: undefined as undefined | { enabled?: boolean } },
   mockConfirm: vi.fn(),
   mockPurgePageCache: vi.fn(),
@@ -21,6 +21,8 @@ const { mockOptions, mockConfirm, mockPurgePageCache, mockPurgeHttpCache, mockWa
   mockFetchFileReport: vi.fn(),
   mockRequestFileScan: vi.fn(),
   mockSaveConfig: vi.fn(),
+  mockFetch: vi.fn(),
+  mockGetApiDocumentation: vi.fn(),
 }))
 
 const installed = vi.hoisted(() => ({ areas: [] as { segment: string, label: string, description?: string, pages: unknown[] }[] }))
@@ -59,8 +61,13 @@ const config = {
 
 let currentRouter: ReturnType<typeof createRouter>
 
-async function setup(opts: { loadFails?: boolean, heading?: boolean, apiDocsVersion?: string, appPackage?: { version: string, name: string }, hash?: string } = {}) {
+async function setup(opts: { loadFails?: boolean, heading?: boolean, api?: { version: string, reference: string | null } | { statusCode?: number }, appPackage?: { version: string, name: string }, hash?: string } = {}) {
   storedConfig.value = { ...config }
+  const api = opts.api ?? { statusCode: 404 }
+  mockFetch.mockReset().mockImplementation(() => ({
+    response: 'version' in api ? Promise.resolve({ _data: { '@id': '/_/version', '@type': 'Version', ...api } }) : Promise.reject(Object.assign(new Error('Failed'), api)),
+  }))
+  mockGetApiDocumentation.mockReset().mockResolvedValue({ docs: { info: { version: '1.0.0 (9.9.9@ffffffffffff)' } } })
   const loadConfig = opts.loadFails ? vi.fn().mockRejectedValueOnce(new Error('offline')).mockImplementation(async () => ({ ...storedConfig.value })) : vi.fn(async () => ({ ...storedConfig.value }))
   vi.spyOn(cwaComposable, 'useCwa').mockImplementation(() => ({
     siteConfig: {
@@ -77,7 +84,8 @@ async function setup(opts: { loadFails?: boolean, heading?: boolean, apiDocsVers
       fetchFileReport: mockFetchFileReport,
       requestFileScan: mockRequestFileScan,
     },
-    getApiDocumentation: vi.fn().mockResolvedValue(opts.apiDocsVersion === undefined ? undefined : { docs: { info: { version: opts.apiDocsVersion } } }),
+    fetch: mockFetch,
+    getApiDocumentation: mockGetApiDocumentation,
     currentModulePackageInfo: opts.appPackage ?? { version: '2.0.0-alpha.32', name: '@cwa/nuxt' },
   }) as unknown as ReturnType<typeof cwaComposable.useCwa>)
 
@@ -946,33 +954,37 @@ describe('Site settings CWA version', () => {
   const apiLink = (wrapper: Wrapper) => wrapper.get('[data-testid="version-api"]')
   const apiRef = (wrapper: Wrapper) => wrapper.find('[data-testid="version-api-ref"]')
 
-  test('shows the bundle version from the brackets, never the API\'s own version, with its commit short and muted', async () => {
-    const wrapper = await setup({ apiDocsVersion: '1.0.0 (2.0.0-alpha.42@3c99ba175e9c0f6f59306ccdc2f507f1b0fea48c)' })
+  test('shows the bundle version the API reports, never the one in its docs, with its commit short and muted', async () => {
+    const wrapper = await setup({ api: { version: '2.0.0-alpha.50', reference: '3c99ba175e9c0f6f59306ccdc2f507f1b0fea48c' } })
 
-    expect(apiLink(wrapper).text()).toBe('2.0.0-alpha.42')
-    expect(apiLink(wrapper).attributes('href')).toBe('https://packagist.org/packages/components-web-app/api-components-bundle#2.0.0-alpha.42')
+    expect(mockFetch.mock.calls).toEqual([[{ path: '/_/version' }]])
+    expect(mockGetApiDocumentation).not.toHaveBeenCalled()
+    expect(apiLink(wrapper).text()).toBe('2.0.0-alpha.50')
+    expect(apiLink(wrapper).attributes('href')).toBe('https://packagist.org/packages/components-web-app/api-components-bundle#2.0.0-alpha.50')
     expect(apiRef(wrapper).text()).toBe('3c99ba17')
     expect(apiRef(wrapper).classes()).toContain('cwa:text-fg-muted')
   })
 
   test('a development branch is marked unstable and links to its branch', async () => {
-    const wrapper = await setup({ apiDocsVersion: '1.0.0 (dev-main@abc1234def5678901234567890abcdef12345678)' })
+    const wrapper = await setup({ api: { version: 'dev-main', reference: 'abc1234def5678901234567890abcdef12345678' } })
 
     expect(apiLink(wrapper).text()).toBe('dev-main (unstable)')
     expect(apiLink(wrapper).attributes('href')).toBe('https://packagist.org/packages/components-web-app/api-components-bundle#dev-main')
     expect(apiRef(wrapper).text()).toBe('abc1234d')
   })
 
-  test('a version with no brackets is shown whole, with no commit', async () => {
-    const wrapper = await setup({ apiDocsVersion: '2.0.0-beta.1+build.5' })
+  test('a version with no reference has no commit', async () => {
+    const wrapper = await setup({ api: { version: '2.0.0-alpha.50', reference: null } })
 
-    expect(apiLink(wrapper).text()).toBe('2.0.0-beta.1+build.5')
+    expect(apiLink(wrapper).text()).toBe('2.0.0-alpha.50')
     expect(apiRef(wrapper).exists()).toBe(false)
   })
 
-  test('no version in the docs is Unknown', async () => {
-    const wrapper = await setup()
+  test.each([403, 404, 500, undefined])('a request that fails (%s) shows Unknown and nothing else', async (statusCode) => {
+    const wrapper = await setup({ api: { statusCode } })
 
+    expect(mockFetch).toHaveBeenCalledOnce()
+    expect(mockGetApiDocumentation).not.toHaveBeenCalled()
     expect(apiLink(wrapper).text()).toBe('Unknown')
     expect(apiRef(wrapper).exists()).toBe(false)
   })

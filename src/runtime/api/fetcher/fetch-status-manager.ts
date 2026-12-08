@@ -200,8 +200,6 @@ export default class FetchStatusManager {
     // if resource is already in success state, leave it alone, we may have already been fetching, we can set it as an error if token old and new one will save it.
     // What if order of api responses is different? Then it'd be a success already and skipped for error.
 
-    // when we are fetching 1 resource but with a different endpoint, the apiState will not have been updated from the SUCCESS status during the fetch
-    // e.g. on routes tab, we re-fetch the route with `/redirects` postfix to the URL to get more data into the resource
     if (
       this.resourcesStore.current.byId?.[event.resource]?.apiState.status === CwaResourceApiStatuses.SUCCESS
       && this.resourcesStore.current.byId?.[event.resource]?.apiState.path === event.path
@@ -269,10 +267,6 @@ export default class FetchStatusManager {
     }
 
     if (!event.noSave) {
-      // we may be fetching a resource but with a postfix. E.g. routes//contact/redirects - this can extend the response
-      // however the iri returned should really still be the one that we wanted it to be
-      // In other circumstances, we want the different IRI that is returned to be saved as such
-      // for example, fetching a live resource, but a draft is available.
       if (event.userProvidedIri) {
         cwaResource['@id'] = event.userProvidedIri
       }
