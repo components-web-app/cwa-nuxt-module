@@ -20,17 +20,24 @@ const COMPONENT = '/component/html_contents/c1'
 const INNER = '/component/html_contents/inner'
 const POSITION = '/_/component_positions/p1'
 
+vi.mock('#cwa/composables/cwa-toast', () => ({ useCwaToast: () => ({ show: vi.fn(), dismiss: vi.fn() }) }))
+
 const mounted: { unmount: () => void }[] = []
 const registered: Array<[Cwa, string, Ref<HTMLElement[]>]> = []
 
 function mockCwa() {
-  const currentStackItem = shallowRef<{ domElements: Ref<HTMLElement[]> } | undefined>()
+  const currentStackItem = shallowRef<{ iri: string, domElements: Ref<HTMLElement[]> } | undefined>()
   const cwa = {
     auth: { user: { '@id': '/_/users/admin' } },
-    resources: { findAllPublishableIris: (iri: string) => [iri] },
+    resources: {
+      findAllPublishableIris: (iri: string) => [iri],
+      displayPageIri: ref('/_/pages/home'),
+      isDataPage: ref(false),
+      getResource: () => ref(undefined),
+    },
     admin: {
       isEditing: true,
-      resourceStackManager: { currentStackItem },
+      resourceStackManager: { currentStackItem, isEditingLayout: ref(false) },
       eventBus: { on: vi.fn(), off: vi.fn() },
     },
   }
@@ -103,7 +110,7 @@ describe('HoverOutline', () => {
     expect(outlines()).toHaveLength(1)
   })
 
-  test('outlines the innermost component under a fine pointer, thinly, fading in, below the selection\'s layer, in the app\'s container', async () => {
+  test('outlines the innermost component under a fine pointer, with a thin dashed line, fading in, below the selection\'s layer, in the app\'s container', async () => {
     const { cwa } = mockCwa()
     appContainer.element = document.createElement('div')
     document.body.appendChild(appContainer.element)
@@ -126,7 +133,7 @@ describe('HoverOutline', () => {
     expect(outline.style.left).toBe('20px')
     expect(outline.style.width).toBe('100px')
     expect(outline.classList).toContain('cwa:outline-1')
-    expect(outline.classList).toContain('cwa:outline-accent-fg/40')
+    expect(outline.classList).toContain('cwa:outline-dashed')
     expect(outline.classList).toContain('cwa:z-peer-outline')
     expect(outline.classList).toContain('cwa:pointer-events-none')
     expect(outline.classList).toContain('cwa:motion-safe:animate-[cwa-line-in_150ms_ease-out]')
@@ -168,7 +175,7 @@ describe('HoverOutline', () => {
     await hover(second)
     expect(marked()).toEqual([second])
 
-    currentStackItem.value = { domElements: secondElements }
+    currentStackItem.value = { iri: INNER, domElements: secondElements }
     await flushPromises()
     expect(outlines()).toHaveLength(0)
     expect(marked()).toEqual([])
@@ -200,12 +207,41 @@ describe('HoverOutline', () => {
     const { cwa, currentStackItem } = mockCwa()
     const element = elementAt({ top: 0, left: 0, right: 100, bottom: 50 })
     const elements = register(cwa, COMPONENT, element)
-    currentStackItem.value = { domElements: elements }
+    currentStackItem.value = { iri: COMPONENT, domElements: elements }
     await mountOutline()
 
     await hover(element)
 
     expect(outlines()).toHaveLength(0)
+  })
+
+  test('a component of the selected group is still outlined', async () => {
+    const { cwa, currentStackItem } = mockCwa()
+    const element = elementAt({ top: 0, left: 0, right: 100, bottom: 50 })
+    const elements = register(cwa, COMPONENT, element)
+    currentStackItem.value = { iri: '/_/component_groups/g', domElements: elements }
+    await mountOutline()
+
+    await hover(element)
+
+    expect(outlines()).toHaveLength(1)
+  })
+
+  test.each([
+    ['dark', 'rgb(20, 33, 43)', 'cwa:outline-accent-fg'],
+    ['light', 'rgb(255, 255, 255)', 'cwa:outline-accent'],
+  ])('on a %s page the line takes the blue that shows on it, whatever the component\'s own background', async (_label, background, colour) => {
+    const { cwa } = mockCwa()
+    const section = document.body.appendChild(document.createElement('section'))
+    section.style.backgroundColor = background
+    const element = elementAt({ top: 0, left: 0, right: 100, bottom: 50 }, section)
+    element.style.backgroundColor = 'rgb(120, 120, 120)'
+    register(cwa, COMPONENT, element)
+    await mountOutline()
+
+    await hover(element)
+
+    expect([...outlines()[0]!.classList].filter(name => /outline-accent/.test(name))).toEqual([colour])
   })
 
   test('clone mode\'s outlined target is not outlined again', async () => {

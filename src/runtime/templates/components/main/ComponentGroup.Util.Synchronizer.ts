@@ -112,7 +112,7 @@ export class ComponentGroupUtilSynchronizer {
     // simpler to update the location resource, except for when there are multiple simultaneous requests which can happen.
     // then we could lose data of a component group being added. Safer to update the component group as it's less
     // common for there to be another simultaneous update call
-    const existingLocations = this.toLocationIris(componentGroup[locationProperty])
+    const existingLocations = this.toIris(componentGroup[locationProperty])
     if (existingLocations.includes(locationIri)) {
       return
     }
@@ -129,18 +129,30 @@ export class ComponentGroupUtilSynchronizer {
     return apiState?.status === CwaResourceApiStatuses.ERROR && apiState.error?.statusCode === 404
   }
 
+  private locationGroupsLoading(location: string) {
+    return this.toIris(this.resources.getResource(location).value?.data?.componentGroups).some((iri) => {
+      const group = this.resources.getResource(iri).value
+      return !group?.data && group?.apiState.status === CwaResourceApiStatuses.IN_PROGRESS
+    })
+  }
+
   public createSyncWatcher(ops: SyncWatcherOps) {
     this.watchStopHandle = watch(
       [
         this.auth.isAdmin,
         ops.resource,
+        () => this.auth.isAdmin.value && !ops.resource.value && this.locationGroupsLoading(ops.location),
       ],
       async (
         [
           currentIsAdmin,
           currentResource,
+          mayStillArrive,
         ],
       ) => {
+        if (mayStillArrive) {
+          return
+        }
         await this.$cwa.addUniquePromise('component_group_sync', `${ops.fullReference.value}-${ops.location}`, async () => {
           await this.createComponentGroupWatchHandler(ops, [currentIsAdmin, currentResource])
         })
@@ -192,12 +204,12 @@ export class ComponentGroupUtilSynchronizer {
     return maxComponents
   }
 
-  private toLocationIris(locations: unknown): string[] {
-    if (!Array.isArray(locations)) {
+  private toIris(resources: unknown): string[] {
+    if (!Array.isArray(resources)) {
       return []
     }
-    return locations.reduce<string[]>((iris, location) => {
-      const iri = typeof location === 'string' ? location : (location as { '@id'?: string })?.['@id']
+    return resources.reduce<string[]>((iris, resource) => {
+      const iri = typeof resource === 'string' ? resource : (resource as { '@id'?: string })?.['@id']
       if (iri) {
         iris.push(iri)
       }
