@@ -44,7 +44,7 @@ https://github.com/components-web-app/components-web-app
 
 ## Upgrading
 
-### To a working “Allow your website to be indexed” ([#PRN](https://github.com/components-web-app/cwa-nuxt-module/pull/PRN))
+### To a working “Allow your website to be indexed” ([#584](https://github.com/components-web-app/cwa-nuxt-module/pull/584))
 
 This site setting did nothing from July 2025 until this version. **If it is off on a live site, the site will drop out of search results after upgrading.** Before you upgrade, open Site settings → SEO and make sure it is on. An app that sets `cwa.siteConfig.indexable: false` is affected too, unless the stored setting is on.
 

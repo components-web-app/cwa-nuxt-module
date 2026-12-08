@@ -29,7 +29,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Fixed
 
-- **Check before upgrading:** the site setting “Allow your website to be indexed” works again. It has done nothing since July 2025, so a live site where it is off will drop out of search results: open Site settings → SEO and switch it on first. Off now blocks search engines in robots.txt, the `X-Robots-Tag` header and the robots meta tag ([#PRN](https://github.com/components-web-app/cwa-nuxt-module/pull/PRN)).
+- **Check before upgrading:** the site setting “Allow your website to be indexed” works again. It has done nothing since July 2025, so a live site where it is off will drop out of search results: open Site settings → SEO and switch it on first. Off now blocks search engines in robots.txt, the `X-Robots-Tag` header and the robots meta tag ([#584](https://github.com/components-web-app/cwa-nuxt-module/pull/584)).
 - An admin can no longer disable their own account in Users and lock themselves out ([#583](https://github.com/components-web-app/cwa-nuxt-module/pull/583)).
 - Dashboard is the first link in the admin menu, as in the top bar ([#583](https://github.com/components-web-app/cwa-nuxt-module/pull/583)).
 - A long address in an error no longer makes the error page wider than the screen ([#583](https://github.com/components-web-app/cwa-nuxt-module/pull/583)).
