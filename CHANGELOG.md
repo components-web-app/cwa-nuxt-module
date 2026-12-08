@@ -26,6 +26,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Fixed
 
+- Following a second link before the first page has loaded no longer briefly shows an earlier page's component in a page data slot ([d5924492](https://github.com/components-web-app/cwa-nuxt-module/commit/d5924492e13ec7fbbc94c1419e0833f6be3eeb21), [#446](https://github.com/components-web-app/cwa-nuxt-module/issues/446)).
 - Pages with non-ASCII characters in their path, such as `/café` or `/łódź`, load, and their cached HTML is purged when they change ([#573](https://github.com/components-web-app/cwa-nuxt-module/pull/573), [#572](https://github.com/components-web-app/cwa-nuxt-module/issues/572)).
 - For an admin, a component group still loading with its page is no longer requested a second time by its reference ([#571](https://github.com/components-web-app/cwa-nuxt-module/pull/571)).
 - Signing in and out no longer throws with `future.compatibilityVersion: 5`, or `asyncCallHook` off ([#560](https://github.com/components-web-app/cwa-nuxt-module/pull/560)).
