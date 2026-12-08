@@ -164,16 +164,154 @@ describe('useCwaResourceUpload', () => {
       expect(mockUpdateResource).not.toHaveBeenCalled()
     })
 
-    test('two forms never share a waiting file, and one that closes lets go of its own', async () => {
-      const scope = effectScope()
-      const first = scope.run(() => useCwaResourceUpload(computed(() => undefined)))!
+    const sentFiles = () => mockUpdateResource.mock.calls.map(([event]) => [event.iri, (event.data as FormData).get('file')])
+
+    test('two forms never share a waiting file', async () => {
+      const first = useCwaResourceUpload(computed(() => undefined))
       const second = useCwaResourceUpload(computed(() => undefined))
       await first.handleInputChangeFile(book())
+
       expect(second.file.value).toBeUndefined()
+      expect(await second.sendTo('/product_files/1')).toBe(true)
+      expect(mockUpdateResource).not.toHaveBeenCalled()
+    })
+
+    test('a form that closed on its create still sends its file, and its preview is freed', async () => {
+      vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:waiting'), revokeObjectURL: vi.fn() }))
+      mockUpdateResource.mockResolvedValueOnce({ '@id': '/product_files/3' })
+      const scope = effectScope()
+      const upload = scope.run(() => useCwaResourceUpload(computed(() => undefined)))!
+      const file = book()
+      await upload.handleInputChangeFile(file)
 
       scope.stop()
-      expect(await first.sendTo('/product_files/1')).toBe(true)
+      expect(URL.revokeObjectURL).toHaveBeenCalledExactlyOnceWith('blob:waiting')
+      expect(await upload.sendTo('/product_files/3')).toBe(true)
+      expect(sentFiles()).toEqual([['/product_files/3', file]])
+      expect(URL.revokeObjectURL).toHaveBeenCalledTimes(vi.mocked(URL.createObjectURL).mock.calls.length)
+    })
+
+    test('a closed form\'s refused file answers false, and waits with Retry where the created resource is opened', async () => {
+      const scope = effectScope()
+      const upload = scope.run(() => useCwaResourceUpload(computed(() => undefined)))!
+      await upload.handleInputChangeFile(book())
+      scope.stop()
+
+      expect(await upload.sendTo('/product_files/4')).toBe(false)
+      expect(useCwaResourceUpload(computed(() => '/product_files/4')).file.value?.name).toBe('book.epub')
+    })
+
+    test('sendTo after a failed one sends the same file again', async () => {
+      const upload = useCwaResourceUpload(computed(() => undefined))
+      const file = book()
+      await upload.handleInputChangeFile(file)
+
+      expect(await upload.sendTo('/product_files/5')).toBe(false)
+      expect(await upload.sendTo('/product_files/5')).toBe(false)
+      mockUpdateResource.mockResolvedValueOnce({ '@id': '/product_files/5' })
+      expect(await upload.sendTo('/product_files/5')).toBe(true)
+      expect(sentFiles()).toEqual(Array(3).fill(['/product_files/5', file]))
+      expect(await upload.sendTo('/product_files/5')).toBe(true)
+      expect(mockUpdateResource).toHaveBeenCalledTimes(3)
+    })
+
+    test('a file chosen after a failed sendTo replaces the one waiting, so the old one is never sent over it', async () => {
+      const created = ref<string>()
+      const upload = useCwaResourceUpload(computed(() => created.value))
+      await upload.handleInputChangeFile(book())
+      await upload.sendTo('/product_files/6')
+      created.value = '/product_files/6'
+      const second = new File(['second'], 'second.epub')
+
+      await upload.handleInputChangeFile(second)
+      expect(upload.file.value?.name).toBe('second.epub')
+      mockUpdateResource.mockResolvedValueOnce({ '@id': '/product_files/6' })
+      expect(await upload.sendTo('/product_files/6')).toBe(true)
+      expect(sentFiles().slice(1)).toEqual(Array(2).fill(['/product_files/6', second]))
+      expect(await upload.sendTo('/product_files/6')).toBe(true)
+      expect(mockUpdateResource).toHaveBeenCalledTimes(3)
+    })
+
+    test('a form that takes the created IRI before sendTo still sends its file', async () => {
+      mockUpdateResource.mockResolvedValueOnce({ '@id': '/product_files/7' })
+      const created = ref<string>()
+      const upload = useCwaResourceUpload(computed(() => created.value))
+      const file = book()
+      await upload.handleInputChangeFile(file)
+      created.value = '/product_files/7'
+      await nextTick()
+
+      expect(await upload.sendTo('/product_files/7')).toBe(true)
+      expect(sentFiles()).toEqual([['/product_files/7', file]])
+    })
+
+    test('Retry after a failed sendTo never sends again to a resource the form showed before', async () => {
+      const shown = ref<string | undefined>('/product_files/11')
+      const upload = useCwaResourceUpload(computed(() => shown.value))
+      await upload.handleInputChangeFile(new File(['x'], 'earlier.epub'))
+      shown.value = undefined
+      const file = book()
+      await upload.handleInputChangeFile(file)
+      await upload.sendTo('/product_files/12')
+      shown.value = '/product_files/12'
+      await upload.retry()
+
+      expect(sentFiles().slice(1)).toEqual(Array(2).fill(['/product_files/12', file]))
+    })
+
+    test('a form that shows an existing resource and goes back to Add has dropped the file', async () => {
+      const shown = ref<string>()
+      const upload = useCwaResourceUpload(computed(() => shown.value))
+      await upload.handleInputChangeFile(book())
+      shown.value = '/product_files/8'
+      expect(upload.file.value).toBeUndefined()
+      shown.value = undefined
+
+      expect(upload.file.value).toBeUndefined()
+      expect(await upload.sendTo('/product_files/9')).toBe(true)
       expect(mockUpdateResource).not.toHaveBeenCalled()
+    })
+
+    test.each(['reset', 'handleInputDeleteFile'] as const)('%s drops the waiting file, so sendTo has nothing to send', async (drop) => {
+      const upload = useCwaResourceUpload(computed(() => undefined))
+      await upload.handleInputChangeFile(book())
+      await upload[drop]()
+
+      expect(upload.file.value).toBeUndefined()
+      expect(await upload.sendTo('/product_files/1')).toBe(true)
+      expect(mockUpdateResource).not.toHaveBeenCalled()
+    })
+
+    test.each(['open', 'closed'])('sendTo waits for an image still being downscaled, with the form %s', async (form) => {
+      const smaller = new File(['1'], 'cover.jpg', { type: 'image/jpeg' })
+      let finish = (_file: File) => {}
+      mockDownscaleImageFile.mockReturnValueOnce(new Promise<File>((resolve) => {
+        finish = resolve
+      }))
+      mockUpdateResource.mockResolvedValueOnce({ '@id': '/product_files/10' })
+      const scope = effectScope()
+      const created = ref<string>()
+      const upload = scope.run(() => useCwaResourceUpload(computed(() => created.value)))!
+      upload.handleInputChangeFile(new File(['12345'], 'cover.jpg', { type: 'image/jpeg' }))
+      created.value = '/product_files/10'
+      form === 'closed' && scope.stop()
+      const sent = upload.sendTo('/product_files/10')
+      finish(smaller)
+
+      expect(await sent).toBe(true)
+      expect(sentFiles()).toEqual([['/product_files/10', smaller]])
+      expect(upload.updating.value).toBe(false)
+    })
+
+    test('a form closed while its image is downscaled makes no preview nothing would free', async () => {
+      vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:late'), revokeObjectURL: vi.fn() }))
+      const scope = effectScope()
+      const upload = scope.run(() => useCwaResourceUpload(computed(() => undefined)))!
+      const choosing = upload.handleInputChangeFile(book())
+      scope.stop()
+      await choosing
+
+      expect(URL.createObjectURL).not.toHaveBeenCalled()
     })
 
     test('sendTo loads the created resource, so a refusal shows on its field, and sends it the file', async () => {
