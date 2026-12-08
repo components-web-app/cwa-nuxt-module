@@ -28,7 +28,7 @@
           v-if="total !== undefined"
           :id="totalId"
           data-testid="dashboard-card-total"
-          class="cwa:shrink-0 cwa:text-helper cwa:tabular-nums"
+          class="cwa:shrink-0 cwa:text-helper cwa:leading-none cwa:tabular-nums"
         >{{ total.toLocaleString() }} <span class="cwa:sr-only">in total.</span></span>
       </span>
       <span
