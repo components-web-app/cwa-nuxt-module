@@ -3,6 +3,7 @@ import { ref, useTemplateRef } from 'vue'
 import { PopoverArrow, PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { infoArrow, infoPopover } from './field-looks'
 import { POPOVER_GAP } from './popover-gap'
+import { keepForTriggerArea } from './keep-for-trigger-area'
 import StateGlyph from './StateGlyph.vue'
 import InfoPopoverTitle from './InfoPopoverTitle.vue'
 
@@ -132,6 +133,7 @@ function onOpenAutoFocus(event: Event) {
         @close-auto-focus="onCloseAutoFocus"
         @pointerenter="onPointerenter"
         @pointerleave="onPointerleave"
+        @focus-outside="keepForTriggerArea"
       >
         <InfoPopoverTitle :title="label" />
         <p class="cwa:m-0 cwa:trim-text">

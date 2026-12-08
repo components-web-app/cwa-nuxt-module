@@ -1164,9 +1164,24 @@ for (const width of widths) {
   })
 }
 
-for (const tab of ['kit', 'practice']) {
-  test(`kit ${tab}: every popover, menu and picker opened by a click closes when its trigger is clicked again (#461)`, async ({ page }) => {
+function focusAreaAroundPressedButton() {
+  document.addEventListener('mousedown', (event) => {
+    const button = event.target.closest?.('button')
+    if (button) {
+      event.preventDefault()
+      const area = button.parentElement.closest('[tabindex], a[href]')
+      area ? area.focus() : document.activeElement?.blur()
+    }
+  })
+}
+
+for (const [tab, safariTouch] of [['kit', false], ['practice', false], ['kit', true], ['practice', true]]) {
+  test(`kit ${tab}: every popover, menu and picker opened by a ${safariTouch ? 'tap in Safari, which focuses the area around a button and never the button,' : 'click'} closes when its trigger is ${safariTouch ? 'tapped' : 'clicked'} again (#461)`, async ({ browser }) => {
     test.setTimeout(240_000)
+    const context = await browser.newContext({ hasTouch: safariTouch })
+    const page = await context.newPage()
+    safariTouch && await page.addInitScript(focusAreaAroundPressedButton)
+    const press = (trigger, options) => safariTouch ? trigger.tap(options) : trigger.click(options)
     if (tab === 'kit') {
       await openKit(page, 1280)
     }
@@ -1184,9 +1199,9 @@ for (const tab of ['kit', 'practice']) {
         continue
       }
       await trigger.scrollIntoViewIfNeeded()
-      await trigger.click()
+      await press(trigger)
       await expect.poll(() => trigger.getAttribute('aria-expanded')).toBe('true')
-      await trigger.click({ force: true })
+      await press(trigger, { force: true })
       const name = await trigger.getAttribute('aria-label') ?? (await trigger.innerText()).trim()
       await expect.poll(() => trigger.getAttribute('aria-expanded')).not.toBe('true').catch(() => stayedOpen.push(name))
       toggled++
@@ -1196,5 +1211,6 @@ for (const tab of ['kit', 'practice']) {
     }
     expect(stayedOpen).toEqual([])
     expect(toggled).toBeGreaterThan(tab === 'kit' ? 40 : 5)
+    await context.close()
   })
 }

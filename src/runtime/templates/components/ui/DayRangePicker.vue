@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { POPOVER_GAP } from '../core/ui/popover-gap'
+import { keepForTriggerArea } from '../core/ui/keep-for-trigger-area'
 import { popoverOpen } from '../core/ui/open-motion'
 import { computed, ref, useId } from 'vue'
 import type { DateValue } from '@internationalized/date'
@@ -153,6 +154,7 @@ function clear() {
               :aria-label="`${label}: choose days`"
               data-testid="day-range-popover"
               :class="['cwa:admin-font cwa:z-context cwa:bg-surface-menu cwa:p-3 cwa:text-fg cwa:shadow-popover cwa:outline-1 cwa:outline-transparent', popoverOpen]"
+              @focus-outside="keepForTriggerArea"
             >
               <Calendar
                 range

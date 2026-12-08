@@ -146,15 +146,21 @@ describe('BarSummary (#459)', () => {
     editor.unregister()
   })
 
-  test('clicking the status again closes an in-page editor\'s error popover, the press moving focus to the status as a browser does', async () => {
+  test.each(['mouse', 'touch'])('clicking the status again closes an in-page editor\'s error popover, the press moving focus to the status as a browser does, or to the area around it as a tap in Safari does (%s)', async (pointerType) => {
     const editor = inPageEditor()
     fieldStates.title = failed()
     const { summary } = mountSummary()
     await nextTick()
     const press = async () => {
       const button = summary().element as HTMLButtonElement
-      button.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' }))
-      button.focus()
+      button.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType }))
+      if (pointerType === 'mouse') {
+        button.focus()
+      }
+      else {
+        button.parentElement!.tabIndex = 0
+        button.parentElement!.focus()
+      }
       await flushPromises()
       await summary().trigger('click')
       await vi.advanceTimersByTimeAsync(50)
@@ -341,13 +347,19 @@ describe('BarSummary (#459)', () => {
     expect(failingInk(panel)).toEqual([])
   })
 
-  test('the explanation is the info panel, and clicking the status again closes it, the press moving focus to the status as a browser does', async () => {
+  test.each(['mouse', 'touch'])('the explanation is the info panel, and clicking the status again closes it, the press moving focus to the status as a browser does, or to the area around it as a tap in Safari does (%s)', async (pointerType) => {
     draft()
     const { summary } = mountSummary()
     const press = async () => {
       const button = summary().element as HTMLButtonElement
-      button.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' }))
-      button.focus()
+      button.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType }))
+      if (pointerType === 'mouse') {
+        button.focus()
+      }
+      else {
+        button.parentElement!.tabIndex = 0
+        button.parentElement!.focus()
+      }
       await flushPromises()
       await summary().trigger('click')
       await flushPromises()

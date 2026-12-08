@@ -1,5 +1,6 @@
 <script lang="ts" setup>
 import { POPOVER_GAP } from '#cwa/templates/components/core/ui/popover-gap'
+import { keepForTriggerArea } from '#cwa/templates/components/core/ui/keep-for-trigger-area'
 import { infoArrow, infoPopover } from '#cwa/templates/components/core/ui/field-looks'
 import { computed, ref, watch } from 'vue'
 import { PopoverArrow, PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
@@ -90,6 +91,7 @@ async function goTo(routePath: string) {
           :aria-label="`Used in ${usage.total} places`"
           data-testid="component-usage-list"
           :class="infoPopover"
+          @focus-outside="keepForTriggerArea"
         >
           <InfoPopoverTitle :title="`Used in ${usage.total} places`" />
           <div class="cwa:max-h-72 cwa:overflow-y-auto">
