@@ -79,7 +79,7 @@ function createDefaultCwaPages(
   pages: NuxtPage[],
   pageComponentFilePath: string,
   maxDepth: number,
-  layout?: string | undefined,
+  layout: string,
 ) {
   const segments: string[] = []
   for (let depth = 0; depth <= maxDepth; depth++) {
@@ -92,9 +92,9 @@ function createDefaultCwaPages(
       file: pageComponentFilePath,
       meta: {
         cwa: {
-          disabled: false,
+          fetch: true,
         },
-        layout: layout || 'cwa-root-layout',
+        layout,
         key: CWA_PAGE_ROUTE_KEY,
       },
     })
@@ -216,6 +216,8 @@ export default defineNuxtModule<CwaModuleOptions>({
 
     // do not server-side render internal routes. Use with client-side auth values
     extendRouteRules('/_cwa/**', { ssr: false, robots: false })
+    const rootLayoutName = options.layoutName || 'cwa-root-layout'
+    extendRouteRules('/**', { appLayout: rootLayoutName })
     extendRouteRules(loginPath, { appMiddleware: { 'cwa-login': true } })
 
     // transpile runtime
@@ -236,7 +238,7 @@ export default defineNuxtModule<CwaModuleOptions>({
     extendPages((pages: NuxtPage[]) => {
       moveLoginPage(pages, loginPath, resolve('./layer/pages/login.vue'))
       const pageComponent = resolve(vueTemplatesDir, 'cwa-page.vue')
-      createDefaultCwaPages(pages, pageComponent, options.pagesDepth || 4, options.layoutName)
+      createDefaultCwaPages(pages, pageComponent, options.pagesDepth || 4, rootLayoutName)
     })
 
     const extensions: CwaExtension[] = []
@@ -247,18 +249,6 @@ export default defineNuxtModule<CwaModuleOptions>({
 
     nuxt.hook('pages:routerOptions', ({ files }) => {
       files.splice(1, 0, { path: resolve('./runtime/router.options') })
-    })
-
-    const defaultLayoutName = options.layoutName || 'cwa-root-layout'
-    extendPages((pages: NuxtPage[]) => {
-      function applyDefaultLayout(page: NuxtPage) {
-        if (page.meta?.layout === undefined) {
-          page.meta = page.meta || {}
-          page.meta.layout = defaultLayoutName
-        }
-        page.children?.forEach(applyDefaultLayout)
-      }
-      pages.forEach(applyDefaultLayout)
     })
 
     const cwaVueComponentsDir = join(vueTemplatesDir, 'components')
@@ -824,9 +814,8 @@ declare module '#og-image/components' {
         write: true,
         getContents: () => /* ts */`interface CwaRouteMeta {
   admin?: boolean
-  disabled?: boolean
   layout?: string
-  fetch?: {
+  fetch?: true | {
     iri: string
     manifestPath?: string
   }

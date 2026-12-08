@@ -1,6 +1,7 @@
 import { v4 as uuidv4 } from 'uuid'
 import { consola as logger } from 'consola'
 import type { RouteLocationNormalized } from 'vue-router'
+import { isCwaRoute } from './resources/cwa-route'
 import type { CwaResource } from './resources/resource-utils'
 import {
   abortNavigation,
@@ -36,7 +37,7 @@ export default defineNuxtRouteMiddleware(async (to: RouteLocationNormalized, fro
     await nuxtApp.$cwa.initClientSide()
   }
 
-  if (to.meta.cwa?.disabled === true && !to.meta.cwa.layout) {
+  if (!isCwaRoute(to) && !to.meta.cwa?.layout) {
     nuxtApp.$cwa.clearPrimaryFetch()
     return
   }
@@ -89,7 +90,7 @@ export default defineNuxtRouteMiddleware(async (to: RouteLocationNormalized, fro
   const isFirstClientSideRun = nuxtApp.isHydrating && nuxtApp.payload.serverRendered
 
   // skip on first client side run as server-side will have completed
-  // if a cwa disabled path redirects (e.g. what the admin pages to) it still detects as a first time client load
+  // if a path outside CWA redirects (e.g. what the admin pages to) it still detects as a first time client load
   // we will still need to fetch the route data now for client-side. first loads, the from path is equal to the to path
   if (
     isFirstClientSideRun

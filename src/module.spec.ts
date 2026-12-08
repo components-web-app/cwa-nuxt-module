@@ -149,7 +149,7 @@ describe('CWA module', () => {
       }
     })
 
-    test('adds an extension\'s admin pages under /_cwa before the layout pass, so they sit in the admin layout', async () => {
+    test('adds an extension\'s admin pages under /_cwa, whose layout they inherit', async () => {
       const { pageCallbacks } = await setupWithExtension()
       const pages: any[] = [{ path: '/_cwa', file: '/layer/pages/_cwa/index.vue', children: [] }]
 
@@ -157,8 +157,8 @@ describe('CWA module', () => {
 
       const area = pages[0].children.find((page: { name: string }) => page.name === '_cwa-shop')
       expect(area.file).toMatch(/runtime\/templates\/extension-area\.vue$/)
-      expect(area.meta.layout).toBe('cwa-root-layout')
-      expect(area.children).toEqual([{ path: 'orders', name: '_cwa-shop-orders', file: '/ext/shop/admin/orders.vue', meta: { cwaAdminRole: 'ROLE_ADMIN', layout: 'cwa-root-layout' } }])
+      expect(area.meta).not.toHaveProperty('layout')
+      expect(area.children).toEqual([{ path: 'orders', name: '_cwa-shop-orders', file: '/ext/shop/admin/orders.vue', meta: { cwaAdminRole: 'ROLE_ADMIN' } }])
     })
 
     test('registers the middleware that opens an area on its first openable page as a named middleware, so it is loaded only with the admin', async () => {
@@ -800,9 +800,8 @@ export const currentModulePackageInfo:{ version: string, name: string } = {
       expect(write).toEqual(true)
       expect(await tGetContents()).toEqual(`interface CwaRouteMeta {
   admin?: boolean
-  disabled?: boolean
   layout?: string
-  fetch?: {
+  fetch?: true | {
     iri: string
     manifestPath?: string
   }
@@ -1994,11 +1993,11 @@ export const styleClasses: CwaStyleClasses = {
 
       await prepareMockNuxt()
 
-      expect(callbacks).toHaveLength(3)
+      expect(callbacks).toHaveLength(2)
 
       callbacks[0](mockPages)
 
-      const meta = { cwa: { disabled: false }, layout: 'cwa-root-layout', key: 'cwa-page' }
+      const meta = { cwa: { fetch: true }, layout: 'cwa-root-layout', key: 'cwa-page' }
       const file = mockResolver('./runtime/templates')
 
       expect(mockPages).toEqual([
@@ -2034,26 +2033,19 @@ export const styleClasses: CwaStyleClasses = {
       ])
     })
 
-    test('second extendPages pass sets cwa-root-layout as default for pages without explicit layout', async () => {
-      const callbacks: ((pages: any[]) => void)[] = []
-      vi.spyOn(nuxtKit, 'extendPages').mockImplementation((callback) => {
-        callbacks.push(callback)
-      })
+    test.each([
+      ['cwa-root-layout', {}],
+      ['my-root', { layoutName: 'my-root' }],
+    ])('a page that names no layout gets %s from a route rule, which page meta and an app\'s own rule both beat (#197)', async (appLayout, options) => {
+      const { callbacks } = capturePageCallbacks()
+      await prepareMockNuxt(options)
+      const ownPage = { name: 'app-page', path: '/app' }
+      const pages: any[] = [ownPage]
+      callbacks.forEach(callback => callback(pages))
 
-      await prepareMockNuxt()
-
-      const noLayout: any = { name: 'app-page', path: '/app', meta: { cwa: { disabled: true } } }
-      const explicitLayout: any = { name: 'styled-page', path: '/styled', meta: { layout: 'alternate-layout' } }
-      const disabledLayout: any = { name: 'no-layout', path: '/no-layout', meta: { layout: false } }
-      const withChildren: any = { name: 'parent', path: '/parent', children: [{ name: 'child', path: 'child' }] }
-
-      const pages = [noLayout, explicitLayout, disabledLayout, withChildren]
-      callbacks[2](pages)
-
-      expect(noLayout.meta.layout).toBe('cwa-root-layout')
-      expect(explicitLayout.meta.layout).toBe('alternate-layout')
-      expect(disabledLayout.meta.layout).toBe(false)
-      expect(withChildren.children[0].meta.layout).toBe('cwa-root-layout')
+      expect(nuxtKit.extendRouteRules).toHaveBeenCalledWith('/**', { appLayout })
+      expect(ownPage).toEqual({ name: 'app-page', path: '/app' })
+      expect(pages.filter(page => page !== ownPage).map(page => page.meta.layout)).toEqual(Array.from({ length: 5 }, () => appLayout))
     })
 
     describe('scroll behaviour router options', () => {

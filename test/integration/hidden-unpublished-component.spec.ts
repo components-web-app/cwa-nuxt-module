@@ -99,7 +99,7 @@ function buildClientApp() {
     fetcherStore,
     manager,
     resources: new Resources(resourcesStoreDefinition, fetcherStoreDefinition),
-    fetchHomePage: () => fetcher.fetchRoute({ path: '/', params: {}, meta: {}, query: {}, fullPath: '/' } as never),
+    fetchHomePage: () => fetcher.fetchRoute({ path: '/', params: {}, matched: [{}], meta: { cwa: { fetch: true } }, query: {}, fullPath: '/' } as never),
     receiveMercureUpdate: (data: Record<string, unknown>) => (mercureClient as unknown as { handleMercureMessage: (event: { data: string, lastEventId: string }) => void })
       .handleMercureMessage({ data: JSON.stringify(data), lastEventId: 'event-1' }),
   }

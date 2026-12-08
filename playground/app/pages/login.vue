@@ -18,15 +18,9 @@
 <script setup lang="ts">
 import { useHead } from '#app'
 import { CwaAuthLoginPage } from '#components'
-import { definePageMeta, useLogin } from '#imports'
+import { useLogin } from '#imports'
 
 const { error, submitting, signIn, credentials } = useLogin()
-
-definePageMeta({
-  cwa: {
-    disabled: true,
-  },
-})
 
 useHead({
   title: 'Login',

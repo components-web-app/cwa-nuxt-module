@@ -2,7 +2,7 @@
 import { onMounted } from 'vue'
 import AuthTemplate from '#cwa/templates/components/main/auth/_parts/AuthTemplate.vue'
 import CwaUiSpinner from '#cwa/templates/components/ui/Spinner.vue'
-import { definePageMeta, useHead, useVerifyEmail } from '#imports'
+import { useHead, useVerifyEmail } from '#imports'
 
 useHead({
   title: 'Verify email',
@@ -11,12 +11,6 @@ useHead({
   },
   htmlAttrs: {
     class: 'cwa:h-full cwa:bg-stone-950',
-  },
-})
-
-definePageMeta({
-  cwa: {
-    disabled: true,
   },
 })
 
