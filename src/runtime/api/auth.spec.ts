@@ -679,19 +679,46 @@ describe('Auth', () => {
       expect(mercure.init).toHaveBeenCalledTimes(cookieValue === '1' ? 1 : 0)
     })
 
-    test('signing in cancels a held check, which can then neither sign the user out nor hold up a guard', async () => {
+    test('signing in cancels a held check, which can then not sign the user out, and a guard waiting for it gets the new user', async () => {
       const { auth, answers, cookie, raw } = heldCheck('0')
       const check = auth.init()
       const signIn = auth.signIn({ username: 'a', password: 'b' })
       expect(answers[0]!.signal!.aborted).toBe(true)
-      await check
       await vi.waitFor(() => expect(answers).toHaveLength(2))
+      const guard = check.then(() => auth.user)
       answers[1]!.resolve(found)
       await signIn
+      expect(await guard).toEqual(found._data)
       await auth.init()
       expect(raw).toHaveBeenCalledTimes(2)
       expect(cookie.value).toBe('1')
       expect(auth.user).toEqual(found._data)
+    })
+
+    test.each([
+      ['already waiting when the user is refreshed', true],
+      ['that starts while the user is refreshed', false],
+    ])('a guard %s gets the refreshed user, not a signed-out answer', async (_, waiting) => {
+      const { auth, answers } = heldCheck('1')
+      auth.init()
+      const refresh = waiting ? undefined : auth.refreshUser()
+      const guard = auth.init().then(() => auth.user)
+      const done = refresh ?? auth.refreshUser()
+      await new Promise(resolve => setTimeout(resolve))
+      answers[1]!.resolve(found)
+      await done
+      expect(await guard).toEqual(found._data)
+    })
+
+    test('a guard waiting for a refresh that fails goes on signed out, without waiting for the page to be fetched again', async () => {
+      const { auth, answers, cookie, fetcher } = heldCheck('1')
+      fetcher.fetchRoute.mockReturnValue(new Promise(() => undefined))
+      auth.refreshUser()
+      const guard = auth.init()
+      answers[0]!.reject(new FetchError('401'))
+      await guard
+      expect(cookie.value).toBe('0')
+      expect(auth.user).toBeUndefined()
     })
 
     test('a failed sign-in leaves the session to be checked again', async () => {

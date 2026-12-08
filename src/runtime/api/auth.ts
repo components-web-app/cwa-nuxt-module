@@ -49,6 +49,7 @@ export default class Auth {
   private loading: Ref<boolean>
   private hasCheckedMeEndpointForInit = false
   private sessionCheck?: { done: Promise<void>, controller: AbortController }
+  private userRefresh?: Promise<unknown>
   private sessionEndHandler?: () => unknown
   private readonly _authStore: CwaAuthStoreInterface
   private readonly _resourcesStore: CwaResourcesStoreInterface
@@ -219,7 +220,9 @@ export default class Auth {
     this.cancelSessionCheck()
     this.loading.value = true
     try {
-      return await this.requestUser()
+      const request = this.requestUser()
+      this.userRefresh = request
+      return await request
     }
     catch (error) {
       if (!(error instanceof FetchError)) {
@@ -248,6 +251,9 @@ export default class Auth {
       this.sessionCheck = check
     }
     await this.sessionCheck?.done
+    if (!this.user) {
+      await this.userRefresh?.catch(() => undefined)
+    }
   }
 
   private async checkSession(signal: AbortSignal) {
