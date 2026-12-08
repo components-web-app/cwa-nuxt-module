@@ -1214,3 +1214,122 @@ for (const [tab, safariTouch] of [['kit', false], ['practice', false], ['kit', t
     await context.close()
   })
 }
+
+function headingLook(heading) {
+  const { x, width, height } = heading.getBoundingClientRect()
+  const shown = [...heading.querySelectorAll('[data-testid="inline-edit-editor"], [data-testid="inline-edit-value"]')].find(element => element.getClientRects().length)
+  const node = shown.firstChild
+  const lines = new Map()
+  for (let index = 0; index < node.length; index++) {
+    if (node.data[index] === ' ') {
+      continue
+    }
+    const range = document.createRange()
+    range.setStart(node, index)
+    range.setEnd(node, index + 1)
+    const letter = range.getBoundingClientRect()
+    const line = lines.get(Math.round(letter.top)) ?? { text: '', left: letter.left - x }
+    lines.set(Math.round(letter.top), { text: line.text + node.data[index], left: line.left, right: letter.right - x })
+  }
+  return {
+    box: { x, width, height },
+    lines: [...lines.values()].map(({ text, left, right }) => ({ text, left: Math.round(left), right: Math.round(right) })),
+    transform: getComputedStyle(shown).textTransform,
+  }
+}
+
+for (const width of widths) {
+  test(`at ${width}, editing a centred, uppercase, balanced heading where it sits keeps its box, lines and alignment, and it grows as more is typed`, async ({ page }) => {
+    await openKit(page, width)
+    const heading = page.getByTestId('kit-inline-edit-styled')
+    const editor = heading.getByTestId('inline-edit-editor')
+    const value = heading.getByTestId('inline-edit-value')
+    const before = await heading.evaluate(headingLook)
+    expect(before.lines.length).toBeGreaterThanOrEqual(2)
+    expect(before.transform).toBe('uppercase')
+    for (const line of before.lines) {
+      expect(Math.abs(line.left - (before.box.width - line.right))).toBeLessThanOrEqual(2)
+    }
+
+    await value.click()
+    await expect(editor).toBeFocused()
+    expect(await heading.evaluate(headingLook)).toEqual(before)
+
+    await page.keyboard.type(' and then for many more years in the same home as before')
+    const longer = await heading.evaluate(headingLook)
+    expect(longer.lines.length).toBeGreaterThan(before.lines.length)
+    expect(longer.box.height).toBeGreaterThan(before.box.height)
+    await page.keyboard.press('Enter')
+    await expect(editor).toHaveCount(0)
+    await expect(value).toBeFocused()
+    expect(await heading.evaluate(headingLook)).toEqual(longer)
+  })
+}
+
+test('typing a heading where it sits: spaces stay spaces, undo and redo work, and cut, paste and a drag keep its case and one line', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await openKit(page, 1280)
+  const heading = page.getByTestId('kit-inline-edit-styled')
+  const editor = heading.getByTestId('inline-edit-editor')
+  const stored = () => heading.getByTestId('inline-edit-value').textContent()
+  await heading.getByTestId('inline-edit-value').click()
+  await expect(editor).toBeFocused()
+
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('Oak  and ash ')
+  expect(await stored()).toBe('Oak  and ash ')
+  await page.keyboard.press('ControlOrMeta+z')
+  expect(await stored()).not.toBe('Oak  and ash ')
+  await page.keyboard.press('ControlOrMeta+Shift+z')
+  expect(await stored()).toBe('Oak  and ash ')
+
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.press('ControlOrMeta+x')
+  await expect.poll(stored).toBe('Add a title')
+  await expect(editor).toHaveText('')
+  await page.keyboard.press('ControlOrMeta+v')
+  await expect.poll(stored).toBe('Oak  and ash ')
+  await page.evaluate(() => navigator.clipboard.write([new ClipboardItem({
+    'text/html': new Blob(['<b>two</b><br><i>lines</i>'], { type: 'text/html' }),
+    'text/plain': new Blob(['two\nlines'], { type: 'text/plain' }),
+  })]))
+  await page.keyboard.press('ControlOrMeta+v')
+  await expect.poll(stored).toBe('Oak  and ash two lines')
+  expect(await editor.evaluate(element => element.childElementCount)).toBe(0)
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect.poll(stored).toBe('Oak  and ash ')
+
+  const at = (from, to) => editor.evaluate((element, [start, end]) => {
+    const range = document.createRange()
+    range.setStart(element.firstChild, start)
+    range.setEnd(element.firstChild, end)
+    const { left, right, top, height } = range.getBoundingClientRect()
+    return { left, right, x: (left + right) / 2, y: top + height / 2 }
+  }, [from, to])
+  const word = await at(0, 3)
+  const last = await at(9, 12)
+  await page.mouse.dblclick(word.x, word.y)
+  await page.mouse.move(word.x, word.y)
+  await page.mouse.down()
+  await page.waitForTimeout(400)
+  await page.mouse.move(word.x + 20, word.y, { steps: 4 })
+  await page.mouse.move(last.right - 1, last.y, { steps: 8 })
+  await page.mouse.up()
+  await expect.poll(async () => (await stored()).replace(/\s+/g, '')).toBe('andashOak')
+})
+
+test('emptying a heading where it sits shows its placeholder and keeps its line, and Enter leaves it empty', async ({ page }) => {
+  await openKit(page, 1280)
+  const heading = page.getByTestId('kit-inline-edit-styled')
+  const editor = heading.getByTestId('inline-edit-editor')
+  await heading.getByTestId('inline-edit-value').click()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.press('Backspace')
+  await expect(editor).toHaveAttribute('data-placeholder', 'Add a title')
+  expect(await editor.evaluate(element => getComputedStyle(element, '::before').content)).toBe('"Add a title"')
+  expect(await editor.textContent()).toBe('')
+  const height = await heading.evaluate(element => element.offsetHeight)
+  await page.keyboard.press('Enter')
+  await expect(heading.getByTestId('inline-edit-value')).toHaveAttribute('aria-label', 'Edit Centred title: Add a title')
+  expect(await heading.evaluate(element => element.offsetHeight)).toBe(height)
+})

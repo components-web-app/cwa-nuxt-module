@@ -1468,7 +1468,7 @@ test.describe('in-page editing', () => {
 
     const shown = page.getByTestId('inline-edit-value').filter({ hasText: 'Title on the page' })
     await shown.click()
-    const input = page.getByPlaceholder('Add a title')
+    const input = page.getByTestId('inline-edit-editor')
     await input.fill('Title edited on the page')
     await input.press('Enter')
 
@@ -2303,10 +2303,10 @@ test('70. a title save that fails once another component is selected raises a to
     refuse = true
     held = undefined
     await page.getByTestId('inline-edit-value').filter({ hasText: /^First title/ }).click()
-    await page.getByPlaceholder('Add a title').fill(text)
+    await page.getByTestId('inline-edit-editor').fill(text)
     await eventually(() => held?.title === text, 'The title PATCH was never held')
     await page.getByTestId('inline-edit-value').filter({ hasText: 'Second title' }).click()
-    await page.getByPlaceholder('Add a title').waitFor()
+    await page.getByTestId('inline-edit-editor').waitFor()
     release()
   }
 
@@ -2344,7 +2344,7 @@ test('71. typing in a live title on the page saves as it is typed, with no blur 
   await openEditMode(t)
 
   await page.getByTestId('inline-edit-value').filter({ hasText: 'Live title' }).click()
-  const input = page.getByPlaceholder('Add a title')
+  const input = page.getByTestId('inline-edit-editor')
   await eventually(() => input.evaluate(el => document.activeElement === el), 'The title editor was not focused')
   const bar = managerPanel(page).getByRole('textbox', { name: 'Title' })
   await bar.waitFor()
@@ -2359,7 +2359,7 @@ test('71. typing in a live title on the page saves as it is typed, with no blur 
     }
     await eventually(() => patched(typed), `Typing "${typed}" sent no PATCH: ${JSON.stringify(t.rehearsal.writes)}`)
     expect(await input.evaluate(el => document.activeElement === el)).toBe(true)
-    expect(await input.inputValue()).toBe(typed)
+    expect(await input.textContent()).toBe(typed)
   }
   await t.settle()
 })

@@ -7,6 +7,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 ### Fixed
 
 - A link to the login page no longer blanks the page when you are signed in and are sent back to the page you were on; nor does any other middleware that sends you back or stops the navigation ([#597](https://github.com/components-web-app/cwa-nuxt-module/pull/597)).
+- Editing a title on the page (`CwaUiInlineEdit`) no longer changes how it looks: it keeps its alignment, capitals and line breaks, and grows as you type. ([#598](https://github.com/components-web-app/cwa-nuxt-module/pull/598))
 
 ### Changed
 
