@@ -3,7 +3,7 @@ import { afterEach, describe, expect, test, vi, beforeEach } from 'vitest'
 import { createFetchError } from 'ofetch'
 import { consola as logger } from 'consola'
 import * as cwaComposable from '#cwa/composables/cwa'
-import { useResendVerifyEmail } from '#cwa/composables/useResendVerifyEmail'
+import { useCwaResendVerifyEmail } from '#cwa/composables/useCwaResendVerifyEmail'
 
 function makeFetchError(status: number, message?: string, statusMessage?: string) {
   return createFetchError({
@@ -16,7 +16,7 @@ function makeFetchError(status: number, message?: string, statusMessage?: string
   })
 }
 
-describe('useResendVerifyEmail', () => {
+describe('useCwaResendVerifyEmail', () => {
   const mockAuth = {
     resendVerifyEmail: vi.fn(),
     resendVerifyNewEmail: vi.fn(),
@@ -34,14 +34,14 @@ describe('useResendVerifyEmail', () => {
   })
 
   test('initial state', () => {
-    const { error, submitting, success } = useResendVerifyEmail()
+    const { error, submitting, success } = useCwaResendVerifyEmail()
     expect(error.value).toBeUndefined()
     expect(submitting.value).toBe(false)
     expect(success.value).toBe(false)
   })
 
   test('resendVerifyEmail with empty username sets error without calling API', async () => {
-    const { resendVerifyEmail, error } = useResendVerifyEmail()
+    const { resendVerifyEmail, error } = useCwaResendVerifyEmail()
     await resendVerifyEmail('', 'current')
     expect(error.value).toBe('Please enter a username')
     expect(mockAuth.resendVerifyEmail).not.toHaveBeenCalled()
@@ -49,7 +49,7 @@ describe('useResendVerifyEmail', () => {
 
   test('calls auth.resendVerifyEmail when type is "current"', async () => {
     mockAuth.resendVerifyEmail.mockResolvedValue({})
-    const { resendVerifyEmail } = useResendVerifyEmail()
+    const { resendVerifyEmail } = useCwaResendVerifyEmail()
     await resendVerifyEmail('user@example.com', 'current')
     expect(mockAuth.resendVerifyEmail).toHaveBeenCalledWith('user@example.com')
     expect(mockAuth.resendVerifyNewEmail).not.toHaveBeenCalled()
@@ -57,7 +57,7 @@ describe('useResendVerifyEmail', () => {
 
   test('calls auth.resendVerifyNewEmail when type is "new"', async () => {
     mockAuth.resendVerifyNewEmail.mockResolvedValue({})
-    const { resendVerifyEmail } = useResendVerifyEmail()
+    const { resendVerifyEmail } = useCwaResendVerifyEmail()
     await resendVerifyEmail('user@example.com', 'new')
     expect(mockAuth.resendVerifyNewEmail).toHaveBeenCalledWith('user@example.com')
     expect(mockAuth.resendVerifyEmail).not.toHaveBeenCalled()
@@ -65,7 +65,7 @@ describe('useResendVerifyEmail', () => {
 
   test('defaults to the current address endpoint when no type is passed', async () => {
     mockAuth.resendVerifyEmail.mockResolvedValue({})
-    const { resendVerifyEmail } = useResendVerifyEmail()
+    const { resendVerifyEmail } = useCwaResendVerifyEmail()
     await resendVerifyEmail('user@example.com')
     expect(mockAuth.resendVerifyEmail).toHaveBeenCalledWith('user@example.com')
     expect(mockAuth.resendVerifyNewEmail).not.toHaveBeenCalled()
@@ -73,7 +73,7 @@ describe('useResendVerifyEmail', () => {
 
   test('defaults to the current address endpoint when type is explicitly undefined', async () => {
     mockAuth.resendVerifyEmail.mockResolvedValue({})
-    const { resendVerifyEmail } = useResendVerifyEmail()
+    const { resendVerifyEmail } = useCwaResendVerifyEmail()
     await resendVerifyEmail('user@example.com', undefined)
     expect(mockAuth.resendVerifyEmail).toHaveBeenCalledWith('user@example.com')
     expect(mockAuth.resendVerifyNewEmail).not.toHaveBeenCalled()
@@ -81,7 +81,7 @@ describe('useResendVerifyEmail', () => {
 
   test('only an explicit "new" type reaches the pending email change endpoint', async () => {
     mockAuth.resendVerifyEmail.mockResolvedValue({})
-    const { resendVerifyEmail } = useResendVerifyEmail()
+    const { resendVerifyEmail } = useCwaResendVerifyEmail()
     await resendVerifyEmail('user@example.com', 'bogus' as unknown as 'current' | 'new')
     expect(mockAuth.resendVerifyNewEmail).not.toHaveBeenCalled()
     expect(mockAuth.resendVerifyEmail).toHaveBeenCalledWith('user@example.com')
@@ -89,35 +89,35 @@ describe('useResendVerifyEmail', () => {
 
   test('success is true on successful response', async () => {
     mockAuth.resendVerifyEmail.mockResolvedValue({})
-    const { resendVerifyEmail, success } = useResendVerifyEmail()
+    const { resendVerifyEmail, success } = useCwaResendVerifyEmail()
     await resendVerifyEmail('user@example.com', 'current')
     expect(success.value).toBe(true)
   })
 
   test('FetchError 404 sets username not found message', async () => {
     mockAuth.resendVerifyEmail.mockResolvedValue(makeFetchError(404))
-    const { resendVerifyEmail, error } = useResendVerifyEmail()
+    const { resendVerifyEmail, error } = useCwaResendVerifyEmail()
     await resendVerifyEmail('ghost@example.com', 'current')
     expect(error.value).toBe('Username not found')
   })
 
   test('FetchError uses data.message when available', async () => {
     mockAuth.resendVerifyEmail.mockResolvedValue(makeFetchError(500, 'Custom error message'))
-    const { resendVerifyEmail, error } = useResendVerifyEmail()
+    const { resendVerifyEmail, error } = useCwaResendVerifyEmail()
     await resendVerifyEmail('user@example.com', 'current')
     expect(error.value).toBe('Custom error message')
   })
 
   test('FetchError falls back to statusMessage', async () => {
     mockAuth.resendVerifyEmail.mockResolvedValue(makeFetchError(502, undefined, 'Bad Gateway'))
-    const { resendVerifyEmail, error } = useResendVerifyEmail()
+    const { resendVerifyEmail, error } = useCwaResendVerifyEmail()
     await resendVerifyEmail('user@example.com', 'current')
     expect(error.value).toBe('Bad Gateway')
   })
 
   test('FetchError falls back to generic message', async () => {
     mockAuth.resendVerifyEmail.mockResolvedValue(createFetchError({ options: {}, response: { _data: {} } }))
-    const { resendVerifyEmail, error } = useResendVerifyEmail()
+    const { resendVerifyEmail, error } = useCwaResendVerifyEmail()
     await resendVerifyEmail('user@example.com', 'current')
     expect(error.value).toBe('Unexpected error')
   })
@@ -128,7 +128,7 @@ describe('useResendVerifyEmail', () => {
       capturedSubmitting = true
       return {}
     })
-    const { resendVerifyEmail, submitting } = useResendVerifyEmail()
+    const { resendVerifyEmail, submitting } = useCwaResendVerifyEmail()
     await resendVerifyEmail('user@example.com', 'current')
     expect(capturedSubmitting).toBe(true)
     expect(submitting.value).toBe(false)
@@ -146,7 +146,7 @@ describe('useResendVerifyEmail', () => {
       vi.useFakeTimers()
       mockAuth.resendVerifyEmail.mockResolvedValue(throttled({ 'Retry-After': '240' }))
       mockAuth.resendVerifyNewEmail.mockResolvedValue(throttled({ 'Retry-After': '240' }))
-      const { resendVerifyEmail, error, success, retryIn } = useResendVerifyEmail()
+      const { resendVerifyEmail, error, success, retryIn } = useCwaResendVerifyEmail()
 
       await resendVerifyEmail('user@example.com', type)
 
@@ -162,7 +162,7 @@ describe('useResendVerifyEmail', () => {
     test.each(['current', 'new'] as const)('for the %s address, a failed send says so and allows an immediate retry', async (type) => {
       mockAuth.resendVerifyEmail.mockResolvedValue(makeFetchError(503, 'Symfony mailer transport error'))
       mockAuth.resendVerifyNewEmail.mockResolvedValue(makeFetchError(503, 'Symfony mailer transport error'))
-      const { resendVerifyEmail, error, success, retryIn } = useResendVerifyEmail()
+      const { resendVerifyEmail, error, success, retryIn } = useCwaResendVerifyEmail()
 
       await resendVerifyEmail('user@example.com', type)
 
@@ -173,7 +173,7 @@ describe('useResendVerifyEmail', () => {
 
     test('without a usable Retry-After it says shortly, with no countdown', async () => {
       mockAuth.resendVerifyEmail.mockResolvedValue(throttled())
-      const { resendVerifyEmail, error, retryIn } = useResendVerifyEmail()
+      const { resendVerifyEmail, error, retryIn } = useCwaResendVerifyEmail()
 
       await resendVerifyEmail('user@example.com', 'current')
 
@@ -192,7 +192,7 @@ describe('useResendVerifyEmail', () => {
       const endpoint = type === 'new' ? mockAuth.resendVerifyNewEmail : mockAuth.resendVerifyEmail
       endpoint.mockResolvedValueOnce({})
       endpoint.mockResolvedValueOnce(makeFetchError(status))
-      const { resendVerifyEmail, error, success } = useResendVerifyEmail()
+      const { resendVerifyEmail, error, success } = useCwaResendVerifyEmail()
 
       await resendVerifyEmail('user@example.com', type)
       expect(success.value).toBe(true)
@@ -208,7 +208,7 @@ describe('useResendVerifyEmail', () => {
       const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
       mockAuth.resendVerifyEmail.mockResolvedValue(makeFetchError(400, undefined, 'Bad Request'))
       mockAuth.resendVerifyNewEmail.mockResolvedValue(makeFetchError(400, undefined, 'Bad Request'))
-      const { resendVerifyEmail, error, success } = useResendVerifyEmail()
+      const { resendVerifyEmail, error, success } = useCwaResendVerifyEmail()
 
       await resendVerifyEmail('user@example.com', type)
 

@@ -96,10 +96,10 @@ function resolveRoute(to: string | { name: string }) {
   return { path, fullPath: path }
 }
 
-const mockRouteMeta = reactive<{ cwa?: { admin?: boolean, disabled?: boolean } }>({ cwa: { admin: false } })
+const mockRouteMeta = reactive<{ cwa?: { admin?: boolean, fetch?: true } }>({ cwa: { fetch: true } })
 
 mockNuxtImport('useError', () => () => errorRef)
-const mockRoute = reactive<{ meta: { cwa?: { admin?: boolean } }, fullPath: string, path: string, params: Record<string, string> }>({ meta: mockRouteMeta, fullPath: '/', path: '/', params: {} })
+const mockRoute = reactive<{ meta: { cwa?: { admin?: boolean } }, matched: object[], fullPath: string, path: string, params: Record<string, string> }>({ matched: [{}], meta: mockRouteMeta, fullPath: '/', path: '/', params: {} })
 
 mockNuxtImport('useRoute', () => () => mockRoute)
 mockNuxtImport('useRouter', () => () => ({ replace: replaceMock, push: pushMock, resolve: resolveRoute, currentRoute: { value: mockRoute } }))
@@ -214,7 +214,7 @@ describe('Header', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     errorRef.value = null
-    mockRouteMeta.cwa = { admin: false }
+    mockRouteMeta.cwa = { fetch: true }
     mockRoute.fullPath = '/'
     mockRoute.path = '/'
     pageDataState.answer = Promise.resolve(true)
@@ -603,10 +603,10 @@ describe('Header', () => {
 
       test('goes back to an app\'s own page, which the API has no route for', async () => {
         mockSite()
-        mockRouteMeta.cwa = { disabled: true }
+        mockRouteMeta.cwa = undefined
         mockRoute.fullPath = mockRoute.path = '/search'
         const wrapper = mountHeader()
-        mockRouteMeta.cwa = {}
+        mockRouteMeta.cwa = { fetch: true }
         await goTo('/missing', CwaResourceApiStatuses.ERROR)
         errorRef.value = { statusCode: 404 }
         await flushPromises()
@@ -1230,7 +1230,7 @@ describe('Header', () => {
 
 describe('the header for the narrow admin roles (bundle #611)', () => {
   afterEach(() => {
-    mockRouteMeta.cwa = { admin: false }
+    mockRouteMeta.cwa = { fetch: true }
     errorRef.value = null
   })
 

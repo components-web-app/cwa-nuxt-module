@@ -3,7 +3,7 @@
 import { describe, expect, test, vi, beforeEach } from 'vitest'
 import { ref, nextTick } from 'vue'
 
-import { useHtmlContent } from '#cwa/composables/component/html-content'
+import { useCwaHtmlContent } from '#cwa/composables/component/html-content'
 
 const mounted = vi.hoisted(() => ({ cb: undefined as undefined | (() => void) }))
 const beforeUnmount = vi.hoisted(() => ({ cb: undefined as undefined | (() => void) }))
@@ -53,7 +53,7 @@ vi.mock('vue-router', async () => {
   return { ...mod, useRouter: () => mockRouter.value }
 })
 
-describe('useHtmlContent', () => {
+describe('useCwaHtmlContent', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mounted.cb = undefined
@@ -70,21 +70,21 @@ describe('useHtmlContent', () => {
 
   test('registers onMounted and onBeforeUnmount lifecycle hooks', () => {
     const container = ref<HTMLElement | null>(null)
-    useHtmlContent(container)
+    useCwaHtmlContent(container)
     expect(mounted.cb).toBeTypeOf('function')
     expect(beforeUnmount.cb).toBeTypeOf('function')
   })
 
   test('does nothing when container has no element (no getElementsByTagName)', () => {
     const container = ref<HTMLElement | null>(null)
-    useHtmlContent(container)
+    useCwaHtmlContent(container)
     mounted.cb?.()
     expect(createdApps.list).toHaveLength(0)
   })
 
   test('replaces an anchor with a mounted CwaLink app', () => {
     const container = setupContainer('<a href="/internal-page">Click me</a>')
-    useHtmlContent(container)
+    useCwaHtmlContent(container)
     mounted.cb?.()
 
     expect(createdApps.list).toHaveLength(1)
@@ -96,7 +96,7 @@ describe('useHtmlContent', () => {
 
   test('skips anchors without an href', () => {
     const container = setupContainer('<a>no href</a>')
-    useHtmlContent(container)
+    useCwaHtmlContent(container)
     mounted.cb?.()
     expect(createdApps.list).toHaveLength(0)
     expect(container.value?.getElementsByTagName('a')).toHaveLength(1)
@@ -105,35 +105,35 @@ describe('useHtmlContent', () => {
   test('strips origin for same-host absolute URLs', () => {
     const host = window.location.hostname
     const container = setupContainer(`<a href="https://${host}:9999/path?x=1#frag">link</a>`)
-    useHtmlContent(container)
+    useCwaHtmlContent(container)
     mounted.cb?.()
     expect(lastRender.props.to).toBe('/path?x=1#frag')
   })
 
   test('keeps full URL for external hosts', () => {
     const container = setupContainer('<a href="https://external.example.com/foo">link</a>')
-    useHtmlContent(container)
+    useCwaHtmlContent(container)
     mounted.cb?.()
     expect(lastRender.props.to).toBe('https://external.example.com/foo')
   })
 
   test('keeps absolute root-relative paths as-is', () => {
     const container = setupContainer('<a href="/already/relative">link</a>')
-    useHtmlContent(container)
+    useCwaHtmlContent(container)
     mounted.cb?.()
     expect(lastRender.props.to).toBe('/already/relative')
   })
 
   test('prefixes bare words (e.g. lipsum "0") with // to treat as external', () => {
     const container = setupContainer('<a href="0">bad link</a>')
-    useHtmlContent(container)
+    useCwaHtmlContent(container)
     mounted.cb?.()
     expect(lastRender.props.to).toBe('//0')
   })
 
   test('copies non-href/target attributes onto link props and ignores empty ones', () => {
     const container = setupContainer('<a href="/p" class="my-class" data-foo="bar" target="_blank" title="">x</a>')
-    useHtmlContent(container)
+    useCwaHtmlContent(container)
     mounted.cb?.()
     const props = lastRender.props
     expect(props.class).toBe('my-class')
@@ -145,7 +145,7 @@ describe('useHtmlContent', () => {
 
   test('processes multiple anchors in the container', () => {
     const container = setupContainer('<a href="/one">1</a><p><a href="/two">2</a></p>')
-    useHtmlContent(container)
+    useCwaHtmlContent(container)
     mounted.cb?.()
     expect(createdApps.list).toHaveLength(2)
     expect(container.value?.getElementsByTagName('a')).toHaveLength(0)
@@ -153,7 +153,7 @@ describe('useHtmlContent', () => {
 
   test('re-runs replacement when container ref changes', async () => {
     const container = ref<HTMLElement | null>(null)
-    useHtmlContent(container)
+    useCwaHtmlContent(container)
     mounted.cb?.()
     expect(createdApps.list).toHaveLength(0)
 
@@ -166,7 +166,7 @@ describe('useHtmlContent', () => {
 
   test('onBeforeUnmount stops the watcher', async () => {
     const container = ref<HTMLElement | null>(null)
-    useHtmlContent(container)
+    useCwaHtmlContent(container)
     mounted.cb?.()
     beforeUnmount.cb?.()
 
@@ -180,7 +180,7 @@ describe('useHtmlContent', () => {
   test('re-converts anchors when the html source changes', async () => {
     const container = setupContainer('<a href="/one">1</a>')
     const html = ref<string | undefined>('<a href="/one">1</a>')
-    useHtmlContent(container, html)
+    useCwaHtmlContent(container, html)
     mounted.cb?.()
     expect(createdApps.list).toHaveLength(1)
     expect(lastRender.props.to).toBe('/one')
@@ -196,7 +196,7 @@ describe('useHtmlContent', () => {
   test('unmounts previously mounted apps before re-converting', async () => {
     const container = setupContainer('<a href="/one">1</a>')
     const html = ref<string | undefined>('<a href="/one">1</a>')
-    useHtmlContent(container, html)
+    useCwaHtmlContent(container, html)
     mounted.cb?.()
     const firstApp = createdApps.list[0]
     expect(firstApp.unmount).not.toHaveBeenCalled()
@@ -211,7 +211,7 @@ describe('useHtmlContent', () => {
 
   test('unmounts all mounted apps on component unmount', () => {
     const container = setupContainer('<a href="/one">1</a><a href="/two">2</a>')
-    useHtmlContent(container)
+    useCwaHtmlContent(container)
     mounted.cb?.()
     expect(createdApps.list).toHaveLength(2)
 
@@ -227,7 +227,7 @@ describe('useHtmlContent', () => {
     orphan.setAttribute('href', '/p')
     vi.spyOn(container.value!, 'getElementsByTagName').mockReturnValue([orphan] as any)
 
-    useHtmlContent(container)
+    useCwaHtmlContent(container)
     mounted.cb?.()
     beforeUnmount.cb?.()
 
@@ -244,7 +244,7 @@ describe('useHtmlContent', () => {
     orphan.setAttribute('href', '/p')
     vi.spyOn(container.value!, 'getElementsByTagName').mockReturnValue([orphan] as any)
 
-    useHtmlContent(container)
+    useCwaHtmlContent(container)
     mounted.cb?.()
     expect(createdApps.list).toHaveLength(1)
     expect(createdApps.list[0].mount).not.toHaveBeenCalled()

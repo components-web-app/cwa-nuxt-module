@@ -38,7 +38,7 @@ function createRouterSim(h: Harness) {
       auth: { isAdmin: computed(() => false) },
       admin: { isEditing: false },
       followsRedirect: () => true,
-      siteConfig: { loadConfig: vi.fn() },
+      siteConfig: { loadRenderConfig: vi.fn() },
     },
   }
   vi.spyOn(nuxt, 'useNuxtApp').mockImplementation(() => nuxtApp as never)

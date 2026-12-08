@@ -114,7 +114,7 @@ import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import ListState from '#cwa/templates/components/core/ui/ListState.vue'
 import Pagination from '#cwa/templates/components/core/ui/Pagination.vue'
 import { useCwa } from '#cwa/composables/cwa'
-import { useQueryBoundModel } from '#cwa/composables/cwa-query-bound-model'
+import { useCwaQueryBoundModel } from '#cwa/composables/cwa-query-bound-model'
 import { mergeQueryIntoPath } from '#cwa/api/fetcher/query-utils'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 
@@ -131,8 +131,8 @@ const NOT_A_FILTER = /^(?:page|perPage|order(?:\[.*\])?|cwa_force)$/
 const $cwa = useCwa()
 const route = useRoute()
 const router = useRouter()
-const { model: perPageModel } = useQueryBoundModel('perPage', { defaultValue: null, asNumber: true })
-const { model: pageModel } = useQueryBoundModel('page', { defaultValue: 1, asNumber: true })
+const { model: perPageModel } = useCwaQueryBoundModel('perPage', { defaultValue: null, asNumber: true })
+const { model: pageModel } = useCwaQueryBoundModel('page', { defaultValue: 1, asNumber: true })
 
 watch(pageModel, () => {
   window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })

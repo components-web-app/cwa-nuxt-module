@@ -2,7 +2,7 @@
 import { describe, expect, test, vi, beforeEach, afterEach } from 'vitest'
 import { effectScope, nextTick } from 'vue'
 import type { EffectScope } from 'vue'
-import { useQueryBoundModel } from '#cwa/composables/cwa-query-bound-model'
+import { useCwaQueryBoundModel } from '#cwa/composables/cwa-query-bound-model'
 
 // vi.hoisted can't use vue's reactive — var is hoisted (no TDZ), assigned in the mock factory
 // eslint-disable-next-line no-var
@@ -20,9 +20,9 @@ vi.mock('vue-router', async () => {
   }
 })
 
-describe('useQueryBoundModel', () => {
+describe('useCwaQueryBoundModel', () => {
   let scope: EffectScope
-  const useModel = (...args: Parameters<typeof useQueryBoundModel>) => scope.run(() => useQueryBoundModel(...args))!
+  const useModel = (...args: Parameters<typeof useCwaQueryBoundModel>) => scope.run(() => useCwaQueryBoundModel(...args))!
 
   afterEach(async () => {
     scope.stop()

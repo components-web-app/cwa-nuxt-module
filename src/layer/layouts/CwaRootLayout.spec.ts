@@ -222,7 +222,7 @@ describe('CwaRootLayout unresolvable uiComponent', () => {
   })
 
   test('a page outside CWA that still names its layout component with staticLayout gets the default layout, since only cwa.layout names a layout now', () => {
-    routeMeta.value = { cwa: { disabled: true, staticLayout: 'CwaLayoutPrimary' } }
+    routeMeta.value = { cwa: { staticLayout: 'CwaLayoutPrimary' } }
     try {
       const { wrapper } = setup({ registeredComponents: ['CwaLayoutPrimary'] })
       expect(wrapper.html().toLowerCase()).not.toContain('cwa-layout-primary')

@@ -79,7 +79,7 @@ describe.each([
   const sentFor = (url: string) => send.mock.calls.filter(([sent]) => sent === url).map(([, { headers }]) => headers.path)
 
   test('the route, manifest and position are requested with the same encoded path, and the position keeps it for later comparison', async () => {
-    await fetcher.fetchRoute({ path: routePath, params: {}, meta: {} } as never)
+    await fetcher.fetchRoute({ path: routePath, params: {}, matched: [{}], meta: { cwa: { fetch: true } } } as never)
 
     expect(sentFor(`/_/routes/${routePath}`)[0]).toBe(header)
     expect(sentFor(`/_/resource_manifest/${routePath}`)).toEqual([header])
@@ -88,7 +88,7 @@ describe.each([
   })
 
   test('a Mercure re-fetch of the position sends it too', async () => {
-    await fetcher.fetchRoute({ path: routePath, params: {}, meta: {} } as never)
+    await fetcher.fetchRoute({ path: routePath, params: {}, matched: [{}], meta: { cwa: { fetch: true } } } as never)
     send.mockClear()
 
     await fetcher.fetchResource({ path: position, noSave: true, shallowFetch: true })

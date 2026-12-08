@@ -48,6 +48,8 @@ interface ResetPasswordEvent extends BaseTokenUserEvent {
 export default class Auth {
   private loading: Ref<boolean>
   private hasCheckedMeEndpointForInit = false
+  private sessionCheck?: { done: Promise<void>, controller: AbortController }
+  private userRefresh?: Promise<unknown>
   private sessionEndHandler?: () => unknown
   private readonly _authStore: CwaAuthStoreInterface
   private readonly _resourcesStore: CwaResourcesStoreInterface
@@ -73,6 +75,7 @@ export default class Auth {
   }
 
   public async signIn(credentials: Credentials) {
+    this.cancelSessionCheck()
     const result = await this.loginRequest(credentials)
     if (result instanceof FetchError) {
       return result
@@ -196,6 +199,7 @@ export default class Auth {
   }
 
   public async signOut() {
+    this.cancelSessionCheck()
     this.loading.value = true
     try {
       const result = await this.cwaFetch.fetch('/logout', {
@@ -216,19 +220,12 @@ export default class Auth {
   }
 
   public async refreshUser() {
+    this.cancelSessionCheck()
     this.loading.value = true
     try {
-      const { headers, _data: user } = await this.cwaFetch.fetch.raw<CwaUser>('/me')
-
-      const linkHeader = headers.get('link')
-      if (linkHeader) {
-        this.mercure.setMercureHubFromLinkHeader(linkHeader)
-        this.apiDocumentation.setDocsPathFromLinkHeader(linkHeader)
-      }
-
-      this.authCookie.value = '1'
-      this.authStore.data.user = user
-      return user
+      const request = this.requestUser()
+      this.userRefresh = request
+      return await request
     }
     catch (error) {
       if (!(error instanceof FetchError)) {
@@ -244,10 +241,60 @@ export default class Auth {
   }
 
   public async init() {
-    if (!this.hasCheckedMeEndpointForInit || (this.signedIn.value && !this.user)) {
-      this.hasCheckedMeEndpointForInit = true
-      await this.refreshUser()
+    if (!this.sessionCheck && (!this.hasCheckedMeEndpointForInit || (this.signedIn.value && !this.user))) {
+      const controller = new AbortController()
+      const check = {
+        controller,
+        done: this.checkSession(controller.signal).finally(() => {
+          if (this.sessionCheck === check) {
+            this.sessionCheck = undefined
+          }
+        }),
+      }
+      this.sessionCheck = check
     }
+    await this.sessionCheck?.done
+    if (!this.user) {
+      await this.userRefresh?.catch(() => undefined)
+    }
+  }
+
+  private async checkSession(signal: AbortSignal) {
+    try {
+      await this.requestUser(signal)
+    }
+    catch (error) {
+      if (signal.aborted) {
+        return
+      }
+      if (!(error instanceof FetchError)) {
+        throw error
+      }
+      await this.clearSession(true)
+    }
+  }
+
+  private cancelSessionCheck() {
+    if (!this.sessionCheck) {
+      return
+    }
+    this.sessionCheck.controller.abort()
+    this.sessionCheck = undefined
+    this.hasCheckedMeEndpointForInit = false
+  }
+
+  private async requestUser(signal?: AbortSignal) {
+    this.hasCheckedMeEndpointForInit = true
+    const { headers, _data: user } = await this.cwaFetch.fetch.raw<CwaUser>('/me', { signal })
+    const linkHeader = headers.get('link')
+    if (linkHeader) {
+      this.mercure.setMercureHubFromLinkHeader(linkHeader)
+      this.apiDocumentation.setDocsPathFromLinkHeader(linkHeader)
+    }
+
+    this.authCookie.value = '1'
+    this.authStore.data.user = user
+    return user
   }
 
   public get user() {
@@ -328,7 +375,7 @@ export default class Auth {
     })
   }
 
-  private async clearSession() {
+  private async clearSession(keepPage = false) {
     const sessionEnded = `${this.authCookie.value}` === '1'
     this.authStore.data.user = undefined
     this.authCookie.value = '0'
@@ -358,7 +405,7 @@ export default class Auth {
       })
       return processing
     }
-    if (isProcessingMiddleware()) {
+    if (keepPage || isProcessingMiddleware()) {
       if (sessionEnded) {
         this.mercure.init(true)
       }

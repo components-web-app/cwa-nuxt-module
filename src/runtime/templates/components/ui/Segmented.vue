@@ -2,12 +2,15 @@
 import { useId } from 'vue'
 import { ToggleGroupItem, ToggleGroupRoot } from 'reka-ui'
 import Field from '../core/ui/Field.vue'
+import OptionIcon from '../core/ui/OptionIcon.vue'
 import { useFieldModel } from '../core/ui/field-context'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
 
 export interface SegmentedOption {
   value: string
   label: string
+  /** @internal */
+  icon?: string
 }
 
 const props = withDefaults(defineProps<{
@@ -59,6 +62,7 @@ function choose(next: unknown) {
     :control-id="id"
     :inactive="disabled || unbound"
     :name="field"
+    :format="candidate => options.find(option => option.value === candidate)?.label ?? String(candidate)"
     hug
   >
     <template #default="{ describedBy, busy, labelId }">
@@ -82,7 +86,11 @@ function choose(next: unknown) {
           :class="{ 'cwa:text-fg-disabled!': disabled || unbound }"
           class="cwa:h-full cwa:cursor-pointer cwa:whitespace-nowrap cwa:px-4 cwa:text-control cwa:text-fg-secondary cwa:outline-1 cwa:outline-transparent cwa:transition-colors cwa:duration-(--cwa-duration-fast) cwa:enabled:hover:bg-field-hover cwa:focus-visible:z-1 cwa:focus-visible:outline-2 cwa:focus-visible:-outline-offset-2 cwa:focus-visible:outline-accent-fg cwa:disabled:cursor-not-allowed cwa:data-[state=on]:bg-surface cwa:data-[state=on]:text-fg cwa:data-[state=on]:shadow-[inset_0_0_0_3px_var(--cwa-color-field)] cwa:motion-reduce:transition-none"
         >
-          {{ option.label }}
+          <OptionIcon
+            v-if="option.icon"
+            :svg="option.icon"
+            class="cwa:me-2 cwa:inline-block cwa:align-text-bottom"
+          />{{ option.label }}
         </ToggleGroupItem>
       </ToggleGroupRoot>
     </template>

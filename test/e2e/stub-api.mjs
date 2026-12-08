@@ -179,6 +179,8 @@ function siteConfigParameters() {
   return { ...resources[siteConfigIri], member, 'hydra:member': member, 'totalItems': member.length }
 }
 
+resources[`${prefix}/_/layouts/e2e`] = resources[layoutIri]
+
 export function startStubApi(port) {
   const server = http.createServer((req, res) => {
     const path = decodeURIComponent(new URL(req.url, 'http://stub').pathname)

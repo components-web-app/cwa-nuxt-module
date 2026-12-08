@@ -2,7 +2,7 @@
 import { describe, expect, test, vi, beforeEach } from 'vitest'
 import { FetchError } from 'ofetch'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
-import { useVerifyEmail } from '#cwa/composables/useVerifyEmail'
+import { useCwaVerifyEmail } from '#cwa/composables/useCwaVerifyEmail'
 
 // vi.hoisted runs before imports — plain object, no reactive needed for params
 const mockParams = vi.hoisted(() => ({} as Record<string, string | string[]>))
@@ -25,7 +25,7 @@ function makeFetchError(status: number, data: any = {}): FetchError {
   return err
 }
 
-describe('useVerifyEmail', () => {
+describe('useCwaVerifyEmail', () => {
   beforeEach(() => {
     Object.keys(mockParams).forEach(k => delete mockParams[k])
     vi.clearAllMocks()
@@ -34,32 +34,32 @@ describe('useVerifyEmail', () => {
   describe('getStringFromParam', () => {
     test('returns the string param value', () => {
       mockParams.username = 'alice'
-      const { getStringFromParam } = useVerifyEmail()
+      const { getStringFromParam } = useCwaVerifyEmail()
       expect(getStringFromParam('username')).toBe('alice')
     })
 
     test('returns first element when param is an array', () => {
       mockParams.token = ['abc', 'def']
-      const { getStringFromParam } = useVerifyEmail()
+      const { getStringFromParam } = useCwaVerifyEmail()
       expect(getStringFromParam('token')).toBe('abc')
     })
 
     test('returns empty string when param is missing', () => {
-      const { getStringFromParam } = useVerifyEmail()
+      const { getStringFromParam } = useCwaVerifyEmail()
       expect(getStringFromParam('username')).toBe('')
     })
   })
 
   describe('verifyEmail', () => {
     test('sets error when username is missing', async () => {
-      const { verifyEmail, error } = useVerifyEmail()
+      const { verifyEmail, error } = useCwaVerifyEmail()
       await verifyEmail()
       expect(error.value).toBe('No username specified')
     })
 
     test('sets error when token is missing', async () => {
       mockParams.username = 'alice'
-      const { verifyEmail, error } = useVerifyEmail()
+      const { verifyEmail, error } = useCwaVerifyEmail()
       await verifyEmail()
       expect(error.value).toBe('No token specified')
     })
@@ -68,7 +68,7 @@ describe('useVerifyEmail', () => {
       mockParams.username = 'alice'
       mockParams.token = 'tok123'
       mockAuth.verifyEmail.mockResolvedValue({ '@id': '/users/alice' })
-      const { verifyEmail, success, submitting } = useVerifyEmail()
+      const { verifyEmail, success, submitting } = useCwaVerifyEmail()
       await verifyEmail()
       expect(success.value).toBe(true)
       expect(submitting.value).toBe(false)
@@ -78,7 +78,7 @@ describe('useVerifyEmail', () => {
       mockParams.username = 'alice'
       mockParams.token = 'tok123'
       mockAuth.verifyEmail.mockResolvedValue(makeFetchError(404))
-      const { verifyEmail, error } = useVerifyEmail()
+      const { verifyEmail, error } = useCwaVerifyEmail()
       await verifyEmail()
       expect(error.value).toBe('Request expired or has already been used.')
     })
@@ -87,7 +87,7 @@ describe('useVerifyEmail', () => {
       mockParams.username = 'alice'
       mockParams.token = 'tok123'
       mockAuth.verifyEmail.mockResolvedValue(makeFetchError(500, { message: 'Server down' }))
-      const { verifyEmail, error } = useVerifyEmail()
+      const { verifyEmail, error } = useCwaVerifyEmail()
       await verifyEmail()
       expect(error.value).toBe('Server down')
     })
@@ -96,7 +96,7 @@ describe('useVerifyEmail', () => {
       mockParams.username = 'alice'
       mockParams.token = 'abc'
       mockAuth.verifyEmail.mockResolvedValue({})
-      const { verifyEmail } = useVerifyEmail()
+      const { verifyEmail } = useCwaVerifyEmail()
       await verifyEmail()
       expect(mockAuth.verifyEmail).toHaveBeenCalledWith({ username: 'alice', token: 'abc' })
     })
@@ -104,14 +104,14 @@ describe('useVerifyEmail', () => {
 
   describe('confirmEmail', () => {
     test('sets error when username is missing', async () => {
-      const { confirmEmail, error } = useVerifyEmail()
+      const { confirmEmail, error } = useCwaVerifyEmail()
       await confirmEmail()
       expect(error.value).toBe('No username specified')
     })
 
     test('sets error when token is missing', async () => {
       mockParams.username = 'alice'
-      const { confirmEmail, error } = useVerifyEmail()
+      const { confirmEmail, error } = useCwaVerifyEmail()
       await confirmEmail()
       expect(error.value).toBe('No token specified')
     })
@@ -119,7 +119,7 @@ describe('useVerifyEmail', () => {
     test('sets error when newEmail is missing', async () => {
       mockParams.username = 'alice'
       mockParams.token = 'tok'
-      const { confirmEmail, error } = useVerifyEmail()
+      const { confirmEmail, error } = useCwaVerifyEmail()
       await confirmEmail()
       expect(error.value).toBe('No new email specified')
     })
@@ -129,7 +129,7 @@ describe('useVerifyEmail', () => {
       mockParams.token = 'tok'
       mockParams.newEmail = 'new@example.com'
       mockAuth.confirmEmail.mockResolvedValue({})
-      const { confirmEmail, success } = useVerifyEmail()
+      const { confirmEmail, success } = useCwaVerifyEmail()
       await confirmEmail()
       expect(success.value).toBe(true)
     })
@@ -139,7 +139,7 @@ describe('useVerifyEmail', () => {
       mockParams.token = 'tok'
       mockParams.newEmail = 'new@example.com'
       mockAuth.confirmEmail.mockResolvedValue({})
-      const { confirmEmail } = useVerifyEmail()
+      const { confirmEmail } = useCwaVerifyEmail()
       await confirmEmail()
       expect(mockAuth.confirmEmail).toHaveBeenCalledWith({
         username: 'alice',

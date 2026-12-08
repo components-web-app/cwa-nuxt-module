@@ -15,6 +15,7 @@ import {
 import Field from '../core/ui/Field.vue'
 import type { FieldWidth } from '../core/ui/Field.vue'
 import ChevronGlyph from '../core/ui/ChevronGlyph.vue'
+import OptionIcon from '../core/ui/OptionIcon.vue'
 import CheckGlyph from '../core/ui/CheckGlyph.vue'
 import XMarkIcon from './icon/XMarkIcon.vue'
 import SheetSearch from '../core/ui/SheetSearch.vue'
@@ -264,6 +265,10 @@ const inactive = computed(() => props.disabled || unbound)
                 :text-value="option.label"
                 :class="optionLook"
               >
+                <OptionIcon
+                  v-if="option.icon"
+                  :svg="option.icon"
+                />
                 <span class="cwa:flex cwa:min-w-0 cwa:flex-1 cwa:flex-col">
                   <span :class="{ 'cwa:opacity-50': option.disabled }">{{ option.label }}</span>
                   <span
@@ -328,6 +333,10 @@ const inactive = computed(() => props.disabled || unbound)
           :text-value="option.label"
           :class="sheetOptionLook"
         >
+          <OptionIcon
+            v-if="option.icon"
+            :svg="option.icon"
+          />
           <span class="cwa:flex cwa:min-w-0 cwa:flex-1 cwa:flex-col">
             <span :class="{ 'cwa:opacity-50': option.disabled }">{{ option.label }}</span>
             <span

@@ -83,8 +83,8 @@ function buildAnonymousRender() {
   return {
     cwaFetch,
     resources: new Resources(resourcesStore, fetcherStore),
-    fetchHomePage: () => fetcher.fetchRoute({ path: '/', params: {}, meta: {}, query: {}, fullPath: '/' } as never),
-    fetchPage: (path: string) => fetcher.fetchRoute({ path, params: {}, meta: {}, query: {}, fullPath: path } as never),
+    fetchHomePage: () => fetcher.fetchRoute({ path: '/', params: {}, matched: [{}], meta: { cwa: { fetch: true } }, query: {}, fullPath: '/' } as never),
+    fetchPage: (path: string) => fetcher.fetchRoute({ path, params: {}, matched: [{}], meta: { cwa: { fetch: true } }, query: {}, fullPath: path } as never),
   }
 }
 

@@ -27,7 +27,7 @@
 <script setup lang="ts">
 import { computed, ref, toRef } from 'vue'
 import type { IriProp } from '#cwa/composables/cwa-resource'
-import { useCwaResource, useHtmlContent, defineCwaConfig } from '#imports'
+import { useCwaResource, useCwaHtmlContent, defineCwaConfig } from '#imports'
 import { useCustomHtmlComponent } from '../../../../composables/useCustomHtmlComponent'
 
 defineCwaConfig({
@@ -46,7 +46,7 @@ const resource = getResource()
 const htmlContainer = ref<null | HTMLElement>(null)
 
 const htmlContent = computed<string>(() => resource.value?.data?.html)
-const { vCwaHtml } = useHtmlContent(htmlContainer, htmlContent)
+const { vCwaHtml } = useCwaHtmlContent(htmlContainer, htmlContent)
 
 // This deals with the HTML editor
 const { resourceModel, disableEditor } = useCustomHtmlComponent(iriRef)

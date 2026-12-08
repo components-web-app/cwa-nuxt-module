@@ -116,7 +116,7 @@ describe('/_cwa', () => {
     await router.push('/_cwa')
     expect(router.currentRoute.value.path).toBe('/_cwa')
     expect(router.currentRoute.value.matched).toHaveLength(2)
-    expect(router.currentRoute.value.matched[0]!.meta.cwa).toEqual({ disabled: true, admin: true })
+    expect(router.currentRoute.value.matched[0]!.meta.cwa).toEqual({ admin: true })
     expect(mockCwaAdminMiddleware).toHaveBeenCalledTimes(1)
     expect(mockCwaAdminMiddleware.mock.calls[0]![0].fullPath).toBe('/_cwa')
   })

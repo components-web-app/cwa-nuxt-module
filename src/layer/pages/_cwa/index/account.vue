@@ -225,7 +225,7 @@ import { formSurfaceKey, sectionHeadingKey } from '#cwa/templates/components/cor
 import { useCwaAccount } from '#cwa/composables/useCwaAccount'
 import { useCwaChangeEmail } from '#cwa/composables/useCwaChangeEmail'
 import { useCwaChangePassword } from '#cwa/composables/useCwaChangePassword'
-import { useResendVerifyEmail } from '#cwa/composables/useResendVerifyEmail'
+import { useCwaResendVerifyEmail } from '#cwa/composables/useCwaResendVerifyEmail'
 import { formatCountdown } from '#cwa/api/retry-after'
 import { writeOwnUser } from '#cwa/api/own-user-write'
 import { useCwa } from '#cwa/composables/cwa'
@@ -322,7 +322,7 @@ const {
   error: requestError,
   success: requestSent,
   retryIn,
-} = useResendVerifyEmail()
+} = useCwaResendVerifyEmail()
 
 const resendLabel = computed(() => retryIn.value > 0 ? `Resend verification email (${formatCountdown(retryIn.value)})` : 'Resend verification email')
 const resendWait = computed(() => `You can send another in ${formatCountdown(retryIn.value)}.`)

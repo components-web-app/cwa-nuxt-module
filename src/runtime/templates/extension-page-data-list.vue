@@ -59,7 +59,7 @@ const route = useRoute()
 const listName = computed(() => String(route.meta.cwaPageDataList))
 const list = computed(() => (extensionPageDataLists as Record<string, ExtensionPageDataList>)[listName.value])
 const typeKey = computed(() => String(route.params.type ?? ''))
-const name = computed(() => pageDataTypeName($cwa, typeKey.value.charAt(0).toUpperCase() + typeKey.value.slice(1)))
+const name = computed(() => pageDataTypeName(typeKey.value.charAt(0).toUpperCase() + typeKey.value.slice(1)))
 const endpoint = ref<string>()
 const severalTypes = ref(false)
 

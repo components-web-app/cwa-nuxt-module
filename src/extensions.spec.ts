@@ -3,7 +3,7 @@ import type { NuxtPage } from '@nuxt/schema'
 import { addExtensionAdminPages, adminShellRoles, checkExtensions, extensionAdminRoles, extensionAreas, extensionOverrides, extensionPageDataTemplate, extensionPageRoles, extensionRouteRules, extensionSegment } from './extensions'
 import type { CwaExtension, ExtensionNames } from './extensions'
 
-const noNames: ExtensionNames = { components: [], layouts: [], pages: [] }
+const noNames: ExtensionNames = { 'components': [], 'layouts': [], 'pages': [], 'page-data': [] }
 
 function check(extensions: CwaExtension[], names: Record<string, Partial<ExtensionNames>> = {}) {
   return checkExtensions({
@@ -39,13 +39,15 @@ describe('checkExtensions', () => {
   })
 
   describe('names', () => {
-    test('refuses a component, layout or page without the prefix, naming the file and the extension', () => {
+    test('refuses a component, layout, page or page data config without the prefix, naming the file and the extension', () => {
       expect(() => check([shop], { '@acme/shop': { components: ['Price'] } }))
         .toThrow('/ext/shop/components/Price from @acme/shop must be named Shop<Name>, as ShopPrice')
       expect(() => check([shop], { '@acme/shop': { layouts: ['Basket'] } }))
         .toThrow('/ext/shop/layouts/Basket.vue from @acme/shop must be named Shop<Name>, as ShopBasket')
       expect(() => check([shop], { '@acme/shop': { pages: ['Product'] } }))
         .toThrow('/ext/shop/pages/Product.vue from @acme/shop must be named Shop<Name>, as ShopProduct')
+      expect(() => check([shop], { '@acme/shop': { 'page-data': ['WineData'] } }))
+        .toThrow('/ext/shop/page-data/WineData from @acme/shop must be named Shop<Name>, as ShopWineData')
     })
 
     test('refuses a name that is only the prefix', () => {
@@ -66,7 +68,7 @@ describe('checkExtensions', () => {
     test('an override names the file that renders, the app\'s or a layer\'s whatever its case, and the extension it replaces', () => {
       const overrides = extensionOverrides({
         extensions: [shop],
-        namesOf: () => ({ components: ['ShopPrice', 'ShopBadge'], layouts: ['ShopBasket'], pages: ['ShopProduct'] }),
+        namesOf: () => ({ 'components': ['ShopPrice', 'ShopBadge'], 'layouts': ['ShopBasket'], 'pages': ['ShopProduct'], 'page-data': ['ShopWineData'] }),
         components: [
           { pascalName: 'CwaComponentShopPrice', filePath: '/site/app/cwa/components/ShopPrice/ShopPrice.vue' },
           { pascalName: 'CwaComponentShopBadge', filePath: '/ext/shop/components/ShopBadge/ShopBadge.vue' },

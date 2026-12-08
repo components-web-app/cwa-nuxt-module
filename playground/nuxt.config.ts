@@ -17,14 +17,9 @@ export default defineNuxtConfig({
     (_options, nuxt) => {
       nuxt.hook('pages:extend', (pages) => {
         const kit = pages.findIndex(page => page.path === '/kit')
-        if (kit === -1) {
-          return
-        }
-        if (!nuxt.options.dev && !nuxt.options.test) {
+        if (kit !== -1 && !nuxt.options.dev && !nuxt.options.test) {
           pages.splice(kit, 1)
-          return
         }
-        pages[kit]!.meta = { ...pages[kit]!.meta, layout: false }
       })
     },
   ],
@@ -110,21 +105,6 @@ export default defineNuxtConfig({
   cwa: {
     admin: {
       topBar: ['pages', 'data', 'routes', 'layouts', 'users'],
-    },
-    pageData: {
-      BlogArticleData: {
-        name: 'Blog Articles',
-        properties: {
-          image: 'Hero Image',
-          htmlContent: 'Article Body',
-        },
-      },
-      NestedPageData: {
-        name: 'Nested Topics',
-        properties: {
-          introContent: 'Introduction Content',
-        },
-      },
     },
     siteConfig: {
       siteName: 'CWA Module Test Playground',

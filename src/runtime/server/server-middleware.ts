@@ -39,7 +39,7 @@ export default defineEventHandler(async (e) => {
   if (resolvedConfig.maintenanceModeEnabled) {
     const claimsLiveAdminToken = () => {
       const cookies = parseCookies(e)
-      if (cookies.cwa_auth !== '1' || !cookies.api_component) {
+      if (!cookies.api_component) {
         return false
       }
       try {

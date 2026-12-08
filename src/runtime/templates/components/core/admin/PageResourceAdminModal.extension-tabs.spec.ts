@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   ownSave: vi.fn(),
   replace: vi.fn(),
   received: [] as { iri: unknown, data: unknown }[],
+  pageDataConfig: {} as Record<string, unknown>,
 }))
 
 vi.mock('vue-router', async (importOriginal) => {
@@ -25,6 +26,7 @@ vi.mock('#cwa/composables/cwa-confirm', () => ({ useCwaConfirm: () => mocks.conf
 vi.mock('#cwa/resources/realtime-view', () => ({
   realtimeView: () => ({ load: async () => ({ peers: () => [] }) }),
 }))
+vi.mock('#build/cwa-page-data', () => ({ pageDataConfig: mocks.pageDataConfig }))
 vi.mock('#build/cwa-extension-page-data', async () => {
   const { defineComponent, h } = await import('vue')
   const { default: CwaUiInput } = await import('#cwa/templates/components/ui/Input.vue')
@@ -99,10 +101,10 @@ function setup({ iri, type, data = {}, roles = ['ROLE_ADMIN'], pageDataConfig = 
       }
     }),
     getApiDocumentation: vi.fn(async () => docs),
-    pageDataConfig,
     admin: { toggleEdit: vi.fn() },
   }) as unknown as ReturnType<typeof cwaComposable.useCwa>)
   Object.assign(mocks.route, { params: { iri }, hash })
+  Object.assign(mocks.pageDataConfig, { BookPageData: undefined }, pageDataConfig)
   const wrapper = mount(PageResourceAdminModal, { props: { resourceType: iri === 'add' ? type : undefined, ...props }, attachTo: document.body })
   return { wrapper, store }
 }
@@ -245,12 +247,11 @@ describe('an extension\'s page-data tabs in the page-data dialog', () => {
     expect(selectedTab()).toBe('Formats and prices')
   })
 
-  test.each(['metaDescription', 'subtitle'])('opened at the field %s it focuses it once the page has loaded (#540)', async (field) => {
-    setup({ iri: BOOK, type: 'BookPageData', hash: '#info', props: { openTab: 'details', openField: field }, pageDataConfig: { BookPageData: { metaFields: [{ field: 'subtitle', type: 'input', label: 'Subtitle' }] } } })
-    await flushPromises()
+  test.each([['metaDescription', 'Details'], ['subtitle', 'Book']])('opened at the field %s it shows the tab it is in, %s, and focuses it once the page has loaded (#540)', async (field, tabName) => {
+    setup({ iri: BOOK, type: 'BookPageData', hash: '#info', props: { openTab: 'details', openField: field }, pageDataConfig: { BookPageData: { tabs: [{ key: 'book', label: 'Book', fields: [{ field: 'subtitle', kind: 'input', label: 'Subtitle' }] }] } } })
 
-    expect(selectedTab()).toBe('Details')
     await vi.waitFor(() => expect(focusedField()).toBe(field))
+    expect(selectedTab()).toBe(tabName)
   })
 
   test('opened at a field another tab declares it shows that tab (#540)', async () => {

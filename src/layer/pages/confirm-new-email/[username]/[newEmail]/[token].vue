@@ -2,7 +2,7 @@
 import { onMounted } from 'vue'
 import AuthTemplate from '#cwa/templates/components/main/auth/_parts/AuthTemplate.vue'
 import CwaUiSpinner from '#cwa/templates/components/ui/Spinner.vue'
-import { definePageMeta, useHead, useVerifyEmail } from '#imports'
+import { useHead, useCwaVerifyEmail } from '#imports'
 
 useHead({
   title: 'Confirm New Email',
@@ -14,19 +14,13 @@ useHead({
   },
 })
 
-definePageMeta({
-  cwa: {
-    disabled: true,
-  },
-})
-
 const {
   confirmEmail,
   error,
   submitting,
   success,
   getStringFromParam,
-} = useVerifyEmail()
+} = useCwaVerifyEmail()
 
 onMounted(() => {
   confirmEmail()

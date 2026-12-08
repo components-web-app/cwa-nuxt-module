@@ -22,7 +22,7 @@
 <script setup lang="ts">
 import { computed, ref, toRef } from 'vue'
 import type { IriProp } from '#cwa/composables/cwa-resource'
-import { useCwaComponent, useHtmlContent, defineCwaConfig } from '#imports'
+import { useCwaComponent, useCwaHtmlContent, defineCwaConfig } from '#imports'
 import { useCustomHtmlComponent } from '~/composables/useCustomHtmlComponent'
 
 defineCwaConfig({
@@ -42,7 +42,7 @@ defineExpose(exposeMeta)
 
 const htmlContainer = ref<null | HTMLElement>(null)
 const htmlContent = computed<string>(() => resource.value?.data?.html)
-const { vCwaHtml } = useHtmlContent(htmlContainer, htmlContent)
+const { vCwaHtml } = useCwaHtmlContent(htmlContainer, htmlContent)
 
 const { resourceModel, disableEditor } = useCustomHtmlComponent(toRef(props, 'iri'))
 

@@ -75,14 +75,3 @@ export function markdownDescription(source: string): MarkdownDescription {
     text: decodeHtml(paragraphs.join(' ').replace(/<br>/g, ' ').replace(/<[^>]*>/g, '')).replace(/\s+/g, ' ').trim(),
   }
 }
-
-export function hasMarkup(source: string): boolean {
-  return /<[a-z/!][^>]*>/i.test(source.replace(CODE_SPAN, ''))
-}
-
-export function withoutMarkup(source: string): string {
-  return decodeHtml(source
-    .replace(/<\/p\s*>\s*<p\b[^>]*>/gi, '\n\n')
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<[^>]*>/g, ''))
-}

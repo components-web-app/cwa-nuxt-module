@@ -236,7 +236,7 @@ onMounted(() => {
   isMounted.value = true
   isStaticRender.value && clientFetchResource()
 
-  watch([hasSilentError, resource, $cwa.auth.signedIn], methods.fetchResource, {
+  watch([hasSilentError, resource, () => !!$cwa.auth.user], methods.fetchResource, {
     immediate: true,
   })
 })
