@@ -477,7 +477,7 @@ describe('ResourceLoader', () => {
 
   test('a published component from the server is fetched again for its draft once the user is known, with the cookie already signed in', async () => {
     const actual = await vi.importActual<typeof import('vue')>('vue')
-    vi.mocked(vue.watch).mockImplementationOnce(actual.watch as never)
+    vi.mocked(vue.watch).mockImplementationOnce(actual.watch as never).mockImplementationOnce(actual.watch as never)
     const auth = vue.reactive({ user: undefined as object | undefined })
     const fetchResource = vi.fn()
     const resource = { data: { '@type': 'GlobalComponent', '_metadata': { publishable: { published: true } } }, apiState: { status: CwaResourceApiStatuses.SUCCESS, ssr: true } }
