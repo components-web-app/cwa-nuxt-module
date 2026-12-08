@@ -18,6 +18,7 @@ import type FetchStatusManager from './fetch-status-manager'
 import { primaryFetchIri } from '../../resources/primary-fetch-iri'
 import preloadHeaders from './preload-headers'
 import { mergeQueryIntoPath } from './query-utils'
+import { encodePathHeader } from './path-header'
 
 export interface FetchResourceEvent {
   path: string
@@ -345,6 +346,7 @@ export default class Fetcher {
           requestHeaders.path = primaryFetchPath
         }
       }
+      requestHeaders.path = encodePathHeader(requestHeaders.path)!
     }
     if (preload) {
       requestHeaders.preload = preload.join(',')

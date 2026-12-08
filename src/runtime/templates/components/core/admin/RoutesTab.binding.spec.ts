@@ -161,7 +161,7 @@ describe('RoutesTab route binding', () => {
           'page': childPageIri,
           'redirect': '/_/routes//2027/overview',
         },
-        apiState: { status: 'SUCCESS', path: `${parentRouteIri}/redirects` },
+        apiState: { status: 'SUCCESS', path: '/_/route_redirects//2027' },
       },
     })
     const wrapper = mount(RoutesTab, {
@@ -195,7 +195,7 @@ describe('RoutesTab route binding', () => {
           'pageData': conferenceIri,
           'liveAt': '2020-01-01T00:00:00+00:00',
         },
-        apiState: { status: 'SUCCESS', path: `${routeIri}/redirects` },
+        apiState: { status: 'SUCCESS', path: '/_/route_redirects//2027' },
       },
     })
     const wrapper = mount(RoutesTab, {
@@ -228,7 +228,7 @@ describe('RoutesTab route binding', () => {
             'liveAt': liveAt,
             '_metadata': { persisted: true, effectiveLiveAt: liveAt },
           },
-          apiState: { status: 'SUCCESS', path: `${routeIri}/redirects` },
+          apiState: { status: 'SUCCESS', path: '/_/route_redirects//2027' },
         },
       },
     }

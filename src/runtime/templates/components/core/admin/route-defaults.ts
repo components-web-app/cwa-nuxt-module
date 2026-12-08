@@ -4,7 +4,7 @@ import { useCwa } from '#cwa/composables/cwa'
 import { getRouteLiveState, routePublicationFromResource } from '#cwa/resources/route-publication'
 
 export function pathOfRouteIri(iri?: string | null) {
-  return iri ? iri.replace(/^.*\/_\/routes\//, '') : undefined
+  return iri ? iri.replace(/^.*\/_\/routes\//, '').replace(/%25(?=[0-9a-f]{2})/gi, '%') : undefined
 }
 
 function isRoutePrefix(value: unknown): value is string {

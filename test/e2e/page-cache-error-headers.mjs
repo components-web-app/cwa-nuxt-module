@@ -160,6 +160,9 @@ async function main() {
   console.log('#340 error pages must never be stored in a shared cache\n')
 
   expectStored('a live CWA page is stored and tagged', await load('/real'))
+  const accented = await load('/%C5%82%C3%B3d%C5%BA')
+  expectStored('a page with an accented path is stored (#572)', accented)
+  check('its route is tagged in UTF-8, as the API purges it', Buffer.from(accented.surrogateKey ?? '', 'latin1').toString('utf8').split(', ').includes('/_api/_/routes//łódź'))
   expectNotStored('a URL with no route at all', await load('/nope-123'), 404)
   expectNotStored('a route that is not live yet', await load('/scheduled'), 404)
   expectNotStored('an API failure during the render', await load('/broken'), 500)

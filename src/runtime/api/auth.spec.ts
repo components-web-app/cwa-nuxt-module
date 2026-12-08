@@ -213,6 +213,7 @@ describe('Auth', () => {
 
       expect(result).toEqual(mockError)
       expect(cwaFetch.fetch).toHaveBeenCalledWith(`/password/reset/request/${mockUserName}`, {
+        method: 'POST',
         retry: 0,
       })
     })
@@ -226,6 +227,7 @@ describe('Auth', () => {
 
       await expect(auth.forgotPassword(mockUserName)).rejects.toThrow(mockError)
       expect(cwaFetch.fetch).toHaveBeenCalledWith(`/password/reset/request/${mockUserName}`, {
+        method: 'POST',
         retry: 0,
       })
     })
@@ -240,6 +242,7 @@ describe('Auth', () => {
 
       expect(result).toEqual(mockResult)
       expect(cwaFetch.fetch).toHaveBeenCalledWith(`/password/reset/request/${mockUserName}`, {
+        method: 'POST',
         retry: 0,
       })
     })
@@ -331,6 +334,7 @@ describe('Auth', () => {
 
       expect(result).toEqual(mockResult)
       expect(cwaFetch.fetch).toHaveBeenCalledWith(`/resend-verify-email/${mockUserName}`, {
+        method: 'POST',
         retry: 0,
       })
     })
@@ -345,6 +349,7 @@ describe('Auth', () => {
 
       expect(result).toEqual(mockError)
       expect(cwaFetch.fetch).toHaveBeenCalledWith(`/resend-verify-email/${mockUserName}`, {
+        method: 'POST',
         retry: 0,
       })
     })
@@ -357,6 +362,7 @@ describe('Auth', () => {
 
       await expect(auth.resendVerifyEmail(mockUserName)).rejects.toThrow(mockError)
       expect(cwaFetch.fetch).toHaveBeenCalledWith(`/resend-verify-email/${mockUserName}`, {
+        method: 'POST',
         retry: 0,
       })
     })
@@ -375,6 +381,7 @@ describe('Auth', () => {
 
       expect(result).toEqual(mockResult)
       expect(cwaFetch.fetch).toHaveBeenCalledWith(`/resend-verify-new-email/${mockUserName}`, {
+        method: 'POST',
         retry: 0,
       })
     })
@@ -389,6 +396,7 @@ describe('Auth', () => {
 
       expect(result).toEqual(mockError)
       expect(cwaFetch.fetch).toHaveBeenCalledWith(`/resend-verify-new-email/${mockUserName}`, {
+        method: 'POST',
         retry: 0,
       })
     })
@@ -401,6 +409,7 @@ describe('Auth', () => {
 
       await expect(auth.resendVerifyNewEmail(mockUserName)).rejects.toThrow(mockError)
       expect(cwaFetch.fetch).toHaveBeenCalledWith(`/resend-verify-new-email/${mockUserName}`, {
+        method: 'POST',
         retry: 0,
       })
     })
