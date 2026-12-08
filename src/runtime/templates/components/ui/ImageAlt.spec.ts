@@ -49,6 +49,24 @@ describe('CwaUiImageAlt (#461)', () => {
     expect(wrapper.find('[data-testid="image-alt-missing"]').exists()).toBe(false)
   })
 
+  test('tapping the Alt chip again closes its popover in Safari too, where a tap focuses the area around the chip and never the chip', async () => {
+    const wrapper = mount({ components: { ImageAlt }, template: '<div tabindex="0"><ImageAlt v-bind="$attrs" /></div>', inheritAttrs: false }, { attrs: { label: 'Image', upload: fakeUpload(), alt: altModel('A bench') }, attachTo: document.body })
+    const area = wrapper.element as HTMLElement
+    const tap = async () => {
+      chip(wrapper).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'touch' }))
+      area.focus()
+      await flushPromises()
+      chip(wrapper).click()
+      await flushPromises()
+      await new Promise(resolve => setTimeout(resolve))
+    }
+
+    for (const open of ['true', 'false', 'true', 'false']) {
+      await tap()
+      expect(chip(wrapper).getAttribute('aria-expanded')).toBe(open)
+    }
+  })
+
   test('the Alt chip, a labelled trigger, shows its popover open with its hover fill and the line under its label, and not once it closes, with no axe violations open', async () => {
     const wrapper = mount(ImageAlt, { props: { label: 'Image', upload: fakeUpload(), alt: altModel('A bench') }, attachTo: document.body })
     expect(drawsOpenState(chip(wrapper))).toBe(false)

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { POPOVER_GAP } from '../core/ui/popover-gap'
+import { keepForTriggerArea } from '../core/ui/keep-for-trigger-area'
 import { popoverOpen } from '../core/ui/open-motion'
 import { computed } from 'vue'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
@@ -76,6 +77,7 @@ const altText = computed(() => altModel.value?.model.value ?? '')
             :aria-label="`${label} alt text`"
             data-testid="image-alt-popover"
             :class="['cwa:admin-font cwa:z-context cwa:w-[min(20rem,calc(100vw-1rem))] cwa:bg-surface-menu cwa:p-3 cwa:text-fg cwa:shadow-popover cwa:outline-1 cwa:outline-transparent', popoverOpen]"
+            @focus-outside="keepForTriggerArea"
           >
             <PopoverFormSurface>
               <CwaUiInput

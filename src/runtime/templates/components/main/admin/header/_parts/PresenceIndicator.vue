@@ -1,6 +1,7 @@
 <script lang="ts" setup>
 import { resourcesConfig } from '#build/cwa-config'
 import { POPOVER_GAP } from '#cwa/templates/components/core/ui/popover-gap'
+import { keepForTriggerArea } from '#cwa/templates/components/core/ui/keep-for-trigger-area'
 import { popoverOpen } from '#cwa/templates/components/core/ui/open-motion'
 import InfoPopover from '#cwa/templates/components/core/ui/InfoPopover.vue'
 import { computed, ref } from 'vue'
@@ -184,6 +185,7 @@ async function goTo(event: MouseEvent, page: string) {
         :side-offset="POPOVER_GAP"
         data-testid="presence-list"
         :class="['cwa:admin-font cwa:z-context cwa:min-w-[220px] cwa:max-w-sm cwa:max-h-[50vh] cwa:overflow-y-auto cwa:p-3 cwa:rounded-lg cwa:bg-surface-menu cwa:border cwa:border-line cwa:shadow-lg cwa:text-sm cwa:text-light', popoverOpen]"
+        @focus-outside="keepForTriggerArea"
       >
         <ul class="cwa:flex cwa:flex-col cwa:gap-y-2">
           <li
