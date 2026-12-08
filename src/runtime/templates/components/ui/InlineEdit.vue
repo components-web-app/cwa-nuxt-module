@@ -194,7 +194,7 @@ useCwaInlineEditor(props.model, root, { focus: start, label: props.label })
       :aria-placeholder="placeholder"
       :data-placeholder="text ? undefined : placeholder || '\u200B'"
       v-bind="invalid"
-      class="cwa:cursor-text cwa:[line-break:inherit] cwa:[overflow-wrap:inherit] cwa:[white-space-collapse:preserve] cwa:not-supports-[white-space-collapse:preserve]:whitespace-pre-wrap cwa:outline-1 cwa:outline-transparent cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-accent-fg cwa:data-placeholder:before:opacity-60 cwa:data-placeholder:before:content-[attr(data-placeholder)]"
+      class="cwa:cursor-text cwa:[line-break:inherit] cwa:[overflow-wrap:inherit] cwa:[white-space-collapse:preserve] cwa:not-supports-[white-space-collapse:preserve]:whitespace-pre-wrap cwa:outline-none cwa:data-placeholder:before:opacity-60 cwa:data-placeholder:before:content-[attr(data-placeholder)]"
       @beforeinput="onBeforeInput($event as InputEvent)"
       @input="onInput"
       @compositionstart="onCompositionStart"

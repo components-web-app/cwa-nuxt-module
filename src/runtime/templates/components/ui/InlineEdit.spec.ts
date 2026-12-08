@@ -466,12 +466,14 @@ describe('CwaUiInlineEdit (#461)', () => {
     expect(wrapper.get('[data-testid="remote-change"]').text()).toContain('Alex changed this')
   })
 
-  test('the value and the input draw the kit focus ring without removing the outline', async () => {
+  test('the value draws the kit focus ring for the keyboard, and while it is edited the caret alone shows the focus, since an outline would step around each line of a wrapped title', async () => {
     const { wrapper } = mountEdit()
     expect(drawsFocusRing(shown(wrapper).classes())).toBe(true)
-    const input = await startEditing(wrapper)
 
-    expect(drawsFocusRing(input.classes())).toBe(true)
+    await shown(wrapper).trigger('click')
+    const classes = wrapper.get(EDITOR).classes()
+    expect(classes).toContain('cwa:outline-none')
+    expect(classes.filter(name => name.includes('focus'))).toEqual([])
   })
 
   test('has no axe violations shown or editing', async () => {
