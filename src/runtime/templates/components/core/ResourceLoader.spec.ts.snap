@@ -2,14 +2,6 @@
 
 exports[`ResourceLoader > snapshots > should NOT show error warning for silent (4xx) resource errors 1`] = `<!--v-if-->`;
 
-exports[`ResourceLoader > snapshots > should match snapshot IF UI component is not resolved 1`] = `
-<cwauialertwarning-stub>
-  <p>
-    The component 'TestComponentMock' for resource 'testIri' cannot be resolved
-  </p>
-</cwauialertwarning-stub>
-`;
-
 exports[`ResourceLoader > snapshots > should match snapshot IF component is resolved from props 1`] = `
 <dummycomponent-stub
   iri="testIri"

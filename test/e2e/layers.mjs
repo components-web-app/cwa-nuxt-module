@@ -108,6 +108,8 @@ async function checkTemplates() {
   const groups = constantOf(read('cwa-component-group-declarations.ts'), 'componentGroupDeclarations')
   equal([groups.CwaPageBasePage, groups.CwaPagePrimaryPageTemplate, groups.CwaPageLanding].map(list => list?.map(({ reference }) => reference)), [['base-main'], ['theme-main'], ['parts-footer']], 'each layer\'s own ~ and packages are followed to the groups its templates declare')
 
+  expect(/@fixture\/theme\/app\/cwa\/components\/ExtraBadge\/index\.vue replaces ExtraBadge from fixture-extra/.test(log), 'the build says which layer\'s file replaces an extension\'s component')
+
   expect(!/Components directory not found|NUXT_B3001/i.test(log), 'no warning about the layouts and pages folders the site does not have')
   expect(!log.includes('defineCwaConfig') && !log.includes('stranded component group'), 'no warning about a layer\'s valid files')
 
@@ -166,6 +168,9 @@ async function checkBuild() {
 
   const html = await (await fetch(`${appBase}/real`)).text()
   expect(html.includes('data-layout="theme"') && html.includes('data-page="theme"'), 'a page renders through the installed theme\'s layout and page template')
+
+  const css = [html, ...readdirSync(join(site, '.output/public/_nuxt')).filter(file => file.endsWith('.css')).map(file => readFileSync(join(site, '.output/public/_nuxt', file), 'utf8'))].join('\n')
+  expect(css.includes('--fixture-base') && css.match(/--fixture:\s*\w+/g)?.at(-1).endsWith('theme'), 'cwa-theme.css has base\'s theme.css, then the theme\'s over it')
 
   const clientDir = join(site, '.output/public/_nuxt')
   const chunks = readdirSync(clientDir).filter(file => file.endsWith('.js')).map(file => ({ file, code: readFileSync(join(clientDir, file), 'utf8') }))

@@ -39,7 +39,7 @@ import { cwaFileKind, indexCwaFiles, layerOf, layerPriority, locateCwaFile, merg
 import type { CwaFile, CwaFileIndex } from './cwa-layers'
 import { adminResourcesTemplate, lucideIconSvg, lucideNamesTypeTemplate } from './admin-resources'
 import type { LucideIconSet } from './admin-resources'
-import { addExtensionAdminPages, adminShellRoles, checkExtensions, extensionAdminRoles, extensionAreas, extensionPageDataTemplate, extensionRouteRules } from './extensions'
+import { addExtensionAdminPages, adminShellRoles, checkExtensions, extensionAdminRoles, extensionAreas, extensionOverrides, extensionPageDataTemplate, extensionRouteRules } from './extensions'
 import type { CwaExtension, ExtensionNames } from './extensions'
 import { moveLoginPage, resolveLoginPath } from './login-path'
 import type { CwaComponentAdminConfig, CwaModuleOptions, CwaResourcesConfig, CwaResourcesMeta, CwaStyleClasses, CwaStyles, CwaUiVariantConfig, GlobalComponentNames } from './runtime/types'
@@ -348,6 +348,10 @@ export default defineNuxtModule<CwaModuleOptions>({
       }
     }
 
+    function extensionNames({ dir }: CwaExtension): ExtensionNames {
+      return dir ? readCwaNames(dir) : { components: [], layouts: [], pages: [] }
+    }
+
     function builtInAdminPaths() {
       return [...new Set(readdirSync(resolve('./layer/pages/_cwa/index')).filter(name => !name.includes('.spec.')).map(name => name.replace(/\.vue$/, '')))]
     }
@@ -356,15 +360,7 @@ export default defineNuxtModule<CwaModuleOptions>({
       await nuxt.callHook('cwa:extend', (extension) => {
         extensions.push(extension)
       })
-      const { overrides } = checkExtensions({
-        extensions,
-        namesOf: extension => extension.dir ? readCwaNames(extension.dir) : { components: [], layouts: [], pages: [] },
-        appNames: readCwaNames(cwaAppDir),
-        builtInAdminPaths: builtInAdminPaths(),
-      })
-      for (const override of overrides) {
-        logger.info(`${NAME}: ${override}`)
-      }
+      checkExtensions({ extensions, namesOf: extensionNames, builtInAdminPaths: builtInAdminPaths() })
       extensionRouteRules((nuxt.options.routeRules ??= {}) as Record<string, Record<string, unknown>>, extensions)
     }
 
@@ -448,7 +444,9 @@ export default defineNuxtModule<CwaModuleOptions>({
           return
         }
         reportedConfigCallSites.add(filePath)
-        logger.warn(`${NAME}: the defineCwaConfig in ${filePath} has no effect, because the module only reads it in app/cwa/components/<Type>/<Type>.vue, app/cwa/components/<Type>/ui/*.vue, app/cwa/layouts/*.vue and app/cwa/pages/*.vue.`)
+        const root = extensionRoots().find(dir => filePath.startsWith(`${dir}/`)) ?? layerOf(filePath, layers)?.cwa
+        const cwa = root ? path.relative(nuxt.options.rootDir, root) : 'app/cwa'
+        logger.warn(`${NAME}: the defineCwaConfig in ${filePath} has no effect, because the module only reads it in ${cwa}/components/<Type>/<Type>.vue, ${cwa}/components/<Type>/ui/*.vue, ${cwa}/layouts/*.vue and ${cwa}/pages/*.vue.`)
       },
     })
 
@@ -644,6 +642,17 @@ export default defineNuxtModule<CwaModuleOptions>({
       else {
         delete options.auth
       }
+
+      addTemplate({
+        filename: 'cwa-theme.css',
+        write: true,
+        getContents: () => getLayerDirectories(nuxt)
+          .map(({ root }) => join(root, 'theme.css'))
+          .filter(isFile)
+          .reverse()
+          .map(file => `@import ${JSON.stringify(file)};\n`)
+          .join(''),
+      })
 
       addTemplate({
         filename: 'cwa-component-names.ts',
@@ -914,7 +923,14 @@ declare module '#app' {
       })
     })
 
+    const reportedOverrides = new Set<string>()
     nuxt.hook('components:extend', (components) => {
+      for (const override of extensionOverrides({ extensions, namesOf: extensionNames, components, rootDir: nuxt.options.rootDir })) {
+        if (!reportedOverrides.has(override)) {
+          reportedOverrides.add(override)
+          logger.info(`${NAME}: ${override}`)
+        }
+      }
       for (const [resourceType, filePath] of Object.entries(BUILT_IN_RENDERERS)) {
         const pascalName = `CwaComponent${resourceType}`
         if (components.some(component => component.pascalName === pascalName)) {
