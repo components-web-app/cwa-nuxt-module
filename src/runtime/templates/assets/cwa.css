@@ -1141,6 +1141,9 @@
 .cwa\:place-items-center {
   place-items: center;
 }
+.cwa\:items-baseline {
+  align-items: baseline;
+}
 .cwa\:items-center {
   align-items: center;
 }

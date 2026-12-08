@@ -63,6 +63,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 - The Dashboard lists extensions in their own section, and its Account section shows only on phones, where admin pages have no menu. Site settings is back in the admin menu ([#583](https://github.com/components-web-app/cwa-nuxt-module/pull/583)).
 - For content admins, the Dashboard says when maintenance mode is on, when search engines are blocked, and how many files the last file scan found missing, each with a link to where to fix it ([#583](https://github.com/components-web-app/cwa-nuxt-module/pull/583)).
 - The Dashboard shows each area as a card, in line with its heading: three across on a wide screen, one on a phone ([#583](https://github.com/components-web-app/cwa-nuxt-module/pull/583)).
+- The Dashboard's Pages, Data, Routes, Layouts and Users cards show how many items each holds ([#PR](https://github.com/components-web-app/cwa-nuxt-module/pull/PR), [#588](https://github.com/components-web-app/cwa-nuxt-module/issues/588)).
 - My account is now called My profile, with two tabs: Quick links and Account settings ([#583](https://github.com/components-web-app/cwa-nuxt-module/pull/583)).
 - **Breaking:** every public composable starts `useCwa`; rename them in your app, imports from `#cwa/composables/…` included. [#568](https://github.com/components-web-app/cwa-nuxt-module/pull/568)
 

@@ -3,3 +3,8 @@ import type { CwaApiDocumentationDataInterface, PageDataMetadataResource } from 
 export function pageDataTypes(docs: CwaApiDocumentationDataInterface | undefined): PageDataMetadataResource[] {
   return docs?.pageDataMetadata?.member?.filter(data => !data.resourceClass.endsWith('\\AbstractPageData')) ?? []
 }
+
+export function pageDataEntrypointKey({ resourceClass }: PageDataMetadataResource) {
+  const className = resourceClass.split('\\').pop() ?? ''
+  return className.charAt(0).toLowerCase() + className.slice(1)
+}

@@ -1,7 +1,7 @@
 import type { Component } from 'vue'
 import type { CwaApiDocumentationDataInterface } from '../storage/stores/api-documentation/state'
 import { pageDataConfig } from '#build/cwa-page-data'
-import { pageDataTypes } from './page-data-types'
+import { pageDataEntrypointKey, pageDataTypes } from './page-data-types'
 
 export interface ExtensionPageDataTab {
   key: string
@@ -25,7 +25,7 @@ export function classHasProperty(docs: CwaApiDocumentationDataInterface | undefi
 export function pageDataTypesWithProperty(docs: CwaApiDocumentationDataInterface | undefined, property: string) {
   return pageDataTypes(docs).flatMap((type) => {
     const className = type.resourceClass.split('\\').pop() ?? ''
-    const key = className.charAt(0).toLowerCase() + className.slice(1)
+    const key = pageDataEntrypointKey(type)
     const endpoint = docs?.entrypoint?.[key]
     return endpoint && classHasProperty(docs, className, property) ? [{ className, key, endpoint }] : []
   })
