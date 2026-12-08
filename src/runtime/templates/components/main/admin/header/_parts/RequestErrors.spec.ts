@@ -63,6 +63,13 @@ describe('RequestErrors (#457)', () => {
     expect(shown().every(options => !options.actions)).toBe(true)
   })
 
+  test('a violation on no field, as a refused delete of the last super admin is, shows its message alone (api-components-bundle#646)', () => {
+    store.errors = reactive([{ type: ErrorType.VALIDATION, statusCode: 422, detail: 'This is the last super admin account.', violations: [{ property: '', message: 'This is the last super admin account.' }], timestamp: 1 }])
+    mount(RequestErrors)
+
+    expect(shown()[0]!.description).toBe('This is the last super admin account.')
+  })
+
   test('a detail that is not a string is shown as it was before', () => {
     store.errors = reactive([serverError(1, 500, { title: 'Oops' } as unknown as string)])
     mount(RequestErrors)
