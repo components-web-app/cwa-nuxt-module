@@ -54,6 +54,7 @@ const NuxtLink = defineComponent({
   },
 })
 
+const mockFetch = vi.fn()
 const mockLoadConfig = vi.fn()
 const mockFetchFileReport = vi.fn()
 const mockRequestFileScan = vi.fn()
@@ -64,6 +65,11 @@ function stubCwa(roles: string[], navigationDisabled = false) {
   const signOut = vi.fn(async () => {})
   vi.spyOn(cwaComposable, 'useCwa').mockImplementation(() => ({
     navigationDisabled,
+    fetch: mockFetch,
+    getApiDocumentation: async () => ({
+      entrypoint: { blogArticleData: '/_api/page_data/blog_article_datas', eventData: '/_api/page_data/event_datas' },
+      pageDataMetadata: { member: ['App\\Entity\\BlogArticleData', 'App\\Entity\\EventData', 'Silverback\\AbstractPageData'].map(resourceClass => ({ resourceClass })) },
+    }),
     auth: {
       hasRole: (role: string) => roles.includes(role),
       isAdmin: computed(() => roles.includes('ROLE_CMS_ADMIN')),
@@ -158,6 +164,7 @@ describe('the Dashboard', () => {
   beforeEach(() => {
     mockLoadConfig.mockImplementation(async () => defaultSiteConfig)
     mockFetchFileReport.mockRejectedValue({ statusCode: 404 })
+    mockFetch.mockImplementation(() => ({ response: new Promise(() => {}) }))
   })
 
   afterEach(() => {
@@ -336,6 +343,84 @@ describe('the Dashboard', () => {
 
     await group(wrapper, 'Account').find('button').trigger('click')
     expect(signOut).toHaveBeenCalledTimes(1)
+  })
+
+  describe('totals', () => {
+    const LISTS = {
+      '/_/pages?perPage=1': 1042,
+      '/_/routes?perPage=1': 0,
+      '/_/layouts?perPage=1': 2,
+      '/users?perPage=1': 1,
+      '/_api/page_data/blog_article_datas?perPage=1': 12,
+      '/_api/page_data/event_datas?perPage=1': 30,
+    }
+
+    function answer(answers: Record<string, unknown> = {}) {
+      mockFetch.mockImplementation(({ path }: { path: string }) => {
+        const totalItems = path in answers ? answers[path] : LISTS[path as keyof typeof LISTS]
+        return { response: totalItems instanceof Promise ? totalItems : Promise.resolve({ _data: { member: [{}], totalItems } }) }
+      })
+    }
+
+    function totals(wrapper: Dashboard) {
+      return Object.fromEntries(wrapper.findAll('li').flatMap((item) => {
+        const total = item.find('[data-testid="dashboard-card-total"]')
+        return total.exists() ? [[item.get('a, button').text(), total.text()]] : []
+      }))
+    }
+
+    const failed = () => Promise.reject(Object.assign(new Error('failed'), { statusCode: 500 }))
+
+    test('each built-in area shows how many items its list holds, 0 included, Data adding up its types, and no other card shows one', async () => {
+      answer()
+      const { wrapper } = await mountAs([...CONTENT_ADMIN, 'ROLE_SHOP_ORDERS'])
+
+      expect(totals(wrapper)).toEqual({ Pages: `${(1042).toLocaleString()} in total.`, Data: '42 in total.', Routes: '0 in total.', Layouts: '2 in total.', Users: '1 in total.' })
+      expect(await axe(document.body.innerHTML)).toHaveNoViolations()
+    })
+
+    test('asks each list once for a single item, never with the Dashboard\'s own query', async () => {
+      answer()
+      await mountAs(CONTENT_ADMIN)
+
+      expect(mockFetch.mock.calls.map(([event]) => event).sort((a, b) => a.path.localeCompare(b.path))).toEqual(Object.keys(LISTS).sort((a, b) => a.localeCompare(b)).map(path => ({ path, noQuery: true })))
+    })
+
+    test('a screen reader hears the total before the card\'s description, and the link is still named after its area alone', async () => {
+      answer()
+      const { wrapper } = await mountAs(CONTENT_ADMIN)
+
+      const link = group(wrapper, 'Areas').findAll('a').find(found => found.text() === 'Layouts')!
+      const described = () => link.attributes('aria-describedby')!.split(' ').map(id => wrapper.get(`#${id}`))
+      expect(described().map(part => part.text())).toEqual(['2 in total.', 'The shared layouts around your pages.'])
+      expect(described().some(part => link.element.contains(part.element))).toBe(false)
+      expect(described()[0]!.get('.cwa\\:sr-only').text()).toBe('in total.')
+    })
+
+    test('a list that fails, never answers or sends no total leaves only its own card without one', async () => {
+      answer({ '/_/pages?perPage=1': failed(), '/_/routes?perPage=1': new Promise(() => {}), '/_/layouts?perPage=1': undefined })
+      const { wrapper } = await mountAs(CONTENT_ADMIN)
+
+      expect(totals(wrapper)).toEqual({ Data: '42 in total.', Users: '1 in total.' })
+    })
+
+    test('Data shows no total unless every type answered', async () => {
+      answer({ '/_api/page_data/event_datas?perPage=1': failed() })
+      const { wrapper } = await mountAs(CONTENT_ADMIN)
+
+      expect(totals(wrapper)).toEqual({ Pages: expect.any(String), Routes: '0 in total.', Layouts: '2 in total.', Users: '1 in total.' })
+    })
+
+    test.each([
+      [['ROLE_USER_ADMIN', 'ROLE_USER'], ['/users?perPage=1']],
+      [['ROLE_SHOP_PAYMENTS', 'ROLE_USER'], []],
+      [['ROLE_CMS_ADMIN', 'ROLE_USER'], Object.keys(LISTS).filter(path => path !== '/users?perPage=1')],
+    ])('asks only for the cards a user with %j has', async (roles, paths) => {
+      answer()
+      await mountAs(roles)
+
+      expect(mockFetch.mock.calls.map(([event]) => event.path).sort()).toEqual([...paths].sort())
+    })
   })
 
   describe('Needs attention', () => {

@@ -1594,13 +1594,24 @@ test('61. outside edit mode the header\'s Edit button and menu sit on the header
   }
 })
 
-async function answerFileReport({ page, base }, missingFiles = []) {
+const listTotals = { pages: 1042, blog_article_datas: 30, nested_page_datas: 12, routes: 0, layouts: 2, users: 3 }
+
+async function answerDashboardTotals({ page, base }) {
+  await page.route(url => url.search === '?perPage=1' && url.pathname.split('/').at(-1) in listTotals, (route) => {
+    const totalItems = listTotals[new URL(route.request().url()).pathname.split('/').at(-1)]
+    return route.fulfill({ contentType: 'application/ld+json', body: JSON.stringify({ member: [], totalItems }), headers: { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true' } })
+  })
+}
+
+async function answerDashboard(t, missingFiles = []) {
+  const { page, base } = t
+  await answerDashboardTotals(t)
   await page.route('**/_/orphaned_files', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ generatedAt: '2026-12-01T10:00:00.000000+00:00', orphanedFiles: [], missingFiles }), headers: { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true' } }))
 }
 
 test('62. with collaborative editing unavailable the header shows one icon: on a phone beside Edit, clear of the page settings button and the menu, and on a wide admin page without moving the top bar, whose links stay centred on the header; a click explains it', async ({ cwa: t }) => {
   const { page, base, settle, seed } = t
-  await answerFileReport(t)
+  await answerDashboard(t)
   t.allowConsoleErrors(/^Failed to load resource: net::ERR_FAILED/)
   await page.route(`**${mercurePath}**`, route => route.abort())
   for (const width of [390, 320]) {
@@ -2487,7 +2498,7 @@ test('79. moving the page on screen to another parent page moves its route under
 
 test('80. the Dashboard\'s top bar centres its links on the bar, and on a phone shows View site with its label and a bottom bar of 56px tabs (#518)', async ({ cwa: t }) => {
   const { page, base, settle } = t
-  await answerFileReport(t)
+  await answerDashboard(t)
   await page.goto(`${base}/_cwa`)
   await page.getByRole('heading', { name: 'Dashboard', exact: true }).waitFor()
   await page.getByRole('link', { name: 'Data', exact: true }).first().waitFor()
@@ -2526,12 +2537,56 @@ test('80. the Dashboard\'s top bar centres its links on the bar, and on a phone 
 
 test('81. the Dashboard lays its areas out as cards of one height in three columns, two or one by width, in line with its heading, Skip to content leads into the one main landmark, and a Dashboard link tabbed to on a phone is never under the header or the bottom bar (#518)', async ({ cwa: t }) => {
   const { page, base, settle } = t
-  await answerFileReport(t)
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto(`${base}/_cwa`)
-  await page.getByRole('heading', { name: 'Dashboard', exact: true }).waitFor()
-  await page.getByRole('link', { name: 'Data', exact: true }).first().waitFor()
-  await settle()
+  await answerDashboard(t)
+  let release
+  let released
+  await page.route(url => url.search === '?perPage=1', async (route) => {
+    await released
+    await route.fallback()
+  })
+  const placed = () => page.evaluate(() => [...document.querySelectorAll('main li, main li a, main li [id]:not([data-testid])')].map((element) => {
+    const { top, left, height } = element.getBoundingClientRect()
+    return { top, left, height }
+  }))
+  const totals = page.getByTestId('dashboard-card-total')
+  for (const width of [390, 800, 1440]) {
+    released = new Promise((resolve) => {
+      release = resolve
+    })
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto(`${base}/_cwa`)
+    await page.locator('main').getByRole('link', { name: 'Data', exact: true }).waitFor()
+    await page.evaluate(() => document.fonts.ready)
+    const before = await placed()
+    assert(before.length > 0 && await totals.count() === 0, 'The totals were there before the lists answered')
+    release()
+    await expect(totals).toHaveText(['1,042', '42', '0', '2', '3'].map(total => `${total} in total.`))
+    await settle()
+    expect(await placed(), `At ${width}px the totals moved the cards`).toEqual(before)
+    const badges = await totals.evaluateAll(all => all.map((total) => {
+      const badge = total.getBoundingClientRect()
+      const card = total.closest('li')
+      const { right, top, height } = card.getBoundingClientRect()
+      const text = [...card.querySelectorAll('a, [id]:not([data-testid])')].map((element) => {
+        const range = document.createRange()
+        range.selectNodeContents(element)
+        return range.getBoundingClientRect()
+      })
+      return {
+        shown: total.firstChild.textContent.trim(),
+        square: Math.abs(badge.width - badge.height) < 0.5,
+        fromRight: Math.round(right - badge.right),
+        fromTop: Math.round(badge.top - top),
+        centred: Math.abs(badge.top + badge.height / 2 - top - height / 2) <= 1,
+        covers: text.some(box => box.right > badge.left && box.left < badge.right && box.bottom > badge.top && box.top < badge.bottom),
+        opens: document.elementFromPoint(badge.left + badge.width / 2, badge.top + badge.height / 2)?.closest('a') !== null || badge.top > innerHeight,
+      }
+    }))
+    for (const badge of badges) {
+      const placedRight = width < 640 ? badge.fromRight === 16 && badge.centred : badge.fromRight === 18 && badge.fromTop === 18
+      assert(placedRight && !badge.covers && badge.opens && badge.square === (badge.shown.length < 3), `At ${width}px a total is ${JSON.stringify(badge)}`)
+    }
+  }
   for (const [width, columns] of [[1280, 3], [800, 2], [390, 1], [1440, 3]]) {
     await page.setViewportSize({ width, height: 900 })
     await settle()
@@ -2552,6 +2607,7 @@ test('81. the Dashboard lays its areas out as cards of one height in three colum
     assert(layout.uneven === 0, `At ${width}px ${layout.uneven} rows have cards of different heights`)
     assert(layout.wide <= width, `At ${width}px the page is ${layout.wide}px wide`)
     assert(layout.mains === 1, `${layout.mains} main landmarks`)
+    process.env.FONT_SHOTS && await page.screenshot({ path: `${process.env.FONT_SHOTS}/totals-${width}.png`, fullPage: true })
   }
 
   await page.evaluate(() => document.activeElement?.blur())
@@ -2664,7 +2720,7 @@ test('90. a group with hide-component-search shows the add dialog\'s list withou
 
 async function openPagesList(t) {
   const { page, base, rehearsal, settle } = t
-  await answerFileReport(t)
+  await answerDashboard(t)
   await page.goto(`${base}/_cwa`)
   await settle()
   await page.goto(`${base}/_cwa/pages?perPage=20&search=${rehearsal.token}`)
@@ -3151,7 +3207,7 @@ test('93. the login page sends someone signed in on to where they were going, in
 
 test('94. Sign out on the Dashboard works with edit mode still on, after the browser\'s Back from a page being edited (#539)', async ({ cwa: t }) => {
   const { page, base, seed, settle } = t
-  await answerFileReport(t)
+  await answerDashboard(t)
   t.allowConsoleErrors(signedOutResource)
   await page.goto(`${base}/_cwa`)
   await page.getByRole('heading', { name: 'Dashboard', exact: true }).waitFor()
@@ -3211,7 +3267,7 @@ test('95. the add component dialog\'s empty search shows no highlighted row once
 
 test('96. a direct load of the login page whose server never gets the API\'s cookie gets the form from the server, and the browser sends someone signed in on (#539)', async ({ cwa: t }) => {
   const { page, base, seed, settle } = t
-  await answerFileReport(t)
+  await answerDashboard(t)
   const context = page.context()
   const cookies = (await context.cookies()).filter(({ name }) => name !== 'cwa_auth')
   for (const cookie of cookies) {
@@ -3303,7 +3359,7 @@ test('99. View site on an error page loads the home page again when the home pag
 
 test('100. with edit mode on, an admin page and an error page have the header menu, whose links work, and a phone\'s admin page keeps its bottom bar', async ({ cwa: t }) => {
   const { page, seed, settle } = t
-  await answerFileReport(t)
+  await answerDashboard(t)
   t.allowConsoleErrors(notFoundResource)
   const missing = `${seed.paths.home}-missing`
   await page.route(url => url.pathname.endsWith(`/_/routes/${missing}`), async (route) => {
@@ -3427,6 +3483,7 @@ test('102. Go back home on an error page opens the home page, for an admin, in e
 test('105. no admin page is wider than a 390 phone in an app whose body is a flex row, whatever its filters and rows hold', async ({ cwa: t }) => {
   const { page, base, settle, allowConsoleErrors } = t
   allowConsoleErrors(notFoundResource)
+  await answerDashboardTotals(t)
   const order = { '@id': '/fixture/orders/1', '@type': 'FixtureOrder', 'number': 'ORDER-0001', 'customerEmail': `${'a-customer-with-a-long-name-'.repeat(4)}@example.com`, 'state': 'paid', 'total': 2499, 'currency': 'GBP' }
   await page.route('**/fixture/orders**', route => route.request().resourceType() === 'document' ? route.fallback() : route.fulfill({ contentType: 'application/ld+json', body: JSON.stringify({ '@id': '/fixture/orders', '@type': 'Collection', 'totalItems': 1, 'member': [order] }), headers: { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true' } }))
   await page.setViewportSize({ width: 390, height: 844 })
@@ -3881,7 +3938,7 @@ test('122. the Dashboard\'s Needs attention panel appears above the cards withou
   const released = new Promise((resolve) => {
     release = resolve
   })
-  await answerFileReport(t, ['a', 'b'].map(name => ({ adapter: 'local', path: `${name}.png`, resource: `/component/images/${name}` })))
+  await answerDashboard(t, ['a', 'b'].map(name => ({ adapter: 'local', path: `${name}.png`, resource: `/component/images/${name}` })))
   await page.route('**/_/orphaned_resources', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ generatedAt: '2026-12-01T10:00:00.000000+00:00', componentGroups: [], componentPositions: [], components: [] }), headers }))
   await page.route('**/_/version', route => route.fulfill({ contentType: 'application/json', body: '{"version":"2.0.0"}', headers }))
   await page.route('**/_/site_config_parameters', async (route) => {

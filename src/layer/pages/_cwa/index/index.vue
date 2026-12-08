@@ -23,6 +23,7 @@
           :label="card.label"
           :to="card.to"
           :description="card.description"
+          :total="totals[card.id]"
           @select="signOut"
         >
           <template #icon>
@@ -58,6 +59,7 @@ import CogIcon from '#cwa/templates/components/ui/icon/CogIcon.vue'
 import { useCwa } from '#cwa/composables/cwa'
 import { adminAreas } from '#cwa/admin/top-bar'
 import { hasPageDataTypes } from '#cwa/admin/page-data-presence'
+import { pageDataEntrypointKey, pageDataTypes } from '#cwa/admin/page-data-types'
 import type { CwaExtensionArea } from '#cwa/admin/extension-areas'
 import { definePageMeta, useHead } from '#imports'
 // @ts-ignore
@@ -72,21 +74,44 @@ interface Card {
   svg?: string
 }
 
+const LISTS: Record<string, string> = { pages: '/_/pages', routes: '/_/routes', layouts: '/_/layouts', users: '/users' }
+
 const $cwa = useCwa()
 
 const idPrefix = useId()
 const hasPageData = ref(false)
+const totals = ref<Record<string, number>>({})
+
+const areas = computed(() => adminAreas(extensionAreas as CwaExtensionArea[], { hasRole: role => $cwa.auth.hasRole(role), hasPageData: hasPageData.value }))
+
+async function listTotal(endpoint: string) {
+  const { _data } = await $cwa.fetch({ path: `${endpoint}?perPage=1`, noQuery: true }).response
+  return _data?.totalItems
+}
+
+async function loadTotal(id: string, endpoints: (string | undefined)[]) {
+  if (!endpoints.every(endpoint => endpoint !== undefined)) {
+    return
+  }
+  const counts = await Promise.all(endpoints.map(listTotal)).catch(() => [undefined])
+  if (counts.every(count => typeof count === 'number')) {
+    totals.value[id] = counts.reduce((sum, count) => sum + count, 0)
+  }
+}
 
 onMounted(async () => {
+  areas.value.forEach(({ id }) => LISTS[id] && loadTotal(id, [LISTS[id]]))
   hasPageData.value = await hasPageDataTypes($cwa)
+  if (areas.value.some(({ id }) => id === 'data')) {
+    const docs = await $cwa.getApiDocumentation()
+    loadTotal('data', pageDataTypes(docs).map(type => docs?.entrypoint?.[pageDataEntrypointKey(type)]))
+  }
 })
 
 const isExtension = (card: Card) => card.id.startsWith('ext:')
 
 const groups = computed(() => {
-  const areas = extensionAreas as CwaExtensionArea[]
-  const areaCards: Card[] = adminAreas(areas, { hasRole: role => $cwa.auth.hasRole(role), hasPageData: hasPageData.value })
-    .map(area => ({ id: area.id, label: area.label, to: area.to, description: area.description, svg: area.icon }))
+  const areaCards: Card[] = areas.value.map(area => ({ id: area.id, label: area.label, to: area.to, description: area.description, svg: area.icon }))
   const siteCards: Card[] = $cwa.auth.isAdmin.value ? [{ id: 'settings', label: 'Site settings', to: { name: '_cwa-settings' }, description: 'Site name, search engines, maintenance and cache.', icon: CogIcon }] : []
   const accountCards: Card[] = [
     { id: 'account', label: 'My profile', to: { name: '_cwa-account' }, icon: IconAccount },
