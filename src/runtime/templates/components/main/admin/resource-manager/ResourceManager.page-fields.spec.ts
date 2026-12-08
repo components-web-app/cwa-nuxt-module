@@ -50,6 +50,7 @@ function makeCwa() {
       eventBus: { on: vi.fn(), off: vi.fn() },
       resourceStackManager: {
         currentStackItem: shallowRef(),
+        isEditingLayout: ref(false),
         showManager: ref(false),
         isPopulating: ref(true),
         isModuleSelect: false,
@@ -66,6 +67,7 @@ function makeCwa() {
     auth: { user: { '@id': '/_/users/admin' }, isAdmin: computed(() => true), hasRole: () => true },
     resources: {
       displayPageIri: ref<string | undefined>(SHOWN),
+      isDataPage: ref(false),
       getResource: () => ref(),
       isIriPublishableEquivalent: () => false,
       findAllPublishableIris: (iri: string) => [iri],
