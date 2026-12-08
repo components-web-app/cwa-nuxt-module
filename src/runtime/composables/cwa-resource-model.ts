@@ -31,7 +31,6 @@ interface Change {
 }
 
 export interface ResourceModelOps<T = any, S = any> {
-  longWaitThreshold?: number
   debounceTime?: number
   get?: (stored: S | null | undefined) => T | null | undefined
   set?: (shown: T | null | undefined) => S | null | undefined
@@ -79,9 +78,7 @@ export const useCwaResourceModel = <T, S = T>(iri: Ref<string | undefined>, prop
   })
 
   const pendingSubmit = ref(false)
-  const isLongWait = ref(false)
 
-  const longWaitThreshold = ops?.longWaitThreshold || 5000
   const debounceTime = ops?.debounceTime !== undefined ? ops.debounceTime : 250
   let debounced: any
   let waitingIri: string | undefined
@@ -89,7 +86,6 @@ export const useCwaResourceModel = <T, S = T>(iri: Ref<string | undefined>, prop
 
   const requests = ref(0)
   const isSubmitting = computed(() => requests.value > 0)
-  const isBusy = computed(() => pendingSubmit.value || isSubmitting.value)
   let debouncing = false
   let episode: Promise<void> | undefined
   let episodes = 0
@@ -412,22 +408,6 @@ export const useCwaResourceModel = <T, S = T>(iri: Ref<string | undefined>, prop
     submit()
   })
 
-  let longWaitTimeoutFn: ReturnType<typeof setTimeout> | undefined
-
-  const unwatchIsBusy = watch(isBusy, (newBusy) => {
-    if (!newBusy) {
-      isLongWait.value = false
-      if (longWaitTimeoutFn) {
-        clearTimeout(longWaitTimeoutFn)
-      }
-      return
-    }
-
-    longWaitTimeoutFn = setTimeout(() => {
-      isLongWait.value = true
-    }, longWaitThreshold)
-  })
-
   const model = computed<T | undefined | null>({
     get() {
       if (localValue.value !== undefined) {
@@ -499,7 +479,6 @@ export const useCwaResourceModel = <T, S = T>(iri: Ref<string | undefined>, prop
     blur()
     unregisterEditor()
     unwatchLocalValue()
-    unwatchIsBusy()
   })
 
   const map = ops?.get || ops?.set
@@ -519,15 +498,6 @@ export const useCwaResourceModel = <T, S = T>(iri: Ref<string | undefined>, prop
     state,
     retry,
     reset,
-    /** @deprecated use `state` */
-    states: {
-      pendingSubmit,
-      submitting: isSubmitting,
-      isBusy,
-      isLongWait,
-    },
-    /** @deprecated use `reset()` */
-    resetValue,
     model: shown,
     localValueWithIri,
     remoteChange: shownRemoteChange,

@@ -156,13 +156,15 @@ describe('the admin resources template', () => {
     })
   })
 
-  test('HTML in a description warns once and its tags are removed', async () => {
-    const { source, warn } = generate({ Rich: { description: '<p>Paragraphs &amp; <b>links</b></p><p>Two</p>' }, Plain: { description: 'Use `<h2>` here' } })
+  test('HTML in a description shows as text', async () => {
+    const { source, warn } = generate({ Rich: { description: '<p>A **wide** <b>banner</b></p><img src=x onerror=alert(1)>' } })
     const { adminResources } = await load(source)
 
-    expect(adminResources.Rich).toEqual({ description: 'Paragraphs & links Two', descriptionHtml: '<p>Paragraphs &amp; links</p><p>Two</p>' })
-    expect(adminResources.Plain.descriptionHtml).toBe('<p>Use <code>&lt;h2&gt;</code> here</p>')
-    expect(warn.mock.calls).toEqual([['the description in the defineCwaConfig of Rich contains HTML. Descriptions are Markdown, so the tags are removed.']])
+    expect(adminResources.Rich).toEqual({
+      description: '<p>A wide <b>banner</b></p><img src=x onerror=alert(1)>',
+      descriptionHtml: '<p>&lt;p&gt;A <strong>wide</strong> &lt;b&gt;banner&lt;/b&gt;&lt;/p&gt;&lt;img src=x onerror=alert(1)&gt;</p>',
+    })
+    expect(warn).not.toHaveBeenCalled()
   })
 
   test('an empty description is left out', async () => {
