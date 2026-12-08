@@ -166,7 +166,7 @@ async function checkNavigation() {
     await page.evaluate(() => document.querySelector('a[href="/plain"]').click())
     await shows('plain page')
     await gone('cwa layout')
-    await scrolled(0)
+    await page.waitForFunction(() => window.loadingEndedAt === '/plain')
     await scrollTo(900)
     await page.evaluate(() => window.useNuxtApp().$router.push('/mine'))
     await shows('mine page')
