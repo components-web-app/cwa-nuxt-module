@@ -2,7 +2,7 @@ import { defineCwaConfig } from '#imports'
 
 defineCwaConfig({
   name: 'Hero',
-  description: '<p>Full-width banner</p>',
+  description: 'Full-width banner',
   instantAdd: true,
   defaultData: { title: 'New hero' },
   allowMultiple: true,

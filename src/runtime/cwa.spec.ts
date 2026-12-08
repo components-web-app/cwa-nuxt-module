@@ -500,12 +500,6 @@ describe('Cwa delegation methods and getters', () => {
     expect(fsmInstance.clearPrimaryFetch).toHaveBeenCalledOnce()
   })
 
-  test('pageDataConfig returns options.pageData', () => {
-    const pageData = [{ name: 'Conference', label: 'Conference' }]
-    const $cwa = createCwa({ storeName, pageData })
-    expect($cwa.pageDataConfig).toBe(pageData)
-  })
-
   test('uploadConfig returns options.upload', () => {
     const upload = { image: { maxEdge: 1920 } }
     const $cwa = createCwa({ storeName, upload })

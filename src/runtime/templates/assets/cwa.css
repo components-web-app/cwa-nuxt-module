@@ -1632,9 +1632,6 @@
 .cwa\:fill-none {
   fill: none;
 }
-.cwa\:fill-orange {
-  fill: var(--cwa-color-orange);
-}
 .cwa\:fill-surface-info {
   fill: var(--cwa-color-surface-info);
 }
@@ -1643,12 +1640,6 @@
 }
 .cwa\:stroke-gray-300 {
   stroke: var(--cwa-color-gray-300);
-}
-.cwa\:stroke-green {
-  stroke: var(--cwa-color-green);
-}
-.cwa\:stroke-orange {
-  stroke: var(--cwa-color-orange);
 }
 .cwa\:stroke-white {
   stroke: var(--cwa-color-white);
@@ -1898,6 +1889,9 @@
 }
 .cwa\:align-bottom {
   vertical-align: bottom;
+}
+.cwa\:align-text-bottom {
+  vertical-align: text-bottom;
 }
 .cwa\:align-top {
   vertical-align: top;
@@ -2813,6 +2807,9 @@
   content: var(--tw-content);
   outline-color: var(--cwa-color-accent-fg);
 }
+.cwa\:active\:cursor-grabbing:active {
+  cursor: grabbing;
+}
 .cwa\:active\:bg-step-press:active {
   background-color: var(--cwa-color-step-press);
 }
@@ -3548,6 +3545,9 @@
 }
 .cwa\:\[\&\:\:-webkit-search-cancel-button\]\:appearance-none::-webkit-search-cancel-button {
   appearance: none;
+}
+.cwa\:\[\&\>svg\]\:block > svg {
+  display: block;
 }
 .cwa\:\[\&\>svg\]\:size-full > svg {
   width: 100%;

@@ -34,6 +34,12 @@ function labels(menu: HTMLElement) {
 }
 
 describe('CwaUiMultiSelect (#460)', () => {
+  test('an option\'s icon is shown beside it in the menu (#455)', async () => {
+    const menu = await open(mountMulti({ options: [{ label: 'Red', value: 'red', icon: '<svg data-red></svg>' }, { label: 'White', value: 'white' }], modelValue: ['red'] }))
+
+    expect([...menu!.querySelectorAll('[role="option"]')].map(item => !!item.querySelector('[data-red]'))).toEqual([true, false])
+  })
+
   test('closed in the bar it shows the first choice as a chip, then +N', () => {
     const wrapper = mountMulti()
 

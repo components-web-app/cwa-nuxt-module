@@ -23,6 +23,7 @@ import {
 import Field from '../core/ui/Field.vue'
 import type { FieldWidth } from '../core/ui/Field.vue'
 import ChevronGlyph from '../core/ui/ChevronGlyph.vue'
+import OptionIcon from '../core/ui/OptionIcon.vue'
 import CheckGlyph from '../core/ui/CheckGlyph.vue'
 import { useFieldModel } from '../core/ui/field-context'
 import BottomSheet from '../core/ui/BottomSheet.vue'
@@ -183,6 +184,10 @@ function chooseInSheet(next: unknown) {
             :aria-expanded="open || sheetOpen ? 'true' : 'false'"
             v-bind="sheetOpen ? { 'aria-controls': sheetId } : {}"
           >
+            <OptionIcon
+              v-if="chosen?.icon"
+              :svg="chosen.icon"
+            />
             <span
               class="cwa:min-w-0 cwa:flex-1 cwa:truncate"
               :class="{ 'cwa:text-muted-on-field': !shown && !inactive }"
@@ -240,6 +245,10 @@ function chooseInSheet(next: unknown) {
                     :disabled="item.disabled"
                     :class="optionLook"
                   >
+                    <OptionIcon
+                      v-if="item.icon"
+                      :svg="item.icon"
+                    />
                     <span class="cwa:flex cwa:min-w-0 cwa:flex-1 cwa:flex-col">
                       <SelectItemText :class="{ 'cwa:opacity-50': item.disabled }">{{ item.label }}</SelectItemText>
                       <span
@@ -319,6 +328,10 @@ function chooseInSheet(next: unknown) {
                   :class="sheetOptionLook"
                   @select.prevent="chooseInSheet(item.value ?? item.label)"
                 >
+                  <OptionIcon
+                    v-if="item.icon"
+                    :svg="item.icon"
+                  />
                   <span class="cwa:flex cwa:min-w-0 cwa:flex-1 cwa:flex-col">
                     <span :class="{ 'cwa:opacity-50': item.disabled }">{{ item.label }}</span>
                     <span

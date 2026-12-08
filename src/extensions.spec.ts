@@ -1,15 +1,14 @@
 import { describe, expect, test } from 'vitest'
 import type { NuxtPage } from '@nuxt/schema'
-import { addExtensionAdminPages, adminShellRoles, checkExtensions, extensionAdminRoles, extensionAreas, extensionPageDataTemplate, extensionPageRoles, extensionRouteRules, extensionSegment } from './extensions'
+import { addExtensionAdminPages, adminShellRoles, checkExtensions, extensionAdminRoles, extensionAreas, extensionOverrides, extensionPageDataTemplate, extensionPageRoles, extensionRouteRules, extensionSegment } from './extensions'
 import type { CwaExtension, ExtensionNames } from './extensions'
 
-const noNames: ExtensionNames = { components: [], layouts: [], pages: [] }
+const noNames: ExtensionNames = { 'components': [], 'layouts': [], 'pages': [], 'page-data': [] }
 
-function check(extensions: CwaExtension[], names: Record<string, Partial<ExtensionNames>> = {}, appNames: Partial<ExtensionNames> = {}) {
+function check(extensions: CwaExtension[], names: Record<string, Partial<ExtensionNames>> = {}) {
   return checkExtensions({
     extensions,
     namesOf: extension => ({ ...noNames, ...names[extension.name] }),
-    appNames: { ...noNames, ...appNames },
     builtInAdminPaths: ['data', 'extensions', 'layouts', 'orphaned', 'pages', 'routes', 'settings', 'users'],
   })
 }
@@ -40,13 +39,15 @@ describe('checkExtensions', () => {
   })
 
   describe('names', () => {
-    test('refuses a component, layout or page without the prefix, naming the file and the extension', () => {
+    test('refuses a component, layout, page or page data config without the prefix, naming the file and the extension', () => {
       expect(() => check([shop], { '@acme/shop': { components: ['Price'] } }))
         .toThrow('/ext/shop/components/Price from @acme/shop must be named Shop<Name>, as ShopPrice')
       expect(() => check([shop], { '@acme/shop': { layouts: ['Basket'] } }))
         .toThrow('/ext/shop/layouts/Basket.vue from @acme/shop must be named Shop<Name>, as ShopBasket')
       expect(() => check([shop], { '@acme/shop': { pages: ['Product'] } }))
         .toThrow('/ext/shop/pages/Product.vue from @acme/shop must be named Shop<Name>, as ShopProduct')
+      expect(() => check([shop], { '@acme/shop': { 'page-data': ['WineData'] } }))
+        .toThrow('/ext/shop/page-data/WineData from @acme/shop must be named Shop<Name>, as ShopWineData')
     })
 
     test('refuses a name that is only the prefix', () => {
@@ -64,17 +65,22 @@ describe('checkExtensions', () => {
       expect(() => check([shop], { '@acme/shop': { components: ['ShopBasket'], layouts: ['ShopBasket'] } })).not.toThrow()
     })
 
-    test('reports an app component, layout or page with an extension\'s name as an override, naming both', () => {
-      const { overrides } = check([shop], { '@acme/shop': { components: ['ShopPrice'], pages: ['ShopProduct'] } }, { components: ['ShopPrice'], pages: ['ShopProduct'] })
+    test('an override names the file that renders, the app\'s or a layer\'s whatever its case, and the extension it replaces', () => {
+      const overrides = extensionOverrides({
+        extensions: [shop],
+        namesOf: () => ({ 'components': ['ShopPrice', 'ShopBadge'], 'layouts': ['ShopBasket'], 'pages': ['ShopProduct'], 'page-data': ['ShopWineData'] }),
+        components: [
+          { pascalName: 'CwaComponentShopPrice', filePath: '/site/app/cwa/components/ShopPrice/ShopPrice.vue' },
+          { pascalName: 'CwaComponentShopBadge', filePath: '/ext/shop/components/ShopBadge/ShopBadge.vue' },
+          { pascalName: 'CwaLayoutShopBasket', filePath: '/site/themes/plain/app/cwa/layouts/shopBasket.vue' },
+        ],
+        rootDir: '/site',
+      })
 
       expect(overrides).toEqual([
-        'app/cwa/components/ShopPrice replaces ShopPrice from @acme/shop',
-        'app/cwa/pages/ShopProduct.vue replaces ShopProduct from @acme/shop',
+        'app/cwa/components/ShopPrice/ShopPrice.vue replaces ShopPrice from @acme/shop',
+        'themes/plain/app/cwa/layouts/shopBasket.vue replaces ShopBasket from @acme/shop',
       ])
-    })
-
-    test('reports no override when the app has no extension name', () => {
-      expect(check([shop], { '@acme/shop': { components: ['ShopPrice'] } }, { components: ['Hero'] }).overrides).toEqual([])
     })
   })
 

@@ -32,6 +32,7 @@ function createWrapper(resource?: any, status?: CwaAuthStatus, component?: any, 
       },
       user,
       signedIn: ref(!!user),
+      isAdmin: ref(false),
     },
     fetchResource: vi.fn(),
     resources: {
@@ -376,13 +377,13 @@ describe('ResourceLoader', () => {
         },
       })
 
-      expect(watchSpy.mock.calls[0][0]).toHaveLength(3)
-      expect(watchSpy.mock.calls[0][0][0].value).toEqual(wrapper.vm.hasSilentError)
-      expect(watchSpy.mock.calls[0][0][1].value).toEqual(wrapper.vm.resource)
-      expect(watchSpy.mock.calls[0][0][2]()).toEqual(true)
-      // expect(watchSpy.mock.calls[0][0]).toEqual([wrapper.vm.hasSilentError, wrapper.vm.resource])
-      expect(watchSpy.mock.calls[0][1]).toEqual(wrapper.vm.methods.fetchResource)
-      expect(watchSpy.mock.calls[0][2]).toEqual({ immediate: true })
+      expect(watchSpy.mock.lastCall[0]).toHaveLength(3)
+      expect(watchSpy.mock.lastCall[0][0].value).toEqual(wrapper.vm.hasSilentError)
+      expect(watchSpy.mock.lastCall[0][1].value).toEqual(wrapper.vm.resource)
+      expect(watchSpy.mock.lastCall[0][2]()).toEqual(true)
+      // expect(watchSpy.mock.lastCall[0]).toEqual([wrapper.vm.hasSilentError, wrapper.vm.resource])
+      expect(watchSpy.mock.lastCall[1]).toEqual(wrapper.vm.methods.fetchResource)
+      expect(watchSpy.mock.lastCall[2]).toEqual({ immediate: true })
     })
   })
 
@@ -404,19 +405,6 @@ describe('ResourceLoader', () => {
     test('should match snapshot IF resource data is not resolved', () => {
       const wrapper = createWrapper({
         data: null,
-        apiState: {
-          status: CwaResourceApiStatuses.SUCCESS,
-        },
-      })
-
-      expect(wrapper.element).toMatchSnapshot()
-    })
-
-    test('should match snapshot IF UI component is not resolved', () => {
-      const wrapper = createWrapper({
-        data: {
-          uiComponent: 'Mock',
-        },
         apiState: {
           status: CwaResourceApiStatuses.SUCCESS,
         },
@@ -489,12 +477,12 @@ describe('ResourceLoader', () => {
 
   test('a published component from the server is fetched again for its draft once the user is known, with the cookie already signed in', async () => {
     const actual = await vi.importActual<typeof import('vue')>('vue')
-    vi.mocked(vue.watch).mockImplementationOnce(actual.watch as never)
+    vi.mocked(vue.watch).mockImplementationOnce(actual.watch as never).mockImplementationOnce(actual.watch as never)
     const auth = vue.reactive({ user: undefined as object | undefined })
     const fetchResource = vi.fn()
     const resource = { data: { '@type': 'GlobalComponent', '_metadata': { publishable: { published: true } } }, apiState: { status: CwaResourceApiStatuses.SUCCESS, ssr: true } }
     vi.spyOn(cwaComposables, 'useCwa').mockImplementationOnce(() => ({
-      auth: Object.defineProperty({ signedIn: ref(true) }, 'user', { get: () => auth.user }),
+      auth: Object.defineProperty({ signedIn: ref(true), isAdmin: ref(false) }, 'user', { get: () => auth.user }),
       fetchResource,
       resources: { getResource: () => ref(resource) },
       isStaticRender: false,

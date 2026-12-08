@@ -3815,7 +3815,7 @@ test('121. an extension\'s list in its own order: a row is dragged by its handle
   await settle()
 
   const cdp = await page.context().newCDPSession(page)
-  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 500, deviceScaleFactor: 1, mobile: true })
+  await page.setViewportSize({ width: 390, height: 600 })
   await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true })
   await page.reload()
   await handle('Collection').waitFor()

@@ -230,6 +230,7 @@ main()
     console.error(`FAIL: ${error.message}\n${appLog.slice(-4000)}`)
   })
   .finally(async () => {
+    await Promise.all(browser?.contexts().map(context => context.unrouteAll({ behavior: 'ignoreErrors' })) ?? [])
     await browser?.close()
     app?.kill()
     stub?.closeAllConnections()

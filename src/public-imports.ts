@@ -27,6 +27,7 @@ const COMPOSABLES: Record<string, { values?: string[], types?: string[] }> = {
   'cwa-resource-upload': { values: ['useCwaResourceUpload'], types: ['CwaResourceUploadOps'] },
   'cwa-toast': { values: ['useCwaToast'], types: ['CwaToastAction', 'CwaToastOptions', 'CwaToastTone'] },
   'define-cwa-config': { values: ['defineCwaConfig'] },
+  'define-cwa-page-data': { values: ['defineCwaPageData'] },
   'forgot-password': { values: ['useCwaForgotPassword'] },
   'login': { values: ['useCwaLogin'], types: ['UseCwaLoginOps'] },
   'reset-password': { values: ['useCwaResetPassword'] },
