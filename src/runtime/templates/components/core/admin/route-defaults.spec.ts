@@ -67,6 +67,19 @@ describe('useRouteDefaults, a route starts with its nearest routed ancestor\'s p
     expect(result.recommendedPath.value).toBe('/announcements/summer-fair/gates-open')
   })
 
+  test.each([
+    ['/a%20b', '/a%2520b'],
+    ['/a%25b', '/a%2525b'],
+    ['/50%%20off', '/50%%2520off'],
+    ['/50%-off', '/50%-off'],
+  ])('a parent at %s locks its stored path, not the escaped one in its IRI (api-components-bundle#635)', async (path, inIri) => {
+    mockCwa([], {
+      '/_/pages/about': { data: { '@id': '/_/pages/about', 'route': `/_/routes/${inIri}` } },
+    })
+    const result = await defaults({ '@type': 'Page', 'title': 'Our Team', 'parentPage': '/_/pages/about' })
+    expect(result.lockedPrefix.value).toBe(path)
+  })
+
   test('a page under a routed parent page locks the parent\'s path, without reading the API docs', async () => {
     const { getApiDocumentation } = mockCwa([], {
       '/_/pages/about': { data: { '@id': '/_/pages/about', 'route': '/_/routes//about' } },
