@@ -614,6 +614,9 @@ export default function (resourcesState: CwaResourcesStateInterface, resourcesGe
         newApiState.headers = data.apiState.headers
         newApiState.ssr = data.apiState.ssr
       }
+      else if (data.data && data.apiState.status === CwaResourceApiStatuses.IN_PROGRESS) {
+        newApiState.headers = data.apiState.headers
+      }
       data.apiState = newApiState
     },
     restoreResourceApiState({ iri, apiState }: RestoreResourceApiStateEvent): void {
