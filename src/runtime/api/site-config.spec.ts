@@ -152,7 +152,7 @@ describe('SiteConfig', () => {
         serverConfig: { siteName: 'New', indexable: false },
         config: { ...defaultSiteConfig, canonicalUrl: 'https://app.example', siteName: 'New', indexable: false },
       })
-      expect(mockUpdateSiteConfig).toHaveBeenCalledWith({ name: 'New', indexable: true, url: 'https://app.example' })
+      expect(mockUpdateSiteConfig).toHaveBeenCalledWith({ name: 'New', indexable: false, url: 'https://app.example' })
     })
 
     test('a key that fails is named with its error, the keys that saved are stored, and the failed one is still unstored', async () => {

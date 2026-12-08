@@ -44,6 +44,10 @@ https://github.com/components-web-app/components-web-app
 
 ## Upgrading
 
+### To a working “Allow your website to be indexed” ([#PRN](https://github.com/components-web-app/cwa-nuxt-module/pull/PRN))
+
+This site setting did nothing from July 2025 until this version. **If it is off on a live site, the site will drop out of search results after upgrading.** Before you upgrade, open Site settings → SEO and make sure it is on. An app that sets `cwa.siteConfig.indexable: false` is affected too, unless the stored setting is on.
+
 ### To page data config files ([#455](https://github.com/components-web-app/cwa-nuxt-module/issues/455))
 
 `cwa.pageData` in `nuxt.config.ts` is no longer read. Give each page data class its own file, named after the class: `app/cwa/page-data/<Class>/<Class>.ts`.
