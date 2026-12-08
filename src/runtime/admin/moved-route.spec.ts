@@ -28,6 +28,16 @@ describe('following a route moved with its page (api-components-bundle#603)', ()
     expect(replace).toHaveBeenCalledWith({ path: '/news/my-post', query: { tab: 'a', cwa_force: 'true' }, hash: '#comments' })
   })
 
+  test.each([
+    ['/a%20b', '/a%2520b'],
+    ['/50%-off', '/50%-off'],
+    ['/café', '/café'],
+  ])('a redirect to the stored path %s opens that path, not its decoded form', async (redirectPath, path) => {
+    const { $cwa, router, replace } = setup({ data: { redirectPath } })
+    await followMovedRoute($cwa as any, router as any)
+    expect(replace).toHaveBeenCalledWith({ path, query: { tab: 'a' }, hash: '#comments' })
+  })
+
   test('a path that still leads to its page is left as it is', async () => {
     const { $cwa, router, replace } = setup({ data: { path: '/blog/my-post' } })
     await followMovedRoute($cwa as any, router as any)
