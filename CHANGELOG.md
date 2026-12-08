@@ -6,12 +6,13 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Added
 
-- A file field's name downloads the stored file; in a dialog or form it names the file while it uploads and has Retry. `useCwaResourceUpload` keeps a file chosen before its resource exists until `sendTo(iri)`. [#557](https://github.com/components-web-app/cwa-nuxt-module/pull/557)
+- `cwa/components`, `cwa/layouts` and `cwa/pages` are read from every Nuxt layer, so a theme can be a layer: the highest layer's file wins, `defineCwaConfig` merges through the layers (styles by key), and `admin/` tabs, `ui/` variants, icons and previews are collected across them. A file with the same name in two layers is treated as the same component, so if your site has a different component of that name, delete the lower layer's folder or rename your own. A site whose layers already hold a `cwa/` folder now gets its components. With Tailwind, add an `@source` for a layer installed as a package ([#564](https://github.com/components-web-app/cwa-nuxt-module/pull/564), [#563](https://github.com/components-web-app/cwa-nuxt-module/issues/563)).
+- A file field's name downloads the stored file; in a dialog or form it names the file while it uploads and has Retry. `useCwaResourceUpload` keeps a file chosen before its resource exists until `sendTo(iri)`. [#557](https://github.com/components-web-app/cwa-nuxt-module/pull/557), [#562](https://github.com/components-web-app/cwa-nuxt-module/pull/562)
 - `CwaUiInput` has `prefix` and `suffix` text, such as a currency or a unit, read as part of the field's name; its unused `prefix` slot is gone. [#556](https://github.com/components-web-app/cwa-nuxt-module/pull/556)
 - `CwaUiItemList` lists things an admin opens inside a form section: loading, empty and failed states, one action beside each row, and `focusItem` for after an add or a delete. [#556](https://github.com/components-web-app/cwa-nuxt-module/pull/556)
 - `CwaUiDataTable` columns can be `nowrap`, a `note` slot adds a line under a row, and in a narrow box each row stacks. [#556](https://github.com/components-web-app/cwa-nuxt-module/pull/556)
 - A site can give the admin its own font in its CSS: `:root { --cwa-admin-font: 'Inter', sans-serif; }`. Without it the admin keeps the site's font, and the sign-in pages always do. [#555](https://github.com/components-web-app/cwa-nuxt-module/pull/555)
-- In edit mode an element marked `data-cwa-page-field="title"` or `data-cwa-page-tab="formats"` opens the page settings at that field or tab ([#550](https://github.com/components-web-app/cwa-nuxt-module/pull/550), [#559](https://github.com/components-web-app/cwa-nuxt-module/pull/559), [#540](https://github.com/components-web-app/cwa-nuxt-module/issues/540)):
+- In edit mode an element marked `data-cwa-page-field="title"` or `data-cwa-page-tab="formats"` opens the page settings at that field or tab ([#550](https://github.com/components-web-app/cwa-nuxt-module/pull/550), [#559](https://github.com/components-web-app/cwa-nuxt-module/pull/559), [#560](https://github.com/components-web-app/cwa-nuxt-module/pull/560), [#540](https://github.com/components-web-app/cwa-nuxt-module/issues/540)):
   - With both, it opens that tab at that field. In an extension's tab, put `data-cwa-field="<name>"` on or around the control.
   - `data-cwa-page="<IRI>"` on it or around it names the page. Without it the settings are those of the page at the current URL, so in a parent page's template name the parent, or an editor changes the child page.
   - A field or tab the settings don't have is warned about in development.
@@ -23,6 +24,9 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Fixed
 
+- Signing in and out no longer throws with `future.compatibilityVersion: 5`, or `asyncCallHook` off ([#560](https://github.com/components-web-app/cwa-nuxt-module/pull/560)).
+- A visitor who scrolls before the page hydrates stays there instead of going back to the top, and so does one who reloads partway down ([#560](https://github.com/components-web-app/cwa-nuxt-module/pull/560)).
+- npm shows the module's README, now with install steps, instead of its template ([#560](https://github.com/components-web-app/cwa-nuxt-module/pull/560)).
 - An admin page is never wider than a phone's screen, whatever an app's `body` layout or an extension's filters hold. [#555](https://github.com/components-web-app/cwa-nuxt-module/pull/555)
 - After Create, page data whose type has an extension tab opens that tab instead of Routes. [#555](https://github.com/components-web-app/cwa-nuxt-module/pull/555)
 - On an admin page or an error page with edit mode on, the header has its menu, and an error page no longer refuses links or goes blank on Go back home ([#559](https://github.com/components-web-app/cwa-nuxt-module/pull/559)).
@@ -40,6 +44,8 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Changed
 
+- **Breaking:** an app's own pages, and pages other modules add, no longer ask the API for a route: delete `cwa: { disabled: true }` from them (`cwa: { layout: 'main' }` stays). A page of your own that renders the CWA page at its path needs `definePageMeta({ cwa: { fetch: true } })`. [#565](https://github.com/components-web-app/cwa-nuxt-module/pull/565)
+- **Breaking:** a layout an app's own page names in `definePageMeta` (or `false`), or an app's own `appLayout` route rule, is now used. To keep the CWA root layout, remove it. [#565](https://github.com/components-web-app/cwa-nuxt-module/pull/565)
 - My account's Admin top bar section is now called Quick links ([#552](https://github.com/components-web-app/cwa-nuxt-module/pull/552)).
 - **Public without a route** says that anyone with a direct link can view the page, and, while a parent page isn't live, that visitors can't see it yet ([#545](https://github.com/components-web-app/cwa-nuxt-module/pull/545), [#552](https://github.com/components-web-app/cwa-nuxt-module/pull/552), [#529](https://github.com/components-web-app/cwa-nuxt-module/issues/529)).
 - The add component dialog's detail screen quotes the component the new one goes next to, as in "Adding after Link “About”" ([#551](https://github.com/components-web-app/cwa-nuxt-module/pull/551), [#534](https://github.com/components-web-app/cwa-nuxt-module/issues/534))

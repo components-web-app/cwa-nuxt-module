@@ -73,7 +73,7 @@ async function prepareMockNuxt(options = {}, nuxt?: any) {
   const defaultOptions = {
     srcDir: 'app', sitemap: {}, runtimeConfig: { public: { cwa: {} } }, alias: {}, css: [], build: { transpile: [] }, dir: { app: '' },
   }
-  const mockNuxt = Object.assign({ hook: vi.fn(), callHook: vi.fn(async () => {}) }, nuxt || {}, { options: { ...defaultOptions, ...(nuxt?.options || {}) } })
+  const mockNuxt = Object.assign({ hook: vi.fn(), callHook: vi.fn(async () => {}) }, nuxt || {}, { options: { _layers: [], ...defaultOptions, ...(nuxt?.options || {}) } })
 
   await setup(options, mockNuxt)
   await new Promise(resolve => setTimeout(resolve))
@@ -126,8 +126,8 @@ describe('CWA module', () => {
 
       expect(dirs.filter(dir => dir.path.startsWith('/ext/shop'))).toEqual([
         { path: '/ext/shop/components', prefix: 'CwaComponent', global: true, priority: 0, ignore: ['**/*.spec.{cts,mts,ts}'] },
-        { path: '/ext/shop/layouts', prefix: 'CwaLayout', global: true, priority: 0, ignore: ['**/*.spec.{cts,mts,ts}'] },
         { path: '/ext/shop/pages', prefix: 'CwaPage', global: true, priority: 0, ignore: ['**/admin/*', '**/*.spec.{cts,mts,ts}'] },
+        { path: '/ext/shop/layouts', prefix: 'CwaLayout', global: true, priority: 0, ignore: ['**/*.spec.{cts,mts,ts}'] },
       ])
       expect(dirs.filter(dir => !dir.path.startsWith('/ext/shop')).every(dir => dir.priority === undefined)).toBe(true)
     })
@@ -279,6 +279,119 @@ describe('CWA module', () => {
 
       expect(await outcomes[0]).toBe('@acme/shop\'s prefix "shop" must be PascalCase letters and digits')
       expect((nuxtKit.addTemplate as Mock).mock.calls.some(([template]) => template.filename === 'cwa-extension-menu.ts')).toBe(false)
+    })
+  })
+
+  describe('Nuxt layers (#563)', () => {
+    const layer = (root: string) => ({ cwd: root, config: { rootDir: root, srcDir: `${root}/app` } })
+    const none = { components: {}, ui: {}, layouts: {}, pages: {} }
+
+    async function setupWithLayers() {
+      const hooks: Record<string, (...args: any[]) => any> = {}
+      const logger = { info: vi.fn(), warn: vi.fn(), debug: vi.fn(), error: vi.fn(), success: vi.fn() }
+      vi.spyOn(nuxtKit, 'useLogger').mockReturnValue(logger as any)
+      await prepareMockNuxt({}, {
+        hook: vi.fn((name: string, callback: (...args: any[]) => any) => {
+          hooks[name] = callback
+          if (name === 'modules:done') {
+            callback()
+          }
+        }),
+        options: { rootDir: '/site', _layers: [layer('/site'), layer('/theme'), layer('/base')] },
+      })
+      const dirs: any[] = []
+      hooks['components:dirs']!(dirs)
+      const template = (filename: string) => (nuxtKit.addTemplate as Mock).mock.calls.map(([entry]) => entry).findLast(entry => entry.filename === filename)
+      return { hooks, dirs, logger, template }
+    }
+
+    beforeEach(async () => {
+      const fs = await import('node:fs')
+      vi.mocked(fs.statSync).mockImplementation((() => ({ isDirectory: () => true, isFile: () => true })) as any)
+    })
+
+    afterEach(async () => {
+      const fs = await import('node:fs')
+      vi.mocked(fs.statSync).mockImplementation((() => ({ isDirectory: vi.fn(() => true) })) as any)
+      vi.mocked(scanCwaConfigDeclarations).mockReset()
+      vi.mocked(scanCwaConfigDeclarations).mockImplementation(() => ({ components: {}, ui: {}, layouts: {}, pages: {} }))
+      vi.restoreAllMocks()
+    })
+
+    test('registers each layer\'s cwa folders globally below the app\'s, the higher layer first in priority', async () => {
+      const { dirs } = await setupWithLayers()
+      const priorityOf = (path: string) => dirs.find(dir => dir.path === path).priority
+
+      expect(dirs.filter(dir => dir.path.startsWith('/theme/')).map(({ path, prefix, global }) => [path, prefix, global])).toEqual([
+        ['/theme/app/cwa/components', 'CwaComponent', true],
+        ['/theme/app/cwa/pages', 'CwaPage', true],
+        ['/theme/app/cwa/layouts', 'CwaLayout', true],
+      ])
+      expect(priorityOf('cwa/components')).toBeUndefined()
+      expect(priorityOf('/theme/app/cwa/components')).toBeLessThan(1)
+      expect(priorityOf('/base/app/cwa/components')).toBeLessThan(priorityOf('/theme/app/cwa/components'))
+      expect(priorityOf('/base/app/cwa/components')).toBeGreaterThan(0)
+    })
+
+    test('registers no folder the app does not have, so Nuxt never warns about it, and registers it once it exists', async () => {
+      const fs = await import('node:fs')
+      let created = false
+      vi.mocked(fs.statSync).mockImplementation(((dirPath: string) => ({ isDirectory: () => dirPath !== 'cwa/layouts' || created })) as any)
+      const { hooks, dirs } = await setupWithLayers()
+      expect(dirs.some(dir => dir.path === 'cwa/layouts')).toBe(false)
+
+      created = true
+      const rescanned: any[] = []
+      hooks['components:dirs']!(rescanned)
+
+      expect(rescanned.some(dir => dir.path === 'cwa/layouts')).toBe(true)
+    })
+
+    test('reads the config of the file a higher layer replaced, and decides a variant\'s styles after merging its layers', async () => {
+      const { dirs, template } = await setupWithLayers()
+      const style = (label: string) => ({ label, classes: label })
+      dirs.find(dir => dir.path === '/base/app/cwa/components').extendComponent({ filePath: '/base/app/cwa/components/Hero/ui/wide.vue', pascalName: 'CwaComponentHeroUiWide' })
+      vi.mocked(scanCwaConfigDeclarations).mockImplementation(({ templates }) => ({
+        ...none,
+        components: templates.some(({ filePath }) => filePath === '/base/app/cwa/components/Hero/Hero.vue') ? { Hero: { styles: { dark: style('dark') } } } : {},
+        ui: templates.some(({ filePath }) => filePath === '/base/app/cwa/components/Hero/ui/wide.vue') ? { CwaComponentHeroUiWide: { name: 'Wide', styles: { tall: style('tall') } } } : {},
+      }))
+
+      const contents: string = await template('cwa-styles.ts').getContents({ app: { components: [
+        { filePath: '/theme/app/cwa/components/Hero/ui/Wide.vue', pascalName: 'CwaComponentHeroUiWide', global: true },
+        { filePath: '/theme/app/cwa/components/Hero/ui/Plain.vue', pascalName: 'CwaComponentHeroUiPlain', global: true },
+        { filePath: '/base/app/cwa/components/Hero/Hero.vue', pascalName: 'CwaComponentHero', global: true },
+      ] } })
+
+      expect(JSON.parse(contents.slice(contents.indexOf('= ') + 2))).toEqual({
+        CwaComponentHero: { dark: 'dark' },
+        CwaComponentHeroUiWide: { tall: 'tall' },
+        CwaComponentHeroUiPlain: { dark: 'dark' },
+      })
+    })
+
+    test('scans a layer\'s layouts and pages for component groups, resolving ~ in a layer\'s file to that layer', async () => {
+      const { template } = await setupWithLayers()
+      await template('cwa-component-group-declarations.ts').getContents({ app: { components: [
+        { filePath: '/theme/app/cwa/layouts/Primary.vue', pascalName: 'CwaLayoutPrimary' },
+        { filePath: '/base/app/cwa/pages/Landing.vue', pascalName: 'CwaPageLanding' },
+      ] } })
+
+      const [{ templates, resolveImport }] = vi.mocked(scanComponentGroupDeclarations).mock.lastCall!
+      expect(templates.map(({ pascalName }) => pascalName)).toEqual(['CwaLayoutPrimary', 'CwaPageLanding'])
+      expect(resolveImport('~/parts/Main.vue', '/base/app/cwa/pages/Landing.vue')).toBe('/base/app/parts/Main.vue')
+    })
+
+    test('never warns about a defineCwaConfig in a layer\'s component, variant, layout or page, and still does elsewhere in the layer', async () => {
+      const { logger } = await setupWithLayers()
+      const plugin: any = vi.mocked(nuxtKit.addVitePlugin).mock.calls.map(([registered]) => registered as any).findLast(registered => registered?.name === 'cwa:define-cwa-config-call-sites')
+      for (const file of ['components/Hero/Hero.vue', 'components/Hero/ui/Wide.vue', 'layouts/Primary.vue', 'pages/Landing.vue']) {
+        plugin.transform('defineCwaConfig({})', `/base/app/cwa/${file}`)
+      }
+      expect(logger.warn).not.toHaveBeenCalledWith(expect.stringContaining('has no effect'))
+
+      plugin.transform('defineCwaConfig({})', '/base/app/components/Other.vue')
+      expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('/base/app/components/Other.vue'))
     })
   })
 

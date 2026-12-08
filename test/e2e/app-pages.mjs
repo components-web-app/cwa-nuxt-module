@@ -5,8 +5,8 @@ import { chromium } from 'playwright-core'
 import { startStubApi } from './stub-api.mjs'
 
 const fixture = fileURLToPath(new URL('../fixtures/app-pages', import.meta.url))
-const apiPort = 45541
-const appPort = 45542
+const apiPort = 45551
+const appPort = 45552
 const apiUrl = `http://127.0.0.1:${apiPort}/_api`
 const appBase = `http://127.0.0.1:${appPort}`
 const ROOT = 'id="cwa-root-layout"'
@@ -166,7 +166,7 @@ async function checkNavigation() {
     await page.evaluate(() => document.querySelector('a[href="/plain"]').click())
     await shows('plain page')
     await gone('cwa layout')
-    await scrolled(0)
+    await page.waitForFunction(() => window.loadingEndedAt === '/plain')
     await scrollTo(900)
     await page.evaluate(() => window.useNuxtApp().$router.push('/mine'))
     await shows('mine page')

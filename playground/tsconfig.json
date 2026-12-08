@@ -3,6 +3,7 @@
   "exclude": [
     "../src/**",
     "../dist/**",
-    "../.nuxt/**"
+    "../.nuxt/**",
+    "../test/fixtures/layers/**"
   ]
 }
