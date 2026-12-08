@@ -27,6 +27,8 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 ### Fixed
 
 - Following a second link before the first page has loaded no longer briefly shows an earlier page's component in a page data slot ([d5924492](https://github.com/components-web-app/cwa-nuxt-module/commit/d5924492e13ec7fbbc94c1419e0833f6be3eeb21), [#446](https://github.com/components-web-app/cwa-nuxt-module/issues/446)).
+- Someone signed in who follows a link from another site is rendered signed in: the `cwa_auth` cookie is `SameSite=Lax`, and only the browser writes it. The API's login cookie must be Lax too (`JWT_COOKIE_SAMESITE=lax` in the template) for the server to know who they are ([#575](https://github.com/components-web-app/cwa-nuxt-module/pull/575), [#447](https://github.com/components-web-app/cwa-nuxt-module/issues/447)).
+- In maintenance mode an admin gets past the maintenance page again: on Nuxt 4.7 they got it too ([#575](https://github.com/components-web-app/cwa-nuxt-module/pull/575)).
 - Pages with non-ASCII characters in their path, such as `/café` or `/łódź`, load, and their cached HTML is purged when they change ([#573](https://github.com/components-web-app/cwa-nuxt-module/pull/573), [#572](https://github.com/components-web-app/cwa-nuxt-module/issues/572)).
 - For an admin, a component group still loading with its page is no longer requested a second time by its reference ([#571](https://github.com/components-web-app/cwa-nuxt-module/pull/571)).
 - Signing in and out no longer throws with `future.compatibilityVersion: 5`, or `asyncCallHook` off ([#560](https://github.com/components-web-app/cwa-nuxt-module/pull/560)).

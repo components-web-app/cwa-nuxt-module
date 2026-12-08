@@ -283,10 +283,6 @@ export default class Auth {
         this.notifySessionEnded()
       }
     })
-    if (this.authStore.data.sessionEnded) {
-      this.authStore.data.sessionEnded = false
-      this.notifySessionEnded()
-    }
   }
 
   private announce(...args: ['cwa:auth:signed-in', { user: CwaUser }] | ['cwa:auth:signed-out']) {
@@ -333,10 +329,7 @@ export default class Auth {
     this.authStore.data.user = undefined
     this.authCookie.value = '0'
     if (sessionEnded) {
-      if (useProcess().isServer) {
-        this.authStore.data.sessionEnded = true
-      }
-      else {
+      if (!useProcess().isServer) {
         this.announce('cwa:auth:signed-out')
       }
       this.notifySessionEnded()
