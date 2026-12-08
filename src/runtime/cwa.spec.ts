@@ -346,7 +346,11 @@ describe('Cwa class test', () => {
     expect(Mercure.mock.results[0].value.setRequestCount).toBeCalledWith(ResourcesManager.mock.results[0].value.requestCount)
   })
 
-  test('Auth is initialised and accessible', () => {
+  test.each([
+    { isServer: true },
+    { isServer: false },
+  ])('Auth is given a flag cookie that a link from another site carries (#447) and only the browser writes (server: $isServer)', ({ isServer }) => {
+    vi.spyOn(processComposables, 'useProcess').mockImplementation(() => ({ isClient: !isServer, isServer }))
     const $cwa = createCwa({ storeName })
     const stores = Storage.mock.results[0].value.stores
 
@@ -359,7 +363,7 @@ describe('Cwa class test', () => {
       stores.auth,
       stores.resources,
       stores.fetcher,
-      ['cwa_auth', { sameSite: 'strict' }],
+      ['cwa_auth', { sameSite: 'lax', readonly: isServer }],
     )
     expect($cwa.auth).toBe(Auth.mock.results[0].value)
   })
