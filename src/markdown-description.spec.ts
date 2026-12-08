@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { hasMarkup, markdownDescription, withoutMarkup } from './markdown-description'
+import { markdownDescription } from './markdown-description'
 
 const html = (source: string) => markdownDescription(source).html
 const text = (source: string) => markdownDescription(source).text
@@ -118,16 +118,5 @@ describe('hostile descriptions', () => {
     expect([...output.matchAll(/<\/?([a-z]+)/g)].map(match => match[1]).every(tag => ['p', 'br', 'strong', 'em', 'code', 'a'].includes(tag!))).toBe(true)
     expect(output).not.toContain('<i>')
     expect(output).not.toContain('href="j"')
-  })
-})
-
-describe('markup outside the Markdown subset', () => {
-  test('a tag is markup, a comparison or a tag inside code is not', () => {
-    expect(hasMarkup('<p>Hello</p>')).toBe(true)
-    expect(hasMarkup('5 < 6 and 7 > 3')).toBe(false)
-    expect(hasMarkup('Use `<h2>` for sections')).toBe(false)
-  })
-  test('removing the markup keeps its paragraphs and line breaks and decodes its entities', () => {
-    expect(withoutMarkup('<p>Use this &amp; <b>that</b></p><p class="x">Two<br/>lines</p>')).toBe('Use this & that\n\nTwo\nlines')
   })
 })

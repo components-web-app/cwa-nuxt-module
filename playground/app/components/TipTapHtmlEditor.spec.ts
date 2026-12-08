@@ -116,7 +116,7 @@ function resourceModel(html: string | null) {
   const stored = ref<string | null>(html)
   const held = ref()
   const focused = ref<FocusedPeer[]>([])
-  const submitting = ref(false)
+  const saving = ref(false)
   const lastWrite = ref<string>()
   const writes: (string | null | undefined)[] = []
   return {
@@ -124,7 +124,7 @@ function resourceModel(html: string | null) {
     lastWrite,
     held,
     focused,
-    submitting,
+    saving,
     writes,
     field: {
       model: computed<string | null | undefined>({ get: () => stored.value, set: (value) => {
@@ -134,7 +134,7 @@ function resourceModel(html: string | null) {
       remoteChange: computed(() => held.value),
       focusedBy: computed(() => focused.value),
       focusListeners: { onFocusin: vi.fn(), onFocusout: vi.fn(), onPointerdown: vi.fn() },
-      states: { submitting },
+      state: computed(() => ({ status: saving.value ? 'saving' : 'idle', waiting: false, slow: false })),
       editorKey: { iri: () => LIVE, field: 'html' },
     },
   }
@@ -652,14 +652,14 @@ describe('TipTapHtmlEditor: the stored Yjs state (api-components-bundle#563)', (
   })
 
   test('editing a draft, asks for and stores the state under its published component, where the API keeps it', async () => {
-    const { editor, submitting, stored } = await mountEditor('<p>Hello</p>', { iri: DRAFT, drafts: { [DRAFT]: LIVE } })
+    const { editor, saving, stored } = await mountEditor('<p>Hello</p>', { iri: DRAFT, drafts: { [DRAFT]: LIVE } })
 
     expect(api.fetch).toHaveBeenCalledWith('/_/collaboration_states', { query: { component: LIVE, field: 'html' } })
     editor().commands.insertContentAt(6, ' world')
-    submitting.value = true
+    saving.value = true
     await nextTick()
     stored.value = '<p>Hello world</p>'
-    submitting.value = false
+    saving.value = false
     await vi.waitFor(() => expect(api.items.has(`${LIVE}|html`)).toBe(true))
   })
 
@@ -688,13 +688,13 @@ describe('TipTapHtmlEditor: the stored Yjs state (api-components-bundle#563)', (
   })
 
   test('once the saver\'s HTML save is done, it stores the state with the hash of the HTML now stored', async () => {
-    const { editor, submitting, stored } = await mountEditor('<p>Hello</p>')
+    const { editor, saving, stored } = await mountEditor('<p>Hello</p>')
 
     editor().commands.insertContentAt(6, ' world')
-    submitting.value = true
+    saving.value = true
     await nextTick()
     stored.value = '<p>Hello world</p>'
-    submitting.value = false
+    saving.value = false
 
     await vi.waitFor(() => expect(api.items.get(`${LIVE}|html`)).toMatchObject({ htmlHash: htmlHash('<p>Hello world</p>'), _metadata: { version: 2 } }), { timeout: 4000 })
   })
@@ -704,9 +704,9 @@ describe('TipTapHtmlEditor: the stored Yjs state (api-components-bundle#563)', (
     const writesBefore = api.writes().length
 
     other.editor().commands.insertContentAt(6, ' world')
-    other.submitting.value = true
+    other.saving.value = true
     await nextTick()
-    other.submitting.value = false
+    other.saving.value = false
     await wait(50)
 
     expect(api.writes().slice(writesBefore).filter(([, options]) => options?.method === 'PATCH' && options.body.htmlHash === htmlHash(other.stored.value))).toEqual([])

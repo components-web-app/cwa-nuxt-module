@@ -24,6 +24,11 @@ export const misspelt: CwaAllowedComponent[] = [
   },
 ]
 
+export const byCollectionIri: CwaAllowedComponent[] = [
+  // @ts-expect-error a collection IRI, not a component name
+  '/component/html_contents',
+]
+
 export const anotherComponentsUi: CwaAllowedComponent[] = [
   {
     component: 'UiComponent',

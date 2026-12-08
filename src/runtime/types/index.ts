@@ -9,7 +9,7 @@ export type CwaAllowedComponentRule = {
   [Name in CwaComponentName]: { component: Name, ui?: CwaComponentUis[Name][], styles?: CwaComponentStyles[Name][] }
 }[CwaComponentName]
 
-export type CwaAllowedComponent = CwaComponentName | `/${string}` | CwaAllowedComponentRule
+export type CwaAllowedComponent = CwaComponentName | CwaAllowedComponentRule
 
 export type ManagerTab = GlobalComponentNames | DefineComponent<object, object, any>
 export type ComponentUi = GlobalComponentNames
