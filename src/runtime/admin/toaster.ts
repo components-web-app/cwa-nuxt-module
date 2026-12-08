@@ -16,6 +16,7 @@ export interface CwaToastOptions {
   title: string
   description?: string
   actions?: CwaToastAction[]
+  duration?: number
   onClose?: () => void
 }
 
