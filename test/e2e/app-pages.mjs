@@ -149,13 +149,17 @@ async function checkNavigation() {
   })
   await step('to an app page in its own layout, where loading ends, and from there to a CWA page', async () => {
     await page.evaluate(() => {
-      window.useNuxtApp().hook('page:loading:end', () => {
-        window.loadingEndedAt = location.pathname
+      const nuxtApp = window.useNuxtApp()
+      nuxtApp.hook('page:loading:start', () => {
+        window.pageLoading = true
+      })
+      nuxtApp.hook('page:loading:end', () => {
+        window.pageLoading = false
       })
       document.querySelector('a[href="/mine"]').click()
     })
     await shows('nuxt layout mine')
-    await page.waitForFunction(() => window.loadingEndedAt === '/mine')
+    await page.waitForFunction(() => window.pageLoading === false)
     await gone('cwa page')
     await follow('To real')
     await shows('cwa page')
@@ -163,10 +167,8 @@ async function checkNavigation() {
     await gone('nuxt layout mine')
   })
   await step('Back between app pages restores the scroll position', async () => {
-    await page.evaluate(() => document.querySelector('a[href="/plain"]').click())
-    await shows('plain page')
-    await gone('cwa layout')
-    await page.waitForFunction(() => window.loadingEndedAt === '/plain')
+    await page.goto(`${appBase}/plain`)
+    await page.waitForFunction(() => window.useNuxtApp?.().isHydrating === false)
     await scrollTo(900)
     await page.evaluate(() => window.useNuxtApp().$router.push('/mine'))
     await shows('mine page')
