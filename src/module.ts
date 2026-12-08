@@ -39,10 +39,11 @@ import { cwaFileKind, indexCwaFiles, layerOf, layerPriority, locateCwaFile, merg
 import type { CwaFile, CwaFileIndex } from './cwa-layers'
 import { adminResourcesTemplate, lucideIconSvg, lucideNamesTypeTemplate } from './admin-resources'
 import type { LucideIconSet } from './admin-resources'
+import { isPageDataFile, loadPageDataConfig, pageDataClassNames } from './page-data-config'
 import { addExtensionAdminPages, adminShellRoles, checkExtensions, extensionAdminRoles, extensionAreas, extensionOverrides, extensionPageDataTemplate, extensionRouteRules } from './extensions'
 import type { CwaExtension, ExtensionNames } from './extensions'
 import { moveLoginPage, resolveLoginPath } from './login-path'
-import type { CwaComponentAdminConfig, CwaModuleOptions, CwaResourcesConfig, CwaResourcesMeta, CwaStyleClasses, CwaStyles, CwaUiVariantConfig, GlobalComponentNames } from './runtime/types'
+import type { CwaComponentAdminConfig, CwaModuleOptions, CwaPageDataMeta, CwaResourcesConfig, CwaResourcesMeta, CwaStyleClasses, CwaStyles, CwaUiVariantConfig, GlobalComponentNames } from './runtime/types'
 
 export type { CwaExtension, CwaExtensionAdminPage, CwaExtensionPageDataList, CwaExtensionPageDataTab } from './extensions'
 export type { CwaFieldDescriptor } from './runtime/templates/components/core/ui/field-descriptors'
@@ -342,14 +343,15 @@ export default defineNuxtModule<CwaModuleOptions>({
       const entries = (dir: string) => readDirectory(join(root, dir))
       const vueFiles = (dir: string) => entries(dir).filter(entry => entry.isFile() && entry.name.endsWith('.vue')).map(entry => entry.name.slice(0, -4))
       return {
-        components: entries('components').filter(entry => entry.isDirectory() && readComponentFile(join(root, 'components', entry.name, `${entry.name}.vue`)) !== undefined).map(entry => entry.name),
-        layouts: vueFiles('layouts'),
-        pages: vueFiles('pages'),
+        'components': entries('components').filter(entry => entry.isDirectory() && readComponentFile(join(root, 'components', entry.name, `${entry.name}.vue`)) !== undefined).map(entry => entry.name),
+        'layouts': vueFiles('layouts'),
+        'pages': vueFiles('pages'),
+        'page-data': pageDataClassNames(root),
       }
     }
 
     function extensionNames({ dir }: CwaExtension): ExtensionNames {
-      return dir ? readCwaNames(dir) : { components: [], layouts: [], pages: [] }
+      return dir ? readCwaNames(dir) : { 'components': [], 'layouts': [], 'pages': [], 'page-data': [] }
     }
 
     function builtInAdminPaths() {
@@ -618,6 +620,34 @@ export default defineNuxtModule<CwaModuleOptions>({
       return topBar as string[]
     }
 
+    function layerAlias(app: string, root: string) {
+      return { '~': app, '@': app, '~~': root, '@@': root }
+    }
+
+    let pageDataConfig: Record<string, CwaPageDataMeta> = {}
+    async function readPageDataConfig() {
+      try {
+        pageDataConfig = await loadPageDataConfig({
+          layers: [
+            { root: cwaAppDir, alias: layerAlias(nuxt.options.srcDir, nuxt.options.rootDir) },
+            ...layers.map(({ cwa, app, root }) => ({ root: cwa, alias: layerAlias(app, root) })),
+          ],
+          extensionRoots: extensionRoots(),
+          extensionTabs: extensions.flatMap(({ pageDataTabs }) => pageDataTabs?.map(({ key }) => key) ?? []),
+          imports: resolve('./runtime/composables/define-cwa-page-data'),
+          iconSvg: icon => lucideIconSvg(readLucideIcons(), icon),
+          warn: message => warnConfigOnce(message, `${NAME}: ${message}`),
+        })
+      }
+      catch (error) {
+        if (!nuxt.options.dev) {
+          throw error
+        }
+        logger.error(`${NAME}: ${error instanceof Error ? error.message : error}`)
+      }
+      return pageDataConfig
+    }
+
     function hasStaticRouteRules(): boolean {
       const routeRules = { ...nuxt.options.routeRules, ...nuxt.options.nitro?.routeRules }
       return Object.values(routeRules).some(rule => !!(rule?.isr || rule?.swr || rule?.prerender))
@@ -630,6 +660,10 @@ export default defineNuxtModule<CwaModuleOptions>({
       delete options.pagesDepth
       const topBarDefault = resolveTopBarDefault(options.admin?.topBar)
       delete options.admin
+      if ('pageData' in options) {
+        logger.warn(`${NAME}: cwa.pageData in nuxt.config.ts is no longer read. Move each class to its own file, app/cwa/page-data/<Class>/<Class>.ts, with export default defineCwaPageData({ … }): https://github.com/components-web-app/cwa-nuxt-module#upgrading`)
+        delete options.pageData
+      }
 
       const sessionEndCaches = resolveSessionEndCaches()
       if (sessionEndCaches.length) {
@@ -784,6 +818,14 @@ export const layoutsConfig: Record<string, CwaTemplateConfig> = ${JSON.stringify
 export const pagesConfig: Record<string, CwaTemplateConfig> = ${JSON.stringify(pagesConfig, undefined, 2)}
 `
         },
+      })
+
+      addTemplate({
+        filename: 'cwa-page-data.ts',
+        write: true,
+        getContents: async () => `import type { CwaPageDataMeta } from '#cwa/types'
+export const pageDataConfig: Record<string, CwaPageDataMeta> = ${JSON.stringify(await readPageDataConfig(), undefined, 2)}
+`,
       })
 
       addTemplate({
@@ -999,6 +1041,9 @@ declare module '#app' {
       }
       if (event === 'change' && relativePath.endsWith('.svg') && cwaDirs.some(dir => path.startsWith(dir + '/'))) {
         filenames.push('cwa-admin-resources.ts')
+      }
+      if (['add', 'change', 'unlink'].includes(event) && isPageDataFile(path, cwaRoots())) {
+        filenames.push('cwa-page-data.ts')
       }
       if (['add', 'change', 'unlink'].includes(event) && relativePath.endsWith('.vue')) {
         filenames.push('cwa-component-group-declarations.ts')

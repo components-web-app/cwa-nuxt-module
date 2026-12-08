@@ -46,7 +46,6 @@ function setup(resourceType: string, members: Record<string, Record<string, any>
     fetch,
     fetchResource: vi.fn(),
     getApiDocumentation,
-    pageDataConfig: {},
     admin: { toggleEdit: vi.fn() },
   }) as unknown as ReturnType<typeof cwaComposable.useCwa>)
 
@@ -197,7 +196,6 @@ describe('PageResourceAdminModal in the real dialog, editing (#461)', () => {
       fetch: vi.fn(() => ({ response: Promise.resolve({ _data: { member: [] } }) })),
       fetchResource,
       getApiDocumentation: vi.fn(async () => ({ entrypoint: {}, pageDataMetadata: { member: [] } })),
-      pageDataConfig: {},
       admin: { toggleEdit: vi.fn() },
     }) as unknown as ReturnType<typeof cwaComposable.useCwa>)
     routeState.route.params = { iri: '/_/pages/child' }
@@ -232,7 +230,6 @@ describe('PageResourceAdminModal\'s Info tab (#461)', () => {
       }),
       getApiDocumentation: vi.fn(async () => ({ entrypoint: { blogArticleData: '/page_data/blog_article_datas' }, pageDataMetadata: { member: [] } })),
       pagesConfig: {},
-      pageDataConfig: {},
       admin: { toggleEdit: vi.fn() },
     }) as unknown as ReturnType<typeof cwaComposable.useCwa>)
     routeState.route.params = { iri }

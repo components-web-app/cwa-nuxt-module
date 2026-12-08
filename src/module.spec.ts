@@ -6,6 +6,7 @@ import type { Mock } from 'vitest'
 import * as nuxtKit from '@nuxt/kit'
 import { scanComponentGroupDeclarations } from './component-group-declarations'
 import { scanCwaConfigDeclarations } from './cwa-config-declarations'
+import { loadPageDataConfig } from './page-data-config'
 
 vi.mock('@nuxt/kit', async () => {
   const actual = await vi.importActual<typeof nuxtKit>('@nuxt/kit')
@@ -45,6 +46,12 @@ vi.mock('./component-group-declarations', () => ({
 
 vi.mock('./cwa-config-declarations', () => ({
   scanCwaConfigDeclarations: vi.fn(() => ({ components: {}, ui: {}, layouts: {}, pages: {} })),
+}))
+
+vi.mock('./page-data-config', async importOriginal => ({
+  ...await importOriginal<typeof import('./page-data-config')>(),
+  loadPageDataConfig: vi.fn(async () => ({})),
+  pageDataClassNames: vi.fn(() => []),
 }))
 
 vi.mock('node:fs', async () => {
@@ -193,6 +200,77 @@ describe('CWA module', () => {
     "label": "Accounts"
   }
 ]`)
+    })
+
+    describe('page data config files (#455)', () => {
+      const template = (name: string) => (nuxtKit.addTemplate as Mock).mock.calls.map(([entry]) => entry).findLast(entry => entry.filename === name)
+
+      afterEach(() => {
+        vi.mocked(loadPageDataConfig).mockReset().mockImplementation(async () => ({}))
+      })
+
+      test('are written to a template of their own, read from the app, its layers and its extensions, with the extensions\' tab keys', async () => {
+        vi.mocked(loadPageDataConfig).mockResolvedValue({ WineData: { name: 'Wines' } })
+        await setupWithExtension({ ...shop, pageDataTabs: [{ key: 'formats', label: 'Formats', file: '/f.vue', forTypesWithProperty: 'variants' }] }, { srcDir: '/site/app', rootDir: '/site', dir: { app: '/site/app' }, _layers: ['/site', '/theme'].map(rootDir => ({ cwd: rootDir, config: { rootDir, srcDir: `${rootDir}/app` } })) })
+
+        expect(template('cwa-page-data.ts').write).toBe(true)
+        expect(await template('cwa-page-data.ts').getContents()).toBe(`import type { CwaPageDataMeta } from '#cwa/types'
+export const pageDataConfig: Record<string, CwaPageDataMeta> = {
+  "WineData": {
+    "name": "Wines"
+  }
+}
+`)
+        expect(vi.mocked(loadPageDataConfig).mock.lastCall![0]).toMatchObject({
+          layers: [
+            { root: '/site/app/cwa', alias: { '~': '/site/app', '@': '/site/app', '~~': '/site', '@@': '/site' } },
+            { root: '/theme/app/cwa', alias: { '~': '/theme/app', '@': '/theme/app', '~~': '/theme', '@@': '/theme' } },
+          ],
+          extensionRoots: ['/ext/shop'],
+          extensionTabs: ['formats'],
+        })
+      })
+
+      test('a broken file fails a build, but in development is logged and the last good config is kept', async () => {
+        const logger = { info: vi.fn(), warn: vi.fn(), debug: vi.fn(), error: vi.fn(), success: vi.fn() }
+        vi.spyOn(nuxtKit, 'useLogger').mockReturnValue(logger as any)
+        const broken = new Error('WineData.ts could not be read')
+
+        await setupWithExtension()
+        vi.mocked(loadPageDataConfig).mockRejectedValueOnce(broken)
+        await expect(template('cwa-page-data.ts').getContents()).rejects.toThrow(broken)
+
+        await setupWithExtension(shop, { dev: true })
+        vi.mocked(loadPageDataConfig).mockResolvedValueOnce({ WineData: { name: 'Wines' } }).mockRejectedValueOnce(broken)
+        const good = await template('cwa-page-data.ts').getContents()
+        expect(await template('cwa-page-data.ts').getContents()).toBe(good)
+        expect(logger.error).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('WineData.ts could not be read'))
+      })
+
+      test.each(['add', 'change', 'unlink'])('%s of any file in a page-data folder writes the template again, and only that one', async (event) => {
+        const { hooks } = await setupWithExtension(shop, { dir: { app: '/site/app' } })
+        vi.mocked(nuxtKit.updateTemplates).mockClear()
+
+        await hooks['builder:watch']!(event, 'cwa/page-data/options.ts')
+
+        const { filter } = vi.mocked(nuxtKit.updateTemplates).mock.lastCall![0]!
+        expect(['cwa-page-data.ts', 'cwa-config.ts', 'cwa-options.ts'].filter(filename => filter!({ filename } as any))).toEqual(['cwa-page-data.ts'])
+      })
+
+      test('cwa.pageData left in nuxt.config.ts is not read or shipped to visitors, and one warning says where it moved', async () => {
+        const logger = { info: vi.fn(), warn: vi.fn(), debug: vi.fn(), error: vi.fn(), success: vi.fn() }
+        vi.spyOn(nuxtKit, 'useLogger').mockReturnValue(logger as any)
+
+        await setupWithExtension(shop, {}, { pageData: { WineData: { name: 'Old wines' } } })
+        expect(template('cwa-options.ts').getContents()).not.toContain('Old wines')
+        expect(await template('cwa-page-data.ts').getContents()).not.toContain('Old wines')
+        const warnings = () => logger.warn.mock.calls.filter(([message]) => message.includes('cwa.pageData'))
+        expect(warnings()).toEqual([[expect.stringContaining('app/cwa/page-data/<Class>/<Class>.ts')]])
+
+        logger.warn.mockClear()
+        await setupWithExtension()
+        expect(warnings()).toEqual([])
+      })
     })
 
     describe('the admin top bar default', () => {

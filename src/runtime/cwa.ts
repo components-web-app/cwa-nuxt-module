@@ -156,10 +156,6 @@ export default class Cwa {
     return this.prerendered.value || !!this.options.staticRender
   }
 
-  public get pageDataConfig() {
-    return this.options.pageData
-  }
-
   public get uploadConfig() {
     return this.options.upload
   }

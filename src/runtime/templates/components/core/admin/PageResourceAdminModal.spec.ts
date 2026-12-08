@@ -104,7 +104,6 @@ function setup(opts: {
   apiDocumentation?: Promise<unknown>
   query?: Record<string, string>
   hash?: string
-  pageDataTypes?: Record<string, any>
   layouts?: Record<string, any>[]
   dynamicPages?: Record<string, any>[]
   loadDynamicPageOptions?: () => Promise<unknown>
@@ -171,7 +170,6 @@ function setup(opts: {
     fetch: vi.fn(({ path }: { path: string }) => ({ response: Promise.resolve({ _data: opts.fetchData ? opts.fetchData(path) : path.startsWith('/_/layouts') ? { member: opts.layouts ?? [{ '@id': '/_/layouts/default', 'reference': 'Default' }] } : null }) })),
     getApiDocumentation: vi.fn(() => opts.apiDocumentation ?? Promise.resolve({ entrypoint: { blogArticleData: '/page_data/blog_article_datas' } })),
     fetchResource,
-    pageDataConfig: opts.pageDataTypes ?? {},
     admin: { toggleEdit: vi.fn() },
   }) as unknown as ReturnType<typeof cwaComposable.useCwa>)
 
@@ -798,70 +796,6 @@ describe('PageResourceAdminModal delete (#461)', () => {
   })
 })
 
-describe('PageResourceAdminModal meta fields config', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-  })
-
-  test('a meta field declaring type "input" is an input bound to its field, any other a select whose null option is its None option', () => {
-    const { wrapper } = setupPageData({
-      pageDataConfig: {
-        metaFields: [
-          { field: 'subtitle', type: 'input', label: 'Subtitle' },
-          { field: 'category', type: 'select', label: 'Category', options: [{ label: 'A', value: 'a' }, { label: 'None', value: null }] },
-          { field: 'status', label: 'Status' },
-        ],
-      },
-      local: { subtitle: 'Hello', category: 'a', status: null },
-    })
-
-    expect(field(wrapper, Input, 'Subtitle').props('field')).toBe('subtitle')
-    expect(field(wrapper, Select, 'Subtitle')).toBeUndefined()
-    const category = field(wrapper, Select, 'Category')
-    expect(category.props()).toMatchObject({ options: [{ label: 'A', value: '0' }, { label: 'None', value: null }], nullable: true })
-    expect(category.props('model')).toMatchObject({ field: 'category' })
-    expect(category.props('model').model.value).toBe('0')
-    expect(field(wrapper, Select, 'Status').props('model').field).toBe('status')
-    expect(wrapper.get('[data-cwa-field="subtitle"] input').element).toHaveProperty('value', 'Hello')
-  })
-
-  test('a meta select shows and stores its options\' own values, so a number or a boolean is saved as one', () => {
-    const { wrapper, form } = setupPageData({
-      pageDataConfig: {
-        metaFields: [{ field: 'priority', type: 'select', label: 'Priority', options: [{ label: 'One', value: 1 }, { label: 'Text one', value: '1' }, { label: 'Yes', value: true }, { label: 'None', value: null }] }],
-      },
-      local: { priority: 1 },
-    })
-    form.discard()
-    const priority = field(wrapper, Select, 'Priority')
-    const keyOf = (label: string) => priority.props('options').find((option: { label: string }) => option.label === label).value
-
-    expect(priority.props('model').model.value).toBe(keyOf('One'))
-
-    priority.props('model').model.value = keyOf('Yes')
-    expect(form.local.priority).toBe(true)
-    priority.props('model').model.value = keyOf('Text one')
-    expect(form.local.priority).toBe('1')
-    expect(priority.props('model').model.value).toBe(keyOf('Text one'))
-    priority.props('model').model.value = keyOf('One')
-    expect(form.local.priority).toBe(1)
-    expect(form.unsavedFields).toEqual([])
-    priority.props('model').model.value = null
-    expect(form.local.priority).toBeNull()
-  })
-
-  test('typing in a meta field writes back to the local copy', async () => {
-    const { wrapper, form } = setupPageData({
-      pageDataConfig: { metaFields: [{ field: 'subtitle', type: 'input', label: 'Subtitle' }] },
-      local: { subtitle: 'Hello' },
-    })
-
-    await wrapper.get('[data-cwa-field="subtitle"] input').setValue('Updated')
-
-    expect(form.local.subtitle).toBe('Updated')
-  })
-})
-
 describe('PageResourceAdminModal Page UI select stores the full CwaPage component name (#384)', () => {
   const pagesConfig = { PrimaryPageTemplate: { name: 'Primary Page Template' } }
   const pageNames = componentNames.filter((n: string) => n.startsWith('CwaPage'))
@@ -1103,7 +1037,7 @@ describe('PageResourceAdminModal creating from a list (#461)', () => {
       routeIri: 'add',
       isAdding: true,
       resourceType: 'BlogArticleData',
-      pageDataTypes: { BlogArticleData: { name: 'Blog Articles' } },
+      pageDataConfig: { name: 'Blog Articles' },
     })
     await flushPromises()
 

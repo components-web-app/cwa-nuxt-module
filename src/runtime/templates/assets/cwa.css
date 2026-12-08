@@ -1881,6 +1881,9 @@
 .cwa\:align-bottom {
   vertical-align: bottom;
 }
+.cwa\:align-text-bottom {
+  vertical-align: text-bottom;
+}
 .cwa\:align-top {
   vertical-align: top;
 }
@@ -3524,6 +3527,9 @@
 }
 .cwa\:\[\&\:\:-webkit-search-cancel-button\]\:appearance-none::-webkit-search-cancel-button {
   appearance: none;
+}
+.cwa\:\[\&\>svg\]\:block > svg {
+  display: block;
 }
 .cwa\:\[\&\>svg\]\:size-full > svg {
   width: 100%;

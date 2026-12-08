@@ -65,6 +65,12 @@ afterEach(() => {
 describe('CwaUiMultiSelect on a phone (#461)', () => {
   beforeEach(() => onPhone())
 
+  test('an option\'s icon is shown beside it in the sheet (#455)', async () => {
+    const { sheet } = await tapOpen({ options: [{ label: 'Red', value: 'red', icon: '<svg data-red></svg>' }, { label: 'White', value: 'white' }], modelValue: ['red'] })
+
+    expect([...sheet!.querySelectorAll('[role="option"]')].map(item => !!item.querySelector('[data-red]'))).toEqual([true, false])
+  })
+
   test('a tap opens a 60vh search sheet titled by its label, with Apply and Discard changes, instead of the anchored menu, without focusing the field\'s own input', async () => {
     const { sheet, input, mousedown } = await tapOpen()
 
