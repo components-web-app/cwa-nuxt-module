@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import type { NuxtApp } from 'nuxt/app'
 import { useCookie, useNuxtApp, useRuntimeConfig } from '#imports'
 import type { RouteLocationNormalizedLoaded, Router } from 'vue-router'
 import type { CwaModuleOptions } from '#cwa/types'
@@ -26,7 +27,11 @@ import OrphanedResources from '#cwa/api/orphaned-resources'
 import type { ApiUrlRuntimeConfig } from '#cwa/api/api-url'
 import { resolveApiUrl } from '#cwa/api/api-url'
 
+const SESSION_WAIT = 3000
+
 export default class Cwa {
+  private readonly nuxtApp: NuxtApp
+  private sessionStart?: Promise<void>
   private readonly apiUrl: string
   private readonly options: CwaModuleOptions
   private readonly storage: Storage
@@ -75,7 +80,7 @@ export default class Cwa {
     this.storage = new Storage(this.options.storeName)
     this.siteConfig = new SiteConfig(this.cwaFetch, this.storage.stores.siteConfig, this.options.siteConfig)
     this.apiDocumentation = new ApiDocumentation(this.cwaFetch, this.storage.stores.apiDocumentation)
-    const nuxtApp = useNuxtApp()
+    const nuxtApp = this.nuxtApp = useNuxtApp()
     this.mercure = new Mercure(this.storage.stores.mercure, this.storage.stores.resources, this.storage.stores.fetcher, nuxtApp)
     this.fetchStatusManager = new FetchStatusManager(this.storage.stores.fetcher, this.mercure, this.apiDocumentation, this.storage.stores.resources, this.options.routeCacheLimit, nuxtApp)
     this.fetchStatusManager.onIncompleteRender(() => this.cwaFetch.markUnstorable())
@@ -148,8 +153,27 @@ export default class Cwa {
 
   // Added as utility to bridge primary functionality of initialising 2 CWA services - this is not required by an application though, perhaps could be moved
   public async initClientSide() {
-    await this.auth.init()
-    this.mercure.init()
+    if (this.sessionStart) {
+      return
+    }
+    const start = () => this.auth.init()
+      .then(() => this.mercure.init())
+      .finally(() => {
+        this.sessionStart = undefined
+      })
+
+    if (this.auth.signedIn.value) {
+      this.sessionStart = start()
+      await Promise.race([this.sessionStart, new Promise<void>(resolve => setTimeout(resolve, SESSION_WAIT))])
+      return
+    }
+
+    const hydrated = this.nuxtApp.isHydrating
+      ? new Promise<void>((resolve) => {
+          this.nuxtApp.hooks.hookOnce('app:suspense:resolve', () => resolve())
+        })
+      : Promise.resolve()
+    this.sessionStart = hydrated.then(start).catch(error => console.error('Could not check the session', error))
   }
 
   public get isStaticRender(): boolean {

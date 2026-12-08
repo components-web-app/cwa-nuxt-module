@@ -4,6 +4,7 @@ import type { RouteLocationNormalizedLoaded } from 'vue-router'
 import { computed, ref } from 'vue'
 import * as nuxt from 'nuxt/app'
 import { createHooks } from 'hookable'
+import { flushPromises } from '@vue/test-utils'
 import { FetchError } from 'ofetch'
 import cwaLoginMiddleware from './cwa-login'
 import Auth from '#cwa/api/auth'
@@ -20,7 +21,15 @@ function mockAuth({ believed, valid = believed }: { believed: boolean, valid?: b
   const refreshUser = vi.fn(async () => {
     signedIn.value = valid
   })
-  vi.spyOn(nuxt, 'useNuxtApp').mockImplementation(() => ({ $cwa: { auth: { signedIn: computed(() => signedIn.value), refreshUser } } }) as never)
+  const auth = {
+    signedIn: computed(() => signedIn.value),
+    get user() {
+      return signedIn.value ? {} : undefined
+    },
+    refreshUser,
+    init: vi.fn(),
+  }
+  vi.spyOn(nuxt, 'useNuxtApp').mockImplementation(() => ({ payload: {}, $router: { afterEach: vi.fn() }, $cwa: { auth } }) as never)
   return refreshUser
 }
 
@@ -66,8 +75,9 @@ describe('the login page for someone already signed in (#539)', () => {
       delete useNuxtApp()._processingMiddleware
     })
 
-    function openLoginPage(side: 'server' | 'client', cookie: { value: string }, known: boolean) {
+    function openLoginPage(side: 'server' | 'client', cookie: { value: string }, known: boolean, { hydrating = true, held = Promise.resolve() } = {}) {
       const raw = vi.fn(async () => {
+        await held
         if (!known) {
           throw new FetchError('401')
         }
@@ -90,16 +100,30 @@ describe('the login page for someone already signed in (#539)', () => {
         auth,
         adminNavigationGuardFn: () => true,
         resourcesManager: { confirmDiscardAddingResource: async () => true },
-        initClientSide: () => auth.init(),
+        initClientSide: vi.fn(),
         clearPrimaryFetch: vi.fn(),
       }
       const hooks = createHooks()
-      const app = { $cwa, hooks, isHydrating: side === 'client', payload: { serverRendered: true }, runWithContext: (fn: () => unknown) => fn() }
+      const currentRoute = ref({ path: hydrating ? '/login' : '/' })
+      const committed: (() => void)[] = []
+      const $router = { currentRoute, afterEach: (guard: () => void) => {
+        committed.push(guard)
+        return () => committed.splice(committed.indexOf(guard), 1)
+      } }
+      const app = { $cwa, $router, hooks, isHydrating: side === 'client' && hydrating, payload: { serverRendered: true }, runWithContext: (fn: () => unknown) => fn() }
       vi.spyOn(nuxt, 'useNuxtApp').mockImplementation(() => app as never)
       const to = { ...login({ redirect: '/members' }), matched: [{}] } as RouteLocationNormalizedLoaded
       return {
         raw,
-        hydrated: () => hooks.callHook('app:suspense:resolve'),
+        hydrated: async () => {
+          await hooks.callHook('app:suspense:resolve')
+          await flushPromises()
+        },
+        arrive: async (path: string) => {
+          currentRoute.value = { path }
+          ;[...committed].forEach(guard => guard())
+          await flushPromises()
+        },
         run: async () => {
           expect(await cwaRouteMiddleware(to, to)).toBeUndefined()
           return await cwaLoginMiddleware(to, to)
@@ -129,9 +153,32 @@ describe('the login page for someone already signed in (#539)', () => {
 
       const browser = openLoginPage('client', cookie, false)
       expect(await browser.run()).toBeUndefined()
-      expect(browser.raw).toHaveBeenCalledTimes(1)
+      expect(browser.raw).not.toHaveBeenCalled()
       await browser.hydrated()
+      expect(browser.raw).toHaveBeenCalledTimes(1)
       expect(nuxt.navigateTo).not.toHaveBeenCalled()
+    })
+
+    test('someone signed in who has left the login page before /me answers is not sent anywhere', async () => {
+      let answer!: () => void
+      const held = new Promise<void>((resolve) => {
+        answer = resolve
+      })
+      const browser = openLoginPage('client', ref('0'), true, { held })
+      await browser.run()
+      await browser.hydrated()
+      await browser.arrive('/about')
+      answer()
+      await flushPromises()
+      expect(nuxt.navigateTo).not.toHaveBeenCalled()
+    })
+
+    test('a link to the login page followed while the first check is held shows the form, and sends someone signed in on once it has answered', async () => {
+      const browser = openLoginPage('client', ref('0'), true, { hydrating: false })
+      expect(await browser.run()).toBeUndefined()
+      expect(nuxt.navigateTo).not.toHaveBeenCalled()
+      await browser.arrive('/login')
+      expect(nuxt.navigateTo).toHaveBeenCalledExactlyOnceWith('/members', { replace: true })
     })
   })
 })
