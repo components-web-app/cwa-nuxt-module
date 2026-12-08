@@ -4058,3 +4058,105 @@ test('122. the Dashboard\'s Needs attention panel appears above the cards withou
   await expect(page.getByRole('tab', { name: 'Maintenance', exact: true })).toHaveAttribute('aria-selected', 'true')
   await settle()
 })
+
+test('124. another admin in the text you are editing has one name tag, clear of your outline and not dimmed, then a dot, and on another component their outline as before', async ({ cwa: t }) => {
+  const { page, seed } = t
+  const live = (await t.api.create('/component/html_contents', { html: '<p>Co-edited live text</p>', publishedAt: 'now' }))['@id']
+  const position = (await t.api.create('/_/component_positions', { componentGroup: seed.iris.pageAGroup, component: live }))['@id']
+  await page.setViewportSize({ width: 390, height: 900 })
+  await openEditMode(t)
+  await editorParagraph(page, 'Co-edited live text').waitFor()
+  await eventually(() => t.rehearsal.mercureSubscriptions > 0, 'Mercure was never subscribed to')
+  await page.addStyleTag({ content: 'body { padding-bottom: 1500px }' })
+  await select(page, 'Co-edited live text')
+  await stateCreated(t)
+  await eventually(() => yjsSent(t, live).length > 0, 'The editor never joined over Yjs')
+
+  const shot = name => process.env.FONT_SHOTS && page.screenshot({ path: `${process.env.FONT_SHOTS}/tags-${name}.png` })
+  const peer = peerPresence(t, { key: '1', name: 'Pat Peer', page: seed.iris.pageA })
+  const editing = { v: 1, page: seed.iris.pageA, state: 'editing', component: live, componentPosition: position, field: 'html' }
+  t.publish({ ...peer, data: editing })
+  const marks = page.getByTestId('selected-peers')
+  await marks.getByTestId('peer-flag').waitFor()
+  const peerDoc = await peerDocument(t, live)
+  const caret = Y.createRelativePositionFromTypeIndex(firstText(peerDoc), 9)
+  t.publish(realtimeEvent(t, { key: '1', name: 'Pat Peer', event: 'yjs:html', iri: live, data: { id: peerDoc.clientID, sv: base64(Y.encodeStateVector(peerDoc)), ds: 0, cursor: { anchor: caret, head: caret } } }))
+  await page.locator('.ProseMirror [data-remote-cursor]').waitFor()
+
+  const measure = () => page.evaluate(() => {
+    const style = document.createElement('style')
+    style.textContent = '* { pointer-events: auto !important }'
+    document.head.append(style)
+    const box = (element) => {
+      const { top, left, right, bottom } = element.getBoundingClientRect()
+      const onTop = document.elementFromPoint((left + right) / 2, (top + bottom) / 2)
+      return { top, left, right, bottom, onTop: onTop === element, inHeader: !!onTop?.closest('[data-cwa-sticky]') }
+    }
+    const found = {
+      flag: box(document.querySelector('[data-testid="selected-peers"] [data-testid="peer-flag"]')),
+      dots: [...document.querySelectorAll('[data-testid="peer-dot"]')].map(box),
+      component: box(document.querySelector('[data-cwa-peers="selected"]')),
+      outline: box(document.querySelector('[data-testid="focus-outline"]')),
+      header: box(document.querySelector('[data-cwa-sticky]')),
+      outlines: document.querySelectorAll('[data-testid="peer-outline"]').length,
+      fieldFlags: [...document.querySelectorAll('.ProseMirror')].flatMap(editor => [...editor.closest('article').querySelectorAll('[data-testid="field-presence-flag"]')]).filter(flag => flag.checkVisibility()).length,
+      width: document.documentElement.scrollWidth,
+    }
+    const marks = document.querySelector('[data-testid="selected-peers"]')
+    marks.style.display = 'none'
+    found.widened = found.width - document.documentElement.scrollWidth
+    marks.style.display = ''
+    style.remove()
+    return found
+  })
+
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 900 })
+    for (const top of [180, 76]) {
+      await page.evaluate(wanted => window.scrollBy(0, document.querySelector('[data-cwa-peers="selected"]').getBoundingClientRect().top - wanted), top)
+      const at = await eventually(async () => {
+        const now = await measure()
+        return Math.abs(now.component.top - top) < 2 && Math.abs(now.outline.top - now.component.top) < 1 && Math.abs(now.outline.right - now.component.right) < 1 && now.dots[0]?.onTop && now.flag.onTop && now
+      }, `At ${width}px with the component at ${top} the tag or dot is covered: ${JSON.stringify(await measure())}`)
+      const says = `At ${width}px with the component at ${top}: ${JSON.stringify(at)}`
+      assert(at.outlines === 0 && at.fieldFlags === 0 && at.dots.length === 1, says)
+      assert(top === 180 ? at.flag.bottom <= at.outline.top - 7 : at.flag.top >= at.outline.top, says)
+      assert(at.flag.top >= at.header.bottom && at.dots[0].top >= at.header.bottom, says)
+      assert(at.flag.left >= at.dots[0].right || at.flag.bottom <= at.dots[0].top, says)
+      assert(at.flag.right <= width && at.widened === 0, says)
+      await shot(`${width}-${top}`)
+    }
+  }
+
+  await page.evaluate(() => window.scrollTo(0, 0))
+  t.publish({ ...peer, data: { ...editing, state: 'selected' } })
+  t.publish({ ...peer, data: editing })
+  const flag = marks.getByTestId('peer-flag')
+  await expect(flag).toHaveText('Pat Peer is editing')
+  await expect(flag).toHaveCSS('opacity', '1')
+  await shot('selected')
+  await page.mouse.move(5, 500)
+  await expect(flag).toHaveCSS('opacity', '0')
+  await expect(page.getByTestId('peer-dot')).toHaveCount(1)
+  assert((await measure()).dots[0].onTop, 'The dot is covered once the tag has faded')
+  await shot('faded')
+  await editorParagraph(page, 'live text').hover()
+  await expect(flag).toHaveCSS('opacity', '1')
+
+  await editorParagraph(page, 'live text').click({ clickCount: 3 })
+  await expect(marks).toHaveCount(0)
+  await shot('text-menu')
+  await placeCaret(page, 'live text', 'end')
+  await expect(marks).toHaveCount(1)
+
+  t.publish({ ...peer, data: { ...editing, component: seed.iris.pageAOther, componentPosition: seed.positions.aOther } })
+  const outline = page.getByTestId('peer-outline')
+  await expect(outline).toHaveCount(1)
+  await expect(marks).toHaveCount(0)
+  const other = page.locator('[data-cwa-peers=""]')
+  await expect(other.getByTestId('field-presence')).toBeVisible()
+  await expect(other.getByTestId('field-presence-flag')).toBeHidden()
+  await expect(outline.getByTestId('peer-flag')).toHaveText('Pat Peer is editing')
+  await shot('other')
+  await t.settle()
+})

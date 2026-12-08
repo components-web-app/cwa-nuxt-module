@@ -161,8 +161,9 @@
     --cwa-animate-clone-placed: cwa-clone-placed 1.5s ease-out forwards;
     --cwa-transition-property-opacity-transform: opacity, transform, rotate;
     --cwa-z-index-overlay: 750;
-    --cwa-z-index-peer-outline: 899;
-    --cwa-z-index-manager-focus: 900;
+    --cwa-z-index-peer-outline: 898;
+    --cwa-z-index-manager-focus: 899;
+    --cwa-z-index-peer-flag: 900;
     --cwa-z-index-manager: 901;
     --cwa-z-index-dialog: 902;
     --cwa-z-index-notifications: 903;
@@ -305,6 +306,9 @@
 }
 .cwa\:z-overlay {
   z-index: var(--cwa-z-index-overlay);
+}
+.cwa\:z-peer-flag {
+  z-index: var(--cwa-z-index-peer-flag);
 }
 .cwa\:z-peer-outline {
   z-index: var(--cwa-z-index-peer-outline);
@@ -2833,6 +2837,12 @@
 }
 .cwa\:disabled\:opacity-50:disabled {
   opacity: 50%;
+}
+:where(:is([data-cwa-peers=selected])) .cwa\:in-\[\[data-cwa-peers\=selected\]\]\:invisible {
+  visibility: hidden;
+}
+:where(:is([data-cwa-peers])) .cwa\:in-\[\[data-cwa-peers\]\]\:hidden {
+  display: none;
 }
 .cwa\:has-\[\[data-step\]\:hover\]\:bg-field:has(:is([data-step]:hover)) {
   background-color: var(--cwa-color-field);
