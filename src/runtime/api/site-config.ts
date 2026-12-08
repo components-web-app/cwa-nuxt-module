@@ -63,7 +63,7 @@ export default class SiteConfig {
 
   public async saveConfig(newConfig: Partial<SiteConfigParams>): Promise<SiteConfigSaveFailure[]> {
     const { saveSiteConfig } = await import('#cwa/api/site-config-save')
-    return saveSiteConfig(this.cwaFetch, this.store, this.userConfig, newConfig)
+    return saveSiteConfig(this.cwaFetch, this.store, this.userConfig, newConfig, () => this.loadConfig())
   }
 
   public async purgePageCache(): Promise<void> {

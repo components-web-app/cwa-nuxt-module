@@ -15,13 +15,19 @@ export async function saveSiteConfig(
   store: CwaSiteConfigStoreInterface,
   userConfig: Partial<SiteConfigParams>,
   newConfig: Partial<SiteConfigParams>,
+  loadConfig: () => Promise<unknown>,
 ): Promise<SiteConfigSaveFailure[]> {
   const { mergeConfig, processApiConfigValue, resolvedConfigToSiteConfig } = useCwaSiteConfig()
   const keys = Object.keys(newConfig) as (keyof SiteConfigParams)[]
-  const stored = store.serverConfig
-  if (!stored) {
-    return keys.map(key => ({ key, error: new Error('The site config has not loaded.') }))
+  if (!store.serverConfig) {
+    try {
+      await loadConfig()
+    }
+    catch (error) {
+      return keys.map(key => ({ key, error }))
+    }
   }
+  const stored = store.serverConfig!
   const changedKeys = keys.filter(key => newConfig[key] !== stored[key])
 
   const outcomes = await Promise.allSettled(changedKeys.map((key) => {

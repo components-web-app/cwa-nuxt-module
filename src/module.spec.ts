@@ -139,6 +139,25 @@ describe('CWA module', () => {
       expect(dirs.filter(dir => !dir.path.startsWith('/ext/shop')).every(dir => dir.priority === undefined)).toBe(true)
     })
 
+    test('says once which file replaces an extension\'s layout, however often Nuxt scans again in dev', async () => {
+      const fs = await import('node:fs')
+      const logger = { info: vi.fn(), warn: vi.fn(), success: vi.fn() }
+      vi.spyOn(nuxtKit, 'useLogger').mockReturnValue(logger as any)
+      vi.mocked(fs.readdirSync).mockImplementation(((dir: string) => dir === '/ext/shop/layouts' ? [{ name: 'ShopBasket.vue', isFile: () => true }] : []) as never)
+      try {
+        const { hooks } = await setupWithExtension(shop, { rootDir: '/site' })
+        const components = [{ pascalName: 'CwaLayoutShopBasket', filePath: '/theme/app/cwa/layouts/ShopBasket.vue' }]
+
+        hooks['components:extend']!([...components])
+        hooks['components:extend']!([...components])
+
+        expect(logger.info.mock.calls.filter(([message]) => message.includes('theme/app/cwa/layouts/ShopBasket.vue replaces ShopBasket from'))).toHaveLength(1)
+      }
+      finally {
+        vi.mocked(fs.readdirSync).mockImplementation((() => []) as never)
+      }
+    })
+
     test('registers only the folders an extension has, so Nuxt never warns about a missing one', async () => {
       const fs = await import('node:fs')
       vi.mocked(fs.statSync).mockImplementation(((dirPath: string) => ({ isDirectory: () => !dirPath.startsWith('/ext/shop/') || dirPath === '/ext/shop/components' })) as never)

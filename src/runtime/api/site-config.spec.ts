@@ -199,12 +199,6 @@ describe('SiteConfig', () => {
       expect(mockPatch).not.toHaveBeenCalled()
       expect(mockUpdateSiteConfig).not.toHaveBeenCalled()
     })
-
-    test('before the config has loaded, every key fails and nothing is sent', async () => {
-      const { siteConfig, mockFetch } = buildSiteConfig({ serverConfig: null })
-      await expect(siteConfig.saveConfig({ siteName: 'New' })).resolves.toEqual([{ key: 'siteName', error: expect.any(Error) }])
-      expect(mockFetch).not.toHaveBeenCalled()
-    })
   })
 
   describe('what a server render sends to the browser', () => {
@@ -242,17 +236,32 @@ describe('SiteConfig', () => {
       expect(siteConfig.config).toEqual({ ...defaultSiteConfig, ...stored })
     })
 
-    test('nothing is saved from it, and once the whole config is loaded a stored setting is changed with a PATCH', async () => {
+    test('a save before loadConfig reads what is stored first, so a stored key is changed, a new one created and an equal one not sent', async () => {
       const { fetch, siteConfig } = realStore()
       await siteConfig.loadRenderConfig()
-      fetch.mockClear()
-      await expect(siteConfig.saveConfig({ siteName: 'New', robotsText: '' })).resolves.toHaveLength(2)
-      expect(fetch).not.toHaveBeenCalled()
+      fetch.mockReset().mockImplementation(async (_path: string, { body }: any) => body ?? fetchResponse)
 
-      await siteConfig.loadConfig()
+      await expect(siteConfig.saveConfig({ siteName: 'Kitchens', robotsText: 'User-agent: x', indexable: false })).resolves.toEqual([])
+
+      expect(fetch.mock.calls.map(([path, { method }]) => [path, method])).toEqual([
+        ['/_/site_config_parameters', undefined],
+        ['/_/site_config_parameters/robotsText', 'PATCH'],
+        ['/_/site_config_parameters', 'POST'],
+      ])
+
       fetch.mockClear()
-      await siteConfig.saveConfig({ robotsText: 'User-agent: x' })
+      await siteConfig.saveConfig({ robotsText: 'User-agent: y' })
       expect(fetch).toHaveBeenCalledExactlyOnceWith('/_/site_config_parameters/robotsText', expect.objectContaining({ method: 'PATCH' }))
+    })
+
+    test('when what is stored cannot be read, every key fails with that error and nothing is sent', async () => {
+      const { fetch, siteConfig } = realStore()
+      await siteConfig.loadRenderConfig()
+      const offline = new Error('offline')
+      fetch.mockReset().mockRejectedValue(offline)
+
+      await expect(siteConfig.saveConfig({ siteName: 'New', robotsText: '' })).resolves.toEqual([{ key: 'siteName', error: offline }, { key: 'robotsText', error: offline }])
+      expect(fetch).toHaveBeenCalledOnce()
     })
   })
 
