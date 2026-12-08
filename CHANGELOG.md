@@ -6,7 +6,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Fixed
 
-- A link to the login page no longer blanks the page when you are signed in and are sent back to the page you were on; nor does any other middleware that sends you back or stops the navigation ([#PRN](https://github.com/components-web-app/cwa-nuxt-module/pull/PRN)).
+- A link to the login page no longer blanks the page when you are signed in and are sent back to the page you were on; nor does any other middleware that sends you back or stops the navigation ([#597](https://github.com/components-web-app/cwa-nuxt-module/pull/597)).
 
 ## [2.0.0-alpha.45] - 2026-12-08
 
