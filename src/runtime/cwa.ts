@@ -1,5 +1,4 @@
 import { ref } from 'vue'
-import { consola as logger } from 'consola'
 import type { NuxtApp } from 'nuxt/app'
 import { useCookie, useNuxtApp, useRuntimeConfig } from '#imports'
 import type { RouteLocationNormalizedLoaded, Router } from 'vue-router'
@@ -174,7 +173,7 @@ export default class Cwa {
           this.nuxtApp.hooks.hookOnce('app:suspense:resolve', () => resolve())
         })
       : Promise.resolve()
-    this.sessionStart = hydrated.then(start).catch(error => logger.error('Could not check the session', error))
+    this.sessionStart = hydrated.then(start).catch(error => console.error('Could not check the session', error))
   }
 
   public get isStaticRender(): boolean {
