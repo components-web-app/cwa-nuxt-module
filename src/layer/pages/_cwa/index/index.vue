@@ -87,7 +87,7 @@ const groups = computed(() => {
     .map(area => ({ id: area.id, label: area.label, to: area.to, description: area.description, svg: area.icon }))
   const siteRows: Row[] = $cwa.auth.isAdmin.value ? [{ id: 'settings', label: 'Site settings', to: { name: '_cwa-settings' }, description: 'Site name, search engines, maintenance and cache.', icon: CogIcon }] : []
   const accountRows: Row[] = [
-    { id: 'account', label: 'My account', to: { name: '_cwa-account' }, icon: IconAccount },
+    { id: 'account', label: 'My profile', to: { name: '_cwa-account' }, icon: IconAccount },
     { id: 'sign-out', label: 'Sign out', icon: IconSignOut },
   ]
   return [

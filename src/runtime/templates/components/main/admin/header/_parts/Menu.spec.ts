@@ -275,7 +275,7 @@ describe('the menu\'s other column (#518)', () => {
     roles.list = list
     const menu = await openMenu()
 
-    const link = menu.findAllComponents(LinkStub).find(candidate => candidate.text() === 'My account')
+    const link = menu.findAllComponents(LinkStub).find(candidate => candidate.text() === 'My profile')
     expect(link?.props('to')).toStrictEqual({ name: '_cwa-account' })
   })
 

@@ -42,7 +42,7 @@ describe('an extension\'s admin area', () => {
   })
 })
 
-describe('My account opens for everyone the admin header shows for (#508)', () => {
+describe('My profile opens for everyone the admin header shows for (#508)', () => {
   afterEach(() => {
     vi.restoreAllMocks()
   })

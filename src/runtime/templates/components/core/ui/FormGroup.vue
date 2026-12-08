@@ -5,11 +5,10 @@ import type { RouteLocationNormalized } from 'vue-router'
 import CwaUiButton from '../../ui/Button.vue'
 import CwaUiAlert from '../../ui/Alert.vue'
 import CheckGlyph from './CheckGlyph.vue'
-import StateGlyph from './StateGlyph.vue'
 import DialogPanel from './DialogPanel.vue'
-import TabIndicator from './TabIndicator.vue'
+import TabStrip from './TabStrip.vue'
 import { announceKey, fieldGroupKey, formSurfaceKey, sectionHeadingKey } from './field-keys'
-import { changesText, dialogTabBadge, dialogTabWords, listText } from './dialog-form'
+import { changesText, dialogTabBadge, listText } from './dialog-form'
 import type { DialogForm, DialogTab } from './dialog-form'
 import { useCwaConfirm } from '#cwa/composables/cwa-confirm'
 
@@ -67,25 +66,9 @@ function fieldsOf(tab: string) {
 
 const badges = computed(() => Object.fromEntries((props.tabs ?? []).map(tab => [tab.key, dialogTabBadge(fieldsOf(tab.key), props.form)])))
 
-function glyphOf(key: string) {
-  const kind = badges.value[key]?.kind
-  return kind === 'conflict' || kind === 'error' ? kind : undefined
-}
-
 function tabLabelOf(field: string) {
   const tab = registry.get(field)?.tab
   return props.tabs?.find(candidate => candidate.key === tab)?.label
-}
-
-function onTabKey(event: KeyboardEvent, index: number) {
-  const tabs = props.tabs ?? []
-  const moves: Record<string, number> = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: tabs.length - 1 }
-  if (!(event.key in moves) || event.altKey || event.metaKey || event.ctrlKey) {
-    return
-  }
-  event.preventDefault()
-  currentTab.value = tabs[(moves[event.key]! + tabs.length) % tabs.length]!.key
-  nextTick(() => document.getElementById(`${tabsId}-${currentTab.value}`)?.focus())
 }
 
 provide(announceKey, text => announce(text))
@@ -280,45 +263,14 @@ defineExpose({ showField, announce })
       class="cwa:mb-section cwa:flex cwa:flex-col cwa:gap-y-3 cwa:sm:flex-row cwa:sm:items-center cwa:sm:gap-x-4"
       :class="{ 'cwa:sm:border-b cwa:sm:border-line': tabs?.length }"
     >
-      <div
+      <TabStrip
         v-if="tabs?.length"
-        role="tablist"
-        aria-label="Sections"
-        class="cwa:relative cwa:flex cwa:h-hit cwa:min-w-0 cwa:items-stretch cwa:overflow-x-auto cwa:[scrollbar-width:none] cwa:max-sm:border-b cwa:max-sm:border-line cwa:sm:flex-1"
-      >
-        <button
-          v-for="(item, index) in tabs"
-          :id="`${tabsId}-${item.key}`"
-          :key="item.key"
-          type="button"
-          role="tab"
-          :aria-selected="currentTab === item.key ? 'true' : 'false'"
-          :aria-controls="`${tabsId}-${item.key}-panel`"
-          :aria-label="badges[item.key]?.kind ? `${item.label}, ${dialogTabWords(badges[item.key]!)}` : undefined"
-          :title="badges[item.key]?.kind ? dialogTabWords(badges[item.key]!) : undefined"
-          :tabindex="currentTab === item.key ? 0 : -1"
-          :data-badge="badges[item.key]?.kind"
-          :data-tab="item.key"
-          data-testid="form-group-tab"
-          class="cwa:relative cwa:inline-flex cwa:shrink-0 cwa:cursor-pointer cwa:items-center cwa:gap-2 cwa:whitespace-nowrap cwa:px-4 cwa:text-label cwa:outline-1 cwa:outline-transparent cwa:transition-colors cwa:duration-(--cwa-duration-fast) cwa:focus-visible:outline-2 cwa:focus-visible:-outline-offset-2 cwa:focus-visible:outline-accent-fg"
-          :class="currentTab === item.key ? 'cwa:text-fg' : 'cwa:text-fg-muted cwa:hover:text-fg'"
-          @click="currentTab = item.key"
-          @keydown="onTabKey($event, index)"
-        >
-          {{ item.label }}
-          <StateGlyph
-            v-if="glyphOf(item.key)"
-            :kind="glyphOf(item.key)!"
-          />
-          <span
-            v-else-if="badges[item.key]?.kind === 'unsaved'"
-            aria-hidden="true"
-            data-testid="form-group-tab-unsaved"
-            class="cwa:size-2 cwa:rounded-toggle cwa:bg-accent-fg"
-          />
-        </button>
-        <TabIndicator />
-      </div>
+        :id="tabsId"
+        v-model="currentTab"
+        :tabs="tabs"
+        :badges="badges"
+        class="cwa:max-sm:border-b cwa:max-sm:border-line cwa:sm:flex-1"
+      />
       <div
         data-testid="form-group-actions"
         class="cwa:flex cwa:items-center cwa:justify-end cwa:gap-actions cwa:sm:ms-auto"

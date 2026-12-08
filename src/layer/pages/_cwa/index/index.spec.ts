@@ -250,7 +250,7 @@ describe('the Dashboard', () => {
     }
     const iconOf = (label: string) => all.find(row => row.find('a, button').text() === label)!
     expect(iconOf('Site settings').findComponent(CogIcon).exists()).toBe(true)
-    expect(iconOf('My account').findComponent(IconAccount).exists()).toBe(true)
+    expect(iconOf('My profile').findComponent(IconAccount).exists()).toBe(true)
     expect(iconOf('Sign out').findComponent(IconSignOut).exists()).toBe(true)
   })
 
@@ -290,11 +290,11 @@ describe('the Dashboard', () => {
     expect(group(wrapper, 'Site').get(`#${link.attributes('aria-describedby')}`).text()).toBe('Site name, search engines, maintenance and cache.')
   })
 
-  test('Account is for phones only, where admin pages have no menu: it links to My account and signs out with a button', async () => {
+  test('Account is for phones only, where admin pages have no menu: it links to My profile and signs out with a button', async () => {
     const { wrapper, signOut } = await mountAs(CONTENT_ADMIN)
 
     expect(rows(group(wrapper, 'Account'))).toEqual([
-      { label: 'My account', to: { name: '_cwa-account' } },
+      { label: 'My profile', to: { name: '_cwa-account' } },
       { label: 'Sign out', to: undefined },
     ])
     const hidden = wrapper.findAll('h2').filter(heading => heading.element.parentElement!.classList.contains('cwa:sm:hidden'))
