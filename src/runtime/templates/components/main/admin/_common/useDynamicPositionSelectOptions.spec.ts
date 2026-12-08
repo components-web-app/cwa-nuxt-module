@@ -3,15 +3,18 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import * as ResourceUtils from '#cwa/resources/resource-utils'
 import { useDynamicPositionSelectOptions } from './useDynamicPositionSelectOptions'
 
+const mocks = vi.hoisted(() => ({ pageDataConfig: {} as Record<string, any> }))
+vi.mock('#build/cwa-page-data', () => ({ pageDataConfig: mocks.pageDataConfig }))
+
 function makeCwa(opts: {
   docs?: any
   componentMetadata?: Record<string, { endpoint: string, isPublishable: boolean, explicitAllowOnly?: boolean }>
   pageDataConfig?: Record<string, any>
 } = {}) {
+  Object.assign(mocks.pageDataConfig, { EventData: undefined }, opts.pageDataConfig)
   return {
     getApiDocumentation: vi.fn().mockResolvedValue(opts.docs ?? null),
     getComponentMetadata: vi.fn().mockResolvedValue(opts.componentMetadata ?? {}),
-    pageDataConfig: opts.pageDataConfig ?? {},
   } as any
 }
 
@@ -56,7 +59,7 @@ describe('useDynamicPositionSelectOptions', () => {
       expect(option.label).toBe('Event Data')
     })
 
-    test('uses options.pageData[shortName].name as label when configured', async () => {
+    test('uses the page data config\'s name as label when configured', async () => {
       const docs = { pageDataMetadata: { member: [{ resourceClass: 'App\\Entity\\EventData', properties: [] }] } }
       const cwa = makeCwa({ docs, pageDataConfig: { EventData: { name: 'Event' } } })
       const { getTypeOptions } = useDynamicPositionSelectOptions(cwa)
@@ -87,11 +90,11 @@ describe('useDynamicPositionSelectOptions', () => {
       expect(option.value).toBe('heroImage')
     })
 
-    test('uses options.pageData[shortName].properties[prop] as label when configured', async () => {
+    test('uses the page data config\'s property label when configured', async () => {
       const docs = { pageDataMetadata: { member: [eventDataMember] } }
       const cwa = makeCwa({
         docs,
-        pageDataConfig: { EventData: { properties: { heroImage: 'Hero Banner Image' } } },
+        pageDataConfig: { EventData: { properties: { heroImage: { label: 'Hero Banner Image' } } } },
       })
       const { getPropertyOptions } = useDynamicPositionSelectOptions(cwa)
       const [option] = await getPropertyOptions('App\\Entity\\EventData', null)

@@ -29,10 +29,11 @@ vi.mock('#cwa/composables/cwa', async () => {
       fetch: vi.fn(() => ({ response: Promise.resolve({ _data: { member: [], totalItems: 0 } }) })),
       resources: { getResource: () => ref(null) },
       getApiDocumentation: async () => mocks.docs,
-      pageDataConfig: { BookPageData: { name: 'Books' } },
     }),
   }
 })
+
+vi.mock('#build/cwa-page-data', () => ({ pageDataConfig: { BookPageData: { name: 'Books' } } }))
 
 vi.mock('#build/cwa-extension-page-data', () => ({
   extensionPageDataLists: { '_cwa-ecommerce-products': { label: 'Products', property: 'variants', columns: [] } },

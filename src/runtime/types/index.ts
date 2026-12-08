@@ -1,4 +1,4 @@
-import type { SelectOption } from '../composables/cwa-select'
+import type { ModelValue } from '../composables/cwa-select'
 import type { ImageDownscaleOptions } from '../files/image-downscale'
 import type { DefineComponent, GlobalComponents } from 'vue'
 import type { CwaComponentName, CwaComponentStyles, CwaComponentUis } from '#build/cwa-component-names'
@@ -81,6 +81,61 @@ export interface CwaStyleClasses {
   }
 }
 
+export interface CwaPageDataOption {
+  label: string
+  value: ModelValue
+  icon?: `lucide:${LucideIconName}`
+}
+
+interface CwaPageDataFieldBase {
+  field: string
+  label?: string
+  info?: string
+}
+
+interface CwaPageDataValueField extends CwaPageDataFieldBase {
+  requiredOnCreate?: boolean
+}
+
+export type CwaPageDataField = (CwaPageDataFieldBase & { kind: 'toggle' })
+  | (CwaPageDataValueField & { kind: 'input' | 'textarea' | 'date' })
+  | (CwaPageDataValueField & { kind: 'number', min?: number, max?: number, step?: number })
+  | (CwaPageDataValueField & { kind: 'select' | 'segmented' | 'multiSelect', options: CwaPageDataOption[] })
+
+export interface CwaPageDataTab {
+  label: string
+  fields: CwaPageDataField[]
+}
+
+export interface CwaPageDataConfig {
+  name?: string
+  properties?: { [propertyName: string]: { label?: string } }
+  tabs?: (CwaPageDataTab | string)[]
+  hideExtensionTabs?: string[]
+}
+
+export interface CwaPageDataMeta extends Omit<CwaPageDataConfig, 'tabs'> {
+  tabs?: CwaPageDataTabMeta[]
+}
+
+export interface CwaPageDataTabMeta {
+  key: string
+  label: string
+  fields: CwaPageDataFieldMeta[]
+}
+
+export interface CwaPageDataFieldMeta {
+  field: string
+  kind: CwaPageDataField['kind']
+  label: string
+  info?: string
+  requiredOnCreate?: boolean
+  min?: number
+  max?: number
+  step?: number
+  options?: { label: string, value: ModelValue, icon?: string }[]
+}
+
 export type SiteConfigParams = {
   indexable: boolean
   robotsAllowNonSeoCrawlers: boolean
@@ -123,19 +178,6 @@ export interface CwaModuleOptions {
   sitemapCache?: {
     sharedMaxAge?: number
     staleWhileRevalidate?: number
-  }
-  pageData?: {
-    [resourceClass: string]: {
-      name?: string
-      properties?: { [propertyName: string]: string }
-      metaFields?: {
-        field: string
-        type: 'input' | 'select'
-        label: string
-        options?: SelectOption[]
-      }[]
-      hideExtensionTabs?: string[]
-    }
   }
   layoutName?: string
 }

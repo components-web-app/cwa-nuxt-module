@@ -1,5 +1,6 @@
 import type { Component } from 'vue'
 import type { CwaApiDocumentationDataInterface } from '../storage/stores/api-documentation/state'
+import { pageDataConfig } from '#build/cwa-page-data'
 import { pageDataTypes } from './page-data-types'
 
 export interface ExtensionPageDataTab {
@@ -39,6 +40,6 @@ export function pageDataTabsFor(tabs: ExtensionPageDataTab[], { docs, className,
   return tabs.filter(tab => classHasProperty(docs, className, tab.property) && hasRole(tab.role) && !hidden?.includes(tab.key))
 }
 
-export function pageDataTypeName($cwa: { pageDataConfig?: Record<string, { name?: string }> }, className: string) {
-  return $cwa.pageDataConfig?.[className]?.name || className
+export function pageDataTypeName(className: string) {
+  return pageDataConfig[className]?.name || className
 }

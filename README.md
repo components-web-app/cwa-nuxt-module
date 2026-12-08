@@ -44,9 +44,51 @@ https://github.com/components-web-app/components-web-app
 
 ## Upgrading
 
+### To page data config files ([#455](https://github.com/components-web-app/cwa-nuxt-module/issues/455))
+
+`cwa.pageData` in `nuxt.config.ts` is no longer read. Give each page data class its own file, named after the class: `app/cwa/page-data/<Class>/<Class>.ts`.
+
+```ts
+// before, in nuxt.config.ts
+cwa: {
+  pageData: {
+    WineData: {
+      name: 'Wines',
+      properties: { htmlContent: 'Description' },
+      metaFields: [{ field: 'isHidden', type: 'select', label: 'Show in collections?', options: [{ label: 'Yes', value: false }, { label: 'No', value: true }] }],
+      hideExtensionTabs: ['formats'],
+    },
+  },
+}
+
+// after, in app/cwa/page-data/WineData/WineData.ts
+import { WINE_STYLES } from '../options'
+
+export default defineCwaPageData({
+  name: 'Wines',
+  properties: { htmlContent: { label: 'Description' } },
+  tabs: [
+    { label: 'Wine', fields: [
+      { field: 'style', kind: 'segmented', options: WINE_STYLES, requiredOnCreate: true },
+      { field: 'vintage', kind: 'number', min: 1900 },
+    ] },
+    { label: 'Listing', fields: [
+      { field: 'isHidden', kind: 'select', label: 'Show in collections?', options: [{ label: 'Yes', value: false }, { label: 'No', value: true }] },
+    ] },
+  ],
+  hideExtensionTabs: ['formats'],
+})
+```
+
+- A property's label is now `{ label }`.
+- `metaFields` becomes `tabs`: each is a tab in the page data's settings, after Details, saved by the same Save. `type` becomes `kind`: `input`, `textarea`, `number` (`min`, `max`, `step`), `toggle`, `date`, `select`, `segmented` or `multiSelect`. The last three take `options`, whose `icon` can be `lucide:<name>`. `label` defaults to the property's name, `info` is the help behind the ⓘ, and `requiredOnCreate` stops Create while the field is empty.
+- The file runs when the app builds, so it can import a shared list, relatively or through `~`. Keep shared lists in `app/cwa/page-data/`, where an edit is picked up in development. Only `defineCwaPageData` is available from `#imports` there.
+- Nuxt layers can have these files too: the highest layer wins key by key, `properties` merge by name, and `tabs` are replaced as a whole.
+- `$cwa.pageDataConfig` is gone. In an admin tab, use `import { pageDataConfig } from '#build/cwa-page-data'`; never in a component visitors see, or they download it.
+
 ### To `defineCwaConfig` and keyed styles ([#453](https://github.com/components-web-app/cwa-nuxt-module/issues/453))
 
-Components, UI variants, layouts and pages now declare their own config in the SFC with the `defineCwaConfig` macro. `cwa.resources`, `cwa.layouts` and `cwa.pages` are no longer read from `nuxt.config.ts` (`cwa.pageData` stays there), and the `styles` option of `useCwaResource` / `useCwaComponent` is gone.
+Components, UI variants, layouts and pages now declare their own config in the SFC with the `defineCwaConfig` macro. `cwa.resources`, `cwa.layouts` and `cwa.pages` are no longer read from `nuxt.config.ts`, and the `styles` option of `useCwaResource` / `useCwaComponent` is gone.
 
 1. **Move each config entry into its SFC.** `cwa.resources.<Type>` goes into `app/cwa/components/<Type>/<Type>.vue`, `cwa.layouts.<Name>` into `app/cwa/layouts/<Name>.vue` and `cwa.pages.<Name>` into `app/cwa/pages/<Name>.vue`:
 
