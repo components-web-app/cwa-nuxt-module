@@ -23,7 +23,7 @@ describe('/kit runs without the page\'s own CWA', () => {
     const router = useRouter()
     await router.push('/kit')
     expect(router.currentRoute.value.name).toBe('kit')
-    expect(router.currentRoute.value.meta.cwa).toEqual({ disabled: true })
+    expect(router.currentRoute.value.meta.cwa).toBeUndefined()
     expect(router.currentRoute.value.meta.layout).toBe(false)
     expect(fetchRoute).not.toHaveBeenCalled()
   })
