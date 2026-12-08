@@ -44,6 +44,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Changed
 
+- **Breaking:** `@nuxtjs/seo` is no longer installed with the module, which still installs each SEO module it uses. Only if your app lists `@nuxtjs/seo` in its `modules` without installing it, run `pnpm add @nuxtjs/seo`. `ofetch` and `scule` are now declared dependencies. [#569](https://github.com/components-web-app/cwa-nuxt-module/pull/569)
 - My account's Admin top bar section is now called Quick links ([#552](https://github.com/components-web-app/cwa-nuxt-module/pull/552)).
 - **Public without a route** says that anyone with a direct link can view the page, and, while a parent page isn't live, that visitors can't see it yet ([#545](https://github.com/components-web-app/cwa-nuxt-module/pull/545), [#552](https://github.com/components-web-app/cwa-nuxt-module/pull/552), [#529](https://github.com/components-web-app/cwa-nuxt-module/issues/529)).
 - The add component dialog's detail screen quotes the component the new one goes next to, as in "Adding after Link “About”" ([#551](https://github.com/components-web-app/cwa-nuxt-module/pull/551), [#534](https://github.com/components-web-app/cwa-nuxt-module/issues/534))
