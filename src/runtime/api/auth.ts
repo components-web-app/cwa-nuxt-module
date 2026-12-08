@@ -328,7 +328,7 @@ export default class Auth {
   }
 
   private announce(...args: ['cwa:auth:signed-in', { user: CwaUser }] | ['cwa:auth:signed-out']) {
-    (this.nuxtApp.callHook as (...hook: unknown[]) => Promise<unknown>)(...args).catch(error => console.error(error))
+    new Promise(resolve => resolve((this.nuxtApp.callHook as (...hook: unknown[]) => unknown)(...args))).catch(error => console.error(error))
   }
 
   private notifySessionEnded() {

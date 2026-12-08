@@ -139,6 +139,15 @@ describe('CWA router options scrollBehavior', () => {
       expect(waitForScrollTarget).not.toHaveBeenCalled()
     })
 
+    test('a first load with no saved position or anchor does not scroll, so a visitor who scrolled before hydration stays there', () => {
+      routerState.fullPath = '/about'
+
+      const result = scrollBehavior(route('/about'), START_LOCATION as never, null)
+
+      expect(result).toBe(false)
+      expect(waitForScrollTarget).not.toHaveBeenCalled()
+    })
+
     test('a plain forward navigation goes to the top without waiting for content', async () => {
       routerState.fullPath = '/about'
       const result = scrollBehavior(route('/about'), route('/'), null)
@@ -219,13 +228,14 @@ describe('CWA router options scrollBehavior', () => {
       expect(waitForScrollTarget).toHaveBeenCalled()
     })
 
-    test('a first load with no anchor goes to the top without waiting', async () => {
+    test('a first load with a saved position waits for the content and restores it', async () => {
       routerState.fullPath = '/about'
+      const saved = { left: 0, top: 900 }
 
-      const result = scrollBehavior(route('/about'), START_LOCATION as never, null)
+      const result = scrollBehavior(route('/about'), START_LOCATION as never, saved)
 
-      await expect(result).resolves.toEqual({ left: 0, top: 0 })
-      expect(waitForScrollTarget).not.toHaveBeenCalled()
+      await expect(result).resolves.toBe(saved)
+      expect(waitForScrollTarget).toHaveBeenCalled()
     })
   })
 

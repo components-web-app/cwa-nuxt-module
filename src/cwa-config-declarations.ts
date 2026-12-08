@@ -9,6 +9,7 @@ interface RegisteredComponent {
 
 export interface ScanCwaConfigDeclarationsOptions {
   templates: RegisteredComponent[]
+  isUi?: (template: RegisteredComponent) => boolean
   readFile: (filePath: string) => string | undefined
   onUncheckable?: (filePath: string, reason: string) => void
   onIgnoredKeys?: (filePath: string, keys: string[]) => void
@@ -181,7 +182,9 @@ function pick<K extends string>(config: Record<string, unknown>, keys: readonly 
 
 export function scanCwaConfigDeclarations(options: ScanCwaConfigDeclarationsOptions): CwaConfigDeclarations {
   const result: CwaConfigDeclarations = { components: {}, ui: {}, layouts: {}, pages: {} }
-  for (const { pascalName, filePath } of options.templates) {
+  const isUi = options.isUi ?? (({ filePath }) => path.basename(path.dirname(filePath)) === 'ui')
+  for (const template of options.templates) {
+    const { pascalName, filePath } = template
     const config = readConfig(filePath, options.readFile(filePath))
     if (config === undefined) {
       continue
@@ -197,7 +200,7 @@ export function scanCwaConfigDeclarations(options: ScanCwaConfigDeclarationsOpti
     else if (pascalName.startsWith('CwaPage')) {
       result.pages[pascalName.replace(/^CwaPage/, '')] = pick(config, TEMPLATE_KEYS, onIgnored)
     }
-    else if (path.basename(path.dirname(filePath)) === 'ui') {
+    else if (isUi(template)) {
       result.ui[pascalName] = pick(config, UI_KEYS, onIgnored)
     }
     else {
