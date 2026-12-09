@@ -53,8 +53,8 @@ async function setup(read: unknown[] = [answer], removal?: Error, added: unknown
     },
     available: () => wrapper.emitted('update:available')?.at(-1),
     rows: () => wrapper.findAll('[data-testid="assistant-row"]').map(row => row.text()),
-    async disconnect(name: string) {
-      await wrapper.get(`button[aria-label="Disconnect ${name}"]`).trigger('click')
+    async disconnect(name: string, host = 'built-in.example') {
+      await wrapper.get(`button[aria-label="Disconnect ${name} at ${host}"]`).trigger('click')
       await flushPromises()
     },
   }
@@ -102,11 +102,25 @@ test('Disconnect asks first, then deletes that one and keeps the focus in the li
 
   confirm.mockResolvedValueOnce(true)
   await disconnect('Two')
-  expect(confirm).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'Disconnect “Two”?', go: 'Disconnect', tone: 'danger' }))
+  expect(confirm).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'Disconnect “Two” at built-in.example?', go: 'Disconnect', tone: 'danger' }))
   expect(deletes()).toEqual([two['@id']])
   expect(reads()).toBe(2)
   expect(rows()).toHaveLength(1)
   expect(wrapper.element.contains(document.activeElement)).toBe(true)
+})
+
+test('two connections of the same app are told apart by where they connected from', async () => {
+  const other = { ...two, '@id': '/_api/_/assistant_connections/3', 'redirectHost': '127.0.0.1:5000' }
+  const { deletes, disconnect } = await setup([{ ...answer, connections: [two, other] }])
+  confirm.mockResolvedValue(true)
+  await disconnect('Two', '127.0.0.1:5000')
+  expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Disconnect “Two” at 127.0.0.1:5000?' }))
+  expect(deletes()).toEqual([other['@id']])
+})
+
+test('the allowed list says that apps on this computer can ask too', async () => {
+  const { wrapper } = await setup()
+  expect(wrapper.text()).toContain('Only assistants at these addresses, and apps on your own computer, can ask to connect to your account.')
 })
 
 test('one already gone is taken off the list, and a failed disconnect keeps it and says so', async () => {

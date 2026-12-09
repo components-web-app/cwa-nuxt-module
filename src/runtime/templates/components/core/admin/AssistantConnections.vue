@@ -73,7 +73,7 @@ async function remove(iri: string, request: () => Promise<void>, failure: { titl
 async function disconnect(connection: AssistantConnection) {
   const iri = connection['@id']
   if (removing.value || !await confirm({
-    title: `Disconnect “${connection.clientName}”?`,
+    title: `Disconnect “${connection.clientName}” at ${connection.redirectHost}?`,
     description: 'It can no longer read or change this site. You can connect it again later.',
     go: 'Disconnect',
     tone: 'danger',
@@ -213,7 +213,7 @@ onMounted(load)
                 <CwaUiButton
                   tone="danger"
                   label="Disconnect"
-                  :aria-label="`Disconnect ${connection.clientName}`"
+                  :aria-label="`Disconnect ${connection.clientName} at ${connection.redirectHost}`"
                   :loading="removing === connection['@id']"
                   @click="disconnect(connection)"
                 />
@@ -224,7 +224,7 @@ onMounted(load)
       </CwaUiFormSection>
       <CwaUiFormSection
         title="Allowed assistants"
-        description="Only assistants at these addresses can ask to connect to your account."
+        description="Only assistants at these addresses, and apps on your own computer, can ask to connect to your account."
       >
         <ul
           ref="hostList"

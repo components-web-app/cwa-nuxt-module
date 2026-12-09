@@ -4260,7 +4260,7 @@ test('126. My profile lists the connected assistants and the allowed hosts: a re
   await expect(dialog).toContainText('This disconnects “Writing Helper” at once.')
   await dialog.getByRole('button', { name: 'Remove', exact: true }).click()
   await expect(page.getByTestId('assistant-row')).toHaveCount(1)
-  await page.getByRole('button', { name: 'Disconnect Example Assistant', exact: true }).click()
+  await page.getByRole('button', { name: 'Disconnect Example Assistant at assistant.example', exact: true }).click()
   await dialog.getByRole('button', { name: 'Disconnect', exact: true }).click()
   await page.getByText('No assistants are connected.', { exact: true }).waitFor()
   await settle()
