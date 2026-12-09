@@ -460,6 +460,65 @@ describe('Forms', () => {
     })
   })
 
+  describe('form view error codes (#616)', () => {
+    const BREACHED = 'd9bcdbfe-a9d6-4bfa-a8ff-da5fd93e0f6d'
+    const TOO_SHORT = '9ff3fdc4-b214-49db-8718-39c315e33d45'
+    const leaked = 'This password has been leaked in a data breach, it must not be used. Please use another password.'
+    const ours = 'This password has appeared in a data breach. Choose a different one.'
+
+    function storeForm(first: Record<string, any>, root: Record<string, any> = {}) {
+      formsByIdStoreState = {
+        current: {
+          byId: {
+            '/forms/reset': {
+              data: {
+                '@type': 'Form',
+                'formView': {
+                  vars: { full_name: 'password_update', ...root },
+                  children: [{ vars: { full_name: 'password_update[plainPassword]' }, children: [
+                    { vars: { full_name: 'password_update[plainPassword][first]', ...first }, children: [] },
+                  ] }],
+                },
+              },
+            },
+          },
+        },
+      }
+    }
+
+    test('each error is worded by its code, in the same order, so a breached password reads as the module words it on every Symfony form', () => {
+      storeForm({ errors: ['Use at least 12 characters.', leaked, 'Something else.'], errorCodes: [TOO_SHORT, BREACHED, null] })
+      const { forms } = createForms()
+
+      expect(forms.getForm('/forms/reset').value!['password_update[plainPassword][first]']!.vars.errors).toEqual(['Use at least 12 characters.', ours, 'Something else.'])
+      expect(forms.getFormViewErrors('/forms/reset', 'password_update[plainPassword][first]').value).toEqual(['Use at least 12 characters.', ours, 'Something else.'])
+    })
+
+    test('without errorCodes, or with too few, the messages are kept as the API sends them', () => {
+      storeForm({ errors: [leaked] })
+      expect(createForms().forms.getFormViewErrors('/forms/reset', 'password_update[plainPassword][first]').value).toEqual([leaked])
+
+      storeForm({ errors: ['First.', leaked], errorCodes: [null] })
+      expect(createForms().forms.getFormViewErrors('/forms/reset', 'password_update[plainPassword][first]').value).toEqual(['First.', leaked])
+    })
+
+    test('the stored form view is never changed', () => {
+      storeForm({ errors: [leaked], errorCodes: [BREACHED] })
+      const { forms } = createForms()
+      expect(forms.getForm('/forms/reset').value).toBeDefined()
+
+      const stored = (formsByIdStoreState.current.byId as any)['/forms/reset'].data.formView.children[0].children[0].vars
+      expect(stored.errors).toEqual([leaked])
+    })
+
+    test('a failed submit returns the root form\'s errors worded by their codes', async () => {
+      const errorData = { '@id': '/_/contact_requests', 'formView': { vars: { errors: [leaked, 'Fix this'], errorCodes: [BREACHED, null] } } }
+      const { forms } = createForms({ fetchFn: vi.fn().mockRejectedValue({ data: errorData }) })
+
+      expect(await forms.submitForm('/_/contact_requests', {}, 'POST')).toEqual({ success: false, formErrors: [ours, 'Fix this'] })
+    })
+  })
+
   describe('local form view entries', () => {
     const iri = 'mockIri'
 
