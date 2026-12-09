@@ -4648,7 +4648,7 @@ test('138. Site settings\' Security log lists sign-ins and account changes in wo
   await expect(rows.nth(3)).toContainText('admin · for alice')
   await expect(rows.nth(4)).not.toContainText('for admin')
   await expect(rows.nth(5)).toContainText('Assistant disconnected')
-  await expect(rows.nth(5)).toContainText('Console · Claude · Its address was removed from the allowed list')
+  await expect(rows.nth(5)).toContainText('Console · Claude · for admin · Its address was removed from the allowed list')
   await expect(rows.nth(4).getByTestId('item-list-flag')).toHaveCount(0)
   expect(reads).toEqual([{}])
   await settle()
