@@ -6,16 +6,23 @@ defineOptions({ inheritAttrs: false })
 
 const { text, kind = 'id' } = defineProps<{
   text: string
-  kind?: 'id' | 'path'
+  kind?: 'id' | 'path' | 'fingerprint'
 }>()
 
 defineSlots<{
   default?: () => any
 }>()
 
-const copy = computed(() => kind === 'path'
-  ? { label: `Copy path ${text}`, copied: 'Path copied', failed: 'The path couldn\'t be copied' }
-  : { label: `Copy ID ${text}`, copied: 'ID copied', failed: 'The ID couldn\'t be copied' })
+const COPIES = {
+  id: { name: 'ID', noun: 'ID' },
+  path: { name: 'path', noun: 'Path' },
+  fingerprint: { name: 'fingerprint', noun: 'Fingerprint' },
+}
+
+const copy = computed(() => {
+  const { name, noun } = COPIES[kind]
+  return { label: `Copy ${name} ${text}`, copied: `${noun} copied`, failed: `The ${name} couldn't be copied` }
+})
 </script>
 
 <template>

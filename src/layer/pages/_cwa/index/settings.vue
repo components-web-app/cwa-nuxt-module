@@ -298,6 +298,9 @@
       <template #history>
         <ChangeHistory v-if="historyShown" />
       </template>
+      <template #security>
+        <SecurityLog v-if="securityShown" />
+      </template>
       <template #about>
         <CwaUiFormSection title="CWA version">
           <dl class="cwa:m-0 cwa:grid cwa:grid-cols-[auto_1fr] cwa:gap-x-4 cwa:gap-y-1 cwa:text-control">
@@ -415,15 +418,19 @@ const tabs: [DialogTab, ...DialogTab[]] = [
   { key: 'seo', label: 'SEO' },
   { key: 'maintenance', label: 'Maintenance' },
   { key: 'history', label: 'History', outsideForm: true },
+  ...($cwa.auth.hasRole('ROLE_USER_ADMIN') ? [{ key: 'security', label: 'Security log', outsideForm: true } as DialogTab] : []),
   { key: 'about', label: 'About' },
 ]
 
-const tab = useHashTab(tabs)
+const tab = useHashTab(tabs, { queryPerTab: true })
 
 const ChangeHistory = defineAsyncComponent(() => import('#cwa/templates/components/core/admin/ChangeHistory.vue'))
+const SecurityLog = defineAsyncComponent(() => import('#cwa/templates/components/core/admin/SecurityLog.vue'))
 const historyShown = ref(false)
+const securityShown = ref(false)
 watch(tab, (key) => {
   key === 'history' && (historyShown.value = true)
+  key === 'security' && (securityShown.value = true)
 }, { immediate: true })
 
 const {

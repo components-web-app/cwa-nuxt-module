@@ -4584,3 +4584,116 @@ test('125. another admin in the text you are editing has one name tag, clear of 
   await shot('other')
   await t.settle()
 })
+
+async function auditShot(target, name) {
+  if (!process.env.AUDIT_SHOTS) {
+    return
+  }
+  const page = 'context' in target ? target : target.page()
+  await page.evaluate(() => Promise.all(document.getAnimations().filter(animation => animation.effect?.getComputedTiming().iterations !== Infinity).map(animation => animation.finished.catch(() => undefined))))
+  await target.screenshot({ path: `${process.env.AUDIT_SHOTS}/${name}.png`, ...('context' in target ? { fullPage: true } : {}) })
+}
+
+test('137. Site settings\' Security log lists sign-ins and account changes in words with failures marked, filters them by event, result and person in the address, opens one to show its address, browser and the fingerprint of an unknown name, and says which filter the API refused', async ({ cwa: t }) => {
+  const { page, base, settle } = t
+  const headers = { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'content-type,x-cwa-client-id', 'access-control-allow-methods': 'GET' }
+  const chrome = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+  const event = (id, overrides) => ({ id, createdAt: '2026-12-01T10:00:00+00:00', event: 'sign_in', outcome: 'success', reason: null, actor: { '@id': `${apiPrefix}/users/1`, 'username': 'admin' }, assistant: null, target: { '@id': `${apiPrefix}/users/1`, 'type': 'User' }, clientAddress: '192.0.2.10', userAgent: chrome, attemptFingerprint: null, ...overrides })
+  const entries = [
+    event('5', { createdAt: '2026-12-02T09:40:00+00:00', event: 'site_setting_changed', assistant: { id: 'c1', name: 'Claude' }, actor: { '@id': `${apiPrefix}/users/2`, 'username': 'alice' }, target: { '@id': `${apiPrefix}/_/site_config_parameters/siteName`, 'type': 'SiteConfigParameter' } }),
+    event('4', { createdAt: '2026-12-02T09:30:00+00:00', outcome: 'failure', reason: 'invalid_credentials', actor: null, target: null, attemptFingerprint: '9f2c1e7a4b6d8c0e3f5a7b9d1c3e5f7a9b1d3f5a7c9e1b3d5f7a9c1e3b5d7f9a' }),
+    event('3', { createdAt: '2026-12-02T09:20:00+00:00', outcome: 'failure', reason: 'invalid_code', actor: null, target: { '@id': `${apiPrefix}/users/2`, 'type': 'User' } }),
+    event('2', { createdAt: '2026-12-01T16:05:00+00:00', event: 'user_roles_changed', target: { '@id': `${apiPrefix}/users/2`, 'type': 'User' } }),
+    event('1'),
+  ]
+  const answered = { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true' }
+  await page.route('**/_/orphaned_resources', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ generatedAt: '2026-12-01T10:00:00.000000+00:00', componentGroups: [], componentPositions: [], components: [] }), headers: answered }))
+  await page.route('**/_/orphaned_files', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ generatedAt: '2026-12-01T10:00:00.000000+00:00', orphanedFiles: [], missingFiles: [] }), headers: answered }))
+  await page.route('**/_/version', route => route.fulfill({ contentType: 'application/json', body: '{"version":"2.0.0"}', headers: answered }))
+  const reads = []
+  await page.route(/\/_api\/_\/audit_log_entries/, async (route) => {
+    const request = route.request()
+    if (request.method() === 'OPTIONS') {
+      return route.fulfill({ status: 204, headers })
+    }
+    const query = Object.fromEntries(new URL(request.url()).searchParams)
+    reads.push(query)
+    if (query.actor && !query.actor.includes('/users/')) {
+      return route.fulfill({ status: 400, headers, contentType: 'application/problem+json', body: JSON.stringify({ title: 'An error occurred', status: 400, detail: 'actor must be the IRI of a user.' }) })
+    }
+    const shown = entries.filter(entry => (!query.event || entry.event === query.event) && (!query.outcome || entry.outcome === query.outcome) && (!query.actor || entry.actor?.['@id'] === query.actor))
+    return route.fulfill({ status: 200, headers, contentType: 'application/json', body: JSON.stringify({ '@id': `${apiPrefix}/_/audit_log_entries`, '@type': 'AuditLog', 'totalItems': shown.length, 'itemsPerPage': 50, 'page': 1, 'entries': shown }) })
+  })
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto(`${base}/_cwa/settings#security`)
+  const log = page.getByTestId('security-log')
+  const rows = log.getByTestId('item-list-row')
+  await expect(rows).toHaveCount(5)
+  await expect(rows.nth(0)).toContainText('Claude, alice\'s assistant')
+  await expect(rows.nth(0)).toContainText('Assistant')
+  await expect(rows.nth(1)).toContainText('Sign-in failed')
+  await expect(rows.nth(1)).toContainText('Not signed in · Unknown username · Wrong username or password')
+  await expect(rows.nth(1).getByTestId('item-list-flag')).toHaveText('Failed')
+  await expect(rows.nth(2)).toContainText('Wrong two-factor code')
+  await expect(rows.nth(4).getByTestId('item-list-flag')).toHaveCount(0)
+  expect(reads).toEqual([{}])
+  await settle()
+  await auditShot(page, 'security-list')
+  await auditShot(rows.nth(1), 'security-failure-row')
+
+  await log.getByRole('group', { name: 'Result' }).getByRole('button', { name: 'Failure', exact: true }).click()
+  await expect(page).toHaveURL(/\?outcome=failure#security$/)
+  await expect(rows).toHaveCount(2)
+  await log.getByLabel('Event', { exact: true }).click()
+  await expect(page.getByRole('option', { name: 'Two-factor locked' })).toBeVisible()
+  await settle()
+  await auditShot(page, 'security-filters')
+  await page.getByRole('option', { name: 'User deleted' }).click()
+  await expect(page).toHaveURL(/\?outcome=failure&event=user_deleted#security$/)
+  await expect(log.getByTestId('item-list-empty')).toHaveText('No events match these filters.')
+  await settle()
+  await auditShot(page, 'security-filtered-empty')
+  await log.getByTestId('security-log-clear-filters').click()
+  await expect(page).toHaveURL(/\/_cwa\/settings#security$/)
+  await expect(rows).toHaveCount(5)
+
+  await log.getByTestId('item-list-open').nth(1).click()
+  const dialog = page.getByTestId('dialog')
+  await expect(dialog.getByRole('heading', { name: 'Sign-in failed' })).toBeVisible()
+  await expect(dialog.getByTestId('security-entry-unknown-username')).toHaveText('Unknown username')
+  await expect(dialog.getByTestId('security-entry-fingerprint')).toContainText(entries[1].attemptFingerprint)
+  await expect(dialog.getByRole('button', { name: `Copy fingerprint ${entries[1].attemptFingerprint}` })).toBeVisible()
+  await expect(dialog.getByTestId('security-entry-address')).toHaveText('192.0.2.10')
+  await expect(dialog.getByTestId('security-entry-browser')).toContainText('Chrome 131 on macOS')
+  await settle()
+  await auditShot(page, 'security-detail')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+
+  await log.getByTestId('item-list-open').first().click()
+  await expect(dialog.getByTestId('security-entry-person')).toContainText('Claude, alice\'s assistant')
+  await expect(dialog.getByTestId('security-entry-assistant')).toHaveText('Assistant')
+  await settle()
+  await auditShot(page, 'security-assistant')
+  await dialog.getByTestId('security-filter-actor').click()
+  await expect(dialog).toHaveCount(0)
+  await expect.poll(() => new URL(page.url()).searchParams.get('actor')).toBe(`${apiPrefix}/users/2`)
+  expect(new URL(page.url()).hash).toBe('#security')
+  await expect(rows).toHaveCount(1)
+  await expect(log.getByTestId('security-log-clear-actor')).toHaveText('Events by alice')
+
+  t.allowConsoleErrors(/status of 400 \(Bad Request\)/)
+  await page.goto(`${base}/_cwa/settings?actor=${encodeURIComponent(`${apiPrefix}/_/pages/1`)}#security`)
+  await expect(log.getByTestId('alert')).toContainText('The API refused the Person filter. Change it, or clear the filters.')
+  await log.getByTestId('security-log-clear-filters').click()
+  await expect(rows).toHaveCount(5)
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await settle()
+  assert(await page.evaluate(() => document.documentElement.scrollWidth) <= 390, 'The Security log tab is wider than a phone')
+  await auditShot(page, 'security-phone')
+  await log.getByTestId('item-list-open').nth(1).click()
+  await expect(dialog.getByTestId('security-entry-fingerprint')).toBeVisible()
+  await settle()
+  await auditShot(page, 'security-detail-phone')
+})

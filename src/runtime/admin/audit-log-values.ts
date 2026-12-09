@@ -1,0 +1,136 @@
+import type { AuditEvent, AuditLogEntry } from '#cwa/api/audit-log'
+import { assistantAuthor } from '#cwa/admin/assistant-author'
+import { humanise } from '#cwa/admin/change-history-values'
+
+export const AUDIT_EVENT_GROUPS: { group: string, events: AuditEvent[] }[] = [
+  { group: 'Signing in', events: ['sign_in', 'sign_out'] },
+  { group: 'Password and email', events: ['password_changed', 'password_reset_requested', 'password_reset_completed', 'email_address_change_requested', 'email_address_changed'] },
+  { group: 'Users', events: ['user_created', 'username_changed', 'user_enabled', 'user_disabled', 'user_deleted', 'user_roles_changed'] },
+  { group: 'Two-factor', events: ['two_factor_enabled', 'two_factor_disabled', 'two_factor_reset', 'two_factor_locked'] },
+  { group: 'Assistants', events: ['assistant_connected', 'assistant_live_changes_enabled', 'assistant_live_changes_disabled', 'assistant_disconnected'] },
+  { group: 'Settings', events: ['site_setting_changed'] },
+]
+
+const EVENT_WORDS: Record<string, string> = {
+  sign_in: 'Signed in',
+  sign_out: 'Signed out',
+  password_changed: 'Password changed',
+  password_reset_requested: 'Password reset requested',
+  password_reset_completed: 'Password reset',
+  email_address_change_requested: 'Email change requested',
+  email_address_changed: 'Email changed',
+  user_created: 'User created',
+  user_enabled: 'User enabled',
+  user_disabled: 'User disabled',
+  user_deleted: 'User deleted',
+  user_roles_changed: 'Roles changed',
+  username_changed: 'Username changed',
+  two_factor_enabled: 'Two-factor turned on',
+  two_factor_disabled: 'Two-factor turned off',
+  two_factor_reset: 'Two-factor reset',
+  two_factor_locked: 'Two-factor locked',
+  assistant_connected: 'Assistant connected',
+  assistant_live_changes_enabled: 'Assistant live changes turned on',
+  assistant_live_changes_disabled: 'Assistant live changes turned off',
+  assistant_disconnected: 'Assistant disconnected',
+  site_setting_changed: 'Site setting changed',
+}
+
+const FAILED_EVENT_WORDS: Record<string, string> = {
+  sign_in: 'Sign-in failed',
+}
+
+const REASON_WORDS: Record<string, string> = {
+  invalid_credentials: 'Wrong username or password',
+  account_status: 'Account disabled or not verified',
+  too_many_attempts: 'Too many attempts',
+  too_many_requests: 'Too many requests',
+  invalid_code: 'Wrong two-factor code',
+  two_factor_locked: 'Too many wrong two-factor codes',
+}
+
+const BROWSERS: [RegExp, string][] = [
+  [/\bEdg(?:e|A|iOS)?\/(\d+)/, 'Edge'],
+  [/\bOPR\/(\d+)/, 'Opera'],
+  [/\bSamsungBrowser\/(\d+)/, 'Samsung Internet'],
+  [/\b(?:Firefox|FxiOS)\/(\d+)/, 'Firefox'],
+  [/\b(?:Chrome|CriOS)\/(\d+)/, 'Chrome'],
+  [/\bVersion\/(\d+)[^ ]* (?:Mobile\/\S+ )?Safari\//, 'Safari'],
+]
+
+const SYSTEMS: [RegExp, string][] = [
+  [/\b(?:iPhone|iPad|iPod)\b/, 'iOS'],
+  [/\bAndroid\b/, 'Android'],
+  [/\bCrOS\b/, 'ChromeOS'],
+  [/\bWindows\b/, 'Windows'],
+  [/\bMac OS X\b|\bMacintosh\b/, 'macOS'],
+  [/\bLinux\b/, 'Linux'],
+]
+
+const SHORT_AGENT = 40
+
+export function isAssistantEvent(event: string) {
+  return event.startsWith('assistant_')
+}
+
+export function eventWords(entry: Pick<AuditLogEntry, 'event' | 'outcome'>): string {
+  const failed = entry.outcome === 'failure' ? FAILED_EVENT_WORDS[entry.event] : undefined
+  return failed ?? EVENT_WORDS[entry.event] ?? humanise(entry.event)
+}
+
+export function reasonWords(reason: string | null | undefined): string | undefined {
+  return reason ? REASON_WORDS[reason] ?? humanise(reason) : undefined
+}
+
+export function actedByAssistant(entry: Pick<AuditLogEntry, 'event' | 'assistant'>): boolean {
+  return !!entry.assistant && !isAssistantEvent(entry.event)
+}
+
+export function entryPerson(entry: Pick<AuditLogEntry, 'event' | 'actor' | 'assistant' | 'clientAddress' | 'userAgent'>): string {
+  const username = entry.actor?.username || undefined
+  if (actedByAssistant(entry)) {
+    return assistantAuthor(entry.assistant?.name, username)
+  }
+  if (username) {
+    return username
+  }
+  if (entry.actor) {
+    return 'A user with no username'
+  }
+  return entry.clientAddress || entry.userAgent ? 'Not signed in' : 'Console'
+}
+
+export function entryAssistantName(entry: Pick<AuditLogEntry, 'event' | 'assistant'>): string | undefined {
+  return entry.assistant && isAssistantEvent(entry.event) ? entry.assistant.name || 'An assistant' : undefined
+}
+
+export function isUnknownUsername(entry: Pick<AuditLogEntry, 'target' | 'attemptFingerprint'>): boolean {
+  return !entry.target?.['@id'] && !!entry.attemptFingerprint
+}
+
+export function entrySummary(entry: AuditLogEntry): string {
+  return [
+    entryPerson(entry),
+    entryAssistantName(entry),
+    isUnknownUsername(entry) ? 'Unknown username' : undefined,
+    reasonWords(entry.reason),
+  ].filter(Boolean).join(' · ')
+}
+
+export function browserName(userAgent: string | null | undefined): string | undefined {
+  const agent = userAgent?.trim()
+  if (!agent) {
+    return undefined
+  }
+  const browser = BROWSERS.map(([pattern, name]) => [pattern.exec(agent), name] as const).find(([found]) => found)
+  const system = SYSTEMS.find(([pattern]) => pattern.test(agent))?.[1]
+  if (browser) {
+    const named = `${browser[1]} ${browser[0]![1]}`
+    return system ? `${named} on ${system}` : named
+  }
+  return agent.length > SHORT_AGENT ? `${agent.slice(0, SHORT_AGENT - 1).trimEnd()}…` : agent
+}
+
+export function targetTypeWords(type: string | null | undefined): string {
+  return type ? humanise(type) : 'Item'
+}
