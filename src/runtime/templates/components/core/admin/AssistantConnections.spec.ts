@@ -1,5 +1,5 @@
 // @vitest-environment nuxt
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import AssistantConnections from './AssistantConnections.vue'
 import { axe } from '../../../../../../test/utils/axe'
@@ -18,20 +18,21 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-const one = { '@id': '/_api/_/assistant_connections/1', 'clientName': '<b>One</b>', 'clientHost': 'one.example', 'redirectHost': 'own.example', 'permissions': ['content:read'], 'createdAt': '2026-12-01T10:00:00+00:00', 'lastUsedAt': '2026-12-02T10:00:00+00:00' }
+const one = { '@id': '/_api/_/assistant_connections/1', 'clientName': '<b>One</b>', 'clientHost': 'one.example', 'redirectHost': 'own.example', 'redirectUri': 'https://own.example/callback', 'permissions': ['content:read', 'content:draft'], 'liveChanges': false, 'createdAt': '2026-12-01T10:00:00+00:00', 'lastUsedAt': '2026-12-02T10:00:00+00:00' }
 const two = { ...one, '@id': '/_api/_/assistant_connections/2', 'clientName': 'Two', 'clientHost': null, 'redirectHost': 'built-in.example', 'lastUsedAt': null }
 const builtIn = { '@id': null, 'host': 'built-in.example', 'builtIn': true }
 const own = { '@id': '/_api/_/assistant_allowed_hosts/1', 'host': 'own.example', 'builtIn': false }
-const answer = { endpoint: 'https://site.example/_api/mcp', csrfToken: 'list-token', connections: [one, two], allowedHosts: [builtIn, own] }
+const answer = { endpoint: 'https://site.example/_api/mcp', csrfToken: 'list-token', liveChangesOffered: false, connections: [one, two], allowedHosts: [builtIn, own] }
 
 function fail(statusCode?: number, data?: unknown) {
   return Object.assign(new Error('failed'), { statusCode, data })
 }
 
-async function setup(read: unknown[] = [answer], removal?: Error, added: unknown = own) {
+async function setup(read: unknown[] = [answer], removal?: Error, added: unknown = own, patched: unknown[] = []) {
   const left = [...read]
+  const patches = [...patched]
   const fetch = vi.fn(async (_path: string, options: any) => {
-    const value = options.method === 'DELETE' ? removal : options.method === 'POST' ? added : left.length > 1 ? left.shift() : left[0]
+    const value = options.method === 'PATCH' ? patches.shift() : options.method === 'DELETE' ? removal : options.method === 'POST' ? added : left.length > 1 ? left.shift() : left[0]
     if (value instanceof Error) {
       throw value
     }
@@ -43,6 +44,15 @@ async function setup(read: unknown[] = [answer], removal?: Error, added: unknown
   return {
     wrapper,
     deletes: () => fetch.mock.calls.filter(([, options]) => options.method === 'DELETE').map(([path]) => path),
+    patches: () => fetch.mock.calls.filter(([, options]) => options.method === 'PATCH').map(([path, options]) => [path, options.body]),
+    switches: () => wrapper.findAll('[role="switch"]').map(element => element.attributes('aria-checked') === 'true'),
+    liveSwitch(index = 0) {
+      return wrapper.findAll('[data-testid="assistant-row"]')[index]!.get('[role="switch"]')
+    },
+    async switchLive(index = 0) {
+      await wrapper.findAll('[data-testid="assistant-row"]')[index]!.get('[role="switch"]').trigger('click')
+      await flushPromises()
+    },
     posts: () => fetch.mock.calls.filter(([, options]) => options.method === 'POST').map(([path, options]) => [path, options.body]),
     reads: () => fetch.mock.calls.filter(([, options]) => !options.method).length,
     hosts: () => wrapper.findAll('[data-testid="allowed-host"]').map(row => row.text()),
@@ -218,4 +228,115 @@ test('Remove names the assistants it disconnects, then deletes the host and read
   await remove()
   expect(deletes()).toEqual([own['@id']])
   expect(reads()).toBe(2)
+})
+
+describe('live changes', () => {
+  const offered = { ...answer, liveChangesOffered: true }
+  const on = { ...one, liveChanges: true, permissions: ['content:read', 'content:draft', 'content:live'] }
+  const wrongPassword = fail(422, { violations: [{ propertyPath: 'password', message: 'The password is not correct.' }] })
+
+  function confirmWith(...passwords: string[]) {
+    const refusals: (string | undefined)[] = []
+    confirm.mockImplementation(async ({ password }) => {
+      for (const typed of passwords) {
+        const refused = await password.submit(typed)
+        refusals.push(refused)
+        if (refused === undefined) {
+          return true
+        }
+      }
+      return false
+    })
+    return refusals
+  }
+
+  test('each connection has a switch named for it that shows what the API says, and the list says what live changes allow', async () => {
+    const { wrapper, switches, rows, liveSwitch } = await setup([{ ...offered, connections: [on, two] }])
+    expect(switches()).toEqual([true, false])
+    expect(rows()[0]).toContain('Can make live changes')
+    expect(rows()[1]).not.toContain('Can make live changes')
+    const label = document.querySelector(`label[for="${liveSwitch().attributes('id')}"]`)
+    expect(label?.textContent?.trim()).toBe('Live changes for <b>One</b> at own.example')
+    expect(wrapper.text()).toContain('publish, schedule, make hidden pages live, move, reorder and add components on live pages, and edit components that have no draft')
+    expect(wrapper.text()).toContain('It can never delete anything.')
+    expect(await axe(document.body.innerHTML)).toHaveNoViolations()
+  })
+
+  test('where the API does not offer them, there is no switch, except to turn off one still on', async () => {
+    const { switches, wrapper } = await setup([{ ...answer, connections: [on, two] }])
+    expect(switches()).toEqual([true])
+    expect(wrapper.text()).not.toContain('It can never delete anything.')
+  })
+
+  test('switching on asks first, with a warning and the password; kept off, nothing is sent', async () => {
+    confirm.mockResolvedValue(false)
+    const { patches, switches, switchLive } = await setup([offered])
+    await switchLive()
+    expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Let “<b>One</b>” at own.example make live changes?', go: 'Turn on live changes', tone: 'danger', password: expect.objectContaining({ submit: expect.any(Function) }) }))
+    expect(patches()).toEqual([])
+    expect(switches()).toEqual([false, false])
+  })
+
+  test('the password is sent with the list\'s token, and the switch shows what the API answered', async () => {
+    const refusals = confirmWith('secret')
+    const { patches, switches, rows, switchLive } = await setup([offered], undefined, own, [on])
+    await switchLive()
+    expect(refusals).toEqual([undefined])
+    expect(patches()).toEqual([[one['@id'], { csrfToken: 'list-token', liveChanges: true, password: 'secret' }]])
+    expect(switches()).toEqual([true, false])
+    expect(rows()[0]).toContain('Can make live changes')
+    expect(show).not.toHaveBeenCalled()
+  })
+
+  test('an answer that it is still off leaves the switch off', async () => {
+    confirmWith('secret')
+    const { switches, switchLive } = await setup([offered], undefined, own, [one])
+    await switchLive()
+    expect(switches()).toEqual([false, false])
+  })
+
+  test('a refused password, or too many, keeps the dialog open with the reason, and the switch stays off', async () => {
+    const refusals = confirmWith('wrong', 'again')
+    const { patches, switches, switchLive } = await setup([offered], undefined, own, [wrongPassword, fail(429, {})])
+    await switchLive()
+    expect(refusals).toEqual(['The password is not correct.', 'Too many password attempts. Try again later.'])
+    expect(patches()).toHaveLength(2)
+    expect(switches()).toEqual([false, false])
+    expect(show).not.toHaveBeenCalled()
+  })
+
+  test.each([
+    ['the site has them switched off', fail(422, { violations: [{ propertyPath: 'liveChanges', message: 'Live changes by assistants are switched off for this site.' }] }), 'Live changes aren\'t available on this site.'],
+    ['the admin can\'t publish', fail(403), 'Only someone who can publish can turn on live changes. Check that you\'re still signed in as yourself.'],
+  ])('when %s, the dialog closes, the switch stays off, the list is read again and it says why', async (_case, error, description) => {
+    const refusals = confirmWith('secret')
+    const { switches, switchLive, reads } = await setup([offered, { ...offered, liveChangesOffered: false }], undefined, own, [error])
+    await switchLive()
+    expect(refusals).toEqual([undefined])
+    expect(switches()).toEqual([])
+    expect(reads()).toBe(2)
+    expect(show).toHaveBeenCalledWith(expect.objectContaining({ tone: 'error', title: 'Live changes weren\'t turned on for “<b>One</b>”.', description }))
+  })
+
+  test('a failed request closes the dialog, keeps the switch off and says so, never with the password', async () => {
+    confirmWith('secret')
+    const { switches, switchLive } = await setup([offered], undefined, own, [fail()])
+    await switchLive()
+    expect(switches()).toEqual([false, false])
+    expect(show).toHaveBeenCalledWith(expect.objectContaining({ tone: 'error', title: 'Live changes weren\'t turned on for “<b>One</b>”.', description: 'Check your connection, then try again.' }))
+    expect(JSON.stringify(show.mock.calls)).not.toContain('secret')
+  })
+
+  test('switching off asks nothing and sends no password, and a failure leaves it on and says so', async () => {
+    const { patches, switches, switchLive } = await setup([{ ...offered, connections: [on, two] }], undefined, own, [{ ...on, liveChanges: false, permissions: ['content:read', 'content:draft'] }, fail()])
+    await switchLive()
+    expect(confirm).not.toHaveBeenCalled()
+    expect(patches()).toStrictEqual([[one['@id'], { csrfToken: 'list-token', liveChanges: false }]])
+    expect(switches()).toEqual([false, false])
+
+    const failing = await setup([{ ...offered, connections: [on, two] }], undefined, own, [fail()])
+    await failing.switchLive()
+    expect(failing.switches()).toEqual([true, false])
+    expect(show).toHaveBeenCalledWith(expect.objectContaining({ tone: 'error', title: 'Live changes weren\'t turned off for “<b>One</b>”.' }))
+  })
 })

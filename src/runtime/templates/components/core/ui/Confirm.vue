@@ -13,10 +13,10 @@ import StateGlyph from './StateGlyph.vue'
 import { dialogOpen, overlayOpen } from './open-motion'
 import { fieldBox, fieldFill } from './field-looks'
 import { typedCanStillMatch, typedMatches } from '#cwa/composables/cwa-confirm'
-import type { CwaConfirmLine, CwaConfirmTyped } from '#cwa/composables/cwa-confirm'
+import type { CwaConfirmLine, CwaConfirmPassword, CwaConfirmTyped } from '#cwa/composables/cwa-confirm'
 import type { ButtonTone } from '../../ui/kit-looks'
 
-const { title, description, lines = [], keep = 'Keep editing', extra, extraTone, alternative, alternativeTone, go, tone = 'danger', typed } = defineProps<{
+const { title, description, lines = [], keep = 'Keep editing', extra, extraTone, alternative, alternativeTone, go, tone = 'danger', typed, password } = defineProps<{
   title: string
   description?: string
   lines?: CwaConfirmLine[]
@@ -28,6 +28,7 @@ const { title, description, lines = [], keep = 'Keep editing', extra, extraTone,
   go: string
   tone?: 'danger' | 'accent'
   typed?: CwaConfirmTyped
+  password?: CwaConfirmPassword
 }>()
 
 const emit = defineEmits<{ confirm: [choice: 'go' | 'extra' | 'alternative'], cancel: [] }>()
@@ -38,12 +39,18 @@ const answered = ref(false)
 const announcement = ref('')
 const fieldId = useId()
 const helperId = useId()
+const passwordId = useId()
+const passwordErrorId = useId()
+const secret = ref('')
+const passwordError = ref(password?.error)
+const checking = ref(false)
 const keepButton = useTemplateRef<InstanceType<typeof CwaUiButton>>('keepButton')
 const extraButton = useTemplateRef<InstanceType<typeof CwaUiButton>>('extraButton')
 const input = useTemplateRef<HTMLInputElement>('input')
+const passwordInput = useTemplateRef<HTMLInputElement>('passwordInput')
 
 const multiple = computed(() => !!(extra || alternative))
-const matches = computed(() => !typed || typedMatches(text.value, typed.value))
+const matches = computed(() => (!typed || typedMatches(text.value, typed.value)) && (!password || secret.value !== ''))
 const invalid = computed(() => !!typed && !matches.value && text.value.trim() !== '' && !typedCanStillMatch(text.value, typed.value))
 const helper = computed(() => {
   if (!typed) {
@@ -59,19 +66,43 @@ watch(matches, (now) => {
   announcement.value = now ? `Matches. ${go} is on.` : `${go} is off.`
 })
 
+watch(secret, () => {
+  passwordError.value = undefined
+})
+
 function answer(choice: 'go' | 'extra' | 'alternative' | 'cancel') {
   if (answered.value) {
     return
   }
   answered.value = true
   open.value = false
+  secret.value = ''
   choice === 'cancel' ? emit('cancel') : emit('confirm', choice)
 }
 
-function go_() {
-  if (matches.value) {
-    answer('go')
+async function go_() {
+  if (!matches.value || checking.value) {
+    return
   }
+  if (!password) {
+    answer('go')
+    return
+  }
+  checking.value = true
+  const refused = await password.submit(secret.value).finally(() => {
+    checking.value = false
+  })
+  if (answered.value) {
+    return
+  }
+  if (refused === undefined) {
+    answer('go')
+    return
+  }
+  secret.value = ''
+  await nextTick()
+  passwordError.value = refused
+  passwordInput.value?.focus()
 }
 
 function onOpenChange(next: boolean) {
@@ -83,8 +114,8 @@ function onOpenChange(next: boolean) {
 async function onOpenAutoFocus(event: Event) {
   event.preventDefault()
   await nextTick()
-  if (typed) {
-    input.value?.focus()
+  if (typed || password) {
+    (input.value ?? passwordInput.value)?.focus()
     return
   }
   const first = extraTone === 'danger' ? undefined : extraButton.value
@@ -190,6 +221,45 @@ function onEnter() {
           >{{ announcement }}</span>
         </div>
         <div
+          v-if="password"
+          class="cwa:mt-4"
+        >
+          <label
+            :for="passwordId"
+            class="cwa:block cwa:text-label cwa:text-fg"
+          >Your current password</label>
+          <div
+            class="cwa:mt-1.5"
+            :class="[fieldBox, fieldFill(passwordError ? 'danger' : undefined, false)]"
+          >
+            <input
+              :id="passwordId"
+              ref="passwordInput"
+              v-model="secret"
+              type="password"
+              autocomplete="current-password"
+              data-testid="confirm-password"
+              :aria-invalid="passwordError ? 'true' : undefined"
+              :aria-describedby="passwordError ? passwordErrorId : undefined"
+              class="cwa:h-full cwa:min-w-0 cwa:flex-1 cwa:appearance-none cwa:border-0 cwa:bg-transparent cwa:px-3 cwa:text-control cwa:text-inherit cwa:outline-none cwa:focus:ring-0 cwa:pointer-coarse:text-base"
+              @keydown.enter.prevent="onEnter"
+            >
+          </div>
+          <p
+            v-if="passwordError"
+            :id="passwordErrorId"
+            role="alert"
+            data-testid="confirm-password-error"
+            class="cwa:mt-2 cwa:mb-0 cwa:flex cwa:items-start cwa:gap-1.5 cwa:text-helper cwa:text-danger-fg"
+          >
+            <StateGlyph
+              kind="error"
+              class="cwa:mt-0.5"
+            />
+            <span>{{ passwordError }}</span>
+          </p>
+        </div>
+        <div
           class="cwa:mt-5 cwa:gap-actions"
           :class="multiple ? 'cwa:flex cwa:flex-wrap cwa:items-center' : 'cwa:grid cwa:grid-cols-2 cwa:sm:flex cwa:sm:flex-wrap cwa:sm:justify-end'"
         >
@@ -220,7 +290,8 @@ function onEnter() {
               variant="solid"
               :tone="tone"
               :disabled="!matches"
-              :disabled-reason="typed ? `Type the ${typed.noun} in the field above to turn this on.` : undefined"
+              :loading="checking"
+              :disabled-reason="typed ? `Type the ${typed.noun} in the field above to turn this on.` : password ? 'Enter your password first.' : undefined"
               data-testid="confirm-go"
               @click="go_"
             />

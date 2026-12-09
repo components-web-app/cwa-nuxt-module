@@ -4105,7 +4105,7 @@ test('124. another admin publishes a draft that was already there when the page 
 async function answerAssistants(t, answers) {
   const { page, base } = t
   const calls = []
-  const headers = { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'content-type,x-cwa-client-id', 'access-control-allow-methods': 'GET,POST,DELETE' }
+  const headers = { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'content-type,x-cwa-client-id', 'access-control-allow-methods': 'GET,POST,PATCH,DELETE' }
   await page.route(/\/_api\/_\/assistant_/, async (route) => {
     const request = route.request()
     const method = request.method()
@@ -4122,17 +4122,21 @@ async function answerAssistants(t, answers) {
 }
 
 async function assistantShot(page, name) {
-  process.env.ASSISTANT_SHOTS && await page.screenshot({ path: `${process.env.ASSISTANT_SHOTS}/${name}.png`, fullPage: true })
+  if (!process.env.ASSISTANT_SHOTS) {
+    return
+  }
+  await page.evaluate(() => Promise.all(document.getAnimations().filter(animation => animation.effect?.getComputedTiming().iterations !== Infinity).map(animation => animation.finished.catch(() => undefined))))
+  await page.screenshot({ path: `${process.env.ASSISTANT_SHOTS}/${name}.png`, fullPage: true })
 }
 
 test('125. the page where an assistant is allowed cannot be framed, asks nobody else anything, allows nothing on Enter, and goes back once with the answer and no referrer; signed out it comes back after login, and from another page it loads with its own headers', async ({ cwa: t }) => {
   const { page, base, settle } = t
-  t.allowConsoleErrors(/frame-ancestors/, /^Failed to load resource: the server responded with a status of (401|404)/)
+  t.allowConsoleErrors(/frame-ancestors/, /^Failed to load resource: the server responded with a status of (401|404|422)/)
   const callback = 'https://assistant.example/callback?code=1'
-  const pending = { id: 'abc', status: 'pending', clientName: 'Example Assistant', clientHost: 'assistant.example', redirectHost: 'assistant.example', permissions: ['content:read', 'content:draft'], expiresAt: '2026-12-08T12:00:00+00:00', csrfToken: 'token' }
-  const { writes } = await answerAssistants(t, (method, path) => {
+  const pending = { id: 'abc', status: 'pending', clientName: 'Example Assistant', clientHost: 'assistant.example', redirectHost: 'assistant.example', redirectUri: 'https://assistant.example/oauth/callback?connector=cwa', permissions: ['content:read', 'content:draft'], liveChangesOffered: true, expiresAt: '2026-12-08T12:00:00+00:00', csrfToken: 'token' }
+  const { writes } = await answerAssistants(t, (method, path, body) => {
     if (method === 'POST') {
-      return [200, { redirectUrl: callback }]
+      return body.liveChanges && body.password !== 'admin' ? [422, { violations: [{ propertyPath: 'password', message: 'The password is not correct.' }] }] : [200, { redirectUrl: callback }]
     }
     return path.endsWith('/abc') ? [200, pending] : path.endsWith('/refused') ? [200, { id: 'refused', status: 'host_not_allowed', redirectHost: 'unknown.example' }] : [404]
   })
@@ -4164,13 +4168,43 @@ test('125. the page where an assistant is allowed cannot be framed, asks nobody 
     referrer = route.request().headers().referer
     return route.fulfill({ contentType: 'text/html', body: '<p>Connected</p>' })
   })
+  await expect(page.getByTestId('assistant-redirect-uri')).toHaveText('https://assistant.example/oauth/callback?connector=cwa')
+  const live = page.getByRole('switch', { name: 'Let it make live changes', exact: true })
+  await expect(live).toHaveAttribute('aria-checked', 'false')
+  const dialog = page.getByRole('alertdialog')
+  const password = dialog.getByLabel('Your current password', { exact: true })
+  await live.click()
+  await expect(password).toBeFocused()
+  await expect(password).toHaveAttribute('autocomplete', 'current-password')
+  await expect(dialog).toContainText('It can never delete anything.')
+  await dialog.getByRole('button', { name: 'Keep it off', exact: true }).click()
+  await expect(live).toHaveAttribute('aria-checked', 'false')
+  await live.click()
+  await password.fill('wrong')
+  await settle()
+  await assistantShot(page, 'live-allow-confirm')
+  await dialog.getByRole('button', { name: 'Turn on live changes', exact: true }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(live).toHaveAttribute('aria-checked', 'true')
+  await expect(page.getByTestId('assistant-permissions')).toContainText('Make live changes')
+  await settle()
+  await assistantShot(page, 'live-allow-on')
   await eventually(async () => {
     await allow.click({ timeout: 1000 }).catch(() => undefined)
     return writes().length
   }, 'Allow sent nothing')
+  await expect(dialog.getByTestId('confirm-password-error')).toHaveText('The password is not correct.')
+  await expect(password).toHaveValue('')
+  await settle()
+  await assistantShot(page, 'live-allow-wrong-password')
+  await password.fill('admin')
+  await password.press('Enter')
   await page.getByText('Connected', { exact: true }).waitFor()
   expect(page.url()).toBe(callback)
-  expect(writes()).toEqual([{ method: 'POST', path: 'authorization_requests/abc/decision', body: { approved: true, csrfToken: 'token' }, type: 'application/json' }])
+  expect(writes()).toEqual([
+    { method: 'POST', path: 'authorization_requests/abc/decision', body: { approved: true, csrfToken: 'token', liveChanges: true, password: 'wrong' }, type: 'application/json' },
+    { method: 'POST', path: 'authorization_requests/abc/decision', body: { approved: true, csrfToken: 'token', liveChanges: true, password: 'admin' }, type: 'application/json' },
+  ])
   assert(referrer === undefined, `The assistant was told ${referrer}`)
 
   await page.route('http://framer.example/**', route => route.fulfill({ contentType: 'text/html', body: `<iframe src="${url}"></iframe>` }))
@@ -4209,18 +4243,25 @@ test('125. the page where an assistant is allowed cannot be framed, asks nobody 
   await allow.waitFor()
   await settle()
   expect(page.url()).toBe(url)
-  expect(writes()).toHaveLength(1)
+  expect(writes()).toHaveLength(2)
 })
 
 test('126. My profile lists the connected assistants and the allowed hosts: a refused host shows why on its field, an added one can be removed, and Disconnect asks first', async ({ cwa: t }) => {
   const { page, base, settle } = t
   t.allowConsoleErrors(refusedResource)
-  const connection = (id, clientName, host, lastUsedAt) => ({ '@id': `${apiPrefix}/_/assistant_connections/${id}`, clientName, 'clientHost': host, 'redirectHost': host, 'permissions': ['content:read'], 'createdAt': '2026-12-01T10:00:00+00:00', lastUsedAt })
+  const connection = (id, clientName, host, lastUsedAt) => ({ '@id': `${apiPrefix}/_/assistant_connections/${id}`, clientName, 'clientHost': host, 'redirectHost': host, 'redirectUri': `https://${host}/callback`, 'permissions': ['content:read', 'content:draft'], 'liveChanges': false, 'createdAt': '2026-12-01T10:00:00+00:00', lastUsedAt })
   let connections = [connection(1, 'Example Assistant', 'assistant.example', '2026-12-08T09:30:00+00:00'), connection(2, 'Writing Helper', 'helper.example', null)]
   let allowedHosts = [{ '@id': null, 'host': 'assistant.example', 'builtIn': true }, { '@id': `${apiPrefix}/_/assistant_allowed_hosts/1`, 'host': 'helper.example', 'builtIn': false }]
   const { writes } = await answerAssistants(t, (method, path, body) => {
     if (method === 'GET') {
-      return [200, { '@id': `${apiPrefix}/_/assistant_connections`, '@type': 'AssistantConnections', 'endpoint': 'https://site.example/_api/mcp', 'csrfToken': 'list', connections, allowedHosts }]
+      return [200, { '@id': `${apiPrefix}/_/assistant_connections`, '@type': 'AssistantConnections', 'endpoint': 'https://site.example/_api/mcp', 'csrfToken': 'list', 'liveChangesOffered': true, connections, allowedHosts }]
+    }
+    if (method === 'PATCH') {
+      if (body.liveChanges && body.password !== 'admin') {
+        return [422, { violations: [{ propertyPath: 'password', message: 'The password is not correct.' }] }]
+      }
+      connections = connections.map(other => other['@id'].endsWith(path) ? { ...other, liveChanges: body.liveChanges, permissions: body.liveChanges ? ['content:read', 'content:draft', 'content:live'] : ['content:read', 'content:draft'] } : other)
+      return [200, connections.find(other => other['@id'].endsWith(path))]
     }
     if (method === 'POST') {
       if (body.host.includes('/')) {
@@ -4247,6 +4288,34 @@ test('126. My profile lists the connected assistants and the allowed hosts: a re
   await assistantShot(page, 'assistant-profile-phone')
   await page.setViewportSize({ width: 1280, height: 900 })
 
+  const live = page.getByRole('switch', { name: 'Live changes for Example Assistant at assistant.example', exact: true })
+  const dialog = page.getByRole('alertdialog')
+  const password = dialog.getByLabel('Your current password', { exact: true })
+  await expect(live).toHaveAttribute('aria-checked', 'false')
+  await live.click()
+  await password.fill('wrong')
+  await dialog.getByRole('button', { name: 'Turn on live changes', exact: true }).click()
+  await expect(dialog.getByTestId('confirm-password-error')).toHaveText('The password is not correct.')
+  await settle()
+  await assistantShot(page, 'live-row-wrong-password')
+  await password.fill('admin')
+  await dialog.getByRole('button', { name: 'Turn on live changes', exact: true }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(live).toHaveAttribute('aria-checked', 'true')
+  await expect(page.getByTestId('assistant-row').first()).toContainText('Can make live changes')
+  await settle()
+  await assistantShot(page, 'live-row-on')
+  await live.click()
+  await expect(live).toHaveAttribute('aria-checked', 'false')
+  await expect(page.getByTestId('assistant-row').first()).not.toContainText('Can make live changes')
+  await settle()
+  await assistantShot(page, 'live-row-off')
+  expect(writes().map(({ method, path, body, type }) => [method, path, body, type])).toEqual([
+    ['PATCH', 'connections/1', { csrfToken: 'list', liveChanges: true, password: 'wrong' }, 'application/json'],
+    ['PATCH', 'connections/1', { csrfToken: 'list', liveChanges: true, password: 'admin' }, 'application/json'],
+    ['PATCH', 'connections/1', { csrfToken: 'list', liveChanges: false }, 'application/json'],
+  ])
+
   await field.fill('https://new.example/')
   await field.press('Enter')
   await expect(page.getByTestId('field-error')).toContainText('Enter only the host')
@@ -4256,7 +4325,6 @@ test('126. My profile lists the connected assistants and the allowed hosts: a re
   await expect(field).toHaveValue('')
 
   await page.getByRole('button', { name: 'Remove helper.example', exact: true }).click()
-  const dialog = page.getByRole('alertdialog')
   await expect(dialog).toContainText('This disconnects “Writing Helper” at once.')
   await dialog.getByRole('button', { name: 'Remove', exact: true }).click()
   await expect(page.getByTestId('assistant-row')).toHaveCount(1)
@@ -4264,6 +4332,6 @@ test('126. My profile lists the connected assistants and the allowed hosts: a re
   await dialog.getByRole('button', { name: 'Disconnect', exact: true }).click()
   await page.getByText('No assistants are connected.', { exact: true }).waitFor()
   await settle()
-  expect(writes().map(({ method, path }) => `${method} ${path}`)).toEqual(['POST allowed_hosts', 'POST allowed_hosts', 'DELETE allowed_hosts/1', 'DELETE connections/1'])
-  expect(writes()[1].body).toEqual({ host: 'new.example', csrfToken: 'list' })
+  expect(writes().map(({ method, path }) => `${method} ${path}`).slice(3)).toEqual(['POST allowed_hosts', 'POST allowed_hosts', 'DELETE allowed_hosts/1', 'DELETE connections/1'])
+  expect(writes()[4].body).toEqual({ host: 'new.example', csrfToken: 'list' })
 })

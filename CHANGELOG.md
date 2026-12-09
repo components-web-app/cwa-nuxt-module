@@ -6,7 +6,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Added
 
-- An admin can connect their own AI assistant (an MCP client) to the site: a page at `/_cwa/connect` where they allow or cancel it, and an Assistants tab in My profile with the address to connect to, the connected assistants and the hosts they may connect from. The tab shows only when the API supports it ([api-components-bundle#333](https://github.com/components-web-app/api-components-bundle/issues/333)). An extension's prefix can no longer be `Connect`.
+- An admin can connect their own AI assistant (an MCP client) to the site: a page at `/_cwa/connect` where they allow or cancel it, and an Assistants tab in My profile with the address to connect to, the connected assistants and the hosts they may connect from. The tab shows only when the API supports it ([api-components-bundle#333](https://github.com/components-web-app/api-components-bundle/issues/333)). An extension's prefix can no longer be `Connect`. The Allow page shows the full address the answer goes to, and both it and each connected assistant have a Live changes switch, which asks for the admin's password before it turns on.
 
 ### Fixed
 

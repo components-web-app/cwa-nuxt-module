@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, test } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { axe } from '../../../../../../test/utils/axe'
 import Confirm from './Confirm.vue'
@@ -274,5 +274,100 @@ describe('CwaUiConfirm (#461)', () => {
     state !== 'empty' && await type(state === 'wrong' ? 'Kitx' : 'Shaker kitchens')
 
     expect(await axe(document.body)).toHaveNoViolations()
+  })
+})
+
+describe('a confirm that asks for the password', () => {
+  const live = (submit: (password: string) => Promise<string | undefined>, error?: string) => ({
+    title: 'Let “Helper” make live changes?',
+    lines: [{ text: 'It will be able to publish.' }],
+    keep: 'Keep it off',
+    go: 'Turn on live changes',
+    password: { submit, error },
+  })
+  const field = () => q<HTMLInputElement>('[data-testid="confirm-password"]')
+
+  async function enter(value: string) {
+    field().value = value
+    field().dispatchEvent(new Event('input'))
+    await flushPromises()
+  }
+
+  test('the password field takes focus, is labelled, is filled only by a password manager, and Turn on stays off until something is typed', async () => {
+    const submit = vi.fn(async () => undefined)
+    mountConfirm(live(submit))
+    await flushPromises()
+
+    expect(document.activeElement).toBe(field())
+    expect(field().type).toBe('password')
+    expect(field().getAttribute('autocomplete')).toBe('current-password')
+    expect(field().value).toBe('')
+    expect(document.querySelector(`label[for="${field().id}"]`)?.textContent?.trim()).toBe('Your current password')
+    expect(go().getAttribute('aria-disabled')).toBe('true')
+    go().click()
+    await flushPromises()
+    expect(submit).not.toHaveBeenCalled()
+    expect(await axe(document.body)).toHaveNoViolations()
+  })
+
+  test('a refused password keeps it open with the reason on the field, empties it, and the next one is sent and answers go', async () => {
+    const submit = vi.fn<(password: string) => Promise<string | undefined>>().mockResolvedValueOnce('The password is not correct.').mockResolvedValueOnce(undefined)
+    const wrapper = mountConfirm(live(submit))
+    await flushPromises()
+
+    await enter('wrong')
+    go().click()
+    await flushPromises()
+    expect(submit).toHaveBeenLastCalledWith('wrong')
+    expect(wrapper.emitted('confirm')).toBeUndefined()
+    expect(panel()).not.toBeNull()
+    expect(field().value).toBe('')
+    expect(field().getAttribute('aria-invalid')).toBe('true')
+    const error = q('[data-testid="confirm-password-error"]')
+    expect(error.textContent?.trim()).toBe('The password is not correct.')
+    expect(field().getAttribute('aria-describedby')).toBe(error.id)
+    expect(document.activeElement).toBe(field())
+    expect(await axe(document.body)).toHaveNoViolations()
+
+    await enter('right')
+    expect(document.querySelector('[data-testid="confirm-password-error"]')).toBeNull()
+    field().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    await flushPromises()
+    expect(submit).toHaveBeenLastCalledWith('right')
+    expect(wrapper.emitted('confirm')).toEqual([['go']])
+    expect(document.querySelector('[data-testid="confirm-password"]')).toBeNull()
+  })
+
+  test('it opens with a reason it was given, and is busy while the password is checked', async () => {
+    let settle: (error?: string) => void = () => {}
+    const submit = vi.fn(() => new Promise<string | undefined>((resolve) => {
+      settle = resolve
+    }))
+    const wrapper = mountConfirm(live(submit, 'Too many password attempts. Try again in 10 minutes.'))
+    await flushPromises()
+
+    expect(q('[data-testid="confirm-password-error"]').textContent?.trim()).toBe('Too many password attempts. Try again in 10 minutes.')
+    await enter('secret')
+    go().click()
+    go().click()
+    await flushPromises()
+    expect(submit).toHaveBeenCalledTimes(1)
+    expect(go().getAttribute('aria-busy')).toBe('true')
+    settle()
+    await flushPromises()
+    expect(wrapper.emitted('confirm')).toEqual([['go']])
+  })
+
+  test('Keep it off sends nothing, and the field goes with the dialog', async () => {
+    const submit = vi.fn(async () => undefined)
+    const wrapper = mountConfirm(live(submit))
+    await flushPromises()
+
+    await enter('secret')
+    q<HTMLButtonElement>('[data-testid="confirm-keep"]').click()
+    await flushPromises()
+    expect(submit).not.toHaveBeenCalled()
+    expect(wrapper.emitted('cancel')).toHaveLength(1)
+    expect(document.querySelector('[data-testid="confirm-password"]')).toBeNull()
   })
 })

@@ -8,8 +8,9 @@ import { useRouter } from '#app/composables/router'
 import * as cwaComposable from '#cwa/composables/cwa'
 import { resolveRedirectTarget } from '#cwa/api/login-redirect'
 
-const { navigateTo, route } = vi.hoisted(() => ({ navigateTo: vi.fn(), route: { path: '/_cwa/connect', query: {} as Record<string, unknown> } }))
+const { navigateTo, route, confirm } = vi.hoisted(() => ({ navigateTo: vi.fn(), route: { path: '/_cwa/connect', query: {} as Record<string, unknown> }, confirm: vi.fn() }))
 mockNuxtImport('navigateTo', () => navigateTo)
+vi.mock('#cwa/composables/cwa-confirm', () => ({ useCwaConfirm: () => confirm }))
 mockNuxtImport('useRoute', () => () => route)
 
 enableAutoUnmount(afterEach)
@@ -22,7 +23,9 @@ const request = {
   clientName: 'Helpful Assistant',
   clientHost: 'assistant.example',
   redirectHost: 'callback.example',
+  redirectUri: 'https://callback.example/oauth/done?client=helper',
   permissions: ['content:read', 'content:draft'],
+  liveChangesOffered: false,
   expiresAt: '2026-12-08T12:00:00+00:00',
   csrfToken: 'token-1',
 }
@@ -69,6 +72,7 @@ async function setup({ me = [ME], read = [request], decision = [{ redirectUrl: R
 
 beforeEach(() => {
   navigateTo.mockReset()
+  confirm.mockReset()
   now = 10000
   vi.spyOn(performance, 'now').mockImplementation(() => now)
   vi.spyOn(performance, 'getEntriesByType').mockImplementation(() => [{ name: window.location.href }] as never)
@@ -86,6 +90,11 @@ describe('what the page says', () => {
     const { wrapper, decisions } = await setup()
 
     expect(wrapper.get('[data-testid="assistant-redirect-host"]').text()).toBe('callback.example')
+    const uri = wrapper.get('[data-testid="assistant-redirect-uri"]')
+    expect(uri.text()).toBe('https://callback.example/oauth/done?client=helper')
+    expect(uri.find('bdi').exists()).toBe(true)
+    expect(uri.classes()).toEqual(expect.arrayContaining(['cwa:break-all', 'cwa:font-mono']))
+    expect(wrapper.find('[role="switch"]').exists()).toBe(false)
     for (const text of ['Helpful Assistant', 'assistant.example', 'editor', 'Read this site\'s content, including drafts and pages that aren\'t live', 'Make changes as drafts', 'It can\'t publish or delete anything.', 'Only allow this if you just started connecting an assistant yourself.']) {
       expect(wrapper.text()).toContain(text)
     }
@@ -107,9 +116,9 @@ describe('what the page says', () => {
 
   test('every value is text, never HTML or a link', async () => {
     const html = '<a href="https://evil.example"><img src=x></a>'
-    const { wrapper } = await setup({ me: [{ ...ME, username: html }], read: [{ ...request, clientName: html, clientHost: html, redirectHost: html, permissions: [html] }] })
+    const { wrapper } = await setup({ me: [{ ...ME, username: html }], read: [{ ...request, clientName: html, clientHost: html, redirectHost: html, redirectUri: html, permissions: [html] }] })
     expect(wrapper.find('a, img').exists()).toBe(false)
-    expect(wrapper.text().split(html)).toHaveLength(6)
+    expect(wrapper.text().split(html)).toHaveLength(7)
   })
 })
 
@@ -207,6 +216,166 @@ describe('answering', () => {
     await press('allow')
     expect(decisions()).toEqual([])
     expect(navigateTo).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('live changes', () => {
+  const offered = { ...request, liveChangesOffered: true }
+  const LIVE = 'Make live changes: publish, schedule, make hidden pages live, move, reorder and add components on live pages, and edit components that have no draft'
+  const wrongPassword = fail(422, { violations: [{ propertyPath: 'password', message: 'The password is not correct.' }] })
+
+  function confirmWith(...passwords: string[]) {
+    confirm.mockImplementation(async ({ password }) => {
+      for (const typed of passwords) {
+        if (await password.submit(typed) === undefined) {
+          return true
+        }
+      }
+      return false
+    })
+  }
+
+  async function switchLive(wrapper: Awaited<ReturnType<typeof setup>>['wrapper']) {
+    await wrapper.get('[role="switch"]').trigger('click')
+    await flushPromises()
+  }
+
+  const isOn = (wrapper: Awaited<ReturnType<typeof setup>>['wrapper']) => wrapper.get('[role="switch"]').attributes('aria-checked') === 'true'
+
+  test('the switch shows only when the API offers it, off, and says in plain words what it allows and that it never deletes', async () => {
+    const { wrapper } = await setup({ read: [offered] })
+    expect(isOn(wrapper)).toBe(false)
+    expect(wrapper.get('[data-testid="assistant-live"]').text()).toContain('publish, schedule, make hidden pages live, move, reorder and add components on live pages, and edit components that have no draft')
+    expect(wrapper.get('[data-testid="assistant-live"]').text()).toContain('It can never delete anything.')
+    expect(await axe(document.body.innerHTML)).toHaveNoViolations()
+  })
+
+  test('switching it on asks first, with a warning and the password; kept off, it stays off', async () => {
+    confirm.mockResolvedValue(false)
+    const { wrapper } = await setup({ read: [offered] })
+    await switchLive(wrapper)
+    expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Let “Helpful Assistant” make live changes?', go: 'Turn on live changes', tone: 'danger', password: expect.objectContaining({ submit: expect.any(Function) }) }))
+    expect(confirm.mock.calls[0]![0].lines.map(({ text }: { text: string }) => text).join(' ')).toContain('It can never delete anything.')
+    expect(isOn(wrapper)).toBe(false)
+  })
+
+  test('switched on, the list says it can make live changes and it can\'t delete, and Allow sends the password it was given', async () => {
+    confirmWith('secret')
+    const { wrapper, press, decisions } = await setup({ read: [offered] })
+    await switchLive(wrapper)
+    expect(isOn(wrapper)).toBe(true)
+    expect(wrapper.findAll('[data-testid="assistant-permissions"] li').map(item => item.text())).toContain(LIVE)
+    expect(wrapper.text()).toContain('It can\'t delete anything.')
+    expect(wrapper.text()).not.toContain('It can\'t publish')
+    expect(decisions()).toEqual([])
+
+    await press('allow')
+    expect(decisions()).toEqual([{ approved: true, csrfToken: 'token-1', liveChanges: true, password: 'secret' }])
+    expect(replace).toHaveBeenCalledWith(REDIRECT)
+  })
+
+  test('switched off again it asks nothing, and the password goes with it', async () => {
+    confirmWith('secret')
+    const { wrapper, press, decisions } = await setup({ read: [offered] })
+    await switchLive(wrapper)
+    await switchLive(wrapper)
+    expect(confirm).toHaveBeenCalledTimes(1)
+    expect(isOn(wrapper)).toBe(false)
+    await press('allow')
+    expect(decisions()).toStrictEqual([{ approved: true, csrfToken: 'token-1' }])
+  })
+
+  test('Cancel never sends the password', async () => {
+    confirmWith('secret')
+    const { wrapper, press, decisions } = await setup({ read: [offered] })
+    await switchLive(wrapper)
+    await press('cancel')
+    expect(decisions()).toStrictEqual([{ approved: false, csrfToken: 'token-1' }])
+  })
+
+  test('a refused password opens the dialog again with the reason, and the next password sends the answer from there', async () => {
+    confirmWith('wrong')
+    const { wrapper, press, decisions } = await setup({ read: [offered], decision: [wrongPassword, { redirectUrl: REDIRECT }] })
+    await switchLive(wrapper)
+    confirmWith('right')
+    await press('allow')
+    expect(confirm).toHaveBeenLastCalledWith(expect.objectContaining({ password: expect.objectContaining({ error: 'The password is not correct.' }) }))
+    expect(decisions()).toEqual([
+      { approved: true, csrfToken: 'token-1', liveChanges: true, password: 'wrong' },
+      { approved: true, csrfToken: 'token-1', liveChanges: true, password: 'right' },
+    ])
+    expect(replace).toHaveBeenCalledWith(REDIRECT)
+  })
+
+  test('the dialog shows a password refused again, and closing it turns live changes off and leaves Allow to press again', async () => {
+    confirmWith('wrong')
+    const { wrapper, press, decisions } = await setup({ read: [offered], decision: [wrongPassword, wrongPassword, fail(429, {}), { redirectUrl: REDIRECT }] })
+    await switchLive(wrapper)
+    const refusals: (string | undefined)[] = []
+    confirm.mockImplementation(async ({ password }) => {
+      refusals.push(await password.submit('still wrong'), await password.submit('again'))
+      return false
+    })
+    await press('allow')
+    expect(refusals).toEqual(['The password is not correct.', 'Too many password attempts. Try again later.'])
+    expect(isOn(wrapper)).toBe(false)
+    expect(replace).not.toHaveBeenCalled()
+    expect(wrapper.get('[data-testid="assistant-notice"]').text()).toBe('Live changes are off. Press Allow to connect it without them.')
+
+    now += 1000
+    await press('allow')
+    expect(decisions().at(-1)).toEqual({ approved: true, csrfToken: 'token-1' })
+  })
+
+  test('when the site has live changes switched off, the switch goes and Allow is left to press again without them', async () => {
+    confirmWith('secret')
+    const { wrapper, press, decisions } = await setup({ read: [offered], decision: [fail(422, { violations: [{ propertyPath: 'liveChanges', message: 'Live changes by assistants are switched off for this site.' }] }), { redirectUrl: REDIRECT }] })
+    await switchLive(wrapper)
+    await press('allow')
+    expect(wrapper.find('[role="switch"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="assistant-notice"]').text()).toBe('Live changes aren\'t available on this site, so they\'re off. Press Allow to connect it without them.')
+    expect(replace).not.toHaveBeenCalled()
+
+    now += 1000
+    await press('allow')
+    expect(decisions().at(-1)).toEqual({ approved: true, csrfToken: 'token-1' })
+  })
+
+  test('a refused answer (403) with live changes reads the request again, with live changes off', async () => {
+    confirmWith('secret')
+    const { wrapper, press, reads, decisions } = await setup({ read: [offered], decision: [fail(403), { redirectUrl: REDIRECT }] })
+    await switchLive(wrapper)
+    await press('allow')
+    expect(reads()).toBe(2)
+    expect(isOn(wrapper)).toBe(false)
+    now += 1000
+    await press('allow')
+    expect(decisions().at(-1)).toEqual({ approved: true, csrfToken: 'token-1' })
+  })
+
+  test('a failed Cancel leaves live changes on, so a later Allow still carries them', async () => {
+    confirmWith('secret')
+    const { wrapper, press, decisions } = await setup({ read: [offered], decision: [fail(500), { redirectUrl: REDIRECT }] })
+    await switchLive(wrapper)
+    await press('cancel')
+    expect(isOn(wrapper)).toBe(true)
+    await press('allow')
+    expect(decisions()).toEqual([
+      { approved: false, csrfToken: 'token-1' },
+      { approved: true, csrfToken: 'token-1', liveChanges: true, password: 'secret' },
+    ])
+  })
+
+  test('a failed answer keeps live changes for Retry', async () => {
+    confirmWith('secret')
+    const { wrapper, press, decisions } = await setup({ read: [offered], decision: [fail(500), { redirectUrl: REDIRECT }] })
+    await switchLive(wrapper)
+    await press('allow')
+    await press('retry')
+    expect(decisions()).toEqual([
+      { approved: true, csrfToken: 'token-1', liveChanges: true, password: 'secret' },
+      { approved: true, csrfToken: 'token-1', liveChanges: true, password: 'secret' },
+    ])
   })
 })
 

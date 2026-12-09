@@ -6,11 +6,12 @@ import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import CwaUiFormSection from '#cwa/templates/components/ui/FormSection.vue'
 import CwaUiBadge from '#cwa/templates/components/ui/Badge.vue'
 import CwaUiInput from '#cwa/templates/components/ui/Input.vue'
+import CwaUiToggle from '#cwa/templates/components/ui/Toggle.vue'
 import CopyButton from '#cwa/templates/components/core/ui/CopyButton.vue'
 import OrphanRow from './OrphanRow.vue'
 import { createAnnouncer } from '#cwa/templates/components/core/ui/field-context'
 import { announceKey } from '#cwa/templates/components/core/ui/field-keys'
-import { addAllowedHost, disconnectAssistant, readAssistantConnections, removeAllowedHost } from '#cwa/api/assistant-connections'
+import { addAllowedHost, disconnectAssistant, LIVE_CHANGES_PERMISSION, liveChangesConfirm, liveChangesRefusal, readAssistantConnections, removeAllowedHost, setAssistantLiveChanges } from '#cwa/api/assistant-connections'
 import type { AssistantAllowedHost, AssistantConnection, AssistantConnections } from '#cwa/api/assistant-connections'
 import { useCwa } from '#cwa/composables/cwa'
 import { useCwaConfirm } from '#cwa/composables/cwa-confirm'
@@ -31,6 +32,7 @@ const removing = ref<string>()
 const host = ref('')
 const hostError = ref<string>()
 const adding = ref(false)
+const switching = ref<string>()
 const hostList = useTemplateRef<HTMLElement>('hostList')
 const list = useTemplateRef<HTMLElement>('list')
 
@@ -138,6 +140,57 @@ async function addHost() {
   }
 }
 
+function showConnection(changed: AssistantConnection) {
+  assistants.value = { ...assistants.value!, connections: assistants.value!.connections.map(other => other['@id'] === changed['@id'] ? changed : other) }
+}
+
+async function patchLive(connection: AssistantConnection, liveChanges: boolean, password?: string) {
+  const change = password === undefined ? { csrfToken: assistants.value!.csrfToken, liveChanges } : { csrfToken: assistants.value!.csrfToken, liveChanges, password }
+  switching.value = connection['@id']
+  try {
+    const changed = await setAssistantLiveChanges($cwa, connection, change)
+    showConnection(changed)
+    announce(`Live changes ${changed.liveChanges ? 'on' : 'off'} for ${connection.clientName}`)
+    return undefined
+  }
+  catch (error) {
+    const refusal = liveChangesOnly(error, liveChanges)
+    if (refusal && 'password' in refusal) {
+      return refusal.password
+    }
+    const { statusCode } = error as FetchError
+    const reread = !!refusal || [403, 404].includes(statusCode ?? 0)
+    reread && await showChange(assistants.value!)
+    toast.show({
+      tone: 'error',
+      title: `Live changes weren't turned ${liveChanges ? 'on' : 'off'} for “${connection.clientName}”.`,
+      description: refusal ? 'Live changes aren\'t available on this site.' : statusCode === 403 ? 'Only someone who can publish can turn on live changes. Check that you\'re still signed in as yourself.' : reread ? 'It may have been disconnected.' : 'Check your connection, then try again.',
+    })
+    return undefined
+  }
+  finally {
+    switching.value = undefined
+  }
+}
+
+function liveChangesOnly(error: unknown, liveChanges: boolean) {
+  return liveChanges ? liveChangesRefusal(error) : undefined
+}
+
+async function switchLive(connection: AssistantConnection, on: boolean) {
+  if (switching.value) {
+    return
+  }
+  if (!on) {
+    await patchLive(connection, false)
+    return
+  }
+  await confirm({
+    ...liveChangesConfirm(`“${connection.clientName}” at ${connection.redirectHost}`),
+    password: { submit: password => patchLive(connection, true, password) },
+  })
+}
+
 watch(host, () => {
   hostError.value = undefined
 })
@@ -183,7 +236,10 @@ onMounted(load)
           />
         </div>
       </CwaUiFormSection>
-      <CwaUiFormSection title="Connected assistants">
+      <CwaUiFormSection
+        title="Connected assistants"
+        :description="assistants.liveChangesOffered ? 'With live changes on, an assistant can also publish, schedule, make hidden pages live, move, reorder and add components on live pages, and edit components that have no draft, with nobody checking first. It can never delete anything.' : undefined"
+      >
         <div
           ref="list"
           tabindex="-1"
@@ -209,7 +265,26 @@ onMounted(load)
               <bdi class="cwa:text-helper cwa:text-fg-secondary cwa:wrap-anywhere">{{ connection.redirectHost }}</bdi>
               <span class="cwa:text-helper cwa:text-fg-muted">Connected {{ formatDateTime(connection.createdAt) }}</span>
               <span class="cwa:text-helper cwa:text-fg-muted">{{ connection.lastUsedAt ? `Last used ${formatDateTime(connection.lastUsedAt)}` : 'Never used' }}</span>
+              <span v-if="connection.permissions.includes(LIVE_CHANGES_PERMISSION)">
+                <CwaUiBadge tone="warning">Can make live changes</CwaUiBadge>
+              </span>
               <template #actions>
+                <div
+                  v-if="assistants.liveChangesOffered || connection.liveChanges"
+                  class="cwa:flex cwa:items-center cwa:gap-2"
+                >
+                  <span
+                    aria-hidden="true"
+                    class="cwa:text-label cwa:text-fg-muted"
+                  >Live changes</span>
+                  <CwaUiToggle
+                    :label="`Live changes for ${connection.clientName} at ${connection.redirectHost}`"
+                    label-hidden
+                    :model-value="connection.liveChanges"
+                    :disabled="switching === connection['@id']"
+                    @update:model-value="switchLive(connection, !!$event)"
+                  />
+                </div>
                 <CwaUiButton
                   tone="danger"
                   label="Disconnect"

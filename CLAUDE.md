@@ -342,6 +342,7 @@ On by default (`cwa.pageCache.enabled`; the `?? true` in `module.ts` and `resolv
 - **Its headers are added by `server/assistant-connect-plugin.ts`, never by route rules**: a rule would replace an app's own CSP, and is case sensitive where the router is not. It hooks `beforeResponse` on the first request, so it runs after an app's own plugins. They belong to a document, so the page reloads when its document was served for another path (the login page).
 - Allow never has the opening focus and ignores a press within 700 ms of the page showing or the window getting the focus (a double click started in another window). `/me` is read before each answer, and a token read for another user is never sent.
 - **A refused host gets no button, link or prefill anywhere**, so one scam link can't lead someone through adding it and allowing it.
+- **Live changes** (`content:live`, a switch only where the API offers it, or to turn one off): on always goes through a danger confirm that asks for the current password (`useCwaConfirm`'s `password`, whose `submit` returns a refusal to keep the dialog open), off asks nothing. A switch shows on only when the API said so; on `/_cwa/connect` it is a choice, its password held in a closure (never reactive state) until the answer is sent and dropped with the switch. A 403 on the decision is either a stale token or someone who can't publish: the bundle can't tell them apart, so the request is read again, which also drops the switch.
 
 ## Bundle and packaging
 

@@ -37,6 +37,12 @@
             <bdi>{{ request.redirectHost }}</bdi>
           </p>
           <p
+            class="cwa:m-0 cwa:mt-1 cwa:break-all cwa:font-mono cwa:text-control cwa:text-fg-secondary"
+            data-testid="assistant-redirect-uri"
+          >
+            <bdi>{{ request.redirectUri }}</bdi>
+          </p>
+          <p
             v-if="isAppOnThisComputer(request.redirectHost)"
             class="cwa:m-0 cwa:mt-1 cwa:text-fg-secondary"
           >
@@ -59,7 +65,7 @@
           data-testid="assistant-permissions"
         >
           <li
-            v-for="permission in request.permissions"
+            v-for="permission in permissions"
             :key="permission"
             class="cwa:wrap-anywhere"
           >
@@ -67,11 +73,30 @@
           </li>
         </ul>
         <p
-          v-if="request.permissions.every(permission => PERMISSIONS.has(permission))"
+          v-if="permissions.every(permission => PERMISSIONS.has(permission))"
           class="cwa:m-0 cwa:mt-1.5 cwa:text-fg-secondary"
         >
-          It can't publish or delete anything.
+          {{ liveChanges ? 'It can\'t delete anything.' : 'It can\'t publish or delete anything.' }}
         </p>
+        <section
+          v-if="request.liveChangesOffered && !liveUnavailable"
+          class="cwa:mt-6"
+          data-testid="assistant-live"
+        >
+          <h2 class="cwa:m-0 cwa:text-label cwa:text-fg">
+            Live changes
+          </h2>
+          <p class="cwa:m-0 cwa:mt-1.5 cwa:text-fg-secondary">
+            {{ LIVE_CHANGES_EXPLAINED }} It can never delete anything.
+          </p>
+          <CwaUiToggle
+            class="cwa:mt-2"
+            label="Let it make live changes"
+            :model-value="liveChanges"
+            :disabled="answering !== undefined"
+            @update:model-value="switchLive(!!$event)"
+          />
+        </section>
         <CwaUiAlert
           class="cwa:mt-6"
           tone="warning"
@@ -138,11 +163,14 @@ import { withoutTrailingSlash } from 'ufo'
 import CwaUiAlert from '#cwa/templates/components/ui/Alert.vue'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import CwaUiDetailList from '#cwa/templates/components/ui/DetailList.vue'
+import CwaUiToggle from '#cwa/templates/components/ui/Toggle.vue'
 import Spinner from '#cwa/templates/components/ui/Spinner.vue'
 import { useCwa } from '#cwa/composables/cwa'
+import { useCwaConfirm } from '#cwa/composables/cwa-confirm'
+import type { CwaConfirmPassword } from '#cwa/composables/cwa-confirm'
 import type { CwaUser } from '#cwa/storage/stores/auth/state'
-import { assistantRedirectTarget, assistantRequestId, decideAssistantRequest, isAppOnThisComputer, readAssistantRequest } from '#cwa/api/assistant-connections'
-import type { AssistantAuthorizationRequest } from '#cwa/api/assistant-connections'
+import { assistantRedirectTarget, assistantRequestId, decideAssistantRequest, isAppOnThisComputer, LIVE_CHANGES_PERMISSION, liveChangesConfirm, liveChangesRefusal, readAssistantRequest } from '#cwa/api/assistant-connections'
+import type { AssistantAuthorizationRequest, AssistantDecision } from '#cwa/api/assistant-connections'
 import { loginPath } from '#build/cwa-login-path'
 import { definePageMeta, navigateTo, useHead, useRoute } from '#imports'
 
@@ -165,12 +193,15 @@ useHead({
 const PERMISSIONS = new Map([
   ['content:read', 'Read this site\'s content, including drafts and pages that aren\'t live'],
   ['content:draft', 'Make changes as drafts, for someone to check and publish'],
+  [LIVE_CHANGES_PERMISSION, 'Make live changes: publish, schedule, make hidden pages live, move, reorder and add components on live pages, and edit components that have no draft'],
 ])
+const LIVE_CHANGES_EXPLAINED = 'With live changes on, it can also publish, schedule, make hidden pages live, move, reorder and add components on live pages, and edit components that have no draft, with nobody checking first.'
 const MISCLICK_GUARD = 700
 
 type State = 'loading' | 'ready' | 'missing' | 'expired' | 'refused' | 'no-role' | 'unreachable' | 'unsafe' | 'framed'
 
 const $cwa = useCwa()
+const confirm = useCwaConfirm()
 const route = useRoute()
 const id = assistantRequestId(route.query.request)
 
@@ -181,6 +212,9 @@ const user = shallowRef<CwaUser>()
 const notice = ref('')
 const answering = ref<boolean>()
 const failedAnswer = ref<boolean>()
+const liveChanges = ref(false)
+const liveUnavailable = ref(false)
+let livePassword: string | undefined
 const heading = useTemplateRef<HTMLElement>('heading')
 let shownAt = 0
 
@@ -209,6 +243,8 @@ const explanation = computed(() => ({
   'framed': 'It is being shown inside another page, so it can\'t be used here.',
 })[state.value])
 
+const permissions = computed(() => request.value && liveChanges.value ? [...request.value.permissions, LIVE_CHANGES_PERMISSION] : request.value?.permissions ?? [])
+
 const details = computed(() => [
   { label: 'Name it gave itself', value: request.value?.clientName },
   ...(request.value?.clientHost ? [{ label: 'Its website', value: request.value.clientHost }] : []),
@@ -236,6 +272,34 @@ async function readUser() {
   }
 }
 
+function switchOff() {
+  liveChanges.value = false
+  livePassword = undefined
+}
+
+function confirmLive(asked: AssistantAuthorizationRequest, password: CwaConfirmPassword) {
+  return confirm({ ...liveChangesConfirm(`“${asked.clientName}”`), password })
+}
+
+async function switchLive(on: boolean) {
+  const asked = request.value
+  if (!on || !asked) {
+    switchOff()
+    return
+  }
+  let given: string | undefined
+  await confirmLive(asked, {
+    submit: async (password) => {
+      given = password
+      return undefined
+    },
+  })
+  if (given && request.value === asked && answering.value === undefined) {
+    livePassword = given
+    liveChanges.value = true
+  }
+}
+
 function refuse(host: string) {
   refusedHost.value = host
   state.value = 'refused'
@@ -250,6 +314,8 @@ async function load(message = '') {
   request.value = undefined
   failedAnswer.value = undefined
   answering.value = undefined
+  liveUnavailable.value = false
+  switchOff()
   notice.value = ''
   try {
     user.value = await readUser()
@@ -284,6 +350,19 @@ async function decide(approved: boolean) {
   answering.value = approved
   failedAnswer.value = undefined
   notice.value = ''
+  const refused = await send(asked, approved, approved && liveChanges.value ? livePassword : undefined)
+  if (refused === undefined) {
+    return
+  }
+  const confirmed = await confirmLive(asked, { error: refused, submit: password => send(asked, true, password) })
+  if (!confirmed && request.value === asked && answering.value === true) {
+    switchOff()
+    answering.value = undefined
+    notice.value = 'Live changes are off. Press Allow to connect it without them.'
+  }
+}
+
+async function send(asked: AssistantAuthorizationRequest, approved: boolean, password?: string) {
   try {
     const now = await readUser()
     if (!now) {
@@ -293,7 +372,12 @@ async function decide(approved: boolean) {
       await load('You\'re signed in as someone else now. Check the details and answer again.')
       return
     }
-    const target = assistantRedirectTarget(await decideAssistantRequest($cwa, id, { approved, csrfToken: asked.csrfToken }), asked.redirectHost)
+    const decision: AssistantDecision = password === undefined ? { approved, csrfToken: asked.csrfToken } : { approved, csrfToken: asked.csrfToken, liveChanges: true, password }
+    if (password !== undefined) {
+      livePassword = password
+    }
+    const target = assistantRedirectTarget(await decideAssistantRequest($cwa, id!, decision), asked.redirectHost)
+    switchOff()
     if (!target) {
       state.value = 'unsafe'
       return
@@ -302,6 +386,17 @@ async function decide(approved: boolean) {
   }
   catch (error) {
     const status = statusOf(error)
+    const live = password === undefined ? undefined : liveChangesRefusal(error)
+    if (live && 'password' in live) {
+      return live.password
+    }
+    if (live) {
+      liveUnavailable.value = true
+      switchOff()
+      answering.value = undefined
+      notice.value = 'Live changes aren\'t available on this site, so they\'re off. Press Allow to connect it without them.'
+      return
+    }
     if (status === 404) {
       state.value = 'expired'
       return
@@ -352,6 +447,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  livePassword = undefined
   window.removeEventListener('focus', onFocus)
   window.removeEventListener('pageshow', onPageShow)
 })

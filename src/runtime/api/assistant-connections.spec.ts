@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, test, vi } from 'vitest'
-import { addAllowedHost, assistantRedirectTarget, assistantRequestId, decideAssistantRequest, disconnectAssistant, isAppOnThisComputer, readAssistantConnections, readAssistantRequest } from './assistant-connections'
+import { addAllowedHost, assistantRedirectTarget, assistantRequestId, decideAssistantRequest, disconnectAssistant, isAppOnThisComputer, liveChangesRefusal, readAssistantConnections, readAssistantRequest, setAssistantLiveChanges } from './assistant-connections'
 
 describe('where the browser may go after an answer', () => {
   test.each([
@@ -116,5 +116,47 @@ describe('the calls', () => {
   test('a refused request is read as one', async () => {
     const refused = { id: 'a-1', status: 'host_not_allowed', redirectHost: 'a.example' }
     expect(await readAssistantRequest(api(refused).$cwa, 'a-1')).toBe(refused)
+  })
+})
+
+describe('live changes', () => {
+  function api(answer?: unknown) {
+    const fetch = vi.fn(async (..._args: any[]) => answer)
+    return { fetch, $cwa: { cwaFetch: { fetch } } as never }
+  }
+  const connection = { '@id': '/_api/_/assistant_connections/1', 'liveChanges': true, 'permissions': ['content:read', 'content:draft', 'content:live'] }
+
+  test('a decision carries live changes and the password only when given', async () => {
+    const { fetch, $cwa } = api({ redirectUrl: 'https://assistant.example/' })
+    await decideAssistantRequest($cwa, 'a-1', { approved: true, csrfToken: 't', liveChanges: true, password: 'secret' })
+    expect(fetch.mock.calls[0]![1]).toEqual(expect.objectContaining({ body: { approved: true, csrfToken: 't', liveChanges: true, password: 'secret' }, retry: 0 }))
+  })
+
+  test('a connection is changed at its own @id, as JSON, never sent again by itself, and the answer is returned', async () => {
+    const { fetch, $cwa } = api(connection)
+    expect(await setAssistantLiveChanges($cwa, connection as never, { csrfToken: 'list', liveChanges: true, password: 'secret' })).toBe(connection)
+    expect(fetch.mock.calls).toEqual([['/_api/_/assistant_connections/1', expect.objectContaining({ method: 'PATCH', body: { csrfToken: 'list', liveChanges: true, password: 'secret' }, retry: 0 })]])
+  })
+
+  test.each([undefined, '<html>', { ...connection, liveChanges: 'yes' }, { ...connection, '@id': '/_api/_/assistant_connections/2' }, { ...connection, permissions: undefined }])('an answer that is not that connection is a failure: %j', async (answer) => {
+    await expect(setAssistantLiveChanges(api(answer).$cwa, connection as never, { csrfToken: 'list', liveChanges: false })).rejects.toThrow()
+  })
+
+  function fail(statusCode: number, data?: unknown, headers: Record<string, string> = {}) {
+    return Object.assign(new Error(`${statusCode}`), { statusCode, data, response: { headers: new Headers(headers) } })
+  }
+
+  test.each([
+    ['a wrong password', fail(422, { violations: [{ propertyPath: 'password', message: 'The password is not correct.' }] }), { password: 'The password is not correct.' }],
+    ['a password with no message', fail(422, { violations: [{ propertyPath: 'password' }] }), { password: 'Enter your current password.' }],
+    ['too many attempts', fail(429, {}, { 'Retry-After': '600' }), { password: 'Too many password attempts. Try again in 10 minutes.' }],
+    ['too many attempts with no wait given', fail(429), { password: 'Too many password attempts. Try again later.' }],
+    ['the site switch off', fail(422, { violations: [{ propertyPath: 'liveChanges', message: 'Live changes by assistants are switched off for this site.' }] }), { unavailable: true }],
+    ['another violation', fail(422, { violations: [{ propertyPath: 'csrfToken' }] }), undefined],
+    ['a 422 with no violations', fail(422, 'Send csrfToken as a string.'), undefined],
+    ['a 403', fail(403), undefined],
+    ['no answer', new Error('offline'), undefined],
+  ])('%s is read as the refusal it is', (_case, error, expected) => {
+    expect(liveChangesRefusal(error)).toEqual(expected)
   })
 })
