@@ -234,6 +234,8 @@ watch(() => clone.source.value, (source) => {
   }
 })
 
+const practiceUser = { '@id': '/_/users/kit', '@type': 'User', 'username': 'you', 'emailAddress': 'you@example.test', 'enabled': true, 'roles': ['ROLE_ADMIN', 'ROLE_CMS_ADMIN', 'ROLE_USER'], '_metadata': { persisted: true } }
+
 onMounted(async () => {
   const realFetch = internals.cwaFetch.fetch
   internals.cwaFetch.fetch = practiceFetch(realFetch as never, {
@@ -242,11 +244,12 @@ onMounted(async () => {
     usage: iri => iri === PRACTICE.title ? { total: 2, positionCount: 2, pageDataCount: 0 } : { total: 1, positionCount: 1, pageDataCount: 0 },
     members: collection => Object.values(PRACTICE).filter(iri => iri.startsWith(`${collection}/`)).flatMap(iri => $cwa.resources.getResource(iri).value?.data ?? []),
     peer: MIA,
+    me: () => practiceUser,
   })
   const realCookie = internals.auth.authCookie
   internals.auth.authCookie = ref('1')
   const realUser = authStore.data.user
-  authStore.data.user = { '@id': '/_/users/kit', '@type': 'User', 'username': 'you', 'emailAddress': 'you@example.test', 'enabled': true, 'roles': ['ROLE_ADMIN', 'ROLE_USER'], '_metadata': { persisted: true } }
+  authStore.data.user = practiceUser
   storeAll(state.value)
   const realDisplayed = fetcherStore.primaryFetch.displayedToken
   fetcherStore.fetches[DISPLAY_TOKEN] = { path: PRACTICE.page, isPrimary: true, resources: Object.values(PRACTICE), timestamp: Date.now() }
@@ -530,6 +533,10 @@ onBeforeUnmount(() => restore?.())
   left: 0;
   width: 100%;
   height: 0;
+}
+
+.kit-practice-chrome :deep(#cwa-manager-spacer) {
+  pointer-events: none;
 }
 
 .kit-site-frame {

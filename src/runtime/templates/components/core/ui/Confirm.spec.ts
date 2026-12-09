@@ -249,6 +249,31 @@ describe('CwaUiConfirm (#461)', () => {
     expect(await axe(document.body)).toHaveNoViolations()
   })
 
+  test('an alert with no main action has one button, OK, focused as it opens and alone at the end, and answers cancel', async () => {
+    const wrapper = mountConfirm({ title: 'Can\'t add after', description: 'This group is full: 6 of 6 components.', keep: 'OK' })
+    await flushPromises()
+
+    expect(panel().getAttribute('role')).toBe('alertdialog')
+    expect([...panel().querySelectorAll('button')].map(button => button.textContent!.trim())).toEqual(['OK'])
+    expect(document.querySelector('[data-testid="confirm-go"]')).toBeNull()
+    expect(document.activeElement).toBe(q('[data-testid="confirm-keep"]'))
+    expect(q('[data-testid="confirm-keep"]').parentElement!.className).toContain('cwa:justify-end')
+    expect(q('[data-testid="confirm-keep"]').parentElement!.className).not.toContain('cwa:grid-cols-2')
+    q('[data-testid="confirm-keep"]').click()
+    await flushPromises()
+    expect(wrapper.emitted('cancel')).toHaveLength(1)
+    expect(wrapper.emitted('confirm')).toBeUndefined()
+  })
+
+  test('a list is read out as a list in the dialog\'s description, in order, with no axe violations', async () => {
+    mountConfirm({ title: 'Nothing can be placed here', list: ['This group is full', 'This group does not allow Body Text'], keep: 'OK' })
+    await flushPromises()
+
+    const description = document.getElementById(panel().getAttribute('aria-describedby')!)!
+    expect([...description.querySelectorAll('ul > li')].map(item => item.textContent!.trim())).toEqual(['This group is full', 'This group does not allow Body Text'])
+    expect(await axe(document.body)).toHaveNoViolations()
+  })
+
   test('the main action answers go', async () => {
     const wrapper = mountConfirm({ title: 'Remove this component?', keep: 'Keep it', go: 'Remove' })
     await flushPromises()

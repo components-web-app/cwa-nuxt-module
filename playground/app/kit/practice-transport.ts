@@ -21,6 +21,7 @@ export interface PracticeTransportOptions {
   usage: (iri: string) => { total: number, positionCount: number, pageDataCount: number }
   members?: (collection: string) => CwaResource[]
   peer: PracticePeer
+  me?: () => unknown
   now?: () => Date
 }
 
@@ -39,7 +40,7 @@ function bodyOf(body: unknown): Record<string, unknown> {
   return body && typeof body === 'object' && !(body instanceof FormData) ? body as Record<string, unknown> : {}
 }
 
-export function practiceFetch(real: FetchLike, { server, current, usage, members = () => [], peer, now = () => new Date() }: PracticeTransportOptions): FetchLike {
+export function practiceFetch(real: FetchLike, { server, current, usage, members = () => [], peer, me, now = () => new Date() }: PracticeTransportOptions): FetchLike {
   let created = 0
 
   function theirs(iri: string, error: KitRequestError) {
@@ -61,6 +62,9 @@ export function practiceFetch(real: FetchLike, { server, current, usage, members
     const body = bodyOf(options.body)
     if (iri.endsWith('/_/realtime')) {
       return {}
+    }
+    if (method === 'GET' && iri === '/me' && me) {
+      return JSON.parse(JSON.stringify(me()))
     }
     if (method === 'GET') {
       const stored = current(iri)

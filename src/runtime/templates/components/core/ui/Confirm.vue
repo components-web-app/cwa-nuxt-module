@@ -16,16 +16,17 @@ import { typedCanStillMatch, typedMatches } from '#cwa/composables/cwa-confirm'
 import type { CwaConfirmLine, CwaConfirmPassword, CwaConfirmTyped } from '#cwa/composables/cwa-confirm'
 import type { ButtonTone } from '../../ui/kit-looks'
 
-const { title, description, lines = [], keep = 'Keep editing', extra, extraTone, alternative, alternativeTone, go, tone = 'danger', typed, password } = defineProps<{
+const { title, description, list = [], lines = [], keep = 'Keep editing', extra, extraTone, alternative, alternativeTone, go, tone = 'danger', typed, password } = defineProps<{
   title: string
   description?: string
+  list?: string[]
   lines?: CwaConfirmLine[]
   keep?: string
   extra?: string
   extraTone?: ButtonTone
   alternative?: string
   alternativeTone?: ButtonTone
-  go: string
+  go?: string
   tone?: 'danger' | 'accent'
   typed?: CwaConfirmTyped
   password?: CwaConfirmPassword
@@ -159,6 +160,17 @@ function onEnter() {
           >
             {{ description }}
           </p>
+          <ul
+            v-if="list.length"
+            class="cwa:m-0 cwa:flex cwa:list-disc cwa:flex-col cwa:gap-2 cwa:ps-5"
+          >
+            <li
+              v-for="item in list"
+              :key="item"
+            >
+              {{ item }}
+            </li>
+          </ul>
           <p
             v-for="(line, index) in lines"
             :key="index"
@@ -261,7 +273,7 @@ function onEnter() {
         </div>
         <div
           class="cwa:mt-5 cwa:gap-actions"
-          :class="multiple ? 'cwa:flex cwa:flex-wrap cwa:items-center' : 'cwa:grid cwa:grid-cols-2 cwa:sm:flex cwa:sm:flex-wrap cwa:sm:justify-end'"
+          :class="!go ? 'cwa:flex cwa:justify-end' : multiple ? 'cwa:flex cwa:flex-wrap cwa:items-center' : 'cwa:grid cwa:grid-cols-2 cwa:sm:flex cwa:sm:flex-wrap cwa:sm:justify-end'"
         >
           <CwaUiButton
             ref="keepButton"
@@ -269,7 +281,10 @@ function onEnter() {
             data-testid="confirm-keep"
             @click="answer('cancel')"
           />
-          <div :class="multiple ? 'cwa:ms-auto cwa:flex cwa:flex-wrap cwa:justify-end cwa:gap-actions' : 'cwa:contents'">
+          <div
+            v-if="go"
+            :class="multiple ? 'cwa:ms-auto cwa:flex cwa:flex-wrap cwa:justify-end cwa:gap-actions' : 'cwa:contents'"
+          >
             <CwaUiButton
               v-if="extra"
               ref="extraButton"
