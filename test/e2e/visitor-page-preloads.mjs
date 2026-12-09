@@ -13,7 +13,7 @@ const serverEntry = resolve(outputDir, 'server/index.mjs')
 const chunkDir = resolve(outputDir, 'public/_nuxt')
 const appBase = `http://127.0.0.1:${appPort}`
 
-const gzipBudget = 166140
+const gzipBudget = 166290
 
 const required = [
   { marker: 'cwa-start', source: 'core/ComponentPosition.vue' },
@@ -38,6 +38,8 @@ const forbidden = [
   { marker: 'Blue Background', source: 'defineCwaConfig style label in playground layouts/primary.vue (#453)' },
   { marker: 'data-cwa-admin-icon', source: 'cwa-admin-resources' },
   { marker: 'alt text</strong> for screen readers', source: 'Markdown description HTML in cwa-admin-resources, from playground Image.vue' },
+  { marker: 'assistant_authorization_requests', source: 'api/assistant-connections.ts' },
+  { marker: 'Allow an assistant to use this site', source: 'layer/pages/_cwa/connect.vue' },
   { marker: 'Already in this group', source: 'resource-manager/_parts/AddComponentDialog.vue' },
   { marker: '`pages`,`data`,`routes`,`layouts`,`users`', source: 'cwa-admin-top-bar, the playground\'s cwa.admin.topBar' },
   { marker: 'Introduction Content', source: 'cwa-page-data, the playground\'s NestedPageData.ts (#455)' },

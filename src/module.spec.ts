@@ -125,6 +125,16 @@ describe('CWA module', () => {
       expect(mockNuxt.callHook).toHaveBeenCalledWith('cwa:extend', expect.any(Function))
     })
 
+    test('refuses an extension whose admin area would be the page where an assistant is allowed', async () => {
+      const refused = vi.fn()
+      const callHook = vi.fn(async (_name: string, register: (extension: unknown) => void) => register({ ...shop, prefix: 'Connect' }))
+      const hook = vi.fn((name: string, callback: () => Promise<void>) => {
+        name === 'modules:done' && callback().catch(refused)
+      })
+      await prepareMockNuxt({}, { hook, callHook })
+      expect(refused).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining('/_cwa/connect, from its prefix "Connect", is a built-in admin page') }))
+    })
+
     test('scans an extension\'s components, layouts and pages below the app\'s, so an app file with the same name wins', async () => {
       const { hooks } = await setupWithExtension()
       const dirs: any[] = []

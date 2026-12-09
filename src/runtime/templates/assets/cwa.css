@@ -430,6 +430,9 @@
 .cwa\:mt-section {
   margin-top: var(--cwa-spacing-section);
 }
+.cwa\:mt-stack {
+  margin-top: var(--cwa-spacing-stack);
+}
 .cwa\:-mr-2 {
   margin-right: calc(var(--cwa-spacing) * -2);
 }
@@ -480,6 +483,12 @@
 }
 .cwa\:box-border {
   box-sizing: border-box;
+}
+.cwa\:line-clamp-3 {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
 }
 .cwa\:block {
   display: block;
@@ -702,8 +711,14 @@
 .cwa\:min-h-20 {
   min-height: calc(var(--cwa-spacing) * 20);
 }
+.cwa\:min-h-24 {
+  min-height: calc(var(--cwa-spacing) * 24);
+}
 .cwa\:min-h-40 {
   min-height: calc(var(--cwa-spacing) * 40);
+}
+.cwa\:min-h-dvh {
+  min-height: 100dvh;
 }
 .cwa\:min-h-full {
   min-height: 100%;
@@ -1213,6 +1228,9 @@
 }
 .cwa\:gap-x-4 {
   column-gap: calc(var(--cwa-spacing) * 4);
+}
+.cwa\:gap-x-6 {
+  column-gap: calc(var(--cwa-spacing) * 6);
 }
 .cwa\:gap-x-8 {
   column-gap: calc(var(--cwa-spacing) * 8);
@@ -2461,6 +2479,9 @@
 .cwa\:not-first\:pt-section:not(:first-child) {
   padding-top: var(--cwa-spacing-section);
 }
+.cwa\:not-empty\:mt-4:not(:empty) {
+  margin-top: calc(var(--cwa-spacing) * 4);
+}
 .cwa\:not-empty\:ps-3:not(:empty) {
   padding-inline-start: calc(var(--cwa-spacing) * 3);
 }
@@ -3294,6 +3315,9 @@
   }
   .cwa\:sm\:gap-4 {
     gap: calc(var(--cwa-spacing) * 4);
+  }
+  .cwa\:sm\:gap-6 {
+    gap: calc(var(--cwa-spacing) * 6);
   }
   .cwa\:sm\:gap-x-4 {
     column-gap: calc(var(--cwa-spacing) * 4);
