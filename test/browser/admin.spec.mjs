@@ -4914,8 +4914,12 @@ test('132. a user admin sees a user\'s two-factor sign-in in the user dialog and
   expect(posts().map(({ path }) => path)).toEqual(['/2fa/reset/0b6f3a1e-8a4b-4c55-9b0e-2f1d7c3e9a10'])
 })
 
-const SSO_PROVIDERS = ['google', 'microsoft', 'github']
-const SSO_NAMES = { google: 'Google', microsoft: 'Microsoft', github: 'GitHub' }
+const SSO_PROVIDERS = [
+  { id: 'google', name: 'Google', preset: 'google' },
+  { id: 'microsoft', name: 'Microsoft', preset: 'microsoft' },
+  { id: 'github', name: 'GitHub', preset: 'github' },
+  { id: 'acme', name: 'Acme sign-in', preset: 'oidc' },
+]
 const LAST_WAY_TO_SIGN_IN = '8e3b6a2c-4d1f-4c7e-9b5a-2f0e6d7c1a94'
 
 async function answerSso(t, answers) {
@@ -4931,7 +4935,7 @@ async function answerSso(t, answers) {
     const url = new URL(request.url())
     const path = url.pathname.replace(apiPrefix, '')
     if (path === '/sso/providers') {
-      return route.fulfill({ headers, contentType: 'application/json', body: JSON.stringify({ providers: SSO_PROVIDERS.map(id => ({ id, name: SSO_NAMES[id], preset: id, startUrl: `${url.origin}${apiPrefix}/sso/${id}/start` })) }) })
+      return route.fulfill({ headers, contentType: 'application/json', body: JSON.stringify({ providers: SSO_PROVIDERS.map(provider => ({ ...provider, startUrl: `${url.origin}${apiPrefix}/sso/${provider.id}/start` })) }) })
     }
     const body = request.postData() ? request.postDataJSON() : undefined
     calls.push({ method, path, body, query: Object.fromEntries(url.searchParams) })
@@ -4956,16 +4960,35 @@ async function ssoAtPhoneWidth(page, name) {
   await page.setViewportSize({ width: 1280, height: 900 })
 }
 
-test('133. the login page offers Google, Microsoft and GitHub below the password form, each going to its start with the redirect, and every refusal the provider sends back is said in plain words naming it', async ({ cwa: t }) => {
+test('133. the login page offers Google, Microsoft and GitHub below the password form, and a site\'s own OpenID Connect provider as a neutral button, each going to its start with the redirect, and every refusal the provider sends back is said in plain words naming it', async ({ cwa: t }) => {
   const { page, base, settle } = t
   t.allowConsoleErrors(/^Failed to load resource: the server responded with a status of 401/)
   await page.context().clearCookies()
   await meWith(t, {}, () => false)
-  const { calls } = await answerSso(t, (method, path) => path === '/sso/google/start' ? [302, undefined, { location: `${base}/login?sso_error=cancelled` }] : [404])
+  const { calls } = await answerSso(t, (method, path) => {
+    if (path === '/sso/google/start') {
+      return [302, undefined, { location: `${base}/login?sso_error=cancelled` }]
+    }
+    return path === '/sso/acme/start' ? [302, undefined, { location: `${base}/login?sso_error=provider_error` }] : [404]
+  })
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto(`${base}/login?redirect=${encodeURIComponent('/_cwa/pages')}`)
   const buttons = page.getByTestId('sso-sign-in').getByRole('link')
-  await expect(buttons).toHaveText(['Sign in with Google', 'Sign in with Microsoft', 'Sign in with GitHub'])
+  await expect(buttons).toHaveText(['Sign in with Google', 'Sign in with Microsoft', 'Sign in with GitHub', 'Continue with Acme sign-in'])
+  await expect(buttons.last().locator('[data-sso-logo="key"]')).toHaveCount(1)
+  const [brandFill, genericFill, cardFill] = await page.evaluate(() => {
+    const probe = document.createElement('div')
+    probe.style.backgroundColor = 'var(--cwa-color-field)'
+    document.querySelector('.cwa-sign-in').append(probe)
+    const fills = [
+      getComputedStyle(document.querySelector('[data-sso-provider="google"]')).backgroundColor,
+      getComputedStyle(document.querySelector('[data-sso-provider="oidc"]')).backgroundColor,
+      getComputedStyle(probe).backgroundColor,
+    ]
+    probe.remove()
+    return fills
+  })
+  assert(genericFill !== brandFill && genericFill === cardFill, `The generic provider takes the card's field colour: ${genericFill} ${brandFill} ${cardFill}`)
   for (const href of await buttons.evaluateAll(links => links.map(link => link.href))) {
     expect(new URL(href).searchParams.get('redirect')).toBe('/_cwa/pages')
   }
@@ -4997,13 +5020,20 @@ test('133. the login page offers Google, Microsoft and GitHub below the password
     await page.goto(`${base}/login?sso_error=${code}&redirect=${encodeURIComponent('/_cwa/pages')}`)
     await expect(page.getByTestId('auth-error')).toHaveText(words)
     await expect.poll(() => [...new URL(page.url()).searchParams]).toEqual([['redirect', '/_cwa/pages']])
-    await expect(buttons).toHaveCount(3)
+    await expect(buttons).toHaveCount(4)
     await settle()
     await ssoShot(page, `login-error-${code}`)
     if (code === 'unknown_account') {
       await ssoAtPhoneWidth(page, `login-error-${code}`)
     }
   }
+
+  await page.goto(`${base}/login?redirect=${encodeURIComponent('/_cwa/pages')}`)
+  await buttons.last().click()
+  await expect(page.getByTestId('auth-error')).toHaveText('Acme sign-in couldn\'t sign you in just now. Try again, or sign in with your password.')
+  expect(calls.map(({ path, query }) => [path, query.redirect]).at(-1)).toEqual(['/sso/acme/start', '/_cwa/pages'])
+  await settle()
+  await ssoShot(page, 'login-error-generic-provider_error')
 })
 
 test('134. coming back from a provider for an account with two-factor sign-in goes straight to the code step with the methods and trusted browser days the landing names, and the code signs in to the redirect; one that must set it up goes to setup', async ({ cwa: t }) => {
@@ -5087,6 +5117,10 @@ test('135. My profile lists linked accounts: Link asks for the password and leav
   await expect(section.locator('[data-sso-row="google"]')).toContainText('a***@gmail.com')
   await expect(section.locator('[data-sso-row="microsoft"]')).toContainText('Not linked')
   await expect(section.locator('[data-sso-row="github"]')).toContainText('Never used to sign in')
+  await expect(section.locator('[data-sso-row="acme"]')).toContainText('Acme sign-in')
+  await expect(section.locator('[data-sso-row="acme"] [data-sso-logo="key"]')).toHaveCount(1)
+  await expect(section.getByRole('button', { name: 'Link your Acme sign-in account', exact: true })).toBeVisible()
+  await expect(section).toContainText('Sign in with Google, Microsoft, GitHub or Acme sign-in instead of your password.')
   await settle()
   await ssoShot(page, 'linked-accounts')
   await ssoAtPhoneWidth(page, 'linked-accounts')
@@ -5150,6 +5184,7 @@ test('136. a user admin sees a user\'s linked accounts beside sign-in with linke
   const headers = { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'content-type,x-cwa-client-id,if-match', 'access-control-allow-methods': 'GET,PATCH' }
   const patches = []
   let linked = false
+  await answerSso(t, () => [404])
   await page.route(url => url.pathname.startsWith(`${apiPrefix}/users`), async (route) => {
     const request = route.request()
     if (request.method() === 'OPTIONS') {
@@ -5177,9 +5212,9 @@ test('136. a user admin sees a user\'s linked accounts beside sign-in with linke
   await toggle.scrollIntoViewIfNeeded()
   await settle()
   await ssoShot(page, 'sso-only-none-linked')
-  user.ssoProviders = ['google', 'github']
+  user.ssoProviders = ['google', 'acme']
   await page.reload()
-  await expect(field).toContainText('Linked: Google, GitHub')
+  await expect(field).toContainText('Linked: Google, Acme sign-in')
   await expect(toggle).toHaveAttribute('aria-checked', 'false')
   await toggle.click()
   await expect(toggle).toHaveAttribute('aria-checked', 'true')

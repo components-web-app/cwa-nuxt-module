@@ -136,7 +136,7 @@
           v-if="!isAdding && resource && 'ssoOnly' in resource"
           field="ssoOnly"
           label="Sign in with linked accounts only"
-          info="Their password is deleted, so they can sign in only with an account they've linked in My profile, such as Google. Turning it off later needs a password reset."
+          info="Their password is deleted, so they can sign in only with an account they've linked in My profile. Turning it off later needs a password reset."
           :description="linkedProviders"
           :disabled="!!ssoOnlyBlocked"
           :disabled-reason="ssoOnlyBlocked"
@@ -265,9 +265,8 @@ import { useCwaResendVerifyEmail } from '#cwa/composables/useCwaResendVerifyEmai
 import { useCwa } from '#cwa/composables/cwa'
 import { useCwaConfirm } from '#cwa/composables/cwa-confirm'
 import { formatCountdown } from '#cwa/api/retry-after'
-import { ssoProviderName } from '#cwa/api/sso-landing'
 import { useSsoStepUp } from '#cwa/composables/sso-step-up'
-import { needsSsoReauthentication } from '#cwa/api/sso'
+import { needsSsoReauthentication, readSsoProviders } from '#cwa/api/sso'
 import { definePageMeta } from '#imports'
 // @ts-ignore
 import { extensionAdminRoles as builtExtensionAdminRoles } from '#build/cwa-extension-areas'
@@ -415,11 +414,26 @@ async function stepUpEmail(password: string, asked: CwaConfirmRefused) {
 }
 
 const ssoProviderIds = computed(() => Array.isArray(resource.value?.ssoProviders) ? (resource.value.ssoProviders as unknown[]).filter((id): id is string => typeof id === 'string') : undefined)
+const ssoLabels = ref<Record<string, string>>()
+watch(() => !!ssoProviderIds.value?.length, async (linked) => {
+  if (!linked || ssoLabels.value) {
+    return
+  }
+  try {
+    ssoLabels.value = Object.fromEntries((await readSsoProviders($cwa)).map(provider => [provider.id, provider.name]))
+  }
+  catch {
+    ssoLabels.value = {}
+  }
+}, { immediate: true })
 const linkedProviders = computed(() => {
   if (!ssoProviderIds.value) {
     return undefined
   }
-  return ssoProviderIds.value.length ? `Linked: ${ssoProviderIds.value.map(ssoProviderName).join(', ')}` : 'No linked accounts'
+  if (!ssoProviderIds.value.length) {
+    return 'No linked accounts'
+  }
+  return ssoLabels.value ? `Linked: ${ssoProviderIds.value.map(id => ssoLabels.value![id] ?? id).join(', ')}` : undefined
 })
 const ssoOnlyBlocked = computed(() => {
   if (isSelf.value) {
@@ -440,7 +454,7 @@ async function confirmSsoOnly() {
     title: `Let “${name}” sign in with linked accounts only?`,
     lines: [
       { text: 'They are signed out everywhere, and their password is deleted.', emphasis: 'strong' },
-      { text: 'They can then sign in only with an account they have linked, such as Google. Turning this off later doesn\'t bring the password back: they have to reset it.' },
+      { text: 'They can then sign in only with an account they have linked. Turning this off later doesn\'t bring the password back: they have to reset it.' },
     ],
     keep: 'Cancel',
     go: 'Save and sign them out',

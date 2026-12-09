@@ -8,7 +8,7 @@ import { useCwa } from '#cwa/composables/cwa'
 
 const { redirect } = defineProps<{ redirect: string }>()
 
-const looks: Record<string, Record<string, string>> = {
+const brands: Record<string, Record<string, string>> = {
   google: { backgroundColor: '#131314', color: '#E3E3E3', boxShadow: 'inset 0 0 0 1px #8E918F' },
   microsoft: { backgroundColor: '#2F2F2F', color: '#FFFFFF', boxShadow: 'inset 0 0 0 1px #8C8C8C' },
   github: { backgroundColor: '#24292F', color: '#FFFFFF', boxShadow: 'inset 0 0 0 1px #8C959F' },
@@ -48,7 +48,8 @@ onMounted(async () => {
       >
         <a
           :href="ssoStartHref(provider, redirect)"
-          :style="looks[provider.preset]"
+          :style="brands[provider.preset]"
+          :class="brands[provider.preset] ? undefined : 'cwa:bg-field cwa:text-fg cwa:inset-ring cwa:inset-ring-line cwa:hover:bg-field-hover'"
           class="cwa:flex cwa:h-control cwa:w-full cwa:items-center cwa:justify-center cwa:gap-[10px] cwa:rounded cwa:px-3 cwa:text-control cwa:font-medium cwa:no-underline cwa:outline-1 cwa:outline-transparent cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-accent-fg cwa:pointer-coarse:h-hit"
           :data-sso-provider="provider.preset"
           @click="rememberSsoProvider(provider.name)"
@@ -57,7 +58,7 @@ onMounted(async () => {
             :preset="provider.preset"
             class="cwa:size-5 cwa:shrink-0"
           />
-          <span>Sign in with {{ provider.name }}</span>
+          <span>{{ brands[provider.preset] ? 'Sign in with' : 'Continue with' }} {{ provider.name }}</span>
         </a>
       </li>
     </ul>
