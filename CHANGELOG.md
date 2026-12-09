@@ -13,6 +13,11 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 - Page data types have readable singular and plural names in the admin: set `pluralName` beside `name` (now the singular) in `defineCwaPageData`, an extension's page-data list can give `noun: { singular, plural }`, and otherwise the class name becomes words ("product page data"), so lists no longer read "Search productpagedata". An app whose `name` was a plural should make it singular and add `pluralName`. ([2bcc175d](https://github.com/components-web-app/cwa-nuxt-module/commit/2bcc175d4b1eb81d2b347cc264ef198684e57933))
 
+### Fixed
+
+- Playground rich-text editor (copied by apps): a second window joining a text someone has just typed in no longer doubles that typing when its first answer is slow, and can be typed into at once ([6bcf7390](https://github.com/components-web-app/cwa-nuxt-module/commit/6bcf7390), [#605](https://github.com/components-web-app/cwa-nuxt-module/issues/605)).
+- Playground rich-text editor (copied by apps): when another admin's save turns the text you are editing into a draft, or their publish turns it back, it keeps your focus and caret and any conflict raised then ([6bcf7390](https://github.com/components-web-app/cwa-nuxt-module/commit/6bcf7390), [#606](https://github.com/components-web-app/cwa-nuxt-module/issues/606)).
+
 ## [2.0.0-alpha.47] - 2026-12-09
 
 ### Fixed
