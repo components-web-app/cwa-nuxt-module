@@ -115,10 +115,10 @@ function moveMenu(page) {
 }
 
 async function reasonsBehind(page, menu, name) {
-  await menu.getByRole('menuitem', { name, exact: true }).click()
-  const reasons = page.getByTestId('menu-item-reasons')
-  await reasons.waitFor()
-  return reasons.innerText()
+  await menu.getByRole('menuitem', { name, exact: true }).click({ force: true })
+  const alert = page.getByRole('alertdialog', { name })
+  await alert.waitFor()
+  return alert.locator(`[id="${await alert.getAttribute('aria-describedby')}"]`).innerText()
 }
 
 async function waitForNoMenu(page, message) {
@@ -324,7 +324,7 @@ test('10. a layout target where nothing can be placed asks nothing first and say
   assert(await nothing.isDisabled(), 'Nothing can be placed here is enabled')
   assert(!(await menu.getByTestId('clone-option').count()), 'Options are listed although none allows the source')
   assert(!(await dialogWith(page, 'Edit the shared layout?').count()), 'It asked to edit the layout although nothing could be placed there')
-  const reasons = await reasonsBehind(page, menu, 'Why nothing can be placed here')
+  const reasons = await reasonsBehind(page, menu, 'Nothing can be placed here')
   assert(reasons === 'This group does not allow Body Text', `The reason is "${reasons}"`)
   assert(page.url() === `${base}${t.seed.paths.home}`, `Navigated to ${page.url()}`)
 })
@@ -534,7 +534,7 @@ test('25. Move is not offered next to its own position, with the reason', async 
   await nothing.waitFor()
   assert(await nothing.isDisabled(), 'Nothing can be placed here is enabled')
   assert(!(await menu.getByTestId('clone-option').count()), 'Add before or Add after is offered next to the position being moved')
-  const reasons = await reasonsBehind(page, menu, 'Why nothing can be placed here')
+  const reasons = await reasonsBehind(page, menu, 'Nothing can be placed here')
   assert(reasons.includes('This is where it already is'), `The reason is "${reasons}"`)
 })
 
@@ -778,7 +778,7 @@ test('39. in move mode an occupied page-data slot is disabled with the reason, a
   const occupied = moveMenu(page)
   await occupied.getByTestId('clone-nothing').waitFor()
   assert(!(await occupied.getByTestId('clone-option').count()), 'Use here is offered on an occupied slot')
-  const occupiedReasons = await reasonsBehind(page, occupied, 'Why nothing can be placed here')
+  const occupiedReasons = await reasonsBehind(page, occupied, 'Nothing can be placed here')
   assert(occupiedReasons.includes('This field already holds Body Text: a move cannot replace it'), `The reason is "${occupiedReasons}"`)
   await page.keyboard.press('Escape')
   await page.keyboard.press('Escape')
@@ -791,7 +791,7 @@ test('39. in move mode an occupied page-data slot is disabled with the reason, a
   const itself = moveMenu(page)
   await itself.getByTestId('clone-nothing').waitFor()
   assert(!(await itself.getByTestId('clone-option').count()), 'Use here is offered on the slot moved from')
-  const itselfReasons = await reasonsBehind(page, itself, 'Why nothing can be placed here')
+  const itselfReasons = await reasonsBehind(page, itself, 'Nothing can be placed here')
   assert(itselfReasons.includes('This is where it already is'), `The reason is "${itselfReasons}"`)
   assert(contentWrites(t).length === 0, `Something was written: ${JSON.stringify(contentWrites(t))}`)
 })
@@ -954,7 +954,7 @@ test('43. a click on a target in clone mode outlines it in solid blue at once an
   assert(contentWrites(t).length === 0, `Something was written: ${JSON.stringify(contentWrites(t))}`)
 })
 
-test('44. where nothing can be placed the menu has one disabled row whose ⓘ shows the reasons on click, and Escape closes the reasons before the menu', async ({ cwa: t }) => {
+test('44. where nothing can be placed the menu has one disabled row whose alert gives the reasons on click, and Escape closes the alert before the menu', async ({ cwa: t }) => {
   const { page } = t
   await openEditMode(t)
   await startMove(page)
@@ -964,13 +964,13 @@ test('44. where nothing can be placed the menu has one disabled row whose ⓘ sh
   await nothing.waitFor()
   assert(await nothing.innerText() === 'Nothing can be placed here', `The row says "${await nothing.innerText()}"`)
   assert(await nothing.isDisabled(), 'Nothing can be placed here is enabled')
-  assert(!(await menu.innerText()).includes('This is where it already is'), 'The reason shows in the menu before its ⓘ is clicked')
-  const reasons = await reasonsBehind(page, menu, 'Why nothing can be placed here')
+  assert(!(await menu.innerText()).includes('This is where it already is'), 'The reason shows in the menu before the row is chosen')
+  const reasons = await reasonsBehind(page, menu, 'Nothing can be placed here')
   assert(reasons.includes('This is where it already is'), `The reasons are "${reasons}"`)
 
   await page.keyboard.press('Escape')
-  await eventually(async () => (await page.getByTestId('menu-item-reasons').count()) === 0, 'Escape did not close the reasons')
-  assert(await menu.isVisible(), 'Escape on the reasons closed the menu too')
+  await eventually(async () => (await page.getByRole('alertdialog').count()) === 0, 'Escape did not close the alert')
+  assert(await menu.isVisible(), 'Escape on the alert closed the menu too')
   await page.keyboard.press('Escape')
   await waitForNoMenu(page, 'The second Escape did not close the menu')
   assert(await page.getByTestId('clone-mode-bar').isVisible(), 'Escape on the menu ended move mode')
@@ -4509,7 +4509,16 @@ test('125. another admin in the text you are editing has one name tag, clear of 
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 900 })
     for (const top of [180, 76]) {
-      await page.evaluate(wanted => window.scrollBy(0, document.querySelector('[data-cwa-peers="selected"]').getBoundingClientRect().top - wanted), top)
+      await page.evaluate((wanted) => {
+        const by = Math.round(document.querySelector('[data-cwa-peers="selected"]').getBoundingClientRect().top - wanted)
+        const to = Math.max(0, Math.min(window.scrollY + by, document.documentElement.scrollHeight - window.innerHeight))
+        if (Math.round(to) === Math.round(window.scrollY)) {
+          return
+        }
+        const scrolled = new Promise(resolve => window.addEventListener('scroll', resolve, { once: true, capture: true }))
+        window.scrollBy(0, by)
+        return scrolled
+      }, top)
       const at = await eventually(async () => {
         const now = await measure()
         return Math.abs(now.component.top - top) < 2 && Math.abs(now.outline.top - now.component.top) < 1 && Math.abs(now.outline.right - now.component.right) < 1 && now.dots[0]?.onTop && now.flag.onTop && now

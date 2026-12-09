@@ -107,4 +107,16 @@ describe('the In practice transport answers the real admin chrome from the fake 
     await vi.advanceTimersByTimeAsync(KIT_SAVE_DELAY)
     await expect(answer).resolves.toMatchObject({ '@id': '/component/titles/kit-1', 'title': 'Added', '_metadata': { persisted: true } })
   })
+
+  test('the session check that runs once the page has loaded gets the practice admin, so the page stays editable and the title selected', async () => {
+    const user = { '@id': '/_/users/kit', 'roles': ['ROLE_CMS_ADMIN'] }
+    const fetch = practiceFetch(Object.assign(vi.fn(), { raw: vi.fn() }), {
+      server: createFakeSaveServer(),
+      current: () => undefined,
+      usage: () => ({ total: 1, positionCount: 1, pageDataCount: 0 }),
+      peer: { clientId: 'kit-mia', userId: '/_/users/mia' },
+      me: () => user,
+    })
+    await expect(fetch.raw('/me')).resolves.toMatchObject({ _data: user, status: 200 })
+  })
 })
