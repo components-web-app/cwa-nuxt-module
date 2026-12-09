@@ -225,7 +225,10 @@
           </form>
         </CwaUiFormSection>
         <PersonalDataDownload hash="#account" />
-        <AccountErasure hash="#account" />
+        <AccountErasure
+          v-if="account.canDeleteSelf !== false"
+          hash="#account"
+        />
       </div>
       <div
         v-show="tab === 'security'"

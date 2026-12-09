@@ -5356,7 +5356,7 @@ test('150. My profile downloads your data after the password and a code, named a
   ])
 })
 
-test('151. a user admin forgets a user after a typed confirm and their own proof, told in words when they are the last super admin, and My profile deletes your own account after the password and a code, saying when the site has turned it off, then signs you out and goes home (#620)', async ({ cwa: t }) => {
+test('151. a user admin forgets a user after a typed confirm and their own proof, told in words when they are the last super admin, and My profile deletes your own account after the password and a code, hidden when /me says the site has turned it off and explained when the API refuses, then signs you out and goes home (#620)', async ({ cwa: t }) => {
   const { page, base, settle } = t
   t.allowConsoleErrors(refusedResource, notFoundResource)
   await answerNoAssistants(t)
@@ -5449,7 +5449,18 @@ test('151. a user admin forgets a user after a typed confirm and their own proof
   await settle()
   await exportShot(page, 'forgotten')
 
+  let canDeleteSelf = false
+  await page.route(url => url.pathname === `${apiPrefix}/me`, async (route) => {
+    const response = await route.fetch()
+    return route.fulfill({ response, json: { ...await response.json(), canDeleteSelf } })
+  })
   await page.goto(`${base}/_cwa/account#account`)
+  await expect(page.getByTestId('personal-data')).toBeVisible()
+  await settle()
+  await expect(page.getByTestId('account-erasure')).toHaveCount(0)
+  await exportShot(page, 'my-profile-cannot-delete')
+  canDeleteSelf = true
+  await page.reload()
   const own = page.getByTestId('account-erasure')
   await expect(own).toContainText('Deletes your account and signs you out everywhere.')
   await own.scrollIntoViewIfNeeded()

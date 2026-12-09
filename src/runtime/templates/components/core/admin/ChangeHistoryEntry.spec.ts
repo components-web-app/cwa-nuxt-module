@@ -126,22 +126,27 @@ describe('what an entry shows', () => {
     expect(text('[data-testid="history-entry-assistant"]')).toBe('Assistant')
   })
 
-  test('a change by a deleted user, whose user and name the API cleared, says Deleted user and offers no filter by them (#620)', async () => {
-    await setup(entry({ user: null }))
+  test('a change by a deleted user, named by the API\'s pseudonym, says Deleted user and offers no filter by them (#620)', async () => {
+    await setup(entry({ user: { '@id': null, 'username': 'deleted-user-0f3a9c2b7d1e5a40' } }))
     expect(text('[data-testid="history-entry-author"]')).toBe('Deleted user')
     expect(q('[data-testid="history-filter-user"]')).toBeNull()
     expect(await axe(document.body)).toHaveNoViolations()
   })
 
+  test('a user forgotten by name alone is a deleted user too (#620)', async () => {
+    await setup(entry({ user: { '@id': null, 'username': 'forgotten-user' } }))
+    expect(text('[data-testid="history-entry-author"]')).toBe('Deleted user')
+  })
+
   test('a deleted user\'s assistant\'s change says so, marked as an assistant, with no filter by them (#620)', async () => {
-    await setup(entry({ user: null, agent: { id: 'c1', name: null } }))
+    await setup(entry({ user: { '@id': null, 'username': 'deleted-user-0f3a9c2b7d1e5a40' }, agent: { id: 'c1', name: null } }))
     expect(text('[data-testid="history-entry-author"]')).toBe('a deleted user\'s assistant Assistant')
     expect(q('[data-testid="history-filter-user"]')).toBeNull()
   })
 
-  test('a change whose user is known but unnamed is Not recorded (#620)', async () => {
-    await setup(entry({ user: { '@id': '/_api/users/1', 'username': null } }))
-    expect(text('[data-testid="history-entry-author"]')).toContain('Not recorded')
+  test('a change with no user, as a console write has, is Not recorded (#620)', async () => {
+    await setup(entry({ user: null }))
+    expect(text('[data-testid="history-entry-author"]')).toBe('Not recorded')
   })
 
   test('a restore says which version it restored, and that it may have changed nothing', async () => {

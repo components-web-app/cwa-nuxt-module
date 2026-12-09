@@ -110,13 +110,15 @@ describe('the list', () => {
     const { rows, reads, wrapper } = await setup([page([
       entry('2', { kind: 'publish', label: 'Home', resourceType: 'Page', createdAt: '2026-12-02T09:30:00+00:00' }),
       entry('1', { label: null, resource: '/_/component_positions/1', resourceType: 'ComponentPosition', user: null }),
-    ], 2)])
+      entry('0', { user: { '@id': null, 'username': 'deleted-user-0f3a9c2b7d1e5a40' } }),
+    ], 3)])
     expect(reads()).toEqual([{}])
     expect(rows()).toEqual([
       'Home Published by alice 2 Dec 2026, 09:30',
-      'Component position Edited by a deleted user 1 Dec 2026, 10:00',
+      'Component position Edited 1 Dec 2026, 10:00',
+      'Text 0 Edited by a deleted user 1 Dec 2026, 10:00',
     ])
-    expect(wrapper.get('[data-testid="history-count"]').text()).toBe('2 changes')
+    expect(wrapper.get('[data-testid="history-count"]').text()).toBe('3 changes')
     expect(await axe(document.body)).toHaveNoViolations()
   })
 

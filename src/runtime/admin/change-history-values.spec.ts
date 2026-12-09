@@ -87,17 +87,20 @@ describe('names', () => {
   })
 })
 
-describe('who made a change, a deleted user\'s name cleared by the API (#620)', () => {
+describe('who made a change, a deleted user named by the API\'s pseudonym (#620)', () => {
   const alice = { '@id': '/_api/users/1', 'username': 'alice' }
 
   test.each([
     [alice, null, 'alice'],
-    [null, null, 'a deleted user'],
-    [{ '@id': '/_api/users/1', 'username': null }, null, undefined],
+    [null, null, undefined],
+    [{ '@id': null, 'username': 'deleted-user-0f3a9c2b7d1e5a40' }, null, 'a deleted user'],
+    [{ '@id': null, 'username': 'forgotten-user' }, null, 'a deleted user'],
+    [{ '@id': null, 'username': 'deleted-user-of-the-month' }, null, 'deleted-user-of-the-month'],
+    [{ '@id': null, 'username': 'a-deleted-user-0f3a9c2b7d1e5a40' }, null, 'a-deleted-user-0f3a9c2b7d1e5a40'],
     [alice, { id: 'c1', name: 'Claude' }, 'Claude, alice\'s assistant'],
     [alice, { id: 'c1', name: null }, 'alice\'s assistant'],
-    [null, { id: 'c1', name: 'Claude' }, 'Claude, a deleted user\'s assistant'],
-    [null, { id: 'c1', name: null }, 'a deleted user\'s assistant'],
+    [null, { id: 'c1', name: 'Claude' }, 'Claude, an assistant'],
+    [{ '@id': null, 'username': 'deleted-user-0f3a9c2b7d1e5a40' }, { id: 'c1', name: null }, 'a deleted user\'s assistant'],
     [{ '@id': null, 'username': null }, { id: 'c1', name: null }, 'an assistant'],
   ])('%j with %j is %j', (user, agent, author) => {
     expect(entryAuthor({ user, agent })).toBe(author)
@@ -106,8 +109,8 @@ describe('who made a change, a deleted user\'s name cleared by the API (#620)', 
   test('the byline says what was done and by whom, and a restore which version it came from', () => {
     process.env.TZ = 'UTC'
     expect(entryByline({ kind: 'publish', user: alice, agent: null, restoredFrom: null })).toBe('Published by alice')
-    expect(entryByline({ kind: 'update', user: null, agent: null, restoredFrom: null })).toBe('Edited by a deleted user')
-    expect(entryByline({ kind: 'update', user: { '@id': '/_api/users/1', 'username': null }, agent: null, restoredFrom: null })).toBe('Edited')
+    expect(entryByline({ kind: 'update', user: null, agent: null, restoredFrom: null })).toBe('Edited')
+    expect(entryByline({ kind: 'update', user: { '@id': null, 'username': 'deleted-user-0f3a9c2b7d1e5a40' }, agent: null, restoredFrom: null })).toBe('Edited by a deleted user')
     expect(entryByline({ kind: 'restore', user: alice, agent: null, restoredFrom: { id: 'x', createdAt: '2026-12-01T10:00:00+00:00' } })).toBe('Restored from 1 Dec 2026, 10:00 by alice')
   })
 })

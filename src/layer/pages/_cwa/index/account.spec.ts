@@ -129,6 +129,21 @@ describe('the profile page', () => {
     expect(await axe(document.body.innerHTML)).toHaveNoViolations()
   })
 
+  test.each([
+    ['says you may delete it', true],
+    ['does not say', undefined],
+  ])('Delete my account shows when /me %s, and a 404 is explained if the site has turned it off (#620)', async (_name, canDeleteSelf) => {
+    const { wrapper } = await setup({ ...me, ...(canDeleteSelf === undefined ? {} : { canDeleteSelf }) })
+    expect(wrapper.findComponent(AccountErasure).exists()).toBe(true)
+  })
+
+  test('Delete my account is left out when /me says the site has turned it off, and Your data ends the page (#620)', async () => {
+    const { wrapper } = await setup({ ...me, canDeleteSelf: false })
+    expect(wrapper.findComponent(AccountErasure).exists()).toBe(false)
+    expect([...document.querySelectorAll('h2')].map(heading => heading.textContent?.trim())).toEqual(['Email', 'Password', 'Your data'])
+    expect(await axe(document.body.innerHTML)).toHaveNoViolations()
+  })
+
   test('never shows username, role or enabled controls', async () => {
     const { wrapper } = await setup({ ...me, roles: ['ROLE_ADMIN', 'ROLE_SUPER_ADMIN', 'ROLE_USER_ADMIN'] })
 

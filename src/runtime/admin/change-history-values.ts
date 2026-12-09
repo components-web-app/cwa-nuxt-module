@@ -105,8 +105,14 @@ export function entryTitle(entry: Pick<ChangeHistoryEntry, 'label' | 'resourceTy
   }
 }
 
+const DELETED_USER = /^(?:deleted-user-[0-9a-f]{16}|forgotten-user)$/
+
+export function isDeletedUser(entry: Pick<ChangeHistoryEntry, 'user'>) {
+  return DELETED_USER.test(entry.user?.username ?? '')
+}
+
 export function entryAuthor(entry: Pick<ChangeHistoryEntry, 'user' | 'agent'>): string | undefined {
-  const person = entry.user?.username || (entry.user === null ? 'a deleted user' : undefined)
+  const person = isDeletedUser(entry) ? 'a deleted user' : entry.user?.username || undefined
   if (!entry.agent) {
     return person
   }
