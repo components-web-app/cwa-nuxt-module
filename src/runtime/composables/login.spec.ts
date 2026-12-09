@@ -418,7 +418,7 @@ describe('useCwaLogin', () => {
 
     test('with no trusted browser offered the landing has no days, and the challenge offers none', async () => {
       await land({ two_factor: '1', two_factor_methods: 'totp,recovery' })
-      expect(login.challenge.value).toEqual({ methods: ['totp', 'recovery'], trustedDeviceDays: null })
+      expect(login.challenge.value).toEqual({ methods: ['totp', 'recovery'] })
     })
 
     test('a landing naming no method it knows still asks for an authenticator code', async () => {

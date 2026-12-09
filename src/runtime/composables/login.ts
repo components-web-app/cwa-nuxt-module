@@ -42,7 +42,7 @@ function signInFailure(error: FetchError) {
 
 function landingChallenge(landing: SsoLanding): TwoFactorChallenge {
   const methods = landing.methods?.filter((method): method is TwoFactorMethod => (['totp', 'passkey', 'recovery'] as string[]).includes(method)) ?? []
-  return { methods: methods.length ? methods : ['totp'], trustedDeviceDays: landing.trustedDeviceDays ?? null }
+  return { methods: methods.length ? methods : ['totp'], ...(landing.trustedDeviceDays ? { trustedDeviceDays: landing.trustedDeviceDays } : {}) }
 }
 
 export const useCwaLogin = (ops: UseCwaLoginOps = {}) => {

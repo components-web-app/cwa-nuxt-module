@@ -15,7 +15,7 @@ const PROVIDER_KEY = 'cwa_sso_provider'
 export interface SsoLanding {
   step?: 'code' | 'setup'
   methods?: string[]
-  trustedDeviceDays?: number | null
+  trustedDeviceDays?: number
   error?: string
 }
 
@@ -29,7 +29,7 @@ export function ssoLanding(query: Record<string, unknown> | undefined): SsoLandi
     return {
       step: 'code',
       methods: (single(query?.two_factor_methods) ?? '').split(',').filter(Boolean),
-      trustedDeviceDays: days && /^\d+$/.test(days) ? Number(days) : null,
+      trustedDeviceDays: days && /^\d+$/.test(days) ? Number(days) : undefined,
     }
   }
   if (single(query?.two_factor_enrolment) === '1') {
