@@ -130,6 +130,17 @@ describe('the profile page', () => {
     expect(fieldByLabel('New email')).not.toBeNull()
   })
 
+  test('someone who signs in only with linked accounts changes the email with no password field, once they have signed in again (#658)', async () => {
+    sessionStorage.setItem('cwa_sso_reauthenticated', JSON.stringify(Date.now()))
+    const { updateResource } = await setup({ ...me, ssoOnly: true })
+    await type('New email', 'next@example.com')
+    expect(fieldByLabel('Your current password')).toBeNull()
+    await click('[data-testid="account-change-email"]')
+    expect(updateResource.mock.calls[0]![0]).toMatchObject({ endpoint: ME, data: { newEmailAddress: 'next@example.com' } })
+    expect(updateResource.mock.calls[0]![0].data).not.toHaveProperty('oldPassword')
+    sessionStorage.clear()
+  })
+
   test('changing the email asks for the current password and shows the pending change, with resend and cancel', async () => {
     const { updateResource, resendVerifyNewEmail } = await setup()
 
@@ -213,7 +224,7 @@ describe('the profile page', () => {
 
     test('are never asked for without ROLE_CMS_ADMIN', async () => {
       const { fetched } = await withAssistants(me, () => ({}))
-      expect(fetched.mock.calls.map(([path]) => path).filter(path => path !== '/2fa')).toEqual(['/me'])
+      expect(fetched.mock.calls.map(([path]) => path).filter(path => !['/2fa', '/sso/providers'].includes(path))).toEqual(['/me'])
     })
   })
 
@@ -242,6 +253,23 @@ describe('the profile page', () => {
       await withTwoFactor(answer, '#security')
       expect(tabNames()).toEqual([])
       expect((document.querySelector('[data-testid="account-email-form"]')!.closest('[id$="-account-panel"]') as HTMLElement).style.display).toBe('')
+    })
+
+    test('has a tab for linked accounts alone when the site offers a sign-in provider, even with no two-factor sign-in (#658)', async () => {
+      const providers = [{ id: 'google', name: 'Google', preset: 'google', startUrl: 'https://api.example.com/sso/google/start' }]
+      const fetched = vi.fn(async (path: string, _options?: unknown) => ({
+        '/2fa': () => Promise.reject(Object.assign(new Error('no'), { statusCode: 404 })),
+        '/sso/providers': () => ({ providers }),
+        '/sso/identities': () => ({ identities: [] }),
+      } as Record<string, () => unknown>)[path]?.() ?? { ...me })
+      await setup(me, { hash: '#security', fetched })
+      await flushPromises()
+      expect(tabNames()).toEqual(['Account settings', 'Sign-in security'])
+      expect(document.querySelector('[role="tab"][aria-selected="true"]')?.textContent?.trim()).toBe('Sign-in security')
+      expect(document.querySelector('[data-testid="two-factor-state"]')).toBeNull()
+      expect(document.querySelector('[data-testid="two-factor-load-error"]')).toBeNull()
+      expect(document.querySelector('[data-testid="linked-accounts"]')?.textContent).toContain('Not linked')
+      expect(await axe(document.body.innerHTML)).toHaveNoViolations()
     })
   })
 

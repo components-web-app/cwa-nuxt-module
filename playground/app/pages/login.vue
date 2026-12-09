@@ -31,16 +31,22 @@
           title="Use the username and password &quot;admin&quot; to log in to this preview version of CWA"
         />
       </template>
+      <template #after>
+        <SsoSignIn :redirect="redirectTarget" />
+      </template>
     </CwaAuthLoginPage>
   </div>
 </template>
 
 <script setup lang="ts">
+import { defineAsyncComponent } from 'vue'
 import { useHead } from '#app'
 import { CwaAuthLoginPage, LazyCwaAuthTwoFactorPage, LazyCwaAuthTwoFactorSetupPage } from '#components'
 import { useCwaLogin } from '#imports'
 
-const { error, submitting, signIn, credentials, step, challenge, code, trustDevice, twoFactorError, locked, verify, finishSignIn, restart } = useCwaLogin()
+const SsoSignIn = defineAsyncComponent(() => import('#cwa/templates/components/core/sso/SsoSignIn.vue'))
+
+const { error, submitting, signIn, credentials, step, challenge, code, trustDevice, twoFactorError, locked, verify, finishSignIn, restart, redirectTarget } = useCwaLogin()
 
 useHead({
   title: 'Login',

@@ -590,6 +590,79 @@ describe('admin user dialog (#461)', () => {
     })
   })
 
+  describe('signing in with linked accounts only (#658)', () => {
+    const withSso = { ...stored, ssoOnly: false }
+    const ssoSwitch = () => q<HTMLElement>('[data-testid="user-sso-only"] [role="switch"]') ?? q<HTMLElement>('[data-testid="user-sso-only"][role="switch"]')
+    const flip = async () => {
+      ssoSwitch()!.click()
+      await flushPromises()
+    }
+
+    test('is a switch only when the API sends it, which it does for user admins', async () => {
+      await setup(withSso)
+      expect(ssoSwitch()!.getAttribute('aria-checked')).toBe('false')
+      expect(fieldExplanation(ssoSwitch()!.closest('[data-cwa-field]')!, 'Their password is deleted, so they can sign in only with an account they\'ve linked in My profile, such as Google. Turning it off later needs a password reset.')).toEqual({ info: true, line: false })
+      expect(await axe(document.body)).toHaveNoViolations()
+    })
+
+    test.each([
+      ['when the API does not send it', stored, {}],
+      ['while adding a user', withSso, { adding: true }],
+    ])('is not shown %s', async (_, user, opts) => {
+      await setup(user, opts)
+      expect(q('[data-testid="user-sso-only"]')).toBeNull()
+    })
+
+    test('can\'t be changed for yourself', async () => {
+      await setup(withSso, { signedInAs: userIri })
+      expect(ssoSwitch()!.getAttribute('aria-disabled') === 'true' || ssoSwitch()!.hasAttribute('disabled')).toBe(true)
+      expect(dialog().innerHTML).toContain('You can\'t change this for your own account.')
+    })
+
+    test('turning it on asks with a danger confirm that says they are signed out and their password stops working, then saves it', async () => {
+      mockConfirm.mockResolvedValue(true)
+      const { updateResource } = await setup(withSso)
+      await flip()
+      await clickSave()
+      expect(mockConfirm).toHaveBeenCalledTimes(1)
+      const asked = mockConfirm.mock.calls[0]![0]
+      expect(asked).toMatchObject({ title: 'Let “someone” sign in with linked accounts only?', go: 'Save and sign them out', tone: 'danger' })
+      expect(asked.lines).toEqual([
+        { text: 'They are signed out everywhere, and their password is deleted.', emphasis: 'strong' },
+        { text: 'They can then sign in only with an account they have linked, such as Google. Turning this off later doesn\'t bring the password back: they have to reset it.' },
+      ])
+      expect(updateResource).toHaveBeenCalledTimes(1)
+      expect(updateResource.mock.calls[0]![0].data).toEqual({ ssoOnly: true })
+    })
+
+    test('a cancelled confirm saves nothing and keeps the switch as set', async () => {
+      mockConfirm.mockResolvedValue(false)
+      const { updateResource } = await setup(withSso)
+      await flip()
+      await clickSave()
+      expect(updateResource).not.toHaveBeenCalled()
+      expect(ssoSwitch()!.getAttribute('aria-checked')).toBe('true')
+    })
+
+    test('turning it off, or saving anything else, asks nothing', async () => {
+      const { updateResource } = await setup({ ...stored, ssoOnly: true })
+      await flip()
+      await clickSave()
+      expect(mockConfirm).not.toHaveBeenCalled()
+      expect(updateResource.mock.calls[0]![0].data).toEqual({ ssoOnly: false })
+    })
+
+    test('a user with no linked account is refused on the switch, in the API\'s words', async () => {
+      mockConfirm.mockResolvedValue(true)
+      const { refuseWith422 } = await setup(withSso)
+      refuseWith422('ssoOnly', 'Link a sign-in provider to this account before making it sign in only with one.')
+      await flip()
+      await clickSave()
+      expect(q('[data-testid="user-sso-only"]')!.closest('[data-cwa-field]')?.textContent ?? q('[data-testid="user-sso-only"]')!.textContent).toContain('Link a sign-in provider to this account before making it sign in only with one.')
+      expect(await axe(document.body)).toHaveNoViolations()
+    })
+  })
+
   describe('setting a password', () => {
     test('passwords that don\'t match show on Repeat password and send nothing', async () => {
       const { updateResource } = await setup()

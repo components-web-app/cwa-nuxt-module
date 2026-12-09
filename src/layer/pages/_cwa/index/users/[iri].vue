@@ -132,6 +132,15 @@
           :disabled-reason="extensionRole.disabledReason"
           @update:model-value="setExtensionRole(extensionRole.role, !!$event)"
         />
+        <CwaUiToggle
+          v-if="!isAdding && resource && 'ssoOnly' in resource"
+          field="ssoOnly"
+          label="Sign in with linked accounts only"
+          info="Their password is deleted, so they can sign in only with an account they've linked in My profile, such as Google. Turning it off later needs a password reset."
+          :disabled="isSelf"
+          disabled-reason="You can't change this for your own account."
+          data-testid="user-sso-only"
+        />
       </CwaUiFormSection>
       <CwaUiFormSection
         v-if="!isAdding && resource && 'twoFactorEnabled' in resource"
@@ -393,7 +402,27 @@ async function stepUpEmail(password: string) {
   return saved
 }
 
+async function confirmSsoOnly() {
+  if (localResourceData.value?.ssoOnly !== true || resource.value?.ssoOnly === true) {
+    return true
+  }
+  const name = username.value || 'this user'
+  return confirm({
+    title: `Let “${name}” sign in with linked accounts only?`,
+    lines: [
+      { text: 'They are signed out everywhere, and their password is deleted.', emphasis: 'strong' },
+      { text: 'They can then sign in only with an account they have linked, such as Google. Turning this off later doesn\'t bring the password back: they have to reset it.' },
+    ],
+    keep: 'Cancel',
+    go: 'Save and sign them out',
+    tone: 'danger',
+  })
+}
+
 async function save() {
+  if (!await confirmSsoOnly()) {
+    return undefined
+  }
   const password = isChangingEmail.value ? oldPassword.value : undefined
   let savedResource = await saveResource(false, password ? { oldPassword: password, [TWO_FACTOR_CODE]: undefined } : undefined)
   if (!savedResource && password && form.fieldErrors[TWO_FACTOR_CODE]) {

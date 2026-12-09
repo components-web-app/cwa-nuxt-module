@@ -1,9 +1,10 @@
 // @vitest-environment nuxt
 import { describe, expect, test, vi, beforeEach } from 'vitest'
-import { ref } from 'vue'
+import { ref, defineComponent, h } from 'vue'
 import type { FetchError } from 'ofetch'
 import { createFetchError } from 'ofetch'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
+import { flushPromises, mount } from '@vue/test-utils'
 import * as cwaComposable from '#cwa/composables/cwa'
 import { useCwaLogin } from '#cwa/composables/login'
 
@@ -44,6 +45,7 @@ describe('useCwaLogin', () => {
     mockFetch.mockReset()
     mockRoute.path = '/sign-in'
     mockRoute.query = {}
+    sessionStorage.clear()
   })
 
   test('initial state', () => {
@@ -358,6 +360,103 @@ describe('useCwaLogin', () => {
       expect(login.code.value).toBe('')
       expect(login.trustDevice.value).toBe(false)
       expect(login.challenge.value).toBeUndefined()
+    })
+  })
+
+  describe('landing back from a sign-in provider (#658)', () => {
+    let login: ReturnType<typeof useCwaLogin>
+
+    async function land(query: Record<string, unknown>) {
+      mockRoute.query = query
+      const wrapper = mount(defineComponent({
+        setup() {
+          login = useCwaLogin()
+          return () => h('div')
+        },
+      }))
+      await flushPromises()
+      await vi.dynamicImportSettled()
+      await flushPromises()
+      return wrapper
+    }
+
+    test('a provider that needs the second factor lands on the code step at once with the methods and trusted browser days it names, sends nothing, and drops the landing from the address, keeping the redirect', async () => {
+      const query = { two_factor: '1', two_factor_methods: 'totp,passkey,recovery', trusted_device_days: '30', redirect: '/_cwa/pages' }
+      mockRoute.query = query
+      expect(useCwaLogin().step.value).toBe('code')
+      await land(query)
+      expect(login.step.value).toBe('code')
+      expect(login.challenge.value).toEqual({ methods: ['totp', 'passkey', 'recovery'], trustedDeviceDays: 30 })
+      expect(mockFetch).not.toHaveBeenCalled()
+      expect(login.error.value).toBeUndefined()
+      expect(mockNavigateTo).toHaveBeenCalledExactlyOnceWith({ path: '/sign-in', query: { redirect: '/_cwa/pages' }, hash: undefined }, { replace: true })
+    })
+
+    test('with no trusted browser offered the landing has no days, and the challenge offers none', async () => {
+      await land({ two_factor: '1', two_factor_methods: 'totp,recovery' })
+      expect(login.challenge.value).toEqual({ methods: ['totp', 'recovery'], trustedDeviceDays: null })
+    })
+
+    test('a landing naming no method it knows still asks for an authenticator code', async () => {
+      await land({ two_factor: '1', two_factor_methods: 'sms' })
+      expect(login.challenge.value?.methods).toEqual(['totp'])
+    })
+
+    test('the right code after a provider signs in and goes where the provider was asked to send them', async () => {
+      mockFetch.mockResolvedValue(undefined)
+      mockAuth.completeSignIn.mockResolvedValue({ '@id': '/users/1' })
+      await land({ two_factor: '1', two_factor_methods: 'totp,recovery', redirect: '/_cwa/pages' })
+      login.code.value = '123456'
+      await login.verify()
+      expect(mockFetch).toHaveBeenCalledExactlyOnceWith('/2fa/verify', expect.objectContaining({ body: { code: '123456' } }))
+      expect(mockNavigateTo).toHaveBeenCalledWith('/_cwa/pages', { replace: true })
+    })
+
+    test('a challenge that expired before the code was sent goes back to the password with the reason', async () => {
+      mockFetch.mockRejectedValue(createFetchError({ request: 'https://api.example.com/2fa/verify', options: {}, response: Object.assign(new Response(null, { status: 401 }), { _data: {} }) } as any))
+      await land({ two_factor: '1', two_factor_methods: 'totp' })
+      login.code.value = '123456'
+      await login.verify()
+      expect(login.step.value).toBe('password')
+      expect(login.error.value).toBe('Your sign-in has expired. Sign in again.')
+    })
+
+    test('an account that must set up two-factor sign-in lands on the setup step and sends nothing', async () => {
+      await land({ two_factor_enrolment: '1', redirect: '/members' })
+      expect(login.step.value).toBe('setup')
+      expect(mockFetch).not.toHaveBeenCalled()
+      expect(mockNavigateTo).toHaveBeenCalledExactlyOnceWith({ path: '/sign-in', query: { redirect: '/members' }, hash: undefined }, { replace: true })
+    })
+
+    test.each([
+      ['unknown_account', 'No account here is linked to that Google account. Sign in with your password, then link it in My profile.'],
+      ['link_required', 'An administrator must link a Google account themselves, while signed in, before signing in with it. Sign in with your password, then link Google in My profile.'],
+      ['cancelled', 'Signing in with Google was cancelled.'],
+      ['invalid_state', 'Signing in with Google took too long, or was started in another browser. Try again.'],
+      ['provider_error', 'Google couldn\'t sign you in just now. Try again, or sign in with your password.'],
+      ['account_disabled', 'Your account is disabled, so you can\'t sign in. Contact the site\'s administrator.'],
+      ['email_not_verified', 'Your email address isn\'t verified yet. Open the link in the email we sent you, then try again.'],
+      ['too_many_requests', 'Too many sign-in attempts from this network. Wait a few minutes, then try again.'],
+      ['something_new', 'Signing in with Google didn\'t work. Try again, or sign in with your password.'],
+    ])('%s is explained in plain words, naming the provider the button was for, on the password step', async (code, message) => {
+      sessionStorage.setItem('cwa_sso_provider', 'Google')
+      await land({ sso_error: code })
+      expect(login.step.value).toBe('password')
+      expect(login.error.value).toBe(message)
+      expect(mockNavigateTo).toHaveBeenCalledExactlyOnceWith({ path: '/sign-in', query: {}, hash: undefined }, { replace: true })
+    })
+
+    test('with no provider remembered, the words still make sense', async () => {
+      await land({ sso_error: 'unknown_account' })
+      expect(login.error.value).toBe('No account here is linked to that account. Sign in with your password, then link it in My profile.')
+    })
+
+    test('an ordinary visit to the login page sends nothing and leaves the address alone', async () => {
+      await land({ redirect: '/members' })
+      expect(login.step.value).toBe('password')
+      expect(login.error.value).toBeUndefined()
+      expect(mockFetch).not.toHaveBeenCalled()
+      expect(mockNavigateTo).not.toHaveBeenCalled()
     })
   })
 })

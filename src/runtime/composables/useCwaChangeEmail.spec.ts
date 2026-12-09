@@ -47,6 +47,7 @@ afterEach(() => {
 beforeEach(() => {
   showToast.mockReset()
   confirm.mockReset()
+  sessionStorage.clear()
 })
 
 describe('useCwaChangeEmail', () => {
@@ -146,5 +147,33 @@ describe('useCwaChangeEmail with two-factor sign-in (#657)', () => {
     expect(await submit()).toBe(false)
     expect(confirm).not.toHaveBeenCalled()
     expect(fieldErrors.value).toStrictEqual({ oldPassword: 'The password is not correct.' })
+  })
+
+  describe('for someone who signs in only with linked accounts (#658, unconfirmed: the bundle\'s security review)', () => {
+    test('no password is needed, and none is sent once they have signed in again', async () => {
+      sessionStorage.setItem('cwa_sso_reauthenticated', JSON.stringify(Date.now()))
+      const { updateResource } = mockCwa(() => ({ resource: { '@id': ME, 'newEmailAddress': 'new@example.com' } }), { ssoOnly: true })
+      const { newEmail, passwordNeeded, submit } = useCwaChangeEmail()
+      expect(passwordNeeded.value).toBe(false)
+      newEmail.value = 'new@example.com'
+      expect(await submit()).toBe(true)
+      expect(updateResource.mock.calls[0]![0].data).toEqual({ newEmailAddress: 'new@example.com' })
+    })
+
+    test('without a recent sign-in again they are asked to sign in again first, and nothing is sent', async () => {
+      const { updateResource } = mockCwa(() => ({}), { ssoOnly: true })
+      const fetch = vi.fn(async () => ({ identities: [] }))
+      Object.assign(vi.mocked(cwaComposable.useCwa)(), { cwaFetch: { fetch } })
+      const { newEmail, submit } = useCwaChangeEmail()
+      newEmail.value = 'new@example.com'
+      expect(await submit()).toBe(false)
+      expect(fetch).toHaveBeenCalledWith('/sso/identities', expect.anything())
+      expect(updateResource).not.toHaveBeenCalled()
+    })
+
+    test('someone with a password still needs it', () => {
+      mockCwa(() => ({}))
+      expect(useCwaChangeEmail().passwordNeeded.value).toBe(true)
+    })
   })
 })

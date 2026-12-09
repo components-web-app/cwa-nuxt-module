@@ -1,4 +1,4 @@
-import { reactive, ref, toValue } from 'vue'
+import { computed, getCurrentInstance, onMounted, reactive, ref, toValue } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 import { FetchError } from 'ofetch'
 import { withoutTrailingSlash } from 'ufo'
@@ -6,7 +6,9 @@ import { navigateTo, useRoute } from '#imports'
 import { useCwa } from '#cwa/composables/cwa'
 import { resolveRedirectTarget } from '#cwa/api/login-redirect'
 import { loginPath } from '#build/cwa-login-path'
-import type { TwoFactorChallenge } from '#cwa/api/two-factor'
+import type { TwoFactorChallenge, TwoFactorMethod } from '#cwa/api/two-factor'
+import { recalledSsoProvider, SSO_LANDING_KEYS, ssoLanding, ssoSignInError } from '#cwa/api/sso-landing'
+import type { SsoLanding } from '#cwa/api/sso-landing'
 
 export type CwaLoginStep = 'password' | 'code' | 'setup'
 
@@ -38,9 +40,15 @@ function signInFailure(error: FetchError) {
   return requestPath(error.request)?.endsWith('/login') ? INVALID_CREDENTIALS : COOKIE_NOT_KEPT
 }
 
+function landingChallenge(landing: SsoLanding): TwoFactorChallenge {
+  const methods = landing.methods?.filter((method): method is TwoFactorMethod => (['totp', 'passkey', 'recovery'] as string[]).includes(method)) ?? []
+  return { methods: methods.length ? methods : ['totp'], trustedDeviceDays: landing.trustedDeviceDays ?? null }
+}
+
 export const useCwaLogin = (ops: UseCwaLoginOps = {}) => {
   const $cwa = useCwa()
   const route = useRoute()
+  const landing = ssoLanding(route.query)
 
   const credentials = reactive({
     username: '',
@@ -49,8 +57,8 @@ export const useCwaLogin = (ops: UseCwaLoginOps = {}) => {
 
   const error = ref()
   const submitting = ref(false)
-  const step = ref<CwaLoginStep>('password')
-  const challenge = ref<TwoFactorChallenge>()
+  const step = ref<CwaLoginStep>(landing.step ?? 'password')
+  const challenge = ref<TwoFactorChallenge | undefined>(landing.step === 'code' ? landingChallenge(landing) : undefined)
   const code = ref('')
   const trustDevice = ref(false)
   const twoFactorError = ref<string>()
@@ -142,6 +150,18 @@ export const useCwaLogin = (ops: UseCwaLoginOps = {}) => {
     submitting.value = false
   }
 
+  getCurrentInstance() && onMounted(() => {
+    const query = route.query ?? {}
+    if (!SSO_LANDING_KEYS.some(key => key in query)) {
+      return
+    }
+    if (landing.error) {
+      error.value = ssoSignInError(landing.error, recalledSsoProvider())
+    }
+    const kept = Object.fromEntries(Object.entries(query).filter(([key]) => !(SSO_LANDING_KEYS as readonly string[]).includes(key)))
+    navigateTo({ path: route.path, query: kept, hash: route.hash }, { replace: true })
+  })
+
   return {
     credentials,
     error,
@@ -156,5 +176,6 @@ export const useCwaLogin = (ops: UseCwaLoginOps = {}) => {
     verify,
     finishSignIn,
     restart: () => leaveTwoFactor(),
+    redirectTarget: computed(getRedirectTarget),
   }
 }

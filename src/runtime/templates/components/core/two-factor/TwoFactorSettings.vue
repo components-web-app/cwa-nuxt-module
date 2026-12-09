@@ -28,6 +28,8 @@ import { useCwa } from '#cwa/composables/cwa'
 import { useCwaConfirm } from '#cwa/composables/cwa-confirm'
 import type { CwaConfirmLine, CwaConfirmOptions } from '#cwa/composables/cwa-confirm'
 import { useCwaToast } from '#cwa/composables/cwa-toast'
+import { useSsoStepUp } from '#cwa/composables/sso-step-up'
+import type { SsoStepUp } from '#cwa/composables/sso-step-up'
 import { formatDateTime } from '#cwa/resources/date-time-input'
 
 const TotpSetup = defineAsyncComponent(() => import('./TotpSetup.vue'))
@@ -37,11 +39,13 @@ const available = defineModel<boolean>('available')
 const $cwa = useCwa()
 const confirm = useCwaConfirm()
 const toast = useCwaToast()
+const stepUp = useSsoStepUp()
 const { message, announce } = createAnnouncer()
 provide(announceKey, announce)
 
 const status = shallowRef<TwoFactorStatus>()
 const loadFailed = ref(false)
+const offered = ref(true)
 const otpauthUri = ref<string>()
 const code = ref('')
 const codeError = ref<string>()
@@ -64,7 +68,8 @@ async function load() {
   }
   catch (error) {
     loadFailed.value = true
-    available.value = !!status.value || !(error instanceof TypeError || [403, 404].includes((error as { statusCode?: number }).statusCode ?? 0))
+    offered.value = !!status.value || !(error instanceof TypeError || [403, 404].includes((error as { statusCode?: number }).statusCode ?? 0))
+    available.value = offered.value
   }
 }
 
@@ -85,9 +90,12 @@ function failedToast(title: string, error: unknown) {
   toast.show({ tone: 'error', title, description: error instanceof PasskeyError ? error.message : twoFactorRefusal(error).message })
 }
 
-async function withProof(options: Omit<CwaConfirmOptions, 'password'>, act: (proof: TwoFactorProof) => Promise<void>) {
+async function withProof(button: SsoStepUp, options: Omit<CwaConfirmOptions, 'password'>, act: (proof: TwoFactorProof) => Promise<void>) {
   let failure: unknown
   let done = false
+  if (!await stepUp.ready({ ...button, hash: '#security' })) {
+    return { done, failure }
+  }
   await confirm({
     ...options,
     password: stepUpPassword($cwa, {
@@ -107,13 +115,16 @@ async function withProof(options: Omit<CwaConfirmOptions, 'password'>, act: (pro
           return undefined
         }
       },
-    }),
+    }, $cwa.auth.user),
   })
   return { done, failure }
 }
 
 async function turnOn() {
   let failure: unknown
+  if (!await stepUp.ready({ button: 'Turn on', hash: '#security' })) {
+    return
+  }
   await confirm({
     title: 'Turn on two-factor sign-in',
     description: 'After your password, you\'ll enter a code from an authenticator app each time you sign in.',
@@ -121,9 +132,10 @@ async function turnOn() {
     go: 'Continue',
     tone: 'accent',
     password: {
+      ...($cwa.auth.user?.ssoOnly === true ? { given: '' } : {}),
       submit: async (password) => {
         try {
-          otpauthUri.value = await startTotp($cwa, password)
+          otpauthUri.value = await startTotp($cwa, password || undefined)
           return undefined
         }
         catch (error) {
@@ -178,7 +190,7 @@ const finalLine: CwaConfirmLine = { text: 'Confirm with your password and your s
 
 async function turnOff() {
   busy.value = 'off'
-  const { done, failure } = await withProof({
+  const { done, failure } = await withProof({ button: 'Turn off' }, {
     title: 'Turn off two-factor sign-in?',
     lines: [
       { text: 'Your account will be protected by your password alone, and your recovery codes and passkeys stop working.', emphasis: 'strong' },
@@ -201,7 +213,7 @@ async function turnOff() {
 async function regenerate() {
   busy.value = 'codes'
   let fresh: string[] | undefined
-  const { failure } = await withProof({
+  const { failure } = await withProof({ button: 'Make new recovery codes' }, {
     title: 'Make new recovery codes?',
     lines: [
       { text: 'Your current recovery codes stop working at once.', emphasis: 'strong' },
@@ -228,7 +240,7 @@ async function addPasskey() {
   busy.value = 'add'
   passkeyNameError.value = undefined
   let options: Record<string, unknown> | undefined
-  const { failure } = await withProof({
+  const { failure } = await withProof({ button: 'Add a passkey' }, {
     title: `Add the passkey “${name}”`,
     description: 'After you confirm, your browser asks you to create the passkey.',
     keep: 'Cancel',
@@ -264,7 +276,7 @@ async function addPasskey() {
 
 async function removePasskey(passkey: TwoFactorPasskey) {
   busy.value = passkey.id
-  const { done, failure } = await withProof({
+  const { done, failure } = await withProof({ button: 'Remove', beside: `the passkey ${passkey.name}` }, {
     title: `Remove the passkey “${passkey.name}”?`,
     lines: [
       { text: 'You can\'t sign in with it any more. Remove it from your device or password manager too.' },
@@ -287,7 +299,7 @@ async function removePasskey(passkey: TwoFactorPasskey) {
 <template>
   <div data-testid="two-factor-settings">
     <CwaUiAlert
-      v-if="loadFailed && !status"
+      v-if="loadFailed && !status && offered"
       tone="danger"
       title="Your sign-in security couldn't be loaded."
       data-testid="two-factor-load-error"

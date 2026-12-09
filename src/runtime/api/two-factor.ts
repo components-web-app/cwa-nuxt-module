@@ -208,16 +208,20 @@ export interface TwoFactorProof {
   code: TwoFactorFactor
 }
 
+function proofBody({ password, ...proof }: TwoFactorProof) {
+  return password ? { password, ...proof } : { ...proof }
+}
+
 export function disableTwoFactor($cwa: TwoFactorApi, proof: TwoFactorProof) {
-  return post<undefined>($cwa, '/2fa/disable', { ...proof })
+  return post<undefined>($cwa, '/2fa/disable', proofBody(proof))
 }
 
 export async function regenerateRecoveryCodes($cwa: TwoFactorApi, proof: TwoFactorProof) {
-  return recoveryCodes(await post<{ recoveryCodes?: unknown }>($cwa, '/2fa/recovery_codes', { ...proof }))
+  return recoveryCodes(await post<{ recoveryCodes?: unknown }>($cwa, '/2fa/recovery_codes', proofBody(proof)))
 }
 
 export function passkeyCreationOptions($cwa: TwoFactorApi, proof: TwoFactorProof) {
-  return post<Record<string, unknown>>($cwa, '/2fa/passkeys/options', { ...proof })
+  return post<Record<string, unknown>>($cwa, '/2fa/passkeys/options', proofBody(proof))
 }
 
 export function registerPasskey($cwa: TwoFactorApi, name: string, credential: PasskeyCredentialJson) {
@@ -225,7 +229,7 @@ export function registerPasskey($cwa: TwoFactorApi, name: string, credential: Pa
 }
 
 export function deletePasskey($cwa: TwoFactorApi, id: string, proof: TwoFactorProof) {
-  return post<undefined>($cwa, `/2fa/passkeys/${encodeURIComponent(id)}/delete`, { ...proof })
+  return post<undefined>($cwa, `/2fa/passkeys/${encodeURIComponent(id)}/delete`, proofBody(proof))
 }
 
 export function userIdOf(iri: string) {
@@ -258,6 +262,7 @@ export function stepUpPassword($cwa: TwoFactorApi, password: CwaConfirmPassword,
   const methods = user?.twoFactorEnabled ? twoFactorMethods(user.twoFactorMethods) : []
   return {
     ...password,
+    ...(user?.ssoOnly === true && password.given === undefined ? { given: '' } : {}),
     twoFactor: password.twoFactor ?? (methods.length ? { methods } : undefined),
     passkey: async () => {
       const { getPasskey } = await import('./passkeys')

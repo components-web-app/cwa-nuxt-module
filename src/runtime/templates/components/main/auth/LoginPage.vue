@@ -35,6 +35,12 @@
         />
       </div>
     </slot>
+    <template
+      v-if="$slots.after"
+      #after
+    >
+      <slot name="after" />
+    </template>
   </AuthTemplate>
 </template>
 
@@ -65,6 +71,7 @@ const props = withDefaults(defineProps<{
 defineSlots<{
   header(): any
   footer(): any
+  after?(): any
 }>()
 
 const credentials = computed({

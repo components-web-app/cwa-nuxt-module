@@ -18,6 +18,7 @@ export interface CwaUser extends CwaResource {
   adminPreferences?: { topBar?: unknown } | null
   twoFactorEnabled?: boolean
   twoFactorMethods?: string[]
+  ssoOnly?: boolean
 }
 
 export interface CwaAuthStateInterface {

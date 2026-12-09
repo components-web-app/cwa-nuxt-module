@@ -80,7 +80,7 @@
               autocomplete="email"
               :invalid="emailErrors.newEmailAddress"
             />
-            <CwaReveal :when="!!newEmail">
+            <CwaReveal :when="!!newEmail && emailPasswordNeeded">
               <CwaUiInput
                 v-model="emailPassword"
                 label="Your current password"
@@ -95,7 +95,7 @@
                 type="submit"
                 label="Change email"
                 :loading="submittingEmail && !cancelling"
-                :disabled="!newEmail || !emailPassword"
+                :disabled="!newEmail || (emailPasswordNeeded && !emailPassword)"
                 :disabled-reason="!newEmail ? 'Enter the new email first.' : 'Enter your current password first.'"
                 data-testid="account-change-email"
               />
@@ -231,6 +231,7 @@
         :aria-labelledby="hasTabs ? `${tabsId}-security` : undefined"
       >
         <TwoFactorSettings v-model:available="hasSecurity" />
+        <LinkedAccounts v-model:available="hasLinkedAccounts" />
       </div>
       <div
         v-if="$cwa.auth.hasRole('ROLE_CMS_ADMIN')"
@@ -246,7 +247,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, provide, ref, useId, watch } from 'vue'
+import { computed, onMounted, provide, ref, useId, watch } from 'vue'
 import type { Ref } from 'vue'
 import ListHeading from '#cwa/templates/components/core/admin/ListHeading.vue'
 import CwaUiFormSection from '#cwa/templates/components/ui/FormSection.vue'
@@ -269,6 +270,8 @@ import { useCwaToast } from '#cwa/composables/cwa-toast'
 import AssistantConnections from '#cwa/templates/components/core/admin/AssistantConnections.vue'
 import TopBarSettings from '#cwa/templates/components/core/admin/TopBarSettings.vue'
 import TwoFactorSettings from '#cwa/templates/components/core/two-factor/TwoFactorSettings.vue'
+import LinkedAccounts from '#cwa/templates/components/core/sso/LinkedAccounts.vue'
+import { useSsoStepUp } from '#cwa/composables/sso-step-up'
 import type { DialogTab } from '#cwa/templates/components/core/ui/dialog-form'
 import { useHashTab } from '#cwa-layer/_composables/useHashTab'
 import { definePageMeta, useHead } from '#imports'
@@ -299,10 +302,11 @@ const hashTab = useHashTab(tabs)
 const hasQuickLinks = computed(() => !!account.value && 'adminPreferences' in account.value)
 const hasAssistants = ref(false)
 const hasSecurity = ref(false)
+const hasLinkedAccounts = ref(false)
 const shown: Record<string, () => boolean> = {
   'quick-links': () => hasQuickLinks.value,
   'account': () => true,
-  'security': () => hasSecurity.value,
+  'security': () => hasSecurity.value || hasLinkedAccounts.value,
   'assistants': () => hasAssistants.value,
 }
 const shownTabs = computed(() => tabs.filter(({ key }) => shown[key]!()))
@@ -316,6 +320,8 @@ const tab = computed({
 
 const $cwa = useCwa()
 const toast = useCwaToast()
+const ssoStepUp = useSsoStepUp()
+onMounted(ssoStepUp.showLanding)
 
 function savedTopBar() {
   const topBar = account.value?.adminPreferences?.topBar
@@ -343,6 +349,7 @@ async function saveTopBar(next: string[] | null) {
 const {
   newEmail,
   oldPassword: emailPassword,
+  passwordNeeded: emailPasswordNeeded,
   submit: submitEmail,
   cancel,
   pending,

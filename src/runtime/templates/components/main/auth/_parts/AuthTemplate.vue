@@ -63,6 +63,7 @@
             class="cwa:w-full"
           />
         </form>
+        <slot name="after" />
       </div>
     </component>
   </div>
@@ -127,5 +128,6 @@ defineExpose({
 defineSlots<{
   default(): any
   success?(): any
+  after?(): any
 }>()
 </script>

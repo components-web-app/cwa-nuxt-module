@@ -4,9 +4,20 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { axe } from '../../../../../../test/utils/axe'
 import { attestationCredential, installWebAuthn } from '../../../../../../test/utils/webauthn'
 import TwoFactorSettings from './TwoFactorSettings.vue'
+import { ssoNavigation } from '#cwa/api/sso'
 
-const { fetch, confirm, show, refreshUser } = vi.hoisted(() => ({ fetch: vi.fn(), confirm: vi.fn(), show: vi.fn(), refreshUser: vi.fn() }))
-vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => ({ cwaFetch: { fetch }, auth: { user: { '@id': '/_/users/1' }, refreshUser } }) }))
+const { fetch, confirm, show, refreshUser, user } = vi.hoisted(() => ({ fetch: vi.fn(), confirm: vi.fn(), show: vi.fn(), refreshUser: vi.fn(), user: { current: {} as Record<string, unknown> } }))
+vi.mock('#cwa/composables/cwa', () => ({
+  useCwa: () => ({
+    cwaFetch: { fetch },
+    auth: {
+      get user() {
+        return user.current
+      },
+      refreshUser,
+    },
+  }),
+}))
 vi.mock('#cwa/composables/cwa-confirm', () => ({ useCwaConfirm: () => confirm }))
 vi.mock('#cwa/composables/cwa-toast', () => ({ useCwaToast: () => ({ show, dismiss: vi.fn() }) }))
 
@@ -65,6 +76,8 @@ beforeEach(() => {
   confirm.mockReset()
   show.mockReset()
   refreshUser.mockReset()
+  user.current = { '@id': '/_/users/1' }
+  sessionStorage.clear()
 })
 
 afterEach(() => {
@@ -220,5 +233,47 @@ describe('sign-in security in My profile (#657)', () => {
     await wrapper.get('[data-testid="two-factor-load-error"] button').trigger('click')
     await flushPromises()
     expect(wrapper.find('[data-testid="two-factor-load-error"]').exists()).toBe(false)
+  })
+
+  describe('for someone who signs in only with linked accounts (#658, unconfirmed: the bundle\'s security review)', () => {
+    const GOOGLE = { provider: 'google', name: 'Google', email: null, linkedAt: '2026-12-01T10:00:00+00:00', lastUsedAt: '2026-12-08T09:30:00+00:00' }
+    const REAUTHORIZE = 'https://accounts.google.com/o/oauth2/v2/auth?state=again'
+
+    beforeEach(() => {
+      user.current = { '@id': '/_/users/1', 'ssoOnly': true }
+    })
+
+    test('turning off first sends them to sign in again with their linked account, and turns nothing off', async () => {
+      const assign = vi.spyOn(ssoNavigation, 'assign').mockImplementation(() => undefined)
+      const wrapper = await setup({ '/2fa': [ON], '/sso/identities': [{ identities: [GOOGLE] }], '/sso/google/reauthenticate': [{ authorizationUrl: REAUTHORIZE }] })
+      confirm.mockResolvedValue(true)
+      await wrapper.get('[data-testid="two-factor-turn-off"]').trigger('click')
+      await settle()
+      expect(confirm.mock.calls[0]![0]).toMatchObject({ title: 'Confirm it\'s you with Google', go: 'Continue with Google' })
+      expect(confirm.mock.calls[0]![0].lines[1].text).toBe('Then you come back to this page. Press “Turn off” again within 5 minutes to finish.')
+      expect(assign).toHaveBeenCalledExactlyOnceWith(REAUTHORIZE)
+      expect(posted('/2fa/disable')).toEqual([])
+      assign.mockRestore()
+    })
+
+    test('once they have signed in again, turning off asks the code alone and sends no password', async () => {
+      sessionStorage.setItem('cwa_sso_reauthenticated', JSON.stringify(Date.now()))
+      const wrapper = await setup({ '/2fa': [ON, OFF], '/2fa/disable': [undefined] })
+      confirm.mockImplementation(async options => (await options.password.submit(options.password.given, '123456')) === undefined)
+      await wrapper.get('[data-testid="two-factor-turn-off"]').trigger('click')
+      await settle()
+      expect(confirm.mock.calls[0]![0].password.given).toBe('')
+      expect(posted('/2fa/disable')).toEqual([{ code: '123456' }])
+    })
+
+    test('once they have signed in again, turning on asks no password and sends none', async () => {
+      sessionStorage.setItem('cwa_sso_reauthenticated', JSON.stringify(Date.now()))
+      const wrapper = await setup({ '/2fa': [OFF], '/2fa/totp': [{ otpauthUri: URI }] })
+      confirm.mockImplementation(async options => (await options.password.submit(options.password.given)) === undefined)
+      await wrapper.get('[data-testid="two-factor-turn-on"]').trigger('click')
+      await settle()
+      expect(confirm.mock.calls[0]![0].password.given).toBe('')
+      expect(posted('/2fa/totp')).toEqual([{}])
+    })
   })
 })

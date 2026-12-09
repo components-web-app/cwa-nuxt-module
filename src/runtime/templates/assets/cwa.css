@@ -370,6 +370,9 @@
 .cwa\:my-1 {
   margin-block: var(--cwa-spacing);
 }
+.cwa\:my-stack {
+  margin-block: var(--cwa-spacing-stack);
+}
 .cwa\:-ms-1 {
   margin-inline-start: calc(var(--cwa-spacing) * -1);
 }
@@ -1215,6 +1218,9 @@
 .cwa\:gap-4 {
   gap: calc(var(--cwa-spacing) * 4);
 }
+.cwa\:gap-\[10px\] {
+  gap: 10px;
+}
 .cwa\:gap-actions {
   gap: var(--cwa-spacing-actions);
 }
@@ -1320,6 +1326,9 @@
 }
 .cwa\:overscroll-contain {
   overscroll-behavior: contain;
+}
+.cwa\:rounded {
+  border-radius: 0.25rem;
 }
 .cwa\:rounded-\[1px\] {
   border-radius: 1px;
@@ -2560,9 +2569,21 @@
   content: var(--tw-content);
   height: 3px;
 }
+.cwa\:before\:h-px::before {
+  content: var(--tw-content);
+  height: 1px;
+}
 .cwa\:before\:w-full::before {
   content: var(--tw-content);
   width: 100%;
+}
+.cwa\:before\:flex-1::before {
+  content: var(--tw-content);
+  flex: 1;
+}
+.cwa\:before\:bg-line::before {
+  content: var(--tw-content);
+  background-color: var(--cwa-color-line);
 }
 .cwa\:before\:bg-stone-400::before {
   content: var(--tw-content);
@@ -2605,6 +2626,18 @@
 .cwa\:after\:inset-0::after {
   content: var(--tw-content);
   inset: 0px;
+}
+.cwa\:after\:h-px::after {
+  content: var(--tw-content);
+  height: 1px;
+}
+.cwa\:after\:flex-1::after {
+  content: var(--tw-content);
+  flex: 1;
+}
+.cwa\:after\:bg-line::after {
+  content: var(--tw-content);
+  background-color: var(--cwa-color-line);
 }
 .cwa\:after\:content-\[\'\'\]::after {
   --tw-content: '';
