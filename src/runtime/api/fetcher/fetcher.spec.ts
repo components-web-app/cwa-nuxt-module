@@ -535,6 +535,20 @@ describe('Fetcher -> fetchManifest', () => {
       expect(fetcher.fetchBatch).not.toHaveBeenCalled()
     })
 
+  test('a background manifest fetch is sent in the background and so is its batch', async () => {
+    const fetch = vi.spyOn(fetcher, 'fetch').mockReturnValue({ response: Promise.resolve({ _data: { resource_iris: [{ iri: '/resolve-resource', children: [] }] } }), headers: {} })
+    await fetcher.fetchManifest({ manifestPath: '/my-manifest', token: 'any', background: true })
+    expect(fetch.mock.calls[0][0]).toStrictEqual({ path: '/my-manifest', background: true })
+    expect(fetcher.fetchBatch.mock.calls[0][0].background).toBe(true)
+  })
+
+  test('a background batch fetches every path in the background', async () => {
+    fetcher.fetchBatch.mockRestore()
+    const fetchResource = vi.spyOn(fetcher, 'fetchResource').mockResolvedValue(undefined)
+    await fetcher.fetchBatch({ paths: ['/a', '/b'], token: 't', background: true })
+    expect(fetchResource.mock.calls.map(([event]) => event.background)).toEqual([true, true])
+  })
+
   test('fetchBatch should be called before finishing the manifest state', async () => {
     vi.spyOn(fetcher, 'fetch').mockImplementation((event) => {
       if (event.path !== '/my-manifest') {
@@ -809,6 +823,26 @@ describe('Fetcher -> fetch', () => {
     expect(CwaFetch.mock.results[0].value.fetch.raw.mock.calls[0][0]).toBe('/component/collections/1?query=value')
     expect(CwaFetch.mock.results[0].value.fetch.raw.mock.calls[0][1]).toStrictEqual({ headers: { someHeader: 'someValue' } })
     expect(CwaFetch.mock.results[0].value.fetch.raw.mock.invocationCallOrder[0]).toBeGreaterThan(fetcher.appendQueryToPath.mock.invocationCallOrder[0])
+  })
+  test('a fetch the user did not cause is sent as a background request, and its stored headers stay the ones that key the cache', async () => {
+    const raw = CwaFetch.mock.results[0].value.fetch.raw
+    raw.mockReturnValue(Promise.resolve({ _data: { '@id': '/component/1' } }))
+    const result = fetcher.fetch({ path: '/component/1', background: true })
+    expect(raw.mock.calls[0][1]).toStrictEqual({ headers: { someHeader: 'someValue' }, background: true })
+    expect(result.headers).toStrictEqual({ someHeader: 'someValue' })
+    fetcher.fetch({ path: '/component/1' })
+    expect(raw.mock.calls[1][1]).toStrictEqual({ headers: { someHeader: 'someValue' } })
+  })
+
+  test('a background fetch of a resource passes it on to its manifest, its own request and its nested resources', async () => {
+    const fetch = vi.spyOn(fetcher, 'fetch').mockReturnValue({ response: Promise.resolve({ _data: { '@id': '/_/component_groups/1', 'componentPositions': ['/_/component_positions/1'] } }), headers: {} })
+    const manifest = vi.spyOn(fetcher, 'fetchManifest').mockResolvedValue(undefined)
+    const batch = vi.spyOn(fetcher, 'fetchBatch').mockResolvedValue([])
+    FetchStatusManager.mock.instances[0].finishFetchResource.mockImplementation(({ fetchResponse }) => fetchResponse?._data)
+    await fetcher.fetchResource({ path: '/_/component_groups/1', manifestPath: '/m', background: true })
+    expect(manifest.mock.calls[0][0].background).toBe(true)
+    expect(fetch.mock.calls[0][0].background).toBe(true)
+    expect(batch.mock.calls[0][0].background).toBe(true)
   })
 })
 

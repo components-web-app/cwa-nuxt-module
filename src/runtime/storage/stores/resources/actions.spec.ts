@@ -758,6 +758,8 @@ describe('resources action setResourceFetchError runs its Nuxt composables insid
     }),
   }
 
+  const requestCookie = { value: 'cwa_auth=1' as string | undefined }
+
   const cookieError = (statusCode: number) => createCwaResourceError({
     statusMessage: 'status',
     statusCode,
@@ -791,6 +793,11 @@ describe('resources action setResourceFetchError runs its Nuxt composables insid
       ranInContext.navigateTo = nuxtAppContext.active
       return Promise.resolve()
     }) as never)
+    vi.spyOn(app, 'useRequestHeaders').mockImplementation((() => {
+      ranInContext.useRequestHeaders = nuxtAppContext.active
+      return { cookie: requestCookie.value }
+    }) as never)
+    requestCookie.value = 'cwa_auth=1'
   })
 
   afterEach(() => {
@@ -833,6 +840,20 @@ describe('resources action setResourceFetchError runs its Nuxt composables insid
     expect(app.navigateTo).toHaveBeenCalledWith('/page?q=1', { redirectCode: 302 })
     expect(ranInContext.navigateTo).toBe(true)
     expect(app.showError).not.toHaveBeenCalled()
+  })
+
+  test.each([
+    ['no longer carries the cookie the API cleared', 'api_components=x'],
+    ['carries no cookies at all', undefined],
+  ])('a server-side 401 whose request %s shows the error instead of redirecting, so a page that clears the session redirects exactly once', async (_, cookie) => {
+    vi.spyOn(processComposables, 'useProcess').mockReturnValue({ isClient: false, isServer: true })
+    requestCookie.value = cookie
+
+    await resourcesActions.setResourceFetchError({ showErrorPage: true, iri: 'id', error: cookieError(401), nuxtApp: nuxtApp as never })
+
+    expect(app.navigateTo).not.toHaveBeenCalled()
+    expect(app.showError).toHaveBeenCalledTimes(1)
+    expect(ranInContext.useRequestHeaders).toBe(true)
   })
 })
 

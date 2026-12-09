@@ -6,6 +6,7 @@ import { createMemoryHistory, createRouter, routerKey } from 'vue-router'
 import { axe } from '../../../../../test/utils/axe'
 import { drawsFocusRing } from '../../../../../test/utils/focus-ring'
 import SettingsPage from './settings.vue'
+import CwaUiSelect from '#cwa/templates/components/ui/Select.vue'
 import * as cwaComposable from '#cwa/composables/cwa'
 import { useRouter } from '#app/composables/router'
 import { PageCacheWarmInterruptedError } from '#cwa/api/page-cache-warm'
@@ -62,7 +63,7 @@ const config = {
 
 let currentRouter: ReturnType<typeof createRouter>
 
-async function setup(opts: { loadFails?: boolean, heading?: boolean, api?: { version: string, reference: string | null } | { statusCode?: number }, appPackage?: { version: string, name: string }, hash?: string } = {}) {
+async function setup(opts: { roles?: string[], loadFails?: boolean, heading?: boolean, api?: { version: string, reference: string | null } | { statusCode?: number }, appPackage?: { version: string, name: string }, hash?: string } = {}) {
   storedConfig.value = { ...config }
   const api = opts.api ?? { statusCode: 404 }
   mockFetch.mockReset().mockImplementation(() => ({
@@ -87,6 +88,7 @@ async function setup(opts: { loadFails?: boolean, heading?: boolean, api?: { ver
       requestFileScan: mockRequestFileScan,
     },
     fetch: mockFetch,
+    auth: { hasRole: (role: string) => (opts.roles ?? ['ROLE_CMS_ADMIN', 'ROLE_USER_ADMIN']).includes(role) },
     cwaFetch: { fetch: mockHistoryFetch },
     getApiDocumentation: mockGetApiDocumentation,
     currentModulePackageInfo: opts.appPackage ?? { version: '2.0.0-alpha.32', name: '@cwa/nuxt' },
@@ -811,6 +813,37 @@ describe('Site settings form on the kit (#461)', () => {
     expect(wrapper.get('[data-cwa-field="canonicalUrl"] [data-testid="field-error"]').text()).toBe('This value is not a valid URL.')
     expect(wrapper.get('[data-testid="form-group-alert"]').text()).toContain('Canonical URL')
     expect(saveLabel(wrapper)).toBe('Save 1 change')
+  })
+
+  describe('idle sign-out (#614)', () => {
+    const select = (wrapper: Wrapper) => wrapper.findAllComponents(CwaUiSelect).find(each => each.props('label') === 'Sign admins out after')!
+
+    test('is on the General tab, unset showing the 30 minute default, with every time up to a day and Never', async () => {
+      const wrapper = await setup()
+      const field = select(wrapper)
+      expect(wrapper.get('[data-testid="settings-idle-sign-out"]').text()).toContain('Default: 30 minutes')
+      expect(field.props('field')).toBe('idleTimeoutMinutes')
+      expect((field.props('options') as { label: string, value: string }[]).map(({ label, value }) => `${label}=${value}`)).toEqual([
+        '5 minutes=5', '10 minutes=10', '15 minutes=15', '30 minutes (default)=30', '1 hour=60', '2 hours=120', '4 hours=240', '8 hours=480', '12 hours=720', '1 day=1440', 'Never=off',
+      ])
+      expect(field.props('disabled')).toBe(false)
+      expect(await axe(document.body)).toHaveNoViolations()
+    })
+
+    test('a chosen time is saved as its own site setting through Save, as a string', async () => {
+      const wrapper = await setup()
+      ;(select(wrapper).vm as unknown as { value: string }).value = '60'
+      await flushPromises()
+      await save(wrapper).trigger('click')
+      await flushPromises()
+      expect(mockSaveConfig).toHaveBeenCalledExactlyOnceWith({ idleTimeoutMinutes: '60' })
+    })
+
+    test('a CMS admin who is not a user admin sees it read-only, saying why', async () => {
+      const wrapper = await setup({ roles: ['ROLE_CMS_ADMIN'] })
+      expect(select(wrapper).props('disabled')).toBe(true)
+      expect(select(wrapper).props('disabledReason')).toBe('Only a user admin can change this.')
+    })
   })
 
   test('the AI and non-SEO crawler toggles show only while the site can be indexed', async () => {

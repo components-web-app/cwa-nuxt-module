@@ -6,7 +6,7 @@ import type { SsoProvider } from '#cwa/api/sso'
 import { rememberSsoProvider } from '#cwa/api/sso-landing'
 import { useCwa } from '#cwa/composables/cwa'
 
-const { redirect } = defineProps<{ redirect: string }>()
+const { redirect, newTab = false } = defineProps<{ redirect: string, newTab?: boolean }>()
 
 const looks: Record<string, Record<string, string>> = {
   google: { backgroundColor: '#131314', color: '#E3E3E3', boxShadow: 'inset 0 0 0 1px #8E918F' },
@@ -48,6 +48,8 @@ onMounted(async () => {
       >
         <a
           :href="ssoStartHref(provider, redirect)"
+          :target="newTab ? '_blank' : undefined"
+          :rel="newTab ? 'noopener' : undefined"
           :style="looks[provider.preset]"
           class="cwa:flex cwa:h-control cwa:w-full cwa:items-center cwa:justify-center cwa:gap-[10px] cwa:rounded cwa:px-3 cwa:text-control cwa:font-medium cwa:no-underline cwa:outline-1 cwa:outline-transparent cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-accent-fg cwa:pointer-coarse:h-hit"
           :data-sso-provider="provider.preset"
@@ -57,7 +59,10 @@ onMounted(async () => {
             :preset="provider.preset"
             class="cwa:size-5 cwa:shrink-0"
           />
-          <span>Sign in with {{ provider.name }}</span>
+          <span>Sign in with {{ provider.name }}<span
+            v-if="newTab"
+            class="cwa:sr-only"
+          > (opens a new tab)</span></span>
         </a>
       </li>
     </ul>

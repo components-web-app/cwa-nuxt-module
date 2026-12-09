@@ -33,7 +33,14 @@ describe('OrphanedResources', () => {
     const report = { generatedAt: '2026-09-25T10:00:00+00:00', components: [], componentPositions: [], componentGroups: [] }
     mockFetch.mockResolvedValueOnce(report)
     await expect(service.fetchReport()).resolves.toBe(report)
-    expect(mockFetch).toHaveBeenCalledWith('/_/orphaned_resources')
+    expect(mockFetch).toHaveBeenCalledWith('/_/orphaned_resources', undefined)
+  })
+
+  test('a poll for a new report is a background request, for either report', async () => {
+    const { service, mockFetch } = buildService()
+    await service.fetchReport(true)
+    await service.fetchFileReport(true)
+    expect(mockFetch.mock.calls).toEqual([['/_/orphaned_resources', { background: true }], ['/_/orphaned_files', { background: true }]])
   })
 
   test('rejects with the fetch error when no report has been stored', async () => {
@@ -123,7 +130,7 @@ describe('OrphanedResources', () => {
       const report = { generatedAt: '2026-09-25T10:00:00.123456+00:00', orphanedFiles: [], missingFiles: [] }
       mockFetch.mockResolvedValueOnce(report)
       await expect(service.fetchFileReport()).resolves.toBe(report)
-      expect(mockFetch).toHaveBeenCalledWith('/_/orphaned_files')
+      expect(mockFetch).toHaveBeenCalledWith('/_/orphaned_files', undefined)
     })
 
     test('rejects with the fetch error when no file report has been stored', async () => {

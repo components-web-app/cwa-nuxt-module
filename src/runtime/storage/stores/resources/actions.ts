@@ -20,11 +20,12 @@ import type {
 } from './state'
 import { CwaResourceApiStatuses, NEW_RESOURCE_IRI } from './state'
 import type { AddResourceEvent } from '#cwa/admin/resource-stack-manager'
-import { navigateTo, showError, useRequestURL, useResponseHeader } from 'nuxt/app'
+import { navigateTo, showError, useRequestHeaders, useRequestURL, useResponseHeader } from 'nuxt/app'
 import type { NuxtApp } from 'nuxt/app'
 import { parse as parseCookie } from 'set-cookie-parser'
 import { type SetCookie, stringifySetCookie } from 'cookie'
 import { useProcess } from '#cwa/composables/process'
+import { clearsSentCookie } from '#cwa/api/cleared-cookies'
 
 export interface SaveResourceEvent { resource: CwaResource, isNew?: undefined | false }
 export interface SaveNewResourceEvent { resource: CwaResource, isNew: true, path: string | undefined }
@@ -647,7 +648,7 @@ export default function (resourcesState: CwaResourcesStateInterface, resourcesGe
             currentSetCookieHeader.value = parsedSetCookiesHeaders.map(function (cookie) {
               return stringifySetCookie(cookie as SetCookie)
             })
-            if (useProcess().isServer && (error.statusCode === 401 || error.statusCode === 403)) {
+            if (useProcess().isServer && (error.statusCode === 401 || error.statusCode === 403) && clearsSentCookie(parsedSetCookiesHeaders, useRequestHeaders(['cookie']).cookie)) {
               const url = useRequestURL()
               await navigateTo(url.pathname + url.search, { redirectCode: 302 })
               return

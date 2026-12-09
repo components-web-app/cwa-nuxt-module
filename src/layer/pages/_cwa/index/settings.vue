@@ -94,6 +94,20 @@
             </CwaUiAlert>
           </div>
         </CwaUiFormSection>
+        <CwaUiFormSection
+          title="Idle sign-out"
+          data-testid="settings-idle-sign-out"
+        >
+          <CwaUiSelect
+            :field="IDLE_TIMEOUT_SETTING"
+            label="Sign admins out after"
+            :options="idleTimeoutOptions"
+            :placeholder="`Default: ${idleMinutesLabel(IDLE_TIMEOUT_DEFAULT_MINUTES)}`"
+            info="How long an admin can go without using the site before they're asked to sign in again. Each admin can choose a shorter time for themselves in My profile."
+            :disabled="!canSetIdleTimeout"
+            disabled-reason="Only a user admin can change this."
+          />
+        </CwaUiFormSection>
       </template>
       <template #seo>
         <CwaUiFormSection
@@ -381,6 +395,8 @@ import { extensionAreas } from '#build/cwa-extension-areas'
 import CwaUiFormSection from '#cwa/templates/components/ui/FormSection.vue'
 import CwaUiInput from '#cwa/templates/components/ui/Input.vue'
 import CwaUiToggle from '#cwa/templates/components/ui/Toggle.vue'
+import CwaUiSelect from '#cwa/templates/components/ui/Select.vue'
+import { IDLE_TIMEOUT_CHOICES, IDLE_TIMEOUT_DEFAULT_MINUTES, IDLE_TIMEOUT_SETTING, idleMinutesLabel } from '#cwa/api/sessions'
 import CwaReveal from '#cwa/templates/components/core/ui/Reveal.vue'
 import CwaUiTextarea from '#cwa/templates/components/ui/Textarea.vue'
 import CwaUiAlert from '#cwa/templates/components/ui/Alert.vue'
@@ -419,6 +435,12 @@ const tabs: [DialogTab, ...DialogTab[]] = [
 ]
 
 const tab = useHashTab(tabs)
+
+const canSetIdleTimeout = computed(() => $cwa.auth.hasRole('ROLE_USER_ADMIN'))
+const idleTimeoutOptions = [
+  ...IDLE_TIMEOUT_CHOICES.map(minutes => ({ label: minutes === IDLE_TIMEOUT_DEFAULT_MINUTES ? `${idleMinutesLabel(minutes)} (default)` : idleMinutesLabel(minutes), value: String(minutes) })),
+  { label: 'Never', value: 'off' },
+]
 
 const ChangeHistory = defineAsyncComponent(() => import('#cwa/templates/components/core/admin/ChangeHistory.vue'))
 const historyShown = ref(false)

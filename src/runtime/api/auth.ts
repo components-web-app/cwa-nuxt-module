@@ -51,6 +51,7 @@ export default class Auth {
   private sessionCheck?: { done: Promise<void>, controller: AbortController }
   private userRefresh?: Promise<unknown>
   private sessionEndHandler?: () => unknown
+  private sessionHold?: () => boolean
   private readonly _authStore: CwaAuthStoreInterface
   private readonly _resourcesStore: CwaResourcesStoreInterface
   private readonly _fetcherStore: CwaFetcherStoreInterface
@@ -239,8 +240,9 @@ export default class Auth {
       if (!(error instanceof FetchError)) {
         throw error
       }
-
-      await this.clearSession()
+      if (error.statusCode !== 401 || !this.sessionHold?.()) {
+        await this.clearSession()
+      }
       return error
     }
     finally {
@@ -329,6 +331,11 @@ export default class Auth {
 
   public get isAdmin() {
     return computed(() => this.hasRole(CwaUserRoles.CMS_ADMIN))
+  }
+
+  /** @internal */
+  public holdSession(hold?: () => boolean) {
+    this.sessionHold = hold
   }
 
   public onSessionEnd(handler: () => unknown) {

@@ -244,6 +244,38 @@ describe('Auth', () => {
       })
     })
 
+    test('a 401 while a session lock holds the session leaves the page and the user alone, for the lock to ask for a sign-in', async () => {
+      const { auth, cwaFetch, mercure, resourcesStore, fetcher, authStore, cookie } = createAuth()
+      const user = { '@id': '/users/1' }
+      authStore.useStore().data.user = user
+      cookie.value = '1'
+      const hold = vi.fn(() => true)
+      auth.holdSession(hold)
+      const error = Object.assign(new FetchError('401'), { statusCode: 401 })
+      cwaFetch.fetch.raw = vi.fn().mockRejectedValue(error)
+
+      expect(await auth.refreshUser()).toBe(error)
+
+      expect(hold).toHaveBeenCalled()
+      expect(authStore.useStore().data.user).toBe(user)
+      expect(cookie.value).toBe('1')
+      expect(mercure.init).not.toHaveBeenCalled()
+      expect(resourcesStore.useStore().clearResources).not.toHaveBeenCalled()
+      expect(fetcher.fetchRoute).not.toHaveBeenCalled()
+    })
+
+    test.each([
+      ['no lock holds it', undefined, 401],
+      ['the lock lets go', () => false, 401],
+      ['the failure is not a 401', () => true, 500],
+    ])('the session is cleared as before when %s', async (_, hold, statusCode) => {
+      const { auth, cwaFetch, resourcesStore } = createAuth()
+      auth.holdSession(hold)
+      cwaFetch.fetch.raw = vi.fn().mockRejectedValue(Object.assign(new FetchError('failed'), { statusCode }))
+      await auth.refreshUser()
+      expect(resourcesStore.useStore().clearResources).toHaveBeenCalled()
+    })
+
     test('should throw error IF request fails AND error is not instance of FetchError', async () => {
       const { auth, cwaFetch } = createAuth()
       const mockError = new Error('oops')

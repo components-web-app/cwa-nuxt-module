@@ -77,6 +77,16 @@ describe('useCwaLogin', () => {
     expect(mockNavigateTo).toHaveBeenCalledWith('/', { replace: true })
   })
 
+  test('a sign-in that must keep the page it is on hands over to onSignedIn and goes nowhere, after the password or a code', async () => {
+    const onSignedIn = vi.fn()
+    mockAuth.signIn.mockResolvedValue({ '@id': '/user/1' })
+    await useCwaLogin({ onSignedIn }).signIn()
+    mockAuth.completeSignIn.mockResolvedValue({ '@id': '/user/1' })
+    await useCwaLogin({ onSignedIn }).finishSignIn()
+    expect(onSignedIn).toHaveBeenCalledTimes(2)
+    expect(mockNavigateTo).not.toHaveBeenCalled()
+  })
+
   test.each([
     ['replaces the login page in the history', '/sign-in', true],
     ['replaces the login page opened with a trailing slash', '/sign-in/', true],

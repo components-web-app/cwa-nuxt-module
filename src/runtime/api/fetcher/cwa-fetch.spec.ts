@@ -387,3 +387,85 @@ describe('CwaFetch -> headers sent only on writes, for the co-editing client id 
     expect([...ctx.options.headers.keys()]).toStrictEqual([])
   })
 })
+
+describe('CwaFetch -> background requests, held writes and session ends', () => {
+  function clientInstance(base = 'https://my-api/_api') {
+    vi.spyOn(processComposables, 'useProcess').mockReturnValue({ isClient: true, isServer: false })
+    // @ts-expect-error mocked
+    const createSpy = vi.spyOn($fetch, 'create').mockReturnValue(vi.fn())
+    const cwaFetch = new CwaFetch(base)
+    const { onRequest, onResponse } = createSpy.mock.calls.at(-1)![0] as { onRequest: (ctx: unknown) => unknown, onResponse: (ctx: unknown) => unknown }
+    return { cwaFetch, onRequest, onResponse }
+  }
+
+  const request = (path: string, options: Record<string, unknown> = {}) => ({ request: path, options: { headers: new Headers(), ...options } })
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  test('a request the user did not cause says so in X-CWA-Background, and leaves the last user request where it was', () => {
+    vi.spyOn(Date, 'now').mockReturnValue(5000)
+    const { cwaFetch, onRequest } = clientInstance()
+    const ctx = request('/_api/component/one', { background: true })
+    onRequest(ctx)
+    expect(ctx.options.headers.get('x-cwa-background')).toBe('1')
+    expect(cwaFetch.lastUserRequestAt).toBe(0)
+  })
+
+  test('a request the user caused carries no background header and is remembered as the last user request', () => {
+    vi.spyOn(Date, 'now').mockReturnValue(5000)
+    const { cwaFetch, onRequest } = clientInstance()
+    const ctx = request('/_api/component/one', { method: 'PATCH' })
+    onRequest(ctx)
+    expect(ctx.options.headers.has('x-cwa-background')).toBe(false)
+    expect(cwaFetch.lastUserRequestAt).toBe(5000)
+  })
+
+  test('while writes are held a save waits for the release, but a read and the sign-in requests go at once', async () => {
+    const { cwaFetch, onRequest } = clientInstance()
+    let release!: () => void
+    cwaFetch.holdWrites(new Promise<void>((resolve) => {
+      release = resolve
+    }))
+    const save = onRequest(request('/_api/component/one', { method: 'PATCH' }))
+    expect(save).toBeInstanceOf(Promise)
+    expect(onRequest(request('/_api/component/one'))).toBeUndefined()
+    for (const path of ['/login', '/_api/login', '/logout', '/2fa/verify', '/_api/2fa/passkey_options', '/sso/google/start']) {
+      expect(onRequest(request(path, { method: 'POST' })), path).toBeUndefined()
+    }
+    expect(onRequest(request('/_api/loginx', { method: 'POST' }))).toBeInstanceOf(Promise)
+    let sent = false
+    void (save as Promise<void>).then(() => {
+      sent = true
+    })
+    await Promise.resolve()
+    expect(sent).toBe(false)
+    release()
+    await save
+    expect(sent).toBe(true)
+    cwaFetch.holdWrites(undefined)
+    expect(onRequest(request('/_api/component/one', { method: 'PATCH' }))).toBeUndefined()
+  })
+
+  test('a bare-host API tells sign-in requests apart the same way', () => {
+    const { cwaFetch, onRequest } = clientInstance('https://my-api')
+    cwaFetch.holdWrites(new Promise<void>(() => {}))
+    expect(onRequest(request('/login', { method: 'POST' }))).toBeUndefined()
+    expect(onRequest(request('/users/1', { method: 'PATCH' }))).toBeInstanceOf(Promise)
+  })
+
+  test('every handler hears a 401 until it stops listening', () => {
+    const { cwaFetch, onResponse } = clientInstance()
+    const first = vi.fn()
+    const second = vi.fn()
+    cwaFetch.onUnauthorised(first)
+    const stop = cwaFetch.onUnauthorised(second)
+    onResponse({ response: { status: 401, headers: new Headers() } })
+    stop()
+    onResponse({ response: { status: 401, headers: new Headers() } })
+    onResponse({ response: { status: 403, headers: new Headers() } })
+    expect(first).toHaveBeenCalledTimes(2)
+    expect(second).toHaveBeenCalledTimes(1)
+  })
+})

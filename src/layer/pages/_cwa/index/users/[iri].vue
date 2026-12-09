@@ -173,6 +173,33 @@
         </div>
       </CwaUiFormSection>
       <CwaUiFormSection
+        v-if="!isAdding && resource && 'effectiveIdleTimeoutMinutes' in resource"
+        title="Sessions"
+        data-testid="user-sessions"
+      >
+        <CwaUiNumber
+          field="idleTimeoutMinutes"
+          label="Inactivity time"
+          noun="minutes"
+          :min="5"
+          :max="1440"
+          optional
+          :info="idleInfo"
+          data-testid="user-idle-timeout"
+        />
+        <div>
+          <CwaUiButton
+            tone="danger"
+            label="Sign out everywhere"
+            :loading="signingOutEverywhere"
+            :disabled="isSelf"
+            disabled-reason="Sign yourself out everywhere from My profile."
+            data-testid="user-sign-out-everywhere"
+            @click="signOutUserEverywhere"
+          />
+        </div>
+      </CwaUiFormSection>
+      <CwaUiFormSection
         v-if="isAdding"
         title="Password"
       >
@@ -282,6 +309,8 @@ import CwaUiSelect from '#cwa/templates/components/ui/Select.vue'
 import CwaUiAlert from '#cwa/templates/components/ui/Alert.vue'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import CwaUiBadge from '#cwa/templates/components/ui/Badge.vue'
+import CwaUiNumber from '#cwa/templates/components/ui/Number.vue'
+import { idleMinutesLabel, signOutEverywhereRefusal, signUserOutEverywhere } from '#cwa/api/sessions'
 import { useCwaToast } from '#cwa/composables/cwa-toast'
 import type { CwaConfirmFactor, CwaConfirmRefused } from '#cwa/composables/cwa-confirm'
 import { resetTwoFactor, stepUpPassword, stepUpRefusal, TWO_FACTOR_CODE, twoFactorRefusal } from '#cwa/api/two-factor'
@@ -564,6 +593,46 @@ const resendWait = computed(() => `You can send another in ${formatCountdown(ret
 const twoFactorMethodLabels: Record<string, string> = { totp: 'Authenticator app', passkey: 'Passkeys', recovery: 'Recovery codes' }
 const twoFactorMethodNames = computed(() => (Array.isArray(resource.value?.twoFactorMethods) ? resource.value.twoFactorMethods as string[] : []).map(method => twoFactorMethodLabels[method]).filter(Boolean).join(', '))
 const resettingTwoFactor = ref(false)
+
+const idleInfo = computed(() => {
+  const minutes = resource.value?.defaultIdleTimeoutMinutes
+  const siteDefault = minutes === null ? ' The site default for them is no limit.' : typeof minutes === 'number' ? ` The site default for them is ${idleMinutesLabel(minutes)}.` : ''
+  return `After this many minutes without using the admin, they're asked to sign in again. From 5 to 1440 (a day). Leave it empty for the site default.${siteDefault}`
+})
+const signingOutEverywhere = ref(false)
+
+async function signOutUserEverywhere() {
+  const iri = resource.value?.['@id']
+  if (!iri) {
+    return
+  }
+  const name = username.value || 'this user'
+  const confirmed = await confirm({
+    title: `Sign “${name}” out everywhere?`,
+    lines: [
+      { text: 'This ends every session they have, on every device and browser, and they must sign in again.', emphasis: 'strong' },
+      { text: 'Every assistant connected to their account is disconnected.' },
+      { text: 'Changes they haven\'t saved yet are lost.' },
+    ],
+    keep: 'Cancel',
+    go: 'Sign out everywhere',
+    tone: 'danger',
+  })
+  if (!confirmed) {
+    return
+  }
+  signingOutEverywhere.value = true
+  try {
+    await signUserOutEverywhere($cwa, iri)
+    toast.show({ tone: 'success', title: `${name} is signed out everywhere` })
+  }
+  catch (error) {
+    toast.show({ tone: 'error', title: `${name} wasn't signed out.`, description: signOutEverywhereRefusal(error) })
+  }
+  finally {
+    signingOutEverywhere.value = false
+  }
+}
 
 async function resetUserTwoFactor() {
   const iri = resource.value?.['@id']

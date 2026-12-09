@@ -6,9 +6,23 @@ import type { ApiCacheDirectives } from '../http-cache'
 import { mergeCacheDirectives, readResponseCacheDirectives } from '../http-cache'
 import { useRequestHeaders } from '#imports'
 
+declare module 'ofetch' {
+  interface FetchOptions {
+    background?: boolean
+  }
+}
+
+export const BACKGROUND_HEADER = 'x-cwa-background'
+
 interface RequestOptions {
   headers: Partial<RequestHeaders>
   method: 'POST' | 'PATCH' | 'DELETE'
+}
+
+function isSignInPath(request: string, base: URL) {
+  const prefix = base.pathname.replace(/\/$/, '')
+  const path = new URL(request, base.origin).pathname
+  return /^\/(?:login|logout|2fa|sso)(?:\/|$)/.test(prefix && path.startsWith(`${prefix}/`) ? path.slice(prefix.length) : path)
 }
 
 // todo: this is just a utils export of 'fetch' we shouldn't be using a class for this.
@@ -17,9 +31,13 @@ export default class CwaFetch {
 
   private readonly cacheState: ApiCacheDirectives = { storable: true, sharedMaxAge: undefined }
 
-  private readonly unauthorised: { handler?: () => void } = {}
+  private readonly unauthorised = new Set<() => void>()
+
+  private readonly writes: { held?: Promise<void> } = {}
 
   public readonly writeHeaders: Record<string, string> = {}
+
+  private readonly activity = { at: 0 }
 
   constructor(baseURL: string) {
     const { isServer } = useProcess()
@@ -27,6 +45,8 @@ export default class CwaFetch {
     const cacheState = this.cacheState
     const unauthorised = this.unauthorised
     const writeHeaders = this.writeHeaders
+    const writes = this.writes
+    const activity = this.activity
 
     this.fetch = $fetch.create({
       baseURL,
@@ -53,16 +73,25 @@ export default class CwaFetch {
         }
 
         requestCookie && ctx.options.headers.append('cookie', requestCookie)
+        if (ctx.options.background) {
+          ctx.options.headers.set(BACKGROUND_HEADER, '1')
+        }
+        else {
+          activity.at = Date.now()
+        }
         if (ctx.options.method && ctx.options.method !== 'GET') {
           for (const name in writeHeaders) {
             ctx.options.headers.set(name, writeHeaders[name]!)
+          }
+          if (writes.held && !isSignInPath(typeof ctx.request === 'string' ? ctx.request : ctx.request.url, baseUrlObj)) {
+            return writes.held
           }
         }
       },
       onResponse(ctx) {
         if (!isServer) {
           if (ctx.response.status === 401) {
-            unauthorised.handler?.()
+            unauthorised.forEach(handler => handler())
           }
           return
         }
@@ -77,7 +106,20 @@ export default class CwaFetch {
   }
 
   public onUnauthorised(handler: () => void) {
-    this.unauthorised.handler = handler
+    this.unauthorised.add(handler)
+    return () => {
+      this.unauthorised.delete(handler)
+    }
+  }
+
+  /** @internal */
+  public get lastUserRequestAt() {
+    return this.activity.at
+  }
+
+  /** @internal */
+  public holdWrites(until?: Promise<void>) {
+    this.writes.held = until
   }
 
   public markUnstorable() {
