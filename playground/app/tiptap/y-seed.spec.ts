@@ -5,7 +5,7 @@ import { createDocument, getHTMLFromFragment, getSchema } from '@tiptap/core'
 import { StarterKit } from '@tiptap/starter-kit'
 import { prosemirrorToYXmlFragment, yXmlFragmentToProseMirrorRootNode } from '@tiptap/y-tiptap'
 import { encodeUpdate } from './y-sync'
-import { FIELD, seedClientId, seedUpdate } from './y-seed'
+import { FIELD, htmlEdit, seedClientId, seedUpdate } from './y-seed'
 
 const extensions = [StarterKit]
 const schema = getSchema(extensions)
@@ -139,5 +139,26 @@ describe('how much rich text fits in one real-time event (#435 questions 2 and 3
 
     expect(text.length).toBeLessThan(2000)
     expect(body(Y.encodeStateAsUpdate(doc))).toBeGreaterThan(16_384)
+  })
+})
+
+describe('saved HTML applied to a shared document as an edit made from where it started (#605)', () => {
+  test('brings the document to the HTML', () => {
+    const doc = seeded(STORED)
+
+    Y.applyUpdate(doc, htmlEdit(Y.encodeStateAsUpdate(doc), SAVED_SINCE, schema))
+
+    expect(html(doc)).toBe(SAVED_SINCE)
+  })
+
+  test('keeps what was typed into the document since then, once', () => {
+    const doc = seeded(STORED)
+    const base = Y.encodeStateAsUpdate(doc)
+    const title = (doc.getXmlFragment(FIELD).get(0) as Y.XmlElement).get(0) as Y.XmlText
+    title.insert(5, ' typed')
+
+    Y.applyUpdate(doc, htmlEdit(base, SAVED_SINCE, schema))
+
+    expect(html(doc)).toBe('<h1>Title typed</h1><p>First paragraph, edited</p>')
   })
 })

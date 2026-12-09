@@ -99,7 +99,8 @@ import * as Y from 'yjs'
 import BubbleMenuButton from '~/components/TipTap/BubbleMenuButton.vue'
 import { applyRemoteContent, sameContent } from '~/tiptap/co-editing'
 import { createCursorChannel, YRemoteCursors } from '~/tiptap/y-cursors'
-import { acquireYSession } from '~/tiptap/y-session'
+import { ANSWER_MS, acquireYSession } from '~/tiptap/y-session'
+import { htmlEdit } from '~/tiptap/y-seed'
 import { createCollaborationState } from '~/tiptap/y-state'
 import type { YSyncData } from '~/tiptap/y-sync'
 import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
@@ -140,6 +141,10 @@ const senders = new Map<string, { name: string, colour: string }>()
 let cursorChannel: Shared['channel'] | undefined
 let stopHearing: (() => void) | undefined
 let settleTimer: ReturnType<typeof setTimeout> | undefined
+let bound = false
+let holding = false
+let typed = false
+let unanswered: { base: Uint8Array, timer: ReturnType<typeof setTimeout> } | undefined
 
 let draft: { iri: string, published: string, html: string | null | undefined } | undefined
 
@@ -148,6 +153,7 @@ const alone = computed(() => props.iri === NEW_RESOURCE_IRI || besideDraft.value
 const live = computed(() => peers.value.map(peer => peer.clientId))
 const inField = computed(() => focusedBy.value.flatMap(peer => peer.clientIds))
 const company = computed(() => heard.value >= 0 && !!session.value?.sync.peers().some(peer => live.value.includes(peer.clientId)))
+const caughtUp = computed(() => company.value && !!session.value?.sync.caughtUp())
 const saver = computed(() => heard.value >= 0 && (!session.value || session.value.sync.isSaver(live.value)))
 
 on(event, ({ clientId, name, colour, data }) => {
@@ -201,7 +207,7 @@ function isLocal(transaction: Transaction) {
 
 function settle() {
   const current = editor.value
-  if (!ready.value || !saver.value || !current) {
+  if (!ready.value || holding || !saver.value || !current) {
     return
   }
   sameContent(current, html.value) || save(current)
@@ -244,6 +250,7 @@ function build(shared?: Shared, wantsFocus = false) {
   let rendered = !shared
   const editable = !props.disabled && (!!shared || alone.value)
   cursorChannel = shared?.channel
+  bound = !!shared
   editor.value = new Editor({
     ...(shared ? {} : { content: html.value }),
     parseOptions,
@@ -268,7 +275,9 @@ function build(shared?: Shared, wantsFocus = false) {
         save(changed)
         return
       }
-      isLocal(transaction) && save(changed)
+      if (isLocal(transaction)) {
+        holding ? typed = true : save(changed)
+      }
       saver.value && settleSoon()
     },
     editable,
@@ -285,10 +294,57 @@ function showRemoteCursors() {
   })))
 }
 
+function letGo() {
+  const current = editor.value
+  typed && current && !sameContent(current, html.value) && save(current)
+  holding = typed = false
+}
+
+function applyAsEdit(base: Uint8Array | undefined) {
+  const current = editor.value
+  const doc = session.value?.doc
+  if (base && doc && current && !sameContent(current, html.value)) {
+    Y.applyUpdate(doc, htmlEdit(base, html.value, schema, parseOptions))
+  }
+}
+
+function reconcile() {
+  const current = editor.value
+  if (!current || unanswered || sameContent(current, html.value)) {
+    return
+  }
+  if (company.value) {
+    saver.value && isOutside(html.value) && applyRemoteContent(current, html.value)
+    return
+  }
+  if (!live.value.length) {
+    applyRemoteContent(current, html.value)
+    return
+  }
+  holding = true
+  unanswered = { base: Y.encodeStateAsUpdate(session.value!.doc), timer: setTimeout(() => answer(false), ANSWER_MS) }
+}
+
+function answer(heardBack: boolean) {
+  if (!unanswered) {
+    return
+  }
+  clearTimeout(unanswered.timer)
+  const { base } = unanswered
+  unanswered = undefined
+  if (!heardBack || (saver.value && isOutside(html.value))) {
+    applyAsEdit(base)
+  }
+  letGo()
+}
+
 function endSession() {
   stopHearing?.()
   stopHearing = undefined
   clearTimeout(settleTimer)
+  clearTimeout(unanswered?.timer)
+  unanswered = undefined
+  holding = typed = false
   const deleted = draftDeleted()
   if (deleted) {
     ready.value && saver.value && session.value?.state.save(draft!.html)
@@ -309,22 +365,27 @@ async function startSession(focus: boolean) {
     schema,
     parseOptions,
     state: doc => createCollaborationState($cwa.cwaFetch.fetch, { iri: () => published, field: props.field, encode: () => Y.encodeStateAsUpdate(doc) }),
+    outside: isOutside,
   })
   session.value = held
   const stop = held.sync.onChange(() => heard.value++)
-  await held.ready
-  if (session.value !== held) {
+  if (!await held.loaded || session.value !== held) {
     stop()
     return
   }
-  const start = held.claim()
   stopHearing = stop
   build({ doc: held.doc, channel: createCursorChannel(cursor => held.sync.setCursor(cursor)) }, focus)
-  ready.value = true
   showRemoteCursors()
-  const built = editor.value!
-  start === 'stale' && applyRemoteContent(built, html.value)
-  start === 'ahead' && save(built)
+  holding = !sameContent(editor.value!, html.value)
+  await held.ready
+  if (session.value !== held) {
+    return
+  }
+  const start = held.claim()
+  ready.value = true
+  start === 'stale' && applyAsEdit(held.base)
+  typed ||= start === 'ahead'
+  letGo()
   settleSoon()
 }
 
@@ -390,10 +451,14 @@ watch([html, () => props.iri], ([value, iri], [, before]) => {
   if (!current || (iri !== before && (!props.disabled || !!session.value)) || sameContent(current, value)) {
     return
   }
-  if (!company.value || (ready.value && saver.value && isOutside(value))) {
+  if (!bound) {
     applyRemoteContent(current, value)
+    return
   }
+  ready.value && reconcile()
 })
+
+watch(caughtUp, isCaughtUp => isCaughtUp && answer(true))
 
 watch([() => props.disabled, alone, () => props.iri], ([disabled, isAlone], [wasDisabled, wasAlone]) => {
   if (disabled === wasDisabled && (disabled || (isAlone === wasAlone && !draftDeleted()))) {
