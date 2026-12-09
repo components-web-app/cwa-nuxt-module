@@ -1,7 +1,7 @@
 import { afterEach, describe, test, expect, vi } from 'vitest'
 import dayjs from 'dayjs'
 import { CalendarDateTime, resetLocalTimeZone } from '@internationalized/date'
-import { dateTimeZoneLabel, earliestSelectable, formatDateTime, fromLocalDateTime, toLocalDateTime, toMillisecondPrecision } from './date-time-input'
+import { dateTimeZoneLabel, dayEndInstant, dayStartInstant, earliestSelectable, formatDateTime, fromLocalDateTime, toLocalDateTime, toMillisecondPrecision } from './date-time-input'
 
 describe('instants with more than millisecond precision (api-components-bundle#354)', () => {
   test('trims the fraction to the three digits every browser is required to parse', () => {
@@ -133,5 +133,29 @@ describe('the date picker value in the editor zone (#320)', () => {
     expect(toLocalDateTime(undefined)).toBeUndefined()
     expect(fromLocalDateTime(null)).toBeNull()
     expect(fromLocalDateTime(undefined)).toBeNull()
+  })
+})
+
+describe('a day chosen for a date range filter covers that whole day on the editor\'s computer', () => {
+  const originalTz = process.env.TZ
+
+  afterEach(() => {
+    process.env.TZ = originalTz
+    resetLocalTimeZone()
+  })
+
+  test.each([
+    ['Europe/London', '2026-12-01', '2026-12-01T00:00:00.000Z', '2026-12-01T23:59:59.999Z'],
+    ['Europe/London', '2026-07-01', '2026-06-30T23:00:00.000Z', '2026-07-01T22:59:59.999Z'],
+    ['America/New_York', '2026-12-01', '2026-12-01T05:00:00.000Z', '2026-12-02T04:59:59.999Z'],
+    ['Europe/London', '2026-10-25', '2026-10-24T23:00:00.000Z', '2026-10-25T23:59:59.999Z'],
+  ] as const)('in %s, %s runs from %s to %s', (timeZone, day, start, end) => {
+    process.env.TZ = timeZone
+    resetLocalTimeZone()
+    expect([dayStartInstant(day), dayEndInstant(day)]).toEqual([start, end])
+  })
+
+  test.each([undefined, '', '2026-13-01', '1 Dec 2026', '2026-12-01T00:00:00Z'])('%j is no day', (day) => {
+    expect([dayStartInstant(day), dayEndInstant(day)]).toEqual([undefined, undefined])
   })
 })

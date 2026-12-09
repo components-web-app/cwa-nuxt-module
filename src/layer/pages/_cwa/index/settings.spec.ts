@@ -10,7 +10,7 @@ import * as cwaComposable from '#cwa/composables/cwa'
 import { useRouter } from '#app/composables/router'
 import { PageCacheWarmInterruptedError } from '#cwa/api/page-cache-warm'
 
-const { mockOptions, mockConfirm, mockPurgePageCache, mockPurgeHttpCache, mockWarmPageCache, mockFetchOrphanReport, mockRequestOrphanScan, mockFetchFileReport, mockRequestFileScan, mockSaveConfig, mockFetch, mockGetApiDocumentation } = vi.hoisted(() => ({
+const { mockOptions, mockConfirm, mockPurgePageCache, mockPurgeHttpCache, mockWarmPageCache, mockFetchOrphanReport, mockRequestOrphanScan, mockFetchFileReport, mockRequestFileScan, mockSaveConfig, mockFetch, mockGetApiDocumentation, mockHistoryFetch } = vi.hoisted(() => ({
   mockOptions: { pageCache: undefined as undefined | { enabled?: boolean } },
   mockConfirm: vi.fn(),
   mockPurgePageCache: vi.fn(),
@@ -23,6 +23,7 @@ const { mockOptions, mockConfirm, mockPurgePageCache, mockPurgeHttpCache, mockWa
   mockSaveConfig: vi.fn(),
   mockFetch: vi.fn(),
   mockGetApiDocumentation: vi.fn(),
+  mockHistoryFetch: vi.fn(),
 }))
 
 const installed = vi.hoisted(() => ({ areas: [] as { segment: string, label: string, description?: string, pages: unknown[] }[] }))
@@ -68,6 +69,7 @@ async function setup(opts: { loadFails?: boolean, heading?: boolean, api?: { ver
     response: 'version' in api ? Promise.resolve({ _data: { '@id': '/_/version', '@type': 'Version', ...api } }) : Promise.reject(Object.assign(new Error('Failed'), api)),
   }))
   mockGetApiDocumentation.mockReset().mockResolvedValue({ docs: { info: { version: '1.0.0 (9.9.9@ffffffffffff)' } } })
+  mockHistoryFetch.mockReset().mockResolvedValue({ totalItems: 0, itemsPerPage: 30, page: 1, entries: [] })
   const loadConfig = opts.loadFails ? vi.fn().mockRejectedValueOnce(new Error('offline')).mockImplementation(async () => ({ ...storedConfig.value })) : vi.fn(async () => ({ ...storedConfig.value }))
   vi.spyOn(cwaComposable, 'useCwa').mockImplementation(() => ({
     siteConfig: {
@@ -85,6 +87,7 @@ async function setup(opts: { loadFails?: boolean, heading?: boolean, api?: { ver
       requestFileScan: mockRequestFileScan,
     },
     fetch: mockFetch,
+    cwaFetch: { fetch: mockHistoryFetch },
     getApiDocumentation: mockGetApiDocumentation,
     currentModulePackageInfo: opts.appPackage ?? { version: '2.0.0-alpha.32', name: '@cwa/nuxt' },
   }) as unknown as ReturnType<typeof cwaComposable.useCwa>)
@@ -907,7 +910,7 @@ describe('Site settings form on the kit (#461)', () => {
     expect(links.map(link => drawsFocusRing(link.classes()))).toEqual(links.map(() => true))
   })
 
-  test.each(['general', 'seo', 'maintenance', 'about'])('has no axe violations on the %s tab', async (key) => {
+  test.each(['general', 'seo', 'maintenance', 'history', 'about'])('has no axe violations on the %s tab', async (key) => {
     const wrapper = await setup({ heading: true })
     await wrapper.get(`[data-testid="form-group-tab"][data-tab="${key}"]`).trigger('click')
     await flushPromises()
@@ -1082,10 +1085,10 @@ describe('Site settings tabs (#461)', () => {
     await flushPromises()
   }
 
-  test('the sections are grouped into General, SEO, Maintenance and About tabs, General first', async () => {
+  test('the sections are grouped into General, SEO, Maintenance, History and About tabs, General first', async () => {
     const wrapper = await setup()
 
-    expect(wrapper.findAll('[role="tab"]').map(item => item.text())).toEqual(['General', 'SEO', 'Maintenance', 'About'])
+    expect(wrapper.findAll('[role="tab"]').map(item => item.text())).toEqual(['General', 'SEO', 'Maintenance', 'History', 'About'])
     expect(selected(wrapper)).toEqual(['general'])
     expect(shown(wrapper)).toEqual(['general'])
     const contents: Record<string, string[]> = {
@@ -1181,6 +1184,36 @@ describe('Site settings tabs (#461)', () => {
     await flushPromises()
 
     expect(selected(wrapper)).toEqual(['seo'])
+  })
+
+  test('History is a tab its hash opens, whose list is read only once it is opened, with no Cancel or Save of its own', async () => {
+    const closed = await setup()
+    await flushPromises()
+    expect(mockHistoryFetch).not.toHaveBeenCalled()
+    expect(closed.find('[data-testid="change-history"]').exists()).toBe(false)
+    await select(closed, 'history')
+    await flushPromises()
+    expect(mockHistoryFetch).toHaveBeenCalledTimes(1)
+    expect(panel(closed, 'history').find('[data-testid="change-history"]').exists()).toBe(true)
+    expect(currentRouter.currentRoute.value.hash).toBe('#history')
+    closed.unmount()
+
+    mockHistoryFetch.mockClear()
+    const wrapper = await setup({ hash: '#history' })
+    await flushPromises()
+    expect(selected(wrapper)).toEqual(['history'])
+    expect(mockHistoryFetch).toHaveBeenCalledTimes(1)
+    await wrapper.get('[data-testid="change-history"] input[type="search"]').setValue('home')
+    await new Promise(resolve => setTimeout(resolve, 300))
+    await flushPromises()
+    expect(currentRouter.currentRoute.value.query).toEqual({ q: 'home' })
+    expect(currentRouter.currentRoute.value.hash).toBe('#history')
+    expect(selected(wrapper)).toEqual(['history'])
+    expect(wrapper.find('[data-testid="form-group-save"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="form-group-cancel"]').exists()).toBe(false)
+    expect(tab(wrapper, 'history').attributes('data-badge')).toBeUndefined()
+    await select(wrapper, 'general')
+    expect(saveLabel(wrapper)).toBe('Save')
   })
 
   test('the URL hash picks the tab, and an unknown hash opens General', async () => {

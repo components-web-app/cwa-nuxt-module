@@ -36,7 +36,7 @@ const me = {
 
 const rejected = 'You have not entered your current password correctly. Please try again.'
 
-async function setup(user: Record<string, any> = me, opts: { loadFails?: boolean, hash?: string } = {}) {
+async function setup(user: Record<string, any> = me, opts: { loadFails?: boolean, hash?: string, fetched?: (path: string) => Promise<any> } = {}) {
   const errors: any[] = []
   const fetch = vi.fn(async () => ({ ...user }))
   if (opts.loadFails) {
@@ -51,7 +51,7 @@ async function setup(user: Record<string, any> = me, opts: { loadFails?: boolean
   const refreshUser = vi.fn(async () => ({ ...user }))
   // @ts-expect-error partial mock
   vi.spyOn(cwaComposable, 'useCwa').mockImplementation(() => ({
-    cwaFetch: { fetch },
+    cwaFetch: { fetch: opts.fetched ?? fetch },
     auth: { user: { ...user }, hasRole: (role: string) => user.roles.includes(role), resendVerifyNewEmail, resendVerifyEmail: vi.fn(), refreshUser },
     resourcesManager: { updateResource, removeError: vi.fn(), get errors() { return errors } },
   }))
@@ -184,6 +184,37 @@ describe('the profile page', () => {
 
     expect(document.querySelector('[data-password-saved]')?.textContent?.trim()).toBe('Your password has been changed.')
     expect(fieldByLabel('New password')!.value).toBe('')
+  })
+
+  describe('the assistants', () => {
+    const editor = { ...me, roles: ['ROLE_CMS_ADMIN', 'ROLE_USER'] }
+    const tabNames = () => [...document.querySelectorAll('[role="tab"]')].map(tab => tab.textContent?.trim())
+
+    async function withAssistants(user: Record<string, any>, answer: () => unknown, hash = '') {
+      const fetched = vi.fn(async (path: string) => path === '/me' ? { ...user } : answer())
+      const result = await setup(user, { hash, fetched })
+      return { ...result, fetched }
+    }
+
+    test('have a tab for a content admin whose API has them, which its hash opens', async () => {
+      await withAssistants(editor, () => ({ endpoint: 'https://site.example/_api/mcp', csrfToken: 't', connections: [], allowedHosts: [] }), '#assistants')
+      expect(tabNames()).toEqual(['Account settings', 'Assistants'])
+      expect(document.querySelector('[role="tab"][aria-selected="true"]')?.textContent?.trim()).toBe('Assistants')
+      expect(document.querySelector('[data-testid="assistant-endpoint"]')?.textContent).toBe('https://site.example/_api/mcp')
+      expect(await axe(document.body.innerHTML)).toHaveNoViolations()
+    })
+
+    test.each([403, 404])('have no tab when the API answers %s, and their hash shows the account', async (statusCode) => {
+      const { fetched } = await withAssistants(editor, () => Promise.reject(Object.assign(new Error('no'), { statusCode })), '#assistants')
+      expect(fetched).toHaveBeenCalledWith('/_/assistant_connections', expect.anything())
+      expect(tabNames()).toEqual([])
+      expect((document.querySelector('[data-testid="account-email-form"]')!.closest('[id$="-account-panel"]') as HTMLElement).style.display).toBe('')
+    })
+
+    test('are never asked for without ROLE_CMS_ADMIN', async () => {
+      const { fetched } = await withAssistants(me, () => ({}))
+      expect(fetched.mock.calls).toEqual([['/me']])
+    })
   })
 
   describe('the quick links', () => {
