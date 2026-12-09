@@ -227,6 +227,12 @@ export default class Auth {
     }
   }
 
+  /** @internal */
+  public async endSession() {
+    this.cancelSessionCheck()
+    await this.clearSession()
+  }
+
   public async refreshUser() {
     this.cancelSessionCheck()
     this.loading.value = true

@@ -126,6 +126,24 @@ describe('what an entry shows', () => {
     expect(text('[data-testid="history-entry-assistant"]')).toBe('Assistant')
   })
 
+  test('a change by a deleted user, whose user and name the API cleared, says Deleted user and offers no filter by them (#620)', async () => {
+    await setup(entry({ user: null }))
+    expect(text('[data-testid="history-entry-author"]')).toBe('Deleted user')
+    expect(q('[data-testid="history-filter-user"]')).toBeNull()
+    expect(await axe(document.body)).toHaveNoViolations()
+  })
+
+  test('a deleted user\'s assistant\'s change says so, marked as an assistant, with no filter by them (#620)', async () => {
+    await setup(entry({ user: null, agent: { id: 'c1', name: null } }))
+    expect(text('[data-testid="history-entry-author"]')).toBe('a deleted user\'s assistant Assistant')
+    expect(q('[data-testid="history-filter-user"]')).toBeNull()
+  })
+
+  test('a change whose user is known but unnamed is Not recorded (#620)', async () => {
+    await setup(entry({ user: { '@id': '/_api/users/1', 'username': null } }))
+    expect(text('[data-testid="history-entry-author"]')).toContain('Not recorded')
+  })
+
   test('a restore says which version it restored, and that it may have changed nothing', async () => {
     await setup(entry({ kind: 'restore', before: {}, after: {}, restoredFrom: { id: 'x', createdAt: '2026-11-30T09:15:00+00:00' } }))
     expect(text('[data-testid="history-entry-restored-from"]')).toBe('The version of 30 Nov 2026, 09:15')

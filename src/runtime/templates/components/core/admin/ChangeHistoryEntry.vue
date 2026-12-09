@@ -215,7 +215,7 @@ const details = computed(() => [
             class="cwa:m-0 cwa:flex cwa:flex-wrap cwa:items-center cwa:gap-2 cwa:text-fg-secondary"
             data-testid="history-entry-author"
           >
-            <bdi class="cwa:wrap-anywhere">{{ author ?? 'Not recorded' }}</bdi>
+            <bdi class="cwa:wrap-anywhere">{{ entry.user === null && !entry.agent ? 'Deleted user' : author ?? 'Not recorded' }}</bdi>
             <CwaUiBadge
               v-if="entry.agent"
               tone="warning"

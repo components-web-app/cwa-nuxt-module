@@ -114,7 +114,7 @@ describe('the list', () => {
     expect(reads()).toEqual([{}])
     expect(rows()).toEqual([
       'Home Published by alice 2 Dec 2026, 09:30',
-      'Component position Edited 1 Dec 2026, 10:00',
+      'Component position Edited by a deleted user 1 Dec 2026, 10:00',
     ])
     expect(wrapper.get('[data-testid="history-count"]').text()).toBe('2 changes')
     expect(await axe(document.body)).toHaveNoViolations()

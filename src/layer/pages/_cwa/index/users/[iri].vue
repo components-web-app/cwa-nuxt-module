@@ -243,7 +243,7 @@
       />
       <CwaUiFormSection
         title="Delete this user"
-        description="They can no longer sign in, and their account is removed."
+        description="They can no longer sign in, and their account is removed. Their entries in the security log and change history stay, without their name."
         data-testid="user-delete-section"
       >
         <div>
@@ -258,6 +258,12 @@
           />
         </div>
       </CwaUiFormSection>
+      <AccountErasure
+        v-if="resource?.['@id'] && $cwa.auth.hasRole('ROLE_USER_ADMIN')"
+        :user="{ iri: resource['@id'], name: username || 'this user', email: (resource.emailAddress as string | undefined) || undefined }"
+        :disabled-reason="isSelf ? 'Delete your own account in My profile.' : undefined"
+        @forgotten="forgotten"
+      />
     </template>
   </CwaUiDialog>
 </template>
@@ -265,6 +271,7 @@
 <script setup lang="ts">
 import ResourceIdDetail from '#cwa/templates/components/core/admin/ResourceIdDetail.vue'
 import PersonalDataDownload from '#cwa/templates/components/core/admin/PersonalDataDownload.vue'
+import AccountErasure from '#cwa/templates/components/core/admin/AccountErasure.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useItemPage } from '#cwa-layer/_composables/useItemPage'
 import { useCwaResendVerifyEmail } from '#cwa/composables/useCwaResendVerifyEmail'
@@ -554,6 +561,16 @@ async function handleDeleteClick() {
     return
   }
   return deleteResource(undefined, () => form.discard(), true)
+}
+
+function forgotten() {
+  const iri = resource.value?.['@id']
+  form.discard()
+  if (iri) {
+    $cwa.resourcesManager.removeResource({ resource: iri })
+  }
+  emit('reload')
+  emit('close')
 }
 
 const {

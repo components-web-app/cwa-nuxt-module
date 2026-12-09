@@ -106,11 +106,11 @@ export function entryTitle(entry: Pick<ChangeHistoryEntry, 'label' | 'resourceTy
 }
 
 export function entryAuthor(entry: Pick<ChangeHistoryEntry, 'user' | 'agent'>): string | undefined {
-  const username = entry.user?.username || undefined
+  const person = entry.user?.username || (entry.user === null ? 'a deleted user' : undefined)
   if (!entry.agent) {
-    return username
+    return person
   }
-  const assistant = username ? `${username}'s assistant` : 'an assistant'
+  const assistant = person ? `${person}'s assistant` : 'an assistant'
   return entry.agent.name ? `${entry.agent.name}, ${assistant}` : assistant
 }
 

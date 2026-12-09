@@ -87,15 +87,17 @@ describe('names', () => {
   })
 })
 
-describe('who made a change', () => {
+describe('who made a change, a deleted user\'s name cleared by the API (#620)', () => {
   const alice = { '@id': '/_api/users/1', 'username': 'alice' }
 
   test.each([
     [alice, null, 'alice'],
-    [null, null, undefined],
+    [null, null, 'a deleted user'],
+    [{ '@id': '/_api/users/1', 'username': null }, null, undefined],
     [alice, { id: 'c1', name: 'Claude' }, 'Claude, alice\'s assistant'],
     [alice, { id: 'c1', name: null }, 'alice\'s assistant'],
-    [null, { id: 'c1', name: 'Claude' }, 'Claude, an assistant'],
+    [null, { id: 'c1', name: 'Claude' }, 'Claude, a deleted user\'s assistant'],
+    [null, { id: 'c1', name: null }, 'a deleted user\'s assistant'],
     [{ '@id': null, 'username': null }, { id: 'c1', name: null }, 'an assistant'],
   ])('%j with %j is %j', (user, agent, author) => {
     expect(entryAuthor({ user, agent })).toBe(author)
@@ -104,7 +106,8 @@ describe('who made a change', () => {
   test('the byline says what was done and by whom, and a restore which version it came from', () => {
     process.env.TZ = 'UTC'
     expect(entryByline({ kind: 'publish', user: alice, agent: null, restoredFrom: null })).toBe('Published by alice')
-    expect(entryByline({ kind: 'update', user: null, agent: null, restoredFrom: null })).toBe('Edited')
+    expect(entryByline({ kind: 'update', user: null, agent: null, restoredFrom: null })).toBe('Edited by a deleted user')
+    expect(entryByline({ kind: 'update', user: { '@id': '/_api/users/1', 'username': null }, agent: null, restoredFrom: null })).toBe('Edited')
     expect(entryByline({ kind: 'restore', user: alice, agent: null, restoredFrom: { id: 'x', createdAt: '2026-12-01T10:00:00+00:00' } })).toBe('Restored from 1 Dec 2026, 10:00 by alice')
   })
 })
