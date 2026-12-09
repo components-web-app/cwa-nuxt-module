@@ -1293,6 +1293,7 @@ for (const [tab, safariTouch] of [['kit', false], ['practice', false], ['kit', t
     else {
       await page.setViewportSize({ width: 1280, height: 900 })
       await page.goto(`${kitBase}/kit?tab=practice`)
+      await page.waitForFunction(() => !!document.querySelector('#__nuxt')?.__vue_app__, null, { timeout: 120000 })
       await expect(page.getByTestId('kit-practice-status')).toContainText('Selected: Title')
     }
     const triggers = page.locator('button[aria-haspopup]:not([disabled]):not([aria-disabled="true"])')

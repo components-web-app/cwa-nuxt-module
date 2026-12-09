@@ -4153,7 +4153,16 @@ test('125. another admin in the text you are editing has one name tag, clear of 
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 900 })
     for (const top of [180, 76]) {
-      await page.evaluate(wanted => window.scrollBy(0, document.querySelector('[data-cwa-peers="selected"]').getBoundingClientRect().top - wanted), top)
+      await page.evaluate((wanted) => {
+        const by = Math.round(document.querySelector('[data-cwa-peers="selected"]').getBoundingClientRect().top - wanted)
+        const to = Math.max(0, Math.min(window.scrollY + by, document.documentElement.scrollHeight - window.innerHeight))
+        if (Math.round(to) === Math.round(window.scrollY)) {
+          return
+        }
+        const scrolled = new Promise(resolve => window.addEventListener('scroll', resolve, { once: true, capture: true }))
+        window.scrollBy(0, by)
+        return scrolled
+      }, top)
       const at = await eventually(async () => {
         const now = await measure()
         return Math.abs(now.component.top - top) < 2 && Math.abs(now.outline.top - now.component.top) < 1 && Math.abs(now.outline.right - now.component.right) < 1 && now.dots[0]?.onTop && now.flag.onTop && now
