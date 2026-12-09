@@ -110,6 +110,20 @@ function expectRobots(label, robots, blocked) {
   check(label, Object.values(robots).every(value => value === blocked), JSON.stringify(robots))
 }
 
+async function loadFrameHeaders(path) {
+  const response = await fetch(`${appBase}${path}`, { redirect: 'manual', headers: { accept: 'text/html' } })
+  await response.text()
+  return { csp: response.headers.get('content-security-policy'), xfo: response.headers.get('x-frame-options') }
+}
+
+async function expectFraming(label, path, refused) {
+  const headers = await loadFrameHeaders(path)
+  const passed = refused
+    ? headers.csp === 'frame-ancestors \'self\'' && headers.xfo === 'SAMEORIGIN'
+    : headers.csp === null && headers.xfo === null
+  check(label, passed, JSON.stringify(headers))
+}
+
 function check(label, passed, detail) {
   console.log(`${passed ? 'ok   ' : 'WRONG'} ${label}${detail ? `  ${detail}` : ''}`)
   if (!passed) {
@@ -190,6 +204,18 @@ async function main() {
   expectStored('a CWA page with no rule is stored', await load('/real'))
   expectNotStored('a CWA page an extension\'s route rule keeps out of the cache', await load('/fixture-basket'), 200)
   expectNotStored('the bare path of an extension\'s /** rule, which Nitro matches too', await load('/fixture-account'), 200)
+
+  console.log('\n#619 the admin and the sign-in pages refuse framing by another site, and site pages are left alone\n')
+
+  await expectFraming('the admin home', '/_cwa', true)
+  await expectFraming('an admin page', '/_cwa/settings', true)
+  await expectFraming('the app\'s own page at the sign-in path', '/login', true)
+  await expectFraming('the forgotten password page', '/forgot-password', true)
+  await expectFraming('the reset password page', '/reset-password/someone/token', true)
+  await expectFraming('the email verification page', '/verify-email/someone/token', true)
+  await expectFraming('the new email confirmation page', '/confirm-new-email/someone/new@example.com/token', true)
+  await expectFraming('a CWA page', '/real', false)
+  await expectFraming('an app\'s own page', '/static', false)
 
   console.log('\nsearch engines are blocked only by the stored setting\n')
 
