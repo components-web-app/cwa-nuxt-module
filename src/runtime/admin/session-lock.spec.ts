@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { reactive } from 'vue'
 import { forgetFailedSave, trackFailedSave } from '#cwa/admin/field-states'
 import type { FailedSave } from '#cwa/admin/field-states'
-import { ACTIVITY_KEY, sessionEndReason, SessionLock, SIGNED_IN_KEY, warningLeadMs } from './session-lock'
+import { ACTIVITY_KEY, sessionEndReason, SessionLock, sessionLock, SIGNED_IN_KEY, warningLeadMs } from './session-lock'
 
 const MINUTE = 60000
 const ADMIN = { '@id': '/users/admin', 'username': 'admin', 'effectiveIdleTimeoutMinutes': 30 }
@@ -367,5 +367,62 @@ describe('signing in again (#614)', () => {
     await settle()
     expect(t.fetch).not.toHaveBeenCalled()
     t.lock.stop()
+  })
+})
+
+describe('the lock keeps to what it is (#614)', () => {
+  test('there is one lock per app, so the header and My profile share its state', () => {
+    const one = setup().$cwa
+    const other = setup().$cwa
+    expect(sessionLock(one as never)).toBe(sessionLock(one as never))
+    expect(sessionLock(other as never)).not.toBe(sessionLock(one as never))
+  })
+
+  test('started twice, it still counts and listens once', () => {
+    const t = setup()
+    t.lock.start()
+    t.lock.start()
+    expect(t.cwaFetch.onUnauthorised).toHaveBeenCalledOnce()
+    t.lock.stop()
+  })
+
+  test('a second reason never replaces the first, so the words stay those of what ended the session', () => {
+    const t = setup()
+    t.lock.lock('revoked')
+    t.lock.lock('idle')
+    expect(t.lock.state.reason).toBe('revoked')
+    expect(t.fetch).not.toHaveBeenCalledWith('/logout', expect.anything())
+  })
+
+  test('I\'m here does nothing unless it was asked, and a sign-in elsewhere does nothing unless locked', async () => {
+    const t = setup()
+    await t.lock.stillHere()
+    expect(t.fetch).not.toHaveBeenCalled()
+    t.lock.signedIn()
+    expect(t.store.has(SIGNED_IN_KEY)).toBe(false)
+    expect(t.cwaFetch.holdWrites).not.toHaveBeenCalled()
+  })
+
+  test('with no environment it reads the browser\'s own clock and storage, and shares activity there', () => {
+    const t = setup()
+    const lock = new SessionLock(t.$cwa as never)
+    window.localStorage.removeItem(ACTIVITY_KEY)
+    lock.start()
+    lock.lock('idle')
+    lock.signedIn()
+    expect(Number(window.localStorage.getItem(ACTIVITY_KEY))).toBeGreaterThan(0)
+    lock.stop()
+    window.localStorage.removeItem(ACTIVITY_KEY)
+  })
+
+  test('storage the browser refuses, as in some private windows, never stops the lock', () => {
+    const t = setup()
+    const refusing = { getItem: () => null, setItem: () => {
+      throw new Error('denied')
+    } } as unknown as Storage
+    const lock = new SessionLock(t.$cwa as never, { now: () => 1, storage: () => refusing, reload: vi.fn(), target: () => window })
+    lock.lock('idle')
+    lock.signedIn()
+    expect(lock.state.phase).toBe('active')
   })
 })
