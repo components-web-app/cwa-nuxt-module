@@ -393,6 +393,14 @@ describe('BottomSheet swiped down (#461)', () => {
     expect(open.value).toBe(false)
   })
 
+  test('a tap on its content reaches it even in the same millisecond the content appeared', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now())
+    const { sheet, onPick } = await openSheet()
+
+    sheet.querySelector<HTMLElement>('[data-testid="pick"]')!.click()
+    expect(onPick).toHaveBeenCalledOnce()
+  })
+
   test('a body scrolled down scrolls, never drags, and lets the browser scroll it both ways', async () => {
     const { sheet, open, onPick } = await openSheet()
     const scroller = body(sheet)

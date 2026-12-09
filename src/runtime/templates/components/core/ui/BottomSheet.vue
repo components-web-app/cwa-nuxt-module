@@ -251,6 +251,11 @@ function onClickCapture(event: MouseEvent) {
   }
 }
 
+watch(() => content.value?.$el, (element, previous) => {
+  previous instanceof HTMLElement && previous.removeEventListener('click', onClickCapture, true)
+  element instanceof HTMLElement && element.addEventListener('click', onClickCapture, true)
+}, { flush: 'post' })
+
 const motion = computed(() => sliding.value && !dragging.value ? 'cwa:transition-[translate] cwa:duration-(--cwa-duration-base) cwa:ease-out' : '')
 const sideButton = 'cwa:grid cwa:size-hit cwa:shrink-0 cwa:cursor-pointer cwa:place-items-center cwa:text-fg cwa:outline-1 cwa:outline-transparent cwa:hover:bg-field-hover cwa:focus-visible:outline-2 cwa:focus-visible:-outline-offset-2 cwa:focus-visible:outline-accent-fg'
 </script>
@@ -280,7 +285,6 @@ const sideButton = 'cwa:grid cwa:size-hit cwa:shrink-0 cwa:cursor-pointer cwa:pl
         @pointermove="move"
         @pointerup="end"
         @pointercancel="end"
-        @click.capture="onClickCapture"
       >
         <div
           :id="panelId"
