@@ -108,14 +108,14 @@ describe('the list', () => {
   test('each event shows what happened in words, who did it and when, newest first as the API sends them', async () => {
     const { rows, reads, wrapper } = await setup([page([
       entry('3', { event: 'user_roles_changed', target: { '@id': '/users/2', 'type': 'User' }, createdAt: '2026-12-02T09:30:00+00:00' }),
-      entry('2', { event: 'site_setting_changed', source: 'console', actor: null, target: { '@id': '/_/site_config_parameters/siteName', 'type': 'SiteConfigParameter' }, clientAddress: '192.0.2.10' }),
-      entry('1', { event: 'sso_linked' }),
+      entry('2', { event: 'site_setting_changed', source: 'console', actor: null, target: { '@id': '/_/site_config_parameters/siteName', 'type': 'SiteConfigParameter', 'label': 'siteName' }, clientAddress: '192.0.2.10' }),
+      entry('1', { event: 'sso_linked', target: { '@id': '/_/sso_providers/google', 'type': 'SsoProvider', 'label': 'Google' } }),
     ], 3)])
     expect(reads()).toEqual([{}])
     expect(rows()).toEqual([
       'Roles changed alice 2 Dec 2026, 09:30',
-      'Site setting changed Console 1 Dec 2026, 10:00',
-      'Sso linked alice 1 Dec 2026, 10:00',
+      'Site setting changed Console · siteName 1 Dec 2026, 10:00',
+      'Linked account added alice · Google 1 Dec 2026, 10:00',
     ])
     expect(wrapper.get('[data-testid="security-log-count"]').text()).toBe('3 events')
     expect(await axe(document.body)).toHaveNoViolations()
@@ -324,6 +324,8 @@ describe('filters kept in the query', () => {
   })
 
   test('an item that is not a user is named by its type, and one not on screen by nothing but “one item”', async () => {
+    const keyed = await setup([page([entry('1', { event: 'site_setting_changed', target: { '@id': '/_/site_config_parameters/siteName', 'type': 'SiteConfigParameter', 'label': 'siteName' } })])], '/_cwa/settings?target=%2F_%2Fsite_config_parameters%2FsiteName#security')
+    expect(keyed.wrapper.get('[data-testid="security-log-clear-target"]').text()).toBe('Events about siteName')
     const shown = await setup([page([entry('1', { event: 'site_setting_changed', target: { '@id': '/_/site_config_parameters/siteName', 'type': 'SiteConfigParameter' } })])], '/_cwa/settings?target=%2F_%2Fsite_config_parameters%2FsiteName#security')
     expect(shown.wrapper.get('[data-testid="security-log-clear-target"]').text()).toBe('Events about one site config parameter')
     const missing = await setup([page([])], '/_cwa/settings?target=%2Fusers%2F9#security')

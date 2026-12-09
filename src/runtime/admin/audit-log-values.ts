@@ -35,6 +35,8 @@ const EVENT_WORDS: Record<string, string> = {
   assistant_live_changes_disabled: 'Assistant live changes turned off',
   assistant_disconnected: 'Assistant disconnected',
   site_setting_changed: 'Site setting changed',
+  sso_linked: 'Linked account added',
+  sso_unlinked: 'Linked account removed',
 }
 
 const FAILED_EVENT_WORDS: Record<string, string> = {
@@ -112,9 +114,12 @@ export function targetName(entry: Pick<AuditLogEntry, 'target'>): string | undef
   return entry.target?.label || undefined
 }
 
-function forTarget(entry: AuditLogEntry): string | undefined {
+function targetMention(entry: AuditLogEntry): string | undefined {
   const name = targetName(entry)
-  return name && entry.target?.['@id'] !== entry.actor?.['@id'] ? `for ${name}` : undefined
+  if (!name || entry.target?.type !== 'User') {
+    return name
+  }
+  return entry.target['@id'] !== entry.actor?.['@id'] ? `for ${name}` : undefined
 }
 
 export function entryAssistantName(entry: Pick<AuditLogEntry, 'event' | 'assistant'>): string | undefined {
@@ -129,7 +134,7 @@ export function entrySummary(entry: AuditLogEntry): string {
   return [
     entryPerson(entry),
     entryAssistantName(entry),
-    forTarget(entry),
+    targetMention(entry),
     isUnknownUsername(entry) ? 'Unknown username' : undefined,
     reasonWords(entry.reason),
   ].filter(Boolean).join(' · ')

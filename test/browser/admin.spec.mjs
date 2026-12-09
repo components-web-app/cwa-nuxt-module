@@ -4609,7 +4609,7 @@ test('138. Site settings\' Security log lists sign-ins and account changes in wo
   const chrome = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
   const event = (id, overrides) => ({ id, createdAt: '2026-12-01T10:00:00+00:00', event: 'sign_in', outcome: 'success', reason: null, source: 'user', actor: { '@id': `${apiPrefix}/users/1`, 'username': 'admin' }, assistant: null, target: { '@id': `${apiPrefix}/users/1`, 'type': 'User', 'label': 'admin' }, clientAddress: '192.0.2.10', userAgent: chrome, attemptFingerprint: null, ...overrides })
   const entries = [
-    event('5', { createdAt: '2026-12-02T09:40:00+00:00', event: 'site_setting_changed', source: 'assistant', assistant: { id: 'c1', name: 'Claude' }, actor: { '@id': `${apiPrefix}/users/2`, 'username': 'alice' }, target: { '@id': `${apiPrefix}/_/site_config_parameters/siteName`, 'type': 'SiteConfigParameter', 'label': null } }),
+    event('5', { createdAt: '2026-12-02T09:40:00+00:00', event: 'site_setting_changed', source: 'assistant', assistant: { id: 'c1', name: 'Claude' }, actor: { '@id': `${apiPrefix}/users/2`, 'username': 'alice' }, target: { '@id': `${apiPrefix}/_/site_config_parameters/siteName`, 'type': 'SiteConfigParameter', 'label': 'siteName' } }),
     event('4', { createdAt: '2026-12-02T09:30:00+00:00', outcome: 'failure', reason: 'invalid_credentials', source: 'anonymous', actor: null, target: null, attemptFingerprint: '9f2c1e7a4b6d8c0e3f5a7b9d1c3e5f7a9b1d3f5a7c9e1b3d5f7a9c1e3b5d7f9a' }),
     event('3', { createdAt: '2026-12-02T09:20:00+00:00', outcome: 'failure', reason: 'invalid_code', source: 'anonymous', actor: null, target: { '@id': `${apiPrefix}/users/2`, 'type': 'User', 'label': 'alice' } }),
     event('2', { createdAt: '2026-12-01T16:05:00+00:00', event: 'user_roles_changed', target: { '@id': `${apiPrefix}/users/2`, 'type': 'User', 'label': 'alice' } }),
@@ -4639,7 +4639,7 @@ test('138. Site settings\' Security log lists sign-ins and account changes in wo
   const log = page.getByTestId('security-log')
   const rows = log.getByTestId('item-list-row')
   await expect(rows).toHaveCount(6)
-  await expect(rows.nth(0)).toContainText('Claude, alice\'s assistant')
+  await expect(rows.nth(0)).toContainText('Claude, alice\'s assistant · siteName')
   await expect(rows.nth(0)).toContainText('Assistant')
   await expect(rows.nth(1)).toContainText('Sign-in failed')
   await expect(rows.nth(1)).toContainText('Not signed in · Unknown username · Wrong username or password')

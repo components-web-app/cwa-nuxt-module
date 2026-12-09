@@ -37,7 +37,9 @@ describe('an event in words', () => {
     ['two_factor_locked', 'failure', 'Two-factor locked'],
     ['user_roles_changed', 'success', 'Roles changed'],
     ['username_changed', 'success', 'Username changed'],
-    ['sso_linked', 'success', 'Sso linked'],
+    ['sso_linked', 'success', 'Linked account added'],
+    ['sso_unlinked', 'success', 'Linked account removed'],
+    ['passkey_added', 'success', 'Passkey added'],
     ['sign_out_everywhere', 'success', 'Sign out everywhere'],
     ['step_up', 'failure', 'Confirmation code wrong'],
   ])('%s with %s reads “%s”', (event, outcome, words) => {
@@ -122,6 +124,13 @@ describe('the row\'s summary', () => {
   test('a person acting on their own account is not named twice', () => {
     expect(entrySummary(entry({ event: 'password_changed', target: { '@id': '/users/1', 'type': 'User', 'label': 'alice' } }))).toBe('alice')
     expect(entrySummary(entry({ event: 'user_disabled', target: { '@id': '/users/2', 'type': 'User', 'label': 'bob' } }))).toBe('alice · for bob')
+  })
+
+  test('anything else is named by its label alone, a site setting by its key', () => {
+    const changed = entry({ event: 'site_setting_changed', target: { '@id': '/_/site_config_parameters/siteName', 'type': 'SiteConfigParameter', 'label': 'siteName' } })
+    expect(entrySummary(changed)).toBe('alice · siteName')
+    expect(targetName(changed)).toBe('siteName')
+    expect(entrySummary(entry({ event: 'sso_linked', target: { '@id': '/users/1', 'type': 'SsoProvider', 'label': 'Google' } }))).toBe('alice · Google')
   })
 
   test('an older target with no label is named by its type', () => {
