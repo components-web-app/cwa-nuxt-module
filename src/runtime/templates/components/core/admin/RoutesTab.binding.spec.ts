@@ -126,7 +126,7 @@ describe('RoutesTab route binding', () => {
 
     await wrapper.setProps({ draft: { ...childPage, isReachableWithoutRoute: true } })
     await flushPromises()
-    expect(wrapper.findComponent(RoutesTabView).props('heldBackByParent')).toBe(true)
+    expect(wrapper.findComponent(RoutesTabView).props('heldBackByParent')).toBe('not-live')
   })
 
   test('the loading state clears once the parent page takes up the route it was given', async () => {
@@ -279,6 +279,84 @@ describe('RoutesTab route binding', () => {
     expect(updateResource).toHaveBeenCalledOnce()
     const { data } = updateResource.mock.calls[0]![0]
     expect(data).toEqual({ path: '/2028', name: '/2028' })
+  })
+
+  describe('when the route stops being live (api-components-bundle#656)', () => {
+    function liveRoute(liveUntil?: string) {
+      const routeIri = '/_/routes//2027'
+      return {
+        routeIri,
+        store: {
+          [routeIri]: {
+            data: {
+              '@id': routeIri,
+              '@type': 'Route',
+              'name': '/2027',
+              'path': '/2027',
+              'pageData': conferenceIri,
+              'liveAt': '2020-01-01T00:00:00+00:00',
+              ...(liveUntil && { liveUntil }),
+              '_metadata': { persisted: true, effectiveLiveAt: '2020-01-01T00:00:00+00:00', ...(liveUntil && { effectiveLiveUntil: liveUntil }) },
+            },
+            apiState: { status: 'SUCCESS', path: '/_/route_redirects//2027' },
+          },
+        },
+      }
+    }
+
+    async function mountRoute(store: Record<string, any>, routeIri: string) {
+      const mocks = mockCwa(store)
+      const wrapper = mount(RoutesTab, {
+        props: { pageResource: { ...conference, route: routeIri } as any },
+        shallow: true,
+        global: { stubs: { CwaUiSubView: subViewStub } },
+      })
+      await flushPromises()
+      await openRoute(wrapper)
+      return { wrapper, ...mocks }
+    }
+
+    test('the route\'s end is handed to the form, and a new one is saved alone', async () => {
+      const { routeIri, store } = liveRoute()
+      const { wrapper, updateResource } = await mountRoute(store, routeIri)
+
+      await wrapper.findComponent(RoutesTabManage).vm.$emit('update:liveUntil', '2027-03-01T09:00:00.000Z')
+      await flushPromises()
+      expect(saveButton(wrapper).props('disabled')).toBe(false)
+      await save(wrapper)
+
+      expect(updateResource.mock.calls[0]![0]).toEqual({ endpoint: routeIri, data: { liveUntil: '2027-03-01T09:00:00.000Z' }, onRequest: expect.any(Function) })
+    })
+
+    test('turning Ends off sends no end, so the route stays live', async () => {
+      const { routeIri, store } = liveRoute('2099-01-01T09:00:00+00:00')
+      const { wrapper, updateResource } = await mountRoute(store, routeIri)
+      const manage = wrapper.findComponent(RoutesTabManage)
+      expect(manage.props('liveUntil')).toBe('2099-01-01T09:00:00+00:00')
+      expect(manage.props('routePublication')).toMatchObject({ liveUntil: '2099-01-01T09:00:00+00:00', effectiveLiveUntil: '2099-01-01T09:00:00+00:00' })
+
+      await manage.vm.$emit('update:liveUntil', null)
+      await save(wrapper)
+
+      expect(updateResource.mock.calls[0]![0]).toEqual({ endpoint: routeIri, data: { liveUntil: null }, onRequest: expect.any(Function) })
+    })
+
+    test('a new route is created with its end', async () => {
+      const { createResource } = mockCwa()
+      const wrapper = mount(RoutesTab, {
+        props: { pageResource: conference as any },
+        shallow: true,
+        global: { stubs: { CwaUiSubView: subViewStub } },
+      })
+      await flushPromises()
+      await openRoute(wrapper)
+      const manage = wrapper.findComponent(RoutesTabManage)
+      await manage.vm.$emit('update:modelValue', '/2027')
+      await manage.vm.$emit('update:liveUntil', '2027-03-01T09:00:00.000Z')
+      await save(wrapper)
+
+      expect(createResource.mock.calls[0]![0].data).toMatchObject({ path: '/2027', liveUntil: '2027-03-01T09:00:00.000Z' })
+    })
   })
 
   test('creating a route for a page still sends the full body including the page', async () => {
