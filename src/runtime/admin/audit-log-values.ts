@@ -54,6 +54,8 @@ const FAILED_EVENT_WORDS: Record<string, string> = {
 
 const REASON_TITLED_EVENTS = new Set(['session_refresh'])
 
+const NEUTRAL_FAILURE_EVENTS = new Set(['session_refresh'])
+
 const IMPERSONATION_EVENTS = new Set(['impersonation_started', 'impersonation_ended'])
 
 const DELETED_USER = /^deleted-user-[\da-f]+$/
@@ -127,6 +129,13 @@ export function eventWords(entry: Pick<AuditLogEntry, 'event' | 'outcome'> & Par
   const failed = entry.outcome === 'failure' ? FAILED_EVENT_WORDS[entry.event] : undefined
   const reasoned = hasReasonInTitle(entry) && entry.reason ? REASON_WORDS[entry.reason] : undefined
   return failed ?? reasoned ?? EVENT_WORDS[entry.event] ?? humanise(entry.event)
+}
+
+export function entryResult(entry: Pick<AuditLogEntry, 'event' | 'outcome'>): 'success' | 'failure' | 'neutral' {
+  if (entry.outcome !== 'failure') {
+    return 'success'
+  }
+  return NEUTRAL_FAILURE_EVENTS.has(entry.event) ? 'neutral' : 'failure'
 }
 
 export function entryReason(entry: Pick<AuditLogEntry, 'event' | 'reason'>): string | undefined {

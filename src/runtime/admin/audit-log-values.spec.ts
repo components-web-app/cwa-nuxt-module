@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'vitest'
 import { AUDIT_EVENTS } from '#cwa/api/audit-log'
 import type { AuditLogEntry } from '#cwa/api/audit-log'
-import { actedByAssistant, AUDIT_EVENT_GROUPS, browserName, entryActor, entryImpersonator, entryPerson, entrySummary, entryProvider, eventWords, isDeletedUser, isUnknownUsername, reasonWords, targetName, userWords } from './audit-log-values'
+import { actedByAssistant, AUDIT_EVENT_GROUPS, browserName, entryResult, entryActor, entryImpersonator, entryPerson, entrySummary, entryProvider, eventWords, isDeletedUser, isUnknownUsername, reasonWords, targetName, userWords } from './audit-log-values'
 
 function entry(overrides: Partial<AuditLogEntry> = {}): AuditLogEntry {
   return {
@@ -80,6 +80,13 @@ describe('an event in words', () => {
     const ended = entry({ event: 'session_refresh', outcome: 'failure', reason, target: { '@id': '/users/1', 'type': 'User', 'label': 'alice' } })
     expect(eventWords(ended)).toBe(words)
     expect(entrySummary(ended)).toBe('alice')
+  })
+
+  test('a refused session refresh is the API\'s failure but is shown neutrally, while any other failure is a failure', () => {
+    expect(entryResult(entry({ event: 'session_refresh', outcome: 'failure', reason: 'idle_timeout' }))).toBe('neutral')
+    expect(entryResult(entry({ event: 'session_refresh', outcome: 'success' }))).toBe('success')
+    expect(entryResult(entry({ outcome: 'failure', reason: 'invalid_credentials' }))).toBe('failure')
+    expect(entryResult(entry())).toBe('success')
   })
 
   test('no reason has no words', () => {

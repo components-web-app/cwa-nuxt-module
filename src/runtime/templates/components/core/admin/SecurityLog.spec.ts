@@ -155,8 +155,8 @@ describe('the list', () => {
       'Stopped acting as another user root · as bob 1 Dec 2026, 10:00',
       'Started acting as another user root · as bob 1 Dec 2026, 10:00',
       'User forgotten root 1 Dec 2026, 10:00',
-      'Session ended after inactivity alice 1 Dec 2026, 10:00 Failed',
-      'Session ended alice 1 Dec 2026, 10:00 Failed',
+      'Session ended after inactivity alice 1 Dec 2026, 10:00',
+      'Session ended alice 1 Dec 2026, 10:00',
       'Signed out everywhere alice 1 Dec 2026, 10:00',
       'Personal data downloaded alice 1 Dec 2026, 10:00',
     ])
@@ -166,6 +166,15 @@ describe('the list', () => {
       await flushPromises()
       expect(reads().at(-1)).toEqual({ event })
     }
+  })
+
+  test('a session that ended has no Failed flag, yet the Failure result still lists it, as the API counts it a failure', async () => {
+    const { wrapper, reads } = await setup([page([entry('1', { event: 'session_refresh', outcome: 'failure', reason: 'idle_timeout' })])])
+    expect(wrapper.findAll('[data-testid="item-list-flag"]')).toHaveLength(0)
+    wrapper.getComponent(Segmented).vm.$emit('update:modelValue', 'failure')
+    await flushPromises()
+    expect(reads().at(-1)).toEqual({ outcome: 'failure' })
+    expect(wrapper.findAll('[data-testid="item-list-row"]')).toHaveLength(1)
   })
 
   test('a deleted user reads Deleted user, as who acted and as who it was about', async () => {
@@ -506,11 +515,13 @@ describe('an event opened', () => {
     expect(detail('security-entry-impersonator')).toBeUndefined()
   })
 
-  test('a session that ended has its reason in its title and not again as the result', async () => {
+  test('a session that ended has its reason in its title, and its refused refresh reads Not renewed with no Failed badge', async () => {
     const { wrapper } = await setup([page([entry('1', { event: 'session_refresh', outcome: 'failure', reason: 'idle_timeout' })])])
     await openRow(wrapper)
     expect(document.querySelector('[data-testid="dialog"] h2')!.textContent!.trim()).toBe('Session ended after inactivity')
-    expect(detail('security-entry-result')).toBe('Failed')
+    expect(detail('security-entry-result')).toBe('Not renewed')
+    expect(document.querySelector('[data-testid="security-entry-result"] [data-testid="badge-mark"]')).toBeNull()
+    expect(await axe(document.querySelector('[role="dialog"]')!)).toHaveNoViolations()
   })
 
   test('a short agent that names no browser is shown once', async () => {

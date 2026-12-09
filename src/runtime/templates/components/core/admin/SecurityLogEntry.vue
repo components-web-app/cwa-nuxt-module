@@ -6,7 +6,7 @@ import CwaUiBadge from '#cwa/templates/components/ui/Badge.vue'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import CopyableText from './CopyableText.vue'
 import type { AuditLogEntry } from '#cwa/api/audit-log'
-import { actedByAssistant, browserName, entryActor, entryAssistantName, entryImpersonator, entryProvider, entryReason, eventWords, isDeletedUser, isUnknownUsername, targetName, targetTypeWords } from '#cwa/admin/audit-log-values'
+import { actedByAssistant, browserName, entryActor, entryAssistantName, entryImpersonator, entryProvider, entryReason, entryResult, eventWords, isDeletedUser, isUnknownUsername, targetName, targetTypeWords } from '#cwa/admin/audit-log-values'
 import { formatDateTime } from '#cwa/resources/date-time-input'
 
 const { entry } = defineProps<{
@@ -23,7 +23,7 @@ const linkLook = 'cwa:text-label cwa:text-accent-fg cwa:underline cwa:underline-
 const title = computed(() => eventWords(entry))
 const person = computed(() => entryActor(entry))
 const assistantName = computed(() => entryAssistantName(entry))
-const failed = computed(() => entry.outcome === 'failure')
+const result = computed(() => entryResult(entry))
 const provider = computed(() => entryProvider(entry))
 const reason = computed(() => provider.value ? undefined : entryReason(entry))
 const unknownUsername = computed(() => isUnknownUsername(entry))
@@ -68,12 +68,13 @@ const impersonatorLink = computed(() => impersonatorPseudonym.value ? undefined 
         data-testid="security-entry-result"
       >
         <CwaUiBadge
-          v-if="failed"
+          v-if="result === 'failure'"
           tone="danger"
           dot
         >
           Failed
         </CwaUiBadge>
+        <span v-else-if="result === 'neutral'">Not renewed</span>
         <span v-else>Success</span>
         <span v-if="reason">{{ reason }}</span>
       </dd>

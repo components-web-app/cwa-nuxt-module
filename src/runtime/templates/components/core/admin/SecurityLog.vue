@@ -13,7 +13,7 @@ import type { MenuEntry } from '#cwa/templates/components/core/ui/menu-entries'
 import SecurityLogEntryDialog from './SecurityLogEntry.vue'
 import { auditLogRefusal, isAuditEvent, isAuditOutcome, readAuditLog } from '#cwa/api/audit-log'
 import type { AuditLogEntry, AuditLogFilterName, AuditLogFilters } from '#cwa/api/audit-log'
-import { actedByAssistant, AUDIT_EVENT_GROUPS, entrySummary, eventWords, targetName as entryTargetName, targetTypeWords, userWords } from '#cwa/admin/audit-log-values'
+import { actedByAssistant, AUDIT_EVENT_GROUPS, entryResult, entrySummary, eventWords, targetName as entryTargetName, targetTypeWords, userWords } from '#cwa/admin/audit-log-values'
 import { queryValue, useQueryFilteredList } from '#cwa/admin/query-filtered-list'
 import { formatDateTime } from '#cwa/resources/date-time-input'
 import { useCwa } from '#cwa/composables/cwa'
@@ -88,7 +88,7 @@ const items = computed<ItemListItem[] | undefined>(() => log.value?.entries.map(
   sub: entrySummary(entry),
   end: formatDateTime(entry.createdAt),
   badge: actedByAssistant(entry) ? 'Assistant' : undefined,
-  flag: entry.outcome === 'failure' ? 'Failed' : undefined,
+  flag: entryResult(entry) === 'failure' ? 'Failed' : undefined,
 })))
 
 const actorName = computed(() => {
