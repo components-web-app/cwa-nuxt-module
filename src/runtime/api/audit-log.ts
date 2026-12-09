@@ -3,13 +3,15 @@ import type Cwa from '#cwa/cwa'
 import { dayEndInstant, dayStartInstant } from '#cwa/resources/date-time-input'
 
 export const AUDIT_EVENTS = [
-  'sign_in', 'sign_out',
+  'sign_in', 'sign_out', 'sign_out_everywhere', 'session_refresh',
   'password_changed', 'password_reset_requested', 'password_reset_completed', 'email_address_change_requested', 'email_address_changed',
   'username_changed', 'user_created', 'user_enabled', 'user_disabled', 'user_deleted', 'user_roles_changed',
   'two_factor_enabled', 'two_factor_disabled', 'two_factor_reset', 'two_factor_locked', 'step_up',
   'assistant_connected', 'assistant_live_changes_enabled', 'assistant_live_changes_disabled', 'assistant_disconnected',
   'site_setting_changed',
   'sso_linked', 'sso_unlinked',
+  'personal_data_exported', 'user_forgotten',
+  'impersonation_started', 'impersonation_ended',
 ] as const
 
 export type AuditEvent = typeof AUDIT_EVENTS[number]
@@ -33,6 +35,7 @@ export interface AuditLogEntry {
   clientAddress: string | null
   userAgent: string | null
   attemptFingerprint: string | null
+  impersonatedBy?: { '@id': string | null, 'label': string | null } | null
 }
 
 export interface AuditLogPage {

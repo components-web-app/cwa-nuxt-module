@@ -141,6 +141,49 @@ describe('the list', () => {
     expect(rows()).toEqual(['Site setting changed Claude, alice\'s assistant 1 Dec 2026, 10:00 Assistant'])
   })
 
+  test('the bundle\'s newer events read in words, a session\'s end by its reason, and each can be chosen as the filter', async () => {
+    const { rows, wrapper, reads } = await setup([page([
+      entry('6', { event: 'impersonation_ended', actor: { '@id': '/users/9', 'username': 'root' }, target: { '@id': '/users/2', 'type': 'User', 'label': 'bob' } }),
+      entry('5', { event: 'impersonation_started', actor: { '@id': '/users/9', 'username': 'root' }, target: { '@id': '/users/2', 'type': 'User', 'label': 'bob' } }),
+      entry('4', { event: 'user_forgotten', actor: { '@id': '/users/9', 'username': 'root' }, target: null }),
+      entry('3', { event: 'session_refresh', outcome: 'failure', reason: 'idle_timeout', target: { '@id': '/users/1', 'type': 'User', 'label': 'alice' } }),
+      entry('2', { event: 'session_refresh', outcome: 'failure', reason: 'session_revoked', target: { '@id': '/users/1', 'type': 'User', 'label': 'alice' } }),
+      entry('1', { event: 'sign_out_everywhere', target: { '@id': '/users/1', 'type': 'User', 'label': 'alice' } }),
+      entry('0', { event: 'personal_data_exported', target: { '@id': '/users/1', 'type': 'User', 'label': 'alice' } }),
+    ])])
+    expect(rows()).toEqual([
+      'Stopped acting as another user root · as bob 1 Dec 2026, 10:00',
+      'Started acting as another user root · as bob 1 Dec 2026, 10:00',
+      'User forgotten root 1 Dec 2026, 10:00',
+      'Session ended after inactivity alice 1 Dec 2026, 10:00 Failed',
+      'Session ended alice 1 Dec 2026, 10:00 Failed',
+      'Signed out everywhere alice 1 Dec 2026, 10:00',
+      'Personal data downloaded alice 1 Dec 2026, 10:00',
+    ])
+    expect(await axe(document.body)).toHaveNoViolations()
+    for (const event of ['sign_out_everywhere', 'session_refresh', 'personal_data_exported', 'user_forgotten', 'impersonation_started', 'impersonation_ended']) {
+      wrapper.getComponent(Select).vm.$emit('update:modelValue', event)
+      await flushPromises()
+      expect(reads().at(-1)).toEqual({ event })
+    }
+  })
+
+  test('a deleted user reads Deleted user, as who acted and as who it was about', async () => {
+    const { rows } = await setup([page([
+      entry('2', { event: 'user_disabled', target: { '@id': '/users/2', 'type': 'User', 'label': 'deleted-user-3f9a0c1d2e4b5a6f' } }),
+      entry('1', { actor: { '@id': '/users/2', 'username': 'deleted-user-3f9a0c1d2e4b5a6f' }, target: { '@id': '/users/2', 'type': 'User', 'label': 'deleted-user-3f9a0c1d2e4b5a6f' } }),
+    ])])
+    expect(rows()).toEqual([
+      'User disabled alice · for Deleted user 1 Dec 2026, 10:00',
+      'Signed in Deleted user 1 Dec 2026, 10:00',
+    ])
+  })
+
+  test('an event done while acting as someone names them, then the admin acting as them', async () => {
+    const { rows } = await setup([page([entry('1', { event: 'password_changed', actor: { '@id': '/users/2', 'username': 'bob' }, target: { '@id': '/users/2', 'type': 'User', 'label': 'bob' }, impersonatedBy: { '@id': '/users/9', 'label': 'root' } })])])
+    expect(rows()).toEqual(['Password changed bob (root acting as them) 1 Dec 2026, 10:00'])
+  })
+
   test('a failed sign-in for a name nobody has says Unknown username', async () => {
     const { rows } = await setup([page([entry('1', { outcome: 'failure', reason: 'invalid_credentials', actor: null, target: null, attemptFingerprint: 'f00d' })])])
     expect(rows()).toEqual(['Sign-in failed Not signed in · Unknown username · Wrong username or password 1 Dec 2026, 10:00 Failed'])
@@ -252,10 +295,12 @@ describe('filters kept in the query', () => {
     const { wrapper, route, reads } = await setup()
     const select = wrapper.getComponent(Select)
     const options = select.props('options') as MenuEntry[]
-    expect(options.map(option => 'group' in option ? option.group : option.label)).toEqual(['All events', 'Signing in', 'Linked accounts', 'Password and email', 'Users', 'Two-factor', 'Assistants', 'Settings'])
-    expect((options[1] as { items: { label: string }[] }).items.map(item => item.label)).toEqual(['Signed in', 'Signed out'])
+    expect(options.map(option => 'group' in option ? option.group : option.label)).toEqual(['All events', 'Signing in', 'Linked accounts', 'Password and email', 'Users', 'Personal data', 'Acting as another user', 'Two-factor', 'Assistants', 'Settings'])
+    expect((options[1] as { items: { label: string }[] }).items.map(item => item.label)).toEqual(['Signed in', 'Signed out', 'Signed out everywhere', 'Session ended'])
+    expect((options[5] as { items: { label: string }[] }).items.map(item => item.label)).toEqual(['Personal data downloaded'])
+    expect((options[6] as { items: { label: string }[] }).items.map(item => item.label)).toEqual(['Started acting as another user', 'Stopped acting as another user'])
     expect((options[2] as { items: { label: string }[] }).items.map(item => item.label)).toEqual(['Linked account added', 'Linked account removed'])
-    expect((options[4] as { items: { label: string }[] }).items.map(item => item.label)).toEqual(['User created', 'Username changed', 'User enabled', 'User disabled', 'User deleted', 'Roles changed'])
+    expect((options[4] as { items: { label: string }[] }).items.map(item => item.label)).toEqual(['User created', 'Username changed', 'User enabled', 'User disabled', 'User deleted', 'User forgotten', 'Roles changed'])
     select.vm.$emit('update:modelValue', 'two_factor_locked')
     await flushPromises()
     expect(route().query).toEqual({ event: 'two_factor_locked' })
@@ -314,6 +359,16 @@ describe('filters kept in the query', () => {
     await flushPromises()
     expect(route().query).toEqual({ target: '/users/2' })
     expect(route().hash).toBe('#security')
+  })
+
+  test('only a deleted user\'s events can still be shown, since the API filters by the user\'s IRI, which a deleted user keeps', async () => {
+    const { wrapper, route } = await setup([page([entry('1', { actor: { '@id': '/users/2', 'username': 'deleted-user-3f9a0c1d2e4b5a6f' } })])])
+    await openRow(wrapper)
+    expect(document.querySelector('[data-testid="security-filter-actor"]')!.getAttribute('aria-label')).toBe('Only events by this deleted user')
+    document.querySelector<HTMLElement>('[data-testid="security-filter-actor"]')!.click()
+    await flushPromises()
+    expect(route().query).toEqual({ actor: '/users/2' })
+    expect(wrapper.get('[data-testid="security-log-clear-actor"]').text()).toBe('Events by Deleted user')
   })
 
   test('a user is named by the label their entries carry, and an older entry with none as “one user”', async () => {
@@ -411,6 +466,51 @@ describe('an event opened', () => {
     expect(detail('security-entry-target')).toBe('/users/2 Only this item')
     expect(detail('security-entry-address')).toBe('None kept')
     expect(detail('security-entry-browser')).toBe('None recorded')
+  })
+
+  test('a deleted user is named Deleted user, with the pseudonym the log keeps for them to copy and match, and is never opened', async () => {
+    const pseudonym = 'deleted-user-3f9a0c1d2e4b5a6f'
+    const { wrapper } = await setup([page([entry('1', { event: 'user_roles_changed', actor: { '@id': '/users/2', 'username': pseudonym }, target: { '@id': '/users/3', 'type': 'User', 'label': pseudonym } })])])
+    await openRow(wrapper)
+    expect(detail('security-entry-person')).toBe(`Deleted user Only this person ${pseudonym} The same deleted user has this name in every entry, so their events can be matched.`)
+    expect(document.querySelector('[data-testid="security-entry-person"] [data-testid="copy-text"]')!.getAttribute('aria-label')).toBe(`Copy pseudonym ${pseudonym}`)
+    expect(detail('security-entry-target')).toBe(`Deleted user ${pseudonym} /users/3 Only this item`)
+    expect(document.querySelector('[data-testid="security-entry-open-user"]')).toBeNull()
+    expect(await axe(document.querySelector('[role="dialog"]')!)).toHaveNoViolations()
+  })
+
+  test('an event done while acting as someone names them as who did it, and the admin acting as them with a link to their user', async () => {
+    const { wrapper } = await setup([page([entry('1', { event: 'password_changed', actor: { '@id': '/users/2', 'username': 'bob' }, target: { '@id': '/users/2', 'type': 'User', 'label': 'bob' }, impersonatedBy: { '@id': '/users/9', 'label': 'root' } })])])
+    await openRow(wrapper)
+    expect(detail('security-entry-person')).toBe('bob Only this person')
+    expect(detail('security-entry-impersonator')).toBe('root Open this user')
+    expect(JSON.parse(document.querySelector('[data-testid="security-entry-open-impersonator"]')!.getAttribute('href')!)).toEqual({ name: '_cwa-users-user-iri', params: { iri: '/users/9' } })
+    expect(await axe(document.querySelector('[role="dialog"]')!)).toHaveNoViolations()
+  })
+
+  test('an admin acting as someone with no IRI, or since deleted, is named with no link', async () => {
+    const pseudonym = 'deleted-user-00ff00ff00ff00ff'
+    const unlinked = await setup([page([entry('1', { impersonatedBy: { '@id': null, 'label': 'root' } })])])
+    await openRow(unlinked.wrapper)
+    expect(detail('security-entry-impersonator')).toBe('root')
+    unlinked.wrapper.unmount()
+    const deleted = await setup([page([entry('1', { impersonatedBy: { '@id': '/users/9', 'label': pseudonym } })])])
+    await openRow(deleted.wrapper)
+    expect(detail('security-entry-impersonator')).toBe(`Deleted user ${pseudonym}`)
+    expect(document.querySelector('[data-testid="security-entry-open-impersonator"]')).toBeNull()
+  })
+
+  test('an event with nobody acting as someone has no row for it', async () => {
+    const { wrapper } = await setup([page([entry('1', { impersonatedBy: null })])])
+    await openRow(wrapper)
+    expect(detail('security-entry-impersonator')).toBeUndefined()
+  })
+
+  test('a session that ended has its reason in its title and not again as the result', async () => {
+    const { wrapper } = await setup([page([entry('1', { event: 'session_refresh', outcome: 'failure', reason: 'idle_timeout' })])])
+    await openRow(wrapper)
+    expect(document.querySelector('[data-testid="dialog"] h2')!.textContent!.trim()).toBe('Session ended after inactivity')
+    expect(detail('security-entry-result')).toBe('Failed')
   })
 
   test('a short agent that names no browser is shown once', async () => {

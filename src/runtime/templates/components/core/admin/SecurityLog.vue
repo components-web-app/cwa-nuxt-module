@@ -13,7 +13,7 @@ import type { MenuEntry } from '#cwa/templates/components/core/ui/menu-entries'
 import SecurityLogEntryDialog from './SecurityLogEntry.vue'
 import { auditLogRefusal, isAuditEvent, isAuditOutcome, readAuditLog } from '#cwa/api/audit-log'
 import type { AuditLogEntry, AuditLogFilterName, AuditLogFilters } from '#cwa/api/audit-log'
-import { actedByAssistant, AUDIT_EVENT_GROUPS, entrySummary, eventWords, targetName as entryTargetName, targetTypeWords } from '#cwa/admin/audit-log-values'
+import { actedByAssistant, AUDIT_EVENT_GROUPS, entrySummary, eventWords, targetName as entryTargetName, targetTypeWords, userWords } from '#cwa/admin/audit-log-values'
 import { queryValue, useQueryFilteredList } from '#cwa/admin/query-filtered-list'
 import { formatDateTime } from '#cwa/resources/date-time-input'
 import { useCwa } from '#cwa/composables/cwa'
@@ -91,7 +91,10 @@ const items = computed<ItemListItem[] | undefined>(() => log.value?.entries.map(
   flag: entry.outcome === 'failure' ? 'Failed' : undefined,
 })))
 
-const actorName = computed(() => log.value?.entries.find(entry => entry.actor?.['@id'] === filters.value.actor)?.actor?.username || 'one person')
+const actorName = computed(() => {
+  const username = log.value?.entries.find(entry => entry.actor?.['@id'] === filters.value.actor)?.actor?.username
+  return username ? userWords(username) : 'one person'
+})
 const targetName = computed(() => {
   const shown = log.value?.entries.find(entry => entry.target?.['@id'] === filters.value.target)
   if (!shown) {

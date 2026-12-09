@@ -1259,6 +1259,19 @@ describe('Site settings tabs (#461)', () => {
     expect(mockFetchOrphanReport).toHaveBeenCalledTimes(1)
   })
 
+  test.each([
+    ['a content admin who is also a user admin', ['ROLE_CMS_ADMIN', 'ROLE_USER_ADMIN'], true],
+    ['a user admin alone', ['ROLE_USER_ADMIN', 'ROLE_USER'], false],
+  ])('the bundle\'s security alert email links to /_cwa/settings#security, which opens the Security log for %s', async (_who, roles, tabbed) => {
+    expect(useRouter().resolve('/_cwa/settings#security').meta.cwaAdminRole).toContain('ROLE_USER_ADMIN')
+    const wrapper = await setup({ roles, hash: '#security' })
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="security-log"]').exists()).toBe(true))
+    expect(wrapper.find('[role="tablist"]').exists()).toBe(tabbed)
+    tabbed && expect(selected(wrapper)).toEqual(['security'])
+    expect(currentRouter.currentRoute.value.hash).toBe('#security')
+    expect(mockHistoryFetch).toHaveBeenCalledWith('/_/audit_log_entries', expect.objectContaining({ query: {} }))
+  })
+
   test('without the user admin role there is no Security log tab, and its hash opens General', async () => {
     const wrapper = await setup({ hash: '#security' })
     expect(wrapper.findAll('[role="tab"]').map(item => item.text())).not.toContain('Security log')

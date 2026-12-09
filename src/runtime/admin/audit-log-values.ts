@@ -3,10 +3,12 @@ import { assistantAuthor } from '#cwa/admin/assistant-author'
 import { humanise } from '#cwa/admin/change-history-values'
 
 export const AUDIT_EVENT_GROUPS: { group: string, events: AuditEvent[] }[] = [
-  { group: 'Signing in', events: ['sign_in', 'sign_out'] },
+  { group: 'Signing in', events: ['sign_in', 'sign_out', 'sign_out_everywhere', 'session_refresh'] },
   { group: 'Linked accounts', events: ['sso_linked', 'sso_unlinked'] },
   { group: 'Password and email', events: ['password_changed', 'password_reset_requested', 'password_reset_completed', 'email_address_change_requested', 'email_address_changed'] },
-  { group: 'Users', events: ['user_created', 'username_changed', 'user_enabled', 'user_disabled', 'user_deleted', 'user_roles_changed'] },
+  { group: 'Users', events: ['user_created', 'username_changed', 'user_enabled', 'user_disabled', 'user_deleted', 'user_forgotten', 'user_roles_changed'] },
+  { group: 'Personal data', events: ['personal_data_exported'] },
+  { group: 'Acting as another user', events: ['impersonation_started', 'impersonation_ended'] },
   { group: 'Two-factor', events: ['two_factor_enabled', 'two_factor_disabled', 'two_factor_reset', 'two_factor_locked', 'step_up'] },
   { group: 'Assistants', events: ['assistant_connected', 'assistant_live_changes_enabled', 'assistant_live_changes_disabled', 'assistant_disconnected'] },
   { group: 'Settings', events: ['site_setting_changed'] },
@@ -15,6 +17,12 @@ export const AUDIT_EVENT_GROUPS: { group: string, events: AuditEvent[] }[] = [
 const EVENT_WORDS: Record<string, string> = {
   sign_in: 'Signed in',
   sign_out: 'Signed out',
+  sign_out_everywhere: 'Signed out everywhere',
+  session_refresh: 'Session ended',
+  personal_data_exported: 'Personal data downloaded',
+  user_forgotten: 'User forgotten',
+  impersonation_started: 'Started acting as another user',
+  impersonation_ended: 'Stopped acting as another user',
   password_changed: 'Password changed',
   password_reset_requested: 'Password reset requested',
   password_reset_completed: 'Password reset',
@@ -44,7 +52,16 @@ const FAILED_EVENT_WORDS: Record<string, string> = {
   sign_in: 'Sign-in failed',
 }
 
+const REASON_TITLED_EVENTS = new Set(['session_refresh'])
+
+const IMPERSONATION_EVENTS = new Set(['impersonation_started', 'impersonation_ended'])
+
+const DELETED_USER = /^deleted-user-[\da-f]+$/
+const FORGOTTEN_USER = 'forgotten-user'
+
 const REASON_WORDS: Record<string, string> = {
+  idle_timeout: 'Session ended after inactivity',
+  session_revoked: 'Session ended',
   invalid_credentials: 'Wrong username or password',
   account_status: 'Account disabled or not verified',
   too_many_attempts: 'Too many attempts',
@@ -94,9 +111,26 @@ export function isAssistantEvent(event: string) {
   return event.startsWith('assistant_')
 }
 
-export function eventWords(entry: Pick<AuditLogEntry, 'event' | 'outcome'>): string {
+export function isDeletedUser(name: string | null | undefined): boolean {
+  return !!name && (DELETED_USER.test(name) || name === FORGOTTEN_USER)
+}
+
+export function userWords(name: string): string {
+  return isDeletedUser(name) ? 'Deleted user' : name
+}
+
+function hasReasonInTitle(entry: Pick<AuditLogEntry, 'event'>): boolean {
+  return REASON_TITLED_EVENTS.has(entry.event)
+}
+
+export function eventWords(entry: Pick<AuditLogEntry, 'event' | 'outcome'> & Partial<Pick<AuditLogEntry, 'reason'>>): string {
   const failed = entry.outcome === 'failure' ? FAILED_EVENT_WORDS[entry.event] : undefined
-  return failed ?? EVENT_WORDS[entry.event] ?? humanise(entry.event)
+  const reasoned = hasReasonInTitle(entry) && entry.reason ? REASON_WORDS[entry.reason] : undefined
+  return failed ?? reasoned ?? EVENT_WORDS[entry.event] ?? humanise(entry.event)
+}
+
+export function entryReason(entry: Pick<AuditLogEntry, 'event' | 'reason'>): string | undefined {
+  return hasReasonInTitle(entry) ? undefined : reasonWords(entry.reason)
 }
 
 export function reasonWords(reason: string | null | undefined): string | undefined {
@@ -121,7 +155,7 @@ export function entryProvider(entry: Pick<AuditLogEntry, 'event' | 'reason'>): s
 function reasonMention(entry: AuditLogEntry): string | undefined {
   const provider = entryProvider(entry)
   if (!provider) {
-    return reasonWords(entry.reason)
+    return entryReason(entry)
   }
   return entry.event === 'sign_in' ? `with ${provider}` : provider
 }
@@ -130,8 +164,21 @@ export function actedByAssistant(entry: Pick<AuditLogEntry, 'event' | 'assistant
   return entry.source ? entry.source === 'assistant' : !!entry.assistant && !isAssistantEvent(entry.event)
 }
 
-export function entryPerson(entry: Pick<AuditLogEntry, 'event' | 'actor' | 'assistant' | 'source'>): string {
-  const username = entry.actor?.username || undefined
+export function entryImpersonator(entry: Pick<AuditLogEntry, 'impersonatedBy'>): string | undefined {
+  if (!entry.impersonatedBy) {
+    return undefined
+  }
+  return entry.impersonatedBy.label ? userWords(entry.impersonatedBy.label) : 'A user with no username'
+}
+
+export function entryPerson(entry: Pick<AuditLogEntry, 'event' | 'actor' | 'assistant' | 'source' | 'impersonatedBy'>): string {
+  const actor = entryActor(entry)
+  const impersonator = entryImpersonator(entry)
+  return impersonator ? `${actor} (${impersonator} acting as them)` : actor
+}
+
+export function entryActor(entry: Pick<AuditLogEntry, 'event' | 'actor' | 'assistant' | 'source'>): string {
+  const username = entry.actor?.username ? userWords(entry.actor.username) : undefined
   if (entry.source === 'console') {
     return 'Console'
   }
@@ -145,13 +192,16 @@ export function entryPerson(entry: Pick<AuditLogEntry, 'event' | 'actor' | 'assi
 }
 
 export function targetName(entry: Pick<AuditLogEntry, 'target'>): string | undefined {
-  return entry.target?.label || undefined
+  return entry.target?.label ? userWords(entry.target.label) : undefined
 }
 
 function targetMention(entry: AuditLogEntry): string | undefined {
   const name = targetName(entry)
   if (!name || entry.target?.type !== 'User') {
     return name
+  }
+  if (IMPERSONATION_EVENTS.has(entry.event)) {
+    return `as ${name}`
   }
   return entry.target['@id'] !== entry.actor?.['@id'] ? `for ${name}` : undefined
 }

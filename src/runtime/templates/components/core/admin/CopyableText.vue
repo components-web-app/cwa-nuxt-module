@@ -6,7 +6,7 @@ defineOptions({ inheritAttrs: false })
 
 const { text, kind = 'id' } = defineProps<{
   text: string
-  kind?: 'id' | 'path' | 'fingerprint'
+  kind?: 'id' | 'path' | 'fingerprint' | 'pseudonym'
 }>()
 
 defineSlots<{
@@ -17,6 +17,7 @@ const COPIES = {
   id: { name: 'ID', noun: 'ID' },
   path: { name: 'path', noun: 'Path' },
   fingerprint: { name: 'fingerprint', noun: 'Fingerprint' },
+  pseudonym: { name: 'pseudonym', noun: 'Pseudonym' },
 }
 
 const copy = computed(() => {

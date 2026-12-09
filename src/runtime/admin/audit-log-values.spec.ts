@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'vitest'
 import { AUDIT_EVENTS } from '#cwa/api/audit-log'
 import type { AuditLogEntry } from '#cwa/api/audit-log'
-import { actedByAssistant, AUDIT_EVENT_GROUPS, browserName, entryPerson, entrySummary, entryProvider, eventWords, isUnknownUsername, reasonWords, targetName } from './audit-log-values'
+import { actedByAssistant, AUDIT_EVENT_GROUPS, browserName, entryActor, entryImpersonator, entryPerson, entrySummary, entryProvider, eventWords, isDeletedUser, isUnknownUsername, reasonWords, targetName, userWords } from './audit-log-values'
 
 function entry(overrides: Partial<AuditLogEntry> = {}): AuditLogEntry {
   return {
@@ -40,7 +40,13 @@ describe('an event in words', () => {
     ['sso_linked', 'success', 'Linked account added'],
     ['sso_unlinked', 'success', 'Linked account removed'],
     ['passkey_added', 'success', 'Passkey added'],
-    ['sign_out_everywhere', 'success', 'Sign out everywhere'],
+    ['sign_out_everywhere', 'success', 'Signed out everywhere'],
+    ['personal_data_exported', 'success', 'Personal data downloaded'],
+    ['user_forgotten', 'success', 'User forgotten'],
+    ['impersonation_started', 'success', 'Started acting as another user'],
+    ['impersonation_ended', 'success', 'Stopped acting as another user'],
+    ['session_refresh', 'success', 'Session ended'],
+    ['account_locked_out', 'failure', 'Account locked out'],
     ['step_up', 'failure', 'Confirmation code wrong'],
   ])('%s with %s reads “%s”', (event, outcome, words) => {
     expect(eventWords({ event, outcome })).toBe(words)
@@ -64,6 +70,16 @@ describe('an event in words', () => {
     ['token_reused', 'Its sign-in token was reused'],
   ])('the reason %s reads “%s”', (reason, words) => {
     expect(reasonWords(reason)).toBe(words)
+  })
+
+  test.each([
+    ['idle_timeout', 'Session ended after inactivity'],
+    ['session_revoked', 'Session ended'],
+    [null, 'Session ended'],
+  ])('a session that ended with the reason %s reads “%s”, and its reason is not repeated after it', (reason, words) => {
+    const ended = entry({ event: 'session_refresh', outcome: 'failure', reason, target: { '@id': '/users/1', 'type': 'User', 'label': 'alice' } })
+    expect(eventWords(ended)).toBe(words)
+    expect(entrySummary(ended)).toBe('alice')
   })
 
   test('no reason has no words', () => {
@@ -168,6 +184,63 @@ describe('the row\'s summary', () => {
 
   test('an event about nothing with no fingerprint is not an unknown username', () => {
     expect(isUnknownUsername(entry({ target: null }))).toBe(false)
+  })
+})
+
+describe('a deleted user', () => {
+  const pseudonym = 'deleted-user-3f9a0c1d2e4b5a6f'
+
+  test('a pseudonym the API gave a deleted or forgotten user reads Deleted user, and a username that only looks like one does not', () => {
+    expect(isDeletedUser(pseudonym)).toBe(true)
+    expect(isDeletedUser('forgotten-user')).toBe(true)
+    expect(userWords(pseudonym)).toBe('Deleted user')
+    expect(isDeletedUser('deleted-user-')).toBe(false)
+    expect(isDeletedUser('deleted-user-bob')).toBe(false)
+    expect(isDeletedUser('my-deleted-user-3f9a')).toBe(false)
+    expect(isDeletedUser(null)).toBe(false)
+    expect(userWords('deleted-user-bob')).toBe('deleted-user-bob')
+  })
+
+  test('as the actor or the target, the row names a Deleted user', () => {
+    expect(entryPerson(entry({ actor: { '@id': '/users/1', 'username': pseudonym } }))).toBe('Deleted user')
+    expect(entrySummary(entry({ event: 'user_disabled', target: { '@id': '/users/2', 'type': 'User', 'label': pseudonym } }))).toBe('alice · for Deleted user')
+    expect(targetName(entry({ target: { '@id': '/users/2', 'type': 'User', 'label': pseudonym } }))).toBe('Deleted user')
+  })
+
+  test('forgetting a user names nobody it was about', () => {
+    expect(entrySummary(entry({ event: 'user_forgotten', target: null }))).toBe('alice')
+  })
+})
+
+describe('acting as another user', () => {
+  const byRoot = { '@id': '/users/9', 'label': 'root' }
+
+  test('an event done while acting as someone names them, then who was acting as them', () => {
+    const acted = entry({ event: 'password_changed', actor: { '@id': '/users/2', 'username': 'bob' }, target: { '@id': '/users/2', 'type': 'User', 'label': 'bob' }, impersonatedBy: byRoot })
+    expect(entryActor(acted)).toBe('bob')
+    expect(entryImpersonator(acted)).toBe('root')
+    expect(entryPerson(acted)).toBe('bob (root acting as them)')
+    expect(entrySummary(acted)).toBe('bob (root acting as them)')
+  })
+
+  test('without impersonatedBy, or with null, nobody else is named', () => {
+    expect(entryImpersonator(entry())).toBeUndefined()
+    expect(entryImpersonator(entry({ impersonatedBy: null }))).toBeUndefined()
+    expect(entryPerson(entry({ impersonatedBy: null }))).toBe('alice')
+  })
+
+  test('an admin with no username, or since deleted, is still named as acting', () => {
+    expect(entryImpersonator(entry({ impersonatedBy: { '@id': '/users/9', 'label': null } }))).toBe('A user with no username')
+    expect(entryPerson(entry({ impersonatedBy: { '@id': null, 'label': 'deleted-user-00ff00ff00ff00ff' } }))).toBe('alice (Deleted user acting as them)')
+  })
+
+  test.each([
+    ['impersonation_started', 'Started acting as another user'],
+    ['impersonation_ended', 'Stopped acting as another user'],
+  ])('%s is the admin, acting as the account it names', (event, words) => {
+    const started = entry({ event, actor: { '@id': '/users/9', 'username': 'root' }, target: { '@id': '/users/2', 'type': 'User', 'label': 'bob' } })
+    expect(eventWords(started)).toBe(words)
+    expect(entrySummary(started)).toBe('root · as bob')
   })
 })
 
