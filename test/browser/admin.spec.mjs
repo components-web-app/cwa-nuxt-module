@@ -4615,6 +4615,8 @@ test('138. Site settings\' Security log lists sign-ins and account changes in wo
     event('2', { createdAt: '2026-12-01T16:05:00+00:00', event: 'user_roles_changed', target: { '@id': `${apiPrefix}/users/2`, 'type': 'User', 'label': 'alice' } }),
     event('1', { reason: 'sso_google' }),
     event('0', { createdAt: '2026-11-30T08:00:00+00:00', event: 'assistant_disconnected', source: 'console', reason: 'host_removed', actor: null, assistant: { id: 'c2', name: 'Claude' }, clientAddress: null, userAgent: null }),
+    event('-1', { createdAt: '2026-11-29T12:00:00+00:00', event: 'password_changed', actor: { '@id': `${apiPrefix}/users/4`, 'username': 'bob' }, target: { '@id': `${apiPrefix}/users/4`, 'type': 'User', 'label': 'bob' }, impersonatedBy: { '@id': `${apiPrefix}/users/1`, 'label': 'admin' } }),
+    event('-2', { createdAt: '2026-11-28T12:00:00+00:00', event: 'user_disabled', target: { '@id': `${apiPrefix}/users/3`, 'type': 'User', 'label': 'deleted-user-3f9a0c1d2e4b5a6f' } }),
   ]
   const answered = { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true' }
   await page.route('**/_/orphaned_resources', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ generatedAt: '2026-12-01T10:00:00.000000+00:00', componentGroups: [], componentPositions: [], components: [] }), headers: answered }))
@@ -4638,7 +4640,7 @@ test('138. Site settings\' Security log lists sign-ins and account changes in wo
   await page.goto(`${base}/_cwa/settings#security`)
   const log = page.getByTestId('security-log')
   const rows = log.getByTestId('item-list-row')
-  await expect(rows).toHaveCount(6)
+  await expect(rows).toHaveCount(8)
   await expect(rows.nth(0)).toContainText('Claude, alice\'s assistant · siteName')
   await expect(rows.nth(0)).toContainText('Assistant')
   await expect(rows.nth(1)).toContainText('Sign-in failed')
@@ -4651,6 +4653,9 @@ test('138. Site settings\' Security log lists sign-ins and account changes in wo
   await expect(rows.nth(5)).toContainText('Assistant disconnected')
   await expect(rows.nth(5)).toContainText('Console · Claude · for admin · Its address was removed from the allowed list')
   await expect(rows.nth(4).getByTestId('item-list-flag')).toHaveCount(0)
+  await expect(rows.nth(6)).toContainText('Password changed')
+  await expect(rows.nth(6)).toContainText('bob (admin acting as them)')
+  await expect(rows.nth(7)).toContainText('admin · for Deleted user')
   expect(reads).toEqual([{}])
   await settle()
   await auditShot(page, 'security-list')
@@ -4670,7 +4675,7 @@ test('138. Site settings\' Security log lists sign-ins and account changes in wo
   await auditShot(page, 'security-filtered-empty')
   await log.getByTestId('security-log-clear-filters').click()
   await expect(page).toHaveURL(/\/_cwa\/settings#security$/)
-  await expect(rows).toHaveCount(6)
+  await expect(rows).toHaveCount(8)
 
   await log.getByTestId('item-list-open').nth(1).click()
   const dialog = page.getByTestId('dialog')
@@ -4697,7 +4702,23 @@ test('138. Site settings\' Security log lists sign-ins and account changes in wo
   await expect(rows).toHaveCount(1)
   await expect(log.getByTestId('security-log-clear-actor')).toHaveText('Events by alice')
   await log.getByTestId('security-log-clear-actor').click()
-  await expect(rows).toHaveCount(6)
+  await expect(rows).toHaveCount(8)
+  await log.getByTestId('item-list-open').nth(6).click()
+  await expect(dialog.getByTestId('security-entry-person')).toContainText('bob')
+  await expect(dialog.getByTestId('security-entry-impersonator')).toContainText('admin')
+  await expect(dialog.getByTestId('security-entry-open-impersonator')).toHaveAttribute('href', /\/_cwa\/users\//)
+  await settle()
+  await auditShot(page, 'security-impersonated')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await log.getByTestId('item-list-open').nth(7).click()
+  await expect(dialog.getByTestId('security-entry-target')).toContainText('Deleted user')
+  await expect(dialog.getByRole('button', { name: 'Copy pseudonym deleted-user-3f9a0c1d2e4b5a6f' })).toBeVisible()
+  await expect(dialog.getByTestId('security-entry-open-user')).toHaveCount(0)
+  await settle()
+  await auditShot(page, 'security-deleted-user')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
   await log.getByTestId('item-list-open').nth(2).click()
   await expect(dialog.getByTestId('security-entry-target')).toContainText('alice')
   await dialog.getByTestId('security-filter-target').click()
@@ -4708,7 +4729,7 @@ test('138. Site settings\' Security log lists sign-ins and account changes in wo
   await page.goto(`${base}/_cwa/settings?actor=${encodeURIComponent(`${apiPrefix}/_/pages/1`)}#security`)
   await expect(log.getByTestId('alert')).toContainText('The API refused the Person filter. Change it, or clear the filters.')
   await log.getByTestId('security-log-clear-filters').click()
-  await expect(rows).toHaveCount(6)
+  await expect(rows).toHaveCount(8)
 
   await page.setViewportSize({ width: 390, height: 844 })
   await settle()
@@ -4735,7 +4756,7 @@ test('138. Site settings\' Security log lists sign-ins and account changes in wo
   await page.getByRole('link', { name: 'Security log' }).click()
   await expect(page).toHaveURL(/\/_cwa\/settings#security$/)
   await expect(page.getByRole('heading', { level: 1, name: 'Security log' })).toBeVisible()
-  await expect(rows).toHaveCount(6)
+  await expect(rows).toHaveCount(8)
   await expect(page.getByRole('tablist')).toHaveCount(0)
   await expect(page.getByTestId('form-group-save')).toHaveCount(0)
   await settle()
