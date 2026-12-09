@@ -545,6 +545,26 @@ describe('RoutesTab', () => {
       expect(await axe(wrapper.element as HTMLElement)).toHaveNoViolations()
     })
 
+    test('an end the server refuses is shown on its date and listed as Ends (api-components-bundle#656)', async () => {
+      const itemPage = setupItemPage()
+      itemPage.saveResource.mockImplementationOnce(async () => {
+        itemPage.form.fieldErrors = { liveUntil: 'The route must stop being live after it goes live.' }
+        return undefined
+      })
+      mockCwa()
+      const wrapper = mountTab()
+      await flushPromises()
+      await openSub(wrapper, 'route')
+      itemPage.localResourceData.value.liveUntil = '2019-01-01T00:00:00.000Z'
+      await flushPromises()
+
+      await save(wrapper).trigger('click')
+      await flushPromises()
+
+      expect(wrapper.findAll('[data-testid="routes-failure-reason"]').map(reason => reason.text())).toEqual(['Ends: The route must stop being live after it goes live.'])
+      expect(wrapper.findComponent(RoutesTabManage).props('liveUntilError')).toBe('The route must stop being live after it goes live.')
+    })
+
     test('adding a route says where the page is now', async () => {
       const itemPage = setupItemPage({ adding: true })
       mockCwa()

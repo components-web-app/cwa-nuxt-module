@@ -10,7 +10,7 @@ import RouteStatusBadge from '#cwa/templates/components/core/admin/RouteStatusBa
 import RouteSubStatus from '#cwa/templates/components/core/admin/RouteSubStatus.vue'
 import RouteRecommendation from '#cwa/templates/components/core/admin/RouteRecommendation.vue'
 import { fieldGroupKey } from '#cwa/templates/components/core/ui/field-keys'
-import { isRouteGatedByAncestor, routePublicationFromResource, routeReachableAt } from '#cwa/resources/route-publication'
+import { inheritedRouteEnd, isRouteGatedByAncestor, routePublicationFromResource, routeReachableAt } from '#cwa/resources/route-publication'
 import { formatDateTime } from '#cwa/resources/date-time-input'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 import type { TempCwaResource } from '#cwa-layer/_composables/useItemPage'
@@ -22,7 +22,7 @@ const { resource, isLoading, parentHasNoRoute = false, parentName, heldBackByPar
   isLoading: boolean
   parentHasNoRoute?: boolean
   parentName?: string
-  heldBackByParent?: boolean
+  heldBackByParent?: false | 'not-live' | 'ended'
   forwardToPath?: string
   redirectCount?: number
   childCount?: number
@@ -39,7 +39,7 @@ const emit = defineEmits<{
 
 const fieldGroup = inject(fieldGroupKey, undefined)
 const publicWithoutRoute = computed(() => !!fieldGroup?.model('isReachableWithoutRoute')?.model.value)
-const hiddenFromVisitors = computed(() => publicWithoutRoute.value && heldBackByParent)
+const hiddenFromVisitors = computed(() => publicWithoutRoute.value && !!heldBackByParent)
 const headingId = useId()
 const statusLine = ref<InstanceType<typeof RouteSubStatus> | null>(null)
 
@@ -47,6 +47,7 @@ const path = computed(() => resource?.path as string | undefined)
 const publication = computed(() => routePublicationFromResource(resource))
 const gated = computed(() => !!path.value && isRouteGatedByAncestor(publication.value))
 const gatedAt = computed(() => formatDateTime(routeReachableAt(publication.value)))
+const parentEnd = computed(() => path.value ? inheritedRouteEnd(publication.value) : undefined)
 const showRecommendation = computed(() => !!recommendedPath && recommendedPath !== path.value)
 
 function count(n: number, one: string, many: string) {
@@ -121,16 +122,22 @@ defineExpose({ statusElement: () => statusLine.value?.element() ?? null })
           @use="emit('open', 'route', true)"
         />
         <CwaUiAlert
-          v-if="gated"
+          v-if="gated || parentEnd"
           tone="info"
           title="Inherited from a parent route."
           data-parent-gated
         >
-          <template v-if="gatedAt">
+          <template v-if="gated && gatedAt">
             A parent route goes live on {{ gatedAt }}, so visitors can't reach this {{ noun }} before then, whatever its own go-live says.
           </template>
-          <template v-else>
+          <template v-else-if="gated">
             A parent route has no go-live date, so visitors can't reach this {{ noun }} until it has one.
+          </template>
+          <template v-if="parentEnd?.ended">
+            A parent route stopped being live on {{ formatDateTime(parentEnd.at) }}, so visitors can't reach this {{ noun }}, whatever its own end says.
+          </template>
+          <template v-else-if="parentEnd">
+            A parent route stops being live on {{ formatDateTime(parentEnd.at) }}, so visitors can't reach this {{ noun }} after then, whatever its own end says.
           </template>
         </CwaUiAlert>
         <div>
@@ -164,7 +171,7 @@ defineExpose({ statusElement: () => statusLine.value?.element() ?? null })
         <CwaUiToggle
           field="isReachableWithoutRoute"
           label="Public without a route"
-          :description="hiddenFromVisitors ? 'Visitors can\'t see this page yet, because its parent page isn\'t live.' : undefined"
+          :description="hiddenFromVisitors ? `Visitors can't see this page ${heldBackByParent === 'ended' ? 'anymore' : 'yet'}, because its parent page isn't live.` : undefined"
           info="Anyone with a direct link to this page can view it, even though it has no route."
         />
         <CwaUiAlert

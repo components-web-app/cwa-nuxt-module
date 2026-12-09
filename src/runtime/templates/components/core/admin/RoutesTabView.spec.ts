@@ -170,12 +170,23 @@ describe('RoutesTabView', () => {
     })
 
     test('only while it is on, a parent that is not live is the line under it, and the sentence above stops saying anyone can view the page', async () => {
-      const { wrapper } = mountInForm({ heldBackByParent: true })
+      const { wrapper } = mountInForm({ heldBackByParent: 'not-live' })
       expect(publicToggle(wrapper)!.props('description')).toBeUndefined()
 
       await publicToggle(wrapper)!.find('button[role="switch"]').trigger('click')
       expect(publicToggle(wrapper)!.text()).toContain('Visitors can\'t see this page yet, because its parent page isn\'t live.')
       expect(wrapper.find('[data-testid="routes-none"]').text()).toBe('No route yet.')
+    })
+
+    test('a parent that has ended says visitors can\'t see the page anymore, not yet (api-components-bundle#656)', async () => {
+      const { wrapper } = mountInForm({ heldBackByParent: 'ended' }, { isReachableWithoutRoute: true })
+      expect(publicToggle(wrapper)!.props('description')).toBe('Visitors can\'t see this page anymore, because its parent page isn\'t live.')
+      expect(wrapper.find('[data-testid="routes-none"]').text()).toBe('No route yet.')
+    })
+
+    test('a parent not live yet keeps saying yet', () => {
+      const { wrapper } = mountInForm({ heldBackByParent: 'not-live' }, { isReachableWithoutRoute: true })
+      expect(publicToggle(wrapper)!.props('description')).toBe('Visitors can\'t see this page yet, because its parent page isn\'t live.')
     })
 
     test('is still offered under a parent with no route, where the flag still applies when no ancestor has a route', () => {
@@ -289,6 +300,40 @@ describe('RoutesTabView', () => {
         expect(badge(wrapper).text()).toBe('Live')
         expect(wrapper.find('[data-parent-gated]').exists()).toBe(false)
       })
+    })
+  })
+
+  describe('an end a parent route sets (api-components-bundle#656)', () => {
+    const liveAt = '2020-01-01T00:00:00+00:00'
+    const resourceWith = (liveUntil: string | undefined, effectiveLiveUntil: string, effectiveLiveAt = liveAt) => ({
+      path: '/conference/programme',
+      redirectedFrom: [],
+      liveAt,
+      ...(liveUntil && { liveUntil }),
+      _metadata: { persisted: true, effectiveLiveAt, effectiveLiveUntil },
+    })
+
+    test('a parent ending sooner names its end in the parent note, as it names a later go-live', () => {
+      const note = mountView({ resource: resourceWith('3999-01-01T09:00:00Z', '2999-01-01T09:00:00Z') }).find('[data-parent-gated]')
+      expect(note.text()).toContain('Inherited from a parent route.')
+      expect(note.text()).toContain(`A parent route stops being live on ${formatDateTime('2999-01-01T09:00:00Z')}, so visitors can't reach this page after then, whatever its own end says.`)
+      expect(note.text()).not.toContain('goes live')
+    })
+
+    test('a parent that has ended says when', () => {
+      const note = mountView({ resource: resourceWith(undefined, '2021-01-01T09:00:00Z') }).find('[data-parent-gated]')
+      expect(note.text()).toContain(`A parent route stopped being live on ${formatDateTime('2021-01-01T09:00:00Z')}, so visitors can't reach this page, whatever its own end says.`)
+    })
+
+    test('a later go-live and an end from parents are both named', () => {
+      const note = mountView({ resource: resourceWith(undefined, '3999-01-01T09:00:00Z', '2999-01-01T09:00:00Z') }).find('[data-parent-gated]')
+      expect(note.text()).toContain(`A parent route goes live on ${formatDateTime('2999-01-01T09:00:00Z')}`)
+      expect(note.text()).toContain(`A parent route stops being live on ${formatDateTime('3999-01-01T09:00:00Z')}`)
+    })
+
+    test('the route own end is no parent note', () => {
+      const wrapper = mountView({ resource: resourceWith('2999-01-01T09:00:00Z', '2999-01-01T09:00:00Z') })
+      expect(wrapper.find('[data-parent-gated]').exists()).toBe(false)
     })
   })
 })
