@@ -142,6 +142,29 @@ for (const width of widths) {
     expect(violations).toEqual([])
   })
 
+  test(`kit at ${width}: a row of stat tiles wraps in the app's grid without scrolling sideways, a loading tile's content is as tall as a loaded one's, and only the linked tile takes focus, with its ring`, async ({ page }) => {
+    await openKit(page, width)
+    const stats = page.getByTestId('kit-stats')
+    await stats.scrollIntoViewIfNeeded()
+    const layout = await stats.evaluate((list) => {
+      const tiles = [...list.children].map(item => item.firstElementChild.getBoundingClientRect())
+      return { rows: new Set(tiles.map(tile => Math.round(tile.top))).size, widest: Math.max(...tiles.map(tile => tile.right)) }
+    })
+    expect(layout.rows).toBeGreaterThanOrEqual(width < 480 ? 4 : 1)
+    expect(layout.widest).toBeLessThanOrEqual(width)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+    const link = stats.getByRole('link')
+    await expect(link).toHaveCount(1)
+    const contentHeight = locator => locator.locator('dl').evaluate(element => element.getBoundingClientRect().height)
+    const [loaded, loading] = await Promise.all([contentHeight(link), contentHeight(stats.locator('[aria-busy="true"]'))])
+    expect(Math.abs(loaded - loading)).toBeLessThanOrEqual(1)
+    await link.focus()
+    await page.keyboard.press('Shift+Tab')
+    await page.keyboard.press('Tab')
+    await expect(link).toBeFocused()
+    expect(await link.evaluate(element => [getComputedStyle(element).outlineStyle, getComputedStyle(element).outlineWidth])).toEqual(['solid', '2px'])
+  })
+
   test(`kit at ${width}: an information popover stands 4 to 6px from its ⓘ glyph, not from the button's hit area (#461)`, async ({ page }) => {
     await openKit(page, width)
     await page.waitForLoadState('networkidle')

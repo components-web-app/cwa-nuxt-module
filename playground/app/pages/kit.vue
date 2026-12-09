@@ -51,6 +51,7 @@ import { kitColourLabel, kitColourTokens, kitContrastPairs, kitThemeStyle, kitTo
 import KitWorkbench from '../kit/KitWorkbench.vue'
 import KitLabs from '../kit/KitLabs.vue'
 import KitItemList from '../kit/KitItemList.vue'
+import KitStats from '../kit/KitStats.vue'
 import KitImageAlt from '../kit/KitImageAlt.vue'
 import { useKitWorkbench } from '../kit/workbench-state'
 import KitPractice from '../kit/KitPractice.vue'
@@ -1335,6 +1336,16 @@ const badgeTones = [
             </CwaUiFormSection>
           </FormGroup>
         </div>
+      </section>
+
+      <section aria-labelledby="kit-stat">
+        <h2 id="kit-stat">
+          Stat
+        </h2>
+        <p class="kit-note">
+          <code>CwaUiStat</code> shows one figure the app has already formatted, with an optional change and caption. A change's <code>direction</code> is said in words and drawn as an arrow; its <code>tone</code> is the colour, separate because a rise can be bad. With <code>to</code> the whole tile is one link. The app lays tiles out in its own grid, here <code>repeat(auto-fill, minmax(min(10rem, 100%), 1fr))</code>.
+        </p>
+        <KitStats />
       </section>
 
       <section aria-labelledby="kit-item-lists">
