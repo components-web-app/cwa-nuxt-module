@@ -535,6 +535,10 @@ onBeforeUnmount(() => restore?.())
   height: 0;
 }
 
+.kit-practice-chrome :deep(#cwa-manager-spacer) {
+  pointer-events: none;
+}
+
 .kit-site-frame {
   position: relative;
   overflow: clip;

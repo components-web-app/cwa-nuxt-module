@@ -157,3 +157,14 @@ test('in practice at 1280×600: switching the page dialog to a nested child page
   await expect.poll(() => inView(parentPage)).toBe(true)
   await expect(option).toBeFocused()
 })
+
+test('in practice, the kit toolbar can still be used once the manager bar has opened and made room for itself', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await openPractice(page)
+  await expect(page.getByTestId('kit-practice-status')).toContainText('Selected: Title')
+  await page.waitForFunction(() => document.getElementById('cwa-manager-spacer')?.offsetHeight > 0)
+  const sections = page.getByTestId('kit-toolbar-sections')
+  const box = await sections.boundingBox()
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+  await expect(sections).toHaveAttribute('aria-expanded', 'true')
+})
