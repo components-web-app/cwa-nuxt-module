@@ -4356,3 +4356,97 @@ test('126. My profile lists the connected assistants and the allowed hosts: a re
   expect(writes().map(({ method, path }) => `${method} ${path}`).slice(4)).toEqual(['POST allowed_hosts', 'POST allowed_hosts', 'DELETE allowed_hosts/1', 'DELETE connections/1'])
   expect(writes()[5].body).toEqual({ host: 'new.example', csrfToken: 'list' })
 })
+
+test('127. Site settings\' History tab lists every version with its filters in the address, opens one to show what changed, and restores it after showing what would change and asking, as a new version at the top', async ({ cwa: t }) => {
+  const { page, base, settle } = t
+  const headers = { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'content-type,x-cwa-client-id', 'access-control-allow-methods': 'GET,POST' }
+  const version = (id, overrides) => ({ '@id': `${apiPrefix}/_/change_history_entries/${id}`, id, 'resource': `${apiPrefix}/component/html_contents/1`, 'resourceType': 'HtmlContent', 'kind': 'update', 'label': 'Welcome text', 'user': { '@id': `${apiPrefix}/users/1`, 'username': 'admin' }, 'agent': null, 'changeCount': 1, 'createdAt': '2026-12-01T10:00:00+00:00', 'modifiedAt': '2026-12-01T10:00:00+00:00', 'before': {}, 'after': {}, 'restoredFrom': null, 'canRestore': true, ...overrides })
+  const edited = version('3', { createdAt: '2026-12-02T09:20:00+00:00', modifiedAt: '2026-12-02T09:30:00+00:00', changeCount: 3, before: { html: `<p>Welcome to our site. ${'We make things. '.repeat(12)}</p>` }, after: { html: '<p>Welcome to the new site.</p><p>Read on.</p>' } })
+  let entries = [
+    edited,
+    version('2', { kind: 'publish', resource: `${apiPrefix}/_/pages/1`, resourceType: 'Page', label: 'Home', user: { '@id': `${apiPrefix}/users/2`, 'username': 'alice' }, agent: { id: 'c1', name: 'Claude' }, before: { publishedAt: null }, after: { publishedAt: '2026-12-01T11:00:00+00:00' } }),
+    version('1', { kind: 'reorder', resource: `${apiPrefix}/_/component_groups/1`, resourceType: 'ComponentGroup', label: 'primary', before: { componentPositions: [`${apiPrefix}/_/component_positions/1`, `${apiPrefix}/_/component_positions/2`] }, after: { componentPositions: [`${apiPrefix}/_/component_positions/2`, `${apiPrefix}/_/component_positions/1`] } }),
+  ]
+  const answered = { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true' }
+  await page.route('**/_/orphaned_resources', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ generatedAt: '2026-12-01T10:00:00.000000+00:00', componentGroups: [], componentPositions: [], components: [] }), headers: answered }))
+  await page.route('**/_/orphaned_files', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ generatedAt: '2026-12-01T10:00:00.000000+00:00', orphanedFiles: [], missingFiles: [] }), headers: answered }))
+  await page.route('**/_/version', route => route.fulfill({ contentType: 'application/json', body: '{"version":"2.0.0"}', headers: answered }))
+  const reads = []
+  const posts = []
+  await page.route(/\/_api\/_\/change_history_entries/, async (route) => {
+    const request = route.request()
+    const url = new URL(request.url())
+    if (request.method() === 'OPTIONS') {
+      return route.fulfill({ status: 204, headers })
+    }
+    const answer = body => route.fulfill({ status: 200, headers, contentType: 'application/ld+json', body: JSON.stringify(body) })
+    if (url.pathname.endsWith('/restore')) {
+      if (request.method() === 'POST') {
+        posts.push([url.pathname, request.postDataJSON()])
+        const restored = version('4', { kind: 'restore', createdAt: '2026-12-02T10:00:00+00:00', before: edited.after, after: edited.before, restoredFrom: { id: '3', createdAt: edited.modifiedAt } })
+        entries = [restored, ...entries]
+        return answer({ result: 'draft', entry: restored, resource: null })
+      }
+      return answer({ changes: { html: { now: edited.after.html, restored: edited.before.html }, legacy: { now: null, restored: null, restorable: false, reason: 'removed' } }, result: 'draft' })
+    }
+    const query = Object.fromEntries(url.searchParams)
+    reads.push(query)
+    const shown = entries.filter(entry => (!query.kind || entry.kind === query.kind) && (!query.q || `${entry.label} ${entry.user?.username}`.toLowerCase().includes(query.q.toLowerCase())))
+    return answer({ '@id': `${apiPrefix}/_/change_history_entries`, '@type': 'ChangeHistory', 'totalItems': shown.length, 'itemsPerPage': 30, 'page': 1, 'entries': shown })
+  })
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto(`${base}/_cwa/settings#history`)
+  const list = page.getByTestId('change-history')
+  await expect(list.getByTestId('item-list-row')).toHaveCount(3)
+  await expect(list.getByTestId('item-list-row').nth(1)).toContainText('Published by Claude, alice\'s assistant')
+  await expect(list.getByTestId('item-list-row').nth(1)).toContainText('Assistant')
+  await settle()
+  await assistantShot(page, 'history-list')
+
+  await list.getByLabel('Search changes', { exact: true }).fill('nobody')
+  await expect(page).toHaveURL(/\?q=nobody#history$/)
+  await expect(list.getByTestId('item-list-empty')).toHaveText('No changes match these filters.')
+  await settle()
+  await assistantShot(page, 'history-filtered-empty')
+  await list.getByTestId('history-clear-filters').click()
+  await expect(page).toHaveURL(/\/_cwa\/settings#history$/)
+  await list.getByTestId('day-range-trigger').click()
+  await expect(page.getByTestId('day-range-popover')).toBeVisible()
+  await settle()
+  await assistantShot(page, 'history-filters')
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('day-range-popover')).toHaveCount(0)
+
+  await list.getByTestId('item-list-open').first().click()
+  const dialog = page.getByTestId('dialog')
+  await expect(dialog.getByRole('heading', { name: 'Welcome text' })).toBeVisible()
+  await expect(dialog.getByTestId('history-entry-change')).toContainText('Welcome to the new site.')
+  await settle()
+  await assistantShot(page, 'history-detail')
+  await dialog.getByTestId('history-open-restore').click()
+  await expect(dialog.getByTestId('history-preview-change')).toHaveCount(2)
+  await expect(dialog.getByTestId('history-preview-unrestorable')).toHaveText('Can\'t be restored: this field no longer exists.')
+  await settle()
+  await assistantShot(page, 'history-preview')
+  await dialog.getByTestId('history-restore').click()
+  const confirm = page.getByRole('alertdialog')
+  await expect(confirm).toContainText('Restore this version of “Welcome text”?')
+  await settle()
+  await assistantShot(page, 'history-confirm')
+  await confirm.getByRole('button', { name: 'Restore this version', exact: true }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(list.getByTestId('item-list-row').first()).toContainText('Restored from 2 Dec 2026, 09:30 by admin')
+  expect(posts).toEqual([[`${apiPrefix}/_/change_history_entries/3/restore`, {}]])
+  expect(reads.at(-1)).toEqual({})
+  await settle()
+  await assistantShot(page, 'history-restored')
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await settle()
+  assert(await page.evaluate(() => document.documentElement.scrollWidth) <= 390, 'The History tab is wider than a phone')
+  await assistantShot(page, 'history-phone')
+  await list.getByTestId('item-list-open').first().click()
+  await expect(dialog.getByTestId('history-entry-restored-from')).toBeVisible()
+  await settle()
+  await assistantShot(page, 'history-restore-entry-phone')
+})

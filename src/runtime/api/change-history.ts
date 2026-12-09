@@ -1,0 +1,133 @@
+import type { FetchError } from 'ofetch'
+import type Cwa from '#cwa/cwa'
+import { dayEndInstant, dayStartInstant } from '#cwa/resources/date-time-input'
+
+export const CHANGE_KINDS = ['create', 'update', 'publish', 'schedule', 'move', 'reorder', 'restore', 'delete'] as const
+
+export type ChangeKind = typeof CHANGE_KINDS[number]
+
+export interface ChangeHistoryEntry {
+  '@id': string
+  'id': string
+  'resource': string
+  'resourceType': string
+  'kind': ChangeKind
+  'label': string | null
+  'user': { '@id': string | null, 'username': string | null } | null
+  'agent': { id: string, name: string | null } | null
+  'changeCount': number
+  'createdAt': string
+  'modifiedAt': string
+  'before': Record<string, unknown> | null
+  'after': Record<string, unknown> | null
+  'restoredFrom': { id: string, createdAt: string } | null
+  'canRestore': boolean
+}
+
+export interface ChangeHistoryPage {
+  totalItems: number
+  itemsPerPage: number
+  page: number
+  entries: ChangeHistoryEntry[]
+}
+
+export interface ChangeHistoryFilters {
+  q?: string
+  kind?: string
+  from?: string
+  to?: string
+  user?: string
+  resource?: string
+  page?: number
+}
+
+export interface RestoredField {
+  now: unknown
+  restored: unknown
+  restorable?: false
+  reason?: 'omitted' | 'removed'
+}
+
+export interface RestorePreview {
+  changes: Record<string, RestoredField>
+  result: 'draft' | 'live'
+}
+
+export interface RestoreResult {
+  result: 'draft' | 'live'
+  entry: ChangeHistoryEntry | null
+  resource: unknown
+}
+
+export type RestoreRefusal
+  = | { kind: 'gone' }
+    | { kind: 'place-gone' }
+    | { kind: 'race' }
+    | { kind: 'not-restorable' }
+    | { kind: 'refused', detail?: string }
+    | { kind: 'unreachable' }
+
+type HistoryApi = Pick<Cwa, 'cwaFetch'>
+
+const PATH = '/_/change_history_entries'
+const TIMEOUT = 15000
+const GONE = 'The resource of this version no longer exists.'
+const PLACE_GONE = 'The component group this version puts the component back in no longer exists.'
+const RACE = 'The content changed while this version was being restored. Compare it with the current state.'
+
+export function isChangeKind(value: unknown): value is ChangeKind {
+  return CHANGE_KINDS.includes(value as ChangeKind)
+}
+
+export function changeHistoryQuery(filters: ChangeHistoryFilters) {
+  const query: Record<string, string> = {}
+  const q = filters.q?.trim()
+  q && (query.q = q)
+  isChangeKind(filters.kind) && (query.kind = filters.kind)
+  const after = dayStartInstant(filters.from)
+  const before = dayEndInstant(filters.to)
+  after && (query['createdAt[after]'] = after)
+  before && (query['createdAt[before]'] = before)
+  filters.user && (query.user = filters.user)
+  filters.resource && (query.resource = filters.resource)
+  filters.page && filters.page > 1 && (query.page = String(Math.floor(filters.page)))
+  return query
+}
+
+export async function readChangeHistory($cwa: HistoryApi, filters: ChangeHistoryFilters) {
+  const answer = await $cwa.cwaFetch.fetch<ChangeHistoryPage>(PATH, { query: changeHistoryQuery(filters), timeout: TIMEOUT, cache: 'no-store' })
+  if (!answer || !Array.isArray(answer.entries) || typeof answer.totalItems !== 'number') {
+    throw new Error('The API did not answer with the change history')
+  }
+  return answer
+}
+
+export async function previewRestore($cwa: HistoryApi, entry: Pick<ChangeHistoryEntry, '@id'>) {
+  const answer = await $cwa.cwaFetch.fetch<RestorePreview>(`${entry['@id']}/restore`, { timeout: TIMEOUT, cache: 'no-store' })
+  if (!answer || typeof answer.changes !== 'object' || Array.isArray(answer.changes) || !['draft', 'live'].includes(answer.result)) {
+    throw new Error('The API did not answer with what restoring would change')
+  }
+  return answer
+}
+
+export async function restoreVersion($cwa: HistoryApi, entry: Pick<ChangeHistoryEntry, '@id'>) {
+  return await $cwa.cwaFetch.fetch<RestoreResult>(`${entry['@id']}/restore`, { method: 'POST', body: {}, retry: 0, timeout: TIMEOUT })
+}
+
+export function restoreRefusal(error: unknown): RestoreRefusal {
+  const { statusCode, data } = (error ?? {}) as FetchError
+  const detail = typeof data?.detail === 'string' && data.detail ? data.detail : undefined
+  if (statusCode === 409) {
+    if (detail === PLACE_GONE) {
+      return { kind: 'place-gone' }
+    }
+    if (detail === RACE) {
+      return { kind: 'race' }
+    }
+    return detail === GONE || !data?.current ? { kind: 'gone' } : { kind: 'race' }
+  }
+  if (statusCode === 422) {
+    return { kind: 'not-restorable' }
+  }
+  return statusCode ? { kind: 'refused', detail } : { kind: 'unreachable' }
+}
