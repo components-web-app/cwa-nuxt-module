@@ -36,10 +36,10 @@
       class="cwa:max-w-[40rem]"
     >
       <TabStrip
-        v-if="hasQuickLinks"
+        v-if="hasTabs"
         :id="tabsId"
         v-model="tab"
-        :tabs="tabs"
+        :tabs="shownTabs"
         class="cwa:mb-section cwa:border-b cwa:border-line"
       />
       <div
@@ -58,10 +58,10 @@
         />
       </div>
       <div
-        v-show="!hasQuickLinks || tab === 'account'"
+        v-show="tab === 'account'"
         :id="`${tabsId}-account-panel`"
-        :role="hasQuickLinks ? 'tabpanel' : undefined"
-        :aria-labelledby="hasQuickLinks ? `${tabsId}-account` : undefined"
+        :role="hasTabs ? 'tabpanel' : undefined"
+        :aria-labelledby="hasTabs ? `${tabsId}-account` : undefined"
       >
         <CwaUiFormSection
           title="Email"
@@ -224,6 +224,15 @@
           </form>
         </CwaUiFormSection>
       </div>
+      <div
+        v-if="$cwa.auth.hasRole('ROLE_CMS_ADMIN')"
+        v-show="tab === 'assistants'"
+        :id="`${tabsId}-assistants-panel`"
+        role="tabpanel"
+        :aria-labelledby="`${tabsId}-assistants`"
+      >
+        <AssistantConnections v-model:available="hasAssistants" />
+      </div>
     </div>
   </div>
 </template>
@@ -249,6 +258,7 @@ import { formatCountdown } from '#cwa/api/retry-after'
 import { writeOwnUser } from '#cwa/api/own-user-write'
 import { useCwa } from '#cwa/composables/cwa'
 import { useCwaToast } from '#cwa/composables/cwa-toast'
+import AssistantConnections from '#cwa/templates/components/core/admin/AssistantConnections.vue'
 import TopBarSettings from '#cwa/templates/components/core/admin/TopBarSettings.vue'
 import type { DialogTab } from '#cwa/templates/components/core/ui/dialog-form'
 import { useHashTab } from '#cwa-layer/_composables/useHashTab'
@@ -272,10 +282,20 @@ const { account, loading, loadFailed, reload } = useCwaAccount()
 const tabs: [DialogTab, ...DialogTab[]] = [
   { key: 'quick-links', label: 'Quick links' },
   { key: 'account', label: 'Account settings' },
+  { key: 'assistants', label: 'Assistants' },
 ]
 const tabsId = useId()
-const tab = useHashTab(tabs)
+const hashTab = useHashTab(tabs)
 const hasQuickLinks = computed(() => !!account.value && 'adminPreferences' in account.value)
+const hasAssistants = ref(false)
+const shownTabs = computed(() => tabs.filter(({ key }) => key === 'account' || (key === 'assistants' ? hasAssistants.value : hasQuickLinks.value)))
+const hasTabs = computed(() => shownTabs.value.length > 1)
+const tab = computed({
+  get: () => shownTabs.value.some(({ key }) => key === hashTab.value) ? hashTab.value : shownTabs.value[0]!.key,
+  set: (key) => {
+    hashTab.value = key
+  },
+})
 
 const $cwa = useCwa()
 const toast = useCwaToast()

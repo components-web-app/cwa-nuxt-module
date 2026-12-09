@@ -110,6 +110,20 @@ function expectRobots(label, robots, blocked) {
   check(label, Object.values(robots).every(value => value === blocked), JSON.stringify(robots))
 }
 
+async function loadFrameHeaders(path) {
+  const response = await fetch(`${appBase}${path}`, { redirect: 'manual', headers: { accept: 'text/html' } })
+  await response.text()
+  return { csp: response.headers.get('content-security-policy'), xfo: response.headers.get('x-frame-options') }
+}
+
+async function expectFraming(label, path, refused) {
+  const headers = await loadFrameHeaders(path)
+  const passed = refused
+    ? headers.csp === 'frame-ancestors \'self\'' && headers.xfo === 'SAMEORIGIN'
+    : headers.csp === null && headers.xfo === null
+  check(label, passed, JSON.stringify(headers))
+}
+
 function check(label, passed, detail) {
   console.log(`${passed ? 'ok   ' : 'WRONG'} ${label}${detail ? `  ${detail}` : ''}`)
   if (!passed) {
@@ -191,6 +205,27 @@ async function main() {
   expectNotStored('a CWA page an extension\'s route rule keeps out of the cache', await load('/fixture-basket'), 200)
   expectNotStored('the bare path of an extension\'s /** rule, which Nitro matches too', await load('/fixture-account'), 200)
 
+  console.log('\n#619 the admin and the sign-in pages refuse framing by another site, and site pages are left alone\n')
+
+  await expectFraming('the admin home', '/_cwa', true)
+  await expectFraming('an admin page', '/_cwa/settings', true)
+  await expectFraming('the app\'s own page at the sign-in path', '/login', true)
+  await expectFraming('the forgotten password page', '/forgot-password', true)
+  await expectFraming('the reset password page', '/reset-password/someone/token', true)
+  await expectFraming('the email verification page', '/verify-email/someone/token', true)
+  await expectFraming('the new email confirmation page', '/confirm-new-email/someone/new@example.com/token', true)
+  await expectFraming('a CWA page', '/real', false)
+  await expectFraming('an app\'s own page', '/static', false)
+
+  console.log('\nthe page where an assistant is allowed is never framed, stored or named to another site\n')
+
+  for (const path of ['/_cwa/connect?request=e2e', '/_cwa/connect/', '/_CWA/connect']) {
+    const { status, headers } = await fetch(`${appBase}${path}`, { redirect: 'manual', headers: { accept: 'text/html' } })
+    check(path, status === 200 && (headers.get('content-security-policy') ?? '').split(',').map(value => value.trim()).includes('frame-ancestors \'none\'') && headers.get('cache-control') === 'private, no-store' && headers.get('referrer-policy') === 'no-referrer' && !headers.has('surrogate-key'), `${status} csp=${headers.get('content-security-policy')} cache-control=${headers.get('cache-control')} referrer-policy=${headers.get('referrer-policy')}`)
+  }
+  const other = await fetch(`${appBase}/_cwa`, { headers: { accept: 'text/html' } })
+  check('another admin page keeps its own headers', other.headers.get('content-security-policy') === 'frame-ancestors \'self\'' && !other.headers.has('referrer-policy'), `csp=${other.headers.get('content-security-policy')} referrer-policy=${other.headers.get('referrer-policy')}`)
+
   console.log('\nsearch engines are blocked only by the stored setting\n')
 
   expectRobots('a site with the setting on, or never saved, can be indexed', await loadRobots(), false)
@@ -203,7 +238,7 @@ async function main() {
 
   console.log(`\nwrong: ${failures}`)
   if (failures) {
-    console.error('\nFAIL: a check above is wrong: a shared cache would store a page it must not (#340), or the indexable setting is not followed.')
+    console.error('\nFAIL: a check above is wrong: a shared cache would store a page it must not (#340), the page where an assistant is allowed is not guarded, or the indexable setting is not followed.')
     return finish(1)
   }
   console.log('\nPASS: every error response was marked private, no-store and carried no surrogate key, and search engines follow the indexable setting.')

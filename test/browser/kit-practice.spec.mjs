@@ -4,13 +4,18 @@ const kitBase = process.env.KIT_BASE
 
 test.skip(!kitBase, 'Set KIT_BASE to a running playground, e.g. KIT_BASE=http://127.0.0.1:3417 pnpm run test:browser kit-practice.spec.mjs')
 
+async function openPractice(page) {
+  await page.goto(`${kitBase}/kit?tab=practice`)
+  await page.waitForFunction(() => !!document.querySelector('#__nuxt')?.__vue_app__, null, { timeout: 120000 })
+}
+
 for (const width of [1280, 390]) {
   test(`in practice at ${width}: select, save, fail and retry, open the stack and page settings, with no console error`, async ({ page }) => {
     const errors = []
     page.on('console', message => message.type() === 'error' && !message.location().url.endsWith('/me') && errors.push(message.text()))
     page.on('pageerror', error => errors.push(String(error)))
     await page.setViewportSize({ width, height: 900 })
-    await page.goto(`${kitBase}/kit?tab=practice`)
+    await openPractice(page)
 
     const status = page.getByTestId('kit-practice-status')
     await expect(status).toContainText('Selected: Title')
@@ -53,7 +58,7 @@ for (const width of [1280, 390]) {
 for (const path of ['bar', 'page']) {
   test(`in practice: a 500 saving the selected component from the ${path} shows in its field and outline, never as a toast (#461)`, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 })
-    await page.goto(`${kitBase}/kit?tab=practice`)
+    await openPractice(page)
     const status = page.getByTestId('kit-practice-status')
     await expect(status).toContainText('Selected: Title')
     const chrome = page.getByTestId('kit-practice-chrome')
@@ -93,7 +98,7 @@ for (const path of ['bar', 'page']) {
 
 test('in practice at 1280×600: switching the page dialog to a nested child page never scrolls to its Parent page, and choosing A page still does (#461)', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 600 })
-  await page.goto(`${kitBase}/kit?tab=practice`)
+  await openPractice(page)
   await expect(page.getByTestId('kit-practice-status')).toContainText('Selected: Title')
   const dialog = page.getByRole('dialog')
   await page.getByTestId('kit-practice-settings').click()
@@ -151,4 +156,15 @@ test('in practice at 1280×600: switching the page dialog to a nested child page
   const option = await choose(nesting, 'A page')
   await expect.poll(() => inView(parentPage)).toBe(true)
   await expect(option).toBeFocused()
+})
+
+test('in practice, the kit toolbar can still be used once the manager bar has opened and made room for itself', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await openPractice(page)
+  await expect(page.getByTestId('kit-practice-status')).toContainText('Selected: Title')
+  await page.waitForFunction(() => document.getElementById('cwa-manager-spacer')?.offsetHeight > 0)
+  const sections = page.getByTestId('kit-toolbar-sections')
+  const box = await sections.boundingBox()
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+  await expect(sections).toHaveAttribute('aria-expanded', 'true')
 })
