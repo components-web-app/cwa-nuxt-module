@@ -32,7 +32,7 @@ check('its area is listed with its label, description and lucide icon', /"segmen
 check('its admin pages are the area\'s tabs, in order, with their roles', /"path": "orders",\s+"label": "Orders",\s+"role": "ROLE_ADMIN"\s+\},\s+\{\s+"path": "delivery",\s+"label": "Delivery",\s+"role": "ROLE_ADMIN"\s+\},\s+\{\s+"path": "reports",\s+"label": "Reports",\s+"role": "ROLE_FIXTURE_REPORTS"/.test(areas))
 const pageData = read('cwa-extension-page-data.ts')
 check('its page-data tab is listed with its key, label, the content admin role by default, and property', pageData.includes('{ key: "formats", label: "Formats and prices", role: "ROLE_CMS_ADMIN", property: "variants", component: defineAsyncComponent(() => import('))
-check('its page-data list is listed by its route name with its property and column', /"_cwa-fixture-products": \{ label: "Products", property: "variants", columns: \[\{ label: "From", component: defineAsyncComponent/.test(pageData))
+check('its page-data list is listed by its route name with its property, noun and column', /"_cwa-fixture-products": \{ label: "Products", property: "variants", noun: \{"singular":"product","plural":"products"\}, columns: \[\{ label: "From", component: defineAsyncComponent/.test(pageData))
 check('its page-data list is an area tab after its admin pages', /"path": "reports",\s+"label": "Reports",\s+"role": "ROLE_FIXTURE_REPORTS"\s+\},\s+\{\s+"path": "products",\s+"label": "Products",\s+"role": "ROLE_ADMIN"/.test(areas))
 
 const clientDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../playground/.output/public/_nuxt')

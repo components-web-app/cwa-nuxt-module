@@ -4,7 +4,6 @@ import {
   countComponentsInGroup,
   matchRank,
   normaliseQuery,
-  pageDataNoun,
 } from './add-component-list'
 import type { AddComponentChoice } from './add-component-list'
 
@@ -137,13 +136,5 @@ describe('counting the components in a group', () => {
       ['/component/images/1', '/component/images/2', '/component/html_contents/3', undefined, null, '/component/unknowns/4'],
       { Image: '/component/images', HtmlContent: '/component/html_contents', Img: '/component/image' },
     )).toEqual({ Image: 2, HtmlContent: 1 })
-  })
-})
-
-describe('the page data noun', () => {
-  test('comes from the page data class', () => {
-    expect(pageDataNoun('BlogArticleData')).toBe('blog article')
-    expect(pageDataNoun('Product')).toBe('product')
-    expect(pageDataNoun(undefined)).toBe('page')
   })
 })

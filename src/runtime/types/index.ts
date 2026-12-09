@@ -109,6 +109,7 @@ export interface CwaPageDataTab {
 
 export interface CwaPageDataConfig {
   name?: string
+  pluralName?: string
   properties?: { [propertyName: string]: { label?: string } }
   tabs?: (CwaPageDataTab | string)[]
   hideExtensionTabs?: string[]

@@ -101,11 +101,3 @@ export function countComponentsInGroup(componentIris: (string | undefined | null
   }
   return counts
 }
-
-export function pageDataNoun(pageDataType: string | undefined): string {
-  if (!pageDataType) {
-    return 'page'
-  }
-  const words = pageDataType.replace(/Data$/, '').replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase().trim()
-  return words || 'page'
-}
