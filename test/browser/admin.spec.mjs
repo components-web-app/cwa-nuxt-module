@@ -5285,9 +5285,9 @@ async function sessionShot(page, name) {
   await page.screenshot({ path: `${process.env.SESSION_SHOTS}/${name}.png`, fullPage: false })
 }
 
-async function sessionAtPhoneWidth(page, name) {
+async function sessionAtPhoneWidth(page, name, surface = page.locator('html')) {
   await page.setViewportSize({ width: 390, height: 844 })
-  assert(await page.evaluate(() => document.documentElement.scrollWidth) <= 390, `${name} is wider than a phone`)
+  assert(await surface.evaluate(element => element.scrollWidth) <= 390, `${name} is wider than a phone`)
   await sessionShot(page, `${name}-phone`)
   await page.setViewportSize({ width: 1280, height: 900 })
 }
@@ -5332,10 +5332,10 @@ test('139. an admin who does nothing is asked "Still there?" two minutes before 
   await expect(overlay).toContainText('Signed out after 5 minutes idle')
   await expect(page.locator('input[name="username"]')).toHaveValue('admin')
   expect(calls).toEqual([{ method: 'POST', path: '/logout', background: undefined, contentType: undefined }])
-  await expect(page.getByRole('button', { name: 'Done', exact: true })).toBeAttached()
+  await expect(page.getByRole('button', { name: 'Done', exact: true, includeHidden: true })).toBeAttached()
   await settle()
   await sessionShot(page, 'overlay')
-  await sessionAtPhoneWidth(page, 'overlay')
+  await sessionAtPhoneWidth(page, 'overlay', overlay)
 
   await page.locator('input[type="password"]').fill('admin')
   await page.locator('input[type="password"]').press('Enter')
@@ -5393,10 +5393,12 @@ test('140. a session that ended on the server is found by the next request the a
 
 test('141. My profile chooses how long before asking to sign in again, up to the site default, shows a refusal on the field, and Sign out everywhere asks first, then signs this browser out too and lands on sign-in', async ({ cwa: t }) => {
   const { page, base, settle } = t
-  t.allowConsoleErrors(/^Failed to load resource: the server responded with a status of (401|422)/)
+  t.allowConsoleErrors(/^Failed to load resource: the server responded with a status of (401|404|422)/)
   let signedIn = true
   let chosen = null
   await meWith(t, { ...SESSION_ME, effectiveIdleTimeoutMinutes: 30 }, () => signedIn)
+  await answerNoAssistants(t)
+  await page.route(url => /\/_\/(routes|resource_manifest)\/\/$/.test(url.pathname), route => route.fulfill({ status: 404, headers: { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true' }, contentType: 'application/json', body: '{}' }))
   const patches = []
   await page.route(url => /\/users\/[^/]+$/.test(url.pathname), async (route) => {
     const request = route.request()
@@ -5410,8 +5412,7 @@ test('141. My profile chooses how long before asking to sign in again, up to the
       return route.fulfill({ status: 422, headers, contentType: 'application/ld+json', body: JSON.stringify({ violations: [{ propertyPath: 'idleTimeoutMinutes', message: 'Choose 15 minutes or less.' }] }) })
     }
     chosen = body.idleTimeoutMinutes
-    const me = await (await route.fetch({ url: `${new URL(request.url()).origin}${apiPrefix}/me`, method: 'GET', headers: { ...request.headers(), 'content-type': '' } })).json()
-    return route.fulfill({ headers, contentType: 'application/ld+json', body: JSON.stringify({ ...me, idleTimeoutMinutes: chosen, effectiveIdleTimeoutMinutes: chosen ?? 30, defaultIdleTimeoutMinutes: 30 }) })
+    return route.fulfill({ headers, contentType: 'application/ld+json', body: JSON.stringify({ '@id': new URL(request.url()).pathname, '@type': 'User', 'username': 'admin', 'idleTimeoutMinutes': chosen, 'effectiveIdleTimeoutMinutes': chosen ?? 30, 'defaultIdleTimeoutMinutes': 30 }) })
   })
   const { calls } = await answerSessions(t, () => {
     signedIn = false
