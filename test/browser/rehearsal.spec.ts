@@ -341,6 +341,29 @@ describe('rehearsal proxy', () => {
     expect(api.requests.map(request => request.url)).toEqual(['/_api/component/a'])
   })
 
+  test.each(['record', 'replay'] as const)('the password policy is answered with the bundle\'s defaults while %sing, never forwarded, recorded or missing from a rehearsal made before it existed (#616)', async (mode) => {
+    const api = await startFakeApi(() => ({ body: {} }))
+    await record(api, async (origin) => {
+      await getJson(`${origin}/_api/component/a`)
+    })
+    const proxy = mode === 'record'
+      ? await startRehearsal({ port: await freePort(), mode, dir, target: api.origin })
+      : await startRehearsal({ port: await freePort(), mode, dir })
+    cleanups.push(() => proxy.stop())
+    const scenario = proxy.begin(TITLE)
+    const policy = await getJson(`${proxy.origin}/_api/_/password_policy`, { headers: { origin: 'http://app.test' } })
+    await proxy.end({ save: false })
+    await proxy.stop()
+    await api.stop()
+
+    expect(policy.status).toBe(200)
+    expect(policy.body).toEqual({ minLength: 12, maxLength: 4096, notCompromised: true })
+    expect(policy.headers.get('access-control-allow-origin')).toBe('http://app.test')
+    expect(scenario.unrecorded).toEqual([])
+    expect(scenario.entries).toEqual([])
+    expect(api.requests.map(request => request.url)).toEqual(['/_api/component/a'])
+  })
+
   test('CORS preflights are answered by the proxy, never forwarded', async () => {
     const api = await startFakeApi(() => ({ body: {} }))
     const proxy = await startRehearsal({ port: await freePort(), mode: 'record', dir, target: api.origin })

@@ -190,6 +190,7 @@
               revealable
               autocomplete="new-password"
               :invalid="passwordErrors.password"
+              password-rules
             />
             <CwaUiInput
               v-model="repeatPassword"

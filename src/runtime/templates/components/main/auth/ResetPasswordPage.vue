@@ -22,6 +22,7 @@
         revealable
         autocomplete="new-password"
         :invalid="passwordError"
+        password-rules
         required
       />
       <CwaUiInput
