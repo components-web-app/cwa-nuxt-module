@@ -11,8 +11,8 @@ vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => ({ cwaFetch: { fetch } })
 
 const URI = 'otpauth://totp/Example:admin?secret=JBSWY3DPEHPK3PXP&issuer=Example'
 
-function refused(status: number, data: unknown) {
-  return createFetchError({ request: '/2fa/totp/confirm', options: {}, response: Object.assign(new Response(null, { status }), { _data: data }) } as any)
+function refused(status: number, data: unknown, headers: Record<string, string> = {}) {
+  return createFetchError({ request: '/2fa/totp/confirm', options: {}, response: Object.assign(new Response(null, { status, headers }), { _data: data }) } as any)
 }
 
 afterEach(() => {
@@ -68,6 +68,16 @@ describe('setting up two-factor sign-in after the password (#657)', () => {
     expect(wrapper.get('input[name="code"]').attributes('aria-invalid')).toBe('true')
     expect(wrapper.text()).toContain('That code is not valid. Enter the code your authenticator app shows now.')
     expect(wrapper.find('[data-testid="totp-qr"]').exists()).toBe(true)
+    expect(await axe(document.body)).toHaveNoViolations()
+  })
+
+  test('too many wrong first codes says so, and how long to wait', async () => {
+    fetch.mockResolvedValueOnce({ otpauthUri: URI }).mockRejectedValueOnce(refused(429, { title: 'An error occurred', status: 429, detail: 'Too many two-factor attempts. Try again later.', reason: 'too_many_attempts' }, { 'Retry-After': '900' }))
+    const wrapper = await mountSetup()
+    await wrapper.get('input[name="code"]').setValue('000000')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.get('[data-testid="auth-error"]').text()).toContain('Too many wrong codes. Try again in 15 minutes.')
     expect(await axe(document.body)).toHaveNoViolations()
   })
 

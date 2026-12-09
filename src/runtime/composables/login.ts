@@ -92,6 +92,10 @@ export const useCwaLogin = (ops: UseCwaLoginOps = {}) => {
         credentials.password = ''
         step.value = 'setup'
       }
+      else if (user.status === 429) {
+        const { twoFactorRefusal } = await import('#cwa/api/two-factor')
+        error.value = twoFactorRefusal(user, 'password').message
+      }
       else {
         error.value = signInFailure(user)
       }
@@ -137,7 +141,7 @@ export const useCwaLogin = (ops: UseCwaLoginOps = {}) => {
         twoFactorError.value = caught.message
         return
       }
-      const refusal = api.twoFactorRefusal(caught)
+      const refusal = api.twoFactorRefusal(caught, 'code')
       if (refusal.kind === 'expired') {
         leaveTwoFactor(refusal.message)
         return

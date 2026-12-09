@@ -394,7 +394,7 @@ async function send(asked: AssistantAuthorizationRequest, approved: boolean, pas
   }
   catch (error) {
     const status = statusOf(error)
-    const live = password === undefined ? undefined : liveChangesRefusal(error)
+    const live = password === undefined ? undefined : liveChangesRefusal(error, twoFactorCode ? 'code' : 'password')
     if (live && 'password' in live) {
       return live.password
     }

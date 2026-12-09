@@ -1147,6 +1147,21 @@ describe('Auth session end handler', () => {
     expect(handler).toHaveBeenCalledTimes(1)
   })
 
+  test('a session refused for want of its second factor (#657) ends once, signed out, and is not checked again', async () => {
+    const { auth, cwaFetch, cookie, handler } = createAuthWithHandler()
+    cookie.value = '1'
+    const refused = Object.assign(new FetchError('401'), { statusCode: 401, data: { title: 'An error occurred', status: 401, detail: 'Sign in again with your second factor.' } })
+    cwaFetch.fetch.raw = vi.fn().mockRejectedValue(refused)
+
+    await auth.init()
+    await auth.init()
+
+    expect(cwaFetch.fetch.raw).toHaveBeenCalledOnce()
+    expect(handler).toHaveBeenCalledOnce()
+    expect(cookie.value).toBe('0')
+    expect(auth.user).toBeUndefined()
+  })
+
   test('an anonymous /me 401 does not call the handler', async () => {
     const { auth, cwaFetch, cookie, handler } = createAuthWithHandler()
     cookie.value = '0'

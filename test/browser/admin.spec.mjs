@@ -4656,14 +4656,14 @@ test('129. after the password the login page asks for a code: a wrong code says 
   await answerNoAssistants(t)
   const { posts } = await answerTwoFactor(t, (method, path, body) => {
     if (path === '/login') {
-      return [200, { twoFactor: { methods: ['totp', 'passkey', 'recovery'] } }]
+      return [200, { twoFactor: { methods: ['totp', 'passkey', 'recovery'], trustedDeviceDays: 30 } }]
     }
     if (path === '/2fa/verify') {
       if (body.code === '999999') {
-        return [429, { title: 'An error occurred', status: 429, detail: 'Too many wrong two-factor codes. Sign-in is blocked until the time in the email we sent, or until an administrator resets two-factor sign-in.', reason: 'two_factor_locked', until: '2026-12-10T09:00:00+00:00' }]
+        return [429, { title: 'An error occurred', status: 429, detail: 'Too many wrong two-factor codes. Sign-in is blocked until the time in the email we sent, or until an administrator resets two-factor sign-in.', reason: 'two_factor_locked', until: '2026-12-10T09:00:00+00:00' }, { 'Retry-After': '86400' }]
       }
       if (body.code !== '123456') {
-        return [422, { violations: [{ propertyPath: 'code', code: CODE_REQUIRED, hint: 'totp,recovery', message: 'That code is not valid. Enter the code your authenticator app shows now.' }] }]
+        return [422, { violations: [{ propertyPath: 'code', code: CODE_REQUIRED, hint: 'totp,recovery', payload: { methods: ['totp', 'recovery'] }, message: 'That code is not valid. Enter the code your authenticator app shows now.' }] }]
       }
       signedIn = true
       return [204]
@@ -4774,7 +4774,7 @@ test('131. My profile\'s Sign-in security turns two-factor sign-in on with the p
       return [200, { endpoint: 'https://site.example/_api/mcp', csrfToken: 'list', liveChangesOffered: true, connections: [connection], allowedHosts: [] }]
     }
     if (body.twoFactorCode !== '123456') {
-      return [422, { violations: [{ propertyPath: 'twoFactorCode', code: CODE_REQUIRED, hint: 'totp,recovery', message: 'Confirm with a code from your authenticator app or a recovery code.' }] }]
+      return [422, { violations: [{ propertyPath: 'twoFactorCode', code: CODE_REQUIRED, hint: 'totp,recovery', payload: { methods: ['totp', 'recovery'] }, message: 'Confirm with a code from your authenticator app or a recovery code.' }] }]
     }
     return [200, { ...connection, liveChanges: true, permissions: [...connection.permissions, 'content:live'] }]
   })
@@ -4791,7 +4791,7 @@ test('131. My profile\'s Sign-in security turns two-factor sign-in on with the p
       return [200, { recoveryCodes: ['7KQ2-M9XA', 'P4LD-2WVE', 'H8RT-6CNB', 'Z3FY-Q5JU', 'B9MS-K2GD', 'W6TE-R4XP', 'N2VC-8LHA', 'F5QJ-3YKM'] }]
     }
     if (body?.code !== '123456') {
-      return [422, { violations: [{ propertyPath: 'code', code: CODE_REQUIRED, hint: 'totp,recovery', message: 'That code is not valid. Enter the code your authenticator app shows now, or a recovery code.' }] }]
+      return [422, { violations: [{ propertyPath: 'code', code: CODE_REQUIRED, hint: 'totp,recovery', payload: { methods: ['totp', 'recovery'] }, message: 'That code is not valid. Enter the code your authenticator app shows now, or a recovery code.' }] }]
     }
     if (path === '/2fa/recovery_codes') {
       status = { ...status, recoveryCodesRemaining: 8 }

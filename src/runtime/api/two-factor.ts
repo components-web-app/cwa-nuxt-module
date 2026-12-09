@@ -30,7 +30,7 @@ export interface TwoFactorStatus {
 
 export interface TwoFactorChallenge {
   methods: TwoFactorMethod[]
-  trustedDeviceDays?: number | null
+  trustedDeviceDays?: number
 }
 
 export type TwoFactorRefusal
@@ -38,7 +38,7 @@ export type TwoFactorRefusal
     | { kind: 'password', message: string }
     | { kind: 'field', field: string, message: string }
     | { kind: 'locked', message: string, until?: string }
-    | { kind: 'too_many_attempts', message: string, of?: 'code' | 'password' }
+    | { kind: 'too_many_attempts', message: string, of?: TwoFactorChecked }
     | { kind: 'too_many_requests', message: string }
     | { kind: 'expired', message: string }
     | { kind: 'enrolment_required', message: string }
@@ -48,6 +48,8 @@ export type TwoFactorRefusal
     | { kind: 'no_passkeys', message: string }
     | { kind: 'failed', message: string }
     | { kind: 'offline', message: string }
+
+export type TwoFactorChecked = 'code' | 'password'
 
 type TwoFactorApi = Pick<Cwa, 'cwaFetch'>
 
@@ -67,8 +69,8 @@ export function twoFactorChallenge(answer: unknown): TwoFactorChallenge | undefi
     return undefined
   }
   const challenge: TwoFactorChallenge = { methods: twoFactorMethods(twoFactor.methods) }
-  if ('trustedDeviceDays' in twoFactor) {
-    challenge.trustedDeviceDays = typeof twoFactor.trustedDeviceDays === 'number' && twoFactor.trustedDeviceDays > 0 ? twoFactor.trustedDeviceDays : null
+  if (typeof twoFactor.trustedDeviceDays === 'number' && twoFactor.trustedDeviceDays > 0) {
+    challenge.trustedDeviceDays = twoFactor.trustedDeviceDays
   }
   return challenge
 }
@@ -82,8 +84,8 @@ function wait(error: FetchError, prefix: string) {
   return `${prefix} Try again in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}.`
 }
 
-function tooMany(error: FetchError): TwoFactorRefusal {
-  const data = error.data as { reason?: unknown, until?: unknown, detail?: unknown } | undefined
+function tooMany(error: FetchError, checked?: TwoFactorChecked): TwoFactorRefusal {
+  const data = error.data as { reason?: unknown, until?: unknown } | undefined
   const reason = data?.reason
   if (reason === 'two_factor_locked') {
     const until = typeof data?.until === 'string' ? data.until : undefined
@@ -97,11 +99,8 @@ function tooMany(error: FetchError): TwoFactorRefusal {
   if (reason === 'too_many_requests') {
     return { kind: 'too_many_requests', message: wait(error, 'Too many attempts from this network.') }
   }
-  if (reason === 'too_many_attempts') {
-    return { kind: 'too_many_attempts', of: 'code', message: wait(error, 'Too many wrong codes.') }
-  }
-  if (typeof data?.detail === 'string' && /password/i.test(data.detail)) {
-    return { kind: 'too_many_attempts', of: 'password', message: wait(error, 'Too many password attempts.') }
+  if (reason === 'too_many_attempts' && checked) {
+    return { kind: 'too_many_attempts', of: checked, message: wait(error, checked === 'code' ? 'Too many wrong codes.' : 'Too many wrong passwords.') }
   }
   return { kind: 'too_many_attempts', message: wait(error, 'Too many attempts.') }
 }
@@ -113,7 +112,7 @@ function codeMessage(methods: TwoFactorMethod[], sent: boolean) {
   return `${sent ? 'That code is not valid. ' : ''}Confirm with ${list}.`
 }
 
-export function twoFactorRefusal(caught: unknown): TwoFactorRefusal {
+export function twoFactorRefusal(caught: unknown, checked?: TwoFactorChecked): TwoFactorRefusal {
   const error = caught as FetchError
   if (typeof error?.statusCode !== 'number' || !error.statusCode) {
     return { kind: 'offline', message: 'You\'re offline, or the site didn\'t answer. Check your connection, then try again.' }
@@ -122,12 +121,15 @@ export function twoFactorRefusal(caught: unknown): TwoFactorRefusal {
   const detail = typeof data?.detail === 'string' && data.detail ? data.detail : undefined
   switch (error.statusCode) {
     case 429:
-      return tooMany(error)
+      return tooMany(error, checked)
     case 401:
       return { kind: 'expired', message: 'Your sign-in has expired. Sign in again.' }
     case 403:
       if (data?.reason === 'two_factor_enrolment_required') {
         return { kind: 'enrolment_required', message: 'Set up two-factor sign-in to continue.' }
+      }
+      if (data?.reason === 'use_disable') {
+        return { kind: 'forbidden', reason: 'use_disable', message: 'You can\'t reset your own two-factor sign-in. Turn it off in My profile instead.' }
       }
       if (data?.reason === 'two_factor_required') {
         return { kind: 'required', message: 'Two-factor sign-in is required for your account, so it can\'t be turned off.' }
@@ -139,10 +141,10 @@ export function twoFactorRefusal(caught: unknown): TwoFactorRefusal {
       return { kind: 'conflict', message: detail ?? 'Two-factor sign-in changed in another window. Reload the page.' }
   }
   if (error.statusCode === 422 && Array.isArray(data?.violations)) {
-    const violations = (data.violations as { propertyPath?: unknown, message?: unknown, code?: unknown, hint?: unknown }[]).filter(Boolean)
+    const violations = (data.violations as { propertyPath?: unknown, message?: unknown, code?: unknown, payload?: { methods?: unknown } }[]).filter(Boolean)
     const code = violations.find(({ propertyPath, code }) => code === CODE_REQUIRED || propertyPath === TWO_FACTOR_CODE)
     if (code) {
-      const methods = twoFactorMethods(code.hint)
+      const methods = twoFactorMethods(code.payload?.methods)
       const sent = typeof code.message === 'string' && code.message.startsWith('That code is not valid')
       return { kind: 'code', field: String(code.propertyPath ?? TWO_FACTOR_CODE), methods, sent, message: typeof code.message === 'string' && code.message ? code.message : codeMessage(methods, sent) }
     }
@@ -159,7 +161,7 @@ export function twoFactorRefusal(caught: unknown): TwoFactorRefusal {
 }
 
 function post<T>($cwa: TwoFactorApi, path: string, body?: Record<string, unknown>) {
-  return $cwa.cwaFetch.fetch<T>(path, { method: 'POST', body: body ?? {}, retry: 0, timeout: TIMEOUT })
+  return $cwa.cwaFetch.fetch<T>(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: body ?? {}, retry: 0, timeout: TIMEOUT })
 }
 
 export async function readTwoFactorStatus($cwa: TwoFactorApi) {
@@ -208,7 +210,7 @@ export interface TwoFactorProof {
   code: TwoFactorFactor
 }
 
-function proofBody({ password, ...proof }: TwoFactorProof) {
+function proofBody<T extends { password?: string }>({ password, ...proof }: T) {
   return password ? { password, ...proof } : { ...proof }
 }
 
@@ -236,24 +238,24 @@ export function userIdOf(iri: string) {
   return iri.split('/').filter(Boolean).pop() ?? ''
 }
 
-export function resetTwoFactor($cwa: TwoFactorApi, userIri: string) {
-  return post<undefined>($cwa, `/2fa/reset/${encodeURIComponent(userIdOf(userIri))}`)
+export function resetTwoFactor($cwa: TwoFactorApi, userIri: string, proof?: { password: string, twoFactorCode?: TwoFactorFactor }) {
+  return post<undefined>($cwa, `/2fa/reset/${encodeURIComponent(userIdOf(userIri))}`, proof && proofBody(proof))
 }
 
 export function recoveryCodesFile(codes: string[], site: string) {
   return `Recovery codes for ${site}\n\nEach code signs you in once, if you can't use your authenticator app or passkey.\nKeep them somewhere safe.\n\n${codes.join('\n')}\n`
 }
 
-export function stepUpRefusal(error: unknown): CwaConfirmRefused | undefined {
-  const refusal = twoFactorRefusal(error)
+export function stepUpRefusal(error: unknown, checked: TwoFactorChecked): CwaConfirmRefused | undefined {
+  const refusal = twoFactorRefusal(error, checked)
   if (refusal.kind === 'code') {
     return { twoFactor: { methods: refusal.methods, message: refusal.message } }
   }
   if (refusal.kind === 'locked') {
     return { twoFactor: { methods: [], message: refusal.message, blocked: true } }
   }
-  if (refusal.kind === 'too_many_requests' || (refusal.kind === 'too_many_attempts' && refusal.of === 'code')) {
-    return { twoFactor: { methods: [], message: refusal.message } }
+  if (refusal.kind === 'too_many_requests' || refusal.kind === 'too_many_attempts') {
+    return checked === 'code' ? { twoFactor: { methods: [], message: refusal.message } } : { password: refusal.message }
   }
   return refusal.kind === 'password' ? { password: refusal.message } : undefined
 }

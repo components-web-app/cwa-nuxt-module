@@ -107,7 +107,7 @@ async function withProof(button: SsoStepUp, options: Omit<CwaConfirmOptions, 'pa
           return undefined
         }
         catch (error) {
-          const refusal = stepUpRefusal(error)
+          const refusal = stepUpRefusal(error, factor ? 'code' : 'password')
           if (refusal) {
             return refusal
           }
@@ -127,7 +127,7 @@ async function turnOn() {
   }
   await confirm({
     title: 'Turn on two-factor sign-in',
-    description: 'After your password, you\'ll enter a code from an authenticator app each time you sign in.',
+    description: 'After your password, you\'ll enter a code from an authenticator app each time you sign in. Any connected assistants will be disconnected.',
     keep: 'Cancel',
     go: 'Continue',
     tone: 'accent',
@@ -139,7 +139,7 @@ async function turnOn() {
           return undefined
         }
         catch (error) {
-          const refusal = stepUpRefusal(error)
+          const refusal = stepUpRefusal(error, 'password')
           if (refusal?.password) {
             return refusal.password
           }
@@ -172,9 +172,9 @@ async function confirmSetup() {
     await changed('Two-factor sign-in is on')
   }
   catch (error) {
-    const refusal = twoFactorRefusal(error)
+    const refusal = twoFactorRefusal(error, 'code')
     code.value = ''
-    if (refusal.kind === 'field' || refusal.kind === 'code') {
+    if (['field', 'code', 'too_many_attempts', 'too_many_requests'].includes(refusal.kind)) {
       codeError.value = refusal.message
     }
     else {
@@ -194,6 +194,7 @@ async function turnOff() {
     title: 'Turn off two-factor sign-in?',
     lines: [
       { text: 'Your account will be protected by your password alone, and your recovery codes and passkeys stop working.', emphasis: 'strong' },
+      { text: 'Any connected assistants will be disconnected.' },
       finalLine,
     ],
     keep: 'Keep it on',

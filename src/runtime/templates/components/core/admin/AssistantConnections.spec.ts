@@ -312,7 +312,7 @@ describe('live changes', () => {
   })
 
   test('a code the API asks for keeps the dialog open on the code, and the switch stays off (#657)', async () => {
-    const asked = fail(422, { violations: [{ propertyPath: 'twoFactorCode', code: '3c9a6a40-5f7e-4f4b-9d1e-2f6c1d0b8a17', hint: 'totp,recovery', message: 'Confirm with a code from your authenticator app or a recovery code.' }] })
+    const asked = fail(422, { violations: [{ propertyPath: 'twoFactorCode', code: '3c9a6a40-5f7e-4f4b-9d1e-2f6c1d0b8a17', hint: 'totp,recovery', payload: { methods: ['totp', 'recovery'] }, message: 'Confirm with a code from your authenticator app or a recovery code.' }] })
     const refusals: unknown[] = []
     confirm.mockImplementation(async ({ password }) => {
       refusals.push(await password.submit('secret'))
@@ -325,11 +325,24 @@ describe('live changes', () => {
     expect(show).not.toHaveBeenCalled()
   })
 
-  test('a refused password, or too many, keeps the dialog open with the reason, and the switch stays off', async () => {
-    const refusals = confirmWith('wrong', 'again')
-    const { patches, switches, switchLive } = await setup([offered], undefined, own, [wrongPassword, fail(429, {})])
+  test('too many wrong codes, once a code was sent, keeps the dialog open on the code (#657)', async () => {
+    const limited = fail(429, { title: 'An error occurred', status: 429, detail: 'Too many two-factor attempts. Try again later.', reason: 'too_many_attempts' })
+    const refusals: unknown[] = []
+    confirm.mockImplementation(async ({ password }) => {
+      refusals.push(await password.submit('secret', '000000'))
+      return false
+    })
+    const { switches, switchLive } = await setup([offered], undefined, own, [limited])
     await switchLive()
-    expect(refusals).toEqual(['The password is not correct.', 'Too many password attempts. Try again later.'])
+    expect(refusals).toEqual([{ twoFactor: { methods: [], message: 'Too many wrong codes. Try again later.' } }])
+    expect(switches()).toEqual([false, false])
+  })
+
+  test('a refused password, or too many wrong passwords, keeps the dialog open with the reason, and the switch stays off', async () => {
+    const refusals = confirmWith('wrong', 'again')
+    const { patches, switches, switchLive } = await setup([offered], undefined, own, [wrongPassword, fail(429, { title: 'An error occurred', status: 429, detail: 'Too many password attempts. Try again later.', reason: 'too_many_attempts' })])
+    await switchLive()
+    expect(refusals).toEqual(['The password is not correct.', 'Too many wrong passwords. Try again later.'])
     expect(patches()).toHaveLength(2)
     expect(switches()).toEqual([false, false])
     expect(show).not.toHaveBeenCalled()

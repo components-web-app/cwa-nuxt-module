@@ -26,9 +26,9 @@
       data-testid="two-factor-code"
     />
     <CwaUiToggle
-      v-if="!locked && trustDays"
+      v-if="!locked && trustedDeviceDays"
       v-model="trustDevice"
-      :label="`Trust this browser for ${trustDays} days`"
+      :label="`Trust this browser for ${trustedDeviceDays} days`"
       info="You won't be asked for a code on this browser until then, or until your password or two-factor settings change. Only trust a browser no one else uses."
       data-testid="two-factor-trust"
     />
@@ -77,7 +77,7 @@ import { canUsePasskeys } from '#cwa/api/passkeys'
 
 const { methods, trustedDeviceDays, locked = false, error = undefined, main = true } = defineProps<{
   methods: string[]
-  trustedDeviceDays?: number | null
+  trustedDeviceDays?: number
   submitting: boolean
   locked?: boolean
   error?: string
@@ -98,7 +98,6 @@ onMounted(() => {
   browserHasPasskeys.value = canUsePasskeys()
 })
 
-const trustDays = computed(() => trustedDeviceDays === null ? undefined : trustedDeviceDays ?? 30)
 const offersPasskey = computed(() => browserHasPasskeys.value && methods.includes('passkey'))
 const switchLabel = computed(() => {
   if (recovery.value) {

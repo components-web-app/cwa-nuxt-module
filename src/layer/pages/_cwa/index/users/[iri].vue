@@ -266,6 +266,7 @@ import { useCwa } from '#cwa/composables/cwa'
 import { useCwaConfirm } from '#cwa/composables/cwa-confirm'
 import { formatCountdown } from '#cwa/api/retry-after'
 import { ssoProviderName } from '#cwa/api/sso-landing'
+import { useSsoStepUp } from '#cwa/composables/sso-step-up'
 import { definePageMeta } from '#imports'
 // @ts-ignore
 import { extensionAdminRoles as builtExtensionAdminRoles } from '#build/cwa-extension-areas'
@@ -281,8 +282,8 @@ import CwaUiAlert from '#cwa/templates/components/ui/Alert.vue'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import CwaUiBadge from '#cwa/templates/components/ui/Badge.vue'
 import { useCwaToast } from '#cwa/composables/cwa-toast'
-import type { CwaConfirmFactor } from '#cwa/composables/cwa-confirm'
-import { resetTwoFactor, stepUpPassword, TWO_FACTOR_CODE, twoFactorMethods, twoFactorRefusal } from '#cwa/api/two-factor'
+import type { CwaConfirmFactor, CwaConfirmRefused } from '#cwa/composables/cwa-confirm'
+import { resetTwoFactor, stepUpPassword, stepUpRefusal, TWO_FACTOR_CODE, twoFactorRefusal } from '#cwa/api/two-factor'
 import StateGlyph from '#cwa/templates/components/core/ui/StateGlyph.vue'
 import type { MenuEntry } from '#cwa/templates/components/core/ui/menu-entries'
 import type { DialogTab } from '#cwa/templates/components/core/ui/dialog-form'
@@ -300,11 +301,12 @@ const emit = defineEmits<{
 
 const $cwa = useCwa()
 const confirm = useCwaConfirm()
+const ssoStepUp = useSsoStepUp()
 const toast = useCwaToast()
 
 const IDLE: CwaFieldState = { status: 'idle', waiting: false, slow: false }
 
-const { isAdding, isLoading, loadFailed, loadResource, isUpdating, localResourceData, formatDate, deleteResource, saveResource, resource, form } = useItemPage({
+const { isAdding, isLoading, loadFailed, loadResource, isUpdating, localResourceData, formatDate, deleteResource, saveResource, lastFailure, resource, form } = useItemPage({
   createEndpoint: '/users',
   emit,
   resourceType: 'User',
@@ -381,9 +383,16 @@ function withoutCodeError() {
   }
 }
 
-async function stepUpEmail(password: string) {
-  const known = twoFactorMethods($cwa.auth.user?.twoFactorMethods)
-  const methods = known.length ? known : twoFactorMethods(['totp', 'recovery'])
+function emailRefusal(codeSent: boolean) {
+  const refusal = lastFailure.value ? stepUpRefusal(lastFailure.value, codeSent ? 'code' : 'password') : undefined
+  if (!refusal?.twoFactor) {
+    return undefined
+  }
+  form.formError = undefined
+  return refusal
+}
+
+async function stepUpEmail(password: string, asked: CwaConfirmRefused) {
   let saved: Awaited<ReturnType<typeof saveResource>>
   await confirm({
     title: 'Confirm it\'s you',
@@ -393,11 +402,10 @@ async function stepUpEmail(password: string) {
     tone: 'accent',
     password: stepUpPassword($cwa, {
       given: password,
-      error: { twoFactor: { methods, message: form.fieldErrors[TWO_FACTOR_CODE] } },
+      error: asked,
       submit: async (_given, code?: CwaConfirmFactor) => {
         saved = await saveResource(false, { oldPassword: password, [TWO_FACTOR_CODE]: code })
-        const message = form.fieldErrors[TWO_FACTOR_CODE]
-        return message ? { twoFactor: { methods, message } } : undefined
+        return saved ? undefined : emailRefusal(!!code)
       },
     }),
   })
@@ -444,8 +452,9 @@ async function save() {
   }
   const password = isChangingEmail.value ? oldPassword.value : undefined
   let savedResource = await saveResource(false, password ? { oldPassword: password, [TWO_FACTOR_CODE]: undefined } : undefined)
-  if (!savedResource && password && form.fieldErrors[TWO_FACTOR_CODE]) {
-    savedResource = await stepUpEmail(password)
+  const asked = !savedResource && password ? emailRefusal(false) : undefined
+  if (password && asked) {
+    savedResource = await stepUpEmail(password, asked)
   }
   withoutCodeError()
   if (savedResource) {
@@ -559,32 +568,67 @@ async function resetUserTwoFactor() {
   if (!iri) {
     return
   }
+  if ($cwa.auth.user?.twoFactorEnabled && !await ssoStepUp.ready({ button: 'Reset two-factor sign-in' })) {
+    return
+  }
   const name = username.value || 'this user'
+  let failure: unknown
+  let done = false
+  const reset = async (proof?: { password: string, twoFactorCode?: CwaConfirmFactor }) => {
+    resettingTwoFactor.value = true
+    try {
+      await resetTwoFactor($cwa, iri, proof)
+      done = true
+    }
+    finally {
+      resettingTwoFactor.value = false
+    }
+  }
   const confirmed = await confirm({
     title: `Reset two-factor sign-in for “${name}”?`,
     lines: [
       { text: 'Their authenticator app, passkeys and recovery codes stop working, and they are signed out everywhere.', emphasis: 'strong' },
+      { text: 'Any assistants connected to their account are disconnected.' },
       { text: 'They get an email saying it was reset. They can set it up again in My profile, and must when they next sign in if their role requires it.' },
       { text: 'Do this only when you are sure who asked, such as someone who lost their phone.' },
     ],
     keep: 'Cancel',
     go: 'Reset two-factor sign-in',
     tone: 'danger',
+    password: $cwa.auth.user?.twoFactorEnabled
+      ? stepUpPassword($cwa, {
+          submit: async (password, code) => {
+            try {
+              await reset({ password, ...(code === undefined ? {} : { twoFactorCode: code }) })
+              return undefined
+            }
+            catch (error) {
+              const refusal = stepUpRefusal(error, code ? 'code' : 'password')
+              if (refusal) {
+                return refusal
+              }
+              failure = error
+              return undefined
+            }
+          },
+        }, $cwa.auth.user)
+      : undefined,
   })
-  if (!confirmed) {
+  if (confirmed && !done && !failure) {
+    try {
+      await reset()
+    }
+    catch (error) {
+      failure = error
+    }
+  }
+  if (failure) {
+    toast.show({ tone: 'error', title: 'Two-factor sign-in wasn\'t reset.', description: twoFactorRefusal(failure).message })
     return
   }
-  resettingTwoFactor.value = true
-  try {
-    await resetTwoFactor($cwa, iri)
+  if (done) {
     toast.show({ tone: 'success', title: `Two-factor sign-in reset for ${name}` })
     await loadResource()
-  }
-  catch (error) {
-    toast.show({ tone: 'error', title: 'Two-factor sign-in wasn\'t reset.', description: twoFactorRefusal(error).message })
-  }
-  finally {
-    resettingTwoFactor.value = false
   }
 }
 

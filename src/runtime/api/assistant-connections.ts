@@ -1,8 +1,8 @@
 import type { FetchError } from 'ofetch'
 import type Cwa from '#cwa/cwa'
 import type { CwaConfirmFactor, CwaConfirmTwoFactor } from '#cwa/composables/cwa-confirm'
-import { formatWait, retryAfterSeconds } from './retry-after'
 import { stepUpRefusal } from './two-factor'
+import type { TwoFactorChecked } from './two-factor'
 
 export interface AssistantAuthorizationRequest {
   id: string
@@ -122,15 +122,14 @@ export async function setAssistantLiveChanges($cwa: AssistantApi, connection: As
   return answer
 }
 
-export function liveChangesRefusal(error: unknown): LiveChangesRefusal | undefined {
+export function liveChangesRefusal(error: unknown, checked: TwoFactorChecked): LiveChangesRefusal | undefined {
   const { statusCode, data } = error as FetchError
-  const stepUp = stepUpRefusal(error)
+  const stepUp = stepUpRefusal(error, checked)
   if (stepUp?.twoFactor) {
     return { twoFactor: stepUp.twoFactor }
   }
-  if (statusCode === 429) {
-    const seconds = retryAfterSeconds(error as FetchError)
-    return { password: seconds ? `Too many password attempts. Try again in ${formatWait(seconds)}.` : 'Too many password attempts. Try again later.' }
+  if (stepUp?.password) {
+    return { password: stepUp.password }
   }
   if (statusCode === 403 && data?.reason === 'cannot_publish') {
     return { cannotPublish: true }
@@ -138,11 +137,7 @@ export function liveChangesRefusal(error: unknown): LiveChangesRefusal | undefin
   if (statusCode !== 422 || !Array.isArray(data?.violations)) {
     return undefined
   }
-  const violations: { propertyPath?: unknown, message?: unknown }[] = data.violations.filter(Boolean)
-  const password = violations.find(({ propertyPath }) => propertyPath === 'password')
-  if (password) {
-    return { password: typeof password.message === 'string' && password.message ? password.message : 'Enter your current password.' }
-  }
+  const violations: { propertyPath?: unknown }[] = data.violations.filter(Boolean)
   return violations.some(({ propertyPath }) => propertyPath === 'liveChanges') ? { unavailable: true } : undefined
 }
 

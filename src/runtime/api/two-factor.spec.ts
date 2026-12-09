@@ -46,7 +46,7 @@ describe('two-factor refusals (#657)', () => {
   test('the daily lock says until when, in the admin\'s date format, and that an administrator can reset it sooner', () => {
     vi.useFakeTimers({ now: new Date('2030-01-01T00:00:00Z') })
     const until = '2026-12-10T09:30:00+00:00'
-    const refusal = twoFactorRefusal(refused(429, { ...LIMIT, detail: 'Too many wrong two-factor codes.', reason: 'two_factor_locked', until }, { 'Retry-After': '3600' }))
+    const refusal = twoFactorRefusal(refused(429, { ...LIMIT, detail: 'Too many wrong two-factor codes.', reason: 'two_factor_locked', until }, { 'Retry-After': '86400' }), 'code')
     expect(refusal).toEqual({ kind: 'locked', until, message: `Two-factor sign-in is blocked until ${formatDateTime(until)}. An administrator can reset it sooner.` })
   })
 
@@ -58,10 +58,19 @@ describe('two-factor refusals (#657)', () => {
   test('the 15-minute limit counts whole minutes, rounded up, from Retry-After measured against the response\'s own Date', () => {
     vi.useFakeTimers({ now: new Date('2030-01-01T00:00:00Z') })
     const dated = refused(429, { reason: 'too_many_attempts' }, { 'Date': 'Wed, 09 Dec 2026 12:00:00 GMT', 'Retry-After': 'Wed, 09 Dec 2026 12:14:01 GMT' })
-    expect(twoFactorRefusal(dated)).toEqual({ kind: 'too_many_attempts', of: 'code', message: 'Too many wrong codes. Try again in 15 minutes.' })
-    expect(twoFactorRefusal(refused(429, { reason: 'too_many_attempts' }, { 'Retry-After': '61' })).message).toBe('Too many wrong codes. Try again in 2 minutes.')
-    expect(twoFactorRefusal(refused(429, { reason: 'too_many_attempts' }, { 'Retry-After': '1' })).message).toBe('Too many wrong codes. Try again in 1 minute.')
-    expect(twoFactorRefusal(refused(429, { reason: 'too_many_attempts' })).message).toBe('Too many wrong codes. Try again later.')
+    expect(twoFactorRefusal(dated, 'code')).toEqual({ kind: 'too_many_attempts', of: 'code', message: 'Too many wrong codes. Try again in 15 minutes.' })
+    expect(twoFactorRefusal(refused(429, { reason: 'too_many_attempts' }, { 'Retry-After': '61' }), 'code').message).toBe('Too many wrong codes. Try again in 2 minutes.')
+    expect(twoFactorRefusal(refused(429, { reason: 'too_many_attempts' }, { 'Retry-After': '1' }), 'code').message).toBe('Too many wrong codes. Try again in 1 minute.')
+    expect(twoFactorRefusal(refused(429, { reason: 'too_many_attempts' }), 'code').message).toBe('Too many wrong codes. Try again later.')
+  })
+
+  test('the same limit after a password, the only thing the request had checked, says wrong passwords', () => {
+    expect(twoFactorRefusal(refused(429, { reason: 'too_many_attempts', detail: 'Too many password attempts. Try again later.' }, { 'Retry-After': '900' }), 'password')).toEqual({ kind: 'too_many_attempts', of: 'password', message: 'Too many wrong passwords. Try again in 15 minutes.' })
+  })
+
+  test('the limit is never guessed from its detail: without knowing what was checked it says attempts', () => {
+    expect(twoFactorRefusal(refused(429, { reason: 'too_many_attempts', detail: 'Too many password attempts. Try again later.' }, { 'Retry-After': '120' }))).toEqual({ kind: 'too_many_attempts', message: 'Too many attempts. Try again in 2 minutes.' })
+    expect(twoFactorRefusal(refused(429, { detail: 'Too many password attempts. Try again later.' }), 'password')).toEqual({ kind: 'too_many_attempts', message: 'Too many attempts. Try again later.' })
   })
 
   test('the per-network limit names the network, in whole minutes', () => {
@@ -69,20 +78,15 @@ describe('two-factor refusals (#657)', () => {
     expect(twoFactorRefusal(refused(429, { reason: 'too_many_requests' })).message).toBe('Too many attempts from this network. Try again later.')
   })
 
-  test('a 429 with no reason is the password limit when it says so, and never read as the code limit', () => {
-    expect(twoFactorRefusal(refused(429, { detail: 'Too many password attempts. Try again later.' }, { 'Retry-After': '120' }))).toEqual({ kind: 'too_many_attempts', of: 'password', message: 'Too many password attempts. Try again in 2 minutes.' })
-    expect(twoFactorRefusal(refused(429, {}))).toEqual({ kind: 'too_many_attempts', message: 'Too many attempts. Try again later.' })
-  })
-
   test.each([
     ['verify', 'code'],
     ['step-up', 'twoFactorCode'],
-  ])('a %s code violation keeps the API\'s words and lists the methods from its hint', (_, field) => {
-    const refusal = twoFactorRefusal(refused(422, { violations: [{ propertyPath: field, code: CODE_REQUIRED, hint: 'totp,passkey,recovery', message: 'That code is not valid. Confirm with a code from your authenticator app, a passkey or a recovery code.' }] }))
+  ])('a %s code violation keeps the API\'s words and lists the methods from its payload, never its hint', (_, field) => {
+    const refusal = twoFactorRefusal(refused(422, { violations: [{ propertyPath: field, code: CODE_REQUIRED, hint: 'totp', payload: { methods: ['totp', 'passkey', 'recovery'] }, message: 'That code is not valid. Confirm with a code from your authenticator app, a passkey or a recovery code.' }] }))
     expect(refusal).toEqual({ kind: 'code', field, methods: ['totp', 'passkey', 'recovery'], sent: true, message: 'That code is not valid. Confirm with a code from your authenticator app, a passkey or a recovery code.' })
   })
 
-  test('a step-up violation without a hint, as the email change\'s validator may send, is still a code refusal', () => {
+  test('a step-up violation without a payload is still a code refusal, offering no method of its own', () => {
     expect(twoFactorRefusal(refused(422, { violations: [{ propertyPath: 'twoFactorCode', message: 'Confirm with a passkey.' }] }))).toMatchObject({ kind: 'code', field: 'twoFactorCode', methods: [], sent: false })
   })
 
@@ -112,6 +116,7 @@ describe('two-factor refusals (#657)', () => {
 
   test('a forbidden answer keeps its reason', () => {
     expect(twoFactorRefusal(refused(403, { reason: 'cannot_manage_user', detail: 'You cannot manage this user.' }))).toEqual({ kind: 'forbidden', reason: 'cannot_manage_user', message: 'You cannot manage this user.' })
+    expect(twoFactorRefusal(refused(403, { reason: 'use_disable', detail: 'Turn off your own two-factor sign-in with your password and a second factor instead.' })).message).toBe('You can\'t reset your own two-factor sign-in. Turn it off in My profile instead.')
   })
 
   test('no answer at all is offline', () => {
@@ -131,9 +136,10 @@ describe('the sign-in challenge (#657)', () => {
     expect(twoFactorChallenge('')).toBeUndefined()
   })
 
-  test('keeps how long a browser may be trusted when the API says, and none when it says null', () => {
-    expect(twoFactorChallenge({ twoFactor: { methods: ['totp'], trustedDeviceDays: 30 } })).toEqual({ methods: ['totp'], trustedDeviceDays: 30 })
-    expect(twoFactorChallenge({ twoFactor: { methods: ['totp'], trustedDeviceDays: null } })).toEqual({ methods: ['totp'], trustedDeviceDays: null })
+  test('keeps how long a browser may be trusted only when the API says, as it does only when this user may trust it', () => {
+    expect(twoFactorChallenge({ twoFactor: { methods: ['totp'], trustedDeviceDays: 14 } })).toEqual({ methods: ['totp'], trustedDeviceDays: 14 })
+    expect(twoFactorChallenge({ twoFactor: { methods: ['totp'] } })).toEqual({ methods: ['totp'] })
+    expect(twoFactorChallenge({ twoFactor: { methods: ['totp'], trustedDeviceDays: 0 } })).toEqual({ methods: ['totp'] })
   })
 })
 
@@ -148,10 +154,13 @@ describe('two-factor requests (#657)', () => {
     ['add a passkey', ($cwa: any) => registerPasskey($cwa, 'Laptop', { id: 'x' }), '/2fa/passkeys', { name: 'Laptop', credential: { id: 'x' } }],
     ['remove a passkey', ($cwa: any) => deletePasskey($cwa, 'a/b', { password: 'p', code: '1' }), '/2fa/passkeys/a%2Fb/delete', { password: 'p', code: '1' }],
     ['reset a user', ($cwa: any) => resetTwoFactor($cwa, '/_api/users/0f8d'), '/2fa/reset/0f8d', {}],
-  ])('%s posts JSON once, never retried', async (_, call, path, body) => {
+    ['reset a user with the admin\'s proof', ($cwa: any) => resetTwoFactor($cwa, '/_api/users/0f8d', { password: 'p', twoFactorCode: '1' }), '/2fa/reset/0f8d', { password: 'p', twoFactorCode: '1' }],
+    ['start setup with the enrolment cookie', ($cwa: any) => startTotp($cwa).catch(() => undefined), '/2fa/totp', {}],
+    ['confirm setup', ($cwa: any) => confirmTotp($cwa, '123456').catch(() => undefined), '/2fa/totp/confirm', { code: '123456' }],
+  ])('%s posts JSON, saying so even with an empty body, once and never retried', async (_, call, path, body) => {
     const { $cwa, fetch } = fakeCwa()
     await call($cwa)
-    expect(fetch).toHaveBeenCalledWith(path, expect.objectContaining({ method: 'POST', body, retry: 0 }))
+    expect(fetch).toHaveBeenCalledWith(path, expect.objectContaining({ method: 'POST', headers: { 'content-type': 'application/json' }, body, retry: 0 }))
   })
 
   test('starting the authenticator sends the password only when signed in, and refuses anything but an otpauth address', async () => {
@@ -185,27 +194,32 @@ describe('two-factor requests (#657)', () => {
 
 describe('the shared step-up (#657)', () => {
   test('a code refusal asks for the code, keeping the methods', () => {
-    expect(stepUpRefusal(refused(422, { violations: [{ propertyPath: 'twoFactorCode', code: CODE_REQUIRED, hint: 'totp,passkey', message: 'Confirm with a code from your authenticator app or a passkey.' }] }))).toEqual({ twoFactor: { methods: ['totp', 'passkey'], message: 'Confirm with a code from your authenticator app or a passkey.' } })
+    expect(stepUpRefusal(refused(422, { violations: [{ propertyPath: 'twoFactorCode', code: CODE_REQUIRED, payload: { methods: ['totp', 'passkey'] }, message: 'Confirm with a code from your authenticator app or a passkey.' }] }), 'password')).toEqual({ twoFactor: { methods: ['totp', 'passkey'], message: 'Confirm with a code from your authenticator app or a passkey.' } })
   })
 
   test.each([
     ['the daily cap', refused(429, { reason: 'two_factor_locked' })],
     ['the code limit', refused(429, { reason: 'too_many_attempts' })],
     ['the network limit', refused(429, { reason: 'too_many_requests' })],
-  ])('%s is said on the code', (_, error) => {
-    expect(stepUpRefusal(error)?.twoFactor?.message).toMatch(/^(Too many|Two-factor sign-in is blocked)/)
+  ])('%s, when a code was sent, is said on the code', (_, error) => {
+    expect(stepUpRefusal(error, 'code')?.twoFactor?.message).toMatch(/^(Too many|Two-factor sign-in is blocked)/)
+  })
+
+  test('the code limit says wrong codes on the code, and the password limit wrong passwords on the password', () => {
+    const limited = refused(429, { reason: 'too_many_attempts' }, { 'Retry-After': '600' })
+    expect(stepUpRefusal(limited, 'code')).toEqual({ twoFactor: { methods: [], message: 'Too many wrong codes. Try again in 10 minutes.' } })
+    expect(stepUpRefusal(limited, 'password')).toEqual({ password: 'Too many wrong passwords. Try again in 10 minutes.' })
   })
 
   test('only the daily lock blocks every factor in the step-up', () => {
-    expect(stepUpRefusal(refused(429, { reason: 'two_factor_locked' }))?.twoFactor).toMatchObject({ methods: [], blocked: true })
-    expect(stepUpRefusal(refused(429, { reason: 'too_many_attempts' }))?.twoFactor?.blocked).toBeUndefined()
-    expect(stepUpRefusal(refused(429, { reason: 'too_many_requests' }))?.twoFactor?.blocked).toBeUndefined()
+    expect(stepUpRefusal(refused(429, { reason: 'two_factor_locked' }), 'code')?.twoFactor).toMatchObject({ methods: [], blocked: true })
+    expect(stepUpRefusal(refused(429, { reason: 'too_many_attempts' }), 'code')?.twoFactor?.blocked).toBeUndefined()
+    expect(stepUpRefusal(refused(429, { reason: 'too_many_requests' }), 'code')?.twoFactor?.blocked).toBeUndefined()
   })
 
-  test('a password refusal or the password limit is said on the password, anything else is not a step-up refusal', () => {
-    expect(stepUpRefusal(refused(422, { violations: [{ propertyPath: 'password', message: 'The password is not correct.' }] }))).toEqual({ password: 'The password is not correct.' })
-    expect(stepUpRefusal(refused(429, { detail: 'Too many password attempts. Try again later.' }))).toBeUndefined()
-    expect(stepUpRefusal(refused(500, {}))).toBeUndefined()
+  test('a password refusal is said on the password, anything else is not a step-up refusal', () => {
+    expect(stepUpRefusal(refused(422, { violations: [{ propertyPath: 'password', message: 'The password is not correct.' }] }), 'password')).toEqual({ password: 'The password is not correct.' })
+    expect(stepUpRefusal(refused(500, {}), 'password')).toBeUndefined()
   })
 
   test('asks for the code from the start only for a user with two-factor sign-in, and gets a passkey from the API\'s options', async () => {

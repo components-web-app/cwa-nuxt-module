@@ -147,7 +147,7 @@ async function link(row: Row) {
               return undefined
             }
             catch (caught) {
-              const refused = stepUpRefusal(caught)
+              const refused = stepUpRefusal(caught, code ? 'code' : 'password')
               if (refused) {
                 return refused
               }
@@ -203,7 +203,7 @@ async function unlink(row: Row) {
           return undefined
         }
         catch (caught) {
-          const refused = stepUpRefusal(caught)
+          const refused = stepUpRefusal(caught, code ? 'code' : 'password')
           if (refused) {
             return refused
           }

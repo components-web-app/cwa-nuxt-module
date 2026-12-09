@@ -36,7 +36,7 @@ function fail(statusCode: number, data?: unknown) {
 }
 
 const passwordNeeded = () => fail(422, { violations: [{ propertyPath: 'password', message: 'Enter your current password.' }] })
-const codeNeeded = (sent = false) => fail(422, { violations: [{ propertyPath: 'twoFactorCode', code: CODE_REQUIRED, hint: 'totp,recovery', message: sent ? 'That code is not valid. Confirm with a code from your authenticator app or a recovery code.' : 'Confirm with a code from your authenticator app or a recovery code.' }] })
+const codeNeeded = (sent = false) => fail(422, { violations: [{ propertyPath: 'twoFactorCode', code: CODE_REQUIRED, hint: 'totp,recovery', payload: { methods: ['totp', 'recovery'] }, message: sent ? 'That code is not valid. Confirm with a code from your authenticator app or a recovery code.' : 'Confirm with a code from your authenticator app or a recovery code.' }] })
 
 type Answer = unknown | ((options: { method?: string, body?: Record<string, unknown> }) => unknown)
 
@@ -156,6 +156,20 @@ describe('linked accounts in My profile (#658)', () => {
     expect(refusals[0]).toEqual({ twoFactor: { methods: ['totp', 'recovery'], message: 'That code is not valid. Confirm with a code from your authenticator app or a recovery code.' } })
     expect(sent('POST /sso/google/link').slice(1)).toEqual([{ redirect: '/_cwa/account', password: 'secret', twoFactorCode: '000000' }, { redirect: '/_cwa/account', password: 'secret', twoFactorCode: '123456' }])
     expect(assign).toHaveBeenCalledExactlyOnceWith(AUTHORIZE)
+  })
+
+  test('too many tries says what was wrong, on the code when a code was sent and on the password when only the password was', async () => {
+    user.current = { '@id': '/_/users/1', 'twoFactorEnabled': true, 'twoFactorMethods': ['totp', 'recovery'] }
+    const limited = () => fail(429, { reason: 'too_many_attempts' })
+    await setup({ 'GET /sso/providers': [{ providers: PROVIDERS }], 'GET /sso/identities': [{ identities: [] }], 'POST /sso/google/link': [passwordNeeded(), limited(), limited()] })
+    const refusals: unknown[] = []
+    confirm.mockImplementation(async (options) => {
+      refusals.push(await options.password.submit('secret', '000000'), await options.password.submit('secret'))
+      return false
+    })
+    await click(row('google').querySelector('[data-sso-link]'))
+    expect(refusals[0]).toEqual({ twoFactor: { methods: [], message: expect.stringMatching(/^Too many wrong codes\./) } })
+    expect(refusals[1]).toEqual({ password: expect.stringMatching(/^Too many wrong passwords\./) })
   })
 
   test('someone who signs in only with linked accounts is never asked for a password: with no second factor they leave at once', async () => {
