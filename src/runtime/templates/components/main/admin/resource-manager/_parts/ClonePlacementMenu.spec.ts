@@ -142,12 +142,25 @@ function option(label: string) {
   return options().find(button => button.textContent?.trim() === label)
 }
 
-async function openWhy(name: string) {
-  const trigger = document.body.querySelector<HTMLElement>(`[aria-label="${name}"]`)
-  expect(trigger).not.toBeNull()
-  trigger!.click()
+function alert() {
+  return document.body.querySelector<HTMLElement>('[data-testid="confirm"]')
+}
+
+async function explain(row: HTMLElement) {
+  row.click()
+  await vi.waitFor(() => expect(alert()).not.toBeNull())
   await flushPromises()
-  return document.body.querySelector<HTMLElement>('[data-testid="menu-item-reasons"]')
+  const shown = alert()!
+  return {
+    title: shown.querySelector(`[id="${shown.getAttribute('aria-labelledby')}"]`)!.textContent!.trim(),
+    reasons: [...shown.querySelectorAll('li')].map(item => item.textContent!.trim()),
+    description: shown.querySelector(`[id="${shown.getAttribute('aria-describedby')}"]`)!.textContent!.trim(),
+    ok: shown.querySelector<HTMLElement>('[data-testid="confirm-keep"]')!,
+  }
+}
+
+function nothingRow() {
+  return menu()!.querySelector<HTMLElement>('[data-testid="clone-nothing"]')!
 }
 
 function startCloning(move?: typeof MOVE | typeof MOVE_FIRST) {
@@ -162,13 +175,15 @@ function editingLayout() {
 }
 
 describe('ClonePlacementMenu', () => {
-  afterEach(() => {
+  afterEach(async () => {
+    alert()?.querySelector<HTMLElement>('[data-testid="confirm-keep"]')?.click()
+    await flushPromises()
     mounted.splice(0).forEach(wrapper => wrapper.unmount())
     state.cwa && useCloneMode(state.cwa as Cwa).end()
     state.editingLayoutWhenCloned = undefined
     state.confirm.answer = true
     state.confirm.asked = []
-    document.body.innerHTML = ''
+    ;[...document.body.children].forEach(child => child.id !== 'vuejs-confirm-dialog-root' && child.remove())
   })
 
   test('a click on a link puts Visit <path> first, apart from the placements, so the editor can go there and place on the next page (#157)', async () => {
@@ -217,7 +232,7 @@ describe('ClonePlacementMenu', () => {
     link.setAttribute('href', '/blog/post')
     await mountMenu('page', [], link)
 
-    expect([...menu()!.querySelectorAll('[role="menuitem"]')].map(row => row.textContent!.trim())).toEqual(['Visit /blog/post', 'Nothing can be placed here', ''])
+    expect([...menu()!.querySelectorAll('[role="menuitem"]')].map(row => row.textContent!.trim())).toEqual(['Visit /blog/post', 'Nothing can be placed here'])
   })
 
   test('opens at the click point and flips or shifts to stay on screen near the viewport edges', async () => {
@@ -248,29 +263,37 @@ describe('ClonePlacementMenu', () => {
     expect(menu()!.classList).toContain('cwa:bg-surface-menu')
   })
 
-  test('a disabled option is greyed with a ⓘ that shows its reasons in a popover on click, and choosing it sends nothing', async () => {
+  test('a disabled option is only greyed out, and choosing it sends nothing: an alert titled for it gives its reasons and OK puts focus back on it, the menu still open', async () => {
     startCloning(MOVE_FIRST)
     editingLayout()
     const { moveComponent } = await import('#cwa/admin/clone-component')
-    await mountMenu('layout', [{ iri: GROUP }, { iri: LAYOUT }])
+    const wrapper = await mountMenu('layout', [{ iri: GROUP }, { iri: LAYOUT }])
     const toStart = option('Add to Start')!
     const toEnd = option('Add to End')!
 
     expect(isDisabled(toStart)).toBe(true)
+    expect(toStart.hasAttribute('disabled')).toBe(false)
     expect(toStart.querySelector('.cwa\\:opacity-50')).not.toBeNull()
     expect(isDisabled(toEnd)).toBe(false)
     expect(toEnd.querySelector('.cwa\\:opacity-50')).toBeNull()
-    expect(document.body.querySelector('[aria-label="Why Add to End is unavailable"]')).toBeNull()
-    expect(document.body.querySelector('[data-testid="menu-item-reasons"]')).toBeNull()
+    expect(document.body.querySelector('[data-testid="menu-item-why"]')).toBeNull()
     expect(menu()!.textContent).not.toContain('This is where it already is')
 
-    const reasons = await openWhy('Why Add to Start is unavailable')
-    expect([...reasons!.querySelectorAll('li')].map(item => item.textContent!.trim())).toEqual(['This is where it already is'])
-    expect(menu()).not.toBeNull()
-
-    toStart.click()
-    await flushPromises()
+    toStart.focus()
+    const shown = await explain(toStart)
+    expect(shown.title).toBe('Can\'t add to Start')
+    expect(shown.description).toBe('This is where it already is')
     expect(moveComponent).not.toHaveBeenCalled()
+    expect(menu()).not.toBeNull()
+    expect(wrapper.emitted('close')).toBeUndefined()
+
+    shown.ok.click()
+    await flushPromises()
+    expect(alert()).toBeNull()
+    expect(menu()).not.toBeNull()
+    expect(document.activeElement).toBe(option('Add to Start'))
+    expect(moveComponent).not.toHaveBeenCalled()
+    expect(state.confirm.asked).toEqual([])
   })
 
   describe('the notes line', () => {
@@ -324,18 +347,20 @@ describe('ClonePlacementMenu', () => {
   })
 
   describe('nothing allowed', () => {
-    test('is one disabled row whose ⓘ gives every reason once, by the type\'s display name', async () => {
+    test('is one greyed row, and choosing it opens an alert titled with it that gives every reason once, by the type\'s display name', async () => {
       startCloning()
       byId[GROUP]!.allowedComponents = ['/component/navigation_links']
       try {
         await mountMenu()
 
         expect(options()).toHaveLength(0)
-        const row = menu()!.querySelector<HTMLElement>('[data-testid="clone-nothing"]')!
+        const row = nothingRow()
         expect(row.textContent!.trim()).toBe('Nothing can be placed here')
         expect(isDisabled(row)).toBe(true)
-        const reasons = await openWhy('Why nothing can be placed here')
-        expect([...reasons!.querySelectorAll('li')].map(item => item.textContent!.trim())).toEqual(['This group does not allow Body Text'])
+        expect(menu()!.querySelectorAll('[role="menuitem"]')).toHaveLength(1)
+        const shown = await explain(row)
+        expect(shown.title).toBe('Nothing can be placed here')
+        expect(shown.description).toBe('This group does not allow Body Text')
         expect(document.body.textContent).not.toContain('HtmlContent')
         expect(state.confirm.asked).toEqual([])
       }
@@ -344,12 +369,24 @@ describe('ClonePlacementMenu', () => {
       }
     })
 
-    test('with no option at all, its ⓘ says a component cannot be added here', async () => {
+    test('with no option at all, its alert says a component cannot be added here', async () => {
       startCloning()
       await mountMenu('page', [{ iri: PAGE }])
 
-      const reasons = await openWhy('Why nothing can be placed here')
-      expect(reasons!.textContent!.trim()).toBe('A component cannot be added here')
+      expect((await explain(nothingRow())).description).toBe('A component cannot be added here')
+    })
+
+    test('with several reasons, its alert lists each once', async () => {
+      startCloning(MOVE_FIRST)
+      byId[GROUP]!.allowedComponents = ['/component/navigation_links']
+      try {
+        await mountMenu('layout', LAYOUT_STACK)
+
+        expect((await explain(nothingRow())).reasons).toEqual(['This group does not allow Body Text', 'This is where it already is'])
+      }
+      finally {
+        delete byId[GROUP]!.allowedComponents
+      }
     })
   })
 
@@ -366,30 +403,26 @@ describe('ClonePlacementMenu', () => {
       expect(cloneMode.source.value).toEqual({ iri: SOURCE, name: 'Source' })
     })
 
-    test('Escape with a ⓘ popover open closes only the popover', async () => {
-      startCloning(MOVE_FIRST)
-      editingLayout()
-      const wrapper = await mountMenu('layout', [{ iri: GROUP }, { iri: LAYOUT }])
-      await openWhy('Why Add to Start is unavailable')
-
-      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }))
-      await flushPromises()
-
-      expect(document.body.querySelector('[data-testid="menu-item-reasons"]')).toBeNull()
-      expect(menu()).not.toBeNull()
-      expect(wrapper.emitted('close')).toBeUndefined()
-    })
-
-    test('a click outside closes the menu and keeps clone mode on, and a click in a ⓘ popover does not', async () => {
+    test('Escape with a disabled option\'s alert open closes only the alert', async () => {
       const cloneMode = startCloning(MOVE_FIRST)
       editingLayout()
       const wrapper = await mountMenu('layout', [{ iri: GROUP }, { iri: LAYOUT }])
-      const reasons = await openWhy('Why Add to Start is unavailable')
-      await new Promise(resolve => setTimeout(resolve))
+      await explain(option('Add to Start')!)
 
-      reasons!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+      document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
       await flushPromises()
+
+      expect(alert()).toBeNull()
+      expect(menu()).not.toBeNull()
       expect(wrapper.emitted('close')).toBeUndefined()
+      expect(cloneMode.source.value).toBeDefined()
+    })
+
+    test('a click outside closes the menu and keeps clone mode on', async () => {
+      const cloneMode = startCloning(MOVE_FIRST)
+      editingLayout()
+      const wrapper = await mountMenu('layout', [{ iri: GROUP }, { iri: LAYOUT }])
+      await new Promise(resolve => setTimeout(resolve))
 
       const outside = document.createElement('div')
       document.body.appendChild(outside)
@@ -399,6 +432,21 @@ describe('ClonePlacementMenu', () => {
 
       expect(wrapper.emitted('close')).toHaveLength(1)
       expect(cloneMode.source.value).toBeDefined()
+    })
+
+    test('a click on the alert\'s OK leaves the menu open', async () => {
+      startCloning(MOVE_FIRST)
+      editingLayout()
+      const wrapper = await mountMenu('layout', [{ iri: GROUP }, { iri: LAYOUT }])
+      const { ok } = await explain(option('Add to Start')!)
+
+      ok.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+      ok.click()
+      await flushPromises()
+
+      expect(alert()).toBeNull()
+      expect(menu()).not.toBeNull()
+      expect(wrapper.emitted('close')).toBeUndefined()
     })
 
     test('closes when clone mode ends', async () => {
@@ -600,6 +648,29 @@ describe('ClonePlacementMenu', () => {
         target: { kind: 'position', groupIri: GROUP, anchor: { after: POSITION } },
       })
       expect(wrapper.emitted('close')).toHaveLength(1)
+    })
+
+    test('a tap on the greyed row where nothing can be placed opens its alert over the sheet, which stays open', async () => {
+      onPhone()
+      startCloning()
+      byId[GROUP]!.allowedComponents = ['/component/navigation_links']
+      try {
+        const wrapper = await mountMenu()
+
+        const shown = await explain(nothingRow())
+        expect(shown.title).toBe('Nothing can be placed here')
+        expect(shown.description).toBe('This group does not allow Body Text')
+        expect(document.querySelector('[data-testid="kit-menu-sheet"]')).not.toBeNull()
+
+        shown.ok.click()
+        await flushPromises()
+        expect(document.querySelector('[data-testid="kit-menu-sheet"]')).not.toBeNull()
+        expect(document.activeElement).toBe(nothingRow())
+        expect(wrapper.emitted('close')).toBeUndefined()
+      }
+      finally {
+        delete byId[GROUP]!.allowedComponents
+      }
     })
   })
 })

@@ -838,14 +838,8 @@
 .cwa\:w-full {
   width: 100%;
 }
-.cwa\:w-hit {
-  width: var(--cwa-spacing-hit);
-}
 .cwa\:w-max {
   width: max-content;
-}
-.cwa\:w-option {
-  width: var(--cwa-spacing-option);
 }
 .cwa\:w-px {
   width: 1px;
@@ -882,9 +876,6 @@
 }
 .cwa\:max-w-\[calc\(100vw-2rem\)\] {
   max-width: calc(100vw - 2rem);
-}
-.cwa\:max-w-\[min\(18rem\,calc\(100vw-1rem\)\)\] {
-  max-width: min(18rem, calc(100vw - 1rem));
 }
 .cwa\:max-w-\[min\(20rem\,calc\(100vw-1rem\)\)\] {
   max-width: min(20rem, calc(100vw - 1rem));
@@ -2988,15 +2979,9 @@
 .cwa\:data-highlighted\:bg-menu-highlight[data-highlighted] {
   background-color: var(--cwa-color-menu-highlight);
 }
-.cwa\:data-highlighted\:text-fg[data-highlighted] {
-  color: var(--cwa-color-fg);
-}
 .cwa\:data-highlighted\:shadow-\[inset_2px_0_0_var\(--cwa-color-accent-fg\)\][data-highlighted] {
   --tw-shadow: inset 2px 0 0 var(--tw-shadow-color, var(--cwa-color-accent-fg));
   box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
-}
-.cwa\:aria-expanded\:data-highlighted\:text-accent-fg[aria-expanded="true"][data-highlighted] {
-  color: var(--cwa-color-accent-fg);
 }
 .cwa\:data-outside-view\:text-stone-500[data-outside-view] {
   color: var(--cwa-color-stone-500);

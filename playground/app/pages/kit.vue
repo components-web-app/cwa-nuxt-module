@@ -1030,7 +1030,7 @@ const badgeTones = [
           Split button and menu
         </h2>
         <p class="kit-note">
-          The ⋮ opens a menu anchored to the whole button. A disabled option says why on its second line. Last chosen: <output data-testid="kit-menu-choice">{{ lastChoice || 'nothing yet' }}</output>
+          The ⋮ opens a menu anchored to the whole button. A disabled option is only greyed out; choosing it opens an alert that says why. Last chosen: <output data-testid="kit-menu-choice">{{ lastChoice || 'nothing yet' }}</output>
         </p>
         <div class="kit-row">
           <CwaUiButton
@@ -1365,27 +1365,29 @@ const badgeTones = [
         <p class="kit-note">
           <code>CwaUiDescriptorFields</code> renders a kit control for each field descriptor (<code>string</code>, <code>bool</code>, <code>int</code>, <code>text</code>, or a secret), bound under <code>path</code>, inside a dialog or FormGroup. <code>CwaUiSecretInput</code> never shows a stored value: it reads <code>{ set }</code>, sends a value only once one is typed, and only Remove sends <code>null</code>. A required secret can only be replaced. This sample uses <code>fakeDialogForm()</code>; last saved: <output data-testid="kit-descriptor-saved">{{ JSON.stringify(descriptorForm.saves.at(-1) ?? null) }}</output>
         </p>
-        <FormGroup
-          :form="descriptorForm"
-          data-testid="kit-descriptor-form"
-          @save="descriptorForm.save()"
-        >
-          <CwaUiFormSection title="Provider">
-            <CwaUiDescriptorFields
-              :fields="kitDescriptors"
-              path="config"
+        <div class="kit-stack">
+          <FormGroup
+            :form="descriptorForm"
+            data-testid="kit-descriptor-form"
+            @save="descriptorForm.save()"
+          >
+            <CwaUiFormSection title="Provider">
+              <CwaUiDescriptorFields
+                :fields="kitDescriptors"
+                path="config"
+              />
+            </CwaUiFormSection>
+          </FormGroup>
+          <div class="kit-row">
+            <CwaUiSecretInput
+              label="API token"
+              :model="secretConflict"
             />
-          </CwaUiFormSection>
-        </FormGroup>
-        <div class="kit-row">
-          <CwaUiSecretInput
-            label="API token"
-            :model="secretConflict"
-          />
-          <CwaUiSecretInput
-            label="Signing key"
-            :model="secretSet"
-          />
+            <CwaUiSecretInput
+              label="Signing key"
+              :model="secretSet"
+            />
+          </div>
         </div>
       </section>
 
