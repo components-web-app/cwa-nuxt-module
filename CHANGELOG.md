@@ -11,6 +11,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Changed
 
+- A disabled option in an admin menu, on desktop and in the phone sheet, is only greyed out: choosing it opens an alert that says why, in place of the reason or ⓘ beside it ([4033aee6](https://github.com/components-web-app/cwa-nuxt-module/commit/4033aee6059e0c4d19239cbf2731d54098e008cc)).
 - Page data types have readable singular and plural names in the admin: set `pluralName` beside `name` (now the singular) in `defineCwaPageData`, an extension's page-data list can give `noun: { singular, plural }`, and otherwise the class name becomes words ("product page data"), so lists no longer read "Search productpagedata". An app whose `name` was a plural should make it singular and add `pluralName`. ([2bcc175d](https://github.com/components-web-app/cwa-nuxt-module/commit/2bcc175d4b1eb81d2b347cc264ef198684e57933))
 
 ### Fixed
