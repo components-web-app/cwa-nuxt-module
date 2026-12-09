@@ -8,6 +8,7 @@ import ProductTypes from '#cwa/templates/extension-page-data-types.vue'
 import ProductsList from '#cwa/templates/extension-page-data-list.vue'
 import ProductItem from '#cwa/templates/extension-page-data-item.vue'
 import PageResourceAdminModal from '#cwa/templates/components/core/admin/PageResourceAdminModal.vue'
+import ListFilter from '#cwa/templates/components/core/admin/ListFilter.vue'
 import Orders from './orders.vue'
 
 enableAutoUnmount(afterEach)
@@ -21,7 +22,7 @@ vi.mock('vue-router', async (importOriginal) => {
   return { ...mod, useRoute: () => mocks.route, useRouter: () => ({ push: vi.fn(), replace: mocks.replace }) }
 })
 
-vi.mock('#build/cwa-page-data', () => ({ pageDataConfig: { BookPageData: { name: 'Books' }, MusicPageData: { name: 'Albums' } } }))
+vi.mock('#build/cwa-page-data', () => ({ pageDataConfig: { BookPageData: { name: 'Book', pluralName: 'Books' }, MusicPageData: { name: 'Album', pluralName: 'Albums' } } }))
 
 const LIST = '_cwa-fixture-products'
 
@@ -123,6 +124,47 @@ describe('the fixture extension\'s page-data list of products', () => {
     expect(fetch.mock.calls.map(([event]) => event.path)).toEqual(['/page_data/book_page_datas'])
     expect(rowLinks()).toEqual(['Dune'])
     expect(document.querySelector('[data-testid="list-table"]')!.getAttribute('aria-label')).toBe('Books')
+  })
+
+  test('a type\'s list reads in the plural, with one item counted in the singular, as the app names it', async () => {
+    at(`${LIST}-type`, { type: 'bookPageData' })
+    cwa()
+    const wrapper = mount(ProductsList, { attachTo: document.body })
+    await flushPromises()
+
+    expect(document.querySelector('h1')!.textContent!.trim()).toBe('Books')
+    expect(wrapper.findComponent(ListFilter).props('searchLabel')).toBe('Search books')
+    expect(document.querySelector('[data-testid="list-count"]')!.textContent!.trim()).toBe('1 book')
+  })
+
+  test('an empty type\'s list says it has none yet, in the plural', async () => {
+    at(`${LIST}-type`, { type: 'musicPageData' })
+    cwa()
+    mount(ProductsList, { attachTo: document.body })
+    await flushPromises()
+
+    expect(document.querySelector('[data-testid="list-state-empty"]')!.textContent).toContain('No albums yet')
+    expect(document.querySelector('[data-testid="list-count"]')!.textContent!.trim()).toBe('0 albums')
+  })
+
+  test('a type the app does not name takes the extension\'s noun for its list, never its class name', async () => {
+    at(`${LIST}-type`, { type: 'blogArticleData' })
+    cwa({ withVariants: ['BookPageData', 'MusicPageData', 'BlogArticleData'] })
+    const wrapper = mount(ProductsList, { attachTo: document.body })
+    await flushPromises()
+
+    expect(document.querySelector('h1')!.textContent!.trim()).toBe('Products')
+    expect(wrapper.findComponent(ListFilter).props('searchLabel')).toBe('Search products')
+    expect(document.querySelector('[data-testid="list-state-empty"]')!.textContent).toContain('No products yet')
+  })
+
+  test('the type rows are titled by each type\'s plural, the extension\'s noun for a type the app does not name', async () => {
+    at(LIST)
+    cwa({ withVariants: ['BookPageData', 'MusicPageData', 'BlogArticleData'] })
+    mount(ProductTypes, { attachTo: document.body })
+    await flushPromises()
+
+    expect(rowLinks()).toEqual(['Books', 'Albums', 'Products'])
   })
 
   test('a type whose API docs do not list the property is not listed, even by its URL', async () => {

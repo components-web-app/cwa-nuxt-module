@@ -1,18 +1,22 @@
 // @vitest-environment nuxt
-import { describe, test, expect, vi, afterEach } from 'vitest'
+import { describe, test, expect, vi, afterEach, beforeEach } from 'vitest'
 import { ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import DataTypeListPage from './[type].vue'
 import ListFilter from '#cwa/templates/components/core/admin/ListFilter.vue'
 
-const { mockGetApiDocumentation } = vi.hoisted(() => ({
+const { mockGetApiDocumentation, mockHead, listed } = vi.hoisted(() => ({
   mockGetApiDocumentation: vi.fn(),
+  mockHead: vi.fn(),
+  listed: { config: {} as Record<string, { name?: string, pluralName?: string }>, className: 'EventData', total: undefined as number | undefined },
 }))
 
-vi.mock('#cwa-layer/_composables/useDataType', () => ({
-  useDataType: () => ({ pageDataClassName: ref('Events'), dataTypeClassName: ref('EventData'), pageDataConfig: ref({ name: 'Events' }), dataType: ref('event_data') }),
-}))
+vi.mock('#build/cwa-page-data', () => ({ pageDataConfig: listed.config }))
+vi.mock('#cwa-layer/_composables/useDataType', async () => {
+  const { computed } = await import('vue')
+  return { useDataType: () => ({ dataTypeClassName: computed(() => listed.className), dataType: computed(() => listed.className.charAt(0).toLowerCase() + listed.className.slice(1)) }) }
+})
 vi.mock('#cwa-layer/_composables/useListPage', () => ({
   useListPage: () => ({ goToAdd: vi.fn(), triggerReload: vi.fn(), computedItemLink: vi.fn(() => '/_cwa/data/event_data/x') }),
 }))
@@ -22,18 +26,19 @@ vi.mock('#cwa-layer/_composables/useDynamicPageLoader', () => ({
 vi.mock('#cwa-layer/_composables/useDataList', () => ({ useDataList: vi.fn() }))
 
 mockNuxtImport('useCwa', () => () => ({ getApiDocumentation: mockGetApiDocumentation }))
+mockNuxtImport('useHead', () => mockHead)
 mockNuxtImport('useCwaResourceRoute', () => () => ({ getInternalResourceLink: (iri: string) => ({ name: '_cwa-resource-page', params: { cwaPage0: iri } }) }))
 
 async function setup(item: Record<string, any>) {
-  mockGetApiDocumentation.mockResolvedValue({ entrypoint: { event_data: '/event_data' } })
+  mockGetApiDocumentation.mockResolvedValue({ entrypoint: { eventData: '/event_data', productPageData: '/product_page_data' } })
   const wrapper = mount(DataTypeListPage, {
     shallow: true,
     global: {
       stubs: {
         ListContent: {
           name: 'ListContent',
-          props: ['fetchUrl', 'searchFields', 'columns'],
-          setup: () => ({ item }),
+          props: ['fetchUrl', 'searchFields', 'columns', 'noun'],
+          setup: () => ({ item, total: listed.total }),
           template: '<div><slot name="item" :data="item" /></div>',
         },
         ListRow: false,
@@ -51,8 +56,15 @@ function status(wrapper: Awaited<ReturnType<typeof setup>>) {
 }
 
 describe('/_cwa/data/[type]', () => {
+  beforeEach(() => {
+    listed.config.EventData = { name: 'Event', pluralName: 'Events' }
+    listed.className = 'EventData'
+    listed.total = undefined
+  })
+
   afterEach(() => {
     vi.clearAllMocks()
+    for (const key of Object.keys(listed.config)) delete listed.config[key]
   })
 
   test('each row offers Edit, which opens its modal, and View, which goes to the page data on the site', async () => {
@@ -91,5 +103,30 @@ describe('/_cwa/data/[type]', () => {
     const wrapper = await setup({ '@id': '/event_data/1', 'title': 'Private', 'route': null })
     expect(wrapper.findComponent(ListFilter).props('createNoun')).toBe('event')
     expect(wrapper.findComponent(ListFilter).props('searchLabel')).toBe('Search events')
+  })
+
+  test('its title, search, list and count use the type\'s plural, and one item the singular', async () => {
+    listed.total = 1
+    const wrapper = await setup({ '@id': '/event_data/1', 'title': 'Private', 'route': null })
+    expect(wrapper.findComponent({ name: 'ListHeading' }).props('title')).toBe('Events')
+    expect(wrapper.findComponent({ name: 'ListContent' }).props('noun')).toBe('events')
+    expect(wrapper.findComponent(ListFilter).props('count')).toBe('1 event')
+    expect(mockHead.mock.calls[0]![0].title()).toBe('Events - Page Data')
+  })
+
+  test('with several items, the count is in the plural', async () => {
+    listed.total = 2
+    const wrapper = await setup({ '@id': '/event_data/1', 'title': 'Private', 'route': null })
+    expect(wrapper.findComponent(ListFilter).props('count')).toBe('2 events')
+  })
+
+  test('a type the app does not name reads as words from its class, never its class name', async () => {
+    listed.className = 'ProductPageData'
+    listed.total = 1
+    const wrapper = await setup({ '@id': '/product_page_data/1', 'title': 'Private', 'route': null })
+    expect(wrapper.findComponent({ name: 'ListHeading' }).props('title')).toBe('Product page data')
+    expect(wrapper.findComponent(ListFilter).props('searchLabel')).toBe('Search product page data')
+    expect(wrapper.findComponent(ListFilter).props('createNoun')).toBe('product page data')
+    expect(wrapper.findComponent(ListFilter).props('count')).toBe('1 product page data')
   })
 })

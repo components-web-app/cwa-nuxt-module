@@ -2453,10 +2453,10 @@ test('75. a Collection\'s Data category shows the stored page data collection, a
   }
   await openEditMode(t)
   const select = await openCategory()
-  assert((await select.innerText()).trim() === 'Nested Topics', `The Data category shows ${await select.innerText()}, not the stored Nested Topics`)
+  assert((await select.innerText()).trim() === 'Nested topics', `The Data category shows ${await select.innerText()}, not the stored Nested topics`)
 
   await select.click()
-  await page.getByRole('option', { name: 'Blog Articles', exact: true }).click()
+  await page.getByRole('option', { name: 'Blog articles', exact: true }).click()
   const write = await eventually(() => t.rehearsal.writes.find(w => w.method === 'PATCH' && w.path.startsWith(seeded.collection)), 'Choosing a Data category sent no PATCH')
   assert(JSON.stringify(write.body) === JSON.stringify({ resourceIri: `${apiPrefix}/page_data/blog_article_datas` }), `PATCHed ${JSON.stringify(write.body)}`)
   await settle()
@@ -2465,7 +2465,7 @@ test('75. a Collection\'s Data category shows the stored page data collection, a
 
   await openEditMode(t)
   const reloaded = await openCategory()
-  assert((await reloaded.innerText()).trim() === 'Blog Articles', `After a reload the Data category shows ${await reloaded.innerText()}`)
+  assert((await reloaded.innerText()).trim() === 'Blog articles', `After a reload the Data category shows ${await reloaded.innerText()}`)
 })
 
 test('76. a component on the page three times with unpublished changes: Remove from here on the second takes that one off at the first press, with one DELETE of its position, and the draft and live stay (#461)', async ({ cwa: t }) => {

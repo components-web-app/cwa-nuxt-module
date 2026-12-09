@@ -2,6 +2,7 @@ import type { SelectOption } from '#cwa/composables/cwa-select'
 import { ResourceTypeFromIri } from '#cwa/resources/resource-utils'
 import { pageDataConfig } from '#build/cwa-page-data'
 import type Cwa from '#cwa/cwa'
+import { capitalise, pageDataNames } from '#cwa/admin/page-data-names'
 import { isComponentAllowedInGroup } from '#cwa/templates/components/main/admin/resource-manager/_parts/available-components'
 
 function toReadableLabel(str: string): string {
@@ -15,11 +16,7 @@ export const useDynamicPositionSelectOptions = ($cwa: Cwa) => {
     if (!members) return []
     return members
       .filter((m: any) => !m.resourceClass.endsWith('\\AbstractPageData'))
-      .map((m: any) => {
-        const shortName = m.resourceClass.split('\\').pop() as string
-        const label = pageDataConfig[shortName]?.name ?? toReadableLabel(shortName)
-        return { label, value: m.resourceClass }
-      })
+      .map((m: any) => ({ label: capitalise(pageDataNames(m.resourceClass, docs).singular), value: m.resourceClass }))
   }
 
   async function getPropertyOptions(resourceClass: string, allowedComponents: string[] | null): Promise<SelectOption[]> {
