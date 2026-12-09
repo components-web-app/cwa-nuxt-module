@@ -143,7 +143,7 @@ const nothingReasons = computed(() => {
 })
 
 const visitEntries: MenuEntry[] = pageLink
-  ? [{ group: null, items: [{ label: pageLinkLabel(pageLink), testId: 'clone-visit', onSelect: () => followPageLink($cwa, router, pageLink) }] }]
+  ? [{ group: null, items: [{ label: pageLinkLabel(pageLink), disabled: pageLink.kind === 'blocked', testId: 'clone-visit', onSelect: () => followPageLink($cwa, router, pageLink) }] }]
   : []
 
 const placementItems = computed<MenuItem[]>(() => {

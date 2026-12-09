@@ -69,6 +69,12 @@ describe('LinkMenu', () => {
     expect(items().map(item => item.textContent!.trim())).toEqual(['Edit Call to action', 'Visit /blog/post'])
   })
 
+  test('a link whose address is code can be edited but not followed', async () => {
+    await mountMenu({ href: 'javascript:alert(1)' })
+
+    expect(items().map(item => [item.textContent!.trim(), item.getAttribute('aria-disabled')])).toEqual([['Edit Call to action', null], ['Unsafe link', 'true']])
+  })
+
   test('Edit has focus when the menu opens, so Enter selects the component as the click used to', async () => {
     await mountMenu()
 

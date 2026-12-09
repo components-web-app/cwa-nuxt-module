@@ -54,6 +54,7 @@ const items = computed<MenuItem[]>(() => {
   }
   list.push({
     label: pageLinkLabel(pageLink),
+    disabled: pageLink.kind === 'blocked',
     testId: 'link-menu-visit',
     onSelect: () => followPageLink($cwa, router, pageLink),
   })
