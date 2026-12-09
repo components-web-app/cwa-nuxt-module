@@ -1,4 +1,4 @@
-import { describe, test, expect } from 'vitest'
+import { afterEach, beforeEach, describe, test, expect } from 'vitest'
 import {
   getRouteLiveState,
   getRouteOwnLiveState,
@@ -6,7 +6,9 @@ import {
   routeLiveStateLabel,
   routePublicationFromResource,
   routeReachableAt,
+  routeStatus,
 } from './route-publication'
+import { formatDateTime } from './date-time-input'
 
 const now = new Date('2026-09-20T12:00:00.000Z')
 const future = '2999-01-01T00:00:00+00:00'
@@ -141,5 +143,126 @@ describe('display', () => {
     expect(routeLiveStateLabel({ liveAt: future, effectiveLiveAt: future }, now)).toBe('Scheduled')
     expect(routeLiveStateLabel({ liveAt: null }, now)).toBe('Not live')
     expect(routeLiveStateLabel({}, now)).toBe('Not live')
+  })
+})
+
+describe('a route that stops being live (api-components-bundle#656)', () => {
+  const originalTz = process.env.TZ
+  const wentLive = '2026-01-01T00:00:00Z'
+  const endsSoon = '2026-10-01T08:30:00Z'
+  const endsLater = '2026-12-01T09:00:00Z'
+  const ended = '2026-09-01T07:00:00Z'
+  const earlierEnded = '2026-08-01T07:00:00Z'
+
+  beforeEach(() => {
+    process.env.TZ = 'America/New_York'
+  })
+
+  afterEach(() => {
+    process.env.TZ = originalTz
+  })
+
+  test('reads its own end and the earliest end along its routed parents off the resource', () => {
+    expect(routePublicationFromResource({ liveAt: wentLive, liveUntil: endsLater, _metadata: { effectiveLiveAt: wentLive, effectiveLiveUntil: endsSoon } })).toEqual({
+      liveAt: wentLive,
+      effectiveLiveAt: wentLive,
+      liveUntil: endsLater,
+      effectiveLiveUntil: endsSoon,
+    })
+  })
+
+  describe('when visitors can reach it', () => {
+    test('a live route with an end still to come is live until then', () => {
+      expect(getRouteLiveState({ liveAt: wentLive, effectiveLiveAt: wentLive, liveUntil: endsSoon, effectiveLiveUntil: endsSoon }, now)).toBe('live')
+    })
+
+    test('once its end has passed visitors can no longer reach it', () => {
+      expect(getRouteLiveState({ liveAt: wentLive, effectiveLiveAt: wentLive, liveUntil: ended, effectiveLiveUntil: ended }, now)).toBe('ended')
+      expect(routeLiveStateLabel({ liveAt: wentLive, effectiveLiveAt: wentLive, liveUntil: ended, effectiveLiveUntil: ended }, now)).toBe('Ended')
+    })
+
+    test('an end of exactly now has ended, as the API decides it', () => {
+      expect(getRouteLiveState({ liveAt: wentLive, effectiveLiveAt: wentLive, liveUntil: now.toISOString(), effectiveLiveUntil: now.toISOString() }, now)).toBe('ended')
+    })
+
+    test('a parent route that has ended takes the page down with it, whatever the route own end says', () => {
+      expect(getRouteLiveState({ liveAt: wentLive, effectiveLiveAt: wentLive, effectiveLiveUntil: ended }, now)).toBe('ended')
+    })
+
+    test('an own end the API did not echo as effective still ends the route, since the effective end is never later than its own', () => {
+      expect(getRouteLiveState({ liveAt: wentLive, effectiveLiveAt: wentLive, liveUntil: ended }, now)).toBe('ended')
+    })
+
+    test('the route own go-live state, the one the editor chooses, ignores the end', () => {
+      expect(getRouteOwnLiveState({ liveAt: wentLive, liveUntil: ended }, now)).toBe('live')
+    })
+  })
+
+  describe('the status badge', () => {
+    test('a live route with an end still to come says when it ends', () => {
+      expect(routeStatus({ liveAt: wentLive, effectiveLiveAt: wentLive, liveUntil: endsSoon, effectiveLiveUntil: endsSoon }, now)).toEqual({ tone: 'success', text: 'Live · ends 1 Oct 2026, 04:30', clock: false })
+    })
+
+    test('a live route with no end is just Live', () => {
+      expect(routeStatus({ liveAt: wentLive, effectiveLiveAt: wentLive }, now)).toEqual({ tone: 'success', text: 'Live', clock: false })
+    })
+
+    test('once its own end has passed it says when it ended, neutral like Not live', () => {
+      expect(routeStatus({ liveAt: wentLive, effectiveLiveAt: wentLive, liveUntil: ended, effectiveLiveUntil: ended }, now)).toEqual({ tone: 'neutral', text: 'Ended 1 Sep 2026, 03:00', clock: false })
+    })
+
+    test('a parent route ending sooner than the route own end is inherited', () => {
+      expect(routeStatus({ liveAt: wentLive, effectiveLiveAt: wentLive, liveUntil: endsLater, effectiveLiveUntil: endsSoon }, now)).toEqual({ tone: 'success', text: 'Inherited ends 1 Oct 2026, 04:30', clock: false })
+    })
+
+    test('a parent route end is inherited by a route with no end of its own', () => {
+      expect(routeStatus({ liveAt: wentLive, effectiveLiveAt: wentLive, effectiveLiveUntil: endsSoon }, now)).toEqual({ tone: 'success', text: 'Inherited ends 1 Oct 2026, 04:30', clock: false })
+    })
+
+    test('a parent route that has ended is inherited, without a date', () => {
+      expect(routeStatus({ liveAt: wentLive, effectiveLiveAt: wentLive, liveUntil: endsLater, effectiveLiveUntil: earlierEnded }, now)).toEqual({ tone: 'neutral', text: 'Inherited ended', clock: false })
+      expect(routeStatus({ liveAt: wentLive, effectiveLiveAt: wentLive, effectiveLiveUntil: earlierEnded }, now)).toEqual({ tone: 'neutral', text: 'Inherited ended', clock: false })
+    })
+
+    test('the same instant written two ways is the route own end, never inherited', () => {
+      expect(routeStatus({ liveAt: wentLive, effectiveLiveAt: wentLive, liveUntil: '2026-10-01T08:30:00+00:00', effectiveLiveUntil: '2026-10-01T08:30:00.000Z' }, now).text).toBe('Live · ends 1 Oct 2026, 04:30')
+    })
+
+    test('an end later than the route own end is never inherited', () => {
+      expect(routeStatus({ liveAt: wentLive, effectiveLiveAt: wentLive, liveUntil: endsSoon, effectiveLiveUntil: endsLater }, now).text).toBe('Live · ends 1 Oct 2026, 04:30')
+    })
+
+    test('a scheduled route with an end shows when it goes live until it is live', () => {
+      const liveAt = '2026-09-25T13:00:00Z'
+      expect(routeStatus({ liveAt, effectiveLiveAt: liveAt, liveUntil: endsSoon, effectiveLiveUntil: endsSoon }, now)).toEqual({ tone: 'accent', text: 'Scheduled · 25 Sep 2026, 09:00', clock: true })
+    })
+
+    test('a parent route going live later still wins over an end to come', () => {
+      expect(routeStatus({ liveAt: wentLive, effectiveLiveAt: '2026-09-25T13:00:00Z', liveUntil: endsSoon, effectiveLiveUntil: endsSoon }, now)).toEqual({ tone: 'accent', text: 'Inherited scheduled · 25 Sep 2026, 09:00', clock: true })
+    })
+
+    test('an end that has passed beats a go-live still to come, since the page will not be reachable', () => {
+      const liveAt = '2026-09-25T13:00:00Z'
+      expect(routeStatus({ liveAt, effectiveLiveAt: liveAt, effectiveLiveUntil: earlierEnded }, now).text).toBe('Inherited ended')
+      expect(routeStatus({ liveAt: wentLive, effectiveLiveAt: '2026-09-25T13:00:00Z', effectiveLiveUntil: earlierEnded }, now).text).toBe('Inherited ended')
+    })
+
+    test('a route that is not live says so even when an end has passed, because it never went live', () => {
+      expect(routeStatus({ liveAt: null, liveUntil: ended, effectiveLiveUntil: ended }, now)).toEqual({ tone: 'neutral', text: 'Not live', clock: false })
+      expect(routeStatus({ liveAt: wentLive, effectiveLiveAt: null, effectiveLiveUntil: ended }, now)).toEqual({ tone: 'neutral', text: 'Inherited not live', clock: false })
+    })
+
+    test('reads the browser clock it is given, so an end passes without a re-fetch', () => {
+      const publication = { liveAt: wentLive, effectiveLiveAt: wentLive, liveUntil: endsSoon, effectiveLiveUntil: endsSoon }
+      expect(routeStatus(publication, new Date('2026-10-01T08:29:59.999Z')).text).toBe('Live · ends 1 Oct 2026, 04:30')
+      expect(routeStatus(publication, new Date('2026-10-01T08:30:00.000Z')).text).toBe('Ended 1 Oct 2026, 04:30')
+    })
+
+    test('the existing states keep their badges', () => {
+      expect(routeStatus({ liveAt: future, effectiveLiveAt: future }, now)).toEqual({ tone: 'accent', text: `Scheduled · ${formatDateTime(future)}`, clock: true })
+      expect(routeStatus({ liveAt: null }, now)).toEqual({ tone: 'neutral', text: 'Not live', clock: false })
+      expect(routeStatus({ liveAt: past, effectiveLiveAt: future }, now)).toEqual({ tone: 'accent', text: `Inherited scheduled · ${formatDateTime(future)}`, clock: true })
+      expect(routeStatus({ liveAt: past }, now)).toEqual({ tone: 'neutral', text: 'Inherited not live', clock: false })
+    })
   })
 })

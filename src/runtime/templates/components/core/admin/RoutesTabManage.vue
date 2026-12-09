@@ -5,15 +5,16 @@ import CwaUiSegmented from '#cwa/templates/components/ui/Segmented.vue'
 import CwaReveal from '#cwa/templates/components/core/ui/Reveal.vue'
 import CwaUiDatePicker from '#cwa/templates/components/ui/DatePicker.vue'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
+import CwaUiToggle from '#cwa/templates/components/ui/Toggle.vue'
 import CwaUiFormSection from '#cwa/templates/components/ui/FormSection.vue'
 import StateGlyph from '#cwa/templates/components/core/ui/StateGlyph.vue'
 import RouteRecommendation from '#cwa/templates/components/core/admin/RouteRecommendation.vue'
 import type { CwaRouteLiveAt, RouteLiveState } from '#cwa/resources/route-publication'
 import { getRouteOwnLiveState, isRouteGatedByAncestor, routeReachableAt } from '#cwa/resources/route-publication'
-import { formatDateTime } from '#cwa/resources/date-time-input'
+import { earliestSelectable, formatDateTime } from '#cwa/resources/date-time-input'
 import { normaliseRoutePath, routePathProblem } from '#cwa/resources/route-path'
 
-const { currentPath, lockedPrefix, routePublication, recommendedPath, recommendedFrom, childPaths = [], redirectCount = 0, pathError, noun = 'page', deleting = false, optional = false } = defineProps<{
+const { currentPath, lockedPrefix, routePublication, recommendedPath, recommendedFrom, childPaths = [], redirectCount = 0, pathError, liveUntilError, noun = 'page', deleting = false, optional = false } = defineProps<{
   currentPath: string
   lockedPrefix?: string
   routePublication?: CwaRouteLiveAt
@@ -22,6 +23,7 @@ const { currentPath, lockedPrefix, routePublication, recommendedPath, recommende
   childPaths?: string[]
   redirectCount?: number
   pathError?: string
+  liveUntilError?: string
   noun?: string
   deleting?: boolean
   optional?: boolean
@@ -29,6 +31,7 @@ const { currentPath, lockedPrefix, routePublication, recommendedPath, recommende
 
 const pathModel = defineModel<string>({ required: true })
 const liveAtModel = defineModel<string | null | undefined>('liveAt')
+const liveUntilModel = defineModel<string | null | undefined>('liveUntil')
 const cascadeModel = defineModel<boolean>('cascade', { default: true })
 const awaitingDateModel = defineModel<boolean>('awaitingDate', { default: false })
 
@@ -105,6 +108,39 @@ const localPublicationState = ref<RouteLiveState>(isNew.value && liveAtModel.val
 const savedState = getRouteOwnLiveState({ liveAt: routePublication?.liveAt })
 const localLiveAt = ref<string | null>(liveAtModel.value ?? null)
 const minLiveAt = new Date().toISOString()
+const WEEK = 7 * 24 * 60 * 60 * 1000
+const MINUTE_STEP = 5
+const endsOn = ref(!!liveUntilModel.value)
+const localLiveUntil = ref<string | null>(liveUntilModel.value ?? null)
+const scheduledLiveAt = computed(() => localPublicationState.value === 'scheduled' ? localLiveAt.value : null)
+const minLiveUntil = computed(() => scheduledLiveAt.value ?? minLiveAt)
+
+function defaultLiveUntil() {
+  const from = scheduledLiveAt.value ? new Date(scheduledLiveAt.value).getTime() : Date.now()
+  return earliestSelectable(new Date(from + WEEK).toISOString(), MINUTE_STEP)
+}
+
+const endsModel = computed({
+  get: () => endsOn.value,
+  set: (on: boolean | null | undefined) => {
+    endsOn.value = !!on
+    if (on) {
+      localLiveUntil.value = routePublication?.liveUntil || defaultLiveUntil()
+      liveUntilModel.value = localLiveUntil.value
+      return
+    }
+    localLiveUntil.value = null
+    liveUntilModel.value = null
+  },
+})
+
+const liveUntilPickerModel = computed({
+  get: () => localLiveUntil.value,
+  set: (value: string | null | undefined) => {
+    localLiveUntil.value = value ?? null
+    liveUntilModel.value = value
+  },
+})
 
 const editedPublication = computed<CwaRouteLiveAt>(() => ({ ...routePublication, liveAt: liveAtModel.value }))
 const gatedByAncestor = computed(() => !isNew.value && isRouteGatedByAncestor(editedPublication.value))
@@ -136,6 +172,9 @@ function handlePublicationStateChange(state: RouteLiveState) {
   }
   if (state === 'draft') {
     liveAtModel.value = null
+    if (endsOn.value || liveUntilModel.value) {
+      endsModel.value = false
+    }
     return
   }
   const scheduled = localLiveAt.value
@@ -231,6 +270,22 @@ const deleteDescription = computed(() => {
             label="Goes live"
             :min="minLiveAt"
             data-live-at
+          />
+        </CwaReveal>
+        <CwaUiToggle
+          v-if="localPublicationState !== 'draft'"
+          v-model="endsModel"
+          label="Ends"
+          :info="`Visitors can't reach this ${noun}, or the pages under it, from this date.`"
+          data-live-until-toggle
+        />
+        <CwaReveal :when="localPublicationState !== 'draft' && endsOn">
+          <CwaUiDatePicker
+            v-model="liveUntilPickerModel"
+            label="Ends on"
+            :min="minLiveUntil"
+            :invalid="liveUntilError"
+            data-live-until
           />
         </CwaReveal>
         <p

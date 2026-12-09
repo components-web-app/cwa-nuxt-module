@@ -22,6 +22,7 @@ const props = withDefaults(defineProps<{
   labelHidden?: boolean
   info?: string
   description?: string
+  invalid?: string
   width?: FieldWidth
   min?: string
   minuteStep?: number
@@ -35,6 +36,7 @@ const props = withDefaults(defineProps<{
   labelHidden: false,
   info: undefined,
   description: undefined,
+  invalid: undefined,
   width: 'md',
   min: undefined,
   minuteStep: 5,
@@ -114,6 +116,7 @@ function onCalendarUpdate(date?: DateValue) {
     :control-id="id"
     :inactive="inactive"
     :name="field"
+    :invalid="invalid"
     :format="value => typeof value === 'string' ? formatDateTime(value) : ''"
   >
     <template #default="{ describedBy, tone, busy, labelId }">

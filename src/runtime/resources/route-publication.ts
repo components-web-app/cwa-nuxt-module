@@ -1,27 +1,45 @@
+import { formatDateTime } from './date-time-input'
+
 export type RouteLiveState = 'live' | 'scheduled' | 'draft'
+export type RouteReachState = RouteLiveState | 'ended'
 
 export interface CwaRouteLiveAt {
   liveAt?: string | null
   effectiveLiveAt?: string | null
+  liveUntil?: string | null
+  effectiveLiveUntil?: string | null
 }
 
 export interface CwaRouteLiveAtResource {
   liveAt?: string | null
-  _metadata?: { effectiveLiveAt?: string | null, [key: string]: unknown } | null
+  liveUntil?: string | null
+  _metadata?: { effectiveLiveAt?: string | null, effectiveLiveUntil?: string | null, [key: string]: unknown } | null
 }
 
-const stateLabels: Record<RouteLiveState, string> = {
+export interface RouteStatus {
+  tone: 'success' | 'accent' | 'neutral'
+  text: string
+  clock: boolean
+}
+
+const stateLabels: Record<RouteReachState, string> = {
   live: 'Live',
   scheduled: 'Scheduled',
   draft: 'Not live',
+  ended: 'Ended',
+}
+
+function timeOf(value: string | null | undefined): number | undefined {
+  if (!value) {
+    return undefined
+  }
+  const time = new Date(value).getTime()
+  return Number.isNaN(time) ? undefined : time
 }
 
 function stateFromDate(value: string | null | undefined, now: Date): RouteLiveState {
-  if (!value) {
-    return 'draft'
-  }
-  const time = new Date(value).getTime()
-  if (Number.isNaN(time)) {
+  const time = timeOf(value)
+  if (time === undefined) {
     return 'draft'
   }
   return time <= now.getTime() ? 'live' : 'scheduled'
@@ -31,6 +49,8 @@ export function routePublicationFromResource(resource?: CwaRouteLiveAtResource |
   return {
     liveAt: resource?.liveAt,
     effectiveLiveAt: resource?._metadata?.effectiveLiveAt,
+    liveUntil: resource?.liveUntil,
+    effectiveLiveUntil: resource?._metadata?.effectiveLiveUntil,
   }
 }
 
@@ -42,8 +62,21 @@ export function routeReachableAt(resource?: CwaRouteLiveAt | null): string | nul
   return resource?.effectiveLiveAt
 }
 
-export function getRouteLiveState(resource?: CwaRouteLiveAt | null, now: Date = new Date()): RouteLiveState {
-  return stateFromDate(routeReachableAt(resource), now)
+function routeEnd(resource?: CwaRouteLiveAt | null): { at: string, inherited: boolean } | undefined {
+  const own = timeOf(resource?.liveUntil)
+  const effective = timeOf(resource?.effectiveLiveUntil)
+  if (effective !== undefined && (own === undefined || effective < own)) {
+    return { at: resource!.effectiveLiveUntil!, inherited: true }
+  }
+  return own === undefined ? undefined : { at: resource!.liveUntil!, inherited: false }
+}
+
+function hasEnded(end: { at: string } | undefined, now: Date) {
+  return !!end && timeOf(end.at)! <= now.getTime()
+}
+
+export function getRouteLiveState(resource?: CwaRouteLiveAt | null, now: Date = new Date()): RouteReachState {
+  return hasEnded(routeEnd(resource), now) ? 'ended' : stateFromDate(routeReachableAt(resource), now)
 }
 
 export function isRouteGatedByAncestor(resource?: CwaRouteLiveAt | null, now: Date = new Date()): boolean {
@@ -53,9 +86,9 @@ export function isRouteGatedByAncestor(resource?: CwaRouteLiveAt | null, now: Da
   if (!resource.effectiveLiveAt) {
     return true
   }
-  const own = new Date(resource.liveAt).getTime()
-  const effective = new Date(resource.effectiveLiveAt).getTime()
-  if (Number.isNaN(own) || Number.isNaN(effective)) {
+  const own = timeOf(resource.liveAt)
+  const effective = timeOf(resource.effectiveLiveAt)
+  if (own === undefined || effective === undefined) {
     return false
   }
   return effective > own && effective > now.getTime()
@@ -63,4 +96,23 @@ export function isRouteGatedByAncestor(resource?: CwaRouteLiveAt | null, now: Da
 
 export function routeLiveStateLabel(resource?: CwaRouteLiveAt | null, now: Date = new Date()): string {
   return stateLabels[getRouteLiveState(resource, now)]
+}
+
+export function routeStatus(resource?: CwaRouteLiveAt | null, now: Date = new Date()): RouteStatus {
+  const goesLive = stateFromDate(routeReachableAt(resource), now)
+  if (goesLive === 'draft') {
+    return { tone: 'neutral', text: isRouteGatedByAncestor(resource, now) ? 'Inherited not live' : stateLabels.draft, clock: false }
+  }
+  const end = routeEnd(resource)
+  if (hasEnded(end, now)) {
+    return { tone: 'neutral', text: end!.inherited ? 'Inherited ended' : `Ended ${formatDateTime(end!.at)}`, clock: false }
+  }
+  if (goesLive === 'scheduled') {
+    const prefix = isRouteGatedByAncestor(resource, now) ? 'Inherited scheduled' : stateLabels.scheduled
+    return { tone: 'accent', text: `${prefix} · ${formatDateTime(routeReachableAt(resource))}`, clock: true }
+  }
+  if (end) {
+    return { tone: 'success', text: end.inherited ? `Inherited ends ${formatDateTime(end.at)}` : `Live · ends ${formatDateTime(end.at)}`, clock: false }
+  }
+  return { tone: 'success', text: stateLabels.live, clock: false }
 }

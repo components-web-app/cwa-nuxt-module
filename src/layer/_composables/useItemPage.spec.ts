@@ -683,6 +683,24 @@ describe('useItemPage creating (#461)', () => {
     expect(itemPage.form.formError).toBeUndefined()
   })
 
+  test('a create sending its route with an end puts each refused route field on the field registered for it (api-components-bundle#656)', async () => {
+    const { itemPage, refuseWith } = setupAdding(() => ({ isTemplate: false }), { dismissStoredErrors: true })
+    await flushPromises()
+    itemPage.form.model('route.path')
+    itemPage.form.model('route.liveUntil')
+    itemPage.localResourceData.value!.route = { path: '/taken', liveAt: '2999-01-01T00:00:00.000Z', liveUntil: '2998-01-01T00:00:00.000Z' }
+    expect(itemPage.form.unsavedFields).toContain('route')
+    refuseWith(422, { violations: [
+      { propertyPath: 'route.path', message: 'This path is already in use.' },
+      { propertyPath: 'route.liveUntil', message: 'The route must stop being live after it goes live.' },
+    ] })
+
+    expect(await itemPage.saveResource()).toBeUndefined()
+
+    expect(itemPage.form.fieldErrors).toEqual({ 'route.path': 'This path is already in use.', 'route.liveUntil': 'The route must stop being live after it goes live.' })
+    expect(itemPage.form.formError).toBeUndefined()
+  })
+
   test('a create the server could not save says so in the form, and keeps its stored error for a page that shows the store\'s errors', async () => {
     const { itemPage, refuseWith, errors, removeError } = setupAdding(() => ({}))
     await flushPromises()
