@@ -153,6 +153,8 @@ export type SiteConfigParams = {
   idleTimeoutMinutes?: string
 }
 
+export type SiteConfigChanges = { [Key in keyof SiteConfigParams]?: SiteConfigParams[Key] | null }
+
 export type CwaRenderSiteConfig = Pick<SiteConfigParams, 'siteName' | 'fallbackTitle' | 'concatTitle'>
 
 export type CwaSiteConfig = CwaRenderSiteConfig & Partial<SiteConfigParams>

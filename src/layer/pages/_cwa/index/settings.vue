@@ -102,7 +102,8 @@
             :field="IDLE_TIMEOUT_SETTING"
             label="Sign admins out after"
             :options="idleTimeoutOptions"
-            :placeholder="`Default: ${idleMinutesLabel(IDLE_TIMEOUT_DEFAULT_MINUTES)}`"
+            nullable
+            :none-label="`Default (${idleMinutesLabel(IDLE_TIMEOUT_DEFAULT_MINUTES)})`"
             info="How long an admin can go without using the site before they're asked to sign in again. Each admin can choose a shorter time for themselves in My profile."
             :disabled="!canSetIdleTimeout"
             disabled-reason="Only a user admin can change this."
@@ -438,7 +439,7 @@ const tab = useHashTab(tabs)
 
 const canSetIdleTimeout = computed(() => $cwa.auth.hasRole('ROLE_USER_ADMIN'))
 const idleTimeoutOptions = [
-  ...IDLE_TIMEOUT_CHOICES.map(minutes => ({ label: minutes === IDLE_TIMEOUT_DEFAULT_MINUTES ? `${idleMinutesLabel(minutes)} (default)` : idleMinutesLabel(minutes), value: String(minutes) })),
+  ...IDLE_TIMEOUT_CHOICES.map(minutes => ({ label: idleMinutesLabel(minutes), value: String(minutes) })),
   { label: 'Never', value: 'off' },
 ]
 

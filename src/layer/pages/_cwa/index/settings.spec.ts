@@ -63,8 +63,8 @@ const config = {
 
 let currentRouter: ReturnType<typeof createRouter>
 
-async function setup(opts: { roles?: string[], loadFails?: boolean, heading?: boolean, api?: { version: string, reference: string | null } | { statusCode?: number }, appPackage?: { version: string, name: string }, hash?: string } = {}) {
-  storedConfig.value = { ...config }
+async function setup(opts: { stored?: Record<string, any>, roles?: string[], loadFails?: boolean, heading?: boolean, api?: { version: string, reference: string | null } | { statusCode?: number }, appPackage?: { version: string, name: string }, hash?: string } = {}) {
+  storedConfig.value = { ...config, ...opts.stored }
   const api = opts.api ?? { statusCode: 404 }
   mockFetch.mockReset().mockImplementation(() => ({
     response: 'version' in api ? Promise.resolve({ _data: { '@id': '/_/version', '@type': 'Version', ...api } }) : Promise.reject(Object.assign(new Error('Failed'), api)),
@@ -821,10 +821,11 @@ describe('Site settings form on the kit (#461)', () => {
     test('is on the General tab, unset showing the 30 minute default, with every time up to a day and Never', async () => {
       const wrapper = await setup()
       const field = select(wrapper)
-      expect(wrapper.get('[data-testid="settings-idle-sign-out"]').text()).toContain('Default: 30 minutes')
+      expect(wrapper.get('[data-testid="settings-idle-sign-out"]').text()).toContain('Default (30 minutes)')
+      expect(field.props('nullable')).toBe(true)
       expect(field.props('field')).toBe('idleTimeoutMinutes')
       expect((field.props('options') as { label: string, value: string }[]).map(({ label, value }) => `${label}=${value}`)).toEqual([
-        '5 minutes=5', '10 minutes=10', '15 minutes=15', '30 minutes (default)=30', '1 hour=60', '2 hours=120', '4 hours=240', '8 hours=480', '12 hours=720', '1 day=1440', 'Never=off',
+        '5 minutes=5', '10 minutes=10', '15 minutes=15', '30 minutes=30', '1 hour=60', '2 hours=120', '4 hours=240', '8 hours=480', '12 hours=720', '1 day=1440', 'Never=off',
       ])
       expect(field.props('disabled')).toBe(false)
       expect(await axe(document.body)).toHaveNoViolations()
@@ -837,6 +838,26 @@ describe('Site settings form on the kit (#461)', () => {
       await save(wrapper).trigger('click')
       await flushPromises()
       expect(mockSaveConfig).toHaveBeenCalledExactlyOnceWith({ idleTimeoutMinutes: '60' })
+    })
+
+    test('choosing Default removes the setting, and the form takes the unset value as saved', async () => {
+      mockSaveConfig.mockImplementation(async (changed: Record<string, any>) => {
+        const next = { ...storedConfig.value, ...changed }
+        Object.keys(changed).filter(key => changed[key] === null).forEach(key => delete next[key])
+        storedConfig.value = next
+        return []
+      })
+      storedConfig.value = { ...config, idleTimeoutMinutes: '15' }
+      const wrapper = await setup({ stored: { idleTimeoutMinutes: '15' } })
+      expect(wrapper.get('[data-testid="settings-idle-sign-out"]').text()).toContain('15 minutes')
+      ;(select(wrapper).vm as unknown as { value: string | null }).value = null
+      await flushPromises()
+      expect(saveLabel(wrapper)).toBe('Save 1 change')
+      await save(wrapper).trigger('click')
+      await flushPromises()
+      expect(mockSaveConfig).toHaveBeenCalledExactlyOnceWith({ idleTimeoutMinutes: null })
+      expect(saveLabel(wrapper)).toBe('Saved')
+      expect(wrapper.get('[data-testid="settings-idle-sign-out"]').text()).toContain('Default (30 minutes)')
     })
 
     test('a CMS admin who is not a user admin sees it read-only, saying why', async () => {

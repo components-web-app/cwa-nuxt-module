@@ -2,7 +2,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import isEqual from 'lodash-es/isEqual'
 import { asArray, parseRobotsTxt, validateRobots } from '#robots/util'
 import { useCwa } from '#cwa/composables/cwa'
-import type { SiteConfigParams } from '#cwa/types'
+import type { SiteConfigChanges, SiteConfigParams } from '#cwa/types'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
 import type { CwaFieldState } from '#cwa/storage/stores/resources/state'
 import type { DialogForm } from '#cwa/templates/components/core/ui/dialog-form'
@@ -142,7 +142,7 @@ export function useSiteSettingsForm() {
       }
       const copy = local.value
       const sent: Settings = Object.fromEntries(keys.map(key => [key, copy[key]]))
-      const failed = await $cwa.siteConfig.saveConfig(sent as Partial<SiteConfigParams>)
+      const failed = await $cwa.siteConfig.saveConfig(sent as SiteConfigChanges)
       const now = local.value ?? copy
       keys
         .filter(key => !failed.some(failure => failure.key === key) && isEqual(now[key], sent[key]))
