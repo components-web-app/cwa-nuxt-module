@@ -7,7 +7,7 @@ import { useCwa } from '#cwa/composables/cwa'
 import { resolveRedirectTarget } from '#cwa/api/login-redirect'
 import { loginPath } from '#build/cwa-login-path'
 import type { TwoFactorChallenge, TwoFactorMethod } from '#cwa/api/two-factor'
-import { recalledSsoProvider, SSO_LANDING_KEYS, ssoLanding, ssoSignInError } from '#cwa/api/sso-landing'
+import { forgetSsoSignIn, recalledSsoProvider, SSO_LANDING_KEYS, ssoLanding, ssoSignInError } from '#cwa/api/sso-landing'
 import type { SsoLanding } from '#cwa/api/sso-landing'
 
 export type CwaLoginStep = 'password' | 'code' | 'setup'
@@ -163,6 +163,7 @@ export const useCwaLogin = (ops: UseCwaLoginOps = {}) => {
     }
     if (landing.error) {
       error.value = ssoSignInError(landing.error, recalledSsoProvider())
+      forgetSsoSignIn()
     }
     const kept = Object.fromEntries(Object.entries(query).filter(([key]) => !(SSO_LANDING_KEYS as readonly string[]).includes(key)))
     navigateTo({ path: route.path, query: kept, hash: route.hash }, { replace: true })

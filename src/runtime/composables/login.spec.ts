@@ -7,6 +7,7 @@ import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { flushPromises, mount } from '@vue/test-utils'
 import * as cwaComposable from '#cwa/composables/cwa'
 import { useCwaLogin } from '#cwa/composables/login'
+import { SSO_SIGN_IN_KEY } from '#cwa/api/sso-sign-in-key'
 
 // `vi.mock('#imports')` does NOT intercept — see #265. Use mockNuxtImport.
 const mockNavigateTo = vi.hoisted(() => vi.fn())
@@ -485,6 +486,18 @@ describe('useCwaLogin', () => {
       expect(login.step.value).toBe('password')
       expect(login.error.value).toBe(message)
       expect(mockNavigateTo).toHaveBeenCalledExactlyOnceWith({ path: '/sign-in', query: {}, hash: undefined }, { replace: true })
+    })
+
+    test('a refusal forgets the provider sign-in in progress, so a session found later in this tab is never taken for it', async () => {
+      sessionStorage.setItem(SSO_SIGN_IN_KEY, JSON.stringify({ provider: 'google', name: 'Google', at: Date.now() }))
+      await land({ sso_error: 'cancelled' })
+      expect(sessionStorage.getItem(SSO_SIGN_IN_KEY)).toBeNull()
+    })
+
+    test('a landing at the code step keeps it, so the code can say which provider signed in', async () => {
+      sessionStorage.setItem(SSO_SIGN_IN_KEY, JSON.stringify({ provider: 'google', name: 'Google', at: Date.now() }))
+      await land({ two_factor: '1', two_factor_methods: 'totp' })
+      expect(sessionStorage.getItem(SSO_SIGN_IN_KEY)).not.toBeNull()
     })
 
     test('with no provider remembered, the words still make sense', async () => {

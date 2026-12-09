@@ -26,7 +26,7 @@ The whole sign-in in one component: username and password, the two-factor code (
 | `sso` | `true` | The sign-in provider buttons. |
 
 - Slot `header`: shown at the top of the card on every step, for the site's logo or name.
-- Event `signed-in`: a sign-in finished on this page, just before it leaves for `redirect`. A provider sign-in that needs no code returns straight to `redirect` already signed in and never comes back to this page, so neither this event nor the `cwa:auth:signed-in` runtime hook hears it; to react to every sign-in, watch `useCwa().auth.user` where it is needed.
+- Event `signed-in`: a sign-in finished on this page, just before it leaves for `redirect`. A provider sign-in that needs no code returns straight to `redirect` already signed in and never comes back to this page, so this event never hears it. To react to every sign-in, use the `cwa:auth:signed-in` runtime hook, which fires once for each, there too, with `{ user, method }`: `method` is `'password'`, or `{ provider, name }` (the provider's id and label) for a provider sign-in, a code step included.
 - `class` and `style` go on the card, for its width and margins.
 
 ### Styling

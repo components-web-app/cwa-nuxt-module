@@ -1,3 +1,5 @@
+import { SSO_SIGN_IN_KEY } from './sso-sign-in-key'
+
 export const SSO_LANDING_KEYS = ['two_factor', 'two_factor_methods', 'trusted_device_days', 'two_factor_enrolment', 'sso_error', 'sso_linked', 'sso_reauthenticated'] as const
 
 const PROVIDER_KEY = 'cwa_sso_provider'
@@ -31,6 +33,25 @@ export function ssoLanding(query: Record<string, unknown> | undefined): SsoLandi
 export function rememberSsoProvider(name: string) {
   try {
     sessionStorage.setItem(PROVIDER_KEY, name)
+  }
+  catch {
+    return undefined
+  }
+}
+
+export function rememberSsoSignIn(provider: { id: string, name: string }) {
+  rememberSsoProvider(provider.name)
+  try {
+    sessionStorage.setItem(SSO_SIGN_IN_KEY, JSON.stringify({ provider: provider.id, name: provider.name, at: Date.now() }))
+  }
+  catch {
+    return undefined
+  }
+}
+
+export function forgetSsoSignIn() {
+  try {
+    sessionStorage.removeItem(SSO_SIGN_IN_KEY)
   }
   catch {
     return undefined

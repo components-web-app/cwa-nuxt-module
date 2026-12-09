@@ -3,7 +3,7 @@ import { onMounted, shallowRef } from 'vue'
 import ProviderLogo from './ProviderLogo.vue'
 import { readSsoProviders, ssoStartHref } from '#cwa/api/sso'
 import type { SsoProvider } from '#cwa/api/sso'
-import { rememberSsoProvider } from '#cwa/api/sso-landing'
+import { rememberSsoSignIn } from '#cwa/api/sso-landing'
 import { useCwa } from '#cwa/composables/cwa'
 
 const { redirect } = defineProps<{ redirect: string }>()
@@ -52,7 +52,7 @@ onMounted(async () => {
           :class="brands[provider.preset] ? undefined : 'cwa:bg-field cwa:text-fg cwa:inset-ring cwa:inset-ring-line cwa:hover:bg-field-hover'"
           class="cwa:flex cwa:h-control cwa:w-full cwa:items-center cwa:justify-center cwa:gap-[10px] cwa:rounded cwa:px-3 cwa:text-control cwa:font-medium cwa:no-underline cwa:outline-1 cwa:outline-transparent cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-accent-fg cwa:pointer-coarse:h-hit"
           :data-sso-provider="provider.preset"
-          @click="rememberSsoProvider(provider.name)"
+          @click="rememberSsoSignIn(provider)"
         >
           <ProviderLogo
             :preset="provider.preset"

@@ -5,6 +5,7 @@ import { h } from 'vue'
 import { axe } from '../../../../../../test/utils/axe'
 import LoginPage from '../../main/auth/LoginPage.vue'
 import SsoSignIn from './SsoSignIn.vue'
+import { SSO_SIGN_IN_KEY } from '#cwa/api/sso-sign-in-key'
 
 const { fetch } = vi.hoisted(() => ({ fetch: vi.fn() }))
 vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => ({ cwaFetch: { fetch } }) }))
@@ -62,6 +63,18 @@ describe('signing in with Google, Microsoft or GitHub (#658)', () => {
     links()[2]!.addEventListener('click', event => event.preventDefault())
     links()[2]!.click()
     expect(sessionStorage.getItem('cwa_sso_provider')).toBe('GitHub')
+  })
+
+  test('choosing a provider remembers it as a sign-in in progress, so the page it lands on signed in can say which provider signed in', async () => {
+    fetch.mockResolvedValue({ providers: PROVIDERS })
+    await mountLogin()
+    links()[2]!.addEventListener('click', event => event.preventDefault())
+    const before = Date.now()
+    links()[2]!.click()
+    const remembered = JSON.parse(sessionStorage.getItem(SSO_SIGN_IN_KEY)!)
+    expect(remembered).toEqual({ provider: 'github', name: 'GitHub', at: expect.any(Number) })
+    expect(remembered.at).toBeGreaterThanOrEqual(before)
+    expect(remembered.at).toBeLessThanOrEqual(Date.now())
   })
 
   test.each([
