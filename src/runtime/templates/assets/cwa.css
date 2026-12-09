@@ -618,6 +618,9 @@
 .cwa\:h-\[1cap\] {
   height: 1cap;
 }
+.cwa\:h-\[1lh\] {
+  height: 1lh;
+}
 .cwa\:h-\[1px\] {
   height: 1px;
 }
@@ -2472,6 +2475,9 @@
   }
 }
 @media (hover: hover) {
+  :is(:where(.cwa\:group):hover .cwa\:group-hover\:text-fg-secondary) {
+    color: var(--cwa-color-fg-secondary);
+  }
   :is(:where(.cwa\:group):hover .cwa\:group-hover\:text-muted-on-field) {
     color: var(--cwa-color-muted-on-field);
   }
