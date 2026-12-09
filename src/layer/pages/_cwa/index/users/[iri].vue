@@ -137,8 +137,9 @@
           field="ssoOnly"
           label="Sign in with linked accounts only"
           info="Their password is deleted, so they can sign in only with an account they've linked in My profile, such as Google. Turning it off later needs a password reset."
-          :disabled="isSelf"
-          disabled-reason="You can't change this for your own account."
+          :description="linkedProviders"
+          :disabled="!!ssoOnlyBlocked"
+          :disabled-reason="ssoOnlyBlocked"
           data-testid="user-sso-only"
         />
       </CwaUiFormSection>
@@ -264,6 +265,7 @@ import { useCwaResendVerifyEmail } from '#cwa/composables/useCwaResendVerifyEmai
 import { useCwa } from '#cwa/composables/cwa'
 import { useCwaConfirm } from '#cwa/composables/cwa-confirm'
 import { formatCountdown } from '#cwa/api/retry-after'
+import { ssoProviderName } from '#cwa/api/sso-landing'
 import { definePageMeta } from '#imports'
 // @ts-ignore
 import { extensionAdminRoles as builtExtensionAdminRoles } from '#build/cwa-extension-areas'
@@ -401,6 +403,23 @@ async function stepUpEmail(password: string) {
   })
   return saved
 }
+
+const ssoProviderIds = computed(() => Array.isArray(resource.value?.ssoProviders) ? (resource.value.ssoProviders as unknown[]).filter((id): id is string => typeof id === 'string') : undefined)
+const linkedProviders = computed(() => {
+  if (!ssoProviderIds.value) {
+    return undefined
+  }
+  return ssoProviderIds.value.length ? `Linked: ${ssoProviderIds.value.map(ssoProviderName).join(', ')}` : 'No linked accounts'
+})
+const ssoOnlyBlocked = computed(() => {
+  if (isSelf.value) {
+    return 'You can\'t change this for your own account.'
+  }
+  if (ssoProviderIds.value?.length === 0 && resource.value?.ssoOnly !== true) {
+    return 'They have no linked account yet. They can link one in My profile.'
+  }
+  return undefined
+})
 
 async function confirmSsoOnly() {
   if (localResourceData.value?.ssoOnly !== true || resource.value?.ssoOnly === true) {

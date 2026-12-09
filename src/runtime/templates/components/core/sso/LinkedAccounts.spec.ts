@@ -195,7 +195,7 @@ describe('linked accounts in My profile (#658)', () => {
   })
 
   test('Remove asks with a danger confirm that takes the password, sends it, removes the account and reads the list again', async () => {
-    await setup({ 'GET /sso/providers': [{ providers: PROVIDERS }], 'GET /sso/identities': [{ identities: [GOOGLE, GITHUB] }, { identities: [GITHUB] }], 'DELETE /sso/identities/google': [fail(422, { violations: [{ propertyPath: 'password', message: 'The password is not correct.' }] }), undefined] })
+    await setup({ 'GET /sso/providers': [{ providers: PROVIDERS }], 'GET /sso/identities': [{ identities: [GOOGLE, GITHUB] }, { identities: [GITHUB] }], 'POST /sso/identities/google/unlink': [fail(422, { violations: [{ propertyPath: 'password', message: 'The password is not correct.' }] }), undefined] })
     const refusals: unknown[] = []
     confirm.mockImplementation(async (options) => {
       refusals.push(await options.password.submit('wrong'), await options.password.submit('secret'))
@@ -206,22 +206,22 @@ describe('linked accounts in My profile (#658)', () => {
     expect(options).toMatchObject({ title: 'Remove your Google account?', go: 'Remove', tone: 'danger' })
     expect(options.password.given).toBeUndefined()
     expect(refusals).toEqual([{ password: 'The password is not correct.' }, undefined])
-    expect(sent('DELETE /sso/identities/google')).toEqual([{ password: 'wrong' }, { password: 'secret' }])
+    expect(sent('POST /sso/identities/google/unlink')).toEqual([{ password: 'wrong' }, { password: 'secret' }])
     expect(show).toHaveBeenCalledExactlyOnceWith({ tone: 'success', title: 'Google account removed' })
     expect(row('google').textContent).toContain('Not linked')
   })
 
   test('with two-factor sign-in on, Remove asks for the code in the same confirm and sends it', async () => {
     user.current = { '@id': '/_/users/1', 'twoFactorEnabled': true, 'twoFactorMethods': ['totp', 'recovery'] }
-    await setup({ 'GET /sso/providers': [{ providers: PROVIDERS }], 'GET /sso/identities': [{ identities: [GOOGLE, GITHUB] }, { identities: [GITHUB] }], 'DELETE /sso/identities/google': [undefined] })
+    await setup({ 'GET /sso/providers': [{ providers: PROVIDERS }], 'GET /sso/identities': [{ identities: [GOOGLE, GITHUB] }, { identities: [GITHUB] }], 'POST /sso/identities/google/unlink': [undefined] })
     confirm.mockImplementation(async options => (await options.password.submit('secret', '123456')) === undefined)
     await click(row('google').querySelector('[data-sso-unlink]'))
     expect(confirm.mock.calls[0]![0].password.twoFactor).toEqual({ methods: ['totp', 'recovery'] })
-    expect(sent('DELETE /sso/identities/google')).toEqual([{ password: 'secret', twoFactorCode: '123456' }])
+    expect(sent('POST /sso/identities/google/unlink')).toEqual([{ password: 'secret', twoFactorCode: '123456' }])
   })
 
   test('removing the last way to sign in is refused in words, and the account stays', async () => {
-    await setup({ 'GET /sso/providers': [{ providers: PROVIDERS }], 'GET /sso/identities': [{ identities: [GOOGLE] }], 'DELETE /sso/identities/google': [fail(422, { violations: [{ propertyPath: 'provider', code: LAST_WAY, message: 'This is the only way left to sign in to your account, so it cannot be removed.' }] })] })
+    await setup({ 'GET /sso/providers': [{ providers: PROVIDERS }], 'GET /sso/identities': [{ identities: [GOOGLE] }], 'POST /sso/identities/google/unlink': [fail(422, { violations: [{ propertyPath: 'provider', code: LAST_WAY, message: 'This is the only way left to sign in to your account, so it cannot be removed.' }] })] })
     confirm.mockImplementation(async options => (await options.password.submit('secret')) === undefined)
     await click(row('google').querySelector('[data-sso-unlink]'))
     expect(show).toHaveBeenCalledExactlyOnceWith({ tone: 'error', title: 'Your Google account wasn\'t removed.', description: 'Google is the only way left to sign in to your account. Link another account first.' })
@@ -232,8 +232,20 @@ describe('linked accounts in My profile (#658)', () => {
     await setup({ 'GET /sso/providers': [{ providers: PROVIDERS }], 'GET /sso/identities': [{ identities: [GOOGLE] }] })
     confirm.mockResolvedValue(false)
     await click(row('google').querySelector('[data-sso-unlink]'))
-    expect(sent('DELETE /sso/identities/google')).toEqual([])
+    expect(sent('POST /sso/identities/google/unlink')).toEqual([])
     expect(show).not.toHaveBeenCalled()
+  })
+
+  test('an account linked for them that must be linked again now they are an administrator offers Link again, says why, and has no Remove', async () => {
+    await setup({ 'GET /sso/providers': [{ providers: PROVIDERS }], 'GET /sso/identities': [{ identities: [{ ...GOOGLE, needsRelink: true }] }], 'POST /sso/google/link': [{ authorizationUrl: AUTHORIZE }] })
+    expect(row('google').querySelector('[data-sso-unlink]')).toBeNull()
+    expect(row('google').querySelector('[data-sso-relink]')?.textContent?.trim()).toBe('Link it again to keep signing in with Google.')
+    const again = row('google').querySelector('[data-sso-link]')!
+    expect(again.getAttribute('aria-label')).toBe('Link your Google account again')
+    expect(await axe(document.body)).toHaveNoViolations()
+    await click(again)
+    expect(sent('POST /sso/google/link')).toEqual([{ redirect: '/_cwa/account' }])
+    expect(assign).toHaveBeenCalledExactlyOnceWith(AUTHORIZE)
   })
 
   test('a link limited for this network says to wait, in words', async () => {
@@ -261,7 +273,7 @@ describe('linked accounts in My profile (#658)', () => {
       expect(asked.lines[1]).toEqual({ text: 'Then you come back to this page. Press “Remove” beside GitHub again within 5 minutes to finish.', emphasis: 'strong' })
       expect(sent('POST /sso/google/reauthenticate')).toEqual([{ redirect: '/_cwa/account' }])
       expect(assign).toHaveBeenCalledExactlyOnceWith(REAUTHORIZE)
-      expect(sent('DELETE /sso/identities/github')).toEqual([])
+      expect(sent('POST /sso/identities/github/unlink')).toEqual([])
     })
 
     test('cancelling the sign-in again sends nothing and goes nowhere', async () => {
@@ -275,12 +287,12 @@ describe('linked accounts in My profile (#658)', () => {
 
     test('once they have signed in again, Remove asks no password and sends none', async () => {
       sessionStorage.setItem('cwa_sso_reauthenticated', JSON.stringify(Date.now()))
-      await setup({ 'GET /sso/providers': [{ providers: PROVIDERS }], 'GET /sso/identities': [{ identities: [GOOGLE, GITHUB] }, { identities: [GOOGLE] }], 'DELETE /sso/identities/github': [undefined] })
+      await setup({ 'GET /sso/providers': [{ providers: PROVIDERS }], 'GET /sso/identities': [{ identities: [GOOGLE, GITHUB] }, { identities: [GOOGLE] }], 'POST /sso/identities/github/unlink': [undefined] })
       confirm.mockImplementation(async options => (await options.password.submit(options.password.given)) === undefined)
       await click(row('github').querySelector('[data-sso-unlink]'))
       expect(confirm).toHaveBeenCalledOnce()
       expect(confirm.mock.calls[0]![0].password.given).toBe('')
-      expect(sent('DELETE /sso/identities/github')).toEqual([undefined])
+      expect(sent('POST /sso/identities/github/unlink')).toEqual([{}])
       expect(show).toHaveBeenCalledExactlyOnceWith({ tone: 'success', title: 'GitHub account removed' })
     })
 
@@ -316,6 +328,7 @@ describe('linked accounts in My profile (#658)', () => {
     ['cancelled', 'Linking Microsoft was cancelled.'],
     ['provider_error', 'Microsoft couldn\'t link the account just now. Try again.'],
     ['invalid_state', 'Linking Microsoft took too long, or was started in another browser. Try again.'],
+    ['too_many_requests', 'Too many attempts from this network. Wait a few minutes, then link Microsoft again.'],
   ])('coming back with %s says so in words', async (code, title) => {
     sessionStorage.setItem('cwa_sso_provider', 'Microsoft')
     const { router } = await setup({ 'GET /sso/providers': [{ providers: PROVIDERS }], 'GET /sso/identities': [{ identities: [] }] }, `/_cwa/account?sso_error=${code}`)

@@ -15,6 +15,7 @@ export interface SsoIdentity {
   email: string | null
   linkedAt: string
   lastUsedAt: string | null
+  needsRelink?: boolean
 }
 
 type SsoApi = Pick<Cwa, 'cwaFetch'>
@@ -77,8 +78,7 @@ function proofBody(proof: SsoLinkProof) {
 }
 
 export function unlinkSsoIdentity($cwa: SsoApi, provider: string, proof: SsoLinkProof = {}) {
-  const body = proofBody(proof)
-  return $cwa.cwaFetch.fetch<undefined>(`/sso/identities/${encodeURIComponent(provider)}`, { method: 'DELETE', retry: 0, timeout: TIMEOUT, ...(Object.keys(body).length ? { body } : {}) })
+  return $cwa.cwaFetch.fetch<undefined>(`/sso/identities/${encodeURIComponent(provider)}/unlink`, { method: 'POST', body: proofBody(proof), retry: 0, timeout: TIMEOUT })
 }
 
 export const SSO_REAUTHENTICATION_REQUIRED = 'sso_reauthentication_required'
@@ -170,6 +170,8 @@ export function ssoLinkError(code: string, provider: string) {
       return `Linking ${provider} took too long, or was started in another browser. Try again.`
     case 'provider_error':
       return `${provider} couldn't link the account just now. Try again.`
+    case 'too_many_requests':
+      return `Too many attempts from this network. Wait a few minutes, then link ${provider} again.`
     default:
       return `Your ${provider} account wasn't linked. Try again.`
   }

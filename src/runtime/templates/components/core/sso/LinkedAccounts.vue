@@ -114,7 +114,7 @@ function proofOf(password: string, code?: CwaConfirmFactor) {
 
 async function link(row: Row) {
   busy.value = row.id
-  const step = linkStep(row, 'Link')
+  const step = linkStep(row, row.identity ? 'Link again' : 'Link')
   if (!await stepUp.ready(step)) {
     busy.value = undefined
     return
@@ -279,6 +279,11 @@ async function unlink(row: Row) {
           >{{ row.identity.email }}</bdi>
           <span class="cwa:text-helper cwa:text-fg-muted">Linked {{ formatDateTime(row.identity.linkedAt) }}</span>
           <span class="cwa:text-helper cwa:text-fg-muted">{{ row.identity.lastUsedAt ? `Last used ${formatDateTime(row.identity.lastUsedAt)}` : 'Never used to sign in' }}</span>
+          <span
+            v-if="row.identity.needsRelink"
+            class="cwa:text-helper cwa:text-fg-secondary"
+            data-sso-relink
+          >Link it again to keep signing in with {{ row.name }}.</span>
         </template>
         <span
           v-else
@@ -286,7 +291,7 @@ async function unlink(row: Row) {
         >Not linked</span>
         <template #actions>
           <CwaUiButton
-            v-if="row.identity"
+            v-if="row.identity && !row.identity.needsRelink"
             tone="danger"
             label="Remove"
             :aria-label="`Remove your ${row.name} account`"
@@ -296,8 +301,8 @@ async function unlink(row: Row) {
           />
           <CwaUiButton
             v-else
-            label="Link"
-            :aria-label="`Link your ${row.name} account`"
+            :label="row.identity ? 'Link again' : 'Link'"
+            :aria-label="row.identity ? `Link your ${row.name} account again` : `Link your ${row.name} account`"
             :loading="busy === row.id"
             data-sso-link
             @click="link(row)"

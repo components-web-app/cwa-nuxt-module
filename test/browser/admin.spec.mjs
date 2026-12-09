@@ -4921,7 +4921,7 @@ const LAST_WAY_TO_SIGN_IN = '8e3b6a2c-4d1f-4c7e-9b5a-2f0e6d7c1a94'
 async function answerSso(t, answers) {
   const { page, base } = t
   const calls = []
-  const headers = { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'content-type,x-cwa-client-id', 'access-control-allow-methods': 'GET,POST,DELETE' }
+  const headers = { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'content-type,x-cwa-client-id', 'access-control-allow-methods': 'GET,POST' }
   await page.route(url => url.pathname.startsWith(`${apiPrefix}/sso/`), async (route) => {
     const request = route.request()
     const method = request.method()
@@ -5068,14 +5068,14 @@ test('135. My profile lists linked accounts: Link asks for the password and leav
     if (path === '/sso/microsoft/link') {
       return body.password === 'admin' ? [200, { authorizationUrl: authorize }] : [422, { violations: [{ propertyPath: 'password', message: body.password ? 'The password is not correct.' : 'Enter your current password.' }] }]
     }
-    if (path.startsWith('/sso/identities/') && body?.password !== 'admin') {
+    if (path.endsWith('/unlink') && body?.password !== 'admin') {
       return [422, { violations: [{ propertyPath: 'password', message: body?.password ? 'The password is not correct.' : 'Enter your current password.' }] }]
     }
-    if (path === '/sso/identities/github') {
+    if (path === '/sso/identities/github/unlink') {
       identities = identities.filter(({ provider }) => provider !== 'github')
       return [204]
     }
-    if (path === '/sso/identities/google') {
+    if (path === '/sso/identities/google/unlink') {
       return [422, { violations: [{ propertyPath: 'provider', code: LAST_WAY_TO_SIGN_IN, message: 'This is the only way left to sign in to your account, so it cannot be removed.' }] }]
     }
     return [404]
@@ -5123,7 +5123,7 @@ test('135. My profile lists linked accounts: Link asks for the password and leav
   await ssoAtPhoneWidth(page, 'unlink-confirm')
   await dialog.getByRole('button', { name: 'Remove', exact: true }).click()
   await expect(section.locator('[data-sso-row="github"]')).toContainText('Not linked')
-  expect(calls.filter(({ method }) => method === 'DELETE').map(({ path, body }) => [path, body])).toEqual([['/sso/identities/github', { password: 'admin' }]])
+  expect(calls.filter(({ path }) => path.endsWith('/unlink')).map(({ path, body }) => [path, body])).toEqual([['/sso/identities/github/unlink', { password: 'admin' }]])
   await section.getByRole('button', { name: 'Remove your Google account', exact: true }).click()
   await dialog.getByLabel('Your current password', { exact: true }).fill('admin')
   await dialog.getByRole('button', { name: 'Remove', exact: true }).click()
@@ -5131,12 +5131,22 @@ test('135. My profile lists linked accounts: Link asks for the password and leav
   await expect(section.locator('[data-sso-row="google"]')).toContainText('a***@gmail.com')
   await settle()
   await ssoShot(page, 'unlink-last-way')
+
+  identities = identities.map(identity => identity.provider === 'google' ? { ...identity, needsRelink: true } : identity)
+  await page.goto(`${base}/_cwa/account?sso_error=too_many_requests`)
+  await expect(page.getByTestId('toast-title').filter({ hasText: 'Too many attempts from this network. Wait a few minutes, then link Microsoft again.' })).toBeVisible()
+  await expect.poll(() => new URL(page.url()).search + new URL(page.url()).hash).toBe('#security')
+  await expect(section.locator('[data-sso-row="google"] [data-sso-relink]')).toHaveText('Link it again to keep signing in with Google.')
+  await expect(section.getByRole('button', { name: 'Link your Google account again', exact: true })).toBeVisible()
+  await expect(section.getByRole('button', { name: 'Remove your Google account', exact: true })).toHaveCount(0)
+  await settle()
+  await ssoShot(page, 'link-again')
 })
 
-test('136. a user admin turns on sign-in with linked accounts only in the user dialog after a danger confirm, and a user with nothing linked is refused on the switch', async ({ cwa: t }) => {
+test('136. a user admin sees a user\'s linked accounts beside sign-in with linked accounts only, can\'t turn it on while none is linked, turns it on after a danger confirm, and a refusal shows on the switch', async ({ cwa: t }) => {
   const { page, base, settle } = t
   t.allowConsoleErrors(/^Failed to load resource: the server responded with a status of 422/)
-  const user = { '@id': `${apiPrefix}/users/0b6f3a1e-8a4b-4c55-9b0e-2f1d7c3e9a10`, '@type': 'User', 'username': 'pat', 'emailAddress': 'pat@example.com', 'emailAddressVerified': true, 'enabled': true, 'roles': ['ROLE_CMS_ADMIN', 'ROLE_USER'], 'createdAt': '2026-11-01T10:00:00+00:00', 'updatedAt': '2026-12-01T10:00:00+00:00', 'ssoOnly': false, '_metadata': { persisted: true } }
+  const user = { '@id': `${apiPrefix}/users/0b6f3a1e-8a4b-4c55-9b0e-2f1d7c3e9a10`, '@type': 'User', 'username': 'pat', 'emailAddress': 'pat@example.com', 'emailAddressVerified': true, 'enabled': true, 'roles': ['ROLE_CMS_ADMIN', 'ROLE_USER'], 'createdAt': '2026-11-01T10:00:00+00:00', 'updatedAt': '2026-12-01T10:00:00+00:00', 'ssoOnly': false, 'ssoProviders': [], '_metadata': { persisted: true } }
   const headers = { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'content-type,x-cwa-client-id,if-match', 'access-control-allow-methods': 'GET,PATCH' }
   const patches = []
   let linked = false
@@ -5161,6 +5171,15 @@ test('136. a user admin turns on sign-in with linked accounts only in the user d
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto(`${base}/_cwa/users/${encodeURIComponent(user['@id'])}`)
   const toggle = page.getByRole('switch', { name: 'Sign in with linked accounts only', exact: true })
+  const field = page.locator('[data-cwa-field]').filter({ has: toggle })
+  await expect(field).toContainText('No linked accounts')
+  await expect(toggle).toBeDisabled()
+  await toggle.scrollIntoViewIfNeeded()
+  await settle()
+  await ssoShot(page, 'sso-only-none-linked')
+  user.ssoProviders = ['google', 'github']
+  await page.reload()
+  await expect(field).toContainText('Linked: Google, GitHub')
   await expect(toggle).toHaveAttribute('aria-checked', 'false')
   await toggle.click()
   await expect(toggle).toHaveAttribute('aria-checked', 'true')
@@ -5175,7 +5194,6 @@ test('136. a user admin turns on sign-in with linked accounts only in the user d
   await ssoShot(page, 'sso-only-confirm')
   await ssoAtPhoneWidth(page, 'sso-only-confirm')
   await confirm.getByRole('button', { name: 'Save and sign them out', exact: true }).click()
-  const field = page.locator('[data-cwa-field]').filter({ has: toggle })
   await expect(field).toContainText('Link a sign-in provider to this account before making it sign in only with one.')
   await settle()
   await ssoShot(page, 'sso-only-refused')
@@ -5205,7 +5223,7 @@ test('137. someone who signs in only with linked accounts is sent to sign in aga
     if (path === '/sso/google/reauthenticate') {
       return [200, { authorizationUrl: authorize }]
     }
-    if (path === '/sso/identities/github') {
+    if (path === '/sso/identities/github/unlink') {
       identities = identities.filter(({ provider }) => provider !== 'github')
       return [204]
     }
@@ -5224,7 +5242,7 @@ test('137. someone who signs in only with linked accounts is sent to sign in aga
   await ssoAtPhoneWidth(page, 'reauthenticate-confirm')
   await dialog.getByRole('button', { name: 'Continue with Google', exact: true }).click()
   await page.waitForURL(authorize)
-  expect(calls.filter(({ method }) => method === 'POST').map(({ path, body }) => [path, body])).toEqual([['/sso/google/reauthenticate', { redirect: '/_cwa/account' }]])
+  expect(calls.filter(({ path }) => path.endsWith('/reauthenticate')).map(({ path, body }) => [path, body])).toEqual([['/sso/google/reauthenticate', { redirect: '/_cwa/account' }]])
 
   await page.goto(`${base}/_cwa/account?sso_reauthenticated=google`)
   await expect(page.getByTestId('toast-title').filter({ hasText: 'Signed in again with Google' })).toBeVisible()
@@ -5237,5 +5255,5 @@ test('137. someone who signs in only with linked accounts is sent to sign in aga
   await expect(dialog.getByLabel('Your current password', { exact: true })).toHaveCount(0)
   await dialog.getByRole('button', { name: 'Remove', exact: true }).click()
   await expect(section.locator('[data-sso-row="github"]')).toContainText('Not linked')
-  expect(calls.filter(({ method }) => method === 'DELETE').map(({ path, body }) => [path, body])).toEqual([['/sso/identities/github', undefined]])
+  expect(calls.filter(({ path }) => path.endsWith('/unlink')).map(({ path, body }) => [path, body])).toEqual([['/sso/identities/github/unlink', {}]])
 })

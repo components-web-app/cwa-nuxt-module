@@ -619,6 +619,27 @@ describe('admin user dialog (#461)', () => {
       expect(dialog().innerHTML).toContain('You can\'t change this for your own account.')
     })
 
+    test('names the accounts they have linked beside the switch', async () => {
+      await setup({ ...withSso, ssoProviders: ['google', 'github'] })
+      const field = ssoSwitch()!.closest('[data-cwa-field]')!
+      expect(field.textContent).toContain('Linked: Google, GitHub')
+      expect(ssoSwitch()!.getAttribute('aria-disabled') === 'true' || ssoSwitch()!.hasAttribute('disabled')).toBe(false)
+      expect(await axe(document.body)).toHaveNoViolations()
+    })
+
+    test('with nothing linked it can\'t be turned on, and says why', async () => {
+      await setup({ ...withSso, ssoProviders: [] })
+      expect(ssoSwitch()!.closest('[data-cwa-field]')!.textContent).toContain('No linked accounts')
+      expect(ssoSwitch()!.getAttribute('aria-disabled') === 'true' || ssoSwitch()!.hasAttribute('disabled')).toBe(true)
+      expect(dialog().innerHTML).toContain('They have no linked account yet. They can link one in My profile.')
+      expect(await axe(document.body)).toHaveNoViolations()
+    })
+
+    test('with nothing linked but already on, it can still be turned off', async () => {
+      await setup({ ...stored, ssoOnly: true, ssoProviders: [] })
+      expect(ssoSwitch()!.getAttribute('aria-disabled') === 'true' || ssoSwitch()!.hasAttribute('disabled')).toBe(false)
+    })
+
     test('turning it on asks with a danger confirm that says they are signed out and their password stops working, then saves it', async () => {
       mockConfirm.mockResolvedValue(true)
       const { updateResource } = await setup(withSso)

@@ -2,6 +2,12 @@ export type SsoPreset = 'google' | 'microsoft' | 'github'
 
 export const SSO_PRESETS: SsoPreset[] = ['google', 'microsoft', 'github']
 
+const PRESET_NAMES: Record<SsoPreset, string> = { google: 'Google', microsoft: 'Microsoft', github: 'GitHub' }
+
+export function ssoProviderName(id: string) {
+  return PRESET_NAMES[id as SsoPreset] ?? id
+}
+
 export const SSO_LANDING_KEYS = ['two_factor', 'two_factor_methods', 'trusted_device_days', 'two_factor_enrolment', 'sso_error', 'sso_linked', 'sso_reauthenticated'] as const
 
 const PROVIDER_KEY = 'cwa_sso_provider'
