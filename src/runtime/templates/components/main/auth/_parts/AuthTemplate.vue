@@ -6,7 +6,7 @@
     <div
       data-testid="auth-card"
       v-bind="$attrs"
-      class="cwa:mx-auto cwa:w-full cwa:max-w-md cwa:bg-surface cwa:px-4 cwa:py-8 cwa:text-control cwa:text-fg cwa:shadow-popover cwa:[--cwa-spacing-control:var(--cwa-spacing-control-lg)] cwa:[--cwa-text-control:var(--cwa-text-control-lg)] cwa:sm:px-10"
+      class="cwa-sign-in cwa:mx-auto cwa:w-full cwa:max-w-md cwa:bg-surface cwa:px-4 cwa:py-8 cwa:text-control cwa:text-fg cwa:shadow-popover cwa:[--cwa-spacing-control:var(--cwa-spacing-control-lg)] cwa:[--cwa-text-control:var(--cwa-text-control-lg)] cwa:sm:px-10"
     >
       <SignInHeader v-if="signInCard" />
       <h1
@@ -133,3 +133,5 @@ defineSlots<{
   after?(): any
 }>()
 </script>
+
+<style src="./sign-in.css"></style>

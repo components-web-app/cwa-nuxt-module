@@ -195,6 +195,36 @@ async function checkNavigation() {
     await follow('To missing')
     await page.waitForFunction(() => window.useNuxtApp().payload.error?.statusCode === 404)
   })
+  await step('the login card takes the site\'s --cwa-sign-in-* properties and nothing else, and has the kit\'s values without them', async () => {
+    await page.goto(`${appBase}/login`)
+    await page.waitForFunction(() => window.useNuxtApp?.().isHydrating === false)
+    const kitName = name => ['--cwa', 'color', name].join('-')
+    const look = () => page.evaluate(({ surface, accent, white }) => {
+      const card = document.querySelector('[data-testid="auth-card"]')
+      const submit = card.querySelector('button[type="submit"]')
+      const field = card.querySelector('input[name="username"]')
+      return [getComputedStyle(card).getPropertyValue(surface), getComputedStyle(field).getPropertyValue(accent), getComputedStyle(submit).getPropertyValue(white), getComputedStyle(card).borderRadius].map(value => value.trim()).join(' | ')
+    }, { surface: kitName('surface'), accent: kitName('accent'), white: kitName('white') })
+    const before = await look()
+    if (before !== '#1c1917 | #2563eb | #fff | 0px') {
+      throw new Error(`unset: ${before}`)
+    }
+    await page.evaluate(name => document.body.style.setProperty(name, '#00ff00'), kitName('surface'))
+    if (await look() !== before) {
+      throw new Error('a kit token around the card changed it')
+    }
+    await page.evaluate(() => {
+      const root = document.documentElement.style
+      root.setProperty('--cwa-sign-in-surface', '#ffffff')
+      root.setProperty('--cwa-sign-in-radius', '12px')
+      root.setProperty('--cwa-sign-in-accent', '#7a1f2b')
+      root.setProperty('--cwa-sign-in-on-accent', '#fef3c7')
+    })
+    const after = await look()
+    if (after !== '#ffffff | #7a1f2b | #fef3c7 | 12px') {
+      throw new Error(`set: ${after}`)
+    }
+  })
   check('no page error', !page.errors.length, page.errors.join('\n'))
 }
 
