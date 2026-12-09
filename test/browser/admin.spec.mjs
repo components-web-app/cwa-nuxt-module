@@ -4593,3 +4593,173 @@ test('125. another admin in the text you are editing has one name tag, clear of 
   await shot('other')
   await t.settle()
 })
+
+async function auditShot(target, name) {
+  if (!process.env.AUDIT_SHOTS) {
+    return
+  }
+  const page = 'context' in target ? target : target.page()
+  await page.evaluate(() => Promise.all(document.getAnimations().filter(animation => animation.effect?.getComputedTiming().iterations !== Infinity).map(animation => animation.finished.catch(() => undefined))))
+  await target.screenshot({ path: `${process.env.AUDIT_SHOTS}/${name}.png`, ...('context' in target ? { fullPage: true } : {}) })
+}
+
+test('138. Site settings\' Security log lists sign-ins and account changes in words with failures marked and whose account each was, filters them by event, result and person in the address, opens one to show its address, browser and the fingerprint of an unknown name, and says which filter the API refused, and a user admin who is not a content admin opens it alone from the Dashboard', async ({ cwa: t }) => {
+  const { page, base, settle } = t
+  const headers = { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'content-type,x-cwa-client-id', 'access-control-allow-methods': 'GET' }
+  const chrome = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+  const event = (id, overrides) => ({ id, createdAt: '2026-12-01T10:00:00+00:00', event: 'sign_in', outcome: 'success', reason: null, source: 'user', actor: { '@id': `${apiPrefix}/users/1`, 'username': 'admin' }, assistant: null, target: { '@id': `${apiPrefix}/users/1`, 'type': 'User', 'label': 'admin' }, clientAddress: '192.0.2.10', userAgent: chrome, attemptFingerprint: null, ...overrides })
+  const entries = [
+    event('5', { createdAt: '2026-12-02T09:40:00+00:00', event: 'site_setting_changed', source: 'assistant', assistant: { id: 'c1', name: 'Claude' }, actor: { '@id': `${apiPrefix}/users/2`, 'username': 'alice' }, target: { '@id': `${apiPrefix}/_/site_config_parameters/siteName`, 'type': 'SiteConfigParameter', 'label': 'siteName' } }),
+    event('4', { createdAt: '2026-12-02T09:30:00+00:00', outcome: 'failure', reason: 'invalid_credentials', source: 'anonymous', actor: null, target: null, attemptFingerprint: '9f2c1e7a4b6d8c0e3f5a7b9d1c3e5f7a9b1d3f5a7c9e1b3d5f7a9c1e3b5d7f9a' }),
+    event('3', { createdAt: '2026-12-02T09:20:00+00:00', outcome: 'failure', reason: 'invalid_code', source: 'anonymous', actor: null, target: { '@id': `${apiPrefix}/users/2`, 'type': 'User', 'label': 'alice' } }),
+    event('2', { createdAt: '2026-12-01T16:05:00+00:00', event: 'user_roles_changed', target: { '@id': `${apiPrefix}/users/2`, 'type': 'User', 'label': 'alice' } }),
+    event('1', { reason: 'sso_google' }),
+    event('0', { createdAt: '2026-11-30T08:00:00+00:00', event: 'assistant_disconnected', source: 'console', reason: 'host_removed', actor: null, assistant: { id: 'c2', name: 'Claude' }, clientAddress: null, userAgent: null }),
+    event('-1', { createdAt: '2026-11-29T12:00:00+00:00', event: 'password_changed', actor: { '@id': `${apiPrefix}/users/4`, 'username': 'bob' }, target: { '@id': `${apiPrefix}/users/4`, 'type': 'User', 'label': 'bob' }, impersonatedBy: { '@id': `${apiPrefix}/users/1`, 'label': 'admin' } }),
+    event('-2', { createdAt: '2026-11-28T12:00:00+00:00', event: 'user_disabled', target: { '@id': `${apiPrefix}/users/3`, 'type': 'User', 'label': 'deleted-user-3f9a0c1d2e4b5a6f' } }),
+  ]
+  const answered = { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true' }
+  await page.route('**/_/orphaned_resources', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ generatedAt: '2026-12-01T10:00:00.000000+00:00', componentGroups: [], componentPositions: [], components: [] }), headers: answered }))
+  await page.route('**/_/orphaned_files', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ generatedAt: '2026-12-01T10:00:00.000000+00:00', orphanedFiles: [], missingFiles: [] }), headers: answered }))
+  await page.route('**/_/version', route => route.fulfill({ contentType: 'application/json', body: '{"version":"2.0.0"}', headers: answered }))
+  const reads = []
+  await page.route(/\/_api\/_\/audit_log_entries/, async (route) => {
+    const request = route.request()
+    if (request.method() === 'OPTIONS') {
+      return route.fulfill({ status: 204, headers })
+    }
+    const query = Object.fromEntries(new URL(request.url()).searchParams)
+    reads.push(query)
+    if (query.actor && !query.actor.includes('/users/')) {
+      return route.fulfill({ status: 400, headers, contentType: 'application/problem+json', body: JSON.stringify({ title: 'An error occurred', status: 400, detail: 'Bad Request', parameter: 'actor' }) })
+    }
+    const shown = entries.filter(entry => (!query.event || entry.event === query.event) && (!query.outcome || entry.outcome === query.outcome) && (!query.actor || entry.actor?.['@id'] === query.actor) && (!query.target || entry.target?.['@id'] === query.target))
+    return route.fulfill({ status: 200, headers, contentType: 'application/json', body: JSON.stringify({ '@id': `${apiPrefix}/_/audit_log_entries`, '@type': 'AuditLog', 'totalItems': shown.length, 'itemsPerPage': 50, 'page': 1, 'entries': shown }) })
+  })
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto(`${base}/_cwa/settings#security`)
+  const log = page.getByTestId('security-log')
+  const rows = log.getByTestId('item-list-row')
+  await expect(rows).toHaveCount(8)
+  await expect(rows.nth(0)).toContainText('Claude, alice\'s assistant · siteName')
+  await expect(rows.nth(0)).toContainText('Assistant')
+  await expect(rows.nth(1)).toContainText('Sign-in failed')
+  await expect(rows.nth(1)).toContainText('Not signed in · Unknown username · Wrong username or password')
+  await expect(rows.nth(1).getByTestId('item-list-flag')).toHaveText('Failed')
+  await expect(rows.nth(2)).toContainText('Not signed in · for alice · Wrong two-factor code')
+  await expect(rows.nth(3)).toContainText('admin · for alice')
+  await expect(rows.nth(4)).not.toContainText('for admin')
+  await expect(rows.nth(4)).toContainText('admin · with Google')
+  await expect(rows.nth(5)).toContainText('Assistant disconnected')
+  await expect(rows.nth(5)).toContainText('Console · Claude · for admin · Its address was removed from the allowed list')
+  await expect(rows.nth(4).getByTestId('item-list-flag')).toHaveCount(0)
+  await expect(rows.nth(6)).toContainText('Password changed')
+  await expect(rows.nth(6)).toContainText('bob (admin acting as them)')
+  await expect(rows.nth(7)).toContainText('admin · for Deleted user')
+  expect(reads).toEqual([{}])
+  await settle()
+  await auditShot(page, 'security-list')
+  await auditShot(rows.nth(1), 'security-failure-row')
+
+  await log.getByRole('group', { name: 'Result' }).getByRole('button', { name: 'Failure', exact: true }).click()
+  await expect(page).toHaveURL(/\?outcome=failure#security$/)
+  await expect(rows).toHaveCount(2)
+  await log.getByLabel('Event', { exact: true }).click()
+  await expect(page.getByRole('option', { name: 'Two-factor locked' })).toBeVisible()
+  await settle()
+  await auditShot(page, 'security-filters')
+  await page.getByRole('option', { name: 'User deleted' }).click()
+  await expect(page).toHaveURL(/\?outcome=failure&event=user_deleted#security$/)
+  await expect(log.getByTestId('item-list-empty')).toHaveText('No events match these filters.')
+  await settle()
+  await auditShot(page, 'security-filtered-empty')
+  await log.getByTestId('security-log-clear-filters').click()
+  await expect(page).toHaveURL(/\/_cwa\/settings#security$/)
+  await expect(rows).toHaveCount(8)
+
+  await log.getByTestId('item-list-open').nth(1).click()
+  const dialog = page.getByTestId('dialog')
+  await expect(dialog.getByRole('heading', { name: 'Sign-in failed' })).toBeVisible()
+  await expect(dialog.getByTestId('security-entry-unknown-username')).toHaveText('Unknown username')
+  await expect(dialog.getByTestId('security-entry-fingerprint')).toContainText(entries[1].attemptFingerprint)
+  await expect(dialog.getByRole('button', { name: `Copy fingerprint ${entries[1].attemptFingerprint}` })).toBeVisible()
+  await expect(dialog.getByTestId('security-entry-address')).toHaveText('192.0.2.10')
+  await expect(dialog.getByTestId('security-entry-browser')).toContainText('Chrome 131 on macOS')
+  await settle()
+  await auditShot(page, 'security-detail')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+
+  await log.getByTestId('item-list-open').first().click()
+  await expect(dialog.getByTestId('security-entry-person')).toContainText('Claude, alice\'s assistant')
+  await expect(dialog.getByTestId('security-entry-assistant')).toHaveText('Assistant')
+  await settle()
+  await auditShot(page, 'security-assistant')
+  await dialog.getByTestId('security-filter-actor').click()
+  await expect(dialog).toHaveCount(0)
+  await expect.poll(() => new URL(page.url()).searchParams.get('actor')).toBe(`${apiPrefix}/users/2`)
+  expect(new URL(page.url()).hash).toBe('#security')
+  await expect(rows).toHaveCount(1)
+  await expect(log.getByTestId('security-log-clear-actor')).toHaveText('Events by alice')
+  await log.getByTestId('security-log-clear-actor').click()
+  await expect(rows).toHaveCount(8)
+  await log.getByTestId('item-list-open').nth(6).click()
+  await expect(dialog.getByTestId('security-entry-person')).toContainText('bob')
+  await expect(dialog.getByTestId('security-entry-impersonator')).toContainText('admin')
+  await expect(dialog.getByTestId('security-entry-open-impersonator')).toHaveAttribute('href', /\/_cwa\/users\//)
+  await settle()
+  await auditShot(dialog, 'security-impersonated')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await log.getByTestId('item-list-open').nth(7).click()
+  await expect(dialog.getByTestId('security-entry-target')).toContainText('Deleted user')
+  await expect(dialog.getByRole('button', { name: 'Copy pseudonym deleted-user-3f9a0c1d2e4b5a6f' })).toBeVisible()
+  await expect(dialog.getByTestId('security-entry-open-user')).toHaveCount(0)
+  await settle()
+  await auditShot(dialog, 'security-deleted-user')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await log.getByTestId('item-list-open').nth(2).click()
+  await expect(dialog.getByTestId('security-entry-target')).toContainText('alice')
+  await dialog.getByTestId('security-filter-target').click()
+  await expect(log.getByTestId('security-log-clear-target')).toHaveText('Events about alice')
+  await expect(rows).toHaveCount(2)
+
+  t.allowConsoleErrors(/status of 400 \(Bad Request\)/)
+  await page.goto(`${base}/_cwa/settings?actor=${encodeURIComponent(`${apiPrefix}/_/pages/1`)}#security`)
+  await expect(log.getByTestId('alert')).toContainText('The API refused the Person filter. Change it, or clear the filters.')
+  await log.getByTestId('security-log-clear-filters').click()
+  await expect(rows).toHaveCount(8)
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await settle()
+  assert(await page.evaluate(() => document.documentElement.scrollWidth) <= 390, 'The Security log tab is wider than a phone')
+  await auditShot(page, 'security-phone')
+  await log.getByTestId('item-list-open').nth(1).click()
+  await expect(dialog.getByTestId('security-entry-fingerprint')).toBeVisible()
+  await settle()
+  await auditShot(page, 'security-detail-phone')
+
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.route(/\/_api\/me(\?|$)/, async (route) => {
+    if (route.request().method() !== 'GET') {
+      return route.fallback()
+    }
+    const response = await route.fetch()
+    const user = await response.json()
+    return route.fulfill({ response, json: { ...user, roles: ['ROLE_USER_ADMIN', 'ROLE_USER'] } })
+  })
+  await page.route(/\/_api\/users\?/, route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ totalItems: 2 }), headers: answered }))
+  const asked = []
+  page.on('request', request => asked.push(new URL(request.url()).pathname))
+  await page.goto(`${base}/_cwa`)
+  await page.getByRole('link', { name: 'Security log' }).click()
+  await expect(page).toHaveURL(/\/_cwa\/settings#security$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Security log' })).toBeVisible()
+  await expect(rows).toHaveCount(8)
+  await expect(page.getByRole('tablist')).toHaveCount(0)
+  await expect(page.getByTestId('form-group-save')).toHaveCount(0)
+  await settle()
+  expect(asked.filter(path => /site_config|orphaned|\/_\/version|change_histor/.test(path))).toEqual([])
+  await auditShot(page, 'security-user-admin')
+})

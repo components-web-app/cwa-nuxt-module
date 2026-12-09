@@ -3,6 +3,7 @@ import { formatDateTime } from '#cwa/resources/date-time-input'
 import { CwaResourceTypes, getResourceTypeFromIri } from '#cwa/resources/resource-utils'
 import { capitalise, pageDataNames } from '#cwa/admin/page-data-names'
 import { resourcesConfig } from '#build/cwa-config'
+import { assistantAuthor } from '#cwa/admin/assistant-author'
 
 export type HistoryValue
   = | { kind: 'empty' }
@@ -107,11 +108,7 @@ export function entryTitle(entry: Pick<ChangeHistoryEntry, 'label' | 'resourceTy
 
 export function entryAuthor(entry: Pick<ChangeHistoryEntry, 'user' | 'agent'>): string | undefined {
   const username = entry.user?.username || undefined
-  if (!entry.agent) {
-    return username
-  }
-  const assistant = username ? `${username}'s assistant` : 'an assistant'
-  return entry.agent.name ? `${entry.agent.name}, ${assistant}` : assistant
+  return entry.agent ? assistantAuthor(entry.agent.name, username) : username
 }
 
 export function entryByline(entry: Pick<ChangeHistoryEntry, 'kind' | 'user' | 'agent' | 'restoredFrom'>): string {
