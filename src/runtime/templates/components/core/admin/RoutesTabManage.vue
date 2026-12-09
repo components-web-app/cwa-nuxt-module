@@ -272,6 +272,13 @@ const deleteDescription = computed(() => {
             data-live-at
           />
         </CwaReveal>
+        <p
+          v-if="liveSince"
+          data-live-since
+          class="cwa:m-0 cwa:text-helper cwa:text-fg-muted"
+        >
+          Live since {{ liveSince }}.
+        </p>
         <CwaUiToggle
           v-if="localPublicationState !== 'draft'"
           v-model="endsModel"
@@ -288,13 +295,6 @@ const deleteDescription = computed(() => {
             data-live-until
           />
         </CwaReveal>
-        <p
-          v-if="liveSince"
-          data-live-since
-          class="cwa:m-0 cwa:text-helper cwa:text-fg-muted"
-        >
-          Live since {{ liveSince }}.
-        </p>
       </div>
       <div
         v-if="pathChanged || goLiveLine || gatedByAncestor"
