@@ -126,7 +126,7 @@ describe('RoutesTab route binding', () => {
 
     await wrapper.setProps({ draft: { ...childPage, isReachableWithoutRoute: true } })
     await flushPromises()
-    expect(wrapper.findComponent(RoutesTabView).props('heldBackByParent')).toBe(true)
+    expect(wrapper.findComponent(RoutesTabView).props('heldBackByParent')).toBe('not-live')
   })
 
   test('the loading state clears once the parent page takes up the route it was given', async () => {

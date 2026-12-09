@@ -10,7 +10,7 @@ import CwaUiFormSection from '#cwa/templates/components/ui/FormSection.vue'
 import StateGlyph from '#cwa/templates/components/core/ui/StateGlyph.vue'
 import RouteRecommendation from '#cwa/templates/components/core/admin/RouteRecommendation.vue'
 import type { CwaRouteLiveAt, RouteLiveState } from '#cwa/resources/route-publication'
-import { getRouteOwnLiveState, isRouteGatedByAncestor, routeReachableAt } from '#cwa/resources/route-publication'
+import { getRouteOwnLiveState, inheritedRouteEnd, isRouteGatedByAncestor, routeReachableAt } from '#cwa/resources/route-publication'
 import { earliestSelectable, formatDateTime } from '#cwa/resources/date-time-input'
 import { normaliseRoutePath, routePathProblem } from '#cwa/resources/route-path'
 
@@ -145,6 +145,7 @@ const liveUntilPickerModel = computed({
 const editedPublication = computed<CwaRouteLiveAt>(() => ({ ...routePublication, liveAt: liveAtModel.value }))
 const gatedByAncestor = computed(() => !isNew.value && isRouteGatedByAncestor(editedPublication.value))
 const reachableAt = computed(() => formatDateTime(routeReachableAt(editedPublication.value)))
+const parentEnd = computed(() => isNew.value ? undefined : inheritedRouteEnd(routePublication))
 const liveSince = computed(() => localPublicationState.value === 'live' && !isNew.value ? formatDateTime(liveAtModel.value) : '')
 
 const publicationModel = computed({
@@ -297,7 +298,7 @@ const deleteDescription = computed(() => {
         </CwaReveal>
       </div>
       <div
-        v-if="pathChanged || goLiveLine || gatedByAncestor"
+        v-if="pathChanged || goLiveLine || gatedByAncestor || parentEnd"
         data-testid="route-consequences"
         class="cwa:flex cwa:flex-col cwa:gap-3 cwa:text-control cwa:text-fg"
       >
@@ -346,6 +347,18 @@ const deleteDescription = computed(() => {
           />
           <span v-if="reachableAt">A parent route goes live later, on {{ reachableAt }}. Visitors can't reach this {{ noun }} before then.</span>
           <span v-else>A parent route has no go-live date, so visitors can't reach this {{ noun }} until it has one.</span>
+        </p>
+        <p
+          v-if="parentEnd"
+          data-effective-live-until
+          class="cwa:m-0 cwa:flex cwa:items-start cwa:gap-2"
+        >
+          <StateGlyph
+            kind="conflict"
+            class="cwa:mt-0.5"
+          />
+          <span v-if="parentEnd.ended">A parent route stopped being live on {{ formatDateTime(parentEnd.at) }}, so visitors can't reach this {{ noun }}.</span>
+          <span v-else>A parent route stops being live on {{ formatDateTime(parentEnd.at) }}. Visitors can't reach this {{ noun }} after then.</span>
         </p>
       </div>
     </CwaUiFormSection>

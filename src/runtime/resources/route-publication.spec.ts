@@ -7,6 +7,7 @@ import {
   routePublicationFromResource,
   routeReachableAt,
   routeStatus,
+  inheritedRouteEnd,
 } from './route-publication'
 import { formatDateTime } from './date-time-input'
 
@@ -264,5 +265,26 @@ describe('a route that stops being live (api-components-bundle#656)', () => {
       expect(routeStatus({ liveAt: past, effectiveLiveAt: future }, now)).toEqual({ tone: 'accent', text: `Inherited scheduled · ${formatDateTime(future)}`, clock: true })
       expect(routeStatus({ liveAt: past }, now)).toEqual({ tone: 'neutral', text: 'Inherited not live', clock: false })
     })
+  })
+})
+
+describe('an end a parent route sets for the route (api-components-bundle#656)', () => {
+  const wentLive = '2026-01-01T00:00:00Z'
+
+  test('a parent ending sooner than the route own end, or a route with no end of its own, inherits it, still to come', () => {
+    expect(inheritedRouteEnd({ liveAt: wentLive, liveUntil: '2026-12-01T09:00:00Z', effectiveLiveUntil: '2026-10-01T08:30:00Z' }, now)).toEqual({ at: '2026-10-01T08:30:00Z', ended: false })
+    expect(inheritedRouteEnd({ liveAt: wentLive, effectiveLiveUntil: '2026-10-01T08:30:00Z' }, now)).toEqual({ at: '2026-10-01T08:30:00Z', ended: false })
+  })
+
+  test('a parent end at or before now has ended', () => {
+    expect(inheritedRouteEnd({ liveAt: wentLive, effectiveLiveUntil: '2026-09-01T07:00:00Z' }, now)).toEqual({ at: '2026-09-01T07:00:00Z', ended: true })
+    expect(inheritedRouteEnd({ liveAt: wentLive, effectiveLiveUntil: now.toISOString() }, now)).toEqual({ at: now.toISOString(), ended: true })
+  })
+
+  test('the route own end, however written, or no end at all, is not inherited', () => {
+    expect(inheritedRouteEnd({ liveAt: wentLive, liveUntil: '2026-10-01T08:30:00+00:00', effectiveLiveUntil: '2026-10-01T08:30:00.000Z' }, now)).toBeUndefined()
+    expect(inheritedRouteEnd({ liveAt: wentLive, liveUntil: '2026-10-01T08:30:00Z' }, now)).toBeUndefined()
+    expect(inheritedRouteEnd({ liveAt: wentLive }, now)).toBeUndefined()
+    expect(inheritedRouteEnd(undefined, now)).toBeUndefined()
   })
 })

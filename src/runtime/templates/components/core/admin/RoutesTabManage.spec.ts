@@ -13,6 +13,7 @@ function mountManage(options: {
   liveAt?: string | null
   effectiveLiveAt?: string | null
   liveUntil?: string | null
+  effectiveLiveUntil?: string | null
   liveUntilError?: string
   recommendedPath?: string
   recommendedFrom?: string
@@ -35,7 +36,7 @@ function mountManage(options: {
       liveAt: options.liveAt,
       liveUntil: options.liveUntil,
       liveUntilError: options.liveUntilError,
-      routePublication: { liveAt: options.liveAt, effectiveLiveAt: options.effectiveLiveAt, liveUntil: options.liveUntil },
+      routePublication: { liveAt: options.liveAt, effectiveLiveAt: options.effectiveLiveAt, liveUntil: options.liveUntil, effectiveLiveUntil: options.effectiveLiveUntil },
     } as any,
     shallow: true,
     global: { stubs: { CwaReveal: false } },
@@ -510,6 +511,31 @@ describe('RoutesTabManage', () => {
     test('the API refusing the end shows on its date', () => {
       const wrapper = mountManage({ liveAt: '2020-01-01T00:00:00+00:00', liveUntil: '2999-01-01T09:00:00Z', liveUntilError: 'The route must stop being live after it goes live.' })
       expect(getLiveUntilInput(wrapper).props('invalid')).toBe('The route must stop being live after it goes live.')
+    })
+  })
+
+  describe('an end a parent route sets (api-components-bundle#656)', () => {
+    const liveAt = '2020-01-01T00:00:00+00:00'
+
+    test('names the parent end beside the route own dates, as it names a later go-live', () => {
+      const wrapper = mountManage({ liveAt, effectiveLiveAt: liveAt, effectiveLiveUntil: '2999-01-01T09:00:00Z' })
+      expect(wrapper.find('[data-effective-live-until]').text()).toBe(`A parent route stops being live on ${formatDateTime('2999-01-01T09:00:00Z')}. Visitors can't reach this page after then.`)
+      expect(wrapper.find('[data-effective-live-at]').exists()).toBe(false)
+    })
+
+    test('says when a parent route stopped being live', () => {
+      const wrapper = mountManage({ liveAt, effectiveLiveAt: liveAt, liveUntil: '3999-01-01T09:00:00Z', effectiveLiveUntil: '2021-01-01T09:00:00Z' })
+      expect(wrapper.find('[data-effective-live-until]').text()).toBe(`A parent route stopped being live on ${formatDateTime('2021-01-01T09:00:00Z')}, so visitors can't reach this page.`)
+    })
+
+    test('says nothing about parents when the end is the route own', () => {
+      const wrapper = mountManage({ liveAt, effectiveLiveAt: liveAt, liveUntil: '2999-01-01T09:00:00Z', effectiveLiveUntil: '2999-01-01T09:00:00Z' })
+      expect(wrapper.find('[data-effective-live-until]').exists()).toBe(false)
+    })
+
+    test('says nothing for a new route', () => {
+      const wrapper = mountManage({ currentPath: '', liveAt: undefined, effectiveLiveUntil: '2999-01-01T09:00:00Z' })
+      expect(wrapper.find('[data-effective-live-until]').exists()).toBe(false)
     })
   })
 })

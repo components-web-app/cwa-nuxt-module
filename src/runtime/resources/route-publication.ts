@@ -75,6 +75,11 @@ function hasEnded(end: { at: string } | undefined, now: Date) {
   return !!end && timeOf(end.at)! <= now.getTime()
 }
 
+export function inheritedRouteEnd(resource?: CwaRouteLiveAt | null, now: Date = new Date()): { at: string, ended: boolean } | undefined {
+  const end = routeEnd(resource)
+  return end?.inherited ? { at: end.at, ended: hasEnded(end, now) } : undefined
+}
+
 export function getRouteLiveState(resource?: CwaRouteLiveAt | null, now: Date = new Date()): RouteReachState {
   return hasEnded(routeEnd(resource), now) ? 'ended' : stateFromDate(routeReachableAt(resource), now)
 }
