@@ -123,7 +123,7 @@ for (const width of widths) {
 
   test(`kit at ${width}: a table with grouped headers, row headers and a total ${width < 480 ? 'stacks with the total last' : 'keeps its columns'}, never scrolls sideways and has no axe violations`, async ({ page }) => {
     await openKit(page, width)
-    const table = page.getByTestId('kit-data-table-royalties')
+    const table = page.getByTestId('kit-data-table-sales')
     expect(await table.getByTestId('data-table').evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
     const cells = await table.getByTestId('data-table-row').first().locator('th, td').evaluateAll(all => new Set(all.map(cell => Math.round(cell.getBoundingClientRect().top))).size)
@@ -136,7 +136,7 @@ for (const width of widths) {
     expect(await table.getByRole('columnheader').count()).toBe(7)
     await page.addScriptTag({ path: axeSource })
     const violations = await page.evaluate(async () => {
-      const result = await window.axe.run('[data-testid="kit-data-table-royalties"]', { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'] }, rules: { region: { enabled: false } } })
+      const result = await window.axe.run('[data-testid="kit-data-table-sales"]', { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'] }, rules: { region: { enabled: false } } })
       return result.violations.map(violation => `${violation.id}: ${violation.nodes.map(node => node.target.join(' ')).join(', ')}`)
     })
     expect(violations).toEqual([])

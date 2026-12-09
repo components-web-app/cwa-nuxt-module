@@ -171,8 +171,8 @@ describe('CwaUiDataTable', () => {
     expect(note.attributes('colspan')).toBe('3')
   })
 
-  describe('a royalties table: months as rows, two figures per format, and a total', () => {
-    const royaltyColumns: DataTableColumn[] = [
+  describe('a sales table: months as rows, two figures per format, and a total', () => {
+    const salesColumns: DataTableColumn[] = [
       { key: 'month', label: 'Month', rowHeader: true },
       { key: 'pdfSales', label: 'Number of sales', group: 'PDF', align: 'end' },
       { key: 'pdfTurnover', label: 'Turnover', group: 'PDF', align: 'end' },
@@ -185,11 +185,11 @@ describe('CwaUiDataTable', () => {
       { month: 'February', pdfSales: 8, pdfTurnover: 80, epubSales: 5, epubTurnover: 35, notes: null },
     ]
     const total = [{ month: 'Total', pdfSales: 20, pdfTurnover: 200, epubSales: 8, epubTurnover: 56, notes: null }]
-    const mountRoyalties = (props: Record<string, unknown> = {}, options: Record<string, unknown> = {}) =>
-      mount(DataTable, { props: { columns: royaltyColumns, rows: months, label: 'Royalties for A Book', summary: total, ...props }, ...options })
+    const mountSales = (props: Record<string, unknown> = {}, options: Record<string, unknown> = {}) =>
+      mount(DataTable, { props: { columns: salesColumns, rows: months, label: 'Sales by format', summary: total, ...props }, ...options })
 
     test('grouped columns share one header above them, in an extra header row, and every other column spans both rows', () => {
-      const wrapper = mountRoyalties()
+      const wrapper = mountSales()
 
       const headerRows = wrapper.findAll('thead tr')
       expect(headerRows).toHaveLength(2)
@@ -211,7 +211,7 @@ describe('CwaUiDataTable', () => {
     })
 
     test('each group\'s header is underlined inside its padding, so two groups side by side have separate rules', () => {
-      const wrapper = mountRoyalties()
+      const wrapper = mountSales()
 
       const group = wrapper.findAll('thead tr')[0]!.findAll('th')[1]!
       expect(group.classes()).toContain('cwa:px-2')
@@ -220,7 +220,7 @@ describe('CwaUiDataTable', () => {
     })
 
     test('each group is a column group, so its header applies to the columns under it', () => {
-      const wrapper = mountRoyalties()
+      const wrapper = mountSales()
 
       const groups = wrapper.findAll('table > colgroup').map(colgroup => colgroup.attributes('span') ?? '1')
       expect(groups).toEqual(['1', '2', '2', '1'])
@@ -241,14 +241,14 @@ describe('CwaUiDataTable', () => {
     })
 
     test('stacked, each value is labelled with its group and its column, joined by a middle dot', () => {
-      const wrapper = mountRoyalties()
+      const wrapper = mountSales()
 
       const labels = wrapper.get('[data-testid="data-table-row"]').findAll('[data-testid="data-table-label"]').map(label => label.text())
       expect(labels).toEqual(['Month', 'PDF · Number of sales', 'PDF · Turnover', 'EPUB · Number of sales', 'EPUB · Turnover', 'Notes'])
     })
 
     test('a row header column names each row: its cells are row headers, in body and summary rows, and the rest stay cells', () => {
-      const wrapper = mountRoyalties()
+      const wrapper = mountSales()
 
       for (const row of [...wrapper.findAll('[data-testid="data-table-row"]'), wrapper.get('[data-testid="data-table-summary"]')]) {
         const first = row.element.children[0]!
@@ -261,7 +261,7 @@ describe('CwaUiDataTable', () => {
     })
 
     test('a row header reads like the other cells, never in the browser\'s bold, and stacks beside its label as they do', () => {
-      const wrapper = mountRoyalties()
+      const wrapper = mountSales()
 
       const header = wrapper.get('[data-testid="data-table-row"] th')
       const cell = wrapper.get('[data-testid="data-table-row"] td')
@@ -271,7 +271,7 @@ describe('CwaUiDataTable', () => {
     })
 
     test('the summary rows come last, in a footer set apart by a heavier rule and weight, through the same columns and cell slot', () => {
-      const wrapper = mountRoyalties({}, {
+      const wrapper = mountSales({}, {
         slots: { cell: ({ column, value }: CellProps) => column.key.endsWith('Turnover') ? `£${value as number}` : String(value ?? '') },
       })
 
@@ -289,7 +289,7 @@ describe('CwaUiDataTable', () => {
     })
 
     test('the summary row header has the footer\'s weight, never the browser\'s bold', () => {
-      const wrapper = mountRoyalties()
+      const wrapper = mountSales()
 
       expect(wrapper.get('tfoot th').classes()).toContain('cwa:font-semibold')
       expect(wrapper.get('tfoot th').classes()).not.toContain('cwa:font-normal')
@@ -297,13 +297,13 @@ describe('CwaUiDataTable', () => {
     })
 
     test('more than one summary row, such as a subtotal and a total, each a footer row in order', () => {
-      const wrapper = mountRoyalties({ summary: [{ month: 'Subtotal', pdfSales: 20 }, { month: 'Total', pdfSales: 28 }] })
+      const wrapper = mountSales({ summary: [{ month: 'Subtotal', pdfSales: 20 }, { month: 'Total', pdfSales: 28 }] })
 
       expect(wrapper.findAll('tfoot [data-testid="data-table-summary"]').map(row => cellText(row.get('th')))).toEqual(['Subtotal', 'Total'])
     })
 
     test('stacked, the footer stays last and set apart, each summary value beside its label, and keeps its roles', () => {
-      const wrapper = mountRoyalties()
+      const wrapper = mountSales()
 
       const foot = wrapper.get('tfoot')
       expect(foot.classes()).toEqual(expect.arrayContaining(['cwa:@max-[30rem]:block', 'cwa:border-t-2']))
@@ -316,7 +316,7 @@ describe('CwaUiDataTable', () => {
     })
 
     test('with no rows the empty text still spans every column under grouped headers', () => {
-      const wrapper = mountRoyalties({ rows: [], summary: undefined })
+      const wrapper = mountSales({ rows: [], summary: undefined })
 
       expect(wrapper.get('[data-testid="data-table-empty"] td').attributes('colspan')).toBe('6')
     })
@@ -333,10 +333,10 @@ describe('CwaUiDataTable', () => {
 
     test('nested in another table\'s cell, it still stacks with the outer one', () => {
       const wrapper = mount(DataTable, {
-        props: { columns: [{ key: 'book', label: 'Book', rowHeader: true }, { key: 'royalties', label: 'Royalties' }], rows: [{ book: 'A Book', royalties: months }], label: 'Books', summary: [{ book: 'All books', royalties: [] }] },
+        props: { columns: [{ key: 'book', label: 'Book', rowHeader: true }, { key: 'salesByMonth', label: 'Sales' }], rows: [{ book: 'A Book', salesByMonth: months }], label: 'Books', summary: [{ book: 'All books', salesByMonth: [] }] },
         slots: {
-          cell: ({ column, value }: CellProps) => column.key === 'royalties'
-            ? h(DataTable, { columns: royaltyColumns, rows: value as Record<string, unknown>[], label: 'Royalties', summary: total })
+          cell: ({ column, value }: CellProps) => column.key === 'salesByMonth'
+            ? h(DataTable, { columns: salesColumns, rows: value as Record<string, unknown>[], label: 'Sales', summary: total })
             : String(value),
         },
       })
@@ -346,12 +346,12 @@ describe('CwaUiDataTable', () => {
 
     describe('has no axe violations', () => {
       test('with groups, row headers and a summary', async () => {
-        const wrapper = mountRoyalties({}, { attachTo: document.body })
+        const wrapper = mountSales({}, { attachTo: document.body })
         expect(await axe(wrapper.element)).toHaveNoViolations()
       })
 
       test('with no rows under grouped headers', async () => {
-        const wrapper = mountRoyalties({ rows: [], summary: undefined }, { attachTo: document.body })
+        const wrapper = mountSales({ rows: [], summary: undefined }, { attachTo: document.body })
         expect(await axe(wrapper.element)).toHaveNoViolations()
       })
     })
