@@ -197,8 +197,8 @@ describe('answering', () => {
     expect(decisions()).toEqual([{ approved: true, csrfToken: 'token-2' }])
   })
 
-  test('a refused answer (403) reads the request again and asks again, sending nothing by itself', async () => {
-    const { press, decisions, reads, state } = await setup({ decision: [fail(403)] })
+  test('an answer refused for its token (403 csrf) reads the request again and asks again, sending nothing by itself', async () => {
+    const { press, decisions, reads, state } = await setup({ decision: [fail(403, { status: 403, reason: 'csrf' })] })
     await press('allow')
     expect(decisions()).toHaveLength(1)
     expect(reads()).toBe(2)
@@ -341,9 +341,9 @@ describe('live changes', () => {
     expect(decisions().at(-1)).toEqual({ approved: true, csrfToken: 'token-1' })
   })
 
-  test('a refused answer (403) with live changes reads the request again, with live changes off', async () => {
+  test('an answer with live changes refused for its token (403 csrf) reads the request again, with live changes off', async () => {
     confirmWith('secret')
-    const { wrapper, press, reads, decisions } = await setup({ read: [offered], decision: [fail(403), { redirectUrl: REDIRECT }] })
+    const { wrapper, press, reads, decisions } = await setup({ read: [offered], decision: [fail(403, { status: 403, reason: 'csrf' }), { redirectUrl: REDIRECT }] })
     await switchLive(wrapper)
     await press('allow')
     expect(reads()).toBe(2)
@@ -351,6 +351,39 @@ describe('live changes', () => {
     now += 1000
     await press('allow')
     expect(decisions().at(-1)).toEqual({ approved: true, csrfToken: 'token-1' })
+  })
+
+  test('an admin who can\'t publish (403 cannot_publish) is told why, the switch goes, and Allow is left to press again without it', async () => {
+    confirmWith('secret')
+    const { wrapper, press, reads, decisions } = await setup({ read: [offered], decision: [fail(403, { status: 403, reason: 'cannot_publish' }), { redirectUrl: REDIRECT }] })
+    await switchLive(wrapper)
+    await press('allow')
+    expect(reads()).toBe(1)
+    expect(wrapper.find('[role="switch"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="assistant-live"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="assistant-notice"]').text()).toBe('Your account can\'t publish, so it can\'t give an assistant live changes. Press Allow to connect it without them.')
+    expect(wrapper.text()).toContain('It can\'t publish or delete anything.')
+    expect(replace).not.toHaveBeenCalled()
+
+    now += 1000
+    await press('allow')
+    expect(decisions().at(-1)).toEqual({ approved: true, csrfToken: 'token-1' })
+  })
+
+  test('a password resent from the dialog and refused because the admin can\'t publish closes it with the switch gone', async () => {
+    confirmWith('wrong')
+    const { wrapper, press } = await setup({ read: [offered], decision: [wrongPassword, fail(403, { status: 403, reason: 'cannot_publish' })] })
+    await switchLive(wrapper)
+    let refusal: string | undefined = 'not asked'
+    confirm.mockImplementation(async ({ password }) => {
+      refusal = await password.submit('right')
+      return refusal === undefined
+    })
+    await press('allow')
+    expect(refusal).toBeUndefined()
+    expect(wrapper.find('[role="switch"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="assistant-notice"]').text()).toContain('Your account can\'t publish')
+    expect(replace).not.toHaveBeenCalled()
   })
 
   test('a failed Cancel leaves live changes on, so a later Allow still carries them', async () => {

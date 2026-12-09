@@ -154,7 +154,9 @@ describe('live changes', () => {
     ['the site switch off', fail(422, { violations: [{ propertyPath: 'liveChanges', message: 'Live changes by assistants are switched off for this site.' }] }), { unavailable: true }],
     ['another violation', fail(422, { violations: [{ propertyPath: 'csrfToken' }] }), undefined],
     ['a 422 with no violations', fail(422, 'Send csrfToken as a string.'), undefined],
-    ['a 403', fail(403), undefined],
+    ['an admin who can\'t publish', fail(403, { status: 403, reason: 'cannot_publish' }), { cannotPublish: true }],
+    ['a stale token', fail(403, { status: 403, reason: 'csrf' }), undefined],
+    ['a 403 with no reason', fail(403), undefined],
     ['no answer', new Error('offline'), undefined],
   ])('%s is read as the refusal it is', (_case, error, expected) => {
     expect(liveChangesRefusal(error)).toEqual(expected)

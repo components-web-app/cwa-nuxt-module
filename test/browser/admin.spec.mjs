@@ -4136,6 +4136,9 @@ test('125. the page where an assistant is allowed cannot be framed, asks nobody 
   const pending = { id: 'abc', status: 'pending', clientName: 'Example Assistant', clientHost: 'assistant.example', redirectHost: 'assistant.example', redirectUri: 'https://assistant.example/oauth/callback?connector=cwa', permissions: ['content:read', 'content:draft'], liveChangesOffered: true, expiresAt: '2026-12-08T12:00:00+00:00', csrfToken: 'token' }
   const { writes } = await answerAssistants(t, (method, path, body) => {
     if (method === 'POST') {
+      if (body.csrfToken !== 'token') {
+        return [403, { title: 'An error occurred', status: 403, detail: 'The csrfToken is not valid.', reason: 'csrf' }]
+      }
       return body.liveChanges && body.password !== 'admin' ? [422, { violations: [{ propertyPath: 'password', message: 'The password is not correct.' }] }] : [200, { redirectUrl: callback }]
     }
     return path.endsWith('/abc') ? [200, pending] : path.endsWith('/refused') ? [200, { id: 'refused', status: 'host_not_allowed', redirectHost: 'unknown.example' }] : [404]
@@ -4246,9 +4249,10 @@ test('125. the page where an assistant is allowed cannot be framed, asks nobody 
   expect(writes()).toHaveLength(2)
 })
 
-test('126. My profile lists the connected assistants and the allowed hosts: a refused host shows why on its field, an added one can be removed, and Disconnect asks first', async ({ cwa: t }) => {
+test('126. My profile lists the connected assistants and the allowed hosts: a refused host shows why on its field, an added one can be removed, Disconnect asks first, and an admin who can\'t publish loses the live changes switch', async ({ cwa: t }) => {
   const { page, base, settle } = t
-  t.allowConsoleErrors(refusedResource)
+  t.allowConsoleErrors(refusedResource, /^Failed to load resource: the server responded with a status of 403/)
+  let canPublish = true
   const connection = (id, clientName, host, lastUsedAt) => ({ '@id': `${apiPrefix}/_/assistant_connections/${id}`, clientName, 'clientHost': host, 'redirectHost': host, 'redirectUri': `https://${host}/callback`, 'permissions': ['content:read', 'content:draft'], 'liveChanges': false, 'createdAt': '2026-12-01T10:00:00+00:00', lastUsedAt })
   let connections = [connection(1, 'Example Assistant', 'assistant.example', '2026-12-08T09:30:00+00:00'), connection(2, 'Writing Helper', 'helper.example', null)]
   let allowedHosts = [{ '@id': null, 'host': 'assistant.example', 'builtIn': true }, { '@id': `${apiPrefix}/_/assistant_allowed_hosts/1`, 'host': 'helper.example', 'builtIn': false }]
@@ -4256,7 +4260,13 @@ test('126. My profile lists the connected assistants and the allowed hosts: a re
     if (method === 'GET') {
       return [200, { '@id': `${apiPrefix}/_/assistant_connections`, '@type': 'AssistantConnections', 'endpoint': 'https://site.example/_api/mcp', 'csrfToken': 'list', 'liveChangesOffered': true, connections, allowedHosts }]
     }
+    if (method !== 'GET' && method !== 'DELETE' && body.csrfToken !== 'list') {
+      return [403, { title: 'An error occurred', status: 403, detail: 'The csrfToken is not valid.', reason: 'csrf' }]
+    }
     if (method === 'PATCH') {
+      if (body.liveChanges && !canPublish) {
+        return [403, { title: 'An error occurred', status: 403, detail: 'Only an admin who can publish can let an assistant make live changes.', reason: 'cannot_publish' }]
+      }
       if (body.liveChanges && body.password !== 'admin') {
         return [422, { violations: [{ propertyPath: 'password', message: 'The password is not correct.' }] }]
       }
@@ -4316,6 +4326,17 @@ test('126. My profile lists the connected assistants and the allowed hosts: a re
     ['PATCH', 'connections/1', { csrfToken: 'list', liveChanges: false }, 'application/json'],
   ])
 
+  canPublish = false
+  await page.getByRole('switch', { name: 'Live changes for Writing Helper at helper.example', exact: true }).click()
+  await password.fill('admin')
+  await dialog.getByRole('button', { name: 'Turn on live changes', exact: true }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByText('Your account can\'t publish, so it can\'t give an assistant live changes.', { exact: true })).toBeVisible()
+  await expect(page.getByRole('switch')).toHaveCount(0)
+  await settle()
+  await assistantShot(page, 'live-row-cannot-publish')
+  expect(writes().at(-1).body).toEqual({ csrfToken: 'list', liveChanges: true, password: 'admin' })
+
   await field.fill('https://new.example/')
   await field.press('Enter')
   await expect(page.getByTestId('field-error')).toContainText('Enter only the host')
@@ -4332,6 +4353,6 @@ test('126. My profile lists the connected assistants and the allowed hosts: a re
   await dialog.getByRole('button', { name: 'Disconnect', exact: true }).click()
   await page.getByText('No assistants are connected.', { exact: true }).waitFor()
   await settle()
-  expect(writes().map(({ method, path }) => `${method} ${path}`).slice(3)).toEqual(['POST allowed_hosts', 'POST allowed_hosts', 'DELETE allowed_hosts/1', 'DELETE connections/1'])
-  expect(writes()[4].body).toEqual({ host: 'new.example', csrfToken: 'list' })
+  expect(writes().map(({ method, path }) => `${method} ${path}`).slice(4)).toEqual(['POST allowed_hosts', 'POST allowed_hosts', 'DELETE allowed_hosts/1', 'DELETE connections/1'])
+  expect(writes()[5].body).toEqual({ host: 'new.example', csrfToken: 'list' })
 })

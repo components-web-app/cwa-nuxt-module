@@ -76,7 +76,7 @@ export interface AssistantDecision {
   password?: string
 }
 
-export type LiveChangesRefusal = { password: string } | { unavailable: true }
+export type LiveChangesRefusal = { password: string } | { unavailable: true } | { cannotPublish: true }
 
 export const LIVE_CHANGES_PERMISSION = 'content:live'
 
@@ -124,6 +124,9 @@ export function liveChangesRefusal(error: unknown): LiveChangesRefusal | undefin
   if (statusCode === 429) {
     const seconds = retryAfterSeconds(error as FetchError)
     return { password: seconds ? `Too many password attempts. Try again in ${formatWait(seconds)}.` : 'Too many password attempts. Try again later.' }
+  }
+  if (statusCode === 403 && data?.reason === 'cannot_publish') {
+    return { cannotPublish: true }
   }
   if (statusCode !== 422 || !Array.isArray(data?.violations)) {
     return undefined

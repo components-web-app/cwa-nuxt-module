@@ -394,7 +394,9 @@ async function send(asked: AssistantAuthorizationRequest, approved: boolean, pas
       liveUnavailable.value = true
       switchOff()
       answering.value = undefined
-      notice.value = 'Live changes aren\'t available on this site, so they\'re off. Press Allow to connect it without them.'
+      notice.value = 'cannotPublish' in live
+        ? 'Your account can\'t publish, so it can\'t give an assistant live changes. Press Allow to connect it without them.'
+        : 'Live changes aren\'t available on this site, so they\'re off. Press Allow to connect it without them.'
       return
     }
     if (status === 404) {

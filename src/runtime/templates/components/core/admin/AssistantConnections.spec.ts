@@ -192,8 +192,8 @@ test('a refused host shows why on the field, which keeps what was typed until it
   expect(wrapper.find('[data-testid="field-error"]').exists()).toBe(false)
 })
 
-test('an Add refused for its token (403) reads the list again for a new one, and sends nothing by itself', async () => {
-  const { posts, reads, add } = await setup([answer], undefined, fail(403))
+test('an Add refused for its token (403 csrf) reads the list again for a new one, and sends nothing by itself', async () => {
+  const { posts, reads, add } = await setup([answer], undefined, fail(403, { status: 403, reason: 'csrf' }))
   await add('new.example')
   expect(posts()).toHaveLength(1)
   expect(reads()).toBe(2)
@@ -307,7 +307,7 @@ describe('live changes', () => {
 
   test.each([
     ['the site has them switched off', fail(422, { violations: [{ propertyPath: 'liveChanges', message: 'Live changes by assistants are switched off for this site.' }] }), 'Live changes aren\'t available on this site.'],
-    ['the admin can\'t publish', fail(403), 'Only someone who can publish can turn on live changes. Check that you\'re still signed in as yourself.'],
+    ['the list\'s token is stale (403 csrf)', fail(403, { status: 403, reason: 'csrf' }), 'Check that you\'re still signed in as yourself, then try again.'],
   ])('when %s, the dialog closes, the switch stays off, the list is read again and it says why', async (_case, error, description) => {
     const refusals = confirmWith('secret')
     const { switches, switchLive, reads } = await setup([offered, { ...offered, liveChangesOffered: false }], undefined, own, [error])
@@ -316,6 +316,17 @@ describe('live changes', () => {
     expect(switches()).toEqual([])
     expect(reads()).toBe(2)
     expect(show).toHaveBeenCalledWith(expect.objectContaining({ tone: 'error', title: 'Live changes weren\'t turned on for “<b>One</b>”.', description }))
+  })
+
+  test('when the admin can\'t publish (403 cannot_publish), the dialog closes, it says why, and only a switch still on stays to turn it off', async () => {
+    const refusals = confirmWith('secret')
+    const { switches, switchLive, reads, patches } = await setup([{ ...offered, connections: [two, on] }], undefined, own, [fail(403, { status: 403, reason: 'cannot_publish' })])
+    await switchLive()
+    expect(refusals).toEqual([undefined])
+    expect(patches()).toHaveLength(1)
+    expect(reads()).toBe(1)
+    expect(switches()).toEqual([true])
+    expect(show).toHaveBeenCalledWith(expect.objectContaining({ tone: 'error', title: 'Live changes weren\'t turned on for “Two”.', description: 'Your account can\'t publish, so it can\'t give an assistant live changes.' }))
   })
 
   test('a failed request closes the dialog, keeps the switch off and says so, never with the password', async () => {

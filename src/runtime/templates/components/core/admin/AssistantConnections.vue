@@ -33,6 +33,7 @@ const host = ref('')
 const hostError = ref<string>()
 const adding = ref(false)
 const switching = ref<string>()
+const cannotPublish = ref(false)
 const hostList = useTemplateRef<HTMLElement>('hostList')
 const list = useTemplateRef<HTMLElement>('list')
 
@@ -158,13 +159,19 @@ async function patchLive(connection: AssistantConnection, liveChanges: boolean, 
     if (refusal && 'password' in refusal) {
       return refusal.password
     }
+    const title = `Live changes weren't turned ${liveChanges ? 'on' : 'off'} for “${connection.clientName}”.`
+    if (refusal && 'cannotPublish' in refusal) {
+      cannotPublish.value = true
+      toast.show({ tone: 'error', title, description: 'Your account can\'t publish, so it can\'t give an assistant live changes.' })
+      return undefined
+    }
     const { statusCode } = error as FetchError
     const reread = !!refusal || [403, 404].includes(statusCode ?? 0)
     reread && await showChange(assistants.value!)
     toast.show({
       tone: 'error',
-      title: `Live changes weren't turned ${liveChanges ? 'on' : 'off'} for “${connection.clientName}”.`,
-      description: refusal ? 'Live changes aren\'t available on this site.' : statusCode === 403 ? 'Only someone who can publish can turn on live changes. Check that you\'re still signed in as yourself.' : reread ? 'It may have been disconnected.' : 'Check your connection, then try again.',
+      title,
+      description: refusal ? 'Live changes aren\'t available on this site.' : statusCode === 403 ? 'Check that you\'re still signed in as yourself, then try again.' : reread ? 'It may have been disconnected.' : 'Check your connection, then try again.',
     })
     return undefined
   }
@@ -270,7 +277,7 @@ onMounted(load)
               </span>
               <template #actions>
                 <div
-                  v-if="assistants.liveChangesOffered || connection.liveChanges"
+                  v-if="(assistants.liveChangesOffered && !cannotPublish) || connection.liveChanges"
                   class="cwa:flex cwa:items-center cwa:gap-2"
                 >
                   <span
