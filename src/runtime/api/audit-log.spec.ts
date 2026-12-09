@@ -34,7 +34,7 @@ describe('the list request', () => {
   })
 
   test('leaves out what is empty, an event or result the API does not take, a day that is not a day, and the first page', () => {
-    expect(auditLogQuery({ actor: '', event: 'sso_linked', outcome: 'maybe', from: 'yesterday', to: '', page: 1 })).toEqual({})
+    expect(auditLogQuery({ actor: '', event: 'passkey_added', outcome: 'maybe', from: 'yesterday', to: '', page: 1 })).toEqual({})
   })
 
   test('reads the list unstored, with a timeout, and refuses an answer that is not the log', async () => {

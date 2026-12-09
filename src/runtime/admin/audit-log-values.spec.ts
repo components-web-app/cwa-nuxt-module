@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'vitest'
 import { AUDIT_EVENTS } from '#cwa/api/audit-log'
 import type { AuditLogEntry } from '#cwa/api/audit-log'
-import { actedByAssistant, AUDIT_EVENT_GROUPS, browserName, entryPerson, entrySummary, eventWords, isUnknownUsername, reasonWords, targetName } from './audit-log-values'
+import { actedByAssistant, AUDIT_EVENT_GROUPS, browserName, entryPerson, entrySummary, entryProvider, eventWords, isUnknownUsername, reasonWords, targetName } from './audit-log-values'
 
 function entry(overrides: Partial<AuditLogEntry> = {}): AuditLogEntry {
   return {
@@ -53,6 +53,8 @@ describe('an event in words', () => {
     ['invalid_code', 'Wrong two-factor code'],
     ['two_factor_locked', 'Too many wrong two-factor codes'],
     ['passkey_rejected', 'Passkey rejected'],
+    ['link_required', 'Account not linked to this provider yet'],
+    ['email_not_verified', 'Email address not verified'],
     ['user', 'Disconnected by the user'],
     ['host_removed', 'Its address was removed from the allowed list'],
     ['password_changed', 'Password changed'],
@@ -130,7 +132,32 @@ describe('the row\'s summary', () => {
     const changed = entry({ event: 'site_setting_changed', target: { '@id': '/_/site_config_parameters/siteName', 'type': 'SiteConfigParameter', 'label': 'siteName' } })
     expect(entrySummary(changed)).toBe('alice · siteName')
     expect(targetName(changed)).toBe('siteName')
-    expect(entrySummary(entry({ event: 'sso_linked', target: { '@id': '/users/1', 'type': 'SsoProvider', 'label': 'Google' } }))).toBe('alice · Google')
+  })
+
+  test('a provider sign-in names the provider, and a password sign-in names none', () => {
+    const google = entry({ reason: 'sso_google', target: { '@id': '/users/1', 'type': 'User', 'label': 'alice' } })
+    expect(entrySummary(google)).toBe('alice · with Google')
+    expect(entryProvider(google)).toBe('Google')
+    expect(entrySummary(entry({ reason: 'sso_github' }))).toBe('alice · with GitHub')
+    expect(entrySummary(entry({ reason: 'sso_okta' }))).toBe('alice · with Okta')
+    expect(entryProvider(entry())).toBeUndefined()
+  })
+
+  test('a provider refusing a known account names the account and the reason', () => {
+    const refused = entry({ outcome: 'failure', reason: 'link_required', source: 'anonymous', actor: null, target: { '@id': '/users/1', 'type': 'User', 'label': 'alice' } })
+    expect(entrySummary(refused)).toBe('Not signed in · for alice · Account not linked to this provider yet')
+    expect(entryProvider(refused)).toBeUndefined()
+  })
+
+  test.each([
+    ['sso_linked', 'Linked account added'],
+    ['sso_unlinked', 'Linked account removed'],
+  ])('%s names the provider from its reason, never its label, which is the username', (event, words) => {
+    const linked = entry({ event, reason: 'microsoft', target: { '@id': '/users/1', 'type': 'User', 'label': 'alice' } })
+    expect(eventWords(linked)).toBe(words)
+    expect(entrySummary(linked)).toBe('alice · Microsoft')
+    expect(entryProvider(linked)).toBe('Microsoft')
+    expect(entrySummary(entry({ event, reason: 'microsoft', actor: { '@id': '/users/9', 'username': 'root' }, target: { '@id': '/users/1', 'type': 'User', 'label': 'alice' } }))).toBe('root · for alice · Microsoft')
   })
 
   test('an older target with no label is named by its type', () => {

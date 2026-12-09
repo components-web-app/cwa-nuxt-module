@@ -109,7 +109,7 @@ describe('the list', () => {
     const { rows, reads, wrapper } = await setup([page([
       entry('3', { event: 'user_roles_changed', target: { '@id': '/users/2', 'type': 'User' }, createdAt: '2026-12-02T09:30:00+00:00' }),
       entry('2', { event: 'site_setting_changed', source: 'console', actor: null, target: { '@id': '/_/site_config_parameters/siteName', 'type': 'SiteConfigParameter', 'label': 'siteName' }, clientAddress: '192.0.2.10' }),
-      entry('1', { event: 'sso_linked', target: { '@id': '/_/sso_providers/google', 'type': 'SsoProvider', 'label': 'Google' } }),
+      entry('1', { event: 'sso_linked', reason: 'google', target: { '@id': '/users/1', 'type': 'User', 'label': 'alice' } }),
     ], 3)])
     expect(reads()).toEqual([{}])
     expect(rows()).toEqual([
@@ -252,9 +252,10 @@ describe('filters kept in the query', () => {
     const { wrapper, route, reads } = await setup()
     const select = wrapper.getComponent(Select)
     const options = select.props('options') as MenuEntry[]
-    expect(options.map(option => 'group' in option ? option.group : option.label)).toEqual(['All events', 'Signing in', 'Password and email', 'Users', 'Two-factor', 'Assistants', 'Settings'])
+    expect(options.map(option => 'group' in option ? option.group : option.label)).toEqual(['All events', 'Signing in', 'Linked accounts', 'Password and email', 'Users', 'Two-factor', 'Assistants', 'Settings'])
     expect((options[1] as { items: { label: string }[] }).items.map(item => item.label)).toEqual(['Signed in', 'Signed out'])
-    expect((options[3] as { items: { label: string }[] }).items.map(item => item.label)).toEqual(['User created', 'Username changed', 'User enabled', 'User disabled', 'User deleted', 'Roles changed'])
+    expect((options[2] as { items: { label: string }[] }).items.map(item => item.label)).toEqual(['Linked account added', 'Linked account removed'])
+    expect((options[4] as { items: { label: string }[] }).items.map(item => item.label)).toEqual(['User created', 'Username changed', 'User enabled', 'User disabled', 'User deleted', 'Roles changed'])
     select.vm.$emit('update:modelValue', 'two_factor_locked')
     await flushPromises()
     expect(route().query).toEqual({ event: 'two_factor_locked' })
@@ -334,6 +335,20 @@ describe('filters kept in the query', () => {
 })
 
 describe('an event opened', () => {
+  test('a provider sign-in names the provider beside a plain success', async () => {
+    const signIn = await setup([page([entry('1', { reason: 'sso_google' })])])
+    await openRow(signIn.wrapper)
+    expect(detail('security-entry-result')).toBe('Success')
+    expect(detail('security-entry-provider')).toBe('Google')
+    expect(await axe(document.querySelector('[role="dialog"]')!)).toHaveNoViolations()
+  })
+
+  test('a password sign-in has no provider', async () => {
+    const { wrapper } = await setup([page([entry('1')])])
+    await openRow(wrapper)
+    expect(detail('security-entry-provider')).toBeUndefined()
+  })
+
   test('shows when, the result, who, the item, the IP address and the browser, and closing it returns focus to its row', async () => {
     const { wrapper } = await setup([page([entry('1', { target: { '@id': '/users/2', 'type': 'User', 'label': 'bob' } })])])
     await openRow(wrapper)

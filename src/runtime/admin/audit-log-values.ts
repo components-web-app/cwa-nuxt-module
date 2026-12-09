@@ -4,6 +4,7 @@ import { humanise } from '#cwa/admin/change-history-values'
 
 export const AUDIT_EVENT_GROUPS: { group: string, events: AuditEvent[] }[] = [
   { group: 'Signing in', events: ['sign_in', 'sign_out'] },
+  { group: 'Linked accounts', events: ['sso_linked', 'sso_unlinked'] },
   { group: 'Password and email', events: ['password_changed', 'password_reset_requested', 'password_reset_completed', 'email_address_change_requested', 'email_address_changed'] },
   { group: 'Users', events: ['user_created', 'username_changed', 'user_enabled', 'user_disabled', 'user_deleted', 'user_roles_changed'] },
   { group: 'Two-factor', events: ['two_factor_enabled', 'two_factor_disabled', 'two_factor_reset', 'two_factor_locked', 'step_up'] },
@@ -57,7 +58,17 @@ const REASON_WORDS: Record<string, string> = {
   refresh_refused: 'Its sign-in was refused',
   two_factor_changed: 'Two-factor sign-in changed',
   token_reused: 'Its sign-in token was reused',
+  link_required: 'Account not linked to this provider yet',
+  email_not_verified: 'Email address not verified',
 }
+
+const PROVIDER_NAMES: Record<string, string> = {
+  google: 'Google',
+  microsoft: 'Microsoft',
+  github: 'GitHub',
+}
+
+const SSO_SIGN_IN = 'sso_'
 
 const BROWSERS: [RegExp, string][] = [
   [/\bEdg(?:e|A|iOS)?\/(\d+)/, 'Edge'],
@@ -90,6 +101,29 @@ export function eventWords(entry: Pick<AuditLogEntry, 'event' | 'outcome'>): str
 
 export function reasonWords(reason: string | null | undefined): string | undefined {
   return reason ? REASON_WORDS[reason] ?? humanise(reason) : undefined
+}
+
+function providerId(entry: Pick<AuditLogEntry, 'event' | 'reason'>): string | undefined {
+  if (!entry.reason) {
+    return undefined
+  }
+  if (entry.event === 'sso_linked' || entry.event === 'sso_unlinked') {
+    return entry.reason
+  }
+  return entry.reason.startsWith(SSO_SIGN_IN) ? entry.reason.slice(SSO_SIGN_IN.length) : undefined
+}
+
+export function entryProvider(entry: Pick<AuditLogEntry, 'event' | 'reason'>): string | undefined {
+  const id = providerId(entry)
+  return id ? PROVIDER_NAMES[id] ?? humanise(id) : undefined
+}
+
+function reasonMention(entry: AuditLogEntry): string | undefined {
+  const provider = entryProvider(entry)
+  if (!provider) {
+    return reasonWords(entry.reason)
+  }
+  return entry.event === 'sign_in' ? `with ${provider}` : provider
 }
 
 export function actedByAssistant(entry: Pick<AuditLogEntry, 'event' | 'assistant' | 'source'>): boolean {
@@ -136,7 +170,7 @@ export function entrySummary(entry: AuditLogEntry): string {
     entryAssistantName(entry),
     targetMention(entry),
     isUnknownUsername(entry) ? 'Unknown username' : undefined,
-    reasonWords(entry.reason),
+    reasonMention(entry),
   ].filter(Boolean).join(' · ')
 }
 

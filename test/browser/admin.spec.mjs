@@ -4613,7 +4613,7 @@ test('138. Site settings\' Security log lists sign-ins and account changes in wo
     event('4', { createdAt: '2026-12-02T09:30:00+00:00', outcome: 'failure', reason: 'invalid_credentials', source: 'anonymous', actor: null, target: null, attemptFingerprint: '9f2c1e7a4b6d8c0e3f5a7b9d1c3e5f7a9b1d3f5a7c9e1b3d5f7a9c1e3b5d7f9a' }),
     event('3', { createdAt: '2026-12-02T09:20:00+00:00', outcome: 'failure', reason: 'invalid_code', source: 'anonymous', actor: null, target: { '@id': `${apiPrefix}/users/2`, 'type': 'User', 'label': 'alice' } }),
     event('2', { createdAt: '2026-12-01T16:05:00+00:00', event: 'user_roles_changed', target: { '@id': `${apiPrefix}/users/2`, 'type': 'User', 'label': 'alice' } }),
-    event('1'),
+    event('1', { reason: 'sso_google' }),
     event('0', { createdAt: '2026-11-30T08:00:00+00:00', event: 'assistant_disconnected', source: 'console', reason: 'host_removed', actor: null, assistant: { id: 'c2', name: 'Claude' }, clientAddress: null, userAgent: null }),
   ]
   const answered = { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true' }
@@ -4647,6 +4647,7 @@ test('138. Site settings\' Security log lists sign-ins and account changes in wo
   await expect(rows.nth(2)).toContainText('Not signed in · for alice · Wrong two-factor code')
   await expect(rows.nth(3)).toContainText('admin · for alice')
   await expect(rows.nth(4)).not.toContainText('for admin')
+  await expect(rows.nth(4)).toContainText('admin · with Google')
   await expect(rows.nth(5)).toContainText('Assistant disconnected')
   await expect(rows.nth(5)).toContainText('Console · Claude · for admin · Its address was removed from the allowed list')
   await expect(rows.nth(4).getByTestId('item-list-flag')).toHaveCount(0)

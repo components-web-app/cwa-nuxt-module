@@ -9,6 +9,7 @@ export const AUDIT_EVENTS = [
   'two_factor_enabled', 'two_factor_disabled', 'two_factor_reset', 'two_factor_locked', 'step_up',
   'assistant_connected', 'assistant_live_changes_enabled', 'assistant_live_changes_disabled', 'assistant_disconnected',
   'site_setting_changed',
+  'sso_linked', 'sso_unlinked',
 ] as const
 
 export type AuditEvent = typeof AUDIT_EVENTS[number]

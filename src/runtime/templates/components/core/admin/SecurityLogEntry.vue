@@ -6,7 +6,7 @@ import CwaUiBadge from '#cwa/templates/components/ui/Badge.vue'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import CopyableText from './CopyableText.vue'
 import type { AuditLogEntry } from '#cwa/api/audit-log'
-import { actedByAssistant, browserName, entryAssistantName, entryPerson, eventWords, isUnknownUsername, reasonWords, targetName, targetTypeWords } from '#cwa/admin/audit-log-values'
+import { actedByAssistant, browserName, entryAssistantName, entryPerson, entryProvider, eventWords, isUnknownUsername, reasonWords, targetName, targetTypeWords } from '#cwa/admin/audit-log-values'
 import { formatDateTime } from '#cwa/resources/date-time-input'
 
 const { entry } = defineProps<{
@@ -24,7 +24,8 @@ const title = computed(() => eventWords(entry))
 const person = computed(() => entryPerson(entry))
 const assistantName = computed(() => entryAssistantName(entry))
 const failed = computed(() => entry.outcome === 'failure')
-const reason = computed(() => reasonWords(entry.reason))
+const provider = computed(() => entryProvider(entry))
+const reason = computed(() => provider.value ? undefined : reasonWords(entry.reason))
 const unknownUsername = computed(() => isUnknownUsername(entry))
 const targetIri = computed(() => entry.target?.['@id'] || undefined)
 const targetLabel = computed(() => targetName(entry))
@@ -68,6 +69,17 @@ const targetLink = computed<RouteLocationRaw | undefined>(() => targetIri.value 
         <span v-else>Success</span>
         <span v-if="reason">{{ reason }}</span>
       </dd>
+      <template v-if="provider">
+        <dt class="cwa:text-label cwa:text-fg">
+          Provider
+        </dt>
+        <dd
+          class="cwa:m-0 cwa:text-fg-secondary"
+          data-testid="security-entry-provider"
+        >
+          {{ provider }}
+        </dd>
+      </template>
       <dt class="cwa:text-label cwa:text-fg">
         By
       </dt>
