@@ -1,4 +1,4 @@
-import { computed, isRef, onMounted, reactive, ref, toRaw, toValue, watch } from 'vue'
+import { computed, isRef, onMounted, reactive, ref, shallowRef, toRaw, toValue, watch } from 'vue'
 import type { ComputedRef, MaybeRefOrGetter, Ref } from 'vue'
 import type { FetchError } from 'ofetch'
 import { useRoute, useRouter } from 'vue-router'
@@ -114,6 +114,7 @@ export const useItemPage = ({ emit, resourceType, defaultResource, createEndpoin
   const fieldErrors = ref<Record<string, string>>({})
   const conflicts = ref<Record<string, DialogFieldConflict>>({})
   const formError = ref<string>()
+  const lastFailure = shallowRef<FetchError<any>>()
   const savedAt = ref<number>()
   const failures = ref(0)
 
@@ -217,6 +218,7 @@ export const useItemPage = ({ emit, resourceType, defaultResource, createEndpoin
       failures.value++
       return
     }
+    lastFailure.value = undefined
     const doRequest = async () => {
       const data: { [key: string]: any } = {
         ...(isAdding.value ? localResourceData.value : changedFields()),
@@ -328,6 +330,7 @@ export const useItemPage = ({ emit, resourceType, defaultResource, createEndpoin
   }
 
   function saveFailed(event: object, failure: FetchError<any>, fields: string[], base: { [key: string]: any }) {
+    lastFailure.value = failure
     dismissStoredErrors && dismissStoredError(event)
     savedAt.value = undefined
     const status = failure.statusCode
@@ -510,6 +513,7 @@ export const useItemPage = ({ emit, resourceType, defaultResource, createEndpoin
     deleteResource,
     saveTitle,
     saveResource,
+    lastFailure,
     loadResource,
     resetResource: syncLocalResourceWithStore,
     getInternalResourceLink,

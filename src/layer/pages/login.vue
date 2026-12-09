@@ -1,18 +1,13 @@
 <template>
-  <CwaAuthLoginPage
-    v-model="credentials"
-    :error="error"
-    :submitting="submitting"
-    submit-button-text="Sign in"
-    @submit="signIn"
-  />
+  <AuthFrame>
+    <CwaSignIn />
+  </AuthFrame>
 </template>
 
 <script setup lang="ts">
-import { CwaAuthLoginPage } from '#components'
-import { useCwaLogin, useHead } from '#imports'
-
-const { error, submitting, signIn, credentials } = useCwaLogin()
+import { CwaSignIn } from '#components'
+import { useHead } from '#imports'
+import AuthFrame from '#cwa/templates/components/main/auth/_parts/AuthFrame.vue'
 
 useHead({
   title: 'Login',

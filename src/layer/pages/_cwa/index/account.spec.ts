@@ -38,7 +38,7 @@ const rejected = 'You have not entered your current password correctly. Please t
 
 async function setup(user: Record<string, any> = me, opts: { loadFails?: boolean, hash?: string, fetched?: (path: string) => Promise<any> } = {}) {
   const errors: any[] = []
-  const fetch = vi.fn(async (path: string) => path === '/_/password_policy' ? { minLength: 12, maxLength: 4096, notCompromised: true } : { ...user })
+  const fetch = vi.fn(async (path: string, _options?: unknown) => path === '/_/password_policy' ? { minLength: 12, maxLength: 4096, notCompromised: true } : { ...user })
   if (opts.loadFails) {
     fetch.mockRejectedValueOnce(new Error('offline'))
   }
@@ -128,6 +128,35 @@ describe('the profile page', () => {
     expect(fetch.mock.calls.filter(([path]) => path === '/me')).toHaveLength(2)
     expect(document.querySelector('[data-testid="account-load-error"]')).toBeNull()
     expect(fieldByLabel('New email')).not.toBeNull()
+  })
+
+  test('someone who signs in only with linked accounts changes the email with no password field, once they have signed in again (#658)', async () => {
+    sessionStorage.setItem('cwa_sso_reauthenticated', JSON.stringify(Date.now()))
+    const { updateResource } = await setup({ ...me, ssoOnly: true })
+    await type('New email', 'next@example.com')
+    expect(fieldByLabel('Your current password')).toBeNull()
+    await click('[data-testid="account-change-email"]')
+    expect(updateResource.mock.calls[0]![0]).toMatchObject({ endpoint: ME, data: { newEmailAddress: 'next@example.com' } })
+    expect(updateResource.mock.calls[0]![0].data).not.toHaveProperty('oldPassword')
+    sessionStorage.clear()
+  })
+
+  test('someone who signs in only with linked accounts sets a password with no current password field, once they have signed in again (#658)', async () => {
+    sessionStorage.setItem('cwa_sso_reauthenticated', JSON.stringify(Date.now()))
+    const { updateResource } = await setup({ ...me, ssoOnly: true })
+    expect(fieldByLabel('Current password')).toBeNull()
+    await type('New password', 'a-new-password')
+    await type('Repeat new password', 'a-new-password')
+    await click('[data-testid="account-change-password"]')
+    expect(updateResource.mock.calls[0]![0].data).toEqual({ plainPassword: 'a-new-password' })
+    sessionStorage.clear()
+  })
+
+  test('coming back from signing in again to change the email puts back the address typed before leaving (#658)', async () => {
+    sessionStorage.setItem('cwa_sso_reauthenticating', JSON.stringify({ provider: 'Google', button: 'Change email', hash: '#account', keep: 'next@example.com' }))
+    await setup({ ...me, ssoOnly: true }, { hash: '?sso_reauthenticated=google' })
+    expect(fieldByLabel('New email')!.value).toBe('next@example.com')
+    sessionStorage.clear()
   })
 
   test('changing the email asks for the current password and shows the pending change, with resend and cancel', async () => {
@@ -246,8 +275,52 @@ describe('the profile page', () => {
 
     test('are never asked for without ROLE_CMS_ADMIN', async () => {
       const { fetched } = await withAssistants(me, () => ({}))
-      expect(fetched).toHaveBeenCalledWith('/me')
-      expect(fetched).not.toHaveBeenCalledWith('/_/assistant_connections', expect.anything())
+      expect(fetched.mock.calls.map(([path]) => path).filter(path => !['/2fa', '/sso/providers', '/_/password_policy'].includes(path))).toEqual(['/me'])
+    })
+  })
+
+  describe('the sign-in security (#657)', () => {
+    const tabNames = () => [...document.querySelectorAll('[role="tab"]')].map(tab => tab.textContent?.trim())
+    const status = { enabled: true, methods: ['totp', 'recovery'], required: false, recoveryCodesRemaining: 8, passkeysAvailable: false, passkeys: [], trustedDeviceDays: 30 }
+
+    async function withTwoFactor(answer: () => unknown, hash = '') {
+      const fetched = vi.fn(async (path: string, _options?: unknown) => path === '/2fa' ? answer() : { ...me })
+      return { ...(await setup(me, { hash, fetched })), fetched }
+    }
+
+    test('has a tab when the API reports two-factor sign-in, which its hash opens', async () => {
+      const { fetched } = await withTwoFactor(() => status, '#security')
+      expect(fetched).toHaveBeenCalledWith('/2fa', expect.objectContaining({ cache: 'no-store' }))
+      expect(tabNames()).toEqual(['Account settings', 'Sign-in security'])
+      expect(document.querySelector('[role="tab"][aria-selected="true"]')?.textContent?.trim()).toBe('Sign-in security')
+      expect(document.querySelector('[data-testid="two-factor-state"]')?.textContent).toContain('On')
+      expect(await axe(document.body.innerHTML)).toHaveNoViolations()
+    })
+
+    test.each([
+      ['a 404, from a bundle without it', () => Promise.reject(Object.assign(new Error('no'), { statusCode: 404 }))],
+      ['an answer that is not the status', () => ({ '@id': '/_/users/1' })],
+    ])('has no tab after %s, and its hash shows the account', async (_, answer) => {
+      await withTwoFactor(answer, '#security')
+      expect(tabNames()).toEqual([])
+      expect((document.querySelector('[data-testid="account-email-form"]')!.closest('[id$="-account-panel"]') as HTMLElement).style.display).toBe('')
+    })
+
+    test('has a tab for linked accounts alone when the site offers a sign-in provider, even with no two-factor sign-in (#658)', async () => {
+      const providers = [{ id: 'google', name: 'Google', preset: 'google', startUrl: 'https://api.example.com/sso/google/start' }]
+      const fetched = vi.fn(async (path: string, _options?: unknown) => ({
+        '/2fa': () => Promise.reject(Object.assign(new Error('no'), { statusCode: 404 })),
+        '/sso/providers': () => ({ providers }),
+        '/sso/identities': () => ({ identities: [] }),
+      } as Record<string, () => unknown>)[path]?.() ?? { ...me })
+      await setup(me, { hash: '#security', fetched })
+      await flushPromises()
+      expect(tabNames()).toEqual(['Account settings', 'Sign-in security'])
+      expect(document.querySelector('[role="tab"][aria-selected="true"]')?.textContent?.trim()).toBe('Sign-in security')
+      expect(document.querySelector('[data-testid="two-factor-state"]')).toBeNull()
+      expect(document.querySelector('[data-testid="two-factor-load-error"]')).toBeNull()
+      expect(document.querySelector('[data-testid="linked-accounts"]')?.textContent).toContain('Not linked')
+      expect(await axe(document.body.innerHTML)).toHaveNoViolations()
     })
   })
 

@@ -11,11 +11,16 @@ import CopyButton from '#cwa/templates/components/core/ui/CopyButton.vue'
 import OrphanRow from './OrphanRow.vue'
 import { createAnnouncer } from '#cwa/templates/components/core/ui/field-context'
 import { announceKey } from '#cwa/templates/components/core/ui/field-keys'
+import { stepUpPassword } from '#cwa/api/two-factor'
+import type { TwoFactorChecked } from '#cwa/api/two-factor'
+import type { CwaConfirmFactor } from '#cwa/composables/cwa-confirm'
 import { addAllowedHost, disconnectAssistant, LIVE_CHANGES_PERMISSION, liveChangesConfirm, liveChangesRefusal, readAssistantConnections, removeAllowedHost, setAssistantLiveChanges } from '#cwa/api/assistant-connections'
 import type { AssistantAllowedHost, AssistantConnection, AssistantConnections } from '#cwa/api/assistant-connections'
 import { useCwa } from '#cwa/composables/cwa'
 import { useCwaConfirm } from '#cwa/composables/cwa-confirm'
 import { useCwaToast } from '#cwa/composables/cwa-toast'
+import { useSsoStepUp } from '#cwa/composables/sso-step-up'
+import { needsSsoReauthentication } from '#cwa/api/sso'
 import { formatDateTime } from '#cwa/resources/date-time-input'
 
 const available = defineModel<boolean>('available')
@@ -23,6 +28,7 @@ const available = defineModel<boolean>('available')
 const $cwa = useCwa()
 const confirm = useCwaConfirm()
 const toast = useCwaToast()
+const ssoStepUp = useSsoStepUp()
 const { message, announce } = createAnnouncer()
 provide(announceKey, announce)
 
@@ -147,8 +153,10 @@ function showConnection(changed: AssistantConnection) {
   assistants.value = { ...assistants.value!, connections: assistants.value!.connections.map(other => other['@id'] === changed['@id'] ? changed : other) }
 }
 
-async function patchLive(connection: AssistantConnection, liveChanges: boolean, password?: string) {
-  const change = password === undefined ? { csrfToken: assistants.value!.csrfToken, liveChanges } : { csrfToken: assistants.value!.csrfToken, liveChanges, password }
+let signInAgain = false
+
+async function patchLive(connection: AssistantConnection, liveChanges: boolean, password?: string, twoFactorCode?: CwaConfirmFactor) {
+  const change = password === undefined ? { csrfToken: assistants.value!.csrfToken, liveChanges } : { csrfToken: assistants.value!.csrfToken, liveChanges, password, ...(twoFactorCode === undefined ? {} : { twoFactorCode }) }
   switching.value = connection['@id']
   try {
     const changed = await setAssistantLiveChanges($cwa, connection, change)
@@ -157,9 +165,16 @@ async function patchLive(connection: AssistantConnection, liveChanges: boolean, 
     return undefined
   }
   catch (error) {
-    const refusal = liveChangesOnly(error, liveChanges)
+    if (liveChanges && needsSsoReauthentication(error)) {
+      signInAgain = true
+      return undefined
+    }
+    const refusal = liveChangesOnly(error, liveChanges, twoFactorCode ? 'code' : 'password')
     if (refusal && 'password' in refusal) {
       return refusal.password
+    }
+    if (refusal && 'twoFactor' in refusal) {
+      return refusal
     }
     const title = `Live changes weren't turned ${liveChanges ? 'on' : 'off'} for “${connection.clientName}”.`
     if (refusal && 'cannotPublish' in refusal) {
@@ -182,8 +197,8 @@ async function patchLive(connection: AssistantConnection, liveChanges: boolean, 
   }
 }
 
-function liveChangesOnly(error: unknown, liveChanges: boolean) {
-  return liveChanges ? liveChangesRefusal(error) : undefined
+function liveChangesOnly(error: unknown, liveChanges: boolean, checked: TwoFactorChecked) {
+  return liveChanges ? liveChangesRefusal(error, checked) : undefined
 }
 
 async function switchLive(connection: AssistantConnection, on: boolean) {
@@ -194,10 +209,19 @@ async function switchLive(connection: AssistantConnection, on: boolean) {
     await patchLive(connection, false)
     return
   }
+  const step = { button: 'Live changes', beside: `“${connection.clientName}”`, hash: '#assistants' }
+  if (!await ssoStepUp.ready(step)) {
+    return
+  }
+  signInAgain = false
   await confirm({
     ...liveChangesConfirm(`“${connection.clientName}” at ${connection.redirectHost}`),
-    password: { submit: password => patchLive(connection, true, password) },
+    password: stepUpPassword($cwa, { submit: (password, code) => patchLive(connection, true, password, code) }, $cwa.auth.user),
   })
+  if (signInAgain) {
+    signInAgain = false
+    await ssoStepUp.reauthenticate(step)
+  }
 }
 
 watch(host, () => {

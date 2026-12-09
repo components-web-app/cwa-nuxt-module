@@ -8,9 +8,10 @@ import { useRouter } from '#app/composables/router'
 import * as cwaComposable from '#cwa/composables/cwa'
 import { resolveRedirectTarget } from '#cwa/api/login-redirect'
 
-const { navigateTo, route, confirm } = vi.hoisted(() => ({ navigateTo: vi.fn(), route: { path: '/_cwa/connect', query: {} as Record<string, unknown> }, confirm: vi.fn() }))
+const { navigateTo, route, confirm, ready, reauthenticate, showLanding } = vi.hoisted(() => ({ navigateTo: vi.fn(), route: { path: '/_cwa/connect', query: {} as Record<string, unknown> }, confirm: vi.fn(), ready: vi.fn(async () => true), reauthenticate: vi.fn(async () => false), showLanding: vi.fn() }))
 mockNuxtImport('navigateTo', () => navigateTo)
 vi.mock('#cwa/composables/cwa-confirm', () => ({ useCwaConfirm: () => confirm }))
+vi.mock('#cwa/composables/sso-step-up', () => ({ useSsoStepUp: () => ({ ready, reauthenticate, showLanding }) }))
 mockNuxtImport('useRoute', () => () => route)
 
 enableAutoUnmount(afterEach)
@@ -73,6 +74,10 @@ async function setup({ me = [ME], read = [request], decision = [{ redirectUrl: R
 beforeEach(() => {
   navigateTo.mockReset()
   confirm.mockReset()
+  ready.mockClear()
+  ready.mockResolvedValue(true)
+  reauthenticate.mockClear()
+  showLanding.mockClear()
   now = 10000
   vi.spyOn(performance, 'now').mockImplementation(() => now)
   vi.spyOn(performance, 'getEntriesByType').mockImplementation(() => [{ name: window.location.href }] as never)
@@ -250,6 +255,46 @@ describe('live changes', () => {
     expect(await axe(document.body.innerHTML)).toHaveNoViolations()
   })
 
+  describe('for someone who signs in only with linked accounts (#658)', () => {
+    const SSO_ONLY = { ...ME, ssoOnly: true }
+
+    test('coming back from signing in again is shown on this page', async () => {
+      await setup({ me: [SSO_ONLY], read: [offered] })
+      expect(showLanding).toHaveBeenCalledOnce()
+    })
+
+    test('switching it on sends them to sign in again first, and asks nothing until they have', async () => {
+      ready.mockResolvedValue(false)
+      const { wrapper } = await setup({ me: [SSO_ONLY], read: [offered] })
+      await switchLive(wrapper)
+      expect(ready).toHaveBeenCalledExactlyOnceWith({ button: 'Live changes' }, SSO_ONLY)
+      expect(confirm).not.toHaveBeenCalled()
+      expect(isOn(wrapper)).toBe(false)
+    })
+
+    test('once they have, the dialog asks for no password, and the switch goes on', async () => {
+      confirmWith('')
+      const { wrapper, press, decisions } = await setup({ me: [SSO_ONLY], read: [offered] })
+      await switchLive(wrapper)
+      expect(confirm.mock.calls[0]![0].password.given).toBe('')
+      expect(isOn(wrapper)).toBe(true)
+      await press('allow')
+      expect(decisions()).toEqual([{ approved: true, csrfToken: 'token-1', liveChanges: true, password: '' }])
+    })
+
+    test('a sign-in again that ran out before Allow sends them to sign in again, with live changes off and nothing else asked', async () => {
+      confirmWith('')
+      const { wrapper, press } = await setup({ me: [SSO_ONLY], read: [offered], decision: [fail(403, { reason: 'sso_reauthentication_required' })] })
+      await switchLive(wrapper)
+      await press('allow')
+      expect(reauthenticate).toHaveBeenCalledExactlyOnceWith({ button: 'Live changes' })
+      expect(confirm).toHaveBeenCalledOnce()
+      expect(isOn(wrapper)).toBe(false)
+      expect(wrapper.get('[data-testid="assistant-notice"]').text()).toBe('Live changes are off. Press Allow to connect it without them.')
+      expect(replace).not.toHaveBeenCalled()
+    })
+  })
+
   test('switching it on asks first, with a warning and the password; kept off, it stays off', async () => {
     confirm.mockResolvedValue(false)
     const { wrapper } = await setup({ read: [offered] })
@@ -307,9 +352,48 @@ describe('live changes', () => {
     expect(replace).toHaveBeenCalledWith(REDIRECT)
   })
 
+  test('an admin with two-factor sign-in is asked for a code beside the password, and Allow sends both (#657)', async () => {
+    confirm.mockImplementation(async ({ password }) => (await password.submit('secret', '123456')) === undefined)
+    const { wrapper, press, decisions } = await setup({ me: [{ ...ME, twoFactorEnabled: true, twoFactorMethods: ['totp', 'recovery'] }], read: [offered] })
+    await switchLive(wrapper)
+    expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ password: expect.objectContaining({ twoFactor: { methods: ['totp', 'recovery'] }, passkey: expect.any(Function) }) }))
+    await press('allow')
+    expect(decisions()).toEqual([{ approved: true, csrfToken: 'token-1', liveChanges: true, password: 'secret', twoFactorCode: '123456' }])
+  })
+
+  test('a code the API refuses opens the dialog again on the code, and the next code is sent with the password (#657)', async () => {
+    const codeRefused = fail(422, { violations: [{ propertyPath: 'twoFactorCode', code: '3c9a6a40-5f7e-4f4b-9d1e-2f6c1d0b8a17', hint: 'totp', payload: { methods: ['totp'] }, message: 'That code is not valid. Confirm with a code from your authenticator app.' }] })
+    confirmWith('secret')
+    const { wrapper, press, decisions } = await setup({ read: [offered], decision: [codeRefused, { redirectUrl: REDIRECT }] })
+    await switchLive(wrapper)
+    confirm.mockImplementation(async ({ password }) => (await password.submit('secret', '654321')) === undefined)
+    await press('allow')
+    expect(confirm).toHaveBeenLastCalledWith(expect.objectContaining({ password: expect.objectContaining({ error: { twoFactor: { methods: ['totp'], message: 'That code is not valid. Confirm with a code from your authenticator app.' } } }) }))
+    expect(decisions()).toEqual([
+      { approved: true, csrfToken: 'token-1', liveChanges: true, password: 'secret' },
+      { approved: true, csrfToken: 'token-1', liveChanges: true, password: 'secret', twoFactorCode: '654321' },
+    ])
+    expect(replace).toHaveBeenCalledWith(REDIRECT)
+  })
+
+  test('too many wrong codes, once a code was sent, is said on the code (#657)', async () => {
+    const asked = fail(422, { violations: [{ propertyPath: 'twoFactorCode', code: '3c9a6a40-5f7e-4f4b-9d1e-2f6c1d0b8a17', hint: 'totp', payload: { methods: ['totp'] }, message: 'Confirm with a code from your authenticator app.' }] })
+    const limited = fail(429, { title: 'An error occurred', status: 429, detail: 'Too many two-factor attempts. Try again later.', reason: 'too_many_attempts' })
+    confirmWith('secret')
+    const { wrapper, press } = await setup({ read: [offered], decision: [asked, limited] })
+    await switchLive(wrapper)
+    const refusals: unknown[] = []
+    confirm.mockImplementation(async ({ password }) => {
+      refusals.push(await password.submit('secret', '000000'))
+      return false
+    })
+    await press('allow')
+    expect(refusals).toEqual([{ twoFactor: { methods: [], message: 'Too many wrong codes. Try again later.' } }])
+  })
+
   test('the dialog shows a password refused again, and closing it turns live changes off and leaves Allow to press again', async () => {
     confirmWith('wrong')
-    const { wrapper, press, decisions } = await setup({ read: [offered], decision: [wrongPassword, wrongPassword, fail(429, {}), { redirectUrl: REDIRECT }] })
+    const { wrapper, press, decisions } = await setup({ read: [offered], decision: [wrongPassword, wrongPassword, fail(429, { title: 'An error occurred', status: 429, detail: 'Too many password attempts. Try again later.', reason: 'too_many_attempts' }), { redirectUrl: REDIRECT }] })
     await switchLive(wrapper)
     const refusals: (string | undefined)[] = []
     confirm.mockImplementation(async ({ password }) => {
@@ -317,7 +401,7 @@ describe('live changes', () => {
       return false
     })
     await press('allow')
-    expect(refusals).toEqual(['The password is not correct.', 'Too many password attempts. Try again later.'])
+    expect(refusals).toEqual(['The password is not correct.', 'Too many wrong passwords. Try again later.'])
     expect(isOn(wrapper)).toBe(false)
     expect(replace).not.toHaveBeenCalled()
     expect(wrapper.get('[data-testid="assistant-notice"]').text()).toBe('Live changes are off. Press Allow to connect it without them.')
