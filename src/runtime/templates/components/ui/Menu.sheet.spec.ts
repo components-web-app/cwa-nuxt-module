@@ -9,6 +9,11 @@ import Button from './Button.vue'
 
 enableAutoUnmount(afterEach)
 
+afterEach(async () => {
+  document.querySelector<HTMLElement>('[data-testid="confirm-keep"]')?.click()
+  await flushPromises()
+})
+
 const items = [
   { label: 'Cancel schedule', value: 'cancel' },
   { group: null, items: [{ label: 'Add before', value: 'before' }, { label: 'Add after', value: 'after', disabled: true, disabledReason: 'Main is full' }] },
@@ -40,6 +45,16 @@ function item(root: HTMLElement, label: string) {
   return menuItems(root).find(element => element.textContent?.trim().startsWith(label))!
 }
 
+function alert() {
+  return document.querySelector<HTMLElement>('[data-testid="confirm"]')
+}
+
+async function shownAlert() {
+  await vi.waitFor(() => expect(alert()).not.toBeNull())
+  await flushPromises()
+  return alert()!
+}
+
 async function key(target: Element, name: string) {
   target.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }))
   await flushPromises()
@@ -64,7 +79,7 @@ describe('CwaUiMenu on a phone (#461)', () => {
     expect(document.querySelectorAll('[data-testid="kit-menu"]')).toHaveLength(1)
   })
 
-  test('keeps the groups, separators, group label, disabled reason and danger tone, at the full tap height', async () => {
+  test('keeps the groups, separators, group label, a greyed disabled item with no reason text, and danger tone, at the full tap height', async () => {
     const { menu } = await tapOpen()
 
     expect(menu!.querySelectorAll('[role="separator"]')).toHaveLength(2)
@@ -72,18 +87,24 @@ describe('CwaUiMenu on a phone (#461)', () => {
     expect(document.getElementById(menu!.querySelector('[role="group"][aria-labelledby]')!.getAttribute('aria-labelledby')!)!.textContent!.trim()).toBe('More')
     const disabled = item(menu!, 'Add after')
     expect(disabled.getAttribute('aria-disabled')).toBe('true')
-    expect(disabled.textContent).toContain('Main is full')
+    expect(disabled.hasAttribute('disabled')).toBe(false)
+    expect(disabled.hasAttribute('aria-describedby')).toBe(false)
+    expect(disabled.textContent!.trim()).toBe('Add after')
+    expect(menu!.textContent).not.toContain('Main is full')
+    expect(document.querySelector('[data-testid="menu-item-why"]')).toBeNull()
     expect(item(menu!, 'Delete').className).toContain('cwa:text-danger-fg')
     expect(item(menu!, 'Clone').className).toContain('cwa:min-h-hit')
     expect(item(menu!, 'Clone').getAttribute('data-testid')).toBe('menu-clone')
   })
 
-  test('focus starts on the first item; the arrow keys skip a disabled item and wrap, Home and End jump, and a letter jumps to the next item starting with it', async () => {
+  test('focus starts on the first item; the arrow keys reach a disabled item and wrap, Home and End jump, and a letter jumps to the next item starting with it', async () => {
     const { menu } = await tapOpen()
 
     expect(document.activeElement).toBe(item(menu!, 'Cancel schedule'))
     await key(document.activeElement!, 'ArrowDown')
     expect(document.activeElement).toBe(item(menu!, 'Add before'))
+    await key(document.activeElement!, 'ArrowDown')
+    expect(document.activeElement).toBe(item(menu!, 'Add after'))
     await key(document.activeElement!, 'ArrowDown')
     expect(document.activeElement).toBe(item(menu!, 'Clone'))
     await key(document.activeElement!, 'End')
@@ -108,14 +129,37 @@ describe('CwaUiMenu on a phone (#461)', () => {
     expect(document.activeElement).toBe(trigger)
   })
 
-  test('a disabled item emits nothing and leaves the sheet open', async () => {
-    const { menu, onSelect } = await tapOpen()
+  test('a tap on a disabled item never runs it: an alert titled for it gives its reason over the sheet, which stays open, and OK puts focus back on the item', async () => {
+    const { menu, onSelect, wrapper } = await tapOpen()
 
     item(menu!, 'Add after').click()
-    await flushPromises()
+    const shown = await shownAlert()
 
+    expect(shown.querySelector(`[id="${shown.getAttribute('aria-labelledby')}"]`)!.textContent!.trim()).toBe('Can\'t add after')
+    expect(shown.querySelector(`[id="${shown.getAttribute('aria-describedby')}"]`)!.textContent!.trim()).toBe('Main is full')
     expect(onSelect).not.toHaveBeenCalled()
+    expect(wrapper.emitted('update:open')!.at(-1)).toEqual([true])
     expect(document.querySelector('[data-testid="kit-menu-sheet"]')).not.toBeNull()
+    expect(await axe(shown)).toHaveNoViolations()
+
+    shown.querySelector<HTMLElement>('[data-testid="confirm-keep"]')!.click()
+    await flushPromises()
+    expect(alert()).toBeNull()
+    expect(document.querySelector('[data-testid="kit-menu-sheet"]')).not.toBeNull()
+    expect(document.activeElement).toBe(item(menu!, 'Add after'))
+  })
+
+  test('Escape closes the alert, never the sheet behind it', async () => {
+    const { menu, wrapper } = await tapOpen()
+    item(menu!, 'Add after').click()
+    await shownAlert()
+
+    await key(document.activeElement!, 'Escape')
+
+    expect(alert()).toBeNull()
+    expect(document.querySelector('[data-testid="kit-menu-sheet"]')).not.toBeNull()
+    expect(wrapper.emitted('update:open')!.at(-1)).toEqual([true])
+    expect(document.activeElement).toBe(item(menu!, 'Add after'))
   })
 
   test.each([
@@ -154,25 +198,17 @@ describe('CwaUiMenu on a phone (#461)', () => {
     expect(sheet.querySelector('[data-testid="clone-menu"]')!.getAttribute('role')).toBe('menu')
   })
 
-  test('a disabled item\'s reasons stay behind its ⓘ, a menu item that shows them under the row and leaves the sheet open', async () => {
-    const { menu, onSelect, wrapper } = await tapOpen({ items: [
-      { label: 'Add before', value: 'before', disabled: true, reasons: ['Main content is full', 'Not allowed here'], reasonsLabel: 'Why Add before is unavailable' },
-      { label: 'Add after', value: 'after' },
+  test('when every item is disabled, focus starts on the first, and a tap lists its reasons in the alert', async () => {
+    const { menu } = await tapOpen({ items: [
+      { label: 'Nothing can be placed here', disabled: true, reasons: ['Main content is full', 'Not allowed here'], reasonsTitle: 'Nothing can be placed here' },
     ] })
 
-    expect(menu!.textContent).not.toContain('Main content is full')
-    expect(document.activeElement!.getAttribute('aria-label')).toBe('Why Add before is unavailable')
-    const why = document.activeElement as HTMLElement
-    expect(why.getAttribute('aria-expanded')).toBe('false')
-    why.click()
-    await flushPromises()
+    expect(document.activeElement).toBe(item(menu!, 'Nothing can be placed here'))
+    item(menu!, 'Nothing can be placed here').click()
+    const shown = await shownAlert()
 
-    expect(why.getAttribute('aria-expanded')).toBe('true')
-    const reasons = document.getElementById(why.getAttribute('aria-controls')!)!
-    expect([...reasons.querySelectorAll('li')].map(entry => entry.textContent!.trim())).toEqual(['Main content is full', 'Not allowed here'])
-    expect(wrapper.emitted('update:open')!.at(-1)).toEqual([true])
-    expect(onSelect).not.toHaveBeenCalled()
-    expect(await axe(document.body)).toHaveNoViolations()
+    expect(shown.querySelector(`[id="${shown.getAttribute('aria-labelledby')}"]`)!.textContent!.trim()).toBe('Nothing can be placed here')
+    expect([...shown.querySelectorAll('li')].map(entry => entry.textContent!.trim())).toEqual(['Main content is full', 'Not allowed here'])
   })
 
   test('has no axe violations open, and with focus moved', async () => {

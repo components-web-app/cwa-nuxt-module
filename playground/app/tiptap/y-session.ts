@@ -20,7 +20,9 @@ interface Session {
   doc: Y.Doc
   sync: ReturnType<typeof createYSync>
   state: YSessionState
+  loaded: Promise<boolean>
   ready: Promise<YSessionStart>
+  base?: Uint8Array
   refs: number
   closed: boolean
   started: boolean
@@ -37,11 +39,14 @@ export interface YSessionOptions {
   schema: Schema
   parseOptions?: ParseOptions
   state: (doc: Y.Doc) => YSessionState
+  outside?: (html: string | null | undefined) => boolean
   joinMs?: number
+  answerMs?: number
 }
 
 const STORED = Symbol('y-session-stored')
 const LINGER_MS = 3000
+export const ANSWER_MS = 5000
 const tabs = new WeakMap<object, Map<string, Session>>()
 
 function decoded(stored: StoredCollaborationState | undefined) {
@@ -59,31 +64,53 @@ async function startingState(session: Session, loaded: string | null | undefined
   return decoded(winner) ?? { update, htmlHash: htmlHash(loaded) }
 }
 
-async function begin(session: Session, options: YSessionOptions): Promise<YSessionStart> {
-  const { others, html, schema, parseOptions } = options
+function answered(session: Session, ms: number) {
+  return new Promise<void>((resolve) => {
+    const done = () => {
+      stop()
+      clearTimeout(timer)
+      resolve()
+    }
+    const stop = session.sync.onChange(() => session.sync.caughtUp() && done())
+    const timer = setTimeout(done, ms)
+  })
+}
+
+async function begin(session: Session, options: YSessionOptions, loaded: (ok: boolean) => void): Promise<YSessionStart> {
+  const { others, html, schema, parseOptions, outside = () => true, answerMs = ANSWER_MS } = options
   const start = await startingState(session, html(), options)
   if (session.closed || !start) {
     return 'current'
   }
   Y.applyUpdate(session.doc, start.update, STORED)
+  session.base = start.update
   const started = Y.encodeStateVector(session.doc).join()
   const brought = () => Y.encodeStateVector(session.doc).join() !== started
+  const shows = (value: string | null | undefined) => yXmlFragmentToProseMirrorRootNode(session.doc.getXmlFragment(FIELD), schema).eq(createDocument(value || '', schema, parseOptions))
   const joined = session.sync.start()
+  loaded(true)
   const waited = others()
   if (waited && await joined && brought()) {
     return 'joined'
   }
-  const now = html()
-  if (yXmlFragmentToProseMirrorRootNode(session.doc.getXmlFragment(FIELD), schema).eq(createDocument(now || '', schema, parseOptions))) {
+  if (shows(html())) {
     return 'current'
   }
-  if (start.htmlHash === htmlHash(now)) {
+  if (start.htmlHash === htmlHash(html())) {
     return 'ahead'
   }
   if (!waited && await joined && brought()) {
     return 'joined'
   }
-  return session.sync.isSaver(session.sync.peers().map(peer => peer.clientId)) ? 'stale' : 'joined'
+  if (!session.sync.caughtUp() && others()) {
+    await answered(session, answerMs)
+  }
+  const now = html()
+  if (session.closed || shows(now)) {
+    return 'current'
+  }
+  const peers = session.sync.peers().map(peer => peer.clientId)
+  return !peers.length || (session.sync.isSaver(peers) && outside(now)) ? 'stale' : 'joined'
 }
 
 export function acquireYSession(tab: object, key: string, options: YSessionOptions) {
@@ -102,12 +129,15 @@ export function acquireYSession(tab: object, key: string, options: YSessionOptio
         return stored && decodeUpdate(stored.state)
       },
     })
-    const created: Session = { doc, sync, state, refs: 0, closed: false, started: false, claimed: false, saves: [], start: 'current', ready: Promise.resolve('current') }
-    created.ready = begin(created, options).then((start) => {
+    let loaded: (ok: boolean) => void = () => {}
+    const created: Session = { doc, sync, state, refs: 0, closed: false, started: false, claimed: false, saves: [], start: 'current', loaded: new Promise((resolve) => {
+      loaded = resolve
+    }), ready: Promise.resolve('current') }
+    created.ready = begin(created, options, loaded).then((start) => {
       created.started = true
       created.start = start
       return start
-    })
+    }).finally(() => loaded(false))
     session = created
     sessions.set(key, session)
   }
@@ -120,7 +150,11 @@ export function acquireYSession(tab: object, key: string, options: YSessionOptio
     sync: held.sync,
     state: held.state,
     saves: held.saves,
+    loaded: held.loaded,
     ready: held.ready,
+    get base() {
+      return held.base
+    },
     claim(): YSessionStart {
       if (held.claimed) {
         return 'joined'

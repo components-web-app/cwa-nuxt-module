@@ -57,6 +57,7 @@ vi.mock('#cwa-layer/_composables/useParentPageLoader', () => ({ useParentPageLoa
 vi.mock('#cwa-layer/_composables/useParentPageDataLoader', () => ({ useParentPageDataLoader: mockUseParentPageDataLoader }))
 vi.mock('#cwa-layer/_composables/useDataType', () => ({ useDataType: mockUseDataType }))
 vi.mock('#cwa/composables/cwa-confirm', () => ({ useCwaConfirm: () => confirmMock }))
+vi.mock('#build/cwa-page-data', () => ({ pageDataConfig: { BlogArticleData: { name: 'Blog article', pluralName: 'Blog articles' } } }))
 const followMovedRoute = vi.hoisted(() => vi.fn())
 vi.mock('#cwa/admin/moved-route', () => ({ followMovedRoute }))
 const realtime = vi.hoisted(() => ({ peers: vi.fn((_iri: string): unknown[] => []) }))
@@ -171,6 +172,7 @@ function setup(opts: {
     fetch: vi.fn(({ path }: { path: string }) => ({ response: Promise.resolve({ _data: opts.fetchData ? opts.fetchData(path) : path.startsWith('/_/layouts') ? { member: opts.layouts ?? [{ '@id': '/_/layouts/default', 'reference': 'Default' }] } : null }) })),
     getApiDocumentation: vi.fn(() => opts.apiDocumentation ?? Promise.resolve({ entrypoint: { blogArticleData: '/page_data/blog_article_datas' } })),
     fetchResource,
+    auth: { hasRole: () => false },
     admin: { toggleEdit: vi.fn() },
   }) as unknown as ReturnType<typeof cwaComposable.useCwa>)
 
@@ -277,7 +279,7 @@ describe('PageResourceAdminModal on the kit dialog (#461)', () => {
 
     mockUseItemPage.mockClear()
     setupPageData()
-    expect(mockUseItemPage.mock.calls[0]![0].savedTitle()).toBe('Event saved')
+    expect(mockUseItemPage.mock.calls[0]![0].savedTitle()).toBe('Event data saved')
   })
 
   test('opened from /_cwa/routes/<iri> without an iri, a page opens as a page: its fields, depths, parent filter and typed delete', async () => {
@@ -1033,12 +1035,11 @@ describe('PageResourceAdminModal creating from a list (#461)', () => {
     expect(options.defaultResource()).toEqual({ parentPage: '/_/pages/parent', parentPageData: '/page_data/parent', page: '/_/pages/template' })
   })
 
-  test('a new page data posts to its own collection from the API docs, and is named from its class, never its configured list title', async () => {
+  test('a new page data posts to its own collection from the API docs, and is named by its type\'s singular, never its plural', async () => {
     const { wrapper } = setup({
       routeIri: 'add',
       isAdding: true,
       resourceType: 'BlogArticleData',
-      pageDataConfig: { name: 'Blog Articles' },
     })
     await flushPromises()
 
@@ -1047,10 +1048,42 @@ describe('PageResourceAdminModal creating from a list (#461)', () => {
     expect(wrapper.findComponent(DialogStub).props('createNoun')).toBe('blog article')
   })
 
-  test('an unconfigured page data type is named from its class', () => {
+  test('a page data type the app does not name is named by words from its class', () => {
     const { wrapper } = setup({ routeIri: 'add', isAdding: true, resourceType: 'EventData' })
 
-    expect(wrapper.findComponent(DialogStub).props('createNoun')).toBe('event')
+    expect(wrapper.findComponent(DialogStub).props('createNoun')).toBe('event data')
+  })
+
+  test('a page data type the app does not name takes the noun of an extension list for its type', async () => {
+    const { wrapper } = setup({
+      routeIri: 'add',
+      isAdding: true,
+      resourceType: 'BookPageData',
+      apiDocumentation: Promise.resolve({ entrypoint: {}, docs: { supportedClass: [{ title: 'BookPageData', supportedProperty: [{ title: 'variants' }] }] } }),
+    })
+    await flushPromises()
+
+    expect(wrapper.findComponent(DialogStub).props('title')).toBe('New product')
+  })
+
+  test('an existing page data opened without its type, as from Routes, is named by its stored type, and its save is announced by it', async () => {
+    const { wrapper } = setup({
+      iri: '/page_data/blog_article_datas/one',
+      resourceType: '',
+      resource: { '@id': '/page_data/blog_article_datas/one', '@type': 'BlogArticleData', 'title': 'One' },
+    })
+    await flushPromises()
+
+    expect(wrapper.findComponent(DialogStub).props('noun')).toBe('blog article')
+    expect(mockUseItemPage.mock.calls[0]![0].savedTitle()).toBe('Blog article saved')
+  })
+
+  test('the parent data type choices are named by each type\'s singular', async () => {
+    const { wrapper } = setup({ local: { parentPageData: '/page_data/blog_article_datas/parent' } })
+    await flushPromises()
+
+    const select = wrapper.findAllComponents(Select).find(found => found.props('label') === 'Parent data type')!
+    expect(select.props('options')).toEqual([{ label: 'Blog article', value: 'blogArticleData' }])
   })
 
   test('a new page data without a template in its link takes the first template', async () => {

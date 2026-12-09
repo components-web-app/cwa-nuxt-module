@@ -7,6 +7,18 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 ### Added
 
 - A route can stop being live at a date: the Routes tab's **Ends** toggle sets it, and route badges show "Live · ends", "Ended" or an end inherited from a parent route. Needs the api-components-bundle release containing [api-components-bundle#659](https://github.com/components-web-app/api-components-bundle/pull/659). ([0717ebfd](https://github.com/components-web-app/cwa-nuxt-module/commit/0717ebfdf3612704922b2096fed05cfeafad540c))
+- `CwaUiDataTable` takes grouped column headers (`group`), row header columns (`rowHeader`) and summary rows such as a total (`summary`) ([d9f21a12](https://github.com/components-web-app/cwa-nuxt-module/commit/d9f21a123c514440b1f346ff318f4a979179a84d)).
+- `CwaUiStat`, a figure tile for admin screens: a label, a value, an optional change with its direction and tone, a caption, an optional link and a loading state ([c9d494a6](https://github.com/components-web-app/cwa-nuxt-module/commit/c9d494a64a0b3c4010ebaf793db35d984ee1f38c)).
+
+### Changed
+
+- A disabled option in an admin menu, on desktop and in the phone sheet, is only greyed out: choosing it opens an alert that says why, in place of the reason or ⓘ beside it ([4033aee6](https://github.com/components-web-app/cwa-nuxt-module/commit/4033aee6059e0c4d19239cbf2731d54098e008cc)).
+- Page data types have readable singular and plural names in the admin: set `pluralName` beside `name` (now the singular) in `defineCwaPageData`, an extension's page-data list can give `noun: { singular, plural }`, and otherwise the class name becomes words ("product page data"), so lists no longer read "Search productpagedata". An app whose `name` was a plural should make it singular and add `pluralName`. ([2bcc175d](https://github.com/components-web-app/cwa-nuxt-module/commit/2bcc175d4b1eb81d2b347cc264ef198684e57933))
+
+### Fixed
+
+- Playground rich-text editor (copied by apps): a second window joining a text someone has just typed in no longer doubles that typing when its first answer is slow, and can be typed into at once ([6bcf7390](https://github.com/components-web-app/cwa-nuxt-module/commit/6bcf7390), [#605](https://github.com/components-web-app/cwa-nuxt-module/issues/605)).
+- Playground rich-text editor (copied by apps): when another admin's save turns the text you are editing into a draft, or their publish turns it back, it keeps your focus and caret and any conflict raised then ([6bcf7390](https://github.com/components-web-app/cwa-nuxt-module/commit/6bcf7390), [#606](https://github.com/components-web-app/cwa-nuxt-module/issues/606)).
 
 ## [2.0.0-alpha.47] - 2026-12-09
 

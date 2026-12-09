@@ -151,13 +151,12 @@ const placementItems = computed<MenuItem[]>(() => {
     return []
   }
   if (nothingAllowed.value) {
-    return [{ label: 'Nothing can be placed here', disabled: true, reasons: nothingReasons.value, reasonsLabel: 'Why nothing can be placed here', testId: 'clone-nothing' }]
+    return [{ label: 'Nothing can be placed here', disabled: true, reasons: nothingReasons.value, reasonsTitle: 'Nothing can be placed here', testId: 'clone-nothing' }]
   }
   return result.value.options.map(option => ({
     label: option.label,
     disabled: option.disabled,
     reasons: option.disabled ? option.reasons : undefined,
-    reasonsLabel: `Why ${option.label} is unavailable`,
     testId: 'clone-option',
     onSelect: () => choose(option),
   }))

@@ -3,11 +3,16 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { h } from 'vue'
 import { axe } from '../../../../../test/utils/axe'
-import { drawsOpenLine, drawsOpenState, failingInk, shownColour } from '../../../../../test/utils/kit-css'
-import { menuGroups } from '../core/ui/menu-entries'
+import { disabledReasons, disabledTitle, menuGroups } from '../core/ui/menu-entries'
+import type { MenuEntry } from '../core/ui/menu-entries'
 import Menu from './Menu.vue'
 
 enableAutoUnmount(afterEach)
+
+afterEach(async () => {
+  document.querySelector<HTMLElement>('[data-testid="confirm-keep"]')?.click()
+  await flushPromises()
+})
 
 const items = [
   { label: 'Cancel schedule', value: 'cancel' },
@@ -15,14 +20,33 @@ const items = [
   { group: 'More', items: [{ label: 'Clone', value: 'clone', testId: 'menu-clone' }, { label: 'Delete', value: 'delete', tone: 'danger' as const }] },
 ]
 
-async function openMenu(onSelect = vi.fn()) {
+async function openMenu(onSelect = vi.fn(), entries: MenuEntry[] = items) {
   const wrapper = mount(Menu, {
-    props: { items, label: 'More actions', open: true, onSelect },
+    props: { items: entries, label: 'More actions', open: true, onSelect },
     slots: { default: () => h('button', { type: 'button' }, '⋮') },
     attachTo: document.body,
   })
   await flushPromises()
   return { wrapper, onSelect, menu: document.querySelector<HTMLElement>('[data-testid="kit-menu"]')! }
+}
+
+function row(menu: HTMLElement, label: string) {
+  return [...menu.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(item => item.textContent?.trim().startsWith(label))!
+}
+
+function alert() {
+  return document.querySelector<HTMLElement>('[data-testid="confirm"]')
+}
+
+async function shownAlert() {
+  await vi.waitFor(() => expect(alert()).not.toBeNull())
+  await flushPromises()
+  return alert()!
+}
+
+async function key(target: Element, name: string) {
+  target.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }))
+  await flushPromises()
 }
 
 describe('menuGroups (#459)', () => {
@@ -39,16 +63,21 @@ describe('menuGroups (#459)', () => {
 })
 
 describe('CwaUiMenu (#459)', () => {
-  test('a named menu with a separator between groups, a group label, and a disabled item that says why', async () => {
+  test('a named menu with a separator between groups and a group label, whose disabled item is only greyed out: announced as disabled, never described by its reason', async () => {
     const { menu } = await openMenu()
 
     expect(menu.getAttribute('role')).toBe('menu')
     expect(menu.getAttribute('aria-label')).toBe('More actions')
     expect(menu.querySelectorAll('[role="separator"]')).toHaveLength(2)
     expect(menu.textContent).toContain('More')
-    const disabled = [...menu.querySelectorAll('[role="menuitem"]')].find(item => item.textContent?.includes('Add after'))!
+    const disabled = row(menu, 'Add after')
     expect(disabled.getAttribute('aria-disabled')).toBe('true')
-    expect(disabled.textContent).toContain('Main is full')
+    expect(disabled.hasAttribute('disabled')).toBe(false)
+    expect(disabled.hasAttribute('aria-describedby')).toBe(false)
+    expect(disabled.textContent!.trim()).toBe('Add after')
+    expect(disabled.querySelector('.cwa\\:opacity-50')).not.toBeNull()
+    expect(menu.textContent).not.toContain('Main is full')
+    expect(document.querySelector('[data-testid="menu-item-why"]')).toBeNull()
   })
 
   test('on touch every row is the hit height, so a tap lands on the row meant', async () => {
@@ -67,13 +96,73 @@ describe('CwaUiMenu (#459)', () => {
     expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ value: 'clone' }))
   })
 
-  test('a disabled item emits nothing', async () => {
-    const { menu, onSelect } = await openMenu()
-    const disabled = [...menu.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(item => item.textContent?.includes('Add after'))!
+  test('the arrow keys reach a disabled item, so a keyboard user can find it', async () => {
+    const { menu } = await openMenu()
 
-    disabled.click()
-    await flushPromises()
+    for (const label of ['Cancel schedule', 'Add before', 'Add after']) {
+      await key(document.activeElement!, 'ArrowDown')
+      expect(document.activeElement).toBe(row(menu, label))
+    }
+  })
+
+  test.each([
+    ['a click', (element: HTMLElement) => element.click()],
+    ['Enter', (element: HTMLElement) => key(element, 'Enter')],
+    ['Space', (element: HTMLElement) => key(element, ' ')],
+  ])('choosing a disabled item by %s never runs it: an alert titled for it gives its reason, the menu stays open, and OK closes it and puts focus back on the item', async (_, choose) => {
+    const onSelect = vi.fn()
+    const { menu, wrapper } = await openMenu(onSelect, [{ label: 'Add after', value: 'after', disabled: true, disabledReason: 'Main is full', onSelect }])
+    const disabled = row(menu, 'Add after')
+    disabled.focus()
+
+    await choose(disabled)
+
+    const shown = await shownAlert()
+    expect(shown.getAttribute('role')).toBe('alertdialog')
+    expect(shown.querySelector(`[id="${shown.getAttribute('aria-labelledby')}"]`)!.textContent!.trim()).toBe('Can\'t add after')
+    expect(shown.querySelector(`[id="${shown.getAttribute('aria-describedby')}"]`)!.textContent!.trim()).toBe('Main is full')
+    expect([...shown.querySelectorAll('button')].map(button => button.textContent!.trim())).toEqual(['OK'])
     expect(onSelect).not.toHaveBeenCalled()
+    expect(wrapper.emitted('select')).toBeUndefined()
+    expect(wrapper.emitted('update:open')).toBeUndefined()
+    expect(document.querySelector('[data-testid="kit-menu"]')).not.toBeNull()
+
+    shown.querySelector<HTMLElement>('[data-testid="confirm-keep"]')!.click()
+    await flushPromises()
+    expect(alert()).toBeNull()
+    expect(document.querySelector('[data-testid="kit-menu"]')).not.toBeNull()
+    expect(document.activeElement).toBe(row(menu, 'Add after'))
+  })
+
+  test('several reasons are listed, and Escape closes the alert and leaves the menu open', async () => {
+    const { menu, wrapper } = await openMenu(vi.fn(), [
+      { label: 'Add before', value: 'before', disabled: true, reasons: ['Main content is full', 'Not allowed here'] },
+      { label: 'Add after', value: 'after' },
+    ])
+    row(menu, 'Add before').click()
+
+    const shown = await shownAlert()
+    expect([...shown.querySelectorAll('li')].map(item => item.textContent!.trim())).toEqual(['Main content is full', 'Not allowed here'])
+    expect(await axe(shown)).toHaveNoViolations()
+
+    await key(document.activeElement!, 'Escape')
+    expect(alert()).toBeNull()
+    expect(document.querySelector('[data-testid="kit-menu"]')).not.toBeNull()
+    expect(wrapper.emitted('update:open')).toBeUndefined()
+    expect(document.activeElement).toBe(row(menu, 'Add before'))
+  })
+
+  test('a disabled item with no reason runs nothing, opens nothing and leaves the menu open', async () => {
+    const onSelect = vi.fn()
+    const { menu, wrapper } = await openMenu(onSelect, [{ label: 'Unsafe link', disabled: true, onSelect }, { label: 'Add after', value: 'after' }])
+
+    row(menu, 'Unsafe link').click()
+    await new Promise(resolve => setTimeout(resolve, 50))
+    await flushPromises()
+
+    expect(alert()).toBeNull()
+    expect(onSelect).not.toHaveBeenCalled()
+    expect(wrapper.emitted('update:open')).toBeUndefined()
   })
 
   test('has no axe violations', async () => {
@@ -97,55 +186,24 @@ describe('CwaUiMenu (#459)', () => {
     expect(menu.querySelector('[role="menuitem"]')!.textContent).toContain('Add after')
     expect(document.querySelector('[aria-haspopup="menu"]')).toBeNull()
   })
+})
 
-  test('a disabled item with reasons keeps them behind its ⓘ, a menu item that opens them in a popover and leaves the menu open', async () => {
-    const onSelect = vi.fn()
-    const wrapper = mount(Menu, {
-      props: { items: [{ label: 'Add before', value: 'before', disabled: true, reasons: ['Main content is full', 'Not allowed here'], reasonsLabel: 'Why Add before is unavailable', testId: 'clone-option' }], label: 'Clone', open: true, at: { x: 0, y: 0 }, onSelect },
-      attachTo: document.body,
-    })
-    await flushPromises()
-
-    const menu = document.querySelector<HTMLElement>('[data-testid="kit-menu"]')!
-    expect(menu.textContent).not.toContain('Main content is full')
-    const why = [...menu.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(item => item.getAttribute('aria-label') === 'Why Add before is unavailable')!
-    expect(why.getAttribute('aria-disabled')).toBeNull()
-    why.click()
-    await flushPromises()
-    expect(wrapper.emitted('update:open')).toBeUndefined()
-
-    const reasons = document.querySelector<HTMLElement>('[data-testid="menu-item-reasons"]')!
-    expect([...reasons.querySelectorAll('li')].map(item => item.textContent)).toEqual(['Main content is full', 'Not allowed here'])
-    expect([...reasons.classList]).toEqual(expect.arrayContaining(['cwa:bg-surface-info', 'cwa:text-white', 'cwa:leading-normal', 'cwa:ring-1', 'cwa:ring-white/15']))
-    expect(failingInk(reasons)).toEqual([])
-    expect(document.querySelector('[data-testid="kit-menu"]')).not.toBeNull()
-    expect(onSelect).not.toHaveBeenCalled()
+describe('a disabled menu item\'s alert', () => {
+  test.each([
+    ['Add before', 'Can\'t add before'],
+    ['Visit /about', 'Can\'t visit /about'],
+    ['URL', 'Can\'t URL'],
+  ])('is titled from %s as %s', (label, title) => {
+    expect(disabledTitle({ label })).toBe(title)
   })
 
-  test('the ⓘ shows its reasons open by turning its glyph the accent blue, even while it is the highlighted item, and goes back once they close, with no axe violations open', async () => {
-    mount(Menu, {
-      props: { items: [{ label: 'Add before', value: 'before', disabled: true, reasons: ['Main content is full'], reasonsLabel: 'Why Add before is unavailable' }], label: 'Clone', open: true, at: { x: 0, y: 0 } },
-      attachTo: document.body,
-    })
-    await flushPromises()
-    const why = document.querySelector<HTMLElement>('[data-testid="menu-item-why"]')!
-    const glyph = why.querySelector('svg')!
-    expect(drawsOpenState(why)).toBe(false)
-    expect(shownColour(glyph)).toBe('fg-muted')
+  test('takes the title it is given over one made from the label', () => {
+    expect(disabledTitle({ label: 'Nothing can be placed here', reasonsTitle: 'Nothing can be placed here' })).toBe('Nothing can be placed here')
+  })
 
-    why.click()
-    await flushPromises()
-    expect(drawsOpenState(why)).toBe(true)
-    expect(drawsOpenLine(why)).toBe(false)
-    why.setAttribute('data-highlighted', '')
-    expect(shownColour(glyph)).toBe('accent-fg')
-    why.removeAttribute('data-highlighted')
-    expect(shownColour(glyph)).toBe('accent-fg')
-    expect(await axe(document.body, { rules: { region: { enabled: false } } })).toHaveNoViolations()
-
-    why.click()
-    await flushPromises()
-    expect(drawsOpenState(why)).toBe(false)
-    expect(shownColour(glyph)).toBe('fg-muted')
+  test('gives its reasons, else its one reason, else none', () => {
+    expect(disabledReasons({ label: 'Add', reasons: ['Full', 'Not allowed'], disabledReason: 'Ignored' })).toEqual(['Full', 'Not allowed'])
+    expect(disabledReasons({ label: 'Add', disabledReason: 'Full' })).toEqual(['Full'])
+    expect(disabledReasons({ label: 'Add' })).toEqual([])
   })
 })

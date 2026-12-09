@@ -1,12 +1,13 @@
 <template>
   <CwaAdminList
     v-if="list && endpoint"
-    :title="name"
+    :title="capitalise(names.plural)"
     :fetch-url="endpoint"
-    :noun="name.toLowerCase()"
+    :noun="names.plural"
+    :singular-noun="names.singular"
     :columns="columns"
     :order-options="orderOptions"
-    :search-label="`Search ${name.toLowerCase()}`"
+    :search-label="`Search ${names.plural}`"
   >
     <template
       v-if="severalTypes"
@@ -48,7 +49,9 @@ import ListRow from '#cwa/templates/components/core/admin/ListRow.vue'
 import ListCell from '#cwa/templates/components/core/admin/ListCell.vue'
 import ChevronGlyph from '#cwa/templates/components/core/ui/ChevronGlyph.vue'
 import { useCwa } from '#cwa/composables/cwa'
-import { pageDataTypeName, pageDataTypesWithProperty } from '#cwa/admin/extension-page-data'
+import { pageDataTypesWithProperty } from '#cwa/admin/extension-page-data'
+import { capitalise, pageDataNames } from '#cwa/admin/page-data-names'
+import type { CwaApiDocumentationDataInterface } from '#cwa/storage/stores/api-documentation/state'
 import type { ExtensionPageDataList } from '#cwa/admin/extension-page-data'
 // @ts-ignore
 import { extensionPageDataLists } from '#build/cwa-extension-page-data'
@@ -59,7 +62,8 @@ const route = useRoute()
 const listName = computed(() => String(route.meta.cwaPageDataList))
 const list = computed(() => (extensionPageDataLists as Record<string, ExtensionPageDataList>)[listName.value])
 const typeKey = computed(() => String(route.params.type ?? ''))
-const name = computed(() => pageDataTypeName(typeKey.value.charAt(0).toUpperCase() + typeKey.value.slice(1)))
+const docs = ref<CwaApiDocumentationDataInterface>()
+const names = computed(() => pageDataNames(typeKey.value.charAt(0).toUpperCase() + typeKey.value.slice(1), docs.value))
 const endpoint = ref<string>()
 const severalTypes = ref(false)
 
@@ -75,7 +79,8 @@ const orderOptions = [
 onMounted(async () => {
   const property = list.value?.property
   if (property) {
-    const types = pageDataTypesWithProperty(await $cwa.getApiDocumentation(), property)
+    docs.value = await $cwa.getApiDocumentation()
+    const types = pageDataTypesWithProperty(docs.value, property)
     endpoint.value = types.find(type => type.key === typeKey.value)?.endpoint
     severalTypes.value = types.length > 1
   }

@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, test } from 'vitest'
-import { badgeLookColours, badgeTintPercent, badgeTones, buttonLookColours, buttonLooks } from '../runtime/templates/components/ui/kit-looks'
+import { badgeLookColours, badgeTintPercent, badgeTones, buttonLookColours, buttonLooks, statLookColours, statTones } from '../runtime/templates/components/ui/kit-looks'
 import type { KitLookColour } from '../runtime/templates/components/ui/kit-looks'
 import { contrastRatio, kitColourLabel, kitColourTokens, kitContrastPairs, kitThemeStyle, kitTokenCss, measureKitPair, parseColour, resolveKitColour } from './kit-tokens'
 import type { KitColourToken } from './kit-tokens'
@@ -99,7 +99,9 @@ describe('kit colour tokens (#456)', () => {
       const { text, fill, mark } = badgeLookColours(tone)
       return [text, fill, mark]
     })
-    const used = new Set([...buttons, ...badges].map(tokenOf).filter(name => name !== 'white' && name !== 'transparent'))
+    const { tones, ...stat } = statLookColours()
+    const stats = [...Object.values(stat), ...Object.values(tones)]
+    const used = new Set([...buttons, ...badges, ...stats].map(tokenOf).filter(name => name !== 'white' && name !== 'transparent'))
     expect(used.size).toBeGreaterThan(10)
     for (const name of used) {
       expect(compiledColours.has(name), name).toBe(true)
@@ -130,6 +132,18 @@ describe('kit colour tokens (#456)', () => {
       ]),
     ]))
     expect(badgeTones.success.fill).toContain('var(--cwa-badge-tint)')
+  })
+
+  test('a stat tile\'s change is measured in the colours it renders for each tone, on its fill and on a linked tile\'s hover fill, as text (4.5:1), so its arrow passes too', () => {
+    expect(statTones).toEqual({ good: 'cwa:text-success', bad: 'cwa:text-danger-fg', neutral: 'cwa:text-fg-secondary' })
+    for (const fg of ['success', 'danger-fg', 'fg-secondary', 'fg'] as const) {
+      for (const bg of ['surface-raised', 'button'] as const) {
+        expect(kitContrastPairs, `${fg} on ${bg}`).toEqual(expect.arrayContaining([expect.objectContaining({ fg, bg, min: 4.5 })]))
+      }
+    }
+    expect(kitContrastPairs).toEqual(expect.arrayContaining([
+      expect.objectContaining({ fg: 'fg-muted', bg: 'surface-raised', min: 4.5 }),
+    ]))
   })
 
   describe.each(['dark', 'light'] as const)('in %s', (theme) => {

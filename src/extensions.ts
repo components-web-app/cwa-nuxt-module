@@ -23,6 +23,7 @@ export interface CwaExtensionPageDataList {
   label: string
   forTypesWithProperty: string
   role?: string
+  noun?: { singular: string, plural: string }
   columns?: { label: string, file: string }[]
 }
 
@@ -172,6 +173,9 @@ export function checkExtensions({ extensions, namesOf, builtInAdminPaths }: {
       const path = `${segment}/${trimPath(list.path)}`
       if (!hasText(list.forTypesWithProperty)) {
         throw new Error(`${extension.name}'s page-data list /_cwa/${path} needs forTypesWithProperty, the API property a page data type must have to be listed`)
+      }
+      if (list.noun !== undefined && !(hasText(list.noun?.singular) && hasText(list.noun?.plural))) {
+        throw new Error(`${extension.name}'s page-data list /_cwa/${path} has a noun without a singular and a plural. Give noun: { singular, plural } as non-empty strings, or leave it out.`)
       }
       if (ownPaths.has(trimPath(list.path))) {
         throw new Error(`${extension.name}'s page-data list /_cwa/${path} has the path of its own admin page /_cwa/${path}`)
@@ -325,7 +329,7 @@ export function extensionPageDataTemplate(extensions: CwaExtension[]) {
   const tabs = extensions.flatMap(extension => (extension.pageDataTabs ?? []).map(tab => `  { key: ${JSON.stringify(tab.key)}, label: ${JSON.stringify(tab.label)}, role: ${JSON.stringify(tab.role ?? DEFAULT_PAGE_DATA_TAB_ROLE)}, property: ${JSON.stringify(tab.forTypesWithProperty)}, component: ${component(tab.file)} },\n`))
   const lists = extensions.flatMap(extension => (extension.pageDataLists ?? []).map((list) => {
     const columns = (list.columns ?? []).map(column => `{ label: ${JSON.stringify(column.label)}, component: ${component(column.file)} }`)
-    return `  ${JSON.stringify(adminRouteName(`${extensionSegment(extension.prefix)}/${trimPath(list.path)}`))}: { label: ${JSON.stringify(list.label)}, property: ${JSON.stringify(list.forTypesWithProperty)}, columns: [${columns.join(', ')}] },\n`
+    return `  ${JSON.stringify(adminRouteName(`${extensionSegment(extension.prefix)}/${trimPath(list.path)}`))}: { label: ${JSON.stringify(list.label)}, property: ${JSON.stringify(list.forTypesWithProperty)}, ${list.noun ? `noun: ${JSON.stringify({ singular: list.noun.singular, plural: list.noun.plural })}, ` : ''}columns: [${columns.join(', ')}] },\n`
   }))
   return `import { defineAsyncComponent } from 'vue'
 import type { ExtensionPageDataList, ExtensionPageDataTab } from '#cwa/admin/extension-page-data'

@@ -51,6 +51,7 @@ import { kitColourLabel, kitColourTokens, kitContrastPairs, kitThemeStyle, kitTo
 import KitWorkbench from '../kit/KitWorkbench.vue'
 import KitLabs from '../kit/KitLabs.vue'
 import KitItemList from '../kit/KitItemList.vue'
+import KitStats from '../kit/KitStats.vue'
 import KitImageAlt from '../kit/KitImageAlt.vue'
 import { useKitWorkbench } from '../kit/workbench-state'
 import KitPractice from '../kit/KitPractice.vue'
@@ -1029,7 +1030,7 @@ const badgeTones = [
           Split button and menu
         </h2>
         <p class="kit-note">
-          The ⋮ opens a menu anchored to the whole button. A disabled option says why on its second line. Last chosen: <output data-testid="kit-menu-choice">{{ lastChoice || 'nothing yet' }}</output>
+          The ⋮ opens a menu anchored to the whole button. A disabled option is only greyed out; choosing it opens an alert that says why. Last chosen: <output data-testid="kit-menu-choice">{{ lastChoice || 'nothing yet' }}</output>
         </p>
         <div class="kit-row">
           <CwaUiButton
@@ -1337,12 +1338,22 @@ const badgeTones = [
         </div>
       </section>
 
+      <section aria-labelledby="kit-stat">
+        <h2 id="kit-stat">
+          Stat
+        </h2>
+        <p class="kit-note">
+          <code>CwaUiStat</code> shows one figure the app has already formatted, with an optional change and caption. A change's <code>direction</code> is said in words and drawn as an arrow; its <code>tone</code> is the colour, separate because a rise can be bad. With <code>to</code> the whole tile is one link. The app lays tiles out in its own grid, here <code>repeat(auto-fill, minmax(min(10rem, 100%), 1fr))</code>.
+        </p>
+        <KitStats />
+      </section>
+
       <section aria-labelledby="kit-item-lists">
         <h2 id="kit-item-lists">
           Item lists and tables
         </h2>
         <p class="kit-note">
-          <code>CwaUiItemList</code> lists things an admin opens, up to about 50, inside a <code>CwaUiFormSection</code> whose <code>#action</code> holds Add. No <code>items</code> means loading. After an add or a delete call <code>focusItem(key)</code>. <code>CwaUiDataTable</code> is for figures to read: below 30rem each row stacks.
+          <code>CwaUiItemList</code> lists things an admin opens, up to about 50, inside a <code>CwaUiFormSection</code> whose <code>#action</code> holds Add. No <code>items</code> means loading. After an add or a delete call <code>focusItem(key)</code>. <code>CwaUiDataTable</code> is for figures to read: below 30rem each row stacks. A column with <code>rowHeader</code> names each row, columns sharing a <code>group</code> get one header above them (stacked, "PDF · Turnover"), and <code>summary</code> rows, such as a total, close the table.
         </p>
         <KitItemList />
       </section>

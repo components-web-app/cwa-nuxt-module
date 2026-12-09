@@ -289,7 +289,7 @@
 <script setup lang="ts">
 import { pagesConfig } from '#build/cwa-config'
 import ResourceIdDetail from '#cwa/templates/components/core/admin/ResourceIdDetail.vue'
-import { pageDataNoun } from './page-data-noun'
+import { capitalise, pageDataNames } from '#cwa/admin/page-data-names'
 import { computed, onMounted, ref, useTemplateRef, watch, watchEffect } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 import { consola } from 'consola'
@@ -459,7 +459,7 @@ const dataTypeOptions = computed<MenuEntry[]>(() => {
   for (const type of dataTypes.value ?? []) {
     const key = fqcnToEntrypointKey(type.resourceClass)
     if (key) {
-      options.push({ label: type.resourceClass.split('\\').pop() ?? key, value: key })
+      options.push({ label: capitalise(pageDataNames(type.resourceClass, apiDocs.value).singular), value: key })
     }
   }
   return options
@@ -494,7 +494,7 @@ const { isAdding, isLoading, loadFailed, isUpdating, localResourceData, resource
     ...(isAdding.value && missingOnCreate()),
     ...(data.route && newRouteAwaitingDate.value && { route: 'Choose when the route goes live.' }),
   }),
-  savedTitle: () => `${createNoun.value.charAt(0).toUpperCase()}${createNoun.value.slice(1)} saved`,
+  savedTitle: () => `${capitalise(createNoun.value)} saved`,
 })
 
 const newRouteDefaults = useRouteDefaults(() => localResourceData.value, () => props.resourceType)
@@ -519,7 +519,7 @@ watch([newRoutePath, newRouteLiveAt, newRouteLiveUntil], ([path, liveAt, liveUnt
   }
 })
 
-const createNoun = computed(() => isDisplayingPage.value ? 'page' : pageDataNoun(props.resourceType))
+const createNoun = computed(() => isDisplayingPage.value ? 'page' : pageDataNames(props.resourceType || resource.value?.['@type'], apiDocs.value).singular)
 
 const dialogTitle = computed(() => {
   if (isAdding.value) {

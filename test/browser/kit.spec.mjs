@@ -1,8 +1,10 @@
 import { expect, test } from '@playwright/test'
+import { createRequire } from 'node:module'
 import { controlRows } from './control-rows.mjs'
 
 const widths = [1280, 390]
 const kitBase = process.env.KIT_BASE
+const axeSource = createRequire(createRequire(import.meta.url).resolve('vitest-axe')).resolve('axe-core/axe.min.js')
 
 test.skip(!kitBase, 'Set KIT_BASE to a running playground, e.g. KIT_BASE=http://127.0.0.1:3417 pnpm run test:browser kit.spec.mjs')
 
@@ -117,6 +119,50 @@ for (const width of widths) {
     const cells = await table.getByTestId('data-table-row').first().locator('td').evaluateAll(all => new Set(all.map(cell => Math.round(cell.getBoundingClientRect().top))).size)
     expect(cells).toBe(width < 480 ? 4 : 1)
     expect(await table.getByRole('columnheader').count()).toBe(4)
+  })
+
+  test(`kit at ${width}: a table with grouped headers, row headers and a total ${width < 480 ? 'stacks with the total last' : 'keeps its columns'}, never scrolls sideways and has no axe violations`, async ({ page }) => {
+    await openKit(page, width)
+    const table = page.getByTestId('kit-data-table-sales')
+    expect(await table.getByTestId('data-table').evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+    const cells = await table.getByTestId('data-table-row').first().locator('th, td').evaluateAll(all => new Set(all.map(cell => Math.round(cell.getBoundingClientRect().top))).size)
+    expect(cells).toBe(width < 480 ? 5 : 1)
+    const lastRow = await table.getByTestId('data-table-row').last().boundingBox()
+    const total = await table.getByTestId('data-table-summary').boundingBox()
+    expect(total.y).toBeGreaterThanOrEqual(lastRow.y + lastRow.height)
+    expect(await table.locator('tfoot').evaluate(element => getComputedStyle(element).borderTopWidth)).toBe('2px')
+    expect(await table.getByRole('rowheader').allTextContents()).toEqual(expect.arrayContaining([expect.stringContaining('January'), expect.stringContaining('Total')]))
+    expect(await table.getByRole('columnheader').count()).toBe(7)
+    await page.addScriptTag({ path: axeSource })
+    const violations = await page.evaluate(async () => {
+      const result = await window.axe.run('[data-testid="kit-data-table-sales"]', { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'] }, rules: { region: { enabled: false } } })
+      return result.violations.map(violation => `${violation.id}: ${violation.nodes.map(node => node.target.join(' ')).join(', ')}`)
+    })
+    expect(violations).toEqual([])
+  })
+
+  test(`kit at ${width}: a row of stat tiles wraps in the app's grid without scrolling sideways, a loading tile's content is as tall as a loaded one's, and only the linked tile takes focus, with its ring`, async ({ page }) => {
+    await openKit(page, width)
+    const stats = page.getByTestId('kit-stats')
+    await stats.scrollIntoViewIfNeeded()
+    const layout = await stats.evaluate((list) => {
+      const tiles = [...list.children].map(item => item.firstElementChild.getBoundingClientRect())
+      return { rows: new Set(tiles.map(tile => Math.round(tile.top))).size, widest: Math.max(...tiles.map(tile => tile.right)) }
+    })
+    expect(layout.rows).toBeGreaterThanOrEqual(width < 480 ? 4 : 1)
+    expect(layout.widest).toBeLessThanOrEqual(width)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+    const link = stats.getByRole('link')
+    await expect(link).toHaveCount(1)
+    const contentHeight = locator => locator.locator('dl').evaluate(element => element.getBoundingClientRect().height)
+    const [loaded, loading] = await Promise.all([contentHeight(link), contentHeight(stats.locator('[aria-busy="true"]'))])
+    expect(Math.abs(loaded - loading)).toBeLessThanOrEqual(1)
+    await link.focus()
+    await page.keyboard.press('Shift+Tab')
+    await page.keyboard.press('Tab')
+    await expect(link).toBeFocused()
+    expect(await link.evaluate(element => [getComputedStyle(element).outlineStyle, getComputedStyle(element).outlineWidth])).toEqual(['solid', '2px'])
   })
 
   test(`kit at ${width}: an information popover stands 4 to 6px from its ⓘ glyph, not from the button's hit area (#461)`, async ({ page }) => {
@@ -961,6 +1007,65 @@ test('kit at 390: the split button ⋮ sheet follows a drag on its handle, sprin
   await expect(page.getByTestId('kit-menu-sheet')).toHaveCount(0)
   expect(await page.getByTestId('kit-menu-choice').textContent()).toBe(choice)
   await expect(page.getByTestId('kit-split').getByTestId('button-options')).toBeFocused()
+})
+
+test('kit at 1280: a disabled menu option is only greyed out, the arrow keys reach it, and Enter opens an alert with its reason over the open menu, whose OK puts focus back on it', async ({ page }) => {
+  await openKit(page, 1280)
+  const more = page.getByTestId('kit-split').getByTestId('button-options')
+  await more.scrollIntoViewIfNeeded()
+  await more.click()
+  const menu = page.getByTestId('kit-menu')
+  await expect(menu).toBeVisible()
+  const disabled = menu.getByRole('menuitem', { name: 'Add to start or end', exact: true })
+  await expect(disabled).toHaveAttribute('aria-disabled', 'true')
+  expect(await disabled.evaluate(element => element.hasAttribute('aria-describedby'))).toBe(false)
+  expect(await menu.innerText()).not.toContain('This group is full')
+  await expect(menu.getByTestId('menu-item-why')).toHaveCount(0)
+  const choice = await page.getByTestId('kit-menu-choice').textContent()
+
+  await expect(async () => {
+    await page.keyboard.press('ArrowDown')
+    await expect(disabled).toBeFocused({ timeout: 100 })
+  }).toPass()
+  await page.keyboard.press('Enter')
+  const alert = page.getByRole('alertdialog', { name: 'Can\'t add to start or end' })
+  await expect(alert).toBeVisible()
+  await expect(alert).toContainText('This group is full: 6 of 6 components.')
+  await expect(alert.getByRole('button', { name: 'OK' })).toBeFocused()
+  await expect(menu).toBeVisible()
+
+  await alert.getByRole('button', { name: 'OK' }).click()
+  await expect(alert).toHaveCount(0)
+  await expect(menu).toBeVisible()
+  await expect(disabled).toBeFocused()
+  expect(await page.getByTestId('kit-menu-choice').textContent()).toBe(choice)
+
+  await disabled.click({ force: true })
+  await expect(alert).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(alert).toHaveCount(0)
+  await expect(menu).toBeVisible()
+  await expect(disabled).toBeFocused()
+})
+
+test('kit at 390: a tap on a disabled option in the menu sheet opens an alert with its reason, the sheet stays open, and OK puts focus back on the option', async ({ page }) => {
+  const sheet = await openSheetAt390(page, page => page.getByTestId('kit-split').getByTestId('button-options'), 'kit-menu-sheet')
+  const disabled = sheet.getByRole('menuitem', { name: 'Add to start or end', exact: true })
+  await expect(disabled).toHaveAttribute('aria-disabled', 'true')
+  expect(await sheet.innerText()).not.toContain('This group is full')
+  const choice = await page.getByTestId('kit-menu-choice').textContent()
+
+  await disabled.click({ force: true })
+  const alert = page.getByRole('alertdialog', { name: 'Can\'t add to start or end' })
+  await expect(alert).toBeVisible()
+  await expect(alert).toContainText('This group is full: 6 of 6 components.')
+  await expect(page.getByTestId('kit-menu-sheet')).toBeVisible()
+
+  await alert.getByRole('button', { name: 'OK' }).click()
+  await expect(alert).toHaveCount(0)
+  await expect(page.getByTestId('kit-menu-sheet')).toBeVisible()
+  await expect(disabled).toBeFocused()
+  expect(await page.getByTestId('kit-menu-choice').textContent()).toBe(choice)
 })
 
 test('kit at 390: a multi-select sheet stages its picks: Discard changes throws them away, and a swipe down applies them (#461)', async ({ page }) => {
