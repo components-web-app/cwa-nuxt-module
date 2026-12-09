@@ -1342,7 +1342,7 @@ const badgeTones = [
           Item lists and tables
         </h2>
         <p class="kit-note">
-          <code>CwaUiItemList</code> lists things an admin opens, up to about 50, inside a <code>CwaUiFormSection</code> whose <code>#action</code> holds Add. No <code>items</code> means loading. After an add or a delete call <code>focusItem(key)</code>. <code>CwaUiDataTable</code> is for figures to read: below 30rem each row stacks.
+          <code>CwaUiItemList</code> lists things an admin opens, up to about 50, inside a <code>CwaUiFormSection</code> whose <code>#action</code> holds Add. No <code>items</code> means loading. After an add or a delete call <code>focusItem(key)</code>. <code>CwaUiDataTable</code> is for figures to read: below 30rem each row stacks. A column with <code>rowHeader</code> names each row, columns sharing a <code>group</code> get one header above them (stacked, "PDF · Turnover"), and <code>summary</code> rows, such as a total, close the table.
         </p>
         <KitItemList />
       </section>

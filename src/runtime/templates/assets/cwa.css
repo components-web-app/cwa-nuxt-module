@@ -1346,6 +1346,10 @@
   border-top-style: var(--tw-border-style);
   border-top-width: 1px;
 }
+.cwa\:border-t-2 {
+  border-top-style: var(--tw-border-style);
+  border-top-width: 2px;
+}
 .cwa\:border-b {
   border-bottom-style: var(--tw-border-style);
   border-bottom-width: 1px;

@@ -171,6 +171,183 @@ describe('CwaUiDataTable', () => {
     expect(note.attributes('colspan')).toBe('3')
   })
 
+  describe('a royalties table: months as rows, two figures per format, and a total', () => {
+    const royaltyColumns: DataTableColumn[] = [
+      { key: 'month', label: 'Month', rowHeader: true },
+      { key: 'pdfSales', label: 'Number of sales', group: 'PDF', align: 'end' },
+      { key: 'pdfTurnover', label: 'Turnover', group: 'PDF', align: 'end' },
+      { key: 'epubSales', label: 'Number of sales', group: 'EPUB', align: 'end' },
+      { key: 'epubTurnover', label: 'Turnover', group: 'EPUB', align: 'end' },
+      { key: 'notes', label: 'Notes' },
+    ]
+    const months = [
+      { month: 'January', pdfSales: 12, pdfTurnover: 120, epubSales: 3, epubTurnover: 21, notes: 'Launch' },
+      { month: 'February', pdfSales: 8, pdfTurnover: 80, epubSales: 5, epubTurnover: 35, notes: null },
+    ]
+    const total = [{ month: 'Total', pdfSales: 20, pdfTurnover: 200, epubSales: 8, epubTurnover: 56, notes: null }]
+    const mountRoyalties = (props: Record<string, unknown> = {}, options: Record<string, unknown> = {}) =>
+      mount(DataTable, { props: { columns: royaltyColumns, rows: months, label: 'Royalties for A Book', summary: total, ...props }, ...options })
+
+    test('grouped columns share one header above them, in an extra header row, and every other column spans both rows', () => {
+      const wrapper = mountRoyalties()
+
+      const headerRows = wrapper.findAll('thead tr')
+      expect(headerRows).toHaveLength(2)
+      expect(headerRows.every(row => row.attributes('role') === 'row')).toBe(true)
+      const top = headerRows[0]!.findAll('th').map(th => ({ text: th.text(), scope: th.attributes('scope'), colspan: th.attributes('colspan'), rowspan: th.attributes('rowspan'), role: th.attributes('role') }))
+      expect(top).toEqual([
+        { text: 'Month', scope: 'col', colspan: undefined, rowspan: '2', role: 'columnheader' },
+        { text: 'PDF', scope: 'colgroup', colspan: '2', rowspan: undefined, role: 'columnheader' },
+        { text: 'EPUB', scope: 'colgroup', colspan: '2', rowspan: undefined, role: 'columnheader' },
+        { text: 'Notes', scope: 'col', colspan: undefined, rowspan: '2', role: 'columnheader' },
+      ])
+      const bottom = headerRows[1]!.findAll('th').map(th => [th.text(), th.attributes('scope'), th.attributes('role')])
+      expect(bottom).toEqual([
+        ['Number of sales', 'col', 'columnheader'],
+        ['Turnover', 'col', 'columnheader'],
+        ['Number of sales', 'col', 'columnheader'],
+        ['Turnover', 'col', 'columnheader'],
+      ])
+    })
+
+    test('each group is a column group, so its header applies to the columns under it', () => {
+      const wrapper = mountRoyalties()
+
+      const groups = wrapper.findAll('table > colgroup').map(colgroup => colgroup.attributes('span') ?? '1')
+      expect(groups).toEqual(['1', '2', '2', '1'])
+      expect(wrapper.get('table').element.children[0]!.tagName).toBe('CAPTION')
+      expect(wrapper.find('table > colgroup ~ caption').exists()).toBe(false)
+    })
+
+    test('columns with the same group that are not side by side get a header each', () => {
+      const wrapper = mount(DataTable, {
+        props: {
+          columns: [{ key: 'a', label: 'Sales', group: 'PDF' }, { key: 'b', label: 'Sales', group: 'EPUB' }, { key: 'c', label: 'Turnover', group: 'PDF' }],
+          rows: [{ a: 1, b: 2, c: 3 }],
+          label: 'Formats',
+        },
+      })
+
+      expect(wrapper.findAll('thead tr')[0]!.findAll('th').map(th => [th.text(), th.attributes('colspan')])).toEqual([['PDF', '1'], ['EPUB', '1'], ['PDF', '1']])
+    })
+
+    test('stacked, each value is labelled with its group and its column, joined by a middle dot', () => {
+      const wrapper = mountRoyalties()
+
+      const labels = wrapper.get('[data-testid="data-table-row"]').findAll('[data-testid="data-table-label"]').map(label => label.text())
+      expect(labels).toEqual(['Month', 'PDF · Number of sales', 'PDF · Turnover', 'EPUB · Number of sales', 'EPUB · Turnover', 'Notes'])
+    })
+
+    test('a row header column names each row: its cells are row headers, in body and summary rows, and the rest stay cells', () => {
+      const wrapper = mountRoyalties()
+
+      for (const row of [...wrapper.findAll('[data-testid="data-table-row"]'), wrapper.get('[data-testid="data-table-summary"]')]) {
+        const first = row.element.children[0]!
+        expect(first.tagName).toBe('TH')
+        expect(first.getAttribute('scope')).toBe('row')
+        expect(first.getAttribute('role')).toBe('rowheader')
+        expect([...row.element.children].slice(1).map(cell => [cell.tagName, cell.getAttribute('role')])).toEqual(Array(5).fill(['TD', 'cell']))
+      }
+      expect(cellText(wrapper.get('[data-testid="data-table-row"] th'))).toBe('January')
+    })
+
+    test('a row header reads like the other cells, never in the browser\'s bold, and stacks beside its label as they do', () => {
+      const wrapper = mountRoyalties()
+
+      const header = wrapper.get('[data-testid="data-table-row"] th')
+      const cell = wrapper.get('[data-testid="data-table-row"] td')
+      expect(header.classes()).toContain('cwa:font-normal')
+      expect(header.classes()).toEqual(expect.arrayContaining(cell.classes().filter(name => name.includes('@max-[30rem]'))))
+      expect(header.get('[data-testid="data-table-label"]').text()).toBe('Month')
+    })
+
+    test('the summary rows come last, in a footer set apart by a heavier rule and weight, through the same columns and cell slot', () => {
+      const wrapper = mountRoyalties({}, {
+        slots: { cell: ({ column, value }: CellProps) => column.key.endsWith('Turnover') ? `£${value as number}` : String(value ?? '') },
+      })
+
+      const table = wrapper.get('table')
+      expect(table.element.lastElementChild!.tagName).toBe('TFOOT')
+      const foot = wrapper.get('tfoot')
+      expect(foot.attributes('role')).toBe('rowgroup')
+      expect(foot.classes()).toEqual(expect.arrayContaining(['cwa:border-t-2', 'cwa:border-line', 'cwa:font-semibold']))
+      const summary = foot.findAll('tr')
+      expect(summary).toHaveLength(1)
+      expect(summary[0]!.attributes('role')).toBe('row')
+      expect(summary[0]!.attributes('data-testid')).toBe('data-table-summary')
+      expect([...summary[0]!.element.children].map(cell => cell.querySelector(':scope > div')!.textContent!.trim())).toEqual(['Total', '20', '£200', '8', '£56', ''])
+      expect(wrapper.findAll('tbody [data-testid="data-table-row"]')).toHaveLength(2)
+    })
+
+    test('the summary row header has the footer\'s weight, never the browser\'s bold', () => {
+      const wrapper = mountRoyalties()
+
+      expect(wrapper.get('tfoot th').classes()).toContain('cwa:font-semibold')
+      expect(wrapper.get('tfoot th').classes()).not.toContain('cwa:font-normal')
+      expect(wrapper.get('tbody th').classes()).toContain('cwa:font-normal')
+    })
+
+    test('more than one summary row, such as a subtotal and a total, each a footer row in order', () => {
+      const wrapper = mountRoyalties({ summary: [{ month: 'Subtotal', pdfSales: 20 }, { month: 'Total', pdfSales: 28 }] })
+
+      expect(wrapper.findAll('tfoot [data-testid="data-table-summary"]').map(row => cellText(row.get('th')))).toEqual(['Subtotal', 'Total'])
+    })
+
+    test('stacked, the footer stays last and set apart, each summary value beside its label, and keeps its roles', () => {
+      const wrapper = mountRoyalties()
+
+      const foot = wrapper.get('tfoot')
+      expect(foot.classes()).toEqual(expect.arrayContaining(['cwa:@max-[30rem]:block', 'cwa:border-t-2']))
+      const row = foot.get('tr')
+      expect(row.classes()).toContain('cwa:@max-[30rem]:block')
+      const cell = row.get('td')
+      expect(cell.classes()).toContain('cwa:@max-[30rem]:flex')
+      expect(cell.get('[data-testid="data-table-label"]').text()).toBe('PDF · Number of sales')
+      expect(['tfoot', 'tfoot tr', 'tfoot th', 'tfoot td'].map(tag => wrapper.get(tag).attributes('role'))).toEqual(['rowgroup', 'row', 'rowheader', 'cell'])
+    })
+
+    test('with no rows the empty text still spans every column under grouped headers', () => {
+      const wrapper = mountRoyalties({ rows: [], summary: undefined })
+
+      expect(wrapper.get('[data-testid="data-table-empty"] td').attributes('colspan')).toBe('6')
+    })
+
+    test('a table without groups, row headers or a summary keeps one header row, no column groups and no footer', () => {
+      const wrapper = mount(DataTable, { props: { columns, rows, label: 'Order lines' } })
+
+      expect(wrapper.findAll('thead tr')).toHaveLength(1)
+      expect(wrapper.findAll('thead th').every(th => th.attributes('rowspan') === undefined && th.attributes('colspan') === undefined)).toBe(true)
+      expect(wrapper.find('colgroup').exists()).toBe(false)
+      expect(wrapper.find('tfoot').exists()).toBe(false)
+      expect(wrapper.findAll('tbody th')).toHaveLength(0)
+    })
+
+    test('nested in another table\'s cell, it still stacks with the outer one', () => {
+      const wrapper = mount(DataTable, {
+        props: { columns: [{ key: 'book', label: 'Book', rowHeader: true }, { key: 'royalties', label: 'Royalties' }], rows: [{ book: 'A Book', royalties: months }], label: 'Books', summary: [{ book: 'All books', royalties: [] }] },
+        slots: {
+          cell: ({ column, value }: CellProps) => column.key === 'royalties'
+            ? h(DataTable, { columns: royaltyColumns, rows: value as Record<string, unknown>[], label: 'Royalties', summary: total })
+            : String(value),
+        },
+      })
+
+      expect(wrapper.findAll('[data-testid="data-table"]').map(box => box.classes('cwa:@container'))).toEqual([true, false, false])
+    })
+
+    describe('has no axe violations', () => {
+      test('with groups, row headers and a summary', async () => {
+        const wrapper = mountRoyalties({}, { attachTo: document.body })
+        expect(await axe(wrapper.element)).toHaveNoViolations()
+      })
+
+      test('with no rows under grouped headers', async () => {
+        const wrapper = mountRoyalties({ rows: [], summary: undefined }, { attachTo: document.body })
+        expect(await axe(wrapper.element)).toHaveNoViolations()
+      })
+    })
+  })
+
   describe('has no axe violations', () => {
     test.each([
       ['with rows', rows],
