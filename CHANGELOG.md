@@ -9,6 +9,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 - `CwaUiDataTable` takes grouped column headers (`group`), row header columns (`rowHeader`) and summary rows such as a total (`summary`) ([d9f21a12](https://github.com/components-web-app/cwa-nuxt-module/commit/d9f21a123c514440b1f346ff318f4a979179a84d)).
 - `CwaUiStat`, a figure tile for admin screens: a label, a value, an optional change with its direction and tone, a caption, an optional link and a loading state ([c9d494a6](https://github.com/components-web-app/cwa-nuxt-module/commit/c9d494a64a0b3c4010ebaf793db35d984ee1f38c)).
 
+### Changed
+
+- A disabled option in an admin menu, on desktop and in the phone sheet, is only greyed out: choosing it opens an alert that says why, in place of the reason or ⓘ beside it ([4033aee6](https://github.com/components-web-app/cwa-nuxt-module/commit/4033aee6059e0c4d19239cbf2731d54098e008cc)).
+
 ## [2.0.0-alpha.47] - 2026-12-09
 
 ### Fixed
