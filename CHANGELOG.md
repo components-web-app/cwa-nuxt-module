@@ -19,11 +19,13 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Changed
 
+- `cwa:auth:signed-in` also fires, once, when a sign-in provider returns someone signed in to the page they asked for, and now carries `method`: `'password'`, or `{ provider, name }` for a provider sign-in, a code step included. `<CwaSignIn />`'s `@signed-in` never hears that return, so the hook is the one event for every sign-in ([8bf318fb](https://github.com/components-web-app/cwa-nuxt-module/commit/8bf318fba832663ffee1db2ec1da43340fca154a)).
 - A disabled option in an admin menu, on desktop and in the phone sheet, is only greyed out: choosing it opens an alert that says why, in place of the reason or ⓘ beside it ([4033aee6](https://github.com/components-web-app/cwa-nuxt-module/commit/4033aee6059e0c4d19239cbf2731d54098e008cc)).
 - Page data types have readable singular and plural names in the admin: set `pluralName` beside `name` (now the singular) in `defineCwaPageData`, an extension's page-data list can give `noun: { singular, plural }`, and otherwise the class name becomes words ("product page data"), so lists no longer read "Search productpagedata". An app whose `name` was a plural should make it singular and add `pluralName`. ([2bcc175d](https://github.com/components-web-app/cwa-nuxt-module/commit/2bcc175d4b1eb81d2b347cc264ef198684e57933))
 
 ### Fixed
 
+- On a phone the sign-in card no longer touches the screen's edges: the module's login, forgot and reset password and verify email pages keep it 1rem in from each side ([afcdc6d7](https://github.com/components-web-app/cwa-nuxt-module/commit/afcdc6d7c9b33b78ce3098906a96dd615db1887d)).
 - Playground rich-text editor (copied by apps): a second window joining a text someone has just typed in no longer doubles that typing when its first answer is slow, and can be typed into at once ([6bcf7390](https://github.com/components-web-app/cwa-nuxt-module/commit/6bcf7390), [#605](https://github.com/components-web-app/cwa-nuxt-module/issues/605)).
 - Playground rich-text editor (copied by apps): when another admin's save turns the text you are editing into a draft, or their publish turns it back, it keeps your focus and caret and any conflict raised then ([6bcf7390](https://github.com/components-web-app/cwa-nuxt-module/commit/6bcf7390), [#606](https://github.com/components-web-app/cwa-nuxt-module/issues/606)).
 
