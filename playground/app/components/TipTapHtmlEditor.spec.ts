@@ -1026,3 +1026,56 @@ describe('TipTapHtmlEditor: a draft and its published version', () => {
     expect(editor().getHTML()).toBe('<p>Draft unsaved</p>')
   })
 })
+
+describe('TipTapHtmlEditor: joining another window that has just typed', () => {
+  async function joinAfterTyping() {
+    const typing = await mountEditor('<p>Hello there</p>', { name: 'you' })
+    typing.editor().commands.insertContentAt(end(typing.editor()), ' world')
+    await wait(50)
+    const joining = await mountEditor(typing.stored.value, { name: 'sam', disabled: true })
+    joining.lastWrite.value = typing.tab.clientId
+    realtime.delayMs = 1000
+    await joining.wrapper.setProps({ disabled: false })
+    return { typing, joining }
+  }
+
+  test('whose Yjs answer is slow to arrive, never applies that typing a second time', async () => {
+    const { typing, joining } = await joinAfterTyping()
+    await vi.waitFor(() => expect(joining.editor().isEditable).toBe(true), { timeout: 4000 })
+    await wait(3000)
+
+    expect([typing.editor().getHTML(), joining.editor().getHTML()]).toEqual(['<p>Hello there world</p>', '<p>Hello there world</p>'])
+  }, 10_000)
+
+  test('whose Yjs answer is slow to arrive, can be typed into as soon as the shared document has loaded', async () => {
+    const { joining } = await joinAfterTyping()
+    await wait(300)
+
+    expect(joining.editor().isEditable).toBe(true)
+  }, 10_000)
+})
+
+describe('TipTapHtmlEditor: another window\'s save turning the component into a draft', () => {
+  async function focusedThenMovedToDraft() {
+    const you = await mountEditor('<p>Hello there</p>', { name: 'you', disabled: true, drafts: { [DRAFT]: LIVE } })
+    document.getSelection()!.collapse(you.editor().view.dom.querySelector('p')!.firstChild!, 11)
+    await you.wrapper.setProps({ disabled: false })
+    await vi.waitFor(() => expect(you.editor().isFocused).toBe(true))
+    const sam = await mountEditor('<p>Hello there</p>', { name: 'sam', disabled: true })
+    await sam.wrapper.setProps({ disabled: false })
+    await vi.waitFor(() => expect(sam.editor().isEditable).toBe(true), { timeout: 4000 })
+    sam.editor().commands.insertContentAt(1, 'Oh ')
+    await vi.waitFor(() => expect(you.editor().getHTML()).toBe('<p>Oh Hello there</p>'))
+    await you.wrapper.setProps({ disabled: true })
+    return you
+  }
+
+  test('puts the caret back where it was once the selection has caught up', async () => {
+    const you = await focusedThenMovedToDraft()
+    await wait(30)
+    await you.wrapper.setProps({ iri: DRAFT, disabled: false })
+    await vi.waitFor(() => expect([you.editor().isEditable, you.editor().isFocused]).toEqual([true, true]))
+
+    expect(you.editor().state.selection.from).toBe(15)
+  }, 10_000)
+})
