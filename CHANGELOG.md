@@ -6,7 +6,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Added
 
-- `CwaUiDataTable` takes grouped column headers (`group`), row header columns (`rowHeader`) and summary rows such as a total (`summary`).
+- `CwaUiDataTable` takes grouped column headers (`group`), row header columns (`rowHeader`) and summary rows such as a total (`summary`) ([d9f21a12](https://github.com/components-web-app/cwa-nuxt-module/commit/d9f21a123c514440b1f346ff318f4a979179a84d)).
 
 ## [2.0.0-alpha.47] - 2026-12-09
 
