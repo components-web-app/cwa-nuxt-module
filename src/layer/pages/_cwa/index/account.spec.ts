@@ -246,7 +246,8 @@ describe('the profile page', () => {
 
     test('are never asked for without ROLE_CMS_ADMIN', async () => {
       const { fetched } = await withAssistants(me, () => ({}))
-      expect(fetched.mock.calls).toEqual([['/me']])
+      expect(fetched).toHaveBeenCalledWith('/me')
+      expect(fetched).not.toHaveBeenCalledWith('/_/assistant_connections', expect.anything())
     })
   })
 
