@@ -63,6 +63,8 @@ export type RestoreRefusal
   = | { kind: 'gone' }
     | { kind: 'place-gone' }
     | { kind: 'race' }
+    | { kind: 'address-reused' }
+    | { kind: 'conflict', detail?: string }
     | { kind: 'not-restorable' }
     | { kind: 'refused', detail?: string }
     | { kind: 'unreachable' }
@@ -71,9 +73,12 @@ type HistoryApi = Pick<Cwa, 'cwaFetch'>
 
 const PATH = '/_/change_history_entries'
 const TIMEOUT = 15000
-const GONE = 'The resource of this version no longer exists.'
-const PLACE_GONE = 'The component group this version puts the component back in no longer exists.'
-const RACE = 'The content changed while this version was being restored. Compare it with the current state.'
+const CONFLICTS: Record<string, RestoreRefusal> = {
+  gone: { kind: 'gone' },
+  group_gone: { kind: 'place-gone' },
+  changed: { kind: 'race' },
+  address_reused: { kind: 'address-reused' },
+}
 
 export function isChangeKind(value: unknown): value is ChangeKind {
   return CHANGE_KINDS.includes(value as ChangeKind)
@@ -118,13 +123,8 @@ export function restoreRefusal(error: unknown): RestoreRefusal {
   const { statusCode, data } = (error ?? {}) as FetchError
   const detail = typeof data?.detail === 'string' && data.detail ? data.detail : undefined
   if (statusCode === 409) {
-    if (detail === PLACE_GONE) {
-      return { kind: 'place-gone' }
-    }
-    if (detail === RACE) {
-      return { kind: 'race' }
-    }
-    return detail === GONE || !data?.current ? { kind: 'gone' } : { kind: 'race' }
+    const reason = typeof data?.reason === 'string' ? data.reason : undefined
+    return (reason && Object.hasOwn(CONFLICTS, reason) && CONFLICTS[reason]) || { kind: 'conflict', detail }
   }
   if (statusCode === 422) {
     return { kind: 'not-restorable' }

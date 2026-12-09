@@ -75,12 +75,14 @@ describe('restoring a version', () => {
   })
 
   test.each([
-    ['the resource gone', fail(409, { status: 409, detail: 'The resource of this version no longer exists.', current: null }), { kind: 'gone' }],
-    ['the moved group gone', fail(409, { status: 409, detail: 'The component group this version puts the component back in no longer exists.', current: { componentGroup: '/_/component_groups/2' } }), { kind: 'place-gone' }],
-    ['a change meanwhile', fail(409, { status: 409, detail: 'The content changed while this version was being restored. Compare it with the current state.', current: { title: 'C' } }), { kind: 'race' }],
-    ['a change meanwhile that removed it', fail(409, { status: 409, detail: 'The content changed while this version was being restored. Compare it with the current state.', current: null }), { kind: 'race' }],
-    ['an unknown conflict with nothing current', fail(409, { detail: 'Something else.', current: null }), { kind: 'gone' }],
-    ['an unknown conflict with the current state', fail(409, { detail: 'Something else.', current: { title: 'C' } }), { kind: 'race' }],
+    ['the resource gone', fail(409, { status: 409, reason: 'gone', detail: 'Reworded.', current: null }), { kind: 'gone' }],
+    ['the moved group gone', fail(409, { status: 409, reason: 'group_gone', detail: 'Reworded.', current: { componentGroup: '/_/component_groups/2' } }), { kind: 'place-gone' }],
+    ['a change meanwhile', fail(409, { status: 409, reason: 'changed', detail: 'Reworded.', current: { title: 'C' } }), { kind: 'race' }],
+    ['a change meanwhile that removed it', fail(409, { status: 409, reason: 'changed', current: null }), { kind: 'race' }],
+    ['another item at its address', fail(409, { status: 409, reason: 'address_reused', detail: 'Reworded.', current: null }), { kind: 'address-reused' }],
+    ['a conflict with no reason, by its words alone', fail(409, { detail: 'The resource of this version no longer exists.', current: null }), { kind: 'conflict', detail: 'The resource of this version no longer exists.' }],
+    ['a conflict with a reason not known yet', fail(409, { reason: 'something_new', detail: 'Something new.', current: { title: 'C' } }), { kind: 'conflict', detail: 'Something new.' }],
+    ['a conflict with no words', fail(409), { kind: 'conflict', detail: undefined }],
     ['a delete', fail(422, { detail: 'A delete has no version to restore.' }), { kind: 'not-restorable' }],
     ['a refusal of its own', fail(403, { detail: 'You may not.' }), { kind: 'refused', detail: 'You may not.' }],
     ['a refusal with no words', fail(500), { kind: 'refused', detail: undefined }],

@@ -109,7 +109,7 @@ describe('the list', () => {
   test('each version shows what it is, what was done by whom, and when, newest first as the API sends them', async () => {
     const { rows, reads, wrapper } = await setup([page([
       entry('2', { kind: 'publish', label: 'Home', resourceType: 'Page', createdAt: '2026-12-02T09:30:00+00:00' }),
-      entry('1', { label: null, resourceType: 'ComponentPosition', user: null }),
+      entry('1', { label: null, resource: '/_/component_positions/1', resourceType: 'ComponentPosition', user: null }),
     ], 2)])
     expect(reads()).toEqual([{}])
     expect(rows()).toEqual([
@@ -123,6 +123,12 @@ describe('the list', () => {
   test('an assistant\'s change is marked as one, and says whose assistant it was', async () => {
     const { rows } = await setup([page([entry('1', { agent: { id: 'c1', name: 'Claude' } })])])
     expect(rows()).toEqual(['Text 1 Edited by Claude, alice\'s assistant 1 Dec 2026, 10:00 Assistant'])
+  })
+
+  test('an entry with no label is called by what it is, also on its chip', async () => {
+    const { rows, wrapper } = await setup([page([entry('1', { label: null })])], '/_cwa/settings?resource=%2Fcomponent%2Fhtml_contents%2F1#history')
+    expect(rows()).toEqual(['Component (Body Text) Edited by alice 1 Dec 2026, 10:00'])
+    expect(wrapper.get('[data-testid="history-clear-resource"]').text()).toBe('Changes to Component (Body Text)')
   })
 
   test('a restore is a version of its own that says which version it restored', async () => {

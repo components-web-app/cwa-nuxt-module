@@ -39,6 +39,8 @@ const REFUSALS: Record<RestoreRefusal['kind'], { tone: 'danger' | 'warning', tit
   'gone': { tone: 'danger', title: 'It no longer exists, so this version can\'t be restored.', final: true },
   'place-gone': { tone: 'danger', title: 'The component group this version puts it back in no longer exists, so it can\'t be restored.', final: true },
   'race': { tone: 'warning', title: 'Someone changed it while this version was being restored. Nothing was restored.' },
+  'address-reused': { tone: 'danger', title: 'Another item now uses this address, so this version can\'t be restored.', final: true },
+  'conflict': { tone: 'danger', title: 'This version wasn\'t restored.' },
   'not-restorable': { tone: 'danger', title: 'This change has no version to restore.', final: true },
   'refused': { tone: 'danger', title: 'This version wasn\'t restored.' },
   'unreachable': { tone: 'danger', title: 'This version wasn\'t restored. Check your connection, then try again.' },
@@ -69,7 +71,13 @@ const restoring = ref(false)
 
 const previewFields = computed(() => Object.entries(preview.value?.changes ?? {}))
 const restorable = computed(() => previewFields.value.filter(([, change]) => change.restorable !== false))
-const refusalText = computed(() => refusal.value && REFUSALS[refusal.value.kind])
+const refusalText = computed(() => {
+  const kind = refusal.value?.kind
+  if (kind === 'address-reused') {
+    return { ...REFUSALS[kind], title: `Another ${humanise(entry.resourceType).toLowerCase()} now uses this address, so this version can't be restored.` }
+  }
+  return kind && REFUSALS[kind]
+})
 
 const restoreReason = computed(() => {
   if (refusalText.value?.final) {
@@ -84,7 +92,7 @@ const restoreReason = computed(() => {
 function refuse(error: unknown) {
   const read = restoreRefusal(error)
   refusal.value = read
-  ;(read.kind === 'gone' || read.kind === 'place-gone' || read.kind === 'race') && emit('changed')
+  ;['gone', 'place-gone', 'race', 'address-reused', 'conflict'].includes(read.kind) && emit('changed')
   return read
 }
 
@@ -97,7 +105,7 @@ async function loadPreview() {
   catch (error) {
     preview.value = undefined
     const read = restoreRefusal(error)
-    if (REFUSALS[read.kind].final) {
+    if (REFUSALS[read.kind].final || read.kind === 'conflict') {
       refuse(error)
     }
     else {
@@ -333,7 +341,7 @@ const details = computed(() => [
             Check what would change now, then restore again.
           </p>
           <p
-            v-else-if="refusal?.kind === 'refused' && refusal.detail"
+            v-else-if="(refusal?.kind === 'refused' || refusal?.kind === 'conflict') && refusal.detail"
             class="cwa:m-0"
           >
             {{ refusal.detail }}

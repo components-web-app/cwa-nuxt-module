@@ -41,9 +41,10 @@ function fail(statusCode?: number, data?: unknown) {
 }
 
 const draftPreview = { changes: { title: { now: 'Welcome back', restored: 'Welcome' } }, result: 'draft' }
-const goneDetail = { status: 409, detail: 'The resource of this version no longer exists.', current: null }
-const placeGoneDetail = { status: 409, detail: 'The component group this version puts the component back in no longer exists.', current: { componentGroup: '/_/component_groups/2' } }
-const raceDetail = { status: 409, detail: 'The content changed while this version was being restored. Compare it with the current state.', current: { title: 'Someone else' } }
+const goneDetail = { status: 409, reason: 'gone', detail: 'The API\'s own words.', current: null }
+const placeGoneDetail = { status: 409, reason: 'group_gone', detail: 'The API\'s own words.', current: { componentGroup: '/_/component_groups/2' } }
+const raceDetail = { status: 409, reason: 'changed', detail: 'The API\'s own words.', current: { title: 'Someone else' } }
+const reusedDetail = { status: 409, reason: 'address_reused', detail: 'The API\'s own words.', current: null }
 
 async function setup(shown: Entry = entry(), answers: { preview?: unknown[], restore?: unknown[] } = {}) {
   const previews = [...(answers.preview ?? [draftPreview])]
@@ -215,6 +216,16 @@ describe('restoring this version', () => {
     expect(await axe(document.body)).toHaveNoViolations()
   })
 
+  test('with no label, it is called by what it is, in the title, the View link\'s place and the toast', async () => {
+    await setup(entry({ label: null, resource: '/page_data/blog_article_datas/1', resourceType: 'BlogArticleData' }))
+    expect(text('h2')).toBe('Page data (Blog article)')
+    expect(text('[data-testid="history-entry-view"]')).toBe('View Page data (Blog article)')
+    await click('[data-testid="history-open-restore"]')
+    await click('[data-testid="history-restore"]')
+    expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Restore this version of “Page data (Blog article)”?' }))
+    expect(show).toHaveBeenCalledWith(expect.objectContaining({ title: '“Page data (Blog article)” restored' }))
+  })
+
   test('a live result says visitors see it straight away', async () => {
     await setup(entry(), { preview: [{ changes: { title: { now: 'B', restored: 'A' } }, result: 'live' }] })
     await click('[data-testid="history-open-restore"]')
@@ -258,8 +269,9 @@ describe('restoring this version', () => {
   test.each([
     ['gone', fail(409, goneDetail), 'It no longer exists, so this version can\'t be restored.'],
     ['its group gone', fail(409, placeGoneDetail), 'The component group this version puts it back in no longer exists, so it can\'t be restored.'],
+    ['at an address another route now has', fail(409, reusedDetail), 'Another route now uses this address, so this version can\'t be restored.'],
   ])('a restore refused because it is %s says so, leaves nothing to press and has the list read again', async (_case, error, title) => {
-    const { wrapper, posts } = await setup(entry(), { restore: [error] })
+    const { wrapper, posts } = await setup(entry({ resource: '/_/routes/about', resourceType: 'Route', label: '/about' }), { restore: [error] })
     await click('[data-testid="history-open-restore"]')
     await click('[data-testid="history-restore"]')
     expect(text('[data-testid="history-restore-refused"]')).toContain(title)
@@ -289,6 +301,24 @@ describe('restoring this version', () => {
     const { wrapper } = await setup(entry(), { preview: [fail(409, goneDetail)] })
     await click('[data-testid="history-open-restore"]')
     expect(text('[data-testid="history-restore-refused"]')).toContain('It no longer exists')
+    expect(q('[data-testid="history-preview-failed"]')).toBeNull()
+    expect(wrapper.emitted('changed')).toHaveLength(1)
+  })
+
+  test('a conflict the module has no words for says what the API said, has the list read again and leaves Restore to try again', async () => {
+    const { wrapper, posts } = await setup(entry(), { restore: [fail(409, { status: 409, reason: 'something_new', detail: 'Something new happened.', current: null })] })
+    await click('[data-testid="history-open-restore"]')
+    await click('[data-testid="history-restore"]')
+    expect(text('[data-testid="history-restore-refused"]')).toBe('This version wasn\'t restored. Something new happened.')
+    expect(wrapper.emitted('changed')).toHaveLength(1)
+    await click('[data-testid="history-restore"]')
+    expect(posts()).toHaveLength(2)
+  })
+
+  test('a preview refused by a conflict with no reason says what the API said, not that it couldn\'t be loaded', async () => {
+    const { wrapper } = await setup(entry(), { preview: [fail(409, { status: 409, detail: 'Something new happened.', current: null })] })
+    await click('[data-testid="history-open-restore"]')
+    expect(text('[data-testid="history-restore-refused"]')).toBe('This version wasn\'t restored. Something new happened.')
     expect(q('[data-testid="history-preview-failed"]')).toBeNull()
     expect(wrapper.emitted('changed')).toHaveLength(1)
   })

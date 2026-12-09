@@ -1,5 +1,8 @@
 import type { ChangeHistoryEntry, ChangeKind } from '#cwa/api/change-history'
 import { formatDateTime } from '#cwa/resources/date-time-input'
+import { CwaResourceTypes, getResourceTypeFromIri } from '#cwa/resources/resource-utils'
+import { capitalise, pageDataNames } from '#cwa/admin/page-data-names'
+import { resourcesConfig } from '#build/cwa-config'
 
 export type HistoryValue
   = | { kind: 'empty' }
@@ -87,8 +90,19 @@ export function sizeText(bytes?: number): string {
   return `Too large to keep in the history (${size})`
 }
 
-export function entryTitle(entry: Pick<ChangeHistoryEntry, 'label' | 'resourceType'>): string {
-  return entry.label?.trim() || humanise(entry.resourceType)
+export function entryTitle(entry: Pick<ChangeHistoryEntry, 'label' | 'resourceType' | 'resource'>): string {
+  const label = entry.label?.trim()
+  if (label) {
+    return label
+  }
+  switch (getResourceTypeFromIri(entry.resource)) {
+    case CwaResourceTypes.PAGE_DATA:
+      return `Page data (${capitalise(pageDataNames(entry.resourceType).singular)})`
+    case CwaResourceTypes.COMPONENT:
+      return `Component (${resourcesConfig[entry.resourceType]?.name || humanise(entry.resourceType)})`
+    default:
+      return humanise(entry.resourceType)
+  }
 }
 
 export function entryAuthor(entry: Pick<ChangeHistoryEntry, 'user' | 'agent'>): string | undefined {

@@ -1,3 +1,4 @@
+// @vitest-environment nuxt
 import { afterEach, describe, expect, test } from 'vitest'
 import { changedFields, describeHistoryValue, entryAuthor, entryByline, entryTitle, fieldLabel, htmlText, sizeText } from './change-history-values'
 
@@ -60,10 +61,21 @@ describe('names', () => {
     expect(fieldLabel(field)).toBe(label)
   })
 
-  test('an entry is called by its label, else its type', () => {
-    expect(entryTitle({ label: ' Home ', resourceType: 'Page' })).toBe('Home')
-    expect(entryTitle({ label: null, resourceType: 'ComponentPosition' })).toBe('Component position')
-    expect(entryTitle({ label: '', resourceType: 'HTMLContent' })).toBe('Html content')
+  test('an entry is called by its label', () => {
+    expect(entryTitle({ label: ' Home ', resourceType: 'Page', resource: '/_/pages/1' })).toBe('Home')
+  })
+
+  test.each([
+    ['a page', '/_/pages/1', 'Page', 'Page'],
+    ['a layout', '/_/layouts/1', 'Layout', 'Layout'],
+    ['a position', '/_/component_positions/1', 'ComponentPosition', 'Component position'],
+    ['page data, by the name its config gives', '/page_data/blog_article_datas/1', 'BlogArticleData', 'Page data (Blog article)'],
+    ['page data with no config, by its class', '/page_data/event_datas/1', 'EventData', 'Page data (Event data)'],
+    ['a component, by its display name', '/component/html_contents/1', 'HtmlContent', 'Component (Body Text)'],
+    ['a component with no config, by its class', '/component/hero_banners/1', 'HeroBanner', 'Component (Hero banner)'],
+  ])('with no label, %s is called by what it is', (_case, resource, resourceType, title) => {
+    expect(entryTitle({ label: null, resourceType, resource })).toBe(title)
+    expect(entryTitle({ label: ' ', resourceType, resource })).toBe(title)
   })
 
   test.each([
