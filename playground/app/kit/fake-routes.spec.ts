@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { getRouteLiveState, isRouteGatedByAncestor, routePublicationFromResource } from '../../../src/runtime/resources/route-publication'
+import { getRouteLiveState, isRouteGatedByAncestor, routePublicationFromResource, routeStatus } from '../../../src/runtime/resources/route-publication'
 import { kitListPage, kitRoute, kitRoutes } from './fake-routes'
 
 const now = new Date('2026-11-18T12:00:00Z')
@@ -12,6 +12,12 @@ describe('the /kit fake routes', () => {
     expect(getRouteLiveState(state('not-live'), now)).not.toBe(getRouteLiveState(state('live'), now))
     expect(isRouteGatedByAncestor(state('parent-not-live'), now)).toBe(true)
     expect(isRouteGatedByAncestor(state('live'), now)).toBe(false)
+  })
+
+  test('a route that ends and one that has ended read as such, so the list shows their badges (api-components-bundle#656)', () => {
+    const state = (name: Parameters<typeof kitRoute>[1]) => routePublicationFromResource(kitRoute('/x', name, now).resource as never)
+    expect(routeStatus(state('ends'), now).text).toMatch(/^Live · ends /)
+    expect(routeStatus(state('ended'), now).text).toMatch(/^Ended /)
   })
 
   test('a long list pages 20 at a time and keeps the total', () => {

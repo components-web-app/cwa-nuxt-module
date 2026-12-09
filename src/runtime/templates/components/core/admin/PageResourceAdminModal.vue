@@ -216,12 +216,14 @@
         v-if="isAdding && !missing"
         v-model="newRoutePath"
         v-model:live-at="newRouteLiveAt"
+        v-model:live-until="newRouteLiveUntil"
         v-model:awaiting-date="newRouteAwaitingDate"
         current-path=""
         :locked-prefix="newRouteDefaults.lockedPrefix.value"
         :recommended-path="newRouteDefaults.recommendedPath.value"
         :recommended-from="localResourceData?.title || undefined"
-        :path-error="form.fieldErrors.route"
+        :path-error="form.fieldErrors['route.path'] ?? form.fieldErrors.route"
+        :live-until-error="form.fieldErrors['route.liveUntil']"
         :noun="createNoun"
         optional
       />
@@ -474,6 +476,7 @@ const linkDefaults = Object.fromEntries(
 
 const newRoutePath = ref('')
 const newRouteLiveAt = ref<string | null | undefined>()
+const newRouteLiveUntil = ref<string | null | undefined>()
 const newRouteAwaitingDate = ref(false)
 
 const { isAdding, isLoading, loadFailed, isUpdating, localResourceData, resource, formatDate, deleteResource, saveResource: _saveResource, loadResource, getInternalResourceLink, form } = useItemPage({
@@ -496,13 +499,20 @@ const { isAdding, isLoading, loadFailed, isUpdating, localResourceData, resource
 
 const newRouteDefaults = useRouteDefaults(() => localResourceData.value, () => props.resourceType)
 
-watch([newRoutePath, newRouteLiveAt], ([path, liveAt]) => {
+watch(isAdding, (adding) => {
+  if (adding) {
+    form.model('route.path')
+    form.model('route.liveUntil')
+  }
+}, { immediate: true })
+
+watch([newRoutePath, newRouteLiveAt, newRouteLiveUntil], ([path, liveAt, liveUntil]) => {
   const local = localResourceData.value
   if (!local || !isAdding.value) {
     return
   }
   if (path) {
-    local.route = { path, ...(liveAt !== undefined && { liveAt }) }
+    local.route = { path, ...(liveAt !== undefined && { liveAt }), ...(liveUntil && { liveUntil }) }
   }
   else {
     delete local.route
@@ -806,7 +816,7 @@ const tabs = computed<DialogTab[]>(() => {
     return [
       { label: 'Details', key: 'details', fields: detailsFields.value },
       ...declaredDialogTabs.value.map(declaredTab => missing.value ? { ...declaredTab, disabled: `${missing.value.title}.` } : declaredTab),
-      missing.value ? { label: 'Routes', key: 'routes', disabled: `${missing.value.title}.` } : { label: 'Routes', key: 'routes', fields: { route: 'Route path' } },
+      missing.value ? { label: 'Routes', key: 'routes', disabled: `${missing.value.title}.` } : { label: 'Routes', key: 'routes', fields: { 'route': 'Route path', 'route.path': 'Route path', 'route.liveUntil': 'Ends' } },
     ]
   }
   return [

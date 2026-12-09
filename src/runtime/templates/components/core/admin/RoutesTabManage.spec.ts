@@ -12,6 +12,9 @@ function mountManage(options: {
   currentPath?: string
   liveAt?: string | null
   effectiveLiveAt?: string | null
+  liveUntil?: string | null
+  effectiveLiveUntil?: string | null
+  liveUntilError?: string
   recommendedPath?: string
   recommendedFrom?: string
   childPaths?: string[]
@@ -31,7 +34,9 @@ function mountManage(options: {
       lockedPrefix: options.lockedPrefix !== undefined ? options.lockedPrefix ?? undefined : '/conference',
       modelValue: options.modelValue ?? '/conference/programme',
       liveAt: options.liveAt,
-      routePublication: { liveAt: options.liveAt, effectiveLiveAt: options.effectiveLiveAt },
+      liveUntil: options.liveUntil,
+      liveUntilError: options.liveUntilError,
+      routePublication: { liveAt: options.liveAt, effectiveLiveAt: options.effectiveLiveAt, liveUntil: options.liveUntil, effectiveLiveUntil: options.effectiveLiveUntil },
     } as any,
     shallow: true,
     global: { stubs: { CwaReveal: false } },
@@ -44,6 +49,14 @@ function getStateSelect(wrapper: ReturnType<typeof mountManage>) {
 
 function getLiveAtInput(wrapper: ReturnType<typeof mountManage>) {
   return wrapper.findComponent('[data-live-at]')
+}
+
+function getEndsToggle(wrapper: ReturnType<typeof mountManage>) {
+  return wrapper.findComponent('[data-live-until-toggle]')
+}
+
+function getLiveUntilInput(wrapper: ReturnType<typeof mountManage>) {
+  return wrapper.findComponent('[data-live-until]')
 }
 
 function getSuffixInput(wrapper: ReturnType<typeof mountManage>) {
@@ -392,6 +405,137 @@ describe('RoutesTabManage', () => {
         expect(wrapper.find('[data-effective-live-at]').exists()).toBe(false)
         expect(wrapper.find('[data-live-since]').exists()).toBe(true)
       })
+    })
+  })
+
+  describe('when the route stops being live (api-components-bundle#656)', () => {
+    const DAY = 24 * 60 * 60 * 1000
+    const now = new Date('2026-09-20T12:02:30.000Z')
+
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    test('a route with no end has Ends off and no date, and sends nothing for it', () => {
+      const wrapper = mountManage({ liveAt: '2020-01-01T00:00:00+00:00' })
+      expect(getEndsToggle(wrapper).props('label')).toBe('Ends')
+      expect(getEndsToggle(wrapper).props('modelValue')).toBe(false)
+      expect(getLiveUntilInput(wrapper).exists()).toBe(false)
+      expect(wrapper.emitted('update:liveUntil')).toBeUndefined()
+    })
+
+    test('a new route starts with Ends off', () => {
+      const wrapper = mountManage({ currentPath: '', modelValue: '', liveAt: undefined })
+      expect(getEndsToggle(wrapper).props('modelValue')).toBe(false)
+      expect(wrapper.emitted('update:liveUntil')).toBeUndefined()
+    })
+
+    test('a route with an end has Ends on, showing the date it ends', () => {
+      const wrapper = mountManage({ liveAt: '2020-01-01T00:00:00+00:00', liveUntil: '2999-01-01T09:00:00Z' })
+      expect(getEndsToggle(wrapper).props('modelValue')).toBe(true)
+      expect(getLiveUntilInput(wrapper).props('modelValue')).toBe('2999-01-01T09:00:00Z')
+      expect(getLiveUntilInput(wrapper).props('label')).toBe('Ends on')
+    })
+
+    test('Ends is offered for Live and Scheduled, never for Not live', async () => {
+      const wrapper = mountManage({ liveAt: '2020-01-01T00:00:00+00:00' })
+      expect(getEndsToggle(wrapper).exists()).toBe(true)
+      await getStateSelect(wrapper).vm.$emit('update:modelValue', 'scheduled')
+      expect(getEndsToggle(wrapper).exists()).toBe(true)
+      await getStateSelect(wrapper).vm.$emit('update:modelValue', 'draft')
+      expect(getEndsToggle(wrapper).exists()).toBe(false)
+      expect(mountManage({ liveAt: null }).findComponent('[data-live-until-toggle]').exists()).toBe(false)
+    })
+
+    test('turning it on for a live route ends it a week from now, offering nothing earlier than now', async () => {
+      vi.useFakeTimers({ now, toFake: ['Date'] })
+      const wrapper = mountManage({ liveAt: '2020-01-01T00:00:00+00:00' })
+      await getEndsToggle(wrapper).vm.$emit('update:modelValue', true)
+      expect(wrapper.emitted('update:liveUntil')).toEqual([['2026-09-27T12:05:00.000Z']])
+      expect(getLiveUntilInput(wrapper).props('modelValue')).toBe('2026-09-27T12:05:00.000Z')
+      expect(getLiveUntilInput(wrapper).props('min')).toBe(now.toISOString())
+    })
+
+    test('turning it on for a scheduled route ends it a week after it goes live, offering nothing before it goes live', async () => {
+      const liveAt = '2999-01-01T09:00:00.000Z'
+      const wrapper = mountManage({ liveAt })
+      await getEndsToggle(wrapper).vm.$emit('update:modelValue', true)
+      expect(wrapper.emitted('update:liveUntil')).toEqual([[new Date(new Date(liveAt).getTime() + 7 * DAY).toISOString()]])
+      expect(getLiveUntilInput(wrapper).props('min')).toBe(liveAt)
+    })
+
+    test('the end follows a go-live date chosen after switching to Scheduled', async () => {
+      const wrapper = mountManage({ liveAt: '2020-01-01T00:00:00+00:00' })
+      await getStateSelect(wrapper).vm.$emit('update:modelValue', 'scheduled')
+      await getLiveAtInput(wrapper).vm.$emit('update:modelValue', '2999-09-25T08:00:00.000Z')
+      await getEndsToggle(wrapper).vm.$emit('update:modelValue', true)
+      expect(wrapper.emitted('update:liveUntil')).toEqual([['2999-10-02T08:00:00.000Z']])
+      expect(getLiveUntilInput(wrapper).props('min')).toBe('2999-09-25T08:00:00.000Z')
+    })
+
+    test('turning it off sends no end', async () => {
+      const wrapper = mountManage({ liveAt: '2020-01-01T00:00:00+00:00', liveUntil: '2999-01-01T09:00:00Z' })
+      await getEndsToggle(wrapper).vm.$emit('update:modelValue', false)
+      expect(wrapper.emitted('update:liveUntil')).toEqual([[null]])
+      expect(getLiveUntilInput(wrapper).exists()).toBe(false)
+    })
+
+    test('turning it back on restores the end the route has', async () => {
+      const wrapper = mountManage({ liveAt: '2020-01-01T00:00:00+00:00', liveUntil: '2999-01-01T09:00:00Z' })
+      await getEndsToggle(wrapper).vm.$emit('update:modelValue', false)
+      await getEndsToggle(wrapper).vm.$emit('update:modelValue', true)
+      expect(wrapper.emitted('update:liveUntil')).toEqual([[null], ['2999-01-01T09:00:00Z']])
+    })
+
+    test('choosing Not live clears the end, and Live again starts with Ends off', async () => {
+      const wrapper = mountManage({ liveAt: '2020-01-01T00:00:00+00:00', liveUntil: '2999-01-01T09:00:00Z' })
+      await getStateSelect(wrapper).vm.$emit('update:modelValue', 'draft')
+      expect(wrapper.emitted('update:liveUntil')).toEqual([[null]])
+      await getStateSelect(wrapper).vm.$emit('update:modelValue', 'live')
+      expect(getEndsToggle(wrapper).props('modelValue')).toBe(false)
+      expect(getLiveUntilInput(wrapper).exists()).toBe(false)
+    })
+
+    test('choosing Not live sends nothing when there was no end', async () => {
+      const wrapper = mountManage({ liveAt: '2020-01-01T00:00:00+00:00' })
+      await getStateSelect(wrapper).vm.$emit('update:modelValue', 'draft')
+      expect(wrapper.emitted('update:liveUntil')).toBeUndefined()
+    })
+
+    test('commits the UTC instant the date picker gives', async () => {
+      const wrapper = mountManage({ liveAt: '2020-01-01T00:00:00+00:00', liveUntil: '2999-01-01T09:00:00Z' })
+      await getLiveUntilInput(wrapper).vm.$emit('update:modelValue', '2999-09-25T08:00:00.000Z')
+      expect(wrapper.emitted('update:liveUntil')).toEqual([['2999-09-25T08:00:00.000Z']])
+    })
+
+    test('the API refusing the end shows on its date', () => {
+      const wrapper = mountManage({ liveAt: '2020-01-01T00:00:00+00:00', liveUntil: '2999-01-01T09:00:00Z', liveUntilError: 'The route must stop being live after it goes live.' })
+      expect(getLiveUntilInput(wrapper).props('invalid')).toBe('The route must stop being live after it goes live.')
+    })
+  })
+
+  describe('an end a parent route sets (api-components-bundle#656)', () => {
+    const liveAt = '2020-01-01T00:00:00+00:00'
+
+    test('names the parent end beside the route own dates, as it names a later go-live', () => {
+      const wrapper = mountManage({ liveAt, effectiveLiveAt: liveAt, effectiveLiveUntil: '2999-01-01T09:00:00Z' })
+      expect(wrapper.find('[data-effective-live-until]').text()).toBe(`A parent route stops being live on ${formatDateTime('2999-01-01T09:00:00Z')}. Visitors can't reach this page after then.`)
+      expect(wrapper.find('[data-effective-live-at]').exists()).toBe(false)
+    })
+
+    test('says when a parent route stopped being live', () => {
+      const wrapper = mountManage({ liveAt, effectiveLiveAt: liveAt, liveUntil: '3999-01-01T09:00:00Z', effectiveLiveUntil: '2021-01-01T09:00:00Z' })
+      expect(wrapper.find('[data-effective-live-until]').text()).toBe(`A parent route stopped being live on ${formatDateTime('2021-01-01T09:00:00Z')}, so visitors can't reach this page.`)
+    })
+
+    test('says nothing about parents when the end is the route own', () => {
+      const wrapper = mountManage({ liveAt, effectiveLiveAt: liveAt, liveUntil: '2999-01-01T09:00:00Z', effectiveLiveUntil: '2999-01-01T09:00:00Z' })
+      expect(wrapper.find('[data-effective-live-until]').exists()).toBe(false)
+    })
+
+    test('says nothing for a new route', () => {
+      const wrapper = mountManage({ currentPath: '', liveAt: undefined, effectiveLiveUntil: '2999-01-01T09:00:00Z' })
+      expect(wrapper.find('[data-effective-live-until]').exists()).toBe(false)
     })
   })
 })
