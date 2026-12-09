@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Added
+
+- `CwaUiStat`, a figure tile for admin screens: a label, a value, an optional change with its direction and tone, a caption, an optional link and a loading state ([c9d494a6](https://github.com/components-web-app/cwa-nuxt-module/commit/c9d494a64a0b3c4010ebaf793db35d984ee1f38c)).
+
 ## [2.0.0-alpha.47] - 2026-12-09
 
 ### Fixed
