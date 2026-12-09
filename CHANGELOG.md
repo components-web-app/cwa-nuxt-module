@@ -16,6 +16,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Fixed
 
+- A click on a row of a phone bottom sheet made in the same millisecond the row appeared now reaches it; only a scripted click, such as a test's, could be that quick ([6d623e79](https://github.com/components-web-app/cwa-nuxt-module/commit/6d623e79e42b3306e07c840f9aac79553d8b88cd)).
 - Playground rich-text editor (copied by apps): a second window joining a text someone has just typed in no longer doubles that typing when its first answer is slow, and can be typed into at once ([6bcf7390](https://github.com/components-web-app/cwa-nuxt-module/commit/6bcf7390), [#605](https://github.com/components-web-app/cwa-nuxt-module/issues/605)).
 - Playground rich-text editor (copied by apps): when another admin's save turns the text you are editing into a draft, or their publish turns it back, it keeps your focus and caret and any conflict raised then ([6bcf7390](https://github.com/components-web-app/cwa-nuxt-module/commit/6bcf7390), [#606](https://github.com/components-web-app/cwa-nuxt-module/issues/606)).
 
