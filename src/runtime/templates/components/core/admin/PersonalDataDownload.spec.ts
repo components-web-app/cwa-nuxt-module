@@ -50,7 +50,6 @@ afterEach(() => {
   ready.mockClear()
   ready.mockResolvedValue(true)
   reauthenticate.mockClear()
-  document.body.innerHTML = ''
 })
 
 async function setup(answers: unknown[], { user, props = {} }: { user?: Record<string, unknown>, props?: Record<string, unknown> } = {}) {
