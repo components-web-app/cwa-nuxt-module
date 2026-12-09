@@ -248,7 +248,7 @@ export default class Auth {
     }
   }
 
-  public async refreshUser() {
+  public async refreshUser({ hold = true }: { hold?: boolean } = {}) {
     this.cancelSessionCheck()
     this.loading.value = true
     try {
@@ -260,7 +260,7 @@ export default class Auth {
       if (!(error instanceof FetchError)) {
         throw error
       }
-      if (error.statusCode !== 401 || !this.sessionHold?.()) {
+      if (error.statusCode !== 401 || !hold || !this.sessionHold?.()) {
         await this.clearSession()
       }
       return error

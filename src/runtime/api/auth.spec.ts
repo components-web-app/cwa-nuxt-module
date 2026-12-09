@@ -265,6 +265,17 @@ describe('Auth', () => {
       expect(fetcher.fetchRoute).not.toHaveBeenCalled()
     })
 
+    test('a 401 asked for by the login page itself is never held, so it shows its form once the session is gone', async () => {
+      const { auth, cwaFetch, resourcesStore, authStore } = createAuth()
+      authStore.useStore().data.user = { '@id': '/users/1' }
+      const hold = vi.fn(() => true)
+      auth.holdSession(hold)
+      cwaFetch.fetch.raw = vi.fn().mockRejectedValue(Object.assign(new FetchError('401'), { statusCode: 401 }))
+      await auth.refreshUser({ hold: false })
+      expect(hold).not.toHaveBeenCalled()
+      expect(resourcesStore.useStore().clearResources).toHaveBeenCalled()
+    })
+
     test.each([
       ['no lock holds it', undefined, 401],
       ['the lock lets go', () => false, 401],
