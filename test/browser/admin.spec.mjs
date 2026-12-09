@@ -4147,7 +4147,7 @@ test('126. the page where an assistant is allowed cannot be framed, asks nobody 
   page.on('request', request => hosts.add(new URL(request.url()).hostname))
   const url = `${base}/_cwa/connect?request=abc`
   const allow = page.getByRole('button', { name: 'Allow', exact: true })
-  const isGuarded = response => response.headers()['content-security-policy'] === 'frame-ancestors \'none\'' && response.headers()['cache-control'] === 'private, no-store' && response.headers()['referrer-policy'] === 'no-referrer'
+  const isGuarded = response => (response.headers()['content-security-policy'] ?? '').split(/[,\n]/).map(value => value.trim()).includes('frame-ancestors \'none\'') && response.headers()['cache-control'] === 'private, no-store' && response.headers()['referrer-policy'] === 'no-referrer'
 
   await page.setViewportSize({ width: 1280, height: 900 })
   assert(isGuarded(await page.goto(url)), 'The page is served without its headers')
