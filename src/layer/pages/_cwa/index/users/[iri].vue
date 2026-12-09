@@ -136,7 +136,7 @@
           v-if="!isAdding && resource && 'ssoOnly' in resource"
           field="ssoOnly"
           label="Sign in with linked accounts only"
-          info="Their password is deleted, so they can sign in only with an account they've linked in My profile, such as Google. Turning it off later needs a password reset."
+          info="Their password is deleted, so they can sign in only with an account they've linked in My profile. Turning it off later needs a password reset."
           :description="linkedProviders"
           :disabled="!!ssoOnlyBlocked"
           :disabled-reason="ssoOnlyBlocked"
@@ -236,6 +236,22 @@
           </dd>
         </dl>
       </CwaUiFormSection>
+      <CwaUiFormSection
+        v-if="securityLogLink"
+        title="Security log"
+        description="Sign-ins, failed sign-ins and changes to this account, whoever made them."
+        data-testid="user-security-log"
+      >
+        <div>
+          <NuxtLink
+            :to="securityLogLink"
+            :class="linkButton"
+            data-testid="user-security-log-link"
+          >
+            Open this user's security log
+          </NuxtLink>
+        </div>
+      </CwaUiFormSection>
       <PersonalDataDownload
         v-if="resource?.['@id'] && $cwa.auth.hasRole('ROLE_USER_ADMIN')"
         :user="{ iri: resource['@id'], name: username || 'this user' }"
@@ -271,9 +287,8 @@ import { useCwaResendVerifyEmail } from '#cwa/composables/useCwaResendVerifyEmai
 import { useCwa } from '#cwa/composables/cwa'
 import { useCwaConfirm } from '#cwa/composables/cwa-confirm'
 import { formatCountdown } from '#cwa/api/retry-after'
-import { ssoProviderName } from '#cwa/api/sso-landing'
 import { useSsoStepUp } from '#cwa/composables/sso-step-up'
-import { needsSsoReauthentication } from '#cwa/api/sso'
+import { needsSsoReauthentication, readSsoProviders } from '#cwa/api/sso'
 import { definePageMeta } from '#imports'
 // @ts-ignore
 import { extensionAdminRoles as builtExtensionAdminRoles } from '#build/cwa-extension-areas'
@@ -294,6 +309,8 @@ import { resetTwoFactor, stepUpPassword, stepUpRefusal, TWO_FACTOR_CODE, twoFact
 import StateGlyph from '#cwa/templates/components/core/ui/StateGlyph.vue'
 import type { MenuEntry } from '#cwa/templates/components/core/ui/menu-entries'
 import type { DialogTab } from '#cwa/templates/components/core/ui/dialog-form'
+import { buttonLooks } from '#cwa/templates/components/ui/kit-looks'
+import type { RouteLocationRaw } from 'vue-router'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
 import type { CwaFieldState } from '#cwa/storage/stores/resources/state'
 
@@ -421,11 +438,26 @@ async function stepUpEmail(password: string, asked: CwaConfirmRefused) {
 }
 
 const ssoProviderIds = computed(() => Array.isArray(resource.value?.ssoProviders) ? (resource.value.ssoProviders as unknown[]).filter((id): id is string => typeof id === 'string') : undefined)
+const ssoLabels = ref<Record<string, string>>()
+watch(() => !!ssoProviderIds.value?.length, async (linked) => {
+  if (!linked || ssoLabels.value) {
+    return
+  }
+  try {
+    ssoLabels.value = Object.fromEntries((await readSsoProviders($cwa)).map(provider => [provider.id, provider.name]))
+  }
+  catch {
+    ssoLabels.value = {}
+  }
+}, { immediate: true })
 const linkedProviders = computed(() => {
   if (!ssoProviderIds.value) {
     return undefined
   }
-  return ssoProviderIds.value.length ? `Linked: ${ssoProviderIds.value.map(ssoProviderName).join(', ')}` : 'No linked accounts'
+  if (!ssoProviderIds.value.length) {
+    return 'No linked accounts'
+  }
+  return ssoLabels.value ? `Linked: ${ssoProviderIds.value.map(id => ssoLabels.value![id] ?? id).join(', ')}` : undefined
 })
 const ssoOnlyBlocked = computed(() => {
   if (isSelf.value) {
@@ -446,7 +478,7 @@ async function confirmSsoOnly() {
     title: `Let “${name}” sign in with linked accounts only?`,
     lines: [
       { text: 'They are signed out everywhere, and their password is deleted.', emphasis: 'strong' },
-      { text: 'They can then sign in only with an account they have linked, such as Google. Turning this off later doesn\'t bring the password back: they have to reset it.' },
+      { text: 'They can then sign in only with an account they have linked. Turning this off later doesn\'t bring the password back: they have to reset it.' },
     ],
     keep: 'Cancel',
     go: 'Save and sign them out',
@@ -532,6 +564,15 @@ const dialogTitle = computed(() => isAdding.value ? 'New user' : (!localResource
 const tabs = computed<DialogTab[]>(() => isAdding.value
   ? [{ label: 'Details', key: 'details' }]
   : [{ label: 'Details', key: 'details' }, { label: 'Password', key: 'password' }, { label: 'Info', key: 'info' }])
+
+const linkButton = `cwa:inline-flex cwa:h-control cwa:items-center cwa:px-4 cwa:text-label cwa:no-underline cwa:transition-colors cwa:duration-(--cwa-duration-fast) ${buttonLooks.soft.accent.rest} ${buttonLooks.soft.accent.hover} cwa:outline-1 cwa:outline-transparent cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-accent-fg`
+
+const securityLogLink = computed<RouteLocationRaw | undefined>(() => {
+  const iri = resource.value?.['@id'] as string | undefined
+  return iri && $cwa.auth.hasRole('ROLE_USER_ADMIN')
+    ? { name: '_cwa-settings', query: { target: iri }, hash: '#security' }
+    : undefined
+})
 
 const history = computed(() => [
   { label: 'Created', value: localResourceData.value?.createdAt ? formatDate(localResourceData.value.createdAt) : '—' },

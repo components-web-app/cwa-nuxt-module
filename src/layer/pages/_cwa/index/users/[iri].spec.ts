@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { computed, reactive, ref } from 'vue'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { drawsFocusRing } from '../../../../../../test/utils/focus-ring'
 import UserItemPage from './[iri].vue'
 import { axe } from '../../../../../../test/utils/axe'
 import { fieldExplanation } from '../../../../../../test/utils/field-info'
@@ -115,7 +116,7 @@ async function setup(user: Record<string, any> = stored, opts: { adding?: boolea
     }),
   }))
 
-  const wrapper = mount(UserItemPage, { attachTo: document.body })
+  const wrapper = mount(UserItemPage, { attachTo: document.body, global: { stubs: { NuxtLink: { props: ['to'], template: '<a :href="JSON.stringify(to)"><slot /></a>' } } } })
   await flushPromises()
 
   function refuseWith422(property: string, text: string, extra: Record<string, unknown> = {}) {
@@ -364,6 +365,30 @@ describe('admin user dialog (#461)', () => {
     await flushPromises()
     expect(writeText).toHaveBeenCalledWith(userIri)
     vi.unstubAllGlobals()
+  })
+
+  test('the Info tab opens this user\'s security log: Site settings\' Security log tab, narrowed to events about them', async () => {
+    await setup()
+    tab('Info').click()
+    await flushPromises()
+    const link = q<HTMLAnchorElement>('[data-testid="user-security-log-link"]')!
+    expect(link.textContent!.trim()).toBe('Open this user\'s security log')
+    expect(JSON.parse(link.getAttribute('href')!)).toEqual({ name: '_cwa-settings', query: { target: userIri }, hash: '#security' })
+    expect(drawsFocusRing([...link.classList])).toBe(true)
+  })
+
+  test('a content admin who can\'t read the log gets no security log link', async () => {
+    await setup(stored, { signedInRoles: ['ROLE_CMS_ADMIN', 'ROLE_USER'] })
+    tab('Info').click()
+    await flushPromises()
+    expect(q('[data-testid="user-security-log"]')).toBeNull()
+  })
+
+  test('a user admin who is not a content admin still gets the link, since Site settings opens on the log for them', async () => {
+    await setup(stored, { signedInRoles: ['ROLE_USER_ADMIN', 'ROLE_USER'] })
+    tab('Info').click()
+    await flushPromises()
+    expect(JSON.parse(q<HTMLAnchorElement>('[data-testid="user-security-log-link"]')!.getAttribute('href')!)).toEqual({ name: '_cwa-settings', query: { target: userIri }, hash: '#security' })
   })
 
   test('another admin\'s account can have its role changed, be disabled and be deleted', async () => {
@@ -778,7 +803,7 @@ describe('admin user dialog (#461)', () => {
     test('is a switch only when the API sends it, which it does for user admins', async () => {
       await setup(withSso)
       expect(ssoSwitch()!.getAttribute('aria-checked')).toBe('false')
-      expect(fieldExplanation(ssoSwitch()!.closest('[data-cwa-field]')!, 'Their password is deleted, so they can sign in only with an account they\'ve linked in My profile, such as Google. Turning it off later needs a password reset.')).toEqual({ info: true, line: false })
+      expect(fieldExplanation(ssoSwitch()!.closest('[data-cwa-field]')!, 'Their password is deleted, so they can sign in only with an account they\'ve linked in My profile. Turning it off later needs a password reset.')).toEqual({ info: true, line: false })
       expect(await axe(document.body)).toHaveNoViolations()
     })
 
@@ -796,12 +821,43 @@ describe('admin user dialog (#461)', () => {
       expect(dialog().innerHTML).toContain('You can\'t change this for your own account.')
     })
 
-    test('names the accounts they have linked beside the switch', async () => {
-      await setup({ ...withSso, ssoProviders: ['google', 'github'] })
+    const providers = (answer: unknown) => cwaFetch.mockImplementation(async (path: string) => {
+      if (path !== '/sso/providers') {
+        throw new Error(`Unexpected ${path}`)
+      }
+      if (answer instanceof Error) {
+        throw answer
+      }
+      return answer
+    })
+    const SITE_PROVIDERS = { providers: [
+      { id: 'google', name: 'Google', preset: 'google', startUrl: 'https://api.example.com/sso/google/start' },
+      { id: 'acme', name: 'Acme sign-in', preset: 'oidc', startUrl: 'https://api.example.com/sso/acme/start' },
+    ] }
+
+    test('names the accounts they have linked beside the switch, by the labels the site gives its providers (api-components-bundle#673)', async () => {
+      providers(SITE_PROVIDERS)
+      await setup({ ...withSso, ssoProviders: ['google', 'acme'] })
       const field = ssoSwitch()!.closest('[data-cwa-field]')!
-      expect(field.textContent).toContain('Linked: Google, GitHub')
+      expect(cwaFetch).toHaveBeenCalledExactlyOnceWith('/sso/providers', expect.anything())
+      expect(field.textContent).toContain('Linked: Google, Acme sign-in')
       expect(ssoSwitch()!.getAttribute('aria-disabled') === 'true' || ssoSwitch()!.hasAttribute('disabled')).toBe(false)
       expect(await axe(document.body)).toHaveNoViolations()
+    })
+
+    test.each([
+      ['no longer offered', SITE_PROVIDERS, 'Linked: Google, okta'],
+      ['unknown because the list failed', new Error('offline'), 'Linked: google, acme'],
+    ])('a provider whose label is %s is named by its id', async (_, answer, text) => {
+      providers(answer)
+      await setup({ ...withSso, ssoProviders: answer instanceof Error ? ['google', 'acme'] : ['google', 'okta'] })
+      expect(ssoSwitch()!.closest('[data-cwa-field]')!.textContent).toContain(text)
+    })
+
+    test('asks for the labels only when they have linked accounts', async () => {
+      providers(SITE_PROVIDERS)
+      await setup({ ...withSso, ssoProviders: [] })
+      expect(cwaFetch).not.toHaveBeenCalled()
     })
 
     test('with nothing linked it can\'t be turned on, and says why', async () => {
@@ -827,7 +883,7 @@ describe('admin user dialog (#461)', () => {
       expect(asked).toMatchObject({ title: 'Let “someone” sign in with linked accounts only?', go: 'Save and sign them out', tone: 'danger' })
       expect(asked.lines).toEqual([
         { text: 'They are signed out everywhere, and their password is deleted.', emphasis: 'strong' },
-        { text: 'They can then sign in only with an account they have linked, such as Google. Turning this off later doesn\'t bring the password back: they have to reset it.' },
+        { text: 'They can then sign in only with an account they have linked. Turning this off later doesn\'t bring the password back: they have to reset it.' },
       ])
       expect(updateResource).toHaveBeenCalledTimes(1)
       expect(updateResource.mock.calls[0]![0].data).toEqual({ ssoOnly: true })

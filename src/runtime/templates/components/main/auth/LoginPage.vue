@@ -24,13 +24,18 @@
       required
     />
     <slot name="footer">
-      <div class="cwa:flex cwa:flex-wrap cwa:items-center cwa:justify-between cwa:gap-x-4 cwa:gap-y-2">
+      <div
+        v-if="homePath || forgotPasswordPath"
+        class="cwa:flex cwa:flex-wrap cwa:items-center cwa:justify-between cwa:gap-x-4 cwa:gap-y-2"
+      >
         <AuthPageLink
-          link-to="/"
+          v-if="homePath"
+          :link-to="homePath"
           link-text="< Back to home"
         />
         <AuthPageLink
-          link-to="/forgot-password"
+          v-if="forgotPasswordPath"
+          :link-to="forgotPasswordPath"
           link-text="Forgot your password?"
         />
       </div>
@@ -62,10 +67,14 @@ const props = withDefaults(defineProps<{
   }
   error?: string
   main?: boolean
+  homePath?: string | false
+  forgotPasswordPath?: string | false
 }>(), {
   title: 'Sign in',
   error: undefined,
   main: true,
+  homePath: '/',
+  forgotPasswordPath: '/forgot-password',
 })
 
 defineSlots<{

@@ -8,7 +8,7 @@ import OrphanRow from '../admin/OrphanRow.vue'
 import ProviderLogo from './ProviderLogo.vue'
 import { createAnnouncer } from '#cwa/templates/components/core/ui/field-context'
 import { announceKey } from '#cwa/templates/components/core/ui/field-keys'
-import { isLastWayToSignIn, needsSsoReauthentication, readSsoIdentities, ssoReauthenticationPending, readSsoProviders, ssoLinkError, ssoNavigation, startSsoLink, unlinkSsoIdentity } from '#cwa/api/sso'
+import { isLastWayToSignIn, isSsoProviderUnavailable, needsSsoReauthentication, readSsoIdentities, ssoReauthenticationPending, readSsoProviders, ssoLinkError, ssoNavigation, startSsoLink, unlinkSsoIdentity } from '#cwa/api/sso'
 import type { SsoIdentity, SsoProvider } from '#cwa/api/sso'
 import { recalledSsoProvider, rememberSsoProvider, SSO_LANDING_KEYS } from '#cwa/api/sso-landing'
 import { stepUpPassword, stepUpRefusal, twoFactorRefusal } from '#cwa/api/two-factor'
@@ -172,7 +172,10 @@ async function link(row: Row) {
     await stepUp.reauthenticate(step)
   }
   busy.value = undefined
-  if (failure) {
+  if (isSsoProviderUnavailable(failure)) {
+    toast.show({ tone: 'error', title: ssoLinkError('provider_error', row.name) })
+  }
+  else if (failure) {
     toast.show({ tone: 'error', title: `Your ${row.name} account wasn't linked.`, description: twoFactorRefusal(failure).message })
   }
 }

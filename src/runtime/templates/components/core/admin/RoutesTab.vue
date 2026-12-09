@@ -76,6 +76,7 @@
         v-if="sub === 'route' && localResourceData"
         v-model="localResourceData.path"
         v-model:live-at="localResourceData.liveAt"
+        v-model:live-until="localResourceData.liveUntil"
         v-model:cascade="cascade"
         v-model:awaiting-date="awaitingDate"
         :current-path="hasRoute ? resource?.path ?? '' : ''"
@@ -86,6 +87,7 @@
         :child-paths="childPaths"
         :redirect-count="redirectCount"
         :path-error="routeForm?.fieldErrors?.path"
+        :live-until-error="routeForm?.fieldErrors?.liveUntil"
         :noun="noun"
         :deleting="deleting"
         @delete="handleDeleteRoute"
@@ -176,7 +178,7 @@ const OLD_ADDRESS = /^\//
 const NOT_SAVED = 'The server couldn\'t save it. Nothing changed, and what you typed is still here.'
 const NOT_DELETED = 'The server couldn\'t delete it. Nothing changed.'
 const DETAILS_AT_ONCE = 6
-const FIELD_LABELS: Record<string, string> = { path: 'Route path', name: 'Route path', liveAt: 'Go live' }
+const FIELD_LABELS: Record<string, string> = { path: 'Route path', name: 'Route path', liveAt: 'Go live', liveUntil: 'Ends' }
 
 const props = withDefaults(defineProps<{
   pageResource: CwaResource
@@ -375,6 +377,7 @@ const routeUnsaved = computed(() => {
   return [
     ...(local.path !== resource.value?.path ? [FIELD_LABELS.path!] : []),
     ...((local.liveAt ?? null) !== (resource.value?.liveAt ?? null) ? [FIELD_LABELS.liveAt!] : []),
+    ...((local.liveUntil ?? null) !== (resource.value?.liveUntil ?? null) ? [FIELD_LABELS.liveUntil!] : []),
   ]
 })
 

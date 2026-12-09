@@ -51,8 +51,10 @@ const author = computed(() => entryAuthor(entry))
 const fields = computed(() => changedFields(entry))
 const isCreate = computed(() => entry.kind === 'create' || (entry.before === null && entry.after !== null))
 
+const gone = ref(false)
+
 const viewLink = computed<RouteLocationRaw | undefined>(() => {
-  if (entry.kind === 'delete') {
+  if (entry.kind === 'delete' || !entry.canRestore || gone.value) {
     return undefined
   }
   const type = getResourceTypeFromIri(entry.resource)
@@ -92,6 +94,7 @@ const restoreReason = computed(() => {
 function refuse(error: unknown) {
   const read = restoreRefusal(error)
   refusal.value = read
+  ;(read.kind === 'gone' || read.kind === 'address-reused') && (gone.value = true)
   ;['gone', 'place-gone', 'race', 'address-reused', 'conflict'].includes(read.kind) && emit('changed')
   return read
 }
@@ -438,7 +441,7 @@ const details = computed(() => [
       </div>
     </CwaUiSubView>
     <template
-      v-if="entry.canRestore"
+      v-if="entry.canRestore && (previewOpen || !gone)"
       #footer
     >
       <CwaUiButton

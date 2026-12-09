@@ -134,3 +134,35 @@ describe('which linked account to sign in again with', () => {
     expect(show).toHaveBeenCalledExactlyOnceWith({ tone: 'error', title: 'We couldn\'t confirm it\'s you.', description: 'Your Google account must be linked again before it can confirm it\'s you. Ask another administrator for help.' })
   })
 })
+
+describe('signing in again with an OpenID Connect provider (api-components-bundle#673)', () => {
+  const ACME_LINKED = { provider: 'acme', name: 'Acme sign-in', email: null, linkedAt: '2026-12-01T00:00:00+00:00' }
+
+  test('names it by the site\'s label', async () => {
+    const { stepUp } = await land('/_cwa/account')
+    fetch.mockResolvedValueOnce({ identities: [ACME_LINKED] })
+    fetch.mockResolvedValueOnce({ authorizationUrl: 'https://idp.acme.test/authorize?x=1' })
+    confirm.mockResolvedValue(true)
+    await stepUp.reauthenticate({ button: 'Turn off' })
+    expect(confirm.mock.calls[0]![0]).toMatchObject({ title: 'Confirm it\'s you with Acme sign-in', go: 'Continue with Acme sign-in' })
+    expect(fetch).toHaveBeenLastCalledWith('/sso/acme/reauthenticate', expect.anything())
+    expect(assign).toHaveBeenCalledExactlyOnceWith('https://idp.acme.test/authorize?x=1')
+  })
+
+  test('a start while it can\'t be reached says so in the words of the landing, and leaves for nowhere', async () => {
+    const { stepUp } = await land('/_cwa/account')
+    fetch.mockResolvedValueOnce({ identities: [ACME_LINKED] })
+    fetch.mockRejectedValueOnce(Object.assign(new Error('502'), { statusCode: 502, data: { title: 'An error occurred', status: 502, detail: 'Acme sign-in is not available. Try again later.', reason: 'provider_error' } }))
+    confirm.mockResolvedValue(true)
+    expect(await stepUp.reauthenticate({ button: 'Turn off' })).toBe(false)
+    expect(assign).not.toHaveBeenCalled()
+    expect(show).toHaveBeenCalledExactlyOnceWith({ tone: 'error', title: 'We couldn\'t confirm it\'s you.', description: 'Acme sign-in couldn\'t sign you in just now. Try again.' })
+    expect(sessionStorage.getItem('cwa_sso_reauthenticating')).toBeNull()
+  })
+
+  test('the landing for the same failure says the same', async () => {
+    sessionStorage.setItem('cwa_sso_reauthenticating', JSON.stringify({ provider: 'Acme sign-in', button: 'Turn off' }))
+    await land('/_cwa/account?sso_error=provider_error')
+    expect(show).toHaveBeenCalledExactlyOnceWith({ tone: 'error', title: 'We couldn\'t confirm it\'s you.', description: 'Acme sign-in couldn\'t sign you in just now. Try again.' })
+  })
+})

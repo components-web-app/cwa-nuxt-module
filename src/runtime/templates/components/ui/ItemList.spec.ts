@@ -43,6 +43,18 @@ describe('CwaUiItemList', () => {
     expect(described).toEqual([['Main hall', '09:00'], ['Room 2', '10:30'], ['10:30', 'Draft']])
   })
 
+  test('a flag is a danger badge that marks itself with a shape as well as its colour, read after the badge', async () => {
+    const wrapper = mountList({ items: [{ key: 'a', title: 'Sign-in failed', end: '09:00', badge: 'Assistant', flag: 'Failed' }] })
+    const flag = wrapper.get('[data-testid="item-list-flag"]')
+
+    expect(flag.text()).toBe('Failed')
+    expect(flag.classes().join(' ')).toContain('--cwa-color-danger')
+    expect(flag.find('[data-testid="badge-mark"]').exists()).toBe(true)
+    const described = wrapper.get('[data-testid="item-list-open"]').attributes('aria-describedby')!.split(' ').map(id => document.getElementById(id)!.textContent!.trim())
+    expect(described).toEqual(['09:00', 'Assistant', 'Failed'])
+    expect(await axe(wrapper.element)).toHaveNoViolations()
+  })
+
   test('its action sits beside the row\'s button, above the area that opens the row, and never opens it', async () => {
     const wrapper = mountList()
     const action = wrapper.get('[data-testid="slides"]')

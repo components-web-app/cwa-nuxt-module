@@ -1,0 +1,20 @@
+.cwa-sign-in {
+  --cwa-color-surface: var(--cwa-sign-in-surface, #1c1917);
+  --cwa-color-fg: var(--cwa-sign-in-text, #f5f5f4);
+  --cwa-color-fg-muted: var(--cwa-sign-in-text-muted, #a8a29e);
+  --cwa-color-fg-secondary: var(--cwa-sign-in-text-muted, #d6d3d1);
+  --cwa-color-muted-on-field: var(--cwa-sign-in-text-muted, #a8a29e);
+  --cwa-color-field: var(--cwa-sign-in-field, #383430);
+  --cwa-color-field-hover: var(--cwa-sign-in-field-hover, #2f2b28);
+  --cwa-color-accent: var(--cwa-sign-in-accent, #2563eb);
+  --cwa-color-accent-hover: var(--cwa-sign-in-accent-hover, #1d4ed8);
+  --cwa-color-accent-fg: var(--cwa-sign-in-accent, #60a5fa);
+  --cwa-color-line: var(--cwa-sign-in-border, #44403c);
+  border-radius: var(--cwa-sign-in-radius, 0);
+  box-shadow: var(--cwa-sign-in-shadow, 0 8px 24px rgb(0 0 0 / 0.28));
+  font-family: var(--cwa-sign-in-font);
+}
+
+.cwa-sign-in button[type="submit"] {
+  --cwa-color-white: var(--cwa-sign-in-on-accent, #fff);
+}

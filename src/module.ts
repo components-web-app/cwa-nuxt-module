@@ -43,6 +43,7 @@ import { addExtensionAdminPages, adminShellRoles, checkExtensions, extensionAdmi
 import type { CwaExtension, ExtensionNames } from './extensions'
 import { publicImports } from './public-imports'
 import { moveLoginPage, resolveLoginPath } from './login-path'
+import { frameAncestorRouteRules, framedPaths } from './frame-ancestors'
 import type { CwaComponentAdminConfig, CwaModuleOptions, CwaPageDataMeta, CwaResourcesConfig, CwaResourcesMeta, CwaStyleClasses, CwaStyles, CwaUiVariantConfig, GlobalComponentNames } from './runtime/types'
 
 export type { CwaExtension, CwaExtensionAdminPage, CwaExtensionPageDataList, CwaExtensionPageDataTab } from './extensions'
@@ -643,6 +644,10 @@ export default defineNuxtModule<CwaModuleOptions>({
 
     nuxt.hook('modules:done', async () => {
       await collectExtensions()
+      const appRouteRules = defu({}, nuxt.options.nitro?.routeRules, nuxt.options.routeRules) as Record<string, Record<string, unknown>>
+      for (const routeRules of [nuxt.options.routeRules ??= {}, (nuxt.options.nitro ??= {}).routeRules ??= {}]) {
+        frameAncestorRouteRules(routeRules as Record<string, Record<string, unknown>>, appRouteRules, framedPaths(loginPath))
+      }
       logger.info(`Configuring template to propagate module options and adding plugin for ${NAME} module...`)
       // clear options no longer needed and add plugin
       delete options.pagesDepth
@@ -873,12 +878,12 @@ export * from 'vue-router'
 declare module 'vue-router' {
   interface RouteMeta {
     cwa?: CwaRouteMeta
-    cwaAdminRole?: string
+    cwaAdminRole?: string | string[]
   }
 }
 declare module '#app' {
   interface RuntimeNuxtHooks {
-    'cwa:auth:signed-in': (payload: { user: import('#cwa/storage/stores/auth/state').CwaUser }) => void | Promise<void>
+    'cwa:auth:signed-in': (payload: { user: import('#cwa/storage/stores/auth/state').CwaUser, method: import('#cwa/api/auth').CwaSignInMethod }) => void | Promise<void>
     'cwa:auth:signed-out': () => void | Promise<void>
   }
 }`,
