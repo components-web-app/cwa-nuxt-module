@@ -1,8 +1,10 @@
 import { expect, test } from '@playwright/test'
+import { createRequire } from 'node:module'
 import { controlRows } from './control-rows.mjs'
 
 const widths = [1280, 390]
 const kitBase = process.env.KIT_BASE
+const axeSource = createRequire(createRequire(import.meta.url).resolve('vitest-axe')).resolve('axe-core/axe.min.js')
 
 test.skip(!kitBase, 'Set KIT_BASE to a running playground, e.g. KIT_BASE=http://127.0.0.1:3417 pnpm run test:browser kit.spec.mjs')
 
@@ -117,6 +119,50 @@ for (const width of widths) {
     const cells = await table.getByTestId('data-table-row').first().locator('td').evaluateAll(all => new Set(all.map(cell => Math.round(cell.getBoundingClientRect().top))).size)
     expect(cells).toBe(width < 480 ? 4 : 1)
     expect(await table.getByRole('columnheader').count()).toBe(4)
+  })
+
+  test(`kit at ${width}: a table with grouped headers, row headers and a total ${width < 480 ? 'stacks with the total last' : 'keeps its columns'}, never scrolls sideways and has no axe violations`, async ({ page }) => {
+    await openKit(page, width)
+    const table = page.getByTestId('kit-data-table-sales')
+    expect(await table.getByTestId('data-table').evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+    const cells = await table.getByTestId('data-table-row').first().locator('th, td').evaluateAll(all => new Set(all.map(cell => Math.round(cell.getBoundingClientRect().top))).size)
+    expect(cells).toBe(width < 480 ? 5 : 1)
+    const lastRow = await table.getByTestId('data-table-row').last().boundingBox()
+    const total = await table.getByTestId('data-table-summary').boundingBox()
+    expect(total.y).toBeGreaterThanOrEqual(lastRow.y + lastRow.height)
+    expect(await table.locator('tfoot').evaluate(element => getComputedStyle(element).borderTopWidth)).toBe('2px')
+    expect(await table.getByRole('rowheader').allTextContents()).toEqual(expect.arrayContaining([expect.stringContaining('January'), expect.stringContaining('Total')]))
+    expect(await table.getByRole('columnheader').count()).toBe(7)
+    await page.addScriptTag({ path: axeSource })
+    const violations = await page.evaluate(async () => {
+      const result = await window.axe.run('[data-testid="kit-data-table-sales"]', { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'] }, rules: { region: { enabled: false } } })
+      return result.violations.map(violation => `${violation.id}: ${violation.nodes.map(node => node.target.join(' ')).join(', ')}`)
+    })
+    expect(violations).toEqual([])
+  })
+
+  test(`kit at ${width}: a row of stat tiles wraps in the app's grid without scrolling sideways, a loading tile's content is as tall as a loaded one's, and only the linked tile takes focus, with its ring`, async ({ page }) => {
+    await openKit(page, width)
+    const stats = page.getByTestId('kit-stats')
+    await stats.scrollIntoViewIfNeeded()
+    const layout = await stats.evaluate((list) => {
+      const tiles = [...list.children].map(item => item.firstElementChild.getBoundingClientRect())
+      return { rows: new Set(tiles.map(tile => Math.round(tile.top))).size, widest: Math.max(...tiles.map(tile => tile.right)) }
+    })
+    expect(layout.rows).toBeGreaterThanOrEqual(width < 480 ? 4 : 1)
+    expect(layout.widest).toBeLessThanOrEqual(width)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+    const link = stats.getByRole('link')
+    await expect(link).toHaveCount(1)
+    const contentHeight = locator => locator.locator('dl').evaluate(element => element.getBoundingClientRect().height)
+    const [loaded, loading] = await Promise.all([contentHeight(link), contentHeight(stats.locator('[aria-busy="true"]'))])
+    expect(Math.abs(loaded - loading)).toBeLessThanOrEqual(1)
+    await link.focus()
+    await page.keyboard.press('Shift+Tab')
+    await page.keyboard.press('Tab')
+    await expect(link).toBeFocused()
+    expect(await link.evaluate(element => [getComputedStyle(element).outlineStyle, getComputedStyle(element).outlineWidth])).toEqual(['solid', '2px'])
   })
 
   test(`kit at ${width}: an information popover stands 4 to 6px from its ⓘ glyph, not from the button's hit area (#461)`, async ({ page }) => {
