@@ -9,8 +9,9 @@ import * as cwaComposable from '#cwa/composables/cwa'
 import Select from '#cwa/templates/components/ui/Select.vue'
 import Toggle from '#cwa/templates/components/ui/Toggle.vue'
 
-const { mockUseResendVerifyEmail, mockConfirm, showToast, route, cwaFetch } = vi.hoisted(() => ({
+const { mockUseResendVerifyEmail, mockConfirm, showToast, route, cwaFetch, showLanding } = vi.hoisted(() => ({
   cwaFetch: vi.fn(),
+  showLanding: vi.fn(),
   mockUseResendVerifyEmail: vi.fn(),
   mockConfirm: vi.fn(),
   showToast: vi.fn(),
@@ -33,6 +34,11 @@ vi.mock('#build/cwa-extension-areas', () => ({
 vi.mock('#cwa/composables/cwa-confirm', () => ({
   useCwaConfirm: () => mockConfirm,
 }))
+
+vi.mock('#cwa/composables/sso-step-up', async (importOriginal) => {
+  const mod = await importOriginal<typeof import('#cwa/composables/sso-step-up')>()
+  return { useSsoStepUp: () => ({ ...mod.useSsoStepUp(), showLanding }) }
+})
 
 vi.mock('vue-router', async (importOriginal) => {
   const mod = await importOriginal<typeof import('vue-router')>()
@@ -631,6 +637,29 @@ describe('admin user dialog (#461)', () => {
       await flushPromises()
       expect(mockConfirm.mock.calls[0]![0].password.given).toBe('')
       expect(cwaFetch).toHaveBeenCalledWith('/2fa/reset/uuid-user', expect.objectContaining({ method: 'POST', body: { twoFactorCode: '123456' } }))
+      sessionStorage.clear()
+    })
+
+    test('coming back from signing in again is shown on this page (#658)', async () => {
+      await setup(withTwoFactor, { signedIn: { twoFactorEnabled: true, twoFactorMethods: ['totp'], ssoOnly: true } })
+      expect(showLanding).toHaveBeenCalled()
+    })
+
+    test('a sign-in again that ran out before the reset sends them to sign in again, with no error (#658)', async () => {
+      sessionStorage.setItem('cwa_sso_reauthenticated', JSON.stringify(Date.now()))
+      cwaFetch
+        .mockRejectedValueOnce(Object.assign(new Error('403'), { statusCode: 403, data: { reason: 'sso_reauthentication_required' }, response: { headers: new Headers() } }))
+        .mockResolvedValueOnce({ identities: [{ provider: 'google', name: 'Google', email: null, linkedAt: '2026-12-01T10:00:00+00:00', lastUsedAt: null }] })
+      mockConfirm
+        .mockImplementationOnce(async ({ password }) => (await password.submit(password.given, '123456')) === undefined)
+        .mockResolvedValueOnce(false)
+      await setup(withTwoFactor, { signedIn: { twoFactorEnabled: true, twoFactorMethods: ['totp'], ssoOnly: true } })
+      q<HTMLButtonElement>('[data-testid="user-two-factor-reset"]')!.click()
+      await flushPromises()
+      await vi.dynamicImportSettled()
+      await flushPromises()
+      expect(mockConfirm.mock.calls[1]![0]).toMatchObject({ title: 'Confirm it\'s you with Google' })
+      expect(showToast).not.toHaveBeenCalled()
       sessionStorage.clear()
     })
 

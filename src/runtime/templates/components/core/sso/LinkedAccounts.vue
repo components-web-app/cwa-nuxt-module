@@ -8,7 +8,7 @@ import OrphanRow from '../admin/OrphanRow.vue'
 import ProviderLogo from './ProviderLogo.vue'
 import { createAnnouncer } from '#cwa/templates/components/core/ui/field-context'
 import { announceKey } from '#cwa/templates/components/core/ui/field-keys'
-import { isLastWayToSignIn, needsSsoReauthentication, readSsoIdentities, readSsoProviders, ssoLinkError, ssoNavigation, startSsoLink, unlinkSsoIdentity } from '#cwa/api/sso'
+import { isLastWayToSignIn, needsSsoReauthentication, readSsoIdentities, ssoReauthenticationPending, readSsoProviders, ssoLinkError, ssoNavigation, startSsoLink, unlinkSsoIdentity } from '#cwa/api/sso'
 import type { SsoIdentity, SsoProvider } from '#cwa/api/sso'
 import { recalledSsoProvider, rememberSsoProvider, SSO_LANDING_KEYS } from '#cwa/api/sso-landing'
 import { stepUpPassword, stepUpRefusal, twoFactorRefusal } from '#cwa/api/two-factor'
@@ -82,10 +82,10 @@ async function load() {
   }
 }
 
-function showLanding() {
+function showLanding(reauthenticating: boolean) {
   const query = router.currentRoute.value.query
   const linked = typeof query.sso_linked === 'string' ? query.sso_linked : undefined
-  const error = typeof query.sso_error === 'string' ? query.sso_error : undefined
+  const error = typeof query.sso_error === 'string' && !reauthenticating ? query.sso_error : undefined
   if (!linked && !error) {
     return
   }
@@ -100,8 +100,9 @@ function showLanding() {
 }
 
 onMounted(async () => {
+  const reauthenticating = ssoReauthenticationPending()
   await load()
-  showLanding()
+  showLanding(reauthenticating)
 })
 
 function linkStep(row: Row, button: string): SsoStepUp {

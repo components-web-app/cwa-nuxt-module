@@ -5,6 +5,7 @@ import { useCwaToast } from '#cwa/composables/cwa-toast'
 import { useSsoStepUp } from '#cwa/composables/sso-step-up'
 import { writeOwnUser } from '#cwa/api/own-user-write'
 import { writeOwnUserWithStepUp } from '#cwa/api/own-user-step-up'
+import { needsSsoReauthentication } from '#cwa/api/sso'
 import type { CwaUser } from '#cwa/storage/stores/auth/state'
 
 export const useCwaChangeEmail = () => {
@@ -22,15 +23,21 @@ export const useCwaChangeEmail = () => {
   const pending = computed<string | undefined>(() => ((returned.value ?? $cwa.auth.user)?.newEmailAddress as string | null | undefined) || undefined)
 
   async function submit() {
-    if (!await ssoStepUp.ready({ button: 'Change email', hash: '#account' })) {
+    const step = { button: 'Change email', hash: '#account', keep: newEmail.value }
+    if (!await ssoStepUp.ready(step)) {
       return false
     }
     submitting.value = true
     try {
-      const { user, fieldErrors: errors, failure } = await writeOwnUserWithStepUp($cwa, confirm, { newEmailAddress: newEmail.value, ...(passwordNeeded.value ? { oldPassword: oldPassword.value } : {}) }, ['newEmailAddress', 'oldPassword'], {
+      const { user, fieldErrors: errors, failure, error } = await writeOwnUserWithStepUp($cwa, confirm, { newEmailAddress: newEmail.value, ...(passwordNeeded.value ? { oldPassword: oldPassword.value } : {}) }, ['newEmailAddress', 'oldPassword'], {
         description: `Changing your email to ${newEmail.value} needs your second factor too.`,
         go: 'Change email',
       })
+      if (!user && !passwordNeeded.value && error && needsSsoReauthentication(error)) {
+        fieldErrors.value = {}
+        await ssoStepUp.reauthenticate(step)
+        return false
+      }
       fieldErrors.value = errors
       if (failure) {
         toast.show({ tone: 'error', title: 'Your email wasn\'t changed.', description: failure })

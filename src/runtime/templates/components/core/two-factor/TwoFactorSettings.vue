@@ -30,6 +30,7 @@ import type { CwaConfirmLine, CwaConfirmOptions } from '#cwa/composables/cwa-con
 import { useCwaToast } from '#cwa/composables/cwa-toast'
 import { useSsoStepUp } from '#cwa/composables/sso-step-up'
 import type { SsoStepUp } from '#cwa/composables/sso-step-up'
+import { needsSsoReauthentication } from '#cwa/api/sso'
 import { formatDateTime } from '#cwa/resources/date-time-input'
 
 const TotpSetup = defineAsyncComponent(() => import('./TotpSetup.vue'))
@@ -90,10 +91,19 @@ function failedToast(title: string, error: unknown) {
   toast.show({ tone: 'error', title, description: error instanceof PasskeyError ? error.message : twoFactorRefusal(error).message })
 }
 
+async function signInAgainFor(step: SsoStepUp, failure: unknown) {
+  if (!failure || !needsSsoReauthentication(failure)) {
+    return failure
+  }
+  await stepUp.reauthenticate(step)
+  return undefined
+}
+
 async function withProof(button: SsoStepUp, options: Omit<CwaConfirmOptions, 'password'>, act: (proof: TwoFactorProof) => Promise<void>) {
   let failure: unknown
   let done = false
-  if (!await stepUp.ready({ ...button, hash: '#security' })) {
+  const step = { ...button, hash: '#security' }
+  if (!await stepUp.ready(step)) {
     return { done, failure }
   }
   await confirm({
@@ -117,12 +127,13 @@ async function withProof(button: SsoStepUp, options: Omit<CwaConfirmOptions, 'pa
       },
     }, $cwa.auth.user),
   })
-  return { done, failure }
+  return { done, failure: await signInAgainFor(step, failure) }
 }
 
 async function turnOn() {
   let failure: unknown
-  if (!await stepUp.ready({ button: 'Turn on', hash: '#security' })) {
+  const step = { button: 'Turn on', hash: '#security' }
+  if (!await stepUp.ready(step)) {
     return
   }
   await confirm({
@@ -149,6 +160,7 @@ async function turnOn() {
       },
     },
   })
+  failure = await signInAgainFor(step, failure)
   if (failure) {
     failedToast('Two-factor sign-in wasn\'t turned on.', failure)
   }

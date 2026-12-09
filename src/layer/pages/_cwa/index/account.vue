@@ -177,6 +177,7 @@
             @submit.prevent="submitPassword"
           >
             <CwaUiInput
+              v-if="passwordNeeded"
               v-model="oldPassword"
               label="Current password"
               type="password"
@@ -204,8 +205,8 @@
                 type="submit"
                 label="Change password"
                 :loading="submittingPassword"
-                :disabled="!oldPassword || !password || !repeatPassword"
-                disabled-reason="Fill in all three passwords first."
+                :disabled="(passwordNeeded && !oldPassword) || !password || !repeatPassword"
+                :disabled-reason="passwordNeeded ? 'Fill in all three passwords first.' : 'Fill in both passwords first.'"
                 data-testid="account-change-password"
               />
             </div>
@@ -321,7 +322,6 @@ const tab = computed({
 const $cwa = useCwa()
 const toast = useCwaToast()
 const ssoStepUp = useSsoStepUp()
-onMounted(ssoStepUp.showLanding)
 
 function savedTopBar() {
   const topBar = account.value?.adminPreferences?.topBar
@@ -357,8 +357,16 @@ const {
   fieldErrors: emailErrors,
 } = useCwaChangeEmail()
 
+onMounted(async () => {
+  const landed = await ssoStepUp.showLanding()
+  if (landed?.keep && !newEmail.value) {
+    newEmail.value = landed.keep
+  }
+})
+
 const {
   oldPassword,
+  passwordNeeded,
   password,
   repeatPassword,
   submit: submitPassword,

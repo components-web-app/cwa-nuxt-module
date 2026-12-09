@@ -350,6 +350,13 @@ describe('linked accounts in My profile (#658)', () => {
     expect(router.currentRoute.value.fullPath).toBe('/_cwa/account#security')
   })
 
+  test('a sign-in again\'s error is the page\'s to show, never a link\'s', async () => {
+    sessionStorage.setItem('cwa_sso_provider', 'Microsoft')
+    sessionStorage.setItem('cwa_sso_reauthenticating', JSON.stringify({ provider: 'Google', button: 'Turn off' }))
+    await setup({ 'GET /sso/providers': [{ providers: PROVIDERS }], 'GET /sso/identities': [{ identities: [] }] }, '/_cwa/account?sso_error=wrong_account')
+    expect(show).not.toHaveBeenCalled()
+  })
+
   test('an ordinary visit leaves the address alone', async () => {
     const { router } = await setup({ 'GET /sso/providers': [{ providers: PROVIDERS }], 'GET /sso/identities': [{ identities: [] }] }, '/_cwa/account?keep=1')
     expect(show).not.toHaveBeenCalled()

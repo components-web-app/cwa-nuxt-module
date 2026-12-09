@@ -259,7 +259,7 @@
 
 <script setup lang="ts">
 import ResourceIdDetail from '#cwa/templates/components/core/admin/ResourceIdDetail.vue'
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useItemPage } from '#cwa-layer/_composables/useItemPage'
 import { useCwaResendVerifyEmail } from '#cwa/composables/useCwaResendVerifyEmail'
 import { useCwa } from '#cwa/composables/cwa'
@@ -267,6 +267,7 @@ import { useCwaConfirm } from '#cwa/composables/cwa-confirm'
 import { formatCountdown } from '#cwa/api/retry-after'
 import { ssoProviderName } from '#cwa/api/sso-landing'
 import { useSsoStepUp } from '#cwa/composables/sso-step-up'
+import { needsSsoReauthentication } from '#cwa/api/sso'
 import { definePageMeta } from '#imports'
 // @ts-ignore
 import { extensionAdminRoles as builtExtensionAdminRoles } from '#build/cwa-extension-areas'
@@ -302,6 +303,7 @@ const emit = defineEmits<{
 const $cwa = useCwa()
 const confirm = useCwaConfirm()
 const ssoStepUp = useSsoStepUp()
+onMounted(ssoStepUp.showLanding)
 const toast = useCwaToast()
 
 const IDLE: CwaFieldState = { status: 'idle', waiting: false, slow: false }
@@ -568,7 +570,8 @@ async function resetUserTwoFactor() {
   if (!iri) {
     return
   }
-  if ($cwa.auth.user?.twoFactorEnabled && !await ssoStepUp.ready({ button: 'Reset two-factor sign-in' })) {
+  const step = { button: 'Reset two-factor sign-in' }
+  if ($cwa.auth.user?.twoFactorEnabled && !await ssoStepUp.ready(step)) {
     return
   }
   const name = username.value || 'this user'
@@ -621,6 +624,10 @@ async function resetUserTwoFactor() {
     catch (error) {
       failure = error
     }
+  }
+  if (failure && needsSsoReauthentication(failure)) {
+    await ssoStepUp.reauthenticate(step)
+    return
   }
   if (failure) {
     toast.show({ tone: 'error', title: 'Two-factor sign-in wasn\'t reset.', description: twoFactorRefusal(failure).message })

@@ -91,10 +91,20 @@ export interface SsoReauthentication {
   button: string
   beside?: string
   hash?: string
+  keep?: string
 }
 
+export interface SsoReauthenticationLanding extends SsoReauthentication {
+  error?: string
+}
+
+export const SSO_PROOF_REQUIRED = '7d2f4c1e-8b6a-4e3d-9f50-1a2b3c4d5e6f'
+
 export function needsSsoReauthentication(error: unknown) {
-  const caught = error as { statusCode?: number, data?: { reason?: unknown } }
+  const caught = error as { statusCode?: number, data?: { reason?: unknown, violations?: { code?: unknown }[] } }
+  if (caught?.statusCode === 422) {
+    return Array.isArray(caught.data?.violations) && caught.data.violations.some(violation => violation?.code === SSO_PROOF_REQUIRED)
+  }
   return caught?.statusCode === 403 && caught.data?.reason === SSO_REAUTHENTICATION_REQUIRED
 }
 
@@ -122,6 +132,10 @@ function store(key: string, value: unknown) {
   }
 }
 
+export function ssoReauthenticationPending() {
+  return stored<SsoReauthentication>(REAUTHENTICATING_KEY) !== undefined
+}
+
 export function recentlyReauthenticated(now = Date.now()) {
   const at = stored<number>(REAUTHENTICATED_KEY)
   return typeof at === 'number' && now >= at && now - at < (SSO_REAUTHENTICATION_SECONDS - 30) * 1000
@@ -132,22 +146,52 @@ export async function startSsoReauthentication($cwa: SsoApi, reauthentication: S
   if (typeof answer?.authorizationUrl !== 'string' || !/^https:\/\//.test(answer.authorizationUrl)) {
     throw new TypeError('The API did not answer with the provider\'s address')
   }
-  const { provider, button, beside, hash } = reauthentication
+  const { provider, button, beside, hash, keep } = reauthentication
   store(REAUTHENTICATED_KEY, undefined)
-  store(REAUTHENTICATING_KEY, { provider, button, beside, hash })
+  store(REAUTHENTICATING_KEY, { provider, button, beside, hash, keep })
   return answer.authorizationUrl
 }
 
-export function takeSsoReauthentication(query: Record<string, unknown> | undefined, now = Date.now()): SsoReauthentication | undefined {
+export function takeSsoReauthentication(query: Record<string, unknown> | undefined, now = Date.now()): SsoReauthenticationLanding | undefined {
   const landed = query?.sso_reauthenticated
-  if (typeof landed !== 'string' || !landed) {
+  const error = query?.sso_error
+  const pending = stored<SsoReauthentication>(REAUTHENTICATING_KEY)
+  const text = (value: unknown) => typeof value === 'string' && value ? value : undefined
+  if (!text(landed) && !(text(error) && pending)) {
     return undefined
   }
-  const pending = stored<SsoReauthentication>(REAUTHENTICATING_KEY)
   store(REAUTHENTICATING_KEY, undefined)
+  const kept = { button: text(pending?.button) ?? '', beside: text(pending?.beside), hash: text(pending?.hash), keep: text(pending?.keep) }
+  if (!text(landed)) {
+    return { provider: text(pending?.provider) ?? 'the provider', ...kept, error: error as string }
+  }
   store(REAUTHENTICATED_KEY, now)
-  const text = (value: unknown) => typeof value === 'string' && value ? value : undefined
-  return { provider: text(pending?.provider) ?? landed, button: text(pending?.button) ?? '', beside: text(pending?.beside), hash: text(pending?.hash) }
+  return { provider: text(pending?.provider) ?? landed as string, ...kept }
+}
+
+export function ssoReauthenticationError(code: string, provider: string) {
+  switch (code) {
+    case 'wrong_account':
+      return `That isn't the ${provider} account linked to you. Sign in again with the linked one.`
+    case 'reauthentication_required':
+      return `${provider} didn't ask you to sign in again, so it couldn't confirm it's you. Sign out of ${provider}, then try again.`
+    case 'link_required':
+      return relinkFirst(provider)
+    case 'cancelled':
+      return `Signing in again with ${provider} was cancelled.`
+    case 'provider_error':
+      return `${provider} couldn't sign you in just now. Try again.`
+    case 'invalid_state':
+      return 'Signing in again took too long, or was started in another browser. Try again.'
+    case 'too_many_requests':
+      return 'Too many attempts from this network. Wait a few minutes, then try again.'
+    default:
+      return `Signing in again with ${provider} didn't work. Try again.`
+  }
+}
+
+export function relinkFirst(provider: string) {
+  return `Your ${provider} account must be linked again before it can confirm it's you. Ask another administrator for help.`
 }
 
 export function mostRecentIdentity(identities: SsoIdentity[]) {

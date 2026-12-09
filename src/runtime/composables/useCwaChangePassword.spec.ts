@@ -25,7 +25,7 @@ function codeError(message: string, methods: string[]) {
   return violationError('twoFactorCode', message, { code: '3c9a6a40-5f7e-4f4b-9d1e-2f6c1d0b8a17', hint: methods.join(','), payload: { methods } })
 }
 
-function mockCwa(answer: (event: any) => { resource?: any, error?: any }) {
+function mockCwa(answer: (event: any) => { resource?: any, error?: any }, user: Record<string, any> = {}) {
   const errors: any[] = []
   const removeError = vi.fn()
   const updateResource = vi.fn(async (event: any) => {
@@ -38,7 +38,7 @@ function mockCwa(answer: (event: any) => { resource?: any, error?: any }) {
   })
   // @ts-expect-error partial mock
   vi.spyOn(cwaComposable, 'useCwa').mockReturnValue({
-    auth: { user: { '@id': ME, 'roles': ['ROLE_ADMIN'] } },
+    auth: { user: { '@id': ME, 'roles': ['ROLE_ADMIN'], ...user } },
     resourcesManager: { updateResource, removeError, get errors() { return errors } },
   })
   return { updateResource, removeError }
@@ -51,6 +51,7 @@ afterEach(() => {
 beforeEach(() => {
   showToast.mockReset()
   confirm.mockReset()
+  sessionStorage.clear()
 })
 
 describe('useCwaChangePassword', () => {
@@ -166,6 +167,58 @@ describe('useCwaChangePassword', () => {
       expect(await submit()).toBe(false)
       expect(confirm).not.toHaveBeenCalled()
       expect(fieldErrors.value).toStrictEqual({ oldPassword: 'The password is not correct.' })
+    })
+  })
+
+  describe('for someone who signs in only with linked accounts (#658)', () => {
+    function signInAgain() {
+      const fetch = vi.fn()
+        .mockResolvedValueOnce({ identities: [{ provider: 'google', name: 'Google', email: null, linkedAt: '2026-12-01T00:00:00+00:00' }] })
+        .mockResolvedValueOnce({ authorizationUrl: 'https://accounts.google.com/o/oauth2/v2/auth?x=1' })
+      Object.assign(vi.mocked(cwaComposable.useCwa)(), { cwaFetch: { fetch } })
+      confirm.mockResolvedValue(true)
+      return import('#cwa/api/sso').then(({ ssoNavigation }) => vi.spyOn(ssoNavigation, 'assign').mockImplementation(() => {}))
+    }
+
+    test('no current password is needed, and none is sent once they have signed in again', async () => {
+      sessionStorage.setItem('cwa_sso_reauthenticated', JSON.stringify(Date.now()))
+      const { updateResource } = mockCwa(() => ({ resource: { '@id': ME } }), { ssoOnly: true })
+      const { passwordNeeded, password, repeatPassword, submit } = useCwaChangePassword()
+      expect(passwordNeeded.value).toBe(false)
+      password.value = 'new-password'
+      repeatPassword.value = 'new-password'
+      expect(await submit()).toBe(true)
+      expect(updateResource.mock.calls[0]![0].data).toEqual({ plainPassword: 'new-password' })
+    })
+
+    test('without a recent sign-in again they are sent to sign in again first, and nothing is saved', async () => {
+      const { updateResource } = mockCwa(() => ({}), { ssoOnly: true })
+      const assign = await signInAgain()
+      const { password, repeatPassword, submit } = useCwaChangePassword()
+      password.value = 'new-password'
+      repeatPassword.value = 'new-password'
+      expect(await submit()).toBe(false)
+      expect(updateResource).not.toHaveBeenCalled()
+      expect(assign).toHaveBeenCalledOnce()
+      expect(JSON.parse(sessionStorage.getItem('cwa_sso_reauthenticating')!)).toEqual({ provider: 'Google', button: 'Change password', hash: '#account' })
+    })
+
+    test('a sign-in again that ran out before the save sends them to sign in again, with no error on a password they never see', async () => {
+      sessionStorage.setItem('cwa_sso_reauthenticated', JSON.stringify(Date.now()))
+      mockCwa(() => ({ error: violationError('oldPassword', 'Confirm it is you with the provider you sign in with.', { code: '7d2f4c1e-8b6a-4e3d-9f50-1a2b3c4d5e6f' }) }), { ssoOnly: true })
+      const assign = await signInAgain()
+      const { password, repeatPassword, submit, fieldErrors } = useCwaChangePassword()
+      password.value = 'new-password'
+      repeatPassword.value = 'new-password'
+      expect(await submit()).toBe(false)
+      expect(fieldErrors.value).toStrictEqual({})
+      expect(showToast).not.toHaveBeenCalled()
+      expect(assign).toHaveBeenCalledOnce()
+    })
+
+    test('someone with a password still needs it', () => {
+      mockCwa(() => ({}))
+      expect(useCwaChangePassword().passwordNeeded.value).toBe(true)
     })
   })
 })

@@ -193,6 +193,42 @@ describe('useCwaChangeEmail with two-factor sign-in (#657)', () => {
       expect(updateResource).not.toHaveBeenCalled()
     })
 
+    test('the address they typed is kept for when they come back from signing in again', async () => {
+      mockCwa(() => ({}), { ssoOnly: true })
+      const fetch = vi.fn()
+        .mockResolvedValueOnce({ identities: [{ provider: 'google', name: 'Google', email: null, linkedAt: '2026-12-01T00:00:00+00:00' }] })
+        .mockResolvedValueOnce({ authorizationUrl: 'https://accounts.google.com/o/oauth2/v2/auth?x=1' })
+      Object.assign(vi.mocked(cwaComposable.useCwa)(), { cwaFetch: { fetch } })
+      const { ssoNavigation } = await import('#cwa/api/sso')
+      const assign = vi.spyOn(ssoNavigation, 'assign').mockImplementation(() => {})
+      confirm.mockResolvedValue(true)
+      const { newEmail, submit } = useCwaChangeEmail()
+      newEmail.value = 'new@example.com'
+      expect(await submit()).toBe(false)
+      expect(assign).toHaveBeenCalledOnce()
+      expect(JSON.parse(sessionStorage.getItem('cwa_sso_reauthenticating')!)).toMatchObject({ button: 'Change email', hash: '#account', keep: 'new@example.com' })
+    })
+
+    test('a sign-in again that ran out before the save asks them to sign in again, keeping the address, with no error on a password they never see', async () => {
+      sessionStorage.setItem('cwa_sso_reauthenticated', JSON.stringify(Date.now()))
+      const { updateResource } = mockCwa(() => ({ error: violationError('oldPassword', 'Confirm it is you with the provider you sign in with.', { code: '7d2f4c1e-8b6a-4e3d-9f50-1a2b3c4d5e6f' }) }), { ssoOnly: true })
+      const fetch = vi.fn()
+        .mockResolvedValueOnce({ identities: [{ provider: 'google', name: 'Google', email: null, linkedAt: '2026-12-01T00:00:00+00:00' }] })
+        .mockResolvedValueOnce({ authorizationUrl: 'https://accounts.google.com/o/oauth2/v2/auth?x=1' })
+      Object.assign(vi.mocked(cwaComposable.useCwa)(), { cwaFetch: { fetch } })
+      const { ssoNavigation } = await import('#cwa/api/sso')
+      const assign = vi.spyOn(ssoNavigation, 'assign').mockImplementation(() => {})
+      confirm.mockResolvedValue(true)
+      const { newEmail, submit, fieldErrors } = useCwaChangeEmail()
+      newEmail.value = 'new@example.com'
+      expect(await submit()).toBe(false)
+      expect(updateResource).toHaveBeenCalledOnce()
+      expect(fieldErrors.value).toStrictEqual({})
+      expect(showToast).not.toHaveBeenCalled()
+      expect(assign).toHaveBeenCalledOnce()
+      expect(JSON.parse(sessionStorage.getItem('cwa_sso_reauthenticating')!)).toMatchObject({ keep: 'new@example.com' })
+    })
+
     test('someone with a password still needs it', () => {
       mockCwa(() => ({}))
       expect(useCwaChangeEmail().passwordNeeded.value).toBe(true)

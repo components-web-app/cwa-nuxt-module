@@ -167,6 +167,8 @@ import CwaUiToggle from '#cwa/templates/components/ui/Toggle.vue'
 import Spinner from '#cwa/templates/components/ui/Spinner.vue'
 import { useCwa } from '#cwa/composables/cwa'
 import { useCwaConfirm } from '#cwa/composables/cwa-confirm'
+import { useSsoStepUp } from '#cwa/composables/sso-step-up'
+import { needsSsoReauthentication } from '#cwa/api/sso'
 import type { CwaConfirmFactor, CwaConfirmPassword } from '#cwa/composables/cwa-confirm'
 import { stepUpPassword } from '#cwa/api/two-factor'
 import type { CwaUser } from '#cwa/storage/stores/auth/state'
@@ -203,6 +205,8 @@ type State = 'loading' | 'ready' | 'missing' | 'expired' | 'refused' | 'no-role'
 
 const $cwa = useCwa()
 const confirm = useCwaConfirm()
+const ssoStepUp = useSsoStepUp()
+const LIVE_STEP = { button: 'Live changes' }
 const route = useRoute()
 const id = assistantRequestId(route.query.request)
 
@@ -290,6 +294,9 @@ async function switchLive(on: boolean) {
     switchOff()
     return
   }
+  if (!await ssoStepUp.ready(LIVE_STEP, user.value)) {
+    return
+  }
   let given: string | undefined
   let code: CwaConfirmFactor | undefined
   await confirmLive(asked, {
@@ -299,7 +306,7 @@ async function switchLive(on: boolean) {
       return undefined
     },
   })
-  if (given && request.value === asked && answering.value === undefined) {
+  if (given !== undefined && request.value === asked && answering.value === undefined) {
     livePassword = given
     liveCode = code
     liveChanges.value = true
@@ -393,6 +400,13 @@ async function send(asked: AssistantAuthorizationRequest, approved: boolean, pas
     window.location.replace(target)
   }
   catch (error) {
+    if (password !== undefined && needsSsoReauthentication(error)) {
+      switchOff()
+      answering.value = undefined
+      notice.value = 'Live changes are off. Press Allow to connect it without them.'
+      await ssoStepUp.reauthenticate(LIVE_STEP)
+      return
+    }
     const status = statusOf(error)
     const live = password === undefined ? undefined : liveChangesRefusal(error, twoFactorCode ? 'code' : 'password')
     if (live && 'password' in live) {
@@ -456,6 +470,7 @@ onMounted(() => {
   }
   window.addEventListener('focus', onFocus)
   window.addEventListener('pageshow', onPageShow)
+  ssoStepUp.showLanding()
   load()
 })
 

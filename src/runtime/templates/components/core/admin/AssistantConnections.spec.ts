@@ -6,8 +6,9 @@ import { axe } from '../../../../../../test/utils/axe'
 import { formSurfaceKey } from '#cwa/templates/components/core/ui/field-keys'
 import * as cwaComposable from '#cwa/composables/cwa'
 
-const { confirm, show } = vi.hoisted(() => ({ confirm: vi.fn(), show: vi.fn() }))
+const { confirm, show, ready, reauthenticate } = vi.hoisted(() => ({ confirm: vi.fn(), show: vi.fn(), ready: vi.fn(async () => true), reauthenticate: vi.fn(async () => false) }))
 vi.mock('#cwa/composables/cwa-confirm', () => ({ useCwaConfirm: () => confirm }))
+vi.mock('#cwa/composables/sso-step-up', () => ({ useSsoStepUp: () => ({ ready, reauthenticate, showLanding: vi.fn() }) }))
 vi.mock('#cwa/composables/cwa-toast', () => ({ useCwaToast: () => ({ show, dismiss: vi.fn() }) }))
 
 enableAutoUnmount(afterEach)
@@ -15,6 +16,9 @@ afterEach(() => {
   vi.restoreAllMocks()
   confirm.mockReset()
   show.mockReset()
+  ready.mockClear()
+  ready.mockResolvedValue(true)
+  reauthenticate.mockClear()
   document.body.innerHTML = ''
 })
 
@@ -392,5 +396,35 @@ describe('live changes', () => {
     await failing.switchLive()
     expect(failing.switches()).toEqual([true, false])
     expect(show).toHaveBeenCalledWith(expect.objectContaining({ tone: 'error', title: 'Live changes weren\'t turned off for “<b>One</b>”.' }))
+  })
+
+  describe('for someone who signs in only with linked accounts (#658)', () => {
+    const step = { button: 'Live changes', beside: '“<b>One</b>”', hash: '#assistants' }
+
+    test('switching on sends them to sign in again first, and asks and sends nothing until they have', async () => {
+      ready.mockResolvedValue(false)
+      const { patches, switches, switchLive } = await setup([offered])
+      await switchLive()
+      expect(ready).toHaveBeenCalledExactlyOnceWith(step)
+      expect(confirm).not.toHaveBeenCalled()
+      expect(patches()).toEqual([])
+      expect(switches()).toEqual([false, false])
+    })
+
+    test('a sign-in again that ran out before the change closes the dialog and sends them to sign in again, with no error', async () => {
+      const refusals = confirmWith('')
+      const { switches, switchLive } = await setup([offered], undefined, own, [fail(403, { reason: 'sso_reauthentication_required' })])
+      await switchLive()
+      expect(refusals).toEqual([undefined])
+      expect(reauthenticate).toHaveBeenCalledExactlyOnceWith(step)
+      expect(show).not.toHaveBeenCalled()
+      expect(switches()).toEqual([false, false])
+    })
+
+    test('switching off needs no sign-in again', async () => {
+      const { switchLive } = await setup([{ ...offered, connections: [on, two] }], undefined, own, [{ ...on, liveChanges: false }])
+      await switchLive()
+      expect(ready).not.toHaveBeenCalled()
+    })
   })
 })

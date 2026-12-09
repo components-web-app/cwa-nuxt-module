@@ -8,9 +8,10 @@ import { useRouter } from '#app/composables/router'
 import * as cwaComposable from '#cwa/composables/cwa'
 import { resolveRedirectTarget } from '#cwa/api/login-redirect'
 
-const { navigateTo, route, confirm } = vi.hoisted(() => ({ navigateTo: vi.fn(), route: { path: '/_cwa/connect', query: {} as Record<string, unknown> }, confirm: vi.fn() }))
+const { navigateTo, route, confirm, ready, reauthenticate, showLanding } = vi.hoisted(() => ({ navigateTo: vi.fn(), route: { path: '/_cwa/connect', query: {} as Record<string, unknown> }, confirm: vi.fn(), ready: vi.fn(async () => true), reauthenticate: vi.fn(async () => false), showLanding: vi.fn() }))
 mockNuxtImport('navigateTo', () => navigateTo)
 vi.mock('#cwa/composables/cwa-confirm', () => ({ useCwaConfirm: () => confirm }))
+vi.mock('#cwa/composables/sso-step-up', () => ({ useSsoStepUp: () => ({ ready, reauthenticate, showLanding }) }))
 mockNuxtImport('useRoute', () => () => route)
 
 enableAutoUnmount(afterEach)
@@ -73,6 +74,10 @@ async function setup({ me = [ME], read = [request], decision = [{ redirectUrl: R
 beforeEach(() => {
   navigateTo.mockReset()
   confirm.mockReset()
+  ready.mockClear()
+  ready.mockResolvedValue(true)
+  reauthenticate.mockClear()
+  showLanding.mockClear()
   now = 10000
   vi.spyOn(performance, 'now').mockImplementation(() => now)
   vi.spyOn(performance, 'getEntriesByType').mockImplementation(() => [{ name: window.location.href }] as never)
@@ -248,6 +253,46 @@ describe('live changes', () => {
     expect(wrapper.get('[data-testid="assistant-live"]').text()).toContain('publish, schedule, make hidden pages live, move, reorder and add components on live pages, and edit components that have no draft')
     expect(wrapper.get('[data-testid="assistant-live"]').text()).toContain('It can never delete anything.')
     expect(await axe(document.body.innerHTML)).toHaveNoViolations()
+  })
+
+  describe('for someone who signs in only with linked accounts (#658)', () => {
+    const SSO_ONLY = { ...ME, ssoOnly: true }
+
+    test('coming back from signing in again is shown on this page', async () => {
+      await setup({ me: [SSO_ONLY], read: [offered] })
+      expect(showLanding).toHaveBeenCalledOnce()
+    })
+
+    test('switching it on sends them to sign in again first, and asks nothing until they have', async () => {
+      ready.mockResolvedValue(false)
+      const { wrapper } = await setup({ me: [SSO_ONLY], read: [offered] })
+      await switchLive(wrapper)
+      expect(ready).toHaveBeenCalledExactlyOnceWith({ button: 'Live changes' }, SSO_ONLY)
+      expect(confirm).not.toHaveBeenCalled()
+      expect(isOn(wrapper)).toBe(false)
+    })
+
+    test('once they have, the dialog asks for no password, and the switch goes on', async () => {
+      confirmWith('')
+      const { wrapper, press, decisions } = await setup({ me: [SSO_ONLY], read: [offered] })
+      await switchLive(wrapper)
+      expect(confirm.mock.calls[0]![0].password.given).toBe('')
+      expect(isOn(wrapper)).toBe(true)
+      await press('allow')
+      expect(decisions()).toEqual([{ approved: true, csrfToken: 'token-1', liveChanges: true, password: '' }])
+    })
+
+    test('a sign-in again that ran out before Allow sends them to sign in again, with live changes off and nothing else asked', async () => {
+      confirmWith('')
+      const { wrapper, press } = await setup({ me: [SSO_ONLY], read: [offered], decision: [fail(403, { reason: 'sso_reauthentication_required' })] })
+      await switchLive(wrapper)
+      await press('allow')
+      expect(reauthenticate).toHaveBeenCalledExactlyOnceWith({ button: 'Live changes' })
+      expect(confirm).toHaveBeenCalledOnce()
+      expect(isOn(wrapper)).toBe(false)
+      expect(wrapper.get('[data-testid="assistant-notice"]').text()).toBe('Live changes are off. Press Allow to connect it without them.')
+      expect(replace).not.toHaveBeenCalled()
+    })
   })
 
   test('switching it on asks first, with a warning and the password; kept off, it stays off', async () => {

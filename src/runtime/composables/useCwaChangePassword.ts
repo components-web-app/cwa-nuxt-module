@@ -1,13 +1,17 @@
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useCwa } from '#cwa/composables/cwa'
 import { useCwaToast } from '#cwa/composables/cwa-toast'
 import { useCwaConfirm } from '#cwa/composables/cwa-confirm'
 import { writeOwnUserWithStepUp } from '#cwa/api/own-user-step-up'
+import { needsSsoReauthentication } from '#cwa/api/sso'
+import { useSsoStepUp } from '#cwa/composables/sso-step-up'
 
 export const useCwaChangePassword = () => {
   const $cwa = useCwa()
   const toast = useCwaToast()
   const confirm = useCwaConfirm()
+  const ssoStepUp = useSsoStepUp()
+  const passwordNeeded = computed(() => $cwa.auth.user?.ssoOnly !== true)
   const oldPassword = ref('')
   const password = ref('')
   const repeatPassword = ref('')
@@ -21,12 +25,21 @@ export const useCwaChangePassword = () => {
       fieldErrors.value = { repeatPassword: 'The passwords don\'t match.' }
       return false
     }
+    const step = { button: 'Change password', hash: '#account' }
+    if (!await ssoStepUp.ready(step)) {
+      return false
+    }
     submitting.value = true
     try {
-      const { user, fieldErrors: errors, failure } = await writeOwnUserWithStepUp($cwa, confirm, { oldPassword: oldPassword.value, plainPassword: password.value }, ['oldPassword', 'plainPassword'], {
+      const { user, fieldErrors: errors, failure, error } = await writeOwnUserWithStepUp($cwa, confirm, { ...(passwordNeeded.value ? { oldPassword: oldPassword.value } : {}), plainPassword: password.value }, ['oldPassword', 'plainPassword'], {
         description: 'Changing your password needs your second factor too.',
         go: 'Change password',
       })
+      if (!user && !passwordNeeded.value && error && needsSsoReauthentication(error)) {
+        fieldErrors.value = {}
+        await ssoStepUp.reauthenticate(step)
+        return false
+      }
       const { plainPassword, ...others } = errors
       fieldErrors.value = plainPassword ? { ...others, password: plainPassword } : others
       if (failure) {
@@ -46,5 +59,5 @@ export const useCwaChangePassword = () => {
     }
   }
 
-  return { oldPassword, password, repeatPassword, submit, submitting, fieldErrors, saved }
+  return { oldPassword, passwordNeeded, password, repeatPassword, submit, submitting, fieldErrors, saved }
 }

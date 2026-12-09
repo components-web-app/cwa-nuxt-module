@@ -141,6 +141,24 @@ describe('the profile page', () => {
     sessionStorage.clear()
   })
 
+  test('someone who signs in only with linked accounts sets a password with no current password field, once they have signed in again (#658)', async () => {
+    sessionStorage.setItem('cwa_sso_reauthenticated', JSON.stringify(Date.now()))
+    const { updateResource } = await setup({ ...me, ssoOnly: true })
+    expect(fieldByLabel('Current password')).toBeNull()
+    await type('New password', 'a-new-password')
+    await type('Repeat new password', 'a-new-password')
+    await click('[data-testid="account-change-password"]')
+    expect(updateResource.mock.calls[0]![0].data).toEqual({ plainPassword: 'a-new-password' })
+    sessionStorage.clear()
+  })
+
+  test('coming back from signing in again to change the email puts back the address typed before leaving (#658)', async () => {
+    sessionStorage.setItem('cwa_sso_reauthenticating', JSON.stringify({ provider: 'Google', button: 'Change email', hash: '#account', keep: 'next@example.com' }))
+    await setup({ ...me, ssoOnly: true }, { hash: '?sso_reauthenticated=google' })
+    expect(fieldByLabel('New email')!.value).toBe('next@example.com')
+    sessionStorage.clear()
+  })
+
   test('changing the email asks for the current password and shows the pending change, with resend and cancel', async () => {
     const { updateResource, resendVerifyNewEmail } = await setup()
 

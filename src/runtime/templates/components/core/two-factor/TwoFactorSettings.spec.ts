@@ -306,6 +306,37 @@ describe('sign-in security in My profile (#657)', () => {
       expect(posted('/2fa/disable')).toEqual([{ code: '123456' }])
     })
 
+    const ranOut = fail(403, { title: 'An error occurred', status: 403, detail: 'Confirm it is you with the provider you sign in with.', reason: 'sso_reauthentication_required' })
+
+    test('a sign-in again that ran out before turning off sends them to sign in again, with no error', async () => {
+      sessionStorage.setItem('cwa_sso_reauthenticated', JSON.stringify(Date.now()))
+      const assign = vi.spyOn(ssoNavigation, 'assign').mockImplementation(() => undefined)
+      const wrapper = await setup({ '/2fa': [ON], '/2fa/disable': [ranOut], '/sso/identities': [{ identities: [GOOGLE] }], '/sso/google/reauthenticate': [{ authorizationUrl: REAUTHORIZE }] })
+      confirm
+        .mockImplementationOnce(async options => (await options.password.submit(options.password.given, '123456')) === undefined)
+        .mockResolvedValueOnce(true)
+      await wrapper.get('[data-testid="two-factor-turn-off"]').trigger('click')
+      await settle()
+      expect(confirm.mock.calls[1]![0]).toMatchObject({ title: 'Confirm it\'s you with Google' })
+      expect(assign).toHaveBeenCalledExactlyOnceWith(REAUTHORIZE)
+      expect(show).not.toHaveBeenCalled()
+      assign.mockRestore()
+    })
+
+    test('a sign-in again that ran out before turning on sends them to sign in again, with no error', async () => {
+      sessionStorage.setItem('cwa_sso_reauthenticated', JSON.stringify(Date.now()))
+      const assign = vi.spyOn(ssoNavigation, 'assign').mockImplementation(() => undefined)
+      const wrapper = await setup({ '/2fa': [OFF], '/2fa/totp': [ranOut], '/sso/identities': [{ identities: [GOOGLE] }], '/sso/google/reauthenticate': [{ authorizationUrl: REAUTHORIZE }] })
+      confirm
+        .mockImplementationOnce(async options => (await options.password.submit(options.password.given)) === undefined)
+        .mockResolvedValueOnce(true)
+      await wrapper.get('[data-testid="two-factor-turn-on"]').trigger('click')
+      await settle()
+      expect(confirm.mock.calls[1]![0]).toMatchObject({ title: 'Confirm it\'s you with Google' })
+      expect(show).not.toHaveBeenCalled()
+      assign.mockRestore()
+    })
+
     test('once they have signed in again, turning on asks no password and sends none', async () => {
       sessionStorage.setItem('cwa_sso_reauthenticated', JSON.stringify(Date.now()))
       const wrapper = await setup({ '/2fa': [OFF], '/2fa/totp': [{ otpauthUri: URI }] })

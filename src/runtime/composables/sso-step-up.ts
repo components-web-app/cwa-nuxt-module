@@ -9,6 +9,7 @@ export interface SsoStepUp {
   button: string
   beside?: string
   hash?: string
+  keep?: string
 }
 
 function pressAgain(step: { button: string, beside?: string }) {
@@ -21,19 +22,30 @@ export function useSsoStepUp() {
   const toast = useCwaToast()
   const router = inject<Router | null>(routerKey, null)
 
+  async function comeBackTo() {
+    if (!router) {
+      return window.location.pathname
+    }
+    const { SSO_LANDING_KEYS } = await import('#cwa/api/sso-landing')
+    const { path, query } = router.currentRoute.value
+    return router.resolve({ path, query: Object.fromEntries(Object.entries(query).filter(([key]) => !(SSO_LANDING_KEYS as readonly string[]).includes(key))) }).fullPath
+  }
+
   async function reauthenticate(step: SsoStepUp) {
     const sso = await import('#cwa/api/sso')
     const { twoFactorRefusal } = await import('#cwa/api/two-factor')
-    let identity
+    let identities
     try {
-      identity = sso.mostRecentIdentity(await sso.readSsoIdentities($cwa))
+      identities = await sso.readSsoIdentities($cwa)
     }
     catch (error) {
       toast.show({ tone: 'error', title: 'We couldn\'t confirm it\'s you.', description: twoFactorRefusal(error).message })
       return false
     }
+    const identity = sso.mostRecentIdentity(identities.filter(({ needsRelink }) => !needsRelink))
     if (!identity) {
-      toast.show({ tone: 'error', title: 'We couldn\'t confirm it\'s you.', description: 'Your account has no linked account to sign in again with. Contact the site\'s administrator.' })
+      const relink = identities.find(({ needsRelink }) => needsRelink)
+      toast.show({ tone: 'error', title: 'We couldn\'t confirm it\'s you.', description: relink ? sso.relinkFirst(relink.name || relink.provider) : 'Your account has no linked account to sign in again with. Contact the site\'s administrator.' })
       return false
     }
     const name = identity.name || identity.provider
@@ -51,7 +63,7 @@ export function useSsoStepUp() {
       return false
     }
     try {
-      sso.ssoNavigation.assign(await sso.startSsoReauthentication($cwa, { id: identity.provider, provider: name, ...step }, router?.currentRoute.value.path ?? window.location.pathname))
+      sso.ssoNavigation.assign(await sso.startSsoReauthentication($cwa, { id: identity.provider, provider: name, ...step }, await comeBackTo()))
     }
     catch (error) {
       toast.show({ tone: 'error', title: 'We couldn\'t confirm it\'s you.', description: twoFactorRefusal(error).message })
@@ -59,8 +71,8 @@ export function useSsoStepUp() {
     return false
   }
 
-  async function ready(step: SsoStepUp) {
-    if ($cwa.auth.user?.ssoOnly !== true) {
+  async function ready(step: SsoStepUp, user: { ssoOnly?: unknown } | undefined = $cwa.auth.user) {
+    if (user?.ssoOnly !== true) {
       return true
     }
     const { recentlyReauthenticated } = await import('#cwa/api/sso')
@@ -69,16 +81,22 @@ export function useSsoStepUp() {
 
   async function showLanding() {
     if (!router) {
-      return
+      return undefined
     }
     const route = router.currentRoute.value
-    if (!('sso_reauthenticated' in route.query)) {
-      return
+    if (!('sso_reauthenticated' in route.query) && !('sso_error' in route.query)) {
+      return undefined
     }
-    const { takeSsoReauthentication } = await import('#cwa/api/sso')
+    const { takeSsoReauthentication, ssoReauthenticationError } = await import('#cwa/api/sso')
     const { SSO_LANDING_KEYS } = await import('#cwa/api/sso-landing')
     const landed = takeSsoReauthentication(route.query)
-    if (landed) {
+    if (!landed) {
+      return undefined
+    }
+    if (landed.error) {
+      toast.show({ tone: 'error', title: 'We couldn\'t confirm it\'s you.', description: ssoReauthenticationError(landed.error, landed.provider) })
+    }
+    else {
       toast.show({
         tone: 'success',
         title: `Signed in again with ${landed.provider}`,
@@ -86,7 +104,8 @@ export function useSsoStepUp() {
       })
     }
     const kept = Object.fromEntries(Object.entries(route.query).filter(([key]) => !(SSO_LANDING_KEYS as readonly string[]).includes(key)))
-    await router.replace({ path: route.path, query: kept, hash: landed?.hash ?? route.hash })
+    await router.replace({ path: route.path, query: kept, hash: landed.hash ?? route.hash })
+    return landed
   }
 
   return { ready, reauthenticate, showLanding }
