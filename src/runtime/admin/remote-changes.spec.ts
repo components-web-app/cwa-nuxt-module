@@ -9,16 +9,20 @@ import { registerModelEditor } from '../resources/model-editors'
 import { CLIENT_ID_HEADER, RemoteChanges, subscribeToRemoteChanges } from './remote-changes'
 import { Presence } from './presence'
 import type { Router } from 'vue-router'
+import type { NuxtApp } from 'nuxt/app'
 import type Cwa from '#cwa/cwa'
 
 const cloneMode = vi.hoisted(() => ({
   source: { value: undefined as undefined | { iri: string, move?: { positionIri: string } } },
   end: vi.fn(),
 }))
+const toast = vi.hoisted(() => ({ show: vi.fn(), dismiss: vi.fn() }))
+vi.mock('#cwa/composables/cwa-toast', () => ({ useCwaToast: () => toast }))
 vi.mock('#cwa/admin/clone-mode', () => ({
   useCloneMode: vi.fn(() => cloneMode),
 }))
 
+const nuxtApp = { runWithContext: (fn: () => unknown) => fn() } as unknown as NuxtApp
 const DRAFT = '/component/titles/draft'
 const LIVE = '/component/titles/live'
 const GROUP = '/_/component_groups/top'
@@ -101,7 +105,7 @@ describe('RemoteChanges: another admin\'s saved drafts reach a signed-in admin (
     setActivePinia(createPinia())
     store = new ResourcesStore('test').useStore()
     cwa = buildCwa()
-    remote = new RemoteChanges(cwa.$cwa, store)
+    remote = new RemoteChanges(cwa.$cwa, store, nuxtApp)
     cloneMode.source.value = undefined
     vi.clearAllMocks()
   })
@@ -126,15 +130,15 @@ describe('RemoteChanges: another admin\'s saved drafts reach a signed-in admin (
       vi.stubGlobal('crypto', { getRandomValues: getRandomValues.bind(globalThis.crypto) })
       const v4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 
-      const ids = [buildCwa(), buildCwa(), buildCwa()].map(({ $cwa }) => new RemoteChanges($cwa, store).clientId)
+      const ids = [buildCwa(), buildCwa(), buildCwa()].map(({ $cwa }) => new RemoteChanges($cwa, store, nuxtApp).clientId)
 
       ids.forEach(id => expect(id).toMatch(v4))
       expect(new Set(ids).size).toBe(3)
     })
 
     test('the id is kept per Cwa instance, so each tab has its own', () => {
-      expect(new RemoteChanges(cwa.$cwa, store).clientId).toBe(remote.clientId)
-      expect(new RemoteChanges(buildCwa().$cwa, store).clientId).not.toBe(remote.clientId)
+      expect(new RemoteChanges(cwa.$cwa, store, nuxtApp).clientId).toBe(remote.clientId)
+      expect(new RemoteChanges(buildCwa().$cwa, store, nuxtApp).clientId).not.toBe(remote.clientId)
     })
 
     test('an update carrying this tab\'s client id is its own save coming back', () => {
@@ -565,7 +569,7 @@ describe('RemoteChanges: another admin\'s saved drafts reach a signed-in admin (
       expect(cwa.mocks.resourcesManager.addError).toHaveBeenCalledWith(expect.objectContaining({ detail }))
     })
 
-    test('of a draft edited here, after a publish, moves the unsaved edits onto a new draft of the live resource', async () => {
+    test('of a draft edited here moves the unsaved edits onto a new draft of the live resource', async () => {
       seed({ '@id': LIVE, '@type': 'Title', 'title': 'live', 'draftResource': DRAFT, '_metadata': { publishable: { published: true } } })
       seed({ '@id': DRAFT, '@type': 'Title', 'title': 'old', 'publishedResource': LIVE, '_metadata': { publishable: { published: false } } })
       const { editor } = editorOn({ iri: DRAFT, field: 'title', hasLocalChange: () => true, localPatch: () => 'mine' })
@@ -579,17 +583,58 @@ describe('RemoteChanges: another admin\'s saved drafts reach a signed-in admin (
       expect(cwa.mocks.resourcesManager.addError).toHaveBeenCalledWith(expect.objectContaining({ detail: 'The draft you were editing was removed by someone else. Your unsaved changes were saved to a new draft.' }))
     })
 
-    test('of a draft published elsewhere, after the live update the bundle sends first, still moves the unsaved edits onto a new draft', async () => {
-      seed({ '@id': LIVE, '@type': 'Title', 'title': 'live', 'draftResource': DRAFT, '_metadata': { publishable: { published: true } } })
-      seed({ '@id': DRAFT, '@type': 'Title', 'title': 'saved', 'publishedResource': LIVE, '_metadata': { publishable: { published: false } } })
-      const { editor } = editorOn({ iri: DRAFT, field: 'title', hasLocalChange: () => true, hasUnsentChange: () => true, localPatch: () => 'mine' })
+    describe('of a draft someone else published, after the live update the bundle sends first', () => {
+      const draft = { '@id': DRAFT, '@type': 'Title', 'title': 'saved', 'publishedAt': null, 'publishedResource': LIVE, 'componentPositions': [], '_metadata': { publishable: { published: false }, version: 3 } }
+      const live = { '@id': LIVE, '@type': 'Title', 'title': 'live', 'publishedAt': '2026-01-01T00:00:00Z', 'draftResource': DRAFT, 'componentPositions': ['/_/component_positions/p'], '_metadata': { publishable: { published: true }, version: 1 } }
+      const { draftResource: _, ...published } = { ...live, title: 'saved', publishedAt: '2026-02-01T00:00:00Z', _metadata: { publishable: { published: true }, version: 2, lastWrite: { clientId: 'other-tab', userId: '/_/users/2' } } }
 
-      await remote.receive({ '@id': LIVE, '@type': 'Title', 'title': 'saved', '_metadata': { publishable: { published: true }, lastWrite: { clientId: 'other-tab', userId: '/_/users/2' } } }, '/page')
-      await remote.receive({ '@id': DRAFT }, '/page')
+      beforeEach(() => {
+        seed(live)
+        seed(draft)
+      })
 
-      expect(editor.conflict).not.toHaveBeenCalledWith(expect.objectContaining({ change: expect.anything() }))
-      expect(cwa.mocks.resourcesManager.updateResource).toHaveBeenCalledWith({ endpoint: `${LIVE}?published=false`, data: { title: 'mine' } })
-      expect(cwa.mocks.resourcesManager.addError).toHaveBeenCalledWith(expect.objectContaining({ detail: 'The draft you were editing was removed by someone else. Your unsaved changes were saved to a new draft.' }))
+      test('says so in a notice, not as a problem, when it was selected', async () => {
+        cwa.stack.value = [{ iri: DRAFT }]
+
+        await remote.receive(published, '/page')
+        await remote.receive({ '@id': DRAFT }, '/page')
+
+        expect(cwa.mocks.admin.emptyStack).toHaveBeenCalledOnce()
+        expect(toast.show).toHaveBeenCalledExactlyOnceWith({ tone: 'info', title: 'Draft published by someone else', description: undefined })
+        expect(cwa.mocks.resourcesManager.addError).not.toHaveBeenCalled()
+      })
+
+      test.each([
+        { answer: { '@id': '/component/titles/new-draft' }, tone: 'info', description: 'Your unsaved changes were saved to a new draft.' },
+        { answer: undefined, tone: 'error', description: 'Your unsaved changes could not be saved.' },
+      ])('moves the unsaved edits onto a new draft and says: $description', async ({ answer, tone, description }) => {
+        cwa.mocks.resourcesManager.updateResource.mockResolvedValueOnce(answer)
+        const { editor } = editorOn({ iri: DRAFT, field: 'title', hasLocalChange: () => true, hasUnsentChange: () => true, localPatch: () => 'mine' })
+
+        await remote.receive(published, '/page')
+        await remote.receive({ '@id': DRAFT }, '/page')
+
+        expect(editor.conflict).not.toHaveBeenCalledWith(expect.objectContaining({ change: expect.anything() }))
+        expect(cwa.mocks.resourcesManager.updateResource).toHaveBeenCalledWith({ endpoint: `${LIVE}?published=false`, data: { title: 'mine' } })
+        expect(toast.show).toHaveBeenCalledExactlyOnceWith({ tone, title: 'Draft published by someone else', description })
+        expect(cwa.mocks.resourcesManager.addError).not.toHaveBeenCalled()
+      })
+
+      test('a draft deleted instead, which leaves the live version as it was, is still said to be removed', async () => {
+        cwa.stack.value = [{ iri: DRAFT }]
+
+        await remote.receive({ '@id': DRAFT }, '/page')
+
+        expect(toast.show).not.toHaveBeenCalled()
+        expect(cwa.mocks.resourcesManager.addError).toHaveBeenCalledWith(expect.objectContaining({ detail: 'The draft you had selected was removed by someone else.' }))
+      })
+
+      test('says nothing when it was neither selected nor being edited', async () => {
+        await remote.receive(published, '/page')
+        await remote.receive({ '@id': DRAFT }, '/page')
+
+        expect(toast.show).not.toHaveBeenCalled()
+      })
     })
 
     test('of a draft clears a conflict its live resource\'s update raised on the draft\'s editor', async () => {

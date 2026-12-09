@@ -1,4 +1,6 @@
+import type { NuxtApp } from 'nuxt/app'
 import type Cwa from '#cwa/cwa'
+import { useCwaToast } from '#cwa/composables/cwa-toast'
 import type { CwaResourcesStoreInterface } from '#cwa/storage/stores/resources/resources-store'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 import { CwaResourceTypes, getResourceTypeFromIri } from '#cwa/resources/resource-utils'
@@ -37,6 +39,7 @@ interface Conflict {
 }
 
 const IGNORED_FIELDS = ['@id', '@context', '_metadata']
+const VERSION_FIELDS = ['publishedAt', 'publishedResource', 'draftResource', 'componentPositions', 'componentGroups', 'createdAt', 'modifiedAt']
 
 const states = new WeakMap<Cwa, RealtimeState>()
 
@@ -92,7 +95,7 @@ export class RemoteChanges {
   private readonly conflicts = new Map<ModelEditor, Conflict>()
   private readonly latest = new Map<string, CwaResource>()
 
-  constructor(private readonly $cwa: Cwa, private readonly store: CwaResourcesStoreInterface) {}
+  constructor(private readonly $cwa: Cwa, private readonly store: CwaResourcesStoreInterface, private readonly nuxtApp: NuxtApp) {}
 
   public get clientId() {
     return realtimeState(this.$cwa).clientId
@@ -268,8 +271,11 @@ export class RemoteChanges {
   }
 
   private async removed(iri: string, resource: CwaResource, path: string | undefined) {
-    const liveIri = this.stored(iri)?.publishedResource
-    const hasLive = typeof liveIri === 'string' && !!this.stored(liveIri)
+    const draft = this.stored(iri)
+    const liveIri = draft?.publishedResource
+    const live = typeof liveIri === 'string' ? this.stored(liveIri) : undefined
+    const hasLive = !!live
+    const isPublished = hasLive && changedFieldsOf(draft, live).every(field => VERSION_FIELDS.includes(field))
     const unsaved = modelEditors(this.$cwa).filter(editor => editor.iri() === iri && editor.hasLocalChange())
     const patch = Object.fromEntries(unsaved.map(editor => [editor.field(), editor.localPatch()]))
     unsaved.forEach((editor) => {
@@ -292,9 +298,18 @@ export class RemoteChanges {
 
     const what = hasLive ? 'draft' : 'component'
     let detail: string | undefined
+    let outcome: string | undefined
+    let saved = true
     if (unsaved.length) {
-      const saved = hasLive && !!await this.$cwa.resourcesManager.updateResource({ endpoint: `${liveIri}?published=false`, data: patch })
-      detail = `The ${what} you were editing was removed by someone else. Your unsaved changes ${saved ? 'were saved to a new draft' : 'could not be saved'}.`
+      saved = hasLive && !!await this.$cwa.resourcesManager.updateResource({ endpoint: `${liveIri}?published=false`, data: patch })
+      outcome = `Your unsaved changes ${saved ? 'were saved to a new draft' : 'could not be saved'}.`
+    }
+    if (isPublished && (outcome || (selected && !isCloneSource))) {
+      this.nuxtApp.runWithContext(() => useCwaToast().show({ tone: saved ? 'info' : 'error', title: 'Draft published by someone else', description: outcome }))
+      return
+    }
+    if (outcome) {
+      detail = `The ${what} you were editing was removed by someone else. ${outcome}`
     }
     else if (isCloneSource) {
       detail = `The component being ${cloneSource.move ? 'moved' : 'cloned'} was removed by someone else.`

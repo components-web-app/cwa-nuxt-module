@@ -125,6 +125,15 @@ describe('CwaUiFieldPresence (#429)', () => {
     expect(wrapper.get('[data-testid="field-presence-flag"]').text()).toBe('Sam')
   })
 
+  test('in a component whose own flag names the peer it shows no flag, and no ring either while that component is selected; elsewhere it keeps both', () => {
+    const wrapper = mount(FieldPresence, { props: { model: fieldWith([SAM, ALEX]) } })
+
+    expect(wrapper.get('[data-testid="field-presence-flag"]').classes()).toContain('cwa:in-[[data-cwa-peers]]:hidden')
+    const ring = wrapper.get('[data-testid="field-presence"]')
+    expect(ring.classes()).toContain('cwa:in-[[data-cwa-peers=selected]]:invisible')
+    expect(ring.attributes('data-cwa-peer-field')).toBe('tab-sam tab-alex')
+  })
+
   describe('inside a surface that gives a presence layer (#476 review 1)', () => {
     function rect(top: number, left: number, width: number, height: number) {
       return { top, left, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => ({}) } as DOMRect

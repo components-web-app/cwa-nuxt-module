@@ -4,6 +4,15 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+## [2.0.0-alpha.47] - 2026-12-09
+
+### Fixed
+
+- Another admin in the component you are editing has one readable name tag, clear of your outline and not dimmed, and a dot in their colour once it fades, instead of two tags and a second outline. The name on their text cursor goes below it on the first line, and is hidden in a one-line text. ([#601](https://github.com/components-web-app/cwa-nuxt-module/pull/601))
+- When another admin publishes a draft that was already there when you opened the page, the component no longer disappears from your page. ([#599](https://github.com/components-web-app/cwa-nuxt-module/pull/599))
+- When another admin publishes the draft you have selected or are editing, a notice says "Draft published by someone else", instead of an error saying it was removed. ([#600](https://github.com/components-web-app/cwa-nuxt-module/pull/600))
+- In edit mode, the menu on a link whose address is code (`javascript:`, `vbscript:`, `data:` or `blob:`) shows "Unsafe link" and never opens it. ([#602](https://github.com/components-web-app/cwa-nuxt-module/pull/602))
+
 ## [2.0.0-alpha.46] - 2026-12-08
 
 ### Fixed
@@ -575,7 +584,8 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 - First tagged release of `@cwa/nuxt`; releases are now published from `v*` tags ([7c61b7c](https://github.com/components-web-app/cwa-nuxt-module/commit/7c61b7ce331ec4a0cb8e76951a5de2ff806ed07a))
 
-[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.46...HEAD
+[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.47...HEAD
+[2.0.0-alpha.47]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.46...v2.0.0-alpha.47
 [2.0.0-alpha.46]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.45...v2.0.0-alpha.46
 [2.0.0-alpha.45]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.44...v2.0.0-alpha.45
 [2.0.0-alpha.44]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.43...v2.0.0-alpha.44

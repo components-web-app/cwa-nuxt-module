@@ -100,9 +100,10 @@ onBeforeUnmount(stopFollowing)
     <div
       v-if="peers.length"
       data-testid="field-presence"
+      :data-cwa-peer-field="peers.flatMap(peer => peer.clientIds).join(' ')"
       :data-focused="focusedHere || undefined"
       :style="focusedHere ? undefined : { boxShadow: `inset 0 0 0 2px ${colour}` }"
-      class="cwa:absolute cwa:inset-0 cwa:z-[1] cwa:pointer-events-none"
+      class="cwa:absolute cwa:inset-0 cwa:z-[1] cwa:pointer-events-none cwa:in-[[data-cwa-peers=selected]]:invisible"
     >
       <span
         v-if="!layerEl"
@@ -110,7 +111,7 @@ onBeforeUnmount(stopFollowing)
         :data-faded="faded || undefined"
         :style="{ backgroundColor: colour }"
         :class="[FLAG_CLASSES, faded && !hovered ? 'cwa:opacity-0' : 'cwa:opacity-100']"
-        class="cwa:absolute cwa:bottom-full cwa:left-0"
+        class="cwa:absolute cwa:bottom-full cwa:left-0 cwa:in-[[data-cwa-peers]]:hidden"
       >{{ label }}</span>
     </div>
     <Teleport

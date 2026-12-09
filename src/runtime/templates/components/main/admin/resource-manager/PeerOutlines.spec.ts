@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { computed, nextTick, reactive, ref } from 'vue'
+import { computed, nextTick, reactive, ref, shallowRef } from 'vue'
 import type { Ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
@@ -37,6 +37,7 @@ const registered: Array<[Cwa, string, Ref<HTMLElement[]>]> = []
 function mockCwa() {
   const handlers: Record<string, Set<() => void>> = {}
   const state = reactive({ pageIri: HOME, loading: false })
+  const selection = shallowRef<{ iri: string, domElements: Ref<HTMLElement[]> }>()
   const cwa = {
     apiUrlBase: 'https://api.test',
     auth: { user: { '@id': ME.id } },
@@ -49,7 +50,7 @@ function mockCwa() {
     },
     resourcesManager: { isUpdating: () => false },
     admin: {
-      resourceStackManager: { currentIri: computed(() => undefined), getClosestStackItemByType: () => undefined },
+      resourceStackManager: { currentIri: computed(() => undefined), currentStackItem: computed(() => selection.value), getClosestStackItemByType: () => undefined },
       eventBus: {
         on: vi.fn((event: string, handler: () => void) => {
           (handlers[event] ??= new Set()).add(handler)
@@ -64,7 +65,7 @@ function mockCwa() {
   setActivePinia(createPinia())
   presence = new Presence(cwa as unknown as Cwa, new ResourcesStore('test').useStore(), { currentRoute: computed(() => ({ path: '/', meta: {} })) } as unknown as Router, '0a1b2c3d-1111-4aaa-8bbb-00000000000f')
   presence.start(true)
-  return { cwa: cwa as unknown as Cwa, state, emit: (event: string) => handlers[event]?.forEach(handler => handler()) }
+  return { cwa: cwa as unknown as Cwa, state, selection, emit: (event: string) => handlers[event]?.forEach(handler => handler()) }
 }
 
 function arrive(clientId: string, user: { id: string, name?: string }, data: Record<string, unknown>) {
@@ -414,6 +415,159 @@ describe('PeerOutlines (#429)', () => {
     wrapper.unmount()
     expect(observers[0]!.disconnect).toHaveBeenCalled()
     vi.unstubAllGlobals()
+  })
+
+  describe('on the component you have selected', () => {
+    const BOX = { top: 300, left: 100, right: 500, bottom: 400 }
+
+    function fieldIn(element: HTMLElement, clientIds: string[], rect: { top: number, left: number, right: number, bottom: number }) {
+      const field = elementAt(rect)
+      field.dataset.cwaPeerField = clientIds.join(' ')
+      field.getClientRects = () => [field.getBoundingClientRect()] as unknown as DOMRectList
+      element.appendChild(field)
+      return field
+    }
+
+    function dots(wrapper: ReturnType<typeof mount>) {
+      return wrapper.findAll('[data-testid="peer-dot"]').map(dot => dot.element as HTMLElement).map(({ style }) => [style.left, style.top, style.backgroundColor])
+    }
+
+    async function selected(box = BOX) {
+      const mocked = mockCwa()
+      const element = elementAt(box)
+      const instance = register(mocked.cwa, COMPONENT, [element])
+      mocked.selection.value = { iri: COMPONENT, domElements: instance }
+      return { ...mocked, element, instance }
+    }
+
+    test('a peer gets one flag above your own outline and dimming, and a dot on its corner, with no second outline', async () => {
+      const { element } = await selected()
+      arrive(ids[0]!, SAM, { state: 'editing', component: COMPONENT, field: 'html' })
+
+      const wrapper = await mountOutlines()
+
+      expect(outlines(wrapper)).toHaveLength(0)
+      expect(flags(wrapper).map(flag => flag.text())).toStrictEqual(['Sam is editing'])
+      const marks = wrapper.get('[data-testid="selected-peers"]')
+      expect(marks.classes()).toEqual(expect.arrayContaining(['cwa:z-peer-flag', 'cwa:pointer-events-none']))
+      expect(marks.attributes()).toHaveProperty('data-cwa-peer-outline')
+      expect((flags(wrapper)[0]!.element as HTMLElement).style.top).toBe('291px')
+      expect(dots(wrapper)).toStrictEqual([['95px', '295px', presenceColour(SAM.id)]])
+      expect(element.getAttribute('data-cwa-peers')).toBe('selected')
+    })
+
+    test('the dot stays once the flag has faded', async () => {
+      vi.useFakeTimers()
+      await selected()
+      arrive(ids[0]!, SAM, { component: COMPONENT })
+      const wrapper = await mountOutlines()
+
+      vi.advanceTimersByTime(3000)
+      await nextTick()
+
+      expect(flags(wrapper)[0]!.attributes('data-faded')).toBe('true')
+      expect(dots(wrapper)).toHaveLength(1)
+    })
+
+    test('under the admin header the flag goes inside the component, and the dot stays below the header while a tall component is scrolled', async () => {
+      await selected({ top: -500, left: 0, right: 390, bottom: 900 })
+      arrive(ids[0]!, SAM, { component: COMPONENT })
+
+      const wrapper = await mountOutlines()
+
+      expect((flags(wrapper)[0]!.element as HTMLElement).style.top).toBe('-498px')
+      expect(dots(wrapper).map(([left, top]) => [left, top])).toStrictEqual([['7px', '81px']])
+    })
+
+    test('with several fields on the page the dot is on the one the peer is in, and a peer in none of them keeps the component\'s', async () => {
+      const { element } = await selected()
+      fieldIn(element, [ids[0]!], { top: 350, left: 120, right: 480, bottom: 390 })
+      arrive(ids[0]!, SAM, { state: 'editing', component: COMPONENT, field: 'html' })
+      const wrapper = await mountOutlines()
+      expect(dots(wrapper)).toStrictEqual([['115px', '345px', presenceColour(SAM.id)]])
+
+      arrive(ids[1]!, ALEX, { component: COMPONENT })
+      await nextTick()
+
+      expect(dots(wrapper)).toStrictEqual([['95px', '295px', presenceColour(ALEX.id)], ['115px', '345px', presenceColour(SAM.id)]])
+      expect(flags(wrapper)).toHaveLength(1)
+    })
+
+    test('someone in a field of it from another page, as with a layout\'s text, is shown too, but not once you deselect it', async () => {
+      const { selection, element } = await selected()
+      arrive(ids[0]!, SAM, { page: ABOUT, state: 'editing', component: COMPONENT, field: 'html' })
+      const wrapper = await mountOutlines()
+      expect(flags(wrapper).map(flag => flag.text())).toStrictEqual(['Sam is editing'])
+
+      selection.value = undefined
+      await nextTick()
+
+      expect(flags(wrapper)).toHaveLength(0)
+      expect(element.hasAttribute('data-cwa-peers')).toBe(false)
+    })
+
+    test('a peer elsewhere on the page keeps their outline, under your selection', async () => {
+      const { cwa } = await selected()
+      const other = elementAt({ top: 600, left: 100, right: 500, bottom: 700 })
+      register(cwa, OTHER, [other])
+      arrive(ids[0]!, SAM, { component: OTHER })
+
+      const wrapper = await mountOutlines()
+
+      expect(outlines(wrapper)).toHaveLength(1)
+      expect(wrapper.find('[data-testid="selected-peers"]').exists()).toBe(false)
+      expect(other.getAttribute('data-cwa-peers')).toBe('')
+      wrapper.unmount()
+      expect(other.hasAttribute('data-cwa-peers')).toBe(false)
+    })
+
+    test('the name on a peer\'s text cursor is placed again when the text changes, a font loads or the page scrolls', async () => {
+      const fonts = new EventTarget()
+      Object.defineProperty(document, 'fonts', { configurable: true, value: fonts })
+      const { element } = await selected()
+      element.innerHTML = '<div contenteditable="true"><p><span contenteditable="false" data-remote-cursor="sam"><span>Sam</span></span></p></div>'
+      const caret = element.querySelector<HTMLElement>('[data-remote-cursor]')!
+      const placeAt = (editor: number, top: number) => {
+        element.querySelector('div')!.getBoundingClientRect = () => ({ top: editor, bottom: editor + 100 }) as DOMRect
+        caret.getBoundingClientRect = () => ({ top, bottom: top + 20 }) as DOMRect
+        caret.firstElementChild!.getBoundingClientRect = () => ({ height: 15 }) as DOMRect
+      }
+      placeAt(300, 304)
+      await mountOutlines()
+      expect(caret.dataset.cwaCaretLabel).toBe('below')
+
+      placeAt(300, 332)
+      element.querySelector('p')!.append('typed')
+      await vi.waitFor(() => expect(caret.dataset.cwaCaretLabel).toBe('above'))
+
+      placeAt(300, 304)
+      fonts.dispatchEvent(new Event('loadingdone'))
+      await nextTick()
+      expect(caret.dataset.cwaCaretLabel).toBe('below')
+
+      placeAt(300, 332)
+      window.dispatchEvent(new Event('scroll'))
+      await nextTick()
+      expect(caret.dataset.cwaCaretLabel).toBe('above')
+      Reflect.deleteProperty(document, 'fonts')
+    })
+
+    test('makes way for an editor\'s text menu while text in it is selected', async () => {
+      const { element } = await selected()
+      element.textContent = 'Some text'
+      arrive(ids[0]!, SAM, { component: COMPONENT })
+      const wrapper = await mountOutlines()
+      const getSelection = vi.spyOn(document, 'getSelection').mockReturnValue({ isCollapsed: false, anchorNode: element.firstChild } as unknown as Selection)
+
+      document.dispatchEvent(new Event('selectionchange'))
+      await nextTick()
+      expect(wrapper.find('[data-testid="selected-peers"]').exists()).toBe(false)
+
+      getSelection.mockReturnValue({ isCollapsed: true, anchorNode: element.firstChild } as unknown as Selection)
+      document.dispatchEvent(new Event('selectionchange'))
+      await nextTick()
+      expect(wrapper.find('[data-testid="selected-peers"]').exists()).toBe(true)
+    })
   })
 
   test('stops listening once unmounted', async () => {
