@@ -1186,7 +1186,7 @@ describe('Site settings tabs (#461)', () => {
     expect(selected(wrapper)).toEqual(['seo'])
   })
 
-  test('History is a tab its hash opens, whose list is read only once it is opened, and adds nothing to Save', async () => {
+  test('History is a tab its hash opens, whose list is read only once it is opened, with no Cancel or Save of its own', async () => {
     const closed = await setup()
     await flushPromises()
     expect(mockHistoryFetch).not.toHaveBeenCalled()
@@ -1209,8 +1209,11 @@ describe('Site settings tabs (#461)', () => {
     expect(currentRouter.currentRoute.value.query).toEqual({ q: 'home' })
     expect(currentRouter.currentRoute.value.hash).toBe('#history')
     expect(selected(wrapper)).toEqual(['history'])
-    expect(saveLabel(wrapper)).toBe('Save')
+    expect(wrapper.find('[data-testid="form-group-save"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="form-group-cancel"]').exists()).toBe(false)
     expect(tab(wrapper, 'history').attributes('data-badge')).toBeUndefined()
+    await select(wrapper, 'general')
+    expect(saveLabel(wrapper)).toBe('Save')
   })
 
   test('the URL hash picks the tab, and an unknown hash opens General', async () => {

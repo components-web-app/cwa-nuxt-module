@@ -414,7 +414,7 @@ const tabs: [DialogTab, ...DialogTab[]] = [
   { key: 'general', label: 'General' },
   { key: 'seo', label: 'SEO' },
   { key: 'maintenance', label: 'Maintenance' },
-  { key: 'history', label: 'History' },
+  { key: 'history', label: 'History', outsideForm: true },
   { key: 'about', label: 'About' },
 ]
 
