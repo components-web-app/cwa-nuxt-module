@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Added
+
+- A route can stop being live at a date: the Routes tab's **Ends** toggle sets it, and route badges show "Live · ends", "Ended" or an end inherited from a parent route. Needs the api-components-bundle release containing [api-components-bundle#659](https://github.com/components-web-app/api-components-bundle/pull/659). ([0717ebfd](https://github.com/components-web-app/cwa-nuxt-module/commit/0717ebfdf3612704922b2096fed05cfeafad540c))
+
 ## [2.0.0-alpha.47] - 2026-12-09
 
 ### Fixed
