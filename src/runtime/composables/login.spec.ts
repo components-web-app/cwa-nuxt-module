@@ -89,6 +89,23 @@ describe('useCwaLogin', () => {
     expect(mockNavigateTo).toHaveBeenCalledExactlyOnceWith('/members', { replace })
   })
 
+  test('onSignedIn hears a finished sign-in once, before it leaves, and never a refused one', async () => {
+    const order: string[] = []
+    const onSignedIn = vi.fn(() => order.push('signedIn'))
+    mockNavigateTo.mockImplementation(() => order.push('navigate'))
+    mockAuth.signIn.mockResolvedValueOnce(makeFetchError({ status: 401 }))
+    const login = useCwaLogin({ onSignedIn })
+    await login.signIn()
+    expect(onSignedIn).not.toHaveBeenCalled()
+    mockAuth.signIn.mockResolvedValueOnce({ twoFactor: { methods: ['totp'] } })
+    await login.signIn()
+    expect(onSignedIn).not.toHaveBeenCalled()
+    mockAuth.completeSignIn.mockResolvedValue({ '@id': '/users/1' })
+    login.code.value = '123456'
+    await login.verify()
+    expect(order).toEqual(['signedIn', 'navigate'])
+  })
+
   describe('sign-in failures are explained in plain words, never in the server\'s', () => {
     test('a 401 from the login request is wrong credentials, whatever the server says', async () => {
       mockAuth.signIn.mockResolvedValue(makeFetchError({ status: 401, message: 'Bad credentials, please verify that your username/password are correctly set.' }))

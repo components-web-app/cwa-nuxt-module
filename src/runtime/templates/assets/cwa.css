@@ -889,6 +889,9 @@
 .cwa\:max-w-lg {
   max-width: var(--cwa-container-lg);
 }
+.cwa\:max-w-md {
+  max-width: var(--cwa-container-md);
+}
 .cwa\:max-w-sm {
   max-width: var(--cwa-container-sm);
 }

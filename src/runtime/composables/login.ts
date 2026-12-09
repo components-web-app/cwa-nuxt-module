@@ -14,6 +14,7 @@ export type CwaLoginStep = 'password' | 'code' | 'setup'
 
 export interface UseCwaLoginOps {
   redirect?: MaybeRefOrGetter<string | undefined>
+  onSignedIn?: () => void
 }
 
 const INVALID_CREDENTIALS = 'Invalid credentials.'
@@ -70,6 +71,7 @@ export const useCwaLogin = (ops: UseCwaLoginOps = {}) => {
   }
 
   function signedIn() {
+    ops.onSignedIn?.()
     navigateTo(getRedirectTarget(), { replace: withoutTrailingSlash(route.path) === loginPath })
   }
 
