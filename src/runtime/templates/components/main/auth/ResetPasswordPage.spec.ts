@@ -1,9 +1,15 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, test } from 'vitest'
-import { enableAutoUnmount, mount } from '@vue/test-utils'
+import { afterEach, describe, expect, test, vi } from 'vitest'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { h, nextTick } from 'vue'
 import { axe } from '../../../../../../test/utils/axe'
 import ResetPasswordPage from './ResetPasswordPage.vue'
+
+const { fetch } = vi.hoisted(() => ({ fetch: { current: (() => {}) as any } }))
+
+vi.mock('#cwa/composables/cwa', () => ({
+  useCwa: () => ({ cwaFetch: { fetch: (path: string) => fetch.current(path) } }),
+}))
 
 enableAutoUnmount(afterEach)
 
@@ -41,6 +47,45 @@ describe('ResetPasswordPage', () => {
     expect(first.attributes('aria-invalid')).toBe('true')
     expect(first.attributes('aria-describedby')?.split(' ')).toContain(line.attributes('id'))
     expect(wrapper.get('input[name="secondPassword"]').attributes('aria-invalid')).toBeUndefined()
+  })
+
+  test('the new password lists the API\'s password rules, ticked off as it is typed, and the repeat lists none (#616)', async () => {
+    fetch.current = vi.fn(async () => ({ minLength: 12, maxLength: 4096, notCompromised: true }))
+    const wrapper = mountPage({ modelValue: { first: 'a'.repeat(11), second: '' } })
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="password-rules"]').exists()).toBe(true))
+    const rules = wrapper.get('[data-testid="password-rules"]')
+
+    expect(fetch.current).toHaveBeenCalledWith('/_/password_policy')
+    expect(wrapper.findAll('[data-testid="password-rules"]')).toHaveLength(1)
+    expect(wrapper.get('input[name="firstPassword"]').attributes('aria-describedby')?.split(' ')).toContain(rules.element.parentElement!.id)
+    expect(rules.get('[data-rule="min-length"]').attributes('data-met')).toBe('false')
+    expect(rules.text()).toContain('It will be checked against passwords exposed in data breaches.')
+
+    await wrapper.setProps({ modelValue: { first: 'a'.repeat(12), second: '' } })
+    expect(rules.get('[data-rule="min-length"]').attributes('data-met')).toBe('true')
+    expect(await axe(document.body)).toHaveNoViolations()
+  })
+
+  test('a password found in a breach shows the API\'s message on the new password, above the rules (#616)', async () => {
+    fetch.current = vi.fn(async () => ({ minLength: 12, maxLength: 4096, notCompromised: true }))
+    const message = 'This password has been leaked in a data breach, it must not be used. Please use another password.'
+    const wrapper = mountPage({ modelValue: { first: 'correct horse battery staple', second: 'correct horse battery staple' }, inputErrors: { password: [message] } })
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="password-rules"]').exists()).toBe(true))
+
+    expect(wrapper.get('[data-testid="field-error"]').text()).toBe(message)
+    expect(await axe(document.body)).toHaveNoViolations()
+  })
+
+  test('with no rules to read, the new password shows none (#616)', async () => {
+    fetch.current = vi.fn(async () => {
+      throw new Error('offline')
+    })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(fetch.current).toHaveBeenCalled())
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="password-rules"]').exists()).toBe(false)
+    expect(await axe(document.body)).toHaveNoViolations()
   })
 
   test('password errors arriving after a submit are announced with the field\'s label and focus the first field', async () => {

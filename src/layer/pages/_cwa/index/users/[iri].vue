@@ -182,6 +182,7 @@
           type="password"
           revealable
           autocomplete="new-password"
+          password-rules
         />
         <CwaUiInput
           field="repeatPassword"
@@ -202,6 +203,7 @@
           type="password"
           revealable
           autocomplete="new-password"
+          password-rules
         />
         <CwaUiInput
           field="repeatPassword"

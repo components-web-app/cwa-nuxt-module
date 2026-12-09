@@ -174,6 +174,8 @@ function errorOf(label: string) {
 describe('admin user dialog (#461)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    cwaFetch.mockReset()
+    cwaFetch.mockImplementation(async (path: string) => path === '/_/password_policy' ? { minLength: 12, maxLength: 4096, notCompromised: true } : undefined)
     resendState()
   })
 
@@ -911,6 +913,52 @@ describe('admin user dialog (#461)', () => {
       expect(updateResource).toHaveBeenCalledWith({ endpoint: userIri, data: { plainPassword: 'secret' }, onRequest: expect.any(Function) })
       expect(fieldByLabel('New password')!.value).toBe('')
       expect(fieldByLabel('Repeat password')!.value).toBe('')
+    })
+  })
+
+  describe('password rules (#616)', () => {
+    const rulesOf = (label: string) => {
+      const ids = fieldByLabel(label)!.getAttribute('aria-describedby')?.split(' ') ?? []
+      return ids.map(id => document.getElementById(id)!.querySelector('[data-testid="password-rules"]')).find(Boolean) ?? undefined
+    }
+
+    test.each([
+      ['creating a user', true, 'Password'],
+      ['the Password tab', false, 'New password'],
+    ])('%s lists the rules under the new password alone, ticked off as it is typed', async (_, adding, label) => {
+      await setup(stored, { adding })
+      if (!adding) {
+        tab('Password').click()
+        await flushPromises()
+      }
+      await vi.waitFor(() => expect(rulesOf(label)).toBeTruthy())
+
+      expect(qa('[data-testid="password-rules"]')).toHaveLength(1)
+      expect(rulesOf('Repeat password')).toBeUndefined()
+      expect(rulesOf(label)!.querySelector('[data-rule="min-length"]')!.getAttribute('data-met')).toBe('false')
+
+      await type(label, 'a'.repeat(12))
+      expect(rulesOf(label)!.querySelector('[data-rule="min-length"]')!.getAttribute('data-met')).toBe('true')
+      expect(await axe(document.body)).toHaveNoViolations()
+    })
+
+    test('a password found in a data breach says so on New password, and one too short in the API\'s words', async () => {
+      const { refuseWith422 } = await setup()
+      tab('Password').click()
+      await flushPromises()
+
+      refuseWith422('plainPassword', 'This password has been leaked in a data breach, it must not be used. Please use another password.', { code: 'd9bcdbfe-a9d6-4bfa-a8ff-da5fd93e0f6d' })
+      await type('New password', 'correct horse battery staple')
+      await type('Repeat password', 'correct horse battery staple')
+      await clickSave()
+      expect(errorOf('New password')).toBe('This password has appeared in a data breach. Choose a different one.')
+      expect(await axe(document.body)).toHaveNoViolations()
+
+      refuseWith422('plainPassword', 'Use at least 12 characters.', { code: '9ff3fdc4-b214-49db-8718-39c315e33d45' })
+      await type('New password', 'short')
+      await type('Repeat password', 'short')
+      await clickSave()
+      expect(errorOf('New password')).toBe('Use at least 12 characters.')
     })
   })
 

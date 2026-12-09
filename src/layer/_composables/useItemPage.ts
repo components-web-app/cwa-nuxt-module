@@ -12,6 +12,8 @@ import type { ApiResourceEvent } from '#cwa/resources/resources-manager'
 import type { ResourceModelField, RemoteFieldChange } from '#cwa/resources/model-editors'
 import type { CwaFieldState } from '#cwa/storage/stores/resources/state'
 import type { DialogFieldConflict, DialogForm } from '#cwa/templates/components/core/ui/dialog-form'
+import { violationMessage } from '#cwa/api/violation-message'
+import type { Violation } from '#cwa/api/violation-message'
 
 const IDLE: CwaFieldState = Object.freeze({ status: 'idle', waiting: false, slow: false })
 const SOMEONE_ELSE = 'Someone else'
@@ -337,10 +339,10 @@ export const useItemPage = ({ emit, resourceType, defaultResource, createEndpoin
       const general: string[] = []
       const nested = nestedKeys()
       const paths = [...models.keys()].filter(path => path.includes('.')).sort((a, b) => b.length - a.length)
-      for (const violation of failure.data.violations as { propertyPath?: string, message?: string }[]) {
+      for (const violation of failure.data.violations as (Violation & { propertyPath?: string })[]) {
         const top = fieldOfPath(violation.propertyPath)
         const field = top && nested.has(top) ? paths.find(path => isUnder(violation.propertyPath!, path)) : top
-        const message = violation.message || 'This value is not valid.'
+        const message = violationMessage(violation)
         if (field && (field.includes('.') || fields.includes(field) || (isAdding.value && models.has(field)))) {
           errors[field] ??= message
         }

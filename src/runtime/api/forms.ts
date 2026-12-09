@@ -3,6 +3,7 @@ import type { ComputedRef } from 'vue'
 import type CwaFetch from './fetcher/cwa-fetch'
 import type { CwaResourcesStoreInterface, ResourcesStore } from '../storage/stores/resources/resources-store'
 import type { CwaResource } from '../resources/resource-utils'
+import { violationMessage } from './violation-message'
 
 export interface ViewVars {
   full_name: string
@@ -14,6 +15,7 @@ export interface ViewVars {
   required: boolean
   value: any
   errors: string[]
+  errorCodes?: (string | null)[]
   action?: string
   method?: string
   block_prefixes: string[]
@@ -63,9 +65,14 @@ function bracketToNested(flat: Record<string, any>): Record<string, any> {
   return result
 }
 
+function viewErrors(vars: Partial<ViewVars> | undefined): string[] | undefined {
+  return vars?.errors?.map((message, index) => violationMessage({ code: vars.errorCodes?.[index], message }))
+}
+
 function createFormViewObject(apiFormView: ApiFormView): KeyedFormView {
+  const errors = viewErrors(apiFormView.vars)
   const structuredFormView: FormView = {
-    vars: Object.assign({}, apiFormView.vars),
+    vars: { ...apiFormView.vars, ...(errors ? { errors } : {}) },
   }
   if (apiFormView.prototype) {
     structuredFormView.prototype = apiFormView.prototype
@@ -189,7 +196,7 @@ export default class Forms {
     catch (e: any) {
       if (e?.data?.['@id']) {
         this._resourcesStore.saveResource({ resource: this.normalizeFormResponseId(e.data) })
-        return { success: false, formErrors: e.data?.formView?.vars?.errors ?? [] }
+        return { success: false, formErrors: viewErrors(e.data?.formView?.vars) ?? [] }
       }
       return { success: false }
     }
