@@ -6,7 +6,7 @@ export const AUDIT_EVENTS = [
   'sign_in', 'sign_out',
   'password_changed', 'password_reset_requested', 'password_reset_completed', 'email_address_change_requested', 'email_address_changed',
   'username_changed', 'user_created', 'user_enabled', 'user_disabled', 'user_deleted', 'user_roles_changed',
-  'two_factor_enabled', 'two_factor_disabled', 'two_factor_reset', 'two_factor_locked',
+  'two_factor_enabled', 'two_factor_disabled', 'two_factor_reset', 'two_factor_locked', 'step_up',
   'assistant_connected', 'assistant_live_changes_enabled', 'assistant_live_changes_disabled', 'assistant_disconnected',
   'site_setting_changed',
 ] as const
@@ -17,15 +17,18 @@ export const AUDIT_OUTCOMES = ['success', 'failure'] as const
 
 export type AuditOutcome = typeof AUDIT_OUTCOMES[number]
 
+export type AuditSource = 'console' | 'anonymous' | 'user' | 'assistant'
+
 export interface AuditLogEntry {
   id: string
   createdAt: string
   event: string
   outcome: string
   reason: string | null
+  source?: AuditSource | string | null
   actor: { '@id': string | null, 'username': string | null } | null
   assistant: { id: string | null, name: string | null } | null
-  target: { '@id': string | null, 'type': string | null } | null
+  target: { '@id': string | null, 'type': string | null, 'label'?: string | null } | null
   clientAddress: string | null
   userAgent: string | null
   attemptFingerprint: string | null
@@ -60,7 +63,7 @@ type AuditLogApi = Pick<Cwa, 'cwaFetch'>
 
 const PATH = '/_/audit_log_entries'
 const TIMEOUT = 15000
-const NAMED_IN_DETAIL: [RegExp, AuditLogFilterName][] = [
+const NAMED_FILTERS: [RegExp, AuditLogFilterName][] = [
   [/^createdAt\b/, 'dates'],
   [/^actor\b/, 'actor'],
   [/^event\b/, 'event'],
@@ -99,6 +102,11 @@ export async function readAuditLog($cwa: AuditLogApi, filters: AuditLogFilters) 
   return answer
 }
 
+function namedFilter(text: unknown): AuditLogFilterName | undefined {
+  const trimmed = typeof text === 'string' ? text.trim() : ''
+  return NAMED_FILTERS.find(([pattern]) => pattern.test(trimmed))?.[1]
+}
+
 export function auditLogRefusal(error: unknown): AuditLogRefusal {
   const { statusCode, data } = (error ?? {}) as FetchError
   if (statusCode === 401) {
@@ -108,9 +116,8 @@ export function auditLogRefusal(error: unknown): AuditLogRefusal {
     return { kind: 'forbidden' }
   }
   if (statusCode === 400) {
-    const detail = typeof data?.detail === 'string' ? data.detail.trim() : ''
-    const named = NAMED_IN_DETAIL.find(([pattern]) => pattern.test(detail))
-    return named ? { kind: 'bad-filter', filter: named[1] } : { kind: 'bad-filter' }
+    const filter = namedFilter(data?.parameter) ?? namedFilter(data?.detail)
+    return filter ? { kind: 'bad-filter', filter } : { kind: 'bad-filter' }
   }
   return statusCode ? { kind: 'failed', status: statusCode } : { kind: 'failed' }
 }

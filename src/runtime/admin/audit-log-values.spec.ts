@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'vitest'
 import { AUDIT_EVENTS } from '#cwa/api/audit-log'
 import type { AuditLogEntry } from '#cwa/api/audit-log'
-import { AUDIT_EVENT_GROUPS, browserName, entryPerson, entrySummary, eventWords, isUnknownUsername, reasonWords } from './audit-log-values'
+import { actedByAssistant, AUDIT_EVENT_GROUPS, browserName, entryPerson, entrySummary, eventWords, isUnknownUsername, reasonWords, targetName } from './audit-log-values'
 
 function entry(overrides: Partial<AuditLogEntry> = {}): AuditLogEntry {
   return {
@@ -39,6 +39,7 @@ describe('an event in words', () => {
     ['username_changed', 'success', 'Username changed'],
     ['sso_linked', 'success', 'Sso linked'],
     ['sign_out_everywhere', 'success', 'Sign out everywhere'],
+    ['step_up', 'failure', 'Confirmation code wrong'],
   ])('%s with %s reads “%s”', (event, outcome, words) => {
     expect(eventWords({ event, outcome })).toBe(words)
   })
@@ -50,6 +51,13 @@ describe('an event in words', () => {
     ['invalid_code', 'Wrong two-factor code'],
     ['two_factor_locked', 'Too many wrong two-factor codes'],
     ['passkey_rejected', 'Passkey rejected'],
+    ['user', 'Disconnected by the user'],
+    ['host_removed', 'Its address was removed from the allowed list'],
+    ['password_changed', 'Password changed'],
+    ['account_disabled', 'Account disabled'],
+    ['refresh_refused', 'Its sign-in was refused'],
+    ['two_factor_changed', 'Two-factor sign-in changed'],
+    ['token_reused', 'Its sign-in token was reused'],
   ])('the reason %s reads “%s”', (reason, words) => {
     expect(reasonWords(reason)).toBe(words)
   })
@@ -75,10 +83,22 @@ describe('who did it', () => {
     expect(entrySummary(connected)).toBe('alice · Claude')
   })
 
-  test('with no actor, a request from someone not signed in is told apart from the console, which has no request', () => {
+  test('the API\'s source tells the console from someone not signed in, whatever the request carried', () => {
+    expect(entryPerson(entry({ source: 'console', actor: null }))).toBe('Console')
+    expect(entryPerson(entry({ source: 'console', actor: null, clientAddress: null, userAgent: null }))).toBe('Console')
+    expect(entryPerson(entry({ source: 'anonymous', actor: null, clientAddress: null, userAgent: null }))).toBe('Not signed in')
+  })
+
+  test('an assistant source is the assistant acting, and a user source on an assistant event is the person', () => {
+    expect(entryPerson(entry({ source: 'assistant', event: 'site_setting_changed', assistant: { id: 'c1', name: 'Claude' } }))).toBe('Claude, alice\'s assistant')
+    expect(actedByAssistant(entry({ source: 'assistant', event: 'site_setting_changed', assistant: { id: 'c1', name: 'Claude' } }))).toBe(true)
+    expect(entryPerson(entry({ source: 'user', event: 'assistant_disconnected', assistant: { id: 'c1', name: 'Claude' } }))).toBe('alice')
+    expect(actedByAssistant(entry({ source: 'user', event: 'site_setting_changed', assistant: { id: 'c1', name: 'Claude' } }))).toBe(false)
+  })
+
+  test('an older entry with no source and no actor is someone not signed in, never guessed from its request', () => {
     expect(entryPerson(entry({ actor: null }))).toBe('Not signed in')
-    expect(entryPerson(entry({ actor: null, clientAddress: null }))).toBe('Not signed in')
-    expect(entryPerson(entry({ actor: null, clientAddress: null, userAgent: null }))).toBe('Console')
+    expect(entryPerson(entry({ actor: null, clientAddress: null, userAgent: null }))).toBe('Not signed in')
   })
 
   test('an actor the API knows only by id has no name', () => {
@@ -91,6 +111,23 @@ describe('the row\'s summary', () => {
     const unknown = entry({ outcome: 'failure', reason: 'invalid_credentials', actor: null, target: null, attemptFingerprint: 'ab12' })
     expect(isUnknownUsername(unknown)).toBe(true)
     expect(entrySummary(unknown)).toBe('Not signed in · Unknown username · Wrong username or password')
+  })
+
+  test('whose account it was is named from the target\'s label', () => {
+    const failed = entry({ outcome: 'failure', reason: 'invalid_credentials', source: 'anonymous', actor: null, target: { '@id': '/users/1', 'type': 'User', 'label': 'alice' } })
+    expect(entrySummary(failed)).toBe('Not signed in · for alice · Wrong username or password')
+    expect(targetName(failed)).toBe('alice')
+  })
+
+  test('a person acting on their own account is not named twice', () => {
+    expect(entrySummary(entry({ event: 'password_changed', target: { '@id': '/users/1', 'type': 'User', 'label': 'alice' } }))).toBe('alice')
+    expect(entrySummary(entry({ event: 'user_disabled', target: { '@id': '/users/2', 'type': 'User', 'label': 'bob' } }))).toBe('alice · for bob')
+  })
+
+  test('an older target with no label is named by its type', () => {
+    expect(entrySummary(entry({ actor: null, target: { '@id': '/users/1', 'type': 'User' } }))).toBe('Not signed in')
+    expect(targetName(entry({ target: { '@id': '/users/1', 'type': 'User' } }))).toBeUndefined()
+    expect(targetName(entry({ target: { '@id': '/users/1', 'type': 'User', 'label': '' } }))).toBeUndefined()
   })
 
   test('an event about nothing with no fingerprint is not an unknown username', () => {

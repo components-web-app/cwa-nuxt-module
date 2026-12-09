@@ -6,7 +6,7 @@ import CwaUiBadge from '#cwa/templates/components/ui/Badge.vue'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import CopyableText from './CopyableText.vue'
 import type { AuditLogEntry } from '#cwa/api/audit-log'
-import { actedByAssistant, browserName, entryAssistantName, entryPerson, eventWords, isUnknownUsername, reasonWords, targetTypeWords } from '#cwa/admin/audit-log-values'
+import { actedByAssistant, browserName, entryAssistantName, entryPerson, eventWords, isUnknownUsername, reasonWords, targetName, targetTypeWords } from '#cwa/admin/audit-log-values'
 import { formatDateTime } from '#cwa/resources/date-time-input'
 
 const { entry } = defineProps<{
@@ -27,6 +27,7 @@ const failed = computed(() => entry.outcome === 'failure')
 const reason = computed(() => reasonWords(entry.reason))
 const unknownUsername = computed(() => isUnknownUsername(entry))
 const targetIri = computed(() => entry.target?.['@id'] || undefined)
+const targetLabel = computed(() => targetName(entry))
 const browser = computed(() => browserName(entry.userAgent))
 
 const targetLink = computed<RouteLocationRaw | undefined>(() => targetIri.value && entry.target?.type === 'User' && entry.event !== 'user_deleted'
@@ -136,6 +137,10 @@ const targetLink = computed<RouteLocationRaw | undefined>(() => targetIri.value 
           class="cwa:m-0 cwa:flex cwa:min-w-0 cwa:flex-col cwa:items-start cwa:gap-1 cwa:text-fg-secondary"
           data-testid="security-entry-target"
         >
+          <bdi
+            v-if="targetLabel"
+            class="cwa:text-fg cwa:wrap-anywhere"
+          >{{ targetLabel }}</bdi>
           <CopyableText
             :text="targetIri"
             class="cwa:min-w-0 cwa:font-mono cwa:text-helper cwa:wrap-anywhere"

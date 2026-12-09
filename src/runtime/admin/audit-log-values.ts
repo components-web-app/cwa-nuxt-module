@@ -6,7 +6,7 @@ export const AUDIT_EVENT_GROUPS: { group: string, events: AuditEvent[] }[] = [
   { group: 'Signing in', events: ['sign_in', 'sign_out'] },
   { group: 'Password and email', events: ['password_changed', 'password_reset_requested', 'password_reset_completed', 'email_address_change_requested', 'email_address_changed'] },
   { group: 'Users', events: ['user_created', 'username_changed', 'user_enabled', 'user_disabled', 'user_deleted', 'user_roles_changed'] },
-  { group: 'Two-factor', events: ['two_factor_enabled', 'two_factor_disabled', 'two_factor_reset', 'two_factor_locked'] },
+  { group: 'Two-factor', events: ['two_factor_enabled', 'two_factor_disabled', 'two_factor_reset', 'two_factor_locked', 'step_up'] },
   { group: 'Assistants', events: ['assistant_connected', 'assistant_live_changes_enabled', 'assistant_live_changes_disabled', 'assistant_disconnected'] },
   { group: 'Settings', events: ['site_setting_changed'] },
 ]
@@ -29,6 +29,7 @@ const EVENT_WORDS: Record<string, string> = {
   two_factor_disabled: 'Two-factor turned off',
   two_factor_reset: 'Two-factor reset',
   two_factor_locked: 'Two-factor locked',
+  step_up: 'Confirmation code wrong',
   assistant_connected: 'Assistant connected',
   assistant_live_changes_enabled: 'Assistant live changes turned on',
   assistant_live_changes_disabled: 'Assistant live changes turned off',
@@ -47,6 +48,13 @@ const REASON_WORDS: Record<string, string> = {
   too_many_requests: 'Too many requests',
   invalid_code: 'Wrong two-factor code',
   two_factor_locked: 'Too many wrong two-factor codes',
+  user: 'Disconnected by the user',
+  host_removed: 'Its address was removed from the allowed list',
+  password_changed: 'Password changed',
+  account_disabled: 'Account disabled',
+  refresh_refused: 'Its sign-in was refused',
+  two_factor_changed: 'Two-factor sign-in changed',
+  token_reused: 'Its sign-in token was reused',
 }
 
 const BROWSERS: [RegExp, string][] = [
@@ -82,22 +90,31 @@ export function reasonWords(reason: string | null | undefined): string | undefin
   return reason ? REASON_WORDS[reason] ?? humanise(reason) : undefined
 }
 
-export function actedByAssistant(entry: Pick<AuditLogEntry, 'event' | 'assistant'>): boolean {
-  return !!entry.assistant && !isAssistantEvent(entry.event)
+export function actedByAssistant(entry: Pick<AuditLogEntry, 'event' | 'assistant' | 'source'>): boolean {
+  return entry.source ? entry.source === 'assistant' : !!entry.assistant && !isAssistantEvent(entry.event)
 }
 
-export function entryPerson(entry: Pick<AuditLogEntry, 'event' | 'actor' | 'assistant' | 'clientAddress' | 'userAgent'>): string {
+export function entryPerson(entry: Pick<AuditLogEntry, 'event' | 'actor' | 'assistant' | 'source'>): string {
   const username = entry.actor?.username || undefined
+  if (entry.source === 'console') {
+    return 'Console'
+  }
   if (actedByAssistant(entry)) {
     return assistantAuthor(entry.assistant?.name, username)
   }
   if (username) {
     return username
   }
-  if (entry.actor) {
-    return 'A user with no username'
-  }
-  return entry.clientAddress || entry.userAgent ? 'Not signed in' : 'Console'
+  return entry.actor ? 'A user with no username' : 'Not signed in'
+}
+
+export function targetName(entry: Pick<AuditLogEntry, 'target'>): string | undefined {
+  return entry.target?.label || undefined
+}
+
+function forTarget(entry: AuditLogEntry): string | undefined {
+  const name = targetName(entry)
+  return name && entry.target?.['@id'] !== entry.actor?.['@id'] ? `for ${name}` : undefined
 }
 
 export function entryAssistantName(entry: Pick<AuditLogEntry, 'event' | 'assistant'>): string | undefined {
@@ -112,6 +129,7 @@ export function entrySummary(entry: AuditLogEntry): string {
   return [
     entryPerson(entry),
     entryAssistantName(entry),
+    forTarget(entry),
     isUnknownUsername(entry) ? 'Unknown username' : undefined,
     reasonWords(entry.reason),
   ].filter(Boolean).join(' · ')

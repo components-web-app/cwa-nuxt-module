@@ -108,7 +108,7 @@ describe('the list', () => {
   test('each event shows what happened in words, who did it and when, newest first as the API sends them', async () => {
     const { rows, reads, wrapper } = await setup([page([
       entry('3', { event: 'user_roles_changed', target: { '@id': '/users/2', 'type': 'User' }, createdAt: '2026-12-02T09:30:00+00:00' }),
-      entry('2', { event: 'site_setting_changed', actor: null, target: { '@id': '/_/site_config_parameters/siteName', 'type': 'SiteConfigParameter' }, clientAddress: null, userAgent: null }),
+      entry('2', { event: 'site_setting_changed', source: 'console', actor: null, target: { '@id': '/_/site_config_parameters/siteName', 'type': 'SiteConfigParameter' }, clientAddress: '192.0.2.10' }),
       entry('1', { event: 'sso_linked' }),
     ], 3)])
     expect(reads()).toEqual([{}])
@@ -297,7 +297,7 @@ describe('filters kept in the query', () => {
   })
 
   test('the person and the item are narrowed to from an entry, named, and can be cleared one by one', async () => {
-    const { wrapper, route } = await setup([page([entry('1', { target: { '@id': '/users/2', 'type': 'User' } }), entry('2', { actor: { '@id': '/users/2', 'username': 'bob' } })])])
+    const { wrapper, route } = await setup([page([entry('1', { target: { '@id': '/users/2', 'type': 'User', 'label': 'bob' } })])])
     await openRow(wrapper)
     document.querySelector<HTMLElement>('[data-testid="security-filter-actor"]')!.click()
     await flushPromises()
@@ -315,6 +315,14 @@ describe('filters kept in the query', () => {
     expect(route().hash).toBe('#security')
   })
 
+  test('a user is named by the label their entries carry, and an older entry with none as “one user”', async () => {
+    const labelled = await setup([page([entry('1', { actor: null, source: 'anonymous', outcome: 'failure', reason: 'invalid_credentials', target: { '@id': '/users/2', 'type': 'User', 'label': 'bob' } })])], '/_cwa/settings?target=%2Fusers%2F2#security')
+    expect(labelled.wrapper.get('[data-testid="security-log-clear-target"]').text()).toBe('Events about bob')
+    expect(labelled.rows()).toEqual(['Sign-in failed Not signed in · for bob · Wrong username or password 1 Dec 2026, 10:00 Failed'])
+    const older = await setup([page([entry('1', { target: { '@id': '/users/2', 'type': 'User' } }), entry('2', { actor: { '@id': '/users/2', 'username': 'bob' } })])], '/_cwa/settings?target=%2Fusers%2F2#security')
+    expect(older.wrapper.get('[data-testid="security-log-clear-target"]').text()).toBe('Events about one user')
+  })
+
   test('an item that is not a user is named by its type, and one not on screen by nothing but “one item”', async () => {
     const shown = await setup([page([entry('1', { event: 'site_setting_changed', target: { '@id': '/_/site_config_parameters/siteName', 'type': 'SiteConfigParameter' } })])], '/_cwa/settings?target=%2F_%2Fsite_config_parameters%2FsiteName#security')
     expect(shown.wrapper.get('[data-testid="security-log-clear-target"]').text()).toBe('Events about one site config parameter')
@@ -325,12 +333,12 @@ describe('filters kept in the query', () => {
 
 describe('an event opened', () => {
   test('shows when, the result, who, the item, the IP address and the browser, and closing it returns focus to its row', async () => {
-    const { wrapper } = await setup([page([entry('1', { target: { '@id': '/users/2', 'type': 'User' } })])])
+    const { wrapper } = await setup([page([entry('1', { target: { '@id': '/users/2', 'type': 'User', 'label': 'bob' } })])])
     await openRow(wrapper)
     expect(document.querySelector('[data-testid="dialog"] h2')!.textContent!.trim()).toBe('Signed in')
     expect(detail('security-entry-result')).toBe('Success')
     expect(detail('security-entry-person')).toBe('alice Only this person')
-    expect(detail('security-entry-target')).toBe('/users/2 Open this user Only this item')
+    expect(detail('security-entry-target')).toBe('bob /users/2 Open this user Only this item')
     expect(document.querySelector('[data-testid="security-entry-target"] [data-testid="copy-text"]')!.getAttribute('aria-label')).toBe('Copy ID /users/2')
     expect(JSON.parse(document.querySelector('[data-testid="security-entry-open-user"]')!.getAttribute('href')!)).toEqual({ name: '_cwa-users-user-iri', params: { iri: '/users/2' } })
     expect(detail('security-entry-address')).toBe('192.0.2.10')

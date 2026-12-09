@@ -66,6 +66,26 @@ describe('a refused read', () => {
     expect(auditLogRefusal(fail(400, { detail }))).toEqual({ kind: 'bad-filter', filter })
   })
 
+  test.each([
+    ['createdAt[after]', 'dates'],
+    ['createdAt[before]', 'dates'],
+    ['createdAt', 'dates'],
+    ['actor', 'actor'],
+    ['event', 'event'],
+    ['target', 'target'],
+    ['outcome', 'outcome'],
+    ['page', 'page'],
+  ])('a 400 whose parameter is %s names the %s filter, whatever its detail says', (parameter, filter) => {
+    expect(auditLogRefusal(fail(400, { parameter, detail: 'Bad Request' }))).toEqual({ kind: 'bad-filter', filter })
+    expect(auditLogRefusal(fail(400, { parameter, detail: 'page must be a positive integer.' }))).toEqual({ kind: 'bad-filter', filter })
+  })
+
+  test('a 400 whose parameter is not a filter falls back to its detail', () => {
+    expect(auditLogRefusal(fail(400, { parameter: 'order', detail: 'event must be one of sign_in.' }))).toEqual({ kind: 'bad-filter', filter: 'event' })
+    expect(auditLogRefusal(fail(400, { parameter: 42, detail: 'outcome must be one of success, failure.' }))).toEqual({ kind: 'bad-filter', filter: 'outcome' })
+    expect(auditLogRefusal(fail(400, { parameter: 'order', detail: 'Bad Request' }))).toEqual({ kind: 'bad-filter' })
+  })
+
   test('a 400 that names no filter, as a production API\'s plain “Bad Request” does, is still a refused filter', () => {
     expect(auditLogRefusal(fail(400, { detail: 'Bad Request' }))).toEqual({ kind: 'bad-filter' })
     expect(auditLogRefusal(fail(400))).toEqual({ kind: 'bad-filter' })
