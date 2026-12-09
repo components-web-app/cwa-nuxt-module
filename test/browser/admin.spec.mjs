@@ -4603,7 +4603,7 @@ async function auditShot(target, name) {
   await target.screenshot({ path: `${process.env.AUDIT_SHOTS}/${name}.png`, ...('context' in target ? { fullPage: true } : {}) })
 }
 
-test('138. Site settings\' Security log lists sign-ins and account changes in words with failures marked and whose account each was, filters them by event, result and person in the address, opens one to show its address, browser and the fingerprint of an unknown name, and says which filter the API refused', async ({ cwa: t }) => {
+test('138. Site settings\' Security log lists sign-ins and account changes in words with failures marked and whose account each was, filters them by event, result and person in the address, opens one to show its address, browser and the fingerprint of an unknown name, and says which filter the API refused, and a user admin who is not a content admin opens it alone from the Dashboard', async ({ cwa: t }) => {
   const { page, base, settle } = t
   const headers = { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'content-type,x-cwa-client-id', 'access-control-allow-methods': 'GET' }
   const chrome = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
@@ -4718,4 +4718,27 @@ test('138. Site settings\' Security log lists sign-ins and account changes in wo
   await expect(dialog.getByTestId('security-entry-fingerprint')).toBeVisible()
   await settle()
   await auditShot(page, 'security-detail-phone')
+
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.route(/\/_api\/me(\?|$)/, async (route) => {
+    if (route.request().method() !== 'GET') {
+      return route.fallback()
+    }
+    const response = await route.fetch()
+    const user = await response.json()
+    return route.fulfill({ response, json: { ...user, roles: ['ROLE_USER_ADMIN', 'ROLE_USER'] } })
+  })
+  await page.route(/\/_api\/users\?/, route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ totalItems: 2 }), headers: answered }))
+  const asked = []
+  page.on('request', request => asked.push(new URL(request.url()).pathname))
+  await page.goto(`${base}/_cwa`)
+  await page.getByRole('link', { name: 'Security log' }).click()
+  await expect(page).toHaveURL(/\/_cwa\/settings#security$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Security log' })).toBeVisible()
+  await expect(rows).toHaveCount(6)
+  await expect(page.getByRole('tablist')).toHaveCount(0)
+  await expect(page.getByTestId('form-group-save')).toHaveCount(0)
+  await settle()
+  expect(asked.filter(path => /site_config|orphaned|\/_\/version|change_histor/.test(path))).toEqual([])
+  await auditShot(page, 'security-user-admin')
 })

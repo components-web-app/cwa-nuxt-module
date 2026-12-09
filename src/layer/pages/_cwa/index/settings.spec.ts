@@ -1233,6 +1233,32 @@ describe('Site settings tabs (#461)', () => {
     expect(wrapper.find('[data-testid="form-group-cancel"]').exists()).toBe(false)
   })
 
+  test.each(['', '#general', '#security'])('a user admin who is not a content admin gets the Security log alone, with no tabs, Save or settings, and nothing else is read (hash “%s”)', async (hash) => {
+    const wrapper = await setup({ roles: ['ROLE_USER_ADMIN', 'ROLE_USER'], heading: true, hash })
+    await flushPromises()
+    const $cwa = cwaComposable.useCwa()
+    expect(wrapper.get('h1').text()).toBe('Security log')
+    expect(wrapper.find('[role="tablist"]').exists()).toBe(false)
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="security-log"]').exists()).toBe(true))
+    await flushPromises()
+    expect(wrapper.find('[data-testid="settings-loading"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="form-group-save"]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('Site name')
+    expect($cwa.siteConfig.loadConfig).not.toHaveBeenCalled()
+    expect(mockFetchOrphanReport).not.toHaveBeenCalled()
+    expect(mockFetchFileReport).not.toHaveBeenCalled()
+    expect(mockFetch).not.toHaveBeenCalled()
+    expect(mockHistoryFetch.mock.calls.map(([path]) => path)).toEqual(['/_/audit_log_entries'])
+    expect(await axe(document.body)).toHaveNoViolations()
+  })
+
+  test('a content admin and user admin gets Site settings with every tab', async () => {
+    const wrapper = await setup({ roles: ['ROLE_CMS_ADMIN', 'ROLE_USER_ADMIN'], heading: true })
+    expect(wrapper.get('h1').text()).toBe('Site settings')
+    expect(cwaComposable.useCwa().siteConfig.loadConfig).toHaveBeenCalledTimes(1)
+    expect(mockFetchOrphanReport).toHaveBeenCalledTimes(1)
+  })
+
   test('without the user admin role there is no Security log tab, and its hash opens General', async () => {
     const wrapper = await setup({ hash: '#security' })
     expect(wrapper.findAll('[role="tab"]').map(item => item.text())).not.toContain('Security log')

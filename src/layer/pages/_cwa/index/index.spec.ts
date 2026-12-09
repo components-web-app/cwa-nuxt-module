@@ -322,6 +322,15 @@ describe('the Dashboard', () => {
     expect(group(wrapper, 'Site').get(`#${link.attributes('aria-describedby')}`).text()).toBe('Site name, search engines, maintenance and cache.')
   })
 
+  test('Site links a user admin who is not a content admin to the Security log alone', async () => {
+    const { wrapper } = await mountAs(['ROLE_USER_ADMIN', 'ROLE_USER'])
+
+    expect(rows(group(wrapper, 'Site'))).toEqual([{ label: 'Security log', to: { name: '_cwa-settings', hash: '#security' } }])
+    const link = group(wrapper, 'Site').get('a')
+    expect(group(wrapper, 'Site').get(`#${link.attributes('aria-describedby')}`).text()).toBe('Sign-ins, failed sign-ins and changes to accounts.')
+    expect(await axe(document.body.innerHTML)).toHaveNoViolations()
+  })
+
   test('Account is for phones only, where admin pages have no menu: it links to My profile and signs out with a button', async () => {
     const { wrapper, signOut } = await mountAs(CONTENT_ADMIN)
 

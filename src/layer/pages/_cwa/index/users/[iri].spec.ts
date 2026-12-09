@@ -360,14 +360,18 @@ describe('admin user dialog (#461)', () => {
     expect(drawsFocusRing([...link.classList])).toBe(true)
   })
 
-  test.each([
-    ['a content admin who can\'t read the log', ['ROLE_CMS_ADMIN', 'ROLE_USER']],
-    ['a user admin who can\'t open Site settings', ['ROLE_USER_ADMIN', 'ROLE_USER']],
-  ])('%s gets no security log link', async (_who, signedInRoles) => {
-    await setup(stored, { signedInRoles })
+  test('a content admin who can\'t read the log gets no security log link', async () => {
+    await setup(stored, { signedInRoles: ['ROLE_CMS_ADMIN', 'ROLE_USER'] })
     tab('Info').click()
     await flushPromises()
     expect(q('[data-testid="user-security-log"]')).toBeNull()
+  })
+
+  test('a user admin who is not a content admin still gets the link, since Site settings opens on the log for them', async () => {
+    await setup(stored, { signedInRoles: ['ROLE_USER_ADMIN', 'ROLE_USER'] })
+    tab('Info').click()
+    await flushPromises()
+    expect(JSON.parse(q<HTMLAnchorElement>('[data-testid="user-security-log-link"]')!.getAttribute('href')!)).toEqual({ name: '_cwa-settings', query: { target: userIri }, hash: '#security' })
   })
 
   test('another admin\'s account can have its role changed, be disabled and be deleted', async () => {

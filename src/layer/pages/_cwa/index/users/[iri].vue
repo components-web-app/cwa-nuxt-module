@@ -421,7 +421,7 @@ const linkButton = `cwa:inline-flex cwa:h-control cwa:items-center cwa:px-4 cwa:
 
 const securityLogLink = computed<RouteLocationRaw | undefined>(() => {
   const iri = resource.value?.['@id'] as string | undefined
-  return iri && $cwa.auth.hasRole('ROLE_USER_ADMIN') && $cwa.auth.hasRole('ROLE_CMS_ADMIN')
+  return iri && $cwa.auth.hasRole('ROLE_USER_ADMIN')
     ? { name: '_cwa-settings', query: { target: iri }, hash: '#security' }
     : undefined
 })
