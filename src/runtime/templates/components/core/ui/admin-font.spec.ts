@@ -45,6 +45,7 @@ describe('the admin font a site can set', () => {
     ['the manager bar', join(runtime, 'templates/components/main/admin/resource-manager/ResourceManager.vue'), /class="cwa:admin-font [^"]*"\n\s+data-testid="manager-bar"/],
     ['the toasts', join(runtime, 'templates/components/core/ui/Toaster.vue'), /aria-label="Notifications"\n\s+tabindex="-1"\n\s+class="cwa:admin-font /],
     ['every /_cwa page', join(layer, 'pages/_cwa/index.vue'), /^<template>\n {2}<div class="cwa:admin-font /m],
+    ['the page where an assistant is allowed', join(layer, 'pages/_cwa/connect.vue'), /^<template>\n {2}<main class="cwa:admin-font /m],
   ])('%s use it', (_where, file, root) => {
     expect(readFileSync(file, 'utf8')).toMatch(root)
   })

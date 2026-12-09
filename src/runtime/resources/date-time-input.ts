@@ -1,5 +1,5 @@
 import dayjs from 'dayjs'
-import { fromDate, getLocalTimeZone } from '@internationalized/date'
+import { fromDate, getLocalTimeZone, parseDate } from '@internationalized/date'
 import type { DateValue, ZonedDateTime } from '@internationalized/date'
 
 const DISPLAY_FORMAT = 'D MMM YYYY, HH:mm'
@@ -50,4 +50,25 @@ export function fromLocalDateTime(value?: DateValue | null): string | null {
 export function earliestSelectable(value: string, minuteStep: number): string {
   const step = minuteStep * 60_000
   return new Date(Math.ceil(new Date(value).getTime() / step) * step).toISOString()
+}
+
+function dayAt(day: string | undefined, later: number): string | undefined {
+  if (!day || !/^\d{4}-\d{2}-\d{2}$/.test(day)) {
+    return undefined
+  }
+  try {
+    const start = parseDate(day).add({ days: later }).toDate(getLocalTimeZone()).getTime()
+    return new Date(start - later).toISOString()
+  }
+  catch {
+    return undefined
+  }
+}
+
+export function dayStartInstant(day?: string): string | undefined {
+  return dayAt(day, 0)
+}
+
+export function dayEndInstant(day?: string): string | undefined {
+  return dayAt(day, 1)
 }

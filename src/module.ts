@@ -43,6 +43,7 @@ import { addExtensionAdminPages, adminShellRoles, checkExtensions, extensionAdmi
 import type { CwaExtension, ExtensionNames } from './extensions'
 import { publicImports } from './public-imports'
 import { moveLoginPage, resolveLoginPath } from './login-path'
+import { frameAncestorRouteRules, framedPaths } from './frame-ancestors'
 import type { CwaComponentAdminConfig, CwaModuleOptions, CwaPageDataMeta, CwaResourcesConfig, CwaResourcesMeta, CwaStyleClasses, CwaStyles, CwaUiVariantConfig, GlobalComponentNames } from './runtime/types'
 
 export type { CwaExtension, CwaExtensionAdminPage, CwaExtensionPageDataList, CwaExtensionPageDataTab } from './extensions'
@@ -343,7 +344,7 @@ export default defineNuxtModule<CwaModuleOptions>({
     }
 
     function builtInAdminPaths() {
-      return [...new Set(readdirSync(resolve('./layer/pages/_cwa/index')).filter(name => !name.includes('.spec.')).map(name => name.replace(/\.vue$/, '')))]
+      return ['connect', ...new Set(readdirSync(resolve('./layer/pages/_cwa/index')).filter(name => !name.includes('.spec.')).map(name => name.replace(/\.vue$/, '')))]
     }
 
     async function collectExtensions() {
@@ -643,6 +644,10 @@ export default defineNuxtModule<CwaModuleOptions>({
 
     nuxt.hook('modules:done', async () => {
       await collectExtensions()
+      const appRouteRules = defu({}, nuxt.options.nitro?.routeRules, nuxt.options.routeRules) as Record<string, Record<string, unknown>>
+      for (const routeRules of [nuxt.options.routeRules ??= {}, (nuxt.options.nitro ??= {}).routeRules ??= {}]) {
+        frameAncestorRouteRules(routeRules as Record<string, Record<string, unknown>>, appRouteRules, framedPaths(loginPath))
+      }
       logger.info(`Configuring template to propagate module options and adding plugin for ${NAME} module...`)
       // clear options no longer needed and add plugin
       delete options.pagesDepth
@@ -934,6 +939,7 @@ declare module '#app' {
         handler: resolve('./runtime/server/server-middleware'),
       })
       addServerPlugin(resolve('./runtime/server/server-plugin'))
+      addServerPlugin(resolve('./runtime/server/assistant-connect-plugin'))
       addServerHandler({
         route: '/__sitemap__/cwa-urls',
         handler: resolve('./runtime/server/cwa-urls.get'),

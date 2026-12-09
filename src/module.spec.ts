@@ -125,6 +125,16 @@ describe('CWA module', () => {
       expect(mockNuxt.callHook).toHaveBeenCalledWith('cwa:extend', expect.any(Function))
     })
 
+    test('refuses an extension whose admin area would be the page where an assistant is allowed', async () => {
+      const refused = vi.fn()
+      const callHook = vi.fn(async (_name: string, register: (extension: unknown) => void) => register({ ...shop, prefix: 'Connect' }))
+      const hook = vi.fn((name: string, callback: () => Promise<void>) => {
+        name === 'modules:done' && callback().catch(refused)
+      })
+      await prepareMockNuxt({}, { hook, callHook })
+      expect(refused).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining('/_cwa/connect, from its prefix "Connect", is a built-in admin page') }))
+    })
+
     test('scans an extension\'s components, layouts and pages below the app\'s, so an app file with the same name wins', async () => {
       const { hooks } = await setupWithExtension()
       const dirs: any[] = []
@@ -201,7 +211,28 @@ describe('CWA module', () => {
     test('turns an extension\'s page cache rules into route rules', async () => {
       const { mockNuxt } = await setupWithExtension()
 
-      expect(mockNuxt.options.routeRules).toEqual({ '/basket': { cwa: { pageCache: false } } })
+      expect(mockNuxt.options.routeRules['/basket']).toEqual({ cwa: { pageCache: false } })
+    })
+
+    test('refuses framing by another site on the admin, the sign-in path and the auth pages, in the rules Nuxt and Nitro both read (#619)', async () => {
+      const { mockNuxt } = await setupWithExtension(shop, {}, { auth: { loginPath: '/sign-in' } })
+      const refused = { headers: { 'Content-Security-Policy': 'frame-ancestors \'self\'', 'X-Frame-Options': 'SAMEORIGIN' } }
+
+      for (const routeRules of [mockNuxt.options.routeRules, mockNuxt.options.nitro.routeRules]) {
+        expect(routeRules).toMatchObject({ '/_cwa/**': refused, '/sign-in': refused, '/forgot-password': refused })
+        expect(routeRules).not.toHaveProperty('/login')
+      }
+    })
+
+    test('leaves a framing header to an app rule set under nitro.routeRules as well as routeRules (#619)', async () => {
+      const { mockNuxt } = await setupWithExtension(shop, {
+        routeRules: { '/**': { headers: { 'Content-Security-Policy': 'default-src \'self\'' } } },
+        nitro: { routeRules: { '/_cwa/**': { headers: { 'x-frame-options': 'DENY' } } } },
+      })
+
+      expect(mockNuxt.options.routeRules['/_cwa/**']).toBeUndefined()
+      expect(mockNuxt.options.nitro.routeRules['/_cwa/**']).toEqual({ headers: { 'x-frame-options': 'DENY' } })
+      expect(mockNuxt.options.routeRules['/login']).toEqual({ headers: { 'X-Frame-Options': 'SAMEORIGIN' } })
     })
 
     test('writes the roles the extensions\' admin pages need to the small template the header reads, and the areas and declared roles to the admin template the area, the Dashboard and the user dialog read', async () => {

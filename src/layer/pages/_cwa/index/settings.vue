@@ -295,6 +295,9 @@
           />
         </CwaUiFormSection>
       </template>
+      <template #history>
+        <ChangeHistory v-if="historyShown" />
+      </template>
       <template #about>
         <CwaUiFormSection title="CWA version">
           <dl class="cwa:m-0 cwa:grid cwa:grid-cols-[auto_1fr] cwa:gap-x-4 cwa:gap-y-1 cwa:text-control">
@@ -368,7 +371,7 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, onMounted, ref, useTemplateRef } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref, useTemplateRef, watch } from 'vue'
 import ListHeading from '#cwa/templates/components/core/admin/ListHeading.vue'
 import FormGroup from '#cwa/templates/components/core/ui/FormGroup.vue'
 import type { DialogTab } from '#cwa/templates/components/core/ui/dialog-form'
@@ -411,10 +414,17 @@ const tabs: [DialogTab, ...DialogTab[]] = [
   { key: 'general', label: 'General' },
   { key: 'seo', label: 'SEO' },
   { key: 'maintenance', label: 'Maintenance' },
+  { key: 'history', label: 'History', outsideForm: true },
   { key: 'about', label: 'About' },
 ]
 
 const tab = useHashTab(tabs)
+
+const ChangeHistory = defineAsyncComponent(() => import('#cwa/templates/components/core/admin/ChangeHistory.vue'))
+const historyShown = ref(false)
+watch(tab, (key) => {
+  key === 'history' && (historyShown.value = true)
+}, { immediate: true })
 
 const {
   report: orphanReport,

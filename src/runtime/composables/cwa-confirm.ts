@@ -10,6 +10,11 @@ export interface CwaConfirmTyped {
   value: string
 }
 
+export interface CwaConfirmPassword {
+  submit: (password: string) => Promise<string | undefined>
+  error?: string
+}
+
 export interface CwaConfirmOptions {
   title: string
   description?: string
@@ -18,6 +23,7 @@ export interface CwaConfirmOptions {
   go: string
   tone?: 'danger' | 'accent'
   typed?: CwaConfirmTyped
+  password?: CwaConfirmPassword
 }
 
 export function typedMatches(typed: string, value: string) {
