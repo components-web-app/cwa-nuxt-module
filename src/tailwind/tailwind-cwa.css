@@ -180,8 +180,9 @@
   --shadow-orange-bottom: 0 0 10px 1px #ffaa00;
 
   --z-index-overlay: 750;
-  --z-index-peer-outline: 899;
-  --z-index-manager-focus: 900;
+  --z-index-peer-outline: 898;
+  --z-index-manager-focus: 899;
+  --z-index-peer-flag: 900;
   --z-index-manager: 901;
   --z-index-dialog: 902;
   --z-index-notifications: 903;
@@ -224,6 +225,16 @@
     animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
     transition: none !important;
+  }
+
+  [data-cwa-caret-label='below'] > * {
+    top: 100% !important;
+    bottom: auto !important;
+    border-radius: 0 2px 2px !important;
+  }
+
+  [data-cwa-caret-label='none'] > * {
+    visibility: hidden !important;
   }
 
   [data-cwa-reordering] :is([data-cwa-draft-marker], [data-cwa-peer-outline], [data-cwa-hover-outline]) {
