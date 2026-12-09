@@ -167,7 +167,8 @@ import CwaUiToggle from '#cwa/templates/components/ui/Toggle.vue'
 import Spinner from '#cwa/templates/components/ui/Spinner.vue'
 import { useCwa } from '#cwa/composables/cwa'
 import { useCwaConfirm } from '#cwa/composables/cwa-confirm'
-import type { CwaConfirmPassword } from '#cwa/composables/cwa-confirm'
+import type { CwaConfirmFactor, CwaConfirmPassword } from '#cwa/composables/cwa-confirm'
+import { stepUpPassword } from '#cwa/api/two-factor'
 import type { CwaUser } from '#cwa/storage/stores/auth/state'
 import { assistantRedirectTarget, assistantRequestId, decideAssistantRequest, isAppOnThisComputer, LIVE_CHANGES_PERMISSION, liveChangesConfirm, liveChangesRefusal, readAssistantRequest } from '#cwa/api/assistant-connections'
 import type { AssistantAuthorizationRequest, AssistantDecision } from '#cwa/api/assistant-connections'
@@ -215,6 +216,7 @@ const failedAnswer = ref<boolean>()
 const liveChanges = ref(false)
 const liveUnavailable = ref(false)
 let livePassword: string | undefined
+let liveCode: CwaConfirmFactor | undefined
 const heading = useTemplateRef<HTMLElement>('heading')
 let shownAt = 0
 
@@ -275,10 +277,11 @@ async function readUser() {
 function switchOff() {
   liveChanges.value = false
   livePassword = undefined
+  liveCode = undefined
 }
 
 function confirmLive(asked: AssistantAuthorizationRequest, password: CwaConfirmPassword) {
-  return confirm({ ...liveChangesConfirm(`“${asked.clientName}”`), password })
+  return confirm({ ...liveChangesConfirm(`“${asked.clientName}”`), password: stepUpPassword($cwa, password, user.value) })
 }
 
 async function switchLive(on: boolean) {
@@ -288,14 +291,17 @@ async function switchLive(on: boolean) {
     return
   }
   let given: string | undefined
+  let code: CwaConfirmFactor | undefined
   await confirmLive(asked, {
-    submit: async (password) => {
+    submit: async (password, twoFactorCode) => {
       given = password
+      code = twoFactorCode
       return undefined
     },
   })
   if (given && request.value === asked && answering.value === undefined) {
     livePassword = given
+    liveCode = code
     liveChanges.value = true
   }
 }
@@ -350,11 +356,12 @@ async function decide(approved: boolean) {
   answering.value = approved
   failedAnswer.value = undefined
   notice.value = ''
-  const refused = await send(asked, approved, approved && liveChanges.value ? livePassword : undefined)
+  const live = approved && liveChanges.value
+  const refused = await send(asked, approved, live ? livePassword : undefined, live ? liveCode : undefined)
   if (refused === undefined) {
     return
   }
-  const confirmed = await confirmLive(asked, { error: refused, submit: password => send(asked, true, password) })
+  const confirmed = await confirmLive(asked, { error: refused, submit: (password, code) => send(asked, true, password, code) })
   if (!confirmed && request.value === asked && answering.value === true) {
     switchOff()
     answering.value = undefined
@@ -362,7 +369,7 @@ async function decide(approved: boolean) {
   }
 }
 
-async function send(asked: AssistantAuthorizationRequest, approved: boolean, password?: string) {
+async function send(asked: AssistantAuthorizationRequest, approved: boolean, password?: string, twoFactorCode?: CwaConfirmFactor) {
   try {
     const now = await readUser()
     if (!now) {
@@ -372,9 +379,10 @@ async function send(asked: AssistantAuthorizationRequest, approved: boolean, pas
       await load('You\'re signed in as someone else now. Check the details and answer again.')
       return
     }
-    const decision: AssistantDecision = password === undefined ? { approved, csrfToken: asked.csrfToken } : { approved, csrfToken: asked.csrfToken, liveChanges: true, password }
+    const decision: AssistantDecision = password === undefined ? { approved, csrfToken: asked.csrfToken } : { approved, csrfToken: asked.csrfToken, liveChanges: true, password, ...(twoFactorCode === undefined ? {} : { twoFactorCode }) }
     if (password !== undefined) {
       livePassword = password
+      liveCode = twoFactorCode
     }
     const target = assistantRedirectTarget(await decideAssistantRequest($cwa, id!, decision), asked.redirectHost)
     switchOff()
@@ -389,6 +397,9 @@ async function send(asked: AssistantAuthorizationRequest, approved: boolean, pas
     const live = password === undefined ? undefined : liveChangesRefusal(error)
     if (live && 'password' in live) {
       return live.password
+    }
+    if (live && 'twoFactor' in live) {
+      return live
     }
     if (live) {
       liveUnavailable.value = true

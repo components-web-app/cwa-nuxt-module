@@ -38,7 +38,7 @@ const rejected = 'You have not entered your current password correctly. Please t
 
 async function setup(user: Record<string, any> = me, opts: { loadFails?: boolean, hash?: string, fetched?: (path: string) => Promise<any> } = {}) {
   const errors: any[] = []
-  const fetch = vi.fn(async () => ({ ...user }))
+  const fetch = vi.fn(async (_path: string, _options?: unknown) => ({ ...user }))
   if (opts.loadFails) {
     fetch.mockRejectedValueOnce(new Error('offline'))
   }
@@ -125,7 +125,7 @@ describe('the profile page', () => {
     expect(fieldByLabel('New email')).toBeNull()
 
     await click('[data-testid="account-retry"]')
-    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(fetch.mock.calls.filter(([path]) => path === '/me')).toHaveLength(2)
     expect(document.querySelector('[data-testid="account-load-error"]')).toBeNull()
     expect(fieldByLabel('New email')).not.toBeNull()
   })
@@ -213,7 +213,35 @@ describe('the profile page', () => {
 
     test('are never asked for without ROLE_CMS_ADMIN', async () => {
       const { fetched } = await withAssistants(me, () => ({}))
-      expect(fetched.mock.calls).toEqual([['/me']])
+      expect(fetched.mock.calls.map(([path]) => path).filter(path => path !== '/2fa')).toEqual(['/me'])
+    })
+  })
+
+  describe('the sign-in security (#657)', () => {
+    const tabNames = () => [...document.querySelectorAll('[role="tab"]')].map(tab => tab.textContent?.trim())
+    const status = { enabled: true, methods: ['totp', 'recovery'], required: false, recoveryCodesRemaining: 8, passkeysAvailable: false, passkeys: [], trustedDeviceDays: 30 }
+
+    async function withTwoFactor(answer: () => unknown, hash = '') {
+      const fetched = vi.fn(async (path: string, _options?: unknown) => path === '/2fa' ? answer() : { ...me })
+      return { ...(await setup(me, { hash, fetched })), fetched }
+    }
+
+    test('has a tab when the API reports two-factor sign-in, which its hash opens', async () => {
+      const { fetched } = await withTwoFactor(() => status, '#security')
+      expect(fetched).toHaveBeenCalledWith('/2fa', expect.objectContaining({ cache: 'no-store' }))
+      expect(tabNames()).toEqual(['Account settings', 'Sign-in security'])
+      expect(document.querySelector('[role="tab"][aria-selected="true"]')?.textContent?.trim()).toBe('Sign-in security')
+      expect(document.querySelector('[data-testid="two-factor-state"]')?.textContent).toContain('On')
+      expect(await axe(document.body.innerHTML)).toHaveNoViolations()
+    })
+
+    test.each([
+      ['a 404, from a bundle without it', () => Promise.reject(Object.assign(new Error('no'), { statusCode: 404 }))],
+      ['an answer that is not the status', () => ({ '@id': '/_/users/1' })],
+    ])('has no tab after %s, and its hash shows the account', async (_, answer) => {
+      await withTwoFactor(answer, '#security')
+      expect(tabNames()).toEqual([])
+      expect((document.querySelector('[data-testid="account-email-form"]')!.closest('[id$="-account-panel"]') as HTMLElement).style.display).toBe('')
     })
   })
 

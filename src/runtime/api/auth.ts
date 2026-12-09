@@ -80,6 +80,14 @@ export default class Auth {
     if (result instanceof FetchError) {
       return result
     }
+    if (result?.twoFactor) {
+      this.loading.value = false
+      return result as { twoFactor: unknown }
+    }
+    return this.completeSignIn()
+  }
+
+  public async completeSignIn() {
     this.mercure.init(true)
     const user = await this.refreshUser()
     if (user && !(user instanceof FetchError)) {
@@ -351,7 +359,7 @@ export default class Auth {
   private async loginRequest(credentials: Credentials) {
     this.loading.value = true
     try {
-      return await this.cwaFetch.fetch('/login', {
+      return await this.cwaFetch.fetch<{ twoFactor?: unknown } | undefined>('/login', {
         method: 'POST',
         body: credentials,
       })

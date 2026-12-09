@@ -1,0 +1,222 @@
+import { afterEach, describe, expect, test, vi } from 'vitest'
+import { createFetchError, FetchError } from 'ofetch'
+import {
+  confirmTotp,
+  stepUpPassword,
+  stepUpRefusal,
+  deletePasskey,
+  disableTwoFactor,
+  passkeyCreationOptions,
+  passkeyRequestOptions,
+  readTwoFactorStatus,
+  recoveryCodesFile,
+  regenerateRecoveryCodes,
+  registerPasskey,
+  resetTwoFactor,
+  startTotp,
+  twoFactorChallenge,
+  twoFactorMethods,
+  twoFactorRefusal,
+  verifyTwoFactor,
+} from './two-factor'
+import { formatDateTime } from '#cwa/resources/date-time-input'
+
+function refused(status: number, data: unknown, headers: Record<string, string> = {}) {
+  return createFetchError({
+    request: 'https://api.example/2fa/verify',
+    options: {},
+    response: Object.assign(new Response(null, { status, headers }), { _data: data }),
+  } as any)
+}
+
+const CODE_REQUIRED = '3c9a6a40-5f7e-4f4b-9d1e-2f6c1d0b8a17'
+
+function fakeCwa(answer?: unknown) {
+  const fetch = vi.fn(async () => answer)
+  return { $cwa: { cwaFetch: { fetch } } as any, fetch }
+}
+
+describe('two-factor refusals (#657)', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  const LIMIT = { 'title': 'An error occurred', 'status': 429, 'Content-Type': 'application/problem+json' }
+
+  test('the daily lock says until when, in the admin\'s date format, and that an administrator can reset it sooner', () => {
+    vi.useFakeTimers({ now: new Date('2030-01-01T00:00:00Z') })
+    const until = '2026-12-10T09:30:00+00:00'
+    const refusal = twoFactorRefusal(refused(429, { ...LIMIT, detail: 'Too many wrong two-factor codes.', reason: 'two_factor_locked', until }, { 'Retry-After': '3600' }))
+    expect(refusal).toEqual({ kind: 'locked', until, message: `Two-factor sign-in is blocked until ${formatDateTime(until)}. An administrator can reset it sooner.` })
+  })
+
+  test('a lock with no until it can read still says an administrator can reset it', () => {
+    expect(twoFactorRefusal(refused(429, { reason: 'two_factor_locked' })).message).toBe('Two-factor sign-in is blocked for now. An administrator can reset it sooner.')
+    expect(twoFactorRefusal(refused(429, { reason: 'two_factor_locked', until: 'soon' })).message).toBe('Two-factor sign-in is blocked for now. An administrator can reset it sooner.')
+  })
+
+  test('the 15-minute limit counts whole minutes, rounded up, from Retry-After measured against the response\'s own Date', () => {
+    vi.useFakeTimers({ now: new Date('2030-01-01T00:00:00Z') })
+    const dated = refused(429, { reason: 'too_many_attempts' }, { 'Date': 'Wed, 09 Dec 2026 12:00:00 GMT', 'Retry-After': 'Wed, 09 Dec 2026 12:14:01 GMT' })
+    expect(twoFactorRefusal(dated)).toEqual({ kind: 'too_many_attempts', of: 'code', message: 'Too many wrong codes. Try again in 15 minutes.' })
+    expect(twoFactorRefusal(refused(429, { reason: 'too_many_attempts' }, { 'Retry-After': '61' })).message).toBe('Too many wrong codes. Try again in 2 minutes.')
+    expect(twoFactorRefusal(refused(429, { reason: 'too_many_attempts' }, { 'Retry-After': '1' })).message).toBe('Too many wrong codes. Try again in 1 minute.')
+    expect(twoFactorRefusal(refused(429, { reason: 'too_many_attempts' })).message).toBe('Too many wrong codes. Try again later.')
+  })
+
+  test('the per-network limit names the network, in whole minutes', () => {
+    expect(twoFactorRefusal(refused(429, { reason: 'too_many_requests' }, { 'Retry-After': '30' }))).toEqual({ kind: 'too_many_requests', message: 'Too many attempts from this network. Try again in 1 minute.' })
+    expect(twoFactorRefusal(refused(429, { reason: 'too_many_requests' })).message).toBe('Too many attempts from this network. Try again later.')
+  })
+
+  test('a 429 with no reason is the password limit when it says so, and never read as the code limit', () => {
+    expect(twoFactorRefusal(refused(429, { detail: 'Too many password attempts. Try again later.' }, { 'Retry-After': '120' }))).toEqual({ kind: 'too_many_attempts', of: 'password', message: 'Too many password attempts. Try again in 2 minutes.' })
+    expect(twoFactorRefusal(refused(429, {}))).toEqual({ kind: 'too_many_attempts', message: 'Too many attempts. Try again later.' })
+  })
+
+  test.each([
+    ['verify', 'code'],
+    ['step-up', 'twoFactorCode'],
+  ])('a %s code violation keeps the API\'s words and lists the methods from its hint', (_, field) => {
+    const refusal = twoFactorRefusal(refused(422, { violations: [{ propertyPath: field, code: CODE_REQUIRED, hint: 'totp,passkey,recovery', message: 'That code is not valid. Confirm with a code from your authenticator app, a passkey or a recovery code.' }] }))
+    expect(refusal).toEqual({ kind: 'code', field, methods: ['totp', 'passkey', 'recovery'], sent: true, message: 'That code is not valid. Confirm with a code from your authenticator app, a passkey or a recovery code.' })
+  })
+
+  test('a step-up violation without a hint, as the email change\'s validator may send, is still a code refusal', () => {
+    expect(twoFactorRefusal(refused(422, { violations: [{ propertyPath: 'twoFactorCode', message: 'Confirm with a passkey.' }] }))).toMatchObject({ kind: 'code', field: 'twoFactorCode', methods: [], sent: false })
+  })
+
+  test.each([
+    ['password', 'The password is not correct.'],
+    ['oldPassword', 'The password is not correct.'],
+  ])('a %s violation is a password refusal', (propertyPath, message) => {
+    expect(twoFactorRefusal(refused(422, { violations: [{ propertyPath, message }] }))).toEqual({ kind: 'password', message })
+  })
+
+  test('another violation names its field', () => {
+    expect(twoFactorRefusal(refused(422, { violations: [{ propertyPath: 'name', message: 'Name the passkey in 1 to 100 characters.' }] }))).toEqual({ kind: 'field', field: 'name', message: 'Name the passkey in 1 to 100 characters.' })
+  })
+
+  test.each([
+    [401, {}, 'expired'],
+    [403, { reason: 'two_factor_enrolment_required' }, 'enrolment_required'],
+    [403, { reason: 'two_factor_required' }, 'required'],
+    [403, { reason: 'user_admin_required', detail: 'Only a user admin can reset two-factor sign-in.' }, 'forbidden'],
+    [404, { detail: 'Passkeys are not set up for this site.' }, 'no_passkeys'],
+    [404, { detail: 'Not Found' }, 'failed'],
+    [409, { detail: 'Two-factor sign-in is already on.' }, 'conflict'],
+    [500, {}, 'failed'],
+  ])('a %i %o is %s', (status, data, kind) => {
+    expect(twoFactorRefusal(refused(status, data)).kind).toBe(kind)
+  })
+
+  test('a forbidden answer keeps its reason', () => {
+    expect(twoFactorRefusal(refused(403, { reason: 'cannot_manage_user', detail: 'You cannot manage this user.' }))).toEqual({ kind: 'forbidden', reason: 'cannot_manage_user', message: 'You cannot manage this user.' })
+  })
+
+  test('no answer at all is offline', () => {
+    expect(twoFactorRefusal(new FetchError('fetch failed')).kind).toBe('offline')
+    expect(twoFactorRefusal(new Error('boom')).kind).toBe('offline')
+  })
+})
+
+describe('the sign-in challenge (#657)', () => {
+  test('reads the methods the login answered with, in a fixed order, dropping unknown ones', () => {
+    expect(twoFactorChallenge({ twoFactor: { methods: ['recovery', 'sms', 'totp'] } })).toEqual({ methods: ['totp', 'recovery'] })
+    expect(twoFactorMethods('passkey,totp')).toEqual(['totp', 'passkey'])
+  })
+
+  test('is nothing for a 204 sign-in', () => {
+    expect(twoFactorChallenge(undefined)).toBeUndefined()
+    expect(twoFactorChallenge('')).toBeUndefined()
+  })
+
+  test('keeps how long a browser may be trusted when the API says, and none when it says null', () => {
+    expect(twoFactorChallenge({ twoFactor: { methods: ['totp'], trustedDeviceDays: 30 } })).toEqual({ methods: ['totp'], trustedDeviceDays: 30 })
+    expect(twoFactorChallenge({ twoFactor: { methods: ['totp'], trustedDeviceDays: null } })).toEqual({ methods: ['totp'], trustedDeviceDays: null })
+  })
+})
+
+describe('two-factor requests (#657)', () => {
+  test.each([
+    ['verify with a code', ($cwa: any) => verifyTwoFactor($cwa, '123456', false), '/2fa/verify', { code: '123456' }],
+    ['verify and trust the browser', ($cwa: any) => verifyTwoFactor($cwa, '123456', true), '/2fa/verify', { code: '123456', trustDevice: true }],
+    ['verify with a passkey', ($cwa: any) => verifyTwoFactor($cwa, { id: 'x' }, false), '/2fa/verify', { code: { id: 'x' } }],
+    ['ask for passkey options', ($cwa: any) => passkeyRequestOptions($cwa), '/2fa/passkey_options', {}],
+    ['turn it off', ($cwa: any) => disableTwoFactor($cwa, { password: 'p', code: '1' }), '/2fa/disable', { password: 'p', code: '1' }],
+    ['ask to add a passkey', ($cwa: any) => passkeyCreationOptions($cwa, { password: 'p', code: '1' }), '/2fa/passkeys/options', { password: 'p', code: '1' }],
+    ['add a passkey', ($cwa: any) => registerPasskey($cwa, 'Laptop', { id: 'x' }), '/2fa/passkeys', { name: 'Laptop', credential: { id: 'x' } }],
+    ['remove a passkey', ($cwa: any) => deletePasskey($cwa, 'a/b', { password: 'p', code: '1' }), '/2fa/passkeys/a%2Fb/delete', { password: 'p', code: '1' }],
+    ['reset a user', ($cwa: any) => resetTwoFactor($cwa, '/_api/users/0f8d'), '/2fa/reset/0f8d', {}],
+  ])('%s posts JSON once, never retried', async (_, call, path, body) => {
+    const { $cwa, fetch } = fakeCwa()
+    await call($cwa)
+    expect(fetch).toHaveBeenCalledWith(path, expect.objectContaining({ method: 'POST', body, retry: 0 }))
+  })
+
+  test('starting the authenticator sends the password only when signed in, and refuses anything but an otpauth address', async () => {
+    const { $cwa, fetch } = fakeCwa({ otpauthUri: 'otpauth://totp/Site:admin?secret=ABC' })
+    expect(await startTotp($cwa, 'p')).toBe('otpauth://totp/Site:admin?secret=ABC')
+    expect(fetch).toHaveBeenLastCalledWith('/2fa/totp', expect.objectContaining({ body: { password: 'p' } }))
+    await startTotp($cwa)
+    expect(fetch).toHaveBeenLastCalledWith('/2fa/totp', expect.objectContaining({ body: {} }))
+    await expect(startTotp(fakeCwa({ otpauthUri: 'https://evil.example' }).$cwa)).rejects.toThrow(TypeError)
+  })
+
+  test('confirming and regenerating answer the recovery codes', async () => {
+    const { $cwa, fetch } = fakeCwa({ recoveryCodes: ['AAAA-BBBB', 'CCCC-DDDD'] })
+    expect(await confirmTotp($cwa, '123456')).toEqual(['AAAA-BBBB', 'CCCC-DDDD'])
+    expect(fetch).toHaveBeenLastCalledWith('/2fa/totp/confirm', expect.objectContaining({ body: { code: '123456' } }))
+    expect(await regenerateRecoveryCodes($cwa, { password: 'p', code: '1' })).toEqual(['AAAA-BBBB', 'CCCC-DDDD'])
+    await expect(confirmTotp(fakeCwa({}).$cwa, '1')).rejects.toThrow(TypeError)
+  })
+
+  test('the status is read uncached and its lists are made safe', async () => {
+    const { $cwa, fetch } = fakeCwa({ enabled: true, methods: ['totp', 'x'], required: false, recoveryCodesRemaining: 8, passkeysAvailable: true, trustedDeviceDays: 30 })
+    expect(await readTwoFactorStatus($cwa)).toEqual({ enabled: true, methods: ['totp'], required: false, recoveryCodesRemaining: 8, passkeysAvailable: true, passkeys: [], trustedDeviceDays: 30 })
+    expect(fetch).toHaveBeenCalledWith('/2fa', expect.objectContaining({ cache: 'no-store' }))
+    await expect(readTwoFactorStatus(fakeCwa({}).$cwa)).rejects.toThrow(TypeError)
+  })
+
+  test('the recovery codes file names the site and lists one code a line', () => {
+    expect(recoveryCodesFile(['AAAA-BBBB', 'CCCC-DDDD'], 'example.com')).toBe('Recovery codes for example.com\n\nEach code signs you in once, if you can\'t use your authenticator app or passkey.\nKeep them somewhere safe.\n\nAAAA-BBBB\nCCCC-DDDD\n')
+  })
+})
+
+describe('the shared step-up (#657)', () => {
+  test('a code refusal asks for the code, keeping the methods', () => {
+    expect(stepUpRefusal(refused(422, { violations: [{ propertyPath: 'twoFactorCode', code: CODE_REQUIRED, hint: 'totp,passkey', message: 'Confirm with a code from your authenticator app or a passkey.' }] }))).toEqual({ twoFactor: { methods: ['totp', 'passkey'], message: 'Confirm with a code from your authenticator app or a passkey.' } })
+  })
+
+  test.each([
+    ['the daily cap', refused(429, { reason: 'two_factor_locked' })],
+    ['the code limit', refused(429, { reason: 'too_many_attempts' })],
+    ['the network limit', refused(429, { reason: 'too_many_requests' })],
+  ])('%s is said on the code', (_, error) => {
+    expect(stepUpRefusal(error)?.twoFactor?.message).toMatch(/^(Too many|Two-factor sign-in is blocked)/)
+  })
+
+  test('only the daily lock blocks every factor in the step-up', () => {
+    expect(stepUpRefusal(refused(429, { reason: 'two_factor_locked' }))?.twoFactor).toMatchObject({ methods: [], blocked: true })
+    expect(stepUpRefusal(refused(429, { reason: 'too_many_attempts' }))?.twoFactor?.blocked).toBeUndefined()
+    expect(stepUpRefusal(refused(429, { reason: 'too_many_requests' }))?.twoFactor?.blocked).toBeUndefined()
+  })
+
+  test('a password refusal or the password limit is said on the password, anything else is not a step-up refusal', () => {
+    expect(stepUpRefusal(refused(422, { violations: [{ propertyPath: 'password', message: 'The password is not correct.' }] }))).toEqual({ password: 'The password is not correct.' })
+    expect(stepUpRefusal(refused(429, { detail: 'Too many password attempts. Try again later.' }))).toBeUndefined()
+    expect(stepUpRefusal(refused(500, {}))).toBeUndefined()
+  })
+
+  test('asks for the code from the start only for a user with two-factor sign-in, and gets a passkey from the API\'s options', async () => {
+    const { $cwa, fetch } = fakeCwa({ challenge: 'Y2g' })
+    const submit = vi.fn()
+    expect(stepUpPassword($cwa, { submit }, { twoFactorEnabled: false } as any).twoFactor).toBeUndefined()
+    expect(stepUpPassword($cwa, { submit }, undefined).twoFactor).toBeUndefined()
+    const password = stepUpPassword($cwa, { submit }, { twoFactorEnabled: true, twoFactorMethods: ['totp', 'passkey'] } as any)
+    expect(password.twoFactor).toEqual({ methods: ['totp', 'passkey'] })
+    expect(password.submit).toBe(submit)
+    await expect(password.passkey!()).rejects.toThrow()
+    expect(fetch).toHaveBeenCalledWith('/2fa/passkey_options', expect.objectContaining({ method: 'POST' }))
+  })
+})

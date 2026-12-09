@@ -358,6 +358,9 @@
     margin-block: calc((1em - 1lh) / 2);
   }
 }
+.cwa\:-my-1 {
+  margin-block: calc(var(--cwa-spacing) * -1);
+}
 .cwa\:-my-1\.5 {
   margin-block: calc(var(--cwa-spacing) * -1.5);
 }
@@ -559,6 +562,10 @@
 .cwa\:size-10 {
   width: calc(var(--cwa-spacing) * 10);
   height: calc(var(--cwa-spacing) * 10);
+}
+.cwa\:size-44 {
+  width: calc(var(--cwa-spacing) * 44);
+  height: calc(var(--cwa-spacing) * 44);
 }
 .cwa\:size-\[calc\(var\(--cwa-spacing-control\)\*5\/9\)\] {
   width: calc(var(--cwa-spacing-control) * 5 / 9);
@@ -1102,6 +1109,9 @@
 }
 .cwa\:\[scrollbar-width\:none\] {
   scrollbar-width: none;
+}
+.cwa\:list-decimal {
+  list-style-type: decimal;
 }
 .cwa\:list-disc {
   list-style-type: disc;

@@ -225,6 +225,14 @@
         </CwaUiFormSection>
       </div>
       <div
+        v-show="tab === 'security'"
+        :id="`${tabsId}-security-panel`"
+        :role="hasTabs ? 'tabpanel' : undefined"
+        :aria-labelledby="hasTabs ? `${tabsId}-security` : undefined"
+      >
+        <TwoFactorSettings v-model:available="hasSecurity" />
+      </div>
+      <div
         v-if="$cwa.auth.hasRole('ROLE_CMS_ADMIN')"
         v-show="tab === 'assistants'"
         :id="`${tabsId}-assistants-panel`"
@@ -260,6 +268,7 @@ import { useCwa } from '#cwa/composables/cwa'
 import { useCwaToast } from '#cwa/composables/cwa-toast'
 import AssistantConnections from '#cwa/templates/components/core/admin/AssistantConnections.vue'
 import TopBarSettings from '#cwa/templates/components/core/admin/TopBarSettings.vue'
+import TwoFactorSettings from '#cwa/templates/components/core/two-factor/TwoFactorSettings.vue'
 import type { DialogTab } from '#cwa/templates/components/core/ui/dialog-form'
 import { useHashTab } from '#cwa-layer/_composables/useHashTab'
 import { definePageMeta, useHead } from '#imports'
@@ -282,13 +291,21 @@ const { account, loading, loadFailed, reload } = useCwaAccount()
 const tabs: [DialogTab, ...DialogTab[]] = [
   { key: 'quick-links', label: 'Quick links' },
   { key: 'account', label: 'Account settings' },
+  { key: 'security', label: 'Sign-in security' },
   { key: 'assistants', label: 'Assistants' },
 ]
 const tabsId = useId()
 const hashTab = useHashTab(tabs)
 const hasQuickLinks = computed(() => !!account.value && 'adminPreferences' in account.value)
 const hasAssistants = ref(false)
-const shownTabs = computed(() => tabs.filter(({ key }) => key === 'account' || (key === 'assistants' ? hasAssistants.value : hasQuickLinks.value)))
+const hasSecurity = ref(false)
+const shown: Record<string, () => boolean> = {
+  'quick-links': () => hasQuickLinks.value,
+  'account': () => true,
+  'security': () => hasSecurity.value,
+  'assistants': () => hasAssistants.value,
+}
+const shownTabs = computed(() => tabs.filter(({ key }) => shown[key]!()))
 const hasTabs = computed(() => shownTabs.value.length > 1)
 const tab = computed({
   get: () => shownTabs.value.some(({ key }) => key === hashTab.value) ? hashTab.value : shownTabs.value[0]!.key,

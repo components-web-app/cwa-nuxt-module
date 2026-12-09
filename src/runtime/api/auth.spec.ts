@@ -198,6 +198,32 @@ describe('Auth', () => {
       expect(refreshSpy).toHaveBeenCalled()
       expect(result).toEqual(await refreshSpy.mock.results[0].value)
     })
+
+    test('a password that needs a second factor answers the challenge, reads no user, keeps the auth cookie unset and leaves Mercure alone (#657)', async () => {
+      const { auth, mercure, cwaFetch, cookie } = createAuth()
+      const challenge = { twoFactor: { methods: ['totp', 'recovery'] } }
+      cwaFetch.fetch.mockResolvedValue(challenge)
+      const refreshSpy = vi.spyOn(auth, 'refreshUser')
+
+      const result = await auth.signIn(credentials)
+
+      expect(cwaFetch.fetch).toHaveBeenCalledWith('/login', { method: 'POST', body: credentials })
+      expect(result).toBe(challenge)
+      expect(refreshSpy).not.toHaveBeenCalled()
+      expect(mercure.init).not.toHaveBeenCalled()
+      expect(cookie.value).toBe('0')
+      expect(auth.status.value).toBe(CwaAuthStatus.SIGNED_OUT)
+    })
+
+    test('completing a sign-in after the second factor starts Mercure, reads the user and returns it (#657)', async () => {
+      const { auth, mercure } = createAuth()
+      const user = { '@id': '/users/1' }
+      const refreshSpy = vi.spyOn(auth, 'refreshUser').mockResolvedValue(user as any)
+
+      expect(await auth.completeSignIn()).toBe(user)
+      expect(mercure.init).toHaveBeenCalledWith(true)
+      expect(refreshSpy).toHaveBeenCalledOnce()
+    })
   })
 
   describe('forgotPassword', () => {

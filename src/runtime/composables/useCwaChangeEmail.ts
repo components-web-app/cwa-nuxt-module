@@ -1,12 +1,18 @@
 import { computed, ref } from 'vue'
 import { useCwa } from '#cwa/composables/cwa'
+import { useCwaConfirm } from '#cwa/composables/cwa-confirm'
+import type { CwaConfirmFactor } from '#cwa/composables/cwa-confirm'
 import { useCwaToast } from '#cwa/composables/cwa-toast'
 import { writeOwnUser } from '#cwa/api/own-user-write'
+import { stepUpPassword, TWO_FACTOR_CODE, twoFactorMethods } from '#cwa/api/two-factor'
 import type { CwaUser } from '#cwa/storage/stores/auth/state'
+
+const EMAIL_FIELDS = ['newEmailAddress', 'oldPassword', TWO_FACTOR_CODE]
 
 export const useCwaChangeEmail = () => {
   const $cwa = useCwa()
   const toast = useCwaToast()
+  const confirm = useCwaConfirm()
   const newEmail = ref('')
   const oldPassword = ref('')
   const submitting = ref(false)
@@ -33,8 +39,41 @@ export const useCwaChangeEmail = () => {
     }
   }
 
+  function send(twoFactorCode?: CwaConfirmFactor) {
+    const data = { newEmailAddress: newEmail.value, oldPassword: oldPassword.value, ...(twoFactorCode === undefined ? {} : { twoFactorCode }) }
+    return write(data, EMAIL_FIELDS, 'Your email wasn\'t changed.')
+  }
+
+  async function stepUp() {
+    let user: CwaUser | undefined
+    const known = twoFactorMethods($cwa.auth.user?.twoFactorMethods)
+    const methods = known.length ? known : twoFactorMethods(['totp', 'recovery'])
+    await confirm({
+      title: 'Confirm it\'s you',
+      description: `Changing your email to ${newEmail.value} needs your second factor too.`,
+      keep: 'Cancel',
+      go: 'Change email',
+      tone: 'accent',
+      password: stepUpPassword($cwa, {
+        given: oldPassword.value,
+        error: { twoFactor: { methods, message: fieldErrors.value[TWO_FACTOR_CODE] } },
+        submit: async (_password, code) => {
+          user = await send(code)
+          const message = fieldErrors.value[TWO_FACTOR_CODE]
+          return message ? { twoFactor: { methods, message } } : undefined
+        },
+      }),
+    })
+    return user
+  }
+
   async function submit() {
-    const user = await write({ newEmailAddress: newEmail.value, oldPassword: oldPassword.value }, ['newEmailAddress', 'oldPassword'], 'Your email wasn\'t changed.')
+    let user = await send()
+    if (!user && fieldErrors.value[TWO_FACTOR_CODE]) {
+      user = await stepUp()
+    }
+    const { [TWO_FACTOR_CODE]: _, ...shown } = fieldErrors.value
+    fieldErrors.value = shown
     if (!user) {
       return false
     }

@@ -28,6 +28,8 @@ function fail(statusCode?: number, data?: unknown) {
   return Object.assign(new Error('failed'), { statusCode, data })
 }
 
+const signedIn: { user?: Record<string, unknown> } = {}
+
 async function setup(read: unknown[] = [answer], removal?: Error, added: unknown = own, patched: unknown[] = []) {
   const left = [...read]
   const patches = [...patched]
@@ -38,7 +40,7 @@ async function setup(read: unknown[] = [answer], removal?: Error, added: unknown
     }
     return value
   })
-  vi.spyOn(cwaComposable, 'useCwa').mockImplementation(() => ({ cwaFetch: { fetch } }) as never)
+  vi.spyOn(cwaComposable, 'useCwa').mockImplementation(() => ({ cwaFetch: { fetch }, auth: signedIn }) as never)
   const wrapper = mount(AssistantConnections, { attachTo: document.body, global: { provide: { [formSurfaceKey as symbol]: { unsaved: () => false, register: () => () => {} } } } })
   await flushPromises()
   return {
@@ -293,6 +295,34 @@ describe('live changes', () => {
     const { switches, switchLive } = await setup([offered], undefined, own, [one])
     await switchLive()
     expect(switches()).toEqual([false, false])
+  })
+
+  test('an admin with two-factor sign-in is asked for a code too, and the code is sent with the password (#657)', async () => {
+    signedIn.user = { '@id': '/_/users/1', 'twoFactorEnabled': true, 'twoFactorMethods': ['totp', 'passkey'] }
+    try {
+      confirm.mockImplementation(async ({ password }) => (await password.submit('secret', '123456')) === undefined)
+      const { patches, switchLive } = await setup([offered], undefined, own, [on])
+      await switchLive()
+      expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ password: expect.objectContaining({ twoFactor: { methods: ['totp', 'passkey'] } }) }))
+      expect(patches()).toEqual([[one['@id'], { csrfToken: 'list-token', liveChanges: true, password: 'secret', twoFactorCode: '123456' }]])
+    }
+    finally {
+      signedIn.user = undefined
+    }
+  })
+
+  test('a code the API asks for keeps the dialog open on the code, and the switch stays off (#657)', async () => {
+    const asked = fail(422, { violations: [{ propertyPath: 'twoFactorCode', code: '3c9a6a40-5f7e-4f4b-9d1e-2f6c1d0b8a17', hint: 'totp,recovery', message: 'Confirm with a code from your authenticator app or a recovery code.' }] })
+    const refusals: unknown[] = []
+    confirm.mockImplementation(async ({ password }) => {
+      refusals.push(await password.submit('secret'))
+      return false
+    })
+    const { switches, switchLive } = await setup([offered], undefined, own, [asked])
+    await switchLive()
+    expect(refusals).toEqual([{ twoFactor: { methods: ['totp', 'recovery'], message: 'Confirm with a code from your authenticator app or a recovery code.' } }])
+    expect(switches()).toEqual([false, false])
+    expect(show).not.toHaveBeenCalled()
   })
 
   test('a refused password, or too many, keeps the dialog open with the reason, and the switch stays off', async () => {

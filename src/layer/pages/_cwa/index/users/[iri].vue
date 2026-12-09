@@ -134,6 +134,35 @@
         />
       </CwaUiFormSection>
       <CwaUiFormSection
+        v-if="!isAdding && resource && 'twoFactorEnabled' in resource"
+        title="Two-factor sign-in"
+        data-testid="user-two-factor"
+      >
+        <p
+          class="cwa:m-0 cwa:flex cwa:flex-wrap cwa:items-center cwa:gap-2 cwa:text-control"
+          data-testid="user-two-factor-state"
+        >
+          <CwaUiBadge :tone="resource.twoFactorEnabled ? 'success' : undefined">
+            {{ resource.twoFactorEnabled ? 'On' : 'Off' }}
+          </CwaUiBadge>
+          <span
+            v-if="resource.twoFactorEnabled && twoFactorMethodNames"
+            class="cwa:text-fg-secondary"
+          >{{ twoFactorMethodNames }}</span>
+        </p>
+        <div>
+          <CwaUiButton
+            tone="danger"
+            label="Reset two-factor sign-in"
+            :loading="resettingTwoFactor"
+            :disabled="isSelf || !resource.twoFactorEnabled"
+            :disabled-reason="isSelf ? 'Manage your own two-factor sign-in in My profile.' : 'Two-factor sign-in is off for this user.'"
+            data-testid="user-two-factor-reset"
+            @click="resetUserTwoFactor"
+          />
+        </div>
+      </CwaUiFormSection>
+      <CwaUiFormSection
         v-if="isAdding"
         title="Password"
       >
@@ -239,6 +268,10 @@ import CwaReveal from '#cwa/templates/components/core/ui/Reveal.vue'
 import CwaUiSelect from '#cwa/templates/components/ui/Select.vue'
 import CwaUiAlert from '#cwa/templates/components/ui/Alert.vue'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
+import CwaUiBadge from '#cwa/templates/components/ui/Badge.vue'
+import { useCwaToast } from '#cwa/composables/cwa-toast'
+import type { CwaConfirmFactor } from '#cwa/composables/cwa-confirm'
+import { resetTwoFactor, stepUpPassword, TWO_FACTOR_CODE, twoFactorMethods, twoFactorRefusal } from '#cwa/api/two-factor'
 import StateGlyph from '#cwa/templates/components/core/ui/StateGlyph.vue'
 import type { MenuEntry } from '#cwa/templates/components/core/ui/menu-entries'
 import type { DialogTab } from '#cwa/templates/components/core/ui/dialog-form'
@@ -256,6 +289,7 @@ const emit = defineEmits<{
 
 const $cwa = useCwa()
 const confirm = useCwaConfirm()
+const toast = useCwaToast()
 
 const IDLE: CwaFieldState = { status: 'idle', waiting: false, slow: false }
 
@@ -329,8 +363,43 @@ const oldPasswordModel = {
   }),
 } as unknown as ResourceModelField<string>
 
+function withoutCodeError() {
+  if (TWO_FACTOR_CODE in form.fieldErrors) {
+    const { [TWO_FACTOR_CODE]: _, ...shown } = form.fieldErrors
+    form.fieldErrors = shown
+  }
+}
+
+async function stepUpEmail(password: string) {
+  const known = twoFactorMethods($cwa.auth.user?.twoFactorMethods)
+  const methods = known.length ? known : twoFactorMethods(['totp', 'recovery'])
+  let saved: Awaited<ReturnType<typeof saveResource>>
+  await confirm({
+    title: 'Confirm it\'s you',
+    description: `Changing ${username.value || 'this user'}'s email needs your second factor too.`,
+    keep: 'Cancel',
+    go: 'Save',
+    tone: 'accent',
+    password: stepUpPassword($cwa, {
+      given: password,
+      error: { twoFactor: { methods, message: form.fieldErrors[TWO_FACTOR_CODE] } },
+      submit: async (_given, code?: CwaConfirmFactor) => {
+        saved = await saveResource(false, { oldPassword: password, [TWO_FACTOR_CODE]: code })
+        const message = form.fieldErrors[TWO_FACTOR_CODE]
+        return message ? { twoFactor: { methods, message } } : undefined
+      },
+    }),
+  })
+  return saved
+}
+
 async function save() {
-  const savedResource = await saveResource(false, isChangingEmail.value && oldPassword.value ? { oldPassword: oldPassword.value } : undefined)
+  const password = isChangingEmail.value ? oldPassword.value : undefined
+  let savedResource = await saveResource(false, password ? { oldPassword: password, [TWO_FACTOR_CODE]: undefined } : undefined)
+  if (!savedResource && password && form.fieldErrors[TWO_FACTOR_CODE]) {
+    savedResource = await stepUpEmail(password)
+  }
+  withoutCodeError()
   if (savedResource) {
     oldPassword.value = undefined
     if (localResourceData.value && !isAdding.value) {
@@ -432,6 +501,44 @@ const {
 
 const resendLabel = computed(() => retryIn.value > 0 ? `Resend verification email (${formatCountdown(retryIn.value)})` : 'Resend verification email')
 const resendWait = computed(() => `You can send another in ${formatCountdown(retryIn.value)}.`)
+
+const twoFactorMethodLabels: Record<string, string> = { totp: 'Authenticator app', passkey: 'Passkeys', recovery: 'Recovery codes' }
+const twoFactorMethodNames = computed(() => (Array.isArray(resource.value?.twoFactorMethods) ? resource.value.twoFactorMethods as string[] : []).map(method => twoFactorMethodLabels[method]).filter(Boolean).join(', '))
+const resettingTwoFactor = ref(false)
+
+async function resetUserTwoFactor() {
+  const iri = resource.value?.['@id']
+  if (!iri) {
+    return
+  }
+  const name = username.value || 'this user'
+  const confirmed = await confirm({
+    title: `Reset two-factor sign-in for “${name}”?`,
+    lines: [
+      { text: 'Their authenticator app, passkeys and recovery codes stop working, and they are signed out everywhere.', emphasis: 'strong' },
+      { text: 'They get an email saying it was reset. They can set it up again in My profile, and must when they next sign in if their role requires it.' },
+      { text: 'Do this only when you are sure who asked, such as someone who lost their phone.' },
+    ],
+    keep: 'Cancel',
+    go: 'Reset two-factor sign-in',
+    tone: 'danger',
+  })
+  if (!confirmed) {
+    return
+  }
+  resettingTwoFactor.value = true
+  try {
+    await resetTwoFactor($cwa, iri)
+    toast.show({ tone: 'success', title: `Two-factor sign-in reset for ${name}` })
+    await loadResource()
+  }
+  catch (error) {
+    toast.show({ tone: 'error', title: 'Two-factor sign-in wasn\'t reset.', description: twoFactorRefusal(error).message })
+  }
+  finally {
+    resettingTwoFactor.value = false
+  }
+}
 
 const cancellingEmailChange = ref(false)
 

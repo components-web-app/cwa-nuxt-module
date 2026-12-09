@@ -307,6 +307,30 @@ describe('live changes', () => {
     expect(replace).toHaveBeenCalledWith(REDIRECT)
   })
 
+  test('an admin with two-factor sign-in is asked for a code beside the password, and Allow sends both (#657)', async () => {
+    confirm.mockImplementation(async ({ password }) => (await password.submit('secret', '123456')) === undefined)
+    const { wrapper, press, decisions } = await setup({ me: [{ ...ME, twoFactorEnabled: true, twoFactorMethods: ['totp', 'recovery'] }], read: [offered] })
+    await switchLive(wrapper)
+    expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ password: expect.objectContaining({ twoFactor: { methods: ['totp', 'recovery'] }, passkey: expect.any(Function) }) }))
+    await press('allow')
+    expect(decisions()).toEqual([{ approved: true, csrfToken: 'token-1', liveChanges: true, password: 'secret', twoFactorCode: '123456' }])
+  })
+
+  test('a code the API refuses opens the dialog again on the code, and the next code is sent with the password (#657)', async () => {
+    const codeRefused = fail(422, { violations: [{ propertyPath: 'twoFactorCode', code: '3c9a6a40-5f7e-4f4b-9d1e-2f6c1d0b8a17', hint: 'totp', message: 'That code is not valid. Confirm with a code from your authenticator app.' }] })
+    confirmWith('secret')
+    const { wrapper, press, decisions } = await setup({ read: [offered], decision: [codeRefused, { redirectUrl: REDIRECT }] })
+    await switchLive(wrapper)
+    confirm.mockImplementation(async ({ password }) => (await password.submit('secret', '654321')) === undefined)
+    await press('allow')
+    expect(confirm).toHaveBeenLastCalledWith(expect.objectContaining({ password: expect.objectContaining({ error: { twoFactor: { methods: ['totp'], message: 'That code is not valid. Confirm with a code from your authenticator app.' } } }) }))
+    expect(decisions()).toEqual([
+      { approved: true, csrfToken: 'token-1', liveChanges: true, password: 'secret' },
+      { approved: true, csrfToken: 'token-1', liveChanges: true, password: 'secret', twoFactorCode: '654321' },
+    ])
+    expect(replace).toHaveBeenCalledWith(REDIRECT)
+  })
+
   test('the dialog shows a password refused again, and closing it turns live changes off and leaves Allow to press again', async () => {
     confirmWith('wrong')
     const { wrapper, press, decisions } = await setup({ read: [offered], decision: [wrongPassword, wrongPassword, fail(429, {}), { redirectUrl: REDIRECT }] })

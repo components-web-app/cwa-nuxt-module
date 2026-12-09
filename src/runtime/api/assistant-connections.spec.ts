@@ -156,6 +156,9 @@ describe('live changes', () => {
     ['a 422 with no violations', fail(422, 'Send csrfToken as a string.'), undefined],
     ['an admin who can\'t publish', fail(403, { status: 403, reason: 'cannot_publish' }), { cannotPublish: true }],
     ['a stale token', fail(403, { status: 403, reason: 'csrf' }), undefined],
+    ['a second factor the account needs (#657)', fail(422, { violations: [{ propertyPath: 'twoFactorCode', code: '3c9a6a40-5f7e-4f4b-9d1e-2f6c1d0b8a17', hint: 'totp,recovery', message: 'Confirm with a code from your authenticator app or a recovery code.' }] }), { twoFactor: { methods: ['totp', 'recovery'], message: 'Confirm with a code from your authenticator app or a recovery code.' } }],
+    ['a wrong second factor (#657)', fail(422, { violations: [{ propertyPath: 'twoFactorCode', code: '3c9a6a40-5f7e-4f4b-9d1e-2f6c1d0b8a17', hint: 'totp', message: 'That code is not valid. Confirm with a code from your authenticator app.' }] }), { twoFactor: { methods: ['totp'], message: 'That code is not valid. Confirm with a code from your authenticator app.' } }],
+    ['too many wrong codes (#657)', fail(429, { title: 'An error occurred', status: 429, detail: 'Too many two-factor attempts. Try again later.', reason: 'too_many_attempts' }, { 'Retry-After': '900' }), { twoFactor: { methods: [], message: 'Too many wrong codes. Try again in 15 minutes.' } }],
     ['a 403 with no reason', fail(403), undefined],
     ['no answer', new Error('offline'), undefined],
   ])('%s is read as the refusal it is', (_case, error, expected) => {

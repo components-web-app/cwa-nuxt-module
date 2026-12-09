@@ -31,13 +31,17 @@ function makeFetchError(opts: { status?: number, message?: string, statusMessage
 describe('useCwaLogin', () => {
   const mockAuth = {
     signIn: vi.fn(),
+    completeSignIn: vi.fn(),
   }
-  const mockCwa = { auth: mockAuth }
+  const mockFetch = vi.fn()
+  const mockCwa = { auth: mockAuth, cwaFetch: { fetch: mockFetch } }
 
   beforeEach(() => {
     vi.spyOn(cwaComposable, 'useCwa').mockReturnValue(mockCwa)
     mockNavigateTo.mockReset()
     mockAuth.signIn.mockReset()
+    mockAuth.completeSignIn.mockReset()
+    mockFetch.mockReset()
     mockRoute.path = '/sign-in'
     mockRoute.query = {}
   })
@@ -193,5 +197,167 @@ describe('useCwaLogin', () => {
     expect(error.value).toBe('Invalid credentials.')
     await signIn()
     expect(error.value).toBeUndefined()
+  })
+
+  describe('the second factor (#657)', () => {
+    function refusedWith(status: number, data: unknown, headers: Record<string, string> = {}) {
+      return createFetchError({
+        request: 'https://api.example.com/2fa/verify',
+        options: { method: 'POST' },
+        response: Object.assign(new Response(null, { status, headers }), { _data: data }),
+      } as any)
+    }
+
+    async function atCodeStep(methods = ['totp', 'recovery']) {
+      mockAuth.signIn.mockResolvedValue({ twoFactor: { methods } })
+      const login = useCwaLogin({ redirect: '/members' })
+      login.credentials.username = 'admin'
+      login.credentials.password = 'secret'
+      await login.signIn()
+      return login
+    }
+
+    test('a password that needs a second factor moves to the code step, forgets the password and goes nowhere yet', async () => {
+      const { step, challenge, credentials, error, submitting } = await atCodeStep(['totp', 'passkey', 'recovery'])
+      expect(step.value).toBe('code')
+      expect(challenge.value).toEqual({ methods: ['totp', 'passkey', 'recovery'] })
+      expect(credentials.password).toBe('')
+      expect(credentials.username).toBe('admin')
+      expect(error.value).toBeUndefined()
+      expect(submitting.value).toBe(false)
+      expect(mockNavigateTo).not.toHaveBeenCalled()
+      expect(mockAuth.completeSignIn).not.toHaveBeenCalled()
+    })
+
+    test('a right code signs in only then, and goes to the redirect it was asked for', async () => {
+      const { verify, code } = await atCodeStep()
+      code.value = ' 123456 '
+      mockFetch.mockResolvedValue(undefined)
+      mockAuth.completeSignIn.mockResolvedValue({ '@id': '/users/1' })
+      await verify()
+      expect(mockFetch).toHaveBeenCalledWith('/2fa/verify', expect.objectContaining({ method: 'POST', body: { code: '123456' } }))
+      expect(mockAuth.completeSignIn).toHaveBeenCalledOnce()
+      expect(mockNavigateTo).toHaveBeenCalledExactlyOnceWith('/members', { replace: true })
+    })
+
+    test('trusting the browser is sent with the code', async () => {
+      const { verify, code, trustDevice } = await atCodeStep()
+      code.value = '123456'
+      trustDevice.value = true
+      mockAuth.completeSignIn.mockResolvedValue({ '@id': '/users/1' })
+      await verify()
+      expect(mockFetch).toHaveBeenCalledWith('/2fa/verify', expect.objectContaining({ body: { code: '123456', trustDevice: true } }))
+    })
+
+    test('a wrong code stays on the step with the API\'s words, empties the field and signs nobody in', async () => {
+      const { verify, code, step, twoFactorError, locked } = await atCodeStep()
+      code.value = '000000'
+      mockFetch.mockRejectedValue(refusedWith(422, { violations: [{ propertyPath: 'code', code: '3c9a6a40-5f7e-4f4b-9d1e-2f6c1d0b8a17', hint: 'totp,recovery', message: 'That code is not valid. Confirm with a code from your authenticator app or a recovery code.' }] }))
+      await verify()
+      expect(step.value).toBe('code')
+      expect(code.value).toBe('')
+      expect(locked.value).toBe(false)
+      expect(twoFactorError.value).toBe('That code is not valid. Confirm with a code from your authenticator app or a recovery code.')
+      expect(mockAuth.completeSignIn).not.toHaveBeenCalled()
+      expect(mockNavigateTo).not.toHaveBeenCalled()
+    })
+
+    test('the daily cap locks the step, and a locked step sends nothing more', async () => {
+      const { verify, code, locked, twoFactorError } = await atCodeStep()
+      code.value = '000000'
+      mockFetch.mockRejectedValue(refusedWith(429, { reason: 'two_factor_locked', until: '2026-12-10T09:30:00+00:00' }, { 'Retry-After': '60000' }))
+      await verify()
+      expect(locked.value).toBe(true)
+      expect(twoFactorError.value).toMatch(/^Two-factor sign-in is blocked until .+\. An administrator can reset it sooner\.$/)
+      code.value = '123456'
+      await verify()
+      expect(mockFetch).toHaveBeenCalledOnce()
+    })
+
+    test('an expired challenge goes back to the password with the reason', async () => {
+      const { verify, code, step, error, challenge } = await atCodeStep()
+      code.value = '123456'
+      mockFetch.mockRejectedValue(refusedWith(401, { detail: 'The sign-in has expired. Sign in again.' }))
+      await verify()
+      expect(step.value).toBe('password')
+      expect(challenge.value).toBeUndefined()
+      expect(error.value).toBe('Your sign-in has expired. Sign in again.')
+    })
+
+    test('a passkey asks the API for options with the challenge and sends the browser\'s answer', async () => {
+      const { installWebAuthn, assertionCredential } = await import('../../../test/utils/webauthn')
+      const webAuthn = installWebAuthn()
+      try {
+        webAuthn.get.mockResolvedValue(assertionCredential())
+        const { verify } = await atCodeStep(['totp', 'passkey'])
+        mockFetch.mockResolvedValueOnce({ challenge: 'Y2g', rpId: 'example.com' }).mockResolvedValueOnce(undefined)
+        mockAuth.completeSignIn.mockResolvedValue({ '@id': '/users/1' })
+        await verify('passkey')
+        expect(mockFetch).toHaveBeenNthCalledWith(1, '/2fa/passkey_options', expect.objectContaining({ method: 'POST' }))
+        expect(mockFetch).toHaveBeenNthCalledWith(2, '/2fa/verify', expect.objectContaining({ body: { code: expect.objectContaining({ id: 'Y3JlZA', type: 'public-key' }) } }))
+        expect(mockNavigateTo).toHaveBeenCalledOnce()
+      }
+      finally {
+        webAuthn.restore()
+      }
+    })
+
+    test('a cancelled passkey says so in words and stays on the step', async () => {
+      const { installWebAuthn } = await import('../../../test/utils/webauthn')
+      const webAuthn = installWebAuthn()
+      try {
+        webAuthn.get.mockRejectedValue(Object.assign(new Error('x'), { name: 'NotAllowedError' }))
+        const { verify, step, twoFactorError } = await atCodeStep(['totp', 'passkey'])
+        mockFetch.mockResolvedValueOnce({ challenge: 'Y2g' })
+        await verify('passkey')
+        expect(step.value).toBe('code')
+        expect(twoFactorError.value).toBe('The passkey wasn\'t used. Try again, or use a code instead.')
+        expect(mockFetch).toHaveBeenCalledOnce()
+      }
+      finally {
+        webAuthn.restore()
+      }
+    })
+
+    test('a session the browser does not keep after the code goes back to the password with the cookie message', async () => {
+      const { verify, code, step, error } = await atCodeStep()
+      code.value = '123456'
+      mockAuth.completeSignIn.mockResolvedValue(makeFetchError({ status: 401, request: 'https://api.example.com/me' }))
+      await verify()
+      expect(step.value).toBe('password')
+      expect(error.value).toBe('We couldn\'t keep you signed in. Your browser didn\'t store the sign-in cookie; check the site\'s cookie settings or try again.')
+      expect(mockNavigateTo).not.toHaveBeenCalled()
+    })
+
+    test('a role that needs two-factor sign-in but has none set up goes to setup and nothing else', async () => {
+      const forbidden = createFetchError({ request: 'https://api.example.com/login', options: {}, response: Object.assign(new Response(null, { status: 403 }), { _data: { reason: 'two_factor_enrolment_required' } }) } as any)
+      mockAuth.signIn.mockResolvedValue(forbidden)
+      const { signIn, step, error, credentials } = useCwaLogin()
+      credentials.password = 'secret'
+      await signIn()
+      expect(step.value).toBe('setup')
+      expect(error.value).toBeUndefined()
+      expect(credentials.password).toBe('')
+      expect(mockNavigateTo).not.toHaveBeenCalled()
+    })
+
+    test('finishing setup signs in and follows the redirect, through resolveRedirectTarget', async () => {
+      mockRoute.query = { redirect: 'https://evil.example' }
+      mockAuth.completeSignIn.mockResolvedValue({ '@id': '/users/1' })
+      const { finishSignIn } = useCwaLogin()
+      expect(await finishSignIn()).toBe(true)
+      expect(mockNavigateTo).toHaveBeenCalledWith('/', { replace: true })
+    })
+
+    test('restart goes back to the password and forgets the step', async () => {
+      const login = await atCodeStep()
+      login.code.value = '12'
+      login.trustDevice.value = true
+      login.restart()
+      expect(login.step.value).toBe('password')
+      expect(login.code.value).toBe('')
+      expect(login.trustDevice.value).toBe(false)
+      expect(login.challenge.value).toBeUndefined()
+    })
   })
 })

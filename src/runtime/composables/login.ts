@@ -6,6 +6,9 @@ import { navigateTo, useRoute } from '#imports'
 import { useCwa } from '#cwa/composables/cwa'
 import { resolveRedirectTarget } from '#cwa/api/login-redirect'
 import { loginPath } from '#build/cwa-login-path'
+import type { TwoFactorChallenge } from '#cwa/api/two-factor'
+
+export type CwaLoginStep = 'password' | 'code' | 'setup'
 
 export interface UseCwaLoginOps {
   redirect?: MaybeRefOrGetter<string | undefined>
@@ -46,10 +49,30 @@ export const useCwaLogin = (ops: UseCwaLoginOps = {}) => {
 
   const error = ref()
   const submitting = ref(false)
+  const step = ref<CwaLoginStep>('password')
+  const challenge = ref<TwoFactorChallenge>()
+  const code = ref('')
+  const trustDevice = ref(false)
+  const twoFactorError = ref<string>()
+  const locked = ref(false)
 
   function getRedirectTarget() {
     const explicit = toValue(ops.redirect)
     return resolveRedirectTarget(explicit === undefined ? route.query?.redirect : explicit)
+  }
+
+  function signedIn() {
+    navigateTo(getRedirectTarget(), { replace: withoutTrailingSlash(route.path) === loginPath })
+  }
+
+  function leaveTwoFactor(message?: string) {
+    step.value = 'password'
+    challenge.value = undefined
+    code.value = ''
+    trustDevice.value = false
+    twoFactorError.value = undefined
+    locked.value = false
+    error.value = message
   }
 
   async function signIn() {
@@ -57,11 +80,65 @@ export const useCwaLogin = (ops: UseCwaLoginOps = {}) => {
     error.value = undefined
     const user = await $cwa.auth.signIn(credentials)
     if (user instanceof FetchError) {
-      error.value = signInFailure(user)
+      if (user.statusCode === 403 && user.data?.reason === 'two_factor_enrolment_required') {
+        credentials.password = ''
+        step.value = 'setup'
+      }
+      else {
+        error.value = signInFailure(user)
+      }
+    }
+    else if (user && 'twoFactor' in user) {
+      const { twoFactorChallenge } = await import('#cwa/api/two-factor')
+      credentials.password = ''
+      challenge.value = twoFactorChallenge(user)
+      step.value = 'code'
     }
     else {
-      navigateTo(getRedirectTarget(), { replace: withoutTrailingSlash(route.path) === loginPath })
+      signedIn()
     }
+    submitting.value = false
+  }
+
+  async function finishSignIn() {
+    const user = await $cwa.auth.completeSignIn()
+    if (user instanceof FetchError) {
+      leaveTwoFactor(signInFailure(user))
+      return false
+    }
+    signedIn()
+    return true
+  }
+
+  async function verify(method: 'code' | 'passkey' = 'code') {
+    if (submitting.value || locked.value) {
+      return
+    }
+    submitting.value = true
+    twoFactorError.value = undefined
+    const api = await import('#cwa/api/two-factor')
+    const passkeys = method === 'passkey' ? await import('#cwa/api/passkeys') : undefined
+    try {
+      const factor = passkeys ? await passkeys.getPasskey(await api.passkeyRequestOptions($cwa)) : code.value.trim()
+      await api.verifyTwoFactor($cwa, factor, trustDevice.value)
+    }
+    catch (caught) {
+      submitting.value = false
+      code.value = ''
+      if (passkeys && caught instanceof passkeys.PasskeyError) {
+        twoFactorError.value = caught.message
+        return
+      }
+      const refusal = api.twoFactorRefusal(caught)
+      if (refusal.kind === 'expired') {
+        leaveTwoFactor(refusal.message)
+        return
+      }
+      locked.value = refusal.kind === 'locked'
+      twoFactorError.value = refusal.message
+      return
+    }
+    await finishSignIn()
     submitting.value = false
   }
 
@@ -70,5 +147,14 @@ export const useCwaLogin = (ops: UseCwaLoginOps = {}) => {
     error,
     submitting,
     signIn,
+    step,
+    challenge,
+    code,
+    trustDevice,
+    twoFactorError,
+    locked,
+    verify,
+    finishSignIn,
+    restart: () => leaveTwoFactor(),
   }
 }
