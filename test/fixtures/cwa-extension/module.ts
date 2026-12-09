@@ -22,7 +22,7 @@ export default defineNuxtModule({
           { key: 'formats', label: 'Formats and prices', file: resolve('./admin/formats.vue'), forTypesWithProperty: 'variants' },
         ],
         pageDataLists: [
-          { path: 'products', label: 'Products', forTypesWithProperty: 'variants', columns: [{ label: 'From', file: resolve('./admin/from-price.vue') }] },
+          { path: 'products', label: 'Products', forTypesWithProperty: 'variants', noun: { singular: 'product', plural: 'products' }, columns: [{ label: 'From', file: resolve('./admin/from-price.vue') }] },
         ],
         pageCache: { '/fixture-basket': false, '/fixture-account/**': false },
       })

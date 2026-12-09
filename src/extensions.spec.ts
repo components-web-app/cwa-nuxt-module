@@ -160,6 +160,23 @@ describe('checkExtensions', () => {
         .toThrow('@acme/shop\'s page-data list /_cwa/shop/products needs forTypesWithProperty, the API property a page data type must have to be listed')
     })
 
+    test('accepts a page-data list naming its types with a singular and plural noun', () => {
+      expect(() => check([{ ...shop, pageDataLists: [{ ...products, noun: { singular: 'product', plural: 'products' } }] }])).not.toThrow()
+    })
+
+    test.each([
+      [null],
+      ['products'],
+      [{ singular: 'product' }],
+      [{ plural: 'products' }],
+      [{ singular: ' ', plural: 'products' }],
+      [{ singular: 'product', plural: '' }],
+      [{ singular: 'product', plural: 2 }],
+    ])('refuses a page-data list whose noun is %j, as its types would have no name to read', (noun) => {
+      expect(() => check([{ ...shop, pageDataLists: [{ ...products, noun } as never] }]))
+        .toThrow('@acme/shop\'s page-data list /_cwa/shop/products has a noun without a singular and a plural. Give noun: { singular, plural } as non-empty strings, or leave it out.')
+    })
+
     test('refuses a page-data list whose path is one of the extension\'s own admin pages', () => {
       expect(() => check([{ ...shop, adminPages: [{ path: 'products', label: 'Catalogue', file: '/p.vue' }], pageDataLists: [{ ...products, path: '/products/' }] }]))
         .toThrow('@acme/shop\'s page-data list /_cwa/shop/products has the path of its own admin page /_cwa/shop/products')
@@ -345,6 +362,18 @@ describe('extensionPageDataTemplate', () => {
     expect(template).toContain('{ key: "formats", label: "Formats and prices", role: "ROLE_CMS_ADMIN", property: "variants", component: defineAsyncComponent(() => import("/ext/formats.vue")) },')
     expect(template).toContain('{ key: "stock", label: "Stock", role: "ROLE_STOCK", property: "stock", component: defineAsyncComponent(() => import("/ext/stock.vue")) },')
     expect(template).toContain('"_cwa-shop-products": { label: "Products", property: "variants", columns: [{ label: "From", component: defineAsyncComponent(() => import("/ext/from.vue")) }] },')
+  })
+
+  test('a page-data list\'s noun is listed with it, and a list without one has none', () => {
+    const template = extensionPageDataTemplate([
+      { ...shop, pageDataLists: [
+        { path: 'products', label: 'Products', forTypesWithProperty: 'variants', noun: { singular: 'product', plural: 'products' } },
+        { path: 'stock', label: 'Stock', forTypesWithProperty: 'stock' },
+      ] },
+    ])
+
+    expect(template).toContain('"_cwa-shop-products": { label: "Products", property: "variants", noun: {"singular":"product","plural":"products"}, columns: [] },')
+    expect(template).toContain('"_cwa-shop-stock": { label: "Stock", property: "stock", columns: [] },')
   })
 })
 

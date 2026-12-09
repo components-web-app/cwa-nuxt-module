@@ -24,17 +24,10 @@ export const useDataType = (dataClass: MaybeRef<string> | undefined = undefined)
     if (!dataTypeClassName.value) return
     return pageDataConfigs[dataTypeClassName.value]
   })
-  const pageDataClassName = computed<string>(() => {
-    if (!dataTypeClassName.value) {
-      return 'Unknown'
-    }
-    return pageDataConfig.value?.name || dataType.value
-  })
 
   return {
     dataTypeClassName,
     dataType,
-    pageDataClassName,
     pageDataConfig,
   }
 }
