@@ -116,6 +116,7 @@ describe('two-factor refusals (#657)', () => {
 
   test('a forbidden answer keeps its reason', () => {
     expect(twoFactorRefusal(refused(403, { reason: 'cannot_manage_user', detail: 'You cannot manage this user.' }))).toEqual({ kind: 'forbidden', reason: 'cannot_manage_user', message: 'You cannot manage this user.' })
+    expect(twoFactorRefusal(refused(403, { reason: 'use_disable', detail: 'Turn off your own two-factor sign-in with your password and a second factor instead.' })).message).toBe('You can\'t reset your own two-factor sign-in. Turn it off in My profile instead.')
   })
 
   test('no answer at all is offline', () => {
@@ -153,10 +154,13 @@ describe('two-factor requests (#657)', () => {
     ['add a passkey', ($cwa: any) => registerPasskey($cwa, 'Laptop', { id: 'x' }), '/2fa/passkeys', { name: 'Laptop', credential: { id: 'x' } }],
     ['remove a passkey', ($cwa: any) => deletePasskey($cwa, 'a/b', { password: 'p', code: '1' }), '/2fa/passkeys/a%2Fb/delete', { password: 'p', code: '1' }],
     ['reset a user', ($cwa: any) => resetTwoFactor($cwa, '/_api/users/0f8d'), '/2fa/reset/0f8d', {}],
-  ])('%s posts JSON once, never retried', async (_, call, path, body) => {
+    ['reset a user with the admin\'s proof', ($cwa: any) => resetTwoFactor($cwa, '/_api/users/0f8d', { password: 'p', twoFactorCode: '1' }), '/2fa/reset/0f8d', { password: 'p', twoFactorCode: '1' }],
+    ['start setup with the enrolment cookie', ($cwa: any) => startTotp($cwa).catch(() => undefined), '/2fa/totp', {}],
+    ['confirm setup', ($cwa: any) => confirmTotp($cwa, '123456').catch(() => undefined), '/2fa/totp/confirm', { code: '123456' }],
+  ])('%s posts JSON, saying so even with an empty body, once and never retried', async (_, call, path, body) => {
     const { $cwa, fetch } = fakeCwa()
     await call($cwa)
-    expect(fetch).toHaveBeenCalledWith(path, expect.objectContaining({ method: 'POST', body, retry: 0 }))
+    expect(fetch).toHaveBeenCalledWith(path, expect.objectContaining({ method: 'POST', headers: { 'content-type': 'application/json' }, body, retry: 0 }))
   })
 
   test('starting the authenticator sends the password only when signed in, and refuses anything but an otpauth address', async () => {

@@ -1,11 +1,13 @@
 import { ref } from 'vue'
 import { useCwa } from '#cwa/composables/cwa'
 import { useCwaToast } from '#cwa/composables/cwa-toast'
-import { writeOwnUser } from '#cwa/api/own-user-write'
+import { useCwaConfirm } from '#cwa/composables/cwa-confirm'
+import { writeOwnUserWithStepUp } from '#cwa/api/own-user-step-up'
 
 export const useCwaChangePassword = () => {
   const $cwa = useCwa()
   const toast = useCwaToast()
+  const confirm = useCwaConfirm()
   const oldPassword = ref('')
   const password = ref('')
   const repeatPassword = ref('')
@@ -21,7 +23,10 @@ export const useCwaChangePassword = () => {
     }
     submitting.value = true
     try {
-      const { user, fieldErrors: errors, failure } = await writeOwnUser($cwa, { oldPassword: oldPassword.value, plainPassword: password.value }, ['oldPassword', 'plainPassword'])
+      const { user, fieldErrors: errors, failure } = await writeOwnUserWithStepUp($cwa, confirm, { oldPassword: oldPassword.value, plainPassword: password.value }, ['oldPassword', 'plainPassword'], {
+        description: 'Changing your password needs your second factor too.',
+        go: 'Change password',
+      })
       const { plainPassword, ...others } = errors
       fieldErrors.value = plainPassword ? { ...others, password: plainPassword } : others
       if (failure) {

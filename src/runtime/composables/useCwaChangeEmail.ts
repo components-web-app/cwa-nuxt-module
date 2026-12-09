@@ -1,13 +1,10 @@
 import { computed, ref } from 'vue'
 import { useCwa } from '#cwa/composables/cwa'
 import { useCwaConfirm } from '#cwa/composables/cwa-confirm'
-import type { CwaConfirmFactor, CwaConfirmRefused } from '#cwa/composables/cwa-confirm'
 import { useCwaToast } from '#cwa/composables/cwa-toast'
 import { writeOwnUser } from '#cwa/api/own-user-write'
-import { stepUpPassword, stepUpRefusal, TWO_FACTOR_CODE } from '#cwa/api/two-factor'
+import { writeOwnUserWithStepUp } from '#cwa/api/own-user-step-up'
 import type { CwaUser } from '#cwa/storage/stores/auth/state'
-
-const EMAIL_FIELDS = ['newEmailAddress', 'oldPassword', TWO_FACTOR_CODE]
 
 export const useCwaChangeEmail = () => {
   const $cwa = useCwa()
@@ -18,73 +15,49 @@ export const useCwaChangeEmail = () => {
   const submitting = ref(false)
   const fieldErrors = ref<Record<string, string>>({})
   const returned = ref<CwaUser>()
-  let refused: CwaConfirmRefused | undefined
 
   const pending = computed<string | undefined>(() => ((returned.value ?? $cwa.auth.user)?.newEmailAddress as string | null | undefined) || undefined)
 
-  async function write(data: Record<string, unknown>, fields: string[], failed: string, twoFactorCode?: CwaConfirmFactor) {
+  async function submit() {
     submitting.value = true
     try {
-      const { user, fieldErrors: errors, failure, error } = await writeOwnUser($cwa, data, fields)
+      const { user, fieldErrors: errors, failure } = await writeOwnUserWithStepUp($cwa, confirm, { newEmailAddress: newEmail.value, oldPassword: oldPassword.value }, ['newEmailAddress', 'oldPassword'], {
+        description: `Changing your email to ${newEmail.value} needs your second factor too.`,
+        go: 'Change email',
+      })
       fieldErrors.value = errors
-      const stepUp = error && fields.includes(TWO_FACTOR_CODE) ? stepUpRefusal(error, twoFactorCode ? 'code' : 'password') : undefined
-      refused = stepUp?.twoFactor ? stepUp : undefined
-      if (failure && !refused) {
-        toast.show({ tone: 'error', title: failed, description: failure })
+      if (failure) {
+        toast.show({ tone: 'error', title: 'Your email wasn\'t changed.', description: failure })
       }
-      if (user) {
-        returned.value = user
+      if (!user) {
+        return false
       }
-      return user
+      returned.value = user
+      newEmail.value = ''
+      oldPassword.value = ''
+      return true
     }
     finally {
       submitting.value = false
     }
   }
 
-  function send(twoFactorCode?: CwaConfirmFactor) {
-    const data = { newEmailAddress: newEmail.value, oldPassword: oldPassword.value, ...(twoFactorCode === undefined ? {} : { twoFactorCode }) }
-    return write(data, EMAIL_FIELDS, 'Your email wasn\'t changed.', twoFactorCode)
-  }
-
-  async function stepUp(asked: CwaConfirmRefused) {
-    let user: CwaUser | undefined
-    await confirm({
-      title: 'Confirm it\'s you',
-      description: `Changing your email to ${newEmail.value} needs your second factor too.`,
-      keep: 'Cancel',
-      go: 'Change email',
-      tone: 'accent',
-      password: stepUpPassword($cwa, {
-        given: oldPassword.value,
-        error: asked,
-        submit: async (_password, code) => {
-          user = await send(code)
-          return refused
-        },
-      }),
-    })
-    return user
-  }
-
-  async function submit() {
-    let user = await send()
-    if (!user && refused) {
-      user = await stepUp(refused)
-    }
-    const { [TWO_FACTOR_CODE]: _, ...shown } = fieldErrors.value
-    fieldErrors.value = shown
-    if (!user) {
-      return false
-    }
-    newEmail.value = ''
-    oldPassword.value = ''
-    return true
-  }
-
   async function cancel() {
-    return !!await write({ newEmailAddress: null }, ['newEmailAddress'], 'The email change wasn\'t cancelled.')
+    submitting.value = true
+    try {
+      const { user, fieldErrors: errors, failure } = await writeOwnUser($cwa, { newEmailAddress: null }, ['newEmailAddress'])
+      fieldErrors.value = errors
+      if (failure) {
+        toast.show({ tone: 'error', title: 'The email change wasn\'t cancelled.', description: failure })
+      }
+      if (user) {
+        returned.value = user
+      }
+      return !!user
+    }
+    finally {
+      submitting.value = false
+    }
   }
-
   return { newEmail, oldPassword, submit, cancel, pending, submitting, fieldErrors }
 }

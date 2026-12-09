@@ -519,31 +519,63 @@ async function resetUserTwoFactor() {
     return
   }
   const name = username.value || 'this user'
+  let failure: unknown
+  let done = false
+  const reset = async (proof?: { password: string, twoFactorCode?: CwaConfirmFactor }) => {
+    resettingTwoFactor.value = true
+    try {
+      await resetTwoFactor($cwa, iri, proof)
+      done = true
+    }
+    finally {
+      resettingTwoFactor.value = false
+    }
+  }
   const confirmed = await confirm({
     title: `Reset two-factor sign-in for “${name}”?`,
     lines: [
       { text: 'Their authenticator app, passkeys and recovery codes stop working, and they are signed out everywhere.', emphasis: 'strong' },
+      { text: 'Any assistants connected to their account are disconnected.' },
       { text: 'They get an email saying it was reset. They can set it up again in My profile, and must when they next sign in if their role requires it.' },
       { text: 'Do this only when you are sure who asked, such as someone who lost their phone.' },
     ],
     keep: 'Cancel',
     go: 'Reset two-factor sign-in',
     tone: 'danger',
+    password: $cwa.auth.user?.twoFactorEnabled
+      ? stepUpPassword($cwa, {
+          submit: async (password, code) => {
+            try {
+              await reset({ password, ...(code === undefined ? {} : { twoFactorCode: code }) })
+              return undefined
+            }
+            catch (error) {
+              const refusal = stepUpRefusal(error, code ? 'code' : 'password')
+              if (refusal) {
+                return refusal
+              }
+              failure = error
+              return undefined
+            }
+          },
+        }, $cwa.auth.user)
+      : undefined,
   })
-  if (!confirmed) {
+  if (confirmed && !done && !failure) {
+    try {
+      await reset()
+    }
+    catch (error) {
+      failure = error
+    }
+  }
+  if (failure) {
+    toast.show({ tone: 'error', title: 'Two-factor sign-in wasn\'t reset.', description: twoFactorRefusal(failure).message })
     return
   }
-  resettingTwoFactor.value = true
-  try {
-    await resetTwoFactor($cwa, iri)
+  if (done) {
     toast.show({ tone: 'success', title: `Two-factor sign-in reset for ${name}` })
     await loadResource()
-  }
-  catch (error) {
-    toast.show({ tone: 'error', title: 'Two-factor sign-in wasn\'t reset.', description: twoFactorRefusal(error).message })
-  }
-  finally {
-    resettingTwoFactor.value = false
   }
 }
 

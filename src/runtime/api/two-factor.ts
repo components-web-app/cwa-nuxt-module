@@ -128,6 +128,9 @@ export function twoFactorRefusal(caught: unknown, checked?: TwoFactorChecked): T
       if (data?.reason === 'two_factor_enrolment_required') {
         return { kind: 'enrolment_required', message: 'Set up two-factor sign-in to continue.' }
       }
+      if (data?.reason === 'use_disable') {
+        return { kind: 'forbidden', reason: 'use_disable', message: 'You can\'t reset your own two-factor sign-in. Turn it off in My profile instead.' }
+      }
       if (data?.reason === 'two_factor_required') {
         return { kind: 'required', message: 'Two-factor sign-in is required for your account, so it can\'t be turned off.' }
       }
@@ -158,7 +161,7 @@ export function twoFactorRefusal(caught: unknown, checked?: TwoFactorChecked): T
 }
 
 function post<T>($cwa: TwoFactorApi, path: string, body?: Record<string, unknown>) {
-  return $cwa.cwaFetch.fetch<T>(path, { method: 'POST', body: body ?? {}, retry: 0, timeout: TIMEOUT })
+  return $cwa.cwaFetch.fetch<T>(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: body ?? {}, retry: 0, timeout: TIMEOUT })
 }
 
 export async function readTwoFactorStatus($cwa: TwoFactorApi) {
@@ -231,8 +234,8 @@ export function userIdOf(iri: string) {
   return iri.split('/').filter(Boolean).pop() ?? ''
 }
 
-export function resetTwoFactor($cwa: TwoFactorApi, userIri: string) {
-  return post<undefined>($cwa, `/2fa/reset/${encodeURIComponent(userIdOf(userIri))}`)
+export function resetTwoFactor($cwa: TwoFactorApi, userIri: string, proof?: { password: string, twoFactorCode?: TwoFactorFactor }) {
+  return post<undefined>($cwa, `/2fa/reset/${encodeURIComponent(userIdOf(userIri))}`, proof && { ...proof })
 }
 
 export function recoveryCodesFile(codes: string[], site: string) {

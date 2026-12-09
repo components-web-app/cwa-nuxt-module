@@ -116,7 +116,7 @@ async function turnOn() {
   let failure: unknown
   await confirm({
     title: 'Turn on two-factor sign-in',
-    description: 'After your password, you\'ll enter a code from an authenticator app each time you sign in.',
+    description: 'After your password, you\'ll enter a code from an authenticator app each time you sign in. Any connected assistants will be disconnected.',
     keep: 'Cancel',
     go: 'Continue',
     tone: 'accent',
@@ -182,6 +182,7 @@ async function turnOff() {
     title: 'Turn off two-factor sign-in?',
     lines: [
       { text: 'Your account will be protected by your password alone, and your recovery codes and passkeys stop working.', emphasis: 'strong' },
+      { text: 'Any connected assistants will be disconnected.' },
       finalLine,
     ],
     keep: 'Keep it on',

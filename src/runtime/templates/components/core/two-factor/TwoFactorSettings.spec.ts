@@ -80,6 +80,7 @@ describe('sign-in security in My profile (#657)', () => {
     await wrapper.get('[data-testid="two-factor-turn-on"]').trigger('click')
     await settle()
     expect(confirm.mock.calls[0]![0].password.twoFactor).toBeUndefined()
+    expect(confirm.mock.calls[0]![0].description).toContain('Any connected assistants will be disconnected.')
     expect(posted('/2fa/totp')).toEqual([{ password: 'secret' }])
     expect(wrapper.find('[data-testid="totp-qr"]').exists()).toBe(true)
     expect(await axe(document.body)).toHaveNoViolations()
@@ -192,6 +193,7 @@ describe('sign-in security in My profile (#657)', () => {
     await wrapper.get('[data-testid="two-factor-turn-off"]').trigger('click')
     await flushPromises()
     expect(posted('/2fa/disable')).toEqual([{ password: 'secret', code: '123456' }])
+    expect(confirm.mock.calls[0]![0].lines.map(({ text }: { text: string }) => text)).toContain('Any connected assistants will be disconnected.')
     expect(wrapper.get('[data-testid="two-factor-state"]').text()).toContain('Off')
     expect(show).toHaveBeenCalledWith({ tone: 'success', title: 'Two-factor sign-in is off' })
 

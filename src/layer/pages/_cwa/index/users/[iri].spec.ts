@@ -590,9 +590,70 @@ describe('admin user dialog (#461)', () => {
       await flushPromises()
       const asked = mockConfirm.mock.calls[0]![0]
       expect(asked).toMatchObject({ title: 'Reset two-factor sign-in for “someone”?', go: 'Reset two-factor sign-in', tone: 'danger' })
-      expect(asked.lines.map(({ text }: { text: string }) => text).join(' ')).toMatch(/stop working.*signed out everywhere.*email/s)
-      expect(cwaFetch).toHaveBeenCalledWith('/2fa/reset/uuid-user', expect.objectContaining({ method: 'POST' }))
+      expect(asked.lines.map(({ text }: { text: string }) => text).join(' ')).toMatch(/stop working.*signed out everywhere.*assistants connected to their account are disconnected.*email/s)
+      expect(asked.password).toBeUndefined()
+      expect(cwaFetch).toHaveBeenCalledWith('/2fa/reset/uuid-user', expect.objectContaining({ method: 'POST', headers: { 'content-type': 'application/json' }, body: {} }))
       expect(showToast).toHaveBeenCalledWith({ tone: 'success', title: 'Two-factor sign-in reset for someone' })
+    })
+
+    test('an admin with two-factor sign-in confirms with their password and a code, sent with the reset', async () => {
+      cwaFetch.mockResolvedValue(undefined)
+      mockConfirm.mockImplementation(async ({ password }) => (await password.submit('my-own-password', '123456')) === undefined)
+      await setup(withTwoFactor, { signedIn: { twoFactorEnabled: true, twoFactorMethods: ['totp', 'passkey'] } })
+      q<HTMLButtonElement>('[data-testid="user-two-factor-reset"]')!.click()
+      await flushPromises()
+      expect(mockConfirm.mock.calls[0]![0].password).toMatchObject({ twoFactor: { methods: ['totp', 'passkey'] }, passkey: expect.any(Function) })
+      expect(cwaFetch).toHaveBeenCalledOnce()
+      expect(cwaFetch).toHaveBeenCalledWith('/2fa/reset/uuid-user', expect.objectContaining({ method: 'POST', body: { password: 'my-own-password', twoFactorCode: '123456' } }))
+      expect(showToast).toHaveBeenCalledWith({ tone: 'success', title: 'Two-factor sign-in reset for someone' })
+    })
+
+    test('a refused password or code keeps the step-up open on it, with the methods the API lists, and resets nothing', async () => {
+      const fail = (data: unknown) => Object.assign(new Error('422'), { statusCode: 422, data, response: { headers: new Headers() } })
+      cwaFetch
+        .mockRejectedValueOnce(fail({ violations: [{ propertyPath: 'password', message: 'The password is not correct.' }] }))
+        .mockRejectedValueOnce(fail({ violations: [{ propertyPath: 'twoFactorCode', code: '3c9a6a40-5f7e-4f4b-9d1e-2f6c1d0b8a17', hint: 'totp,recovery', payload: { methods: ['totp', 'recovery'] }, message: 'That code is not valid. Confirm with a code from your authenticator app or a recovery code.' }] }))
+      const refusals: unknown[] = []
+      mockConfirm.mockImplementation(async ({ password }) => {
+        refusals.push(await password.submit('wrong'), await password.submit('my-own-password', '000000'))
+        return false
+      })
+      await setup(withTwoFactor, { signedIn: { twoFactorEnabled: true, twoFactorMethods: ['totp'] } })
+      q<HTMLButtonElement>('[data-testid="user-two-factor-reset"]')!.click()
+      await flushPromises()
+      expect(refusals).toEqual([
+        { password: 'The password is not correct.' },
+        { twoFactor: { methods: ['totp', 'recovery'], message: 'That code is not valid. Confirm with a code from your authenticator app or a recovery code.' } },
+      ])
+      expect(showToast).not.toHaveBeenCalled()
+    })
+
+    test('the limit after a code is said on the code, and before a code on the password', async () => {
+      const limited = (detail: string, retry: string) => Object.assign(new Error('429'), { statusCode: 429, data: { title: 'An error occurred', status: 429, detail, reason: 'too_many_attempts' }, response: { headers: new Headers({ 'Retry-After': retry }) } })
+      cwaFetch
+        .mockRejectedValueOnce(limited('Too many two-factor attempts. Try again later.', '900'))
+        .mockRejectedValueOnce(limited('Too many password attempts. Try again later.', '600'))
+      const refusals: unknown[] = []
+      mockConfirm.mockImplementation(async ({ password }) => {
+        refusals.push(await password.submit('my-own-password', '000000'), await password.submit('my-own-password'))
+        return false
+      })
+      await setup(withTwoFactor, { signedIn: { twoFactorEnabled: true, twoFactorMethods: ['totp'] } })
+      q<HTMLButtonElement>('[data-testid="user-two-factor-reset"]')!.click()
+      await flushPromises()
+      expect(refusals).toEqual([
+        { twoFactor: { methods: [], message: 'Too many wrong codes. Try again in 15 minutes.' } },
+        { password: 'Too many wrong passwords. Try again in 10 minutes.' },
+      ])
+    })
+
+    test('resetting yourself, refused by the API, says to turn it off instead', async () => {
+      mockConfirm.mockResolvedValue(true)
+      cwaFetch.mockRejectedValue(Object.assign(new Error('403'), { statusCode: 403, data: { reason: 'use_disable', detail: 'Turn off your own two-factor sign-in with your password and a second factor instead.' }, response: { headers: new Headers() } }))
+      await setup(withTwoFactor)
+      q<HTMLButtonElement>('[data-testid="user-two-factor-reset"]')!.click()
+      await flushPromises()
+      expect(showToast).toHaveBeenCalledWith({ tone: 'error', title: 'Two-factor sign-in wasn\'t reset.', description: 'You can\'t reset your own two-factor sign-in. Turn it off in My profile instead.' })
     })
 
     test('a cancelled confirm resets nothing; a refusal is said in a toast', async () => {
