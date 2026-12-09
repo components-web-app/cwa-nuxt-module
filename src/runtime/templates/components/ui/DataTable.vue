@@ -137,10 +137,13 @@ function alignClasses(column: DataTableColumn) {
                 role="columnheader"
                 scope="colgroup"
                 :colspan="run.columns.length"
-                class="cwa:whitespace-nowrap cwa:border-b cwa:border-line cwa:px-2 cwa:pt-2 cwa:pb-1 cwa:align-bottom cwa:text-center cwa:text-label cwa:text-fg-secondary"
+                class="cwa:whitespace-nowrap cwa:px-2 cwa:pt-2 cwa:align-bottom cwa:text-center cwa:text-label cwa:text-fg-secondary"
                 :class="edgeClasses(run.start, run.columns.length)"
               >
-                {{ run.group }}
+                <span
+                  data-testid="data-table-group-rule"
+                  class="cwa:block cwa:border-b cwa:border-line cwa:pb-1"
+                >{{ run.group }}</span>
               </th>
               <th
                 v-else

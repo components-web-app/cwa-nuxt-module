@@ -210,6 +210,15 @@ describe('CwaUiDataTable', () => {
       ])
     })
 
+    test('each group\'s header is underlined inside its padding, so two groups side by side have separate rules', () => {
+      const wrapper = mountRoyalties()
+
+      const group = wrapper.findAll('thead tr')[0]!.findAll('th')[1]!
+      expect(group.classes()).toContain('cwa:px-2')
+      expect(group.classes()).not.toContain('cwa:border-b')
+      expect(group.get('[data-testid="data-table-group-rule"]').classes()).toEqual(expect.arrayContaining(['cwa:block', 'cwa:border-b', 'cwa:border-line']))
+    })
+
     test('each group is a column group, so its header applies to the columns under it', () => {
       const wrapper = mountRoyalties()
 

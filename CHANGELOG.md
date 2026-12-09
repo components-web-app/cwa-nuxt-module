@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Added
+
+- `CwaUiDataTable` takes grouped column headers (`group`), row header columns (`rowHeader`) and summary rows such as a total (`summary`).
+
 ## [2.0.0-alpha.47] - 2026-12-09
 
 ### Fixed
