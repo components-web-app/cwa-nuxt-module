@@ -955,7 +955,7 @@ export * from 'vue-router'
 declare module 'vue-router' {
   interface RouteMeta {
     cwa?: CwaRouteMeta
-    cwaAdminRole?: string
+    cwaAdminRole?: string | string[]
   }
 }
 declare module '#app' {

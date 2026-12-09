@@ -257,14 +257,22 @@ describe('the menu\'s other column (#518)', () => {
     expect(menu.findAll('h3').map(heading => heading.text())).not.toContain('CWA')
   })
 
-  test('Site settings is always there for a content admin, whatever their quick links, and for no one else', async () => {
+  test('Site settings is always there for a content admin, whatever their quick links, and a user admin alone gets its Security log instead', async () => {
     account.user = { '@id': '/_/users/admin', 'adminPreferences': { topBar: [] } }
     const link = (await openMenu()).findAllComponents(LinkStub).find(candidate => candidate.text() === 'Site settings')
     expect(link?.props('to')).toStrictEqual({ name: '_cwa-settings' })
     wrapper!.unmount()
 
     roles.list = ['ROLE_USER_ADMIN', 'ROLE_USER']
-    expect((await openMenu()).text()).not.toContain('Site settings')
+    const menu = await openMenu()
+    expect(menu.text()).not.toContain('Site settings')
+    expect(menu.findAllComponents(LinkStub).find(candidate => candidate.text() === 'Security log')?.props('to')).toStrictEqual({ name: '_cwa-settings', hash: '#security' })
+    wrapper!.unmount()
+
+    roles.list = ['ROLE_ADMIN', 'ROLE_USER']
+    const neither = await openMenu()
+    expect(neither.text()).not.toContain('Security log')
+    expect(neither.findAll('h3').map(heading => heading.text())).not.toContain('Site')
   })
 
   test.each([

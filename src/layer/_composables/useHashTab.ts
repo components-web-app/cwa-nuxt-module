@@ -2,7 +2,7 @@ import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import type { DialogTab } from '#cwa/templates/components/core/ui/dialog-form'
 
-export function useHashTab(tabs: [DialogTab, ...DialogTab[]]) {
+export function useHashTab(tabs: [DialogTab, ...DialogTab[]], { queryPerTab = false }: { queryPerTab?: boolean } = {}) {
   const first = tabs[0].key
 
   function tabFromHash(hash: string) {
@@ -23,7 +23,7 @@ export function useHashTab(tabs: [DialogTab, ...DialogTab[]]) {
     set: (key: string) => {
       shownTab.value = key
       const hash = key === first ? '' : `#${key}`
-      hash !== route.value.hash && router.replace({ path: route.value.path, query: route.value.query, hash })
+      hash !== route.value.hash && router.replace({ path: route.value.path, query: queryPerTab ? {} : route.value.query, hash })
     },
   })
 }

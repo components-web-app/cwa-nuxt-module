@@ -237,6 +237,22 @@
         </dl>
       </CwaUiFormSection>
       <CwaUiFormSection
+        v-if="securityLogLink"
+        title="Security log"
+        description="Sign-ins, failed sign-ins and changes to this account, whoever made them."
+        data-testid="user-security-log"
+      >
+        <div>
+          <NuxtLink
+            :to="securityLogLink"
+            :class="linkButton"
+            data-testid="user-security-log-link"
+          >
+            Open this user's security log
+          </NuxtLink>
+        </div>
+      </CwaUiFormSection>
+      <CwaUiFormSection
         title="Delete this user"
         description="They can no longer sign in, and their account is removed."
         data-testid="user-delete-section"
@@ -287,6 +303,8 @@ import { resetTwoFactor, stepUpPassword, stepUpRefusal, TWO_FACTOR_CODE, twoFact
 import StateGlyph from '#cwa/templates/components/core/ui/StateGlyph.vue'
 import type { MenuEntry } from '#cwa/templates/components/core/ui/menu-entries'
 import type { DialogTab } from '#cwa/templates/components/core/ui/dialog-form'
+import { buttonLooks } from '#cwa/templates/components/ui/kit-looks'
+import type { RouteLocationRaw } from 'vue-router'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
 import type { CwaFieldState } from '#cwa/storage/stores/resources/state'
 
@@ -540,6 +558,15 @@ const dialogTitle = computed(() => isAdding.value ? 'New user' : (!localResource
 const tabs = computed<DialogTab[]>(() => isAdding.value
   ? [{ label: 'Details', key: 'details' }]
   : [{ label: 'Details', key: 'details' }, { label: 'Password', key: 'password' }, { label: 'Info', key: 'info' }])
+
+const linkButton = `cwa:inline-flex cwa:h-control cwa:items-center cwa:px-4 cwa:text-label cwa:no-underline cwa:transition-colors cwa:duration-(--cwa-duration-fast) ${buttonLooks.soft.accent.rest} ${buttonLooks.soft.accent.hover} cwa:outline-1 cwa:outline-transparent cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-accent-fg`
+
+const securityLogLink = computed<RouteLocationRaw | undefined>(() => {
+  const iri = resource.value?.['@id'] as string | undefined
+  return iri && $cwa.auth.hasRole('ROLE_USER_ADMIN')
+    ? { name: '_cwa-settings', query: { target: iri }, hash: '#security' }
+    : undefined
+})
 
 const history = computed(() => [
   { label: 'Created', value: localResourceData.value?.createdAt ? formatDate(localResourceData.value.createdAt) : '—' },
