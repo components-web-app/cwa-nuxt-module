@@ -6,8 +6,9 @@ import { axe } from '../../../../../../test/utils/axe'
 import { formSurfaceKey } from '#cwa/templates/components/core/ui/field-keys'
 import * as cwaComposable from '#cwa/composables/cwa'
 
-const { confirm, show } = vi.hoisted(() => ({ confirm: vi.fn(), show: vi.fn() }))
+const { confirm, show, ready, reauthenticate } = vi.hoisted(() => ({ confirm: vi.fn(), show: vi.fn(), ready: vi.fn(async () => true), reauthenticate: vi.fn(async () => false) }))
 vi.mock('#cwa/composables/cwa-confirm', () => ({ useCwaConfirm: () => confirm }))
+vi.mock('#cwa/composables/sso-step-up', () => ({ useSsoStepUp: () => ({ ready, reauthenticate, showLanding: vi.fn() }) }))
 vi.mock('#cwa/composables/cwa-toast', () => ({ useCwaToast: () => ({ show, dismiss: vi.fn() }) }))
 
 enableAutoUnmount(afterEach)
@@ -15,6 +16,9 @@ afterEach(() => {
   vi.restoreAllMocks()
   confirm.mockReset()
   show.mockReset()
+  ready.mockClear()
+  ready.mockResolvedValue(true)
+  reauthenticate.mockClear()
   document.body.innerHTML = ''
 })
 
@@ -28,6 +32,8 @@ function fail(statusCode?: number, data?: unknown) {
   return Object.assign(new Error('failed'), { statusCode, data })
 }
 
+const signedIn: { user?: Record<string, unknown> } = {}
+
 async function setup(read: unknown[] = [answer], removal?: Error, added: unknown = own, patched: unknown[] = []) {
   const left = [...read]
   const patches = [...patched]
@@ -38,7 +44,7 @@ async function setup(read: unknown[] = [answer], removal?: Error, added: unknown
     }
     return value
   })
-  vi.spyOn(cwaComposable, 'useCwa').mockImplementation(() => ({ cwaFetch: { fetch } }) as never)
+  vi.spyOn(cwaComposable, 'useCwa').mockImplementation(() => ({ cwaFetch: { fetch }, auth: signedIn }) as never)
   const wrapper = mount(AssistantConnections, { attachTo: document.body, global: { provide: { [formSurfaceKey as symbol]: { unsaved: () => false, register: () => () => {} } } } })
   await flushPromises()
   return {
@@ -295,11 +301,52 @@ describe('live changes', () => {
     expect(switches()).toEqual([false, false])
   })
 
-  test('a refused password, or too many, keeps the dialog open with the reason, and the switch stays off', async () => {
-    const refusals = confirmWith('wrong', 'again')
-    const { patches, switches, switchLive } = await setup([offered], undefined, own, [wrongPassword, fail(429, {})])
+  test('an admin with two-factor sign-in is asked for a code too, and the code is sent with the password (#657)', async () => {
+    signedIn.user = { '@id': '/_/users/1', 'twoFactorEnabled': true, 'twoFactorMethods': ['totp', 'passkey'] }
+    try {
+      confirm.mockImplementation(async ({ password }) => (await password.submit('secret', '123456')) === undefined)
+      const { patches, switchLive } = await setup([offered], undefined, own, [on])
+      await switchLive()
+      expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ password: expect.objectContaining({ twoFactor: { methods: ['totp', 'passkey'] } }) }))
+      expect(patches()).toEqual([[one['@id'], { csrfToken: 'list-token', liveChanges: true, password: 'secret', twoFactorCode: '123456' }]])
+    }
+    finally {
+      signedIn.user = undefined
+    }
+  })
+
+  test('a code the API asks for keeps the dialog open on the code, and the switch stays off (#657)', async () => {
+    const asked = fail(422, { violations: [{ propertyPath: 'twoFactorCode', code: '3c9a6a40-5f7e-4f4b-9d1e-2f6c1d0b8a17', hint: 'totp,recovery', payload: { methods: ['totp', 'recovery'] }, message: 'Confirm with a code from your authenticator app or a recovery code.' }] })
+    const refusals: unknown[] = []
+    confirm.mockImplementation(async ({ password }) => {
+      refusals.push(await password.submit('secret'))
+      return false
+    })
+    const { switches, switchLive } = await setup([offered], undefined, own, [asked])
     await switchLive()
-    expect(refusals).toEqual(['The password is not correct.', 'Too many password attempts. Try again later.'])
+    expect(refusals).toEqual([{ twoFactor: { methods: ['totp', 'recovery'], message: 'Confirm with a code from your authenticator app or a recovery code.' } }])
+    expect(switches()).toEqual([false, false])
+    expect(show).not.toHaveBeenCalled()
+  })
+
+  test('too many wrong codes, once a code was sent, keeps the dialog open on the code (#657)', async () => {
+    const limited = fail(429, { title: 'An error occurred', status: 429, detail: 'Too many two-factor attempts. Try again later.', reason: 'too_many_attempts' })
+    const refusals: unknown[] = []
+    confirm.mockImplementation(async ({ password }) => {
+      refusals.push(await password.submit('secret', '000000'))
+      return false
+    })
+    const { switches, switchLive } = await setup([offered], undefined, own, [limited])
+    await switchLive()
+    expect(refusals).toEqual([{ twoFactor: { methods: [], message: 'Too many wrong codes. Try again later.' } }])
+    expect(switches()).toEqual([false, false])
+  })
+
+  test('a refused password, or too many wrong passwords, keeps the dialog open with the reason, and the switch stays off', async () => {
+    const refusals = confirmWith('wrong', 'again')
+    const { patches, switches, switchLive } = await setup([offered], undefined, own, [wrongPassword, fail(429, { title: 'An error occurred', status: 429, detail: 'Too many password attempts. Try again later.', reason: 'too_many_attempts' })])
+    await switchLive()
+    expect(refusals).toEqual(['The password is not correct.', 'Too many wrong passwords. Try again later.'])
     expect(patches()).toHaveLength(2)
     expect(switches()).toEqual([false, false])
     expect(show).not.toHaveBeenCalled()
@@ -349,5 +396,35 @@ describe('live changes', () => {
     await failing.switchLive()
     expect(failing.switches()).toEqual([true, false])
     expect(show).toHaveBeenCalledWith(expect.objectContaining({ tone: 'error', title: 'Live changes weren\'t turned off for “<b>One</b>”.' }))
+  })
+
+  describe('for someone who signs in only with linked accounts (#658)', () => {
+    const step = { button: 'Live changes', beside: '“<b>One</b>”', hash: '#assistants' }
+
+    test('switching on sends them to sign in again first, and asks and sends nothing until they have', async () => {
+      ready.mockResolvedValue(false)
+      const { patches, switches, switchLive } = await setup([offered])
+      await switchLive()
+      expect(ready).toHaveBeenCalledExactlyOnceWith(step)
+      expect(confirm).not.toHaveBeenCalled()
+      expect(patches()).toEqual([])
+      expect(switches()).toEqual([false, false])
+    })
+
+    test('a sign-in again that ran out before the change closes the dialog and sends them to sign in again, with no error', async () => {
+      const refusals = confirmWith('')
+      const { switches, switchLive } = await setup([offered], undefined, own, [fail(403, { reason: 'sso_reauthentication_required' })])
+      await switchLive()
+      expect(refusals).toEqual([undefined])
+      expect(reauthenticate).toHaveBeenCalledExactlyOnceWith(step)
+      expect(show).not.toHaveBeenCalled()
+      expect(switches()).toEqual([false, false])
+    })
+
+    test('switching off needs no sign-in again', async () => {
+      const { switchLive } = await setup([{ ...offered, connections: [on, two] }], undefined, own, [{ ...on, liveChanges: false }])
+      await switchLive()
+      expect(ready).not.toHaveBeenCalled()
+    })
   })
 })

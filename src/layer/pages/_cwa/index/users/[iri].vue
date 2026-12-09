@@ -132,6 +132,45 @@
           :disabled-reason="extensionRole.disabledReason"
           @update:model-value="setExtensionRole(extensionRole.role, !!$event)"
         />
+        <CwaUiToggle
+          v-if="!isAdding && resource && 'ssoOnly' in resource"
+          field="ssoOnly"
+          label="Sign in with linked accounts only"
+          info="Their password is deleted, so they can sign in only with an account they've linked in My profile. Turning it off later needs a password reset."
+          :description="linkedProviders"
+          :disabled="!!ssoOnlyBlocked"
+          :disabled-reason="ssoOnlyBlocked"
+          data-testid="user-sso-only"
+        />
+      </CwaUiFormSection>
+      <CwaUiFormSection
+        v-if="!isAdding && resource && 'twoFactorEnabled' in resource"
+        title="Two-factor sign-in"
+        data-testid="user-two-factor"
+      >
+        <p
+          class="cwa:m-0 cwa:flex cwa:flex-wrap cwa:items-center cwa:gap-2 cwa:text-control"
+          data-testid="user-two-factor-state"
+        >
+          <CwaUiBadge :tone="resource.twoFactorEnabled ? 'success' : undefined">
+            {{ resource.twoFactorEnabled ? 'On' : 'Off' }}
+          </CwaUiBadge>
+          <span
+            v-if="resource.twoFactorEnabled && twoFactorMethodNames"
+            class="cwa:text-fg-secondary"
+          >{{ twoFactorMethodNames }}</span>
+        </p>
+        <div>
+          <CwaUiButton
+            tone="danger"
+            label="Reset two-factor sign-in"
+            :loading="resettingTwoFactor"
+            :disabled="isSelf || !resource.twoFactorEnabled"
+            :disabled-reason="isSelf ? 'Manage your own two-factor sign-in in My profile.' : 'Two-factor sign-in is off for this user.'"
+            data-testid="user-two-factor-reset"
+            @click="resetUserTwoFactor"
+          />
+        </div>
       </CwaUiFormSection>
       <CwaUiFormSection
         v-if="isAdding"
@@ -236,12 +275,14 @@
 
 <script setup lang="ts">
 import ResourceIdDetail from '#cwa/templates/components/core/admin/ResourceIdDetail.vue'
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useItemPage } from '#cwa-layer/_composables/useItemPage'
 import { useCwaResendVerifyEmail } from '#cwa/composables/useCwaResendVerifyEmail'
 import { useCwa } from '#cwa/composables/cwa'
 import { useCwaConfirm } from '#cwa/composables/cwa-confirm'
 import { formatCountdown } from '#cwa/api/retry-after'
+import { useSsoStepUp } from '#cwa/composables/sso-step-up'
+import { needsSsoReauthentication, readSsoProviders } from '#cwa/api/sso'
 import { definePageMeta } from '#imports'
 // @ts-ignore
 import { extensionAdminRoles as builtExtensionAdminRoles } from '#build/cwa-extension-areas'
@@ -255,6 +296,10 @@ import CwaReveal from '#cwa/templates/components/core/ui/Reveal.vue'
 import CwaUiSelect from '#cwa/templates/components/ui/Select.vue'
 import CwaUiAlert from '#cwa/templates/components/ui/Alert.vue'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
+import CwaUiBadge from '#cwa/templates/components/ui/Badge.vue'
+import { useCwaToast } from '#cwa/composables/cwa-toast'
+import type { CwaConfirmFactor, CwaConfirmRefused } from '#cwa/composables/cwa-confirm'
+import { resetTwoFactor, stepUpPassword, stepUpRefusal, TWO_FACTOR_CODE, twoFactorRefusal } from '#cwa/api/two-factor'
 import StateGlyph from '#cwa/templates/components/core/ui/StateGlyph.vue'
 import type { MenuEntry } from '#cwa/templates/components/core/ui/menu-entries'
 import type { DialogTab } from '#cwa/templates/components/core/ui/dialog-form'
@@ -274,10 +319,13 @@ const emit = defineEmits<{
 
 const $cwa = useCwa()
 const confirm = useCwaConfirm()
+const ssoStepUp = useSsoStepUp()
+onMounted(ssoStepUp.showLanding)
+const toast = useCwaToast()
 
 const IDLE: CwaFieldState = { status: 'idle', waiting: false, slow: false }
 
-const { isAdding, isLoading, loadFailed, loadResource, isUpdating, localResourceData, formatDate, deleteResource, saveResource, resource, form } = useItemPage({
+const { isAdding, isLoading, loadFailed, loadResource, isUpdating, localResourceData, formatDate, deleteResource, saveResource, lastFailure, resource, form } = useItemPage({
   createEndpoint: '/users',
   emit,
   resourceType: 'User',
@@ -347,8 +395,102 @@ const oldPasswordModel = {
   }),
 } as unknown as ResourceModelField<string>
 
+function withoutCodeError() {
+  if (TWO_FACTOR_CODE in form.fieldErrors) {
+    const { [TWO_FACTOR_CODE]: _, ...shown } = form.fieldErrors
+    form.fieldErrors = shown
+  }
+}
+
+function emailRefusal(codeSent: boolean) {
+  const refusal = lastFailure.value ? stepUpRefusal(lastFailure.value, codeSent ? 'code' : 'password') : undefined
+  if (!refusal?.twoFactor) {
+    return undefined
+  }
+  form.formError = undefined
+  return refusal
+}
+
+async function stepUpEmail(password: string, asked: CwaConfirmRefused) {
+  let saved: Awaited<ReturnType<typeof saveResource>>
+  await confirm({
+    title: 'Confirm it\'s you',
+    description: `Changing ${username.value || 'this user'}'s email needs your second factor too.`,
+    keep: 'Cancel',
+    go: 'Save',
+    tone: 'accent',
+    password: stepUpPassword($cwa, {
+      given: password,
+      error: asked,
+      submit: async (_given, code?: CwaConfirmFactor) => {
+        saved = await saveResource(false, { oldPassword: password, [TWO_FACTOR_CODE]: code })
+        return saved ? undefined : emailRefusal(!!code)
+      },
+    }),
+  })
+  return saved
+}
+
+const ssoProviderIds = computed(() => Array.isArray(resource.value?.ssoProviders) ? (resource.value.ssoProviders as unknown[]).filter((id): id is string => typeof id === 'string') : undefined)
+const ssoLabels = ref<Record<string, string>>()
+watch(() => !!ssoProviderIds.value?.length, async (linked) => {
+  if (!linked || ssoLabels.value) {
+    return
+  }
+  try {
+    ssoLabels.value = Object.fromEntries((await readSsoProviders($cwa)).map(provider => [provider.id, provider.name]))
+  }
+  catch {
+    ssoLabels.value = {}
+  }
+}, { immediate: true })
+const linkedProviders = computed(() => {
+  if (!ssoProviderIds.value) {
+    return undefined
+  }
+  if (!ssoProviderIds.value.length) {
+    return 'No linked accounts'
+  }
+  return ssoLabels.value ? `Linked: ${ssoProviderIds.value.map(id => ssoLabels.value![id] ?? id).join(', ')}` : undefined
+})
+const ssoOnlyBlocked = computed(() => {
+  if (isSelf.value) {
+    return 'You can\'t change this for your own account.'
+  }
+  if (ssoProviderIds.value?.length === 0 && resource.value?.ssoOnly !== true) {
+    return 'They have no linked account yet. They can link one in My profile.'
+  }
+  return undefined
+})
+
+async function confirmSsoOnly() {
+  if (localResourceData.value?.ssoOnly !== true || resource.value?.ssoOnly === true) {
+    return true
+  }
+  const name = username.value || 'this user'
+  return confirm({
+    title: `Let “${name}” sign in with linked accounts only?`,
+    lines: [
+      { text: 'They are signed out everywhere, and their password is deleted.', emphasis: 'strong' },
+      { text: 'They can then sign in only with an account they have linked. Turning this off later doesn\'t bring the password back: they have to reset it.' },
+    ],
+    keep: 'Cancel',
+    go: 'Save and sign them out',
+    tone: 'danger',
+  })
+}
+
 async function save() {
-  const savedResource = await saveResource(false, isChangingEmail.value && oldPassword.value ? { oldPassword: oldPassword.value } : undefined)
+  if (!await confirmSsoOnly()) {
+    return undefined
+  }
+  const password = isChangingEmail.value ? oldPassword.value : undefined
+  let savedResource = await saveResource(false, password ? { oldPassword: password, [TWO_FACTOR_CODE]: undefined } : undefined)
+  const asked = !savedResource && password ? emailRefusal(false) : undefined
+  if (password && asked) {
+    savedResource = await stepUpEmail(password, asked)
+  }
+  withoutCodeError()
   if (savedResource) {
     oldPassword.value = undefined
     if (localResourceData.value && !isAdding.value) {
@@ -459,6 +601,84 @@ const {
 
 const resendLabel = computed(() => retryIn.value > 0 ? `Resend verification email (${formatCountdown(retryIn.value)})` : 'Resend verification email')
 const resendWait = computed(() => `You can send another in ${formatCountdown(retryIn.value)}.`)
+
+const twoFactorMethodLabels: Record<string, string> = { totp: 'Authenticator app', passkey: 'Passkeys', recovery: 'Recovery codes' }
+const twoFactorMethodNames = computed(() => (Array.isArray(resource.value?.twoFactorMethods) ? resource.value.twoFactorMethods as string[] : []).map(method => twoFactorMethodLabels[method]).filter(Boolean).join(', '))
+const resettingTwoFactor = ref(false)
+
+async function resetUserTwoFactor() {
+  const iri = resource.value?.['@id']
+  if (!iri) {
+    return
+  }
+  const step = { button: 'Reset two-factor sign-in' }
+  if ($cwa.auth.user?.twoFactorEnabled && !await ssoStepUp.ready(step)) {
+    return
+  }
+  const name = username.value || 'this user'
+  let failure: unknown
+  let done = false
+  const reset = async (proof?: { password: string, twoFactorCode?: CwaConfirmFactor }) => {
+    resettingTwoFactor.value = true
+    try {
+      await resetTwoFactor($cwa, iri, proof)
+      done = true
+    }
+    finally {
+      resettingTwoFactor.value = false
+    }
+  }
+  const confirmed = await confirm({
+    title: `Reset two-factor sign-in for “${name}”?`,
+    lines: [
+      { text: 'Their authenticator app, passkeys and recovery codes stop working, and they are signed out everywhere.', emphasis: 'strong' },
+      { text: 'Any assistants connected to their account are disconnected.' },
+      { text: 'They get an email saying it was reset. They can set it up again in My profile, and must when they next sign in if their role requires it.' },
+      { text: 'Do this only when you are sure who asked, such as someone who lost their phone.' },
+    ],
+    keep: 'Cancel',
+    go: 'Reset two-factor sign-in',
+    tone: 'danger',
+    password: $cwa.auth.user?.twoFactorEnabled
+      ? stepUpPassword($cwa, {
+          submit: async (password, code) => {
+            try {
+              await reset({ password, ...(code === undefined ? {} : { twoFactorCode: code }) })
+              return undefined
+            }
+            catch (error) {
+              const refusal = stepUpRefusal(error, code ? 'code' : 'password')
+              if (refusal) {
+                return refusal
+              }
+              failure = error
+              return undefined
+            }
+          },
+        }, $cwa.auth.user)
+      : undefined,
+  })
+  if (confirmed && !done && !failure) {
+    try {
+      await reset()
+    }
+    catch (error) {
+      failure = error
+    }
+  }
+  if (failure && needsSsoReauthentication(failure)) {
+    await ssoStepUp.reauthenticate(step)
+    return
+  }
+  if (failure) {
+    toast.show({ tone: 'error', title: 'Two-factor sign-in wasn\'t reset.', description: twoFactorRefusal(failure).message })
+    return
+  }
+  if (done) {
+    toast.show({ tone: 'success', title: `Two-factor sign-in reset for ${name}` })
+    await loadResource()
+  }
+}
 
 const cancellingEmailChange = ref(false)
 

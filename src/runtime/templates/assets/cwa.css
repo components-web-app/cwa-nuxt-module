@@ -358,6 +358,9 @@
     margin-block: calc((1em - 1lh) / 2);
   }
 }
+.cwa\:-my-1 {
+  margin-block: calc(var(--cwa-spacing) * -1);
+}
 .cwa\:-my-1\.5 {
   margin-block: calc(var(--cwa-spacing) * -1.5);
 }
@@ -366,6 +369,9 @@
 }
 .cwa\:my-1 {
   margin-block: var(--cwa-spacing);
+}
+.cwa\:my-stack {
+  margin-block: var(--cwa-spacing-stack);
 }
 .cwa\:-ms-1 {
   margin-inline-start: calc(var(--cwa-spacing) * -1);
@@ -559,6 +565,10 @@
 .cwa\:size-10 {
   width: calc(var(--cwa-spacing) * 10);
   height: calc(var(--cwa-spacing) * 10);
+}
+.cwa\:size-44 {
+  width: calc(var(--cwa-spacing) * 44);
+  height: calc(var(--cwa-spacing) * 44);
 }
 .cwa\:size-\[calc\(var\(--cwa-spacing-control\)\*5\/9\)\] {
   width: calc(var(--cwa-spacing-control) * 5 / 9);
@@ -879,6 +889,9 @@
 .cwa\:max-w-lg {
   max-width: var(--cwa-container-lg);
 }
+.cwa\:max-w-md {
+  max-width: var(--cwa-container-md);
+}
 .cwa\:max-w-sm {
   max-width: var(--cwa-container-sm);
 }
@@ -1094,6 +1107,9 @@
 .cwa\:\[scrollbar-width\:none\] {
   scrollbar-width: none;
 }
+.cwa\:list-decimal {
+  list-style-type: decimal;
+}
 .cwa\:list-disc {
   list-style-type: disc;
 }
@@ -1195,6 +1211,9 @@
 }
 .cwa\:gap-4 {
   gap: calc(var(--cwa-spacing) * 4);
+}
+.cwa\:gap-\[10px\] {
+  gap: 10px;
 }
 .cwa\:gap-actions {
   gap: var(--cwa-spacing-actions);
@@ -1301,6 +1320,9 @@
 }
 .cwa\:overscroll-contain {
   overscroll-behavior: contain;
+}
+.cwa\:rounded {
+  border-radius: 0.25rem;
 }
 .cwa\:rounded-\[1px\] {
   border-radius: 1px;
@@ -2235,6 +2257,10 @@
   --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
   box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
 }
+.cwa\:inset-ring {
+  --tw-inset-ring-shadow: inset 0 0 0 1px var(--tw-inset-ring-color, currentcolor);
+  box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+}
 .cwa\:shadow-line-saving\/30 {
   --tw-shadow-color: var(--cwa-color-line-saving);
   @supports (color: color-mix(in lab, red, red)) {
@@ -2255,6 +2281,9 @@
   @supports (color: color-mix(in lab, red, red)) {
     --tw-ring-color: color-mix(in oklab, var(--cwa-color-white) 25%, transparent);
   }
+}
+.cwa\:inset-ring-line {
+  --tw-inset-ring-color: var(--cwa-color-line);
 }
 .cwa\:outline {
   outline-style: var(--tw-outline-style);
@@ -2541,9 +2570,21 @@
   content: var(--tw-content);
   height: 3px;
 }
+.cwa\:before\:h-px::before {
+  content: var(--tw-content);
+  height: 1px;
+}
 .cwa\:before\:w-full::before {
   content: var(--tw-content);
   width: 100%;
+}
+.cwa\:before\:flex-1::before {
+  content: var(--tw-content);
+  flex: 1;
+}
+.cwa\:before\:bg-line::before {
+  content: var(--tw-content);
+  background-color: var(--cwa-color-line);
 }
 .cwa\:before\:bg-stone-400::before {
   content: var(--tw-content);
@@ -2586,6 +2627,18 @@
 .cwa\:after\:inset-0::after {
   content: var(--tw-content);
   inset: 0px;
+}
+.cwa\:after\:h-px::after {
+  content: var(--tw-content);
+  height: 1px;
+}
+.cwa\:after\:flex-1::after {
+  content: var(--tw-content);
+  flex: 1;
+}
+.cwa\:after\:bg-line::after {
+  content: var(--tw-content);
+  background-color: var(--cwa-color-line);
 }
 .cwa\:after\:content-\[\'\'\]::after {
   --tw-content: '';

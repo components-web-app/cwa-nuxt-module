@@ -10,7 +10,9 @@ import * as cwaComposable from '#cwa/composables/cwa'
 import Select from '#cwa/templates/components/ui/Select.vue'
 import Toggle from '#cwa/templates/components/ui/Toggle.vue'
 
-const { mockUseResendVerifyEmail, mockConfirm, showToast, route } = vi.hoisted(() => ({
+const { mockUseResendVerifyEmail, mockConfirm, showToast, route, cwaFetch, showLanding } = vi.hoisted(() => ({
+  cwaFetch: vi.fn(),
+  showLanding: vi.fn(),
   mockUseResendVerifyEmail: vi.fn(),
   mockConfirm: vi.fn(),
   showToast: vi.fn(),
@@ -33,6 +35,11 @@ vi.mock('#build/cwa-extension-areas', () => ({
 vi.mock('#cwa/composables/cwa-confirm', () => ({
   useCwaConfirm: () => mockConfirm,
 }))
+
+vi.mock('#cwa/composables/sso-step-up', async (importOriginal) => {
+  const mod = await importOriginal<typeof import('#cwa/composables/sso-step-up')>()
+  return { useSsoStepUp: () => ({ ...mod.useSsoStepUp(), showLanding }) }
+})
 
 vi.mock('vue-router', async (importOriginal) => {
   const mod = await importOriginal<typeof import('vue-router')>()
@@ -72,7 +79,7 @@ function resendState(opts: { error?: string, retryIn?: number, success?: boolean
   return state
 }
 
-async function setup(user: Record<string, any> = stored, opts: { adding?: boolean, signedInAs?: string, signedInRoles?: string[], held?: Promise<void> } = {}) {
+async function setup(user: Record<string, any> = stored, opts: { adding?: boolean, signedInAs?: string, signedInRoles?: string[], held?: Promise<void>, signedIn?: Record<string, unknown> } = {}) {
   const signedInRoles = opts.signedInRoles ?? ['ROLE_SUPER_ADMIN', 'ROLE_ADMIN', 'ROLE_USER_ADMIN', 'ROLE_ALLOWED_TO_SWITCH', 'ROLE_CMS_ADMIN', 'ROLE_USER', 'ROLE_SHOP_ACCOUNTS']
   route.params = { iri: opts.adding ? 'add' : userIri }
   const store = reactive<Record<string, any>>({})
@@ -99,7 +106,8 @@ async function setup(user: Record<string, any> = stored, opts: { adding?: boolea
       storeResource: vi.fn(),
       get errors() { return errors.value },
     },
-    auth: { user: { '@id': opts.signedInAs ?? '/users/uuid-admin', 'roles': signedInRoles }, hasRole: (role: string) => signedInRoles.includes(role) },
+    cwaFetch: { fetch: cwaFetch },
+    auth: { user: { '@id': opts.signedInAs ?? '/users/uuid-admin', 'roles': signedInRoles, ...opts.signedIn }, hasRole: (role: string) => signedInRoles.includes(role) },
     fetchResource: vi.fn(async () => {
       await opts.held
       store[userIri] = { data: { ...user }, apiState: { status: 'SUCCESS' } }
@@ -110,16 +118,24 @@ async function setup(user: Record<string, any> = stored, opts: { adding?: boolea
   const wrapper = mount(UserItemPage, { attachTo: document.body, global: { stubs: { NuxtLink: { props: ['to'], template: '<a :href="JSON.stringify(to)"><slot /></a>' } } } })
   await flushPromises()
 
-  function refuseWith422(property: string, text: string) {
+  function refuseWith422(property: string, text: string, extra: Record<string, unknown> = {}) {
     updateResource.mockImplementationOnce(async (event: any) => {
-      const violations = [{ property, propertyPath: property, message: text }]
+      const violations = [{ property, propertyPath: property, message: text, ...extra }]
       errors.value = [...errors.value, { timestamp: 1, event, detail: text, violations }]
       event.onRequest?.(userIri, Promise.resolve({ error: Object.assign(new Error('422'), { statusCode: 422, data: { violations } }) }))
       return undefined
     })
   }
 
-  return { wrapper, store, errors, updateResource, createResource, deleteResource, removeError, refuseWith422 }
+  function refuseWith429(data: Record<string, unknown>, headers: Record<string, string>) {
+    updateResource.mockImplementationOnce(async (event: any) => {
+      errors.value = [...errors.value, { timestamp: 1, event, detail: data.detail }]
+      event.onRequest?.(userIri, Promise.resolve({ error: Object.assign(new Error('429'), { statusCode: 429, data, response: { headers: new Headers(headers) } }) }))
+      return undefined
+    })
+  }
+
+  return { wrapper, store, errors, updateResource, createResource, deleteResource, removeError, refuseWith422, refuseWith429 }
 }
 
 const dialog = () => document.querySelector<HTMLElement>('[data-testid="dialog"]')!
@@ -518,6 +534,353 @@ describe('admin user dialog (#461)', () => {
 
       expect(errorOf('Email')).toBe('This email is taken.')
       expect(errorOf('Your current password')).toBeUndefined()
+    })
+  })
+
+  describe('changing the email with two-factor sign-in (#657)', () => {
+    const methods = (listed: string[]) => ({ code: '3c9a6a40-5f7e-4f4b-9d1e-2f6c1d0b8a17', hint: listed.join(','), payload: { methods: listed } })
+
+    test('a code the API asks for opens the step-up with your password already given, offering the methods the API lists, and the save is sent again with the code', async () => {
+      const { refuseWith422, updateResource, errors } = await setup(stored, { signedIn: { twoFactorEnabled: true, twoFactorMethods: ['totp'] } })
+      refuseWith422('twoFactorCode', 'Confirm with a code from your authenticator app or a passkey.', methods(['totp', 'passkey']))
+      mockConfirm.mockImplementation(async ({ password }) => (await password.submit(password.given, '123456')) === undefined)
+
+      await type('Email', 'new@example.com')
+      await type('Your current password', 'my-own-password')
+      await clickSave()
+
+      expect(mockConfirm).toHaveBeenCalledWith(expect.objectContaining({
+        title: 'Confirm it\'s you',
+        go: 'Save',
+        password: expect.objectContaining({ given: 'my-own-password', error: { twoFactor: { methods: ['totp', 'passkey'], message: 'Confirm with a code from your authenticator app or a passkey.' } }, passkey: expect.any(Function) }),
+      }))
+      expect(updateResource).toHaveBeenCalledTimes(2)
+      expect(updateResource.mock.calls[1]![0].data).toEqual({ newEmailAddress: 'new@example.com', oldPassword: 'my-own-password', twoFactorCode: '123456' })
+      expect(errors.value).toEqual([])
+      expect(showToast).toHaveBeenCalledWith({ tone: 'success', title: 'User saved' })
+    })
+
+    test('a wrong code keeps the step-up open on the code; cancelling it keeps the dialog as typed, with no field named twoFactorCode', async () => {
+      const { refuseWith422 } = await setup()
+      refuseWith422('twoFactorCode', 'Confirm with a code from your authenticator app or a recovery code.', methods(['totp', 'recovery']))
+      refuseWith422('twoFactorCode', 'That code is not valid.', methods(['totp', 'recovery']))
+      const refusals: unknown[] = []
+      mockConfirm.mockImplementation(async ({ password }) => {
+        refusals.push(await password.submit(password.given, '000000'))
+        return false
+      })
+
+      await type('Email', 'new@example.com')
+      await type('Your current password', 'my-own-password')
+      await clickSave()
+
+      expect(refusals).toEqual([{ twoFactor: { methods: ['totp', 'recovery'], message: 'That code is not valid.' } }])
+      expect(fieldByLabel('Your current password')!.value).toBe('my-own-password')
+      expect(dialog().textContent).not.toContain('twoFactorCode')
+      expect(q('[data-testid="dialog-alert"]')).toBeNull()
+    })
+
+    test('too many wrong codes is said on the code in the step-up, and the dialog never says the save failed', async () => {
+      const { refuseWith422, refuseWith429 } = await setup()
+      refuseWith422('twoFactorCode', 'Confirm with a code from your authenticator app.', methods(['totp']))
+      refuseWith429({ title: 'An error occurred', status: 429, detail: 'Too many two-factor attempts. Try again later.', reason: 'too_many_attempts' }, { 'Retry-After': '900' })
+      const refusals: unknown[] = []
+      mockConfirm.mockImplementation(async ({ password }) => {
+        refusals.push(await password.submit(password.given, '000000'))
+        return false
+      })
+
+      await type('Email', 'new@example.com')
+      await type('Your current password', 'my-own-password')
+      await clickSave()
+
+      expect(refusals).toEqual([{ twoFactor: { methods: [], message: 'Too many wrong codes. Try again in 15 minutes.' } }])
+      expect(q('[data-testid="dialog-alert"]')).toBeNull()
+    })
+  })
+
+  describe('two-factor sign-in (#657)', () => {
+    const withTwoFactor = { ...stored, twoFactorEnabled: true, twoFactorMethods: ['totp', 'passkey', 'recovery'] }
+
+    test('shows whether the user has it on and how, only when the API sends it, which it does for user admins', async () => {
+      await setup(withTwoFactor)
+      expect(q('[data-testid="user-two-factor-state"]')!.textContent).toMatch(/^\s*On\s*Authenticator app, Passkeys, Recovery codes\s*$/)
+      expect(await axe(document.body)).toHaveNoViolations()
+    })
+
+    test('has no section when the API does not say', async () => {
+      await setup()
+      expect(q('[data-testid="user-two-factor"]')).toBeNull()
+    })
+
+    test('resetting asks first, saying what stops working and that they are emailed, then resets and reloads', async () => {
+      mockConfirm.mockResolvedValue(true)
+      cwaFetch.mockResolvedValue(undefined)
+      await setup(withTwoFactor)
+      q<HTMLButtonElement>('[data-testid="user-two-factor-reset"]')!.click()
+      await flushPromises()
+      const asked = mockConfirm.mock.calls[0]![0]
+      expect(asked).toMatchObject({ title: 'Reset two-factor sign-in for “someone”?', go: 'Reset two-factor sign-in', tone: 'danger' })
+      expect(asked.lines.map(({ text }: { text: string }) => text).join(' ')).toMatch(/stop working.*signed out everywhere.*assistants connected to their account are disconnected.*email/s)
+      expect(asked.password).toBeUndefined()
+      expect(cwaFetch).toHaveBeenCalledWith('/2fa/reset/uuid-user', expect.objectContaining({ method: 'POST', headers: { 'content-type': 'application/json' }, body: {} }))
+      expect(showToast).toHaveBeenCalledWith({ tone: 'success', title: 'Two-factor sign-in reset for someone' })
+    })
+
+    test('an admin with two-factor sign-in confirms with their password and a code, sent with the reset', async () => {
+      cwaFetch.mockResolvedValue(undefined)
+      mockConfirm.mockImplementation(async ({ password }) => (await password.submit('my-own-password', '123456')) === undefined)
+      await setup(withTwoFactor, { signedIn: { twoFactorEnabled: true, twoFactorMethods: ['totp', 'passkey'] } })
+      q<HTMLButtonElement>('[data-testid="user-two-factor-reset"]')!.click()
+      await flushPromises()
+      expect(mockConfirm.mock.calls[0]![0].password).toMatchObject({ twoFactor: { methods: ['totp', 'passkey'] }, passkey: expect.any(Function) })
+      expect(cwaFetch).toHaveBeenCalledOnce()
+      expect(cwaFetch).toHaveBeenCalledWith('/2fa/reset/uuid-user', expect.objectContaining({ method: 'POST', body: { password: 'my-own-password', twoFactorCode: '123456' } }))
+      expect(showToast).toHaveBeenCalledWith({ tone: 'success', title: 'Two-factor sign-in reset for someone' })
+    })
+
+    test('an admin who signs in only with linked accounts signs in again first instead of giving a password, and resets nothing yet (#658)', async () => {
+      cwaFetch.mockResolvedValue({ identities: [{ provider: 'google', name: 'Google', email: null, linkedAt: '2026-12-01T10:00:00+00:00', lastUsedAt: null }] })
+      mockConfirm.mockResolvedValue(false)
+      await setup(withTwoFactor, { signedIn: { twoFactorEnabled: true, twoFactorMethods: ['totp'], ssoOnly: true } })
+      q<HTMLButtonElement>('[data-testid="user-two-factor-reset"]')!.click()
+      await flushPromises()
+      await vi.dynamicImportSettled()
+      await flushPromises()
+      expect(mockConfirm.mock.calls[0]![0]).toMatchObject({ title: 'Confirm it\'s you with Google', go: 'Continue with Google' })
+      expect(cwaFetch.mock.calls.map(([path]) => path)).toEqual(['/sso/identities'])
+    })
+
+    test('once they have signed in again, the reset asks only the code and sends no password (#658)', async () => {
+      sessionStorage.setItem('cwa_sso_reauthenticated', JSON.stringify(Date.now()))
+      cwaFetch.mockResolvedValue(undefined)
+      mockConfirm.mockImplementation(async ({ password }) => (await password.submit(password.given, '123456')) === undefined)
+      await setup(withTwoFactor, { signedIn: { twoFactorEnabled: true, twoFactorMethods: ['totp'], ssoOnly: true } })
+      q<HTMLButtonElement>('[data-testid="user-two-factor-reset"]')!.click()
+      await flushPromises()
+      await vi.dynamicImportSettled()
+      await flushPromises()
+      expect(mockConfirm.mock.calls[0]![0].password.given).toBe('')
+      expect(cwaFetch).toHaveBeenCalledWith('/2fa/reset/uuid-user', expect.objectContaining({ method: 'POST', body: { twoFactorCode: '123456' } }))
+      sessionStorage.clear()
+    })
+
+    test('coming back from signing in again is shown on this page (#658)', async () => {
+      await setup(withTwoFactor, { signedIn: { twoFactorEnabled: true, twoFactorMethods: ['totp'], ssoOnly: true } })
+      expect(showLanding).toHaveBeenCalled()
+    })
+
+    test('a sign-in again that ran out before the reset sends them to sign in again, with no error (#658)', async () => {
+      sessionStorage.setItem('cwa_sso_reauthenticated', JSON.stringify(Date.now()))
+      cwaFetch
+        .mockRejectedValueOnce(Object.assign(new Error('403'), { statusCode: 403, data: { reason: 'sso_reauthentication_required' }, response: { headers: new Headers() } }))
+        .mockResolvedValueOnce({ identities: [{ provider: 'google', name: 'Google', email: null, linkedAt: '2026-12-01T10:00:00+00:00', lastUsedAt: null }] })
+      mockConfirm
+        .mockImplementationOnce(async ({ password }) => (await password.submit(password.given, '123456')) === undefined)
+        .mockResolvedValueOnce(false)
+      await setup(withTwoFactor, { signedIn: { twoFactorEnabled: true, twoFactorMethods: ['totp'], ssoOnly: true } })
+      q<HTMLButtonElement>('[data-testid="user-two-factor-reset"]')!.click()
+      await flushPromises()
+      await vi.dynamicImportSettled()
+      await flushPromises()
+      expect(mockConfirm.mock.calls[1]![0]).toMatchObject({ title: 'Confirm it\'s you with Google' })
+      expect(showToast).not.toHaveBeenCalled()
+      sessionStorage.clear()
+    })
+
+    test('a refused password or code keeps the step-up open on it, with the methods the API lists, and resets nothing', async () => {
+      const fail = (data: unknown) => Object.assign(new Error('422'), { statusCode: 422, data, response: { headers: new Headers() } })
+      cwaFetch
+        .mockRejectedValueOnce(fail({ violations: [{ propertyPath: 'password', message: 'The password is not correct.' }] }))
+        .mockRejectedValueOnce(fail({ violations: [{ propertyPath: 'twoFactorCode', code: '3c9a6a40-5f7e-4f4b-9d1e-2f6c1d0b8a17', hint: 'totp,recovery', payload: { methods: ['totp', 'recovery'] }, message: 'That code is not valid. Confirm with a code from your authenticator app or a recovery code.' }] }))
+      const refusals: unknown[] = []
+      mockConfirm.mockImplementation(async ({ password }) => {
+        refusals.push(await password.submit('wrong'), await password.submit('my-own-password', '000000'))
+        return false
+      })
+      await setup(withTwoFactor, { signedIn: { twoFactorEnabled: true, twoFactorMethods: ['totp'] } })
+      q<HTMLButtonElement>('[data-testid="user-two-factor-reset"]')!.click()
+      await flushPromises()
+      expect(refusals).toEqual([
+        { password: 'The password is not correct.' },
+        { twoFactor: { methods: ['totp', 'recovery'], message: 'That code is not valid. Confirm with a code from your authenticator app or a recovery code.' } },
+      ])
+      expect(showToast).not.toHaveBeenCalled()
+    })
+
+    test('the limit after a code is said on the code, and before a code on the password', async () => {
+      const limited = (detail: string, retry: string) => Object.assign(new Error('429'), { statusCode: 429, data: { title: 'An error occurred', status: 429, detail, reason: 'too_many_attempts' }, response: { headers: new Headers({ 'Retry-After': retry }) } })
+      cwaFetch
+        .mockRejectedValueOnce(limited('Too many two-factor attempts. Try again later.', '900'))
+        .mockRejectedValueOnce(limited('Too many password attempts. Try again later.', '600'))
+      const refusals: unknown[] = []
+      mockConfirm.mockImplementation(async ({ password }) => {
+        refusals.push(await password.submit('my-own-password', '000000'), await password.submit('my-own-password'))
+        return false
+      })
+      await setup(withTwoFactor, { signedIn: { twoFactorEnabled: true, twoFactorMethods: ['totp'] } })
+      q<HTMLButtonElement>('[data-testid="user-two-factor-reset"]')!.click()
+      await flushPromises()
+      expect(refusals).toEqual([
+        { twoFactor: { methods: [], message: 'Too many wrong codes. Try again in 15 minutes.' } },
+        { password: 'Too many wrong passwords. Try again in 10 minutes.' },
+      ])
+    })
+
+    test('resetting yourself, refused by the API, says to turn it off instead', async () => {
+      mockConfirm.mockResolvedValue(true)
+      cwaFetch.mockRejectedValue(Object.assign(new Error('403'), { statusCode: 403, data: { reason: 'use_disable', detail: 'Turn off your own two-factor sign-in with your password and a second factor instead.' }, response: { headers: new Headers() } }))
+      await setup(withTwoFactor)
+      q<HTMLButtonElement>('[data-testid="user-two-factor-reset"]')!.click()
+      await flushPromises()
+      expect(showToast).toHaveBeenCalledWith({ tone: 'error', title: 'Two-factor sign-in wasn\'t reset.', description: 'You can\'t reset your own two-factor sign-in. Turn it off in My profile instead.' })
+    })
+
+    test('a cancelled confirm resets nothing; a refusal is said in a toast', async () => {
+      mockConfirm.mockResolvedValueOnce(false).mockResolvedValueOnce(true)
+      cwaFetch.mockRejectedValue(Object.assign(new Error('403'), { statusCode: 403, data: { reason: 'cannot_manage_user', detail: 'You cannot manage this user.' }, response: { headers: new Headers() } }))
+      await setup(withTwoFactor)
+      q<HTMLButtonElement>('[data-testid="user-two-factor-reset"]')!.click()
+      await flushPromises()
+      expect(cwaFetch).not.toHaveBeenCalled()
+      q<HTMLButtonElement>('[data-testid="user-two-factor-reset"]')!.click()
+      await flushPromises()
+      expect(showToast).toHaveBeenCalledWith({ tone: 'error', title: 'Two-factor sign-in wasn\'t reset.', description: 'You cannot manage this user.' })
+    })
+
+    test.each([
+      ['for yourself', { ...withTwoFactor }, { signedInAs: userIri }, 'Manage your own two-factor sign-in in My profile.'],
+      ['when it is off', { ...stored, twoFactorEnabled: false, twoFactorMethods: [] }, {}, 'Two-factor sign-in is off for this user.'],
+    ])('can\'t be reset %s', async (_, user, opts, reason) => {
+      await setup(user, opts)
+      const button = q<HTMLButtonElement>('[data-testid="user-two-factor-reset"]')!
+      expect(button.getAttribute('aria-disabled') === 'true' || button.disabled).toBe(true)
+      expect(dialog().innerHTML).toContain(reason)
+    })
+  })
+
+  describe('signing in with linked accounts only (#658)', () => {
+    const withSso = { ...stored, ssoOnly: false }
+    const ssoSwitch = () => q<HTMLElement>('[data-testid="user-sso-only"] [role="switch"]') ?? q<HTMLElement>('[data-testid="user-sso-only"][role="switch"]')
+    const flip = async () => {
+      ssoSwitch()!.click()
+      await flushPromises()
+    }
+
+    test('is a switch only when the API sends it, which it does for user admins', async () => {
+      await setup(withSso)
+      expect(ssoSwitch()!.getAttribute('aria-checked')).toBe('false')
+      expect(fieldExplanation(ssoSwitch()!.closest('[data-cwa-field]')!, 'Their password is deleted, so they can sign in only with an account they\'ve linked in My profile. Turning it off later needs a password reset.')).toEqual({ info: true, line: false })
+      expect(await axe(document.body)).toHaveNoViolations()
+    })
+
+    test.each([
+      ['when the API does not send it', stored, {}],
+      ['while adding a user', withSso, { adding: true }],
+    ])('is not shown %s', async (_, user, opts) => {
+      await setup(user, opts)
+      expect(q('[data-testid="user-sso-only"]')).toBeNull()
+    })
+
+    test('can\'t be changed for yourself', async () => {
+      await setup(withSso, { signedInAs: userIri })
+      expect(ssoSwitch()!.getAttribute('aria-disabled') === 'true' || ssoSwitch()!.hasAttribute('disabled')).toBe(true)
+      expect(dialog().innerHTML).toContain('You can\'t change this for your own account.')
+    })
+
+    const providers = (answer: unknown) => cwaFetch.mockImplementation(async (path: string) => {
+      if (path !== '/sso/providers') {
+        throw new Error(`Unexpected ${path}`)
+      }
+      if (answer instanceof Error) {
+        throw answer
+      }
+      return answer
+    })
+    const SITE_PROVIDERS = { providers: [
+      { id: 'google', name: 'Google', preset: 'google', startUrl: 'https://api.example.com/sso/google/start' },
+      { id: 'acme', name: 'Acme sign-in', preset: 'oidc', startUrl: 'https://api.example.com/sso/acme/start' },
+    ] }
+
+    test('names the accounts they have linked beside the switch, by the labels the site gives its providers (api-components-bundle#673)', async () => {
+      providers(SITE_PROVIDERS)
+      await setup({ ...withSso, ssoProviders: ['google', 'acme'] })
+      const field = ssoSwitch()!.closest('[data-cwa-field]')!
+      expect(cwaFetch).toHaveBeenCalledExactlyOnceWith('/sso/providers', expect.anything())
+      expect(field.textContent).toContain('Linked: Google, Acme sign-in')
+      expect(ssoSwitch()!.getAttribute('aria-disabled') === 'true' || ssoSwitch()!.hasAttribute('disabled')).toBe(false)
+      expect(await axe(document.body)).toHaveNoViolations()
+    })
+
+    test.each([
+      ['no longer offered', SITE_PROVIDERS, 'Linked: Google, okta'],
+      ['unknown because the list failed', new Error('offline'), 'Linked: google, acme'],
+    ])('a provider whose label is %s is named by its id', async (_, answer, text) => {
+      providers(answer)
+      await setup({ ...withSso, ssoProviders: answer instanceof Error ? ['google', 'acme'] : ['google', 'okta'] })
+      expect(ssoSwitch()!.closest('[data-cwa-field]')!.textContent).toContain(text)
+    })
+
+    test('asks for the labels only when they have linked accounts', async () => {
+      providers(SITE_PROVIDERS)
+      await setup({ ...withSso, ssoProviders: [] })
+      expect(cwaFetch).not.toHaveBeenCalled()
+    })
+
+    test('with nothing linked it can\'t be turned on, and says why', async () => {
+      await setup({ ...withSso, ssoProviders: [] })
+      expect(ssoSwitch()!.closest('[data-cwa-field]')!.textContent).toContain('No linked accounts')
+      expect(ssoSwitch()!.getAttribute('aria-disabled') === 'true' || ssoSwitch()!.hasAttribute('disabled')).toBe(true)
+      expect(dialog().innerHTML).toContain('They have no linked account yet. They can link one in My profile.')
+      expect(await axe(document.body)).toHaveNoViolations()
+    })
+
+    test('with nothing linked but already on, it can still be turned off', async () => {
+      await setup({ ...stored, ssoOnly: true, ssoProviders: [] })
+      expect(ssoSwitch()!.getAttribute('aria-disabled') === 'true' || ssoSwitch()!.hasAttribute('disabled')).toBe(false)
+    })
+
+    test('turning it on asks with a danger confirm that says they are signed out and their password stops working, then saves it', async () => {
+      mockConfirm.mockResolvedValue(true)
+      const { updateResource } = await setup(withSso)
+      await flip()
+      await clickSave()
+      expect(mockConfirm).toHaveBeenCalledTimes(1)
+      const asked = mockConfirm.mock.calls[0]![0]
+      expect(asked).toMatchObject({ title: 'Let “someone” sign in with linked accounts only?', go: 'Save and sign them out', tone: 'danger' })
+      expect(asked.lines).toEqual([
+        { text: 'They are signed out everywhere, and their password is deleted.', emphasis: 'strong' },
+        { text: 'They can then sign in only with an account they have linked. Turning this off later doesn\'t bring the password back: they have to reset it.' },
+      ])
+      expect(updateResource).toHaveBeenCalledTimes(1)
+      expect(updateResource.mock.calls[0]![0].data).toEqual({ ssoOnly: true })
+    })
+
+    test('a cancelled confirm saves nothing and keeps the switch as set', async () => {
+      mockConfirm.mockResolvedValue(false)
+      const { updateResource } = await setup(withSso)
+      await flip()
+      await clickSave()
+      expect(updateResource).not.toHaveBeenCalled()
+      expect(ssoSwitch()!.getAttribute('aria-checked')).toBe('true')
+    })
+
+    test('turning it off, or saving anything else, asks nothing', async () => {
+      const { updateResource } = await setup({ ...stored, ssoOnly: true })
+      await flip()
+      await clickSave()
+      expect(mockConfirm).not.toHaveBeenCalled()
+      expect(updateResource.mock.calls[0]![0].data).toEqual({ ssoOnly: false })
+    })
+
+    test('a user with no linked account is refused on the switch, in the API\'s words', async () => {
+      mockConfirm.mockResolvedValue(true)
+      const { refuseWith422 } = await setup(withSso)
+      refuseWith422('ssoOnly', 'Link a sign-in provider to this account before making it sign in only with one.')
+      await flip()
+      await clickSave()
+      expect(q('[data-testid="user-sso-only"]')!.closest('[data-cwa-field]')?.textContent ?? q('[data-testid="user-sso-only"]')!.textContent).toContain('Link a sign-in provider to this account before making it sign in only with one.')
+      expect(await axe(document.body)).toHaveNoViolations()
     })
   })
 

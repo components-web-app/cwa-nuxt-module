@@ -10,6 +10,7 @@ import type { CwaResourcesStoreInterface, ResourcesStore } from '../storage/stor
 import type { CwaFetcherStoreInterface, FetcherStore } from '../storage/stores/fetcher/fetcher-store'
 import { useProcess } from '../composables/process'
 import type CwaFetch from './fetcher/cwa-fetch'
+import { SSO_SIGN_IN_KEY } from './sso-sign-in-key'
 import type Mercure from './mercure'
 import type Fetcher from './fetcher/fetcher'
 import { useNuxtApp, useRoute, useRouter } from '#imports'
@@ -20,6 +21,8 @@ interface Credentials {
   username: string
   password: string
 }
+
+export type CwaSignInMethod = 'password' | { provider: string, name: string }
 
 export enum CwaAuthStatus {
   SIGNED_OUT = 0,
@@ -76,16 +79,41 @@ export default class Auth {
 
   public async signIn(credentials: Credentials) {
     this.cancelSessionCheck()
+    this.takeSsoSignIn()
     const result = await this.loginRequest(credentials)
     if (result instanceof FetchError) {
       return result
     }
+    if (result?.twoFactor) {
+      this.loading.value = false
+      return result as { twoFactor: unknown }
+    }
+    return this.completeSignIn()
+  }
+
+  public async completeSignIn() {
     this.mercure.init(true)
+    const method = this.takeSsoSignIn() ?? 'password'
     const user = await this.refreshUser()
     if (user && !(user instanceof FetchError)) {
-      this.announce('cwa:auth:signed-in', { user })
+      this.announce('cwa:auth:signed-in', { user, method })
     }
     return user
+  }
+
+  private takeSsoSignIn(): Exclude<CwaSignInMethod, 'password'> | undefined {
+    if (useProcess().isServer) {
+      return
+    }
+    try {
+      const stored = sessionStorage.getItem(SSO_SIGN_IN_KEY)
+      sessionStorage.removeItem(SSO_SIGN_IN_KEY)
+      const { provider, name, at } = JSON.parse(stored!)
+      return Date.now() - at < 600000 ? { provider, name } : undefined
+    }
+    catch {
+      return undefined
+    }
   }
 
   public async forgotPassword(username: string) {
@@ -294,6 +322,10 @@ export default class Auth {
 
     this.authCookie.value = '1'
     this.authStore.data.user = user
+    const method = this.takeSsoSignIn()
+    if (method && user) {
+      this.announce('cwa:auth:signed-in', { user, method })
+    }
     return user
   }
 
@@ -336,7 +368,7 @@ export default class Auth {
     }
   }
 
-  private announce(...args: ['cwa:auth:signed-in', { user: CwaUser }] | ['cwa:auth:signed-out']) {
+  private announce(...args: ['cwa:auth:signed-in', { user: CwaUser, method: CwaSignInMethod }] | ['cwa:auth:signed-out']) {
     new Promise(resolve => resolve((this.nuxtApp.callHook as (...hook: unknown[]) => unknown)(...args))).catch(error => console.error(error))
   }
 
@@ -351,7 +383,7 @@ export default class Auth {
   private async loginRequest(credentials: Credentials) {
     this.loading.value = true
     try {
-      return await this.cwaFetch.fetch('/login', {
+      return await this.cwaFetch.fetch<{ twoFactor?: unknown } | undefined>('/login', {
         method: 'POST',
         body: credentials,
       })

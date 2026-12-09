@@ -1603,7 +1603,9 @@ async function answerDashboardTotals({ page, base }) {
   })
 }
 
-function answerNoAssistants(t) {
+async function answerNoAssistants(t) {
+  t.allowConsoleErrors(notFoundResource)
+  await answerTwoFactor(t, () => [404, { title: 'An error occurred', status: 404, detail: 'Not Found' }])
   return answerAssistants(t, () => [200, { endpoint: 'https://site.example/_api/mcp', csrfToken: 'list', connections: [], allowedHosts: [] }])
 }
 
@@ -4121,6 +4123,55 @@ async function answerAssistants(t, answers) {
   return { calls, writes: () => calls.filter(({ method }) => method !== 'GET') }
 }
 
+async function answerTwoFactor(t, answers) {
+  const { page, base } = t
+  const calls = []
+  const headers = { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'content-type,x-cwa-client-id', 'access-control-allow-methods': 'GET,POST' }
+  await page.route(url => url.pathname === `${apiPrefix}/2fa` || url.pathname.startsWith(`${apiPrefix}/2fa/`) || url.pathname === `${apiPrefix}/login`, async (route) => {
+    const request = route.request()
+    const method = request.method()
+    if (method === 'OPTIONS') {
+      return route.fulfill({ status: 204, headers })
+    }
+    const path = new URL(request.url()).pathname.replace(apiPrefix, '')
+    const body = request.postData() ? request.postDataJSON() : undefined
+    calls.push({ method, path, body })
+    const [status, answer, extra = {}] = answers(method, path, body)
+    await route.fulfill({ status, headers: { ...headers, ...extra }, contentType: 'application/json', body: answer ? JSON.stringify(answer) : '' })
+  })
+  return { calls, posts: () => calls.filter(({ method }) => method === 'POST') }
+}
+
+async function meWith(t, extra, signedIn = () => true) {
+  const { page, base } = t
+  await page.route(`**${apiPrefix}/me`, async (route) => {
+    if (!signedIn()) {
+      return route.fulfill({ status: 401, headers: { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true' }, contentType: 'application/json', body: '{}' })
+    }
+    const response = await route.fetch()
+    return route.fulfill({ response, json: { ...(await response.json()), ...extra } })
+  })
+}
+
+async function twoFactorShot(page, name) {
+  if (!process.env.TWO_FACTOR_SHOTS) {
+    return
+  }
+  await page.evaluate(() => Promise.all(document.getAnimations().filter(animation => animation.effect?.getComputedTiming().iterations !== Infinity).map(animation => animation.finished.catch(() => undefined))))
+  await page.screenshot({ path: `${process.env.TWO_FACTOR_SHOTS}/${name}.png`, fullPage: true })
+}
+
+async function atPhoneWidth(page, name) {
+  await page.setViewportSize({ width: 390, height: 844 })
+  assert(await page.evaluate(() => document.documentElement.scrollWidth) <= 390, `${name} is wider than a phone`)
+  await twoFactorShot(page, `${name}-phone`)
+  await page.setViewportSize({ width: 1280, height: 900 })
+}
+
+const CODE_REQUIRED = '3c9a6a40-5f7e-4f4b-9d1e-2f6c1d0b8a17'
+const TWO_FACTOR_ON = { enabled: true, methods: ['totp', 'passkey', 'recovery'], required: false, recoveryCodesRemaining: 2, passkeysAvailable: true, passkeys: [{ id: 'pk-1', name: 'Work laptop', createdAt: '2026-12-01T10:00:00+00:00', lastUsedAt: '2026-12-08T09:30:00+00:00' }, { id: 'pk-2', name: 'Phone', createdAt: '2026-12-05T10:00:00+00:00', lastUsedAt: null }], trustedDeviceDays: 30 }
+const TOTP_URI = 'otpauth://totp/CWA:admin?secret=JBSWY3DPEHPK3PXPJBSWY3DP&issuer=CWA'
+
 async function assistantShot(page, name) {
   if (!process.env.ASSISTANT_SHOTS) {
     return
@@ -4286,6 +4337,8 @@ test('127. My profile lists the connected assistants and the allowed hosts: a re
     connections = connections.filter(({ '@id': iri, redirectHost }) => !iri.endsWith(path) && redirectHost !== removed?.host)
     return [204]
   })
+  t.allowConsoleErrors(notFoundResource)
+  await answerTwoFactor(t, () => [404, { title: 'An error occurred', status: 404, detail: 'Not Found' }])
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto(`${base}/_cwa/account?host=scam.example#assistants`)
   await expect(page.getByRole('tab', { name: 'Assistants', exact: true })).toHaveAttribute('aria-selected', 'true')
@@ -4592,6 +4645,667 @@ test('125. another admin in the text you are editing has one name tag, clear of 
   await expect(outline.getByTestId('peer-flag')).toHaveText('Pat Peer is editing')
   await shot('other')
   await t.settle()
+})
+
+test('129. after the password the login page asks for a code: a wrong code says so, too many locks it with no recovery code, Back starts again, and the right code with Trust this browser signs in and goes where it was asked', async ({ cwa: t }) => {
+  const { page, base, settle } = t
+  t.allowConsoleErrors(/^Failed to load resource: the server responded with a status of (401|404|422|429)/)
+  await page.context().clearCookies()
+  let signedIn = false
+  await meWith(t, {}, () => signedIn)
+  await answerNoAssistants(t)
+  const { posts } = await answerTwoFactor(t, (method, path, body) => {
+    if (path === '/login') {
+      return [200, { twoFactor: { methods: ['totp', 'passkey', 'recovery'], trustedDeviceDays: 30 } }]
+    }
+    if (path === '/2fa/verify') {
+      if (body.code === '999999') {
+        return [429, { title: 'An error occurred', status: 429, detail: 'Too many wrong two-factor codes. Sign-in is blocked until the time in the email we sent, or until an administrator resets two-factor sign-in.', reason: 'two_factor_locked', until: '2026-12-10T09:00:00+00:00' }, { 'Retry-After': '86400' }]
+      }
+      if (body.code !== '123456') {
+        return [422, { violations: [{ propertyPath: 'code', code: CODE_REQUIRED, hint: 'totp,recovery', payload: { methods: ['totp', 'recovery'] }, message: 'That code is not valid. Enter the code your authenticator app shows now.' }] }]
+      }
+      signedIn = true
+      return [204]
+    }
+    return [404]
+  })
+  const signIn = async () => {
+    await page.locator('input[name="username"]').fill('admin')
+    await page.locator('input[type="password"]').fill('admin')
+    await page.locator('input[type="password"]').press('Enter')
+  }
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto(`${base}/login?redirect=${encodeURIComponent('/_cwa/account')}`)
+  await signIn()
+  const code = page.getByLabel('Authentication code', { exact: true })
+  await expect(code).toBeVisible()
+  await expect(code).toHaveAttribute('autocomplete', 'one-time-code')
+  await expect(code).toHaveAttribute('inputmode', 'numeric')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Confirm it\'s you')
+  await expect(page.getByRole('switch', { name: 'Trust this browser for 30 days', exact: true })).toHaveAttribute('aria-checked', 'false')
+  await expect(page.getByRole('button', { name: 'Use a recovery code', exact: true })).toBeVisible()
+  await settle()
+  await twoFactorShot(page, 'code-step')
+  await atPhoneWidth(page, 'code-step')
+
+  await code.fill('000000')
+  await code.press('Enter')
+  await expect(page.getByTestId('auth-error')).toHaveText('That code is not valid. Enter the code your authenticator app shows now.')
+  await code.fill('999999')
+  await code.press('Enter')
+  await expect(page.getByTestId('auth-error')).toHaveText(/^Two-factor sign-in is blocked until .+\. An administrator can reset it sooner\.$/)
+  await expect(code).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Use a recovery code', exact: true })).toHaveCount(0)
+  await settle()
+  await twoFactorShot(page, 'locked')
+  await atPhoneWidth(page, 'locked')
+
+  await page.getByTestId('two-factor-restart').click()
+  await signIn()
+  await code.fill('123456')
+  await page.getByRole('switch', { name: 'Trust this browser for 30 days', exact: true }).click()
+  await code.press('Enter')
+  await page.getByRole('heading', { name: 'My profile' }).waitFor()
+  await settle()
+  expect(new URL(page.url()).pathname).toBe('/_cwa/account')
+  expect(posts().filter(({ path }) => path === '/2fa/verify').map(({ body }) => body)).toEqual([{ code: '000000' }, { code: '999999' }, { code: '123456', trustDevice: true }])
+})
+
+test('130. an account that must have two-factor sign-in sets up an authenticator after the password, from a QR code or the key, then keeps its recovery codes before it signs in', async ({ cwa: t }) => {
+  const { page, base, settle } = t
+  t.allowConsoleErrors(/^Failed to load resource: the server responded with a status of (401|403|404|422)/)
+  await page.context().clearCookies()
+  let signedIn = false
+  await meWith(t, {}, () => signedIn)
+  await answerNoAssistants(t)
+  const { posts } = await answerTwoFactor(t, (method, path, body) => {
+    if (path === '/login') {
+      return [403, { title: 'An error occurred', status: 403, detail: 'Set up two-factor sign-in to continue.', reason: 'two_factor_enrolment_required' }]
+    }
+    if (path === '/2fa/totp') {
+      return [200, { otpauthUri: TOTP_URI }]
+    }
+    if (path === '/2fa/totp/confirm') {
+      if (body.code !== '123456') {
+        return [422, { violations: [{ propertyPath: 'code', message: 'That code is not valid. Enter the code your authenticator app shows now.' }] }]
+      }
+      signedIn = true
+      return [200, { recoveryCodes: ['7KQ2-M9XA', 'P4LD-2WVE', 'H8RT-6CNB', 'Z3FY-Q5JU', 'B9MS-K2GD', 'W6TE-R4XP', 'N2VC-8LHA', 'F5QJ-3YKM'] }]
+    }
+    return [404]
+  })
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto(`${base}/login?redirect=${encodeURIComponent('/_cwa/account')}`)
+  await page.locator('input[name="username"]').fill('admin')
+  await page.locator('input[type="password"]').fill('admin')
+  await page.locator('input[type="password"]').press('Enter')
+  await expect(page.getByRole('img', { name: 'QR code for your authenticator app', exact: true })).toBeVisible()
+  await expect(page.getByTestId('totp-secret')).toHaveText('JBSW Y3DP EHPK 3PXP JBSW Y3DP')
+  await settle()
+  await twoFactorShot(page, 'enrolment-qr')
+  await atPhoneWidth(page, 'enrolment-qr')
+  const code = page.getByLabel('Code from the app', { exact: true })
+  await code.fill('000000')
+  await code.press('Enter')
+  await expect(page.getByText('That code is not valid. Enter the code your authenticator app shows now.')).toBeVisible()
+  await code.fill('123456')
+  await code.press('Enter')
+  await expect(page.getByTestId('recovery-code')).toHaveCount(8)
+  await settle()
+  await twoFactorShot(page, 'enrolment-recovery-codes')
+  await atPhoneWidth(page, 'enrolment-recovery-codes')
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download .txt', exact: true }).click()
+  expect((await download).suggestedFilename()).toMatch(/^recovery-codes-127\.0\.0\.1-\d+\.txt$/)
+  await page.getByRole('switch', { name: 'I\'ve saved my recovery codes', exact: true }).click()
+  await page.getByRole('button', { name: 'Continue', exact: true }).click()
+  await page.getByRole('heading', { name: 'My profile' }).waitFor()
+  await settle()
+  expect(posts().map(({ path, body }) => [path, body])).toEqual([['/login', { username: 'admin', password: 'admin' }], ['/2fa/totp', {}], ['/2fa/totp/confirm', { code: '000000' }], ['/2fa/totp/confirm', { code: '123456' }]])
+})
+
+test('131. My profile\'s Sign-in security turns two-factor sign-in on with the password and a first code, makes new recovery codes and removes a passkey after the password and a code, and turning on live changes asks for the code the API wants', async ({ cwa: t }) => {
+  const { page, base, settle } = t
+  t.allowConsoleErrors(/^Failed to load resource: the server responded with a status of (404|422)/)
+  const connection = { '@id': `${apiPrefix}/_/assistant_connections/1`, 'clientName': 'Example Assistant', 'clientHost': 'assistant.example', 'redirectHost': 'assistant.example', 'redirectUri': 'https://assistant.example/callback', 'permissions': ['content:read', 'content:draft'], 'liveChanges': false, 'createdAt': '2026-12-01T10:00:00+00:00', 'lastUsedAt': null }
+  const { writes } = await answerAssistants(t, (method, path, body) => {
+    if (method === 'GET') {
+      return [200, { endpoint: 'https://site.example/_api/mcp', csrfToken: 'list', liveChangesOffered: true, connections: [connection], allowedHosts: [] }]
+    }
+    if (body.twoFactorCode !== '123456') {
+      return [422, { violations: [{ propertyPath: 'twoFactorCode', code: CODE_REQUIRED, hint: 'totp,recovery', payload: { methods: ['totp', 'recovery'] }, message: 'Confirm with a code from your authenticator app or a recovery code.' }] }]
+    }
+    return [200, { ...connection, liveChanges: true, permissions: [...connection.permissions, 'content:live'] }]
+  })
+  let status = { ...TWO_FACTOR_ON, enabled: false, methods: [], recoveryCodesRemaining: 0, passkeys: [] }
+  const { posts } = await answerTwoFactor(t, (method, path, body) => {
+    if (method === 'GET') {
+      return [200, status]
+    }
+    if (path === '/2fa/totp') {
+      return body?.password === 'admin' ? [200, { otpauthUri: TOTP_URI }] : [422, { violations: [{ propertyPath: 'password', message: 'The password is not correct.' }] }]
+    }
+    if (path === '/2fa/totp/confirm') {
+      status = TWO_FACTOR_ON
+      return [200, { recoveryCodes: ['7KQ2-M9XA', 'P4LD-2WVE', 'H8RT-6CNB', 'Z3FY-Q5JU', 'B9MS-K2GD', 'W6TE-R4XP', 'N2VC-8LHA', 'F5QJ-3YKM'] }]
+    }
+    if (body?.code !== '123456') {
+      return [422, { violations: [{ propertyPath: 'code', code: CODE_REQUIRED, hint: 'totp,recovery', payload: { methods: ['totp', 'recovery'] }, message: 'That code is not valid. Enter the code your authenticator app shows now, or a recovery code.' }] }]
+    }
+    if (path === '/2fa/recovery_codes') {
+      status = { ...status, recoveryCodesRemaining: 8 }
+      return [200, { recoveryCodes: ['Q1W2-E3R4', 'T5Y6-U7I8', 'O9P0-A1S2', 'D3F4-G5H6', 'J7K8-L9Z0', 'X1C2-V3B4', 'N5M6-Q7W8', 'E9R0-T1Y2'] }]
+    }
+    if (path === '/2fa/passkeys/pk-2/delete') {
+      status = { ...status, passkeys: status.passkeys.filter(({ id }) => id !== 'pk-2') }
+      return [204]
+    }
+    return [404]
+  })
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto(`${base}/_cwa/account#security`)
+  await expect(page.getByRole('tab', { name: 'Sign-in security', exact: true })).toHaveAttribute('aria-selected', 'true')
+  const dialog = page.getByRole('alertdialog')
+  await page.getByTestId('two-factor-turn-on').click()
+  const password = dialog.getByLabel('Your current password', { exact: true })
+  await password.fill('wrong')
+  await dialog.getByRole('button', { name: 'Continue', exact: true }).click()
+  await expect(dialog.getByTestId('confirm-password-error')).toHaveText('The password is not correct.')
+  await password.fill('admin')
+  await dialog.getByRole('button', { name: 'Continue', exact: true }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByRole('img', { name: 'QR code for your authenticator app', exact: true })).toBeVisible()
+  await settle()
+  await twoFactorShot(page, 'profile-enrolment-qr')
+  await page.getByLabel('Code from the app', { exact: true }).fill('123456')
+  await page.getByTestId('two-factor-confirm').click()
+  await expect(page.getByTestId('recovery-code')).toHaveCount(8)
+  await expect(page.getByTestId('two-factor-state')).toContainText('On')
+  await settle()
+  await twoFactorShot(page, 'recovery-codes')
+  await page.getByTestId('recovery-codes-done').click()
+  await expect(page.getByTestId('recovery-codes-low')).toContainText('You\'re running out of recovery codes.')
+  await expect(page.getByTestId('passkey-row')).toHaveCount(2)
+  await settle()
+  await twoFactorShot(page, 'passkeys')
+  await atPhoneWidth(page, 'passkeys')
+
+  await page.getByTestId('recovery-codes-regenerate').click()
+  const confirmCode = dialog.getByTestId('confirm-code')
+  await expect(confirmCode).toBeVisible()
+  await dialog.getByLabel('Your current password', { exact: true }).fill('admin')
+  await confirmCode.fill('000000')
+  await dialog.getByRole('button', { name: 'Make new codes', exact: true }).click()
+  await expect(dialog.getByTestId('confirm-code-error')).toHaveText('That code is not valid. Enter the code your authenticator app shows now, or a recovery code.')
+  await settle()
+  await twoFactorShot(page, 'step-up-prompt')
+  await confirmCode.fill('123456')
+  await dialog.getByRole('button', { name: 'Make new codes', exact: true }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByTestId('recovery-code').first()).toHaveText('Q1W2-E3R4')
+  await page.getByTestId('recovery-codes-done').click()
+
+  await page.getByRole('button', { name: 'Remove the passkey Phone', exact: true }).click()
+  await dialog.getByLabel('Your current password', { exact: true }).fill('admin')
+  await confirmCode.fill('123456')
+  await dialog.getByRole('button', { name: 'Remove', exact: true }).click()
+  await expect(page.getByTestId('passkey-row')).toHaveCount(1)
+  expect(posts().map(({ path, body }) => [path, body])).toEqual([
+    ['/2fa/totp', { password: 'wrong' }],
+    ['/2fa/totp', { password: 'admin' }],
+    ['/2fa/totp/confirm', { code: '123456' }],
+    ['/2fa/recovery_codes', { password: 'admin', code: '000000' }],
+    ['/2fa/recovery_codes', { password: 'admin', code: '123456' }],
+    ['/2fa/passkeys/pk-2/delete', { password: 'admin', code: '123456' }],
+  ])
+
+  await page.goto(`${base}/_cwa/account#assistants`)
+  const live = page.getByRole('switch', { name: 'Live changes for Example Assistant at assistant.example', exact: true })
+  await live.click()
+  await dialog.getByLabel('Your current password', { exact: true }).fill('admin')
+  await dialog.getByRole('button', { name: 'Turn on live changes', exact: true }).click()
+  await expect(dialog.getByTestId('confirm-code-error')).toHaveText('Confirm with a code from your authenticator app or a recovery code.')
+  await expect(confirmCode).toBeFocused()
+  await expect(dialog.getByLabel('Your current password', { exact: true })).toHaveValue('admin')
+  await settle()
+  await twoFactorShot(page, 'step-up-live-changes')
+  await atPhoneWidth(page, 'step-up-live-changes')
+  await confirmCode.fill('123456')
+  await dialog.getByRole('button', { name: 'Turn on live changes', exact: true }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(live).toHaveAttribute('aria-checked', 'true')
+  expect(writes().map(({ body }) => body)).toEqual([
+    { csrfToken: 'list', liveChanges: true, password: 'admin' },
+    { csrfToken: 'list', liveChanges: true, password: 'admin', twoFactorCode: '123456' },
+  ])
+})
+
+test('132. a user admin sees a user\'s two-factor sign-in in the user dialog and can reset it after a danger confirm that says what happens', async ({ cwa: t }) => {
+  const { page, base, settle } = t
+  const user = { '@id': `${apiPrefix}/users/0b6f3a1e-8a4b-4c55-9b0e-2f1d7c3e9a10`, '@type': 'User', 'username': 'pat', 'emailAddress': 'pat@example.com', 'emailAddressVerified': true, 'enabled': true, 'roles': ['ROLE_CMS_ADMIN', 'ROLE_USER'], 'createdAt': '2026-11-01T10:00:00+00:00', 'updatedAt': '2026-12-01T10:00:00+00:00', 'twoFactorEnabled': true, 'twoFactorMethods': ['totp', 'passkey', 'recovery'], '_metadata': { persisted: true } }
+  let reset = false
+  const headers = { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true' }
+  await page.route(url => url.pathname.startsWith(`${apiPrefix}/users`), route => route.fulfill({
+    headers,
+    contentType: 'application/ld+json',
+    body: JSON.stringify(new URL(route.request().url()).pathname === user['@id'] ? { ...user, ...(reset ? { twoFactorEnabled: false, twoFactorMethods: [] } : {}) } : { '@id': `${apiPrefix}/users`, 'member': [user], 'totalItems': 1 }),
+  }))
+  const { posts } = await answerTwoFactor(t, () => {
+    reset = true
+    return [204]
+  })
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto(`${base}/_cwa/users/${encodeURIComponent(user['@id'])}`)
+  const section = page.getByTestId('user-two-factor')
+  await expect(page.getByTestId('user-two-factor-state')).toContainText('Authenticator app, Passkeys, Recovery codes')
+  await section.scrollIntoViewIfNeeded()
+  await settle()
+  await twoFactorShot(page, 'user-admin-two-factor')
+  await page.getByTestId('user-two-factor-reset').click()
+  const dialog = page.getByRole('alertdialog')
+  await expect(dialog).toContainText('Reset two-factor sign-in for “pat”?')
+  await expect(dialog).toContainText('They get an email saying it was reset.')
+  await settle()
+  await twoFactorShot(page, 'user-admin-reset')
+  await atPhoneWidth(page, 'user-admin-reset')
+  await dialog.getByRole('button', { name: 'Reset two-factor sign-in', exact: true }).click()
+  await expect(page.getByTestId('user-two-factor-state')).toContainText('Off')
+  expect(posts().map(({ path }) => path)).toEqual(['/2fa/reset/0b6f3a1e-8a4b-4c55-9b0e-2f1d7c3e9a10'])
+})
+
+const SSO_PROVIDERS = [
+  { id: 'google', name: 'Google', preset: 'google' },
+  { id: 'microsoft', name: 'Microsoft', preset: 'microsoft' },
+  { id: 'github', name: 'GitHub', preset: 'github' },
+  { id: 'acme', name: 'Acme sign-in', preset: 'oidc' },
+]
+const LAST_WAY_TO_SIGN_IN = '8e3b6a2c-4d1f-4c7e-9b5a-2f0e6d7c1a94'
+
+async function answerSso(t, answers) {
+  const { page, base } = t
+  const calls = []
+  const headers = { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'content-type,x-cwa-client-id', 'access-control-allow-methods': 'GET,POST' }
+  await page.route(url => url.pathname.startsWith(`${apiPrefix}/sso/`), async (route) => {
+    const request = route.request()
+    const method = request.method()
+    if (method === 'OPTIONS') {
+      return route.fulfill({ status: 204, headers })
+    }
+    const url = new URL(request.url())
+    const path = url.pathname.replace(apiPrefix, '')
+    if (path === '/sso/providers') {
+      return route.fulfill({ headers, contentType: 'application/json', body: JSON.stringify({ providers: SSO_PROVIDERS.map(provider => ({ ...provider, startUrl: `${url.origin}${apiPrefix}/sso/${provider.id}/start` })) }) })
+    }
+    const body = request.postData() ? request.postDataJSON() : undefined
+    calls.push({ method, path, body, query: Object.fromEntries(url.searchParams) })
+    const [status, answer, extra = {}] = answers(method, path, body, url)
+    await route.fulfill({ status, headers: { ...headers, ...extra }, contentType: 'application/json', body: answer ? JSON.stringify(answer) : '' })
+  })
+  return { calls }
+}
+
+async function ssoShot(page, name) {
+  if (!process.env.SSO_SHOTS) {
+    return
+  }
+  await page.evaluate(() => Promise.all(document.getAnimations().filter(animation => animation.effect?.getComputedTiming().iterations !== Infinity).map(animation => animation.finished.catch(() => undefined))))
+  await page.screenshot({ path: `${process.env.SSO_SHOTS}/${name}.png`, fullPage: true })
+}
+
+async function expectCardInsetOnPhone(page, what) {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const [left, right] = await page.locator('.cwa-sign-in').evaluate((card) => {
+    const box = card.getBoundingClientRect()
+    return [box.left, document.documentElement.clientWidth - box.right]
+  })
+  assert(left >= 16 && right >= 16 && Math.abs(left - right) < 1, `${what} keeps the card 1rem from both edges of a phone: ${left} ${right}`)
+  await page.setViewportSize({ width: 1280, height: 900 })
+}
+
+async function ssoAtPhoneWidth(page, name) {
+  await page.setViewportSize({ width: 390, height: 844 })
+  assert(await page.evaluate(() => document.documentElement.scrollWidth) <= 390, `${name} is wider than a phone`)
+  await ssoShot(page, `${name}-phone`)
+  await page.setViewportSize({ width: 1280, height: 900 })
+}
+
+test('133. the login page offers Google, Microsoft and GitHub below the password form, and a site\'s own OpenID Connect provider as a neutral button, each going to its start with the redirect, and every refusal the provider sends back is said in plain words naming it', async ({ cwa: t }) => {
+  const { page, base, settle } = t
+  t.allowConsoleErrors(/^Failed to load resource: the server responded with a status of 401/)
+  await page.context().clearCookies()
+  await meWith(t, {}, () => false)
+  const { calls } = await answerSso(t, (method, path) => {
+    if (path === '/sso/google/start') {
+      return [302, undefined, { location: `${base}/login?sso_error=cancelled` }]
+    }
+    return path === '/sso/acme/start' ? [302, undefined, { location: `${base}/login?sso_error=provider_error` }] : [404]
+  })
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto(`${base}/login?redirect=${encodeURIComponent('/_cwa/pages')}`)
+  const buttons = page.getByTestId('sso-sign-in').getByRole('link')
+  await expect(buttons).toHaveText(['Sign in with Google', 'Sign in with Microsoft', 'Sign in with GitHub', 'Continue with Acme sign-in'])
+  await expect(buttons.last().locator('[data-sso-logo="key"]')).toHaveCount(1)
+  const [brandFill, genericFill, cardFill] = await page.evaluate(() => {
+    const probe = document.createElement('div')
+    probe.style.backgroundColor = 'var(--cwa-color-field)'
+    document.querySelector('.cwa-sign-in').append(probe)
+    const fills = [
+      getComputedStyle(document.querySelector('[data-sso-provider="google"]')).backgroundColor,
+      getComputedStyle(document.querySelector('[data-sso-provider="oidc"]')).backgroundColor,
+      getComputedStyle(probe).backgroundColor,
+    ]
+    probe.remove()
+    return fills
+  })
+  assert(genericFill !== brandFill && genericFill === cardFill, `The generic provider takes the card's field colour: ${genericFill} ${brandFill} ${cardFill}`)
+  for (const href of await buttons.evaluateAll(links => links.map(link => link.href))) {
+    expect(new URL(href).searchParams.get('redirect')).toBe('/_cwa/pages')
+  }
+  const formBottom = await page.locator('form button[type="submit"]').evaluate(button => button.getBoundingClientRect().bottom)
+  const firstTop = await buttons.first().evaluate(link => link.getBoundingClientRect().top)
+  assert(firstTop > formBottom, 'The providers sit below the password form')
+  const heights = await buttons.evaluateAll(links => links.map(link => Math.round(link.getBoundingClientRect().height)))
+  const widths = await buttons.evaluateAll(links => links.map(link => Math.round(link.getBoundingClientRect().width)))
+  assert(new Set(heights).size === 1 && new Set(widths).size === 1, `Every provider's button has one size: ${heights} ${widths}`)
+  await settle()
+  await ssoShot(page, 'login-providers')
+  await expectCardInsetOnPhone(page, 'The playground\'s own login page')
+  await ssoAtPhoneWidth(page, 'login-providers')
+
+  await buttons.first().click()
+  await expect(page.getByTestId('auth-error')).toHaveText('Signing in with Google was cancelled.')
+  await expect.poll(() => new URL(page.url()).search).toBe('')
+  expect(calls.map(({ path, query }) => [path, query.redirect])).toEqual([['/sso/google/start', '/_cwa/pages']])
+
+  const refusals = {
+    unknown_account: 'No account here is linked to that Google account. Sign in with your password, then link it in My profile.',
+    link_required: 'An administrator must link a Google account themselves, while signed in, before signing in with it. Sign in with your password, then link Google in My profile.',
+    invalid_state: 'Signing in with Google took too long, or was started in another browser. Try again.',
+    provider_error: 'Google couldn\'t sign you in just now. Try again, or sign in with your password.',
+    account_disabled: 'Your account is disabled, so you can\'t sign in. Contact the site\'s administrator.',
+    email_not_verified: 'Your email address isn\'t verified yet. Open the link in the email we sent you, then try again.',
+    too_many_requests: 'Too many sign-in attempts from this network. Wait a few minutes, then try again.',
+  }
+  for (const [code, words] of Object.entries(refusals)) {
+    await page.goto(`${base}/login?sso_error=${code}&redirect=${encodeURIComponent('/_cwa/pages')}`)
+    await expect(page.getByTestId('auth-error')).toHaveText(words)
+    await expect.poll(() => [...new URL(page.url()).searchParams]).toEqual([['redirect', '/_cwa/pages']])
+    await expect(buttons).toHaveCount(4)
+    await settle()
+    await ssoShot(page, `login-error-${code}`)
+    if (code === 'unknown_account') {
+      await ssoAtPhoneWidth(page, `login-error-${code}`)
+    }
+  }
+
+  await page.goto(`${base}/login?redirect=${encodeURIComponent('/_cwa/pages')}`)
+  await buttons.last().click()
+  await expect(page.getByTestId('auth-error')).toHaveText('Acme sign-in couldn\'t sign you in just now. Try again, or sign in with your password.')
+  expect(calls.map(({ path, query }) => [path, query.redirect]).at(-1)).toEqual(['/sso/acme/start', '/_cwa/pages'])
+  await settle()
+  await ssoShot(page, 'login-error-generic-provider_error')
+
+  await page.goto(`${base}/forgot-password`)
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await expectCardInsetOnPhone(page, 'The module\'s forgot password page')
+})
+
+test('134. coming back from a provider for an account with two-factor sign-in goes straight to the code step with the methods and trusted browser days the landing names, and the code signs in to the redirect; one that must set it up goes to setup', async ({ cwa: t }) => {
+  const { page, base, settle } = t
+  t.allowConsoleErrors(/^Failed to load resource: the server responded with a status of (401|422)/)
+  await page.context().clearCookies()
+  let signedIn = false
+  await meWith(t, {}, () => signedIn)
+  await answerNoAssistants(t)
+  await answerSso(t, () => [404])
+  const { posts } = await answerTwoFactor(t, (method, path, body) => {
+    if (path === '/2fa/totp') {
+      return [200, { otpauthUri: TOTP_URI }]
+    }
+    if (path !== '/2fa/verify') {
+      return [404]
+    }
+    signedIn = body.code === '123456'
+    return signedIn ? [204] : [422, { violations: [{ propertyPath: 'code', code: CODE_REQUIRED, hint: 'totp,passkey,recovery', message: 'That code is not valid. Enter the code your authenticator app shows now.' }] }]
+  })
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto(`${base}/login?two_factor=1&two_factor_methods=totp,passkey,recovery&trusted_device_days=30&redirect=${encodeURIComponent('/_cwa/account')}`)
+  const code = page.getByLabel('Authentication code', { exact: true })
+  await expect(code).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Use a recovery code', exact: true })).toBeVisible()
+  await expect(page.getByText('30 days')).toBeVisible()
+  await expect.poll(() => [...new URL(page.url()).searchParams]).toEqual([['redirect', '/_cwa/account']])
+  await expect(page.getByTestId('auth-error')).toHaveCount(0)
+  await settle()
+  await ssoShot(page, 'landing-two-factor')
+  await ssoAtPhoneWidth(page, 'landing-two-factor')
+  await code.fill('123456')
+  await code.press('Enter')
+  await page.getByRole('heading', { name: 'My profile' }).waitFor()
+  expect(new URL(page.url()).pathname).toBe('/_cwa/account')
+  expect(posts().filter(({ path }) => path === '/2fa/verify').map(({ body }) => body)).toEqual([{ code: '123456' }])
+
+  signedIn = false
+  await page.context().clearCookies()
+  await page.goto(`${base}/login?two_factor_enrolment=1&redirect=${encodeURIComponent('/_cwa/account')}`)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Set up two-factor sign-in')
+  await expect(page.getByRole('img', { name: 'QR code for your authenticator app', exact: true })).toBeVisible()
+  await settle()
+  await ssoShot(page, 'landing-two-factor-enrolment')
+})
+
+test('135. My profile lists linked accounts: Link asks for the password and leaves for the provider, coming back linked says so, Remove asks first, and the last way to sign in is refused in words', async ({ cwa: t }) => {
+  const { page, base, settle } = t
+  t.allowConsoleErrors(/^Failed to load resource: the server responded with a status of (404|422)/)
+  await answerNoAssistants(t)
+  await answerTwoFactor(t, () => [404])
+  let identities = [
+    { provider: 'google', name: 'Google', email: 'a***@gmail.com', linkedAt: '2026-11-20T10:00:00+00:00', lastUsedAt: '2026-12-08T09:30:00+00:00' },
+    { provider: 'github', name: 'GitHub', email: null, linkedAt: '2026-12-01T10:00:00+00:00', lastUsedAt: null },
+  ]
+  const authorize = 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize?state=abc'
+  await page.route('https://login.microsoftonline.com/**', route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Microsoft</title><h1>Sign in to Microsoft</h1>' }))
+  const { calls } = await answerSso(t, (method, path, body) => {
+    if (path === '/sso/identities') {
+      return [200, { identities }]
+    }
+    if (path === '/sso/microsoft/link') {
+      return body.password === 'admin' ? [200, { authorizationUrl: authorize }] : [422, { violations: [{ propertyPath: 'password', message: body.password ? 'The password is not correct.' : 'Enter your current password.' }] }]
+    }
+    if (path.endsWith('/unlink') && body?.password !== 'admin') {
+      return [422, { violations: [{ propertyPath: 'password', message: body?.password ? 'The password is not correct.' : 'Enter your current password.' }] }]
+    }
+    if (path === '/sso/identities/github/unlink') {
+      identities = identities.filter(({ provider }) => provider !== 'github')
+      return [204]
+    }
+    if (path === '/sso/identities/google/unlink') {
+      return [422, { violations: [{ propertyPath: 'provider', code: LAST_WAY_TO_SIGN_IN, message: 'This is the only way left to sign in to your account, so it cannot be removed.' }] }]
+    }
+    return [404]
+  })
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto(`${base}/_cwa/account#security`)
+  await expect(page.getByRole('tab', { name: 'Sign-in security', exact: true })).toHaveAttribute('aria-selected', 'true')
+  const section = page.getByTestId('linked-accounts')
+  await expect(section.locator('[data-sso-row="google"]')).toContainText('a***@gmail.com')
+  await expect(section.locator('[data-sso-row="microsoft"]')).toContainText('Not linked')
+  await expect(section.locator('[data-sso-row="github"]')).toContainText('Never used to sign in')
+  await expect(section.locator('[data-sso-row="acme"]')).toContainText('Acme sign-in')
+  await expect(section.locator('[data-sso-row="acme"] [data-sso-logo="key"]')).toHaveCount(1)
+  await expect(section.getByRole('button', { name: 'Link your Acme sign-in account', exact: true })).toBeVisible()
+  await expect(section).toContainText('Sign in with Google, Microsoft, GitHub or Acme sign-in instead of your password.')
+  await settle()
+  await ssoShot(page, 'linked-accounts')
+  await ssoAtPhoneWidth(page, 'linked-accounts')
+
+  await section.getByRole('button', { name: 'Link your Microsoft account', exact: true }).click()
+  const dialog = page.getByRole('alertdialog')
+  await expect(dialog).toContainText('Link your Microsoft account')
+  const password = dialog.getByLabel('Your current password', { exact: true })
+  await password.fill('wrong')
+  await dialog.getByRole('button', { name: 'Continue', exact: true }).click()
+  await expect(dialog.getByTestId('confirm-password-error')).toHaveText('The password is not correct.')
+  await settle()
+  await ssoShot(page, 'link-confirm')
+  await ssoAtPhoneWidth(page, 'link-confirm')
+  await password.fill('admin')
+  await dialog.getByRole('button', { name: 'Continue', exact: true }).click()
+  await page.waitForURL(authorize)
+  expect(calls.filter(({ path }) => path === '/sso/microsoft/link').map(({ body }) => body)).toEqual([{ redirect: '/_cwa/account' }, { redirect: '/_cwa/account', password: 'wrong' }, { redirect: '/_cwa/account', password: 'admin' }])
+
+  identities = [...identities, { provider: 'microsoft', name: 'Microsoft', email: 'p***@example.com', linkedAt: '2026-12-09T10:00:00+00:00', lastUsedAt: null }]
+  await page.goto(`${base}/_cwa/account?sso_linked=microsoft`)
+  await expect(page.getByTestId('toast-title').filter({ hasText: 'Microsoft account linked' })).toBeVisible()
+  await expect.poll(() => new URL(page.url()).search + new URL(page.url()).hash).toBe('#security')
+  await expect(page.getByRole('tab', { name: 'Sign-in security', exact: true })).toHaveAttribute('aria-selected', 'true')
+  await expect(section.locator('[data-sso-row="microsoft"]')).toContainText('p***@example.com')
+  await settle()
+  await ssoShot(page, 'linked-toast')
+
+  await section.getByRole('button', { name: 'Remove your GitHub account', exact: true }).click()
+  await expect(dialog).toContainText('Remove your GitHub account?')
+  await dialog.getByLabel('Your current password', { exact: true }).fill('admin')
+  await settle()
+  await ssoShot(page, 'unlink-confirm')
+  await ssoAtPhoneWidth(page, 'unlink-confirm')
+  await dialog.getByRole('button', { name: 'Remove', exact: true }).click()
+  await expect(section.locator('[data-sso-row="github"]')).toContainText('Not linked')
+  expect(calls.filter(({ path }) => path.endsWith('/unlink')).map(({ path, body }) => [path, body])).toEqual([['/sso/identities/github/unlink', { password: 'admin' }]])
+  await section.getByRole('button', { name: 'Remove your Google account', exact: true }).click()
+  await dialog.getByLabel('Your current password', { exact: true }).fill('admin')
+  await dialog.getByRole('button', { name: 'Remove', exact: true }).click()
+  await expect(page.getByTestId('toast-description').filter({ hasText: 'Google is the only way left to sign in to your account. Link another account first.' })).toBeVisible()
+  await expect(section.locator('[data-sso-row="google"]')).toContainText('a***@gmail.com')
+  await settle()
+  await ssoShot(page, 'unlink-last-way')
+
+  identities = identities.map(identity => identity.provider === 'google' ? { ...identity, needsRelink: true } : identity)
+  await page.goto(`${base}/_cwa/account?sso_error=too_many_requests`)
+  await expect(page.getByTestId('toast-title').filter({ hasText: 'Too many attempts from this network. Wait a few minutes, then link Microsoft again.' })).toBeVisible()
+  await expect.poll(() => new URL(page.url()).search + new URL(page.url()).hash).toBe('#security')
+  await expect(section.locator('[data-sso-row="google"] [data-sso-relink]')).toHaveText('Link it again to keep signing in with Google.')
+  await expect(section.getByRole('button', { name: 'Link your Google account again', exact: true })).toBeVisible()
+  await expect(section.getByRole('button', { name: 'Remove your Google account', exact: true })).toHaveCount(0)
+  await settle()
+  await ssoShot(page, 'link-again')
+})
+
+test('136. a user admin sees a user\'s linked accounts beside sign-in with linked accounts only, can\'t turn it on while none is linked, turns it on after a danger confirm, and a refusal shows on the switch', async ({ cwa: t }) => {
+  const { page, base, settle } = t
+  t.allowConsoleErrors(/^Failed to load resource: the server responded with a status of 422/)
+  const user = { '@id': `${apiPrefix}/users/0b6f3a1e-8a4b-4c55-9b0e-2f1d7c3e9a10`, '@type': 'User', 'username': 'pat', 'emailAddress': 'pat@example.com', 'emailAddressVerified': true, 'enabled': true, 'roles': ['ROLE_CMS_ADMIN', 'ROLE_USER'], 'createdAt': '2026-11-01T10:00:00+00:00', 'updatedAt': '2026-12-01T10:00:00+00:00', 'ssoOnly': false, 'ssoProviders': [], '_metadata': { persisted: true } }
+  const headers = { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'content-type,x-cwa-client-id,if-match', 'access-control-allow-methods': 'GET,PATCH' }
+  const patches = []
+  let linked = false
+  await answerSso(t, () => [404])
+  await page.route(url => url.pathname.startsWith(`${apiPrefix}/users`), async (route) => {
+    const request = route.request()
+    if (request.method() === 'OPTIONS') {
+      return route.fulfill({ status: 204, headers })
+    }
+    if (request.method() === 'PATCH') {
+      patches.push(request.postDataJSON())
+      if (!linked) {
+        return route.fulfill({ status: 422, headers, contentType: 'application/problem+json', body: JSON.stringify({ violations: [{ propertyPath: 'ssoOnly', code: 'a5d1e7a2-0f43-4e0c-9a3b-6f6c6a7b2d11', message: 'Link a sign-in provider to this account before making it sign in only with one.' }] }) })
+      }
+      Object.assign(user, request.postDataJSON())
+    }
+    return route.fulfill({
+      headers,
+      contentType: 'application/ld+json',
+      body: JSON.stringify(new URL(request.url()).pathname === user['@id'] ? user : { '@id': `${apiPrefix}/users`, 'member': [user], 'totalItems': 1 }),
+    })
+  })
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto(`${base}/_cwa/users/${encodeURIComponent(user['@id'])}`)
+  const toggle = page.getByRole('switch', { name: 'Sign in with linked accounts only', exact: true })
+  const field = page.locator('[data-cwa-field]').filter({ has: toggle })
+  await expect(field).toContainText('No linked accounts')
+  await expect(toggle).toBeDisabled()
+  await toggle.scrollIntoViewIfNeeded()
+  await settle()
+  await ssoShot(page, 'sso-only-none-linked')
+  user.ssoProviders = ['google', 'acme']
+  await page.reload()
+  await expect(field).toContainText('Linked: Google, Acme sign-in')
+  await expect(toggle).toHaveAttribute('aria-checked', 'false')
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-checked', 'true')
+  await toggle.scrollIntoViewIfNeeded()
+  await settle()
+  await ssoShot(page, 'sso-only-toggle')
+  await page.getByTestId('dialog-save').click()
+  const confirm = page.getByRole('alertdialog')
+  await expect(confirm).toContainText('Let “pat” sign in with linked accounts only?')
+  await expect(confirm).toContainText('They are signed out everywhere, and their password is deleted.')
+  await settle()
+  await ssoShot(page, 'sso-only-confirm')
+  await ssoAtPhoneWidth(page, 'sso-only-confirm')
+  await confirm.getByRole('button', { name: 'Save and sign them out', exact: true }).click()
+  await expect(field).toContainText('Link a sign-in provider to this account before making it sign in only with one.')
+  await settle()
+  await ssoShot(page, 'sso-only-refused')
+  linked = true
+  await page.getByTestId('dialog-save').click()
+  await confirm.getByRole('button', { name: 'Save and sign them out', exact: true }).click()
+  await expect(page.getByTestId('toast-title').filter({ hasText: 'User saved' })).toBeVisible()
+  expect(patches).toEqual([{ ssoOnly: true }, { ssoOnly: true }])
+})
+
+test('137. someone who signs in only with linked accounts is sent to sign in again before removing one, comes back told what to press, and then removes it with no password', async ({ cwa: t }) => {
+  const { page, base, settle } = t
+  t.allowConsoleErrors(/^Failed to load resource: the server responded with a status of 404/)
+  await meWith(t, { ssoOnly: true })
+  await answerNoAssistants(t)
+  await answerTwoFactor(t, () => [404])
+  let identities = [
+    { provider: 'google', name: 'Google', email: 'a***@gmail.com', linkedAt: '2026-11-20T10:00:00+00:00', lastUsedAt: '2026-12-08T09:30:00+00:00' },
+    { provider: 'github', name: 'GitHub', email: null, linkedAt: '2026-12-01T10:00:00+00:00', lastUsedAt: null },
+  ]
+  const authorize = 'https://accounts.google.com/o/oauth2/v2/auth?state=again'
+  await page.route('https://accounts.google.com/**', route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Google</title><h1>Sign in with Google</h1>' }))
+  const { calls } = await answerSso(t, (method, path) => {
+    if (path === '/sso/identities') {
+      return [200, { identities }]
+    }
+    if (path === '/sso/google/reauthenticate') {
+      return [200, { authorizationUrl: authorize }]
+    }
+    if (path === '/sso/identities/github/unlink') {
+      identities = identities.filter(({ provider }) => provider !== 'github')
+      return [204]
+    }
+    return [404]
+  })
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto(`${base}/_cwa/account#security`)
+  const section = page.getByTestId('linked-accounts')
+  await section.getByRole('button', { name: 'Remove your GitHub account', exact: true }).click()
+  const dialog = page.getByRole('alertdialog')
+  await expect(dialog).toContainText('Confirm it\'s you with Google')
+  await expect(dialog).toContainText('Press “Remove” beside GitHub again within 5 minutes to finish.')
+  await expect(dialog.getByLabel('Your current password', { exact: true })).toHaveCount(0)
+  await settle()
+  await ssoShot(page, 'reauthenticate-confirm')
+  await ssoAtPhoneWidth(page, 'reauthenticate-confirm')
+  await dialog.getByRole('button', { name: 'Continue with Google', exact: true }).click()
+  await page.waitForURL(authorize)
+  expect(calls.filter(({ path }) => path.endsWith('/reauthenticate')).map(({ path, body }) => [path, body])).toEqual([['/sso/google/reauthenticate', { redirect: '/_cwa/account' }]])
+
+  await page.goto(`${base}/_cwa/account?sso_reauthenticated=google`)
+  await expect(page.getByTestId('toast-title').filter({ hasText: 'Signed in again with Google' })).toBeVisible()
+  await expect(page.getByTestId('toast-description').filter({ hasText: 'Press “Remove” beside GitHub again within 5 minutes to finish.' })).toBeVisible()
+  await expect.poll(() => new URL(page.url()).search + new URL(page.url()).hash).toBe('#security')
+  await settle()
+  await ssoShot(page, 'reauthenticated-toast')
+  await section.getByRole('button', { name: 'Remove your GitHub account', exact: true }).click()
+  await expect(dialog).toContainText('Remove your GitHub account?')
+  await expect(dialog.getByLabel('Your current password', { exact: true })).toHaveCount(0)
+  await dialog.getByRole('button', { name: 'Remove', exact: true }).click()
+  await expect(section.locator('[data-sso-row="github"]')).toContainText('Not linked')
+  expect(calls.filter(({ path }) => path.endsWith('/unlink')).map(({ path, body }) => [path, body])).toEqual([['/sso/identities/github/unlink', {}]])
 })
 
 async function auditShot(target, name) {
