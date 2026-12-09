@@ -1,5 +1,5 @@
 <template>
-  <main class="flex min-h-screen flex-col justify-center bg-neutral-900 py-12 sm:px-6">
+  <main class="flex min-h-screen flex-col justify-center bg-neutral-900 px-4 py-12 sm:px-6">
     <CwaSignIn>
       <template #header>
         <CwaUiAlert

@@ -4953,6 +4953,16 @@ async function ssoShot(page, name) {
   await page.screenshot({ path: `${process.env.SSO_SHOTS}/${name}.png`, fullPage: true })
 }
 
+async function expectCardInsetOnPhone(page, what) {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const [left, right] = await page.locator('.cwa-sign-in').evaluate((card) => {
+    const box = card.getBoundingClientRect()
+    return [box.left, document.documentElement.clientWidth - box.right]
+  })
+  assert(left >= 16 && right >= 16 && Math.abs(left - right) < 1, `${what} keeps the card 1rem from both edges of a phone: ${left} ${right}`)
+  await page.setViewportSize({ width: 1280, height: 900 })
+}
+
 async function ssoAtPhoneWidth(page, name) {
   await page.setViewportSize({ width: 390, height: 844 })
   assert(await page.evaluate(() => document.documentElement.scrollWidth) <= 390, `${name} is wider than a phone`)
@@ -5000,6 +5010,7 @@ test('133. the login page offers Google, Microsoft and GitHub below the password
   assert(new Set(heights).size === 1 && new Set(widths).size === 1, `Every provider's button has one size: ${heights} ${widths}`)
   await settle()
   await ssoShot(page, 'login-providers')
+  await expectCardInsetOnPhone(page, 'The playground\'s own login page')
   await ssoAtPhoneWidth(page, 'login-providers')
 
   await buttons.first().click()
@@ -5034,6 +5045,10 @@ test('133. the login page offers Google, Microsoft and GitHub below the password
   expect(calls.map(({ path, query }) => [path, query.redirect]).at(-1)).toEqual(['/sso/acme/start', '/_cwa/pages'])
   await settle()
   await ssoShot(page, 'login-error-generic-provider_error')
+
+  await page.goto(`${base}/forgot-password`)
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await expectCardInsetOnPhone(page, 'The module\'s forgot password page')
 })
 
 test('134. coming back from a provider for an account with two-factor sign-in goes straight to the code step with the methods and trusted browser days the landing names, and the code signs in to the redirect; one that must set it up goes to setup', async ({ cwa: t }) => {
