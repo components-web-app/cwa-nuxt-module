@@ -29,7 +29,7 @@
           v-for="type of types"
           :key="type.key"
           :to="{ name: `${listName}-type`, params: { type: type.key } }"
-          :title="pageDataTypeName(type.className)"
+          :title="capitalise(pageDataNames(type.className, docs).plural)"
         />
       </div>
     </div>
@@ -53,7 +53,9 @@ import { useRoute, useRouter } from 'vue-router'
 import ListRow from '#cwa/templates/components/core/admin/ListRow.vue'
 import ListState from '#cwa/templates/components/core/ui/ListState.vue'
 import { useCwa } from '#cwa/composables/cwa'
-import { pageDataTypeName, pageDataTypesWithProperty } from '#cwa/admin/extension-page-data'
+import { pageDataTypesWithProperty } from '#cwa/admin/extension-page-data'
+import { capitalise, pageDataNames } from '#cwa/admin/page-data-names'
+import type { CwaApiDocumentationDataInterface } from '#cwa/storage/stores/api-documentation/state'
 import type { ExtensionPageDataList } from '#cwa/admin/extension-page-data'
 // @ts-ignore
 import { extensionPageDataLists } from '#build/cwa-extension-page-data'
@@ -65,6 +67,7 @@ const router = useRouter()
 const listName = computed(() => String(route.meta.cwaPageDataList))
 const list = computed(() => (extensionPageDataLists as Record<string, ExtensionPageDataList>)[listName.value])
 const types = ref<ReturnType<typeof pageDataTypesWithProperty>>()
+const docs = ref<CwaApiDocumentationDataInterface>()
 
 watch([types, () => route.params.type], ([found, type]) => {
   if (found?.length === 1 && !type) {
@@ -74,6 +77,7 @@ watch([types, () => route.params.type], ([found, type]) => {
 
 onMounted(async () => {
   const property = list.value?.property
-  types.value = property ? pageDataTypesWithProperty(await $cwa.getApiDocumentation(), property) : []
+  docs.value = property ? await $cwa.getApiDocumentation() : undefined
+  types.value = property ? pageDataTypesWithProperty(docs.value, property) : []
 })
 </script>

@@ -52,16 +52,16 @@ describe('useDynamicPositionSelectOptions', () => {
       expect(options[0].value).toBe('App\\Entity\\EventData')
     })
 
-    test('uses short class name split to words as default label', async () => {
+    test('labels a type the app does not name by words from its class, as a title', async () => {
       const docs = { pageDataMetadata: { member: [{ resourceClass: 'App\\Entity\\EventData', properties: [] }] } }
       const { getTypeOptions } = useDynamicPositionSelectOptions(makeCwa({ docs }))
       const [option] = await getTypeOptions()
-      expect(option.label).toBe('Event Data')
+      expect(option.label).toBe('Event data')
     })
 
-    test('uses the page data config\'s name as label when configured', async () => {
+    test('labels a type by the singular name the app gives it, never its plural', async () => {
       const docs = { pageDataMetadata: { member: [{ resourceClass: 'App\\Entity\\EventData', properties: [] }] } }
-      const cwa = makeCwa({ docs, pageDataConfig: { EventData: { name: 'Event' } } })
+      const cwa = makeCwa({ docs, pageDataConfig: { EventData: { name: 'Event', pluralName: 'Events' } } })
       const { getTypeOptions } = useDynamicPositionSelectOptions(cwa)
       const [option] = await getTypeOptions()
       expect(option.label).toBe('Event')

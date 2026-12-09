@@ -1,7 +1,8 @@
 import { defineCwaPageData } from '#imports'
 
 export default defineCwaPageData({
-  name: 'Nested Topics',
+  name: 'Nested topic',
+  pluralName: 'Nested topics',
   properties: {
     introContent: { label: 'Introduction Content' },
   },

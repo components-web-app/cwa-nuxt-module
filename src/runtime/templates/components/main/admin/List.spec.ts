@@ -96,6 +96,14 @@ describe('CwaAdminList', () => {
     expect(wrapper.get('[data-testid="list-count"]').text()).toBe('1 order')
   })
 
+  test('a list that cannot create still counts one item in the singular, from singularNoun, and offers no Create', async () => {
+    respondWith(orders.slice(0, 1))
+    const wrapper = mountList({ singularNoun: 'order' })
+    await flushPromises()
+    expect(wrapper.get('[data-testid="list-count"]').text()).toBe('1 order')
+    expect(wrapper.find('[data-testid="list-create"]').exists()).toBe(false)
+  })
+
   test('Create in the toolbar and in the empty state goes to the add dialog, only when createNoun is given', async () => {
     respondWith([])
     const withoutCreate = mountList()

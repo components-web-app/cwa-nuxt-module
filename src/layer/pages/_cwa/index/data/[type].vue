@@ -1,5 +1,5 @@
 <template>
-  <ListHeading :title="pageDataClassName">
+  <ListHeading :title="capitalise(names.plural)">
     <NuxtLink
       :to="{ name: '_cwa-data' }"
       data-testid="list-back"
@@ -11,16 +11,16 @@
   </ListHeading>
   <ListFilter
     :order-options="orderOptions"
-    :search-label="`Search ${pluralName}`"
+    :search-label="`Search ${names.plural}`"
     :count="countText"
-    :create-noun="singularName"
+    :create-noun="names.singular"
     @add="goToAdd"
   />
   <ListContent
     v-if="endpoint"
     ref="listContent"
     :fetch-url="endpoint"
-    :noun="pluralName"
+    :noun="names.plural"
     :columns="columns"
     :search-fields="['title']"
     @loaded="load"
@@ -78,8 +78,8 @@
       <CwaUiButton
         variant="solid"
         :icon="PlusIcon"
-        :label="capitalise(singularName)"
-        :aria-label="`Create ${singularName}`"
+        :label="capitalise(names.singular)"
+        :aria-label="`Create ${names.singular}`"
         @click="goToAdd"
       />
     </template>
@@ -92,7 +92,8 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref, watchEffect } from 'vue'
-import { pageDataNoun } from '#cwa/templates/components/core/admin/page-data-noun'
+import { capitalise, pageDataNames } from '#cwa/admin/page-data-names'
+import type { CwaApiDocumentationDataInterface } from '#cwa/storage/stores/api-documentation/state'
 import ListHeading from '#cwa/templates/components/core/admin/ListHeading.vue'
 import ListFilter from '#cwa/templates/components/core/admin/ListFilter.vue'
 import ListContent from '#cwa/templates/components/core/admin/ListContent.vue'
@@ -116,7 +117,7 @@ import { definePageMeta, useCwa, useCwaResourceRoute, useHead } from '#imports'
 const listContent = ref<InstanceType<typeof ListContent> | null>(null)
 
 const $cwa = useCwa()
-const { pageDataClassName, dataType, dataTypeClassName, pageDataConfig } = useDataType()
+const { dataType, dataTypeClassName } = useDataType()
 
 const { goToAdd, triggerReload, computedItemLink } = useListPage(listContent)
 const { getInternalResourceLink } = useCwaResourceRoute()
@@ -139,17 +140,13 @@ const orderOptions = [
   { label: 'Z to A', value: { title: 'desc' } },
 ]
 
-const singularName = computed(() => pageDataNoun(dataTypeClassName.value))
-const pluralName = computed(() => pageDataConfig.value?.name?.toLowerCase() || singularName.value)
+const docs = ref<CwaApiDocumentationDataInterface>()
+const names = computed(() => pageDataNames(dataTypeClassName.value, docs.value))
 
 const countText = computed(() => {
   const total = listContent.value?.total
-  return typeof total === 'number' ? `${total} ${pluralName.value}` : undefined
+  return typeof total === 'number' ? `${total} ${total === 1 ? names.value.singular : names.value.plural}` : undefined
 })
-
-function capitalise(text: string) {
-  return text.charAt(0).toUpperCase() + text.slice(1)
-}
 
 useDataList()
 
@@ -166,15 +163,15 @@ function subLine(data: CwaResource) {
 }
 
 watchEffect(async () => {
-  const docs = await $cwa.getApiDocumentation()
+  docs.value = await $cwa.getApiDocumentation()
   if (dataType.value) {
-    endpoint.value = docs?.entrypoint?.[dataType.value]
+    endpoint.value = docs.value?.entrypoint?.[dataType.value]
   }
 })
 
 useHead({
   title: () => {
-    return pageDataClassName.value + ' - Page Data'
+    return `${capitalise(names.value.plural)} - Page Data`
   },
 })
 

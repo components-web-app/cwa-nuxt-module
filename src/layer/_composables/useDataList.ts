@@ -1,13 +1,14 @@
 import { onMounted, ref } from 'vue'
-import { pageDataConfig } from '#build/cwa-page-data'
 import { useCwa } from '#cwa/composables/cwa'
-import type { PageDataMetadataResource } from '#cwa/storage/stores/api-documentation/state'
+import type { CwaApiDocumentationDataInterface, PageDataMetadataResource } from '#cwa/storage/stores/api-documentation/state'
 import { pageDataTypes } from '#cwa/admin/page-data-types'
+import { capitalise, pageDataNames } from '#cwa/admin/page-data-names'
 
 export const useDataList = () => {
   const $cwa = useCwa()
   const dataTypes = ref<PageDataMetadataResource[]>([])
   const isLoadingDataTypes = ref(true)
+  const docs = ref<CwaApiDocumentationDataInterface>()
 
   function fqcnToEntrypointKey(fqcn: string) {
     // e.g. App\\Entity\\BlogArticleData -> blogArticleData
@@ -19,9 +20,7 @@ export const useDataList = () => {
   }
 
   function displayPageDataClassName(cls: string) {
-    const clsName = cls.split('\\').pop()
-    const configName = clsName ? pageDataConfig[clsName]?.name : undefined
-    return configName || clsName || cls
+    return capitalise(pageDataNames(cls, docs.value).plural)
   }
 
   onMounted(async () => {
@@ -33,7 +32,8 @@ export const useDataList = () => {
     await $cwa.fetchResource({
       path: $cwa.auth.user?.['@id'],
     })
-    dataTypes.value = pageDataTypes(await $cwa.getApiDocumentation())
+    docs.value = await $cwa.getApiDocumentation()
+    dataTypes.value = pageDataTypes(docs.value)
     isLoadingDataTypes.value = false
   })
 
