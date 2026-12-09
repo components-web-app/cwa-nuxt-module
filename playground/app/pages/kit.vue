@@ -1030,7 +1030,7 @@ const badgeTones = [
           Split button and menu
         </h2>
         <p class="kit-note">
-          The ⋮ opens a menu anchored to the whole button. A disabled option says why on its second line. Last chosen: <output data-testid="kit-menu-choice">{{ lastChoice || 'nothing yet' }}</output>
+          The ⋮ opens a menu anchored to the whole button. A disabled option is only greyed out; choosing it opens an alert that says why. Last chosen: <output data-testid="kit-menu-choice">{{ lastChoice || 'nothing yet' }}</output>
         </p>
         <div class="kit-row">
           <CwaUiButton

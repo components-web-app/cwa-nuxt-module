@@ -6,7 +6,7 @@ export interface MenuItem {
   disabled?: boolean
   disabledReason?: string
   reasons?: string[]
-  reasonsLabel?: string
+  reasonsTitle?: string
   testId?: string
   onSelect?: () => void
   /** @internal */
@@ -38,4 +38,19 @@ export function menuGroups(entries: MenuEntry[]): MenuGroup[] {
     loose.items.push(entry)
   }
   return groups
+}
+
+export function disabledReasons(item: MenuItem) {
+  if (item.reasons?.length) {
+    return item.reasons
+  }
+  return item.disabledReason ? [item.disabledReason] : []
+}
+
+export function disabledTitle(item: MenuItem) {
+  if (item.reasonsTitle) {
+    return item.reasonsTitle
+  }
+  const keepsCapital = /^.[A-Z]/.test(item.label)
+  return `Can't ${keepsCapital ? item.label : item.label.charAt(0).toLowerCase() + item.label.slice(1)}`
 }

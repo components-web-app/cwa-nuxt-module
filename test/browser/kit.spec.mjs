@@ -1009,6 +1009,65 @@ test('kit at 390: the split button ⋮ sheet follows a drag on its handle, sprin
   await expect(page.getByTestId('kit-split').getByTestId('button-options')).toBeFocused()
 })
 
+test('kit at 1280: a disabled menu option is only greyed out, the arrow keys reach it, and Enter opens an alert with its reason over the open menu, whose OK puts focus back on it', async ({ page }) => {
+  await openKit(page, 1280)
+  const more = page.getByTestId('kit-split').getByTestId('button-options')
+  await more.scrollIntoViewIfNeeded()
+  await more.click()
+  const menu = page.getByTestId('kit-menu')
+  await expect(menu).toBeVisible()
+  const disabled = menu.getByRole('menuitem', { name: 'Add to start or end', exact: true })
+  await expect(disabled).toHaveAttribute('aria-disabled', 'true')
+  expect(await disabled.evaluate(element => element.hasAttribute('aria-describedby'))).toBe(false)
+  expect(await menu.innerText()).not.toContain('This group is full')
+  await expect(menu.getByTestId('menu-item-why')).toHaveCount(0)
+  const choice = await page.getByTestId('kit-menu-choice').textContent()
+
+  await expect(async () => {
+    await page.keyboard.press('ArrowDown')
+    await expect(disabled).toBeFocused({ timeout: 100 })
+  }).toPass()
+  await page.keyboard.press('Enter')
+  const alert = page.getByRole('alertdialog', { name: 'Can\'t add to start or end' })
+  await expect(alert).toBeVisible()
+  await expect(alert).toContainText('This group is full: 6 of 6 components.')
+  await expect(alert.getByRole('button', { name: 'OK' })).toBeFocused()
+  await expect(menu).toBeVisible()
+
+  await alert.getByRole('button', { name: 'OK' }).click()
+  await expect(alert).toHaveCount(0)
+  await expect(menu).toBeVisible()
+  await expect(disabled).toBeFocused()
+  expect(await page.getByTestId('kit-menu-choice').textContent()).toBe(choice)
+
+  await disabled.click({ force: true })
+  await expect(alert).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(alert).toHaveCount(0)
+  await expect(menu).toBeVisible()
+  await expect(disabled).toBeFocused()
+})
+
+test('kit at 390: a tap on a disabled option in the menu sheet opens an alert with its reason, the sheet stays open, and OK puts focus back on the option', async ({ page }) => {
+  const sheet = await openSheetAt390(page, page => page.getByTestId('kit-split').getByTestId('button-options'), 'kit-menu-sheet')
+  const disabled = sheet.getByRole('menuitem', { name: 'Add to start or end', exact: true })
+  await expect(disabled).toHaveAttribute('aria-disabled', 'true')
+  expect(await sheet.innerText()).not.toContain('This group is full')
+  const choice = await page.getByTestId('kit-menu-choice').textContent()
+
+  await disabled.click({ force: true })
+  const alert = page.getByRole('alertdialog', { name: 'Can\'t add to start or end' })
+  await expect(alert).toBeVisible()
+  await expect(alert).toContainText('This group is full: 6 of 6 components.')
+  await expect(page.getByTestId('kit-menu-sheet')).toBeVisible()
+
+  await alert.getByRole('button', { name: 'OK' }).click()
+  await expect(alert).toHaveCount(0)
+  await expect(page.getByTestId('kit-menu-sheet')).toBeVisible()
+  await expect(disabled).toBeFocused()
+  expect(await page.getByTestId('kit-menu-choice').textContent()).toBe(choice)
+})
+
 test('kit at 390: a multi-select sheet stages its picks: Discard changes throws them away, and a swipe down applies them (#461)', async ({ page }) => {
   const opener = page => page.locator('main').getByTestId('multi-input').first()
   const field = page.locator('main').getByTestId('multi-input').first().locator('xpath=..')
