@@ -14,8 +14,30 @@ describe('admin pages ask for the role that manages them (bundle #611)', () => {
     expect(useRouter().resolve({ name, params }).meta.cwaAdminRole).toBe('ROLE_USER_ADMIN')
   })
 
-  test.each(['/_cwa/layouts', '/_cwa/pages', '/_cwa/routes', '/_cwa/settings', '/_cwa/orphaned'])('%s declares no role, so it is for content admins, the guard\'s default', (path) => {
+  test.each(['/_cwa/layouts', '/_cwa/pages', '/_cwa/routes', '/_cwa/orphaned'])('%s declares no role, so it is for content admins, the guard\'s default', (path) => {
     expect(useRouter().resolve(path).meta.cwaAdminRole).toBeUndefined()
+  })
+})
+
+describe('Site settings opens for content admins and user admins, who get only its Security log', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  test.each([
+    [['ROLE_CMS_ADMIN', 'ROLE_USER'], true],
+    [['ROLE_USER_ADMIN', 'ROLE_USER'], true],
+    [['ROLE_FIXTURE_REPORTS', 'ROLE_USER'], false],
+    [['ROLE_ADMIN', 'ROLE_USER'], false],
+  ])('%j is let in: %s', async (roles, entered) => {
+    const settings = useRouter().resolve({ name: '_cwa-settings' })
+    expect(settings.meta.cwaAdminRole).toEqual(['ROLE_CMS_ADMIN', 'ROLE_USER_ADMIN'])
+    vi.spyOn(nuxt, 'useNuxtApp').mockImplementation(() => ({
+      $cwa: { auth: { init: vi.fn(), signedIn: computed(() => true), hasRole: (role: string) => roles.includes(role) } },
+    }) as never)
+    const navigateTo = vi.spyOn(nuxt, 'navigateTo').mockImplementation(() => 'away' as never)
+    expect(await cwaAdmin(settings, settings) === undefined).toBe(entered)
+    expect(navigateTo).toHaveBeenCalledTimes(entered ? 0 : 1)
   })
 })
 

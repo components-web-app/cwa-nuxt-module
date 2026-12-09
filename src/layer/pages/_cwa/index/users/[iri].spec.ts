@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { computed, reactive, ref } from 'vue'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { drawsFocusRing } from '../../../../../../test/utils/focus-ring'
 import UserItemPage from './[iri].vue'
 import { axe } from '../../../../../../test/utils/axe'
 import { fieldExplanation } from '../../../../../../test/utils/field-info'
@@ -107,7 +108,7 @@ async function setup(user: Record<string, any> = stored, opts: { adding?: boolea
     }),
   }))
 
-  const wrapper = mount(UserItemPage, { attachTo: document.body })
+  const wrapper = mount(UserItemPage, { attachTo: document.body, global: { stubs: { NuxtLink: { props: ['to'], template: '<a :href="JSON.stringify(to)"><slot /></a>' } } } })
   await flushPromises()
 
   function refuseWith422(property: string, text: string, code?: string) {
@@ -348,6 +349,30 @@ describe('admin user dialog (#461)', () => {
     await flushPromises()
     expect(writeText).toHaveBeenCalledWith(userIri)
     vi.unstubAllGlobals()
+  })
+
+  test('the Info tab opens this user\'s security log: Site settings\' Security log tab, narrowed to events about them', async () => {
+    await setup()
+    tab('Info').click()
+    await flushPromises()
+    const link = q<HTMLAnchorElement>('[data-testid="user-security-log-link"]')!
+    expect(link.textContent!.trim()).toBe('Open this user\'s security log')
+    expect(JSON.parse(link.getAttribute('href')!)).toEqual({ name: '_cwa-settings', query: { target: userIri }, hash: '#security' })
+    expect(drawsFocusRing([...link.classList])).toBe(true)
+  })
+
+  test('a content admin who can\'t read the log gets no security log link', async () => {
+    await setup(stored, { signedInRoles: ['ROLE_CMS_ADMIN', 'ROLE_USER'] })
+    tab('Info').click()
+    await flushPromises()
+    expect(q('[data-testid="user-security-log"]')).toBeNull()
+  })
+
+  test('a user admin who is not a content admin still gets the link, since Site settings opens on the log for them', async () => {
+    await setup(stored, { signedInRoles: ['ROLE_USER_ADMIN', 'ROLE_USER'] })
+    tab('Info').click()
+    await flushPromises()
+    expect(JSON.parse(q<HTMLAnchorElement>('[data-testid="user-security-log-link"]')!.getAttribute('href')!)).toEqual({ name: '_cwa-settings', query: { target: userIri }, hash: '#security' })
   })
 
   test('another admin\'s account can have its role changed, be disabled and be deleted', async () => {
