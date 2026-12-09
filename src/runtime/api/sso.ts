@@ -1,6 +1,12 @@
 import type Cwa from '#cwa/cwa'
-import { SSO_PRESETS } from './sso-landing'
-import type { SsoPreset } from './sso-landing'
+
+export type SsoPreset = 'google' | 'microsoft' | 'github' | 'oidc'
+
+const BRANDS: SsoPreset[] = ['google', 'microsoft', 'github']
+
+function ssoPreset(value: unknown): SsoPreset {
+  return BRANDS.includes(value as SsoPreset) ? value as SsoPreset : 'oidc'
+}
 
 export interface SsoProvider {
   id: string
@@ -29,13 +35,18 @@ export const ssoNavigation = {
 
 function isProvider(value: unknown): value is SsoProvider {
   const provider = value as Partial<SsoProvider> | null
-  return !!provider && typeof provider.id === 'string' && typeof provider.name === 'string' && typeof provider.startUrl === 'string'
-    && SSO_PRESETS.includes(provider.preset as SsoPreset) && /^https?:\/\//.test(provider.startUrl)
+  return !!provider && typeof provider.id === 'string' && typeof provider.name === 'string' && !!provider.name && typeof provider.startUrl === 'string'
+    && /^https?:\/\//.test(provider.startUrl)
 }
 
 export async function readSsoProviders($cwa: SsoApi): Promise<SsoProvider[]> {
   const answer = await $cwa.cwaFetch.fetch<{ providers?: unknown }>('/sso/providers', { timeout: TIMEOUT, retry: 0 })
-  return Array.isArray(answer?.providers) ? answer.providers.filter(isProvider) : []
+  return Array.isArray(answer?.providers) ? answer.providers.filter(isProvider).map(provider => ({ ...provider, preset: ssoPreset(provider.preset) })) : []
+}
+
+export function isSsoProviderUnavailable(error: unknown) {
+  const caught = error as { statusCode?: number, data?: { reason?: unknown } }
+  return caught?.statusCode === 502 && caught.data?.reason === 'provider_error'
 }
 
 export function ssoStartHref(provider: SsoProvider, redirect: string) {

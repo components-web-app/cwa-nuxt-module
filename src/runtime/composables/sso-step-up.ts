@@ -66,7 +66,7 @@ export function useSsoStepUp() {
       sso.ssoNavigation.assign(await sso.startSsoReauthentication($cwa, { id: identity.provider, provider: name, ...step }, await comeBackTo()))
     }
     catch (error) {
-      toast.show({ tone: 'error', title: 'We couldn\'t confirm it\'s you.', description: twoFactorRefusal(error).message })
+      toast.show({ tone: 'error', title: 'We couldn\'t confirm it\'s you.', description: sso.isSsoProviderUnavailable(error) ? sso.ssoReauthenticationError('provider_error', name) : twoFactorRefusal(error).message })
     }
     return false
   }

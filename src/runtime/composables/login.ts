@@ -7,14 +7,15 @@ import { useCwa } from '#cwa/composables/cwa'
 import { resolveRedirectTarget } from '#cwa/api/login-redirect'
 import { loginPath } from '#build/cwa-login-path'
 import type { TwoFactorChallenge, TwoFactorMethod } from '#cwa/api/two-factor'
-import { recalledSsoProvider, SSO_LANDING_KEYS, ssoLanding, ssoSignInError } from '#cwa/api/sso-landing'
+import { forgetSsoSignIn, recalledSsoProvider, SSO_LANDING_KEYS, ssoLanding, ssoSignInError } from '#cwa/api/sso-landing'
 import type { SsoLanding } from '#cwa/api/sso-landing'
 
 export type CwaLoginStep = 'password' | 'code' | 'setup'
 
 export interface UseCwaLoginOps {
   redirect?: MaybeRefOrGetter<string | undefined>
-  onSignedIn?: () => unknown
+  onSignedIn?: () => void
+  stayOnPage?: boolean
 }
 
 const INVALID_CREDENTIALS = 'Invalid credentials.'
@@ -49,7 +50,7 @@ function landingChallenge(landing: SsoLanding): TwoFactorChallenge {
 export const useCwaLogin = (ops: UseCwaLoginOps = {}) => {
   const $cwa = useCwa()
   const route = useRoute()
-  const landing = ssoLanding(route.query)
+  const landing = ops.stayOnPage ? {} : ssoLanding(route.query)
 
   const credentials = reactive({
     username: '',
@@ -71,8 +72,8 @@ export const useCwaLogin = (ops: UseCwaLoginOps = {}) => {
   }
 
   function signedIn() {
-    if (ops.onSignedIn) {
-      ops.onSignedIn()
+    ops.onSignedIn?.()
+    if (ops.stayOnPage) {
       return
     }
     navigateTo(getRedirectTarget(), { replace: withoutTrailingSlash(route.path) === loginPath })
@@ -159,13 +160,14 @@ export const useCwaLogin = (ops: UseCwaLoginOps = {}) => {
     submitting.value = false
   }
 
-  getCurrentInstance() && onMounted(() => {
+  getCurrentInstance() && !ops.stayOnPage && onMounted(() => {
     const query = route.query ?? {}
     if (!SSO_LANDING_KEYS.some(key => key in query)) {
       return
     }
     if (landing.error) {
       error.value = ssoSignInError(landing.error, recalledSsoProvider())
+      forgetSsoSignIn()
     }
     const kept = Object.fromEntries(Object.entries(query).filter(([key]) => !(SSO_LANDING_KEYS as readonly string[]).includes(key)))
     navigateTo({ path: route.path, query: kept, hash: route.hash }, { replace: true })

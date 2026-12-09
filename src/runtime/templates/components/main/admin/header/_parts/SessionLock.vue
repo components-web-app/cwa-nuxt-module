@@ -37,6 +37,7 @@ const state = lock.state
 
 const { error, submitting, signIn, credentials, step, challenge, code, trustDevice, twoFactorError, locked, verify, finishSignIn, restart } = useCwaLogin({
   onSignedIn: () => lock.signedIn(),
+  stayOnPage: true,
 })
 
 const warning = computed(() => state.phase === 'warning')

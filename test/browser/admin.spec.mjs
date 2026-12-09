@@ -4198,7 +4198,7 @@ test('126. the page where an assistant is allowed cannot be framed, asks nobody 
   page.on('request', request => hosts.add(new URL(request.url()).hostname))
   const url = `${base}/_cwa/connect?request=abc`
   const allow = page.getByRole('button', { name: 'Allow', exact: true })
-  const isGuarded = response => response.headers()['content-security-policy'] === 'frame-ancestors \'none\'' && response.headers()['cache-control'] === 'private, no-store' && response.headers()['referrer-policy'] === 'no-referrer'
+  const isGuarded = response => (response.headers()['content-security-policy'] ?? '').split(/[,\n]/).map(value => value.trim()).includes('frame-ancestors \'none\'') && response.headers()['cache-control'] === 'private, no-store' && response.headers()['referrer-policy'] === 'no-referrer'
 
   await page.setViewportSize({ width: 1280, height: 900 })
   assert(isGuarded(await page.goto(url)), 'The page is served without its headers')
@@ -4914,8 +4914,12 @@ test('132. a user admin sees a user\'s two-factor sign-in in the user dialog and
   expect(posts().map(({ path }) => path)).toEqual(['/2fa/reset/0b6f3a1e-8a4b-4c55-9b0e-2f1d7c3e9a10'])
 })
 
-const SSO_PROVIDERS = ['google', 'microsoft', 'github']
-const SSO_NAMES = { google: 'Google', microsoft: 'Microsoft', github: 'GitHub' }
+const SSO_PROVIDERS = [
+  { id: 'google', name: 'Google', preset: 'google' },
+  { id: 'microsoft', name: 'Microsoft', preset: 'microsoft' },
+  { id: 'github', name: 'GitHub', preset: 'github' },
+  { id: 'acme', name: 'Acme sign-in', preset: 'oidc' },
+]
 const LAST_WAY_TO_SIGN_IN = '8e3b6a2c-4d1f-4c7e-9b5a-2f0e6d7c1a94'
 
 async function answerSso(t, answers) {
@@ -4931,7 +4935,7 @@ async function answerSso(t, answers) {
     const url = new URL(request.url())
     const path = url.pathname.replace(apiPrefix, '')
     if (path === '/sso/providers') {
-      return route.fulfill({ headers, contentType: 'application/json', body: JSON.stringify({ providers: SSO_PROVIDERS.map(id => ({ id, name: SSO_NAMES[id], preset: id, startUrl: `${url.origin}${apiPrefix}/sso/${id}/start` })) }) })
+      return route.fulfill({ headers, contentType: 'application/json', body: JSON.stringify({ providers: SSO_PROVIDERS.map(provider => ({ ...provider, startUrl: `${url.origin}${apiPrefix}/sso/${provider.id}/start` })) }) })
     }
     const body = request.postData() ? request.postDataJSON() : undefined
     calls.push({ method, path, body, query: Object.fromEntries(url.searchParams) })
@@ -4949,6 +4953,16 @@ async function ssoShot(page, name) {
   await page.screenshot({ path: `${process.env.SSO_SHOTS}/${name}.png`, fullPage: true })
 }
 
+async function expectCardInsetOnPhone(page, what) {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const [left, right] = await page.locator('.cwa-sign-in').evaluate((card) => {
+    const box = card.getBoundingClientRect()
+    return [box.left, document.documentElement.clientWidth - box.right]
+  })
+  assert(left >= 16 && right >= 16 && Math.abs(left - right) < 1, `${what} keeps the card 1rem from both edges of a phone: ${left} ${right}`)
+  await page.setViewportSize({ width: 1280, height: 900 })
+}
+
 async function ssoAtPhoneWidth(page, name) {
   await page.setViewportSize({ width: 390, height: 844 })
   assert(await page.evaluate(() => document.documentElement.scrollWidth) <= 390, `${name} is wider than a phone`)
@@ -4956,16 +4970,35 @@ async function ssoAtPhoneWidth(page, name) {
   await page.setViewportSize({ width: 1280, height: 900 })
 }
 
-test('133. the login page offers Google, Microsoft and GitHub below the password form, each going to its start with the redirect, and every refusal the provider sends back is said in plain words naming it', async ({ cwa: t }) => {
+test('133. the login page offers Google, Microsoft and GitHub below the password form, and a site\'s own OpenID Connect provider as a neutral button, each going to its start with the redirect, and every refusal the provider sends back is said in plain words naming it', async ({ cwa: t }) => {
   const { page, base, settle } = t
   t.allowConsoleErrors(/^Failed to load resource: the server responded with a status of 401/)
   await page.context().clearCookies()
   await meWith(t, {}, () => false)
-  const { calls } = await answerSso(t, (method, path) => path === '/sso/google/start' ? [302, undefined, { location: `${base}/login?sso_error=cancelled` }] : [404])
+  const { calls } = await answerSso(t, (method, path) => {
+    if (path === '/sso/google/start') {
+      return [302, undefined, { location: `${base}/login?sso_error=cancelled` }]
+    }
+    return path === '/sso/acme/start' ? [302, undefined, { location: `${base}/login?sso_error=provider_error` }] : [404]
+  })
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto(`${base}/login?redirect=${encodeURIComponent('/_cwa/pages')}`)
   const buttons = page.getByTestId('sso-sign-in').getByRole('link')
-  await expect(buttons).toHaveText(['Sign in with Google', 'Sign in with Microsoft', 'Sign in with GitHub'])
+  await expect(buttons).toHaveText(['Sign in with Google', 'Sign in with Microsoft', 'Sign in with GitHub', 'Continue with Acme sign-in'])
+  await expect(buttons.last().locator('[data-sso-logo="key"]')).toHaveCount(1)
+  const [brandFill, genericFill, cardFill] = await page.evaluate(() => {
+    const probe = document.createElement('div')
+    probe.style.backgroundColor = 'var(--cwa-color-field)'
+    document.querySelector('.cwa-sign-in').append(probe)
+    const fills = [
+      getComputedStyle(document.querySelector('[data-sso-provider="google"]')).backgroundColor,
+      getComputedStyle(document.querySelector('[data-sso-provider="oidc"]')).backgroundColor,
+      getComputedStyle(probe).backgroundColor,
+    ]
+    probe.remove()
+    return fills
+  })
+  assert(genericFill !== brandFill && genericFill === cardFill, `The generic provider takes the card's field colour: ${genericFill} ${brandFill} ${cardFill}`)
   for (const href of await buttons.evaluateAll(links => links.map(link => link.href))) {
     expect(new URL(href).searchParams.get('redirect')).toBe('/_cwa/pages')
   }
@@ -4977,6 +5010,7 @@ test('133. the login page offers Google, Microsoft and GitHub below the password
   assert(new Set(heights).size === 1 && new Set(widths).size === 1, `Every provider's button has one size: ${heights} ${widths}`)
   await settle()
   await ssoShot(page, 'login-providers')
+  await expectCardInsetOnPhone(page, 'The playground\'s own login page')
   await ssoAtPhoneWidth(page, 'login-providers')
 
   await buttons.first().click()
@@ -4997,13 +5031,24 @@ test('133. the login page offers Google, Microsoft and GitHub below the password
     await page.goto(`${base}/login?sso_error=${code}&redirect=${encodeURIComponent('/_cwa/pages')}`)
     await expect(page.getByTestId('auth-error')).toHaveText(words)
     await expect.poll(() => [...new URL(page.url()).searchParams]).toEqual([['redirect', '/_cwa/pages']])
-    await expect(buttons).toHaveCount(3)
+    await expect(buttons).toHaveCount(4)
     await settle()
     await ssoShot(page, `login-error-${code}`)
     if (code === 'unknown_account') {
       await ssoAtPhoneWidth(page, `login-error-${code}`)
     }
   }
+
+  await page.goto(`${base}/login?redirect=${encodeURIComponent('/_cwa/pages')}`)
+  await buttons.last().click()
+  await expect(page.getByTestId('auth-error')).toHaveText('Acme sign-in couldn\'t sign you in just now. Try again, or sign in with your password.')
+  expect(calls.map(({ path, query }) => [path, query.redirect]).at(-1)).toEqual(['/sso/acme/start', '/_cwa/pages'])
+  await settle()
+  await ssoShot(page, 'login-error-generic-provider_error')
+
+  await page.goto(`${base}/forgot-password`)
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await expectCardInsetOnPhone(page, 'The module\'s forgot password page')
 })
 
 test('134. coming back from a provider for an account with two-factor sign-in goes straight to the code step with the methods and trusted browser days the landing names, and the code signs in to the redirect; one that must set it up goes to setup', async ({ cwa: t }) => {
@@ -5087,6 +5132,10 @@ test('135. My profile lists linked accounts: Link asks for the password and leav
   await expect(section.locator('[data-sso-row="google"]')).toContainText('a***@gmail.com')
   await expect(section.locator('[data-sso-row="microsoft"]')).toContainText('Not linked')
   await expect(section.locator('[data-sso-row="github"]')).toContainText('Never used to sign in')
+  await expect(section.locator('[data-sso-row="acme"]')).toContainText('Acme sign-in')
+  await expect(section.locator('[data-sso-row="acme"] [data-sso-logo="key"]')).toHaveCount(1)
+  await expect(section.getByRole('button', { name: 'Link your Acme sign-in account', exact: true })).toBeVisible()
+  await expect(section).toContainText('Sign in with Google, Microsoft, GitHub or Acme sign-in instead of your password.')
   await settle()
   await ssoShot(page, 'linked-accounts')
   await ssoAtPhoneWidth(page, 'linked-accounts')
@@ -5150,6 +5199,7 @@ test('136. a user admin sees a user\'s linked accounts beside sign-in with linke
   const headers = { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'content-type,x-cwa-client-id,if-match', 'access-control-allow-methods': 'GET,PATCH' }
   const patches = []
   let linked = false
+  await answerSso(t, () => [404])
   await page.route(url => url.pathname.startsWith(`${apiPrefix}/users`), async (route) => {
     const request = route.request()
     if (request.method() === 'OPTIONS') {
@@ -5177,9 +5227,9 @@ test('136. a user admin sees a user\'s linked accounts beside sign-in with linke
   await toggle.scrollIntoViewIfNeeded()
   await settle()
   await ssoShot(page, 'sso-only-none-linked')
-  user.ssoProviders = ['google', 'github']
+  user.ssoProviders = ['google', 'acme']
   await page.reload()
-  await expect(field).toContainText('Linked: Google, GitHub')
+  await expect(field).toContainText('Linked: Google, Acme sign-in')
   await expect(toggle).toHaveAttribute('aria-checked', 'false')
   await toggle.click()
   await expect(toggle).toHaveAttribute('aria-checked', 'true')
@@ -5256,6 +5306,176 @@ test('137. someone who signs in only with linked accounts is sent to sign in aga
   await dialog.getByRole('button', { name: 'Remove', exact: true }).click()
   await expect(section.locator('[data-sso-row="github"]')).toContainText('Not linked')
   expect(calls.filter(({ path }) => path.endsWith('/unlink')).map(({ path, body }) => [path, body])).toEqual([['/sso/identities/github/unlink', {}]])
+})
+
+async function auditShot(target, name) {
+  if (!process.env.AUDIT_SHOTS) {
+    return
+  }
+  const page = 'context' in target ? target : target.page()
+  await page.evaluate(() => Promise.all(document.getAnimations().filter(animation => animation.effect?.getComputedTiming().iterations !== Infinity).map(animation => animation.finished.catch(() => undefined))))
+  await target.screenshot({ path: `${process.env.AUDIT_SHOTS}/${name}.png`, ...('context' in target ? { fullPage: true } : {}) })
+}
+
+test('138. Site settings\' Security log lists sign-ins and account changes in words with failures marked and whose account each was, filters them by event, result and person in the address, opens one to show its address, browser and the fingerprint of an unknown name, and says which filter the API refused, and a user admin who is not a content admin opens it alone from the Dashboard', async ({ cwa: t }) => {
+  const { page, base, settle } = t
+  const headers = { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'content-type,x-cwa-client-id', 'access-control-allow-methods': 'GET' }
+  const chrome = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+  const event = (id, overrides) => ({ id, createdAt: '2026-12-01T10:00:00+00:00', event: 'sign_in', outcome: 'success', reason: null, source: 'user', actor: { '@id': `${apiPrefix}/users/1`, 'username': 'admin' }, assistant: null, target: { '@id': `${apiPrefix}/users/1`, 'type': 'User', 'label': 'admin' }, clientAddress: '192.0.2.10', userAgent: chrome, attemptFingerprint: null, ...overrides })
+  const entries = [
+    event('5', { createdAt: '2026-12-02T09:40:00+00:00', event: 'site_setting_changed', source: 'assistant', assistant: { id: 'c1', name: 'Claude' }, actor: { '@id': `${apiPrefix}/users/2`, 'username': 'alice' }, target: { '@id': `${apiPrefix}/_/site_config_parameters/siteName`, 'type': 'SiteConfigParameter', 'label': 'siteName' } }),
+    event('4', { createdAt: '2026-12-02T09:30:00+00:00', outcome: 'failure', reason: 'invalid_credentials', source: 'anonymous', actor: null, target: null, attemptFingerprint: '9f2c1e7a4b6d8c0e3f5a7b9d1c3e5f7a9b1d3f5a7c9e1b3d5f7a9c1e3b5d7f9a' }),
+    event('3', { createdAt: '2026-12-02T09:20:00+00:00', outcome: 'failure', reason: 'invalid_code', source: 'anonymous', actor: null, target: { '@id': `${apiPrefix}/users/2`, 'type': 'User', 'label': 'alice' } }),
+    event('2', { createdAt: '2026-12-01T16:05:00+00:00', event: 'user_roles_changed', target: { '@id': `${apiPrefix}/users/2`, 'type': 'User', 'label': 'alice' } }),
+    event('1', { reason: 'sso_google' }),
+    event('0', { createdAt: '2026-11-30T08:00:00+00:00', event: 'assistant_disconnected', source: 'console', reason: 'host_removed', actor: null, assistant: { id: 'c2', name: 'Claude' }, clientAddress: null, userAgent: null }),
+    event('-1', { createdAt: '2026-11-29T12:00:00+00:00', event: 'password_changed', actor: { '@id': `${apiPrefix}/users/4`, 'username': 'bob' }, target: { '@id': `${apiPrefix}/users/4`, 'type': 'User', 'label': 'bob' }, impersonatedBy: { '@id': `${apiPrefix}/users/1`, 'label': 'admin' } }),
+    event('-2', { createdAt: '2026-11-28T12:00:00+00:00', event: 'user_disabled', target: { '@id': `${apiPrefix}/users/3`, 'type': 'User', 'label': 'deleted-user-3f9a0c1d2e4b5a6f' } }),
+  ]
+  const answered = { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true' }
+  await page.route('**/_/orphaned_resources', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ generatedAt: '2026-12-01T10:00:00.000000+00:00', componentGroups: [], componentPositions: [], components: [] }), headers: answered }))
+  await page.route('**/_/orphaned_files', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ generatedAt: '2026-12-01T10:00:00.000000+00:00', orphanedFiles: [], missingFiles: [] }), headers: answered }))
+  await page.route('**/_/version', route => route.fulfill({ contentType: 'application/json', body: '{"version":"2.0.0"}', headers: answered }))
+  const reads = []
+  await page.route(/\/_api\/_\/audit_log_entries/, async (route) => {
+    const request = route.request()
+    if (request.method() === 'OPTIONS') {
+      return route.fulfill({ status: 204, headers })
+    }
+    const query = Object.fromEntries(new URL(request.url()).searchParams)
+    reads.push(query)
+    if (query.actor && !query.actor.includes('/users/')) {
+      return route.fulfill({ status: 400, headers, contentType: 'application/problem+json', body: JSON.stringify({ title: 'An error occurred', status: 400, detail: 'Bad Request', parameter: 'actor' }) })
+    }
+    const shown = entries.filter(entry => (!query.event || entry.event === query.event) && (!query.outcome || entry.outcome === query.outcome) && (!query.actor || entry.actor?.['@id'] === query.actor) && (!query.target || entry.target?.['@id'] === query.target))
+    return route.fulfill({ status: 200, headers, contentType: 'application/json', body: JSON.stringify({ '@id': `${apiPrefix}/_/audit_log_entries`, '@type': 'AuditLog', 'totalItems': shown.length, 'itemsPerPage': 50, 'page': 1, 'entries': shown }) })
+  })
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto(`${base}/_cwa/settings#security`)
+  const log = page.getByTestId('security-log')
+  const rows = log.getByTestId('item-list-row')
+  await expect(rows).toHaveCount(8)
+  await expect(rows.nth(0)).toContainText('Claude, alice\'s assistant · siteName')
+  await expect(rows.nth(0)).toContainText('Assistant')
+  await expect(rows.nth(1)).toContainText('Sign-in failed')
+  await expect(rows.nth(1)).toContainText('Not signed in · Unknown username · Wrong username or password')
+  await expect(rows.nth(1).getByTestId('item-list-flag')).toHaveText('Failed')
+  await expect(rows.nth(2)).toContainText('Not signed in · for alice · Wrong two-factor code')
+  await expect(rows.nth(3)).toContainText('admin · for alice')
+  await expect(rows.nth(4)).not.toContainText('for admin')
+  await expect(rows.nth(4)).toContainText('admin · with Google')
+  await expect(rows.nth(5)).toContainText('Assistant disconnected')
+  await expect(rows.nth(5)).toContainText('Console · Claude · for admin · Its address was removed from the allowed list')
+  await expect(rows.nth(4).getByTestId('item-list-flag')).toHaveCount(0)
+  await expect(rows.nth(6)).toContainText('Password changed')
+  await expect(rows.nth(6)).toContainText('bob (admin acting as them)')
+  await expect(rows.nth(7)).toContainText('admin · for Deleted user')
+  expect(reads).toEqual([{}])
+  await settle()
+  await auditShot(page, 'security-list')
+  await auditShot(rows.nth(1), 'security-failure-row')
+
+  await log.getByRole('group', { name: 'Result' }).getByRole('button', { name: 'Failure', exact: true }).click()
+  await expect(page).toHaveURL(/\?outcome=failure#security$/)
+  await expect(rows).toHaveCount(2)
+  await log.getByLabel('Event', { exact: true }).click()
+  await expect(page.getByRole('option', { name: 'Two-factor locked' })).toBeVisible()
+  await settle()
+  await auditShot(page, 'security-filters')
+  await page.getByRole('option', { name: 'User deleted' }).click()
+  await expect(page).toHaveURL(/\?outcome=failure&event=user_deleted#security$/)
+  await expect(log.getByTestId('item-list-empty')).toHaveText('No events match these filters.')
+  await settle()
+  await auditShot(page, 'security-filtered-empty')
+  await log.getByTestId('security-log-clear-filters').click()
+  await expect(page).toHaveURL(/\/_cwa\/settings#security$/)
+  await expect(rows).toHaveCount(8)
+
+  await log.getByTestId('item-list-open').nth(1).click()
+  const dialog = page.getByTestId('dialog')
+  await expect(dialog.getByRole('heading', { name: 'Sign-in failed' })).toBeVisible()
+  await expect(dialog.getByTestId('security-entry-unknown-username')).toHaveText('Unknown username')
+  await expect(dialog.getByTestId('security-entry-fingerprint')).toContainText(entries[1].attemptFingerprint)
+  await expect(dialog.getByRole('button', { name: `Copy fingerprint ${entries[1].attemptFingerprint}` })).toBeVisible()
+  await expect(dialog.getByTestId('security-entry-address')).toHaveText('192.0.2.10')
+  await expect(dialog.getByTestId('security-entry-browser')).toContainText('Chrome 131 on macOS')
+  await settle()
+  await auditShot(page, 'security-detail')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+
+  await log.getByTestId('item-list-open').first().click()
+  await expect(dialog.getByTestId('security-entry-person')).toContainText('Claude, alice\'s assistant')
+  await expect(dialog.getByTestId('security-entry-assistant')).toHaveText('Assistant')
+  await settle()
+  await auditShot(page, 'security-assistant')
+  await dialog.getByTestId('security-filter-actor').click()
+  await expect(dialog).toHaveCount(0)
+  await expect.poll(() => new URL(page.url()).searchParams.get('actor')).toBe(`${apiPrefix}/users/2`)
+  expect(new URL(page.url()).hash).toBe('#security')
+  await expect(rows).toHaveCount(1)
+  await expect(log.getByTestId('security-log-clear-actor')).toHaveText('Events by alice')
+  await log.getByTestId('security-log-clear-actor').click()
+  await expect(rows).toHaveCount(8)
+  await log.getByTestId('item-list-open').nth(6).click()
+  await expect(dialog.getByTestId('security-entry-person')).toContainText('bob')
+  await expect(dialog.getByTestId('security-entry-impersonator')).toContainText('admin')
+  await expect(dialog.getByTestId('security-entry-open-impersonator')).toHaveAttribute('href', /\/_cwa\/users\//)
+  await settle()
+  await auditShot(dialog, 'security-impersonated')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await log.getByTestId('item-list-open').nth(7).click()
+  await expect(dialog.getByTestId('security-entry-target')).toContainText('Deleted user')
+  await expect(dialog.getByRole('button', { name: 'Copy pseudonym deleted-user-3f9a0c1d2e4b5a6f' })).toBeVisible()
+  await expect(dialog.getByTestId('security-entry-open-user')).toHaveCount(0)
+  await settle()
+  await auditShot(dialog, 'security-deleted-user')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await log.getByTestId('item-list-open').nth(2).click()
+  await expect(dialog.getByTestId('security-entry-target')).toContainText('alice')
+  await dialog.getByTestId('security-filter-target').click()
+  await expect(log.getByTestId('security-log-clear-target')).toHaveText('Events about alice')
+  await expect(rows).toHaveCount(2)
+
+  t.allowConsoleErrors(/status of 400 \(Bad Request\)/)
+  await page.goto(`${base}/_cwa/settings?actor=${encodeURIComponent(`${apiPrefix}/_/pages/1`)}#security`)
+  await expect(log.getByTestId('alert')).toContainText('The API refused the Person filter. Change it, or clear the filters.')
+  await log.getByTestId('security-log-clear-filters').click()
+  await expect(rows).toHaveCount(8)
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await settle()
+  assert(await page.evaluate(() => document.documentElement.scrollWidth) <= 390, 'The Security log tab is wider than a phone')
+  await auditShot(page, 'security-phone')
+  await log.getByTestId('item-list-open').nth(1).click()
+  await expect(dialog.getByTestId('security-entry-fingerprint')).toBeVisible()
+  await settle()
+  await auditShot(page, 'security-detail-phone')
+
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.route(/\/_api\/me(\?|$)/, async (route) => {
+    if (route.request().method() !== 'GET') {
+      return route.fallback()
+    }
+    const response = await route.fetch()
+    const user = await response.json()
+    return route.fulfill({ response, json: { ...user, roles: ['ROLE_USER_ADMIN', 'ROLE_USER'] } })
+  })
+  await page.route(/\/_api\/users\?/, route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ totalItems: 2 }), headers: answered }))
+  const asked = []
+  page.on('request', request => asked.push(new URL(request.url()).pathname))
+  await page.goto(`${base}/_cwa`)
+  await page.getByRole('link', { name: 'Security log' }).click()
+  await expect(page).toHaveURL(/\/_cwa\/settings#security$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Security log' })).toBeVisible()
+  await expect(rows).toHaveCount(8)
+  await expect(page.getByRole('tablist')).toHaveCount(0)
+  await expect(page.getByTestId('form-group-save')).toHaveCount(0)
+  await settle()
+  expect(asked.filter(path => /site_config|orphaned|\/_\/version|change_histor/.test(path))).toEqual([])
+  await auditShot(page, 'security-user-admin')
 })
 
 const SESSION_ME = { idleTimeoutMinutes: null, effectiveIdleTimeoutMinutes: 5, defaultIdleTimeoutMinutes: 30 }

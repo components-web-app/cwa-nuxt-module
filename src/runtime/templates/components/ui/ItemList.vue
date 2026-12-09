@@ -11,6 +11,7 @@ export interface ItemListItem {
   sub?: string
   end?: string
   badge?: string
+  flag?: string
   dim?: boolean
 }
 
@@ -36,7 +37,7 @@ watch(() => items, (now) => {
 }, { immediate: true, deep: true })
 
 function describedBy(item: ItemListItem, index: number) {
-  return (['sub', 'end', 'badge'] as const).filter(part => item[part]).map(part => `${id}-${index}-${part}`).join(' ') || undefined
+  return (['sub', 'end', 'badge', 'flag'] as const).filter(part => item[part]).map(part => `${id}-${index}-${part}`).join(' ') || undefined
 }
 
 async function focusItem(key: string) {
@@ -133,6 +134,15 @@ defineExpose({ focusItem })
             :id="`${id}-${index}-badge`"
           >
             {{ item.badge }}
+          </Badge>
+          <Badge
+            v-if="item.flag"
+            :id="`${id}-${index}-flag`"
+            tone="danger"
+            dot
+            data-testid="item-list-flag"
+          >
+            {{ item.flag }}
           </Badge>
         </div>
         <div class="cwa:relative cwa:z-1 cwa:flex cwa:justify-end cwa:empty:hidden cwa:not-empty:ps-3">

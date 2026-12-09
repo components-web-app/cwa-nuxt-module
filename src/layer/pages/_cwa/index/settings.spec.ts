@@ -63,7 +63,7 @@ const config = {
 
 let currentRouter: ReturnType<typeof createRouter>
 
-async function setup(opts: { stored?: Record<string, any>, roles?: string[], loadFails?: boolean, heading?: boolean, api?: { version: string, reference: string | null } | { statusCode?: number }, appPackage?: { version: string, name: string }, hash?: string } = {}) {
+async function setup(opts: { stored?: Record<string, any>, loadFails?: boolean, heading?: boolean, api?: { version: string, reference: string | null } | { statusCode?: number }, appPackage?: { version: string, name: string }, hash?: string, roles?: string[], query?: string } = {}) {
   storedConfig.value = { ...config, ...opts.stored }
   const api = opts.api ?? { statusCode: 404 }
   mockFetch.mockReset().mockImplementation(() => ({
@@ -88,7 +88,7 @@ async function setup(opts: { stored?: Record<string, any>, roles?: string[], loa
       requestFileScan: mockRequestFileScan,
     },
     fetch: mockFetch,
-    auth: { hasRole: (role: string) => (opts.roles ?? ['ROLE_CMS_ADMIN', 'ROLE_USER_ADMIN']).includes(role) },
+    auth: { hasRole: (role: string) => (opts.roles ?? ['ROLE_CMS_ADMIN']).includes(role) },
     cwaFetch: { fetch: mockHistoryFetch },
     getApiDocumentation: mockGetApiDocumentation,
     currentModulePackageInfo: opts.appPackage ?? { version: '2.0.0-alpha.32', name: '@cwa/nuxt' },
@@ -96,7 +96,7 @@ async function setup(opts: { stored?: Record<string, any>, roles?: string[], loa
 
   const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:any(.*)', component: { render: () => null } }] })
   currentRouter = router
-  await router.push(`/_cwa/settings${opts.hash ?? ''}`)
+  await router.push(`/_cwa/settings${opts.query ?? ''}${opts.hash ?? ''}`)
   const wrapper = mount(SettingsPage, {
     attachTo: document.body,
     global: {
@@ -819,7 +819,7 @@ describe('Site settings form on the kit (#461)', () => {
     const select = (wrapper: Wrapper) => wrapper.findAllComponents(CwaUiSelect).find(each => each.props('label') === 'Sign admins out after')!
 
     test('is on the General tab, unset showing the 30 minute default, with every time up to a day and Never', async () => {
-      const wrapper = await setup()
+      const wrapper = await setup({ roles: ['ROLE_CMS_ADMIN', 'ROLE_USER_ADMIN'] })
       const field = select(wrapper)
       expect(wrapper.get('[data-testid="settings-idle-sign-out"]').text()).toContain('Default (30 minutes)')
       expect(field.props('nullable')).toBe(true)
@@ -964,8 +964,8 @@ describe('Site settings form on the kit (#461)', () => {
     expect(links.map(link => drawsFocusRing(link.classes()))).toEqual(links.map(() => true))
   })
 
-  test.each(['general', 'seo', 'maintenance', 'history', 'about'])('has no axe violations on the %s tab', async (key) => {
-    const wrapper = await setup({ heading: true })
+  test.each(['general', 'seo', 'maintenance', 'history', 'security', 'about'])('has no axe violations on the %s tab', async (key) => {
+    const wrapper = await setup({ heading: true, roles: ['ROLE_CMS_ADMIN', 'ROLE_USER_ADMIN'] })
     await wrapper.get(`[data-testid="form-group-tab"][data-tab="${key}"]`).trigger('click')
     await flushPromises()
 
@@ -1240,7 +1240,7 @@ describe('Site settings tabs (#461)', () => {
     expect(selected(wrapper)).toEqual(['seo'])
   })
 
-  test('History is a tab its hash opens, whose list is read only once it is opened, and adds nothing to Save', async () => {
+  test('History is a tab its hash opens, whose list is read only once it is opened, with no Cancel or Save of its own', async () => {
     const closed = await setup()
     await flushPromises()
     expect(mockHistoryFetch).not.toHaveBeenCalled()
@@ -1263,8 +1263,81 @@ describe('Site settings tabs (#461)', () => {
     expect(currentRouter.currentRoute.value.query).toEqual({ q: 'home' })
     expect(currentRouter.currentRoute.value.hash).toBe('#history')
     expect(selected(wrapper)).toEqual(['history'])
-    expect(saveLabel(wrapper)).toBe('Save')
+    expect(wrapper.find('[data-testid="form-group-save"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="form-group-cancel"]').exists()).toBe(false)
     expect(tab(wrapper, 'history').attributes('data-badge')).toBeUndefined()
+    await select(wrapper, 'general')
+    expect(saveLabel(wrapper)).toBe('Save')
+  })
+
+  test('a user admin also gets the Security log tab after History, which its hash opens, read only once it is opened, with no Cancel or Save of its own', async () => {
+    const closed = await setup({ roles: ['ROLE_CMS_ADMIN', 'ROLE_USER_ADMIN'] })
+    expect(closed.findAll('[role="tab"]').map(item => item.text())).toEqual(['General', 'SEO', 'Maintenance', 'History', 'Security log', 'About'])
+    expect(closed.find('[data-testid="security-log"]').exists()).toBe(false)
+    expect(mockHistoryFetch).not.toHaveBeenCalled()
+    closed.unmount()
+
+    const wrapper = await setup({ roles: ['ROLE_CMS_ADMIN', 'ROLE_USER_ADMIN'], hash: '#security', query: '?event=sign_in' })
+    await flushPromises()
+    expect(selected(wrapper)).toEqual(['security'])
+    expect(panel(wrapper, 'security').find('[data-testid="security-log"]').exists()).toBe(true)
+    expect(mockHistoryFetch).toHaveBeenCalledWith('/_/audit_log_entries', expect.objectContaining({ query: { event: 'sign_in' } }))
+    expect(wrapper.find('[data-testid="form-group-save"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="form-group-cancel"]').exists()).toBe(false)
+  })
+
+  test.each(['', '#general', '#security'])('a user admin who is not a content admin gets the Security log alone, with no tabs, Save or settings, and nothing else is read (hash “%s”)', async (hash) => {
+    const wrapper = await setup({ roles: ['ROLE_USER_ADMIN', 'ROLE_USER'], heading: true, hash })
+    await flushPromises()
+    const $cwa = cwaComposable.useCwa()
+    expect(wrapper.get('h1').text()).toBe('Security log')
+    expect(wrapper.find('[role="tablist"]').exists()).toBe(false)
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="security-log"]').exists()).toBe(true))
+    await flushPromises()
+    expect(wrapper.find('[data-testid="settings-loading"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="form-group-save"]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('Site name')
+    expect($cwa.siteConfig.loadConfig).not.toHaveBeenCalled()
+    expect(mockFetchOrphanReport).not.toHaveBeenCalled()
+    expect(mockFetchFileReport).not.toHaveBeenCalled()
+    expect(mockFetch).not.toHaveBeenCalled()
+    expect(mockHistoryFetch.mock.calls.map(([path]) => path)).toEqual(['/_/audit_log_entries'])
+    expect(await axe(document.body)).toHaveNoViolations()
+  })
+
+  test('a content admin and user admin gets Site settings with every tab', async () => {
+    const wrapper = await setup({ roles: ['ROLE_CMS_ADMIN', 'ROLE_USER_ADMIN'], heading: true })
+    expect(wrapper.get('h1').text()).toBe('Site settings')
+    expect(cwaComposable.useCwa().siteConfig.loadConfig).toHaveBeenCalledTimes(1)
+    expect(mockFetchOrphanReport).toHaveBeenCalledTimes(1)
+  })
+
+  test.each([
+    ['a content admin who is also a user admin', ['ROLE_CMS_ADMIN', 'ROLE_USER_ADMIN'], true],
+    ['a user admin alone', ['ROLE_USER_ADMIN', 'ROLE_USER'], false],
+  ])('the bundle\'s security alert email links to /_cwa/settings#security, which opens the Security log for %s', async (_who, roles, tabbed) => {
+    expect(useRouter().resolve('/_cwa/settings#security').meta.cwaAdminRole).toContain('ROLE_USER_ADMIN')
+    const wrapper = await setup({ roles, hash: '#security' })
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="security-log"]').exists()).toBe(true))
+    expect(wrapper.find('[role="tablist"]').exists()).toBe(tabbed)
+    tabbed && expect(selected(wrapper)).toEqual(['security'])
+    expect(currentRouter.currentRoute.value.hash).toBe('#security')
+    expect(mockHistoryFetch).toHaveBeenCalledWith('/_/audit_log_entries', expect.objectContaining({ query: {} }))
+  })
+
+  test('without the user admin role there is no Security log tab, and its hash opens General', async () => {
+    const wrapper = await setup({ hash: '#security' })
+    expect(wrapper.findAll('[role="tab"]').map(item => item.text())).not.toContain('Security log')
+    expect(selected(wrapper)).toEqual(['general'])
+    expect(wrapper.find('[data-testid="security-log"]').exists()).toBe(false)
+  })
+
+  test('a tab\'s filters stay with it: switching tab leaves them behind, since History and the Security log share names like page and from', async () => {
+    const wrapper = await setup({ roles: ['ROLE_CMS_ADMIN', 'ROLE_USER_ADMIN'], hash: '#history', query: '?from=2026-12-01&to=2026-12-02&page=2' })
+    await select(wrapper, 'security')
+    expect(currentRouter.currentRoute.value.query).toEqual({})
+    expect(currentRouter.currentRoute.value.hash).toBe('#security')
+    expect(mockHistoryFetch).toHaveBeenLastCalledWith('/_/audit_log_entries', expect.objectContaining({ query: {} }))
   })
 
   test('the URL hash picks the tab, and an unknown hash opens General', async () => {

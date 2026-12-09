@@ -7,6 +7,7 @@ import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { flushPromises, mount } from '@vue/test-utils'
 import * as cwaComposable from '#cwa/composables/cwa'
 import { useCwaLogin } from '#cwa/composables/login'
+import { SSO_SIGN_IN_KEY } from '#cwa/api/sso-sign-in-key'
 
 // `vi.mock('#imports')` does NOT intercept — see #265. Use mockNuxtImport.
 const mockNavigateTo = vi.hoisted(() => vi.fn())
@@ -77,12 +78,12 @@ describe('useCwaLogin', () => {
     expect(mockNavigateTo).toHaveBeenCalledWith('/', { replace: true })
   })
 
-  test('a sign-in that must keep the page it is on hands over to onSignedIn and goes nowhere, after the password or a code', async () => {
+  test('a sign-in that must keep the page it is on, stayOnPage, tells onSignedIn and goes nowhere, after the password or a code', async () => {
     const onSignedIn = vi.fn()
     mockAuth.signIn.mockResolvedValue({ '@id': '/user/1' })
-    await useCwaLogin({ onSignedIn }).signIn()
+    await useCwaLogin({ onSignedIn, stayOnPage: true }).signIn()
     mockAuth.completeSignIn.mockResolvedValue({ '@id': '/user/1' })
-    await useCwaLogin({ onSignedIn }).finishSignIn()
+    await useCwaLogin({ onSignedIn, stayOnPage: true }).finishSignIn()
     expect(onSignedIn).toHaveBeenCalledTimes(2)
     expect(mockNavigateTo).not.toHaveBeenCalled()
   })
@@ -97,6 +98,23 @@ describe('useCwaLogin', () => {
     mockAuth.signIn.mockResolvedValue({ '@id': '/users/1' })
     await useCwaLogin({ redirect: '/members' }).signIn()
     expect(mockNavigateTo).toHaveBeenCalledExactlyOnceWith('/members', { replace })
+  })
+
+  test('onSignedIn hears a finished sign-in once, before it leaves, and never a refused one', async () => {
+    const order: string[] = []
+    const onSignedIn = vi.fn(() => order.push('signedIn'))
+    mockNavigateTo.mockImplementation(() => order.push('navigate'))
+    mockAuth.signIn.mockResolvedValueOnce(makeFetchError({ status: 401 }))
+    const login = useCwaLogin({ onSignedIn })
+    await login.signIn()
+    expect(onSignedIn).not.toHaveBeenCalled()
+    mockAuth.signIn.mockResolvedValueOnce({ twoFactor: { methods: ['totp'] } })
+    await login.signIn()
+    expect(onSignedIn).not.toHaveBeenCalled()
+    mockAuth.completeSignIn.mockResolvedValue({ '@id': '/users/1' })
+    login.code.value = '123456'
+    await login.verify()
+    expect(order).toEqual(['signedIn', 'navigate'])
   })
 
   describe('sign-in failures are explained in plain words, never in the server\'s', () => {
@@ -414,6 +432,23 @@ describe('useCwaLogin', () => {
       return wrapper
     }
 
+    test('a form that stays on its page, such as the idle lock, leaves a landing to the page it is on: no code step, no error and the address untouched', async () => {
+      mockRoute.query = { two_factor: '1', sso_linked: 'microsoft', sso_error: 'cancelled' }
+      mount(defineComponent({
+        setup() {
+          login = useCwaLogin({ stayOnPage: true })
+          return () => h('div')
+        },
+      }))
+      await flushPromises()
+      await vi.dynamicImportSettled()
+      await flushPromises()
+      expect(login.step.value).toBe('password')
+      expect(login.challenge.value).toBeUndefined()
+      expect(login.error.value).toBeUndefined()
+      expect(mockNavigateTo).not.toHaveBeenCalled()
+    })
+
     test('a provider that needs the second factor lands on the code step at once with the methods and trusted browser days it names, sends nothing, and drops the landing from the address, keeping the redirect', async () => {
       const query = { two_factor: '1', two_factor_methods: 'totp,passkey,recovery', trusted_device_days: '30', redirect: '/_cwa/pages' }
       mockRoute.query = query
@@ -478,6 +513,18 @@ describe('useCwaLogin', () => {
       expect(login.step.value).toBe('password')
       expect(login.error.value).toBe(message)
       expect(mockNavigateTo).toHaveBeenCalledExactlyOnceWith({ path: '/sign-in', query: {}, hash: undefined }, { replace: true })
+    })
+
+    test('a refusal forgets the provider sign-in in progress, so a session found later in this tab is never taken for it', async () => {
+      sessionStorage.setItem(SSO_SIGN_IN_KEY, JSON.stringify({ provider: 'google', name: 'Google', at: Date.now() }))
+      await land({ sso_error: 'cancelled' })
+      expect(sessionStorage.getItem(SSO_SIGN_IN_KEY)).toBeNull()
+    })
+
+    test('a landing at the code step keeps it, so the code can say which provider signed in', async () => {
+      sessionStorage.setItem(SSO_SIGN_IN_KEY, JSON.stringify({ provider: 'google', name: 'Google', at: Date.now() }))
+      await land({ two_factor: '1', two_factor_methods: 'totp' })
+      expect(sessionStorage.getItem(SSO_SIGN_IN_KEY)).not.toBeNull()
     })
 
     test('with no provider remembered, the words still make sense', async () => {

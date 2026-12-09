@@ -5,7 +5,9 @@ import { resetLocalTimeZone } from '@internationalized/date'
 import { axe } from '../../../../../test/utils/axe'
 import { drawsOpenLine, drawsOpenState, fillsOnHover, shownColour, shownFill } from '../../../../../test/utils/kit-css'
 import { fakeFieldModel } from '../../../../../playground/app/kit/fake-field-model'
+import { defineComponent, h, provide } from 'vue'
 import DatePicker from './DatePicker.vue'
+import { formSurfaceKey } from '../core/ui/field-keys'
 import Field from '../core/ui/Field.vue'
 import { formatDateTime } from '#cwa/resources/date-time-input'
 
@@ -233,5 +235,21 @@ describe('DatePicker in a conflict (#461)', () => {
     const format = wrapper.findComponent(Field).props('format') as (value: unknown) => string
     expect(format('2026-11-20T09:00:00.000Z')).toBe(formatDateTime('2026-11-20T09:00:00.000Z'))
     expect(format('2026-11-20T09:00:00.000Z')).not.toContain('T09')
+  })
+})
+
+describe('DatePicker on a page or modal surface', () => {
+  test('a date the API refused is the error line below the field and marks the date invalid (api-components-bundle#656)', async () => {
+    const wrapper = mount(defineComponent({
+      setup() {
+        provide(formSurfaceKey, { unsaved: () => false, register: () => () => {} })
+        return () => h(DatePicker, { label: 'Ends on', modelValue: '2026-11-20T09:00:00.000Z', invalid: 'The route must stop being live after it goes live.' })
+      },
+    }), { attachTo: document.body })
+
+    expect(wrapper.get('[data-testid="field-error"]').text()).toBe('The route must stop being live after it goes live.')
+    expect(wrapper.get('[aria-invalid="true"]').attributes('aria-describedby')?.split(' ')).toContain(wrapper.get('[data-testid="field-error"]').attributes('id'))
+    expect(await axe(document.body)).toHaveNoViolations()
+    wrapper.unmount()
   })
 })

@@ -363,3 +363,66 @@ describe('linked accounts in My profile (#658)', () => {
     expect(router.currentRoute.value.fullPath).toBe('/_cwa/account?keep=1')
   })
 })
+
+describe('an OpenID Connect provider the site configured (api-components-bundle#673)', () => {
+  const ACME = { id: 'acme', name: 'Acme sign-in', preset: 'oidc', startUrl: 'https://api.example.com/_api/sso/acme/start' }
+  const ACME_LINKED = { provider: 'acme', name: 'Acme sign-in', email: 'p***@acme.test', linkedAt: '2026-12-01T10:00:00+00:00', lastUsedAt: null }
+  const unavailable = () => fail(502, { title: 'An error occurred', status: 502, detail: 'Acme sign-in is not available. Try again later.', reason: 'provider_error' })
+
+  test('is listed by the site\'s label with a key, and Link and Remove name it', async () => {
+    await setup({ 'GET /sso/providers': [{ providers: [PROVIDERS[0], ACME] }], 'GET /sso/identities': [{ identities: [ACME_LINKED] }] })
+    expect(document.body.textContent).toContain('Sign in with Google or Acme sign-in instead of your password.')
+    expect(row('acme').textContent).toContain('Acme sign-in')
+    expect(row('acme').querySelector('svg')?.getAttribute('data-sso-logo')).toBe('key')
+    expect(row('google').querySelector('svg')?.getAttribute('data-sso-logo')).toBe('google')
+    expect(row('acme').querySelector('[data-sso-unlink]')?.getAttribute('aria-label')).toBe('Remove your Acme sign-in account')
+    expect(row('google').querySelector('[data-sso-link]')?.getAttribute('aria-label')).toBe('Link your Google account')
+    expect(await axe(document.body)).toHaveNoViolations()
+  })
+
+  test('one that must be linked again says so by its label', async () => {
+    await setup({ 'GET /sso/providers': [{ providers: [ACME] }], 'GET /sso/identities': [{ identities: [{ ...ACME_LINKED, needsRelink: true }] }] })
+    expect(row('acme').querySelector('[data-sso-relink]')?.textContent).toBe('Link it again to keep signing in with Acme sign-in.')
+    expect(row('acme').querySelector('[data-sso-link]')?.getAttribute('aria-label')).toBe('Link your Acme sign-in account again')
+    expect(await axe(document.body)).toHaveNoViolations()
+  })
+
+  test('a linked account whose provider the site no longer offers keeps its name, with a key unless it was a preset', async () => {
+    await setup({ 'GET /sso/providers': [{ providers: [PROVIDERS[2]] }], 'GET /sso/identities': [{ identities: [ACME_LINKED, GOOGLE] }] })
+    expect(row('acme').textContent).toContain('Acme sign-in')
+    expect(row('acme').querySelector('svg')?.getAttribute('data-sso-logo')).toBe('key')
+    expect(row('google').querySelector('svg')?.getAttribute('data-sso-logo')).toBe('google')
+    expect(await axe(document.body)).toHaveNoViolations()
+  })
+
+  test('a link started while the provider can\'t be reached says so in the words of the landing, and opens nothing', async () => {
+    await setup({ 'GET /sso/providers': [{ providers: [ACME] }], 'GET /sso/identities': [{ identities: [] }], 'POST /sso/acme/link': [unavailable()] })
+    await click(row('acme').querySelector('[data-sso-link]'))
+    expect(confirm).not.toHaveBeenCalled()
+    expect(assign).not.toHaveBeenCalled()
+    expect(show).toHaveBeenCalledExactlyOnceWith({ tone: 'error', title: 'Acme sign-in couldn\'t link the account just now. Try again.' })
+    expect(row('acme').querySelector('[data-sso-link]')?.getAttribute('aria-busy')).not.toBe('true')
+  })
+
+  test('the same after the password was asked for', async () => {
+    await setup({ 'GET /sso/providers': [{ providers: [ACME] }], 'GET /sso/identities': [{ identities: [] }], 'POST /sso/acme/link': [passwordNeeded(), unavailable()] })
+    confirm.mockImplementation(async (options) => {
+      await options.password.submit('secret')
+      return true
+    })
+    await click(row('acme').querySelector('[data-sso-link]'))
+    expect(assign).not.toHaveBeenCalled()
+    expect(show).toHaveBeenCalledExactlyOnceWith({ tone: 'error', title: 'Acme sign-in couldn\'t link the account just now. Try again.' })
+  })
+
+  test('a 502 the provider is not named in is not blamed on the provider', async () => {
+    await setup({ 'GET /sso/providers': [{ providers: [ACME] }], 'GET /sso/identities': [{ identities: [] }], 'POST /sso/acme/link': [fail(502)] })
+    await click(row('acme').querySelector('[data-sso-link]'))
+    expect(show).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ tone: 'error', title: 'Your Acme sign-in account wasn\'t linked.' }))
+  })
+
+  test('coming back linked names it by its label', async () => {
+    await setup({ 'GET /sso/providers': [{ providers: [ACME] }], 'GET /sso/identities': [{ identities: [ACME_LINKED] }] }, '/_cwa/account?sso_linked=acme')
+    expect(show).toHaveBeenCalledExactlyOnceWith({ tone: 'success', title: 'Acme sign-in account linked', description: 'You can now sign in with Acme sign-in.' })
+  })
+})

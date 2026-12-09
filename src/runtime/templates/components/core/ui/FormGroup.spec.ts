@@ -1,7 +1,7 @@
 // @vitest-environment nuxt
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, ref } from 'vue'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 import type { Router } from 'vue-router'
 import { axe } from '../../../../../../test/utils/axe'
@@ -423,5 +423,41 @@ describe('FormGroup tabs', () => {
     for (const element of qa('[role="tab"]')) {
       expect([...element.classList].filter(name => name.startsWith('cwa:after:'))).toEqual([])
     }
+  })
+})
+
+describe('FormGroup with a tab outside its form', () => {
+  test('that tab shows no Cancel or Save, and leaving from it with changes on another tab still asks', async () => {
+    const form = fakeDialogForm({ siteName: 'Kitchens' })
+    const tab = ref('general')
+    const page = defineComponent({
+      setup() {
+        return () => h(FormGroup, { 'form': form, 'tabs': [{ label: 'General', key: 'general' }, { label: 'History', key: 'history', outsideForm: true }], 'tab': tab.value, 'onUpdate:tab': (key: string) => (tab.value = key) }, {
+          general: () => h(Input, { label: 'Site name', field: 'siteName' }),
+          history: () => h('p', 'Every version'),
+        })
+      },
+    })
+    const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/settings', component: page }, { path: '/:other(.*)', component: { render: () => h('p', 'Elsewhere') } }] })
+    await router.push('/settings')
+    await router.isReady()
+    mount({ render: () => h(RouterView) }, { attachTo: document.body, global: { plugins: [router] } })
+    await flushPromises()
+    expect(save()).not.toBeNull()
+    await type('[data-cwa-field="siteName"] input', 'Our kitchens')
+
+    tab.value = 'history'
+    await flushPromises()
+    expect(q('[data-testid="form-group-actions"]')).toBeNull()
+    expect(save()).toBeNull()
+    expect(cancel()).toBeNull()
+
+    confirmMock.mockResolvedValueOnce(false)
+    expect(await go(router, '/pages')).toBe('/settings')
+    expect(confirmMock).toHaveBeenCalledWith(expect.objectContaining({ title: 'Leave without saving?' }))
+
+    tab.value = 'general'
+    await flushPromises()
+    expect(shown(save())).toBe('Save 1 change')
   })
 })

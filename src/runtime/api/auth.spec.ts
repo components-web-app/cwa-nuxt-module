@@ -6,6 +6,7 @@ import { flushPromises } from '@vue/test-utils'
 import { CwaUserRoles } from '../storage/stores/auth/state'
 import * as processComposables from '../composables/process'
 import Auth, { CwaAuthStatus } from './auth'
+import { SSO_SIGN_IN_KEY } from './sso-sign-in-key'
 import { useRoute } from '#app'
 import { ref } from '#imports'
 
@@ -1342,7 +1343,123 @@ describe('sign-in and sign-out events for apps and extensions (#487)', () => {
 
     await auth.signIn({ username: 'a', password: 'b' })
 
-    expect(app.callHook).toHaveBeenCalledWith('cwa:auth:signed-in', { user })
+    expect(app.callHook).toHaveBeenCalledWith('cwa:auth:signed-in', { user, method: 'password' })
+  })
+
+  describe('a provider sign-in, remembered in sessionStorage when its button was pressed', () => {
+    const user = { '@id': '/users/1' }
+    const github = { provider: 'github', name: 'GitHub' }
+
+    function remember(at = Date.now()) {
+      sessionStorage.setItem(SSO_SIGN_IN_KEY, JSON.stringify({ ...github, at }))
+    }
+
+    function browserAuth() {
+      vi.spyOn(processComposables, 'useProcess').mockReturnValue({ isClient: true, isServer: false })
+      const app = appWithHooks()
+      const created = createAuthWithCapturedApp(app, appWithHooks())
+      created.cwaFetch.fetch.raw = vi.fn().mockResolvedValue({ _data: user, headers: new Headers() })
+      return { app, ...created }
+    }
+
+    afterEach(() => {
+      sessionStorage.clear()
+    })
+
+    test('that lands on its redirect already signed in calls cwa:auth:signed-in once, naming the provider, when the session check finds the user', async () => {
+      remember()
+      const { auth, app } = browserAuth()
+
+      await auth.init()
+
+      expect(app.callHook.mock.calls).toEqual([['cwa:auth:signed-in', { user, method: github }]])
+      expect(sessionStorage.getItem(SSO_SIGN_IN_KEY)).toBeNull()
+    })
+
+    test('is heard once: a reload of the same tab finds the session with nothing remembered and calls nothing', async () => {
+      remember()
+      await browserAuth().auth.init()
+
+      const { auth, app } = browserAuth()
+      await auth.init()
+
+      expect(app.callHook).not.toHaveBeenCalled()
+    })
+
+    test('an ordinary load of an existing session calls nothing', async () => {
+      const { auth, app } = browserAuth()
+
+      await auth.init()
+
+      expect(app.callHook).not.toHaveBeenCalled()
+    })
+
+    test('is heard when the user is loaded by refreshUser rather than the first check', async () => {
+      remember()
+      const { auth, app } = browserAuth()
+
+      await auth.refreshUser()
+
+      expect(app.callHook.mock.calls).toEqual([['cwa:auth:signed-in', { user, method: github }]])
+    })
+
+    test('that stops at the code step keeps the provider until the code signs in, and then names it', async () => {
+      remember()
+      const { auth, app, cwaFetch } = browserAuth()
+      cwaFetch.fetch.raw = vi.fn().mockRejectedValueOnce(new FetchError('401')).mockResolvedValue({ _data: user, headers: new Headers() })
+
+      await auth.init()
+      expect(app.callHook).not.toHaveBeenCalled()
+
+      await auth.completeSignIn()
+
+      expect(app.callHook.mock.calls).toEqual([['cwa:auth:signed-in', { user, method: github }]])
+      expect(sessionStorage.getItem(SSO_SIGN_IN_KEY)).toBeNull()
+    })
+
+    test('a password sign-in after an abandoned provider sign-in is a password sign-in', async () => {
+      remember()
+      const { auth, app } = browserAuth()
+      vi.spyOn(auth as any, 'loginRequest').mockResolvedValue(undefined)
+
+      await auth.signIn({ username: 'a', password: 'b' })
+
+      expect(app.callHook.mock.calls).toEqual([['cwa:auth:signed-in', { user, method: 'password' }]])
+    })
+
+    test('a password sign-in that stops at the code step is still a password sign-in once the code signs in', async () => {
+      remember()
+      const { auth, app } = browserAuth()
+      vi.spyOn(auth as any, 'loginRequest').mockResolvedValue({ twoFactor: { methods: ['totp'] } })
+
+      await auth.signIn({ username: 'a', password: 'b' })
+      await auth.completeSignIn()
+
+      expect(app.callHook.mock.calls).toEqual([['cwa:auth:signed-in', { user, method: 'password' }]])
+    })
+
+    test('one remembered more than 10 minutes ago was abandoned, so a session found later calls nothing', async () => {
+      remember(Date.now() - 10 * 60 * 1000 - 1)
+      const { auth, app } = browserAuth()
+
+      await auth.init()
+
+      expect(app.callHook).not.toHaveBeenCalled()
+      expect(sessionStorage.getItem(SSO_SIGN_IN_KEY)).toBeNull()
+    })
+
+    test('the server render never reads or clears it, so the browser still hears the landing', async () => {
+      remember()
+      vi.spyOn(processComposables, 'useProcess').mockReturnValue({ isClient: false, isServer: true })
+      const app = appWithHooks()
+      const { auth, cwaFetch } = createAuthWithCapturedApp(app, appWithHooks())
+      cwaFetch.fetch.raw = vi.fn().mockResolvedValue({ _data: user, headers: new Headers() })
+
+      await auth.init()
+
+      expect(app.callHook).not.toHaveBeenCalled()
+      expect(sessionStorage.getItem(SSO_SIGN_IN_KEY)).not.toBeNull()
+    })
   })
 
   test('a sign-in whose user cannot be loaded calls no event', async () => {
