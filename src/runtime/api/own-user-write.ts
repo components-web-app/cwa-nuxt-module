@@ -9,6 +9,7 @@ export interface OwnUserWriteResult {
   user?: CwaUser
   fieldErrors: Record<string, string>
   failure?: string
+  error?: FetchError
 }
 
 export async function writeOwnUser($cwa: Cwa, data: Record<string, unknown>, fields: string[]): Promise<OwnUserWriteResult> {
@@ -48,10 +49,11 @@ export async function writeOwnUser($cwa: Cwa, data: Record<string, unknown>, fie
     }
   }
   if (violations) {
-    return { fieldErrors, failure: unclaimed.length ? unclaimed.join(' ') : undefined }
+    return { fieldErrors, error, failure: unclaimed.length ? unclaimed.join(' ') : undefined }
   }
   return {
     fieldErrors,
+    error,
     failure: error?.statusCode ? 'The server couldn\'t save it. Nothing changed.' : 'You\'re offline. Nothing was saved.',
   }
 }

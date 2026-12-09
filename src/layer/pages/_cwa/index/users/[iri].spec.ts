@@ -111,16 +111,24 @@ async function setup(user: Record<string, any> = stored, opts: { adding?: boolea
   const wrapper = mount(UserItemPage, { attachTo: document.body })
   await flushPromises()
 
-  function refuseWith422(property: string, text: string) {
+  function refuseWith422(property: string, text: string, extra: Record<string, unknown> = {}) {
     updateResource.mockImplementationOnce(async (event: any) => {
-      const violations = [{ property, propertyPath: property, message: text }]
+      const violations = [{ property, propertyPath: property, message: text, ...extra }]
       errors.value = [...errors.value, { timestamp: 1, event, detail: text, violations }]
       event.onRequest?.(userIri, Promise.resolve({ error: Object.assign(new Error('422'), { statusCode: 422, data: { violations } }) }))
       return undefined
     })
   }
 
-  return { wrapper, store, errors, updateResource, createResource, deleteResource, removeError, refuseWith422 }
+  function refuseWith429(data: Record<string, unknown>, headers: Record<string, string>) {
+    updateResource.mockImplementationOnce(async (event: any) => {
+      errors.value = [...errors.value, { timestamp: 1, event, detail: data.detail }]
+      event.onRequest?.(userIri, Promise.resolve({ error: Object.assign(new Error('429'), { statusCode: 429, data, response: { headers: new Headers(headers) } }) }))
+      return undefined
+    })
+  }
+
+  return { wrapper, store, errors, updateResource, createResource, deleteResource, removeError, refuseWith422, refuseWith429 }
 }
 
 const dialog = () => document.querySelector<HTMLElement>('[data-testid="dialog"]')!
@@ -499,9 +507,11 @@ describe('admin user dialog (#461)', () => {
   })
 
   describe('changing the email with two-factor sign-in (#657)', () => {
-    test('a code the API asks for opens the step-up with your password already given, and the save is sent again with the code', async () => {
-      const { refuseWith422, updateResource, errors } = await setup(stored, { signedIn: { twoFactorEnabled: true, twoFactorMethods: ['totp', 'passkey'] } })
-      refuseWith422('twoFactorCode', 'Confirm with a code from your authenticator app or a passkey.')
+    const methods = (listed: string[]) => ({ code: '3c9a6a40-5f7e-4f4b-9d1e-2f6c1d0b8a17', hint: listed.join(','), payload: { methods: listed } })
+
+    test('a code the API asks for opens the step-up with your password already given, offering the methods the API lists, and the save is sent again with the code', async () => {
+      const { refuseWith422, updateResource, errors } = await setup(stored, { signedIn: { twoFactorEnabled: true, twoFactorMethods: ['totp'] } })
+      refuseWith422('twoFactorCode', 'Confirm with a code from your authenticator app or a passkey.', methods(['totp', 'passkey']))
       mockConfirm.mockImplementation(async ({ password }) => (await password.submit(password.given, '123456')) === undefined)
 
       await type('Email', 'new@example.com')
@@ -521,8 +531,8 @@ describe('admin user dialog (#461)', () => {
 
     test('a wrong code keeps the step-up open on the code; cancelling it keeps the dialog as typed, with no field named twoFactorCode', async () => {
       const { refuseWith422 } = await setup()
-      refuseWith422('twoFactorCode', 'Confirm with a code from your authenticator app or a recovery code.')
-      refuseWith422('twoFactorCode', 'That code is not valid.')
+      refuseWith422('twoFactorCode', 'Confirm with a code from your authenticator app or a recovery code.', methods(['totp', 'recovery']))
+      refuseWith422('twoFactorCode', 'That code is not valid.', methods(['totp', 'recovery']))
       const refusals: unknown[] = []
       mockConfirm.mockImplementation(async ({ password }) => {
         refusals.push(await password.submit(password.given, '000000'))
@@ -536,6 +546,24 @@ describe('admin user dialog (#461)', () => {
       expect(refusals).toEqual([{ twoFactor: { methods: ['totp', 'recovery'], message: 'That code is not valid.' } }])
       expect(fieldByLabel('Your current password')!.value).toBe('my-own-password')
       expect(dialog().textContent).not.toContain('twoFactorCode')
+      expect(q('[data-testid="dialog-alert"]')).toBeNull()
+    })
+
+    test('too many wrong codes is said on the code in the step-up, and the dialog never says the save failed', async () => {
+      const { refuseWith422, refuseWith429 } = await setup()
+      refuseWith422('twoFactorCode', 'Confirm with a code from your authenticator app.', methods(['totp']))
+      refuseWith429({ title: 'An error occurred', status: 429, detail: 'Too many two-factor attempts. Try again later.', reason: 'too_many_attempts' }, { 'Retry-After': '900' })
+      const refusals: unknown[] = []
+      mockConfirm.mockImplementation(async ({ password }) => {
+        refusals.push(await password.submit(password.given, '000000'))
+        return false
+      })
+
+      await type('Email', 'new@example.com')
+      await type('Your current password', 'my-own-password')
+      await clickSave()
+
+      expect(refusals).toEqual([{ twoFactor: { methods: [], message: 'Too many wrong codes. Try again in 15 minutes.' } }])
       expect(q('[data-testid="dialog-alert"]')).toBeNull()
     })
   })

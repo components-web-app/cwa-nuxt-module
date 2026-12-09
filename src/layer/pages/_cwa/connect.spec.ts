@@ -317,7 +317,7 @@ describe('live changes', () => {
   })
 
   test('a code the API refuses opens the dialog again on the code, and the next code is sent with the password (#657)', async () => {
-    const codeRefused = fail(422, { violations: [{ propertyPath: 'twoFactorCode', code: '3c9a6a40-5f7e-4f4b-9d1e-2f6c1d0b8a17', hint: 'totp', message: 'That code is not valid. Confirm with a code from your authenticator app.' }] })
+    const codeRefused = fail(422, { violations: [{ propertyPath: 'twoFactorCode', code: '3c9a6a40-5f7e-4f4b-9d1e-2f6c1d0b8a17', hint: 'totp', payload: { methods: ['totp'] }, message: 'That code is not valid. Confirm with a code from your authenticator app.' }] })
     confirmWith('secret')
     const { wrapper, press, decisions } = await setup({ read: [offered], decision: [codeRefused, { redirectUrl: REDIRECT }] })
     await switchLive(wrapper)
@@ -331,9 +331,24 @@ describe('live changes', () => {
     expect(replace).toHaveBeenCalledWith(REDIRECT)
   })
 
+  test('too many wrong codes, once a code was sent, is said on the code (#657)', async () => {
+    const asked = fail(422, { violations: [{ propertyPath: 'twoFactorCode', code: '3c9a6a40-5f7e-4f4b-9d1e-2f6c1d0b8a17', hint: 'totp', payload: { methods: ['totp'] }, message: 'Confirm with a code from your authenticator app.' }] })
+    const limited = fail(429, { title: 'An error occurred', status: 429, detail: 'Too many two-factor attempts. Try again later.', reason: 'too_many_attempts' })
+    confirmWith('secret')
+    const { wrapper, press } = await setup({ read: [offered], decision: [asked, limited] })
+    await switchLive(wrapper)
+    const refusals: unknown[] = []
+    confirm.mockImplementation(async ({ password }) => {
+      refusals.push(await password.submit('secret', '000000'))
+      return false
+    })
+    await press('allow')
+    expect(refusals).toEqual([{ twoFactor: { methods: [], message: 'Too many wrong codes. Try again later.' } }])
+  })
+
   test('the dialog shows a password refused again, and closing it turns live changes off and leaves Allow to press again', async () => {
     confirmWith('wrong')
-    const { wrapper, press, decisions } = await setup({ read: [offered], decision: [wrongPassword, wrongPassword, fail(429, {}), { redirectUrl: REDIRECT }] })
+    const { wrapper, press, decisions } = await setup({ read: [offered], decision: [wrongPassword, wrongPassword, fail(429, { title: 'An error occurred', status: 429, detail: 'Too many password attempts. Try again later.', reason: 'too_many_attempts' }), { redirectUrl: REDIRECT }] })
     await switchLive(wrapper)
     const refusals: (string | undefined)[] = []
     confirm.mockImplementation(async ({ password }) => {
@@ -341,7 +356,7 @@ describe('live changes', () => {
       return false
     })
     await press('allow')
-    expect(refusals).toEqual(['The password is not correct.', 'Too many password attempts. Try again later.'])
+    expect(refusals).toEqual(['The password is not correct.', 'Too many wrong passwords. Try again later.'])
     expect(isOn(wrapper)).toBe(false)
     expect(replace).not.toHaveBeenCalled()
     expect(wrapper.get('[data-testid="assistant-notice"]').text()).toBe('Live changes are off. Press Allow to connect it without them.')

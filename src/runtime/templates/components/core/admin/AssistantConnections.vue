@@ -12,6 +12,7 @@ import OrphanRow from './OrphanRow.vue'
 import { createAnnouncer } from '#cwa/templates/components/core/ui/field-context'
 import { announceKey } from '#cwa/templates/components/core/ui/field-keys'
 import { stepUpPassword } from '#cwa/api/two-factor'
+import type { TwoFactorChecked } from '#cwa/api/two-factor'
 import type { CwaConfirmFactor } from '#cwa/composables/cwa-confirm'
 import { addAllowedHost, disconnectAssistant, LIVE_CHANGES_PERMISSION, liveChangesConfirm, liveChangesRefusal, readAssistantConnections, removeAllowedHost, setAssistantLiveChanges } from '#cwa/api/assistant-connections'
 import type { AssistantAllowedHost, AssistantConnection, AssistantConnections } from '#cwa/api/assistant-connections'
@@ -157,7 +158,7 @@ async function patchLive(connection: AssistantConnection, liveChanges: boolean, 
     return undefined
   }
   catch (error) {
-    const refusal = liveChangesOnly(error, liveChanges)
+    const refusal = liveChangesOnly(error, liveChanges, twoFactorCode ? 'code' : 'password')
     if (refusal && 'password' in refusal) {
       return refusal.password
     }
@@ -185,8 +186,8 @@ async function patchLive(connection: AssistantConnection, liveChanges: boolean, 
   }
 }
 
-function liveChangesOnly(error: unknown, liveChanges: boolean) {
-  return liveChanges ? liveChangesRefusal(error) : undefined
+function liveChangesOnly(error: unknown, liveChanges: boolean, checked: TwoFactorChecked) {
+  return liveChanges ? liveChangesRefusal(error, checked) : undefined
 }
 
 async function switchLive(connection: AssistantConnection, on: boolean) {

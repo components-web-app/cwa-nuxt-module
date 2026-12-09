@@ -1,10 +1,10 @@
 import { computed, ref } from 'vue'
 import { useCwa } from '#cwa/composables/cwa'
 import { useCwaConfirm } from '#cwa/composables/cwa-confirm'
-import type { CwaConfirmFactor } from '#cwa/composables/cwa-confirm'
+import type { CwaConfirmFactor, CwaConfirmRefused } from '#cwa/composables/cwa-confirm'
 import { useCwaToast } from '#cwa/composables/cwa-toast'
 import { writeOwnUser } from '#cwa/api/own-user-write'
-import { stepUpPassword, TWO_FACTOR_CODE, twoFactorMethods } from '#cwa/api/two-factor'
+import { stepUpPassword, stepUpRefusal, TWO_FACTOR_CODE } from '#cwa/api/two-factor'
 import type { CwaUser } from '#cwa/storage/stores/auth/state'
 
 const EMAIL_FIELDS = ['newEmailAddress', 'oldPassword', TWO_FACTOR_CODE]
@@ -18,15 +18,18 @@ export const useCwaChangeEmail = () => {
   const submitting = ref(false)
   const fieldErrors = ref<Record<string, string>>({})
   const returned = ref<CwaUser>()
+  let refused: CwaConfirmRefused | undefined
 
   const pending = computed<string | undefined>(() => ((returned.value ?? $cwa.auth.user)?.newEmailAddress as string | null | undefined) || undefined)
 
-  async function write(data: Record<string, unknown>, fields: string[], failed: string) {
+  async function write(data: Record<string, unknown>, fields: string[], failed: string, twoFactorCode?: CwaConfirmFactor) {
     submitting.value = true
     try {
-      const { user, fieldErrors: errors, failure } = await writeOwnUser($cwa, data, fields)
+      const { user, fieldErrors: errors, failure, error } = await writeOwnUser($cwa, data, fields)
       fieldErrors.value = errors
-      if (failure) {
+      const stepUp = error && fields.includes(TWO_FACTOR_CODE) ? stepUpRefusal(error, twoFactorCode ? 'code' : 'password') : undefined
+      refused = stepUp?.twoFactor ? stepUp : undefined
+      if (failure && !refused) {
         toast.show({ tone: 'error', title: failed, description: failure })
       }
       if (user) {
@@ -41,13 +44,11 @@ export const useCwaChangeEmail = () => {
 
   function send(twoFactorCode?: CwaConfirmFactor) {
     const data = { newEmailAddress: newEmail.value, oldPassword: oldPassword.value, ...(twoFactorCode === undefined ? {} : { twoFactorCode }) }
-    return write(data, EMAIL_FIELDS, 'Your email wasn\'t changed.')
+    return write(data, EMAIL_FIELDS, 'Your email wasn\'t changed.', twoFactorCode)
   }
 
-  async function stepUp() {
+  async function stepUp(asked: CwaConfirmRefused) {
     let user: CwaUser | undefined
-    const known = twoFactorMethods($cwa.auth.user?.twoFactorMethods)
-    const methods = known.length ? known : twoFactorMethods(['totp', 'recovery'])
     await confirm({
       title: 'Confirm it\'s you',
       description: `Changing your email to ${newEmail.value} needs your second factor too.`,
@@ -56,11 +57,10 @@ export const useCwaChangeEmail = () => {
       tone: 'accent',
       password: stepUpPassword($cwa, {
         given: oldPassword.value,
-        error: { twoFactor: { methods, message: fieldErrors.value[TWO_FACTOR_CODE] } },
+        error: asked,
         submit: async (_password, code) => {
           user = await send(code)
-          const message = fieldErrors.value[TWO_FACTOR_CODE]
-          return message ? { twoFactor: { methods, message } } : undefined
+          return refused
         },
       }),
     })
@@ -69,8 +69,8 @@ export const useCwaChangeEmail = () => {
 
   async function submit() {
     let user = await send()
-    if (!user && fieldErrors.value[TWO_FACTOR_CODE]) {
-      user = await stepUp()
+    if (!user && refused) {
+      user = await stepUp(refused)
     }
     const { [TWO_FACTOR_CODE]: _, ...shown } = fieldErrors.value
     fieldErrors.value = shown

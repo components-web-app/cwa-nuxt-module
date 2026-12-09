@@ -99,7 +99,7 @@ async function withProof(options: Omit<CwaConfirmOptions, 'password'>, act: (pro
           return undefined
         }
         catch (error) {
-          const refusal = stepUpRefusal(error)
+          const refusal = stepUpRefusal(error, factor ? 'code' : 'password')
           if (refusal) {
             return refusal
           }
@@ -127,7 +127,7 @@ async function turnOn() {
           return undefined
         }
         catch (error) {
-          const refusal = stepUpRefusal(error)
+          const refusal = stepUpRefusal(error, 'password')
           if (refusal?.password) {
             return refusal.password
           }
@@ -160,9 +160,9 @@ async function confirmSetup() {
     await changed('Two-factor sign-in is on')
   }
   catch (error) {
-    const refusal = twoFactorRefusal(error)
+    const refusal = twoFactorRefusal(error, 'code')
     code.value = ''
-    if (refusal.kind === 'field' || refusal.kind === 'code') {
+    if (['field', 'code', 'too_many_attempts', 'too_many_requests'].includes(refusal.kind)) {
       codeError.value = refusal.message
     }
     else {

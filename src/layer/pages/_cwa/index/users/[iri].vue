@@ -270,8 +270,8 @@ import CwaUiAlert from '#cwa/templates/components/ui/Alert.vue'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import CwaUiBadge from '#cwa/templates/components/ui/Badge.vue'
 import { useCwaToast } from '#cwa/composables/cwa-toast'
-import type { CwaConfirmFactor } from '#cwa/composables/cwa-confirm'
-import { resetTwoFactor, stepUpPassword, TWO_FACTOR_CODE, twoFactorMethods, twoFactorRefusal } from '#cwa/api/two-factor'
+import type { CwaConfirmFactor, CwaConfirmRefused } from '#cwa/composables/cwa-confirm'
+import { resetTwoFactor, stepUpPassword, stepUpRefusal, TWO_FACTOR_CODE, twoFactorRefusal } from '#cwa/api/two-factor'
 import StateGlyph from '#cwa/templates/components/core/ui/StateGlyph.vue'
 import type { MenuEntry } from '#cwa/templates/components/core/ui/menu-entries'
 import type { DialogTab } from '#cwa/templates/components/core/ui/dialog-form'
@@ -293,7 +293,7 @@ const toast = useCwaToast()
 
 const IDLE: CwaFieldState = { status: 'idle', waiting: false, slow: false }
 
-const { isAdding, isLoading, loadFailed, loadResource, isUpdating, localResourceData, formatDate, deleteResource, saveResource, resource, form } = useItemPage({
+const { isAdding, isLoading, loadFailed, loadResource, isUpdating, localResourceData, formatDate, deleteResource, saveResource, lastFailure, resource, form } = useItemPage({
   createEndpoint: '/users',
   emit,
   resourceType: 'User',
@@ -370,9 +370,16 @@ function withoutCodeError() {
   }
 }
 
-async function stepUpEmail(password: string) {
-  const known = twoFactorMethods($cwa.auth.user?.twoFactorMethods)
-  const methods = known.length ? known : twoFactorMethods(['totp', 'recovery'])
+function emailRefusal(codeSent: boolean) {
+  const refusal = lastFailure.value ? stepUpRefusal(lastFailure.value, codeSent ? 'code' : 'password') : undefined
+  if (!refusal?.twoFactor) {
+    return undefined
+  }
+  form.formError = undefined
+  return refusal
+}
+
+async function stepUpEmail(password: string, asked: CwaConfirmRefused) {
   let saved: Awaited<ReturnType<typeof saveResource>>
   await confirm({
     title: 'Confirm it\'s you',
@@ -382,11 +389,10 @@ async function stepUpEmail(password: string) {
     tone: 'accent',
     password: stepUpPassword($cwa, {
       given: password,
-      error: { twoFactor: { methods, message: form.fieldErrors[TWO_FACTOR_CODE] } },
+      error: asked,
       submit: async (_given, code?: CwaConfirmFactor) => {
         saved = await saveResource(false, { oldPassword: password, [TWO_FACTOR_CODE]: code })
-        const message = form.fieldErrors[TWO_FACTOR_CODE]
-        return message ? { twoFactor: { methods, message } } : undefined
+        return saved ? undefined : emailRefusal(!!code)
       },
     }),
   })
@@ -396,8 +402,9 @@ async function stepUpEmail(password: string) {
 async function save() {
   const password = isChangingEmail.value ? oldPassword.value : undefined
   let savedResource = await saveResource(false, password ? { oldPassword: password, [TWO_FACTOR_CODE]: undefined } : undefined)
-  if (!savedResource && password && form.fieldErrors[TWO_FACTOR_CODE]) {
-    savedResource = await stepUpEmail(password)
+  const asked = !savedResource && password ? emailRefusal(false) : undefined
+  if (password && asked) {
+    savedResource = await stepUpEmail(password, asked)
   }
   withoutCodeError()
   if (savedResource) {

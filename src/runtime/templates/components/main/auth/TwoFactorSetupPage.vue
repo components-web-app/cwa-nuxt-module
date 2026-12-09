@@ -117,7 +117,7 @@ async function submit() {
     codes.value = await confirmTotp($cwa, code.value.trim())
   }
   catch (caught) {
-    const refusal = twoFactorRefusal(caught)
+    const refusal = twoFactorRefusal(caught, 'code')
     if (refusal.kind === 'field' || refusal.kind === 'code') {
       codeError.value = refusal.message
     }

@@ -60,15 +60,14 @@ describe('the sign-in code step (#657)', () => {
     expect(byTestId('two-factor-switch')).toBeNull()
   })
 
-  test('trusting the browser is offered for 30 days unless the API says how long, and not at all when it says null', async () => {
-    const wrapper = await mountStep()
-    expect(wrapper.get('[data-testid="two-factor-trust"]').text()).toContain('Trust this browser for 30 days')
+  test('trusting the browser is offered for as many days as the API says, and not at all when it says none', async () => {
+    const wrapper = await mountStep({ trustedDeviceDays: 14 })
+    expect(wrapper.get('[data-testid="two-factor-trust"]').text()).toContain('Trust this browser for 14 days')
     await wrapper.get('[role="switch"]').trigger('click')
     expect(wrapper.emitted('update:trustDevice')).toEqual([[true]])
     wrapper.unmount()
-    expect((await mountStep({ trustedDeviceDays: 7 })).get('[data-testid="two-factor-trust"]').text()).toContain('Trust this browser for 7 days')
     document.body.innerHTML = ''
-    expect((await mountStep({ trustedDeviceDays: null })).find('[data-testid="two-factor-trust"]').exists()).toBe(false)
+    expect((await mountStep()).find('[data-testid="two-factor-trust"]').exists()).toBe(false)
   })
 
   test('Use a passkey shows only for an account with one, in a browser that has them', async () => {

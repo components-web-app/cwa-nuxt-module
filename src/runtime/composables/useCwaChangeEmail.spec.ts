@@ -14,11 +14,15 @@ vi.mock('#cwa/composables/cwa-toast', () => ({
 
 const ME = '/_/users/me-uuid'
 
-function violationError(propertyPath: string, message: string) {
+function violationError(propertyPath: string, message: string, extra: Record<string, unknown> = {}) {
   return createFetchError({
     options: { method: 'PATCH' },
-    response: { status: 422, statusText: '', _data: { violations: [{ propertyPath, message }] } },
+    response: { status: 422, statusText: '', _data: { violations: [{ propertyPath, message, ...extra }] } },
   })
+}
+
+function codeError(message: string, methods: string[]) {
+  return violationError('twoFactorCode', message, { code: '3c9a6a40-5f7e-4f4b-9d1e-2f6c1d0b8a17', hint: methods.join(','), payload: { methods } })
 }
 
 function mockCwa(answer: (event: any) => { resource?: any, error?: any }, user: Record<string, any> = {}) {
@@ -99,11 +103,11 @@ describe('useCwaChangeEmail', () => {
 })
 
 describe('useCwaChangeEmail with two-factor sign-in (#657)', () => {
-  const asked = () => violationError('twoFactorCode', 'Confirm with a code from your authenticator app or a recovery code.')
+  const asked = () => codeError('Confirm with a code from your authenticator app, a passkey or a recovery code.', ['totp', 'passkey', 'recovery'])
 
-  test('a code the API asks for opens the step-up with the code alone, keeps the typed password, and sends both again', async () => {
+  test('a code the API asks for opens the step-up with the code alone, offering the methods the API lists, keeps the typed password, and sends both again', async () => {
     let calls = 0
-    const { updateResource } = mockCwa(() => (++calls === 1 ? { error: asked() } : { resource: { '@id': ME, 'newEmailAddress': 'new@example.com' } }), { twoFactorEnabled: true, twoFactorMethods: ['totp', 'recovery'] })
+    const { updateResource } = mockCwa(() => (++calls === 1 ? { error: asked() } : { resource: { '@id': ME, 'newEmailAddress': 'new@example.com' } }), { twoFactorEnabled: true, twoFactorMethods: ['totp'] })
     confirm.mockImplementation(async ({ password }) => (await password.submit(password.given, '123456')) === undefined)
     const { newEmail, oldPassword, submit, fieldErrors } = useCwaChangeEmail()
     newEmail.value = 'new@example.com'
@@ -112,7 +116,7 @@ describe('useCwaChangeEmail with two-factor sign-in (#657)', () => {
     expect(confirm).toHaveBeenCalledWith(expect.objectContaining({
       title: 'Confirm it\'s you',
       go: 'Change email',
-      password: expect.objectContaining({ given: 'secret', error: { twoFactor: { methods: ['totp', 'recovery'], message: 'Confirm with a code from your authenticator app or a recovery code.' } } }),
+      password: expect.objectContaining({ given: 'secret', error: { twoFactor: { methods: ['totp', 'passkey', 'recovery'], message: 'Confirm with a code from your authenticator app, a passkey or a recovery code.' } } }),
     }))
     expect(updateResource.mock.calls[1]![0].data).toStrictEqual({ newEmailAddress: 'new@example.com', oldPassword: 'secret', twoFactorCode: '123456' })
     expect(showToast).not.toHaveBeenCalled()
@@ -121,7 +125,7 @@ describe('useCwaChangeEmail with two-factor sign-in (#657)', () => {
   })
 
   test('a wrong code keeps the step-up open on the code; closing it keeps the form as typed', async () => {
-    const { updateResource } = mockCwa(() => ({ error: violationError('twoFactorCode', 'That code is not valid. Confirm with a code from your authenticator app.') }), { twoFactorEnabled: true, twoFactorMethods: ['totp'] })
+    const { updateResource } = mockCwa(() => ({ error: codeError('That code is not valid. Confirm with a code from your authenticator app.', ['totp']) }), { twoFactorEnabled: true, twoFactorMethods: ['totp', 'recovery'] })
     const refusals: unknown[] = []
     confirm.mockImplementation(async ({ password }) => {
       refusals.push(await password.submit('secret', '000000'))
@@ -135,6 +139,24 @@ describe('useCwaChangeEmail with two-factor sign-in (#657)', () => {
     expect(updateResource).toHaveBeenCalledTimes(2)
     expect(fieldErrors.value).toStrictEqual({})
     expect([newEmail.value, oldPassword.value]).toStrictEqual(['new@example.com', 'secret'])
+    expect(showToast).not.toHaveBeenCalled()
+  })
+
+  test('too many wrong codes is said on the code in the step-up, never as a failed save', async () => {
+    let calls = 0
+    mockCwa(() => (++calls === 1
+      ? { error: asked() }
+      : { error: createFetchError({ options: { method: 'PATCH' }, response: { status: 429, statusText: '', headers: new Headers({ 'Retry-After': '900' }), _data: { title: 'An error occurred', status: 429, detail: 'Too many two-factor attempts. Try again later.', reason: 'too_many_attempts' } } }) }), { twoFactorEnabled: true })
+    const refusals: unknown[] = []
+    confirm.mockImplementation(async ({ password }) => {
+      refusals.push(await password.submit('secret', '000000'))
+      return false
+    })
+    const { newEmail, oldPassword, submit } = useCwaChangeEmail()
+    newEmail.value = 'new@example.com'
+    oldPassword.value = 'secret'
+    expect(await submit()).toBe(false)
+    expect(refusals).toEqual([{ twoFactor: { methods: [], message: 'Too many wrong codes. Try again in 15 minutes.' } }])
     expect(showToast).not.toHaveBeenCalled()
   })
 

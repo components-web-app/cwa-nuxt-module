@@ -15,8 +15,8 @@ const OFF = { enabled: false, methods: [], required: false, recoveryCodesRemaini
 const ON = { enabled: true, methods: ['totp', 'passkey', 'recovery'], required: false, recoveryCodesRemaining: 8, passkeysAvailable: true, passkeys: [{ id: 'pk-1', name: 'Work laptop', createdAt: '2026-12-01T10:00:00+00:00', lastUsedAt: null }], trustedDeviceDays: 30 }
 const CODE_REQUIRED = '3c9a6a40-5f7e-4f4b-9d1e-2f6c1d0b8a17'
 
-function fail(statusCode: number, data?: unknown) {
-  return Object.assign(new Error(`${statusCode}`), { statusCode, data, response: { headers: new Headers() } })
+function fail(statusCode: number, data?: unknown, headers: Record<string, string> = {}) {
+  return Object.assign(new Error(`${statusCode}`), { statusCode, data, response: { headers: new Headers(headers) } })
 }
 
 type Routes = Record<string, unknown[]>
@@ -132,12 +132,50 @@ describe('sign-in security in My profile (#657)', () => {
   })
 
   test('a code the API refuses goes back to the dialog on the code, and nothing is shown as failed', async () => {
-    const wrapper = await setup({ '/2fa': [ON], '/2fa/recovery_codes': [fail(422, { violations: [{ propertyPath: 'code', code: CODE_REQUIRED, hint: 'totp,recovery', message: 'That code is not valid.' }] })] })
+    const wrapper = await setup({ '/2fa': [ON], '/2fa/recovery_codes': [fail(422, { violations: [{ propertyPath: 'code', code: CODE_REQUIRED, hint: 'totp', payload: { methods: ['totp', 'recovery'] }, message: 'That code is not valid.' }] })] })
     const refusals = confirmWith('secret', '000000')
     await wrapper.get('[data-testid="recovery-codes-regenerate"]').trigger('click')
     await flushPromises()
     expect(refusals).toEqual([{ twoFactor: { methods: ['totp', 'recovery'], message: 'That code is not valid.' } }])
     expect(wrapper.find('[data-testid="recovery-code"]').exists()).toBe(false)
+    expect(show).not.toHaveBeenCalled()
+  })
+
+  test('too many wrong passwords is said on the password when turning on, never as a failure', async () => {
+    const wrapper = await setup({ '/2fa': [OFF], '/2fa/totp': [fail(429, { title: 'An error occurred', status: 429, detail: 'Too many password attempts. Try again later.', reason: 'too_many_attempts' }, { 'Retry-After': '600' })] })
+    const refusals: unknown[] = []
+    confirm.mockImplementation(async ({ password }) => {
+      refusals.push(await password.submit('wrong'))
+      return false
+    })
+    await wrapper.get('[data-testid="two-factor-turn-on"]').trigger('click')
+    await settle()
+    expect(refusals).toEqual(['Too many wrong passwords. Try again in 10 minutes.'])
+    expect(show).not.toHaveBeenCalled()
+  })
+
+  test('too many wrong first codes is said on the code, never as a failure', async () => {
+    const wrapper = await setup({ '/2fa': [OFF], '/2fa/totp': [{ otpauthUri: URI }], '/2fa/totp/confirm': [fail(429, { title: 'An error occurred', status: 429, detail: 'Too many two-factor attempts. Try again later.', reason: 'too_many_attempts' }, { 'Retry-After': '900' })] })
+    confirmWith('secret')
+    await wrapper.get('[data-testid="two-factor-turn-on"]').trigger('click')
+    await settle()
+    await wrapper.get('[data-testid="two-factor-setup-form"] input').setValue('000000')
+    await wrapper.get('[data-testid="two-factor-setup-form"]').trigger('submit')
+    await flushPromises()
+    expect(wrapper.text()).toContain('Too many wrong codes. Try again in 15 minutes.')
+    expect(show).not.toHaveBeenCalled()
+  })
+
+  test('the limit after a code is said on the code, and before a code on the password', async () => {
+    const wrapper = await setup({ '/2fa': [ON], '/2fa/recovery_codes': [fail(429, { title: 'An error occurred', status: 429, detail: 'Too many two-factor attempts. Try again later.', reason: 'too_many_attempts' }, { 'Retry-After': '900' }), fail(429, { title: 'An error occurred', status: 429, detail: 'Too many password attempts. Try again later.', reason: 'too_many_attempts' }, { 'Retry-After': '600' })] })
+    const refusals: unknown[] = []
+    confirm.mockImplementation(async ({ password }) => {
+      refusals.push(await password.submit('secret', '000000'), await password.submit('secret'))
+      return false
+    })
+    await wrapper.get('[data-testid="recovery-codes-regenerate"]').trigger('click')
+    await flushPromises()
+    expect(refusals).toEqual([{ twoFactor: { methods: [], message: 'Too many wrong codes. Try again in 15 minutes.' } }, { password: 'Too many wrong passwords. Try again in 10 minutes.' }])
     expect(show).not.toHaveBeenCalled()
   })
 

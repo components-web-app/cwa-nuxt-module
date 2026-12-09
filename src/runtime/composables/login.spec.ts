@@ -116,6 +116,17 @@ describe('useCwaLogin', () => {
       await signIn()
       expect(error.value).toBe('We couldn\'t sign you in. Please try again.')
     })
+
+    test('too many wrong passwords says so, and how long to wait', async () => {
+      mockAuth.signIn.mockResolvedValue(createFetchError({
+        request: 'https://api.example.com/login',
+        options: { method: 'POST' },
+        response: Object.assign(new Response(null, { status: 429, headers: { 'Retry-After': '600' } }), { _data: { title: 'An error occurred', status: 429, detail: 'Too many password attempts. Try again later.', reason: 'too_many_attempts' } }),
+      } as any))
+      const { signIn, error } = useCwaLogin()
+      await signIn()
+      expect(error.value).toBe('Too many wrong passwords. Try again in 10 minutes.')
+    })
   })
 
   describe('redirect target (#271)', () => {
@@ -208,8 +219,8 @@ describe('useCwaLogin', () => {
       } as any)
     }
 
-    async function atCodeStep(methods = ['totp', 'recovery']) {
-      mockAuth.signIn.mockResolvedValue({ twoFactor: { methods } })
+    async function atCodeStep(methods = ['totp', 'recovery'], trustedDeviceDays?: number) {
+      mockAuth.signIn.mockResolvedValue({ twoFactor: { methods, ...(trustedDeviceDays === undefined ? {} : { trustedDeviceDays }) } })
       const login = useCwaLogin({ redirect: '/members' })
       login.credentials.username = 'admin'
       login.credentials.password = 'secret'
@@ -227,6 +238,10 @@ describe('useCwaLogin', () => {
       expect(submitting.value).toBe(false)
       expect(mockNavigateTo).not.toHaveBeenCalled()
       expect(mockAuth.completeSignIn).not.toHaveBeenCalled()
+    })
+
+    test('the code step knows how long the browser may be trusted only when the API says', async () => {
+      expect((await atCodeStep(['totp'], 14)).challenge.value).toEqual({ methods: ['totp'], trustedDeviceDays: 14 })
     })
 
     test('a right code signs in only then, and goes to the redirect it was asked for', async () => {
@@ -265,13 +280,22 @@ describe('useCwaLogin', () => {
     test('the daily cap locks the step, and a locked step sends nothing more', async () => {
       const { verify, code, locked, twoFactorError } = await atCodeStep()
       code.value = '000000'
-      mockFetch.mockRejectedValue(refusedWith(429, { reason: 'two_factor_locked', until: '2026-12-10T09:30:00+00:00' }, { 'Retry-After': '60000' }))
+      mockFetch.mockRejectedValue(refusedWith(429, { reason: 'two_factor_locked', until: '2026-12-10T09:30:00+00:00' }, { 'Retry-After': '86400' }))
       await verify()
       expect(locked.value).toBe(true)
       expect(twoFactorError.value).toMatch(/^Two-factor sign-in is blocked until .+\. An administrator can reset it sooner\.$/)
       code.value = '123456'
       await verify()
       expect(mockFetch).toHaveBeenCalledOnce()
+    })
+
+    test('too many wrong codes stays on the step and says how long to wait, without locking it', async () => {
+      const { verify, code, locked, twoFactorError } = await atCodeStep()
+      code.value = '000000'
+      mockFetch.mockRejectedValue(refusedWith(429, { reason: 'too_many_attempts' }, { 'Retry-After': '900' }))
+      await verify()
+      expect(locked.value).toBe(false)
+      expect(twoFactorError.value).toBe('Too many wrong codes. Try again in 15 minutes.')
     })
 
     test('an expired challenge goes back to the password with the reason', async () => {
