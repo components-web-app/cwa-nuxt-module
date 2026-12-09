@@ -15,6 +15,8 @@ const keptResponseHeaders = ['content-type', 'link', 'cache-control', 'expires',
 const forwardedRequestHeaders = ['accept', 'content-type', 'cookie', 'path', 'preload', 'authorization', 'user-agent', 'x-cwa-client-id', 'x-cwa-background', 'if-match']
 const writeMethods = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 const realtimePath = /\/_\/realtime$/
+const passwordPolicyPath = /\/_\/password_policy$/
+const passwordPolicy = { minLength: 12, maxLength: 4096, notCompromised: true }
 
 function sortKeys(value) {
   if (Array.isArray(value)) {
@@ -199,6 +201,10 @@ export async function startRehearsal({ port, mode, dir = rehearsalsDir, target, 
       if (req.method === 'POST' && realtimePath.test(new URL(req.url, origin).pathname)) {
         current.realtime.push(parseBody(raw))
         send(res, req, 202, {})
+        return
+      }
+      if (req.method === 'GET' && passwordPolicyPath.test(new URL(req.url, origin).pathname)) {
+        send(res, req, 200, { 'content-type': 'application/json' }, passwordPolicy)
         return
       }
       const request = { method: req.method, url: req.url, path: req.headers.path, body: parseBody(raw) }

@@ -95,6 +95,27 @@ describe('useCwaChangePassword', () => {
     expect(oldPassword.value).toBe('wrong')
   })
 
+  test('a new password found in a data breach says so on the new password, known by its code (#616)', async () => {
+    mockCwa(() => ({ error: violationError('plainPassword', 'This password has been leaked in a data breach, it must not be used. Please use another password.', { code: 'd9bcdbfe-a9d6-4bfa-a8ff-da5fd93e0f6d' }) }))
+    const { oldPassword, password, repeatPassword, submit, fieldErrors } = useCwaChangePassword()
+    oldPassword.value = 'old-secret'
+    password.value = 'correct horse battery staple'
+    repeatPassword.value = 'correct horse battery staple'
+    expect(await submit()).toBe(false)
+    expect(fieldErrors.value).toStrictEqual({ password: 'This password has appeared in a data breach. Choose a different one.' })
+    expect(showToast).not.toHaveBeenCalled()
+  })
+
+  test('a new password too short shows the API\'s words on the new password (#616)', async () => {
+    mockCwa(() => ({ error: violationError('plainPassword', 'Use at least 12 characters.', { code: '9ff3fdc4-b214-49db-8718-39c315e33d45' }) }))
+    const { oldPassword, password, repeatPassword, submit, fieldErrors } = useCwaChangePassword()
+    oldPassword.value = 'old-secret'
+    password.value = 'short'
+    repeatPassword.value = 'short'
+    await submit()
+    expect(fieldErrors.value).toStrictEqual({ password: 'Use at least 12 characters.' })
+  })
+
   test('a failure no field can show is toasted', async () => {
     mockCwa(() => ({ error: createFetchError({ options: { method: 'PATCH' }, response: { status: 500, statusText: '', _data: {} } }) }))
     const { password, repeatPassword, submit, fieldErrors } = useCwaChangePassword()

@@ -4,6 +4,8 @@ import type Cwa from '#cwa/cwa'
 import type { CwaUser } from '#cwa/storage/stores/auth/state'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 import { violationField } from '#cwa/admin/field-states'
+import { violationMessage } from '#cwa/api/violation-message'
+import type { Violation } from '#cwa/api/violation-message'
 
 export interface OwnUserWriteResult {
   user?: CwaUser
@@ -37,10 +39,10 @@ export async function writeOwnUser($cwa: Cwa, data: Record<string, unknown>, fie
   }
   const fieldErrors: Record<string, string> = {}
   const unclaimed: string[] = []
-  const violations = error?.statusCode === 422 && Array.isArray(error.data?.violations) ? error.data.violations as { propertyPath?: string, message?: string }[] : undefined
+  const violations = error?.statusCode === 422 && Array.isArray(error.data?.violations) ? error.data.violations as (Violation & { propertyPath?: string })[] : undefined
   for (const violation of violations ?? []) {
     const field = violationField(violation.propertyPath, fields)
-    const message = violation.message || 'This value is not valid.'
+    const message = violationMessage(violation)
     if (field) {
       fieldErrors[field] ??= message
     }

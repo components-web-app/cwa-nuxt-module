@@ -418,6 +418,19 @@ describe('useItemPage Save model (#461)', () => {
     expect(errors).toEqual([])
   })
 
+  test('a violation shows in the module\'s words when its code has them, on its field and in the form error (#616)', async () => {
+    const { itemPage, failWith } = setup({ ...layout }, { dismissStoredErrors: true })
+    await flushPromises()
+    itemPage.localResourceData.value!.reference = 'leaked'
+    const breached = { code: 'd9bcdbfe-a9d6-4bfa-a8ff-da5fd93e0f6d', message: 'This password has been leaked in a data breach, it must not be used. Please use another password.' }
+    failWith(422, { violations: [{ propertyPath: 'reference', ...breached }, { propertyPath: 'somethingElse', ...breached }] })
+
+    expect(await itemPage.saveResource()).toBeUndefined()
+
+    expect(itemPage.form.fieldErrors).toEqual({ reference: 'This password has appeared in a data breach. Choose a different one.' })
+    expect(itemPage.form.formError).toBe('This password has appeared in a data breach. Choose a different one.')
+  })
+
   test('a failed save keeps its stored error for a page that shows the store\'s errors itself', async () => {
     const { itemPage, failWith, errors, removeError } = setup({ ...layout })
     await flushPromises()
