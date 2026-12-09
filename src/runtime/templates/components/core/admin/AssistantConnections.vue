@@ -78,6 +78,7 @@ async function disconnect(connection: AssistantConnection) {
   if (removing.value || !await confirm({
     title: `Disconnect “${connection.clientName}” at ${connection.redirectHost}?`,
     description: 'It can no longer read or change this site. You can connect it again later.',
+    keep: 'Keep it connected',
     go: 'Disconnect',
     tone: 'danger',
   })) {
@@ -100,6 +101,7 @@ async function removeHost({ '@id': iri, 'host': removed }: AssistantAllowedHost)
   if (!await confirm({
     title: `Remove ${removed}?`,
     description: names.length ? `This disconnects ${names.join(', ')} at once.` : 'No assistant is connected from there.',
+    keep: 'Keep this address',
     go: 'Remove',
     tone: 'danger',
   })) {
