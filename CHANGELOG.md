@@ -8,10 +8,26 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 - An admin can connect their own AI assistant (an MCP client) to the site: a page at `/_cwa/connect` where they allow or cancel it, and an Assistants tab in My profile with the address to connect to, the connected assistants and the hosts they may connect from. The tab shows only when the API supports it ([api-components-bundle#333](https://github.com/components-web-app/api-components-bundle/issues/333)). An extension's prefix can no longer be `Connect`. The Allow page shows the full address the answer goes to, and both it and each connected assistant have a Live changes switch, which asks for the admin's password before it turns on ([4eadf131](https://github.com/components-web-app/cwa-nuxt-module/commit/4eadf131ed247b060d77673198e8ad3e19e009f2)). An admin whose account can't publish is told so, and gets no Live changes switch ([919e13dd](https://github.com/components-web-app/cwa-nuxt-module/commit/919e13dda8e7a145fc18f21e1b899ff8e3a5ea38)).
 - Site settings has a History tab listing every version of the site's content, searchable and filtered by kind, dates, person and resource, which shows what each change did and restores a version after showing what would change. Needs the bundle's change history, turned on ([47df47da](https://github.com/components-web-app/cwa-nuxt-module/commit/47df47daea3a0bb574cdb4c90f38abf650dc3c99)).
+- `CwaUiDataTable` takes grouped column headers (`group`), row header columns (`rowHeader`) and summary rows such as a total (`summary`) ([d9f21a12](https://github.com/components-web-app/cwa-nuxt-module/commit/d9f21a123c514440b1f346ff318f4a979179a84d)).
+- `CwaUiStat`, a figure tile for admin screens: a label, a value, an optional change with its direction and tone, a caption, an optional link and a loading state ([c9d494a6](https://github.com/components-web-app/cwa-nuxt-module/commit/c9d494a64a0b3c4010ebaf793db35d984ee1f38c)).
+
+### Changed
+
+- Page data types have readable singular and plural names in the admin: set `pluralName` beside `name` (now the singular) in `defineCwaPageData`, an extension's page-data list can give `noun: { singular, plural }`, and otherwise the class name becomes words ("product page data"), so lists no longer read "Search productpagedata". An app whose `name` was a plural should make it singular and add `pluralName`. ([2bcc175d](https://github.com/components-web-app/cwa-nuxt-module/commit/2bcc175d4b1eb81d2b347cc264ef198684e57933))
 
 ### Fixed
 
+- Playground rich-text editor (copied by apps): a second window joining a text someone has just typed in no longer doubles that typing when its first answer is slow, and can be typed into at once ([6bcf7390](https://github.com/components-web-app/cwa-nuxt-module/commit/6bcf7390), [#605](https://github.com/components-web-app/cwa-nuxt-module/issues/605)).
+- Playground rich-text editor (copied by apps): when another admin's save turns the text you are editing into a draft, or their publish turns it back, it keeps your focus and caret and any conflict raised then ([6bcf7390](https://github.com/components-web-app/cwa-nuxt-module/commit/6bcf7390), [#606](https://github.com/components-web-app/cwa-nuxt-module/issues/606)).
+
+## [2.0.0-alpha.47] - 2026-12-09
+
+### Fixed
+
+- Another admin in the component you are editing has one readable name tag, clear of your outline and not dimmed, and a dot in their colour once it fades, instead of two tags and a second outline. The name on their text cursor goes below it on the first line, and is hidden in a one-line text. ([#601](https://github.com/components-web-app/cwa-nuxt-module/pull/601))
 - When another admin publishes a draft that was already there when you opened the page, the component no longer disappears from your page. ([#599](https://github.com/components-web-app/cwa-nuxt-module/pull/599))
+- When another admin publishes the draft you have selected or are editing, a notice says "Draft published by someone else", instead of an error saying it was removed. ([#600](https://github.com/components-web-app/cwa-nuxt-module/pull/600))
+- In edit mode, the menu on a link whose address is code (`javascript:`, `vbscript:`, `data:` or `blob:`) shows "Unsafe link" and never opens it. ([#602](https://github.com/components-web-app/cwa-nuxt-module/pull/602))
 
 ## [2.0.0-alpha.46] - 2026-12-08
 
@@ -584,7 +600,8 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 - First tagged release of `@cwa/nuxt`; releases are now published from `v*` tags ([7c61b7c](https://github.com/components-web-app/cwa-nuxt-module/commit/7c61b7ce331ec4a0cb8e76951a5de2ff806ed07a))
 
-[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.46...HEAD
+[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.47...HEAD
+[2.0.0-alpha.47]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.46...v2.0.0-alpha.47
 [2.0.0-alpha.46]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.45...v2.0.0-alpha.46
 [2.0.0-alpha.45]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.44...v2.0.0-alpha.45
 [2.0.0-alpha.44]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.43...v2.0.0-alpha.44

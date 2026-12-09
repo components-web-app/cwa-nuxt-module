@@ -243,6 +243,10 @@ export function createYSync(doc: Y.Doc, { send, retryMs = 1000, joinMs = 1500, r
     },
     peers: (): YSyncPeer[] => [...peers].map(([clientId, peer]) => ({ clientId, id: peer.id, cursor: peer.cursor })),
     hasPeers: () => peers.size > 0,
+    caughtUp: () => {
+      const ours = stateVector(doc)
+      return peers.size > 0 && ![...peers.values()].some(peer => lacks(ours, peer.sv))
+    },
     isSaver: (live: string[]) => [...peers].every(([clientId, peer]) => !live.includes(clientId) || peer.id >= doc.clientID),
     onChange(listener: () => void) {
       listeners.add(listener)

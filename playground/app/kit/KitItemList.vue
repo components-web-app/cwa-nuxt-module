@@ -57,6 +57,21 @@ const bookings = [
   { reference: 'EV-2027-0001', attendee: 'Dr A. Example', session: 'Opening keynote', seats: 2 },
   { reference: 'EV-2027-0002', attendee: 'S. Sample', session: 'Workshop: measuring behaviour over the long term', seats: 1, note: 'Cancelled on 3 March. The seat is free again.' },
 ]
+
+const salesColumns = [
+  { key: 'month', label: 'Month', rowHeader: true },
+  { key: 'pdfSales', label: 'Number of sales', group: 'PDF', align: 'end' as const },
+  { key: 'pdfTurnover', label: 'Turnover', group: 'PDF', align: 'end' as const },
+  { key: 'epubSales', label: 'Number of sales', group: 'EPUB', align: 'end' as const },
+  { key: 'epubTurnover', label: 'Turnover', group: 'EPUB', align: 'end' as const },
+]
+const salesByMonth = [
+  { month: 'January', pdfSales: 12, pdfTurnover: 11988, epubSales: 3, epubTurnover: 2097 },
+  { month: 'February', pdfSales: 8, pdfTurnover: 7992, epubSales: 5, epubTurnover: 3495 },
+  { month: 'March', pdfSales: 15, pdfTurnover: 14985, epubSales: 0, epubTurnover: 0 },
+]
+const salesTotal = [{ month: 'Total', pdfSales: 35, pdfTurnover: 34965, epubSales: 8, epubTurnover: 5592 }]
+const pounds = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' })
 </script>
 
 <template>
@@ -119,6 +134,21 @@ const bookings = [
           <template v-if="row.note">
             {{ row.note }}
           </template>
+        </template>
+      </CwaUiDataTable>
+    </div>
+    <div
+      class="kit-item-list-box"
+      data-testid="kit-data-table-sales"
+    >
+      <CwaUiDataTable
+        label="Sales by format"
+        :columns="salesColumns"
+        :rows="salesByMonth"
+        :summary="salesTotal"
+      >
+        <template #cell="{ column, value }">
+          {{ column.key.endsWith('Turnover') ? pounds.format((value as number) / 100) : value }}
         </template>
       </CwaUiDataTable>
     </div>

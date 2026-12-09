@@ -82,6 +82,7 @@ const props = defineProps<{
   title: string
   fetchUrl: string
   noun: string
+  singularNoun?: string
   createNoun?: string
   columns: ListColumn[]
   orderOptions: { label: string, value: Record<string, string | undefined> }[]
@@ -118,7 +119,8 @@ const countText = computed(() => {
   if (typeof count !== 'number') {
     return undefined
   }
-  return `${count} ${count === 1 && props.createNoun ? props.createNoun : props.noun}`
+  const singular = props.singularNoun ?? props.createNoun
+  return `${count} ${count === 1 && singular ? singular : props.noun}`
 })
 
 function capitalise(text: string) {

@@ -93,6 +93,7 @@ function makeCwa() {
   return {
     store,
     getComponentMetadata: vi.fn(async () => componentMetadata),
+    getApiDocumentation: vi.fn(async () => undefined),
     resourcesManager: {
       addResourceEvent,
       clearAddResource: vi.fn(() => {
@@ -890,6 +891,20 @@ describe('the add component dialog (#461)', () => {
       await openDialog()
       await choose('ComponentPosition')
     }
+
+    test('a page data type the app does not name is described by words from its class', async () => {
+      cwaState.cwa.resources.pageData.value = { data: { '@type': 'ProductPageData' } }
+      await openDynamic()
+
+      expect(shown(q('[data-testid="add-component-description"]')!)).toBe('Changes per product page data: each product page data picks what shows here')
+    })
+
+    test('on a template page with no page data loaded, it is described per page', async () => {
+      cwaState.cwa.resources.pageData.value = undefined as never
+      await openDynamic()
+
+      expect(shown(q('[data-testid="add-component-description"]')!)).toBe('Changes per page: each page picks what shows here')
+    })
 
     test('its detail describes it as plain text', async () => {
       await openDynamic()

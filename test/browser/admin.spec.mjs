@@ -1332,7 +1332,7 @@ test.describe('co-editing', () => {
     await eventually(async () => (await editorTexts(page)).includes('Peer: Co-edited live text'), 'The peer\'s update never showed')
     const cursor = page.locator('.ProseMirror [data-remote-cursor]')
     await eventually(async () => (await cursor.count()) === 1, `There are ${await cursor.count()} remote cursors`)
-    assert(await cursor.innerText() === 'Pat Peer', `The cursor is labelled "${await cursor.innerText()}"`)
+    assert(await cursor.textContent() === 'Pat Peer', `The cursor is labelled "${await cursor.textContent()}"`)
     const highlighted = page.locator('.ProseMirror [data-remote-selection]')
     assert(await highlighted.innerText() === 'eer:', `The peer's selection covers "${await highlighted.innerText()}"`)
     await settle()
@@ -2457,10 +2457,10 @@ test('75. a Collection\'s Data category shows the stored page data collection, a
   }
   await openEditMode(t)
   const select = await openCategory()
-  assert((await select.innerText()).trim() === 'Nested Topics', `The Data category shows ${await select.innerText()}, not the stored Nested Topics`)
+  assert((await select.innerText()).trim() === 'Nested topics', `The Data category shows ${await select.innerText()}, not the stored Nested topics`)
 
   await select.click()
-  await page.getByRole('option', { name: 'Blog Articles', exact: true }).click()
+  await page.getByRole('option', { name: 'Blog articles', exact: true }).click()
   const write = await eventually(() => t.rehearsal.writes.find(w => w.method === 'PATCH' && w.path.startsWith(seeded.collection)), 'Choosing a Data category sent no PATCH')
   assert(JSON.stringify(write.body) === JSON.stringify({ resourceIri: `${apiPrefix}/page_data/blog_article_datas` }), `PATCHed ${JSON.stringify(write.body)}`)
   await settle()
@@ -2469,7 +2469,7 @@ test('75. a Collection\'s Data category shows the stored page data collection, a
 
   await openEditMode(t)
   const reloaded = await openCategory()
-  assert((await reloaded.innerText()).trim() === 'Blog Articles', `After a reload the Data category shows ${await reloaded.innerText()}`)
+  assert((await reloaded.innerText()).trim() === 'Blog articles', `After a reload the Data category shows ${await reloaded.innerText()}`)
 })
 
 test('76. a component on the page three times with unpublished changes: Remove from here on the second takes that one off at the first press, with one DELETE of its position, and the draft and live stay (#461)', async ({ cwa: t }) => {
@@ -4129,7 +4129,7 @@ async function assistantShot(page, name) {
   await page.screenshot({ path: `${process.env.ASSISTANT_SHOTS}/${name}.png`, fullPage: true })
 }
 
-test('125. the page where an assistant is allowed cannot be framed, asks nobody else anything, allows nothing on Enter, and goes back once with the answer and no referrer; signed out it comes back after login, and from another page it loads with its own headers', async ({ cwa: t }) => {
+test('126. the page where an assistant is allowed cannot be framed, asks nobody else anything, allows nothing on Enter, and goes back once with the answer and no referrer; signed out it comes back after login, and from another page it loads with its own headers', async ({ cwa: t }) => {
   const { page, base, settle } = t
   t.allowConsoleErrors(/frame-ancestors/, /^Failed to load resource: the server responded with a status of (401|404|422)/)
   const callback = 'https://assistant.example/callback?code=1'
@@ -4249,7 +4249,7 @@ test('125. the page where an assistant is allowed cannot be framed, asks nobody 
   expect(writes()).toHaveLength(2)
 })
 
-test('126. My profile lists the connected assistants and the allowed hosts: a refused host shows why on its field, an added one can be removed, Disconnect asks first, and an admin who can\'t publish loses the live changes switch', async ({ cwa: t }) => {
+test('127. My profile lists the connected assistants and the allowed hosts: a refused host shows why on its field, an added one can be removed, Disconnect asks first, and an admin who can\'t publish loses the live changes switch', async ({ cwa: t }) => {
   const { page, base, settle } = t
   t.allowConsoleErrors(refusedResource, /^Failed to load resource: the server responded with a status of 403/)
   let canPublish = true
@@ -4357,7 +4357,7 @@ test('126. My profile lists the connected assistants and the allowed hosts: a re
   expect(writes()[5].body).toEqual({ host: 'new.example', csrfToken: 'list' })
 })
 
-test('127. Site settings\' History tab lists every version with its filters in the address, opens one to show what changed, and restores it after showing what would change and asking, as a new version at the top', async ({ cwa: t }) => {
+test('128. Site settings\' History tab lists every version with its filters in the address, opens one to show what changed, and restores it after showing what would change and asking, as a new version at the top', async ({ cwa: t }) => {
   const { page, base, settle } = t
   const headers = { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'content-type,x-cwa-client-id', 'access-control-allow-methods': 'GET,POST' }
   const version = (id, overrides) => ({ '@id': `${apiPrefix}/_/change_history_entries/${id}`, id, 'resource': `${apiPrefix}/component/html_contents/1`, 'resourceType': 'HtmlContent', 'kind': 'update', 'label': 'Welcome text', 'user': { '@id': `${apiPrefix}/users/1`, 'username': 'admin' }, 'agent': null, 'changeCount': 1, 'createdAt': '2026-12-01T10:00:00+00:00', 'modifiedAt': '2026-12-01T10:00:00+00:00', 'before': {}, 'after': {}, 'restoredFrom': null, 'canRestore': true, ...overrides })
@@ -4449,4 +4449,138 @@ test('127. Site settings\' History tab lists every version with its filters in t
   await expect(dialog.getByTestId('history-entry-restored-from')).toBeVisible()
   await settle()
   await assistantShot(page, 'history-restore-entry-phone')
+})
+
+test('125. another admin in the text you are editing has one name tag, clear of your outline and not dimmed, then a dot, and on another component their outline as before', async ({ cwa: t }) => {
+  const { page, seed } = t
+  const live = (await t.api.create('/component/html_contents', { html: '<p>Co-edited live text</p>', publishedAt: 'now' }))['@id']
+  const position = (await t.api.create('/_/component_positions', { componentGroup: seed.iris.pageAGroup, component: live }))['@id']
+  await page.setViewportSize({ width: 390, height: 900 })
+  await openEditMode(t)
+  await editorParagraph(page, 'Co-edited live text').waitFor()
+  await eventually(() => t.rehearsal.mercureSubscriptions > 0, 'Mercure was never subscribed to')
+  await page.addStyleTag({ content: 'body { padding-bottom: 1500px }' })
+  await select(page, 'Co-edited live text')
+  await stateCreated(t)
+  await eventually(() => yjsSent(t, live).length > 0, 'The editor never joined over Yjs')
+
+  const shot = name => process.env.FONT_SHOTS && page.screenshot({ path: `${process.env.FONT_SHOTS}/tags-${name}.png` })
+  const peer = peerPresence(t, { key: '1', name: 'Pat Peer', page: seed.iris.pageA })
+  const editing = { v: 1, page: seed.iris.pageA, state: 'editing', component: live, componentPosition: position, field: 'html' }
+  t.publish({ ...peer, data: editing })
+  const marks = page.getByTestId('selected-peers')
+  await marks.getByTestId('peer-flag').waitFor()
+  const peerDoc = await peerDocument(t, live)
+  const caret = Y.createRelativePositionFromTypeIndex(firstText(peerDoc), 9)
+  t.publish(realtimeEvent(t, { key: '1', name: 'Pat Peer', event: 'yjs:html', iri: live, data: { id: peerDoc.clientID, sv: base64(Y.encodeStateVector(peerDoc)), ds: 0, cursor: { anchor: caret, head: caret } } }))
+  const cursor = page.locator('.ProseMirror [data-remote-cursor]')
+  await cursor.waitFor()
+  const label = cursor.locator('span')
+  await expect(cursor).toHaveAttribute('data-cwa-caret-label', 'none')
+  await expect(label).toBeHidden()
+
+  const measure = () => page.evaluate(() => {
+    const style = document.createElement('style')
+    style.textContent = '* { pointer-events: auto !important }'
+    document.head.append(style)
+    const box = (element) => {
+      const { top, left, right, bottom } = element.getBoundingClientRect()
+      const onTop = document.elementFromPoint((left + right) / 2, (top + bottom) / 2)
+      return { top, left, right, bottom, onTop: onTop === element, inHeader: !!onTop?.closest('[data-cwa-sticky]') }
+    }
+    const found = {
+      flag: box(document.querySelector('[data-testid="selected-peers"] [data-testid="peer-flag"]')),
+      dots: [...document.querySelectorAll('[data-testid="peer-dot"]')].map(box),
+      component: box(document.querySelector('[data-cwa-peers="selected"]')),
+      outline: box(document.querySelector('[data-testid="focus-outline"]')),
+      header: box(document.querySelector('[data-cwa-sticky]')),
+      outlines: document.querySelectorAll('[data-testid="peer-outline"]').length,
+      fieldFlags: [...document.querySelectorAll('.ProseMirror')].flatMap(editor => [...editor.closest('article').querySelectorAll('[data-testid="field-presence-flag"]')]).filter(flag => flag.checkVisibility()).length,
+      width: document.documentElement.scrollWidth,
+    }
+    const marks = document.querySelector('[data-testid="selected-peers"]')
+    marks.style.display = 'none'
+    found.widened = found.width - document.documentElement.scrollWidth
+    marks.style.display = ''
+    style.remove()
+    return found
+  })
+
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 900 })
+    for (const top of [180, 76]) {
+      await page.evaluate(wanted => window.scrollBy(0, document.querySelector('[data-cwa-peers="selected"]').getBoundingClientRect().top - wanted), top)
+      const at = await eventually(async () => {
+        const now = await measure()
+        return Math.abs(now.component.top - top) < 2 && Math.abs(now.outline.top - now.component.top) < 1 && Math.abs(now.outline.right - now.component.right) < 1 && now.dots[0]?.onTop && now.flag.onTop && now
+      }, `At ${width}px with the component at ${top} the tag or dot is covered: ${JSON.stringify(await measure())}`)
+      const says = `At ${width}px with the component at ${top}: ${JSON.stringify(at)}`
+      assert(at.outlines === 0 && at.fieldFlags === 0 && at.dots.length === 1, says)
+      assert(top === 180 ? at.flag.bottom <= at.outline.top - 7 : at.flag.top >= at.outline.top, says)
+      assert(at.flag.top >= at.header.bottom && at.dots[0].top >= at.header.bottom, says)
+      assert(at.flag.left >= at.dots[0].right || at.flag.bottom <= at.dots[0].top, says)
+      assert(at.flag.right <= width && at.widened === 0, says)
+      await shot(`${width}-${top}`)
+    }
+  }
+
+  await page.evaluate(() => window.scrollTo(0, 0))
+  t.publish({ ...peer, data: { ...editing, state: 'selected' } })
+  t.publish({ ...peer, data: editing })
+  const flag = marks.getByTestId('peer-flag')
+  await expect(flag).toHaveText('Pat Peer is editing')
+  await expect(flag).toHaveCSS('opacity', '1')
+  await shot('selected')
+  await page.mouse.move(5, 500)
+  await expect(flag).toHaveCSS('opacity', '0')
+  await expect(page.getByTestId('peer-dot')).toHaveCount(1)
+  assert((await measure()).dots[0].onTop, 'The dot is covered once the tag has faded')
+  await shot('faded')
+  await editorParagraph(page, 'live text').hover()
+  await expect(flag).toHaveCSS('opacity', '1')
+
+  await editorParagraph(page, 'live text').click({ clickCount: 3 })
+  await expect(marks).toHaveCount(0)
+  await shot('text-menu')
+  await placeCaret(page, 'live text', 'end')
+  await expect(marks).toHaveCount(1)
+
+  const light = await page.addStyleTag({ content: 'html, body, [data-cwa-page-area] { background: #fff !important } .prose * { color: #1c1917 !important }' })
+  const text = firstText(peerDoc)
+  let known = Y.encodeStateVector(peerDoc)
+  const sendCaret = (at) => {
+    const place = Y.createRelativePositionFromTypeIndex(text, at)
+    t.publish(realtimeEvent(t, { key: '1', name: 'Pat Peer', event: 'yjs:html', iri: live, data: { id: peerDoc.clientID, sv: base64(Y.encodeStateVector(peerDoc)), ds: 0, update: base64(Y.encodeStateAsUpdate(peerDoc, known)), cursor: { anchor: place, head: place } } }))
+    known = Y.encodeStateVector(peerDoc)
+  }
+  text.insert(text.length, ' that goes on for long enough to wrap over several lines'.repeat(8))
+  for (const [at, place] of [[9, 'below'], [250, 'above']]) {
+    sendCaret(at)
+    await expect(cursor).toHaveAttribute('data-cwa-caret-label', place)
+    await expect(label).toBeVisible()
+    await expect(flag).toHaveCSS('opacity', '1')
+    await expect.poll(async () => (await page.getByTestId('focus-outline').boundingBox()).height).toBeGreaterThan(60)
+    const [labelBox, caretBox, flagBox, outlineBox] = await Promise.all([label, cursor, flag, page.getByTestId('focus-outline')].map(each => each.boundingBox()))
+    const says = JSON.stringify({ place, labelBox, caretBox, flagBox, outlineBox })
+    assert(place === 'below' ? labelBox.y >= caretBox.y + caretBox.height - 1 : labelBox.y + labelBox.height <= caretBox.y + 1, says)
+    assert(labelBox.y >= outlineBox.y - 4 && labelBox.y + labelBox.height <= outlineBox.y + outlineBox.height + 4 && labelBox.y >= flagBox.y + flagBox.height, says)
+    await shot(`lines-${place}`)
+  }
+  await light.evaluate(style => style.remove())
+  sendCaret(100)
+  for (const [width, place] of [[1280, 'below'], [390, 'above'], [1280, 'below']]) {
+    await page.setViewportSize({ width, height: 900 })
+    await expect(cursor).toHaveAttribute('data-cwa-caret-label', place)
+  }
+
+  t.publish({ ...peer, data: { ...editing, component: seed.iris.pageAOther, componentPosition: seed.positions.aOther } })
+  const outline = page.getByTestId('peer-outline')
+  await expect(outline).toHaveCount(1)
+  await expect(marks).toHaveCount(0)
+  const other = page.locator('[data-cwa-peers=""]')
+  await expect(other.getByTestId('field-presence')).toBeVisible()
+  await expect(other.getByTestId('field-presence-flag')).toBeHidden()
+  await expect(outline.getByTestId('peer-flag')).toHaveText('Pat Peer is editing')
+  await shot('other')
+  await t.settle()
 })

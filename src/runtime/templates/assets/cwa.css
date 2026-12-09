@@ -161,8 +161,9 @@
     --cwa-animate-clone-placed: cwa-clone-placed 1.5s ease-out forwards;
     --cwa-transition-property-opacity-transform: opacity, transform, rotate;
     --cwa-z-index-overlay: 750;
-    --cwa-z-index-peer-outline: 899;
-    --cwa-z-index-manager-focus: 900;
+    --cwa-z-index-peer-outline: 898;
+    --cwa-z-index-manager-focus: 899;
+    --cwa-z-index-peer-flag: 900;
     --cwa-z-index-manager: 901;
     --cwa-z-index-dialog: 902;
     --cwa-z-index-notifications: 903;
@@ -305,6 +306,9 @@
 }
 .cwa\:z-overlay {
   z-index: var(--cwa-z-index-overlay);
+}
+.cwa\:z-peer-flag {
+  z-index: var(--cwa-z-index-peer-flag);
 }
 .cwa\:z-peer-outline {
   z-index: var(--cwa-z-index-peer-outline);
@@ -622,6 +626,9 @@
 }
 .cwa\:h-\[1cap\] {
   height: 1cap;
+}
+.cwa\:h-\[1lh\] {
+  height: 1lh;
 }
 .cwa\:h-\[1px\] {
   height: 1px;
@@ -1359,6 +1366,10 @@
 .cwa\:border-t {
   border-top-style: var(--tw-border-style);
   border-top-width: 1px;
+}
+.cwa\:border-t-2 {
+  border-top-style: var(--tw-border-style);
+  border-top-width: 2px;
 }
 .cwa\:border-b {
   border-bottom-style: var(--tw-border-style);
@@ -2489,6 +2500,9 @@
   }
 }
 @media (hover: hover) {
+  :is(:where(.cwa\:group):hover .cwa\:group-hover\:text-fg-secondary) {
+    color: var(--cwa-color-fg-secondary);
+  }
   :is(:where(.cwa\:group):hover .cwa\:group-hover\:text-muted-on-field) {
     color: var(--cwa-color-muted-on-field);
   }
@@ -2854,6 +2868,12 @@
 }
 .cwa\:disabled\:opacity-50:disabled {
   opacity: 50%;
+}
+:where(:is([data-cwa-peers=selected])) .cwa\:in-\[\[data-cwa-peers\=selected\]\]\:invisible {
+  visibility: hidden;
+}
+:where(:is([data-cwa-peers])) .cwa\:in-\[\[data-cwa-peers\]\]\:hidden {
+  display: none;
 }
 .cwa\:has-\[\[data-step\]\:hover\]\:bg-field:has(:is([data-step]:hover)) {
   background-color: var(--cwa-color-field);
@@ -3644,6 +3664,14 @@
     animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
     transition: none !important;
+  }
+  [data-cwa-caret-label='below'] > * {
+    top: 100% !important;
+    bottom: auto !important;
+    border-radius: 0 2px 2px !important;
+  }
+  [data-cwa-caret-label='none'] > * {
+    visibility: hidden !important;
   }
   [data-cwa-reordering] :is([data-cwa-draft-marker], [data-cwa-peer-outline], [data-cwa-hover-outline]) {
     visibility: hidden;

@@ -50,11 +50,38 @@ describe('pageLinkOf', () => {
   })
 })
 
+describe('a link whose address is code', () => {
+  test.each([
+    ['javascript:alert(1)', {}],
+    ['JaVaScRiPt:alert(1)', {}],
+    [' java\nscript:alert(1)', {}],
+    ['javascript:alert(1)', { target: '_blank' }],
+    ['vbscript:msgbox(1)', {}],
+    ['data:text/html,<script>alert(1)</script>', {}],
+  ] as [string, Record<string, string>][])('%j is never opened from edit mode', (href, attributes) => {
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null)
+    const router = makeRouter()
+    const push = vi.spyOn(router, 'push')
+
+    const link = pageLinkOf(anchor(href, attributes))
+    followPageLink({} as Cwa, router, link)
+
+    expect(link).toEqual({ kind: 'blocked' })
+    expect(open).not.toHaveBeenCalled()
+    expect(push).not.toHaveBeenCalled()
+  })
+
+  test.each(['mailto:a@example.com', 'tel:+441234567890'])('%s still opens', (href) => {
+    expect(pageLinkOf(anchor(href))).toEqual({ kind: 'external', href })
+  })
+})
+
 describe('pageLinkLabel', () => {
   test.each([
     [{ kind: 'internal', path: '/blog/post' }, 'Visit /blog/post'],
     [{ kind: 'external', href: 'https://example.com' }, 'Open in new tab ↗'],
     [{ kind: 'section', hash: '#contact' }, 'Go to section'],
+    [{ kind: 'blocked' }, 'Unsafe link'],
   ] as const)('%o reads %s', (link, label) => {
     expect(pageLinkLabel(link)).toBe(label)
   })

@@ -182,6 +182,17 @@ describe('ClonePlacementMenu', () => {
     expect(rows.map(row => row.getAttribute('role') === 'separator' ? '—' : row.textContent!.trim())).toEqual(['Visit /blog/post', '—', 'Add before', 'Add after'])
   })
 
+  test('a link whose address is code cannot be followed, and the component can still be placed', async () => {
+    startCloning()
+    editingLayout()
+    const link = document.createElement('a')
+    link.setAttribute('href', 'javascript:alert(1)')
+    await mountMenu('layout', LAYOUT_STACK, link)
+
+    const rows = [...menu()!.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+    expect(rows.map(row => [row.textContent!.trim(), row.getAttribute('aria-disabled')])).toEqual([['Unsafe link', 'true'], ['Add before', null], ['Add after', null]])
+  })
+
   test('Visit follows the link, places nothing and keeps clone mode on', async () => {
     const cloneMode = startCloning()
     editingLayout()
