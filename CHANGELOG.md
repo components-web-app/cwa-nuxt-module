@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+## [2.0.0-alpha.48] - 2026-12-10
+
+Needs api-components-bundle 2.0.0-alpha.54.
+
 ### Added
 
 - A content editor (`ROLE_CMS_EDITOR`, the user dialog's **Content editor** and **Content editor and user admin** levels) can edit drafts on the page; what only a publisher can do is shown disabled with "Someone who can publish needs to do this.", and the API's publish refusals are worded plainly. Needs api-components-bundle 2.0.0-alpha.53 ([6a864adc](https://github.com/components-web-app/cwa-nuxt-module/commit/6a864adc279d5461e85b6299348b2ad5e48e96de), [1efb7c03](https://github.com/components-web-app/cwa-nuxt-module/commit/1efb7c0342cde644782b04e90a3044cb42856194), [73fcbac2](https://github.com/components-web-app/cwa-nuxt-module/commit/73fcbac2773bb4fdcc7b08b51b9bc394b881bace), [83f0a85d](https://github.com/components-web-app/cwa-nuxt-module/commit/83f0a85d6e2f90d09a10b4b3db0ae832cabc3e03), [#635](https://github.com/components-web-app/cwa-nuxt-module/pull/635), [#634](https://github.com/components-web-app/cwa-nuxt-module/issues/634)).
@@ -622,7 +626,8 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 - First tagged release of `@cwa/nuxt`; releases are now published from `v*` tags ([7c61b7c](https://github.com/components-web-app/cwa-nuxt-module/commit/7c61b7ce331ec4a0cb8e76951a5de2ff806ed07a))
 
-[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.47...HEAD
+[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.48...HEAD
+[2.0.0-alpha.48]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.47...v2.0.0-alpha.48
 [2.0.0-alpha.47]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.46...v2.0.0-alpha.47
 [2.0.0-alpha.46]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.45...v2.0.0-alpha.46
 [2.0.0-alpha.45]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.44...v2.0.0-alpha.45
