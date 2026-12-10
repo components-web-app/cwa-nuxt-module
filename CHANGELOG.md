@@ -11,6 +11,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Fixed
 
+- Labels in the admin's confirm dialogs, toasts and selection outline name their own field again: every Vue root the module mounts has its own id prefix, so the typed delete confirm's input is named ([#662](https://github.com/components-web-app/cwa-nuxt-module/issues/662), [f9fb95dc](https://github.com/components-web-app/cwa-nuxt-module/commit/f9fb95dc17737b3d08d6f17094877f2fdd9ba868)).
 - Typing a time into a date field with an earliest allowed time (a schedule's go-live date) is no longer rewritten mid-entry; a time before the earliest allowed one becomes it once you leave the field ([#649](https://github.com/components-web-app/cwa-nuxt-module/issues/649), [13263933](https://github.com/components-web-app/cwa-nuxt-module/commit/132639332da01211d90f4bab5fa8f24f2a611419)).
 - The orphan report stops re-reading once you leave its page ([66db8fa7](https://github.com/components-web-app/cwa-nuxt-module/commit/66db8fa7ddaf35b398be0ef108b8b00d918a0287)).
 
