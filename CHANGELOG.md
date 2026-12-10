@@ -11,6 +11,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Fixed
 
+- On site pages the browser scrolls a focused element clear of the admin header and, in edit mode, the manager bar, or of their tabs while tucked ([04508d5c](https://github.com/components-web-app/cwa-nuxt-module/commit/04508d5c91823020227e24f2991aca9a59617e8b), [#657](https://github.com/components-web-app/cwa-nuxt-module/issues/657)).
 - On short and narrow screens the manager bar's rows show that they scroll, with a fade and an arrow, and the selected tab scrolls into view; under about 400px tall only one admin bar shows at a time, the other tucked to a tab; admin list filters wrap, and a dialog's "N to fix" and kept-changes lines show on phones ([#659](https://github.com/components-web-app/cwa-nuxt-module/issues/659), [8e7687c7](https://github.com/components-web-app/cwa-nuxt-module/commit/8e7687c7f7f3e4153ebc2b9cefbb0e7d5a28580a)).
 - Typing a time into a date field with an earliest allowed time (a schedule's go-live date) is no longer rewritten mid-entry; a time before the earliest allowed one becomes it once you leave the field ([#649](https://github.com/components-web-app/cwa-nuxt-module/issues/649), [13263933](https://github.com/components-web-app/cwa-nuxt-module/commit/132639332da01211d90f4bab5fa8f24f2a611419)).
 - The orphan report stops re-reading once you leave its page ([66db8fa7](https://github.com/components-web-app/cwa-nuxt-module/commit/66db8fa7ddaf35b398be0ef108b8b00d918a0287)).
