@@ -15,7 +15,7 @@ const mockBrowserDeps = vi.hoisted(() => ({ decode: () => undefined }))
 
 vi.mock('#app/nuxt', async importOriginal => ({
   ...await importOriginal<typeof import('#app/nuxt')>(),
-  useNuxtApp: () => ({ vueApp: {} }),
+  useNuxtApp: () => ({ vueApp: { config: {}, _context: {} } }),
 }))
 const mockCwa = vi.hoisted(() => ({
   fetchResource: vi.fn(async () => undefined),
