@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Fixed
+
+- Admin motion, timing and status messages: the Order tab's Move up and Move down say the new position, and only the limit reached is read as the reason; the empty group's + pulses three times, then rests; the move handle's tooltip stays while you hover it; the session warning tells a screen reader the time it really gives; warning toasts stay until closed ([#667](https://github.com/components-web-app/cwa-nuxt-module/issues/667), [fca49c33](https://github.com/components-web-app/cwa-nuxt-module/commit/fca49c33a27814e01cf29aad0bb1ef3b971549cd)).
+
 ## [2.0.0-alpha.49] - 2026-12-10
 
 Needs api-components-bundle 2.0.0-alpha.59.
