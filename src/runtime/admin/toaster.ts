@@ -28,5 +28,7 @@ export interface CwaToaster {
 export function mountToaster(app: App): CwaToaster {
   const host = document.createElement('div')
   ;(app._container as Element | null ?? document.body).appendChild(host)
-  return createApp(Toaster).mount(host) as unknown as CwaToaster
+  const toaster = createApp(Toaster)
+  toaster.config.idPrefix = 'cwa-toast'
+  return toaster.mount(host) as unknown as CwaToaster
 }

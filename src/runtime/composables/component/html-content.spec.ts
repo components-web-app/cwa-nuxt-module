@@ -32,6 +32,7 @@ vi.mock('vue', async () => {
       }
       const app = {
         _options: options,
+        config: {} as Record<string, unknown>,
         use: vi.fn(() => app),
         mount: vi.fn(),
         unmount: vi.fn(),
@@ -92,6 +93,17 @@ describe('useCwaHtmlContent', () => {
     expect(createdApps.list[0].mount).toHaveBeenCalledTimes(1)
     expect(container.value?.getElementsByTagName('a')).toHaveLength(0)
     expect(container.value?.getElementsByTagName('span').length).toBeGreaterThan(0)
+  })
+
+  test('gives every link root its own id prefix, so their ids never repeat the app\'s or each other\'s (#662)', () => {
+    const container = setupContainer('<a href="/one">One</a><a href="/two">Two</a>')
+    useCwaHtmlContent(container)
+    mounted.cb?.()
+
+    const prefixes = createdApps.list.map(app => app.config.idPrefix)
+    expect(prefixes).toHaveLength(2)
+    expect(prefixes.every(prefix => typeof prefix === 'string' && prefix.startsWith('cwa-link-'))).toBe(true)
+    expect(new Set(prefixes).size).toBe(2)
   })
 
   test('skips anchors without an href', () => {

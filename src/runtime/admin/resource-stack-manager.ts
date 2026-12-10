@@ -485,6 +485,7 @@ export default class ResourceStackManager {
       }),
       domElements,
     })
+    this.focusComponent.config.idPrefix = 'cwa-focus'
 
     this.focusWrapper = document.createElement('div')
     this.focusWrapper.className = 'cwa:absolute cwa:z-manager-focus cwa:top-0 cwa:left-0 cwa:focus-wrapper'
