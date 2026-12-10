@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Fixed
+
+- Entering edit mode on a phone no longer drops a component's text for a few frames: the playground's TipTap reference keeps the read-only HTML on screen until the editor is ready; apps that ported it need the same change ([#647](https://github.com/components-web-app/cwa-nuxt-module/issues/647), [cff48589](https://github.com/components-web-app/cwa-nuxt-module/commit/cff48589c3819d72942091d8578b9af67166e3ce)).
+
 ## [2.0.0-alpha.49] - 2026-12-10
 
 Needs api-components-bundle 2.0.0-alpha.59.
