@@ -8,6 +8,7 @@
     align="start"
     data-testid="clone-menu"
     @focus-outside="preventFocusOutside"
+    @escape-key-down="onEscape"
   >
     <template #header="{ sheet }">
       <div
@@ -74,6 +75,7 @@ import type { CloneScope, CloneTargetOption } from '#cwa/admin/clone-target-opti
 import type { ApiDocumentationComponentMetadataCollection } from '#cwa/api/api-documentation'
 import { useRouter } from '#app/composables/router'
 import { followPageLink, pageLinkLabel, pageLinkOf } from '#cwa/admin/page-link'
+import { focusableOf, focusWhenReady } from '#cwa/admin/action-focus'
 
 interface CloneStackItem {
   iri: string
@@ -116,6 +118,7 @@ const placing = ref(false)
 const loading = ref(true)
 const loadError = ref(false)
 const componentMetadata = shallowRef<ApiDocumentationComponentMetadataCollection>()
+let escaped = false
 
 const result = computed(() => {
   if (!source.value || !componentMetadata.value) {
@@ -245,8 +248,21 @@ async function place() {
   }
 }
 
+function onEscape() {
+  escaped = true
+}
+
+function returnFocus() {
+  const opener = props.stack.map(item => focusableOf(item.domElements?.value ?? [])).find(Boolean) ?? props.link
+  opener && focusWhenReady(() => opener.isConnected ? opener : undefined, [document.querySelector('[data-testid="clone-menu"]')])
+}
+
 watch(menuOpen, (isOpen) => {
-  !isOpen && !pending.value && emit('close')
+  if (isOpen || pending.value) {
+    return
+  }
+  escaped && returnFocus()
+  emit('close')
 })
 
 watch(source, (current) => {

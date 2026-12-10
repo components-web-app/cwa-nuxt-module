@@ -2,10 +2,9 @@ import { isUnresolvableRelation } from '../api/unresolvable-relation'
 import { ResourceTypeFromIri } from '../resources/resource-utils'
 import { ErrorType } from '../storage/stores/error/state'
 import type { CwaErrorEvent } from '../storage/stores/error/state'
-import { nextTick } from 'vue'
 import { useCloneMode } from './clone-mode'
 import type { CloneMove } from './clone-mode'
-import { instancesOf, onInstancesChange } from './manageable-instances'
+import { selectWhenShown } from './action-focus'
 import type Cwa from '#cwa/cwa'
 
 export type CloneAnchor = { after: string } | { before: string } | Record<string, never>
@@ -18,8 +17,6 @@ export type CloneOutcome = 'added' | 'refused' | 'source-gone'
 
 export const CLONE_SOURCE_GONE_MESSAGE = 'The component being cloned no longer exists'
 export const MOVE_SOURCE_GONE_MESSAGE = 'The component being moved no longer exists'
-
-const PLACED_SELECT_TIMEOUT_MS = 2000
 
 interface SentWrite {
   endpoint: string
@@ -112,28 +109,6 @@ function sendMove($cwa: Cwa, sourceIri: string, { positionIri, from }: CloneMove
     placedIri: moved => moved?.componentPosition ?? (target.kind === 'page-data' ? target.positionIri : undefined),
     isSourceGone: moveSourceGone,
   }
-}
-
-function selectWhenShown($cwa: Cwa, positionIri: string) {
-  const isShown = () => instancesOf($cwa, positionIri).length > 0
-  const select = () => $cwa.admin.eventBus.emit('selectResource', positionIri)
-  void nextTick(() => {
-    if (isShown()) {
-      select()
-      return
-    }
-    const stop = onInstancesChange($cwa, () => {
-      if (isShown()) {
-        stopWaiting()
-        select()
-      }
-    })
-    const timer = setTimeout(stop, PLACED_SELECT_TIMEOUT_MS)
-    function stopWaiting() {
-      clearTimeout(timer)
-      stop()
-    }
-  })
 }
 
 async function finish($cwa: Cwa, sent: SentWrite | undefined, sourceGoneMessage: string): Promise<CloneOutcome> {

@@ -1090,7 +1090,7 @@ describe('Header', () => {
   describe('clone mode', () => {
     const SOURCE_IRI = '/component/html_contents/source-uuid'
 
-    test('shows the Cloning bar with the source name and Cancel while cloning', async () => {
+    test('shows the Cloning bar with the source name and Cancel while cloning, Cancel named for where focus goes as the mode starts (#656)', async () => {
       const { cwa } = mockCwa({ admin: buildAdmin({ isEditing: true }) })
       const wrapper = mountHeader()
       expect(wrapper.find('[data-testid="clone-mode-bar"]').exists()).toBe(false)
@@ -1100,6 +1100,7 @@ describe('Header', () => {
       expect(bar.exists()).toBe(true)
       expect(bar.text()).toContain('Cloning: Hero text')
       expect(bar.find('button').text()).toBe('Cancel')
+      expect(bar.find('[data-testid="clone-mode-cancel"]').element).toBe(bar.find('button').element)
     })
 
     test.each([

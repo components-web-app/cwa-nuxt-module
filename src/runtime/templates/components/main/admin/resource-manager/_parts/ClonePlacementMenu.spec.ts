@@ -403,6 +403,42 @@ describe('ClonePlacementMenu', () => {
       expect(cloneMode.source.value).toEqual({ iri: SOURCE, name: 'Source' })
     })
 
+    test('Escape puts focus back on the component the menu was opened on, as the menu has no trigger to return to (#656)', async () => {
+      startCloning()
+      editingLayout()
+      const component = document.createElement('div')
+      component.setAttribute('tabindex', '0')
+      document.body.append(component)
+      await mountMenu('layout', [{ iri: COMPONENT, domElements: ref([component]) }, { iri: POSITION, domElements: ref([component]) }, { iri: GROUP }, { iri: LAYOUT }])
+      expect(menu()!.contains(document.activeElement)).toBe(true)
+
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }))
+      await flushPromises()
+
+      await vi.waitFor(() => expect(document.activeElement).toBe(component))
+    })
+
+    test('a click outside leaves focus where the click put it', async () => {
+      startCloning()
+      editingLayout()
+      const component = document.createElement('div')
+      component.setAttribute('tabindex', '0')
+      document.body.append(component)
+      const wrapper = await mountMenu('layout', [{ iri: COMPONENT, domElements: ref([component]) }, { iri: POSITION }, { iri: GROUP }, { iri: LAYOUT }])
+      await new Promise(resolve => setTimeout(resolve))
+
+      const outside = document.createElement('div')
+      document.body.appendChild(outside)
+      outside.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+      outside.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+      ;(document.activeElement as HTMLElement | null)?.blur()
+      await flushPromises()
+      await new Promise(resolve => setTimeout(resolve, 50))
+
+      expect(wrapper.emitted('close')).toHaveLength(1)
+      expect(document.activeElement).not.toBe(component)
+    })
+
     test('Escape with a disabled option\'s alert open closes only the alert', async () => {
       const cloneMode = startCloning(MOVE_FIRST)
       editingLayout()

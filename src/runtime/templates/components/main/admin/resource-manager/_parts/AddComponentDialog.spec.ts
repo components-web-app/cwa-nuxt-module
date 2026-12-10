@@ -9,6 +9,8 @@ import { drawsFocusRing } from '../../../../../../../../test/utils/focus-ring'
 import { shownColour, shownFill } from '../../../../../../../../test/utils/kit-css'
 import { contrastRatio, resolveKitColour } from '../../../../../../../../src/tailwind/kit-tokens'
 import { registerInstance } from '#cwa/admin/manageable-instances'
+import { announceKey } from '#cwa/templates/components/core/ui/field-keys'
+import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
 import type { KitColour } from '../../../../../../../../src/tailwind/kit-tokens'
 
 const { dynamicOptions, cwaState, cwaConfig } = vi.hoisted(() => ({
@@ -16,7 +18,7 @@ const { dynamicOptions, cwaState, cwaConfig } = vi.hoisted(() => ({
     getTypeOptions: vi.fn(),
     getPropertyOptions: vi.fn(),
   },
-  cwaState: { cwa: null as any },
+  cwaState: { cwa: null as any, announce: null as any },
   cwaConfig: {
     resourcesConfig: {} as Record<string, any>,
     uiConfig: {} as Record<string, any>,
@@ -129,7 +131,7 @@ async function mountDialog() {
   const { default: AddComponentDialog } = await import('./AddComponentDialog.vue')
   return mount(AddComponentDialog, {
     attachTo: document.body,
-    global: { components: { CwaComponentHtmlContent: { template: '<div />' }, CwaComponentHtmlContentUiAltHtmlContent: { template: '<div />' } } },
+    global: { provide: { [announceKey as symbol]: cwaState.announce = vi.fn() }, components: { CwaComponentHtmlContent: { template: '<div />' }, CwaComponentHtmlContentUiAltHtmlContent: { template: '<div />' } } },
   })
 }
 
@@ -1111,6 +1113,96 @@ describe('the add component dialog (#461)', () => {
     expect(cwaState.cwa.resourcesManager.addResourceAction).toHaveBeenCalled()
     expect(cwaState.cwa.admin.eventBus.emit).toHaveBeenCalledWith('selectResource', '/component/images/new')
     expect(cwaState.cwa.resourcesManager.clearAddResourceEventResource).toHaveBeenCalled()
+  })
+
+  describe('after Add, focus goes to the new component and its name is said (#656)', () => {
+    const added: Element[] = []
+
+    afterEach(() => {
+      added.splice(0).forEach(element => element.remove())
+    })
+
+    function componentOnPage(iri: string) {
+      const element = document.createElement('div')
+      element.setAttribute('tabindex', '0')
+      document.body.append(element)
+      added.push(element)
+      registerInstance(cwaState.cwa, iri, ref([element]))
+      return element
+    }
+
+    test('Add puts focus on the component it put in the page, once the dialog has gone, and says it was added', async () => {
+      cwaState.cwa.resourcesManager.setAddResourceEventResource.mockImplementation(() => {
+        cwaState.cwa.resources.newResource.value = { data: { _metadata: { adding: { instantAdd: false } } } }
+      })
+      await mountDialog()
+      await openDialog()
+      await choose('Hero')
+      add().focus()
+
+      add().click()
+      await flushPromises()
+      expect(dialog()).toBeNull()
+      const component = componentOnPage(NEW_RESOURCE_IRI)
+
+      await vi.waitFor(() => expect(document.activeElement).toBe(component))
+      expect(cwaState.announce).toHaveBeenCalledWith('Hero section added')
+    })
+
+    test('focus left in the bar that opened the dialog still moves to the added component', async () => {
+      cwaState.cwa.resourcesManager.setAddResourceEventResource.mockImplementation(() => {
+        cwaState.cwa.resources.newResource.value = { data: { _metadata: { adding: { instantAdd: false } } } }
+      })
+      const bar = document.createElement('div')
+      bar.setAttribute('data-testid', 'manager-bar')
+      const more = document.createElement('button')
+      bar.append(more)
+      document.body.append(bar)
+      added.push(bar)
+      await mountDialog()
+      await openDialog()
+      await choose('Hero')
+
+      add().click()
+      await flushPromises()
+      more.focus()
+      const component = componentOnPage(NEW_RESOURCE_IRI)
+
+      await vi.waitFor(() => expect(document.activeElement).toBe(component))
+    })
+
+    test('an instant add puts focus on the created component once it is on screen and says it was added', async () => {
+      await mountDialog()
+      await openDialog()
+      await type('image')
+      await key(search(), 'ArrowDown')
+      await key(search(), 'Enter')
+      cwaState.cwa.resourcesManager.setAddResourceEventResource.mockImplementation(() => {
+        cwaState.cwa.resources.newResource.value = { data: { _metadata: { adding: { instantAdd: true } } } }
+      })
+      cwaState.cwa.resourcesManager.addResourceAction.mockImplementationOnce(async () => {
+        cwaState.cwa.resourcesManager.clearAddResource()
+        return { '@id': '/component/images/new' }
+      })
+      add().click()
+      await flushPromises()
+      const component = componentOnPage('/component/images/new')
+
+      await vi.waitFor(() => expect(document.activeElement).toBe(component))
+      expect(cwaState.announce).toHaveBeenCalledWith('Image added')
+    })
+
+    test('a refused instant add says nothing and moves no focus', async () => {
+      cwaState.cwa.resourcesManager.addResourceAction.mockResolvedValueOnce(undefined)
+      await mountDialog()
+      await openDialog()
+      componentOnPage('/component/images/new')
+
+      cwaState.cwa.resources.newResource.value = { data: { _metadata: { adding: { instantAdd: true } } } }
+      await flushPromises()
+
+      expect(cwaState.announce).not.toHaveBeenCalled()
+    })
   })
 
   test.each(['list', 'search', 'no match', 'not allowed', 'detail', 'detail without image', 'dynamic', 'dynamic typed'])('has no axe violations: %s', async (state) => {

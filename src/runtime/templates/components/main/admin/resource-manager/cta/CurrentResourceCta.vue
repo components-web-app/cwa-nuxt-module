@@ -1,7 +1,8 @@
 <script lang="ts" setup>
-import { computed, toRef } from 'vue'
+import { computed, inject, toRef } from 'vue'
 import {
   CwaResourceTypes,
+  getPublishedResourceState,
   getResourceTypeFromIri,
 } from '#cwa/resources/resource-utils'
 import type { CwaResource } from '#cwa/resources/resource-utils'
@@ -13,6 +14,8 @@ import { usePublishState } from '#cwa/admin/publish-state'
 import { publishBlocked } from '#cwa/admin/publish-permission'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import type { MenuEntry, MenuItem } from '#cwa/templates/components/core/ui/menu-entries'
+import { useAnnounce } from '#cwa/templates/components/core/ui/field-context'
+import { barActionKey, focusComponent, focusWhenReady, managerBar } from '#cwa/admin/action-focus'
 
 const props = defineProps<{
   currentIri: string
@@ -20,6 +23,8 @@ const props = defineProps<{
 }>()
 
 const $cwa = useCwa()
+const announce = useAnnounce()
+const barAction = inject(barActionKey, undefined)
 
 const publish = usePublishState($cwa, toRef(props, 'currentIri'), toRef(props, 'resource'))
 
@@ -111,11 +116,29 @@ const buttonOptions = computed<MenuEntry[]>(() => {
   return ops
 })
 
-function handleManagerCtaClick() {
+async function handleManagerCtaClick() {
   if (blocked.value) {
     return
   }
-  publish.run()
+  const publishing = publish.action.value === 'Publish now'
+  const bar = managerBar()
+  const saved = await publish.run()
+  if (!publishing || !saved || getPublishedResourceState({ data: saved }) !== true) {
+    return
+  }
+  announce('Published')
+  if (!$cwa.admin.resourceStackManager.showManager.value) {
+    focusComponent($cwa, saved['@id'], [bar])
+    return
+  }
+  barAction && focusWhenReady(barAction)
+}
+
+function startCloneMode(...args: Parameters<ReturnType<typeof useCloneMode>['start']>) {
+  const bar = managerBar()
+  useCloneMode($cwa).start(...args)
+  $cwa.admin.emptyStack()
+  focusWhenReady(() => document.querySelector<HTMLElement>('[data-testid="clone-mode-cancel"]'), [bar])
 }
 
 function handleOption({ value }: MenuItem) {
@@ -136,17 +159,15 @@ function handleOption({ value }: MenuItem) {
   const origin = { positionIri: closestPositionIri.value, excerpt: excerptOf(stackItem?.domElements.value ?? []) }
 
   if (value === 'clone') {
-    useCloneMode($cwa).start(props.currentIri, stackItem?.displayName, undefined, origin)
-    $cwa.admin.emptyStack()
+    startCloneMode(props.currentIri, stackItem?.displayName, undefined, origin)
   }
 
   if (value === 'move' && moveFrom.value && closestPositionIri.value) {
-    useCloneMode($cwa).start(props.currentIri, stackItem?.displayName, {
+    startCloneMode(props.currentIri, stackItem?.displayName, {
       positionIri: closestPositionIri.value,
       fromLayout: $cwa.admin.resourceStackManager.isEditingLayout.value,
       from: moveFrom.value,
     }, origin)
-    $cwa.admin.emptyStack()
   }
 }
 </script>
