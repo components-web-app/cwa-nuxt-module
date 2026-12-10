@@ -10,7 +10,7 @@ import type { ShownComponentGroup, StrandedComponentGroup } from '#cwa/admin/str
 
 vi.mock('#app/nuxt', async importOriginal => ({
   ...await importOriginal<typeof import('#app/nuxt')>(),
-  useNuxtApp: () => ({ vueApp: {} }),
+  useNuxtApp: () => ({ vueApp: { config: {}, _context: {} } }),
 }))
 vi.mock('#cwa/templates/components/core/ui/Confirm.vue', () => ({ default: {} }))
 vi.mock('vuejs-confirm-dialog', () => ({

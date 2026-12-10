@@ -131,7 +131,7 @@ const selects = () => state.cwa.admin.resourceStackManager.selectStackIndex
 describe('elements marked as page settings fields (#540)', () => {
   beforeEach(() => {
     state.cwa = makeCwa()
-    window.matchMedia = vi.fn((query: string) => ({ matches: query === '(hover: hover) and (pointer: fine)' }) as MediaQueryList)
+    window.matchMedia = vi.fn((query: string) => ({ matches: query === '(hover: hover) and (pointer: fine)', addEventListener() {}, removeEventListener() {} }) as unknown as MediaQueryList)
   })
 
   afterEach(() => {
@@ -179,6 +179,18 @@ describe('elements marked as page settings fields (#540)', () => {
     const field = document.getElementById('field')!
     expect(field.hasAttribute('tabindex')).toBe(false)
     await press(field, 'Enter')
+    expect(isOpen()).toBe(false)
+  })
+
+  test('a drag over text that edits on click inside a marked element stays the marked element\'s: its text selection is kept, so it opens nothing (#648)', async () => {
+    const at = page('<h1 id="field" data-cwa-page-field="title"><span id="at" data-cwa-edit-on-click>Title</span></h1>')
+    await mountManager()
+    window.getSelection()!.setBaseAndExtent(at.firstChild!, 0, at.firstChild!, 3)
+    selection.value = true
+
+    await click(at)
+
+    expect(window.getSelection()!.toString()).toBe('Tit')
     expect(isOpen()).toBe(false)
   })
 

@@ -59,6 +59,7 @@ export default class ResourceStackManager {
   private focusProxy: ComponentPublicInstance | undefined
   private focusGeneration = 0
   public isModuleSelect = false
+  public isReplay = false
   private focusDomElements: Ref<HTMLElement[]> | undefined
   private _currentStackItem: ComputedRef<undefined | ResourceStackItem> | undefined
   private _currentIri: ComputedRef<string | undefined> | undefined
@@ -234,7 +235,7 @@ export default class ResourceStackManager {
 
   public async selectStackIndex(index: number, fromContext: boolean) {
     if (!this.isEditing) {
-      return
+      return false
     }
     const fromStack = fromContext ? this.contextResourceStack : this.currentResourceStack
     const currentLength = fromStack.value.length
@@ -242,11 +243,11 @@ export default class ResourceStackManager {
     if (!currentLength) {
       this.isLayoutStack.value = this._isEditingLayout.value
       this.showManager.value = false
-      return
+      return false
     }
     if (index < 0 || index > currentLength - 1) {
       logger.error(`Cannot select stack index: '${index}' is out of range`)
-      return
+      return false
     }
 
     // todo: switching to edit the layout from the Dev should also be able to trigger this notice...
@@ -254,7 +255,7 @@ export default class ResourceStackManager {
       const confirmed = await this.confirmStackChange(this.isLayoutStack.value, fromContext)
       if (!confirmed) {
         this.isLayoutStack.value = this._isEditingLayout.value
-        return
+        return false
       }
       this._isEditingLayout.value = this.isLayoutStack.value
     }
@@ -264,6 +265,7 @@ export default class ResourceStackManager {
     if (fromContext) {
       this.resetStack(true)
     }
+    return true
   }
 
   public selectStack(stack: ResourceStackItem[], type: 'page' | 'layout') {
@@ -303,8 +305,18 @@ export default class ResourceStackManager {
     }
   }
 
+  public replayClick(dispatch: () => void) {
+    this.isReplay = true
+    try {
+      dispatch()
+    }
+    finally {
+      this.isReplay = false
+    }
+  }
+
   private _addToStack(event: AddToStackEvent | AddToStackWindowEvent, isContext?: boolean, resourceOps?: ManageableResourceOps) {
-    if (!isContext && !this.isModuleSelect && this.hasActiveTextSelection()) {
+    if (this.isReplay || (!isContext && !this.isModuleSelect && this.hasActiveTextSelection())) {
       return
     }
 
@@ -485,6 +497,7 @@ export default class ResourceStackManager {
       }),
       domElements,
     })
+    this.focusComponent.config.idPrefix = 'cwa-focus'
 
     this.focusWrapper = document.createElement('div')
     this.focusWrapper.className = 'cwa:absolute cwa:z-manager-focus cwa:top-0 cwa:left-0 cwa:focus-wrapper'

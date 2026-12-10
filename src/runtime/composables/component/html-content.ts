@@ -5,6 +5,8 @@ import { CwaLink } from '#components'
 import { vCwaHtml } from '#cwa/directives/cwa-html'
 import { sanitiseHtml } from '#cwa/directives/sanitise-html'
 
+let linkRoots = 0
+
 export const useCwaHtmlContent = (container: Ref<null | HTMLElement>, html?: MaybeRefOrGetter<string | undefined>) => {
   const router = useRouter()
   let watchStopHandle: undefined | WatchStopHandle
@@ -55,6 +57,7 @@ export const useCwaHtmlContent = (container: Ref<null | HTMLElement>, html?: May
         })
       },
     })
+    app.config.idPrefix = `cwa-link-${++linkRoots}`
     app.use(router)
     return app
   }
