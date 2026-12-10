@@ -513,6 +513,8 @@ Replay is not trusted. On reconnect (`connected` going `false` → `true`; `unde
 
 **A position update fetches a component the store does not hold** (api-components-bundle#492): a visitor never fetched a component that was not live, so its own publication message is dropped (not in `currentIds`) and the position's update is the only way it arrives. Mercure fetches are shallow, so `processMessageQueue` fetches those components with the positions.
 
+**A collection's message is re-fetched, never saved as sent** ([#596](https://github.com/components-web-app/cwa-nuxt-module/issues/596)), when the fetcher store lists query parameters for it: the bundle serialises it with the writer's request, so its items are the writer's page; the re-fetch sends the page query filtered as the page's own fetch did, and refreshes the list.
+
 **Another admin's publish never takes the component off the page.** Saving the live update clears the draft's mapping before the draft's delete arrives, so `findPublishedComponentIri` falls back to the draft's own `publishedResource` while that is in the store, and the delete points the position there instead of removing it from its group. A re-fetched position is saved with the `path` header it was asked for with, never `primaryFetchPath`, or a dynamic one shows the manifest's old component. Covered by `test/integration/remote-publish.spec.ts`.
 
 **A failed background (`noSave`) re-fetch of a loaded resource keeps its last good `apiState`** unless the API answered 4xx ([#375](https://github.com/components-web-app/cwa-nuxt-module/issues/375)). Trap: `startFetchResource` has already replaced SUCCESS with IN_PROGRESS (dropping `responseIri`), so `FetchStatusManager` restores a copy taken at the start, never a fresh SUCCESS.

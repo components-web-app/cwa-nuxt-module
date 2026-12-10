@@ -319,7 +319,7 @@ export default class MercureClient {
       }
 
       const isDelete = Object.keys(message.data).length === 1 && message.data['@id']
-      if (!isDelete && message.data['@type'] === 'ComponentPosition') {
+      if (!isDelete && (message.data['@type'] === 'ComponentPosition' || this._fetcherStore.collectionQueryParameters[message.data['@id']]?.length)) {
         toFetch.push(message.data['@id'])
         continue
       }
