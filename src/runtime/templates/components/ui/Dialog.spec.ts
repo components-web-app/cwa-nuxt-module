@@ -51,6 +51,14 @@ function shown(element: HTMLElement) {
   return copy.textContent?.trim()
 }
 
+function besideButtonsOnPhone(line: HTMLElement) {
+  const footer = line.closest('footer')!
+  const buttons = [...footer.children].find(child => child.querySelector('button'))!
+  const hides = (element: Element) => [...element.classList].some(name => /^cwa:(?:max-(?:sm|md):)?hidden$/.test(name))
+  const stacks = [...footer.classList].some(name => /^cwa:(?:max-sm:)?(?:flex-wrap|flex-col|grid)$/.test(name))
+  return line.parentElement === footer && !hides(line) && !stacks && !buttons.classList.contains('cwa:max-sm:w-full') && line.classList.contains('cwa:min-w-0')
+}
+
 async function type(selector: string, value: string) {
   const input = q<HTMLInputElement>(selector)!
   input.value = value
@@ -480,7 +488,7 @@ describe('CwaUiDialog and the Save model (#461)', () => {
     expect(q('[data-cwa-field="title"]')?.textContent).toContain('· Optional')
   })
 
-  test('a failed Save opens the tab holding the failed field, shows the alert listing it and puts the error under the field', async () => {
+  test('a failed Save opens the tab holding the failed field, shows the alert listing it and puts the error under the field, and "N to fix" stays beside the buttons on a phone, in one row (#659)', async () => {
     mountDialog(form)
     await flushPromises()
     tab('Search engines').click()
@@ -506,6 +514,7 @@ describe('CwaUiDialog and the Save model (#461)', () => {
     const described = input.getAttribute('aria-describedby')!.split(' ').map(id => document.getElementById(id)?.textContent?.trim())
     expect(described).toContain('Use 60 characters or fewer. This has 64.')
     expect(q('[data-testid="dialog-blocked"]')?.textContent?.trim()).toBe('1 to fix')
+    expect(besideButtonsOnPhone(q('[data-testid="dialog-blocked"]')!)).toBe(true)
     expect(q('[data-testid="dialog-announcer"]')?.textContent).toBe('This page wasn\'t saved. 1 field needs a change.')
   })
 
@@ -769,7 +778,7 @@ describe('CwaUiDialog and the Save model (#461)', () => {
       return { names, guard: { unsaved: vi.fn(() => names.value), leave: vi.fn() } }
     }
 
-    test('a form open in a sub-view replaces the footer with its own Cancel and Save, keeping the page\'s unsaved count beside them', async () => {
+    test('a form open in a sub-view replaces the footer with its own Cancel and Save, keeping the page\'s unsaved count beside them, on a phone too, in one row (#659)', async () => {
       const cancel = vi.fn()
       const saveRoute = vi.fn()
       mountWithSubView(() => ({ saveLabel: 'Save route', saving: false, cancel, save: saveRoute }))
@@ -780,6 +789,7 @@ describe('CwaUiDialog and the Save model (#461)', () => {
 
       expect(qa('footer button').map(shown)).toEqual(['Cancel', 'Save route'])
       expect(q('[data-testid="dialog-sub-kept"]')?.textContent?.trim()).toBe('1 unsaved page change kept')
+      expect(besideButtonsOnPhone(q('[data-testid="dialog-sub-kept"]')!)).toBe(true)
       expect(q('[data-testid="dialog-save"]')).toBeNull()
       qa('footer button')[0]!.click()
       qa('footer button')[1]!.click()

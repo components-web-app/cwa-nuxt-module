@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { computed, inject, onBeforeUnmount, onMounted, provide, ref, useTemplateRef } from 'vue'
+import { computed, inject, onBeforeUnmount, onMounted, provide, useTemplateRef } from 'vue'
 import { managerTabKey, managerTabMountedKey, presenceLayerKey, tabFieldsKey, tabMetaOnlyKey } from '../core/ui/field-keys'
+import { useScrollOverflow } from '../core/ui/scroll-overflow'
+import ScrollArrows from '../core/ui/ScrollArrows.vue'
 import { useCwa } from '#cwa/composables/cwa'
 
 const { iri } = defineProps<{
@@ -25,37 +27,15 @@ const presenceLayer = useTemplateRef<HTMLElement>('presenceLayer')
 provide(presenceLayerKey, { el: presenceLayer, align: 'start' })
 const mounted = import.meta.env.DEV ? inject(managerTabMountedKey, undefined) : undefined
 let unmounted: (() => void) | undefined
-const overflowStart = ref(false)
-const overflowEnd = ref(false)
-let observer: ResizeObserver | undefined
-
-function measure() {
-  const el = row.value
-  if (!el) {
-    return
-  }
-  overflowStart.value = el.scrollLeft > 1
-  overflowEnd.value = el.scrollLeft + el.clientWidth < el.scrollWidth - 1
-}
+const { start: overflowStart, end: overflowEnd, measure, step } = useScrollOverflow(row)
 
 onMounted(() => {
-  if (!row.value) {
-    return
+  if (row.value) {
+    unmounted = mounted?.(row.value)
   }
-  unmounted = mounted?.(row.value)
-  row.value.addEventListener('scroll', measure, { passive: true })
-  if (typeof ResizeObserver !== 'undefined') {
-    observer = new ResizeObserver(measure)
-    observer.observe(row.value)
-  }
-  measure()
 })
 
-onBeforeUnmount(() => {
-  unmounted?.()
-  row.value?.removeEventListener('scroll', measure)
-  observer?.disconnect()
-})
+onBeforeUnmount(() => unmounted?.())
 
 defineExpose({ measure })
 </script>
@@ -78,6 +58,11 @@ defineExpose({ measure })
     >
       <slot />
     </div>
+    <ScrollArrows
+      :start="overflowStart"
+      :end="overflowEnd"
+      @step="step"
+    />
     <div
       ref="presenceLayer"
       data-testid="presence-layer"

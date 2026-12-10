@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, test } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vitest'
 import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { axe } from '../../../../../../../../test/utils/axe'
 import { drawsFocusRing } from '../../../../../../../../test/utils/focus-ring'
@@ -134,5 +134,83 @@ describe('ManagerTabs (#459)', () => {
     const wrapper = mount(ManagerTabs, { props: { tabs, idPrefix: 'bar', label: 'Settings' } })
 
     expect(wrapper.findAll('button').map(button => drawsFocusRing(button.classes()))).toEqual([true, true, true])
+  })
+
+  describe('a strip with more tabs than fit (#659)', () => {
+    afterEach(() => {
+      vi.unstubAllGlobals()
+    })
+
+    function laidOut(strip: HTMLElement, { scrollLeft = 0 } = {}) {
+      Object.defineProperty(strip, 'scrollWidth', { value: 600 })
+      Object.defineProperty(strip, 'clientWidth', { value: 300 })
+      strip.scrollLeft = scrollLeft
+      ;[...strip.querySelectorAll<HTMLElement>('[role="tab"]')].forEach((tab, index) => {
+        Object.defineProperty(tab, 'offsetLeft', { value: index * 200 })
+        Object.defineProperty(tab, 'offsetWidth', { value: 200 })
+      })
+      const scrollTo = vi.fn()
+      const scrollBy = vi.fn()
+      strip.scrollTo = scrollTo as unknown as HTMLElement['scrollTo']
+      strip.scrollBy = scrollBy as unknown as HTMLElement['scrollBy']
+      strip.dispatchEvent(new Event('scroll'))
+      return { scrollTo, scrollBy }
+    }
+
+    test('fades and shows an arrow on the side with more tabs, outside the tablist, and the arrow scrolls the strip', async () => {
+      const wrapper = mount(ManagerTabs, { props: { tabs, idPrefix: 'bar', label: 'Settings' }, attachTo: document.body })
+      const strip = wrapper.get('[role="tablist"]').element as HTMLElement
+      const { scrollBy } = laidOut(strip)
+      await wrapper.vm.$nextTick()
+
+      const fades = wrapper.get('.cwa\\:bar-fades')
+      expect(fades.attributes('data-overflow-end')).toBe('true')
+      expect(fades.attributes('data-overflow-start')).toBeUndefined()
+      expect(wrapper.find('[data-testid="scroll-start"]').exists()).toBe(false)
+      expect(strip.querySelector('[data-testid="scroll-end"]')).toBeNull()
+      await wrapper.get('[data-testid="scroll-end"]').trigger('click')
+      expect(scrollBy).toHaveBeenCalledWith({ left: 240, behavior: 'smooth' })
+      expect([...strip.children].map(child => child.getAttribute('role') ?? child.getAttribute('data-testid'))).toEqual(['tab', 'tab', 'tab', 'tab-indicator'])
+      const panel = document.createElement('div')
+      panel.id = 'bar-panel'
+      panel.setAttribute('role', 'tabpanel')
+      panel.setAttribute('aria-labelledby', 'bar-tab-1')
+      document.body.append(panel)
+      expect(await axe(document.body)).toHaveNoViolations()
+      panel.remove()
+    })
+
+    test('a selected tab out of view is scrolled clear of the fade, whichever way the selection moved, and one in view is left alone', async () => {
+      const wrapper = mount(ManagerTabs, { props: { tabs, idPrefix: 'bar', label: 'Settings' }, attachTo: document.body })
+      const strip = wrapper.get('[role="tablist"]').element as HTMLElement
+      const { scrollTo } = laidOut(strip)
+      const exposed = wrapper.vm as unknown as { selectOriginal: (index: number) => void, resetTabs: () => void }
+
+      exposed.selectOriginal(2)
+      await wrapper.vm.$nextTick()
+      expect(scrollTo).toHaveBeenLastCalledWith({ left: 340, behavior: 'smooth' })
+
+      strip.scrollLeft = 150
+      exposed.selectOriginal(0)
+      await wrapper.vm.$nextTick()
+      expect(scrollTo).toHaveBeenCalledTimes(1)
+
+      strip.scrollLeft = 300
+      exposed.resetTabs()
+      await wrapper.vm.$nextTick()
+      expect(scrollTo).toHaveBeenLastCalledWith({ left: 0, behavior: 'smooth' })
+      expect(scrollTo).toHaveBeenCalledTimes(2)
+    })
+
+    test('under reduced motion the strip jumps to the selected tab', async () => {
+      vi.stubGlobal('matchMedia', vi.fn((query: string) => ({ matches: query === '(prefers-reduced-motion: reduce)', media: query, addEventListener() {}, removeEventListener() {} })))
+      const wrapper = mount(ManagerTabs, { props: { tabs, idPrefix: 'bar', label: 'Settings' }, attachTo: document.body })
+      const { scrollTo } = laidOut(wrapper.get('[role="tablist"]').element as HTMLElement)
+
+      ;(wrapper.vm as unknown as { selectOriginal: (index: number) => void }).selectOriginal(2)
+      await wrapper.vm.$nextTick()
+
+      expect(scrollTo).toHaveBeenCalledWith({ left: 340, behavior: 'auto' })
+    })
   })
 })

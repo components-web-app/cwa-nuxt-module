@@ -9,6 +9,9 @@ import type Cwa from '#cwa/cwa'
 import * as cwaComposable from '#cwa/composables/cwa'
 import { hasPageDataTypes } from '#cwa/admin/page-data-presence'
 import { CwaResourceApiStatuses } from '#cwa/storage/stores/resources/state'
+import { SHORT_SCREEN_QUERY, useOneBar } from '#cwa/admin/one-bar'
+import { axe } from '../../../../../../../test/utils/axe'
+import { drawsFocusRing } from '../../../../../../../test/utils/focus-ring'
 
 const strandedState = reactive({
   stranded: [] as any[],
@@ -1274,5 +1277,91 @@ describe('the header for the narrow admin roles (bundle #611)', () => {
   test('on a page of the site a content admin gets Edit', () => {
     mockCwa({ roles: ['ROLE_CMS_ADMIN', 'ROLE_USER'] })
     expect(mountHeader().findAll('button').map(button => button.text())).toContain('Edit')
+  })
+})
+
+describe('Header on a short screen (#659)', () => {
+  beforeEach(() => {
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(72)
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver)
+    vi.restoreAllMocks()
+  })
+
+  function screen(short: boolean) {
+    vi.stubGlobal('matchMedia', vi.fn((query: string) => ({ matches: short && query === SHORT_SCREEN_QUERY, media: query, addEventListener() {}, removeEventListener() {} })))
+  }
+
+  function editing(showManager: boolean) {
+    return mockCwa({ admin: buildAdmin({ isEditing: true, resourceStackManager: { showManager: { value: showManager } } }) })
+  }
+
+  const tab = (wrapper: ReturnType<typeof mountHeader>) => wrapper.find('[data-testid="header-tab"]')
+  const spacerHeight = (wrapper: ReturnType<typeof mountHeader>) => (wrapper.vm.$refs.spacer as HTMLElement).style.height
+
+  test('while the bar is open the header tucks away to a tab at the top, out of reach of the keyboard, and gives the page its height back', async () => {
+    screen(true)
+    const { cwa } = editing(true)
+    const wrapper = mountHeader({ attachTo: document.body })
+    await flushPromises()
+
+    const button = tab(wrapper)
+    const header = wrapper.get('[data-testid="header-bar"]')
+    expect(button.element.tagName).toBe('BUTTON')
+    expect(button.attributes('aria-label')).toBe('Admin header')
+    expect(button.attributes('aria-expanded')).toBe('false')
+    expect(wrapper.get(`[id="${button.attributes('aria-controls')}"]`).attributes('inert')).toBeDefined()
+    expect(header.classes()).toContain('cwa:-translate-y-full')
+    expect(spacerHeight(wrapper)).toBe('0px')
+    expect(useOneBar(cwa).managerTucked.value).toBe(false)
+    expect(await axe(wrapper.element as HTMLElement)).toHaveNoViolations()
+    wrapper.unmount()
+  })
+
+  test('tapping the tab brings the header back and tucks the bar; tapping it again gives the bar back', async () => {
+    screen(true)
+    const { cwa } = editing(true)
+    const wrapper = mountHeader({ attachTo: document.body })
+    await flushPromises()
+
+    await tab(wrapper).trigger('click')
+    expect(tab(wrapper).attributes('aria-expanded')).toBe('true')
+    expect(wrapper.get(`[id="${tab(wrapper).attributes('aria-controls')}"]`).attributes('inert')).toBeUndefined()
+    expect(wrapper.get('[data-testid="header-bar"]').classes()).not.toContain('cwa:-translate-y-full')
+    expect(spacerHeight(wrapper)).toBe('72px')
+    expect(useOneBar(cwa).managerTucked.value).toBe(true)
+
+    await tab(wrapper).trigger('click')
+    expect(tab(wrapper).attributes('aria-expanded')).toBe('false')
+    expect(useOneBar(cwa).managerTucked.value).toBe(false)
+    wrapper.unmount()
+  })
+
+  test('the tab draws a focus ring, and the header slides only when motion is welcome', async () => {
+    screen(true)
+    editing(true)
+    const wrapper = mountHeader()
+    await flushPromises()
+
+    expect(drawsFocusRing(tab(wrapper).classes())).toBe(true)
+    expect(wrapper.get('[data-testid="header-bar"]').classes()).toEqual(expect.arrayContaining(['cwa:transition-[translate]', 'cwa:motion-reduce:transition-none']))
+  })
+
+  test('nothing changes at a normal height, or on a short screen with the bar closed', async () => {
+    for (const [short, open] of [[false, true], [true, false]] as const) {
+      screen(short)
+      editing(open)
+      const wrapper = mountHeader()
+      await flushPromises()
+
+      expect(tab(wrapper).exists()).toBe(false)
+      expect(wrapper.find('[inert]').exists()).toBe(false)
+      expect(wrapper.get('[data-testid="header-bar"]').classes()).not.toContain('cwa:-translate-y-full')
+      expect(spacerHeight(wrapper)).toBe('72px')
+      wrapper.unmount()
+    }
   })
 })
