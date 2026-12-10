@@ -40,7 +40,7 @@ const rejected = 'You have not entered your current password correctly. Please t
 
 async function setup(user: Record<string, any> = me, opts: { loadFails?: boolean, hash?: string, fetched?: (path: string) => Promise<any> } = {}) {
   const errors: any[] = []
-  const fetch = vi.fn(async (_path: string, _options?: unknown) => ({ ...user }))
+  const fetch = vi.fn(async (path: string, _options?: unknown) => path === '/_/password_policy' ? { minLength: 12, maxLength: 4096, notCompromised: true } : { ...user })
   if (opts.loadFails) {
     fetch.mockRejectedValueOnce(new Error('offline'))
   }
@@ -106,7 +106,7 @@ describe('the profile page', () => {
 
     expect(fetch).toHaveBeenCalledWith('/me')
     expect(document.querySelector('h1')?.textContent?.trim()).toBe('My profile')
-    expect([...document.querySelectorAll('h2')].map(heading => heading.textContent?.trim())).toEqual(['Email', 'Password', 'Your data', 'Delete my account'])
+    expect([...document.querySelectorAll('h2')].map(heading => heading.textContent?.trim())).toEqual(['Email', 'Password', 'Sign out everywhere', 'Your data', 'Delete my account'])
     expect(document.body.textContent).toContain('Your email is editor@example.com.')
     expect(await axe(document.body.innerHTML)).toHaveNoViolations()
   })
@@ -140,7 +140,7 @@ describe('the profile page', () => {
   test('Delete my account is left out when /me says the site has turned it off, and Your data ends the page (#620)', async () => {
     const { wrapper } = await setup({ ...me, canDeleteSelf: false })
     expect(wrapper.findComponent(AccountErasure).exists()).toBe(false)
-    expect([...document.querySelectorAll('h2')].map(heading => heading.textContent?.trim())).toEqual(['Email', 'Password', 'Your data'])
+    expect([...document.querySelectorAll('h2')].map(heading => heading.textContent?.trim())).toEqual(['Email', 'Password', 'Sign out everywhere', 'Your data'])
     expect(await axe(document.body.innerHTML)).toHaveNoViolations()
   })
 
@@ -238,6 +238,39 @@ describe('the profile page', () => {
     expect(errorOf('Current password')).toBeUndefined()
   })
 
+  test('only the new password lists the password rules, ticked off as it is typed (#616)', async () => {
+    const { fetch } = await setup()
+    await vi.waitFor(() => expect(document.querySelector('[data-testid="password-rules"]')).not.toBeNull())
+    const rules = document.querySelectorAll<HTMLElement>('[data-testid="password-rules"]')
+
+    expect(fetch).toHaveBeenCalledWith('/_/password_policy')
+    expect(rules).toHaveLength(1)
+    expect(fieldByLabel('New password')!.getAttribute('aria-describedby')?.split(' ')).toContain(rules[0]!.parentElement!.id)
+    expect(rules[0]!.querySelector('[data-rule="min-length"]')!.getAttribute('data-met')).toBe('false')
+
+    await type('New password', 'a'.repeat(12))
+    expect(rules[0]!.querySelector('[data-rule="min-length"]')!.getAttribute('data-met')).toBe('true')
+    expect(await axe(document.body.innerHTML)).toHaveNoViolations()
+  })
+
+  test('a new password found in a data breach says so on the new password (#616)', async () => {
+    const { updateResource } = await setup()
+    updateResource.mockImplementationOnce(async (event: any) => {
+      const violations = [{ propertyPath: 'plainPassword', code: 'd9bcdbfe-a9d6-4bfa-a8ff-da5fd93e0f6d', message: 'This password has been leaked in a data breach, it must not be used. Please use another password.' }]
+      event.onRequest?.(event.endpoint, Promise.resolve({ error: Object.assign(new Error('422'), { statusCode: 422, data: { violations } }) }))
+      return undefined
+    })
+
+    await type('Current password', 'secret')
+    await type('New password', 'correct horse battery staple')
+    await type('Repeat new password', 'correct horse battery staple')
+    await click('[data-testid="account-change-password"]')
+
+    expect(errorOf('New password')).toBe('This password has appeared in a data breach. Choose a different one.')
+    expect(showToast).not.toHaveBeenCalled()
+    expect(await axe(document.body.innerHTML)).toHaveNoViolations()
+  })
+
   test('a changed password says so and empties the fields', async () => {
     await setup()
 
@@ -277,7 +310,7 @@ describe('the profile page', () => {
 
     test('are never asked for without ROLE_CMS_ADMIN', async () => {
       const { fetched } = await withAssistants(me, () => ({}))
-      expect(fetched.mock.calls.map(([path]) => path).filter(path => !['/2fa', '/sso/providers'].includes(path))).toEqual(['/me'])
+      expect(fetched.mock.calls.map(([path]) => path).filter(path => !['/2fa', '/sso/providers', '/_/password_policy'].includes(path))).toEqual(['/me'])
     })
   })
 
@@ -333,7 +366,7 @@ describe('the profile page', () => {
 
     test('is left out while the API does not store admin preferences, which /me shows by having no adminPreferences key', async () => {
       await setup()
-      expect(headings()).toEqual(['Email', 'Password', 'Your data', 'Delete my account'])
+      expect(headings()).toEqual(['Email', 'Password', 'Sign out everywhere', 'Your data', 'Delete my account'])
       expect(document.querySelector('[data-testid="top-bar-choice"]')).toBeNull()
       expect(document.querySelector('[role="tablist"], [role="tab"], [role="tabpanel"]')).toBeNull()
       expect(shown(fieldByLabel('New email')!)).toBe(true)
@@ -401,7 +434,7 @@ describe('the profile page', () => {
       expect(await axe(document.body.innerHTML)).toHaveNoViolations()
     })
 
-    test('Account settings shows only Email, Password, Your data and Delete my account', async () => {
+    test('Account settings shows Email, Password, Sign out everywhere, Your data and Delete my account', async () => {
       await setup(withPreferences)
       tab('Account settings').click()
       await flushPromises()
@@ -409,7 +442,7 @@ describe('the profile page', () => {
       expect(selected()).toEqual(['Account settings'])
       expect(shownPanels()).toHaveLength(1)
       expect(shownPanels()[0]!.id).toBe(tab('Account settings').getAttribute('aria-controls'))
-      expect([...shownPanels()[0]!.querySelectorAll('h2')].map(heading => heading.textContent?.trim())).toEqual(['Email', 'Password', 'Your data', 'Delete my account'])
+      expect([...shownPanels()[0]!.querySelectorAll('h2')].map(heading => heading.textContent?.trim())).toEqual(['Email', 'Password', 'Sign out everywhere', 'Your data', 'Delete my account'])
       expect(await axe(document.body.innerHTML)).toHaveNoViolations()
     })
 

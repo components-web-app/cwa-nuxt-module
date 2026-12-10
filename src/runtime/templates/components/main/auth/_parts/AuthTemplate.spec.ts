@@ -19,6 +19,15 @@ function createWrapper(props: Record<string, unknown> = {}, slots: Record<string
 }
 
 describe('AuthTemplate', () => {
+  test('an auth page\'s frame keeps the card 1rem from each edge of a phone, and its wider padding from sm', async () => {
+    const wrapper = createWrapper()
+    const frame = wrapper.get('.cwa-sign-in').element.closest('main')!.parentElement!
+
+    expect(frame.classList).toContain('cwa:px-4')
+    expect(frame.classList).toContain('cwa:sm:px-6')
+    expect(await axe(document.body)).toHaveNoViolations()
+  })
+
   test('emits submit when its form is submitted', async () => {
     const wrapper = createWrapper()
 

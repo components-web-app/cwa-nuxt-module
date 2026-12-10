@@ -38,7 +38,7 @@ async function waitForApp() {
 
 async function get(path, cookie) {
   const response = await fetch(`${appBase}${path}`, { redirect: 'manual', headers: { accept: 'text/html', ...(cookie ? { cookie } : {}) } })
-  return { status: response.status, location: response.headers.get('location'), html: await response.text() }
+  return { status: response.status, location: response.headers.get('location'), csp: response.headers.get('content-security-policy'), xfo: response.headers.get('x-frame-options'), html: await response.text() }
 }
 
 function expect(condition, message) {
@@ -66,8 +66,11 @@ async function main() {
 
   const page = await get('/sign-in')
   expect(page.status === 200 && page.html.includes(form), `/sign-in answered ${page.status} without the sign-in form`)
+  expect(page.csp === 'frame-ancestors \'self\'' && page.xfo === 'SAMEORIGIN', `/sign-in can be framed by another site: ${page.csp} ${page.xfo}`)
   const old = await get('/login')
   expect(old.status === 404 && !old.html.includes(form), `/login answered ${old.status}, so something is still there`)
+  const site = await get('/real')
+  expect(site.status === 200 && site.csp === null && site.xfo === null, `The CWA page /real answered ${site.status} refusing framing: ${site.csp} ${site.xfo}`)
   const forgot = await get('/forgot-password')
   expect(forgot.html.includes('href="/sign-in"') && !forgot.html.includes('href="/login"'), 'The forgotten password page does not link to /sign-in')
   const signedIn = await get('/sign-in?redirect=/real', 'cwa_auth=1; api_component=e2e')
@@ -84,7 +87,8 @@ async function main() {
   await startFixture({ E2E_LOGIN_RULE_OFF: '1' })
   const off = await get('/sign-in?redirect=/real', 'cwa_auth=1; api_component=e2e')
   expect(off.status === 200 && off.html.includes(form), `With cwa-login off in the app's route rules, /sign-in answered ${off.status} to ${off.location}`)
-  console.log('PASS: cwa.auth.loginPath moved the login page, its redirect, its links and its maintenance mode exception, and an app\'s route rule turns the redirect off.')
+  expect(off.xfo === 'DENY' && off.csp === 'frame-ancestors \'self\'', `The app's own X-Frame-Options for /sign-in did not win alone: ${off.csp} ${off.xfo}`)
+  console.log('PASS: cwa.auth.loginPath moved the login page, its redirect, its links and its maintenance mode exception and its refusal to be framed, and an app\'s route rules turn the redirect off and replace a framing header.')
 }
 
 main()

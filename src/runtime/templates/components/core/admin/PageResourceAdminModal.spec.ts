@@ -129,6 +129,7 @@ function setup(opts: {
     'parentPageData': null,
     ...opts.local,
   })
+  form.model = vi.fn(form.model)
   const localResourceData = ref(opts.loading || opts.loadFailed ? undefined : form.local)
 
   const handlers = {
@@ -316,7 +317,7 @@ describe('PageResourceAdminModal on the kit dialog (#461)', () => {
 
     expect(wrapper.findComponent(DialogStub).props('tabs')).toEqual([
       { label: 'Details', key: 'details', fields: { reference: 'Reference', layout: 'Layout', uiComponent: 'Page UI', uiClassNames: 'Style', title: 'SEO page title', metaDescription: 'SEO meta description', parentPage: 'Parent page', parentPageData: 'Parent data' } },
-      { label: 'Routes', key: 'routes', fields: { route: 'Route path' } },
+      { label: 'Routes', key: 'routes', fields: { 'route': 'Route path', 'route.path': 'Route path', 'route.liveUntil': 'Ends' } },
     ])
   })
 
@@ -1162,6 +1163,41 @@ describe('PageResourceAdminModal creating from a list (#461)', () => {
       const { wrapper, form } = setup({ routeIri: 'add', isAdding: true })
 
       form.fieldErrors.route = 'This path is already in use.'
+      await flushPromises()
+
+      expect(wrapper.findComponent(RoutesTabManage).props('pathError')).toBe('This path is already in use.')
+    })
+
+    test('an end chosen before Create is sent with the route, and one turned off again is left out (api-components-bundle#656)', async () => {
+      const { wrapper, localResourceData } = setup({ routeIri: 'add', isAdding: true })
+      const manage = wrapper.findComponent(RoutesTabManage)
+
+      await manage.vm.$emit('update:modelValue', '/offer')
+      await manage.vm.$emit('update:liveUntil', '2027-01-08T09:00:00.000Z')
+      expect(localResourceData.value.route).toEqual({ path: '/offer', liveUntil: '2027-01-08T09:00:00.000Z' })
+      await manage.vm.$emit('update:liveAt', '2027-01-01T09:00:00.000Z')
+      expect(localResourceData.value.route).toEqual({ path: '/offer', liveAt: '2027-01-01T09:00:00.000Z', liveUntil: '2027-01-08T09:00:00.000Z' })
+      await manage.vm.$emit('update:liveUntil', null)
+      expect(localResourceData.value.route).toEqual({ path: '/offer', liveAt: '2027-01-01T09:00:00.000Z' })
+    })
+
+    test('the API refusing the route\'s end, on route.liveUntil, shows on its date and not on the path', async () => {
+      const { wrapper, form } = setup({ routeIri: 'add', isAdding: true })
+
+      expect(form.model).toHaveBeenCalledWith('route.liveUntil')
+      expect(form.model).toHaveBeenCalledWith('route.path')
+      form.fieldErrors['route.liveUntil'] = 'The route must stop being live after it goes live.'
+      await flushPromises()
+
+      const manage = wrapper.findComponent(RoutesTabManage)
+      expect(manage.props('liveUntilError')).toBe('The route must stop being live after it goes live.')
+      expect(manage.props('pathError')).toBeUndefined()
+    })
+
+    test('the API refusing the path, on route.path once the route\'s fields are registered, still shows on the path field', async () => {
+      const { wrapper, form } = setup({ routeIri: 'add', isAdding: true })
+
+      form.fieldErrors['route.path'] = 'This path is already in use.'
       await flushPromises()
 
       expect(wrapper.findComponent(RoutesTabManage).props('pathError')).toBe('This path is already in use.')

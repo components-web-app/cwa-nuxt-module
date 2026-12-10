@@ -81,6 +81,7 @@ function labelOf(field: string) {
 }
 
 const unsavedCount = computed(() => props.form.unsavedFields.length)
+const outsideForm = computed(() => !!props.tabs?.find(candidate => candidate.key === currentTab.value)?.outsideForm)
 const errorFields = computed(() => Object.keys(props.form.fieldErrors))
 const conflictFields = computed(() => Object.keys(props.form.conflicts))
 
@@ -272,6 +273,7 @@ defineExpose({ showField, announce })
         class="cwa:max-sm:border-b cwa:max-sm:border-line cwa:sm:flex-1"
       />
       <div
+        v-if="!outsideForm"
         data-testid="form-group-actions"
         class="cwa:flex cwa:items-center cwa:justify-end cwa:gap-actions cwa:sm:ms-auto"
       >

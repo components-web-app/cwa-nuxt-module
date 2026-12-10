@@ -26,6 +26,11 @@ export class FakeEventSource {
     this.onerror?.(new Event('error'))
   }
 
+  refuse() {
+    this.readyState = FakeEventSource.CLOSED
+    this.onerror?.(new Event('error'))
+  }
+
   close() {
     this.readyState = FakeEventSource.CLOSED
   }

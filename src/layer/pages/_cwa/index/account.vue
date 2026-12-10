@@ -191,6 +191,7 @@
               revealable
               autocomplete="new-password"
               :invalid="passwordErrors.password"
+              password-rules
             />
             <CwaUiInput
               v-model="repeatPassword"
@@ -224,6 +225,7 @@
             </p>
           </form>
         </CwaUiFormSection>
+        <SessionSettings v-model:account="account" />
         <PersonalDataDownload hash="#account" />
         <AccountErasure
           v-if="account.canDeleteSelf !== false"
@@ -274,6 +276,7 @@ import { writeOwnUser } from '#cwa/api/own-user-write'
 import { useCwa } from '#cwa/composables/cwa'
 import { useCwaToast } from '#cwa/composables/cwa-toast'
 import AssistantConnections from '#cwa/templates/components/core/admin/AssistantConnections.vue'
+import SessionSettings from '#cwa/templates/components/core/admin/SessionSettings.vue'
 import PersonalDataDownload from '#cwa/templates/components/core/admin/PersonalDataDownload.vue'
 import AccountErasure from '#cwa/templates/components/core/admin/AccountErasure.vue'
 import TopBarSettings from '#cwa/templates/components/core/admin/TopBarSettings.vue'

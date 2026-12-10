@@ -190,6 +190,31 @@ describe('SiteConfig', () => {
       })
     })
 
+    test('a null removes a stored key with a DELETE, so the API\'s own default applies again, and it leaves the stored config', async () => {
+      const { siteConfig, mockFetch, mockGetRequestOptions, mockPatch } = buildSiteConfig({ serverConfig: { siteName: 'Kitchens', idleTimeoutMinutes: '15' } })
+      mockGetRequestOptions.mockImplementation((method: string) => ({ method, headers: {} }))
+      mockFetch.mockResolvedValue(undefined)
+
+      await expect(siteConfig.saveConfig({ idleTimeoutMinutes: null })).resolves.toEqual([])
+
+      expect(mockFetch.mock.calls).toEqual([['/_/site_config_parameters/idleTimeoutMinutes', { method: 'DELETE', headers: {} }]])
+      expect(mockPatch).toHaveBeenLastCalledWith({ serverConfig: { siteName: 'Kitchens' }, config: { ...defaultSiteConfig, siteName: 'Kitchens' } })
+    })
+
+    test('a null for a key that was never stored sends nothing', async () => {
+      const { siteConfig, mockFetch } = buildSiteConfig({ serverConfig: { siteName: 'Kitchens' } })
+      await expect(siteConfig.saveConfig({ idleTimeoutMinutes: null })).resolves.toEqual([])
+      expect(mockFetch).not.toHaveBeenCalled()
+    })
+
+    test('a removal that fails is named with its error, and the key stays stored', async () => {
+      const refused = Object.assign(new Error('403'), { statusCode: 403 })
+      const { siteConfig, mockFetch, mockPatch } = buildSiteConfig({ serverConfig: { idleTimeoutMinutes: '15' } })
+      mockFetch.mockRejectedValue(refused)
+      await expect(siteConfig.saveConfig({ idleTimeoutMinutes: null })).resolves.toEqual([{ key: 'idleTimeoutMinutes', error: refused }])
+      expect(mockPatch).not.toHaveBeenCalled()
+    })
+
     test('nothing is stored or announced when every key fails', async () => {
       const { siteConfig, mockFetch, mockPatch } = buildSiteConfig({ serverConfig: { siteName: 'Old' } })
       echo(mockFetch, { siteName: new Error('offline') })

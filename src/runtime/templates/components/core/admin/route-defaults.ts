@@ -54,7 +54,8 @@ export function useHeldBackByParent(page: () => Record<string, any> | undefined)
 
   return computed(() => {
     const route = loadedRoute.value ? $cwa.resources.getResource(loadedRoute.value).value?.data : undefined
-    return !!route && getRouteLiveState(routePublicationFromResource(route)) !== 'live'
+    const state = route ? getRouteLiveState(routePublicationFromResource(route)) : 'live'
+    return state === 'live' ? false : state === 'ended' ? 'ended' as const : 'not-live' as const
   })
 }
 

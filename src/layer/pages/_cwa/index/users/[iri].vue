@@ -136,7 +136,7 @@
           v-if="!isAdding && resource && 'ssoOnly' in resource"
           field="ssoOnly"
           label="Sign in with linked accounts only"
-          info="Their password is deleted, so they can sign in only with an account they've linked in My profile, such as Google. Turning it off later needs a password reset."
+          info="Their password is deleted, so they can sign in only with an account they've linked in My profile. Turning it off later needs a password reset."
           :description="linkedProviders"
           :disabled="!!ssoOnlyBlocked"
           :disabled-reason="ssoOnlyBlocked"
@@ -173,6 +173,33 @@
         </div>
       </CwaUiFormSection>
       <CwaUiFormSection
+        v-if="!isAdding && resource && 'effectiveIdleTimeoutMinutes' in resource"
+        title="Sessions"
+        data-testid="user-sessions"
+      >
+        <CwaUiNumber
+          field="idleTimeoutMinutes"
+          label="Inactivity time"
+          noun="minutes"
+          :min="5"
+          :max="1440"
+          optional
+          :info="idleInfo"
+          data-testid="user-idle-timeout"
+        />
+        <div>
+          <CwaUiButton
+            tone="danger"
+            label="Sign out everywhere"
+            :loading="signingOutEverywhere"
+            :disabled="isSelf"
+            disabled-reason="Sign yourself out everywhere from My profile."
+            data-testid="user-sign-out-everywhere"
+            @click="signOutUserEverywhere"
+          />
+        </div>
+      </CwaUiFormSection>
+      <CwaUiFormSection
         v-if="isAdding"
         title="Password"
       >
@@ -182,6 +209,7 @@
           type="password"
           revealable
           autocomplete="new-password"
+          password-rules
         />
         <CwaUiInput
           field="repeatPassword"
@@ -202,6 +230,7 @@
           type="password"
           revealable
           autocomplete="new-password"
+          password-rules
         />
         <CwaUiInput
           field="repeatPassword"
@@ -235,6 +264,22 @@
             {{ entry.value }}
           </dd>
         </dl>
+      </CwaUiFormSection>
+      <CwaUiFormSection
+        v-if="securityLogLink"
+        title="Security log"
+        description="Sign-ins, failed sign-ins and changes to this account, whoever made them."
+        data-testid="user-security-log"
+      >
+        <div>
+          <NuxtLink
+            :to="securityLogLink"
+            :class="linkButton"
+            data-testid="user-security-log-link"
+          >
+            Open this user's security log
+          </NuxtLink>
+        </div>
       </CwaUiFormSection>
       <PersonalDataDownload
         v-if="resource?.['@id'] && $cwa.auth.hasRole('ROLE_USER_ADMIN')"
@@ -278,9 +323,8 @@ import { useCwaResendVerifyEmail } from '#cwa/composables/useCwaResendVerifyEmai
 import { useCwa } from '#cwa/composables/cwa'
 import { useCwaConfirm } from '#cwa/composables/cwa-confirm'
 import { formatCountdown } from '#cwa/api/retry-after'
-import { ssoProviderName } from '#cwa/api/sso-landing'
 import { useSsoStepUp } from '#cwa/composables/sso-step-up'
-import { needsSsoReauthentication } from '#cwa/api/sso'
+import { needsSsoReauthentication, readSsoProviders } from '#cwa/api/sso'
 import { definePageMeta } from '#imports'
 // @ts-ignore
 import { extensionAdminRoles as builtExtensionAdminRoles } from '#build/cwa-extension-areas'
@@ -295,12 +339,16 @@ import CwaUiSelect from '#cwa/templates/components/ui/Select.vue'
 import CwaUiAlert from '#cwa/templates/components/ui/Alert.vue'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import CwaUiBadge from '#cwa/templates/components/ui/Badge.vue'
+import CwaUiNumber from '#cwa/templates/components/ui/Number.vue'
+import { idleMinutesLabel, signOutEverywhereRefusal, signUserOutEverywhere } from '#cwa/api/sessions'
 import { useCwaToast } from '#cwa/composables/cwa-toast'
 import type { CwaConfirmFactor, CwaConfirmRefused } from '#cwa/composables/cwa-confirm'
 import { resetTwoFactor, stepUpPassword, stepUpRefusal, TWO_FACTOR_CODE, twoFactorRefusal } from '#cwa/api/two-factor'
 import StateGlyph from '#cwa/templates/components/core/ui/StateGlyph.vue'
 import type { MenuEntry } from '#cwa/templates/components/core/ui/menu-entries'
 import type { DialogTab } from '#cwa/templates/components/core/ui/dialog-form'
+import { buttonLooks } from '#cwa/templates/components/ui/kit-looks'
+import type { RouteLocationRaw } from 'vue-router'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
 import type { CwaFieldState } from '#cwa/storage/stores/resources/state'
 
@@ -428,11 +476,26 @@ async function stepUpEmail(password: string, asked: CwaConfirmRefused) {
 }
 
 const ssoProviderIds = computed(() => Array.isArray(resource.value?.ssoProviders) ? (resource.value.ssoProviders as unknown[]).filter((id): id is string => typeof id === 'string') : undefined)
+const ssoLabels = ref<Record<string, string>>()
+watch(() => !!ssoProviderIds.value?.length, async (linked) => {
+  if (!linked || ssoLabels.value) {
+    return
+  }
+  try {
+    ssoLabels.value = Object.fromEntries((await readSsoProviders($cwa)).map(provider => [provider.id, provider.name]))
+  }
+  catch {
+    ssoLabels.value = {}
+  }
+}, { immediate: true })
 const linkedProviders = computed(() => {
   if (!ssoProviderIds.value) {
     return undefined
   }
-  return ssoProviderIds.value.length ? `Linked: ${ssoProviderIds.value.map(ssoProviderName).join(', ')}` : 'No linked accounts'
+  if (!ssoProviderIds.value.length) {
+    return 'No linked accounts'
+  }
+  return ssoLabels.value ? `Linked: ${ssoProviderIds.value.map(id => ssoLabels.value![id] ?? id).join(', ')}` : undefined
 })
 const ssoOnlyBlocked = computed(() => {
   if (isSelf.value) {
@@ -453,7 +516,7 @@ async function confirmSsoOnly() {
     title: `Let “${name}” sign in with linked accounts only?`,
     lines: [
       { text: 'They are signed out everywhere, and their password is deleted.', emphasis: 'strong' },
-      { text: 'They can then sign in only with an account they have linked, such as Google. Turning this off later doesn\'t bring the password back: they have to reset it.' },
+      { text: 'They can then sign in only with an account they have linked. Turning this off later doesn\'t bring the password back: they have to reset it.' },
     ],
     keep: 'Cancel',
     go: 'Save and sign them out',
@@ -540,6 +603,15 @@ const tabs = computed<DialogTab[]>(() => isAdding.value
   ? [{ label: 'Details', key: 'details' }]
   : [{ label: 'Details', key: 'details' }, { label: 'Password', key: 'password' }, { label: 'Info', key: 'info' }])
 
+const linkButton = `cwa:inline-flex cwa:h-control cwa:items-center cwa:px-4 cwa:text-label cwa:no-underline cwa:transition-colors cwa:duration-(--cwa-duration-fast) ${buttonLooks.soft.accent.rest} ${buttonLooks.soft.accent.hover} cwa:outline-1 cwa:outline-transparent cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-accent-fg`
+
+const securityLogLink = computed<RouteLocationRaw | undefined>(() => {
+  const iri = resource.value?.['@id'] as string | undefined
+  return iri && $cwa.auth.hasRole('ROLE_USER_ADMIN')
+    ? { name: '_cwa-settings', query: { target: iri }, hash: '#security' }
+    : undefined
+})
+
 const history = computed(() => [
   { label: 'Created', value: localResourceData.value?.createdAt ? formatDate(localResourceData.value.createdAt) : '—' },
   { label: 'Updated', value: localResourceData.value?.updatedAt ? formatDate(localResourceData.value.updatedAt) : '—' },
@@ -587,6 +659,46 @@ const resendWait = computed(() => `You can send another in ${formatCountdown(ret
 const twoFactorMethodLabels: Record<string, string> = { totp: 'Authenticator app', passkey: 'Passkeys', recovery: 'Recovery codes' }
 const twoFactorMethodNames = computed(() => (Array.isArray(resource.value?.twoFactorMethods) ? resource.value.twoFactorMethods as string[] : []).map(method => twoFactorMethodLabels[method]).filter(Boolean).join(', '))
 const resettingTwoFactor = ref(false)
+
+const idleInfo = computed(() => {
+  const minutes = resource.value?.defaultIdleTimeoutMinutes
+  const siteDefault = minutes === null ? ' The site default for them is no limit.' : typeof minutes === 'number' ? ` The site default for them is ${idleMinutesLabel(minutes)}.` : ''
+  return `After this many minutes without using the admin, they're asked to sign in again. From 5 to 1440 (a day). Leave it empty for the site default.${siteDefault}`
+})
+const signingOutEverywhere = ref(false)
+
+async function signOutUserEverywhere() {
+  const iri = resource.value?.['@id']
+  if (!iri) {
+    return
+  }
+  const name = username.value || 'this user'
+  const confirmed = await confirm({
+    title: `Sign “${name}” out everywhere?`,
+    lines: [
+      { text: 'This ends every session they have, on every device and browser, and they must sign in again.', emphasis: 'strong' },
+      { text: 'Every assistant connected to their account is disconnected.' },
+      { text: 'Changes they haven\'t saved yet are lost.' },
+    ],
+    keep: 'Cancel',
+    go: 'Sign out everywhere',
+    tone: 'danger',
+  })
+  if (!confirmed) {
+    return
+  }
+  signingOutEverywhere.value = true
+  try {
+    await signUserOutEverywhere($cwa, iri)
+    toast.show({ tone: 'success', title: `${name} is signed out everywhere` })
+  }
+  catch (error) {
+    toast.show({ tone: 'error', title: `${name} wasn't signed out.`, description: signOutEverywhereRefusal(error) })
+  }
+  finally {
+    signingOutEverywhere.value = false
+  }
+}
 
 async function resetUserTwoFactor() {
   const iri = resource.value?.['@id']

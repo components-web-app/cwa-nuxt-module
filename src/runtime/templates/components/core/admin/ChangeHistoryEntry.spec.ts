@@ -267,7 +267,7 @@ describe('restoring this version', () => {
     const { posts, wrapper } = await setup()
     await click('[data-testid="history-open-restore"]')
     await click('[data-testid="history-restore"]')
-    expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Restore this version of “Welcome”?', go: 'Restore this version', tone: 'accent' }))
+    expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Restore this version of “Welcome”?', keep: 'Don\'t restore', go: 'Restore this version', tone: 'accent' }))
     expect(posts()).toEqual([])
     expect(wrapper.emitted('restored')).toBeUndefined()
   })
@@ -318,6 +318,32 @@ describe('restoring this version', () => {
     await click('[data-testid="history-restore"]')
     expect(posts()).toHaveLength(2)
     expect(wrapper.emitted('restored')).toHaveLength(1)
+  })
+
+  test.each([
+    ['gone', goneDetail],
+    ['at an address another item now has', reusedDetail],
+  ])('once the preview says it is %s, its View link goes with Restore', async (_case, detail) => {
+    await setup(entry({ resource: '/_/pages/1', resourceType: 'Page' }), { preview: [fail(409, detail)] })
+    expect(q('[data-testid="history-entry-view"]')).not.toBeNull()
+    await click('[data-testid="history-open-restore"]')
+    await click('[data-testid="sub-view-back"]')
+    expect(q('[data-testid="history-entry-view"]')).toBeNull()
+    expect(q('[data-testid="history-open-restore"]')).toBeNull()
+  })
+
+  test('a change that could still be restored keeps its View link after a race', async () => {
+    await setup(entry({ resource: '/_/pages/1', resourceType: 'Page' }), { restore: [fail(409, raceDetail)] })
+    await click('[data-testid="history-open-restore"]')
+    await click('[data-testid="history-restore"]')
+    await click('[data-testid="sub-view-back"]')
+    expect(q('[data-testid="history-entry-view"]')).not.toBeNull()
+  })
+
+  test('an entry the API says can\'t be restored has no View link or Restore', async () => {
+    await setup(entry({ resource: '/_/pages/1', resourceType: 'Page', canRestore: false }))
+    expect(q('[data-testid="history-entry-view"]')).toBeNull()
+    expect(q('[data-testid="history-open-restore"]')).toBeNull()
   })
 
   test('a preview refused because it is gone says so before anything is pressed', async () => {

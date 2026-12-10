@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { computed, reactive, ref } from 'vue'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { drawsFocusRing } from '../../../../../../test/utils/focus-ring'
 import UserItemPage from './[iri].vue'
 import { axe } from '../../../../../../test/utils/axe'
 import { fieldExplanation } from '../../../../../../test/utils/field-info'
@@ -118,7 +119,7 @@ async function setup(user: Record<string, any> = stored, opts: { adding?: boolea
     }),
   }))
 
-  const wrapper = mount(UserItemPage, { attachTo: document.body })
+  const wrapper = mount(UserItemPage, { attachTo: document.body, global: { stubs: { NuxtLink: { props: ['to'], template: '<a :href="JSON.stringify(to)"><slot /></a>' } } } })
   await flushPromises()
 
   function refuseWith422(property: string, text: string, extra: Record<string, unknown> = {}) {
@@ -177,6 +178,8 @@ function errorOf(label: string) {
 describe('admin user dialog (#461)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    cwaFetch.mockReset()
+    cwaFetch.mockImplementation(async (path: string) => path === '/_/password_policy' ? { minLength: 12, maxLength: 4096, notCompromised: true } : undefined)
     resendState()
   })
 
@@ -367,6 +370,30 @@ describe('admin user dialog (#461)', () => {
     await flushPromises()
     expect(writeText).toHaveBeenCalledWith(userIri)
     vi.unstubAllGlobals()
+  })
+
+  test('the Info tab opens this user\'s security log: Site settings\' Security log tab, narrowed to events about them', async () => {
+    await setup()
+    tab('Info').click()
+    await flushPromises()
+    const link = q<HTMLAnchorElement>('[data-testid="user-security-log-link"]')!
+    expect(link.textContent!.trim()).toBe('Open this user\'s security log')
+    expect(JSON.parse(link.getAttribute('href')!)).toEqual({ name: '_cwa-settings', query: { target: userIri }, hash: '#security' })
+    expect(drawsFocusRing([...link.classList])).toBe(true)
+  })
+
+  test('a content admin who can\'t read the log gets no security log link', async () => {
+    await setup(stored, { signedInRoles: ['ROLE_CMS_ADMIN', 'ROLE_USER'] })
+    tab('Info').click()
+    await flushPromises()
+    expect(q('[data-testid="user-security-log"]')).toBeNull()
+  })
+
+  test('a user admin who is not a content admin still gets the link, since Site settings opens on the log for them', async () => {
+    await setup(stored, { signedInRoles: ['ROLE_USER_ADMIN', 'ROLE_USER'] })
+    tab('Info').click()
+    await flushPromises()
+    expect(JSON.parse(q<HTMLAnchorElement>('[data-testid="user-security-log-link"]')!.getAttribute('href')!)).toEqual({ name: '_cwa-settings', query: { target: userIri }, hash: '#security' })
   })
 
   test('another admin\'s account can have its role changed, be disabled and be deleted', async () => {
@@ -818,6 +845,87 @@ describe('admin user dialog (#461)', () => {
     })
   })
 
+  describe('sessions (#614, #615)', () => {
+    async function typeNumber(value: string) {
+      await type('Inactivity time', value)
+      fieldByLabel('Inactivity time')!.dispatchEvent(new Event('blur'))
+      await flushPromises()
+    }
+
+    const withSessions = { ...stored, idleTimeoutMinutes: null, effectiveIdleTimeoutMinutes: 30, defaultIdleTimeoutMinutes: 30 }
+
+    test('a user admin sets the inactivity time from 5 to 1440 minutes, empty for the site default, which it names', async () => {
+      await setup(withSessions)
+      const input = fieldByLabel('Inactivity time')!
+      expect(input.value).toBe('')
+      expect(fieldExplanation(input.closest('[data-cwa-field]')!, 'After this many minutes without using the admin, they\'re asked to sign in again. From 5 to 1440 (a day). Leave it empty for the site default. The site default for them is 30 minutes.')).toEqual({ info: true, line: false })
+      expect(await axe(document.body)).toHaveNoViolations()
+    })
+
+    test('the time saves with the dialog\'s Save', async () => {
+      const { updateResource } = await setup(withSessions)
+      await typeNumber('90')
+      await clickSave()
+      expect(updateResource.mock.calls[0]![0].data).toEqual({ idleTimeoutMinutes: 90 })
+    })
+
+    test('a 422 is shown on the field', async () => {
+      const { refuseWith422 } = await setup(withSessions)
+      refuseWith422('idleTimeoutMinutes', 'This value should be between 5 and 1440.')
+      await typeNumber('90')
+      await clickSave()
+      expect(errorOf('Inactivity time')).toBe('This value should be between 5 and 1440.')
+    })
+
+    test('there is no Sessions section when the API sends no idle times', async () => {
+      await setup()
+      expect(q('[data-testid="user-sessions"]')).toBeNull()
+    })
+
+    test('Sign out everywhere asks first in a danger confirm, then posts to the user\'s own endpoint as JSON and says it is done', async () => {
+      mockConfirm.mockResolvedValue(true)
+      cwaFetch.mockResolvedValue(undefined)
+      await setup(withSessions)
+      q<HTMLButtonElement>('[data-testid="user-sign-out-everywhere"]')!.click()
+      await flushPromises()
+      const asked = mockConfirm.mock.calls[0]![0]
+      expect(asked).toMatchObject({ title: 'Sign “someone” out everywhere?', go: 'Sign out everywhere', tone: 'danger' })
+      expect(asked.lines.map(({ text }: { text: string }) => text).join(' ')).toMatch(/ends every session they have.*Every assistant connected to their account is disconnected/s)
+      expect(cwaFetch).toHaveBeenCalledExactlyOnceWith('/users/uuid-user/sign_out_everywhere', expect.objectContaining({ method: 'POST', headers: { 'content-type': 'application/json' }, body: {} }))
+      expect(showToast).toHaveBeenCalledWith({ tone: 'success', title: 'someone is signed out everywhere' })
+    })
+
+    test('cancelled, it sends nothing', async () => {
+      mockConfirm.mockResolvedValue(false)
+      await setup(withSessions)
+      q<HTMLButtonElement>('[data-testid="user-sign-out-everywhere"]')!.click()
+      await flushPromises()
+      expect(cwaFetch).not.toHaveBeenCalled()
+    })
+
+    test.each([
+      [403, { reason: 'user_admin_required' }, 'Only a user admin can sign someone else out everywhere.'],
+      [403, { reason: 'cannot_manage_user' }, 'You can\'t manage this user, so you can\'t sign them out.'],
+      [404, {}, 'This user no longer exists. Reload the list.'],
+      [500, {}, 'Something went wrong on the server. Nobody was signed out. Try again.'],
+      [undefined, undefined, 'You\'re offline, or the site didn\'t answer. Nobody was signed out. Check your connection, then try again.'],
+    ])('a %s refusal is said in words', async (statusCode, data, words) => {
+      mockConfirm.mockResolvedValue(true)
+      cwaFetch.mockRejectedValue(Object.assign(new Error('refused'), { statusCode, data }))
+      await setup(withSessions)
+      q<HTMLButtonElement>('[data-testid="user-sign-out-everywhere"]')!.click()
+      await flushPromises()
+      expect(showToast).toHaveBeenCalledExactlyOnceWith({ tone: 'error', title: 'someone wasn\'t signed out.', description: words })
+    })
+
+    test('is disabled for yourself, pointing to My profile', async () => {
+      await setup(withSessions, { signedInAs: userIri })
+      const button = q<HTMLButtonElement>('[data-testid="user-sign-out-everywhere"]')!
+      expect(button.getAttribute('aria-disabled') === 'true' || button.disabled).toBe(true)
+      expect(dialog().innerHTML).toContain('Sign yourself out everywhere from My profile.')
+    })
+  })
+
   describe('signing in with linked accounts only (#658)', () => {
     const withSso = { ...stored, ssoOnly: false }
     const ssoSwitch = () => q<HTMLElement>('[data-testid="user-sso-only"] [role="switch"]') ?? q<HTMLElement>('[data-testid="user-sso-only"][role="switch"]')
@@ -829,7 +937,7 @@ describe('admin user dialog (#461)', () => {
     test('is a switch only when the API sends it, which it does for user admins', async () => {
       await setup(withSso)
       expect(ssoSwitch()!.getAttribute('aria-checked')).toBe('false')
-      expect(fieldExplanation(ssoSwitch()!.closest('[data-cwa-field]')!, 'Their password is deleted, so they can sign in only with an account they\'ve linked in My profile, such as Google. Turning it off later needs a password reset.')).toEqual({ info: true, line: false })
+      expect(fieldExplanation(ssoSwitch()!.closest('[data-cwa-field]')!, 'Their password is deleted, so they can sign in only with an account they\'ve linked in My profile. Turning it off later needs a password reset.')).toEqual({ info: true, line: false })
       expect(await axe(document.body)).toHaveNoViolations()
     })
 
@@ -847,12 +955,43 @@ describe('admin user dialog (#461)', () => {
       expect(dialog().innerHTML).toContain('You can\'t change this for your own account.')
     })
 
-    test('names the accounts they have linked beside the switch', async () => {
-      await setup({ ...withSso, ssoProviders: ['google', 'github'] })
+    const providers = (answer: unknown) => cwaFetch.mockImplementation(async (path: string) => {
+      if (path !== '/sso/providers') {
+        throw new Error(`Unexpected ${path}`)
+      }
+      if (answer instanceof Error) {
+        throw answer
+      }
+      return answer
+    })
+    const SITE_PROVIDERS = { providers: [
+      { id: 'google', name: 'Google', preset: 'google', startUrl: 'https://api.example.com/sso/google/start' },
+      { id: 'acme', name: 'Acme sign-in', preset: 'oidc', startUrl: 'https://api.example.com/sso/acme/start' },
+    ] }
+
+    test('names the accounts they have linked beside the switch, by the labels the site gives its providers (api-components-bundle#673)', async () => {
+      providers(SITE_PROVIDERS)
+      await setup({ ...withSso, ssoProviders: ['google', 'acme'] })
       const field = ssoSwitch()!.closest('[data-cwa-field]')!
-      expect(field.textContent).toContain('Linked: Google, GitHub')
+      expect(cwaFetch).toHaveBeenCalledExactlyOnceWith('/sso/providers', expect.anything())
+      expect(field.textContent).toContain('Linked: Google, Acme sign-in')
       expect(ssoSwitch()!.getAttribute('aria-disabled') === 'true' || ssoSwitch()!.hasAttribute('disabled')).toBe(false)
       expect(await axe(document.body)).toHaveNoViolations()
+    })
+
+    test.each([
+      ['no longer offered', SITE_PROVIDERS, 'Linked: Google, okta'],
+      ['unknown because the list failed', new Error('offline'), 'Linked: google, acme'],
+    ])('a provider whose label is %s is named by its id', async (_, answer, text) => {
+      providers(answer)
+      await setup({ ...withSso, ssoProviders: answer instanceof Error ? ['google', 'acme'] : ['google', 'okta'] })
+      expect(ssoSwitch()!.closest('[data-cwa-field]')!.textContent).toContain(text)
+    })
+
+    test('asks for the labels only when they have linked accounts', async () => {
+      providers(SITE_PROVIDERS)
+      await setup({ ...withSso, ssoProviders: [] })
+      expect(cwaFetch).not.toHaveBeenCalled()
     })
 
     test('with nothing linked it can\'t be turned on, and says why', async () => {
@@ -878,7 +1017,7 @@ describe('admin user dialog (#461)', () => {
       expect(asked).toMatchObject({ title: 'Let “someone” sign in with linked accounts only?', go: 'Save and sign them out', tone: 'danger' })
       expect(asked.lines).toEqual([
         { text: 'They are signed out everywhere, and their password is deleted.', emphasis: 'strong' },
-        { text: 'They can then sign in only with an account they have linked, such as Google. Turning this off later doesn\'t bring the password back: they have to reset it.' },
+        { text: 'They can then sign in only with an account they have linked. Turning this off later doesn\'t bring the password back: they have to reset it.' },
       ])
       expect(updateResource).toHaveBeenCalledTimes(1)
       expect(updateResource.mock.calls[0]![0].data).toEqual({ ssoOnly: true })
@@ -939,6 +1078,52 @@ describe('admin user dialog (#461)', () => {
       expect(updateResource).toHaveBeenCalledWith({ endpoint: userIri, data: { plainPassword: 'secret' }, onRequest: expect.any(Function) })
       expect(fieldByLabel('New password')!.value).toBe('')
       expect(fieldByLabel('Repeat password')!.value).toBe('')
+    })
+  })
+
+  describe('password rules (#616)', () => {
+    const rulesOf = (label: string) => {
+      const ids = fieldByLabel(label)!.getAttribute('aria-describedby')?.split(' ') ?? []
+      return ids.map(id => document.getElementById(id)!.querySelector('[data-testid="password-rules"]')).find(Boolean) ?? undefined
+    }
+
+    test.each([
+      ['creating a user', true, 'Password'],
+      ['the Password tab', false, 'New password'],
+    ])('%s lists the rules under the new password alone, ticked off as it is typed', async (_, adding, label) => {
+      await setup(stored, { adding })
+      if (!adding) {
+        tab('Password').click()
+        await flushPromises()
+      }
+      await vi.waitFor(() => expect(rulesOf(label)).toBeTruthy())
+
+      expect(qa('[data-testid="password-rules"]')).toHaveLength(1)
+      expect(rulesOf('Repeat password')).toBeUndefined()
+      expect(rulesOf(label)!.querySelector('[data-rule="min-length"]')!.getAttribute('data-met')).toBe('false')
+
+      await type(label, 'a'.repeat(12))
+      expect(rulesOf(label)!.querySelector('[data-rule="min-length"]')!.getAttribute('data-met')).toBe('true')
+      expect(await axe(document.body)).toHaveNoViolations()
+    })
+
+    test('a password found in a data breach says so on New password, and one too short in the API\'s words', async () => {
+      const { refuseWith422 } = await setup()
+      tab('Password').click()
+      await flushPromises()
+
+      refuseWith422('plainPassword', 'This password has been leaked in a data breach, it must not be used. Please use another password.', { code: 'd9bcdbfe-a9d6-4bfa-a8ff-da5fd93e0f6d' })
+      await type('New password', 'correct horse battery staple')
+      await type('Repeat password', 'correct horse battery staple')
+      await clickSave()
+      expect(errorOf('New password')).toBe('This password has appeared in a data breach. Choose a different one.')
+      expect(await axe(document.body)).toHaveNoViolations()
+
+      refuseWith422('plainPassword', 'Use at least 12 characters.', { code: '9ff3fdc4-b214-49db-8718-39c315e33d45' })
+      await type('New password', 'short')
+      await type('Repeat password', 'short')
+      await clickSave()
+      expect(errorOf('New password')).toBe('Use at least 12 characters.')
     })
   })
 

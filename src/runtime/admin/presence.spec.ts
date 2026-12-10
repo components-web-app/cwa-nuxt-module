@@ -142,6 +142,13 @@ describe('Presence: what this tab sends (#429)', () => {
     }))
   })
 
+  test('presence is a background request, so it never keeps an idle session alive', async () => {
+    const { fetch } = start(build())
+    await settle()
+
+    expect(fetch.mock.calls[0][1].background).toBe(true)
+  })
+
   test('with no page on screen the route path is the page', async () => {
     const { sent } = start(build({ page: undefined, routePath: '/not-loaded' }))
     await settle()

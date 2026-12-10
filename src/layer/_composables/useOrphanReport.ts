@@ -21,7 +21,7 @@ function wait(ms: number) {
 
 interface OrphanReportSource<T extends { generatedAt: string }> {
   name: string
-  fetchReport: () => Promise<T>
+  fetchReport: (background?: boolean) => Promise<T>
   requestScan: () => Promise<void>
   count: (report: T) => number
 }
@@ -50,9 +50,9 @@ function useOrphanReport<T extends { generatedAt: string }>(source: OrphanReport
     ops.onReport?.(newReport)
   }
 
-  async function fetchReport(): Promise<T | null> {
+  async function fetchReport(background?: boolean): Promise<T | null> {
     try {
-      return await source.fetchReport()
+      return await source.fetchReport(background)
     }
     catch (error) {
       if (isNotFound(error)) {
@@ -96,7 +96,7 @@ function useOrphanReport<T extends { generatedAt: string }>(source: OrphanReport
       if (attempt > 0) {
         await wait(SCAN_POLL_INTERVAL)
       }
-      const fetched = await fetchReport()
+      const fetched = await fetchReport(attempt > 0)
       if (fetched && fetched.generatedAt !== previous) {
         applyReport(fetched)
         return true
@@ -152,7 +152,7 @@ export function useOrphanedResourceReport(ops: OrphanReportOptions<OrphanedResou
   const $cwa = useCwa()
   return useOrphanReport<OrphanedResourceReport>({
     name: 'orphaned resources',
-    fetchReport: () => $cwa.orphanedResources.fetchReport(),
+    fetchReport: background => $cwa.orphanedResources.fetchReport(background),
     requestScan: () => $cwa.orphanedResources.requestScan(),
     count: report => (report.components?.length || 0) + (report.componentPositions?.length || 0) + (report.componentGroups?.length || 0),
   }, ops)
@@ -162,7 +162,7 @@ export function useOrphanedFileReport(ops: OrphanReportOptions<OrphanedFileRepor
   const $cwa = useCwa()
   const state = useOrphanReport<OrphanedFileReport>({
     name: 'orphaned files',
-    fetchReport: () => $cwa.orphanedResources.fetchFileReport(),
+    fetchReport: background => $cwa.orphanedResources.fetchFileReport(background),
     requestScan: () => $cwa.orphanedResources.requestFileScan(),
     count: report => report.orphanedFiles?.length || 0,
   }, ops)

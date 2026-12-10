@@ -11,7 +11,7 @@ export default defineNuxtRouteMiddleware(async (to: RouteLocationNormalized) => 
   const target = resolveRedirectTarget(to.query.redirect)
 
   if (!isFirstLoad && $cwa.auth.signedIn.value) {
-    await $cwa.auth.refreshUser()
+    await $cwa.auth.refreshUser({ hold: false })
   }
 
   if ($cwa.auth.user && !(isFirstLoad && nuxtApp.payload.serverRendered)) {

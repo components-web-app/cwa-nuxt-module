@@ -118,7 +118,7 @@ test('Disconnect asks first, then deletes that one and keeps the focus in the li
 
   confirm.mockResolvedValueOnce(true)
   await disconnect('Two')
-  expect(confirm).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'Disconnect “Two” at built-in.example?', go: 'Disconnect', tone: 'danger' }))
+  expect(confirm).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'Disconnect “Two” at built-in.example?', keep: 'Keep it connected', go: 'Disconnect', tone: 'danger' }))
   expect(deletes()).toEqual([two['@id']])
   expect(reads()).toBe(2)
   expect(rows()).toHaveLength(1)
@@ -228,7 +228,7 @@ test('Remove names the assistants it disconnects, then deletes the host and read
   confirm.mockResolvedValueOnce(false)
   await remove()
   expect(deletes()).toEqual([])
-  expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Remove own.example?', description: 'This disconnects “<b>One</b>” at once.', tone: 'danger' }))
+  expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Remove own.example?', description: 'This disconnects “<b>One</b>” at once.', keep: 'Keep this address', go: 'Remove', tone: 'danger' }))
 
   confirm.mockResolvedValueOnce(true)
   await remove()
@@ -278,7 +278,7 @@ describe('live changes', () => {
     confirm.mockResolvedValue(false)
     const { patches, switches, switchLive } = await setup([offered])
     await switchLive()
-    expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Let “<b>One</b>” at own.example make live changes?', go: 'Turn on live changes', tone: 'danger', password: expect.objectContaining({ submit: expect.any(Function) }) }))
+    expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Let “<b>One</b>” at own.example make live changes?', keep: 'Keep it off', go: 'Turn on live changes', tone: 'danger', password: expect.objectContaining({ submit: expect.any(Function) }) }))
     expect(patches()).toEqual([])
     expect(switches()).toEqual([false, false])
   })

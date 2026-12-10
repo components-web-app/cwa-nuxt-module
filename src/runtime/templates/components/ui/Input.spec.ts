@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, test } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createSSRApp, defineComponent, h, provide, ref } from 'vue'
 import type { Ref } from 'vue'
@@ -10,7 +10,22 @@ import { shownColour } from '../../../../../test/utils/kit-css'
 import { fieldGroupKey, formSurfaceKey } from '../core/ui/field-keys'
 import Input from './Input.vue'
 
+const { cwa } = vi.hoisted(() => ({ cwa: { current: {} as any } }))
+
+vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => cwa.current }))
+
 enableAutoUnmount(afterEach)
+
+function policyAnswered() {
+  const fetch = vi.fn(async () => ({ minLength: 12, maxLength: 4096, notCompromised: true }))
+  cwa.current = { cwaFetch: { fetch } }
+  return fetch
+}
+
+async function rulesAsked() {
+  await vi.waitFor(() => expect(cwa.current.cwaFetch.fetch).toHaveBeenCalled())
+  await flushPromises()
+}
 
 describe('CwaUiInput (#459)', () => {
   test('is a text field named by its label that reports what is typed', async () => {
@@ -309,6 +324,76 @@ describe('CwaUiInput (#459)', () => {
 
       expect(wrapper.find('[data-testid="field-error"]').exists()).toBe(false)
       expect(wrapper.get('input').element.parentElement!.classList).not.toContain('cwa:bg-field-danger')
+      expect(await axe(document.body)).toHaveNoViolations()
+    })
+
+    test('a breach message on a field with password rules sits above the rules, and both describe the input (#616)', async () => {
+      policyAnswered()
+      const wrapper = onSurface({ label: 'New password', type: 'password', modelValue: 'a'.repeat(28), passwordRules: true, invalid: 'This password has appeared in a data breach. Choose a different one.' })
+      await rulesAsked()
+      const described = wrapper.get('input').attributes('aria-describedby')!.split(' ').map(id => document.getElementById(id)!)
+
+      expect(described.map(element => element.textContent?.trim())).toEqual([
+        'This password has appeared in a data breach. Choose a different one.',
+        'Done: At least 12 charactersIt will be checked against passwords exposed in data breaches.',
+      ])
+      expect(wrapper.get('[data-testid="field-error"]').element.compareDocumentPosition(wrapper.get('[data-testid="password-rules"]').element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(await axe(document.body)).toHaveNoViolations()
+    })
+  })
+
+  describe('password rules (#616)', () => {
+    test('a password field asked for them lists the rules under it, ticked off as it is typed, and is described by them', async () => {
+      const fetch = policyAnswered()
+      const wrapper = mount(Input, { props: { 'label': 'New password', 'type': 'password', 'modelValue': '', 'passwordRules': true, 'onUpdate:modelValue': (value: string) => wrapper.setProps({ modelValue: value }) }, attachTo: document.body })
+      await rulesAsked()
+      const input = wrapper.get('input')
+      const rules = wrapper.get('[data-testid="password-rules"]')
+
+      expect(fetch).toHaveBeenCalledWith('/_/password_policy')
+      expect(input.attributes('aria-describedby')?.split(' ')).toContain(rules.element.parentElement!.id)
+      expect(rules.get('[data-rule="min-length"]').attributes('data-met')).toBe('false')
+
+      await input.setValue('a'.repeat(12))
+      expect(rules.get('[data-rule="min-length"]').attributes('data-met')).toBe('true')
+      expect(await axe(document.body)).toHaveNoViolations()
+    })
+
+    test('a field bound to a model ticks off the model\'s value', async () => {
+      policyAnswered()
+      const model = { field: 'plainPassword', model: ref<string | null | undefined>('a'.repeat(12)) } as any
+      const wrapper = mount(Input, { props: { label: 'Password', type: 'password', model, passwordRules: true }, attachTo: document.body })
+      await rulesAsked()
+
+      expect(wrapper.get('[data-rule="min-length"]').attributes('data-met')).toBe('true')
+    })
+
+    test('a field not asked for them never asks the API and lists nothing', async () => {
+      const fetch = policyAnswered()
+      const wrapper = mount(Input, { props: { label: 'Current password', type: 'password', modelValue: '' }, attachTo: document.body })
+      policyAnswered()
+      mount(Input, { props: { label: 'New password', type: 'password', modelValue: '', passwordRules: true }, attachTo: document.body })
+      await rulesAsked()
+
+      expect(fetch).not.toHaveBeenCalled()
+      expect(wrapper.find('[data-testid="password-rules"]').exists()).toBe(false)
+      expect(wrapper.get('input').attributes('aria-describedby')).toBeUndefined()
+    })
+
+    test('while the rules can\'t be read the field is described by nothing that is missing', async () => {
+      cwa.current = {
+        cwaFetch: {
+          fetch: vi.fn(async () => {
+            throw new Error('offline')
+          }),
+        },
+      }
+      const wrapper = mount(Input, { props: { label: 'New password', type: 'password', modelValue: '', passwordRules: true }, attachTo: document.body })
+      await rulesAsked()
+
+      expect(wrapper.find('[data-testid="password-rules"]').exists()).toBe(false)
+      const described = wrapper.get('input').attributes('aria-describedby')?.split(' ') ?? []
+      described.forEach(id => expect(document.getElementById(id)).not.toBeNull())
       expect(await axe(document.body)).toHaveNoViolations()
     })
   })
