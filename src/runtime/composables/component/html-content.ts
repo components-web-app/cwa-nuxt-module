@@ -3,6 +3,7 @@ import type { Ref, WatchStopHandle, App, MaybeRefOrGetter } from 'vue'
 import { useRouter } from 'vue-router'
 import { CwaLink } from '#components'
 import { vCwaHtml } from '#cwa/directives/cwa-html'
+import { sanitiseHtml } from '#cwa/directives/sanitise-html'
 
 export const useCwaHtmlContent = (container: Ref<null | HTMLElement>, html?: MaybeRefOrGetter<string | undefined>) => {
   const router = useRouter()
@@ -50,7 +51,7 @@ export const useCwaHtmlContent = (container: Ref<null | HTMLElement>, html?: May
     const app = createApp({
       render() {
         return h(CwaLink, linkProps, {
-          default: () => h('span', { innerHTML: innerHtml }),
+          default: () => h('span', { innerHTML: sanitiseHtml(innerHtml) }),
         })
       },
     })
