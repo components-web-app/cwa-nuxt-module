@@ -48,6 +48,7 @@ async function openEditMode({ page, base, settle, seed }, path = seed.paths.home
   await settle()
   await page.getByRole('button', { name: 'Edit', exact: true }).click()
   await page.getByRole('button', { name: 'Done', exact: true }).waitFor()
+  await page.locator('html[data-cwa-editing]').waitFor({ state: 'attached' })
 }
 
 async function select(page, text, { editable = true } = {}) {
@@ -1410,6 +1411,7 @@ test.describe('resource stack', () => {
     await openEditMode(t)
     const component = page.getByText(texts.source, { exact: true }).first()
     await component.waitFor()
+    await page.locator('[tabindex="0"]', { has: component }).first().waitFor()
 
     async function openAt(x, y) {
       await component.evaluate((el, [clientX, clientY]) => el.dispatchEvent(new MouseEvent('contextmenu', { clientX, clientY, button: 2, bubbles: true, cancelable: true })), [x, y])
@@ -1453,6 +1455,7 @@ test.describe('in-page editing', () => {
     await openEditMode(t)
     const component = page.getByText(texts.source, { exact: true }).first()
     await component.waitFor()
+    await page.locator('[tabindex="0"]', { has: component }).first().waitFor()
 
     await component.evaluate((el) => {
       const { left, top, width, height } = el.getBoundingClientRect()
