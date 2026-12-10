@@ -48,11 +48,11 @@ describe('the /_cwa wrapper (#518)', () => {
     expect(main[0]!.find('a[href="https://cwa.rocks"]').exists()).toBe(false)
   })
 
-  test('pads the page\'s scrolling for the fixed header, and below sm for the bottom bar, so a focused control is never scrolled under either', () => {
+  test('below sm, pads the page\'s scrolling for the bottom bar, so a focused control is never scrolled under it, and leaves the top to the header, which pads for its own height (#657)', () => {
     mountWrapper()
 
     expect(mockUseHead).toHaveBeenCalledWith(expect.objectContaining({
-      htmlAttrs: { class: 'cwa:scroll-pt-18 cwa:max-sm:scroll-pb-[calc(3.5rem+1px+env(safe-area-inset-bottom))]' },
+      htmlAttrs: { class: 'cwa:max-sm:scroll-pb-[calc(3.5rem+1px+env(safe-area-inset-bottom))]' },
     }))
   })
 })
