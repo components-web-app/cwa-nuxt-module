@@ -10,7 +10,7 @@ Needs api-components-bundle 2.0.0-alpha.59.
 
 ### Changed
 
-- Rich text keeps an `id` on h1–h6 (a letter, then up to 63 letters, digits, `-` or `_`), so a page can link to its headings; needs api-components-bundle to store it ([2bf743f3](https://github.com/components-web-app/cwa-nuxt-module/commit/2bf743f38469b759621996be111c72222f33d299)).
+- Rich text keeps an `id` on h1–h6 (a letter, then up to 63 letters, digits, `-` or `_`), so a page can link to its headings; needs api-components-bundle 2.0.0-alpha.60 to store it ([2bf743f3](https://github.com/components-web-app/cwa-nuxt-module/commit/2bf743f38469b759621996be111c72222f33d299)).
 
 ### Fixed
 
