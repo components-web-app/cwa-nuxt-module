@@ -5478,6 +5478,104 @@ test('138. Site settings\' Security log lists sign-ins and account changes in wo
   await auditShot(page, 'security-user-admin')
 })
 
+async function exportShot(page, name) {
+  if (!process.env.EXPORT_SHOTS) {
+    return
+  }
+  await page.evaluate(() => Promise.all(document.getAnimations().filter(animation => animation.effect?.getComputedTiming().iterations !== Infinity).map(animation => animation.finished.catch(() => undefined))))
+  await page.screenshot({ path: `${process.env.EXPORT_SHOTS}/${name}.png`, fullPage: true })
+}
+
+test('150. My profile downloads your data after the password and a code, named as the API says, and says which lists were cut; a user admin downloads another user\'s and is told in words when that user is gone (#613)', async ({ cwa: t }) => {
+  const { page, base, settle } = t
+  t.allowConsoleErrors(refusedResource, notFoundResource)
+  await answerNoAssistants(t)
+  const user = { '@id': `${apiPrefix}/users/0b6f3a1e-8a4b-4c55-9b0e-2f1d7c3e9a10`, '@type': 'User', 'username': 'pat', 'emailAddress': 'pat@example.com', 'emailAddressVerified': true, 'enabled': true, 'roles': ['ROLE_CMS_ADMIN', 'ROLE_USER'], 'createdAt': '2026-11-01T10:00:00+00:00', 'updatedAt': '2026-12-01T10:00:00+00:00', '_metadata': { persisted: true } }
+  const headers = { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'content-type,x-cwa-client-id', 'access-control-allow-methods': 'GET,POST', 'access-control-expose-headers': 'content-disposition' }
+  const exported = { exportedAt: '2026-12-09T10:00:00+00:00', user: { username: 'admin' }, sessions: [], auditLog: [], changeHistory: [], truncated: { sessions: false, auditLog: true, changeHistory: false } }
+  const exports = []
+  await page.route(url => url.pathname.endsWith('/export') && (url.pathname === `${apiPrefix}/me/export` || url.pathname.startsWith(`${apiPrefix}/users/`)), async (route) => {
+    const request = route.request()
+    if (request.method() === 'OPTIONS') {
+      return route.fulfill({ status: 204, headers })
+    }
+    const body = request.postDataJSON()
+    const path = new URL(request.url()).pathname.replace(apiPrefix, '')
+    exports.push({ path, body, contentType: request.headers()['content-type'] })
+    if (path !== '/me/export') {
+      return route.fulfill({ status: 404, headers, contentType: 'application/problem+json', body: JSON.stringify({ title: 'An error occurred', status: 404, detail: 'Not Found' }) })
+    }
+    if (body.password !== 'admin') {
+      return route.fulfill({ status: 422, headers, contentType: 'application/problem+json', body: JSON.stringify({ violations: [{ propertyPath: 'password', message: 'The password is not correct.' }] }) })
+    }
+    if (body.twoFactorCode !== '123456') {
+      return route.fulfill({ status: 422, headers, contentType: 'application/problem+json', body: JSON.stringify({ violations: [{ propertyPath: 'twoFactorCode', code: CODE_REQUIRED, hint: 'totp,recovery', payload: { methods: ['totp', 'recovery'] }, message: 'Confirm with a code from your authenticator app or a recovery code.' }] }) })
+    }
+    return route.fulfill({ headers: { ...headers, 'cache-control': 'private, no-store', 'content-disposition': 'attachment; filename=personal-data-me.json' }, contentType: 'application/json', body: JSON.stringify(exported) })
+  })
+  await page.route(url => url.pathname.startsWith(`${apiPrefix}/users`) && !url.pathname.endsWith('/export'), route => route.fulfill({
+    headers,
+    contentType: 'application/ld+json',
+    body: JSON.stringify(new URL(route.request().url()).pathname === user['@id'] ? user : { '@id': `${apiPrefix}/users`, 'member': [user], 'totalItems': 1 }),
+  }))
+
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto(`${base}/_cwa/account#account`)
+  const section = page.getByTestId('personal-data')
+  await expect(section).toContainText('A JSON file of your account, sessions, sign-in security, assistants, security log and change history.')
+  await section.scrollIntoViewIfNeeded()
+  await settle()
+  await exportShot(page, 'my-profile')
+  await section.getByRole('button', { name: 'Download my data', exact: true }).click()
+  const dialog = page.getByRole('alertdialog')
+  await expect(dialog).toContainText('To download your data, confirm it\'s you.')
+  const password = dialog.getByLabel('Your current password', { exact: true })
+  await password.fill('wrong')
+  await dialog.getByRole('button', { name: 'Download', exact: true }).click()
+  await expect(dialog.getByTestId('confirm-password-error')).toHaveText('The password is not correct.')
+  await password.fill('admin')
+  await dialog.getByRole('button', { name: 'Download', exact: true }).click()
+  await expect(dialog.getByTestId('confirm-code')).toBeVisible()
+  await expect(password).toHaveValue('admin')
+  await settle()
+  await exportShot(page, 'step-up-code')
+  await dialog.getByTestId('confirm-code').fill('123456')
+  const downloading = page.waitForEvent('download')
+  await dialog.getByRole('button', { name: 'Download', exact: true }).click()
+  const download = await downloading
+  expect(download.suggestedFilename()).toBe('personal-data-me.json')
+  const file = await download.path()
+  const { readFile } = await import('node:fs/promises')
+  expect(JSON.parse(await readFile(file, 'utf8'))).toEqual(exported)
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByTestId('toast-description').filter({ hasText: 'The file holds only the latest 10,000 entries of the security log.' })).toBeVisible()
+  await settle()
+  await exportShot(page, 'truncated-toast')
+
+  await page.goto(`${base}/_cwa/users/${encodeURIComponent(user['@id'])}`)
+  await page.getByRole('tab', { name: 'Info', exact: true }).click()
+  const theirs = page.getByTestId('personal-data')
+  await expect(theirs).toContainText('A JSON file of their account,')
+  await theirs.scrollIntoViewIfNeeded()
+  await settle()
+  await exportShot(page, 'user-dialog')
+  await theirs.getByRole('button', { name: 'Download their data', exact: true }).click()
+  await expect(dialog).toContainText('To download pat\'s data, confirm it\'s you.')
+  await dialog.getByLabel('Your current password', { exact: true }).fill('admin')
+  await dialog.getByRole('button', { name: 'Download', exact: true }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByTestId('toast-description').filter({ hasText: 'This user wasn\'t found. They may have been deleted.' })).toBeVisible()
+  await settle()
+  await exportShot(page, 'user-gone')
+
+  expect(exports).toEqual([
+    { path: '/me/export', body: { password: 'wrong' }, contentType: 'application/json' },
+    { path: '/me/export', body: { password: 'admin' }, contentType: 'application/json' },
+    { path: '/me/export', body: { password: 'admin', twoFactorCode: '123456' }, contentType: 'application/json' },
+    { path: '/users/0b6f3a1e-8a4b-4c55-9b0e-2f1d7c3e9a10/export', body: { password: 'admin' }, contentType: 'application/json' },
+  ])
+})
+
 const SESSION_ME = { idleTimeoutMinutes: null, effectiveIdleTimeoutMinutes: 5, defaultIdleTimeoutMinutes: 30 }
 
 async function answerSessions(t, answers) {

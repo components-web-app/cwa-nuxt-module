@@ -281,6 +281,11 @@
           </NuxtLink>
         </div>
       </CwaUiFormSection>
+      <PersonalDataDownload
+        v-if="resource?.['@id'] && $cwa.auth.hasRole('ROLE_USER_ADMIN')"
+        :user="{ iri: resource['@id'], name: username || 'this user' }"
+        :disabled-reason="isSelf ? 'Download your own data in My profile.' : undefined"
+      />
       <CwaUiFormSection
         title="Delete this user"
         description="They can no longer sign in, and their account is removed."
@@ -304,6 +309,7 @@
 
 <script setup lang="ts">
 import ResourceIdDetail from '#cwa/templates/components/core/admin/ResourceIdDetail.vue'
+import PersonalDataDownload from '#cwa/templates/components/core/admin/PersonalDataDownload.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useItemPage } from '#cwa-layer/_composables/useItemPage'
 import { useCwaResendVerifyEmail } from '#cwa/composables/useCwaResendVerifyEmail'
