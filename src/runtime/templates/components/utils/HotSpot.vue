@@ -79,7 +79,7 @@ onMounted(() => {
     background: inherit;
     border-radius: 100%;
     opacity: .2;
-    animation: large-expand 2s infinite;
+    animation: large-expand 2s 3;
     z-index: 0;
   }
   &:after {
@@ -92,7 +92,7 @@ onMounted(() => {
     background: inherit;
     border-radius: 100%;
     opacity: .45;
-    animation: small-expand 2s infinite;
+    animation: small-expand 2s 3;
     z-index: 0;
   }
 }

@@ -43,10 +43,10 @@ function lifetime({ tone, actions, duration }: CwaToastOptions) {
   if (duration) {
     return duration
   }
-  if (tone === 'error' || actions?.length) {
+  if (tone === 'error' || tone === 'warning' || actions?.length) {
     return 0
   }
-  return tone === 'warning' ? 6000 : 4000
+  return 4000
 }
 
 function startTimer(id: string) {

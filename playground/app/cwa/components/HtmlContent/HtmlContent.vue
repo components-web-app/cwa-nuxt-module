@@ -8,10 +8,12 @@
       :disabled="disableEditor"
       data-placeholder="[Empty HTML Content Area]"
       :class="{ 'is-empty opacity-50 text-inherit': disableEditor && !htmlContent }"
+      :hidden="!editorReady"
       :editor-classes="proseClasses"
+      @ready="editorReady = true"
     />
     <div
-      v-else
+      v-if="!$cwa.admin.isEditing || !editorReady"
       ref="htmlContainer"
       v-cwa-html="htmlContent"
       :class="proseClasses"
@@ -44,7 +46,7 @@ const htmlContainer = ref<null | HTMLElement>(null)
 const htmlContent = computed<string>(() => resource.value?.data?.html)
 const { vCwaHtml } = useCwaHtmlContent(htmlContainer, htmlContent)
 
-const { resourceModel, disableEditor } = useCustomHtmlComponent(toRef(props, 'iri'))
+const { resourceModel, disableEditor, editorReady } = useCustomHtmlComponent(toRef(props, 'iri'))
 
 const proseClasses = 'prose prose-invert prose-primary max-w-none'
 </script>

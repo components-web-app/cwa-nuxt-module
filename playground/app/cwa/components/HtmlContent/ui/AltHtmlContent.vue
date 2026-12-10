@@ -15,9 +15,11 @@
       :disabled="disableEditor"
       data-placeholder="[Empty HTML Content Area]"
       :class="{ 'is-empty opacity-50 text-inherit': disableEditor && !htmlContent }"
+      :hidden="!editorReady"
+      @ready="editorReady = true"
     />
     <div
-      v-else
+      v-if="!$cwa.admin.isEditing || !editorReady"
       ref="htmlContainer"
       v-cwa-html="htmlContent"
     />
@@ -49,7 +51,7 @@ const htmlContent = computed<string>(() => resource.value?.data?.html)
 const { vCwaHtml } = useCwaHtmlContent(htmlContainer, htmlContent)
 
 // This deals with the HTML editor
-const { resourceModel, disableEditor } = useCustomHtmlComponent(iriRef)
+const { resourceModel, disableEditor, editorReady } = useCustomHtmlComponent(iriRef)
 </script>
 
 <style>

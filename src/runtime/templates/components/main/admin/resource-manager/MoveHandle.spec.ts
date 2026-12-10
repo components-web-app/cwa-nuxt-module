@@ -167,6 +167,22 @@ describe('the move handle', () => {
     expect(find('move-handle-tooltip')).toBeNull()
   })
 
+  test('its tooltip stays while the pointer moves from the handle onto it, so it can be read (#667)', async () => {
+    const { elements } = await setup()
+    await hover(elements.a!)
+    handle()!.dispatchEvent(pointer('pointerenter', 380, 30))
+    await flushPromises()
+    handle()!.dispatchEvent(pointer('pointerleave', 380, 30))
+    const tip = find('move-handle-tooltip')!
+    tip.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
+    tip.dispatchEvent(pointer('pointerenter', 380, 10))
+    await new Promise(resolve => setTimeout(resolve, 250))
+    await flushPromises()
+
+    expect(handle()).not.toBeNull()
+    expect(find('move-handle-tooltip')?.textContent).toContain('Drag to reorder')
+  })
+
   test('for someone who cannot publish it shows, disabled, saying who can reorder, and never drags (#634)', async () => {
     const { elements, reorder } = await setup({ canPublish: false })
     await hover(elements.a!)

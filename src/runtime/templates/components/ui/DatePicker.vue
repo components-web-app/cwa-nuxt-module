@@ -209,6 +209,7 @@ function onCalendarUpdate(date?: DateValue) {
                 :model-value="calendarValue"
                 :min-value="calendarMin"
                 :locale="locale"
+                :calendar-label="label"
                 initial-focus
                 @update:model-value="onCalendarUpdate"
               />

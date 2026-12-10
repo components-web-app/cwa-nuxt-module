@@ -46,8 +46,10 @@ function reducedMotion() {
 }
 
 describe('the hot spot', () => {
-  test.each(['before', 'after'] as const)('pulses its %s ring with motion allowed', (pseudo) => {
-    expect(declarationsIn(root, pseudo).animation).toMatch(/infinite/)
+  test.each(['before', 'after'] as const)('pulses its %s ring three times with motion allowed, then rests (#667)', (pseudo) => {
+    const animation = declarationsIn(root, pseudo).animation
+    expect(animation).not.toMatch(/infinite/)
+    expect(animation?.split(/\s+/)).toContain('3')
   })
 
   test.each(['before', 'after'] as const)('with reduced motion its %s ring does not move but still shows', (pseudo) => {

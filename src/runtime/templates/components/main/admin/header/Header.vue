@@ -1,8 +1,7 @@
 <template>
   <div class="cwa:admin-font">
     <a
-      v-if="pageIsAdmin"
-      href="#cwa-admin-main"
+      :href="pageIsAdmin ? '#cwa-admin-main' : '#'"
       class="cwa:sr-only cwa:focus-visible:not-sr-only cwa:focus-visible:fixed cwa:focus-visible:start-2 cwa:focus-visible:top-2 cwa:focus-visible:z-notifications cwa:focus-visible:rounded cwa:focus-visible:bg-surface-menu cwa:focus-visible:px-3 cwa:focus-visible:py-2 cwa:focus-visible:text-control cwa:focus-visible:text-fg cwa:focus-visible:outline-2 cwa:focus-visible:outline-accent-fg"
       @click.prevent="skipToContent"
     >Skip to content</a>
@@ -14,6 +13,8 @@
       ref="header"
       data-cwa-sticky
       data-testid="header-bar"
+      :role="adminChrome ? undefined : 'region'"
+      :aria-label="adminChrome ? undefined : 'Site editor'"
       class="cwa:section cwa:border-0 cwa:border-b-2 cwa:border-b-light/30 cwa:fixed cwa:z-manager cwa:flex cwa:items-center cwa:w-full cwa:h-18 cwa:top-0 cwa:dark-blur cwa:transition-[translate] cwa:duration-(--cwa-duration-base) cwa:ease-out cwa:motion-reduce:transition-none"
       :class="[highlightClass, { 'cwa:-translate-y-full': headerTucked }]"
       @click.stop
@@ -352,7 +353,19 @@ watch([list, () => topBar.value.map(item => item.id).join(), activeId], () => {
 onBeforeUnmount(() => resizes?.disconnect())
 
 function skipToContent() {
-  document.getElementById('cwa-admin-main')?.focus()
+  if (pageIsAdmin.value) {
+    document.getElementById('cwa-admin-main')?.focus()
+    return
+  }
+  const area = document.querySelector<HTMLElement>('[data-cwa-page-area]')
+  if (!area) {
+    return
+  }
+  if (!area.hasAttribute('tabindex')) {
+    area.setAttribute('tabindex', '-1')
+    area.addEventListener('blur', () => area.removeAttribute('tabindex'), { once: true })
+  }
+  area.focus()
 }
 
 function viewSite() {
