@@ -1,4 +1,4 @@
-import { computed, ref } from 'vue'
+import { computed, getCurrentScope, onScopeDispose, ref } from 'vue'
 import type { Ref } from 'vue'
 import { consola as logger } from 'consola'
 import { useCwa } from '#cwa/composables/cwa'
@@ -15,8 +15,16 @@ export function isNotFound(error: unknown) {
   return (error as { statusCode?: number } | undefined)?.statusCode === 404
 }
 
-function wait(ms: number) {
-  return new Promise(resolve => setTimeout(resolve, ms))
+function wait(ms: number, signal: AbortSignal) {
+  return new Promise<void>((resolve) => {
+    const done = () => {
+      clearTimeout(timer)
+      signal.removeEventListener('abort', done)
+      resolve()
+    }
+    const timer = setTimeout(done, ms)
+    signal.addEventListener('abort', done)
+  })
 }
 
 interface OrphanReportSource<T extends { generatedAt: string }> {
@@ -39,6 +47,11 @@ function useOrphanReport<T extends { generatedAt: string }>(source: OrphanReport
   const scanPending = ref(false)
 
   const orphanCount = computed(() => report.value ? source.count(report.value) : 0)
+
+  const disposed = new AbortController()
+  if (getCurrentScope()) {
+    onScopeDispose(() => disposed.abort())
+  }
 
   function reportLoadFailure(error: unknown) {
     logger.error(`[CWA] Could not load the ${source.name} report`, error)
@@ -94,9 +107,15 @@ function useOrphanReport<T extends { generatedAt: string }>(source: OrphanReport
   async function pollForNewReport(previous: string | undefined) {
     for (let attempt = 0; attempt <= SCAN_POLL_ATTEMPTS; attempt++) {
       if (attempt > 0) {
-        await wait(SCAN_POLL_INTERVAL)
+        await wait(SCAN_POLL_INTERVAL, disposed.signal)
+        if (disposed.signal.aborted) {
+          return
+        }
       }
       const fetched = await fetchReport(attempt > 0)
+      if (disposed.signal.aborted) {
+        return
+      }
       if (fetched && fetched.generatedAt !== previous) {
         applyReport(fetched)
         return true
@@ -118,19 +137,34 @@ function useOrphanReport<T extends { generatedAt: string }>(source: OrphanReport
         await source.requestScan()
       }
       catch (error) {
+        if (disposed.signal.aborted) {
+          return
+        }
         scanError.value = `The scan could not be requested (${statusLabel(error)}). Please try again.`
         logger.error(`[CWA] Could not request an ${source.name} scan`, error)
         return
       }
+      if (disposed.signal.aborted) {
+        return
+      }
       try {
-        scanPending.value = !await pollForNewReport(report.value?.generatedAt)
+        const found = await pollForNewReport(report.value?.generatedAt)
+        if (disposed.signal.aborted) {
+          return
+        }
+        scanPending.value = !found
       }
       catch (error) {
+        if (disposed.signal.aborted) {
+          return
+        }
         scanError.value = reportLoadFailure(error)
       }
     }
     finally {
-      scanning.value = false
+      if (!disposed.signal.aborted) {
+        scanning.value = false
+      }
     }
   }
 
