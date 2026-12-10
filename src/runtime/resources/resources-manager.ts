@@ -377,16 +377,11 @@ export class ResourcesManager {
     try {
       // not a fetch - is a post patch or delete so do not use fetcher
       const resource = await this.cwaFetch.fetch<CwaResource>(...args)
-      const refreshEndpoints = event.refreshEndpoints || []
-      if (args[1].method === 'POST') {
-        // if we create a resource and have also created component position(s), we need to fetch those now
-        if (resource.componentPositions) {
-          refreshEndpoints.push(...resource.componentPositions)
-        }
-        // component groups should be added by the calling api
+      if (args[1].method === 'POST' && resource.componentPositions?.length) {
+        await this.refreshEndpoints(resource.componentPositions)
       }
-      if (refreshEndpoints.length) {
-        await this.refreshEndpoints(refreshEndpoints)
+      if (event.refreshEndpoints?.length) {
+        await this.refreshEndpoints(event.refreshEndpoints)
       }
       if (postRequestFn) {
         await postRequestFn(resource as CwaResource | undefined)
