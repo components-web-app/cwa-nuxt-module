@@ -14,6 +14,7 @@
         v-else
         class="cwa:absolute cwa:top-0 cwa:mt-1.5 cwa:left-1/2 cwa:-translate-x-1/2 cwa:z-50"
       />
+      <SessionLock v-if="showHeader || $cwa.auth.twoFactorEnrolmentRequired" />
       <CwaUiAlertWarning v-if="showAdmin && unresolvableWarning">
         <p>{{ unresolvableWarning }}</p>
       </CwaUiAlertWarning>
@@ -46,7 +47,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, getCurrentInstance, watch, nextTick } from 'vue'
+import { computed, defineAsyncComponent, ref, getCurrentInstance, watch, nextTick } from 'vue'
 import type { Component } from 'vue'
 import { consola as logger } from 'consola'
 import { useWindowScroll } from '@vueuse/core'
@@ -58,6 +59,8 @@ import { resolveStyleClasses } from '#cwa/composables/cwa-styles'
 import { styleClasses } from '#build/cwa-styles'
 // @ts-ignore
 import { adminShellRoles } from '#build/cwa-extension-menu'
+
+const SessionLock = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/header/_parts/session-lock-loader').then(module => module.default))
 
 const $cwa = useCwa()
 const resourceManager = ref<null | InstanceType<typeof LazyCwaAdminResourceManager>>(null)

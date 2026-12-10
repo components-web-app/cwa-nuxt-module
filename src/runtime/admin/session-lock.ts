@@ -5,7 +5,7 @@ import type { CwaUser } from '#cwa/storage/stores/auth/state'
 import { failedSaves } from '#cwa/admin/field-states'
 import type { FailedSave } from '#cwa/admin/field-states'
 
-export type SessionLockPhase = 'active' | 'warning' | 'locked' | 'switched'
+export type SessionLockPhase = 'active' | 'warning' | 'enrol' | 'locked' | 'switched'
 
 export const ACTIVITY_KEY = 'cwa-session-activity'
 export const SIGNED_IN_KEY = 'cwa-session-signed-in'
@@ -17,7 +17,7 @@ const RECHECK_MS = 10000
 
 const WARNING_LEAD_MS = 120000
 
-export type SessionEndReason = 'idle' | 'revoked' | 'ended'
+export type SessionEndReason = 'idle' | 'revoked' | 'ended' | 'enrolled'
 
 export function warningLeadMs(limitMs: number) {
   return Math.min(WARNING_LEAD_MS, Math.round(limitMs / 2))
@@ -126,6 +126,10 @@ export class SessionLock {
     }
   }
 
+  private get covered() {
+    return this.state.phase === 'enrol' || this.state.phase === 'locked' || this.state.phase === 'switched'
+  }
+
   private get limitMs() {
     return idleLimitMs(this.$cwa.auth.user)
   }
@@ -173,7 +177,7 @@ export class SessionLock {
 
   public tick() {
     const limit = this.limitMs
-    if (!limit || this.state.phase === 'locked' || this.state.phase === 'switched') {
+    if (!limit || this.covered) {
       return
     }
     const idle = this.env.now() - Math.max(this.lastActivity, this.sharedActivity())
@@ -202,24 +206,56 @@ export class SessionLock {
     await this.touch()
   }
 
-  public lock(reason: SessionEndReason, endHere = reason === 'idle') {
-    if (this.state.phase === 'locked' || this.state.phase === 'switched') {
-      return
-    }
+  private cover(phase: 'enrol' | 'locked') {
     const user = this.$cwa.auth.user
     this.state.user = user ? { iri: user['@id'], username: user.username } : undefined
-    this.state.reason = reason
-    this.state.phase = 'locked'
+    this.state.phase = phase
     this.$cwa.cwaFetch.holdWrites(new Promise<void>((resolve) => {
       this.release = resolve
     }))
+  }
+
+  private uncover() {
+    this.state.phase = 'active'
+    this.state.reason = undefined
+    this.$cwa.cwaFetch.holdWrites(undefined)
+    this.release?.()
+    this.release = undefined
+  }
+
+  public lock(reason: SessionEndReason, endHere = reason === 'idle') {
+    if (this.covered) {
+      return
+    }
+    this.state.reason = reason
+    this.cover('locked')
     if (endHere) {
       this.$cwa.cwaFetch.fetch('/logout', { method: 'POST', retry: 0 }).catch(() => undefined)
     }
   }
 
+  public enrol() {
+    if (!this.covered) {
+      this.cover('enrol')
+    }
+  }
+
+  public enrolled() {
+    if (this.state.phase !== 'enrol') {
+      return false
+    }
+    this.$cwa.auth.twoFactorEnrolmentRequired = false
+    if (!this.state.user) {
+      this.uncover()
+      return false
+    }
+    this.state.reason = 'enrolled'
+    this.state.phase = 'locked'
+    return true
+  }
+
   private unauthorised() {
-    if (this.state.phase === 'locked' || this.state.phase === 'switched' || this.checking) {
+    if (this.covered || this.checking) {
       return
     }
     const now = this.env.now()
@@ -228,7 +264,7 @@ export class SessionLock {
     }
     this.lastCheck = now
     this.checking = this.$cwa.cwaFetch.fetch('/me', { retry: 0, background: true })
-      .then(() => undefined, error => statusOf(error) === 401 ? this.lock(sessionEndReason(error), false) : undefined)
+      .then(() => undefined, error => statusOf(error) === 401 && this.running ? this.lock(sessionEndReason(error), false) : undefined)
       .finally(() => {
         this.checking = undefined
       })
@@ -274,16 +310,13 @@ export class SessionLock {
       this.state.phase = 'switched'
       return
     }
-    this.retries = [...failedSaves(this.$cwa).values()].filter(save => this.$cwa.resources.getResource(save.iri).value?.fieldStates?.[save.field]?.error?.status === 401)
+    const refused = this.state.reason === 'enrolled' ? [401, 403] : [401]
+    this.retries = [...failedSaves(this.$cwa).values()].filter(save => refused.includes(this.$cwa.resources.getResource(save.iri).value?.fieldStates?.[save.field]?.error?.status as number))
     this.state.retryable = this.retries.length
-    this.state.phase = 'active'
-    this.state.reason = undefined
     const now = this.env.now()
     this.lastActivity = now
     this.share(now)
-    this.$cwa.cwaFetch.holdWrites(undefined)
-    this.release?.()
-    this.release = undefined
+    this.uncover()
   }
 
   public retryFailed() {

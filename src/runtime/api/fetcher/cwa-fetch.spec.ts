@@ -469,3 +469,52 @@ describe('CwaFetch -> background requests, held writes and session ends', () => 
     expect(second).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('CwaFetch -> a signed-in session that must set up two-factor sign-in (#657)', () => {
+  const ENROLMENT = { reason: 'two_factor_enrolment_required', detail: 'Set up two-factor sign-in to continue.' }
+  const refused = (request: string | Request, status = 403, data: unknown = ENROLMENT) => ({ request, response: { status, headers: new Headers(), _data: data } })
+
+  function instance(isServer = false) {
+    vi.spyOn(processComposables, 'useProcess').mockReturnValue({ isClient: !isServer, isServer })
+    // @ts-expect-error mocked
+    const createSpy = vi.spyOn($fetch, 'create').mockReturnValue(vi.fn())
+    const cwaFetch = new CwaFetch('https://my-api/_api')
+    const { onResponse } = createSpy.mock.calls.at(-1)![0] as { onResponse: (ctx: unknown) => unknown }
+    const handler = vi.fn()
+    cwaFetch.onEnrolmentRequired(handler)
+    return { onResponse, handler }
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockUseRequestHeaders.mockReturnValue({})
+  })
+
+  test.each([
+    ['/me', '/_api/me'],
+    ['a resource read', '/_api/component/one'],
+    ['a write', new Request('https://my-api/_api/component/one', { method: 'PATCH' })],
+  ])('the 403 on %s tells the handler', (_, request) => {
+    const { onResponse, handler } = instance()
+    expect(onResponse(refused(request))).toBeUndefined()
+    expect(handler).toHaveBeenCalledOnce()
+  })
+
+  test.each([
+    ['a 403 with another reason', refused('/_api/component/one', 403, { reason: 'use_disable' })],
+    ['a 403 with no body', refused('/_api/component/one', 403, null)],
+    ['a 401 with the reason', refused('/_api/me', 401)],
+    ['the sign-in\'s own 403, which the login form turns into its setup step', refused('/_api/login')],
+    ['a two-factor route', refused('/_api/2fa/totp')],
+  ])('%s does not', (_, ctx) => {
+    const { onResponse, handler } = instance()
+    onResponse(ctx)
+    expect(handler).not.toHaveBeenCalled()
+  })
+
+  test('the server render never does, so the browser shows the setup', () => {
+    const { onResponse, handler } = instance(true)
+    onResponse(refused('/_api/me'))
+    expect(handler).not.toHaveBeenCalled()
+  })
+})

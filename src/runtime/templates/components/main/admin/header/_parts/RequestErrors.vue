@@ -38,7 +38,7 @@ watch(() => $cwa.resourcesManager.errors.filter(toasted), (errors, previous = []
     }
   }
   for (const error of errors) {
-    if (onFields(error)) {
+    if (onFields(error) || (error.statusCode === 403 && $cwa.auth.twoFactorEnrolmentRequired)) {
       $cwa.resourcesManager.removeError(error.timestamp)
       continue
     }

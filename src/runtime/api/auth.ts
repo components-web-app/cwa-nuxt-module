@@ -50,6 +50,7 @@ interface ResetPasswordEvent extends BaseTokenUserEvent {
 
 export default class Auth {
   private loading: Ref<boolean>
+  private readonly enrolment = ref(false)
   private hasCheckedMeEndpointForInit = false
   private sessionCheck?: { done: Promise<void>, controller: AbortController }
   private userRefresh?: Promise<unknown>
@@ -260,7 +261,7 @@ export default class Auth {
       if (!(error instanceof FetchError)) {
         throw error
       }
-      if (error.statusCode !== 401 || !hold || !this.sessionHold?.()) {
+      if (!this.keepsSession(error) && (error.statusCode !== 401 || !hold || !this.sessionHold?.())) {
         await this.clearSession()
       }
       return error
@@ -300,8 +301,14 @@ export default class Auth {
       if (!(error instanceof FetchError)) {
         throw error
       }
-      await this.clearSession(true)
+      if (!this.keepsSession(error)) {
+        await this.clearSession(true)
+      }
     }
+  }
+
+  private keepsSession(error: FetchError) {
+    return !!this.user && error.statusCode === 403 && error.data?.reason === 'two_factor_enrolment_required'
   }
 
   private cancelSessionCheck() {
@@ -355,6 +362,16 @@ export default class Auth {
 
   public get isAdmin() {
     return computed(() => this.hasRole(CwaUserRoles.CMS_ADMIN))
+  }
+
+  /** @internal */
+  public get twoFactorEnrolmentRequired() {
+    return this.enrolment.value
+  }
+
+  /** @internal */
+  public set twoFactorEnrolmentRequired(required: boolean) {
+    this.enrolment.value = required
   }
 
   /** @internal */

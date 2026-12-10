@@ -102,6 +102,9 @@ export default class Cwa {
       this.storage.stores.fetcher,
       useCookie('cwa_auth', { sameSite: 'strict' }),
     )
+    this.cwaFetch.onEnrolmentRequired(() => {
+      this.auth.twoFactorEnrolmentRequired = true
+    })
     this.forms = new Forms(this.storage.stores.resources, this.cwaFetch)
     this.orphanedResources = new OrphanedResources(this.cwaFetch)
     this.mercure.setFetcher(this.fetcher)

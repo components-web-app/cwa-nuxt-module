@@ -180,7 +180,6 @@
     </div>
     <RequestErrors />
     <FailedSaveToasts />
-    <SessionLock />
     <PageResourceAdminModal
       v-if="showEditModal && $cwa.resources.displayPageIri.value"
       :iri="$cwa.resources.displayPageIri.value"
@@ -229,7 +228,6 @@ import { useCloneMode } from '#cwa/admin/clone-mode'
 
 const CloneHighlight = defineAsyncComponent(() => import('../resource-manager/CloneHighlight.vue').then(module => module.default))
 const FailedSaveToasts = defineAsyncComponent(() => import('./_parts/FailedSaveToasts.vue').then(module => module.default))
-const SessionLock = defineAsyncComponent(() => import('./_parts/SessionLock.vue').then(module => module.default))
 const PresenceIndicator = defineAsyncComponent(() => import('./_parts/PresenceIndicator.vue').then(module => module.default))
 const StrandedComponentGroupsModal = defineAsyncComponent(() => import('#cwa/templates/components/core/admin/StrandedComponentGroupsModal.vue').then(module => module.default))
 

@@ -5803,3 +5803,86 @@ test('142. a user admin sets a user\'s inactivity time in the user dialog and si
   ])
   await settle()
 })
+
+test('151. an admin whose session must now have two-factor sign-in is asked for the password and sets it up over the page, then signs in again with a code and carries on where they were, in edit mode (#657)', async ({ cwa: t }) => {
+  const { page, base, settle } = t
+  t.allowConsoleErrors(/^Failed to load resource: the server responded with a status of (401|403|422)/)
+  let session = 'live'
+  await page.route(`**${apiPrefix}/me`, async (route) => {
+    const headers = { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true' }
+    if (session === 'enrol') {
+      return route.fulfill({ status: 403, headers, contentType: 'application/problem+json', body: JSON.stringify({ title: 'An error occurred', status: 403, detail: 'Set up two-factor sign-in to continue.', reason: 'two_factor_enrolment_required' }) })
+    }
+    if (session === 'refused') {
+      return route.fulfill({ status: 401, headers, contentType: 'application/json', body: '{}' })
+    }
+    const response = await route.fetch()
+    return route.fulfill({ response, json: { ...(await response.json()), ...SESSION_ME } })
+  })
+  const { calls: sessionCalls } = await answerSessions(t, () => [204])
+  const { posts } = await answerTwoFactor(t, (method, path, body) => {
+    if (path === '/2fa/totp') {
+      return body.password === 'admin' ? [200, { otpauthUri: TOTP_URI }] : [422, { violations: [{ propertyPath: 'password', message: 'This value should be the user\'s current password.' }] }]
+    }
+    if (path === '/2fa/totp/confirm') {
+      session = 'refused'
+      return [200, { recoveryCodes: ['7KQ2-M9XA', 'P4LD-2WVE'] }]
+    }
+    if (path === '/login') {
+      return [200, { twoFactor: { methods: ['totp', 'recovery'] } }]
+    }
+    session = 'live'
+    return [204]
+  })
+  await page.clock.install()
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await openEditMode(t)
+  const url = page.url()
+
+  session = 'enrol'
+  await page.clock.fastForward('02:40')
+  await page.keyboard.press('Shift')
+  const overlay = page.getByTestId('session-lock')
+  await expect(overlay.getByRole('heading', { level: 1 })).toHaveText('Set up two-factor sign-in')
+  await expect(overlay).toContainText('Enter your password, then set up an authenticator app.')
+  await expect(page.getByText('Oops! There was a problem.')).toHaveCount(0)
+  await settle()
+  await sessionShot(page, 'enrolment-password')
+  await sessionAtPhoneWidth(page, 'enrolment-password', overlay)
+  const password = overlay.locator('input[type="password"]')
+  await password.fill('wrong')
+  await password.press('Enter')
+  await expect(overlay.getByText('This value should be the user\'s current password.')).toBeVisible()
+  await password.fill('admin')
+  await password.press('Enter')
+  await expect(overlay.getByRole('img', { name: 'QR code for your authenticator app', exact: true })).toBeVisible()
+  const code = overlay.getByLabel('Code from the app', { exact: true })
+  await code.fill('123456')
+  await code.press('Enter')
+  await expect(overlay.getByTestId('recovery-code')).toHaveCount(2)
+  await overlay.getByRole('switch', { name: 'I\'ve saved my recovery codes', exact: true }).click()
+  await overlay.getByRole('button', { name: 'Continue', exact: true }).click()
+
+  await expect(overlay.getByRole('heading', { level: 1 })).toHaveText('Sign in again to carry on')
+  await expect(overlay).toContainText('Two-factor sign-in is on, so sign in again with your password and a code from your authenticator app.')
+  await expect(page.locator('input[name="username"]')).toHaveValue('admin')
+  await settle()
+  await sessionShot(page, 'enrolment-sign-in')
+  await overlay.locator('input[type="password"]').fill('admin')
+  await overlay.locator('input[type="password"]').press('Enter')
+  const verify = overlay.getByLabel('Authentication code', { exact: true })
+  await verify.fill('123456')
+  await verify.press('Enter')
+  await expect(overlay).toHaveCount(0)
+  expect(page.url()).toBe(url)
+  await expect(page.getByRole('button', { name: 'Done', exact: true })).toBeVisible()
+  expect(posts().map(({ path, body }) => [path, body])).toEqual([
+    ['/2fa/totp', { password: 'wrong' }],
+    ['/2fa/totp', { password: 'admin' }],
+    ['/2fa/totp/confirm', { code: '123456' }],
+    ['/login', { username: 'admin', password: 'admin' }],
+    ['/2fa/verify', { code: '123456' }],
+  ])
+  expect(sessionCalls).toEqual([])
+  await settle()
+})
