@@ -526,10 +526,68 @@ describe('Header', () => {
       main.remove()
     })
 
-    test('a site page has no Skip to content, since the admin header is not its content\'s lead', () => {
+    test('on a site page Skip to content is the first thing to tab to, and moves focus to the page area without changing the URL (#658)', async () => {
+      mockCwa()
+      const area = document.createElement('div')
+      area.setAttribute('data-cwa-page-area', '')
+      document.body.append(area)
+      const wrapper = mountHeader({ attachTo: document.body })
+      await flushPromises()
+      const links = skip(wrapper)
+      expect(links).toHaveLength(1)
+      expect(links[0]!.element).toBe(wrapper.element.querySelector('a, button, input, select, textarea, [tabindex]'))
+      expect(links[0]!.classes()).toEqual(expect.arrayContaining(['cwa:sr-only', 'cwa:focus-visible:not-sr-only']))
+      expect(area.hasAttribute('tabindex')).toBe(false)
+
+      const hash = window.location.hash
+      await links[0]!.trigger('click')
+      expect(document.activeElement).toBe(area)
+      expect(area.getAttribute('tabindex')).toBe('-1')
+      expect(window.location.hash).toBe(hash)
+      expect(pushMock).not.toHaveBeenCalled()
+
+      area.blur()
+      expect(area.hasAttribute('tabindex')).toBe(false)
+      wrapper.unmount()
+      area.remove()
+    })
+
+    test('the page area keeps a tabindex of its own after Skip to content leaves it (#658)', async () => {
+      mockCwa()
+      const area = document.createElement('div')
+      area.setAttribute('data-cwa-page-area', '')
+      area.tabIndex = 0
+      document.body.append(area)
+      const wrapper = mountHeader({ attachTo: document.body })
+      await flushPromises()
+      await skip(wrapper)[0]!.trigger('click')
+      expect(document.activeElement).toBe(area)
+      area.blur()
+      expect(area.getAttribute('tabindex')).toBe('0')
+      wrapper.unmount()
+      area.remove()
+    })
+  })
+
+  describe('landmarks (#658)', () => {
+    test('on a site page the header is a region named Site editor', async () => {
+      mockCwa()
+      const wrapper = mountHeader({ attachTo: document.body })
+      await flushPromises()
+      const header = wrapper.get('[data-testid="header-bar"]')
+      expect(header.attributes('role')).toBe('region')
+      expect(header.attributes('aria-label')).toBe('Site editor')
+      expect(await axe(wrapper.element as HTMLElement)).toHaveNoViolations()
+      wrapper.unmount()
+    })
+
+    test('on an admin page the header is no region, as its Admin navigation already names it', async () => {
+      mockRouteMeta.cwa = { admin: true }
       mockCwa()
       const wrapper = mountHeader()
-      expect(skip(wrapper)).toHaveLength(0)
+      await flushPromises()
+      expect(wrapper.get('[data-testid="header-bar"]').attributes('role')).toBeUndefined()
+      expect(wrapper.find('nav[aria-label="Admin"]').exists()).toBe(true)
     })
   })
 
