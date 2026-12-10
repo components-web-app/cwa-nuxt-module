@@ -10,6 +10,7 @@ import * as cwaComposable from '#cwa/composables/cwa'
 import Select from '#cwa/templates/components/ui/Select.vue'
 import Toggle from '#cwa/templates/components/ui/Toggle.vue'
 import PersonalDataDownload from '#cwa/templates/components/core/admin/PersonalDataDownload.vue'
+import AccountErasure from '#cwa/templates/components/core/admin/AccountErasure.vue'
 
 const { mockUseResendVerifyEmail, mockConfirm, showToast, route, cwaFetch, showLanding } = vi.hoisted(() => ({
   cwaFetch: vi.fn(),
@@ -92,6 +93,7 @@ async function setup(user: Record<string, any> = stored, opts: { adding?: boolea
   })
   const createResource = vi.fn()
   const deleteResource = vi.fn()
+  const removeResource = vi.fn()
   const removeError = vi.fn((timestamp: number) => {
     errors.value = errors.value.filter(error => error.timestamp !== timestamp)
   })
@@ -102,6 +104,7 @@ async function setup(user: Record<string, any> = stored, opts: { adding?: boolea
       updateResource,
       createResource,
       deleteResource,
+      removeResource,
       addError: vi.fn(),
       removeError,
       storeResource: vi.fn(),
@@ -136,7 +139,7 @@ async function setup(user: Record<string, any> = stored, opts: { adding?: boolea
     })
   }
 
-  return { wrapper, store, errors, updateResource, createResource, deleteResource, removeError, refuseWith422, refuseWith429 }
+  return { wrapper, store, errors, updateResource, createResource, deleteResource, removeResource, removeError, refuseWith422, refuseWith429 }
 }
 
 const dialog = () => document.querySelector<HTMLElement>('[data-testid="dialog"]')!
@@ -599,6 +602,54 @@ describe('admin user dialog (#461)', () => {
 
       expect(refusals).toEqual([{ twoFactor: { methods: [], message: 'Too many wrong codes. Try again in 15 minutes.' } }])
       expect(q('[data-testid="dialog-alert"]')).toBeNull()
+    })
+  })
+
+  describe('forgetting them (#620)', () => {
+    test('the Info tab ends with Forget this user for a user admin, after Delete', async () => {
+      const { wrapper } = await setup()
+      tab('Info').click()
+      await flushPromises()
+      const erasure = wrapper.getComponent(AccountErasure)
+      expect(erasure.props()).toEqual({ user: { iri: userIri, name: 'someone', email: 'old@example.com' }, disabledReason: undefined, hash: undefined })
+      const sections = qa('[data-tab="info"] section')
+      expect(sections.at(-1)).toBe(erasure.element)
+      expect(erasure.element.previousElementSibling).toBe(q('[data-testid="user-delete-section"]'))
+      expect(q('[data-testid="account-erasure-button"]')!.getAttribute('aria-disabled')).toBeNull()
+      expect(await axe(document.body)).toHaveNoViolations()
+    })
+
+    test('yours is disabled, pointing to My profile', async () => {
+      const { wrapper } = await setup(stored, { signedInAs: userIri })
+      tab('Info').click()
+      await flushPromises()
+      expect(wrapper.getComponent(AccountErasure).props('disabledReason')).toBe('Delete your own account in My profile.')
+      const button = q<HTMLButtonElement>('[data-testid="account-erasure-button"]')!
+      expect(button.getAttribute('aria-disabled')).toBe('true')
+      expect(button.textContent).toContain('Delete your own account in My profile.')
+      expect(await axe(document.body)).toHaveNoViolations()
+    })
+
+    test('is not offered to someone without the user admin role', async () => {
+      const { wrapper } = await setup(stored, { signedInRoles: ['ROLE_ADMIN', 'ROLE_CMS_ADMIN', 'ROLE_USER'] })
+      tab('Info').click()
+      await flushPromises()
+      expect(wrapper.findComponent(AccountErasure).exists()).toBe(false)
+    })
+
+    test('once they are forgotten, the dialog drops their stored copy and unsaved edits and closes back to a reloaded list', async () => {
+      const { wrapper, removeResource } = await setup()
+      await type('Username', 'renamed')
+      tab('Info').click()
+      await flushPromises()
+      expect((qa('input') as HTMLInputElement[]).some(input => input.value === 'renamed')).toBe(true)
+      wrapper.getComponent(AccountErasure).vm.$emit('forgotten')
+      await flushPromises()
+      expect((qa('input') as HTMLInputElement[]).some(input => input.value === 'renamed')).toBe(false)
+      expect(removeResource).toHaveBeenCalledExactlyOnceWith({ resource: userIri })
+      expect(wrapper.emitted('reload')).toHaveLength(1)
+      expect(wrapper.emitted('close')).toHaveLength(1)
+      expect(wrapper.emitted('reload')![0]).toEqual([])
     })
   })
 
@@ -1163,16 +1214,17 @@ describe('admin user dialog (#461)', () => {
   })
 
   describe('deleting', () => {
-    test('is the Info tab\'s last section, confirmed by typing the user\'s email', async () => {
+    test('is the Info tab\'s section before Forget, says the logs keep their entries without their name, and is confirmed by typing the user\'s email', async () => {
       mockConfirm.mockResolvedValue(true)
       const { deleteResource } = await setup()
       tab('Info').click()
       await flushPromises()
 
       const sections = qa('[data-tab="info"] section')
-      expect(sections.at(-1)!.getAttribute('data-testid')).toBe('user-delete-section')
-      expect(sections.at(-1)!.querySelector('h3')!.textContent?.trim()).toBe('Delete this user')
-      expect(sections.at(-1)!.contains(q('[data-testid="user-delete"]'))).toBe(true)
+      expect(sections.at(-2)!.getAttribute('data-testid')).toBe('user-delete-section')
+      expect(sections.at(-2)!.querySelector('h3')!.textContent?.trim()).toBe('Delete this user')
+      expect(sections.at(-2)!.textContent).toContain('They can no longer sign in, and their account is removed. Their entries in the security log and change history stay, without their name.')
+      expect(sections.at(-2)!.contains(q('[data-testid="user-delete"]'))).toBe(true)
       q<HTMLButtonElement>('[data-testid="user-delete"]')!.click()
       await flushPromises()
 

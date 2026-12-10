@@ -9,6 +9,7 @@ import * as cwaComposable from '#cwa/composables/cwa'
 import Select from '#cwa/templates/components/ui/Select.vue'
 import Toggle from '#cwa/templates/components/ui/Toggle.vue'
 import PersonalDataDownload from '#cwa/templates/components/core/admin/PersonalDataDownload.vue'
+import AccountErasure from '#cwa/templates/components/core/admin/AccountErasure.vue'
 
 const { showToast } = vi.hoisted(() => ({ showToast: vi.fn() }))
 
@@ -105,18 +106,42 @@ describe('the profile page', () => {
 
     expect(fetch).toHaveBeenCalledWith('/me')
     expect(document.querySelector('h1')?.textContent?.trim()).toBe('My profile')
-    expect([...document.querySelectorAll('h2')].map(heading => heading.textContent?.trim())).toEqual(['Email', 'Password', 'Sign out everywhere', 'Your data'])
+    expect([...document.querySelectorAll('h2')].map(heading => heading.textContent?.trim())).toEqual(['Email', 'Password', 'Sign out everywhere', 'Your data', 'Delete my account'])
     expect(document.body.textContent).toContain('Your email is editor@example.com.')
     expect(await axe(document.body.innerHTML)).toHaveNoViolations()
   })
 
-  test('Account settings ends with Download my data, which comes back to that tab after a sign-in again (#613)', async () => {
+  test('Account settings has Download my data, which comes back to that tab after a sign-in again (#613)', async () => {
     const { wrapper } = await setup({ ...me, adminPreferences: { topBar: [] } })
     const download = wrapper.getComponent(PersonalDataDownload)
     expect(download.props()).toEqual({ user: undefined, disabledReason: undefined, hash: '#account' })
-    const panel = document.querySelector<HTMLElement>('[role="tabpanel"][id$="-account-panel"]')!
-    expect(panel.lastElementChild).toBe(download.element)
     expect(download.text()).toContain('Download my data')
+  })
+
+  test('Account settings ends with Delete my account, after Your data, coming back to that tab after a sign-in again (#620)', async () => {
+    const { wrapper } = await setup({ ...me, adminPreferences: { topBar: [] } })
+    const erasure = wrapper.getComponent(AccountErasure)
+    expect(erasure.props()).toEqual({ user: undefined, disabledReason: undefined, hash: '#account' })
+    const panel = document.querySelector<HTMLElement>('[role="tabpanel"][id$="-account-panel"]')!
+    expect(panel.lastElementChild).toBe(erasure.element)
+    expect(erasure.element.previousElementSibling).toBe(wrapper.getComponent(PersonalDataDownload).element)
+    expect(erasure.get('[data-testid="account-erasure-button"]').text()).toBe('Delete my account')
+    expect(await axe(document.body.innerHTML)).toHaveNoViolations()
+  })
+
+  test.each([
+    ['says you may delete it', true],
+    ['does not say', undefined],
+  ])('Delete my account shows when /me %s, and a 404 is explained if the site has turned it off (#620)', async (_name, canDeleteSelf) => {
+    const { wrapper } = await setup({ ...me, ...(canDeleteSelf === undefined ? {} : { canDeleteSelf }) })
+    expect(wrapper.findComponent(AccountErasure).exists()).toBe(true)
+  })
+
+  test('Delete my account is left out when /me says the site has turned it off, and Your data ends the page (#620)', async () => {
+    const { wrapper } = await setup({ ...me, canDeleteSelf: false })
+    expect(wrapper.findComponent(AccountErasure).exists()).toBe(false)
+    expect([...document.querySelectorAll('h2')].map(heading => heading.textContent?.trim())).toEqual(['Email', 'Password', 'Sign out everywhere', 'Your data'])
+    expect(await axe(document.body.innerHTML)).toHaveNoViolations()
   })
 
   test('never shows username, role or enabled controls', async () => {
@@ -341,7 +366,7 @@ describe('the profile page', () => {
 
     test('is left out while the API does not store admin preferences, which /me shows by having no adminPreferences key', async () => {
       await setup()
-      expect(headings()).toEqual(['Email', 'Password', 'Sign out everywhere', 'Your data'])
+      expect(headings()).toEqual(['Email', 'Password', 'Sign out everywhere', 'Your data', 'Delete my account'])
       expect(document.querySelector('[data-testid="top-bar-choice"]')).toBeNull()
       expect(document.querySelector('[role="tablist"], [role="tab"], [role="tabpanel"]')).toBeNull()
       expect(shown(fieldByLabel('New email')!)).toBe(true)
@@ -409,7 +434,7 @@ describe('the profile page', () => {
       expect(await axe(document.body.innerHTML)).toHaveNoViolations()
     })
 
-    test('Account settings shows Email, Password, Sign out everywhere and Your data', async () => {
+    test('Account settings shows Email, Password, Sign out everywhere, Your data and Delete my account', async () => {
       await setup(withPreferences)
       tab('Account settings').click()
       await flushPromises()
@@ -417,7 +442,7 @@ describe('the profile page', () => {
       expect(selected()).toEqual(['Account settings'])
       expect(shownPanels()).toHaveLength(1)
       expect(shownPanels()[0]!.id).toBe(tab('Account settings').getAttribute('aria-controls'))
-      expect([...shownPanels()[0]!.querySelectorAll('h2')].map(heading => heading.textContent?.trim())).toEqual(['Email', 'Password', 'Sign out everywhere', 'Your data'])
+      expect([...shownPanels()[0]!.querySelectorAll('h2')].map(heading => heading.textContent?.trim())).toEqual(['Email', 'Password', 'Sign out everywhere', 'Your data', 'Delete my account'])
       expect(await axe(document.body.innerHTML)).toHaveNoViolations()
     })
 

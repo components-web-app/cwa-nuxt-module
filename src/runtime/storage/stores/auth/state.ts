@@ -17,6 +17,7 @@ export interface CwaUser extends CwaResource {
   roles: (string | CwaUserRoles)[]
   username: string
   adminPreferences?: { topBar?: unknown } | null
+  canDeleteSelf?: boolean
   twoFactorEnabled?: boolean
   twoFactorMethods?: string[]
   ssoOnly?: boolean

@@ -5806,7 +5806,153 @@ test('142. a user admin sets a user\'s inactivity time in the user dialog and si
   await settle()
 })
 
-test('151. a content editor types a title on the page, which saves to its draft, and Publish is shown disabled, saying someone who can publish needs to do it', async ({ cwa: t }) => {
+test('151. a user admin forgets a user after a typed confirm and their own proof, told in words when they are the last super admin, and My profile deletes your own account after the password and a code, hidden when /me says the site has turned it off and explained when the API refuses, then signs you out and goes home (#620)', async ({ cwa: t }) => {
+  const { page, base, settle } = t
+  t.allowConsoleErrors(refusedResource, notFoundResource)
+  await answerNoAssistants(t)
+  const user = { '@id': `${apiPrefix}/users/0b6f3a1e-8a4b-4c55-9b0e-2f1d7c3e9a10`, '@type': 'User', 'username': 'pat', 'emailAddress': 'pat@example.com', 'emailAddressVerified': true, 'enabled': true, 'roles': ['ROLE_CMS_ADMIN', 'ROLE_USER'], 'createdAt': '2026-11-01T10:00:00+00:00', 'updatedAt': '2026-12-01T10:00:00+00:00', '_metadata': { persisted: true } }
+  const headers = { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'content-type,x-cwa-client-id', 'access-control-allow-methods': 'GET,POST' }
+  const problem = (status, body) => ({ status, headers, contentType: 'application/problem+json', body: JSON.stringify({ title: 'An error occurred', status, ...body }) })
+  const lastSuperAdmin = problem(422, { detail: 'This is the last super admin account.', violations: [{ propertyPath: '', message: 'This is the last super admin account.', code: null }] })
+  const erasures = []
+  let forgotten = false
+  let selfDeleteOn = false
+  await page.route(url => url.pathname === `${apiPrefix}/me/delete` || (url.pathname.startsWith(`${apiPrefix}/users/`) && url.pathname.endsWith('/forget')), async (route) => {
+    const request = route.request()
+    if (request.method() === 'OPTIONS') {
+      return route.fulfill({ status: 204, headers })
+    }
+    const body = request.postDataJSON()
+    const path = new URL(request.url()).pathname.replace(apiPrefix, '')
+    erasures.push({ path, body, contentType: request.headers()['content-type'] })
+    if (body.password !== 'admin') {
+      return route.fulfill(problem(422, { violations: [{ propertyPath: 'password', message: 'The password is not correct.' }] }))
+    }
+    if (body.twoFactorCode !== '123456') {
+      return route.fulfill(problem(422, { violations: [{ propertyPath: 'twoFactorCode', code: CODE_REQUIRED, payload: { methods: ['totp', 'recovery'] }, message: 'Confirm with a code from your authenticator app or a recovery code.' }] }))
+    }
+    if (path !== '/me/delete') {
+      if (erasures.filter(entry => entry.path === path && entry.body.twoFactorCode).length === 1) {
+        return route.fulfill(lastSuperAdmin)
+      }
+      forgotten = true
+      return route.fulfill({ status: 204, headers: { ...headers, 'cache-control': 'private, no-store' } })
+    }
+    if (!selfDeleteOn) {
+      selfDeleteOn = true
+      return route.fulfill(problem(404, { detail: 'Not Found' }))
+    }
+    return route.fulfill({ status: 204, headers: { ...headers, 'cache-control': 'private, no-store' } })
+  })
+  const userReads = []
+  await page.route(url => url.pathname.startsWith(`${apiPrefix}/users`) && !url.pathname.endsWith('/forget'), (route) => {
+    const path = new URL(route.request().url()).pathname
+    userReads.push(path)
+    return route.fulfill({
+      headers,
+      contentType: 'application/ld+json',
+      body: JSON.stringify(path === user['@id'] ? user : { '@id': `${apiPrefix}/users`, 'member': forgotten ? [] : [user], 'totalItems': forgotten ? 0 : 1 }),
+    })
+  })
+  await page.route(url => ['/_/routes//', '/_/resource_manifest//'].some(path => url.pathname.endsWith(path)), route => route.fulfill({ status: 404, headers, contentType: 'application/ld+json', body: '{}' }))
+
+  async function stepUp(dialog, go) {
+    await dialog.getByLabel('Your current password', { exact: true }).fill('admin')
+    await dialog.getByRole('button', { name: go, exact: true }).click()
+    await expect(dialog.getByTestId('confirm-code')).toBeVisible()
+    await dialog.getByTestId('confirm-code').fill('123456')
+    await dialog.getByRole('button', { name: go, exact: true }).click()
+  }
+
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto(`${base}/_cwa/users/${encodeURIComponent(user['@id'])}`)
+  await page.getByRole('tab', { name: 'Info', exact: true }).click()
+  const forget = page.getByTestId('account-erasure')
+  await expect(forget).toContainText('removes their name and email wherever else the site recorded them')
+  await forget.scrollIntoViewIfNeeded()
+  await settle()
+  await exportShot(page, 'user-dialog-forget')
+  const dialog = page.getByRole('alertdialog')
+  for (const attempt of [1, 2]) {
+    await forget.getByRole('button', { name: 'Forget this user', exact: true }).click()
+    await expect(dialog).toContainText('Their name and email are removed from the security log')
+    await expect(dialog.getByRole('button', { name: 'Forget this user', exact: true })).toHaveAttribute('aria-disabled', 'true')
+    await dialog.getByTestId('confirm-typed').fill('pat@example.com')
+    if (attempt === 1) {
+      await settle()
+      await exportShot(page, 'forget-confirm')
+    }
+    await dialog.getByRole('button', { name: 'Forget this user', exact: true }).click()
+    await expect(dialog).toContainText('To forget pat, confirm it\'s you.')
+    await stepUp(dialog, 'Forget this user')
+    await expect(dialog).toHaveCount(0)
+    if (attempt === 1) {
+      await expect(page.getByTestId('toast-description').filter({ hasText: 'They\'re the last super admin. Make someone else a super admin first.' })).toBeVisible()
+      await settle()
+      await exportShot(page, 'forget-last-super-admin')
+    }
+  }
+  await expect(page.getByTestId('toast-title').filter({ hasText: '“pat” was forgotten' })).toBeVisible()
+  await expect(page.getByTestId('user-dialog')).toHaveCount(0)
+  await expect.poll(() => new URL(page.url()).pathname).toBe('/_cwa/users')
+  await expect(page.getByText('pat@example.com')).toHaveCount(0)
+  await settle()
+  await exportShot(page, 'forgotten')
+
+  let canDeleteSelf = false
+  await page.route(url => url.pathname === `${apiPrefix}/me`, async (route) => {
+    const response = await route.fetch()
+    return route.fulfill({ response, json: { ...await response.json(), canDeleteSelf } })
+  })
+  await page.goto(`${base}/_cwa/account#account`)
+  await expect(page.getByTestId('personal-data')).toBeVisible()
+  await settle()
+  await expect(page.getByTestId('account-erasure')).toHaveCount(0)
+  await exportShot(page, 'my-profile-cannot-delete')
+  canDeleteSelf = true
+  await page.reload()
+  const own = page.getByTestId('account-erasure')
+  await expect(own).toContainText('Deletes your account and signs you out everywhere.')
+  await own.scrollIntoViewIfNeeded()
+  await settle()
+  await exportShot(page, 'my-profile-delete')
+  for (const attempt of [1, 2]) {
+    await own.getByRole('button', { name: 'Delete my account', exact: true }).click()
+    await expect(dialog).toContainText('Your content edits stay. Your name is removed from the change history and the security log.')
+    await expect(dialog.getByRole('button', { name: 'Download my data first', exact: true })).toBeVisible()
+    await dialog.getByTestId('confirm-typed').fill('admin@example.com')
+    if (attempt === 1) {
+      await settle()
+      await exportShot(page, 'delete-confirm')
+    }
+    await dialog.getByRole('button', { name: 'Delete my account', exact: true }).click()
+    await expect(dialog).toContainText('To delete your account, confirm it\'s you.')
+    await stepUp(dialog, 'Delete my account')
+    await expect(dialog).toHaveCount(0)
+    if (attempt === 1) {
+      await expect(page.getByTestId('toast-description').filter({ hasText: 'Deleting your own account is turned off on this site. Ask a user admin.' })).toBeVisible()
+      await expect(page).toHaveURL(`${base}/_cwa/account#account`)
+      await settle()
+      await exportShot(page, 'delete-turned-off')
+    }
+  }
+  await expect(page.getByTestId('toast-title').filter({ hasText: 'Your account was deleted' })).toBeVisible()
+  await expect.poll(() => new URL(page.url()).pathname).toBe('/')
+  expect(await page.evaluate(() => document.cookie.includes('cwa_auth=1'))).toBe(false)
+  await settle()
+  await exportShot(page, 'deleted-home')
+
+  expect(erasures.filter(({ body }) => body.twoFactorCode)).toEqual([
+    { path: '/users/0b6f3a1e-8a4b-4c55-9b0e-2f1d7c3e9a10/forget', body: { password: 'admin', twoFactorCode: '123456' }, contentType: 'application/json' },
+    { path: '/users/0b6f3a1e-8a4b-4c55-9b0e-2f1d7c3e9a10/forget', body: { password: 'admin', twoFactorCode: '123456' }, contentType: 'application/json' },
+    { path: '/me/delete', body: { password: 'admin', twoFactorCode: '123456' }, contentType: 'application/json' },
+    { path: '/me/delete', body: { password: 'admin', twoFactorCode: '123456' }, contentType: 'application/json' },
+  ])
+  expect(erasures.some(({ path }) => path === '/logout')).toBe(false)
+  expect(userReads.filter(path => path === `${apiPrefix}/users`).length).toBeGreaterThanOrEqual(2)
+})
+
+test('152. a content editor types a title on the page, which saves to its draft, and Publish is shown disabled, saying someone who can publish needs to do it', async ({ cwa: t }) => {
   const { page, seed } = t
   await meWith(t, { roles: ['ROLE_CMS_EDITOR', 'ROLE_USER'], canPublish: false })
   const title = (await t.api.create('/component/titles', { title: 'Title on the page' }))['@id']

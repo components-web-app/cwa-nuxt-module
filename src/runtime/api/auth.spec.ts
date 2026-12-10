@@ -633,6 +633,24 @@ describe('Auth', () => {
     })
   })
 
+  describe('endSession (#620)', () => {
+    test('ends a session the API has already ended without asking /logout again, and leaves an admin page for home', async () => {
+      const { auth, cwaFetch, cookie, authStore } = createAuth()
+      cwaFetch.fetch = vi.fn()
+      cookie.value = '1'
+      nuxtMockState.enabled = true
+      nuxtMockState.nuxtApp = { _processingMiddleware: false }
+      nuxtMockState.route = { meta: { cwa: { admin: true } } }
+
+      await auth.endSession()
+
+      expect(cwaFetch.fetch).not.toHaveBeenCalled()
+      expect(cookie.value).toBe('0')
+      expect(authStore.useStore().data.user).toBeUndefined()
+      expect(nuxtMockState.routerReplace).toHaveBeenCalledWith('/')
+    })
+  })
+
   describe('refreshUser', () => {
     test('should return error AND clear session IF request fails', async () => {
       const {
