@@ -216,7 +216,7 @@ function chooseInSheet(next: unknown) {
               <SelectItem
                 v-if="nullable"
                 :value="NONE"
-                :class="[optionLook, 'cwa:text-fg-muted']"
+                :class="[optionLook, 'cwa:text-fg-muted cwa:data-highlighted:text-fg-secondary']"
               >
                 <SelectItemText class="cwa:flex-1">
                   {{ noneText }}
@@ -253,11 +253,11 @@ function chooseInSheet(next: unknown) {
                       <SelectItemText :class="{ 'cwa:opacity-50': item.disabled }">{{ item.label }}</SelectItemText>
                       <span
                         v-if="item.disabled && item.disabledReason"
-                        class="cwa:text-helper cwa:text-fg-muted"
+                        class="cwa:text-helper cwa:text-fg-muted cwa:group-data-highlighted:text-fg-secondary"
                       >{{ item.disabledReason }}</span>
                       <span
                         v-else-if="item.description"
-                        class="cwa:text-helper cwa:text-fg-muted"
+                        class="cwa:text-helper cwa:text-fg-muted cwa:group-data-highlighted:text-fg-secondary"
                       >{{ item.description }}</span>
                     </span>
                     <span
@@ -297,7 +297,7 @@ function chooseInSheet(next: unknown) {
             <ListboxItem
               v-if="nullable"
               :value="NONE"
-              :class="[sheetOptionLook, 'cwa:text-fg-muted']"
+              :class="[sheetOptionLook, 'cwa:text-fg-muted cwa:data-highlighted:text-fg-secondary']"
               @select.prevent="chooseInSheet(NONE)"
             >
               <span class="cwa:flex-1">{{ noneText }}</span>
@@ -336,11 +336,11 @@ function chooseInSheet(next: unknown) {
                     <span :class="{ 'cwa:opacity-50': item.disabled }">{{ item.label }}</span>
                     <span
                       v-if="item.disabled && item.disabledReason"
-                      class="cwa:text-helper cwa:text-fg-muted"
+                      class="cwa:text-helper cwa:text-fg-muted cwa:group-data-highlighted:text-fg-secondary"
                     >{{ item.disabledReason }}</span>
                     <span
                       v-else-if="item.description"
-                      class="cwa:text-helper cwa:text-fg-muted"
+                      class="cwa:text-helper cwa:text-fg-muted cwa:group-data-highlighted:text-fg-secondary"
                     >{{ item.description }}</span>
                   </span>
                   <span

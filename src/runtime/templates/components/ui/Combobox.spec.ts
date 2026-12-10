@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h, provide, ref } from 'vue'
 import { axe } from '../../../../../test/utils/axe'
+import { failingInk, shownFill } from '../../../../../test/utils/kit-css'
 import { drawsFocusRing } from '../../../../../test/utils/focus-ring'
 import { announceKey } from '../core/ui/field-keys'
 import Combobox from './Combobox.vue'
@@ -491,5 +492,17 @@ describe('CwaUiCombobox, inline-open (#461)', () => {
       expect(focusedRow()).toBe('Image')
       expect(highlighted()).toBe('Image')
     })
+  })
+})
+
+describe('text on a highlighted option (#660)', () => {
+  test('a description is at least 4.5:1 on the highlight, in both themes', async () => {
+    mountCombobox()
+    await flushPromises()
+    const row = options().find(item => item.querySelector('[data-testid="combobox-description"]'))!
+    row.setAttribute('data-highlighted', '')
+
+    expect(shownFill(row)).toBe('menu-highlight')
+    expect(failingInk(row)).toEqual([])
   })
 })

@@ -53,6 +53,7 @@
   --color-danger-fill-hover: #b91c1c;
   --color-danger-fill-open: #991b1b;
   --color-danger-fg: #fca5a5;
+  --color-danger-on-highlight: #fecaca;
   --color-highlight: #e30a6c;
 
   --shadow-popover: 0 8px 24px rgb(0 0 0 / 0.28);

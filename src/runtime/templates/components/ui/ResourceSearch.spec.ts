@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { axe } from '../../../../../test/utils/axe'
 import ResourceSearch from './ResourceSearch.vue'
+import { failingInk, shownFill } from '../../../../../test/utils/kit-css'
 import { announceKey } from '../core/ui/field-keys'
 
 const api = vi.hoisted(() => ({ fetch: vi.fn((_: { path: string }) => ({ response: Promise.resolve({ _data: { member: [], totalItems: 0 } }) })) }))
@@ -177,5 +178,18 @@ describe('CwaUiResourceSearch (#460)', () => {
 
     await open(wrapper)
     expect(await axe(menu())).toHaveNoViolations()
+  })
+})
+
+describe('text on a highlighted result (#660)', () => {
+  test('a result\'s description is at least 4.5:1 on the highlight, in both themes', async () => {
+    const wrapper = mountSearch({ load: async () => ({ items: [page(1)], total: 1 }), descriptionOf: () => 'Home page route' })
+    await open(wrapper)
+    await vi.waitFor(() => expect(menu().textContent).toContain('Home page route'))
+    const row = [...menu().querySelectorAll<HTMLElement>('[role="option"]')].find(option => option.textContent!.includes('Home page route'))!
+    row.setAttribute('data-highlighted', '')
+
+    expect(shownFill(row)).toBe('menu-highlight')
+    expect(failingInk(row)).toEqual([])
   })
 })

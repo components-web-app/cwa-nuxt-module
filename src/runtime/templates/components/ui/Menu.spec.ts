@@ -6,6 +6,7 @@ import { axe } from '../../../../../test/utils/axe'
 import { disabledReasons, disabledTitle, menuGroups } from '../core/ui/menu-entries'
 import type { MenuEntry } from '../core/ui/menu-entries'
 import Menu from './Menu.vue'
+import { failingInk, shownFill } from '../../../../../test/utils/kit-css'
 
 enableAutoUnmount(afterEach)
 
@@ -205,5 +206,21 @@ describe('a disabled menu item\'s alert', () => {
     expect(disabledReasons({ label: 'Add', reasons: ['Full', 'Not allowed'], disabledReason: 'Ignored' })).toEqual(['Full', 'Not allowed'])
     expect(disabledReasons({ label: 'Add', disabledReason: 'Full' })).toEqual(['Full'])
     expect(disabledReasons({ label: 'Add' })).toEqual([])
+  })
+})
+
+describe('text on a highlighted menu item (#660)', () => {
+  test('a danger item and an item\'s description are at least 4.5:1 on the highlight, in both themes', async () => {
+    const { menu } = await openMenu(vi.fn(), [
+      { label: 'Move', value: 'move', description: 'To another group' },
+      { label: 'Delete', value: 'delete', tone: 'danger', description: 'Removes it everywhere' },
+    ])
+
+    for (const label of ['Move', 'Delete']) {
+      const item = row(menu, label)
+      item.setAttribute('data-highlighted', '')
+      expect(shownFill(item)).toBe('menu-highlight')
+      expect(failingInk(item)).toEqual([])
+    }
   })
 })

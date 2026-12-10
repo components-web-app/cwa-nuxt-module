@@ -7,6 +7,7 @@ import { axe } from '../../../../../test/utils/axe'
 import { drawsFocusRing } from '../../../../../test/utils/focus-ring'
 import { fakeFieldModel } from '../../../../../playground/app/kit/fake-field-model'
 import Select from './Select.vue'
+import { failingInk, shownFill } from '../../../../../test/utils/kit-css'
 import Field from '../core/ui/Field.vue'
 import { useCwaSelect } from '#cwa/composables/cwa-select'
 
@@ -224,5 +225,21 @@ describe('Select in a conflict (#461)', () => {
     const format = wrapper.findComponent(Field).props('format') as (value: unknown) => string
     expect(format('narrow')).toBe('Narrow')
     expect(format('gone')).toBe('gone')
+  })
+})
+
+function highlight(row: HTMLElement) {
+  row.setAttribute('data-highlighted', '')
+  expect(shownFill(row)).toBe('menu-highlight')
+  return failingInk(row)
+}
+
+describe('text on a highlighted option (#660)', () => {
+  test('None, a description and a disabled option\'s reason are at least 4.5:1 on the highlight, in both themes', async () => {
+    const menu = await open(mountSelect({ nullable: true, noneLabel: 'Default' }))
+
+    for (const label of ['Default', 'Wide', 'Full bleed']) {
+      expect(highlight(option(menu, label)), label).toEqual([])
+    }
   })
 })

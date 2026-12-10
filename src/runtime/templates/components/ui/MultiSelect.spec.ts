@@ -4,6 +4,7 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { axe } from '../../../../../test/utils/axe'
 import { fakeFieldModel } from '../../../../../playground/app/kit/fake-field-model'
 import MultiSelect from './MultiSelect.vue'
+import { failingInk, shownFill } from '../../../../../test/utils/kit-css'
 import { announceKey } from '../core/ui/field-keys'
 
 enableAutoUnmount(afterEach)
@@ -167,5 +168,22 @@ describe('CwaUiMultiSelect (#460)', () => {
 
     const menu = await open(wrapper)
     expect(await axe(menu)).toHaveNoViolations()
+  })
+})
+
+function highlight(row: HTMLElement) {
+  row.setAttribute('data-highlighted', '')
+  expect(shownFill(row)).toBe('menu-highlight')
+  return failingInk(row)
+}
+
+describe('text on a highlighted option (#660)', () => {
+  test('an option and a disabled option\'s reason are at least 4.5:1 on the highlight, in both themes', async () => {
+    const menu = await open(mountMulti())
+    const row = (label: string) => [...menu.querySelectorAll<HTMLElement>('[role="option"]')].find(item => item.textContent?.includes(label))!
+
+    for (const label of ['Wide', 'Full bleed']) {
+      expect(highlight(row(label)), label).toEqual([])
+    }
   })
 })
