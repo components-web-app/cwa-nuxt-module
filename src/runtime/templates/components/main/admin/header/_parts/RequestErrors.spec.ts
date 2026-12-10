@@ -7,9 +7,10 @@ import { ErrorType } from '#cwa/storage/stores/error/state'
 import type { CwaErrorEvent } from '#cwa/storage/stores/error/state'
 import type { CwaToastOptions } from '#cwa/composables/cwa-toast'
 
-const store = vi.hoisted(() => ({ errors: [] as CwaErrorEvent[], removeError: vi.fn() }))
+const store = vi.hoisted(() => ({ errors: [] as CwaErrorEvent[], removeError: vi.fn(), auth: { twoFactorEnrolmentRequired: false } }))
 vi.mock('#cwa/composables/cwa', () => ({
   useCwa: () => ({
+    auth: store.auth,
     resourcesManager: {
       get errors() {
         return store.errors
@@ -35,6 +36,7 @@ function shown(): CwaToastOptions[] {
 
 afterEach(() => {
   store.errors = []
+  store.auth.twoFactorEnrolmentRequired = false
   toast.dismiss.mockReset()
   claims.unclaimedViolations.mockReset()
   claims.unclaimedViolations.mockImplementation((_cwa, error) => error.violations ?? [])
@@ -151,5 +153,24 @@ describe('RequestErrors (#457)', () => {
 
     expect(shown().map(options => options.id)).toEqual(['cwa-request-error-2'])
     expect(store.removeError).toHaveBeenCalledExactlyOnceWith(1)
+  })
+})
+
+describe('a session that must set up two-factor sign-in (#657)', () => {
+  test('its 403s raise no toast and leave the store, as the setup covers the page', () => {
+    store.auth.twoFactorEnrolmentRequired = true
+    store.errors = reactive([serverError(1, 403, 'Set up two-factor sign-in to continue.'), serverError(2, 500, 'Internal Server Error')])
+    mount(RequestErrors)
+
+    expect(shown().map(({ id }) => id)).toEqual(['cwa-request-error-2'])
+    expect(store.removeError).toHaveBeenCalledExactlyOnceWith(1)
+  })
+
+  test('a 403 at any other time is still said', () => {
+    store.errors = reactive([serverError(1, 403, 'Access Denied.')])
+    mount(RequestErrors)
+
+    expect(shown().map(({ id }) => id)).toEqual(['cwa-request-error-1'])
+    expect(store.removeError).not.toHaveBeenCalled()
   })
 })

@@ -1631,3 +1631,79 @@ describe('sign-in and sign-out events for apps and extensions (#487)', () => {
     })
   })
 })
+
+describe('a signed-in session that must set up two-factor sign-in (#657)', () => {
+  const refused = (statusCode: number, data: unknown) => Object.assign(new FetchError(String(statusCode)), { statusCode, data })
+  const enrolment = () => refused(403, { reason: 'two_factor_enrolment_required' })
+  const known = { '@id': '/users/1', 'username': 'admin', 'roles': ['ROLE_CMS_ADMIN'] }
+
+  function signedIn(user: unknown) {
+    const created = createAuth()
+    created.cookie.value = '1'
+    created.authStore.useStore().data.user = user as never
+    return created
+  }
+
+  test.each([
+    ['refreshing the user', (auth: Auth) => auth.refreshUser({ hold: false })],
+    ['the first check after the page loads', (auth: Auth) => auth.init()],
+  ])('%s keeps the known user, the edit mode and the page, so the setup can cover it', async (_, request) => {
+    const { auth, cwaFetch, cookie, resourcesStore, fetcherStore, fetcher, admin } = signedIn(known)
+    cwaFetch.fetch.raw = vi.fn().mockRejectedValue(enrolment())
+
+    await request(auth)
+
+    expect(cwaFetch.fetch.raw).toHaveBeenCalledOnce()
+    expect(cookie.value).toBe('1')
+    expect(auth.user).toBe(known)
+    expect(admin.toggleEdit).not.toHaveBeenCalled()
+    expect(resourcesStore.useStore().clearResources).not.toHaveBeenCalled()
+    expect(fetcherStore.useStore().clearFetches).not.toHaveBeenCalled()
+    expect(fetcher.fetchRoute).not.toHaveBeenCalled()
+  })
+
+  test.each([
+    ['a 403 for another reason', refused(403, { reason: 'use_disable' })],
+    ['a 401 with the same reason', refused(401, { reason: 'two_factor_enrolment_required' })],
+  ])('%s still ends the session', async (_, error) => {
+    const { auth, cwaFetch, cookie } = signedIn(known)
+    cwaFetch.fetch.raw = vi.fn().mockRejectedValue(error)
+
+    await auth.refreshUser({ hold: false })
+
+    expect(cookie.value).toBe('0')
+    expect(auth.user).toBeUndefined()
+  })
+
+  test('with no user known there is nothing to keep, so the session is ended and the setup leads to the sign-in page', async () => {
+    const { auth, cwaFetch, cookie } = signedIn(undefined)
+    cwaFetch.fetch.raw = vi.fn().mockRejectedValue(enrolment())
+
+    await auth.init()
+
+    expect(cookie.value).toBe('0')
+    expect(auth.user).toBeUndefined()
+  })
+
+  test('the server render that is answered with it finishes signed out, for the browser to show the setup', async () => {
+    vi.spyOn(processComposables, 'useProcess').mockReturnValue({ isClient: false, isServer: true })
+    const { auth, cwaFetch, cookie, authStore } = signedIn(undefined)
+    nuxtMockState.enabled = true
+    nuxtMockState.nuxtApp = { _processingMiddleware: true }
+    cwaFetch.fetch.raw = vi.fn().mockRejectedValue(enrolment())
+
+    await expect(auth.init()).resolves.toBeUndefined()
+
+    expect(cookie.value).toBe('0')
+    expect(authStore.useStore().data.user).toBeUndefined()
+  })
+
+  test('nothing asks for the setup until a request is refused for it, and the setup clears it', () => {
+    const { auth } = createAuth()
+    expect(auth.twoFactorEnrolmentRequired).toBe(false)
+    auth.twoFactorEnrolmentRequired = true
+    expect(auth.twoFactorEnrolmentRequired).toBe(true)
+    auth.twoFactorEnrolmentRequired = false
+    expect(auth.twoFactorEnrolmentRequired).toBe(false)
+  })
+})

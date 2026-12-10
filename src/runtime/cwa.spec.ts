@@ -522,6 +522,17 @@ describe('Cwa delegation methods and getters', () => {
     expect(cwaFetchInstance.markUnstorable).toHaveBeenCalledOnce()
   })
 
+  test('#657 a request refused because the session must set up two-factor sign-in tells auth, which shows the setup', () => {
+    const $cwa = createCwa({ storeName })
+    const cwaFetchInstance = CwaFetch.mock.results[0].value
+
+    expect(cwaFetchInstance.onEnrolmentRequired).toHaveBeenCalledOnce()
+    expect($cwa.auth.twoFactorEnrolmentRequired).toBeUndefined()
+    cwaFetchInstance.onEnrolmentRequired.mock.calls[0][0]()
+
+    expect($cwa.auth.twoFactorEnrolmentRequired).toBe(true)
+  })
+
   test('apiHttpCacheState delegates to the fetch instance', () => {
     const $cwa = createCwa({ storeName })
     const state = { storable: false, sharedMaxAge: undefined }
