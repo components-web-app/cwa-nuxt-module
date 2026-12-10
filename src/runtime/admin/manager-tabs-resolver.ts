@@ -7,6 +7,14 @@ import type Cwa from '#cwa/cwa'
 
 export const DEFAULT_TAB_ORDER = 50
 
+const InfoTab = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/_tabs/ResourceInfoTab.vue'))
+const GroupTab = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/_tabs/group/Group.vue'))
+const DataPageTab = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/_tabs/position/DataPage.vue'))
+const DynamicPageTab = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/_tabs/position/DynamicPage.vue'))
+const UiTab = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/_tabs/component/Ui.vue'))
+const OrderTab = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/_tabs/component/Order.vue'))
+const PublishTab = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/_tabs/component/Publish.vue'))
+
 interface resolveTabsOps { resourceType?: string, resourceConfig?: CwaResourceMeta, resource: CwaCurrentResourceInterface }
 
 export default class ManagerTabsResolver {
@@ -16,31 +24,29 @@ export default class ManagerTabsResolver {
   }
 
   private* getComponentGroupTabs() {
-    yield defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/_tabs/group/Group.vue'))
+    yield GroupTab
   }
 
   private* getComponentPositionTabs(positionIri: string | undefined, isDynamicPosition?: boolean) {
     if (isDynamicPosition && positionIri && this.cwa.resources.pageDataIriOf(positionIri).value) {
-      yield defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/_tabs/position/DataPage.vue'))
+      yield DataPageTab
       return
     }
     if (this.cwa.resources.isDynamicPage.value) {
-      yield defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/_tabs/position/DynamicPage.vue'))
+      yield DynamicPageTab
     }
   }
 
   private* getComponentTabs(resource: CwaCurrentResourceInterface) {
-    yield defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/_tabs/component/Ui.vue'))
-    yield defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/_tabs/component/Order.vue'))
+    yield UiTab
+    yield OrderTab
     if (getPublishedResourceState(resource) !== undefined) {
-      yield defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/_tabs/component/Publish.vue'))
+      yield PublishTab
     }
   }
 
   public resolve(ops: resolveTabsOps) {
-    let tabs: ManagerTab[] = [
-      defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/_tabs/ResourceInfoTab.vue')),
-    ]
+    let tabs: ManagerTab[] = [InfoTab]
     if (ops.resourceConfig?.managerTabs) {
       tabs = [...tabs, ...ops.resourceConfig.managerTabs]
     }

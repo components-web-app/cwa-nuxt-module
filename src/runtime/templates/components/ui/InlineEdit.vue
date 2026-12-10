@@ -211,6 +211,7 @@ useCwaInlineEditor(props.model, root, { focus: start, label: props.label })
       role="button"
       tabindex="0"
       data-testid="inline-edit-value"
+      data-cwa-edit-on-click
       v-bind="invalid"
       :aria-label="`Edit ${label}: ${text || placeholder || 'empty'}`"
       class="cwa:cursor-text cwa:outline-1 cwa:outline-transparent cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-accent-fg"

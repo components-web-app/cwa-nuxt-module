@@ -2,7 +2,7 @@
 import { POPOVER_GAP } from '../core/ui/popover-gap'
 import { keepForTriggerArea } from '../core/ui/keep-for-trigger-area'
 import { popoverOpen } from '../core/ui/open-motion'
-import { computed, ref, useId, watch } from 'vue'
+import { computed, ref, shallowRef, useId, watch } from 'vue'
 import { consola as logger } from 'consola'
 import type { DateValue } from '@internationalized/date'
 import { CalendarDateTime, toCalendarDate } from '@internationalized/date'
@@ -57,8 +57,12 @@ const id = useId()
 const inactive = computed(() => props.disabled || unbound)
 
 const open = ref(false)
+const held = shallowRef<DateValue>()
 
 const localValue = computed(() => toLocalDateTime(value.value))
+watch(value, () => {
+  held.value = undefined
+})
 const timeZone = computed(() => dateTimeZoneLabel(value.value))
 
 let duplicateChecked = false
@@ -76,18 +80,36 @@ const localMin = computed(() => toLocalDateTime(earliest.value))
 const calendarValue = computed(() => localValue.value ? toCalendarDate(localValue.value) : undefined)
 const calendarMin = computed(() => localMin.value ? toCalendarDate(localMin.value) : undefined)
 
+function beforeMin(chosen: string) {
+  return !!earliest.value && new Date(chosen).getTime() < new Date(earliest.value).getTime()
+}
+
 function commit(chosen: string | null) {
+  held.value = undefined
   if (!chosen) {
     return
   }
-  const next = earliest.value && new Date(chosen).getTime() < new Date(earliest.value).getTime() ? earliest.value : chosen
+  const next = beforeMin(chosen) ? earliest.value! : chosen
   if (next !== value.value) {
     value.value = next
   }
 }
 
 function onFieldUpdate(local?: DateValue) {
-  commit(fromLocalDateTime(local))
+  const chosen = fromLocalDateTime(local)
+  if (local && chosen && beforeMin(chosen)) {
+    held.value = local
+    return
+  }
+  commit(chosen)
+}
+
+function onFieldFocusout(event: FocusEvent) {
+  const field = event.currentTarget as HTMLElement
+  if (!held.value || field.contains(event.relatedTarget as Node | null)) {
+    return
+  }
+  commit(fromLocalDateTime(held.value))
 }
 
 function onCalendarUpdate(date?: DateValue) {
@@ -126,7 +148,7 @@ function onCalendarUpdate(date?: DateValue) {
         :aria-describedby="describedBy"
         :aria-invalid="tone === 'danger' ? 'true' : undefined"
         :aria-busy="busy ? 'true' : undefined"
-        :model-value="localValue"
+        :model-value="held ?? localValue"
         granularity="minute"
         :hour-cycle="24"
         :step="{ minute: minuteStep }"
@@ -135,6 +157,7 @@ function onCalendarUpdate(date?: DateValue) {
         :disabled="inactive"
         :class="[fieldBox, fieldFill(tone, inactive), 'cwa:pl-3']"
         @update:model-value="onFieldUpdate"
+        @focusout="onFieldFocusout"
       >
         <PopoverRoot v-model:open="open">
           <PopoverTrigger
