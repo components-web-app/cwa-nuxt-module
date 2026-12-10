@@ -148,6 +148,8 @@ Use `ResourceTypeFromIri` / `getResourceTypeFromIri` to derive the type from an 
 
 Key components: `CwaComponentGroup` (renders a list of `ComponentPosition`s), `ResourceLoader` (dynamic component loader by IRI), `cwa-page.vue` (catch-all page template that fetches routes from the API).
 
+**Anything a component starts (a repeated read, a timer, a lazy import, a request) stops or is ignored once it unmounts**: stop it from `onScopeDispose`, as `useOrphanReport`'s poll does. Trap: an async loop has no owner, so it outlives the page and writes to a component that is gone ([#639](https://github.com/components-web-app/cwa-nuxt-module/pull/639)).
+
 ### User-defined components (in consuming apps)
 
 Apps place files under `app/cwa/` in their project:
@@ -205,6 +207,7 @@ Tests use **vitest** with `happy-dom` and `vitest-environment-nuxt`, with the pl
 - A no-op mocked `watch` silently disables the code under test; spy with `vi.fn(mod.watch)`.
 - **Vitest 5 clears every mock's calls before each test.** A call made once at module load (e.g. `defineNuxtModule`) must be captured in `beforeAll`, as `module.spec.ts` does.
 - `mockImplementationOnce` queues survive `vi.clearAllMocks()` — reset in `afterEach`. Always `vi.useRealTimers()` in `afterEach`.
+- **A spec that triggers polling or a delay uses fake timers, or ends that work before the test finishes**, or a late call lands in a later test's mocks ([#639](https://github.com/components-web-app/cwa-nuxt-module/pull/639): the orphan report's poll made `settings.spec.ts` flaky).
 - `vi.hoisted()` cannot use `ref()`/`reactive()`; make mock data `reactive()` so computeds re-evaluate.
 - `ResourceTypeFromIri.setPathPrefix` is a module singleton — reset it in `afterEach`.
 - happy-dom has no layout (`scrollHeight` is 0) and no canvas — inject DOM reads rather than asserting on them.
