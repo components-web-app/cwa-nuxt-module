@@ -45,11 +45,22 @@ const fallbackTitle = computed(() => {
   }
   if (typeof route.meta?.title === 'string')
     return route.meta?.title
+  if (route.name === '_cwa-resource-page')
+    return resourceName()
   // if no title has been set then we should use the last segment of the URL path and title case it
   const path = withoutTrailingSlash(route.path || '/')
   const lastSegment = path.split('/').pop()
   return lastSegment ? titleCase(lastSegment) : null
 })
+
+function resourceName(): string | null {
+  const depth = $cwa.resources.depthCount.value - 1
+  const dataType = $cwa.resources.pageDataAtDepth(depth).value?.data?.['@type']
+  if (typeof dataType === 'string' && dataType)
+    return titleCase(dataType)
+  const reference = $cwa.resources.pageAtDepth(depth).value?.data?.reference
+  return typeof reference === 'string' && reference ? reference : null
+}
 
 const API_DEFAULT_PAGE_TITLE = 'Unnamed Page'
 

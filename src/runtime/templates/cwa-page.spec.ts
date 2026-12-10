@@ -29,7 +29,7 @@ mockNuxtImport('useHead', () => (config: any) => {
   capturedHeadConfig = config
 })
 mockNuxtImport('useError', () => () => ref(null))
-const mockRoute = vi.hoisted(() => ({ path: '/', meta: {} }))
+const mockRoute = vi.hoisted(() => ({ path: '/', name: undefined as string | undefined, meta: {} }))
 mockNuxtImport('useRoute', () => () => mockRoute)
 const defineOgImageSpy = vi.hoisted(() => vi.fn())
 mockNuxtImport('defineOgImage', () => (...args: any[]) => {
@@ -38,17 +38,21 @@ mockNuxtImport('defineOgImage', () => (...args: any[]) => {
 })
 
 function mockCwaWithDepths(
-  depths: Array<{ dataTitle?: string, pageTitle?: string }>,
+  depths: Array<{ dataTitle?: string, dataType?: string, pageTitle?: string, pageReference?: string }>,
   fallbackTitleEnabled = false,
 ) {
   vi.spyOn(cwaComposable, 'useCwa').mockImplementation(() => ({
     resources: {
       depthCount: { value: depths.length },
       pageDataAtDepth: (d: number) => ({
-        value: depths[d]?.dataTitle ? { data: { title: depths[d].dataTitle } } : undefined,
+        value: depths[d]?.dataTitle || depths[d]?.dataType
+          ? { data: { '@type': depths[d].dataType, 'title': depths[d].dataTitle } }
+          : undefined,
       }),
       pageAtDepth: (d: number) => ({
-        value: depths[d]?.pageTitle ? { data: { title: depths[d].pageTitle } } : undefined,
+        value: depths[d]?.pageTitle || depths[d]?.pageReference
+          ? { data: { title: depths[d].pageTitle, reference: depths[d].pageReference } }
+          : undefined,
       }),
     },
     siteConfig: { config: { fallbackTitle: fallbackTitleEnabled } },
@@ -83,6 +87,7 @@ describe('CWA page', () => {
     defineOgImageSpy.mockClear()
     emitRedraw.mockClear()
     mockRoute.path = '/'
+    mockRoute.name = undefined
     mockElementSize.width.value = 0
     mockElementSize.height.value = 0
   })
@@ -184,6 +189,38 @@ describe('CWA page', () => {
       mockRoute.path = '/about/who-we-are'
       mockCwaWithDepths([{ dataTitle: 'Unnamed Page', pageTitle: 'Unnamed Page' }, { pageTitle: 'Unnamed Page' }], true)
       expect(capturedHeadConfig!.title()).toBe('Who We Are')
+    })
+
+    describe('opened by its resource link, whose last path segment is the encoded IRI', () => {
+      beforeEach(() => {
+        mockRoute.name = '_cwa-resource-page'
+        mockRoute.path = '/_cwa/%2F_%2Fpages%2F938525f1-9c65'
+      })
+
+      test('is the page\'s reference when it has no title', () => {
+        mockCwaWithDepths([{ pageReference: 'about' }], true)
+        expect(capturedHeadConfig!.title()).toBe('about')
+      })
+
+      test('is the reference of the page opened, the deepest, for a nested page', () => {
+        mockCwaWithDepths([{ pageReference: 'Conference' }, { pageReference: 'Programme' }], true)
+        expect(capturedHeadConfig!.title()).toBe('Programme')
+      })
+
+      test('is the page data\'s class, not its template\'s reference, when the page data has no title', () => {
+        mockCwaWithDepths([{ dataType: 'BlogArticleData', pageReference: 'Blog template' }], true)
+        expect(capturedHeadConfig!.title()).toBe('Blog Article Data')
+      })
+
+      test('is never the encoded IRI when the page has neither', () => {
+        mockCwaWithDepths([{}], true)
+        expect(capturedHeadConfig!.title()).toBeNull()
+      })
+
+      test('is still the page\'s own title when it has one', () => {
+        mockCwaWithDepths([{ pageTitle: 'About us', pageReference: 'about' }], true)
+        expect(capturedHeadConfig!.title()).toBe('About us')
+      })
     })
   })
 
