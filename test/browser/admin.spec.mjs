@@ -1012,7 +1012,7 @@ function peerPresence(t, { key, name, page, state = 'viewing' }) {
     'iri': null,
     'data': { v: 1, page, state },
     'sentAt': '2001-01-01T00:00:00.000000+00:00',
-    'expiresAt': '2001-01-01T00:00:45.000000+00:00',
+    'expiresAt': '2001-01-01T00:03:00.000000+00:00',
   }
 }
 
@@ -4110,6 +4110,7 @@ test('124. another admin publishes a draft that was already there when the page 
   t.publish(publishedPosition)
   t.publish({ ...publishedPosition, _metadata: { ...publishedPosition._metadata, lastWrite } })
   t.publish({ '@id': draft['@id'] })
+  t.publish({ '@id': draft['@id'], '_metadata': { deleted: true, lastWrite } })
 
   await eventually(() => requested.length, 'The position was not re-fetched')
   await settle()

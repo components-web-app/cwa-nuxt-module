@@ -386,6 +386,14 @@ export default class FetchStatusManager {
     this.fetcherStore.registerIriDepth({ iri, depth })
   }
 
+  public getCollectionQueryParameters(iri: string): string[] | undefined {
+    return this.fetcherStore.collectionQueryParameters[iri]
+  }
+
+  public setCollectionQueryParameters(iri: string, queryParameters: string[]): void {
+    this.fetcherStore.setCollectionQueryParameters({ iri, queryParameters })
+  }
+
   public finishManifestFetch(event: ManifestSuccessFetchEvent | ManifestErrorFetchEvent): void {
     this.fetcherStore.finishManifestFetch(event)
   }

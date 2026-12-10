@@ -205,6 +205,124 @@ describe('CwaUiDatePicker', () => {
       await leave(wrapper)
       expect(emitted(wrapper)).toEqual([])
     })
+
+    describe('while it is held (#655)', () => {
+      const line = 'Choose 25 Sep 2026, 13:50 or later.'
+
+      function onSurface(props: Record<string, unknown>) {
+        const wrapper = mount(defineComponent({
+          setup() {
+            provide(formSurfaceKey, { unsaved: () => false, register: () => () => {} })
+            return () => h(DatePicker, { label: 'Go live', min, ...props })
+          },
+        }), { attachTo: document.body })
+        return wrapper as unknown as Picker
+      }
+
+      function invalidLine(wrapper: Picker) {
+        return wrapper.find('[data-testid="date-picker-invalid"]')
+      }
+
+      function looksInvalid(wrapper: Picker) {
+        const group = wrapper.get('[role="group"]')
+        return group.attributes('aria-invalid') === 'true' && group.classes().includes('cwa:bg-field-danger')
+      }
+
+      test('in the bar the field looks invalid, its line naming the earliest allowed time as the field shows times, and describing the field', async () => {
+        const wrapper = mountBound('2026-09-25T12:55:00.000Z')
+        expect(looksInvalid(wrapper)).toBe(false)
+        expect(invalidLine(wrapper).exists()).toBe(false)
+
+        await type(wrapper, 'minute', '10')
+
+        expect(looksInvalid(wrapper)).toBe(true)
+        expect(invalidLine(wrapper).text()).toBe(line)
+        expect(wrapper.get('[role="group"]').attributes('aria-describedby')?.split(' ')).toContain(invalidLine(wrapper).attributes('id'))
+      })
+
+      test('on a form surface the line is the field\'s error line, describing the field', async () => {
+        const wrapper = onSurface({ modelValue: '2026-09-25T12:55:00.000Z' })
+        await type(wrapper, 'minute', '10')
+
+        expect(looksInvalid(wrapper)).toBe(true)
+        expect(wrapper.get('[data-testid="field-error"]').text()).toBe(line)
+        expect(wrapper.get('[role="group"]').attributes('aria-describedby')?.split(' ')).toContain(wrapper.get('[data-testid="field-error"]').attributes('id'))
+        expect(invalidLine(wrapper).exists()).toBe(false)
+        wrapper.unmount()
+      })
+
+      test('typing on to an allowed time clears it', async () => {
+        const wrapper = mountBound('2026-09-25T13:30:00.000Z')
+        await type(wrapper, 'hour', '13')
+        expect(looksInvalid(wrapper)).toBe(true)
+
+        await type(wrapper, 'minute', '55')
+
+        expect(looksInvalid(wrapper)).toBe(false)
+        expect(invalidLine(wrapper).exists()).toBe(false)
+      })
+
+      test('leaving the field, which moves it to the earliest allowed time, clears it', async () => {
+        const wrapper = mountBound('2026-09-25T12:55:00.000Z')
+        await type(wrapper, 'minute', '10')
+
+        await leave(wrapper)
+
+        expect(looksInvalid(wrapper)).toBe(false)
+        expect(invalidLine(wrapper).exists()).toBe(false)
+      })
+
+      test('leaving the field when the earliest allowed time is already the value clears it', async () => {
+        const wrapper = mountBound('2026-09-25T12:50:00.000Z')
+        await segment(wrapper, 'hour').trigger('keydown', { key: 'ArrowDown' })
+        await flushPromises()
+        expect(looksInvalid(wrapper)).toBe(true)
+
+        await leave(wrapper)
+
+        expect(looksInvalid(wrapper)).toBe(false)
+      })
+
+      test('a new value from outside clears it', async () => {
+        const wrapper = mountBound('2026-09-25T12:55:00.000Z')
+        await type(wrapper, 'minute', '10')
+
+        await wrapper.setProps({ modelValue: '2026-09-25T14:00:00.000Z' })
+
+        expect(looksInvalid(wrapper)).toBe(false)
+        expect(invalidLine(wrapper).exists()).toBe(false)
+      })
+
+      test('an invalid message from the consumer wins over it, in the bar and on a form surface, and stays once it clears', async () => {
+        const consumer = 'The route must stop being live after it goes live.'
+        const bar = mountBound('2026-09-25T12:55:00.000Z')
+        await bar.setProps({ invalid: consumer })
+        await type(bar, 'minute', '10')
+        expect(invalidLine(bar).text()).toBe(consumer)
+        expect(looksInvalid(bar)).toBe(true)
+        await leave(bar)
+        expect(invalidLine(bar).text()).toBe(consumer)
+
+        const surface = onSurface({ modelValue: '2026-09-25T12:55:00.000Z', invalid: consumer })
+        await type(surface, 'minute', '10')
+        expect(surface.get('[data-testid="field-error"]').text()).toBe(consumer)
+        surface.unmount()
+      })
+
+      test('has no axe violations, in the bar and on a form surface', async () => {
+        const bar = mountBound('2026-09-25T12:55:00.000Z')
+        await type(bar, 'minute', '10')
+        expect(invalidLine(bar).exists()).toBe(true)
+        expect(await axe(bar.element as HTMLElement)).toHaveNoViolations()
+        bar.unmount()
+
+        const surface = onSurface({ modelValue: '2026-09-25T12:55:00.000Z' })
+        await type(surface, 'minute', '10')
+        expect(surface.find('[data-testid="field-error"]').exists()).toBe(true)
+        expect(await axe(document.body)).toHaveNoViolations()
+        surface.unmount()
+      })
+    })
   })
 
   test('the calendar button shows the calendar open by turning its glyph the accent blue, with no fill behind it, and goes back to muted once it closes; hovering changes only the glyph\'s colour; no axe violations open', async () => {

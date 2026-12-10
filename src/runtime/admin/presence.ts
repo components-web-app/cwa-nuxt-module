@@ -120,12 +120,11 @@ const THROTTLE_MS = 250
 const REQUEST_GAP_MS = 125
 const HEARTBEAT_MS = 15_000
 const IDLE_HEARTBEAT_MS = 60_000
-const IDLE_KEEP_MS = 3 * IDLE_HEARTBEAT_MS
 const IDLE_AFTER_MS = 5 * 60_000
 const ACTIVITY_EVENTS = ['pointerdown', 'pointermove', 'keydown', 'focusin']
 const HELLO_JITTER_MS = 2_000
 const MAX_BACKOFF_MS = 60_000
-const DEFAULT_TTL_MS = 45_000
+const DEFAULT_TTL_MS = 180_000
 const PALETTE = ['#c084fc', '#14b8a6', '#4ade80', '#22d3ee', '#f87171']
 export const SELF_COLOUR = '#a8a29e'
 const BROWSERS: [RegExp, string][] = [[/Edg(e|A|iOS)?\//, 'Edge'], [/OPR\//, 'Opera'], [/Firefox\/|FxiOS/, 'Firefox'], [/Chrome\/|CriOS/, 'Chrome'], [/Safari\//, 'Safari']]
@@ -371,7 +370,7 @@ export class Presence {
       isSelf,
       ...(isSelf && data.device ? { device: data.device } : {}),
       receivedAt: Date.now(),
-      ttlMs: data.state === 'idle' ? Math.max(ttlMs, IDLE_KEEP_MS) : ttlMs,
+      ttlMs,
     }
     this.schedulePrune()
     if (data.hello && !this.helloTimer) {
