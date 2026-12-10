@@ -96,6 +96,14 @@ describe('CwaUiInlineEdit (#461)', () => {
     expect(wrapper.find(EDITOR).exists()).toBe(false)
   })
 
+  test('the shown text edits on click, so one click on the page selects its component and starts editing there, and the editor is left to place its own caret (#648)', async () => {
+    const { wrapper } = mountEdit()
+
+    expect(shown(wrapper).attributes('data-cwa-edit-on-click')).toBe('')
+    const editor = await startEditing(wrapper)
+    expect(editor.attributes('data-cwa-edit-on-click')).toBeUndefined()
+  })
+
   test('an empty value shows the placeholder, muted', () => {
     const { wrapper } = mountEdit(null, { placeholder: 'Add a title' })
 
