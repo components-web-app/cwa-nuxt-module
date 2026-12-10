@@ -247,6 +247,22 @@ describe('TipTapHtmlEditor: the co-editing reference editor (#429)', () => {
     expect(editor().view.dom.getAttribute('aria-multiline')).toBe('true')
   })
 
+  test('says it is ready once, only when its text is in the page, so the component can keep its read-only HTML on screen until then (#647)', async () => {
+    const shownWhenReady: boolean[] = []
+    const model = resourceModel('<p>Hello there</p>')
+    realtime.current = { tab: tab('me'), cwa: cwaFor(model) }
+    const wrapper = mount(TipTapHtmlEditor, {
+      props: { model: model.field as any, iri: LIVE, field: 'html', onReady: () => shownWhenReady.push(!!document.querySelector('.ProseMirror')?.textContent?.includes('Hello there')) },
+      attachTo: document.body,
+    })
+    mounted.push(wrapper)
+
+    await vi.waitFor(() => expect(shownWhenReady).toEqual([true]))
+    await vi.waitFor(() => expect(editorOf(wrapper)?.isEditable).toBe(true), { timeout: 4000 })
+    await wait(50)
+    expect(shownWhenReady).toEqual([true])
+  })
+
   test('saves what is typed through the resource model', async () => {
     const { editor, stored } = await mountEditor('<p>Hello</p>')
 

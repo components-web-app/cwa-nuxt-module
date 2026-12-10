@@ -6089,3 +6089,59 @@ test('153. an admin whose session must now have two-factor sign-in is asked for 
   expect(sessionCalls.map(({ method, path }) => [method, path])).toEqual([['POST', '/logout']])
   await settle()
 })
+
+async function sampleLayoutTexts(page, frames) {
+  await page.evaluate((frames) => {
+    const texts = () => {
+      const layout = document.querySelector('[data-cwa-page-area]').parentElement
+      const found = []
+      const walker = document.createTreeWalker(layout, NodeFilter.SHOW_TEXT)
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const range = document.createRange()
+        range.selectNodeContents(node)
+        const box = range.getBoundingClientRect()
+        const text = node.textContent.trim()
+        if (text && box.width && box.height && getComputedStyle(node.parentElement).visibility !== 'hidden') {
+          found.push(`${text.slice(0, 40)} at ${Math.round(box.top + scrollY)}`)
+        }
+      }
+      return found
+    }
+    const before = texts()
+    window.__texts = { frames: 0, missing: [] }
+    const sample = () => {
+      window.__texts.frames++
+      const now = new Set(texts())
+      window.__texts.missing.push(...before.filter(text => !now.has(text)).map(text => `${text} in frame ${window.__texts.frames}`))
+      if (window.__texts.frames < frames) {
+        requestAnimationFrame(sample)
+      }
+    }
+    requestAnimationFrame(sample)
+  }, frames)
+}
+
+async function sampledLayoutTexts(page, frames) {
+  await eventually(() => page.evaluate(frames => window.__texts.frames >= frames, frames), `Fewer than ${frames} frames were painted`)
+  return page.evaluate(() => window.__texts.missing)
+}
+
+test('154. on a phone, entering and leaving edit mode never removes or moves any of the page\'s text in any frame (#647)', async ({ cwa: t }) => {
+  const { page, base, settle, seed } = t
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(`${base}${seed.paths.home}`)
+  await page.getByRole('button', { name: 'Edit', exact: true }).waitFor()
+  await settle()
+
+  await sampleLayoutTexts(page, 45)
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  const entering = await sampledLayoutTexts(page, 45)
+  assert(entering.length === 0, `Entering edit mode removed or moved: ${[...new Set(entering)].join(', ')}`)
+  await page.locator('.ProseMirror').filter({ hasText: texts.source }).first().waitFor()
+  await settle()
+
+  await sampleLayoutTexts(page, 45)
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
+  const leaving = await sampledLayoutTexts(page, 45)
+  assert(leaving.length === 0, `Leaving edit mode removed or moved: ${[...new Set(leaving)].join(', ')}`)
+})

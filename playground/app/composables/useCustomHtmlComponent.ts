@@ -1,4 +1,4 @@
-import { computed, nextTick, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import type { Ref } from 'vue'
 import { useCwaResourceModel, useCwa } from '#imports'
 
@@ -31,8 +31,14 @@ export const useCustomHtmlComponent = (iriRef: Ref<string>) => {
     flush: 'post',
   })
 
+  const editorReady = ref(false)
+  watch(() => $cwa.admin.isEditing, (editing) => {
+    editing || (editorReady.value = false)
+  })
+
   return {
     resourceModel,
     disableEditor,
+    editorReady,
   }
 }
