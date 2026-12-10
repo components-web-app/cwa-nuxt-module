@@ -1,12 +1,19 @@
 import { computed, ref } from 'vue'
 import { useCwa } from '#cwa/composables/cwa'
+import { useCwaConfirm } from '#cwa/composables/cwa-confirm'
 import { useCwaToast } from '#cwa/composables/cwa-toast'
+import { useSsoStepUp } from '#cwa/composables/sso-step-up'
 import { writeOwnUser } from '#cwa/api/own-user-write'
+import { writeOwnUserWithStepUp } from '#cwa/api/own-user-step-up'
+import { needsSsoReauthentication } from '#cwa/api/sso'
 import type { CwaUser } from '#cwa/storage/stores/auth/state'
 
 export const useCwaChangeEmail = () => {
   const $cwa = useCwa()
   const toast = useCwaToast()
+  const confirm = useCwaConfirm()
+  const ssoStepUp = useSsoStepUp()
+  const passwordNeeded = computed(() => $cwa.auth.user?.ssoOnly !== true)
   const newEmail = ref('')
   const oldPassword = ref('')
   const submitting = ref(false)
@@ -15,37 +22,55 @@ export const useCwaChangeEmail = () => {
 
   const pending = computed<string | undefined>(() => ((returned.value ?? $cwa.auth.user)?.newEmailAddress as string | null | undefined) || undefined)
 
-  async function write(data: Record<string, unknown>, fields: string[], failed: string) {
+  async function submit() {
+    const step = { button: 'Change email', hash: '#account', keep: newEmail.value }
+    if (!await ssoStepUp.ready(step)) {
+      return false
+    }
     submitting.value = true
     try {
-      const { user, fieldErrors: errors, failure } = await writeOwnUser($cwa, data, fields)
+      const { user, fieldErrors: errors, failure, error } = await writeOwnUserWithStepUp($cwa, confirm, { newEmailAddress: newEmail.value, ...(passwordNeeded.value ? { oldPassword: oldPassword.value } : {}) }, ['newEmailAddress', 'oldPassword'], {
+        description: `Changing your email to ${newEmail.value} needs your second factor too.`,
+        go: 'Change email',
+      })
+      if (!user && !passwordNeeded.value && error && needsSsoReauthentication(error)) {
+        fieldErrors.value = {}
+        await ssoStepUp.reauthenticate(step)
+        return false
+      }
       fieldErrors.value = errors
       if (failure) {
-        toast.show({ tone: 'error', title: failed, description: failure })
+        toast.show({ tone: 'error', title: 'Your email wasn\'t changed.', description: failure })
       }
-      if (user) {
-        returned.value = user
+      if (!user) {
+        return false
       }
-      return user
+      returned.value = user
+      newEmail.value = ''
+      oldPassword.value = ''
+      return true
     }
     finally {
       submitting.value = false
     }
   }
 
-  async function submit() {
-    const user = await write({ newEmailAddress: newEmail.value, oldPassword: oldPassword.value }, ['newEmailAddress', 'oldPassword'], 'Your email wasn\'t changed.')
-    if (!user) {
-      return false
-    }
-    newEmail.value = ''
-    oldPassword.value = ''
-    return true
-  }
-
   async function cancel() {
-    return !!await write({ newEmailAddress: null }, ['newEmailAddress'], 'The email change wasn\'t cancelled.')
+    submitting.value = true
+    try {
+      const { user, fieldErrors: errors, failure } = await writeOwnUser($cwa, { newEmailAddress: null }, ['newEmailAddress'])
+      fieldErrors.value = errors
+      if (failure) {
+        toast.show({ tone: 'error', title: 'The email change wasn\'t cancelled.', description: failure })
+      }
+      if (user) {
+        returned.value = user
+      }
+      return !!user
+    }
+    finally {
+      submitting.value = false
+    }
   }
-
-  return { newEmail, oldPassword, submit, cancel, pending, submitting, fieldErrors }
+  return { newEmail, oldPassword, passwordNeeded, submit, cancel, pending, submitting, fieldErrors }
 }

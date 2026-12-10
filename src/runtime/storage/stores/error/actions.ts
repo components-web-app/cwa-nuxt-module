@@ -26,6 +26,22 @@ function getErrorType(type: string | undefined): ErrorType {
   }
 }
 
+const PUBLISH_REFUSALS: Record<string, string> = {
+  publish_permission_live_change: 'This would change the live site straight away.',
+  publish_permission_publish: 'This would publish or schedule it.',
+  publish_permission_published_version: 'This would change the published version.',
+  publish_permission_new_draft_only: 'Only a new draft can be added here.',
+  publish_permission_empty_group: 'A new group has to start empty.',
+}
+
+function publishRefusal(reason: unknown) {
+  if (reason === 'publish_permission_delete') {
+    return 'This is published or scheduled. Someone who can publish needs to delete it.'
+  }
+  const said = typeof reason === 'string' ? PUBLISH_REFUSALS[reason] : undefined
+  return said && `${said} Someone who can publish needs to do this.`
+}
+
 export default function (errorState: CwaErrorStateInterface): CwaErrorActionsInterface {
   return {
     // use endpoint to make error be replace
@@ -42,7 +58,7 @@ export default function (errorState: CwaErrorStateInterface): CwaErrorActionsInt
         err.detail = (error.cause as Error).message
       }
       else {
-        const detail = error.data?.['detail'] || error.data?.['description']
+        const detail = (error.statusCode === 403 && publishRefusal(error.data?.reason)) || error.data?.['detail'] || error.data?.['description']
         if (detail) {
           err.type = getErrorType(error.data['@type'] || error.data['type'])
           err.detail = detail

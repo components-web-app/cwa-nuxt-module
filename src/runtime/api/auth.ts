@@ -10,6 +10,7 @@ import type { CwaResourcesStoreInterface, ResourcesStore } from '../storage/stor
 import type { CwaFetcherStoreInterface, FetcherStore } from '../storage/stores/fetcher/fetcher-store'
 import { useProcess } from '../composables/process'
 import type CwaFetch from './fetcher/cwa-fetch'
+import { SSO_SIGN_IN_KEY } from './sso-sign-in-key'
 import type Mercure from './mercure'
 import type Fetcher from './fetcher/fetcher'
 import { useNuxtApp, useRoute, useRouter } from '#imports'
@@ -20,6 +21,8 @@ interface Credentials {
   username: string
   password: string
 }
+
+export type CwaSignInMethod = 'password' | { provider: string, name: string }
 
 export enum CwaAuthStatus {
   SIGNED_OUT = 0,
@@ -47,10 +50,12 @@ interface ResetPasswordEvent extends BaseTokenUserEvent {
 
 export default class Auth {
   private loading: Ref<boolean>
+  private readonly enrolment = ref(false)
   private hasCheckedMeEndpointForInit = false
   private sessionCheck?: { done: Promise<void>, controller: AbortController }
   private userRefresh?: Promise<unknown>
   private sessionEndHandler?: () => unknown
+  private sessionHold?: () => boolean
   private readonly _authStore: CwaAuthStoreInterface
   private readonly _resourcesStore: CwaResourcesStoreInterface
   private readonly _fetcherStore: CwaFetcherStoreInterface
@@ -76,16 +81,41 @@ export default class Auth {
 
   public async signIn(credentials: Credentials) {
     this.cancelSessionCheck()
+    this.takeSsoSignIn()
     const result = await this.loginRequest(credentials)
     if (result instanceof FetchError) {
       return result
     }
+    if (result?.twoFactor) {
+      this.loading.value = false
+      return result as { twoFactor: unknown }
+    }
+    return this.completeSignIn()
+  }
+
+  public async completeSignIn() {
     this.mercure.init(true)
+    const method = this.takeSsoSignIn() ?? 'password'
     const user = await this.refreshUser()
     if (user && !(user instanceof FetchError)) {
-      this.announce('cwa:auth:signed-in', { user })
+      this.announce('cwa:auth:signed-in', { user, method })
     }
     return user
+  }
+
+  private takeSsoSignIn(): Exclude<CwaSignInMethod, 'password'> | undefined {
+    if (useProcess().isServer) {
+      return
+    }
+    try {
+      const stored = sessionStorage.getItem(SSO_SIGN_IN_KEY)
+      sessionStorage.removeItem(SSO_SIGN_IN_KEY)
+      const { provider, name, at } = JSON.parse(stored!)
+      return Date.now() - at < 600000 ? { provider, name } : undefined
+    }
+    catch {
+      return undefined
+    }
   }
 
   public async forgotPassword(username: string) {
@@ -219,7 +249,13 @@ export default class Auth {
     }
   }
 
-  public async refreshUser() {
+  /** @internal */
+  public async endSession() {
+    this.cancelSessionCheck()
+    await this.clearSession()
+  }
+
+  public async refreshUser({ hold = true }: { hold?: boolean } = {}) {
     this.cancelSessionCheck()
     this.loading.value = true
     try {
@@ -231,8 +267,9 @@ export default class Auth {
       if (!(error instanceof FetchError)) {
         throw error
       }
-
-      await this.clearSession()
+      if (!this.keepsSession(error) && (error.statusCode !== 401 || !hold || !this.sessionHold?.())) {
+        await this.clearSession()
+      }
       return error
     }
     finally {
@@ -270,8 +307,14 @@ export default class Auth {
       if (!(error instanceof FetchError)) {
         throw error
       }
-      await this.clearSession(true)
+      if (!this.keepsSession(error)) {
+        await this.clearSession(true)
+      }
     }
+  }
+
+  private keepsSession(error: FetchError) {
+    return !!this.user && error.statusCode === 403 && error.data?.reason === 'two_factor_enrolment_required'
   }
 
   private cancelSessionCheck() {
@@ -294,6 +337,10 @@ export default class Auth {
 
     this.authCookie.value = '1'
     this.authStore.data.user = user
+    const method = this.takeSsoSignIn()
+    if (method && user) {
+      this.announce('cwa:auth:signed-in', { user, method })
+    }
     return user
   }
 
@@ -323,6 +370,29 @@ export default class Auth {
     return computed(() => this.hasRole(CwaUserRoles.CMS_ADMIN))
   }
 
+  public get canEdit() {
+    return computed(() => this.hasRole(CwaUserRoles.CMS_ADMIN) || this.hasRole(CwaUserRoles.CMS_EDITOR))
+  }
+
+  public get canPublish() {
+    return computed(() => this.user?.canPublish !== false)
+  }
+
+  /** @internal */
+  public get twoFactorEnrolmentRequired() {
+    return this.enrolment.value
+  }
+
+  /** @internal */
+  public set twoFactorEnrolmentRequired(required: boolean) {
+    this.enrolment.value = required
+  }
+
+  /** @internal */
+  public holdSession(hold?: () => boolean) {
+    this.sessionHold = hold
+  }
+
   public onSessionEnd(handler: () => unknown) {
     this.sessionEndHandler = handler
     this.cwaFetch.onUnauthorised(() => {
@@ -336,7 +406,7 @@ export default class Auth {
     }
   }
 
-  private announce(...args: ['cwa:auth:signed-in', { user: CwaUser }] | ['cwa:auth:signed-out']) {
+  private announce(...args: ['cwa:auth:signed-in', { user: CwaUser, method: CwaSignInMethod }] | ['cwa:auth:signed-out']) {
     new Promise(resolve => resolve((this.nuxtApp.callHook as (...hook: unknown[]) => unknown)(...args))).catch(error => console.error(error))
   }
 
@@ -351,7 +421,7 @@ export default class Auth {
   private async loginRequest(credentials: Credentials) {
     this.loading.value = true
     try {
-      return await this.cwaFetch.fetch('/login', {
+      return await this.cwaFetch.fetch<{ twoFactor?: unknown } | undefined>('/login', {
         method: 'POST',
         body: credentials,
       })

@@ -22,6 +22,7 @@ export interface DialogTab {
   label: string
   disabled?: string
   fields?: Record<string, string>
+  outsideForm?: true
 }
 
 export interface TabBadge {

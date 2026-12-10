@@ -36,10 +36,10 @@
       class="cwa:max-w-[40rem]"
     >
       <TabStrip
-        v-if="hasQuickLinks"
+        v-if="hasTabs"
         :id="tabsId"
         v-model="tab"
-        :tabs="tabs"
+        :tabs="shownTabs"
         class="cwa:mb-section cwa:border-b cwa:border-line"
       />
       <div
@@ -58,10 +58,10 @@
         />
       </div>
       <div
-        v-show="!hasQuickLinks || tab === 'account'"
+        v-show="tab === 'account'"
         :id="`${tabsId}-account-panel`"
-        :role="hasQuickLinks ? 'tabpanel' : undefined"
-        :aria-labelledby="hasQuickLinks ? `${tabsId}-account` : undefined"
+        :role="hasTabs ? 'tabpanel' : undefined"
+        :aria-labelledby="hasTabs ? `${tabsId}-account` : undefined"
       >
         <CwaUiFormSection
           title="Email"
@@ -80,7 +80,7 @@
               autocomplete="email"
               :invalid="emailErrors.newEmailAddress"
             />
-            <CwaReveal :when="!!newEmail">
+            <CwaReveal :when="!!newEmail && emailPasswordNeeded">
               <CwaUiInput
                 v-model="emailPassword"
                 label="Your current password"
@@ -95,7 +95,7 @@
                 type="submit"
                 label="Change email"
                 :loading="submittingEmail && !cancelling"
-                :disabled="!newEmail || !emailPassword"
+                :disabled="!newEmail || (emailPasswordNeeded && !emailPassword)"
                 :disabled-reason="!newEmail ? 'Enter the new email first.' : 'Enter your current password first.'"
                 data-testid="account-change-email"
               />
@@ -177,6 +177,7 @@
             @submit.prevent="submitPassword"
           >
             <CwaUiInput
+              v-if="passwordNeeded"
               v-model="oldPassword"
               label="Current password"
               type="password"
@@ -190,6 +191,7 @@
               revealable
               autocomplete="new-password"
               :invalid="passwordErrors.password"
+              password-rules
             />
             <CwaUiInput
               v-model="repeatPassword"
@@ -204,8 +206,8 @@
                 type="submit"
                 label="Change password"
                 :loading="submittingPassword"
-                :disabled="!oldPassword || !password || !repeatPassword"
-                disabled-reason="Fill in all three passwords first."
+                :disabled="(passwordNeeded && !oldPassword) || !password || !repeatPassword"
+                :disabled-reason="passwordNeeded ? 'Fill in all three passwords first.' : 'Fill in both passwords first.'"
                 data-testid="account-change-password"
               />
             </div>
@@ -223,13 +225,37 @@
             </p>
           </form>
         </CwaUiFormSection>
+        <SessionSettings v-model:account="account" />
+        <PersonalDataDownload hash="#account" />
+        <AccountErasure
+          v-if="account.canDeleteSelf !== false"
+          hash="#account"
+        />
+      </div>
+      <div
+        v-show="tab === 'security'"
+        :id="`${tabsId}-security-panel`"
+        :role="hasTabs ? 'tabpanel' : undefined"
+        :aria-labelledby="hasTabs ? `${tabsId}-security` : undefined"
+      >
+        <TwoFactorSettings v-model:available="hasSecurity" />
+        <LinkedAccounts v-model:available="hasLinkedAccounts" />
+      </div>
+      <div
+        v-if="$cwa.auth.hasRole('ROLE_CMS_ADMIN')"
+        v-show="tab === 'assistants'"
+        :id="`${tabsId}-assistants-panel`"
+        role="tabpanel"
+        :aria-labelledby="`${tabsId}-assistants`"
+      >
+        <AssistantConnections v-model:available="hasAssistants" />
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, provide, ref, useId, watch } from 'vue'
+import { computed, onMounted, provide, ref, useId, watch } from 'vue'
 import type { Ref } from 'vue'
 import ListHeading from '#cwa/templates/components/core/admin/ListHeading.vue'
 import CwaUiFormSection from '#cwa/templates/components/ui/FormSection.vue'
@@ -249,7 +275,14 @@ import { formatCountdown } from '#cwa/api/retry-after'
 import { writeOwnUser } from '#cwa/api/own-user-write'
 import { useCwa } from '#cwa/composables/cwa'
 import { useCwaToast } from '#cwa/composables/cwa-toast'
+import AssistantConnections from '#cwa/templates/components/core/admin/AssistantConnections.vue'
+import SessionSettings from '#cwa/templates/components/core/admin/SessionSettings.vue'
+import PersonalDataDownload from '#cwa/templates/components/core/admin/PersonalDataDownload.vue'
+import AccountErasure from '#cwa/templates/components/core/admin/AccountErasure.vue'
 import TopBarSettings from '#cwa/templates/components/core/admin/TopBarSettings.vue'
+import TwoFactorSettings from '#cwa/templates/components/core/two-factor/TwoFactorSettings.vue'
+import LinkedAccounts from '#cwa/templates/components/core/sso/LinkedAccounts.vue'
+import { useSsoStepUp } from '#cwa/composables/sso-step-up'
 import type { DialogTab } from '#cwa/templates/components/core/ui/dialog-form'
 import { useHashTab } from '#cwa-layer/_composables/useHashTab'
 import { definePageMeta, useHead } from '#imports'
@@ -272,13 +305,33 @@ const { account, loading, loadFailed, reload } = useCwaAccount()
 const tabs: [DialogTab, ...DialogTab[]] = [
   { key: 'quick-links', label: 'Quick links' },
   { key: 'account', label: 'Account settings' },
+  { key: 'security', label: 'Sign-in security' },
+  { key: 'assistants', label: 'Assistants' },
 ]
 const tabsId = useId()
-const tab = useHashTab(tabs)
+const hashTab = useHashTab(tabs)
 const hasQuickLinks = computed(() => !!account.value && 'adminPreferences' in account.value)
+const hasAssistants = ref(false)
+const hasSecurity = ref(false)
+const hasLinkedAccounts = ref(false)
+const shown: Record<string, () => boolean> = {
+  'quick-links': () => hasQuickLinks.value,
+  'account': () => true,
+  'security': () => hasSecurity.value || hasLinkedAccounts.value,
+  'assistants': () => hasAssistants.value,
+}
+const shownTabs = computed(() => tabs.filter(({ key }) => shown[key]!()))
+const hasTabs = computed(() => shownTabs.value.length > 1)
+const tab = computed({
+  get: () => shownTabs.value.some(({ key }) => key === hashTab.value) ? hashTab.value : shownTabs.value[0]!.key,
+  set: (key) => {
+    hashTab.value = key
+  },
+})
 
 const $cwa = useCwa()
 const toast = useCwaToast()
+const ssoStepUp = useSsoStepUp()
 
 function savedTopBar() {
   const topBar = account.value?.adminPreferences?.topBar
@@ -306,6 +359,7 @@ async function saveTopBar(next: string[] | null) {
 const {
   newEmail,
   oldPassword: emailPassword,
+  passwordNeeded: emailPasswordNeeded,
   submit: submitEmail,
   cancel,
   pending,
@@ -313,8 +367,16 @@ const {
   fieldErrors: emailErrors,
 } = useCwaChangeEmail()
 
+onMounted(async () => {
+  const landed = await ssoStepUp.showLanding()
+  if (landed?.keep && !newEmail.value) {
+    newEmail.value = landed.keep
+  }
+})
+
 const {
   oldPassword,
+  passwordNeeded,
   password,
   repeatPassword,
   submit: submitPassword,

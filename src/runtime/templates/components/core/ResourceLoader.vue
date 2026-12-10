@@ -8,7 +8,7 @@
   <CwaUiAlertWarning v-else-if="warningPlaceholder">
     <p>{{ warningPlaceholder }}</p>
   </CwaUiAlertWarning>
-  <template v-else-if="missingWarning && isMounted && $cwa.auth.isAdmin.value">
+  <template v-else-if="missingWarning && isMounted && $cwa.auth.canEdit.value">
     <CwaUiAlertWarning @vue:mounted="$cwa.admin.eventBus.emit('componentUpdated', iri)">
       <p>{{ missingWarning }}</p>
     </CwaUiAlertWarning>

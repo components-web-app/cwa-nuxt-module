@@ -68,12 +68,12 @@
               </ul>
             </div>
             <div class="cwa:flex cwa:flex-col cwa:gap-y-5">
-              <div v-if="$cwa.auth.isAdmin.value">
+              <div v-if="$cwa.auth.isAdmin.value || $cwa.auth.hasRole('ROLE_USER_ADMIN')">
                 <h3>Site</h3>
                 <ul class="cwa:text-sm">
                   <li>
-                    <MenuLink :to="{ name: '_cwa-settings' }">
-                      Site settings
+                    <MenuLink :to="$cwa.auth.isAdmin.value ? { name: '_cwa-settings' } : { name: '_cwa-settings', hash: '#security' }">
+                      {{ $cwa.auth.isAdmin.value ? 'Site settings' : 'Security log' }}
                     </MenuLink>
                   </li>
                 </ul>

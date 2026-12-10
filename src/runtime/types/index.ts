@@ -109,6 +109,7 @@ export interface CwaPageDataTab {
 
 export interface CwaPageDataConfig {
   name?: string
+  pluralName?: string
   properties?: { [propertyName: string]: { label?: string } }
   tabs?: (CwaPageDataTab | string)[]
   hideExtensionTabs?: string[]
@@ -149,7 +150,10 @@ export type SiteConfigParams = {
   maintenanceModeEnabled: boolean
   sitemapXml: string
   canonicalUrl: string
+  idleTimeoutMinutes?: string
 }
+
+export type SiteConfigChanges = { [Key in keyof SiteConfigParams]?: SiteConfigParams[Key] | null }
 
 export type CwaRenderSiteConfig = Pick<SiteConfigParams, 'siteName' | 'fallbackTitle' | 'concatTitle'>
 

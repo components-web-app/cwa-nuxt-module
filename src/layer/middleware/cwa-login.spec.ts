@@ -49,7 +49,7 @@ describe('the login page for someone already signed in (#539)', () => {
   ])('sends them on to %s, leaving the page they came from in the history', async (_, query, target) => {
     const refreshUser = mockAuth({ believed: true })
     expect(await cwaLoginMiddleware(login(query), login())).toBe('redirected')
-    expect(refreshUser).toHaveBeenCalledTimes(1)
+    expect(refreshUser).toHaveBeenCalledExactlyOnceWith({ hold: false })
     expect(nuxt.navigateTo).toHaveBeenCalledExactlyOnceWith(target)
   })
 

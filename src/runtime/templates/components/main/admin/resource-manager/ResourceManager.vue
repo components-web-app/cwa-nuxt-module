@@ -24,6 +24,7 @@ import { resourceStackLevels } from '#cwa/templates/components/core/ui/resource-
 import { listenForLongPress } from '#cwa/admin/long-press'
 import { listenForPageFieldKeys, pageFieldAt, pageFieldControl, pageFieldTarget } from '#cwa/admin/page-fields'
 import type { PageFieldTarget } from '#cwa/admin/page-fields'
+import { publishBlocked } from '#cwa/admin/publish-permission'
 import { registerBarFields } from '#cwa/admin/write-violations'
 import type { ResourceStackItem } from '#cwa/admin/resource-stack-manager'
 
@@ -238,7 +239,7 @@ const showSharedInstances = computed(() => {
 })
 
 const showAdmin = computed(() => {
-  return $cwa.auth.isAdmin.value
+  return $cwa.auth.canEdit.value
 })
 
 const showSpacer = computed(() => {
@@ -343,8 +344,10 @@ onMounted(() => {
     document.documentElement.toggleAttribute('data-cwa-editing', editing)
     stopLongPress?.()
     stopLongPress = editing ? listenForLongPress(document) : undefined
+  }, { immediate: true })
+  watch(() => $cwa.admin.isEditing && !publishBlocked($cwa), (opensPageFields) => {
     stopPageFieldKeys?.()
-    stopPageFieldKeys = editing ? listenForPageFieldKeys(openPageField) : undefined
+    stopPageFieldKeys = opensPageFields ? listenForPageFieldKeys(openPageField) : undefined
   }, { immediate: true })
 })
 

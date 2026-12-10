@@ -166,10 +166,13 @@ describe('useHeldBackByParent, as the API decides who can view a page that is pu
 
   test.each([
     ['live', live, false],
-    ['a draft', { _metadata: {} }, true],
-    ['scheduled', { liveAt: future, _metadata: { effectiveLiveAt: future } }, true],
-    ['held back by its own parent\'s schedule', { liveAt: past, _metadata: { effectiveLiveAt: future } }, true],
-    ['held back by its own parent\'s draft', { liveAt: past, _metadata: {} }, true],
+    ['a draft', { _metadata: {} }, 'not-live'],
+    ['scheduled', { liveAt: future, _metadata: { effectiveLiveAt: future } }, 'not-live'],
+    ['held back by its own parent\'s schedule', { liveAt: past, _metadata: { effectiveLiveAt: future } }, 'not-live'],
+    ['held back by its own parent\'s draft', { liveAt: past, _metadata: {} }, 'not-live'],
+    ['live with an end still to come', { liveAt: past, liveUntil: future, _metadata: { effectiveLiveAt: past, effectiveLiveUntil: future } }, false],
+    ['ended (api-components-bundle#656)', { liveAt: past, liveUntil: '2021-01-01T00:00:00Z', _metadata: { effectiveLiveAt: past, effectiveLiveUntil: '2021-01-01T00:00:00Z' } }, 'ended'],
+    ['taken down by its own parent\'s end', { liveAt: past, _metadata: { effectiveLiveAt: past, effectiveLiveUntil: '2021-01-01T00:00:00Z' } }, 'ended'],
   ])('a parent whose route is %s', async (_name, route, expected) => {
     const { result } = await heldBack({}, { [parent]: { route: '/_/routes//parent' } }, { '/_/routes//parent': route })
     expect(result.value).toBe(expected)
@@ -180,7 +183,7 @@ describe('useHeldBackByParent, as the API decides who can view a page that is pu
     expect(draftAboveLive.result.value).toBe(false)
 
     const draftAboveUnrouted = await heldBack({}, { [parent]: { parentPageData: top }, [top]: { route: '/_/routes//top' } }, { '/_/routes//top': {} })
-    expect(draftAboveUnrouted.result.value).toBe(true)
+    expect(draftAboveUnrouted.result.value).toBe('not-live')
   })
 
   test('no ancestor with a route, a route that can\'t be loaded, or a parent that can\'t be loaded, says nothing', async () => {
@@ -198,7 +201,7 @@ describe('useHeldBackByParent, as the API decides who can view a page that is pu
 
     current.isReachableWithoutRoute = true
     await flushPromises()
-    expect(result.value).toBe(true)
+    expect(result.value).toBe('not-live')
 
     current.parentPage = other
     await flushPromises()
@@ -206,7 +209,7 @@ describe('useHeldBackByParent, as the API decides who can view a page that is pu
 
     current.parentPage = parent
     await flushPromises()
-    expect(result.value).toBe(true)
+    expect(result.value).toBe('not-live')
     store['/_/routes//parent'] = { data: live }
     expect(result.value).toBe(false)
   })

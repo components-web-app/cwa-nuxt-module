@@ -6,8 +6,9 @@ import { flushPromises } from '@vue/test-utils'
 import { CwaUserRoles } from '../storage/stores/auth/state'
 import * as processComposables from '../composables/process'
 import Auth, { CwaAuthStatus } from './auth'
+import { SSO_SIGN_IN_KEY } from './sso-sign-in-key'
 import { useRoute } from '#app'
-import { ref } from '#imports'
+import { reactive, ref } from '#imports'
 
 const nuxtMockState = vi.hoisted(() => ({
   enabled: false,
@@ -198,6 +199,32 @@ describe('Auth', () => {
       expect(refreshSpy).toHaveBeenCalled()
       expect(result).toEqual(await refreshSpy.mock.results[0].value)
     })
+
+    test('a password that needs a second factor answers the challenge, reads no user, keeps the auth cookie unset and leaves Mercure alone (#657)', async () => {
+      const { auth, mercure, cwaFetch, cookie } = createAuth()
+      const challenge = { twoFactor: { methods: ['totp', 'recovery'] } }
+      cwaFetch.fetch.mockResolvedValue(challenge)
+      const refreshSpy = vi.spyOn(auth, 'refreshUser')
+
+      const result = await auth.signIn(credentials)
+
+      expect(cwaFetch.fetch).toHaveBeenCalledWith('/login', { method: 'POST', body: credentials })
+      expect(result).toBe(challenge)
+      expect(refreshSpy).not.toHaveBeenCalled()
+      expect(mercure.init).not.toHaveBeenCalled()
+      expect(cookie.value).toBe('0')
+      expect(auth.status.value).toBe(CwaAuthStatus.SIGNED_OUT)
+    })
+
+    test('completing a sign-in after the second factor starts Mercure, reads the user and returns it (#657)', async () => {
+      const { auth, mercure } = createAuth()
+      const user = { '@id': '/users/1' }
+      const refreshSpy = vi.spyOn(auth, 'refreshUser').mockResolvedValue(user as any)
+
+      expect(await auth.completeSignIn()).toBe(user)
+      expect(mercure.init).toHaveBeenCalledWith(true)
+      expect(refreshSpy).toHaveBeenCalledOnce()
+    })
   })
 
   describe('forgotPassword', () => {
@@ -216,6 +243,49 @@ describe('Auth', () => {
         method: 'POST',
         retry: 0,
       })
+    })
+
+    test('a 401 while a session lock holds the session leaves the page and the user alone, for the lock to ask for a sign-in', async () => {
+      const { auth, cwaFetch, mercure, resourcesStore, fetcher, authStore, cookie } = createAuth()
+      const user = { '@id': '/users/1' }
+      authStore.useStore().data.user = user
+      cookie.value = '1'
+      const hold = vi.fn(() => true)
+      auth.holdSession(hold)
+      const error = Object.assign(new FetchError('401'), { statusCode: 401 })
+      cwaFetch.fetch.raw = vi.fn().mockRejectedValue(error)
+
+      expect(await auth.refreshUser()).toBe(error)
+
+      expect(hold).toHaveBeenCalled()
+      expect(authStore.useStore().data.user).toBe(user)
+      expect(cookie.value).toBe('1')
+      expect(mercure.init).not.toHaveBeenCalled()
+      expect(resourcesStore.useStore().clearResources).not.toHaveBeenCalled()
+      expect(fetcher.fetchRoute).not.toHaveBeenCalled()
+    })
+
+    test('a 401 asked for by the login page itself is never held, so it shows its form once the session is gone', async () => {
+      const { auth, cwaFetch, resourcesStore, authStore } = createAuth()
+      authStore.useStore().data.user = { '@id': '/users/1' }
+      const hold = vi.fn(() => true)
+      auth.holdSession(hold)
+      cwaFetch.fetch.raw = vi.fn().mockRejectedValue(Object.assign(new FetchError('401'), { statusCode: 401 }))
+      await auth.refreshUser({ hold: false })
+      expect(hold).not.toHaveBeenCalled()
+      expect(resourcesStore.useStore().clearResources).toHaveBeenCalled()
+    })
+
+    test.each([
+      ['no lock holds it', undefined, 401],
+      ['the lock lets go', () => false, 401],
+      ['the failure is not a 401', () => true, 500],
+    ])('the session is cleared as before when %s', async (_, hold, statusCode) => {
+      const { auth, cwaFetch, resourcesStore } = createAuth()
+      auth.holdSession(hold)
+      cwaFetch.fetch.raw = vi.fn().mockRejectedValue(Object.assign(new FetchError('failed'), { statusCode }))
+      await auth.refreshUser()
+      expect(resourcesStore.useStore().clearResources).toHaveBeenCalled()
     })
 
     test('should throw error IF request fails AND error is not instance of FetchError', async () => {
@@ -563,6 +633,24 @@ describe('Auth', () => {
     })
   })
 
+  describe('endSession (#620)', () => {
+    test('ends a session the API has already ended without asking /logout again, and leaves an admin page for home', async () => {
+      const { auth, cwaFetch, cookie, authStore } = createAuth()
+      cwaFetch.fetch = vi.fn()
+      cookie.value = '1'
+      nuxtMockState.enabled = true
+      nuxtMockState.nuxtApp = { _processingMiddleware: false }
+      nuxtMockState.route = { meta: { cwa: { admin: true } } }
+
+      await auth.endSession()
+
+      expect(cwaFetch.fetch).not.toHaveBeenCalled()
+      expect(cookie.value).toBe('0')
+      expect(authStore.useStore().data.user).toBeUndefined()
+      expect(nuxtMockState.routerReplace).toHaveBeenCalledWith('/')
+    })
+  })
+
   describe('refreshUser', () => {
     test('should return error AND clear session IF request fails', async () => {
       const {
@@ -859,6 +947,60 @@ describe('Auth', () => {
     })
   })
 
+  describe('canEdit: content admins and content editors (#634)', () => {
+    test.each([
+      ['a content admin', ['ROLE_CMS_ADMIN', 'ROLE_CMS_EDITOR', 'ROLE_USER']],
+      ['a content editor', ['ROLE_CMS_EDITOR', 'ROLE_USER']],
+    ])('is true for %s', (_name, roles) => {
+      const { auth, authStore } = createAuth()
+      authStore.useStore().data.user = { roles }
+      expect(auth.canEdit.value).toBe(true)
+    })
+
+    test.each([
+      ['a user admin', ['ROLE_USER_ADMIN', 'ROLE_USER']],
+      ['a user', ['ROLE_USER']],
+    ])('is false for %s', (_name, roles) => {
+      const { auth, authStore } = createAuth()
+      authStore.useStore().data.user = { roles }
+      expect(auth.canEdit.value).toBe(false)
+    })
+
+    test('a content editor is not a content admin', () => {
+      const { auth, authStore } = createAuth()
+      authStore.useStore().data.user = { roles: ['ROLE_CMS_EDITOR', 'ROLE_USER'] }
+      expect(auth.isAdmin.value).toBe(false)
+    })
+  })
+
+  describe('canPublish: /me says so, never the roles (#634)', () => {
+    test('is false only when /me says canPublish is false', () => {
+      const { auth, authStore } = createAuth()
+      authStore.useStore().data.user = { roles: ['ROLE_CMS_ADMIN', 'ROLE_CMS_EDITOR', 'ROLE_USER'], canPublish: false }
+      expect(auth.canPublish.value).toBe(false)
+    })
+
+    test.each([
+      ['canPublish true', { roles: ['ROLE_CMS_EDITOR', 'ROLE_USER'], canPublish: true }],
+      ['no canPublish key', { roles: ['ROLE_CMS_ADMIN', 'ROLE_USER'] }],
+    ])('is true with %s', (_name, user) => {
+      const { auth, authStore } = createAuth()
+      authStore.useStore().data.user = user
+      expect(auth.canPublish.value).toBe(true)
+    })
+
+    test('follows the user as it changes', () => {
+      const { auth, authStore } = createAuth()
+      const store = authStore.useStore()
+      store.data = reactive({ user: undefined })
+      const canPublish = auth.canPublish
+      authStore.useStore().data.user = { roles: ['ROLE_CMS_EDITOR'], canPublish: true }
+      expect(canPublish.value).toBe(true)
+      authStore.useStore().data.user = { roles: ['ROLE_CMS_EDITOR'], canPublish: false }
+      expect(canPublish.value).toBe(false)
+    })
+  })
+
   describe('loginRequest', () => {
     const credentials = { username: 'mock-user', password: 'sEcrEt' }
 
@@ -1121,6 +1263,21 @@ describe('Auth session end handler', () => {
     expect(handler).toHaveBeenCalledTimes(1)
   })
 
+  test('a session refused for want of its second factor (#657) ends once, signed out, and is not checked again', async () => {
+    const { auth, cwaFetch, cookie, handler } = createAuthWithHandler()
+    cookie.value = '1'
+    const refused = Object.assign(new FetchError('401'), { statusCode: 401, data: { title: 'An error occurred', status: 401, detail: 'Sign in again with your second factor.' } })
+    cwaFetch.fetch.raw = vi.fn().mockRejectedValue(refused)
+
+    await auth.init()
+    await auth.init()
+
+    expect(cwaFetch.fetch.raw).toHaveBeenCalledOnce()
+    expect(handler).toHaveBeenCalledOnce()
+    expect(cookie.value).toBe('0')
+    expect(auth.user).toBeUndefined()
+  })
+
   test('an anonymous /me 401 does not call the handler', async () => {
     const { auth, cwaFetch, cookie, handler } = createAuthWithHandler()
     cookie.value = '0'
@@ -1269,7 +1426,123 @@ describe('sign-in and sign-out events for apps and extensions (#487)', () => {
 
     await auth.signIn({ username: 'a', password: 'b' })
 
-    expect(app.callHook).toHaveBeenCalledWith('cwa:auth:signed-in', { user })
+    expect(app.callHook).toHaveBeenCalledWith('cwa:auth:signed-in', { user, method: 'password' })
+  })
+
+  describe('a provider sign-in, remembered in sessionStorage when its button was pressed', () => {
+    const user = { '@id': '/users/1' }
+    const github = { provider: 'github', name: 'GitHub' }
+
+    function remember(at = Date.now()) {
+      sessionStorage.setItem(SSO_SIGN_IN_KEY, JSON.stringify({ ...github, at }))
+    }
+
+    function browserAuth() {
+      vi.spyOn(processComposables, 'useProcess').mockReturnValue({ isClient: true, isServer: false })
+      const app = appWithHooks()
+      const created = createAuthWithCapturedApp(app, appWithHooks())
+      created.cwaFetch.fetch.raw = vi.fn().mockResolvedValue({ _data: user, headers: new Headers() })
+      return { app, ...created }
+    }
+
+    afterEach(() => {
+      sessionStorage.clear()
+    })
+
+    test('that lands on its redirect already signed in calls cwa:auth:signed-in once, naming the provider, when the session check finds the user', async () => {
+      remember()
+      const { auth, app } = browserAuth()
+
+      await auth.init()
+
+      expect(app.callHook.mock.calls).toEqual([['cwa:auth:signed-in', { user, method: github }]])
+      expect(sessionStorage.getItem(SSO_SIGN_IN_KEY)).toBeNull()
+    })
+
+    test('is heard once: a reload of the same tab finds the session with nothing remembered and calls nothing', async () => {
+      remember()
+      await browserAuth().auth.init()
+
+      const { auth, app } = browserAuth()
+      await auth.init()
+
+      expect(app.callHook).not.toHaveBeenCalled()
+    })
+
+    test('an ordinary load of an existing session calls nothing', async () => {
+      const { auth, app } = browserAuth()
+
+      await auth.init()
+
+      expect(app.callHook).not.toHaveBeenCalled()
+    })
+
+    test('is heard when the user is loaded by refreshUser rather than the first check', async () => {
+      remember()
+      const { auth, app } = browserAuth()
+
+      await auth.refreshUser()
+
+      expect(app.callHook.mock.calls).toEqual([['cwa:auth:signed-in', { user, method: github }]])
+    })
+
+    test('that stops at the code step keeps the provider until the code signs in, and then names it', async () => {
+      remember()
+      const { auth, app, cwaFetch } = browserAuth()
+      cwaFetch.fetch.raw = vi.fn().mockRejectedValueOnce(new FetchError('401')).mockResolvedValue({ _data: user, headers: new Headers() })
+
+      await auth.init()
+      expect(app.callHook).not.toHaveBeenCalled()
+
+      await auth.completeSignIn()
+
+      expect(app.callHook.mock.calls).toEqual([['cwa:auth:signed-in', { user, method: github }]])
+      expect(sessionStorage.getItem(SSO_SIGN_IN_KEY)).toBeNull()
+    })
+
+    test('a password sign-in after an abandoned provider sign-in is a password sign-in', async () => {
+      remember()
+      const { auth, app } = browserAuth()
+      vi.spyOn(auth as any, 'loginRequest').mockResolvedValue(undefined)
+
+      await auth.signIn({ username: 'a', password: 'b' })
+
+      expect(app.callHook.mock.calls).toEqual([['cwa:auth:signed-in', { user, method: 'password' }]])
+    })
+
+    test('a password sign-in that stops at the code step is still a password sign-in once the code signs in', async () => {
+      remember()
+      const { auth, app } = browserAuth()
+      vi.spyOn(auth as any, 'loginRequest').mockResolvedValue({ twoFactor: { methods: ['totp'] } })
+
+      await auth.signIn({ username: 'a', password: 'b' })
+      await auth.completeSignIn()
+
+      expect(app.callHook.mock.calls).toEqual([['cwa:auth:signed-in', { user, method: 'password' }]])
+    })
+
+    test('one remembered more than 10 minutes ago was abandoned, so a session found later calls nothing', async () => {
+      remember(Date.now() - 10 * 60 * 1000 - 1)
+      const { auth, app } = browserAuth()
+
+      await auth.init()
+
+      expect(app.callHook).not.toHaveBeenCalled()
+      expect(sessionStorage.getItem(SSO_SIGN_IN_KEY)).toBeNull()
+    })
+
+    test('the server render never reads or clears it, so the browser still hears the landing', async () => {
+      remember()
+      vi.spyOn(processComposables, 'useProcess').mockReturnValue({ isClient: false, isServer: true })
+      const app = appWithHooks()
+      const { auth, cwaFetch } = createAuthWithCapturedApp(app, appWithHooks())
+      cwaFetch.fetch.raw = vi.fn().mockResolvedValue({ _data: user, headers: new Headers() })
+
+      await auth.init()
+
+      expect(app.callHook).not.toHaveBeenCalled()
+      expect(sessionStorage.getItem(SSO_SIGN_IN_KEY)).not.toBeNull()
+    })
   })
 
   test('a sign-in whose user cannot be loaded calls no event', async () => {
@@ -1356,5 +1629,81 @@ describe('sign-in and sign-out events for apps and extensions (#487)', () => {
       expect(mercure.init).toHaveBeenCalledWith(true)
       expect(error.mock.calls).toEqual(logged ? [[new Error('shop broke')]] : [])
     })
+  })
+})
+
+describe('a signed-in session that must set up two-factor sign-in (#657)', () => {
+  const refused = (statusCode: number, data: unknown) => Object.assign(new FetchError(String(statusCode)), { statusCode, data })
+  const enrolment = () => refused(403, { reason: 'two_factor_enrolment_required' })
+  const known = { '@id': '/users/1', 'username': 'admin', 'roles': ['ROLE_CMS_ADMIN'] }
+
+  function signedIn(user: unknown) {
+    const created = createAuth()
+    created.cookie.value = '1'
+    created.authStore.useStore().data.user = user as never
+    return created
+  }
+
+  test.each([
+    ['refreshing the user', (auth: Auth) => auth.refreshUser({ hold: false })],
+    ['the first check after the page loads', (auth: Auth) => auth.init()],
+  ])('%s keeps the known user, the edit mode and the page, so the setup can cover it', async (_, request) => {
+    const { auth, cwaFetch, cookie, resourcesStore, fetcherStore, fetcher, admin } = signedIn(known)
+    cwaFetch.fetch.raw = vi.fn().mockRejectedValue(enrolment())
+
+    await request(auth)
+
+    expect(cwaFetch.fetch.raw).toHaveBeenCalledOnce()
+    expect(cookie.value).toBe('1')
+    expect(auth.user).toBe(known)
+    expect(admin.toggleEdit).not.toHaveBeenCalled()
+    expect(resourcesStore.useStore().clearResources).not.toHaveBeenCalled()
+    expect(fetcherStore.useStore().clearFetches).not.toHaveBeenCalled()
+    expect(fetcher.fetchRoute).not.toHaveBeenCalled()
+  })
+
+  test.each([
+    ['a 403 for another reason', refused(403, { reason: 'use_disable' })],
+    ['a 401 with the same reason', refused(401, { reason: 'two_factor_enrolment_required' })],
+  ])('%s still ends the session', async (_, error) => {
+    const { auth, cwaFetch, cookie } = signedIn(known)
+    cwaFetch.fetch.raw = vi.fn().mockRejectedValue(error)
+
+    await auth.refreshUser({ hold: false })
+
+    expect(cookie.value).toBe('0')
+    expect(auth.user).toBeUndefined()
+  })
+
+  test('with no user known there is nothing to keep, so the session is ended and the setup leads to the sign-in page', async () => {
+    const { auth, cwaFetch, cookie } = signedIn(undefined)
+    cwaFetch.fetch.raw = vi.fn().mockRejectedValue(enrolment())
+
+    await auth.init()
+
+    expect(cookie.value).toBe('0')
+    expect(auth.user).toBeUndefined()
+  })
+
+  test('the server render that is answered with it finishes signed out, for the browser to show the setup', async () => {
+    vi.spyOn(processComposables, 'useProcess').mockReturnValue({ isClient: false, isServer: true })
+    const { auth, cwaFetch, cookie, authStore } = signedIn(undefined)
+    nuxtMockState.enabled = true
+    nuxtMockState.nuxtApp = { _processingMiddleware: true }
+    cwaFetch.fetch.raw = vi.fn().mockRejectedValue(enrolment())
+
+    await expect(auth.init()).resolves.toBeUndefined()
+
+    expect(cookie.value).toBe('0')
+    expect(authStore.useStore().data.user).toBeUndefined()
+  })
+
+  test('nothing asks for the setup until a request is refused for it, and the setup clears it', () => {
+    const { auth } = createAuth()
+    expect(auth.twoFactorEnrolmentRequired).toBe(false)
+    auth.twoFactorEnrolmentRequired = true
+    expect(auth.twoFactorEnrolmentRequired).toBe(true)
+    auth.twoFactorEnrolmentRequired = false
+    expect(auth.twoFactorEnrolmentRequired).toBe(false)
   })
 })

@@ -246,6 +246,50 @@ describe('starting from the stored Yjs state (api-components-bundle#563)', () =>
     sessions.forEach(session => session.release())
   })
 
+  test('the document can be edited as soon as the stored state is in it, before the start is decided (#605)', async () => {
+    const { stored } = storedFrom('<p>Older</p>')
+    const session = acquireYSession({}, IRI, options(vi.fn(() => true), { others: () => true, state: () => stateClient(stored) }))
+    const loaded = vi.fn()
+    const started = vi.fn()
+    session.loaded.then(loaded)
+    session.ready.then(started)
+
+    await vi.advanceTimersByTimeAsync(10)
+
+    expect([loaded.mock.calls, started.mock.calls]).toEqual([[[true]], []])
+    expect(html(session.doc)).toBe('<p>Older</p>')
+    session.release()
+  })
+
+  test('a window present but not heard yet is waited for past the join wait, and the HTML is applied only once nobody has answered for longer (#605)', async () => {
+    const { stored } = storedFrom('<p>Older</p>')
+    const session = acquireYSession({}, IRI, options(vi.fn(() => true), { others: () => true, state: () => stateClient(stored) }))
+    const started = vi.fn()
+    session.ready.then(started)
+
+    await vi.advanceTimersByTimeAsync(4000)
+    expect(started).not.toHaveBeenCalled()
+
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(started).toHaveBeenCalledWith('stale')
+    session.release()
+  })
+
+  test('a window heard over Yjs whose saved HTML it wrote itself is joined, never applied by the lowest window (#605)', async () => {
+    const channel = createCoalescingChannel<YSyncData>()
+    const { stored } = storedFrom('<p>Hello</p>')
+    const sessions = ['a', 'b'].map((name) => {
+      const tab = channel.tab(name)
+      const session = acquireYSession({}, IRI, options(tab.send, { others: () => true, outside: () => false, html: () => '<p>Hello</p><p>Typed</p>', state: () => stateClient(stored) }))
+      tab.on((clientId, data) => session.sync.receive(clientId, data))
+      return session
+    })
+    await vi.advanceTimersByTimeAsync(3000)
+
+    await expect(Promise.all(sessions.map(session => session.ready))).resolves.toEqual(['joined', 'joined'])
+    sessions.forEach(session => session.release())
+  })
+
   test('the first message already holds the stored state, so a window that has it answers with only what is new', async () => {
     const channel = createCoalescingChannel<YSyncData>()
     const { stored } = storedFrom('<p>Hello</p>', doc => appendParagraph(doc, 'Lorem ipsum dolor sit amet. '.repeat(800)))

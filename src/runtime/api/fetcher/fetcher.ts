@@ -30,18 +30,21 @@ export interface FetchResourceEvent {
   noSave?: boolean
   isPrimary?: boolean
   iri?: string
+  background?: boolean
 }
 
 export interface FetchManifestEvent {
   manifestPath: string
   token: string
   routeChecked?: Promise<void>
+  background?: boolean
 }
 
 export interface FetchEvent {
   path: string
   noQuery?: boolean
   preload?: string[]
+  background?: boolean
 }
 
 export interface CwaFetchRequestHeaders {
@@ -61,6 +64,7 @@ interface FetchBatchEvent {
   token?: string
   noSave?: boolean
   shallowFetch?: boolean | 'noexist'
+  background?: boolean
 }
 
 interface FetchNestedResourcesEvent {
@@ -68,6 +72,7 @@ interface FetchNestedResourcesEvent {
   token: string
   noSave: boolean
   onlyIfNoExist?: boolean
+  background?: boolean
 }
 
 export default class Fetcher {
@@ -107,7 +112,7 @@ export default class Fetcher {
     })
   }
 
-  public async fetchResource({ path, token, manifestPath, preload, shallowFetch, noSave, isPrimary, iri: userProvidedIri }: FetchResourceEvent): Promise<CwaResource | undefined> {
+  public async fetchResource({ path, token, manifestPath, preload, shallowFetch, noSave, isPrimary, iri: userProvidedIri, background }: FetchResourceEvent): Promise<CwaResource | undefined> {
     const iri = (userProvidedIri || path.split('?')[0]) as string
     const startFetchResult = this.fetchStatusManager.startFetch({
       path,
@@ -128,7 +133,7 @@ export default class Fetcher {
             releaseManifest = resolve
           })
         : undefined
-      manifestPromise = this.fetchManifest({ token: startFetchResult.token, manifestPath, routeChecked })
+      manifestPromise = this.fetchManifest({ token: startFetchResult.token, manifestPath, routeChecked, background })
     }
 
     const fetchEvent = {
@@ -157,7 +162,7 @@ export default class Fetcher {
     let cwaFetchRaw: CwaFetchResponseRaw
     let resource: CwaResource | undefined
     try {
-      cwaFetchRaw = this.fetch(fetchEvent)
+      cwaFetchRaw = this.fetch({ ...fetchEvent, background })
       const fetchResponse = await cwaFetchRaw.response
       resource = this.fetchStatusManager.finishFetchResource({
         ...finishFetchResourceEvent,
@@ -194,7 +199,7 @@ export default class Fetcher {
       if (manifestPromise) {
         await manifestPromise
       }
-      await this.fetchAssociatedResources({ resource, token: startFetchResult.token, noSave: !!noSave, onlyIfNoExist: shallowFetch === 'noexist' })
+      await this.fetchAssociatedResources({ resource, token: startFetchResult.token, noSave: !!noSave, onlyIfNoExist: shallowFetch === 'noexist', background })
     }
 
     if (!token) {
@@ -209,6 +214,7 @@ export default class Fetcher {
     try {
       const result = this.fetch({
         path: event.manifestPath,
+        background: event.background,
       })
       const response = await result.response
       await event.routeChecked
@@ -218,7 +224,7 @@ export default class Fetcher {
         const flatPaths = resourceTree.flatMap(flattenManifestNode)
         if (flatPaths.length) {
           // need to await otherwise we were getting resource responses from the API in different orders on fast page changes and then the original old request could finish after the new one and result in an error message, not saved as token is no longer current
-          await this.fetchBatch({ paths: flatPaths, token: event.token })
+          await this.fetchBatch({ paths: flatPaths, token: event.token, background: event.background })
         }
       }
       this.fetchStatusManager.finishManifestFetch({
@@ -235,7 +241,7 @@ export default class Fetcher {
     }
   }
 
-  private fetchAssociatedResources({ resource, token, noSave, onlyIfNoExist }: FetchNestedResourcesEvent): undefined | Promise<(CwaResource | undefined)[]> {
+  private fetchAssociatedResources({ resource, token, noSave, onlyIfNoExist, background }: FetchNestedResourcesEvent): undefined | Promise<(CwaResource | undefined)[]> {
     const iri = resource['@id']
     const type = getResourceTypeFromIri(iri)
     if (!type) {
@@ -277,14 +283,14 @@ export default class Fetcher {
       }
     }
 
-    return this.fetchBatch({ paths: nestedIris, token, noSave })
+    return this.fetchBatch({ paths: nestedIris, token, noSave, background })
   }
 
-  public fetchBatch({ paths, token, noSave, shallowFetch }: FetchBatchEvent): Promise<(CwaResource | undefined)[]> {
+  public fetchBatch({ paths, token, noSave, shallowFetch, background }: FetchBatchEvent): Promise<(CwaResource | undefined)[]> {
     const promises = []
     for (const path of paths) {
       const pathPromise: Promise<(CwaResource | undefined)> = new Promise((resolve) => {
-        this.fetchResource({ path, token, noSave, shallowFetch })
+        this.fetchResource({ path, token, noSave, shallowFetch, background })
           .then((resource: CwaResource | undefined) => {
             resolve(resource)
           })
@@ -302,6 +308,7 @@ export default class Fetcher {
     const headers = this.createRequestHeaders(event)
     const response = this.cwaFetch.fetch.raw<any>(url, {
       headers,
+      ...(event.background ? { background: true } : {}),
     })
     return {
       response,

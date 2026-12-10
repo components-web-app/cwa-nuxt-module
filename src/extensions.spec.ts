@@ -160,6 +160,23 @@ describe('checkExtensions', () => {
         .toThrow('@acme/shop\'s page-data list /_cwa/shop/products needs forTypesWithProperty, the API property a page data type must have to be listed')
     })
 
+    test('accepts a page-data list naming its types with a singular and plural noun', () => {
+      expect(() => check([{ ...shop, pageDataLists: [{ ...products, noun: { singular: 'product', plural: 'products' } }] }])).not.toThrow()
+    })
+
+    test.each([
+      [null],
+      ['products'],
+      [{ singular: 'product' }],
+      [{ plural: 'products' }],
+      [{ singular: ' ', plural: 'products' }],
+      [{ singular: 'product', plural: '' }],
+      [{ singular: 'product', plural: 2 }],
+    ])('refuses a page-data list whose noun is %j, as its types would have no name to read', (noun) => {
+      expect(() => check([{ ...shop, pageDataLists: [{ ...products, noun } as never] }]))
+        .toThrow('@acme/shop\'s page-data list /_cwa/shop/products has a noun without a singular and a plural. Give noun: { singular, plural } as non-empty strings, or leave it out.')
+    })
+
     test('refuses a page-data list whose path is one of the extension\'s own admin pages', () => {
       expect(() => check([{ ...shop, adminPages: [{ path: 'products', label: 'Catalogue', file: '/p.vue' }], pageDataLists: [{ ...products, path: '/products/' }] }]))
         .toThrow('@acme/shop\'s page-data list /_cwa/shop/products has the path of its own admin page /_cwa/shop/products')
@@ -270,17 +287,17 @@ describe('addExtensionAdminPages', () => {
 
     addExtensionAdminPages(pages, [{ ...ecommerce, adminPages: [{ path: 'reports', label: 'Reports', file: '/r.vue', role: 'ROLE_SHOP_ACCOUNTS' }] }], '/area.vue', listFiles)
 
-    expect(pages[1]!.children!.find(page => page.name === '_cwa')!.meta).toEqual({ cwaAdminRole: ['ROLE_CMS_ADMIN', 'ROLE_USER_ADMIN', 'ROLE_SHOP_ACCOUNTS'] })
+    expect(pages[1]!.children!.find(page => page.name === '_cwa')!.meta).toEqual({ cwaAdminRole: ['ROLE_CMS_ADMIN', 'ROLE_CMS_EDITOR', 'ROLE_USER_ADMIN', 'ROLE_SHOP_ACCOUNTS'] })
   })
 
-  test('opens My profile to exactly the roles that get the admin header: content and user admins and every role an extension page needs (#508)', () => {
+  test('opens My profile to exactly the roles that get the admin header: content admins and editors (#634), user admins and every role an extension page needs (#508)', () => {
     const pages = cwaPages()
     pages[1]!.children!.push({ path: 'account', name: '_cwa-account', file: '/layer/pages/_cwa/index/account.vue' })
     const extensions = [{ ...ecommerce, adminPages: [{ path: 'reports', label: 'Reports', file: '/r.vue', role: 'ROLE_SHOP_ACCOUNTS' }] }]
 
     addExtensionAdminPages(pages, extensions, '/area.vue', listFiles)
 
-    expect(adminShellRoles(extensions)).toEqual(['ROLE_CMS_ADMIN', 'ROLE_USER_ADMIN', 'ROLE_SHOP_ACCOUNTS'])
+    expect(adminShellRoles(extensions)).toEqual(['ROLE_CMS_ADMIN', 'ROLE_CMS_EDITOR', 'ROLE_USER_ADMIN', 'ROLE_SHOP_ACCOUNTS'])
     expect(pages[1]!.children!.find(page => page.name === '_cwa-account')!.meta).toEqual({ cwaAdminRole: adminShellRoles(extensions) })
   })
 
@@ -290,7 +307,7 @@ describe('addExtensionAdminPages', () => {
 
     addExtensionAdminPages(pages, [shop], '/area.vue', listFiles)
 
-    expect(pages[1]!.children!.find(page => page.name === '_cwa-account')!.meta).toEqual({ cwaAdminRole: ['ROLE_CMS_ADMIN', 'ROLE_USER_ADMIN'] })
+    expect(pages[1]!.children!.find(page => page.name === '_cwa-account')!.meta).toEqual({ cwaAdminRole: ['ROLE_CMS_ADMIN', 'ROLE_CMS_EDITOR', 'ROLE_USER_ADMIN'] })
   })
 
   test('throws when the layer\'s /_cwa page is missing, since an extension page outside it would be unguarded', () => {
@@ -345,6 +362,18 @@ describe('extensionPageDataTemplate', () => {
     expect(template).toContain('{ key: "formats", label: "Formats and prices", role: "ROLE_CMS_ADMIN", property: "variants", component: defineAsyncComponent(() => import("/ext/formats.vue")) },')
     expect(template).toContain('{ key: "stock", label: "Stock", role: "ROLE_STOCK", property: "stock", component: defineAsyncComponent(() => import("/ext/stock.vue")) },')
     expect(template).toContain('"_cwa-shop-products": { label: "Products", property: "variants", columns: [{ label: "From", component: defineAsyncComponent(() => import("/ext/from.vue")) }] },')
+  })
+
+  test('a page-data list\'s noun is listed with it, and a list without one has none', () => {
+    const template = extensionPageDataTemplate([
+      { ...shop, pageDataLists: [
+        { path: 'products', label: 'Products', forTypesWithProperty: 'variants', noun: { singular: 'product', plural: 'products' } },
+        { path: 'stock', label: 'Stock', forTypesWithProperty: 'stock' },
+      ] },
+    ])
+
+    expect(template).toContain('"_cwa-shop-products": { label: "Products", property: "variants", noun: {"singular":"product","plural":"products"}, columns: [] },')
+    expect(template).toContain('"_cwa-shop-stock": { label: "Stock", property: "stock", columns: [] },')
   })
 })
 

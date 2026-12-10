@@ -1,6 +1,8 @@
 export type ButtonVariant = 'solid' | 'soft' | 'ghost'
 export type ButtonTone = 'accent' | 'danger'
 export type BadgeTone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger'
+export type StatDirection = 'up' | 'down' | 'flat'
+export type StatTone = 'good' | 'bad' | 'neutral'
 
 export const buttonLooks: Record<ButtonVariant, Record<ButtonTone, { rest: string, hover: string, open: string }>> = {
   solid: {
@@ -31,9 +33,24 @@ export const badgeTones: Record<BadgeTone, { fill: string, mark: string }> = {
   danger: { fill: 'cwa:bg-[color-mix(in_srgb,var(--cwa-color-danger)_var(--cwa-badge-tint),var(--cwa-color-surface))]', mark: 'cwa:text-danger' },
 }
 
+export const statLook = {
+  tile: 'cwa:bg-surface-raised',
+  tileHover: 'cwa:hover:bg-button',
+  label: 'cwa:text-fg-secondary',
+  value: 'cwa:text-fg',
+  caption: 'cwa:text-fg-muted',
+  captionHover: 'cwa:group-hover:text-fg-secondary',
+}
+
+export const statTones: Record<StatTone, string> = {
+  good: 'cwa:text-success',
+  bad: 'cwa:text-danger-fg',
+  neutral: 'cwa:text-fg-secondary',
+}
+
 export type KitLookColour = string | { tint: string }
 
-function colourOf(classes: string, property: 'bg' | 'text', state: '' | 'hover:' | 'aria-expanded:' = ''): KitLookColour | undefined {
+function colourOf(classes: string, property: 'bg' | 'text', state: '' | 'hover:' | 'group-hover:' | 'aria-expanded:' = ''): KitLookColour | undefined {
   for (const name of classes.split(/\s+/)) {
     const prefix = `cwa:${state}${property}-`
     if (!name.startsWith(prefix)) {
@@ -65,4 +82,18 @@ export function buttonLookColours(variant: ButtonVariant, tone: ButtonTone) {
 export function badgeLookColours(tone: BadgeTone) {
   const { fill, mark } = badgeTones[tone]
   return { text: colourOf(badgeText, 'text')!, fill: colourOf(fill, 'bg')!, mark: colourOf(mark, 'text')! }
+}
+
+export function statLookColours() {
+  const tile = colourOf(statLook.tile, 'bg')!
+  const hover = colourOf(statLook.tileHover, 'bg', 'hover:')!
+  return {
+    tile,
+    hover,
+    label: colourOf(statLook.label, 'text')!,
+    value: colourOf(statLook.value, 'text')!,
+    caption: colourOf(statLook.caption, 'text')!,
+    captionHover: colourOf(statLook.captionHover, 'text', 'group-hover:')!,
+    tones: Object.fromEntries(Object.entries(statTones).map(([tone, look]) => [tone, colourOf(look, 'text')!])) as Record<StatTone, KitLookColour>,
+  }
 }

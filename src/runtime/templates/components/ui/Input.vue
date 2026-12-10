@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, inject, ref, useId, useTemplateRef, watch } from 'vue'
+import { computed, defineAsyncComponent, inject, ref, useId, useTemplateRef, watch } from 'vue'
 import type { Directive } from 'vue'
 import StateGlyph from '../core/ui/StateGlyph.vue'
 import RevealButton from '../core/ui/RevealButton.vue'
@@ -35,6 +35,7 @@ const props = withDefaults(defineProps<{
   revealable?: boolean
   prefix?: string
   suffix?: string
+  passwordRules?: boolean
 }>(), {
   labelHidden: false,
   info: undefined,
@@ -58,6 +59,7 @@ const props = withDefaults(defineProps<{
   revealable: false,
   prefix: undefined,
   suffix: undefined,
+  passwordRules: false,
 })
 
 const emit = defineEmits<{ 'update:modelValue': [value: string | null | undefined] }>()
@@ -67,6 +69,8 @@ const id = useId()
 const invalidId = useId()
 const prefixId = useId()
 const suffixId = useId()
+const rulesId = useId()
+const PasswordRules = defineAsyncComponent(() => import('./PasswordRules.vue'))
 const input = useTemplateRef<HTMLInputElement>('input')
 const onSurface = !!inject(formSurfaceKey, undefined)
 
@@ -144,7 +148,7 @@ function onInput(event: Event) {
           :disabled="disabled || unbound"
           :readonly="readonly"
           :aria-labelledby="prefix || suffix ? [labelId, prefix && prefixId, suffix && suffixId].filter(Boolean).join(' ') : undefined"
-          :aria-describedby="[describedBy, invalid && !onSurface ? invalidId : undefined].filter(Boolean).join(' ') || undefined"
+          :aria-describedby="[describedBy, invalid && !onSurface ? invalidId : undefined, passwordRules ? rulesId : undefined].filter(Boolean).join(' ') || undefined"
           :aria-invalid="tone === 'danger' || invalid ? 'true' : undefined"
           :aria-busy="busy ? 'true' : undefined"
           class="cwa:h-full cwa:min-w-0 cwa:flex-1 cwa:appearance-none cwa:border-0 cwa:bg-transparent cwa:text-control cwa:text-inherit cwa:outline-none cwa:focus:ring-0 cwa:disabled:cursor-not-allowed cwa:pointer-coarse:text-base"
@@ -182,6 +186,12 @@ function onInput(event: Event) {
         <StateGlyph kind="error" />
         {{ invalid }}
       </span>
+      <div
+        v-if="passwordRules"
+        :id="rulesId"
+      >
+        <PasswordRules :password="value" />
+      </div>
     </template>
   </Field>
 </template>

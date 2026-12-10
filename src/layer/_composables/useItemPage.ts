@@ -1,4 +1,4 @@
-import { computed, isRef, onMounted, reactive, ref, toRaw, toValue, watch } from 'vue'
+import { computed, isRef, onMounted, reactive, ref, shallowRef, toRaw, toValue, watch } from 'vue'
 import type { ComputedRef, MaybeRefOrGetter, Ref } from 'vue'
 import type { FetchError } from 'ofetch'
 import { useRoute, useRouter } from 'vue-router'
@@ -12,6 +12,8 @@ import type { ApiResourceEvent } from '#cwa/resources/resources-manager'
 import type { ResourceModelField, RemoteFieldChange } from '#cwa/resources/model-editors'
 import type { CwaFieldState } from '#cwa/storage/stores/resources/state'
 import type { DialogFieldConflict, DialogForm } from '#cwa/templates/components/core/ui/dialog-form'
+import { violationMessage } from '#cwa/api/violation-message'
+import type { Violation } from '#cwa/api/violation-message'
 
 const IDLE: CwaFieldState = Object.freeze({ status: 'idle', waiting: false, slow: false })
 const SOMEONE_ELSE = 'Someone else'
@@ -112,6 +114,7 @@ export const useItemPage = ({ emit, resourceType, defaultResource, createEndpoin
   const fieldErrors = ref<Record<string, string>>({})
   const conflicts = ref<Record<string, DialogFieldConflict>>({})
   const formError = ref<string>()
+  const lastFailure = shallowRef<FetchError<any>>()
   const savedAt = ref<number>()
   const failures = ref(0)
 
@@ -215,6 +218,7 @@ export const useItemPage = ({ emit, resourceType, defaultResource, createEndpoin
       failures.value++
       return
     }
+    lastFailure.value = undefined
     const doRequest = async () => {
       const data: { [key: string]: any } = {
         ...(isAdding.value ? localResourceData.value : changedFields()),
@@ -326,6 +330,7 @@ export const useItemPage = ({ emit, resourceType, defaultResource, createEndpoin
   }
 
   function saveFailed(event: object, failure: FetchError<any>, fields: string[], base: { [key: string]: any }) {
+    lastFailure.value = failure
     dismissStoredErrors && dismissStoredError(event)
     savedAt.value = undefined
     const status = failure.statusCode
@@ -334,10 +339,10 @@ export const useItemPage = ({ emit, resourceType, defaultResource, createEndpoin
       const general: string[] = []
       const nested = nestedKeys()
       const paths = [...models.keys()].filter(path => path.includes('.')).sort((a, b) => b.length - a.length)
-      for (const violation of failure.data.violations as { propertyPath?: string, message?: string }[]) {
+      for (const violation of failure.data.violations as (Violation & { propertyPath?: string })[]) {
         const top = fieldOfPath(violation.propertyPath)
         const field = top && nested.has(top) ? paths.find(path => isUnder(violation.propertyPath!, path)) : top
-        const message = violation.message || 'This value is not valid.'
+        const message = violationMessage(violation)
         if (field && (field.includes('.') || fields.includes(field) || (isAdding.value && models.has(field)))) {
           errors[field] ??= message
         }
@@ -508,6 +513,7 @@ export const useItemPage = ({ emit, resourceType, defaultResource, createEndpoin
     deleteResource,
     saveTitle,
     saveResource,
+    lastFailure,
     loadResource,
     resetResource: syncLocalResourceWithStore,
     getInternalResourceLink,

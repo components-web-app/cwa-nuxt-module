@@ -10,6 +10,27 @@ export interface CwaConfirmTyped {
   value: string
 }
 
+export type CwaConfirmFactor = string | Record<string, unknown>
+
+export interface CwaConfirmTwoFactor {
+  methods: string[]
+  message?: string
+  blocked?: true
+}
+
+export interface CwaConfirmRefused {
+  password?: string
+  twoFactor?: CwaConfirmTwoFactor
+}
+
+export interface CwaConfirmPassword {
+  submit: (password: string, twoFactorCode?: CwaConfirmFactor) => Promise<string | CwaConfirmRefused | undefined>
+  error?: string | CwaConfirmRefused
+  given?: string
+  twoFactor?: CwaConfirmTwoFactor
+  passkey?: () => Promise<Record<string, unknown>>
+}
+
 export interface CwaConfirmOptions {
   title: string
   description?: string
@@ -18,6 +39,7 @@ export interface CwaConfirmOptions {
   go: string
   tone?: 'danger' | 'accent'
   typed?: CwaConfirmTyped
+  password?: CwaConfirmPassword
 }
 
 export function typedMatches(typed: string, value: string) {

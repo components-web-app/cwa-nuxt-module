@@ -12,6 +12,7 @@ import { useDynamicPositionSelectOptions } from '#cwa/templates/components/main/
 import { isComponentAllowedInGroup } from '#cwa/templates/components/main/admin/resource-manager/_parts/available-components'
 import { instancesOf } from '#cwa/admin/manageable-instances'
 import { excerptOf } from '#cwa/admin/clone-mode'
+import { pageDataNames } from '#cwa/admin/page-data-names'
 import { componentUiAllowance } from '#cwa/resources/component-ui-allowance'
 import { canInsertSelection } from '#cwa/templates/components/main/admin/resource-manager/_parts/add-component-selection'
 import {
@@ -19,7 +20,6 @@ import {
   countComponentsInGroup,
   DYNAMIC_COMPONENT,
   normaliseQuery,
-  pageDataNoun,
 } from '#cwa/templates/components/main/admin/resource-manager/_parts/add-component-list'
 import type { AddComponentChoice } from '#cwa/templates/components/main/admin/resource-manager/_parts/add-component-list'
 import CwaUiDialog from '#cwa/templates/components/ui/Dialog.vue'
@@ -195,7 +195,8 @@ async function createDisplayData(event: AddResourceEvent): Promise<DisplayData> 
     }))
 
   const position = available[DYNAMIC_COMPONENT]
-  const noun = pageDataNoun($cwa.resources.pageData.value?.data?.['@type'])
+  const pageDataType = $cwa.resources.pageData.value?.data?.['@type']
+  const noun = pageDataType ? pageDataNames(pageDataType, await $cwa.getApiDocumentation()).singular : 'page'
   const dynamic = enableDynamicPosition && position && isComponentAllowedInGroup(position.apiMetadata, allowedComponents)
     ? { name: DYNAMIC_COMPONENT, label: 'Dynamic', description: `Changes per ${noun}: each ${noun} picks what shows here`, count: 0, allowed: true }
     : undefined

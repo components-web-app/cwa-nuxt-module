@@ -11,11 +11,14 @@ vi.mock('vue-router', () => ({
   useRouter: () => ({}),
 }))
 
-const LCP_HTML = '<p id="lcp">The largest paragraph on this page, rendered by the server.</p><p>second</p>'
+const LCP_HTML = '<p class="lcp">The largest paragraph on this page, rendered by the server.</p><p>second</p>'
 
 function ssrPropsFor(value: string | undefined) {
   return vCwaHtml.getSSRProps!({ value } as unknown as DirectiveBinding<string | undefined>, undefined as never)
 }
+
+const DIRTY_HTML = '<p class="lcp" onclick="alert(1)">Kept<script>alert(1)</script><img src="/a.png" onerror="alert(1)"></p>'
+const CLEAN_HTML = '<p class="lcp">Kept<img src="/a.png"></p>'
 
 async function serverRender(html: string) {
   return await renderToString(createSSRApp(defineComponent({
@@ -40,12 +43,12 @@ async function hydrate(component: ReturnType<typeof directiveComponent>, html = 
   document.body.appendChild(container)
   container.innerHTML = await serverRender(html)
 
-  const serverElement = container.querySelector('#lcp')!
+  const serverElement = container.querySelector('.lcp')!
   const serverText = serverElement.firstChild!
 
   createSSRApp(component).mount(container)
 
-  const hydratedElement = container.querySelector('#lcp')
+  const hydratedElement = container.querySelector('.lcp')
   return {
     serverElement,
     survived: hydratedElement === serverElement,
@@ -88,8 +91,62 @@ describe('vCwaHtml', () => {
   })
 
   test('getSSRProps puts the html into the server-rendered markup', async () => {
-    expect(await serverRender(LCP_HTML)).toContain('<p id="lcp">')
+    expect(await serverRender(LCP_HTML)).toContain('<p class="lcp">')
     expect(ssrPropsFor(LCP_HTML)).toEqual({ innerHTML: LCP_HTML })
+  })
+
+  test('getSSRProps renders only the allowed html', async () => {
+    expect(ssrPropsFor(DIRTY_HTML)).toEqual({ innerHTML: CLEAN_HTML })
+    expect(await renderToString(createSSRApp(directiveComponent(DIRTY_HTML)))).toBe(`<div class="prose">${CLEAN_HTML}</div>`)
+  })
+
+  test('the allowed html the server rendered hydrates without being replaced or reported', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    container.innerHTML = await renderToString(createSSRApp(directiveComponent(DIRTY_HTML)))
+    const serverElement = container.querySelector('.lcp')
+
+    createSSRApp(directiveComponent(DIRTY_HTML)).mount(container)
+
+    expect(container.querySelector('.lcp')).toBe(serverElement)
+    expect((container.firstElementChild as HTMLElement).innerHTML).toBe(CLEAN_HTML)
+    expect(warn).not.toHaveBeenCalled()
+    expect(error).not.toHaveBeenCalled()
+  })
+
+  test('a client-side mount renders only the allowed html', () => {
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+
+    createApp(directiveComponent(DIRTY_HTML)).mount(container)
+
+    expect((container.firstElementChild as HTMLElement).innerHTML).toBe(CLEAN_HTML)
+  })
+
+  test('a server render that left disallowed html in the container is replaced on mount', async () => {
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    container.innerHTML = await serverRender(DIRTY_HTML)
+
+    createSSRApp(directiveComponent(DIRTY_HTML)).mount(container)
+
+    expect((container.firstElementChild as HTMLElement).innerHTML).toBe(CLEAN_HTML)
+  })
+
+  test('changing the html renders only the allowed html', async () => {
+    const html = ref('<p>before</p>')
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    createApp(defineComponent({
+      render: () => withDirectives(createElementVNode('div', null, null, 512), [[vCwaHtml, html.value]]),
+    })).mount(container)
+
+    html.value = DIRTY_HTML
+    await nextTick()
+
+    expect((container.firstElementChild as HTMLElement).innerHTML).toBe(CLEAN_HTML)
   })
 
   test('getSSRProps renders an empty container rather than the string undefined', () => {
@@ -106,15 +163,15 @@ describe('vCwaHtml', () => {
   })
 
   test('markup the browser serialises differently is re-assigned on mount', async () => {
-    const stored = '<p id="lcp">one<br/>two</p>'
+    const stored = '<p class="lcp">it&#39;s</p>'
     const result = await hydrate(directiveComponent(stored), stored)
 
     expect(result.survived).toBe(false)
-    expect(result.renderedHtml).toBe('<p id="lcp">one<br>two</p>')
+    expect(result.renderedHtml).toBe('<p class="lcp">it\'s</p>')
   })
 
   test('html written by the editor survives hydration, because the editor stores what the browser serialises', async () => {
-    const stored = '<p id="lcp">Fish &amp; Chips for 2&nbsp;people<br>on Daniel’s page</p>'
+    const stored = '<p class="lcp">Fish &amp; Chips for 2&nbsp;people<br>on Daniel’s page</p>'
     const reserialised = document.createElement('div')
     reserialised.innerHTML = stored
     expect(reserialised.innerHTML).toBe(stored)
@@ -126,7 +183,7 @@ describe('vCwaHtml', () => {
   })
 
   test('changing the html replaces the content', async () => {
-    const html = ref('<p id="lcp">before</p>')
+    const html = ref('<p class="lcp">before</p>')
     const container = document.createElement('div')
     document.body.appendChild(container)
     container.innerHTML = await serverRender(html.value)
@@ -135,10 +192,10 @@ describe('vCwaHtml', () => {
       render: () => withDirectives(createElementVNode('div', { class: 'prose' }, null, 512), [[vCwaHtml, html.value]]),
     })).mount(container)
 
-    html.value = '<p id="lcp">after</p>'
+    html.value = '<p class="lcp">after</p>'
     await nextTick()
 
-    expect((container.firstElementChild as HTMLElement).innerHTML).toBe('<p id="lcp">after</p>')
+    expect((container.firstElementChild as HTMLElement).innerHTML).toBe('<p class="lcp">after</p>')
   })
 
   test('a re-render that does not change the html leaves the content untouched', async () => {
@@ -154,12 +211,12 @@ describe('vCwaHtml', () => {
       ),
     })).mount(container)
 
-    const paragraph = container.querySelector('#lcp')
+    const paragraph = container.querySelector('.lcp')
 
     unrelated.value = 1
     await nextTick()
 
-    expect(container.querySelector('#lcp')).toBe(paragraph)
+    expect(container.querySelector('.lcp')).toBe(paragraph)
   })
 })
 

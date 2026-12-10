@@ -5,6 +5,7 @@ import { useCwaResourceManagerTab } from '#cwa/composables/cwa-resource-manager-
 import { DEFAULT_TAB_ORDER } from '#cwa/admin/manager-tabs-resolver'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import CwaUiManagerTab from '#cwa/templates/components/ui/ManagerTab.vue'
+import { publishBlocked } from '#cwa/admin/publish-permission'
 
 const loadingDynamicMetadata = ref(false)
 
@@ -12,6 +13,8 @@ const { exposeMeta, resource, $cwa, iri } = useCwaResourceManagerTab({
   name: 'Data Placeholder',
   order: DEFAULT_TAB_ORDER,
 })
+
+const blocked = computed(() => publishBlocked($cwa))
 
 defineExpose(exposeMeta)
 
@@ -111,6 +114,8 @@ function selectComponent() {
       v-else-if="dynamicComponentName"
       :label="`Add ${dynamicComponentName}`"
       :loading="loadingDynamicMetadata"
+      :disabled="!!blocked"
+      :disabled-reason="blocked"
       @click="addDynamicComponent"
     />
   </CwaUiManagerTab>

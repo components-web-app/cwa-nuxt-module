@@ -22,9 +22,9 @@ const docs = {
 
 describe('collectionSourceOptions', () => {
   it('offers each page data collection by the IRI the API stores in a Collection\'s resourceIri, path prefix included', () => {
-    const options = collectionSourceOptions(docs as never, { BlogArticleData: { name: 'Blog Articles' } })
+    const options = collectionSourceOptions(docs as never, { BlogArticleData: { name: 'Blog article', pluralName: 'Blog articles' } })
     expect(options).toEqual([
-      { label: 'Blog Articles', value: '/_api/page_data/blog_article_datas' },
+      { label: 'Blog articles', value: '/_api/page_data/blog_article_datas' },
       { label: 'NestedPageData', value: '/_api/page_data/nested_page_datas' },
     ])
   })

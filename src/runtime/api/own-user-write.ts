@@ -4,11 +4,14 @@ import type Cwa from '#cwa/cwa'
 import type { CwaUser } from '#cwa/storage/stores/auth/state'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 import { violationField } from '#cwa/admin/field-states'
+import { violationMessage } from '#cwa/api/violation-message'
+import type { Violation } from '#cwa/api/violation-message'
 
 export interface OwnUserWriteResult {
   user?: CwaUser
   fieldErrors: Record<string, string>
   failure?: string
+  error?: FetchError
 }
 
 export async function writeOwnUser($cwa: Cwa, data: Record<string, unknown>, fields: string[]): Promise<OwnUserWriteResult> {
@@ -36,10 +39,10 @@ export async function writeOwnUser($cwa: Cwa, data: Record<string, unknown>, fie
   }
   const fieldErrors: Record<string, string> = {}
   const unclaimed: string[] = []
-  const violations = error?.statusCode === 422 && Array.isArray(error.data?.violations) ? error.data.violations as { propertyPath?: string, message?: string }[] : undefined
+  const violations = error?.statusCode === 422 && Array.isArray(error.data?.violations) ? error.data.violations as (Violation & { propertyPath?: string })[] : undefined
   for (const violation of violations ?? []) {
     const field = violationField(violation.propertyPath, fields)
-    const message = violation.message || 'This value is not valid.'
+    const message = violationMessage(violation)
     if (field) {
       fieldErrors[field] ??= message
     }
@@ -48,10 +51,11 @@ export async function writeOwnUser($cwa: Cwa, data: Record<string, unknown>, fie
     }
   }
   if (violations) {
-    return { fieldErrors, failure: unclaimed.length ? unclaimed.join(' ') : undefined }
+    return { fieldErrors, error, failure: unclaimed.length ? unclaimed.join(' ') : undefined }
   }
   return {
     fieldErrors,
+    error,
     failure: error?.statusCode ? 'The server couldn\'t save it. Nothing changed.' : 'You\'re offline. Nothing was saved.',
   }
 }

@@ -57,6 +57,7 @@ vi.mock('#cwa-layer/_composables/useParentPageLoader', () => ({ useParentPageLoa
 vi.mock('#cwa-layer/_composables/useParentPageDataLoader', () => ({ useParentPageDataLoader: mockUseParentPageDataLoader }))
 vi.mock('#cwa-layer/_composables/useDataType', () => ({ useDataType: mockUseDataType }))
 vi.mock('#cwa/composables/cwa-confirm', () => ({ useCwaConfirm: () => confirmMock }))
+vi.mock('#build/cwa-page-data', () => ({ pageDataConfig: { BlogArticleData: { name: 'Blog article', pluralName: 'Blog articles' } } }))
 const followMovedRoute = vi.hoisted(() => vi.fn())
 vi.mock('#cwa/admin/moved-route', () => ({ followMovedRoute }))
 const realtime = vi.hoisted(() => ({ peers: vi.fn((_iri: string): unknown[] => []) }))
@@ -128,6 +129,7 @@ function setup(opts: {
     'parentPageData': null,
     ...opts.local,
   })
+  form.model = vi.fn(form.model)
   const localResourceData = ref(opts.loading || opts.loadFailed ? undefined : form.local)
 
   const handlers = {
@@ -170,6 +172,7 @@ function setup(opts: {
     fetch: vi.fn(({ path }: { path: string }) => ({ response: Promise.resolve({ _data: opts.fetchData ? opts.fetchData(path) : path.startsWith('/_/layouts') ? { member: opts.layouts ?? [{ '@id': '/_/layouts/default', 'reference': 'Default' }] } : null }) })),
     getApiDocumentation: vi.fn(() => opts.apiDocumentation ?? Promise.resolve({ entrypoint: { blogArticleData: '/page_data/blog_article_datas' } })),
     fetchResource,
+    auth: { hasRole: () => false },
     admin: { toggleEdit: vi.fn() },
   }) as unknown as ReturnType<typeof cwaComposable.useCwa>)
 
@@ -276,7 +279,7 @@ describe('PageResourceAdminModal on the kit dialog (#461)', () => {
 
     mockUseItemPage.mockClear()
     setupPageData()
-    expect(mockUseItemPage.mock.calls[0]![0].savedTitle()).toBe('Event saved')
+    expect(mockUseItemPage.mock.calls[0]![0].savedTitle()).toBe('Event data saved')
   })
 
   test('opened from /_cwa/routes/<iri> without an iri, a page opens as a page: its fields, depths, parent filter and typed delete', async () => {
@@ -314,7 +317,7 @@ describe('PageResourceAdminModal on the kit dialog (#461)', () => {
 
     expect(wrapper.findComponent(DialogStub).props('tabs')).toEqual([
       { label: 'Details', key: 'details', fields: { reference: 'Reference', layout: 'Layout', uiComponent: 'Page UI', uiClassNames: 'Style', title: 'SEO page title', metaDescription: 'SEO meta description', parentPage: 'Parent page', parentPageData: 'Parent data' } },
-      { label: 'Routes', key: 'routes', fields: { route: 'Route path' } },
+      { label: 'Routes', key: 'routes', fields: { 'route': 'Route path', 'route.path': 'Route path', 'route.liveUntil': 'Ends' } },
     ])
   })
 
@@ -1032,12 +1035,11 @@ describe('PageResourceAdminModal creating from a list (#461)', () => {
     expect(options.defaultResource()).toEqual({ parentPage: '/_/pages/parent', parentPageData: '/page_data/parent', page: '/_/pages/template' })
   })
 
-  test('a new page data posts to its own collection from the API docs, and is named from its class, never its configured list title', async () => {
+  test('a new page data posts to its own collection from the API docs, and is named by its type\'s singular, never its plural', async () => {
     const { wrapper } = setup({
       routeIri: 'add',
       isAdding: true,
       resourceType: 'BlogArticleData',
-      pageDataConfig: { name: 'Blog Articles' },
     })
     await flushPromises()
 
@@ -1046,10 +1048,42 @@ describe('PageResourceAdminModal creating from a list (#461)', () => {
     expect(wrapper.findComponent(DialogStub).props('createNoun')).toBe('blog article')
   })
 
-  test('an unconfigured page data type is named from its class', () => {
+  test('a page data type the app does not name is named by words from its class', () => {
     const { wrapper } = setup({ routeIri: 'add', isAdding: true, resourceType: 'EventData' })
 
-    expect(wrapper.findComponent(DialogStub).props('createNoun')).toBe('event')
+    expect(wrapper.findComponent(DialogStub).props('createNoun')).toBe('event data')
+  })
+
+  test('a page data type the app does not name takes the noun of an extension list for its type', async () => {
+    const { wrapper } = setup({
+      routeIri: 'add',
+      isAdding: true,
+      resourceType: 'BookPageData',
+      apiDocumentation: Promise.resolve({ entrypoint: {}, docs: { supportedClass: [{ title: 'BookPageData', supportedProperty: [{ title: 'variants' }] }] } }),
+    })
+    await flushPromises()
+
+    expect(wrapper.findComponent(DialogStub).props('title')).toBe('New product')
+  })
+
+  test('an existing page data opened without its type, as from Routes, is named by its stored type, and its save is announced by it', async () => {
+    const { wrapper } = setup({
+      iri: '/page_data/blog_article_datas/one',
+      resourceType: '',
+      resource: { '@id': '/page_data/blog_article_datas/one', '@type': 'BlogArticleData', 'title': 'One' },
+    })
+    await flushPromises()
+
+    expect(wrapper.findComponent(DialogStub).props('noun')).toBe('blog article')
+    expect(mockUseItemPage.mock.calls[0]![0].savedTitle()).toBe('Blog article saved')
+  })
+
+  test('the parent data type choices are named by each type\'s singular', async () => {
+    const { wrapper } = setup({ local: { parentPageData: '/page_data/blog_article_datas/parent' } })
+    await flushPromises()
+
+    const select = wrapper.findAllComponents(Select).find(found => found.props('label') === 'Parent data type')!
+    expect(select.props('options')).toEqual([{ label: 'Blog article', value: 'blogArticleData' }])
   })
 
   test('a new page data without a template in its link takes the first template', async () => {
@@ -1129,6 +1163,41 @@ describe('PageResourceAdminModal creating from a list (#461)', () => {
       const { wrapper, form } = setup({ routeIri: 'add', isAdding: true })
 
       form.fieldErrors.route = 'This path is already in use.'
+      await flushPromises()
+
+      expect(wrapper.findComponent(RoutesTabManage).props('pathError')).toBe('This path is already in use.')
+    })
+
+    test('an end chosen before Create is sent with the route, and one turned off again is left out (api-components-bundle#656)', async () => {
+      const { wrapper, localResourceData } = setup({ routeIri: 'add', isAdding: true })
+      const manage = wrapper.findComponent(RoutesTabManage)
+
+      await manage.vm.$emit('update:modelValue', '/offer')
+      await manage.vm.$emit('update:liveUntil', '2027-01-08T09:00:00.000Z')
+      expect(localResourceData.value.route).toEqual({ path: '/offer', liveUntil: '2027-01-08T09:00:00.000Z' })
+      await manage.vm.$emit('update:liveAt', '2027-01-01T09:00:00.000Z')
+      expect(localResourceData.value.route).toEqual({ path: '/offer', liveAt: '2027-01-01T09:00:00.000Z', liveUntil: '2027-01-08T09:00:00.000Z' })
+      await manage.vm.$emit('update:liveUntil', null)
+      expect(localResourceData.value.route).toEqual({ path: '/offer', liveAt: '2027-01-01T09:00:00.000Z' })
+    })
+
+    test('the API refusing the route\'s end, on route.liveUntil, shows on its date and not on the path', async () => {
+      const { wrapper, form } = setup({ routeIri: 'add', isAdding: true })
+
+      expect(form.model).toHaveBeenCalledWith('route.liveUntil')
+      expect(form.model).toHaveBeenCalledWith('route.path')
+      form.fieldErrors['route.liveUntil'] = 'The route must stop being live after it goes live.'
+      await flushPromises()
+
+      const manage = wrapper.findComponent(RoutesTabManage)
+      expect(manage.props('liveUntilError')).toBe('The route must stop being live after it goes live.')
+      expect(manage.props('pathError')).toBeUndefined()
+    })
+
+    test('the API refusing the path, on route.path once the route\'s fields are registered, still shows on the path field', async () => {
+      const { wrapper, form } = setup({ routeIri: 'add', isAdding: true })
+
+      form.fieldErrors['route.path'] = 'This path is already in use.'
       await flushPromises()
 
       expect(wrapper.findComponent(RoutesTabManage).props('pathError')).toBe('This path is already in use.')

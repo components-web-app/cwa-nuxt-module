@@ -187,6 +187,7 @@
   --z-index-dialog: 902;
   --z-index-notifications: 903;
   --z-index-context: 904;
+  --z-index-session: 905;
 }
 
 @layer components {

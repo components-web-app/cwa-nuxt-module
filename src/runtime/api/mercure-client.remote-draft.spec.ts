@@ -53,7 +53,7 @@ async function selectedLiveComponentInThisTab() {
     resources: { displayPageIri: computed(() => PAGE), pageDataIriOf: () => computed(() => undefined), findAllPublishableIris: (iri: string) => resourcesStore.findAllPublishableIris(iri) },
     admin: { resourceStackManager: stackManager, emptyStack: vi.fn() },
     resourcesManager: { isUpdating: () => false, groupWritesSettled: () => Promise.resolve() },
-    auth: { user: { '@id': '/_/users/1' }, get isAdmin() {
+    auth: { user: { '@id': '/_/users/1' }, get canEdit() {
       return computed(() => admin.value)
     } },
   }

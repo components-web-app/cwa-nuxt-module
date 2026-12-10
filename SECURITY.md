@@ -2,8 +2,14 @@
 
 ## Supported versions
 
-Only the latest `2.0.0` prerelease of `@cwa/nuxt` gets security fixes. Older alphas are not patched: upgrade to the
-latest release, with the api-components-bundle version its changelog names.
+Each major version gets security fixes for **three years from its first stable release** (for example, 2.x from the
+release of 2.0.0). Fixes go into the latest release of that major version, so upgrade within it to receive them.
+
+Until 2.0.0 is released, only the latest `2.0.0` prerelease of `@cwa/nuxt` gets security fixes. Older alphas are not
+patched: upgrade to the latest release, with the api-components-bundle version its changelog names.
+
+The Nuxt module, the API bundle and the template are released together, and follow the same policy. The canonical
+wording is [Versions and support](https://cwa.rocks/getting-started/releases#versions-and-support) in the docs.
 
 Vulnerabilities in the API bundle or the template can be reported the same way, on
 [api-components-bundle](https://github.com/components-web-app/api-components-bundle) or

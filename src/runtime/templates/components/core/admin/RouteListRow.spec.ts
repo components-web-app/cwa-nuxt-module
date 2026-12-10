@@ -48,6 +48,24 @@ describe('RouteListRow', () => {
     test('reports a live route the API resolved no effective date for as inheriting not live, as the Routes tab does', async () => {
       expect(await publication({ liveAt: '2020-01-01T00:00:00+00:00', _metadata: { persisted: true } })).toBe('Inherited not live')
     })
+
+    test('a live route with an end still to come says when it stops being live (api-components-bundle#656)', async () => {
+      const liveAt = '2020-01-01T00:00:00+00:00'
+      const liveUntil = '2999-01-01T09:00:00Z'
+      expect(await publication({ liveAt, liveUntil, _metadata: { persisted: true, effectiveLiveAt: liveAt, effectiveLiveUntil: liveUntil } })).toBe(`Live · ends ${formatDateTime(liveUntil)}`)
+    })
+
+    test('a route whose end has passed is listed as ended, with when', async () => {
+      const liveAt = '2020-01-01T00:00:00+00:00'
+      const liveUntil = '2021-01-01T09:00:00Z'
+      expect(await publication({ liveAt, liveUntil, _metadata: { persisted: true, effectiveLiveAt: liveAt, effectiveLiveUntil: liveUntil } })).toBe(`Ended ${formatDateTime(liveUntil)}`)
+    })
+
+    test('a route a parent route takes down sooner lists the parent end as inherited', async () => {
+      const liveAt = '2020-01-01T00:00:00+00:00'
+      expect(await publication({ liveAt, liveUntil: '3999-01-01T09:00:00Z', _metadata: { persisted: true, effectiveLiveAt: liveAt, effectiveLiveUntil: '2999-01-01T09:00:00Z' } })).toBe(`Inherited ends ${formatDateTime('2999-01-01T09:00:00Z')}`)
+      expect(await publication({ liveAt, _metadata: { persisted: true, effectiveLiveAt: liveAt, effectiveLiveUntil: '2021-01-01T09:00:00Z' } })).toBe('Inherited ended')
+    })
   })
 
   describe('the row (#461)', () => {

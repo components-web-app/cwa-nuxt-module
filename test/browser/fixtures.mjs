@@ -4,7 +4,7 @@ import net from 'node:net'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { test as base, expect } from '@playwright/test'
-import { createApiClient } from './api-client.mjs'
+import { apiPrefix, createApiClient } from './api-client.mjs'
 import { mercurePath, startRehearsal } from './rehearsal.mjs'
 import { seedClonePages } from './seed.mjs'
 
@@ -161,6 +161,7 @@ export const test = base.extend({
         }
       })
       context.setDefaultTimeout(10000)
+      await page.route(url => url.pathname === `${apiPrefix}/sso/providers`, route => route.fulfill({ headers: { 'access-control-allow-origin': appBase, 'access-control-allow-credentials': 'true' }, contentType: 'application/json', body: '{"providers":[]}' }))
       await use({
         page,
         base: appBase,

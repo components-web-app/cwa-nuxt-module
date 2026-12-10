@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
-import { computed, nextTick, reactive, ref } from 'vue'
+import { computed, defineComponent, h, nextTick, reactive, ref, toRef } from 'vue'
 import * as Y from 'yjs'
 import type { Editor } from '@tiptap/core'
 import { getSchema } from '@tiptap/core'
@@ -15,6 +15,7 @@ import { encodeUpdate } from '~/tiptap/y-sync'
 import { FIELD, seedUpdate } from '~/tiptap/y-seed'
 import { htmlHash } from '~/tiptap/y-state'
 import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
+import { useCustomHtmlComponent } from '~/composables/useCustomHtmlComponent'
 import TipTapHtmlEditor from './TipTapHtmlEditor.vue'
 
 const LIVE = '/component/html_contents/1'
@@ -35,9 +36,12 @@ const realtime = vi.hoisted(() => ({
   sent: [] as { from: string, event: string, data: any }[],
   delayMs: 5,
   generation: 0,
+  model: undefined as unknown,
 }))
 
 mockNuxtImport('useCwa', () => () => realtime.current!.cwa)
+
+mockNuxtImport('useCwaResourceModel', () => () => realtime.model)
 
 mockNuxtImport('useCwaRealtime', () => (iri: () => string | undefined) => {
   const tab = realtime.current!.tab
@@ -669,7 +673,7 @@ describe('TipTapHtmlEditor: the stored Yjs state (api-components-bundle#563)', (
 
     const { editor, writes } = await mountEditor('<p>Hello</p>')
 
-    expect(editor().getHTML()).toBe('<p>Hello</p>')
+    await vi.waitFor(() => expect(editor().getHTML()).toBe('<p>Hello</p>'), { timeout: 4000 })
     const olderClients = [...Y.decodeStateVector(Y.encodeStateVectorFromUpdate(Uint8Array.from(atob(older), char => char.charCodeAt(0)))).keys()]
     expect([...Y.decodeStateVector(Y.encodeStateVector(docOf(editor()))).keys()]).toEqual(expect.arrayContaining(olderClients))
     await vi.waitFor(() => expect(api.items.get(`${LIVE}|html`)).toMatchObject({ htmlHash: htmlHash('<p>Hello</p>'), _metadata: { version: 2 } }), { timeout: 4000 })
@@ -1025,4 +1029,189 @@ describe('TipTapHtmlEditor: a draft and its published version', () => {
     expect(docOf(editor())).toBe(doc)
     expect(editor().getHTML()).toBe('<p>Draft unsaved</p>')
   })
+})
+
+describe('TipTapHtmlEditor: joining another window that has just typed', () => {
+  async function joinAfterTyping() {
+    const typing = await mountEditor('<p>Hello there</p>', { name: 'you' })
+    typing.editor().commands.insertContentAt(end(typing.editor()), ' world')
+    await wait(50)
+    const joining = await mountEditor(typing.stored.value, { name: 'sam', disabled: true })
+    joining.lastWrite.value = typing.tab.clientId
+    realtime.delayMs = 1000
+    await joining.wrapper.setProps({ disabled: false })
+    return { typing, joining }
+  }
+
+  test('whose Yjs answer is slow to arrive, never applies that typing a second time', async () => {
+    const { typing, joining } = await joinAfterTyping()
+    await vi.waitFor(() => expect(joining.editor().isEditable).toBe(true), { timeout: 4000 })
+    await wait(3000)
+
+    expect([typing.editor().getHTML(), joining.editor().getHTML()]).toEqual(['<p>Hello there world</p>', '<p>Hello there world</p>'])
+  }, 10_000)
+
+  test('whose Yjs answer is slow to arrive, can be typed into as soon as the shared document has loaded', async () => {
+    const { joining } = await joinAfterTyping()
+    await wait(300)
+
+    expect(joining.editor().isEditable).toBe(true)
+  }, 10_000)
+})
+
+describe('TipTapHtmlEditor: saved HTML while another window is present but not heard over Yjs yet (#605)', () => {
+  test('a window that is present with no shared document for this field, as one editing the published version beside a draft, never holds the HTML back for good, and nothing older is saved over it', async () => {
+    api.store(LIVE, '<p>Older</p>')
+    tab('sam')
+    const { editor, writes } = await mountEditor('<p>Hello</p>')
+    await wait(2500)
+    expect([editor().getHTML(), writes]).toEqual(['<p>Older</p>', []])
+
+    await vi.waitFor(() => expect(editor().getHTML()).toBe('<p>Hello</p>'), { timeout: 5000 })
+    await wait(1800)
+
+    expect(writes).toEqual([])
+    expect(api.items.get(`${LIVE}|html`)).toMatchObject({ htmlHash: htmlHash('<p>Hello</p>') })
+  }, 15_000)
+
+  test('typing while the HTML waits for an answer is kept, and saved with that HTML once it is applied', async () => {
+    api.store(LIVE, '<p>Older</p>')
+    tab('sam')
+    const { editor, writes } = await mountEditor('<p>Hello</p>')
+
+    editor().commands.insertContentAt(end(editor()), '!')
+    await wait(2500)
+    expect(writes).toEqual([])
+
+    await vi.waitFor(() => expect(['<p>Hello!</p>', '<p>!Hello</p>']).toContain(editor().getHTML()), { timeout: 5000 })
+    expect(writes).toEqual([editor().getHTML()])
+  }, 15_000)
+
+  test('a save another window made before its first Yjs message arrived is never applied a second time', async () => {
+    const mine = await mountEditor('<p>Hello</p>', { name: 'me' })
+    realtime.delayMs = 1000
+    const theirs = await mountEditor('<p>Hello</p>', { name: 'sam' })
+
+    theirs.editor().commands.insertContentAt(end(theirs.editor()), ' world')
+    mine.lastWrite.value = theirs.tab.clientId
+    mine.stored.value = theirs.stored.value
+    await wait(2500)
+
+    expect([mine.editor().getHTML(), theirs.editor().getHTML()]).toEqual(['<p>Hello world</p>', '<p>Hello world</p>'])
+  }, 10_000)
+
+  test('typing while waiting for that window\'s answer is saved as soon as it answers', async () => {
+    const mine = await mountEditor('<p>Hello</p>', { name: 'me' })
+    realtime.delayMs = 1000
+    const theirs = await mountEditor('<p>Hello</p>', { name: 'sam' })
+    theirs.editor().commands.insertContentAt(end(theirs.editor()), ' world')
+    mine.lastWrite.value = theirs.tab.clientId
+    mine.stored.value = theirs.stored.value
+    await nextTick()
+
+    mine.editor().commands.insertContentAt(1, 'Oh ')
+    expect(mine.writes).toEqual([])
+    await wait(2500)
+
+    expect(mine.editor().getHTML()).toBe('<p>Oh Hello world</p>')
+    expect(mine.writes.length).toBeGreaterThan(0)
+    expect(mine.writes.filter(write => !write?.startsWith('<p>Oh Hello'))).toEqual([])
+  }, 10_000)
+
+  test('the saver never saves its document over saved HTML still waiting for an answer', async () => {
+    const { editor, writes, stored, saving } = await mountEditor('<p>Hello</p>')
+    await wait(100)
+    tab('sam')
+    stored.value = '<p>From outside</p>'
+    await nextTick()
+    saving.value = true
+    await nextTick()
+    saving.value = false
+    await wait(2000)
+    expect(writes).toEqual([])
+
+    await vi.waitFor(() => expect(editor().getHTML()).toBe('<p>From outside</p>'), { timeout: 5000 })
+    expect(writes).toEqual([])
+  }, 15_000)
+})
+
+describe('TipTapHtmlEditor: another window\'s save turning the component into a draft (#606)', () => {
+  async function selectedThroughTheComponent(at: { iri: string, selected?: string }, drafts: Record<string, string>) {
+    const model = resourceModel('<p>Hello there</p>')
+    const on = tab('you')
+    const currentIri = ref(at.selected)
+    const cwa = {
+      ...cwaFor(model),
+      resources: { ...cwaFor(model).resources, findPublishedComponentIri: (iri: string) => computed(() => drafts[iri]) },
+      admin: { isEditing: true, resourceStackManager: { currentIri, forcePublishedVersion: ref(), redrawFocus: vi.fn() } },
+    }
+    realtime.current = { tab: on, cwa }
+    realtime.model = model.field
+    const Component = defineComponent({
+      props: { iri: { type: String, required: true } },
+      setup(props) {
+        const { disableEditor, resourceModel: field } = useCustomHtmlComponent(toRef(props, 'iri'))
+        return () => h(TipTapHtmlEditor, { model: field as any, iri: props.iri, field: 'html', disabled: disableEditor.value })
+      },
+    })
+    const wrapper = mount(Component, { props: { iri: at.iri }, attachTo: document.body })
+    mounted.push(wrapper)
+    const editor = () => editorOf(wrapper.findComponent(TipTapHtmlEditor))!
+    await vi.waitFor(() => expect(editor()?.isInitialized).toBe(true))
+    return { ...model, wrapper, currentIri, tab: on, editor }
+  }
+
+  async function focusedWithSomeoneTyping(drafts: Record<string, string>, iri = LIVE) {
+    const you = await selectedThroughTheComponent({ iri }, drafts)
+    document.getSelection()!.collapse(you.editor().view.dom.querySelector('p')!.firstChild!, 11)
+    you.currentIri.value = iri
+    await vi.waitFor(() => expect([you.editor().isEditable, you.editor().isFocused]).toEqual([true, true]), { timeout: 4000 })
+    const sam = await mountEditor('<p>Hello there</p>', { name: 'sam', disabled: true })
+    await sam.wrapper.setProps({ disabled: false })
+    await vi.waitFor(() => expect(sam.editor().isEditable).toBe(true), { timeout: 4000 })
+    sam.editor().commands.insertContentAt(1, 'Oh ')
+    await vi.waitFor(() => expect(you.editor().getHTML()).toBe('<p>Oh Hello there</p>'))
+    return { you, sam }
+  }
+
+  test('keeps the editor, its focus and its caret while the selection moves to the draft before the component on the page does', async () => {
+    const { you } = await focusedWithSomeoneTyping({ [DRAFT]: LIVE })
+    const shown = you.editor()
+
+    you.currentIri.value = DRAFT
+    await wait(30)
+    await you.wrapper.setProps({ iri: DRAFT })
+    await wait(30)
+
+    expect(you.editor()).toBe(shown)
+    expect([shown.isEditable, shown.isFocused, shown.state.selection.from]).toEqual([true, true, 15])
+  }, 10_000)
+
+  test('a conflict raised while the selection catches up is still resolved for you', async () => {
+    const { you } = await focusedWithSomeoneTyping({ [DRAFT]: LIVE })
+    const keep = vi.fn()
+    const accept = vi.fn()
+
+    you.currentIri.value = DRAFT
+    await nextTick()
+    you.held.value = { user: { id: '/users/sam', name: 'Sam', isSelf: false }, name: 'Sam', value: '<p>Theirs</p>', accept, keep }
+    await wait(30)
+    await you.wrapper.setProps({ iri: DRAFT })
+    await wait(30)
+
+    expect([keep.mock.calls.length, accept.mock.calls.length]).toEqual([1, 0])
+  }, 10_000)
+
+  test('keeps the editor while the component on the page moves to the live version that another admin\'s publish made, before the selection does', async () => {
+    const drafts = reactive<Record<string, string>>({ [DRAFT]: LIVE })
+    const { you } = await focusedWithSomeoneTyping(drafts, DRAFT)
+    const shown = you.editor()
+
+    Reflect.deleteProperty(drafts, DRAFT)
+    await you.wrapper.setProps({ iri: LIVE })
+    await wait(30)
+
+    expect(you.editor()).toBe(shown)
+    expect([shown.isEditable, shown.isFocused]).toEqual([true, true])
+  }, 10_000)
 })
