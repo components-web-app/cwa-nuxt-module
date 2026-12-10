@@ -113,7 +113,7 @@ function createApi(slot: Slot) {
   const updates: Record<Message, (toAdmin: boolean) => Record<string, unknown>[]> = {
     'live': toAdmin => [live(), ...(toAdmin ? [{ ...live(), _metadata: { ...live()._metadata, ...lastWrite } }] : [])],
     'position': toAdmin => [...(slot === 'dynamic' ? [pageData()] : []), position(), ...(toAdmin ? [{ ...position(), _metadata: { ...position()._metadata, ...lastWrite } }] : [])],
-    'draft delete': () => [{ '@id': DRAFT }],
+    'draft delete': toAdmin => [{ '@id': DRAFT }, ...(toAdmin ? [{ '@id': DRAFT, '_metadata': { deleted: true, ...lastWrite } }] : [])],
   }
   return { state, raw, updates }
 }

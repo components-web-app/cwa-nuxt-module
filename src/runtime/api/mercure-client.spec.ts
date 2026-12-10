@@ -656,7 +656,7 @@ describe('Mercure -> processMessageQueue', () => {
       createSpy: vi.fn,
       initialState: {
         'storeName.resources': {
-          current: {},
+          current: { byId: Object.fromEntries(['/save-id', '/to-delete-id', '/to-fetch-id'].map(iri => [iri, { data: { '@id': iri } }])) },
         },
         'storeName.fetcher': {
           primaryFetch: {

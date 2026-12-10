@@ -934,14 +934,36 @@ describe('Presence: idle (#429)', () => {
     expect(built.sent()).toHaveLength(1)
   })
 
-  test('an idle peer stays for three idle heartbeats on the local clock, longer than the event\'s own 45 second lifetime', async () => {
+  test('an idle peer expires by the event\'s own lifetime, with no floor of the module\'s own (api-components-bundle#706)', async () => {
     const built = start(build())
     built.presence.receive(peerEvent({ state: 'idle' }))
     const { onThisPage } = usePresence(built.$cwa)
 
-    await vi.advanceTimersByTimeAsync(179_000)
+    await vi.advanceTimersByTimeAsync(44_999)
     expect(onThisPage.value).toMatchObject([{ state: 'idle' }])
-    await vi.advanceTimersByTimeAsync(1_000)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(onThisPage.value).toStrictEqual([])
+  })
+
+  test('an idle peer outlives its idle heartbeat by the bundle\'s 180 second lifetime (api-components-bundle#706)', async () => {
+    const built = start(build())
+    built.presence.receive(peerEvent({ state: 'idle' }, { expiresAt: '2026-10-21T10:03:00.000000+00:00' }))
+    const { onThisPage } = usePresence(built.$cwa)
+
+    await vi.advanceTimersByTimeAsync(179_999)
+    expect(onThisPage.value).toMatchObject([{ state: 'idle' }])
+    await vi.advanceTimersByTimeAsync(1)
+    expect(onThisPage.value).toStrictEqual([])
+  })
+
+  test('an event without a usable lifetime keeps an idle peer for the bundle\'s 180 seconds, past its idle heartbeat (api-components-bundle#706)', async () => {
+    const built = start(build())
+    built.presence.receive(peerEvent({ state: 'idle' }, { expiresAt: 'not a time' }))
+    const { onThisPage } = usePresence(built.$cwa)
+
+    await vi.advanceTimersByTimeAsync(179_999)
+    expect(onThisPage.value).toHaveLength(1)
+    await vi.advanceTimersByTimeAsync(1)
     expect(onThisPage.value).toStrictEqual([])
   })
 
@@ -1011,7 +1033,7 @@ describe('Presence: device and your other windows (#429)', () => {
 
     expect(peers(LIVE)).toStrictEqual([
       { clientId: PEER_ID, user: { id: ME, name: 'Me' }, name: 'You (other window)', state: 'editing', field: 'title', expiresAt: Date.now() + 45_000, colour: SELF_COLOUR, isSelf: true, idle: false, device: 'Safari on iOS' },
-      { clientId: 'b0c1d2e3-f4a5-4b6c-8d7e-8f9a0b1c2d3e', user: { id: '/users/alex', name: 'Alex' }, name: 'Alex', state: 'idle', expiresAt: Date.now() + 180_000, colour: presenceColour('/users/alex'), isSelf: false, idle: true },
+      { clientId: 'b0c1d2e3-f4a5-4b6c-8d7e-8f9a0b1c2d3e', user: { id: '/users/alex', name: 'Alex' }, name: 'Alex', state: 'idle', expiresAt: Date.now() + 45_000, colour: presenceColour('/users/alex'), isSelf: false, idle: true },
     ])
     expect(focusedBy(LIVE, 'title')).toStrictEqual([{ user: { id: ME, name: 'Me' }, name: 'You (other window)', colour: SELF_COLOUR, isSelf: true, clientIds: [PEER_ID] }])
   })
