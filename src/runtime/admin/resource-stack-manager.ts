@@ -58,6 +58,7 @@ export default class ResourceStackManager {
   private focusWrapper: HTMLElement | undefined
   private focusProxy: ComponentPublicInstance | undefined
   private focusGeneration = 0
+  private focusModule: typeof import('#cwa/templates/components/main/admin/resource-manager/ComponentFocus.vue') | undefined
   public isModuleSelect = false
   public isReplay = false
   private focusDomElements: Ref<HTMLElement[]> | undefined
@@ -477,7 +478,7 @@ export default class ResourceStackManager {
     }
 
     const container = useNuxtApp().vueApp._container
-    const { default: ComponentFocus } = await import('#cwa/templates/components/main/admin/resource-manager/ComponentFocus.vue')
+    const { default: ComponentFocus } = this.focusModule ?? await this.loadFocusComponent()
     if (generation !== this.focusGeneration) {
       return
     }
@@ -566,7 +567,15 @@ export default class ResourceStackManager {
     return outsideVertically || outsideHorizontally
   }
 
+  private async loadFocusComponent() {
+    this.focusModule ??= await import('#cwa/templates/components/main/admin/resource-manager/ComponentFocus.vue')
+    return this.focusModule
+  }
+
   private listenEditModeChange(isEditing: boolean) {
+    if (isEditing) {
+      this.loadFocusComponent()
+    }
     if (!isEditing) {
       // if we reset the stack then the resource manager disappears and no item/tabs selected immediately
       this.showManager.value = false
