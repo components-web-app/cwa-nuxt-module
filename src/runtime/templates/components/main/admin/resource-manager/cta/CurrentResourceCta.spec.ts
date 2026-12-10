@@ -1,11 +1,14 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
-import { computed, nextTick, reactive } from 'vue'
+import { computed, nextTick, reactive, ref } from 'vue'
 import CurrentResourceCta from './CurrentResourceCta.vue'
 import * as cwaComposable from '#cwa/composables/cwa'
 import { useCloneMode } from '#cwa/admin/clone-mode'
 import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
+import { announceKey } from '#cwa/templates/components/core/ui/field-keys'
+import { barActionKey } from '#cwa/admin/action-focus'
+import { registerInstance } from '#cwa/admin/manageable-instances'
 
 const ButtonStub = {
   name: 'CwaUiButton',
@@ -456,5 +459,136 @@ describe('CurrentResourceCta', () => {
 
       expect(updateResource).not.toHaveBeenCalled()
     })
+  })
+})
+
+describe('CurrentResourceCta: focus and what is said after an action (#656)', () => {
+  const DRAFT = '/component/draft'
+  const LIVE = '/component/live'
+  const added: Element[] = []
+
+  afterEach(() => {
+    added.splice(0).forEach(element => element.remove())
+    cloneModeCwas.splice(0).forEach($cwa => useCloneMode($cwa).end())
+    vi.restoreAllMocks()
+  })
+
+  function append<T extends Element>(element: T) {
+    document.body.append(element)
+    added.push(element)
+    return element
+  }
+
+  function barWith(...children: HTMLElement[]) {
+    const bar = append(document.createElement('div'))
+    bar.setAttribute('data-testid', 'manager-bar')
+    bar.append(...children)
+    return bar
+  }
+
+  function mountPublishing(answer: Record<string, any> | undefined, opts: { showManager?: boolean, barAction?: () => HTMLElement | undefined, attachTo?: HTMLElement, whileSaving?: () => void } = {}) {
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    const showManager = ref(true)
+    const updateResource = vi.fn(async () => {
+      showManager.value = opts.showManager ?? true
+      opts.whileSaving?.()
+      return answer
+    })
+    const $cwa = {
+      resourcesManager: { updateResource, initAddResource: vi.fn() },
+      resources: {
+        getResource: vi.fn(() => ({ value: undefined })),
+        findAllPublishableIris: vi.fn(() => []),
+        pageDataIriOf: vi.fn(() => ({ value: undefined })),
+      },
+      auth: { user: { '@id': '/_/users/1' } },
+      admin: {
+        isEditing: true,
+        emptyStack: vi.fn(),
+        resourceStackManager: {
+          resourceStack: { value: [{ iri: DRAFT }, { iri: '/_/component_positions/p1' }] },
+          currentStackItem: { value: { iri: DRAFT, displayName: 'Body Text', domElements: { value: [] } } },
+          isEditingLayout: { value: false },
+          showManager,
+          ...stackState(),
+        },
+      },
+    }
+    cloneModeCwas.push($cwa)
+    vi.spyOn(cwaComposable, 'useCwa').mockReturnValue($cwa as any)
+    const announce = vi.fn()
+    const wrapper = mount(CurrentResourceCta, {
+      props: { currentIri: DRAFT, resource: { '@id': DRAFT, '@type': 'HtmlContent', '_metadata': { persisted: true, publishable: { published: false } } } as any },
+      global: { stubs, provide: { [announceKey as symbol]: announce, [barActionKey as symbol]: opts.barAction ?? (() => undefined) } },
+      attachTo: opts.attachTo,
+    })
+    return { $cwa, wrapper, announce }
+  }
+
+  test('Publish now over the live component says Published and, as the selection empties, puts focus on the published component', async () => {
+    const component = append(document.createElement('div'))
+    component.setAttribute('tabindex', '0')
+    const { $cwa, wrapper, announce } = mountPublishing({ '@id': LIVE, '_metadata': { publishable: { published: true } } }, { showManager: false, attachTo: barWith() })
+    registerInstance($cwa as any, LIVE, ref([component]))
+    ;(wrapper.find('button').element as HTMLElement).focus()
+
+    await wrapper.find('button').trigger('click')
+    await flushPromises()
+
+    expect(announce).toHaveBeenCalledWith('Published')
+    await vi.waitFor(() => expect(document.activeElement).toBe(component))
+  })
+
+  test('Publish now that keeps the selection says Published and puts focus on what replaced the button in the bar, as Publish now is gone', async () => {
+    const more = append(document.createElement('button'))
+    const { wrapper, announce } = mountPublishing({ '@id': DRAFT, '_metadata': { publishable: { published: true } } }, { barAction: () => more, attachTo: barWith(), whileSaving: () => publishNow.remove() })
+    const publishNow = wrapper.find('button').element as HTMLElement
+    publishNow.focus()
+
+    await wrapper.find('button').trigger('click')
+    await flushPromises()
+
+    expect(announce).toHaveBeenCalledWith('Published')
+    await vi.waitFor(() => expect(document.activeElement).toBe(more))
+  })
+
+  test('a publish that fails says nothing and moves no focus', async () => {
+    const more = append(document.createElement('button'))
+    const { wrapper, announce } = mountPublishing(undefined, { barAction: () => more })
+
+    await wrapper.find('button').trigger('click')
+    await flushPromises()
+    await new Promise(resolve => setTimeout(resolve, 50))
+
+    expect(announce).not.toHaveBeenCalled()
+    expect(document.activeElement).not.toBe(more)
+  })
+
+  test('a scheduled publication is not announced as Published', async () => {
+    const more = append(document.createElement('button'))
+    const { wrapper, announce } = mountPublishing({ '@id': DRAFT, 'publishedAt': '2099-01-01T00:00:00Z', '_metadata': { publishable: { published: false } } }, { barAction: () => more })
+
+    await wrapper.find('button').trigger('click')
+    await flushPromises()
+    await new Promise(resolve => setTimeout(resolve, 50))
+
+    expect(announce).not.toHaveBeenCalled()
+    expect(document.activeElement).not.toBe(more)
+  })
+
+  test.each([['Clone', 'clone'], ['Move', 'move']])('choosing %s puts focus on the mode bar\'s Cancel once it shows, out of the bar that is going', async (label, value) => {
+    const { $cwa, wrapper } = mountPublishing(undefined)
+    ;($cwa.resources.getResource as any).mockImplementation((iri: string) => ({ value: iri === '/_/component_positions/p1' ? { data: {} } : undefined }))
+    const more = append(document.createElement('button'))
+    barWith(more)
+    more.focus()
+
+    wrapper.findComponent(ButtonStub).vm.$emit('select', { label, value })
+    await flushPromises()
+    expect(useCloneMode($cwa as any).source.value?.iri).toBe(DRAFT)
+    const cancel = append(document.createElement('button'))
+    cancel.setAttribute('data-testid', 'clone-mode-cancel')
+
+    await vi.waitFor(() => expect(document.activeElement).toBe(cancel))
   })
 })

@@ -1,12 +1,15 @@
 // @vitest-environment nuxt
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { computed, reactive } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import NewResourceCta from './NewResourceCta.vue'
 import Button from '#cwa/templates/components/ui/Button.vue'
 import * as cwaComposable from '#cwa/composables/cwa'
 import { heldFields, heldUpload, holdUpload } from '#cwa/admin/held-uploads'
 import type Cwa from '#cwa/cwa'
+import { announceKey } from '#cwa/templates/components/core/ui/field-keys'
+import { barActionKey } from '#cwa/admin/action-focus'
+import { registerInstance } from '#cwa/admin/manageable-instances'
 
 const toast = vi.hoisted(() => ({ show: vi.fn(), dismiss: vi.fn() }))
 vi.mock('#cwa/composables/cwa-toast', () => ({ useCwaToast: () => toast }))
@@ -17,12 +20,12 @@ enableAutoUnmount(afterEach)
 const CREATED = '/component/images/created'
 const adding = { endpoint: '/component/images', isPublishable: true }
 
-function setup(opts: { isPublishable?: boolean, uploads?: (boolean | undefined)[], canPublish?: boolean } = {}) {
+function setup(opts: { isPublishable?: boolean, uploads?: (boolean | undefined)[], canPublish?: boolean, barAction?: () => HTMLElement | undefined } = {}) {
   const meta = { ...adding, isPublishable: opts.isPublishable ?? true }
   const store = reactive<Record<string, any>>({ __new__: { data: { '@id': '__new__', '_metadata': { persisted: false, adding: meta } } } })
   const answers = [...(opts.uploads ?? [])]
   const $cwa = {
-    resources: { getResource: (iri: string) => computed(() => store[iri]) },
+    resources: { getResource: (iri: string) => computed(() => store[iri]), findAllPublishableIris: () => [] },
     resourcesManager: {
       addResourceAction: vi.fn(async () => ({ '@id': CREATED })),
       updateResource: vi.fn(async (event: { data: unknown }) => {
@@ -33,14 +36,15 @@ function setup(opts: { isPublishable?: boolean, uploads?: (boolean | undefined)[
       }),
       confirmDiscardAddingResource: vi.fn(async () => true),
     },
-    admin: { emptyStack: vi.fn() },
+    admin: { emptyStack: vi.fn(), eventBus: { emit: vi.fn() }, resourceStackManager: { showManager: ref(false), currentIri: ref<string | undefined>() } },
     auth: { canPublish: computed(() => opts.canPublish ?? true) },
   }
   vi.spyOn(cwaComposable, 'useCwa').mockImplementation(() => $cwa as unknown as Cwa)
-  const wrapper = mount(NewResourceCta, { props: { currentIri: '__new__', resource: store.__new__.data } })
+  const announce = vi.fn()
+  const wrapper = mount(NewResourceCta, { props: { currentIri: '__new__', resource: store.__new__.data }, global: { provide: { [announceKey as symbol]: announce, [barActionKey as symbol]: opts.barAction ?? (() => undefined) } } })
   const hold = (field: string, name = `${field}.jpg`) => holdUpload($cwa as unknown as Cwa, '__new__', field, new File(['1'], name, { type: 'image/jpeg' }))
   const sent = () => $cwa.resourcesManager.updateResource.mock.calls.map(([event]) => event as { iri?: string, endpoint: string, data: unknown })
-  return { wrapper, $cwa, store, hold, sent, button: () => wrapper.findComponent(Button) }
+  return { wrapper, $cwa, store, hold, sent, announce, button: () => wrapper.findComponent(Button) }
 }
 
 describe('NewResourceCta: a component not added yet, with files held for it (#461)', () => {
@@ -203,5 +207,105 @@ describe('NewResourceCta: someone who cannot publish (#634)', () => {
     await flushPromises()
 
     expect($cwa.resourcesManager.addResourceAction).not.toHaveBeenCalled()
+  })
+})
+
+describe('NewResourceCta: focus and what is said once it is added (#656)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  const added: Element[] = []
+
+  afterEach(() => {
+    added.splice(0).forEach(element => element.remove())
+  })
+
+  function append(element: Element) {
+    document.body.append(element)
+    added.push(element)
+  }
+
+  test('+ Draft says Draft added, selects the added component once it is on screen, and puts focus on what replaces + Draft in the bar', async () => {
+    const publishNow = document.createElement('button')
+    const { $cwa, announce, button } = setup({ barAction: () => publishNow })
+    const stack = $cwa.admin.resourceStackManager
+    $cwa.admin.eventBus.emit.mockImplementation((_event: string, iri: string) => {
+      stack.currentIri.value = iri
+      stack.showManager.value = true
+      append(publishNow)
+    })
+
+    await button().vm.$emit('click')
+    await flushPromises()
+    const element = document.createElement('div')
+    append(element)
+    registerInstance($cwa as unknown as Cwa, CREATED, ref([element]))
+    await vi.waitFor(() => expect(document.activeElement).toBe(publishNow))
+
+    expect($cwa.admin.emptyStack).toHaveBeenCalled()
+    expect($cwa.admin.eventBus.emit).toHaveBeenCalledWith('selectResource', CREATED)
+    expect(announce).toHaveBeenCalledWith('Draft added')
+  })
+
+  test('focus waits for the added component\'s own bar, never what the old bar still shows while it slides away', async () => {
+    const oldBar = document.createElement('div')
+    oldBar.setAttribute('data-testid', 'manager-bar')
+    const plusDraft = document.createElement('button')
+    const oldStatus = document.createElement('button')
+    oldBar.append(oldStatus, plusDraft)
+    append(oldBar)
+    plusDraft.focus()
+    const { $cwa, button } = setup({ barAction: () => oldStatus })
+    $cwa.admin.resourceStackManager.showManager.value = true
+    $cwa.admin.resourceStackManager.currentIri.value = '__new__'
+
+    await button().vm.$emit('click')
+    await flushPromises()
+    await new Promise(resolve => setTimeout(resolve, 50))
+
+    expect($cwa.admin.eventBus.emit).not.toHaveBeenCalled()
+    expect(document.activeElement).toBe(plusDraft)
+  })
+
+  test('Add and publish says Published', async () => {
+    const { announce, button } = setup()
+
+    await button().vm.$emit('select', { label: 'Add and publish', value: 'add-publish' })
+    await flushPromises()
+
+    expect(announce).toHaveBeenCalledWith('Published')
+  })
+
+  test('+ Add on a component with no drafts says Added', async () => {
+    const { announce, button } = setup({ isPublishable: false })
+
+    await button().vm.$emit('click')
+    await flushPromises()
+
+    expect(announce).toHaveBeenCalledWith('Added')
+  })
+
+  test('says nothing when a held file could not be uploaded, as its toast says what happened', async () => {
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:held'), revokeObjectURL: vi.fn() }))
+    const { announce, hold, button } = setup({ uploads: [false] })
+    hold('image')
+
+    await button().vm.$emit('click')
+    await flushPromises()
+
+    expect(toast.show).toHaveBeenCalled()
+    expect(announce).not.toHaveBeenCalled()
+  })
+
+  test('says nothing and moves no focus when the create is refused', async () => {
+    const { $cwa, announce, button } = setup()
+    $cwa.resourcesManager.addResourceAction.mockResolvedValueOnce(undefined as never)
+
+    await button().vm.$emit('click')
+    await flushPromises()
+
+    expect(announce).not.toHaveBeenCalled()
+    expect($cwa.admin.eventBus.emit).not.toHaveBeenCalled()
   })
 })

@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { computed, ref } from 'vue'
+import { computed, inject, ref } from 'vue'
 import { consola } from 'consola'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 import { useCwa } from '#cwa/composables/cwa'
@@ -9,6 +9,8 @@ import { useCwaToast } from '#cwa/composables/cwa-toast'
 import { heldFields, moveHeldUploads, sendHeldUpload } from '#cwa/admin/held-uploads'
 import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
 import { publishBlocked } from '#cwa/admin/publish-permission'
+import { useAnnounce } from '#cwa/templates/components/core/ui/field-context'
+import { barActionKey, focusWhenReady, managerBar, selectWhenShown } from '#cwa/admin/action-focus'
 
 const props = defineProps<{
   currentIri: string
@@ -17,6 +19,8 @@ const props = defineProps<{
 
 const $cwa = useCwa()
 const toast = useCwaToast()
+const announce = useAnnounce()
+const barAction = inject(barActionKey, undefined)
 
 const addingMeta = computed(() => props.resource?._metadata.adding)
 const isPublishable = computed(() => addingMeta.value?.isPublishable)
@@ -43,10 +47,14 @@ async function addResourceAction(publish?: boolean) {
     if (!created) {
       return
     }
+    const bar = managerBar()
     $cwa.admin.emptyStack()
+    showAdded(created['@id'], bar)
     if (fields.length) {
       moveHeldUploads($cwa, NEW_RESOURCE_IRI, created['@id'], fields)
-      await uploadHeld(created['@id'], fields, publishAfter, draft)
+    }
+    if (!fields.length || await uploadHeld(created['@id'], fields, publishAfter, draft)) {
+      announce(!draft ? 'Added' : publish ? 'Published' : 'Draft added')
     }
   }
   catch (e) {
@@ -57,14 +65,20 @@ async function addResourceAction(publish?: boolean) {
   }
 }
 
-async function uploadHeld(iri: string, fields: string[], publishAfter: boolean, draft: boolean) {
+function showAdded(iri: string, bar: Element | null) {
+  const stack = $cwa.admin.resourceStackManager
+  selectWhenShown($cwa, iri)
+  barAction && focusWhenReady(() => stack.showManager.value && stack.currentIri.value === iri ? barAction() : undefined, [bar])
+}
+
+async function uploadHeld(iri: string, fields: string[], publishAfter: boolean, draft: boolean): Promise<boolean> {
   const failed: string[] = []
   for (const field of fields) {
     !await sendHeldUpload($cwa, iri, field) && failed.push(field)
   }
   if (!failed.length) {
     publishAfter && await $cwa.resourcesManager.updateResource({ endpoint: iri, data: { publishedAt: 'now' } })
-    return
+    return true
   }
   const one = failed.length === 1
   toast.show({
@@ -73,6 +87,7 @@ async function uploadHeld(iri: string, fields: string[], publishAfter: boolean, 
     description: `The ${one ? 'file couldn\'t' : 'files couldn\'t'} be uploaded. Retry here, or select the component and use Retry on the ${one ? 'file' : 'files'}.`,
     actions: [{ label: 'Retry', primary: true, onClick: () => uploadHeld(iri, failed, publishAfter, draft) }],
   })
+  return false
 }
 
 async function handleManagerCtaClick() {

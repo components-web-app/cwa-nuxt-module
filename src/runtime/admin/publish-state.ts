@@ -67,6 +67,7 @@ export function usePublishState($cwa: Cwa, iri: Ref<string | undefined>, given?:
         retry,
       })
       persisted && !saved && stack.setState(FAILED, publishedAt)
+      return saved
     }
     finally {
       stack.setState(SAVING, false)

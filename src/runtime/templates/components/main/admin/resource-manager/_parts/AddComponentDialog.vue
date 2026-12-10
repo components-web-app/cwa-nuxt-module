@@ -12,6 +12,9 @@ import { useDynamicPositionSelectOptions } from '#cwa/templates/components/main/
 import { isComponentAllowedInGroup } from '#cwa/templates/components/main/admin/resource-manager/_parts/available-components'
 import { instancesOf } from '#cwa/admin/manageable-instances'
 import { excerptOf } from '#cwa/admin/clone-mode'
+import { focusComponent, managerBar } from '#cwa/admin/action-focus'
+import { useAnnounce } from '#cwa/templates/components/core/ui/field-context'
+import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
 import { pageDataNames } from '#cwa/admin/page-data-names'
 import { componentUiAllowance } from '#cwa/resources/component-ui-allowance'
 import { canInsertSelection } from '#cwa/templates/components/main/admin/resource-manager/_parts/add-component-selection'
@@ -53,6 +56,8 @@ interface DisplayData {
 }
 
 const $cwa = useCwa()
+const announce = useAnnounce()
+let addedLabel: string | undefined
 const { getTypeOptions, getPropertyOptions } = useDynamicPositionSelectOptions($cwa)
 
 const dialog = useTemplateRef<InstanceType<typeof CwaUiDialog>>('dialog')
@@ -286,12 +291,18 @@ function onAddClick() {
   add()
 }
 
+function showAdded(iri: string) {
+  addedLabel && announce(`${addedLabel} added`)
+  focusComponent($cwa, iri, [managerBar()])
+}
+
 function add() {
   const name = detailName.value
   const meta = name ? displayData.value?.available[name] : undefined
   if (!name || !meta) {
     return
   }
+  addedLabel = detail.value?.label
   const data: Record<string, any> = { ...(meta.config.defaultData || {}) }
   if (name === DYNAMIC_COMPONENT) {
     data.pageDataClass = selectedDynamicType.value ?? null
@@ -302,6 +313,7 @@ function add() {
     uiClassNames.value && (data.uiClassNames = [...uiClassNames.value])
   }
   $cwa.resourcesManager.setAddResourceEventResource(name, meta.apiMetadata.endpoint, meta.apiMetadata.isPublishable, instantAdd.value, data)
+  instantAdd.value || showAdded(NEW_RESOURCE_IRI)
 }
 
 async function loadDynamicTypeOptions() {
@@ -361,6 +373,7 @@ watch(isInstantAddResourceSaved, async (newlySaved) => {
       await nextTick(() => {
         $cwa.admin.eventBus.emit('selectResource', newResource['@id'])
       })
+      showAdded(newResource['@id'])
     }
   }
   finally {

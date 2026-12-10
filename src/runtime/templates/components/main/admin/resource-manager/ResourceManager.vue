@@ -29,6 +29,7 @@ import { registerBarFields } from '#cwa/admin/write-violations'
 import type { ResourceStackItem } from '#cwa/admin/resource-stack-manager'
 import { editClickPoints, replayEditClick } from '#cwa/admin/edit-on-click'
 import type { EditPoints } from '#cwa/admin/edit-on-click'
+import { barActionKey } from '#cwa/admin/action-focus'
 
 const ComponentUsageBadge = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/cta/ComponentUsageBadge.vue'))
 const SharedInstancesHighlight = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/SharedInstancesHighlight.vue'))
@@ -65,6 +66,7 @@ const pageSettings = shallowRef<PageFieldTarget>()
 let clickedTargetKey = 0
 const announcer = createAnnouncer()
 provide(announceKey, announcer.announce)
+provide(barActionKey, barAction)
 
 type ContextPosition = {
   top: number
@@ -141,11 +143,19 @@ function clickedLink(e: MouseEvent) {
 }
 
 function clickPoint(e: MouseEvent, link?: HTMLAnchorElement) {
-  if (!link || e.detail) {
+  const anchor = link ?? e.target
+  if (e.detail || !(anchor instanceof Element)) {
     return { x: e.clientX, y: e.clientY }
   }
-  const box = link.getBoundingClientRect()
-  return { x: box.left, y: box.bottom }
+  const box = anchor.getBoundingClientRect()
+  return { x: box.left, y: Math.min(box.bottom, window.innerHeight) }
+}
+
+function barAction() {
+  const pin = managerHolder.value?.querySelector('[data-testid="manager-pin"]')
+  const cta = pin?.querySelector<HTMLElement>('[data-testid="component-menu"]')
+  const action = cta?.matches('button') ? cta : cta?.querySelector<HTMLElement>('button:not([disabled])')
+  return action ?? pin?.querySelector<HTMLElement>('[data-testid="bar-summary"]') ?? undefined
 }
 
 function openPageField(marked: HTMLElement) {
@@ -433,10 +443,7 @@ defineExpose({
           class="cwa:flex cwa:h-manager-tabs cwa:items-center cwa:gap-cta-inset cwa:pt-cta-inset cwa:pr-cta-inset cwa:pb-[calc(var(--cwa-spacing-cta-inset)+1px)] cwa:pl-[calc(1px+var(--cwa-spacing-cta-inset))] cwa:shadow-[inset_1px_0_0_var(--cwa-color-line),inset_0_-1px_0_var(--cwa-color-line)]"
           data-testid="manager-pin"
         >
-          <BarSummary
-            :message="announcer.message.value"
-            @show="showField"
-          />
+          <BarSummary @show="showField" />
           <ComponentUsageBadge />
           <ResourceManagerCtaButton />
         </div>
@@ -458,6 +465,11 @@ defineExpose({
       </div>
     </div>
   </Transition>
+  <span
+    class="cwa:sr-only"
+    aria-live="polite"
+    data-testid="bar-live-region"
+  >{{ announcer.message.value }}</span>
   <CwaAdminResourceManagerContextMenu
     v-if="showAdmin"
     v-model="isOpen"

@@ -26,10 +26,6 @@ const GAP_HOLD = 300
 const SAVED_FOR = 1180
 const SLOW_AFTER = 1000
 
-const { message } = defineProps<{
-  message: string
-}>()
-
 const emit = defineEmits<{ show: [field: string] }>()
 
 const $cwa = useCwa()
@@ -391,9 +387,4 @@ function reset() {
       </PopoverContent>
     </PopoverPortal>
   </PopoverRoot>
-  <span
-    class="cwa:sr-only"
-    aria-live="polite"
-    data-testid="bar-live-region"
-  >{{ message }}</span>
 </template>

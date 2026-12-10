@@ -1,12 +1,14 @@
 // @vitest-environment happy-dom
 import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest'
-import { computed, createCommentVNode, defineAsyncComponent, h, inject, onMounted, reactive, ref, nextTick } from 'vue'
+import { computed, createCommentVNode, defineAsyncComponent, h, inject, onBeforeUnmount, onMounted, reactive, ref, nextTick } from 'vue'
+import type { VNode } from 'vue'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { CwaUserRoles } from '#cwa/storage/stores/auth/state'
 import { useCloneMode } from '#cwa/admin/clone-mode'
 import type Cwa from '#cwa/cwa'
 import { announceKey } from '#cwa/templates/components/core/ui/field-keys'
+import { barActionKey } from '#cwa/admin/action-focus'
 import { ErrorType } from '#cwa/storage/stores/error/state'
 import { consola } from 'consola'
 import CwaUiManagerTab from '#cwa/templates/components/ui/ManagerTab.vue'
@@ -69,6 +71,7 @@ vi.mock('#app/nuxt', async importOriginal => ({
 }))
 
 const cwaState = vi.hoisted(() => ({ cwa: null as any }))
+const ctaState: { render: () => VNode } = { render: () => h('div', { class: 'cta-stub' }) }
 
 const { useCwa } = vi.hoisted(() => ({
   useCwa: vi.fn(() => cwaState.cwa),
@@ -156,8 +159,8 @@ async function mountManager(attachTo?: HTMLElement) {
           props: ['modelValue', 'point'],
           template: '<div class="context-menu-stub" />',
         },
-        ResourceManagerCtaButton: { template: '<div class="cta-stub" />' },
-        BarSummary: { name: 'BarSummary', props: ['message'], emits: ['show'], template: '<span class="bar-summary-stub" />' },
+        ResourceManagerCtaButton: { render: () => ctaState.render() },
+        BarSummary: { name: 'BarSummary', emits: ['show'], template: '<button type="button" class="bar-summary-stub" data-testid="bar-summary" />' },
         ComponentUsageBadge: { template: '<span class="usage-badge-stub" />' },
         SharedInstancesHighlight: { template: '<div class="shared-instances-stub" />' },
         PeerOutlines: { template: '<div class="peer-outlines-stub" />' },
@@ -335,7 +338,73 @@ describe('ResourceManager', () => {
       const pin = wrapper.get('[data-testid="manager-pin"]')
       expect(pin.element.firstElementChild?.classList.contains('bar-summary-stub')).toBe(true)
       expect(pin.find('.usage-badge-stub').exists()).toBe(true)
-      expect(wrapper.findComponent({ name: 'BarSummary' }).props('message')).toBe('Set to 6, the highest position')
+      const region = wrapper.get('[data-testid="bar-live-region"]')
+      expect(region.attributes('aria-live')).toBe('polite')
+      expect(region.text()).toBe('Set to 6, the highest position')
+    })
+
+    test('the bar\'s live region stays in the page while the bar is hidden, so what an action that empties the selection announces is still heard (#656)', async () => {
+      const AnnouncingTab = {
+        name: 'AnnouncingTab',
+        setup() {
+          const announce = inject(announceKey)!
+          onBeforeUnmount(() => announce('Published'))
+          return () => h('div')
+        },
+      }
+      const stackManager = makeStackManager({
+        showManager: ref(true),
+        currentStackItem: ref({ iri: '/component/1', managerTabs: [AnnouncingTab] }),
+      })
+      cwaState.cwa = makeCwa({ stackManager })
+      const wrapper = await mountManager()
+      resolverState.allMeta.value = [{ name: 'Tab' }]
+      await nextTick()
+
+      stackManager.showManager.value = false
+      await nextTick()
+      await new Promise(resolve => setTimeout(resolve, 150))
+
+      expect(wrapper.find('[data-testid="manager-bar"]').exists()).toBe(false)
+      expect(wrapper.get('[data-testid="bar-live-region"]').text()).toBe('Published')
+    })
+
+    describe('what replaces the bar\'s action (#656)', () => {
+      afterEach(() => {
+        ctaState.render = () => h('div', { class: 'cta-stub' })
+      })
+
+      async function barActionAfter(render: () => VNode) {
+        ctaState.render = render
+        let found: (() => HTMLElement | undefined) | undefined
+        const ReadingTab = {
+          name: 'ReadingTab',
+          setup() {
+            found = inject(barActionKey)
+            return () => h('div')
+          },
+        }
+        cwaState.cwa = makeCwa({ stackManager: makeStackManager({ showManager: ref(true), currentStackItem: ref({ iri: '/component/1', managerTabs: [ReadingTab] }) }) })
+        await mountManager()
+        resolverState.allMeta.value = [{ name: 'Tab' }]
+        await nextTick()
+        return found!()
+      }
+
+      test('is the CTA when it is one button', async () => {
+        const action = await barActionAfter(() => h('button', { 'type': 'button', 'data-testid': 'component-menu' }, 'Publish now'))
+        expect(action?.textContent).toBe('Publish now')
+      })
+
+      test('is the CTA\'s first enabled button when it is a split button whose main action has gone', async () => {
+        const action = await barActionAfter(() => h('div', { 'data-testid': 'component-menu' }, [h('button', { type: 'button', disabled: true }, 'Busy'), h('button', { type: 'button' }, 'More actions')]))
+        expect(action?.textContent).toBe('More actions')
+      })
+
+      test('is the bar status when there is no CTA left', async () => {
+        const action = await barActionAfter(() => h('div', { class: 'cta-stub' }))
+        expect(action?.classList.contains('bar-summary-stub')).toBe(true)
+      })
     })
 
     test('the tab row is the control height every field shares plus the CTA inset and the bar\'s line, the hit size on touch, the row below takes the rest of the bar\'s height so it never changes, and the CTA group\'s and the tab group\'s one inset is 0 on touch and below 40rem (#459)', async () => {
@@ -884,6 +953,19 @@ describe('ResourceManager', () => {
       const menu = wrapper.findComponent({ name: 'ClonePlacementMenu' })
       expect(menu.vm).not.toBe(first)
       expect(menu.props()).toEqual({ stack: clonedStack, type: 'page', point: { x: 40, y: 50 }, link: undefined })
+    })
+
+    test('a keyboard click on a component, which has no pointer, opens the placement menu at the component\'s lower left corner, kept on screen (#656)', async () => {
+      const stackManager = makeStackManager({ isPopulating: ref(true), resourceStack: ref(clonedStack) })
+      cwaState.cwa = makeCwa({ isEditing: true, stackManager })
+      useCloneMode(cwaState.cwa as Cwa).start('/component/source', 'Source')
+      const wrapper = await mountManager()
+      const component = document.createElement('div')
+      component.getBoundingClientRect = () => ({ left: 24, bottom: window.innerHeight + 400, top: 120, right: 600, width: 576, height: 400 }) as DOMRect
+      ;(wrapper.vm as any).clickHandler({ target: component, clientX: 0, clientY: 0, detail: 0, preventDefault: vi.fn() } as unknown as MouseEvent, 'page')
+      await flushPromises()
+
+      expect(wrapper.findComponent({ name: 'ClonePlacementMenu' }).props('point')).toEqual({ x: 24, y: window.innerHeight })
     })
 
     test('closing the placement menu removes it', async () => {
