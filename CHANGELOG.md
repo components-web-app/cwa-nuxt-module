@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Added
+
+- `useCwaComponent<TData>(props)` types a component's data: `resource.value?.data` has your fields and the CWA fields, and a field your type lacks is an error; untyped calls are unchanged ([#669](https://github.com/components-web-app/cwa-nuxt-module/issues/669), [19b11fc7](https://github.com/components-web-app/cwa-nuxt-module/commit/19b11fc721db66dbe09a862c70991fa9173847f4)).
+
 ### Changed
 
 - A page data slot's tab is named Page data, no longer Data Placeholder ([1d880121](https://github.com/components-web-app/cwa-nuxt-module/commit/1d8801210f6df8be89f4772da46bb22fc3de6290)).
