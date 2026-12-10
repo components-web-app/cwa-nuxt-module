@@ -130,6 +130,13 @@ function resultText(result: RestorePreview['result']) {
   return result === 'live' ? 'Visitors see it straight away.' : 'It comes back as a draft. Visitors see it only once it is published.'
 }
 
+function filesLine(fields: string[]) {
+  const labels = fields.map(fieldLabel)
+  const named = labels.length > 1 ? `${labels.slice(0, -1).join(', ')} and ${labels.at(-1)}` : labels[0]
+  const keeps = labels.length > 1 ? 'keep their current files' : 'keeps its current file'
+  return `Files aren't restored. ${named} ${keeps}. Upload earlier files again if you need them.`
+}
+
 async function restore() {
   const shown = preview.value
   if (!shown || restoring.value || restoreReason.value) {
@@ -139,6 +146,7 @@ async function restore() {
     title: `Restore this version of “${title.value}”?`,
     lines: [
       { text: resultText(shown.result), emphasis: shown.result === 'live' ? 'strong' : undefined },
+      ...(shown.files?.fields.length ? [{ text: filesLine(shown.files.fields), emphasis: 'strong' as const }] : []),
       { text: 'It becomes the newest version in the history, so you can restore another version afterwards.', emphasis: 'muted' },
     ],
     keep: 'Don\'t restore',
