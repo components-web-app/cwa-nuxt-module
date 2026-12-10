@@ -7,6 +7,9 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 ### Fixed
 
 - Confirming "Edit the shared layout?" or "Edit the page?" with nothing selected no longer shows the page undimmed for a moment before the selection is drawn ([#654](https://github.com/components-web-app/cwa-nuxt-module/issues/654), [fc27017d](https://github.com/components-web-app/cwa-nuxt-module/commit/fc27017d48cb0fe85c1b4fc20213bb429bce7393)).
+### Changed
+
+- Rich text keeps an `id` on h1–h6 (a letter, then up to 63 letters, digits, `-` or `_`), so a page can link to its headings; needs api-components-bundle to store it ([2bf743f3](https://github.com/components-web-app/cwa-nuxt-module/commit/2bf743f38469b759621996be111c72222f33d299)).
 
 ## [2.0.0-alpha.50] - 2026-12-10
 
