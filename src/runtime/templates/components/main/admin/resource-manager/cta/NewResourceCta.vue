@@ -8,6 +8,7 @@ import type { MenuEntry, MenuItem } from '#cwa/templates/components/core/ui/menu
 import { useCwaToast } from '#cwa/composables/cwa-toast'
 import { heldFields, moveHeldUploads, sendHeldUpload } from '#cwa/admin/held-uploads'
 import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
+import { publishBlocked } from '#cwa/admin/publish-permission'
 
 const props = defineProps<{
   currentIri: string
@@ -20,11 +21,13 @@ const toast = useCwaToast()
 const addingMeta = computed(() => props.resource?._metadata.adding)
 const isPublishable = computed(() => addingMeta.value?.isPublishable)
 const isAdding = ref(false)
+const blocked = computed(() => publishBlocked($cwa))
+const addBlocked = computed(() => isPublishable.value ? undefined : blocked.value)
 
 const buttonOptions = computed<MenuEntry[]>(() => {
   const ops: MenuEntry[] = []
   if (isPublishable.value) {
-    ops.push({ group: null, items: [{ label: 'Add and publish', value: 'add-publish' }] })
+    ops.push({ group: null, items: [{ label: 'Add and publish', value: 'add-publish', ...(blocked.value ? { disabled: true, disabledReason: blocked.value } : {}) }] })
   }
   ops.push({ group: null, items: [{ label: 'Discard', value: 'add-discard', tone: 'danger' }] })
   return ops
@@ -73,6 +76,9 @@ async function uploadHeld(iri: string, fields: string[], publishAfter: boolean, 
 }
 
 async function handleManagerCtaClick() {
+  if (addBlocked.value) {
+    return
+  }
   await addResourceAction(!isPublishable.value)
 }
 
@@ -82,7 +88,7 @@ async function handleOption({ value }: MenuItem) {
     return
   }
 
-  if (value === 'add-publish') {
+  if (value === 'add-publish' && !blocked.value) {
     await addResourceAction(true)
   }
 }
@@ -98,6 +104,8 @@ async function handleOption({ value }: MenuItem) {
     stretch
     :options="buttonOptions"
     :loading="isAdding"
+    :disabled="!!addBlocked"
+    :disabled-reason="addBlocked"
     @click="handleManagerCtaClick"
     @select="handleOption"
   />

@@ -1,5 +1,6 @@
 import type Cwa from '#cwa/cwa'
 import { instancesAt } from '#cwa/admin/manageable-instances'
+import { publishBlocked } from '#cwa/admin/publish-permission'
 
 const MARKED = '[data-cwa-page-field], [data-cwa-page-tab]'
 const CONTROLS = 'a[href], button, input, select, textarea, summary, label, [role="button"], [role="tab"], [contenteditable]:not([contenteditable="false"])'
@@ -12,6 +13,9 @@ export interface PageFieldTarget {
 }
 
 export function pageFieldTarget($cwa: Cwa, marked: HTMLElement): PageFieldTarget | undefined {
+  if (publishBlocked($cwa)) {
+    return
+  }
   const iri = marked.closest<HTMLElement>('[data-cwa-page]')?.dataset.cwaPage || $cwa.resources.displayPageIri.value
   if (!iri) {
     return

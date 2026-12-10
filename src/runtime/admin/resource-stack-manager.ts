@@ -211,10 +211,8 @@ export default class ResourceStackManager {
   }
 
   private async confirmScope(toLayout: boolean) {
-    const { confirmResourceAction } = await import('./resource-confirm')
-    return confirmResourceAction(this.vueApp, toLayout
-      ? { title: 'Edit the shared layout?', description: 'Changes appear on every page that uses this layout.', keep: 'Cancel', go: 'Edit layout', tone: 'accent' }
-      : { title: 'Edit the page?', description: 'Changes appear on this page only, not on other pages using the layout.', keep: 'Cancel', go: 'Edit page', tone: 'accent' })
+    const { confirmScope } = await import('./resource-confirm')
+    return confirmScope(this.vueApp, toLayout)
   }
 
   public async switchScope(type: 'page' | 'layout') {

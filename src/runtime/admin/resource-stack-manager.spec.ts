@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
-import { reactive, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { consola as logger } from 'consola'
 import { createConfirmDialog } from 'vuejs-confirm-dialog'
 import { CwaResourceTypes } from '#cwa/resources/resource-utils'
@@ -1298,6 +1298,18 @@ describe('Resource Manager', () => {
       }
       return new ResourceStackManager(mockAdminStore as any, mockResourcesStore as any, {} as any, {} as any)
     }
+
+    test('for someone who cannot publish, the switch is shown with its action disabled, saying who can do it (#634)', async () => {
+      const vueApp = { config: { globalProperties: { $cwa: { auth: { canPublish: computed(() => false) } } } } }
+      const manager = new ResourceStackManager({ useStore: () => ({ state: reactive({ isEditing: true }) }) } as any, { useStore: () => ({ state: reactive({}), isIriPublishableEquivalent: vi.fn().mockReturnValue(false) }) } as any, {} as any, vueApp as any)
+      const reveal = vi.fn().mockResolvedValue({ isCanceled: true })
+      vi.mocked(createConfirmDialog).mockReturnValue({ reveal } as any)
+
+      expect(await manager.switchScope('layout')).toBe(false)
+
+      expect(reveal).toHaveBeenCalledWith(expect.objectContaining({ title: 'Edit the shared layout?', blocked: { go: 'Someone who can publish needs to do this.' } }))
+      expect(manager.isEditingLayout.value).toBe(false)
+    })
 
     test('in the scope being edited it asks nothing and answers true', async () => {
       const manager = createEditingManager()

@@ -355,6 +355,14 @@ export default class Auth {
     return computed(() => this.hasRole(CwaUserRoles.CMS_ADMIN))
   }
 
+  public get canEdit() {
+    return computed(() => this.hasRole(CwaUserRoles.CMS_ADMIN) || this.hasRole(CwaUserRoles.CMS_EDITOR))
+  }
+
+  public get canPublish() {
+    return computed(() => this.user?.canPublish !== false)
+  }
+
   public onSessionEnd(handler: () => unknown) {
     this.sessionEndHandler = handler
     this.cwaFetch.onUnauthorised(() => {

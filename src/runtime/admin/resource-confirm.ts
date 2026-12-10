@@ -4,12 +4,14 @@ import type Cwa from '#cwa/cwa'
 import type { CwaConfirmOptions } from '#cwa/composables/cwa-confirm'
 import type { ButtonTone } from '#cwa/templates/components/ui/kit-looks'
 import { realtimeView } from '#cwa/resources/realtime-view'
+import { publishBlocked } from './publish-permission'
 
 export interface ConfirmChoiceOptions extends CwaConfirmOptions {
   extra?: string
   extraTone?: ButtonTone
   alternative?: string
   alternativeTone?: ButtonTone
+  blocked?: Partial<Record<'go' | 'extra' | 'alternative', string>>
 }
 
 const discardDraft: CwaConfirmOptions = {
@@ -56,11 +58,22 @@ export async function confirmChoice(app: App, options: ConfirmChoiceOptions): Pr
   return data === 'extra' || data === 'alternative' ? data : 'go'
 }
 
-export async function confirmResourceAction(app: App, action: keyof typeof confirmations | CwaConfirmOptions, iri?: string) {
+export async function confirmResourceAction(app: App, action: keyof typeof confirmations | ConfirmChoiceOptions, iri?: string) {
   const $cwa = iri ? app.config.globalProperties.$cwa as Cwa | undefined : undefined
   const notice = iri && $cwa ? await editingNotice($cwa, iri) : undefined
   const data = action === 'delete' && iri ? $cwa?.resources?.getResource(iri).value?.data : undefined
   const isDraftOfLive = data?._metadata?.publishable?.published === false && !!data.publishedResource
   const options = isDraftOfLive ? discardDraft : typeof action === 'string' ? confirmations[action] : action
   return !!await confirmChoice(app, notice ? { ...options, lines: [{ text: notice }, ...(options.lines ?? [])] } : options)
+}
+
+export function confirmScope(app: App, toLayout: boolean) {
+  const $cwa = app.config?.globalProperties.$cwa as Cwa | undefined
+  const blocked = $cwa && publishBlocked($cwa)
+  return confirmResourceAction(app, {
+    ...(toLayout
+      ? { title: 'Edit the shared layout?', description: 'Changes appear on every page that uses this layout.', keep: 'Cancel', go: 'Edit layout', tone: 'accent' as const }
+      : { title: 'Edit the page?', description: 'Changes appear on this page only, not on other pages using the layout.', keep: 'Cancel', go: 'Edit page', tone: 'accent' as const }),
+    ...(blocked ? { blocked: { go: blocked } } : {}),
+  })
 }

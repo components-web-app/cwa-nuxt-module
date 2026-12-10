@@ -10,6 +10,7 @@ import { excerptOf, useCloneMode } from '#cwa/admin/clone-mode'
 import type { MoveFrom } from '#cwa/admin/clone-mode'
 import { componentGroupCapacity } from '#cwa/resources/component-group-capacity'
 import { usePublishState } from '#cwa/admin/publish-state'
+import { publishBlocked } from '#cwa/admin/publish-permission'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import type { MenuEntry, MenuItem } from '#cwa/templates/components/core/ui/menu-entries'
 
@@ -66,6 +67,12 @@ const moveFrom = computed<MoveFrom | undefined>(() => {
   return { pageData, property }
 })
 
+const blocked = computed(() => publishBlocked($cwa))
+
+function blockedItem(item: MenuItem): MenuItem {
+  return blocked.value ? { ...item, disabled: true, disabledReason: blocked.value } : item
+}
+
 function capacityReason() {
   const group = targetGroupIri.value ? $cwa.resources.getResource(targetGroupIri.value).value?.data : undefined
   const { count, max } = componentGroupCapacity(group)
@@ -76,7 +83,7 @@ const buttonOptions = computed<MenuEntry[]>(() => {
   const ops: MenuEntry[] = []
 
   if (publish.scheduledAt.value) {
-    ops.push({ group: null, items: [{ label: 'Cancel schedule', value: 'cancel-schedule' }] })
+    ops.push({ group: null, items: [blockedItem({ label: 'Cancel schedule', value: 'cancel-schedule' })] })
   }
 
   const addsNext = resourceType.value === CwaResourceTypes.COMPONENT_POSITION || resourceType.value === CwaResourceTypes.COMPONENT
@@ -94,10 +101,10 @@ const buttonOptions = computed<MenuEntry[]>(() => {
 
   const more: MenuItem[] = []
   if (isPersistedComponent.value) {
-    more.push({ label: 'Clone', value: 'clone', testId: 'component-menu-clone' })
+    more.push(blockedItem({ label: 'Clone', value: 'clone', testId: 'component-menu-clone' }))
   }
   if (moveFrom.value) {
-    more.push({ label: 'Move', value: 'move', testId: 'component-menu-move' })
+    more.push(blockedItem({ label: 'Move', value: 'move', testId: 'component-menu-move' }))
   }
   more.length && ops.push({ group: null, items: more })
 
@@ -105,10 +112,16 @@ const buttonOptions = computed<MenuEntry[]>(() => {
 })
 
 function handleManagerCtaClick() {
+  if (blocked.value) {
+    return
+  }
   publish.run()
 }
 
 function handleOption({ value }: MenuItem) {
+  if (blocked.value && (value === 'cancel-schedule' || value === 'clone' || value === 'move')) {
+    return
+  }
   if (value === 'cancel-schedule') {
     publish.cancelSchedule()
     return
@@ -150,8 +163,8 @@ function handleOption({ value }: MenuItem) {
     data-testid="component-menu"
     :options="buttonOptions"
     :loading="publish.saving.value"
-    :disabled="publish.action.value === 'Schedule' && !publish.scheduleValue.value"
-    disabled-reason="Choose a date first"
+    :disabled="!!blocked || (publish.action.value === 'Schedule' && !publish.scheduleValue.value)"
+    :disabled-reason="blocked ?? 'Choose a date first'"
     @click="handleManagerCtaClick"
     @select="handleOption"
   />
