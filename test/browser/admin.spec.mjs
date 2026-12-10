@@ -1573,7 +1573,7 @@ test.describe('in-page editing', () => {
       return shown.textContent
     })).trim() === '', 'The empty group shows text')
     assert(await page.getByTestId('edit-placeholder-tooltip').count() === 0, 'The empty group shows its explanation before the + is hovered')
-    await placeholder.getByRole('button', { name: 'Add component position' }).hover()
+    await placeholder.getByRole('button', { name: 'Add a component to this group' }).hover()
     await page.getByTestId('edit-placeholder-tooltip').filter({ hasText: 'Visitors see nothing here' }).waitFor()
   })
 })

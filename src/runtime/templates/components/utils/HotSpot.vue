@@ -22,9 +22,21 @@ onMounted(() => {
 
 <template>
   <button
-    class="cwa:relative cwa:rounded-full  cwa:size-6 cwa:m-0 cwa:cursor-pointer"
-    :class="[disabled ? 'cwa:bg-stone-600' : 'cwa:bg-blue-600 cwa:hot-spot']"
+    type="button"
+    class="cwa:relative cwa:inline-flex cwa:items-center cwa:justify-center cwa:rounded-full cwa:size-6 cwa:m-0 cwa:text-white"
+    :class="[disabled ? 'cwa:bg-stone-600 cwa:cursor-not-allowed' : 'cwa:bg-blue-600 cwa:hot-spot cwa:cursor-pointer']"
+    :aria-disabled="disabled ? 'true' : undefined"
+    :data-cwa-add-to-group="iri"
   >
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 16 16"
+      class="cwa:relative cwa:z-10 cwa:size-4"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+    ><path d="M8 3v10M3 8h10" /></svg>
     <span class="cwa:sr-only">{{ screenReaderAction }}</span>
   </button>
 </template>

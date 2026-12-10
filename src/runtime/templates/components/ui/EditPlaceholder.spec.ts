@@ -13,7 +13,7 @@ const message = 'Visitors see nothing here until a component is added.'
 function mountPlaceholder(props: Record<string, unknown> = {}, onClick = () => {}) {
   return mount(EditPlaceholder, {
     props: { label: 'Empty group', info: message, ...props },
-    slots: { default: ({ describedBy }: { describedBy?: string }) => h('button', { 'type': 'button', 'aria-describedby': describedBy, 'data-testid': 'plus', onClick }, [h('span', { class: 'cwa:sr-only' }, 'Add component position')]) },
+    slots: { default: ({ describedBy }: { describedBy?: string }) => h('button', { 'type': 'button', 'aria-describedby': describedBy, 'data-testid': 'plus', onClick }, [h('span', { class: 'cwa:sr-only' }, 'Add a component to this group')]) },
     attachTo: document.body,
   })
 }
@@ -66,7 +66,7 @@ describe('CwaUiEditPlaceholder (#461)', () => {
     const wrapper = mountPlaceholder()
     const plus = wrapper.get('[data-testid="plus"]')
 
-    expect(plus.text()).toBe('Add component position')
+    expect(plus.text()).toBe('Add a component to this group')
     expect(document.getElementById(plus.attributes('aria-describedby')!)!.textContent).toBe(message)
   })
 
