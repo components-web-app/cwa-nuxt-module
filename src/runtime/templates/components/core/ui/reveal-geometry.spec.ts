@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { scrollerOf, spanOf, viewOf } from './reveal-geometry'
 import { revealDelta } from './reveal'
+import { holdScrollPadding } from '#cwa/admin/scroll-padding'
 
 function box(el: Element, top: number, height: number) {
   vi.spyOn(el, 'getBoundingClientRect').mockReturnValue({ top, bottom: top + height, left: 0, right: 400, width: 400, height, x: 0, y: top, toJSON: () => ({}) } as DOMRect)
@@ -69,5 +70,23 @@ describe('reveal geometry (#461)', () => {
     box(document.querySelector('[data-testid="b"]')!, 330, 40)
 
     expect(spanOf(document.querySelector('[data-testid="wrapper"]')!, 'y')).toEqual({ start: 300, end: 370 })
+  })
+
+  test('on the page, the scroll padding the admin header and bar hold keeps revealed content clear of both (#657)', () => {
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(800)
+    document.body.innerHTML = '<div data-testid="revealed">Parent page</div>'
+    const revealed = document.querySelector('[data-testid="revealed"]')!
+    box(revealed, 720, 40)
+    const top = holdScrollPadding('top')
+    const bottom = holdScrollPadding('bottom')
+    top.set(72)
+    bottom.set(100)
+    const target = spanOf(revealed, 'y')!
+
+    const view = viewOf(document.documentElement, 'y', target, revealed)
+    expect(view).toEqual({ start: 72, end: 700 })
+    expect(revealDelta(view, target)).toBe(60)
+    top.release()
+    bottom.release()
   })
 })

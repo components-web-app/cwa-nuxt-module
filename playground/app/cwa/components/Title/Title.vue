@@ -34,7 +34,7 @@ defineCwaConfig({
 })
 
 const props = defineProps<IriProp>()
-const { resource, exposeMeta, $cwa, styleKeys } = useCwaComponent(props)
+const { resource, exposeMeta, $cwa, styleKeys } = useCwaComponent<{ title?: string | null }>(props)
 const title = useCwaResourceModel<string>(toRef(props, 'iri'), 'title')
 defineExpose(exposeMeta)
 </script>

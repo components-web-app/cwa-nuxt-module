@@ -1684,3 +1684,71 @@ describe('ResourceManager on a short screen (#659)', () => {
     component.remove()
   })
 })
+
+describe('ResourceManager keeps focus clear of the bar (#657)', () => {
+  const html = () => document.documentElement.style
+
+  beforeEach(() => {
+    html().removeProperty('scroll-padding-bottom')
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.dataset.testid === 'manager-tab-button' ? 24 : 100
+    })
+  })
+
+  afterEach(() => {
+    html().removeProperty('scroll-padding-bottom')
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  async function openBar(short: boolean) {
+    vi.stubGlobal('matchMedia', vi.fn((query: string) => ({ matches: short && query === SHORT_SCREEN_QUERY, media: query, addEventListener() {}, removeEventListener() {} })))
+    const stackManager = makeStackManager({
+      showManager: ref(true),
+      currentStackItem: ref({ iri: '/component/1', managerTabs: [{ name: 'FieldTab', render: () => h('div') }] }),
+    })
+    cwaState.cwa = makeCwa({ stackManager, isEditing: true })
+    const wrapper = await mountManager()
+    resolverState.allMeta.value = [{ name: 'Content', fields: [] }]
+    await nextTick()
+    await nextTick()
+    return { wrapper, stackManager, bars: useOneBar(cwaState.cwa) }
+  }
+
+  test('while the bar shows, the browser scrolls a focused element clear of it, by the height the bar\'s spacer takes', async () => {
+    const { wrapper } = await openBar(false)
+
+    expect((wrapper.get('#cwa-manager-spacer').element as HTMLElement).style.height).toBe('100px')
+    expect(html().scrollPaddingBottom).toBe('100px')
+  })
+
+  test('while the bar is tucked on a short screen, only its tab is kept clear', async () => {
+    const { bars } = await openBar(true)
+
+    bars.show('header')
+    await nextTick()
+    expect(html().scrollPaddingBottom).toBe('24px')
+
+    bars.show('manager')
+    await nextTick()
+    expect(html().scrollPaddingBottom).toBe('100px')
+  })
+
+  test('closing the bar or unmounting the manager (sign-out) gives back the app\'s own padding', async () => {
+    html().setProperty('scroll-padding-bottom', '2rem')
+    const { wrapper, stackManager } = await openBar(false)
+    expect(html().scrollPaddingBottom).toBe('100px')
+
+    stackManager.showManager.value = false
+    await nextTick()
+    expect(html().scrollPaddingBottom).toBe('2rem')
+
+    stackManager.showManager.value = true
+    await nextTick()
+    await nextTick()
+    expect(html().scrollPaddingBottom).toBe('100px')
+
+    wrapper.unmount()
+    expect(html().scrollPaddingBottom).toBe('2rem')
+  })
+})

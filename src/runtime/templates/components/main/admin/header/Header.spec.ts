@@ -1365,3 +1365,79 @@ describe('Header on a short screen (#659)', () => {
     }
   })
 })
+
+describe('Header keeps focus clear of itself (#657)', () => {
+  const html = () => document.documentElement.style
+
+  beforeEach(() => {
+    html().removeProperty('scroll-padding-top')
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.dataset.testid === 'header-tab' ? 24 : 72
+    })
+  })
+
+  afterEach(() => {
+    html().removeProperty('scroll-padding-top')
+    mockRouteMeta.cwa = { fetch: true }
+    vi.unstubAllGlobals()
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver)
+    vi.restoreAllMocks()
+  })
+
+  function screen(short: boolean) {
+    vi.stubGlobal('matchMedia', vi.fn((query: string) => ({ matches: short && query === SHORT_SCREEN_QUERY, media: query, addEventListener() {}, removeEventListener() {} })))
+  }
+
+  test('on a site page the browser scrolls a focused element clear of the header, and is left as it was once the header goes (sign-out unmounts it)', async () => {
+    screen(false)
+    mockCwa()
+    const wrapper = mountHeader()
+    await flushPromises()
+
+    expect(html().scrollPaddingTop).toBe('72px')
+
+    wrapper.unmount()
+    expect(html().scrollPaddingTop).toBe('')
+  })
+
+  test('on an admin page the padding comes from the header too', async () => {
+    screen(false)
+    mockRouteMeta.cwa = { admin: true }
+    mockCwa()
+    const wrapper = mountHeader()
+    await flushPromises()
+
+    expect(html().scrollPaddingTop).toBe('72px')
+    wrapper.unmount()
+  })
+
+  test('while the header is tucked on a short screen, only its tab covers the page, so only the tab\'s height is kept clear', async () => {
+    screen(true)
+    const { cwa } = mockCwa({ admin: buildAdmin({ isEditing: true, resourceStackManager: { showManager: { value: true } } }) })
+    const wrapper = mountHeader()
+    await flushPromises()
+
+    expect(html().scrollPaddingTop).toBe('24px')
+
+    useOneBar(cwa).show('header')
+    await flushPromises()
+    expect(html().scrollPaddingTop).toBe('72px')
+
+    useOneBar(cwa).show('manager')
+    await flushPromises()
+    expect(html().scrollPaddingTop).toBe('24px')
+    wrapper.unmount()
+  })
+
+  test('gives back the app\'s own scroll padding on <html> once the header goes', async () => {
+    screen(false)
+    html().setProperty('scroll-padding-top', '5rem')
+    mockCwa()
+    const wrapper = mountHeader()
+    await flushPromises()
+
+    expect(html().scrollPaddingTop).toBe('72px')
+    wrapper.unmount()
+    expect(html().scrollPaddingTop).toBe('5rem')
+  })
+})

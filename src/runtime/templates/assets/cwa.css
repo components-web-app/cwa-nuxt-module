@@ -1115,9 +1115,6 @@
 .cwa\:scroll-px-10 {
   scroll-padding-inline: calc(var(--cwa-spacing) * 10);
 }
-.cwa\:scroll-pt-18 {
-  scroll-padding-top: calc(var(--cwa-spacing) * 18);
-}
 .cwa\:\[scrollbar-width\:none\] {
   scrollbar-width: none;
 }
