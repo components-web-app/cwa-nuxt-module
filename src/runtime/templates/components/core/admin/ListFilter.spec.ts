@@ -107,6 +107,14 @@ describe('ListFilter', () => {
       expect(wrapper.find('.filter-stub').exists()).toBe(true)
     })
 
+    test('the filter row wraps onto more lines on a narrow screen instead of scrolling sideways (#659)', () => {
+      const wrapper = mountComponent({}, { filters: '<button type="button" class="filter-stub">Static</button>' })
+      const row = wrapper.get('.filter-stub').element.parentElement!
+
+      expect(row.classList).toContain('cwa:flex-wrap')
+      expect([...row.classList].filter(name => /overflow-x|-mx-|scrollbar/.test(name))).toEqual([])
+    })
+
     test('has no axe violations', async () => {
       vi.useRealTimers()
       mountComponent({ count: '143 pages', createNoun: 'page' })

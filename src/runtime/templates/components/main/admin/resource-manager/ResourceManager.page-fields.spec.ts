@@ -131,7 +131,7 @@ const selects = () => state.cwa.admin.resourceStackManager.selectStackIndex
 describe('elements marked as page settings fields (#540)', () => {
   beforeEach(() => {
     state.cwa = makeCwa()
-    window.matchMedia = vi.fn((query: string) => ({ matches: query === '(hover: hover) and (pointer: fine)' }) as MediaQueryList)
+    window.matchMedia = vi.fn((query: string) => ({ matches: query === '(hover: hover) and (pointer: fine)', addEventListener() {}, removeEventListener() {} }) as unknown as MediaQueryList)
   })
 
   afterEach(() => {
