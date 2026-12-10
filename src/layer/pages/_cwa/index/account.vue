@@ -225,6 +225,7 @@
             </p>
           </form>
         </CwaUiFormSection>
+        <PersonalDataDownload hash="#account" />
       </div>
       <div
         v-show="tab === 'security'"
@@ -270,6 +271,7 @@ import { writeOwnUser } from '#cwa/api/own-user-write'
 import { useCwa } from '#cwa/composables/cwa'
 import { useCwaToast } from '#cwa/composables/cwa-toast'
 import AssistantConnections from '#cwa/templates/components/core/admin/AssistantConnections.vue'
+import PersonalDataDownload from '#cwa/templates/components/core/admin/PersonalDataDownload.vue'
 import TopBarSettings from '#cwa/templates/components/core/admin/TopBarSettings.vue'
 import TwoFactorSettings from '#cwa/templates/components/core/two-factor/TwoFactorSettings.vue'
 import LinkedAccounts from '#cwa/templates/components/core/sso/LinkedAccounts.vue'

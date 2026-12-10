@@ -9,6 +9,7 @@ import { fieldExplanation } from '../../../../../../test/utils/field-info'
 import * as cwaComposable from '#cwa/composables/cwa'
 import Select from '#cwa/templates/components/ui/Select.vue'
 import Toggle from '#cwa/templates/components/ui/Toggle.vue'
+import PersonalDataDownload from '#cwa/templates/components/core/admin/PersonalDataDownload.vue'
 
 const { mockUseResendVerifyEmail, mockConfirm, showToast, route, cwaFetch, showLanding } = vi.hoisted(() => ({
   cwaFetch: vi.fn(),
@@ -598,6 +599,38 @@ describe('admin user dialog (#461)', () => {
 
       expect(refusals).toEqual([{ twoFactor: { methods: [], message: 'Too many wrong codes. Try again in 15 minutes.' } }])
       expect(q('[data-testid="dialog-alert"]')).toBeNull()
+    })
+  })
+
+  describe('downloading their data (#613)', () => {
+    test('the Info tab offers a user admin Download their data for this user, before Delete', async () => {
+      const { wrapper } = await setup()
+      tab('Info').click()
+      await flushPromises()
+      const download = wrapper.getComponent(PersonalDataDownload)
+      expect(download.props()).toEqual({ user: { iri: userIri, name: 'someone' }, disabledReason: undefined, hash: undefined })
+      expect(q('[data-testid="personal-data-download"]')!.getAttribute('aria-disabled')).toBeNull()
+      expect(download.element.nextElementSibling).toBe(q('[data-testid="user-delete-section"]'))
+      expect(await axe(document.body)).toHaveNoViolations()
+    })
+
+    test('your own is disabled, pointing to My profile', async () => {
+      const { wrapper } = await setup(stored, { signedInAs: userIri })
+      tab('Info').click()
+      await flushPromises()
+      expect(wrapper.getComponent(PersonalDataDownload).props('disabledReason')).toBe('Download your own data in My profile.')
+      const button = q<HTMLButtonElement>('[data-testid="personal-data-download"]')!
+      expect(button.getAttribute('aria-disabled')).toBe('true')
+      expect(button.textContent).toContain('Download your own data in My profile.')
+      expect(await axe(document.body)).toHaveNoViolations()
+    })
+
+    test('is not offered to someone without the user admin role', async () => {
+      const { wrapper } = await setup(stored, { signedInRoles: ['ROLE_ADMIN', 'ROLE_CMS_ADMIN', 'ROLE_USER'] })
+      tab('Info').click()
+      await flushPromises()
+      expect(wrapper.findComponent(PersonalDataDownload).exists()).toBe(false)
+      expect(q('[data-testid="user-delete-section"]')).not.toBeNull()
     })
   })
 
