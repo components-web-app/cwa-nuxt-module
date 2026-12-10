@@ -286,7 +286,7 @@ describe('admin user dialog (#461)', () => {
       const { wrapper } = await setup({ ...stored, roles: ['ROLE_ADMIN', 'ROLE_CMS_ADMIN', 'ROLE_USER'] })
       const role = roleSelect(wrapper)
 
-      expect(role.props('options').map((option: { label: string }) => option.label)).toEqual(['User', 'Content editor', 'Content admin', 'User admin', 'Content and user admin', 'Admin', 'Admin and user admin', 'Super admin'])
+      expect(role.props('options').map((option: { label: string }) => option.label)).toEqual(['User', 'Content editor', 'Content editor and user admin', 'Content admin', 'User admin', 'Content and user admin', 'Admin', 'Admin and user admin', 'Super admin'])
       expect(role.props('model').model.value).toBe('admin')
     })
 
