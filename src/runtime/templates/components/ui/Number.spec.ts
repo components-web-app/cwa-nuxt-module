@@ -50,6 +50,34 @@ describe('CwaUiNumber (#459)', () => {
     expect(wrapper.emitted('update:modelValue')).toBeUndefined()
   })
 
+  test.each([
+    ['down', { noun: 'position', max: 2, modelValue: 2, decrementLabel: 'Move up' }, 'Position 1 of 2'],
+    ['up', {}, 'Value 4 of 6'],
+    ['up', { max: Number.POSITIVE_INFINITY }, 'Value 4'],
+  ] as const)('pressing %s says where the value went, as focus stays on the button (#667)', async (side, props, said) => {
+    const mounted = mountNumber(props)
+
+    await mounted[side].trigger('click')
+    expect(mounted.announce).toHaveBeenCalledWith(said)
+  })
+
+  test('a step at an end says nothing, as nothing moved (#667)', async () => {
+    const { up, announce } = mountNumber({ modelValue: 6 })
+
+    await up.trigger('click')
+    expect(announce).not.toHaveBeenCalled()
+  })
+
+  test.each([
+    [3, []],
+    [1, ['One is the fewest']],
+    [6, ['Six is the most']],
+  ] as const)('at %s only the reason for a limit reached is in the page (#667)', (modelValue, reasons) => {
+    const { wrapper } = mountNumber({ modelValue, minReason: 'One is the fewest', maxReason: 'Six is the most' })
+
+    expect(wrapper.findAll('.cwa\\:sr-only').map(span => span.text()).filter(text => text.includes('fewest') || text.includes('most'))).toEqual(reasons)
+  })
+
   test('typing out of range is allowed and marked, and on blur it snaps to the nearest end and says so', async () => {
     const { wrapper, input, announce } = mountNumber()
 

@@ -24,7 +24,7 @@ import { useCwaLogin } from '#cwa/composables/login'
 import { useCwaToast } from '#cwa/composables/cwa-toast'
 import { formatCountdown } from '#cwa/api/retry-after'
 import { idleMinutesLabel } from '#cwa/api/sessions'
-import { sessionLock } from '#cwa/admin/session-lock'
+import { idleLimitMs, sessionLock, warningLeadLabel } from '#cwa/admin/session-lock'
 import { failedSaves, onFailedSavesChange } from '#cwa/admin/field-states'
 import { loginPath } from '#build/cwa-login-path'
 
@@ -46,6 +46,7 @@ const { error, submitting, signIn, credentials, step, challenge, code, trustDevi
 const warning = computed(() => state.phase === 'warning')
 const overlay = computed(() => state.phase === 'enrol' || state.phase === 'locked' || state.phase === 'switched')
 const countdown = computed(() => formatCountdown(state.remaining))
+const lead = computed(() => warningLeadLabel(idleLimitMs($cwa.auth.user) ?? Number.POSITIVE_INFINITY))
 const here = computed(() => router.currentRoute.value.fullPath)
 const minutes = computed(() => $cwa.auth.user?.effectiveIdleTimeoutMinutes)
 const WHY = {
@@ -142,7 +143,7 @@ async function signOutInstead() {
               class="cwa:font-semibold cwa:text-fg cwa:tabular-nums"
               aria-hidden="true"
               data-testid="session-countdown"
-            >{{ countdown }}</span><span class="cwa:sr-only">about two minutes</span>.
+            >{{ countdown }}</span><span class="cwa:sr-only">{{ lead }}</span>.
           </p>
           <p class="cwa:m-0">
             Nothing is saved for you meanwhile.

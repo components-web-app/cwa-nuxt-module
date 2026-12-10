@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { reactive } from 'vue'
 import { forgetFailedSave, trackFailedSave } from '#cwa/admin/field-states'
 import type { FailedSave } from '#cwa/admin/field-states'
-import { ACTIVITY_KEY, sessionEndReason, SessionLock, sessionLock, SIGNED_IN_KEY, warningLeadMs } from './session-lock'
+import { ACTIVITY_KEY, sessionEndReason, SessionLock, sessionLock, SIGNED_IN_KEY, warningLeadLabel, warningLeadMs } from './session-lock'
 
 const MINUTE = 60000
 const ADMIN = { '@id': '/users/admin', 'username': 'admin', 'effectiveIdleTimeoutMinutes': 30 }
@@ -79,6 +79,15 @@ describe('the idle lock (#614)', () => {
     expect(warningLeadMs(30 * MINUTE)).toBe(2 * MINUTE)
     expect(warningLeadMs(5 * MINUTE)).toBe(2 * MINUTE)
     expect(warningLeadMs(2 * MINUTE)).toBe(MINUTE)
+  })
+
+  test.each([
+    [30, 'about two minutes'],
+    [3, 'about two minutes'],
+    [2, 'about one minute'],
+    [1, 'about 30 seconds'],
+  ])('with a %s minute limit it says the warning comes %s before it (#667)', (minutes, said) => {
+    expect(warningLeadLabel(minutes * MINUTE)).toBe(said)
   })
 
   test('asks "Still there?" two minutes before the limit with the seconds left, and stays quiet before that', () => {
