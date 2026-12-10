@@ -12,6 +12,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Fixed
 
+- A read-only in-page editor that calls itself a textbox, as TipTap always does, is named for its field and marked read-only, and the TipTap reference is no textbox while read-only ([#668](https://github.com/components-web-app/cwa-nuxt-module/issues/668), [f7c804f9](https://github.com/components-web-app/cwa-nuxt-module/commit/f7c804f92739f4547a39d6663dfc6e07742fbf7e)).
 - The manager bar's tabs no longer blink when the selection is rebuilt (a second click on the selected component, or a new selection after "Edit the shared layout?"), and a second click keeps the tab you were on ([#642](https://github.com/components-web-app/cwa-nuxt-module/issues/642), [f2038ad0](https://github.com/components-web-app/cwa-nuxt-module/commit/f2038ad0ae78a6202768299a8187c66ed8ddc78d)).
 - Typing a time into a date field with an earliest allowed time (a schedule's go-live date) is no longer rewritten mid-entry; a time before the earliest allowed one becomes it once you leave the field ([#649](https://github.com/components-web-app/cwa-nuxt-module/issues/649), [13263933](https://github.com/components-web-app/cwa-nuxt-module/commit/132639332da01211d90f4bab5fa8f24f2a611419)).
 - The orphan report stops re-reading once you leave its page ([66db8fa7](https://github.com/components-web-app/cwa-nuxt-module/commit/66db8fa7ddaf35b398be0ef108b8b00d918a0287)).
