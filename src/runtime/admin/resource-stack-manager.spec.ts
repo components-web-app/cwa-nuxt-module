@@ -790,6 +790,54 @@ describe('Resource Manager', () => {
     })
   })
 
+  describe('answering whether it selected, for a click replayed into on-page text (#648)', () => {
+    function editingManager() {
+      const mockAdminStore = { useStore: () => ({ state: reactive({ isEditing: true }) }) }
+      const mockResourcesStore = { useStore: () => ({ state: reactive({}), isIriPublishableEquivalent: vi.fn().mockReturnValue(false), findAllPublishableIris: (iri: string) => [iri] }) }
+      return new ResourceStackManager(mockAdminStore as any, mockResourcesStore as any, {} as any, fakeVueApp())
+    }
+
+    test('selectStackIndex resolves true once the stack is selected, and false when nothing was selected or the scope confirm was cancelled', async () => {
+      const item = { iri: '/test', domElements: ref([]), childIris: ref([]) }
+      const selecting = editingManager()
+      ;(selecting as any).currentResourceStack.value = [item]
+      expect(await selecting.selectStackIndex(0, false)).toBe(true)
+
+      const empty = editingManager()
+      ;(empty as any).currentResourceStack.value = []
+      expect(await empty.selectStackIndex(0, false)).toBe(false)
+
+      const cancelled = editingManager()
+      ;(cancelled as any).currentResourceStack.value = [item]
+      ;(cancelled as any).isLayoutStack.value = true
+      vi.mocked(createConfirmDialog).mockReturnValue({ reveal: vi.fn().mockResolvedValue({ isCanceled: true }) } as any)
+      expect(await cancelled.selectStackIndex(0, false)).toBe(false)
+    })
+
+    test('selectStack passes the answer on, as the link menu\'s Edit replays only after selecting', async () => {
+      const manager = editingManager()
+      const item = { iri: '/test', domElements: ref([]), childIris: ref([]) }
+
+      expect(await manager.selectStack([item], 'page')).toBe(true)
+    })
+
+    test('a click dispatched through replayClick adds nothing to the stack, and clicks afterwards do again, even when the dispatch throws', () => {
+      const manager = editingManager()
+      const selected = [{ iri: '/selected', domElements: ref([]), childIris: ref([]) }]
+      ;(manager as any).currentResourceStack.value = selected
+
+      manager.replayClick(() => manager.addToStack({ iri: '/replayed', clickTarget: 'x', domElements: ref([]), childIris: ref([]) } as any))
+      expect((manager as any).currentResourceStack.value).toBe(selected)
+      expect(manager.isPopulating.value).toBe(false)
+
+      expect(() => manager.replayClick(() => {
+        throw new Error('handler')
+      })).toThrow('handler')
+      manager.addToStack({ iri: '/next', clickTarget: 'y', domElements: ref([]), childIris: ref([]) } as any)
+      expect((manager as any).currentResourceStack.value.map((entry: { iri: string }) => entry.iri)).toEqual(['/next'])
+    })
+  })
+
   describe('insertResourceStackItem', () => {
     function createManagerWithFindAll() {
       const mockAdminStore = {
