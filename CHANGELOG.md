@@ -11,6 +11,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Fixed
 
+- Typing a time into a date field with an earliest allowed time (a schedule's go-live date) is no longer rewritten mid-entry; a time before the earliest allowed one becomes it once you leave the field ([#649](https://github.com/components-web-app/cwa-nuxt-module/issues/649), [13263933](https://github.com/components-web-app/cwa-nuxt-module/commit/132639332da01211d90f4bab5fa8f24f2a611419)).
 - The orphan report stops re-reading once you leave its page ([66db8fa7](https://github.com/components-web-app/cwa-nuxt-module/commit/66db8fa7ddaf35b398be0ef108b8b00d918a0287)).
 
 ## [2.0.0-alpha.48] - 2026-12-10

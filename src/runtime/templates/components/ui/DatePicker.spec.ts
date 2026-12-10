@@ -108,6 +108,105 @@ describe('CwaUiDatePicker', () => {
     })
   })
 
+  describe('typing a time before min (#649)', () => {
+    async function type(wrapper: Picker, part: string, keys: string) {
+      const input = segment(wrapper, part)
+      ;(input.element as HTMLElement).focus()
+      for (const key of keys) {
+        await input.trigger('keydown', { key })
+      }
+      await flushPromises()
+    }
+
+    async function leave(wrapper: Picker) {
+      wrapper.get('[role="group"]').element.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: document.body }))
+      await flushPromises()
+    }
+
+    const min = '2026-09-25T12:47:00.000Z'
+
+    function mountBound(modelValue: string) {
+      const wrapper: Picker = mount(DatePicker, {
+        props: {
+          modelValue,
+          min,
+          'label': 'Go live',
+          'onUpdate:modelValue': (next: string | null | undefined) => wrapper.setProps({ modelValue: next }),
+        },
+        attachTo: document.body,
+      })
+      return wrapper
+    }
+
+    test('keeps each typed digit, saving nothing, until the field is left', async () => {
+      const wrapper = mountBound('2026-09-25T12:55:00.000Z')
+
+      await type(wrapper, 'minute', '1')
+      expect(segment(wrapper, 'minute').text()).toBe('01')
+      await type(wrapper, 'minute', '0')
+
+      expect(segment(wrapper, 'minute').text()).toBe('10')
+      expect(emitted(wrapper)).toEqual([])
+    })
+
+    test('leaving the field with a time before min saves the earliest allowed time and shows it', async () => {
+      const wrapper = mountBound('2026-09-25T12:55:00.000Z')
+      await type(wrapper, 'minute', '10')
+
+      await leave(wrapper)
+
+      expect(emitted(wrapper)).toEqual(['2026-09-25T12:50:00.000Z'])
+      expect(segment(wrapper, 'minute').text()).toBe('50')
+    })
+
+    test('moving between the field\'s own segments is not leaving it', async () => {
+      const wrapper = mountBound('2026-09-25T12:55:00.000Z')
+      await type(wrapper, 'minute', '10')
+
+      wrapper.get('[role="group"]').element.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: segment(wrapper, 'hour').element }))
+      await flushPromises()
+
+      expect(emitted(wrapper)).toEqual([])
+      expect(segment(wrapper, 'minute').text()).toBe('10')
+    })
+
+    test('typing on to an allowed time saves it as typed', async () => {
+      const wrapper = mountBound('2026-09-25T13:30:00.000Z')
+
+      await type(wrapper, 'hour', '13')
+      await type(wrapper, 'minute', '55')
+
+      expect(emitted(wrapper)).toEqual(['2026-09-25T12:55:00.000Z'])
+      expect(segment(wrapper, 'hour').text()).toBe('13')
+      expect(segment(wrapper, 'minute').text()).toBe('55')
+    })
+
+    test('leaving a time stepped before min, whose earliest allowed time is already the value, shows the value again', async () => {
+      const wrapper = mountBound('2026-09-25T12:50:00.000Z')
+      await segment(wrapper, 'hour').trigger('keydown', { key: 'ArrowDown' })
+      await flushPromises()
+      expect(segment(wrapper, 'hour').text()).toBe('12')
+
+      await leave(wrapper)
+
+      expect(emitted(wrapper)).toEqual([])
+      expect(segment(wrapper, 'hour').text()).toBe('13')
+      expect(segment(wrapper, 'minute').text()).toBe('50')
+    })
+
+    test('a new value from outside replaces a held time', async () => {
+      const wrapper = mountBound('2026-09-25T12:55:00.000Z')
+      await type(wrapper, 'minute', '10')
+
+      await wrapper.setProps({ modelValue: '2026-09-25T14:00:00.000Z' })
+      expect(segment(wrapper, 'hour').text()).toBe('15')
+      expect(segment(wrapper, 'minute').text()).toBe('00')
+
+      await leave(wrapper)
+      expect(emitted(wrapper)).toEqual([])
+    })
+  })
+
   test('the calendar button shows the calendar open by turning its glyph the accent blue, with no fill behind it, and goes back to muted once it closes; hovering changes only the glyph\'s colour; no axe violations open', async () => {
     const wrapper = mountPicker()
     const button = () => wrapper.get('[data-date-picker-trigger]').element
