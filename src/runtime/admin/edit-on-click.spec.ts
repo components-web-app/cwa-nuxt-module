@@ -106,6 +106,13 @@ describe('editClickPoints (#648)', () => {
 
     expect(editClickPoints(click(word), { target: word, x: 40, y: 12 })).toBeUndefined()
   })
+
+  test('a click with no element pressed on, as when the press landed on the document, is judged by where it was released', () => {
+    const { word, plain } = optedIn()
+
+    expect(editClickPoints(click(word), { target: document, x: 40, y: 12 })).toEqual({ start: { x: 40, y: 12 } })
+    expect(editClickPoints(click(plain), { target: document, x: 40, y: 12 })).toBeUndefined()
+  })
 })
 
 describe('replayEditClick (#648)', () => {
@@ -240,5 +247,70 @@ describe('replayEditClick (#648)', () => {
     await nextTick()
 
     expect(stackManager.replayClick).not.toHaveBeenCalled()
+  })
+})
+
+describe('replayEditClick in the browser (#648)', () => {
+  const stubbed: (keyof Document)[] = []
+
+  function stubDocument<K extends keyof Document>(name: K, value: unknown) {
+    Object.defineProperty(document, name, { value, configurable: true, writable: true })
+    stubbed.push(name)
+  }
+
+  afterEach(() => {
+    for (const name of stubbed.splice(0)) {
+      delete (document as unknown as Record<string, unknown>)[name]
+    }
+  })
+
+  function inlineTitle() {
+    const wrapper = mount(InlineEdit, { props: { model: fieldModel('How we build a kitchen'), label: 'Title' }, attachTo: document.body })
+    const under = () => wrapper.find('[data-testid="inline-edit-editor"]').exists() ? wrapper.get('[data-testid="inline-edit-editor"]').element : wrapper.get('[data-testid="inline-edit-value"]').element
+    stubDocument('elementFromPoint', vi.fn(() => under()))
+    return { wrapper, under }
+  }
+
+  test('reads the caret with caretPositionFromPoint, where the browser has it', async () => {
+    const { wrapper, under } = inlineTitle()
+    const caretPositionFromPoint = vi.fn(() => ({ offsetNode: textOf(under())!, offset: 7 }))
+    stubDocument('caretPositionFromPoint', caretPositionFromPoint)
+    stubDocument('caretRangeFromPoint', vi.fn(() => null))
+
+    await replayEditClick(stack(), { start: { x: 40, y: 12 } })
+
+    const editor = wrapper.get<HTMLElement>('[data-testid="inline-edit-editor"]').element
+    expect(caretPositionFromPoint).toHaveBeenCalledWith(40, 12)
+    expect([window.getSelection()!.anchorNode, window.getSelection()!.anchorOffset]).toEqual([editor.firstChild, 7])
+  })
+
+  test('reads the caret with caretRangeFromPoint in a browser without caretPositionFromPoint', async () => {
+    const { wrapper, under } = inlineTitle()
+    stubDocument('caretPositionFromPoint', undefined)
+    const caretRangeFromPoint = vi.fn(() => {
+      const range = document.createRange()
+      range.setStart(textOf(under())!, 4)
+      return range
+    })
+    stubDocument('caretRangeFromPoint', caretRangeFromPoint)
+
+    await replayEditClick(stack(), { start: { x: 40, y: 12 } })
+
+    const editor = wrapper.get<HTMLElement>('[data-testid="inline-edit-editor"]').element
+    expect(caretRangeFromPoint).toHaveBeenCalledWith(40, 12)
+    expect([window.getSelection()!.anchorNode, window.getSelection()!.anchorOffset]).toEqual([editor.firstChild, 4])
+  })
+
+  test('leaves the caret where the editor put it when the browser can read no caret at the point', async () => {
+    const { wrapper } = inlineTitle()
+    stubDocument('caretPositionFromPoint', vi.fn(() => null))
+    stubDocument('caretRangeFromPoint', vi.fn(() => null))
+    const frames = vi.spyOn(window, 'requestAnimationFrame')
+
+    await replayEditClick(stack(), { start: { x: 40, y: 12 } })
+
+    expect(document.activeElement).toBe(wrapper.get('[data-testid="inline-edit-editor"]').element)
+    expect(frames).toHaveBeenCalled()
+    frames.mockRestore()
   })
 })
