@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Added
+
+- `useCwaComponent<TData>(props)` types a component's data: `resource.value?.data` has your fields and the CWA fields, and a field your type lacks is an error; untyped calls are unchanged ([#669](https://github.com/components-web-app/cwa-nuxt-module/issues/669), [19b11fc7](https://github.com/components-web-app/cwa-nuxt-module/commit/19b11fc721db66dbe09a862c70991fa9173847f4)).
+
 ### Changed
 
 - In edit mode one click into on-page text that opts in (`data-cwa-edit-on-click`, as `CwaUiInlineEdit` and the TipTap reference do) selects its component and puts the cursor where you clicked, and a drag selects that text in the editor ([40015976](https://github.com/components-web-app/cwa-nuxt-module/commit/4001597642155de498e7258765a6773256d32d63), [#648](https://github.com/components-web-app/cwa-nuxt-module/issues/648)).
