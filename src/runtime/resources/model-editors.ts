@@ -1,3 +1,4 @@
+import { shallowReactive } from 'vue'
 import type Cwa from '#cwa/cwa'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 import type { FocusedPeer } from '#cwa/admin/presence'
@@ -38,6 +39,8 @@ export interface ResourceModelField<T = unknown> {
 export interface ModelEditor {
   iri: () => string | undefined
   field: () => string
+  property: string
+  localAt: (at: string) => unknown
   value: (resource: CwaResource) => unknown
   hasLocalChange: () => boolean
   hasUnsentChange: () => boolean
@@ -63,7 +66,7 @@ export function modelFieldLabel(key: object) {
 export function registerModelEditor($cwa: Cwa, editor: ModelEditor) {
   let registered = editors.get($cwa)
   if (!registered) {
-    registered = new Set()
+    registered = shallowReactive(new Set<ModelEditor>())
     editors.set($cwa, registered)
   }
   registered.add(editor)
@@ -72,4 +75,14 @@ export function registerModelEditor($cwa: Cwa, editor: ModelEditor) {
 
 export function modelEditors($cwa: Cwa): ModelEditor[] {
   return [...(editors.get($cwa) ?? [])]
+}
+
+export function typedLocalValue($cwa: Cwa, property: string, at: string) {
+  for (const editor of editors.get($cwa) ?? []) {
+    const value = editor.property === property ? editor.localAt(at) : undefined
+    if (value !== undefined) {
+      return value
+    }
+  }
+  return undefined
 }

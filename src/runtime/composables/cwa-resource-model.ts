@@ -6,8 +6,8 @@ import isObject from 'lodash-es/isObject'
 import set from 'lodash-es/set'
 import { useCwa } from '#cwa/composables/cwa'
 import { useCwaResourceEndpoint } from '#cwa/composables/cwa-resource-endpoint'
-import { modelFieldLabel, registerModelEditor } from '#cwa/resources/model-editors'
-import type { RemoteFieldChange } from '#cwa/resources/model-editors'
+import { modelFieldLabel, registerModelEditor, typedLocalValue } from '#cwa/resources/model-editors'
+import type { ModelEditor, RemoteFieldChange } from '#cwa/resources/model-editors'
 import { realtimeView } from '#cwa/resources/realtime-view'
 import { writeFieldStates } from '#cwa/resources/field-state-writer'
 import type { FocusedPeer } from '#cwa/admin/presence'
@@ -413,6 +413,10 @@ export const useCwaResourceModel = <T, S = T>(iri: Ref<string | undefined>, prop
       if (localValue.value !== undefined) {
         return localValue.value
       }
+      const typedElsewhere = iri.value ? typedLocalValue($cwa, editor.property, iri.value) as T | null | undefined : undefined
+      if (typedElsewhere !== undefined) {
+        return typedElsewhere
+      }
       // when deleted, the store value is updating to undefined, then this model getter is null
       if (storeValue.value === undefined) {
         return null
@@ -424,9 +428,11 @@ export const useCwaResourceModel = <T, S = T>(iri: Ref<string | undefined>, prop
     },
   })
 
-  const unregisterEditor = registerModelEditor($cwa, {
+  const editor: ModelEditor = {
     iri: () => iri.value,
     field: () => rootProperty.value,
+    property: Array.isArray(property) ? property.join('.') : property,
+    localAt: at => localValueWithIri.value[at],
     value: data => get(data, property),
     hasLocalChange: () => localValue.value !== undefined,
     hasUnsentChange: () => pendingSubmit.value || (localValue.value !== undefined && !isSubmitting.value),
@@ -453,7 +459,8 @@ export const useCwaResourceModel = <T, S = T>(iri: Ref<string | undefined>, prop
         value: held.change.value,
       }))
     },
-  })
+  }
+  const unregisterEditor = registerModelEditor($cwa, editor)
 
   function retry() {
     if (localValue.value === undefined) {

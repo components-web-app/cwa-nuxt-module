@@ -7,6 +7,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 ### Fixed
 
 - After Add or Add and publish the new component goes straight from what you typed to the saved one, with no loading spinner or gap in between ([d00abbb9](https://github.com/components-web-app/cwa-nuxt-module/commit/d00abbb9c21538ef9a56d416c05930a9fab8208e), [#643](https://github.com/components-web-app/cwa-nuxt-module/issues/643)).
+- Typing into a component's text on the page shows in the manager bar's field for it as you type, no longer only once the save answers ([#644](https://github.com/components-web-app/cwa-nuxt-module/issues/644), [a3409a2d](https://github.com/components-web-app/cwa-nuxt-module/commit/a3409a2d0cb4f5f39f6a7ede582ffa563378e04f)).
 
 ## [2.0.0-alpha.49] - 2026-12-10
 
