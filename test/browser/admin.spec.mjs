@@ -2041,6 +2041,50 @@ test('72. selecting another component paints no outline and lightens no part of 
   assert(outlines.length === 1 && Math.abs(outlines[0] - to.top) <= 1, `The selection outline ended at ${JSON.stringify(outlines)}`)
 })
 
+test('155. confirming a switch of scope with nothing selected leaves no frame without a dialog or the dimming, even when scripts are slow to arrive (#654)', async ({ cwa: t }) => {
+  const { page, settle } = t
+  await openEditMode(t)
+  await layoutLink(page, 'Second').click()
+  await dialogWith(page, 'Edit the shared layout?').getByRole('button', { name: 'Edit layout', exact: true }).click()
+  await linkMenu(page).getByTestId('link-menu-edit').waitFor()
+  await page.keyboard.press('Escape')
+  await linkMenu(page).waitFor({ state: 'detached' })
+  await settle()
+  assert(await page.locator('canvas.cwa\\:z-manager-focus').count() === 0, 'Something is selected before the page component is clicked')
+
+  await page.route(url => url.pathname.includes('/_nuxt/'), async (route) => {
+    await new Promise(resolve => setTimeout(resolve, 400))
+    await route.continue()
+  })
+  await page.getByText(texts.pageAOther, { exact: true }).first().click()
+  const confirm = page.getByRole('button', { name: 'Edit page', exact: true })
+  await confirm.waitFor()
+  await settle()
+
+  await page.evaluate(() => {
+    window.__dim = { frames: 0, undimmed: [] }
+    const sample = () => {
+      window.__dim.frames++
+      const dialog = document.querySelector('[role="alertdialog"], [role="dialog"]')
+      const canvas = document.querySelector('canvas.cwa\\:z-manager-focus')
+      const dimmed = !!canvas?.width && canvas.getContext('2d').getImageData(1, 1, 1, 1).data[3] > 0
+      if (!dialog && !dimmed) {
+        window.__dim.undimmed.push(window.__dim.frames)
+      }
+      if (window.__dim.frames < 90) {
+        requestAnimationFrame(sample)
+      }
+    }
+    requestAnimationFrame(sample)
+  })
+  await confirm.click()
+  await eventually(() => page.evaluate(() => window.__dim.frames >= 90), 'Fewer than 90 frames were painted')
+  const { undimmed } = await page.evaluate(() => window.__dim)
+  assert(undimmed.length === 0, `The page was neither under the confirm nor dimmed in frames ${undimmed.join(', ')}`)
+  await page.getByTestId('component-menu').waitFor()
+  await page.unrouteAll({ behavior: 'wait' })
+})
+
 async function moveHandleOf(page, target) {
   const box = await target.boundingBox()
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 4 })
