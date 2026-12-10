@@ -4,6 +4,7 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { axe } from '../../../../../test/utils/axe'
 import { drag, onPhone } from '../../../../../test/utils/sheet-media'
 import MultiSelect from './MultiSelect.vue'
+import { failingInk, shownFill } from '../../../../../test/utils/kit-css'
 import { announceKey } from '../core/ui/field-keys'
 
 enableAutoUnmount(afterEach)
@@ -288,5 +289,23 @@ describe('CwaUiMultiSelect wider than a phone (#461)', () => {
     expect(sheet).toBeNull()
     expect(mousedown.defaultPrevented).toBe(false)
     expect(document.querySelector('[data-testid="multi-menu"]')).not.toBeNull()
+  })
+})
+
+function highlight(row: HTMLElement) {
+  row.setAttribute('data-highlighted', '')
+  expect(shownFill(row)).toBe('menu-highlight')
+  return failingInk(row)
+}
+
+describe('text on a highlighted option in the sheet (#660)', () => {
+  beforeEach(() => onPhone())
+
+  test('an option and a disabled option\'s reason are at least 4.5:1 on the highlight, in both themes', async () => {
+    const { sheet } = await tapOpen()
+
+    for (const label of ['Wide', 'Full bleed']) {
+      expect(highlight(option(sheet!, label)), label).toEqual([])
+    }
   })
 })

@@ -329,7 +329,7 @@ defineExpose({ focus, highlighted })
                 v-if="option.description"
                 aria-hidden="true"
                 data-testid="combobox-description"
-                class="cwa:text-helper cwa:text-fg-muted cwa:group-hover:text-muted-on-field cwa:group-data-highlighted:text-muted-on-field cwa:max-sm:line-clamp-2 cwa:sm:truncate"
+                class="cwa:text-helper cwa:text-fg-muted cwa:group-hover:text-fg-secondary cwa:group-data-highlighted:text-fg-secondary cwa:max-sm:line-clamp-2 cwa:sm:truncate"
               ><SearchMatch
                 :text="excerptAround(option.description, term)"
                 :term="term"

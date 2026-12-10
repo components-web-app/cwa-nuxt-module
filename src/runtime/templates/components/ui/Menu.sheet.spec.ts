@@ -5,6 +5,7 @@ import { h } from 'vue'
 import { axe } from '../../../../../test/utils/axe'
 import { drag, onPhone } from '../../../../../test/utils/sheet-media'
 import Menu from './Menu.vue'
+import { failingInk, shownFill } from '../../../../../test/utils/kit-css'
 import Button from './Button.vue'
 
 enableAutoUnmount(afterEach)
@@ -209,6 +210,22 @@ describe('CwaUiMenu on a phone (#461)', () => {
 
     expect(shown.querySelector(`[id="${shown.getAttribute('aria-labelledby')}"]`)!.textContent!.trim()).toBe('Nothing can be placed here')
     expect([...shown.querySelectorAll('li')].map(entry => entry.textContent!.trim())).toEqual(['Main content is full', 'Not allowed here'])
+  })
+
+  test('a focused danger item and a focused item\'s description are at least 4.5:1 on the highlight, in both themes (#660)', async () => {
+    const { menu } = await tapOpen({
+      items: [
+        { label: 'Move', value: 'move', description: 'To another group' },
+        { label: 'Delete', value: 'delete', tone: 'danger', description: 'Removes it everywhere' },
+      ],
+    })
+
+    for (const label of ['Move', 'Delete']) {
+      const focused = item(menu!, label)
+      focused.focus()
+      expect(shownFill(focused)).toBe('menu-highlight')
+      expect(failingInk(focused)).toEqual([])
+    }
   })
 
   test('has no axe violations open, and with focus moved', async () => {

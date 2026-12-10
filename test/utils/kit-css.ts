@@ -17,8 +17,9 @@ const rules: Rule[] = [...css.matchAll(/^([.:\w[][^{}\n]*?) \{\n([^{}]*)\}/gm)]
 
 function matches(element: Element, selector: string) {
   const group = /^(.+?):is\((.+) \*\)$/.exec(selector)
+  const wrapped = /^:is\((.+)\)$/.exec(selector)
   try {
-    return element.matches(group ? `${group[2]} ${group[1]}` : selector)
+    return element.matches(group ? `${group[2]} ${group[1]}` : wrapped ? wrapped[1]! : selector)
   }
   catch {
     return false

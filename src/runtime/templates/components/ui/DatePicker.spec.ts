@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { resetLocalTimeZone } from '@internationalized/date'
 import { axe } from '../../../../../test/utils/axe'
-import { drawsOpenLine, drawsOpenState, fillsOnHover, shownColour, shownFill } from '../../../../../test/utils/kit-css'
+import { drawsOpenLine, drawsOpenState, failingInk, fillsOnHover, shownColour, shownFill } from '../../../../../test/utils/kit-css'
 import { fakeFieldModel } from '../../../../../playground/app/kit/fake-field-model'
 import { defineComponent, h, provide } from 'vue'
 import DatePicker from './DatePicker.vue'
@@ -443,6 +443,28 @@ describe('CwaUiDatePicker', () => {
 
       expect(await axe(wrapper.element as HTMLElement)).toHaveNoViolations()
     })
+  })
+})
+
+describe('the calendar\'s colours (#660)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ now: new Date('2026-09-25T12:00:00Z'), toFake: ['Date'] })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    document.body.innerHTML = ''
+  })
+
+  test('come only from kit tokens, and every letter on it, days outside the month included, is at least 4.5:1, in both themes', async () => {
+    await openCalendar(mountPicker())
+    const panel = inBody('[role="dialog"]')!
+    const outside = [...panel.querySelectorAll<HTMLElement>('[data-outside-view]')]
+
+    expect(outside.length).toBeGreaterThan(0)
+    expect(shownFill(panel)).toBe('surface-menu')
+    expect(panel.innerHTML).not.toMatch(/cwa:[\w:-]*(?:stone|light|dark)\b/)
+    expect(failingInk(panel)).toEqual([])
   })
 })
 

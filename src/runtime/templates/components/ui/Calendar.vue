@@ -142,7 +142,7 @@ function cellProps(cellDate: DateValue, monthValue: DateValue) {
   return { day: cellDate, month: monthValue }
 }
 
-const navButtonClass = 'cwa:flex cwa:items-center cwa:justify-center cwa:size-8 cwa:rounded-md cwa:text-stone-300 cwa:hover:bg-stone-700 cwa:hover:text-light cwa:focus-visible:outline-2 cwa:focus-visible:outline-stone-400 cwa:disabled:opacity-40 cwa:disabled:pointer-events-none cwa:cursor-pointer'
+const navButtonClass = 'cwa:flex cwa:items-center cwa:justify-center cwa:size-8 cwa:rounded-md cwa:text-fg-secondary cwa:hover:bg-button cwa:hover:text-fg cwa:focus-visible:outline-2 cwa:focus-visible:outline-accent-fg cwa:disabled:opacity-40 cwa:disabled:pointer-events-none cwa:cursor-pointer'
 </script>
 
 <template>
@@ -152,7 +152,7 @@ const navButtonClass = 'cwa:flex cwa:items-center cwa:justify-center cwa:size-8 
     v-bind="rootProps"
     :model-value="isMinView ? modelValue ?? undefined : undefined"
     :placeholder="placeholder"
-    class="cwa:text-light"
+    class="cwa:text-fg"
     @update:placeholder="(value: DateValue) => placeholder = value"
     @update:model-value="onSelect"
   >
@@ -210,7 +210,7 @@ const navButtonClass = 'cwa:flex cwa:items-center cwa:justify-center cwa:size-8 
           v-if="switchable && viewControl"
           type="button"
           data-month-label
-          class="cwa:w-full cwa:truncate cwa:rounded-md cwa:px-2 cwa:py-1.5 cwa:hover:bg-stone-700 cwa:focus-visible:outline-2 cwa:focus-visible:outline-stone-400 cwa:cursor-pointer"
+          class="cwa:w-full cwa:truncate cwa:rounded-md cwa:px-2 cwa:py-1.5 cwa:hover:bg-button cwa:focus-visible:outline-2 cwa:focus-visible:outline-accent-fg cwa:cursor-pointer"
           @click="cycleView"
         >
           {{ headingValue }}
@@ -282,7 +282,7 @@ const navButtonClass = 'cwa:flex cwa:items-center cwa:justify-center cwa:size-8 
               :is="Picker.HeadCell"
               v-for="day in ('weekDays' in slotProps ? slotProps.weekDays : [])"
               :key="day"
-              class="cwa:text-xs cwa:font-normal cwa:text-stone-400"
+              class="cwa:text-xs cwa:font-normal cwa:text-fg-muted"
             >
               {{ day }}
             </component>
@@ -311,7 +311,7 @@ const navButtonClass = 'cwa:flex cwa:items-center cwa:justify-center cwa:size-8 
                 v-slot="cell"
                 v-bind="cellProps(cellDate, month.value)"
                 :data-date="cellDate.toString()"
-                class="cwa:m-0.5 cwa:flex cwa:items-center cwa:justify-center cwa:whitespace-nowrap cwa:rounded-md cwa:cursor-pointer cwa:transition cwa:hover:bg-stone-700 cwa:outline-1 cwa:outline-transparent cwa:focus-visible:outline-2 cwa:focus-visible:outline-stone-400 cwa:data-today:font-semibold cwa:data-today:underline cwa:data-today:underline-offset-4 cwa:data-outside-view:text-stone-500 cwa:data-disabled:text-stone-600 cwa:data-disabled:pointer-events-none cwa:data-unavailable:line-through cwa:data-unavailable:text-stone-600 cwa:data-unavailable:pointer-events-none cwa:data-selected:bg-light cwa:data-selected:text-dark cwa:data-selected:hover:bg-light"
+                class="cwa:m-0.5 cwa:flex cwa:items-center cwa:justify-center cwa:whitespace-nowrap cwa:rounded-md cwa:cursor-pointer cwa:transition cwa:hover:bg-button cwa:outline-1 cwa:outline-transparent cwa:focus-visible:outline-2 cwa:focus-visible:outline-accent-fg cwa:data-today:font-semibold cwa:data-today:underline cwa:data-today:underline-offset-4 cwa:data-outside-view:text-fg-muted cwa:data-outside-view:hover:text-fg-secondary cwa:data-disabled:text-fg-disabled cwa:data-disabled:pointer-events-none cwa:data-unavailable:line-through cwa:data-unavailable:text-fg-disabled cwa:data-unavailable:pointer-events-none cwa:data-selected:bg-fg cwa:data-selected:text-surface cwa:data-selected:hover:bg-fg"
                 :class="view === 'day' ? 'cwa:size-8' : 'cwa:h-8 cwa:px-3'"
               >
                 <template v-if="view === 'day'">
