@@ -165,7 +165,7 @@ async function createDisplayData(event: AddResourceEvent): Promise<DisplayData> 
   const groupIri = event.closest.group
   const group = groupIri ? $cwa.resources.getResource(groupIri).value?.data : undefined
   const enableDynamicPosition = !$cwa.admin.resourceStackManager.isEditingLayout.value && $cwa.resources.isDynamicPage.value
-  const apiComponents = await $cwa.getComponentMetadata(true, enableDynamicPosition)
+  const apiComponents = await $cwa.getComponentMetadata(false, enableDynamicPosition)
   if (!apiComponents) {
     throw new Error('Could not retrieve component metadata from the API')
   }
