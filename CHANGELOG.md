@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Fixed
+
+- The add component dialog lists the components at once, no longer showing a spinner while it fetched the API docs again on every open ([#694](https://github.com/components-web-app/cwa-nuxt-module/issues/694), [05ed18ed](https://github.com/components-web-app/cwa-nuxt-module/commit/05ed18eddd8bd09a6dbeecdb56244a260c182277)).
+
 ## [2.0.0-alpha.50] - 2026-12-10
 
 Needs api-components-bundle 2.0.0-alpha.59.
