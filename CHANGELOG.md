@@ -10,6 +10,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 ### Changed
 
 - Rich text keeps an `id` on h1–h6 (a letter, then up to 63 letters, digits, `-` or `_`), so a page can link to its headings; needs api-components-bundle to store it ([2bf743f3](https://github.com/components-web-app/cwa-nuxt-module/commit/2bf743f38469b759621996be111c72222f33d299)).
+- The add component dialog lists the components at once, no longer showing a spinner while it fetched the API docs again on every open ([#694](https://github.com/components-web-app/cwa-nuxt-module/issues/694), [05ed18ed](https://github.com/components-web-app/cwa-nuxt-module/commit/05ed18eddd8bd09a6dbeecdb56244a260c182277)).
 
 ## [2.0.0-alpha.50] - 2026-12-10
 
