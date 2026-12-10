@@ -162,7 +162,7 @@ async function mountManager(attachTo?: HTMLElement) {
           template: '<div class="context-menu-stub" />',
         },
         ResourceManagerCtaButton: { render: () => ctaState.render() },
-        BarSummary: { name: 'BarSummary', emits: ['show'], template: '<button type="button" class="bar-summary-stub" data-testid="bar-summary" />' },
+        BarSummary: { name: 'BarSummary', emits: ['show'], template: '<button type="button" class="bar-summary-stub" data-testid="bar-summary">Saved</button>' },
         ComponentUsageBadge: { template: '<span class="usage-badge-stub" />' },
         SharedInstancesHighlight: { template: '<div class="shared-instances-stub" />' },
         PeerOutlines: { template: '<div class="peer-outlines-stub" />' },
@@ -525,6 +525,23 @@ describe('ResourceManager', () => {
       tabs.vm.$emit('click', 1)
       await nextTick()
       expect(panel.attributes('aria-labelledby')).toBe(`${prefix}-tab-1`)
+      wrapper.unmount()
+    })
+
+    test('the bar is a region named for the selection, so a screen reader can jump to it from anywhere on the page (#658)', async () => {
+      const stackManager = makeStackManager({
+        showManager: ref(true),
+        currentStackItem: ref({ iri: '/component/1', displayName: 'Body Text', managerTabs: [{ name: 'FieldTab', render: () => h('div') }] }),
+      })
+      cwaState.cwa = makeCwa({ stackManager })
+      const wrapper = await mountManager(document.body)
+      resolverState.allMeta.value = [{ name: 'Publish', fields: [] }]
+      await nextTick()
+
+      const bar = wrapper.get('[data-testid="manager-bar"]')
+      expect(bar.attributes('role')).toBe('region')
+      expect(bar.attributes('aria-label')).toBe('Body Text settings')
+      expect(await axe(bar.element as HTMLElement)).toHaveNoViolations()
       wrapper.unmount()
     })
 
