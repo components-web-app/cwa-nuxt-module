@@ -10,6 +10,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Fixed
 
+- A site's own Collection subclass now paginates and filters, on a direct load of the paged URL too, and a collection receives only the query parameters it accepts. Needs api-components-bundle 2.0.0-alpha.57 ([2c906e4e](https://github.com/components-web-app/cwa-nuxt-module/commit/2c906e4ef9e5af819749c200a6d04977235dc947), [#596](https://github.com/components-web-app/cwa-nuxt-module/issues/596)).
 - The orphan report stops re-reading once you leave its page ([66db8fa7](https://github.com/components-web-app/cwa-nuxt-module/commit/66db8fa7ddaf35b398be0ef108b8b00d918a0287)).
 
 ## [2.0.0-alpha.48] - 2026-12-10
