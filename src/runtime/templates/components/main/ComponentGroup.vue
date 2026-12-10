@@ -26,10 +26,10 @@
     >
       <template #default="cue">
         <LazyHotSpot
-          screen-reader-action="Add component position"
+          screen-reader-action="Add a component to this group"
           :aria-describedby="cue?.describedBy"
           :iri="iri"
-          disabled
+          :disabled="true"
         />
       </template>
     </EditPlaceholder>
@@ -48,14 +48,14 @@
     <!--cwa-start-->
     <EditPlaceholder
       label="Empty group"
-      info="Visitors see nothing here until a component is added. Use + to add one."
+      :info="addDisabled ? 'This group is part of the page template. Add components to it on the template.' : 'Visitors see nothing here until a component is added.'"
     >
       <template #default="cue">
         <LazyHotSpot
-          screen-reader-action="Add component position"
+          screen-reader-action="Add a component to this group"
           :aria-describedby="cue?.describedBy"
           :iri="iri"
-          :disabled="!iri || $cwa.admin.resourceStackManager.isComponentGroupDisabled(iri, resolvedLocation)"
+          :disabled="addDisabled"
         />
       </template>
     </EditPlaceholder>
@@ -140,6 +140,8 @@ const resource = computed(() => {
 const signedInAndResourceExists = computed(() => {
   return $cwa.auth.signedIn.value && !!resource.value?.data && $cwa.admin.isEditing
 })
+
+const addDisabled = computed(() => !iri.value || $cwa.admin.resourceStackManager.isComponentGroupDisabled(iri.value, resolvedLocation.value))
 
 const showLoader = computed(() => {
   if (!hasLocation.value) {

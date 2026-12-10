@@ -27,6 +27,13 @@ import type { PageFieldTarget } from '#cwa/admin/page-fields'
 import { publishBlocked } from '#cwa/admin/publish-permission'
 import { registerBarFields } from '#cwa/admin/write-violations'
 import type { ResourceStackItem } from '#cwa/admin/resource-stack-manager'
+import { useOneBar } from '#cwa/admin/one-bar'
+import BarTab from '#cwa/templates/components/core/admin/BarTab.vue'
+import { holdScrollPadding } from '#cwa/admin/scroll-padding'
+import { editClickPoints, replayEditClick } from '#cwa/admin/edit-on-click'
+import { componentGroupCapacity } from '#cwa/resources/component-group-capacity'
+import type { EditPoints } from '#cwa/admin/edit-on-click'
+import { barActionKey } from '#cwa/admin/action-focus'
 
 const ComponentUsageBadge = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/cta/ComponentUsageBadge.vue'))
 const SharedInstancesHighlight = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/SharedInstancesHighlight.vue'))
@@ -53,14 +60,20 @@ const managerTabs = useTemplateRef<typeof ManagerTabs | null>('managerTabs')
 const currentManagerTabs = ref<ManagerTab[] | undefined>()
 const cachedPosition = { top: 0, left: 0 }
 let mousedownTarget: null | EventTarget = null
+let mousedownPoint = { x: 0, y: 0 }
+const editClicks = new WeakMap<Event, EditPoints>()
 const cloneMode = useCloneMode($cwa)
 type ClickedTarget = { stack: ResourceStackItem[], type: 'page' | 'layout', point: { x: number, y: number }, link?: HTMLAnchorElement, key: number }
 const cloneTarget = shallowRef<ClickedTarget>()
-const linkTarget = shallowRef<ClickedTarget & { link: HTMLAnchorElement, marked?: HTMLElement }>()
+const linkTarget = shallowRef<ClickedTarget & { link: HTMLAnchorElement, marked?: HTMLElement, edit?: EditPoints }>()
 const pageSettings = shallowRef<PageFieldTarget>()
 let clickedTargetKey = 0
+const { oneBar, managerTucked, show: showBar } = useOneBar($cwa)
+const managerTab = useTemplateRef<InstanceType<typeof BarTab> | null>('managerTab')
+const scrollPaddingBottom = holdScrollPadding('bottom')
 const announcer = createAnnouncer()
 provide(announceKey, announcer.announce)
+provide(barActionKey, barAction)
 
 type ContextPosition = {
   top: number
@@ -112,6 +125,20 @@ function closeContextMenu(e: MouseEvent) {
 
 function mousedownHandler(e: MouseEvent) {
   mousedownTarget = e.target
+  mousedownPoint = { x: e.clientX, y: e.clientY }
+}
+
+function markEditClick(e: MouseEvent) {
+  const stackManager = $cwa.admin.resourceStackManager
+  if (!$cwa.admin.isEditing || !e.detail || cloneMode.source.value || stackManager.isModuleSelect || pageFieldAt($cwa, e.target)) {
+    return
+  }
+  const points = editClickPoints(e, { target: mousedownTarget, ...mousedownPoint })
+  if (!points) {
+    return
+  }
+  points.end && window.getSelection()?.removeAllRanges()
+  editClicks.set(e, points)
 }
 
 function clickedLink(e: MouseEvent) {
@@ -123,11 +150,19 @@ function clickedLink(e: MouseEvent) {
 }
 
 function clickPoint(e: MouseEvent, link?: HTMLAnchorElement) {
-  if (!link || e.detail) {
+  const anchor = link ?? e.target
+  if (e.detail || !(anchor instanceof Element)) {
     return { x: e.clientX, y: e.clientY }
   }
-  const box = link.getBoundingClientRect()
-  return { x: box.left, y: box.bottom }
+  const box = anchor.getBoundingClientRect()
+  return { x: box.left, y: Math.min(box.bottom, window.innerHeight) }
+}
+
+function barAction() {
+  const pin = managerHolder.value?.querySelector('[data-testid="manager-pin"]')
+  const cta = pin?.querySelector<HTMLElement>('[data-testid="component-menu"]')
+  const action = cta?.matches('button') ? cta : cta?.querySelector<HTMLElement>('button:not([disabled])')
+  return action ?? pin?.querySelector<HTMLElement>('[data-testid="bar-summary"]') ?? undefined
 }
 
 function openPageField(marked: HTMLElement) {
@@ -169,11 +204,13 @@ function clickPageField(e: MouseEvent, type: 'page' | 'layout') {
 }
 
 async function clickHandler(e: MouseEvent, type: 'page' | 'layout') {
-  if (clickPageField(e, type)) {
+  if ($cwa.admin.resourceStackManager.isReplay || clickPageField(e, type)) {
     return
   }
-  const link = clickedLink(e)
-  link && e.preventDefault()
+  const edit = editClicks.get(e)
+  const anchor = clickedLink(e)
+  anchor && e.preventDefault()
+  const link = edit?.end ? undefined : anchor
   // attempt to prevent selecting when dragging mouse over different resources which will not trigger a click on either
   if (e.target !== mousedownTarget && !$cwa.admin.resourceStackManager.isPopulating.value && !(link && !e.detail)) {
     return
@@ -181,7 +218,9 @@ async function clickHandler(e: MouseEvent, type: 'page' | 'layout') {
   completeStack(e, type)
   const stackManager = $cwa.admin.resourceStackManager
   if (!cloneMode.source.value && !link) {
-    stackManager.selectStackIndex(0, false)
+    const selected = await stackManager.selectStackIndex(0, false)
+    selected && edit && replayEditClick(stackManager, edit)
+    selected && addToEmptyGroup(e)
     return
   }
   const stack = [...stackManager.resourceStack.value]
@@ -197,7 +236,17 @@ async function clickHandler(e: MouseEvent, type: 'page' | 'layout') {
   if (!link || (stack.length && !await stackManager.switchScope(type))) {
     return
   }
-  linkTarget.value = { ...target, link }
+  linkTarget.value = { ...target, link, edit }
+}
+
+function addToEmptyGroup(e: MouseEvent) {
+  const plus = e.target instanceof Element ? e.target.closest('[data-cwa-add-to-group]') : null
+  const groupIri = plus?.getAttribute('data-cwa-add-to-group')
+  const stackManager = $cwa.admin.resourceStackManager
+  if (!groupIri || plus!.getAttribute('aria-disabled') === 'true' || stackManager.currentIri.value !== groupIri || componentGroupCapacity($cwa.resources.getResource(groupIri).value?.data).full) {
+    return
+  }
+  $cwa.resourcesManager.initAddResource(groupIri, true, stackManager.resourceStack.value)
 }
 
 function completeStack(e: MouseEvent, type: undefined | 'page' | 'layout', isContext: boolean = false) {
@@ -277,12 +326,14 @@ if (import.meta.env.DEV) {
   }, { flush: 'post' })
 }
 
-watch([spacer, managerHolder, currentStackItem, selectedIndex, allTabsMeta], () => {
+watch([spacer, managerHolder, currentStackItem, selectedIndex, allTabsMeta, managerTucked, managerTab], () => {
   if (!spacer.value || !managerHolder.value || !currentStackItem.value) {
+    scrollPaddingBottom.release()
     return
   }
-  const newHeight = managerHolder.value.clientHeight
+  const newHeight = managerTucked.value ? 0 : managerHolder.value.clientHeight
   spacer.value.style.height = `${newHeight}px`
+  scrollPaddingBottom.set(managerTucked.value ? (managerTab.value?.$el as HTMLElement | undefined)?.clientHeight ?? 0 : newHeight)
   nextTick().then(() => ($cwa.admin.emitRedraw()))
 }, {
   flush: 'post',
@@ -304,9 +355,10 @@ useDataResolver(allTabsMeta, {
 })
 
 watch(currentStackItem, (newCurrent, oldCurrent) => {
-  if (oldCurrent && newCurrent && $cwa.resources.isIriPublishableEquivalent(oldCurrent.iri, newCurrent.iri)) {
+  if (oldCurrent && newCurrent && (oldCurrent.iri === newCurrent.iri || $cwa.resources.isIriPublishableEquivalent(oldCurrent.iri, newCurrent.iri))) {
     return
   }
+  newCurrent && showBar('manager')
   allTabsMeta.value = []
   managerTabs.value?.resetTabs()
   currentManagerTabs.value = newCurrent?.managerTabs
@@ -327,7 +379,12 @@ function onPaneKey(e: KeyboardEvent) {
     return
   }
   e.preventDefault()
-  target.focus()
+  if (inBar || !managerTucked.value) {
+    target.focus()
+    return
+  }
+  showBar('manager')
+  nextTick(() => target.focus())
 }
 
 function redrawWhenShown() {
@@ -336,6 +393,7 @@ function redrawWhenShown() {
 
 onMounted(() => {
   window.addEventListener('mousedown', mousedownHandler)
+  document.addEventListener('click', markEditClick, true)
   window.addEventListener('resize', $cwa.admin.emitRedraw, false)
   window.addEventListener('focus', $cwa.admin.emitRedraw)
   document.addEventListener('visibilitychange', redrawWhenShown)
@@ -353,7 +411,10 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   unregisterBarFields()
+  scrollPaddingBottom.release()
   document.documentElement.removeAttribute('data-cwa-editing')
+  window.removeEventListener('mousedown', mousedownHandler)
+  document.removeEventListener('click', markEditClick, true)
   window.removeEventListener('resize', $cwa.admin.emitRedraw)
   window.removeEventListener('focus', $cwa.admin.emitRedraw)
   document.removeEventListener('visibilitychange', redrawWhenShown)
@@ -381,13 +442,26 @@ defineExpose({
   <Transition v-bind="slideUp">
     <div
       v-if="$cwa.admin.resourceStackManager.showManager.value"
-      class="cwa:admin-font cwa:@container cwa:fixed cwa:bottom-0 cwa:z-manager cwa:w-full cwa:bg-surface cwa:text-fg cwa:shadow-[0_-8px_24px_rgb(0_0_0/0.18)] cwa:pointer-coarse:[--cwa-spacing-manager:7rem]"
+      class="cwa:admin-font cwa:@container cwa:fixed cwa:bottom-0 cwa:z-manager cwa:w-full cwa:bg-surface cwa:text-fg cwa:shadow-[0_-8px_24px_rgb(0_0_0/0.18)] cwa:pointer-coarse:[--cwa-spacing-manager:7rem] cwa:transition-[translate] cwa:duration-(--cwa-duration-base) cwa:ease-out cwa:motion-reduce:transition-none"
       data-testid="manager-bar"
+      :class="{ 'cwa:translate-y-full': managerTucked }"
       @click.stop
     >
+      <BarTab
+        v-if="oneBar && allTabsMeta.length"
+        ref="managerTab"
+        label="Settings bar"
+        side="bottom"
+        :expanded="!managerTucked"
+        :controls="`${tabsId}-bar`"
+        data-testid="manager-tab-button"
+        @click="showBar(managerTucked ? 'manager' : 'header')"
+      />
       <div
         v-if="allTabsMeta.length"
+        :id="`${tabsId}-bar`"
         ref="managerHolder"
+        :inert="managerTucked || undefined"
         class="cwa:relative cwa:grid cwa:min-h-manager cwa:grid-cols-[minmax(0,1fr)_auto] cwa:grid-rows-[var(--cwa-spacing-manager-tabs)_minmax(var(--cwa-spacing-manager-row),auto)] cwa:[--cwa-spacing-manager-tabs:calc(var(--cwa-spacing-control)+2*var(--cwa-spacing-cta-inset)+1px)] cwa:pointer-coarse:[--cwa-spacing-manager-tabs:calc(var(--cwa-spacing-hit)+1px)] cwa:[--cwa-spacing-manager-row:calc(var(--cwa-spacing-manager)-var(--cwa-spacing-manager-tabs))] cwa:pointer-coarse:[--cwa-spacing-cta-inset:0px] cwa:@max-[40rem]:[--cwa-spacing-cta-inset:0px]"
       >
         <ResourceLoadingIndicator
@@ -409,10 +483,7 @@ defineExpose({
           class="cwa:flex cwa:h-manager-tabs cwa:items-center cwa:gap-cta-inset cwa:pt-cta-inset cwa:pr-cta-inset cwa:pb-[calc(var(--cwa-spacing-cta-inset)+1px)] cwa:pl-[calc(1px+var(--cwa-spacing-cta-inset))] cwa:shadow-[inset_1px_0_0_var(--cwa-color-line),inset_0_-1px_0_var(--cwa-color-line)]"
           data-testid="manager-pin"
         >
-          <BarSummary
-            :message="announcer.message.value"
-            @show="showField"
-          />
+          <BarSummary @show="showField" />
           <ComponentUsageBadge />
           <ResourceManagerCtaButton />
         </div>
@@ -434,6 +505,11 @@ defineExpose({
       </div>
     </div>
   </Transition>
+  <span
+    class="cwa:sr-only"
+    aria-live="polite"
+    data-testid="bar-live-region"
+  >{{ announcer.message.value }}</span>
   <CwaAdminResourceManagerContextMenu
     v-if="showAdmin"
     v-model="isOpen"
@@ -461,6 +537,7 @@ defineExpose({
     :point="linkTarget.point"
     :link="linkTarget.link"
     :page-settings="!!linkTarget.marked"
+    :edit="linkTarget.edit"
     @page-settings="editLinkedPageField"
     @close="linkTarget = undefined"
   />

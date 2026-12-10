@@ -116,7 +116,7 @@ const heading = sheet ? sheetGroupHeading : groupHeading
           <span class="cwa:truncate">{{ labelOf(resource) }}</span>
           <span
             v-if="descriptionOf?.(resource)"
-            class="cwa:truncate cwa:text-helper cwa:text-fg-muted"
+            class="cwa:truncate cwa:text-helper cwa:text-fg-muted cwa:group-data-highlighted:text-fg-secondary"
           >{{ descriptionOf(resource) }}</span>
         </span>
         <ComboboxItemIndicator><CheckGlyph /></ComboboxItemIndicator>

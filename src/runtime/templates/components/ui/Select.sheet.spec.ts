@@ -4,6 +4,7 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { axe } from '../../../../../test/utils/axe'
 import { drag, onPhone } from '../../../../../test/utils/sheet-media'
 import Select from './Select.vue'
+import { failingInk, shownFill } from '../../../../../test/utils/kit-css'
 
 enableAutoUnmount(afterEach)
 
@@ -187,5 +188,23 @@ describe('CwaUiSelect wider than a phone (#461)', () => {
 
     expect(sheet).toBeNull()
     expect(document.querySelector('[data-testid="select-menu"]')!.querySelector('[role="option"]')).not.toBeNull()
+  })
+})
+
+function highlight(row: HTMLElement) {
+  row.setAttribute('data-highlighted', '')
+  expect(shownFill(row)).toBe('menu-highlight')
+  return failingInk(row)
+}
+
+describe('text on a highlighted option in the sheet (#660)', () => {
+  beforeEach(() => onPhone())
+
+  test('None, a description and a disabled option\'s reason are at least 4.5:1 on the highlight, in both themes', async () => {
+    const { sheet } = await openSelect({ nullable: true, noneLabel: 'Default' })
+
+    for (const label of ['Default', 'Wide', 'Full bleed']) {
+      expect(highlight(option(sheet!, label)), label).toEqual([])
+    }
   })
 })

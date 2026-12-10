@@ -8,6 +8,7 @@ import * as cwaComposable from '#cwa/composables/cwa'
 import { registerInstance, unregisterInstance } from '#cwa/admin/manageable-instances'
 import { useCloneMode } from '#cwa/admin/clone-mode'
 import type Cwa from '#cwa/cwa'
+import { axe } from '../../../../../../test/utils/axe'
 
 const appContainer = vi.hoisted(() => ({ element: undefined as HTMLElement | undefined }))
 
@@ -284,5 +285,179 @@ describe('HoverOutline', () => {
 
     expect(outlines()).toHaveLength(0)
     expect(element.hasAttribute('data-cwa-hovered')).toBe(false)
+  })
+
+  describe('keyboard focus (#665)', () => {
+    function focusOutlines() {
+      return [...document.querySelectorAll<HTMLElement>('[data-testid="focus-outline"]')]
+    }
+
+    function focusable(rect: { top: number, left: number, right: number, bottom: number }, parent?: HTMLElement) {
+      const element = elementAt(rect, parent)
+      element.tabIndex = 0
+      return element
+    }
+
+    async function focus(element: HTMLElement) {
+      element.focus()
+      await flushPromises()
+    }
+
+    test.each([
+      ['a fine pointer', true],
+      ['a touch screen or keyboard alone', false],
+    ])('with %s, a component reached by keyboard gets the hover outline\'s dashed line round all its elements, in the app\'s container', async (_label, hovers) => {
+      setPointer(hovers)
+      const { cwa } = mockCwa()
+      appContainer.element = document.body.appendChild(document.createElement('div'))
+      const element = focusable({ top: 40, left: 20, right: 120, bottom: 80 })
+      const second = elementAt({ top: 90, left: 20, right: 120, bottom: 130 })
+      const elements = register(cwa, COMPONENT, element)
+      elements.value = [element, second]
+      await mountOutline()
+
+      await focus(element)
+
+      expect(focusOutlines()).toHaveLength(1)
+      const outline = focusOutlines()[0]!
+      expect(appContainer.element.contains(outline)).toBe(true)
+      expect(outline.style.top).toBe('40px')
+      expect(outline.style.height).toBe('90px')
+      expect(outline.classList).toContain('cwa:outline-dashed')
+      expect(outline.classList).toContain('cwa:z-peer-outline')
+      expect(outline.classList).toContain('cwa:pointer-events-none')
+      expect(element.hasAttribute('data-cwa-hovered')).toBe(false)
+    })
+
+    test('the drawn outline leaves the page with no accessibility violations', async () => {
+      const { cwa } = mockCwa()
+      const element = focusable({ top: 0, left: 0, right: 100, bottom: 50 })
+      element.setAttribute('role', 'group')
+      element.setAttribute('aria-label', 'Text component')
+      register(cwa, COMPONENT, element)
+      await mountOutline()
+
+      await focus(element)
+
+      expect(focusOutlines()).toHaveLength(1)
+      expect(await axe(document.body)).toHaveNoViolations()
+    })
+
+    test('the outline goes when focus leaves the component', async () => {
+      const { cwa } = mockCwa()
+      const element = focusable({ top: 0, left: 0, right: 100, bottom: 50 })
+      register(cwa, COMPONENT, element)
+      await mountOutline()
+      await focus(element)
+
+      element.blur()
+      await flushPromises()
+
+      expect(focusOutlines()).toHaveLength(0)
+    })
+
+    test('moving focus to another component outlines that one instead', async () => {
+      const { cwa } = mockCwa()
+      const first = focusable({ top: 0, left: 0, right: 100, bottom: 50 })
+      const second = focusable({ top: 60, left: 0, right: 100, bottom: 110 })
+      register(cwa, COMPONENT, first)
+      register(cwa, INNER, second)
+      await mountOutline()
+
+      await focus(first)
+      await focus(second)
+
+      expect(focusOutlines()).toHaveLength(1)
+      expect(focusOutlines()[0]!.style.top).toBe('60px')
+    })
+
+    test('focus a click gives, which the browser does not show, draws nothing', async () => {
+      const { cwa } = mockCwa()
+      const element = focusable({ top: 0, left: 0, right: 100, bottom: 50 })
+      const matches = element.matches.bind(element)
+      element.matches = (selector: string) => selector === ':focus-visible' ? false : matches(selector)
+      register(cwa, COMPONENT, element)
+      await mountOutline()
+
+      await focus(element)
+
+      expect(focusOutlines()).toHaveLength(0)
+    })
+
+    test('focus on a control inside a component, or on a position, draws nothing: only the component\'s own element', async () => {
+      const { cwa } = mockCwa()
+      const position = focusable({ top: 0, left: 0, right: 200, bottom: 100 })
+      const element = elementAt({ top: 0, left: 0, right: 100, bottom: 50 }, position)
+      const button = element.appendChild(document.createElement('button'))
+      register(cwa, POSITION, position)
+      register(cwa, COMPONENT, element)
+      await mountOutline()
+
+      await focus(button)
+      expect(focusOutlines()).toHaveLength(0)
+
+      await focus(position)
+      expect(focusOutlines()).toHaveLength(0)
+    })
+
+    test('the selection is never outlined again, and its outline comes back once it is no longer selected', async () => {
+      const { cwa, currentStackItem } = mockCwa()
+      const element = focusable({ top: 0, left: 0, right: 100, bottom: 50 })
+      const elements = register(cwa, COMPONENT, element)
+      await mountOutline()
+      await focus(element)
+      expect(focusOutlines()).toHaveLength(1)
+
+      currentStackItem.value = { iri: COMPONENT, domElements: elements }
+      await flushPromises()
+      expect(focusOutlines()).toHaveLength(0)
+
+      currentStackItem.value = undefined
+      await flushPromises()
+      expect(focusOutlines()).toHaveLength(1)
+    })
+
+    test.each([
+      ['dark', 'rgb(20, 33, 43)', 'cwa:outline-accent-fg'],
+      ['light', 'rgb(255, 255, 255)', 'cwa:outline-accent'],
+    ])('on a %s page the line takes the blue that shows on it', async (_label, background, colour) => {
+      const { cwa } = mockCwa()
+      const section = document.body.appendChild(document.createElement('section'))
+      section.style.backgroundColor = background
+      const element = focusable({ top: 0, left: 0, right: 100, bottom: 50 }, section)
+      register(cwa, COMPONENT, element)
+      await mountOutline()
+
+      await focus(element)
+
+      expect([...focusOutlines()[0]!.classList].filter(name => /outline-accent/.test(name))).toEqual([colour])
+    })
+
+    test('a component both hovered and focused gets one outline, not two', async () => {
+      const { cwa } = mockCwa()
+      const element = focusable({ top: 0, left: 0, right: 100, bottom: 50 })
+      register(cwa, COMPONENT, element)
+      await mountOutline()
+
+      await hover(element)
+      await focus(element)
+
+      expect([...outlines(), ...focusOutlines()]).toHaveLength(1)
+    })
+
+    test('unmounting removes the focus listeners it added', async () => {
+      mockCwa()
+      const added = vi.spyOn(document, 'addEventListener')
+      const removed = vi.spyOn(document, 'removeEventListener')
+      const wrapper = await mountOutline()
+      const listeners = added.mock.calls.filter(([type]) => type === 'focusin' || type === 'focusout')
+      expect(listeners).toHaveLength(2)
+
+      wrapper.unmount()
+
+      for (const [type, listener] of listeners) {
+        expect(removed).toHaveBeenCalledWith(type, listener)
+      }
+    })
   })
 })

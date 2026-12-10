@@ -47,7 +47,7 @@ enableAutoUnmount(afterEach)
 const of = (status: CwaFieldState['status']): CwaFieldState => ({ status, waiting: false, slow: false })
 
 function mountSummary(announce = vi.fn()) {
-  const wrapper = mount(BarSummary, { props: { message: '' }, global: { provide: { [announceKey as symbol]: announce } }, attachTo: document.body })
+  const wrapper = mount(BarSummary, { global: { provide: { [announceKey as symbol]: announce } }, attachTo: document.body })
   return { wrapper, announce, summary: () => wrapper.get('[data-testid="bar-summary"]') }
 }
 
@@ -294,7 +294,7 @@ describe('BarSummary (#459)', () => {
     expect(document.getElementById(popover()!.getAttribute('aria-describedby')!)?.textContent?.trim()).toBe(about)
     expect(summary().attributes('aria-expanded')).toBe('true')
     expect(wrapper.emitted('show')).toBeUndefined()
-    expect(document.querySelectorAll('[aria-live]')).toHaveLength(1)
+    expect(document.querySelectorAll('[aria-live]')).toHaveLength(0)
   })
 
   test.each([
@@ -418,7 +418,7 @@ describe('BarSummary (#459)', () => {
     function mountWithField() {
       const model = fakeFieldModel<string>('Mine', 'error')
       const wrapper = mount(defineComponent({
-        setup: () => () => h('div', [h(Input, { label: 'Heading', model }), h(BarSummary, { message: '' })]),
+        setup: () => () => h('div', [h(Input, { label: 'Heading', model }), h(BarSummary)]),
       }), { global: { provide: { [announceKey as symbol]: vi.fn() } }, attachTo: document.body })
       const box = wrapper.get('input').element.closest<HTMLElement>('.cwa\\:relative:not(.cwa\\:group\\/field)')!
       return { box, summary: () => wrapper.get('[data-testid="bar-summary"]') }
@@ -521,15 +521,6 @@ describe('BarSummary (#459)', () => {
 
     await summary().trigger('click')
     expect(updateResource).toHaveBeenCalledWith({ endpoint: '/component/c1', data: { publishedAt: 'now' }, retry: expect.any(Function) })
-  })
-
-  test('voices the message it is given in its polite live region', async () => {
-    const { wrapper } = mountSummary()
-    await wrapper.setProps({ message: 'Set to 6, the highest position' })
-
-    const region = wrapper.get('[data-testid="bar-live-region"]')
-    expect(region.attributes('aria-live')).toBe('polite')
-    expect(region.text()).toBe('Set to 6, the highest position')
   })
 
   test.each([[{}], [{ title: of('error') }]])('has no axe violations (%o)', async (states) => {

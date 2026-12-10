@@ -1,12 +1,18 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
-import { nextTick, reactive, ref } from 'vue'
+import { createApp, h, nextTick, reactive, ref, useId } from 'vue'
 import type { Ref } from 'vue'
 import ResourceStackManager from './resource-stack-manager'
 
 vi.mock('vuejs-confirm-dialog', () => ({ install: vi.fn(), createConfirmDialog: vi.fn() }))
 vi.mock('#cwa/templates/components/core/ui/Confirm.vue', () => ({ default: {} }))
 vi.mock('#cwa/templates/components/main/admin/resource-manager/ComponentFocus.vue', () => ({
-  default: { name: 'ComponentFocus', render: () => null },
+  default: {
+    name: 'ComponentFocus',
+    setup() {
+      const id = useId()
+      return () => h('span', { id })
+    },
+  },
 }))
 
 const mockVueAppContainer = vi.hoisted(() => ({ value: null as null | HTMLElement }))
@@ -147,5 +153,26 @@ describe('Resource Stack Manager focus component', () => {
     expect(manager.currentIri.value).toBe('/component/1_published')
     expect(container.children).toHaveLength(1)
     expect(container.firstElementChild).toBe(mounted)
+  })
+
+  test('the focus component\'s ids never repeat the app\'s (#662)', async () => {
+    const container = mockVueAppContainer.value!
+    const app = createApp({
+      setup() {
+        const id = useId()
+        return () => h('p', { id })
+      },
+    })
+    app.mount(container.appendChild(document.createElement('div')))
+    const manager = createManager()
+
+    selectResource(manager, '/component/1', newElements())
+    manager.showManager.value = true
+    await settle()
+
+    const ids = Array.from(container.querySelectorAll('[id]'), element => element.id)
+    expect(ids).toHaveLength(2)
+    expect(new Set(ids).size).toBe(2)
+    app.unmount()
   })
 })

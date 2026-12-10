@@ -25,6 +25,8 @@ const { target: cloneTarget, source: cloneSource } = useCloneMode($cwa)
 const { offer } = useReorderUndo($cwa)
 const handle = useTemplateRef('handle')
 const hovered = shallowRef<Hovered>()
+const focused = shallowRef<Ref<HTMLElement[]>>()
+const focusKey = ref(0)
 const dragged = ref<string>()
 const hoverKey = ref(0)
 const redrawCount = ref(0)
@@ -99,6 +101,18 @@ function onMouseOut(event: MouseEvent) {
   }
 }
 
+function onFocusIn(event: FocusEvent) {
+  const target = event.target
+  focused.value = target instanceof HTMLElement && target.matches(':focus-visible')
+    ? instancesAt($cwa, target).find(({ iri, elements }) => getResourceTypeFromIri(iri) === CwaResourceTypes.COMPONENT && elements.value.includes(target))?.elements
+    : undefined
+  focusKey.value++
+}
+
+function onFocusOut() {
+  focused.value = undefined
+}
+
 function overlaps(elements: HTMLElement[], others: readonly HTMLElement[] | undefined) {
   return !!others?.length && elements.some(element => others.includes(element))
 }
@@ -108,18 +122,24 @@ function selectedElements() {
   return selected && getResourceTypeFromIri(selected.iri) !== CwaResourceTypes.COMPONENT_GROUP ? toValue(selected.domElements) : undefined
 }
 
-const outline = computed(() => {
+function boxOf(elements: HTMLElement[] | undefined) {
   void redrawCount.value
-  const elements = hovered.value?.elements.value
   if (!elements?.length || overlaps(elements, selectedElements()) || overlaps(elements, cloneTarget.value)) {
     return
   }
   return boundsOf(elements)
-})
+}
+
+const outline = computed(() => boxOf(hovered.value?.elements.value))
 
 const outlined = computed(() => outline.value ? hovered.value?.elements.value ?? [] : [])
 
-const tone = computed(() => toneBehind(outlined.value[0]?.parentElement ?? undefined))
+const focusOutline = computed(() => focused.value === hovered.value?.elements && outline.value ? undefined : boxOf(focused.value?.value))
+
+const outlines = computed(() => [
+  ...outline.value && !dragged.value ? [{ testid: 'hover-outline', key: `hover-${hoverKey.value}`, box: outline.value, elements: outlined.value }] : [],
+  ...focusOutline.value ? [{ testid: 'focus-outline', key: `focus-${focusKey.value}`, box: focusOutline.value, elements: focused.value!.value }] : [],
+].map(({ elements, ...drawn }) => ({ ...drawn, tone: toneBehind(elements[0]?.parentElement ?? undefined) })))
 
 const movable = computed(() => {
   void redrawCount.value
@@ -172,18 +192,22 @@ function redraw() {
 }
 
 onMounted(() => {
+  document.addEventListener('focusin', onFocusIn)
+  document.addEventListener('focusout', onFocusOut)
+  window.addEventListener('scroll', redraw, true)
+  window.addEventListener('resize', redraw)
+  $cwa.admin.eventBus.on('redrawFocus', redraw)
   if (!pointerHovers) {
     return
   }
   document.addEventListener('mouseover', onMouseOver)
   document.addEventListener('mouseout', onMouseOut)
-  window.addEventListener('scroll', redraw, true)
-  window.addEventListener('resize', redraw)
-  $cwa.admin.eventBus.on('redrawFocus', redraw)
 })
 
 onBeforeUnmount(() => {
   stay()
+  document.removeEventListener('focusin', onFocusIn)
+  document.removeEventListener('focusout', onFocusOut)
   document.removeEventListener('mouseover', onMouseOver)
   document.removeEventListener('mouseout', onMouseOut)
   window.removeEventListener('scroll', redraw, true)
@@ -194,16 +218,16 @@ onBeforeUnmount(() => {
 
 <template>
   <Teleport
-    v-if="outline"
+    v-if="outline || focusOutline"
     :to="teleportTarget"
   >
     <div
-      v-if="!dragged"
-      :key="hoverKey"
-      :style="outline"
-      :class="tone === 'dark' ? 'cwa:outline-accent-fg' : 'cwa:outline-accent'"
+      v-for="drawn in outlines"
+      :key="drawn.key"
+      :style="drawn.box"
+      :class="drawn.tone === 'dark' ? 'cwa:outline-accent-fg' : 'cwa:outline-accent'"
       data-cwa-hover-outline
-      data-testid="hover-outline"
+      :data-testid="drawn.testid"
       class="cwa:absolute cwa:z-peer-outline cwa:outline-1 cwa:outline-dashed cwa:outline-offset-4 cwa:pointer-events-none cwa:rounded-[3px] cwa:motion-safe:animate-[cwa-line-in_150ms_ease-out]"
     />
     <MoveHandle

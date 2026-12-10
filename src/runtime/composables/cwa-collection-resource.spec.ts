@@ -149,8 +149,8 @@ describe('useCwaCollectionResource', () => {
   })
 
   describe('route query watcher', () => {
-    test('calls fetch when non-pagination query keys change', async () => {
-      mockGetResource.mockReturnValue(ref({ data: { resourceIri: '/data/1' } }))
+    test('calls fetch when listed non-pagination query keys change', async () => {
+      mockGetResource.mockReturnValue(ref({ data: { resourceIri: '/data/1', _metadata: { collection: { queryParameters: ['filter', 'page', 'search'] } } } }))
       mockFetch.mockReturnValue({ response: Promise.resolve({ _data: undefined }) })
       useCwaCollectionResource(iri)
       mockRoute.query = { search: 'hello' }
@@ -159,8 +159,8 @@ describe('useCwaCollectionResource', () => {
       expect(mockFetch).toHaveBeenCalled()
     })
 
-    test('resets page to 1 and fetches when non-pagination query changes', async () => {
-      mockGetResource.mockReturnValue(ref({ data: { resourceIri: '/data/1' } }))
+    test('resets page to 1 and fetches when a listed non-pagination query changes', async () => {
+      mockGetResource.mockReturnValue(ref({ data: { resourceIri: '/data/1', _metadata: { collection: { queryParameters: ['filter', 'page', 'search'] } } } }))
       mockFetch.mockReturnValue({ response: Promise.resolve({ _data: undefined }) })
       const { pageModel } = useCwaCollectionResource(iri)
       pageModel.value = 3
@@ -171,7 +171,7 @@ describe('useCwaCollectionResource', () => {
     })
 
     test('does not reset page when only pagination params change', async () => {
-      mockGetResource.mockReturnValue(ref({ data: { resourceIri: '/data/1' } }))
+      mockGetResource.mockReturnValue(ref({ data: { resourceIri: '/data/1', _metadata: { collection: { queryParameters: ['filter', 'page', 'search'] } } } }))
       mockFetch.mockReturnValue({ response: Promise.resolve({ _data: undefined }) })
       const { pageModel } = useCwaCollectionResource(iri)
       pageModel.value = 3

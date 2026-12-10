@@ -1,16 +1,20 @@
 // @vitest-environment happy-dom
 import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest'
-import { computed, createCommentVNode, defineAsyncComponent, h, inject, onMounted, reactive, ref, nextTick } from 'vue'
+import { computed, createCommentVNode, defineAsyncComponent, h, inject, onBeforeUnmount, onMounted, reactive, ref, nextTick } from 'vue'
+import type { VNode } from 'vue'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { CwaUserRoles } from '#cwa/storage/stores/auth/state'
 import { useCloneMode } from '#cwa/admin/clone-mode'
 import type Cwa from '#cwa/cwa'
 import { announceKey } from '#cwa/templates/components/core/ui/field-keys'
+import { barActionKey } from '#cwa/admin/action-focus'
 import { ErrorType } from '#cwa/storage/stores/error/state'
 import { consola } from 'consola'
 import CwaUiManagerTab from '#cwa/templates/components/ui/ManagerTab.vue'
 import Group from './_tabs/group/Group.vue'
+import { SHORT_SCREEN_QUERY, useOneBar } from '#cwa/admin/one-bar'
+import { axe } from '../../../../../../../test/utils/axe'
 
 vi.mock('#cwa/templates/components/main/admin/resource-manager/_parts/ClonePlacementMenu.vue', () => ({
   __esModule: true,
@@ -25,9 +29,14 @@ vi.mock('#cwa/templates/components/main/admin/resource-manager/_parts/LinkMenu.v
   __esModule: true,
   default: {
     name: 'LinkMenu',
-    props: ['stack', 'type', 'point', 'link'],
+    props: ['stack', 'type', 'point', 'link', 'edit'],
     template: '<div class="link-menu-stub" />',
   },
+}))
+
+vi.mock('#cwa/admin/edit-on-click', async importOriginal => ({
+  ...await importOriginal<typeof import('#cwa/admin/edit-on-click')>(),
+  replayEditClick: vi.fn(async () => {}),
 }))
 
 enableAutoUnmount(afterEach)
@@ -64,6 +73,7 @@ vi.mock('#app/nuxt', async importOriginal => ({
 }))
 
 const cwaState = vi.hoisted(() => ({ cwa: null as any }))
+const ctaState: { render: () => VNode } = { render: () => h('div', { class: 'cta-stub' }) }
 
 const { useCwa } = vi.hoisted(() => ({
   useCwa: vi.fn(() => cwaState.cwa),
@@ -151,8 +161,8 @@ async function mountManager(attachTo?: HTMLElement) {
           props: ['modelValue', 'point'],
           template: '<div class="context-menu-stub" />',
         },
-        ResourceManagerCtaButton: { template: '<div class="cta-stub" />' },
-        BarSummary: { name: 'BarSummary', props: ['message'], emits: ['show'], template: '<span class="bar-summary-stub" />' },
+        ResourceManagerCtaButton: { render: () => ctaState.render() },
+        BarSummary: { name: 'BarSummary', emits: ['show'], template: '<button type="button" class="bar-summary-stub" data-testid="bar-summary" />' },
         ComponentUsageBadge: { template: '<span class="usage-badge-stub" />' },
         SharedInstancesHighlight: { template: '<div class="shared-instances-stub" />' },
         PeerOutlines: { template: '<div class="peer-outlines-stub" />' },
@@ -330,7 +340,73 @@ describe('ResourceManager', () => {
       const pin = wrapper.get('[data-testid="manager-pin"]')
       expect(pin.element.firstElementChild?.classList.contains('bar-summary-stub')).toBe(true)
       expect(pin.find('.usage-badge-stub').exists()).toBe(true)
-      expect(wrapper.findComponent({ name: 'BarSummary' }).props('message')).toBe('Set to 6, the highest position')
+      const region = wrapper.get('[data-testid="bar-live-region"]')
+      expect(region.attributes('aria-live')).toBe('polite')
+      expect(region.text()).toBe('Set to 6, the highest position')
+    })
+
+    test('the bar\'s live region stays in the page while the bar is hidden, so what an action that empties the selection announces is still heard (#656)', async () => {
+      const AnnouncingTab = {
+        name: 'AnnouncingTab',
+        setup() {
+          const announce = inject(announceKey)!
+          onBeforeUnmount(() => announce('Published'))
+          return () => h('div')
+        },
+      }
+      const stackManager = makeStackManager({
+        showManager: ref(true),
+        currentStackItem: ref({ iri: '/component/1', managerTabs: [AnnouncingTab] }),
+      })
+      cwaState.cwa = makeCwa({ stackManager })
+      const wrapper = await mountManager()
+      resolverState.allMeta.value = [{ name: 'Tab' }]
+      await nextTick()
+
+      stackManager.showManager.value = false
+      await nextTick()
+      await new Promise(resolve => setTimeout(resolve, 150))
+
+      expect(wrapper.find('[data-testid="manager-bar"]').exists()).toBe(false)
+      expect(wrapper.get('[data-testid="bar-live-region"]').text()).toBe('Published')
+    })
+
+    describe('what replaces the bar\'s action (#656)', () => {
+      afterEach(() => {
+        ctaState.render = () => h('div', { class: 'cta-stub' })
+      })
+
+      async function barActionAfter(render: () => VNode) {
+        ctaState.render = render
+        let found: (() => HTMLElement | undefined) | undefined
+        const ReadingTab = {
+          name: 'ReadingTab',
+          setup() {
+            found = inject(barActionKey)
+            return () => h('div')
+          },
+        }
+        cwaState.cwa = makeCwa({ stackManager: makeStackManager({ showManager: ref(true), currentStackItem: ref({ iri: '/component/1', managerTabs: [ReadingTab] }) }) })
+        await mountManager()
+        resolverState.allMeta.value = [{ name: 'Tab' }]
+        await nextTick()
+        return found!()
+      }
+
+      test('is the CTA when it is one button', async () => {
+        const action = await barActionAfter(() => h('button', { 'type': 'button', 'data-testid': 'component-menu' }, 'Publish now'))
+        expect(action?.textContent).toBe('Publish now')
+      })
+
+      test('is the CTA\'s first enabled button when it is a split button whose main action has gone', async () => {
+        const action = await barActionAfter(() => h('div', { 'data-testid': 'component-menu' }, [h('button', { type: 'button', disabled: true }, 'Busy'), h('button', { type: 'button' }, 'More actions')]))
+        expect(action?.textContent).toBe('More actions')
+      })
+
+      test('is the bar status when there is no CTA left', async () => {
+        const action = await barActionAfter(() => h('div', { class: 'cta-stub' }))
+        expect(action?.classList.contains('bar-summary-stub')).toBe(true)
+      })
     })
 
     test('the tab row is the control height every field shares plus the CTA inset and the bar\'s line, the hit size on touch, the row below takes the rest of the bar\'s height so it never changes, and the CTA group\'s and the tab group\'s one inset is 0 on touch and below 40rem (#459)', async () => {
@@ -881,6 +957,19 @@ describe('ResourceManager', () => {
       expect(menu.props()).toEqual({ stack: clonedStack, type: 'page', point: { x: 40, y: 50 }, link: undefined })
     })
 
+    test('a keyboard click on a component, which has no pointer, opens the placement menu at the component\'s lower left corner, kept on screen (#656)', async () => {
+      const stackManager = makeStackManager({ isPopulating: ref(true), resourceStack: ref(clonedStack) })
+      cwaState.cwa = makeCwa({ isEditing: true, stackManager })
+      useCloneMode(cwaState.cwa as Cwa).start('/component/source', 'Source')
+      const wrapper = await mountManager()
+      const component = document.createElement('div')
+      component.getBoundingClientRect = () => ({ left: 24, bottom: window.innerHeight + 400, top: 120, right: 600, width: 576, height: 400 }) as DOMRect
+      ;(wrapper.vm as any).clickHandler({ target: component, clientX: 0, clientY: 0, detail: 0, preventDefault: vi.fn() } as unknown as MouseEvent, 'page')
+      await flushPromises()
+
+      expect(wrapper.findComponent({ name: 'ClonePlacementMenu' }).props('point')).toEqual({ x: 24, y: window.innerHeight })
+    })
+
     test('closing the placement menu removes it', async () => {
       const { wrapper } = await clickInCloneMode()
 
@@ -1049,6 +1138,335 @@ describe('ResourceManager', () => {
 
       menu.vm.$emit('close')
       await flushPromises()
+      expect(wrapper.findComponent({ name: 'LinkMenu' }).exists()).toBe(false)
+    })
+  })
+
+  describe('the empty group\'s + (#663)', () => {
+    const groupIri = '/_/component_groups/g'
+    const groupStack = [{ iri: groupIri, displayName: 'ComponentGroup' }, { iri: '/_/pages/home' }]
+
+    function emptyGroup(opts: { disabled?: boolean } = {}) {
+      const placeholder = document.body.appendChild(document.createElement('div'))
+      const plus = placeholder.appendChild(document.createElement('button'))
+      plus.setAttribute('data-cwa-add-to-group', groupIri)
+      opts.disabled && plus.setAttribute('aria-disabled', 'true')
+      const glyph = plus.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'svg'))
+      return { placeholder, plus, glyph }
+    }
+
+    async function setUp(opts: { selected?: boolean, currentIri?: string, group?: Record<string, any>, cloning?: boolean } = {}) {
+      const stackManager = makeStackManager({
+        isPopulating: ref(true),
+        resourceStack: ref(groupStack),
+        currentIri: ref(opts.currentIri ?? groupIri),
+        selectStackIndex: vi.fn(async () => opts.selected ?? true),
+      })
+      cwaState.cwa = makeCwa({ isEditing: true, navigationDisabled: true, stackManager })
+      const initAddResource = vi.fn(async () => {})
+      cwaState.cwa.resourcesManager = { initAddResource }
+      cwaState.cwa.resources.getResource = vi.fn((iri: string) => ({ value: iri === groupIri ? { data: { '@id': groupIri, 'componentPositions': [], ...opts.group } } : undefined }))
+      opts.cloning && useCloneMode(cwaState.cwa as Cwa).start('/component/source', 'Source')
+      const wrapper = await mountManager()
+      const toRoot = (event: MouseEvent) => (wrapper.vm as any).clickHandler(event, 'page')
+      document.body.addEventListener('click', toRoot)
+      return { wrapper, stackManager, initAddResource, stop: () => document.body.removeEventListener('click', toRoot) }
+    }
+
+    function click(target: Element, detail = 1) {
+      target.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, detail }))
+      target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail }))
+    }
+
+    afterEach(() => {
+      document.body.innerHTML = ''
+    })
+
+    test('a click on the + selects its group as any click does, then opens Add for that group with the selection\'s stack', async () => {
+      const { glyph } = emptyGroup()
+      const { stackManager, initAddResource, stop } = await setUp()
+
+      click(glyph)
+      await flushPromises()
+      stop()
+
+      expect(stackManager.selectStackIndex).toHaveBeenCalledWith(0, false)
+      expect(initAddResource).toHaveBeenCalledOnce()
+      expect(initAddResource).toHaveBeenCalledWith(groupIri, true, groupStack)
+      expect(stackManager.selectStackIndex.mock.invocationCallOrder[0]).toBeLessThan(initAddResource.mock.invocationCallOrder[0]!)
+    })
+
+    test('Enter on the focused +, a click with no pointer, opens Add too', async () => {
+      const { plus } = emptyGroup()
+      const { initAddResource, stop } = await setUp()
+
+      click(plus, 0)
+      await flushPromises()
+      stop()
+
+      expect(initAddResource).toHaveBeenCalledWith(groupIri, true, groupStack)
+    })
+
+    test('a disabled + only selects, as a click on the placeholder around it does, and opens nothing', async () => {
+      const { plus } = emptyGroup({ disabled: true })
+      const { stackManager, initAddResource, stop } = await setUp()
+
+      click(plus)
+      await flushPromises()
+      stop()
+
+      expect(stackManager.selectStackIndex).toHaveBeenCalledWith(0, false)
+      expect(initAddResource).not.toHaveBeenCalled()
+    })
+
+    test('when the selection is refused, as by cancelling "Edit the shared layout?", Add does not open', async () => {
+      const { plus } = emptyGroup()
+      const { initAddResource, stop } = await setUp({ selected: false })
+
+      click(plus)
+      await flushPromises()
+      stop()
+
+      expect(initAddResource).not.toHaveBeenCalled()
+    })
+
+    test('when the selection lands on something other than the group, Add does not open', async () => {
+      const { plus } = emptyGroup()
+      const { initAddResource, stop } = await setUp({ currentIri: '/component/outer' })
+
+      click(plus)
+      await flushPromises()
+      stop()
+
+      expect(initAddResource).not.toHaveBeenCalled()
+    })
+
+    test('a full group offers no add, as the bar\'s Add to start and Add to end do not', async () => {
+      const { plus } = emptyGroup()
+      const { initAddResource, stop } = await setUp({ group: { componentPositions: ['/_/component_positions/p'], maxComponents: 1 } })
+
+      click(plus)
+      await flushPromises()
+      stop()
+
+      expect(initAddResource).not.toHaveBeenCalled()
+    })
+
+    test('a click elsewhere in the page opens no Add', async () => {
+      emptyGroup()
+      const elsewhere = document.body.appendChild(document.createElement('p'))
+      const { stackManager, initAddResource, stop } = await setUp()
+
+      click(elsewhere)
+      await flushPromises()
+      stop()
+
+      expect(stackManager.selectStackIndex).toHaveBeenCalledWith(0, false)
+      expect(initAddResource).not.toHaveBeenCalled()
+    })
+
+    test('in clone mode the + is a place to clone to like any other, never Add', async () => {
+      const { plus } = emptyGroup()
+      const { wrapper, initAddResource, stop } = await setUp({ cloning: true })
+
+      click(plus)
+      await flushPromises()
+      stop()
+
+      expect(initAddResource).not.toHaveBeenCalled()
+      expect(wrapper.findComponent({ name: 'ClonePlacementMenu' }).exists()).toBe(true)
+    })
+  })
+
+  describe('one click into on-page text (#648)', () => {
+    const textStack = [{ iri: '/component/text', displayName: 'Body text' }, { iri: '/_/component_positions/p1' }]
+
+    function page() {
+      const component = document.body.appendChild(document.createElement('article'))
+      const text = component.appendChild(document.createElement('p'))
+      text.setAttribute('data-cwa-edit-on-click', '')
+      text.append('Read about ')
+      const link = text.appendChild(document.createElement('a'))
+      link.setAttribute('href', '/kitchens')
+      link.textContent = 'kitchens'
+      text.append(' here')
+      const plain = component.appendChild(document.createElement('span'))
+      plain.textContent = 'Not opted in'
+      return { component, text, link, plain }
+    }
+
+    async function setUp(opts: { selected?: boolean, isReplay?: boolean, isEditing?: boolean, isModuleSelect?: boolean, cloning?: boolean } = {}) {
+      const stackManager = makeStackManager({
+        isPopulating: ref(true),
+        resourceStack: ref(textStack),
+        selectStackIndex: vi.fn(async () => opts.selected ?? true),
+        isReplay: !!opts.isReplay,
+        isModuleSelect: !!opts.isModuleSelect,
+      })
+      cwaState.cwa = makeCwa({ isEditing: opts.isEditing ?? true, navigationDisabled: true, stackManager })
+      opts.cloning && useCloneMode(cwaState.cwa as Cwa).start('/component/source', 'Source')
+      const wrapper = await mountManager()
+      const { replayEditClick } = await import('#cwa/admin/edit-on-click')
+      const toRoot = (event: MouseEvent) => (wrapper.vm as any).clickHandler(event, 'page')
+      document.body.addEventListener('click', toRoot)
+      return { wrapper, stackManager, replayEditClick: vi.mocked(replayEditClick), stop: () => document.body.removeEventListener('click', toRoot) }
+    }
+
+    function press(target: Element, x: number, y: number) {
+      target.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, clientX: x, clientY: y, detail: 1 }))
+    }
+
+    function release(target: Element, x: number, y: number) {
+      const event = new MouseEvent('click', { bubbles: true, cancelable: true, clientX: x, clientY: y, detail: 1 })
+      target.dispatchEvent(event)
+      return event
+    }
+
+    afterEach(() => {
+      document.body.innerHTML = ''
+      window.getSelection()?.removeAllRanges()
+    })
+
+    test('one click on opted-in text selects the component and then replays the click at its point', async () => {
+      const { text } = page()
+      const { stackManager, replayEditClick, stop } = await setUp()
+
+      press(text, 64, 18)
+      release(text, 64, 18)
+      await flushPromises()
+      stop()
+
+      expect(stackManager.selectStackIndex).toHaveBeenCalledWith(0, false)
+      expect(replayEditClick).toHaveBeenCalledWith(stackManager, { start: { x: 64, y: 18 } })
+    })
+
+    test('a click outside opted-in text only selects', async () => {
+      const { plain } = page()
+      const { stackManager, replayEditClick, stop } = await setUp()
+
+      press(plain, 64, 40)
+      release(plain, 64, 40)
+      await flushPromises()
+      stop()
+
+      expect(stackManager.selectStackIndex).toHaveBeenCalledWith(0, false)
+      expect(replayEditClick).not.toHaveBeenCalled()
+    })
+
+    test('Cancel on the scope confirm replays nothing', async () => {
+      const { text } = page()
+      const { stackManager, replayEditClick, stop } = await setUp({ selected: false })
+
+      press(text, 64, 18)
+      release(text, 64, 18)
+      await flushPromises()
+      stop()
+
+      expect(stackManager.selectStackIndex).toHaveBeenCalledWith(0, false)
+      expect(replayEditClick).not.toHaveBeenCalled()
+    })
+
+    test('a drag over opted-in text lets the component select, as no text selection is left when its own click listener runs, and replays the range', async () => {
+      const { component, text } = page()
+      const { stackManager, replayEditClick, stop } = await setUp()
+      const selectionWhenSelecting: boolean[] = []
+      component.addEventListener('click', () => selectionWhenSelecting.push(window.getSelection()!.isCollapsed))
+
+      press(text, 20, 18)
+      window.getSelection()!.setBaseAndExtent(text.firstChild!, 1, text.lastChild!, 3)
+      release(text, 140, 18)
+      await flushPromises()
+      stop()
+
+      expect(selectionWhenSelecting).toEqual([true])
+      expect(stackManager.selectStackIndex).toHaveBeenCalledWith(0, false)
+      expect(replayEditClick).toHaveBeenCalledWith(stackManager, { start: { x: 20, y: 18 }, end: { x: 140, y: 18 } })
+    })
+
+    test('a link click in opted-in text opens the link menu, which is given the click point for its Edit', async () => {
+      const { link } = page()
+      const { wrapper, stackManager, replayEditClick, stop } = await setUp()
+
+      press(link, 90, 18)
+      const event = release(link, 90, 18)
+      await flushPromises()
+      stop()
+
+      expect(event.defaultPrevented).toBe(true)
+      expect(stackManager.selectStackIndex).not.toHaveBeenCalled()
+      expect(replayEditClick).not.toHaveBeenCalled()
+      expect(wrapper.findComponent({ name: 'LinkMenu' }).props()).toEqual({ stack: textStack, type: 'page', point: { x: 90, y: 18 }, link, edit: { start: { x: 90, y: 18 } } })
+    })
+
+    test('a drag across a link opens no link menu, and selects and replays the range, with the link not followed', async () => {
+      const { text, link } = page()
+      const { wrapper, stackManager, replayEditClick, stop } = await setUp()
+
+      press(link, 90, 18)
+      window.getSelection()!.setBaseAndExtent(link.firstChild!, 2, text.lastChild!, 3)
+      const event = release(link, 140, 18)
+      await flushPromises()
+      stop()
+
+      expect(event.defaultPrevented).toBe(true)
+      expect(wrapper.findComponent({ name: 'LinkMenu' }).exists()).toBe(false)
+      expect(stackManager.selectStackIndex).toHaveBeenCalledWith(0, false)
+      expect(replayEditClick).toHaveBeenCalledWith(stackManager, { start: { x: 90, y: 18 }, end: { x: 140, y: 18 } })
+    })
+
+    test.each([
+      ['outside edit mode', { isEditing: false }],
+      ['in clone mode', { cloning: true }],
+    ])('%s a drag over opted-in text keeps its text selection and replays nothing', async (_name, opts) => {
+      const { text } = page()
+      const { replayEditClick, stop } = await setUp(opts)
+
+      press(text, 20, 18)
+      window.getSelection()!.setBaseAndExtent(text.firstChild!, 1, text.lastChild!, 3)
+      release(text, 140, 18)
+      await flushPromises()
+      stop()
+
+      expect(window.getSelection()!.isCollapsed).toBe(false)
+      expect(replayEditClick).not.toHaveBeenCalled()
+    })
+
+    test('a click the module dispatches to select, as after adding a component, replays nothing', async () => {
+      const { text } = page()
+      const { stackManager, replayEditClick, stop } = await setUp({ isModuleSelect: true })
+
+      release(text, 0, 0)
+      await flushPromises()
+      stop()
+
+      expect(stackManager.selectStackIndex).toHaveBeenCalledWith(0, false)
+      expect(replayEditClick).not.toHaveBeenCalled()
+    })
+
+    test('Enter on a focused link in opted-in text, a click with no pointer, opens the link menu with no point for Edit to replay', async () => {
+      const { link } = page()
+      link.getBoundingClientRect = () => ({ left: 30, bottom: 64, top: 40, right: 90, width: 60, height: 24 }) as DOMRect
+      const { wrapper, stop } = await setUp()
+
+      link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 0 }))
+      await flushPromises()
+      stop()
+
+      expect(wrapper.findComponent({ name: 'LinkMenu' }).props('edit')).toBeUndefined()
+    })
+
+    test('the replayed click itself selects nothing and opens no link menu', async () => {
+      const { link } = page()
+      const { wrapper, stackManager, replayEditClick, stop } = await setUp({ isReplay: true })
+
+      press(link, 90, 18)
+      release(link, 90, 18)
+      await flushPromises()
+      stop()
+
+      expect(stackManager.completeStack).not.toHaveBeenCalled()
+      expect(stackManager.selectStackIndex).not.toHaveBeenCalled()
+      expect(replayEditClick).not.toHaveBeenCalled()
       expect(wrapper.findComponent({ name: 'LinkMenu' }).exists()).toBe(false)
     })
   })
@@ -1376,5 +1794,179 @@ describe('ResourceManager', () => {
         target.remove()
       }
     })
+  })
+})
+
+describe('ResourceManager on a short screen (#659)', () => {
+  beforeEach(() => {
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(100)
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  function screen(short: boolean) {
+    vi.stubGlobal('matchMedia', vi.fn((query: string) => ({ matches: short && query === SHORT_SCREEN_QUERY, media: query, addEventListener() {}, removeEventListener() {} })))
+  }
+
+  async function openBar(short: boolean) {
+    screen(short)
+    const component = document.createElement('div')
+    component.setAttribute('tabindex', '0')
+    document.body.append(component)
+    const stackManager = makeStackManager({
+      showManager: ref(true),
+      currentStackItem: ref({ iri: '/component/1', domElements: ref([component]), managerTabs: [{ name: 'FieldTab', render: () => h('div') }] }),
+    })
+    cwaState.cwa = makeCwa({ stackManager, isEditing: true })
+    const wrapper = await mountManager(document.body)
+    resolverState.allMeta.value = [{ name: 'Content', fields: [] }]
+    await nextTick()
+    await nextTick()
+    return { wrapper, stackManager, component, bars: useOneBar(cwaState.cwa) }
+  }
+
+  const tab = (wrapper: Awaited<ReturnType<typeof mountManager>>) => wrapper.find('[data-testid="manager-tab-button"]')
+  const holder = (wrapper: Awaited<ReturnType<typeof mountManager>>) => wrapper.get(`[id="${tab(wrapper).attributes('aria-controls')}"]`)
+  const spacerHeight = (wrapper: Awaited<ReturnType<typeof mountManager>>) => (wrapper.get('#cwa-manager-spacer').element as HTMLElement).style.height
+
+  test('the open bar has a tab that tucks it down to make room for the header, and the header\'s tab brings the bar back', async () => {
+    const { wrapper, bars, component } = await openBar(true)
+
+    expect(tab(wrapper).element.tagName).toBe('BUTTON')
+    expect(tab(wrapper).attributes('aria-label')).toBe('Settings bar')
+    expect(tab(wrapper).attributes('aria-expanded')).toBe('true')
+    expect(holder(wrapper).attributes('inert')).toBeUndefined()
+    expect(spacerHeight(wrapper)).toBe('100px')
+    expect(bars.headerTucked.value).toBe(true)
+
+    await tab(wrapper).trigger('click')
+    await nextTick()
+    expect(tab(wrapper).attributes('aria-expanded')).toBe('false')
+    expect(holder(wrapper).attributes('inert')).toBeDefined()
+    expect(wrapper.get('[data-testid="manager-bar"]').classes()).toContain('cwa:translate-y-full')
+    expect(spacerHeight(wrapper)).toBe('0px')
+    expect(bars.headerTucked.value).toBe(false)
+    expect(cwaState.cwa.admin.emitRedraw).toHaveBeenCalled()
+    expect(await axe(wrapper.get('[data-testid="manager-bar"]').element as HTMLElement)).toHaveNoViolations()
+
+    bars.show('manager')
+    await nextTick()
+    expect(tab(wrapper).attributes('aria-expanded')).toBe('true')
+    expect(wrapper.get('[data-testid="manager-bar"]').classes()).not.toContain('cwa:translate-y-full')
+    expect(spacerHeight(wrapper)).toBe('100px')
+    component.remove()
+  })
+
+  test('selecting something else while the header shows brings the bar back; a draft swap of the same resource does not', async () => {
+    const { stackManager, bars, component } = await openBar(true)
+    bars.show('header')
+
+    cwaState.cwa.resources.isIriPublishableEquivalent.mockReturnValueOnce(true)
+    stackManager.currentStackItem.value = { iri: '/component/1?draft', managerTabs: [] }
+    await nextTick()
+    expect(bars.managerTucked.value).toBe(true)
+
+    stackManager.currentStackItem.value = { iri: '/component/2', managerTabs: [] }
+    await nextTick()
+    expect(bars.managerTucked.value).toBe(false)
+    component.remove()
+  })
+
+  test('F6 from the page brings a tucked bar back and focuses its selected tab', async () => {
+    const { wrapper, bars, component } = await openBar(true)
+    bars.show('header')
+    await nextTick()
+
+    component.focus()
+    const event = new KeyboardEvent('keydown', { key: 'F6', bubbles: true, cancelable: true })
+    component.dispatchEvent(event)
+    await nextTick()
+    await nextTick()
+
+    expect(event.defaultPrevented).toBe(true)
+    expect(bars.managerTucked.value).toBe(false)
+    expect(document.activeElement?.textContent).toBe('Content')
+    wrapper.unmount()
+    component.remove()
+  })
+
+  test('nothing changes at a normal height', async () => {
+    const { wrapper, component } = await openBar(false)
+
+    expect(tab(wrapper).exists()).toBe(false)
+    expect(wrapper.find('[inert]').exists()).toBe(false)
+    expect(spacerHeight(wrapper)).toBe('100px')
+    component.remove()
+  })
+})
+
+describe('ResourceManager keeps focus clear of the bar (#657)', () => {
+  const html = () => document.documentElement.style
+
+  beforeEach(() => {
+    html().removeProperty('scroll-padding-bottom')
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.dataset.testid === 'manager-tab-button' ? 24 : 100
+    })
+  })
+
+  afterEach(() => {
+    html().removeProperty('scroll-padding-bottom')
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  async function openBar(short: boolean) {
+    vi.stubGlobal('matchMedia', vi.fn((query: string) => ({ matches: short && query === SHORT_SCREEN_QUERY, media: query, addEventListener() {}, removeEventListener() {} })))
+    const stackManager = makeStackManager({
+      showManager: ref(true),
+      currentStackItem: ref({ iri: '/component/1', managerTabs: [{ name: 'FieldTab', render: () => h('div') }] }),
+    })
+    cwaState.cwa = makeCwa({ stackManager, isEditing: true })
+    const wrapper = await mountManager()
+    resolverState.allMeta.value = [{ name: 'Content', fields: [] }]
+    await nextTick()
+    await nextTick()
+    return { wrapper, stackManager, bars: useOneBar(cwaState.cwa) }
+  }
+
+  test('while the bar shows, the browser scrolls a focused element clear of it, by the height the bar\'s spacer takes', async () => {
+    const { wrapper } = await openBar(false)
+
+    expect((wrapper.get('#cwa-manager-spacer').element as HTMLElement).style.height).toBe('100px')
+    expect(html().scrollPaddingBottom).toBe('100px')
+  })
+
+  test('while the bar is tucked on a short screen, only its tab is kept clear', async () => {
+    const { bars } = await openBar(true)
+
+    bars.show('header')
+    await nextTick()
+    expect(html().scrollPaddingBottom).toBe('24px')
+
+    bars.show('manager')
+    await nextTick()
+    expect(html().scrollPaddingBottom).toBe('100px')
+  })
+
+  test('closing the bar or unmounting the manager (sign-out) gives back the app\'s own padding', async () => {
+    html().setProperty('scroll-padding-bottom', '2rem')
+    const { wrapper, stackManager } = await openBar(false)
+    expect(html().scrollPaddingBottom).toBe('100px')
+
+    stackManager.showManager.value = false
+    await nextTick()
+    expect(html().scrollPaddingBottom).toBe('2rem')
+
+    stackManager.showManager.value = true
+    await nextTick()
+    await nextTick()
+    expect(html().scrollPaddingBottom).toBe('100px')
+
+    wrapper.unmount()
+    expect(html().scrollPaddingBottom).toBe('2rem')
   })
 })

@@ -9,6 +9,9 @@ import type Cwa from '#cwa/cwa'
 import * as cwaComposable from '#cwa/composables/cwa'
 import { hasPageDataTypes } from '#cwa/admin/page-data-presence'
 import { CwaResourceApiStatuses } from '#cwa/storage/stores/resources/state'
+import { SHORT_SCREEN_QUERY, useOneBar } from '#cwa/admin/one-bar'
+import { axe } from '../../../../../../../test/utils/axe'
+import { drawsFocusRing } from '../../../../../../../test/utils/focus-ring'
 
 const strandedState = reactive({
   stranded: [] as any[],
@@ -1087,7 +1090,7 @@ describe('Header', () => {
   describe('clone mode', () => {
     const SOURCE_IRI = '/component/html_contents/source-uuid'
 
-    test('shows the Cloning bar with the source name and Cancel while cloning', async () => {
+    test('shows the Cloning bar with the source name and Cancel while cloning, Cancel named for where focus goes as the mode starts (#656)', async () => {
       const { cwa } = mockCwa({ admin: buildAdmin({ isEditing: true }) })
       const wrapper = mountHeader()
       expect(wrapper.find('[data-testid="clone-mode-bar"]').exists()).toBe(false)
@@ -1097,6 +1100,7 @@ describe('Header', () => {
       expect(bar.exists()).toBe(true)
       expect(bar.text()).toContain('Cloning: Hero text')
       expect(bar.find('button').text()).toBe('Cancel')
+      expect(bar.find('[data-testid="clone-mode-cancel"]').element).toBe(bar.find('button').element)
     })
 
     test.each([
@@ -1274,5 +1278,167 @@ describe('the header for the narrow admin roles (bundle #611)', () => {
   test('on a page of the site a content admin gets Edit', () => {
     mockCwa({ roles: ['ROLE_CMS_ADMIN', 'ROLE_USER'] })
     expect(mountHeader().findAll('button').map(button => button.text())).toContain('Edit')
+  })
+})
+
+describe('Header on a short screen (#659)', () => {
+  beforeEach(() => {
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(72)
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver)
+    vi.restoreAllMocks()
+  })
+
+  function screen(short: boolean) {
+    vi.stubGlobal('matchMedia', vi.fn((query: string) => ({ matches: short && query === SHORT_SCREEN_QUERY, media: query, addEventListener() {}, removeEventListener() {} })))
+  }
+
+  function editing(showManager: boolean) {
+    return mockCwa({ admin: buildAdmin({ isEditing: true, resourceStackManager: { showManager: { value: showManager } } }) })
+  }
+
+  const tab = (wrapper: ReturnType<typeof mountHeader>) => wrapper.find('[data-testid="header-tab"]')
+  const spacerHeight = (wrapper: ReturnType<typeof mountHeader>) => (wrapper.vm.$refs.spacer as HTMLElement).style.height
+
+  test('while the bar is open the header tucks away to a tab at the top, out of reach of the keyboard, and gives the page its height back', async () => {
+    screen(true)
+    const { cwa } = editing(true)
+    const wrapper = mountHeader({ attachTo: document.body })
+    await flushPromises()
+
+    const button = tab(wrapper)
+    const header = wrapper.get('[data-testid="header-bar"]')
+    expect(button.element.tagName).toBe('BUTTON')
+    expect(button.attributes('aria-label')).toBe('Admin header')
+    expect(button.attributes('aria-expanded')).toBe('false')
+    expect(wrapper.get(`[id="${button.attributes('aria-controls')}"]`).attributes('inert')).toBeDefined()
+    expect(header.classes()).toContain('cwa:-translate-y-full')
+    expect(spacerHeight(wrapper)).toBe('0px')
+    expect(useOneBar(cwa).managerTucked.value).toBe(false)
+    expect(await axe(wrapper.element as HTMLElement)).toHaveNoViolations()
+    wrapper.unmount()
+  })
+
+  test('tapping the tab brings the header back and tucks the bar; tapping it again gives the bar back', async () => {
+    screen(true)
+    const { cwa } = editing(true)
+    const wrapper = mountHeader({ attachTo: document.body })
+    await flushPromises()
+
+    await tab(wrapper).trigger('click')
+    expect(tab(wrapper).attributes('aria-expanded')).toBe('true')
+    expect(wrapper.get(`[id="${tab(wrapper).attributes('aria-controls')}"]`).attributes('inert')).toBeUndefined()
+    expect(wrapper.get('[data-testid="header-bar"]').classes()).not.toContain('cwa:-translate-y-full')
+    expect(spacerHeight(wrapper)).toBe('72px')
+    expect(useOneBar(cwa).managerTucked.value).toBe(true)
+
+    await tab(wrapper).trigger('click')
+    expect(tab(wrapper).attributes('aria-expanded')).toBe('false')
+    expect(useOneBar(cwa).managerTucked.value).toBe(false)
+    wrapper.unmount()
+  })
+
+  test('the tab draws a focus ring, and the header slides only when motion is welcome', async () => {
+    screen(true)
+    editing(true)
+    const wrapper = mountHeader()
+    await flushPromises()
+
+    expect(drawsFocusRing(tab(wrapper).classes())).toBe(true)
+    expect(wrapper.get('[data-testid="header-bar"]').classes()).toEqual(expect.arrayContaining(['cwa:transition-[translate]', 'cwa:motion-reduce:transition-none']))
+  })
+
+  test('nothing changes at a normal height, or on a short screen with the bar closed', async () => {
+    for (const [short, open] of [[false, true], [true, false]] as const) {
+      screen(short)
+      editing(open)
+      const wrapper = mountHeader()
+      await flushPromises()
+
+      expect(tab(wrapper).exists()).toBe(false)
+      expect(wrapper.find('[inert]').exists()).toBe(false)
+      expect(wrapper.get('[data-testid="header-bar"]').classes()).not.toContain('cwa:-translate-y-full')
+      expect(spacerHeight(wrapper)).toBe('72px')
+      wrapper.unmount()
+    }
+  })
+})
+
+describe('Header keeps focus clear of itself (#657)', () => {
+  const html = () => document.documentElement.style
+
+  beforeEach(() => {
+    html().removeProperty('scroll-padding-top')
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.dataset.testid === 'header-tab' ? 24 : 72
+    })
+  })
+
+  afterEach(() => {
+    html().removeProperty('scroll-padding-top')
+    mockRouteMeta.cwa = { fetch: true }
+    vi.unstubAllGlobals()
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver)
+    vi.restoreAllMocks()
+  })
+
+  function screen(short: boolean) {
+    vi.stubGlobal('matchMedia', vi.fn((query: string) => ({ matches: short && query === SHORT_SCREEN_QUERY, media: query, addEventListener() {}, removeEventListener() {} })))
+  }
+
+  test('on a site page the browser scrolls a focused element clear of the header, and is left as it was once the header goes (sign-out unmounts it)', async () => {
+    screen(false)
+    mockCwa()
+    const wrapper = mountHeader()
+    await flushPromises()
+
+    expect(html().scrollPaddingTop).toBe('72px')
+
+    wrapper.unmount()
+    expect(html().scrollPaddingTop).toBe('')
+  })
+
+  test('on an admin page the padding comes from the header too', async () => {
+    screen(false)
+    mockRouteMeta.cwa = { admin: true }
+    mockCwa()
+    const wrapper = mountHeader()
+    await flushPromises()
+
+    expect(html().scrollPaddingTop).toBe('72px')
+    wrapper.unmount()
+  })
+
+  test('while the header is tucked on a short screen, only its tab covers the page, so only the tab\'s height is kept clear', async () => {
+    screen(true)
+    const { cwa } = mockCwa({ admin: buildAdmin({ isEditing: true, resourceStackManager: { showManager: { value: true } } }) })
+    const wrapper = mountHeader()
+    await flushPromises()
+
+    expect(html().scrollPaddingTop).toBe('24px')
+
+    useOneBar(cwa).show('header')
+    await flushPromises()
+    expect(html().scrollPaddingTop).toBe('72px')
+
+    useOneBar(cwa).show('manager')
+    await flushPromises()
+    expect(html().scrollPaddingTop).toBe('24px')
+    wrapper.unmount()
+  })
+
+  test('gives back the app\'s own scroll padding on <html> once the header goes', async () => {
+    screen(false)
+    html().setProperty('scroll-padding-top', '5rem')
+    mockCwa()
+    const wrapper = mountHeader()
+    await flushPromises()
+
+    expect(html().scrollPaddingTop).toBe('72px')
+    wrapper.unmount()
+    expect(html().scrollPaddingTop).toBe('5rem')
   })
 })

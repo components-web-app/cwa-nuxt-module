@@ -24,6 +24,7 @@ const { source, end } = useCloneMode($cwa)
     <CwaUiButton
       label="Cancel"
       size="sm"
+      data-testid="clone-mode-cancel"
       @click.stop="end"
     />
   </div>

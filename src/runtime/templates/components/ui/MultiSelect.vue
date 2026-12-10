@@ -275,7 +275,7 @@ const inactive = computed(() => props.disabled || unbound)
                   <span :class="{ 'cwa:opacity-50': option.disabled }">{{ option.label }}</span>
                   <span
                     v-if="option.disabled && option.disabledReason"
-                    class="cwa:text-helper cwa:text-fg-muted"
+                    class="cwa:text-helper cwa:text-fg-muted cwa:group-data-highlighted:text-fg-secondary"
                   >{{ option.disabledReason }}</span>
                 </span>
                 <ComboboxItemIndicator><CheckGlyph /></ComboboxItemIndicator>
@@ -343,7 +343,7 @@ const inactive = computed(() => props.disabled || unbound)
             <span :class="{ 'cwa:opacity-50': option.disabled }">{{ option.label }}</span>
             <span
               v-if="option.disabled && option.disabledReason"
-              class="cwa:text-helper cwa:text-fg-muted"
+              class="cwa:text-helper cwa:text-fg-muted cwa:group-data-highlighted:text-fg-secondary"
             >{{ option.disabledReason }}</span>
           </span>
           <ComboboxItemIndicator><CheckGlyph /></ComboboxItemIndicator>

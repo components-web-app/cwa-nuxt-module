@@ -4,6 +4,40 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+## [2.0.0-alpha.49] - 2026-12-10
+
+Needs api-components-bundle 2.0.0-alpha.59.
+
+### Added
+
+- `useCwaComponent<TData>(props)` types a component's data: `resource.value?.data` has your fields and the CWA fields, and a field your type lacks is an error; untyped calls are unchanged ([#669](https://github.com/components-web-app/cwa-nuxt-module/issues/669), [19b11fc7](https://github.com/components-web-app/cwa-nuxt-module/commit/19b11fc721db66dbe09a862c70991fa9173847f4)).
+
+### Changed
+
+- Clone mode ends on the API's 422 for a source that no longer exists (a violation with the unresolvable-relation code naming the source), no longer on the old 400 `Item not found`; needs api-components-bundle 2.0.0-alpha.59 ([#707](https://github.com/components-web-app/api-components-bundle/pull/707), [61cddc7a](https://github.com/components-web-app/cwa-nuxt-module/commit/61cddc7a2e63c414962fa2768c0b7e029079ee0c)).
+- Another admin's delete is read from api-components-bundle's new writer echo as well as the bare delete, and removed once; your own comes back as yours. A peer stays as long as its real-time event says. Needs api-components-bundle 2.0.0-alpha.59 ([#706](https://github.com/components-web-app/api-components-bundle/pull/706), [d25e11e8](https://github.com/components-web-app/cwa-nuxt-module/commit/d25e11e84d25dde4e595963958bffeb8da1dc876)).
+- In edit mode one click into on-page text that opts in (`data-cwa-edit-on-click`, as `CwaUiInlineEdit` and the TipTap reference do) selects its component and puts the cursor where you clicked, and a drag selects that text in the editor ([40015976](https://github.com/components-web-app/cwa-nuxt-module/commit/4001597642155de498e7258765a6773256d32d63), [#648](https://github.com/components-web-app/cwa-nuxt-module/issues/648)).
+- A page data slot's tab is named Page data, no longer Data Placeholder ([1d880121](https://github.com/components-web-app/cwa-nuxt-module/commit/1d8801210f6df8be89f4772da46bb22fc3de6290)).
+- Restoring an earlier version of something with files says first that its files aren't restored and keep their current files. Needs api-components-bundle 2.0.0-alpha.56 ([958c6870](https://github.com/components-web-app/cwa-nuxt-module/commit/958c687095a32d55dd3a06b81f5694a3151ba960)).
+
+### Fixed
+
+- While a date field holds a typed time before the earliest allowed one, it shows as invalid and says the earliest time it will take ([89882c95](https://github.com/components-web-app/cwa-nuxt-module/commit/89882c95c9cc5c462b0751e2114b30bb89e1319e), [#655](https://github.com/components-web-app/cwa-nuxt-module/issues/655)).
+- A site's own Collection subclass now paginates and filters, on a direct load of the paged URL and after a live update too, and a collection receives only the query parameters it accepts. Needs api-components-bundle 2.0.0-alpha.57 ([#676](https://github.com/components-web-app/cwa-nuxt-module/pull/676), [2c906e4e](https://github.com/components-web-app/cwa-nuxt-module/commit/2c906e4ef9e5af819749c200a6d04977235dc947), [#596](https://github.com/components-web-app/cwa-nuxt-module/issues/596)).
+- Labels in the admin's confirm dialogs, toasts and selection outline name their own field again: every Vue root the module mounts has its own id prefix, so the typed delete confirm's input is named ([#662](https://github.com/components-web-app/cwa-nuxt-module/issues/662), [f9fb95dc](https://github.com/components-web-app/cwa-nuxt-module/commit/f9fb95dc17737b3d08d6f17094877f2fdd9ba868)).
+- On site pages the browser scrolls a focused element clear of the admin header and, in edit mode, the manager bar, or of their tabs while tucked ([04508d5c](https://github.com/components-web-app/cwa-nuxt-module/commit/04508d5c91823020227e24f2991aca9a59617e8b), [#657](https://github.com/components-web-app/cwa-nuxt-module/issues/657)).
+- Keyboard focus no longer falls to the top of the page after editing steps: after Add it is on the new component ("<Name> added" is said), + Draft selects the added component and focuses Publish now, Publish now focuses what replaces it in the bar or the published component ("Published"), Move and Clone focus the mode bar's Cancel, Escape in the placement menu returns to the component, and from the keyboard that menu opens beside the component ([#656](https://github.com/components-web-app/cwa-nuxt-module/issues/656), [9fda9dc2](https://github.com/components-web-app/cwa-nuxt-module/commit/9fda9dc23c535ef8aad80de95b36c0a76ce8802f)).
+- On short and narrow screens the manager bar's rows show that they scroll, with a fade and an arrow, and the selected tab scrolls into view; under about 400px tall only one admin bar shows at a time, the other tucked to a tab; admin list filters wrap, and a dialog's "N to fix" and kept-changes lines show on phones ([#659](https://github.com/components-web-app/cwa-nuxt-module/issues/659), [8e7687c7](https://github.com/components-web-app/cwa-nuxt-module/commit/8e7687c7f7f3e4153ebc2b9cefbb0e7d5a28580a)).
+- In edit mode an empty group's dot draws a +, is named "Add a component to this group" and opens the Add dialog for that group; when the group can't be added to here it is disabled and its tooltip says why ([#663](https://github.com/components-web-app/cwa-nuxt-module/issues/663), [528d5ac6](https://github.com/components-web-app/cwa-nuxt-module/commit/528d5ac61bfe52f47bd71e31af54d57dfc709ee1)).
+- In edit mode a component reached by Tab gets the dashed component outline in the colour that shows on its background, on every device, and loses it when focus leaves ([#665](https://github.com/components-web-app/cwa-nuxt-module/issues/665), [06ef4e19](https://github.com/components-web-app/cwa-nuxt-module/commit/06ef4e19f9f429964d28fafae03c89bca823a201)).
+- A read-only in-page editor that calls itself a textbox, as TipTap always does, is named for its field and marked read-only, and the TipTap reference is no textbox while read-only ([#668](https://github.com/components-web-app/cwa-nuxt-module/issues/668), [f7c804f9](https://github.com/components-web-app/cwa-nuxt-module/commit/f7c804f92739f4547a39d6663dfc6e07742fbf7e)).
+- A page opened by its resource link (`/_cwa/<encoded IRI>`, as View does) with no title is titled with its reference, or its page data's class, never the encoded IRI ([#666](https://github.com/components-web-app/cwa-nuxt-module/issues/666), [730c0847](https://github.com/components-web-app/cwa-nuxt-module/commit/730c0847d5bfd0eb3714badf2803684e543d352b)).
+- The admin header menu's Site settings, My profile and Sign out links are at least 24px tall with a mouse too, no longer 20px and touching ([#661](https://github.com/components-web-app/cwa-nuxt-module/issues/661), [e6cd08dc](https://github.com/components-web-app/cwa-nuxt-module/commit/e6cd08dc6bc2ea7461a503c0bcc1d48bf2b37f30)).
+- Descriptions, reasons, None and danger items stay at least 4.5:1 on a highlighted menu or option row, and the date picker's days outside the month are readable, its colours now kit tokens ([#660](https://github.com/components-web-app/cwa-nuxt-module/issues/660), [8dc92bfd](https://github.com/components-web-app/cwa-nuxt-module/commit/8dc92bfd850b745435a499f3ab1a754e1c5895e0)).
+- The manager bar's tabs no longer blink when the selection is rebuilt (a second click on the selected component, or a new selection after "Edit the shared layout?"), and a second click keeps the tab you were on ([#642](https://github.com/components-web-app/cwa-nuxt-module/issues/642), [f2038ad0](https://github.com/components-web-app/cwa-nuxt-module/commit/f2038ad0ae78a6202768299a8187c66ed8ddc78d)).
+- Typing a time into a date field with an earliest allowed time (a schedule's go-live date) is no longer rewritten mid-entry; a time before the earliest allowed one becomes it once you leave the field ([#649](https://github.com/components-web-app/cwa-nuxt-module/issues/649), [13263933](https://github.com/components-web-app/cwa-nuxt-module/commit/132639332da01211d90f4bab5fa8f24f2a611419)).
+- The orphan report stops re-reading once you leave its page ([66db8fa7](https://github.com/components-web-app/cwa-nuxt-module/commit/66db8fa7ddaf35b398be0ef108b8b00d918a0287)).
+
 ## [2.0.0-alpha.48] - 2026-12-10
 
 Needs api-components-bundle 2.0.0-alpha.54.
@@ -626,7 +660,8 @@ Needs api-components-bundle 2.0.0-alpha.54.
 
 - First tagged release of `@cwa/nuxt`; releases are now published from `v*` tags ([7c61b7c](https://github.com/components-web-app/cwa-nuxt-module/commit/7c61b7ce331ec4a0cb8e76951a5de2ff806ed07a))
 
-[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.48...HEAD
+[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.49...HEAD
+[2.0.0-alpha.49]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.48...v2.0.0-alpha.49
 [2.0.0-alpha.48]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.47...v2.0.0-alpha.48
 [2.0.0-alpha.47]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.46...v2.0.0-alpha.47
 [2.0.0-alpha.46]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.45...v2.0.0-alpha.46

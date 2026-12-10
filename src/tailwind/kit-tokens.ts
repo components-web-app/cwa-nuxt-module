@@ -49,6 +49,7 @@ export const kitColourTokens = [
   { name: 'danger-fill-hover', use: 'Destructive button hover', dark: '#b91c1c', light: '#b91c1c' },
   { name: 'danger-fill-open', use: 'Destructive button while its menu is open', dark: '#991b1b', light: '#991b1b' },
   { name: 'danger-fg', use: 'Error text', dark: '#fca5a5', light: '#b91c1c' },
+  { name: 'danger-on-highlight', use: 'A danger menu item while highlighted', dark: '#fecaca', light: '#b91c1c' },
   { name: 'highlight', use: 'Reorder, clone and selection', dark: '#e30a6c', light: '#e30a6c' },
 ] as const satisfies readonly { name: string, use: string, dark: KitTokenValue, light: KitTokenValue }[]
 
@@ -137,6 +138,12 @@ export const kitContrastPairs: KitContrastPair[] = [
   { fg: 'muted-on-info', bg: 'surface-info', min: 4.5, use: 'Secondary text, or a draft, new or group glyph, on an information popover' },
   { fg: 'success-on-info', bg: 'surface-info', min: 3, use: 'Live or saved glyph on an information popover' },
   { fg: 'fg', bg: 'menu-highlight', min: 4.5, use: 'Highlighted option' },
+  { fg: 'fg-secondary', bg: 'menu-highlight', min: 4.5, use: 'A highlighted option\'s description or reason, and a highlighted None' },
+  { fg: 'danger-on-highlight', bg: 'menu-highlight', min: 4.5, use: 'A highlighted danger menu item' },
+  { fg: 'fg-muted', bg: 'surface-menu', min: 4.5, use: 'An option\'s description, None, and calendar days outside the month and weekday names' },
+  { fg: 'danger-fg', bg: 'surface-menu', min: 4.5, use: 'A danger menu item' },
+  { fg: 'fg-secondary', bg: 'surface-menu', min: 4.5, use: 'Calendar navigation buttons' },
+  { fg: 'surface', bg: 'fg', min: 4.5, use: 'The selected calendar day' },
   { fg: 'fg', bg: 'field', min: 4.5, use: 'Field value, neutral badge' },
   { fg: 'fg', bg: 'field-hover', min: 4.5, use: 'Field value on hover' },
   { fg: 'fg', bg: 'step-hover', min: 3, use: 'A nested control\'s glyph, hovered' },

@@ -1,10 +1,10 @@
+import { isUnresolvableRelation } from '../api/unresolvable-relation'
 import { ResourceTypeFromIri } from '../resources/resource-utils'
 import { ErrorType } from '../storage/stores/error/state'
 import type { CwaErrorEvent } from '../storage/stores/error/state'
-import { nextTick } from 'vue'
 import { useCloneMode } from './clone-mode'
 import type { CloneMove } from './clone-mode'
-import { instancesOf, onInstancesChange } from './manageable-instances'
+import { selectWhenShown } from './action-focus'
 import type Cwa from '#cwa/cwa'
 
 export type CloneAnchor = { after: string } | { before: string } | Record<string, never>
@@ -18,8 +18,6 @@ export type CloneOutcome = 'added' | 'refused' | 'source-gone'
 export const CLONE_SOURCE_GONE_MESSAGE = 'The component being cloned no longer exists'
 export const MOVE_SOURCE_GONE_MESSAGE = 'The component being moved no longer exists'
 
-const PLACED_SELECT_TIMEOUT_MS = 2000
-
 interface SentWrite {
   endpoint: string
   request: Promise<unknown>
@@ -27,8 +25,8 @@ interface SentWrite {
   isSourceGone: (error: CwaErrorEvent) => boolean
 }
 
-function cloneSourceGone(componentIri: string) {
-  return (error: CwaErrorEvent) => error.statusCode === 404 || (error.statusCode === 400 && !!error.detail?.startsWith(`Item not found for "${componentIri}"`))
+function cloneSourceGone(field: string, componentIri: string) {
+  return (error: CwaErrorEvent) => error.statusCode === 404 || !!error.violations?.some(violation => isUnresolvableRelation(violation, field, componentIri))
 }
 
 function moveSourceGone(error: CwaErrorEvent) {
@@ -54,7 +52,7 @@ function addPosition($cwa: Cwa, iri: string, groupIri: string, anchor: CloneAnch
     await manager.refreshComponentGroupOrder(groupIri)
     return created
   })
-  return { endpoint, request, placedIri: (created: any) => created?.['@id'], isSourceGone: cloneSourceGone(iri) }
+  return { endpoint, request, placedIri: (created: any) => created?.['@id'], isSourceGone: cloneSourceGone('component', iri) }
 }
 
 function usePageDataSlot($cwa: Cwa, iri: string, positionIri: string, property: string) {
@@ -67,7 +65,7 @@ function usePageDataSlot($cwa: Cwa, iri: string, positionIri: string, property: 
     data: { [property]: iri },
     refreshEndpoints: [positionIri],
   })
-  return { endpoint, request, placedIri: () => positionIri, isSourceGone: cloneSourceGone(iri) }
+  return { endpoint, request, placedIri: () => positionIri, isSourceGone: cloneSourceGone(property, iri) }
 }
 
 function sendMove($cwa: Cwa, sourceIri: string, { positionIri, from }: CloneMove, target: CloneTarget): SentWrite | undefined {
@@ -111,28 +109,6 @@ function sendMove($cwa: Cwa, sourceIri: string, { positionIri, from }: CloneMove
     placedIri: moved => moved?.componentPosition ?? (target.kind === 'page-data' ? target.positionIri : undefined),
     isSourceGone: moveSourceGone,
   }
-}
-
-function selectWhenShown($cwa: Cwa, positionIri: string) {
-  const isShown = () => instancesOf($cwa, positionIri).length > 0
-  const select = () => $cwa.admin.eventBus.emit('selectResource', positionIri)
-  void nextTick(() => {
-    if (isShown()) {
-      select()
-      return
-    }
-    const stop = onInstancesChange($cwa, () => {
-      if (isShown()) {
-        stopWaiting()
-        select()
-      }
-    })
-    const timer = setTimeout(stop, PLACED_SELECT_TIMEOUT_MS)
-    function stopWaiting() {
-      clearTimeout(timer)
-      stop()
-    }
-  })
 }
 
 async function finish($cwa: Cwa, sent: SentWrite | undefined, sourceGoneMessage: string): Promise<CloneOutcome> {

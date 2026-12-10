@@ -5,6 +5,7 @@ import { ResourceTypeFromIri } from '../resources/resource-utils'
 import { ErrorType } from '../storage/stores/error/state'
 import type { CwaErrorEvent } from '../storage/stores/error/state'
 import { useCloneMode } from './clone-mode'
+import { UNRESOLVABLE_RELATION_CODE } from '../api/unresolvable-relation'
 import { cloneComponent, moveComponent } from './clone-component'
 import { registerInstance } from './manageable-instances'
 import type Cwa from '#cwa/cwa'
@@ -302,36 +303,64 @@ describe('cloneComponent', () => {
   })
 })
 
-describe('cloneComponent when the API refuses the source as an unknown IRI (#411)', () => {
+describe('cloneComponent when the API refuses the source as a relation that does not resolve (api-components-bundle#707)', () => {
   afterEach(() => {
     cwas.forEach($cwa => useCloneMode($cwa).end())
     cwas.length = 0
   })
 
+  function refuseRelation(errors: CwaErrorEvent[], endpoint: string, violation: { property: string, message: string, code: string | null }) {
+    return async () => {
+      errors.push({
+        event: { endpoint, data: {} },
+        type: ErrorType.VALIDATION,
+        statusCode: 422,
+        detail: `${violation.property}: ${violation.message}`,
+        violations: [violation],
+        timestamp: 1422,
+      })
+      return undefined
+    }
+  }
+
   test.each([
-    ['position', '/_/component_positions', { kind: 'position', groupIri: GROUP_IRI, anchor: {} }, 'createResource'],
-    ['page-data', PAGE_DATA_IRI, { kind: 'page-data', positionIri: DYNAMIC_POSITION_IRI, property: 'heroComponent' }, 'updateResource'],
-  ] as const)('a 400 "Item not found" naming the source shows that it no longer exists and ends clone mode: %s', async (_kind, endpoint, target, request) => {
+    ['position', '/_/component_positions', { kind: 'position', groupIri: GROUP_IRI, anchor: {} }, 'createResource', 'component'],
+    ['page-data', PAGE_DATA_IRI, { kind: 'page-data', positionIri: DYNAMIC_POSITION_IRI, property: 'heroComponent' }, 'updateResource', 'heroComponent'],
+  ] as const)('a 422 with the unresolvable relation code naming the source shows that it no longer exists and ends clone mode: %s', async (_kind, endpoint, target, request, property) => {
     const { $cwa, resourcesManager, errors } = buildCwa()
-    resourcesManager[request].mockImplementationOnce(failWith(errors, endpoint, 400, `Item not found for "${PUBLISHED_IRI}".`))
+    resourcesManager[request].mockImplementationOnce(refuseRelation(errors, endpoint, { property, message: `The item "${PUBLISHED_IRI}" does not exist.`, code: UNRESOLVABLE_RELATION_CODE }))
     useCloneMode($cwa).start(PUBLISHED_IRI, 'Hero')
     const result = await cloneComponent($cwa, { sourceIri: PUBLISHED_IRI, target })
     expect(result).toBe('source-gone')
     expect(useCloneMode($cwa).source.value).toBeUndefined()
+    expect(resourcesManager.removeError).toHaveBeenCalledWith(1422)
     expect(errors.map(error => error.detail)).toEqual(['The component being cloned no longer exists'])
   })
 
   test.each([
-    ['names another resource', `Item not found for "${GROUP_IRI}".`],
-    ['is another bad request', 'Invalid IRI'],
-  ])('a 400 that %s keeps clone mode on and leaves the API error shown', async (_label, detail) => {
+    ['has no code at the source\'s field', { property: 'component', message: 'This group does not allow this component.', code: null }],
+    ['has another code at the source\'s field', { property: 'component', message: `The item "${PUBLISHED_IRI}" does not exist.`, code: 'another-code' }],
+    ['names another IRI at the source\'s field', { property: 'component', message: `The item "${DRAFT_IRI}" does not exist.`, code: UNRESOLVABLE_RELATION_CODE }],
+    ['is the target group\'s', { property: 'componentGroup', message: `The item "${GROUP_IRI}" does not exist.`, code: UNRESOLVABLE_RELATION_CODE }],
+    ['names the source at another field', { property: 'componentGroup', message: `The item "${PUBLISHED_IRI}" does not exist.`, code: UNRESOLVABLE_RELATION_CODE }],
+  ])('a 422 that %s keeps clone mode on and leaves the API error shown', async (_label, violation) => {
     const { $cwa, resourcesManager, errors } = buildCwa()
-    resourcesManager.createResource.mockImplementationOnce(failWith(errors, '/_/component_positions', 400, detail))
+    resourcesManager.createResource.mockImplementationOnce(refuseRelation(errors, '/_/component_positions', violation))
     useCloneMode($cwa).start(PUBLISHED_IRI, 'Hero')
     const result = await cloneComponent($cwa, { sourceIri: PUBLISHED_IRI, target: { kind: 'position', groupIri: GROUP_IRI, anchor: {} } })
     expect(result).toBe('refused')
     expect(useCloneMode($cwa).source.value).toBeDefined()
-    expect(errors.map(error => error.detail)).toEqual([detail])
+    expect(resourcesManager.addError).not.toHaveBeenCalled()
+    expect(errors.map(error => error.detail)).toEqual([`${violation.property}: ${violation.message}`])
+  })
+
+  test('a 400 naming the source keeps clone mode on', async () => {
+    const { $cwa, resourcesManager, errors } = buildCwa()
+    resourcesManager.createResource.mockImplementationOnce(failWith(errors, '/_/component_positions', 400, `Item not found for "${PUBLISHED_IRI}".`))
+    useCloneMode($cwa).start(PUBLISHED_IRI, 'Hero')
+    const result = await cloneComponent($cwa, { sourceIri: PUBLISHED_IRI, target: { kind: 'position', groupIri: GROUP_IRI, anchor: {} } })
+    expect(result).toBe('refused')
+    expect(useCloneMode($cwa).source.value).toBeDefined()
   })
 })
 

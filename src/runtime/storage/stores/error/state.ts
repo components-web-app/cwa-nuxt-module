@@ -5,6 +5,7 @@ import type { ApiResourceEvent } from '../../../resources/resources-manager'
 export interface CwaViolationError {
   message: string
   property: string
+  code?: string | null
 }
 
 export enum ErrorType {

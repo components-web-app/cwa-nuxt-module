@@ -48,6 +48,7 @@ export interface CwaFetcherStateInterface {
   routeCache: Map<string, RouteCacheEntry>
   iriDepths: Record<string, number>
   depthPaths: Record<number, string>
+  collectionQueryParameters: Record<string, string[]>
 }
 
 export default function (): CwaFetcherStateInterface {
@@ -57,5 +58,6 @@ export default function (): CwaFetcherStateInterface {
     routeCache: markRaw(new Map<string, RouteCacheEntry>()),
     iriDepths: reactive({}),
     depthPaths: reactive({}),
+    collectionQueryParameters: reactive({}),
   }
 }

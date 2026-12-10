@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 
-import { describe, expect, test, vi, beforeEach } from 'vitest'
-import { ref, nextTick } from 'vue'
+import { describe, expect, test, vi, beforeEach, afterEach } from 'vitest'
+import { ref, nextTick, effectScope } from 'vue'
 import { withCollection } from '#cwa/composables/cwa-collection-plugin'
 
 const mockFetch = vi.hoisted(() => vi.fn())
@@ -121,16 +121,28 @@ describe('withCollection', () => {
   })
 
   describe('route query watcher', () => {
-    test('fetches when non-pagination query keys change', async () => {
-      withCollection()(makeCtx({ data: { resourceIri: '/data/1' } }))
+    const listed = { resourceIri: '/data/1', _metadata: { collection: { queryParameters: ['filter', 'page', 'perPage', 'search'] } } }
+    let scope: ReturnType<typeof effectScope>
+
+    function mountCollection(resourceValue: any) {
+      scope = effectScope()
+      return scope.run(() => withCollection()(makeCtx(resourceValue)))!
+    }
+
+    afterEach(() => {
+      scope.stop()
+    })
+
+    test('fetches when a query key the collection lists changes', async () => {
+      mountCollection({ data: listed })
       mockRoute.query = { search: 'hello' }
       await nextTick()
       await nextTick()
-      expect(mockFetch).toHaveBeenCalled()
+      expect(mockFetch).toHaveBeenCalledWith({ path: '/collection/1' })
     })
 
-    test('resets page to 1 when non-pagination query changes', async () => {
-      const { pageModel } = withCollection()(makeCtx({ data: { resourceIri: '/data/1' } }))
+    test('resets page to 1 when a listed non-pagination query changes', async () => {
+      const { pageModel } = mountCollection({ data: listed })
       pageModel.value = 3
       mockRoute.query = { filter: 'active' }
       await nextTick()
@@ -139,12 +151,31 @@ describe('withCollection', () => {
     })
 
     test('does not reset page when only pagination params change', async () => {
-      const { pageModel } = withCollection()(makeCtx({ data: { resourceIri: '/data/1' } }))
+      const { pageModel } = mountCollection({ data: listed })
       pageModel.value = 3
       mockRoute.query = { page: '2' }
       await nextTick()
       await nextTick()
       expect(pageModel.value).toBe(3)
+      expect(mockFetch).toHaveBeenCalled()
+    })
+
+    test('ignores a change to a query key the collection does not list', async () => {
+      const { pageModel } = mountCollection({ data: listed })
+      pageModel.value = 3
+      mockRoute.query = { 'utm_source': 'newsletter', 'filter[]': 'x', 'Search': 'y' }
+      await nextTick()
+      await nextTick()
+      expect(pageModel.value).toBe(3)
+      expect(mockFetch).not.toHaveBeenCalled()
+    })
+
+    test('a collection that lists nothing never reloads for the page query', async () => {
+      mountCollection({ data: { resourceIri: '/data/1', _metadata: { collection: { queryParameters: [] } } } })
+      mockRoute.query = { page: '2', search: 'hello' }
+      await nextTick()
+      await nextTick()
+      expect(mockFetch).not.toHaveBeenCalled()
     })
   })
 

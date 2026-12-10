@@ -321,6 +321,22 @@ describe('the menu is accessible and touch friendly (#518)', () => {
     }
   })
 
+  test('every link and button in it is at least 24px tall with any pointer, the text links by their height and the quick links by their 28px icon (#661)', async () => {
+    const menu = await openMenu()
+    const panel = document.getElementById(menu.get('button').attributes('aria-controls')!)!
+    const controls = [...panel.querySelectorAll('a, button')]
+    const textLinks = controls.filter(control => ['Site settings', 'My profile', 'Sign out'].includes(control.textContent!.trim()))
+
+    expect(textLinks).toHaveLength(3)
+    for (const control of controls) {
+      const tall = control.classList.contains('cwa:min-h-target') || control.querySelector('.cwa\\:size-7') !== null
+      expect(tall, control.textContent!.trim()).toBe(true)
+    }
+    for (const control of textLinks) {
+      expect(control.classList).toContain('cwa:min-h-target')
+    }
+  })
+
   test('stacks its columns below sm, where two do not fit', async () => {
     const menu = await openMenu()
     const columns = menu.get('[data-testid="menu-columns"]').classes()

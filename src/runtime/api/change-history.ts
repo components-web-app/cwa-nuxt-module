@@ -48,15 +48,23 @@ export interface RestoredField {
   reason?: 'omitted' | 'removed'
 }
 
+export interface FilesNotRestored {
+  restorable: false
+  reason: 'not_kept'
+  fields: string[]
+}
+
 export interface RestorePreview {
   changes: Record<string, RestoredField>
   result: 'draft' | 'live'
+  files?: FilesNotRestored
 }
 
 export interface RestoreResult {
   result: 'draft' | 'live'
   entry: ChangeHistoryEntry | null
   resource: unknown
+  files?: FilesNotRestored
 }
 
 export type RestoreRefusal

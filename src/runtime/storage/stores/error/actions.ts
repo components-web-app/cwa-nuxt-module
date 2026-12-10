@@ -62,7 +62,7 @@ export default function (errorState: CwaErrorStateInterface): CwaErrorActionsInt
         if (detail) {
           err.type = getErrorType(error.data['@type'] || error.data['type'])
           err.detail = detail
-          err.violations = error.data.violations?.map((e: any) => ({ property: e.propertyPath, message: e.message }))
+          err.violations = error.data.violations?.map((e: any) => ({ property: e.propertyPath, message: e.message, code: e.code }))
         }
         else {
           err.type = ErrorType.SERVER

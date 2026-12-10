@@ -63,12 +63,18 @@ export interface RegisterIriDepthEvent {
   depth: number
 }
 
+export interface SetCollectionQueryParametersEvent {
+  iri: string
+  queryParameters: string[]
+}
+
 export interface CwaFetcherActionsInterface {
   abortFetch(event: AbortFetchEvent): void
   setDisplayedToken(token: string): void
   setManifestIrisByDepth(event: SetManifestIrisByDepthEvent): void
   registerIriDepth(event: RegisterIriDepthEvent): void
   resetIriDepths(): void
+  setCollectionQueryParameters(event: SetCollectionQueryParametersEvent): void
   finishManifestFetch (event: ManifestSuccessFetchEvent | ManifestErrorFetchEvent): void
   startFetch(event: StartFetchEvent): StartFetchResponse
   finishFetch (event: FinishFetchEvent): void
@@ -192,6 +198,9 @@ export default function (fetcherState: CwaFetcherStateInterface, fetcherGetters:
     },
     resetIriDepths() {
       clearIriDepths()
+    },
+    setCollectionQueryParameters(event: SetCollectionQueryParametersEvent) {
+      fetcherState.collectionQueryParameters[event.iri] = event.queryParameters
     },
     finishManifestFetch(event: ManifestSuccessFetchEvent | ManifestErrorFetchEvent) {
       let fetchStatus

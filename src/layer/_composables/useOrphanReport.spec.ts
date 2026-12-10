@@ -1,6 +1,7 @@
 // @vitest-environment nuxt
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
+import { effectScope } from 'vue'
 import { useOrphanedFileReport, useOrphanedResourceReport } from './useOrphanReport'
 import * as cwaComposable from '#cwa/composables/cwa'
 
@@ -77,6 +78,13 @@ describe.each(cases)('$name', ({ methods, others, use, report: reportOf, emptied
     const orphans = setup()
     await orphans.loadReport()
     return orphans
+  }
+
+  async function loadedInScope() {
+    const scope = effectScope()
+    const orphans = scope.run(setup)!
+    await orphans.loadReport()
+    return { orphans, stop: () => scope.stop() }
   }
 
   beforeEach(() => {
@@ -290,6 +298,90 @@ describe.each(cases)('$name', ({ methods, others, use, report: reportOf, emptied
       expect(orphans.scanError.value).toBe('The report could not be loaded (502). Please try again.')
       expect(orphans.report.value).toEqual(report())
       expect(orphans.scanPending.value).toBe(false)
+    })
+
+    test('leaving the page while polling stops the polling and leaves no timer behind', async () => {
+      vi.useFakeTimers()
+      const { orphans, stop } = await loadedInScope()
+      mockFetchReport.mockClear()
+      const scanning = orphans.scan()
+      await vi.advanceTimersByTimeAsync(2000)
+      expect(mockFetchReport).toHaveBeenCalledTimes(2)
+      stop()
+      expect(vi.getTimerCount()).toBe(0)
+      await scanning
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(mockFetchReport).toHaveBeenCalledTimes(2)
+      expect(orphans.scanning.value).toBe(true)
+      expect(orphans.scanPending.value).toBe(false)
+    })
+
+    test('a read still in flight when the page is left is ignored', async () => {
+      vi.useFakeTimers()
+      const { orphans, stop } = await loadedInScope()
+      let answer!: (report: unknown) => void
+      mockFetchReport.mockReset()
+        .mockResolvedValueOnce(report())
+        .mockReturnValueOnce(new Promise((resolve) => {
+          answer = resolve
+        }))
+      onReport.mockClear()
+      const scanning = orphans.scan()
+      await vi.advanceTimersByTimeAsync(2000)
+      expect(mockFetchReport).toHaveBeenCalledTimes(2)
+      stop()
+      answer(report({ generatedAt: '2026-09-25T11:00:00+00:00', ...emptied }))
+      await scanning
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(mockFetchReport).toHaveBeenCalledTimes(2)
+      expect(onReport).not.toHaveBeenCalled()
+      expect(orphans.report.value).toEqual(report())
+      expect(orphans.scanning.value).toBe(true)
+    })
+
+    test('leaving the page while the scan request is in flight reads nothing afterwards', async () => {
+      let accept!: () => void
+      mockRequestScan.mockReturnValue(new Promise<void>((resolve) => {
+        accept = resolve
+      }))
+      const { orphans, stop } = await loadedInScope()
+      mockFetchReport.mockClear()
+      const scanning = orphans.scan()
+      stop()
+      accept()
+      await scanning
+      expect(mockFetchReport).not.toHaveBeenCalled()
+      expect(orphans.scanning.value).toBe(true)
+    })
+
+    test('a refused scan request answered after the page is left sets no error', async () => {
+      let refuse!: (error: unknown) => void
+      mockRequestScan.mockReturnValue(new Promise<void>((_resolve, reject) => {
+        refuse = reject
+      }))
+      const { orphans, stop } = await loadedInScope()
+      const scanning = orphans.scan()
+      stop()
+      refuse(statusError(403))
+      await scanning
+      expect(orphans.scanError.value).toBeUndefined()
+    })
+
+    test('a failed read in flight when the page is left sets no error', async () => {
+      vi.useFakeTimers()
+      const { orphans, stop } = await loadedInScope()
+      let fail!: (error: unknown) => void
+      mockFetchReport.mockReset()
+        .mockReturnValueOnce(new Promise((_resolve, reject) => {
+          fail = reject
+        }))
+      const scanning = orphans.scan()
+      await flushPromises()
+      stop()
+      fail(statusError(502))
+      await scanning
+      expect(orphans.scanError.value).toBeUndefined()
+      expect(orphans.scanning.value).toBe(true)
     })
 
     test('a new scan clears the previous scan error', async () => {

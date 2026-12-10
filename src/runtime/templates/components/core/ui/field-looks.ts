@@ -28,9 +28,9 @@ export const infoArrow = 'cwa:fill-surface-info cwa:stroke-white/15'
 
 export const infoClose = 'cwa:grid cwa:size-6 cwa:shrink-0 cwa:cursor-pointer cwa:place-items-center cwa:text-white cwa:hover:bg-white/15'
 
-export const optionLook = 'cwa:relative cwa:flex cwa:min-h-option cwa:cursor-pointer cwa:items-center cwa:gap-2 cwa:px-3 cwa:py-1.5 cwa:text-fg cwa:outline-none cwa:select-none cwa:data-highlighted:bg-menu-highlight cwa:data-highlighted:shadow-[inset_2px_0_0_var(--cwa-color-accent-fg)] cwa:data-disabled:cursor-not-allowed cwa:data-[state=checked]:font-medium'
+export const optionLook = 'cwa:group cwa:relative cwa:flex cwa:min-h-option cwa:cursor-pointer cwa:items-center cwa:gap-2 cwa:px-3 cwa:py-1.5 cwa:text-fg cwa:outline-none cwa:select-none cwa:data-highlighted:bg-menu-highlight cwa:data-highlighted:shadow-[inset_2px_0_0_var(--cwa-color-accent-fg)] cwa:data-disabled:cursor-not-allowed cwa:data-[state=checked]:font-medium'
 
-export const sheetOptionLook = 'cwa:relative cwa:flex cwa:min-h-hit cwa:cursor-pointer cwa:items-center cwa:gap-2 cwa:px-4 cwa:py-1.5 cwa:text-fg cwa:outline-none cwa:select-none cwa:data-highlighted:bg-menu-highlight cwa:data-highlighted:shadow-[inset_2px_0_0_var(--cwa-color-accent-fg)] cwa:data-disabled:cursor-not-allowed cwa:data-[state=checked]:font-medium'
+export const sheetOptionLook = 'cwa:group cwa:relative cwa:flex cwa:min-h-hit cwa:cursor-pointer cwa:items-center cwa:gap-2 cwa:px-4 cwa:py-1.5 cwa:text-fg cwa:outline-none cwa:select-none cwa:data-highlighted:bg-menu-highlight cwa:data-highlighted:shadow-[inset_2px_0_0_var(--cwa-color-accent-fg)] cwa:data-disabled:cursor-not-allowed cwa:data-[state=checked]:font-medium'
 
 export const sheetGroupHeading = 'cwa:px-4 cwa:pt-3 cwa:pb-1 cwa:text-helper cwa:text-fg-muted'
 
