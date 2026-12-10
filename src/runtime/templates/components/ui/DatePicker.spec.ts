@@ -357,6 +357,22 @@ describe('CwaUiDatePicker', () => {
       expect(inBody('[data-date="2026-10-01"]')!.hasAttribute('data-selected')).toBe(true)
     })
 
+    test('is named after the field, in the day, month and year views, never reka\'s "Event Date" (#664)', async () => {
+      const wrapper = mountPicker({ modelValue: '2026-10-01T08:00:00.000Z', label: 'Go live' })
+      await openCalendar(wrapper)
+      const name = () => inBody('[data-month-label]')!.closest('[aria-label]')!.getAttribute('aria-label')
+
+      expect(name()).toBe('Go live, October 2026')
+      inBody<HTMLButtonElement>('button[data-month-label]')!.click()
+      await flushPromises()
+      expect(name()).toBe('Go live, 2026')
+      inBody<HTMLButtonElement>('button[data-month-label]')!.click()
+      await flushPromises()
+      expect(name()).toMatch(/^Go live, /)
+      expect(document.body.textContent).not.toContain('Event Date')
+      expect(await axe(document.body, { rules: { region: { enabled: false } } })).toHaveNoViolations()
+    })
+
     test('opens on the current month, with today marked, when there is no value', async () => {
       const wrapper = mountPicker()
       await openCalendar(wrapper)

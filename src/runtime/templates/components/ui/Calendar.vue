@@ -32,6 +32,7 @@ const props = withDefaults(defineProps<{
   disabled?: boolean
   readonly?: boolean
   initialFocus?: boolean
+  calendarLabel?: string
 }>(), {
   type: 'day',
   weekStartsOn: 1,
@@ -113,6 +114,7 @@ const rootProps = computed(() => {
     disabled: props.disabled,
     readonly: props.readonly,
     initialFocus: props.initialFocus,
+    calendarLabel: props.calendarLabel,
   }
   if (view.value !== 'day') {
     return shared

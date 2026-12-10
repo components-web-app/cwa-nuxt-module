@@ -4,6 +4,7 @@ import { resolve } from 'node:path'
 import { mount } from '@vue/test-utils'
 import { parse } from 'vue/compiler-sfc'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
+import { axe } from '../../../../../test/utils/axe'
 import SpinnerTick from './SpinnerTick.vue'
 
 const css = parse(readFileSync(resolve(import.meta.dirname, 'SpinnerTick.vue'), 'utf8')).descriptor.styles[0]!.content
@@ -70,5 +71,24 @@ describe('SpinnerTick beside an app\'s own circle and tick styles (#444)', () =>
     expect(circle('animation')).toContain(animation)
     expect(css).toContain(`@keyframes ${animation} {`)
     expect(tick('opacity')).toBe('0')
+  })
+})
+
+describe('SpinnerTick for assistive technology (#664)', () => {
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  test.each([
+    { isLoading: true },
+    { isLoading: false, isPending: true },
+    { isLoading: false },
+  ])('%o is hidden, as the bar\'s live region announces saves, and has no axe violations', async (props) => {
+    const wrapper = mount(SpinnerTick, { props, attachTo: document.body })
+    const svg = wrapper.get('svg')
+
+    expect(svg.attributes('aria-hidden')).toBe('true')
+    expect(svg.attributes('role')).toBeUndefined()
+    expect(await axe(wrapper.element as HTMLElement, { rules: { region: { enabled: false } } })).toHaveNoViolations()
   })
 })
