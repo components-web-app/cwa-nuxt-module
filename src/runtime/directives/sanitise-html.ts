@@ -6,8 +6,10 @@ export const CWA_HTML_ALLOWLIST = {
     h1: [], h2: [], h3: [], h4: [], h5: [], h6: [],
     code: [], pre: [], span: [], div: [], hr: [], sub: [], sup: [],
     table: [], caption: [], colgroup: [], col: ['span'], thead: [], tbody: [], tfoot: [], tr: [],
-    th: ['colspan', 'rowspan'], td: ['colspan', 'rowspan'],
-    img: ['src', 'alt', 'width', 'height'],
+    th: ['colspan', 'rowspan', 'scope'], td: ['colspan', 'rowspan'],
+    img: ['src', 'alt', 'width', 'height', 'loading'],
+    abbr: [], address: [], cite: [], dd: [], dl: [], dt: [], del: [], ins: [], mark: [], section: [], small: [],
+    figure: [], figcaption: [],
   },
   globalAttributes: ['class', 'title'],
   hrefSchemes: ['http', 'https', 'mailto', 'tel'],
@@ -35,6 +37,8 @@ const ATTRIBUTE_VALUES: Record<string, (value: string) => boolean> = {
   width: value => DIMENSION.test(value),
   height: value => DIMENSION.test(value),
   type: value => /^[1aAiI]$/.test(value),
+  loading: value => /^(?:lazy|eager)$/.test(value),
+  scope: value => /^(?:row|col|rowgroup|colgroup)$/.test(value),
 }
 
 function isAllowedUrl(value: string, schemes: readonly string[], allowDataImage: boolean) {

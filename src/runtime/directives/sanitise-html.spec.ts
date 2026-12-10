@@ -25,6 +25,10 @@ describe('sanitiseHtml keeps rich text exactly as the editor stores it', () => {
     '<table><caption>Prices</caption><colgroup><col span="2"></colgroup><thead><tr><th colspan="2">Head</th></tr></thead><tbody><tr><td rowspan="1">a</td><td>b</td></tr></tbody><tfoot><tr><td>f</td><td>g</td></tr></tfoot></table>',
     '<p><img src="https://example.com/a.png" alt="An image" width="100" height="50%"> <img src="/files/b.jpg" alt=""></p>',
     '<p><img src="data:image/png;base64,iVBORw0KGgo=" alt="pixel"></p>',
+    '<section><p><abbr title="HyperText Markup Language">HTML</abbr> <cite>A book</cite> <mark>marked</mark> <small>small print</small> <del>old</del> <ins>new</ins></p><address>1 High Street</address></section>',
+    '<dl><dt>Term</dt><dd>Definition</dd></dl>',
+    '<figure><img src="/a.png" alt="A" title="An image" loading="lazy"><figcaption>Caption</figcaption></figure><img src="/b.png" loading="eager">',
+    '<table><thead><tr><th scope="col">A</th><th scope="colgroup">B</th></tr></thead><tbody><tr><th scope="row">C</th><td>d</td></tr><tr><th scope="rowgroup">E</th><td>f</td></tr></tbody></table>',
     '<p><a href=" HTTPS://example.com/\n">spaced</a> <a href="ht\ttps://example.com/">tab</a> <a href="/a&amp;b">ampersand in a path</a></p>',
     '',
   ])('%s', (html) => {
@@ -59,12 +63,15 @@ describe('sanitiseHtml removes everything outside the allow-list', () => {
     ['<p/onclick=alert(1)>x</p>', '<p>x</p>'],
     ['<p style="position:fixed;inset:0" id="x" data-x="1" lang="en" dir="rtl" hidden>x</p>', '<p>x</p>'],
     ['<a href="/a" download ping="https://example.com" referrerpolicy="unsafe-url" target="frame">x</a>', '<a href="/a">x</a>'],
-    ['<img src="/a.png" srcset="javascript:alert(1) 1x" usemap="#m" loading="lazy">', '<img src="/a.png">'],
+    ['<img src="/a.png" srcset="javascript:alert(1) 1x" usemap="#m" loading="lazy">', '<img src="/a.png" loading="lazy">'],
     ['<p class="a" class="b">x</p>', '<p class="a">x</p>'],
     ['<a href="javascript:alert(1)" href="/a">x</a>', '<a>x</a>'],
     ['<ol start="1e3" type="disc"><li value="2">x</li></ol>', '<ol><li>x</li></ol>'],
     ['<td colspan="2;x">x</td>', '<td>x</td>'],
     ['<img src="/a.png" width="100px" height="calc(1px)">', '<img src="/a.png">'],
+    ['<img src="/a.png" loading="auto">', '<img src="/a.png">'],
+    ['<th scope="all">x</th>', '<th>x</th>'],
+    ['<abbr data-x="1" lang="en">x</abbr><figure id="f" style="color:red"><figcaption onclick="alert(1)">c</figcaption></figure>', '<abbr>x</abbr><figure><figcaption>c</figcaption></figure>'],
     ['<p title=\'say "hi"\' class=unquoted>x</p>', '<p title="say &quot;hi&quot;" class="unquoted">x</p>'],
   ])('attributes: %s', (html, expected) => {
     expect(sanitiseHtml(html)).toBe(expected)
