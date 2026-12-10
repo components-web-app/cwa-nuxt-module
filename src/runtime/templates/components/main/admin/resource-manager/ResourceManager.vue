@@ -325,7 +325,7 @@ useDataResolver(allTabsMeta, {
 })
 
 watch(currentStackItem, (newCurrent, oldCurrent) => {
-  if (oldCurrent && newCurrent && $cwa.resources.isIriPublishableEquivalent(oldCurrent.iri, newCurrent.iri)) {
+  if (oldCurrent && newCurrent && (oldCurrent.iri === newCurrent.iri || $cwa.resources.isIriPublishableEquivalent(oldCurrent.iri, newCurrent.iri))) {
     return
   }
   allTabsMeta.value = []
