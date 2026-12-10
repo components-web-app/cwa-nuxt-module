@@ -514,6 +514,51 @@ describe('a session that must set up two-factor sign-in (#657)', () => {
     t.lock.stop()
   })
 
+  test('someone who signs in only with a linked account has no password to set it up here, so they are signed out and taken to sign in, the writes held until they have gone', async () => {
+    const t = setup({ ...ADMIN, ssoOnly: true })
+    t.$cwa.auth.twoFactorEnrolmentRequired = true
+    t.lock.start()
+    t.lock.enrol()
+    const held = t.cwaFetch.holdWrites.mock.calls[0][0] as Promise<void>
+    let sent = false
+    void held.then(() => {
+      sent = true
+    })
+    let arrive!: () => void
+    const go = vi.fn(() => new Promise<void>((resolve) => {
+      arrive = resolve
+    }))
+    const leaving = t.lock.leaveToSignIn(go)
+    await settle()
+    expect(t.fetch).toHaveBeenCalledExactlyOnceWith('/logout', { method: 'POST', retry: 0 })
+    expect(go).toHaveBeenCalledOnce()
+    expect(t.fetch.mock.invocationCallOrder[0]).toBeLessThan(go.mock.invocationCallOrder[0])
+    expect(t.$cwa.auth.twoFactorEnrolmentRequired).toBe(false)
+    expect(t.lock.state.phase).toBe('enrol')
+    expect(sent).toBe(false)
+    arrive()
+    await leaving
+    await settle()
+    expect(sent).toBe(true)
+    expect(t.lock.state.phase).toBe('active')
+    t.lock.stop()
+  })
+
+  test('a sign-out that fails still takes them to sign in, and leaving does nothing unless setting up', async () => {
+    const t = setup({ ...ADMIN, ssoOnly: true })
+    t.lock.start()
+    const go = vi.fn().mockResolvedValue(undefined)
+    await t.lock.leaveToSignIn(go)
+    expect(go).not.toHaveBeenCalled()
+    expect(t.fetch).not.toHaveBeenCalled()
+    t.lock.enrol()
+    t.fetch.mockRejectedValueOnce(new Error('offline'))
+    await t.lock.leaveToSignIn(go)
+    expect(go).toHaveBeenCalledOnce()
+    expect(t.lock.state.phase).toBe('active')
+    t.lock.stop()
+  })
+
   test('with no user known there is nothing to keep: writes go again and it hands over to the sign-in page', async () => {
     const t = setup(null as never)
     t.$cwa.auth.twoFactorEnrolmentRequired = true

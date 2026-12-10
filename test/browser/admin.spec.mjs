@@ -5804,10 +5804,11 @@ test('142. a user admin sets a user\'s inactivity time in the user dialog and si
   await settle()
 })
 
-test('151. an admin whose session must now have two-factor sign-in is asked for the password and sets it up over the page, then signs in again with a code and carries on where they were, in edit mode (#657)', async ({ cwa: t }) => {
+test('151. an admin whose session must now have two-factor sign-in is asked for the password and sets it up over the page, then signs in again with a code and carries on where they were, in edit mode, and one who signs in only with a linked account is signed out and taken to sign in (#657)', async ({ cwa: t }) => {
   const { page, base, settle } = t
   t.allowConsoleErrors(/^Failed to load resource: the server responded with a status of (401|403|422)/)
   let session = 'live'
+  let ssoOnly = false
   await page.route(`**${apiPrefix}/me`, async (route) => {
     const headers = { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true' }
     if (session === 'enrol') {
@@ -5817,9 +5818,12 @@ test('151. an admin whose session must now have two-factor sign-in is asked for 
       return route.fulfill({ status: 401, headers, contentType: 'application/json', body: '{}' })
     }
     const response = await route.fetch()
-    return route.fulfill({ response, json: { ...(await response.json()), ...SESSION_ME } })
+    return route.fulfill({ response, json: { ...(await response.json()), ...SESSION_ME, ...(ssoOnly ? { ssoOnly } : {}) } })
   })
-  const { calls: sessionCalls } = await answerSessions(t, () => [204])
+  const { calls: sessionCalls } = await answerSessions(t, () => {
+    session = 'refused'
+    return [204]
+  })
   const { posts } = await answerTwoFactor(t, (method, path, body) => {
     if (path === '/2fa/totp') {
       return body.password === 'admin' ? [200, { otpauthUri: TOTP_URI }] : [422, { violations: [{ propertyPath: 'password', message: 'This value should be the user\'s current password.' }] }]
@@ -5872,6 +5876,7 @@ test('151. an admin whose session must now have two-factor sign-in is asked for 
   await overlay.locator('input[type="password"]').press('Enter')
   const verify = overlay.getByLabel('Authentication code', { exact: true })
   await verify.fill('123456')
+  ssoOnly = true
   await verify.press('Enter')
   await expect(overlay).toHaveCount(0)
   expect(page.url()).toBe(url)
@@ -5884,5 +5889,21 @@ test('151. an admin whose session must now have two-factor sign-in is asked for 
     ['/2fa/verify', { code: '123456' }],
   ])
   expect(sessionCalls).toEqual([])
+  await settle()
+
+  session = 'enrol'
+  await page.clock.fastForward('02:40')
+  await page.keyboard.press('Shift')
+  const leave = overlay.getByRole('button', { name: 'Sign out and sign in again', exact: true })
+  await expect(overlay).toContainText('Sign out, then sign in again with your linked account to set it up.')
+  await expect(overlay.locator('input[type="password"]')).toHaveCount(0)
+  await settle()
+  await sessionShot(page, 'enrolment-linked-account')
+  await leave.click()
+  await expect(page.locator('input[name="username"]')).toBeVisible()
+  await expect(overlay).toHaveCount(0)
+  const signIn = new URL(page.url())
+  expect([signIn.pathname, signIn.searchParams.get('redirect')]).toEqual(['/login', `${new URL(url).pathname}${new URL(url).search}`])
+  expect(sessionCalls.map(({ method, path }) => [method, path])).toEqual([['POST', '/logout']])
   await settle()
 })

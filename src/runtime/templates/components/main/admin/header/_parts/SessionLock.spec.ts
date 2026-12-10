@@ -5,6 +5,7 @@ import type { VueWrapper } from '@vue/test-utils'
 import { reactive, ref } from 'vue'
 import { axe } from '../../../../../../../../test/utils/axe'
 import SessionLock from './SessionLock.vue'
+import { forgetFailedSave, trackFailedSave } from '#cwa/admin/field-states'
 
 const fake = vi.hoisted(() => ({ $cwa: undefined as any, lock: undefined as any, login: undefined as any, route: { path: '/about', fullPath: '/about?tab=1' }, push: vi.fn() }))
 vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => fake.$cwa }))
@@ -36,7 +37,7 @@ vi.mock('#cwa/composables/cwa-toast', () => ({ useCwaToast: () => toast }))
 let wrapper: VueWrapper | undefined
 
 function setup(phase = 'active', extra: Record<string, unknown> = {}, auth: Record<string, unknown> = {}) {
-  fake.$cwa = { auth: reactive({ user: { '@id': '/users/admin', 'username': 'admin', 'effectiveIdleTimeoutMinutes': 30 }, signOut: vi.fn().mockResolvedValue(undefined), twoFactorEnrolmentRequired: false, ...auth }) }
+  fake.$cwa = { auth: reactive({ user: { '@id': '/users/admin', 'username': 'admin', 'effectiveIdleTimeoutMinutes': 30 }, signOut: vi.fn().mockResolvedValue(undefined), twoFactorEnrolmentRequired: false, ...auth }), resourcesManager: { requestCount: ref(0) } }
   fake.lock = {
     state: reactive({ phase, reason: 'idle', remaining: 42, user: { iri: '/users/admin', username: 'admin' }, signedInAs: undefined, retryable: 0, ...extra }),
     start: vi.fn(),
@@ -45,6 +46,7 @@ function setup(phase = 'active', extra: Record<string, unknown> = {}, auth: Reco
     signedIn: vi.fn(),
     enrol: vi.fn(),
     enrolled: vi.fn(),
+    leaveToSignIn: vi.fn(),
     retryFailed: vi.fn(),
     reload: vi.fn(),
   }
@@ -281,6 +283,52 @@ describe('a session that must set up two-factor sign-in (#657)', () => {
     byTestId('setup-stub-done')!.click()
     expect(lock.enrolled).toHaveBeenCalledOnce()
     expect(fake.push).not.toHaveBeenCalled()
+  })
+
+  describe('someone who signs in only with a linked account', () => {
+    const ssoOnly = { user: { '@id': '/users/admin', 'username': 'admin', 'ssoOnly': true } }
+
+    test('has no password to give, so is offered to sign out and sign in again instead of the setup', async () => {
+      setup('enrol', {}, ssoOnly)
+      await vi.dynamicImportSettled()
+      await flushPromises()
+      const overlay = byTestId('session-lock')!
+      expect(byTestId('setup-stub')).toBeNull()
+      expect(document.getElementById(overlay.getAttribute('aria-describedby')!)!.textContent!.trim()).toBe('Your account now needs a second step when you sign in. Sign out, then sign in again with your linked account to set it up.')
+      const panel = byTestId('session-enrol-sso')!
+      expect(panel.textContent).toContain('Set up two-factor sign-in')
+      expect(panel.textContent).toContain('Sign out, then sign in again with your linked account to set it up.')
+      expect(panel.textContent).toContain('Sign out and sign in again')
+      expect(byTestId('session-enrol-unsaved')).toBeNull()
+      expect(await axe(document.body)).toHaveNoViolations()
+    })
+
+    test.each([
+      ['a save waiting to be sent', (t: ReturnType<typeof setup>) => {
+        t.$cwa.resourcesManager.requestCount.value = 1
+      }],
+      ['a save the session refused', (t: ReturnType<typeof setup>) => {
+        trackFailedSave(t.$cwa, { iri: '/component/1', field: 'title', label: () => 'Title', retry: vi.fn(), reset: vi.fn() })
+      }],
+    ])('is warned first that changes not saved yet are lost, with %s', async (_, unsaved) => {
+      const t = setup('active', {}, ssoOnly)
+      unsaved(t)
+      t.lock.state.phase = 'enrol'
+      await flushPromises()
+      expect(byTestId('session-enrol-unsaved')!.textContent!.trim()).toBe('Changes not saved yet are lost.')
+      forgetFailedSave(t.$cwa, { iri: '/component/1', field: 'title', label: () => 'Title', retry: vi.fn(), reset: vi.fn() })
+    })
+
+    test('signing out goes to the sign-in page, past edit mode, which brings them back to this page', async () => {
+      const { lock } = setup('enrol', {}, ssoOnly)
+      await flushPromises()
+      byTestId('session-enrol-sso')!.querySelector<HTMLButtonElement>('button[type="submit"]')!.click()
+      await flushPromises()
+      expect(lock.leaveToSignIn).toHaveBeenCalledOnce()
+      expect(fake.push).not.toHaveBeenCalled()
+      await lock.leaveToSignIn.mock.calls[0][0]()
+      expect(fake.push).toHaveBeenCalledExactlyOnceWith({ path: '/login', query: { redirect: '/about?tab=1', cwa_force: 'true' } })
+    })
   })
 
   test('signing out instead signs out and reloads', async () => {

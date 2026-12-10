@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, watch } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
   AlertDialogContent,
   AlertDialogDescription,
@@ -25,6 +25,7 @@ import { useCwaToast } from '#cwa/composables/cwa-toast'
 import { formatCountdown } from '#cwa/api/retry-after'
 import { idleMinutesLabel } from '#cwa/api/sessions'
 import { sessionLock } from '#cwa/admin/session-lock'
+import { failedSaves, onFailedSavesChange } from '#cwa/admin/field-states'
 import { loginPath } from '#build/cwa-login-path'
 
 const TwoFactorPage = defineAsyncComponent(() => import('#cwa/templates/components/main/auth/TwoFactorPage.vue'))
@@ -54,8 +55,12 @@ const WHY = {
   enrolled: () => 'Two-factor sign-in is on, so sign in again with your password and a code from your authenticator app.',
 }
 const why = computed(() => WHY[state.reason ?? 'ended']())
+const ssoOnly = computed(() => $cwa.auth.user?.ssoOnly === true)
+const failed = ref(failedSaves($cwa).size)
+const unsaved = computed(() => $cwa.resourcesManager.requestCount.value > 0 || failed.value > 0)
+const ENROL_SSO = 'Your account now needs a second step when you sign in. Sign out, then sign in again with your linked account to set it up.'
 const heading = computed(() => state.phase === 'switched' ? `Signed in as ${state.signedInAs}` : state.phase === 'enrol' ? 'Set up two-factor sign-in' : 'Sign in again to carry on')
-const summary = computed(() => state.phase === 'switched' ? 'The page has to reload.' : state.phase === 'enrol' ? 'Your account now needs a second step when you sign in. Changes not saved yet are kept and saved once you\'re signed in again.' : why.value)
+const summary = computed(() => state.phase === 'switched' ? 'The page has to reload.' : state.phase === 'enrol' ? (ssoOnly.value ? ENROL_SSO : 'Your account now needs a second step when you sign in. Changes not saved yet are kept and saved once you\'re signed in again.') : why.value)
 
 watch(() => $cwa.auth.twoFactorEnrolmentRequired, (required) => {
   if (required) {
@@ -81,8 +86,13 @@ watch(() => state.phase, (phase, was) => {
   }
 })
 
+const stopFailed = onFailedSavesChange($cwa, () => {
+  failed.value = failedSaves($cwa).size
+})
+
 onMounted(() => lock.start())
 onBeforeUnmount(() => {
+  stopFailed()
   if (state.phase === 'switched') {
     lock.reload()
   }
@@ -97,6 +107,11 @@ function enrolled() {
   if (!lock.enrolled() && withoutTrailingSlash(router.currentRoute.value.path) !== loginPath) {
     router.push({ path: loginPath, query: { redirect: here.value } })
   }
+}
+
+function signInWithLinkedAccount() {
+  const redirect = here.value
+  return lock.leaveToSignIn(() => router.push({ path: loginPath, query: { redirect, cwa_force: 'true' } }))
 }
 
 async function signOutInstead() {
@@ -174,6 +189,26 @@ async function signOutInstead() {
           </p>
           <p class="cwa:m-0 cwa:font-semibold">
             Reload the page to carry on as {{ state.signedInAs }}.
+          </p>
+        </AuthTemplate>
+        <AuthTemplate
+          v-else-if="state.phase === 'enrol' && ssoOnly"
+          title="Set up two-factor sign-in"
+          :submitting="false"
+          submit-button-text="Sign out and sign in again"
+          :main="false"
+          data-testid="session-enrol-sso"
+          @submit="signInWithLinkedAccount"
+        >
+          <p class="cwa:m-0 cwa:text-fg-secondary">
+            {{ ENROL_SSO }}
+          </p>
+          <p
+            v-if="unsaved"
+            class="cwa:m-0 cwa:font-semibold"
+            data-testid="session-enrol-unsaved"
+          >
+            Changes not saved yet are lost.
           </p>
         </AuthTemplate>
         <TwoFactorSetupPage

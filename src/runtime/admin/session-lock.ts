@@ -254,6 +254,16 @@ export class SessionLock {
     return true
   }
 
+  public async leaveToSignIn(go: () => Promise<unknown>) {
+    if (this.state.phase !== 'enrol') {
+      return
+    }
+    this.$cwa.auth.twoFactorEnrolmentRequired = false
+    await this.$cwa.cwaFetch.fetch('/logout', { method: 'POST', retry: 0 }).catch(() => undefined)
+    await go()
+    this.uncover()
+  }
+
   private unauthorised() {
     if (this.covered || this.checking) {
       return
