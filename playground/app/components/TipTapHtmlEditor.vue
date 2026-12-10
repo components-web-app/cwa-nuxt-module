@@ -118,6 +118,7 @@ const props = defineProps<{
   editorClasses?: string
   label?: string
 }>()
+const emit = defineEmits<{ ready: [] }>()
 
 // Render the menus at the top level so they escape the editor's stacking context and clear the CWA
 // page overlay. `document` isn't available in the template expression scope, so define it here.
@@ -407,6 +408,11 @@ useCwaInlineEditor(props.model, editorElement, {
   label: props.label ?? 'Content',
   focus: () => editor.value?.commands.focus('end'),
 })
+
+const stopReady = watch(editor, () => {
+  stopReady()
+  nextTick(() => emit('ready'))
+}, { flush: 'post' })
 
 onMounted(() => {
   build()
