@@ -3,7 +3,7 @@ export const CWA_HTML_ALLOWLIST = {
     p: [], br: [], strong: [], b: [], em: [], i: [], u: [], s: [],
     a: ['href', 'target', 'rel'],
     ul: [], ol: ['start', 'type'], li: [], blockquote: [],
-    h1: [], h2: [], h3: [], h4: [], h5: [], h6: [],
+    h1: ['id'], h2: ['id'], h3: ['id'], h4: ['id'], h5: ['id'], h6: ['id'],
     code: [], pre: [], span: [], div: [], hr: [], sub: [], sup: [],
     table: [], caption: [], colgroup: [], col: ['span'], thead: [], tbody: [], tfoot: [], tr: [],
     th: ['colspan', 'rowspan', 'scope'], td: ['colspan', 'rowspan'],
@@ -38,6 +38,7 @@ const ATTRIBUTE_VALUES: Record<string, (value: string) => boolean> = {
   height: value => DIMENSION.test(value),
   type: value => /^[1aAiI]$/.test(value),
   loading: value => /^(?:lazy|eager)$/.test(value),
+  id: value => /^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(value),
   scope: value => /^(?:row|col|rowgroup|colgroup)$/.test(value),
 }
 
