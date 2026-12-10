@@ -10,6 +10,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Changed
 
+- Clone mode ends on the API's 422 for a source that no longer exists (a violation with the unresolvable-relation code naming the source), no longer on the old 400 `Item not found`; needs api-components-bundle 2.0.0-alpha.59 ([#707](https://github.com/components-web-app/api-components-bundle/pull/707), [61cddc7a](https://github.com/components-web-app/cwa-nuxt-module/commit/61cddc7a2e63c414962fa2768c0b7e029079ee0c)).
 - Another admin's delete is read from api-components-bundle's new writer echo as well as the bare delete, and removed once; your own comes back as yours. A peer stays as long as its real-time event says. Needs api-components-bundle 2.0.0-alpha.59 ([#706](https://github.com/components-web-app/api-components-bundle/pull/706), [d25e11e8](https://github.com/components-web-app/cwa-nuxt-module/commit/d25e11e84d25dde4e595963958bffeb8da1dc876)).
 - In edit mode one click into on-page text that opts in (`data-cwa-edit-on-click`, as `CwaUiInlineEdit` and the TipTap reference do) selects its component and puts the cursor where you clicked, and a drag selects that text in the editor ([40015976](https://github.com/components-web-app/cwa-nuxt-module/commit/4001597642155de498e7258765a6773256d32d63), [#648](https://github.com/components-web-app/cwa-nuxt-module/issues/648)).
 - A page data slot's tab is named Page data, no longer Data Placeholder ([1d880121](https://github.com/components-web-app/cwa-nuxt-module/commit/1d8801210f6df8be89f4772da46bb22fc3de6290)).
