@@ -6,6 +6,8 @@ const SUPER = ['ROLE_SUPER_ADMIN', 'ROLE_ADMIN', 'ROLE_USER_ADMIN', 'ROLE_ALLOWE
 describe('a user\'s level, read from every role they reach (bundle #611)', () => {
   test.each([
     [['ROLE_USER'], 'User'],
+    [['ROLE_CMS_EDITOR', 'ROLE_USER'], 'Content editor'],
+    [['ROLE_CMS_ADMIN', 'ROLE_CMS_EDITOR', 'ROLE_USER'], 'Content admin'],
     [['ROLE_CMS_ADMIN', 'ROLE_USER'], 'Content admin'],
     [['ROLE_USER_ADMIN', 'ROLE_USER'], 'User admin'],
     [['ROLE_CMS_ADMIN', 'ROLE_USER_ADMIN', 'ROLE_USER'], 'Content and user admin'],
@@ -22,6 +24,7 @@ describe('a user\'s level, read from every role they reach (bundle #611)', () =>
 describe('the roles a level stores', () => {
   test.each([
     ['User', ['ROLE_USER']],
+    ['Content editor', ['ROLE_CMS_EDITOR']],
     ['Content admin', ['ROLE_CMS_ADMIN']],
     ['User admin', ['ROLE_USER_ADMIN']],
     ['Content and user admin', ['ROLE_CMS_ADMIN', 'ROLE_USER_ADMIN']],
@@ -39,4 +42,9 @@ describe('the roles a level stores', () => {
     expect(rolesForLevel(level('Admin'), ['ROLE_SHOP_ACCOUNTS'])).toEqual(['ROLE_ADMIN'])
     expect(rolesForLevel(level('Super admin'), ['ROLE_SHOP_ACCOUNTS'])).toEqual(['ROLE_SUPER_ADMIN'])
   })
+})
+
+test('Content editor sits between User and Content admin, saying that someone else publishes (#634)', () => {
+  expect(userRoleLevels.map(level => level.label).slice(0, 3)).toEqual(['User', 'Content editor', 'Content admin'])
+  expect(userRoleLevels[1]!.description).toBe('Edits drafts; someone else publishes')
 })

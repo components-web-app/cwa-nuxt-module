@@ -57,7 +57,7 @@ describe('CWA resource manageable composable', () => {
   const mockIri = ref('mock-iri')
   const mockCwa = {
     auth: {
-      isAdmin: ref(true),
+      canEdit: ref(true),
     },
     admin: {
       eventBus: {
@@ -74,7 +74,7 @@ describe('CWA resource manageable composable', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.spyOn(cwaComposable, 'useCwa').mockReturnValue(mockCwa)
-    mockCwa.auth.isAdmin.value = true
+    mockCwa.auth.canEdit.value = true
     lazy.loaded = ManageableResource
     lazy.load = vi.fn(() => Promise.resolve(ManageableResource))
   })
@@ -98,7 +98,7 @@ describe('CWA resource manageable composable', () => {
 
   test('a visitor never loads or constructs a ManageableResource', async () => {
     vi.spyOn(vue, 'getCurrentInstance').mockReturnValue({ proxy: { mock: 'proxy' } })
-    mockCwa.auth.isAdmin.value = false
+    mockCwa.auth.canEdit.value = false
     deferredImport()
 
     useCwaResourceManageable(mockIri)
@@ -317,7 +317,7 @@ describe('CWA resource manageable composable', () => {
     })
   })
 
-  describe('isAdmin watcher callback', () => {
+  describe('canEdit watcher callback', () => {
     test('calls clearAdmin when admin transitions from true to false', () => {
       const mockProxy = { mock: 'proxy' }
       vi.spyOn(vue, 'getCurrentInstance').mockReturnValue({ proxy: mockProxy })
@@ -350,7 +350,7 @@ describe('CWA resource manageable composable', () => {
         return vi.fn()
       })
 
-      mockCwa.auth.isAdmin.value = false
+      mockCwa.auth.canEdit.value = false
 
       const initSpy = vi.fn()
       ManageableResource.mockImplementationOnce(function () {
@@ -367,7 +367,7 @@ describe('CWA resource manageable composable', () => {
 
   describe('onComponentUpdated listener', () => {
     test('refreshes the recorded elements when the iri matches', () => {
-      mockCwa.auth.isAdmin.value = true
+      mockCwa.auth.canEdit.value = true
       vi.spyOn(vue, 'getCurrentInstance').mockReturnValue({ proxy: { mock: 'proxy' } })
 
       const refreshElementsSpy = vi.fn()
@@ -384,7 +384,7 @@ describe('CWA resource manageable composable', () => {
     })
 
     test('does nothing when the iri does not match', () => {
-      mockCwa.auth.isAdmin.value = true
+      mockCwa.auth.canEdit.value = true
       vi.spyOn(vue, 'getCurrentInstance').mockReturnValue({ proxy: { mock: 'proxy' } })
 
       const refreshElementsSpy = vi.fn()

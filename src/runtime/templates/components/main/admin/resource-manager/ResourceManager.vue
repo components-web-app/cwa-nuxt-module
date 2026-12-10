@@ -239,7 +239,7 @@ const showSharedInstances = computed(() => {
 })
 
 const showAdmin = computed(() => {
-  return $cwa.auth.isAdmin.value
+  return $cwa.auth.canEdit.value
 })
 
 const showSpacer = computed(() => {

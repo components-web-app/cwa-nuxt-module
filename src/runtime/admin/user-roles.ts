@@ -8,6 +8,7 @@ export interface UserRoleLevel {
 
 export const userRoleLevels: UserRoleLevel[] = [
   { value: 'user', label: 'User', roles: ['ROLE_USER'], reachesExtensionRoles: false },
+  { value: 'editor', label: 'Content editor', description: 'Edits drafts; someone else publishes', roles: ['ROLE_CMS_EDITOR'], reachesExtensionRoles: false },
   { value: 'content', label: 'Content admin', description: 'Edits content', roles: ['ROLE_CMS_ADMIN'], reachesExtensionRoles: false },
   { value: 'users', label: 'User admin', description: 'Manages users', roles: ['ROLE_USER_ADMIN'], reachesExtensionRoles: false },
   { value: 'content-users', label: 'Content and user admin', description: 'Edits content and manages users', roles: ['ROLE_CMS_ADMIN', 'ROLE_USER_ADMIN'], reachesExtensionRoles: false },
@@ -25,7 +26,7 @@ export function userRoleLevel(reached: unknown): UserRoleLevel {
       ? (has('ROLE_USER_ADMIN') ? 'admin-users' : 'admin')
       : has('ROLE_CMS_ADMIN')
         ? (has('ROLE_USER_ADMIN') ? 'content-users' : 'content')
-        : has('ROLE_USER_ADMIN') ? 'users' : 'user'
+        : has('ROLE_USER_ADMIN') ? 'users' : has('ROLE_CMS_EDITOR') ? 'editor' : 'user'
   return userRoleLevels.find(level => level.value === value)!
 }
 

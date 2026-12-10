@@ -14,7 +14,7 @@ const styleClasses = vi.hoisted(() => ({
 vi.mock('#build/cwa-styles', () => ({ styleClasses }))
 vi.mock('#build/cwa-extension-menu', () => ({
   extensionPageRoles: ['ROLE_SHOP_ADMIN'],
-  adminShellRoles: ['ROLE_CMS_ADMIN', 'ROLE_USER_ADMIN', 'ROLE_SHOP_ADMIN', 'ROLE_SHOP_REPORTS'],
+  adminShellRoles: ['ROLE_CMS_ADMIN', 'ROLE_CMS_EDITOR', 'ROLE_USER_ADMIN', 'ROLE_SHOP_ADMIN', 'ROLE_SHOP_REPORTS'],
 }))
 
 const routeMeta = vi.hoisted(() => ({ value: {} as Record<string, unknown> }))
@@ -54,7 +54,7 @@ function mockCwa(opts: SetupOpts) {
   const merged = computed(() => ({ ...state }))
 
   vi.spyOn(cwaComposable, 'useCwa').mockImplementation(() => ({
-    auth: { isAdmin: computed(() => opts.isAdmin ?? false), hasRole: (role: string) => (opts.roles ?? []).includes(role) },
+    auth: { isAdmin: computed(() => opts.isAdmin ?? false), canEdit: computed(() => opts.isAdmin || (opts.roles ?? []).includes('ROLE_CMS_EDITOR')), hasRole: (role: string) => (opts.roles ?? []).includes(role) },
     admin: reactive({ isEditing: opts.isEditing ?? false }),
     resources: {
       layout: computed(() => opts.uiComponent ? { data: { uiComponent: opts.uiComponent, uiClassNames: opts.uiClassNames } } : undefined),
@@ -153,6 +153,13 @@ describe('CwaRootLayout for the narrow admin roles (bundle #611)', () => {
 
   test('a content admin gets the header and the resource manager', async () => {
     const { wrapper } = setup({ isAdmin: true, roles: ['ROLE_CMS_ADMIN', 'ROLE_USER'], registeredComponents: ['CwaLayoutPrimary'] })
+    await flushPromises()
+    expect(shows(wrapper, 'LazyCwaAdminHeader')).toBe(true)
+    expect(shows(wrapper, 'LazyCwaAdminResourceManager')).toBe(true)
+  })
+
+  test('a content editor gets the header and the resource manager, to edit drafts (#634)', async () => {
+    const { wrapper } = setup({ isAdmin: false, roles: ['ROLE_CMS_EDITOR', 'ROLE_USER'], registeredComponents: ['CwaLayoutPrimary'] })
     await flushPromises()
     expect(shows(wrapper, 'LazyCwaAdminHeader')).toBe(true)
     expect(shows(wrapper, 'LazyCwaAdminResourceManager')).toBe(true)

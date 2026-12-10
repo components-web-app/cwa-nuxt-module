@@ -97,7 +97,7 @@ export default class MercureClient {
 
   private realtimeAllowed() {
     const $cwa = this.cwa
-    return !!$cwa && $cwa.realtimeConfig?.enabled !== false && $cwa.auth.isAdmin.value
+    return !!$cwa && $cwa.realtimeConfig?.enabled !== false && $cwa.auth.canEdit.value
   }
 
   private async syncRealtime() {

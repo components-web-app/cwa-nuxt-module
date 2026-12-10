@@ -32,7 +32,7 @@ function createWrapper(resource?: any, status?: CwaAuthStatus, component?: any, 
       },
       user,
       signedIn: ref(!!user),
-      isAdmin: ref(false),
+      canEdit: ref(false),
     },
     fetchResource: vi.fn(),
     resources: {
@@ -482,7 +482,7 @@ describe('ResourceLoader', () => {
     const fetchResource = vi.fn()
     const resource = { data: { '@type': 'GlobalComponent', '_metadata': { publishable: { published: true } } }, apiState: { status: CwaResourceApiStatuses.SUCCESS, ssr: true } }
     vi.spyOn(cwaComposables, 'useCwa').mockImplementationOnce(() => ({
-      auth: Object.defineProperty({ signedIn: ref(true), isAdmin: ref(false) }, 'user', { get: () => auth.user }),
+      auth: Object.defineProperty({ signedIn: ref(true), canEdit: ref(false) }, 'user', { get: () => auth.user }),
       fetchResource,
       resources: { getResource: () => ref(resource) },
       isStaticRender: false,
