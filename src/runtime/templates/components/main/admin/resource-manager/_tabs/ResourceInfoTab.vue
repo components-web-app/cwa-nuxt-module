@@ -14,6 +14,7 @@ import CwaUiInput from '#cwa/templates/components/ui/Input.vue'
 import CopyButton from '#cwa/templates/components/core/ui/CopyButton.vue'
 import CwaUiManagerRowDivider from '#cwa/templates/components/ui/ManagerRowDivider.vue'
 import CwaUiManagerTab from '#cwa/templates/components/ui/ManagerTab.vue'
+import { publishBlocked } from '#cwa/admin/publish-permission'
 
 const { exposeMeta, iri, $cwa, resource } = useCwaResourceManagerTab({
   name: 'Info',
@@ -24,6 +25,7 @@ defineExpose(exposeMeta)
 
 const { vueApp } = useNuxtApp()
 const disableButton = ref(false)
+const blocked = computed(() => publishBlocked($cwa))
 const usage = ref<ComponentUsage>()
 
 const isPersistedComponent = computed(() => !!iri.value
@@ -76,6 +78,8 @@ async function chooseDelete(componentIri: string, total: number, here: boolean, 
   const choices = [...(here ? ['here' as const] : []), ...(draft === 'live' ? ['draft' as const] : [])]
   const labels: Record<'here' | 'draft', string> = { here: 'Remove from here', draft: 'Delete draft' }
   const state = draft === 'live' ? 'has unpublished changes' : draft === 'never' ? 'has never been published' : undefined
+  const slots = { extra: choices[0], alternative: choices[1], go: draft === 'live' ? 'all' : undefined }
+  const refused = Object.fromEntries(Object.entries(slots).filter(([, chosen]) => chosen === 'here' || chosen === 'all').map(([slot]) => [slot, blocked.value]))
   const choice = await confirmChoice(vueApp, {
     title: 'Delete this component?',
     description: shared ? `It is used in ${total} places${state ? ` and ${state}` : ''}.` : `It ${state}.`,
@@ -88,6 +92,7 @@ async function chooseDelete(componentIri: string, total: number, here: boolean, 
       ...(notice ? [{ text: notice }] : []),
       ...deleteLines(total, here, draft),
     ],
+    ...(blocked.value ? { blocked: refused } : {}),
   })
   return choice === 'go' ? 'all' : choice === 'extra' ? choices[0] : choice === 'alternative' ? choices[1] : undefined
 }
@@ -184,6 +189,14 @@ const isDeleteEnabled = computed(() => {
   return $cwa.resources.isPageDataResource(iri.value).value || !!groupIri
 })
 
+const deleteBlocked = computed(() => {
+  if (!blocked.value || !iri.value || isAddingNew.value) {
+    return
+  }
+  const unscheduledDraft = getPublishedResourceState(resource.value ?? {}) === false && !resource.value?.data?.publishedAt
+  return unscheduledDraft ? undefined : blocked.value
+})
+
 const isAddingNew = computed(() => {
   return iri.value === NEW_RESOURCE_IRI
 })
@@ -224,7 +237,8 @@ const deleteLabel = computed(() => {
           tone="danger"
           size="sm"
           :loading="disableButton"
-          :disabled="disableButton"
+          :disabled="disableButton || !!deleteBlocked"
+          :disabled-reason="deleteBlocked"
           @click="handleDelete"
         />
       </span>

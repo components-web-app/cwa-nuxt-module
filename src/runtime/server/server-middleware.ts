@@ -3,7 +3,7 @@ import { jwtDecode } from 'jwt-decode'
 import useCwaSiteConfig from '#cwa/composables/useCwaSiteConfig'
 import { updateSiteConfig } from '#site-config/server/composables'
 import { fallbackSiteConfig, resolveConfigEventHandler } from '#cwa/server/useFetcher'
-import { ADMIN_TOKEN_ROLES, isAdmin } from '#cwa/server/is-admin'
+import { ADMIN_TOKEN_ROLES, canEdit } from '#cwa/server/is-admin'
 import { loginPath } from '#cwa/server/login-path'
 
 const ADMIN_CHECK_TIMEOUT = 3000
@@ -62,7 +62,7 @@ export default defineEventHandler(async (e) => {
         return false
       }
     }
-    if (claimsLiveAdminToken() && await isAdmin(getRequestHeader(e, 'cookie'), ADMIN_CHECK_TIMEOUT)) {
+    if (claimsLiveAdminToken() && await canEdit(getRequestHeader(e, 'cookie'), ADMIN_CHECK_TIMEOUT)) {
       return
     }
     const url = getRequestURL(e)

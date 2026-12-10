@@ -64,7 +64,7 @@ function makeCwa() {
         getState: vi.fn(),
       },
     },
-    auth: { user: { '@id': '/_/users/admin' }, isAdmin: computed(() => true), hasRole: () => true },
+    auth: { user: { '@id': '/_/users/admin' }, isAdmin: computed(() => true), canEdit: computed(() => true), canPublish: computed(() => true), hasRole: () => true },
     resources: {
       displayPageIri: ref<string | undefined>(SHOWN),
       isDataPage: ref(false),
@@ -165,6 +165,21 @@ describe('elements marked as page settings fields (#540)', () => {
       expect(isOpen()).toBe(false)
       expect(selects()).toHaveBeenCalledWith(0, false)
     }
+  })
+
+  test('for someone who cannot publish a marked element is no target: the component around it is outlined and selected, and the keyboard opens nothing (#634)', async () => {
+    state.cwa.auth.canPublish = computed(() => false)
+    const at = page('<div id="component" data-resource="/component/texts/a"><h1 id="field" data-cwa-page-field="title"><b id="at">T</b></h1></div>')
+    await mountManager()
+
+    expect(await hovered(at)).toBe('component')
+    await click(at)
+    expect(isOpen()).toBe(false)
+    expect(selects()).toHaveBeenCalledWith(0, false)
+    const field = document.getElementById('field')!
+    expect(field.hasAttribute('tabindex')).toBe(false)
+    await press(field, 'Enter')
+    expect(isOpen()).toBe(false)
   })
 
   test('the settings opened are those of the page named around the element, else of the page on screen', async () => {

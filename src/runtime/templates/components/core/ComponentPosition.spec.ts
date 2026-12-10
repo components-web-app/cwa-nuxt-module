@@ -41,7 +41,7 @@ function createWrapper({ isAdmin = false, isEditing = false, positionData = { 'c
 
   vi.spyOn(cwaComposable, 'useCwa').mockImplementation(() => ({
     auth: {
-      isAdmin: computed(() => isAdmin),
+      canEdit: computed(() => isAdmin),
     },
     admin: {
       isEditing,
@@ -177,7 +177,7 @@ describe('ComponentPosition', () => {
       }))
       vi.spyOn(cwaResourceManageableComposable, 'useCwaResourceManageable').mockImplementation(() => ({}) as never)
       vi.spyOn(cwaComposable, 'useCwa').mockImplementation(() => ({
-        auth: { isAdmin: computed(() => isAdmin), user: isAdmin ? { roles: [] } : undefined, signedIn: ref(isAdmin) },
+        auth: { isAdmin: computed(() => isAdmin), canEdit: computed(() => isAdmin), user: isAdmin ? { roles: [] } : undefined, signedIn: ref(isAdmin) },
         admin: { isEditing, resourceStackManager: { currentIri: ref(undefined) } },
         resources,
         resourcesManager: { addResourceEvent: ref(undefined) },
@@ -268,7 +268,7 @@ describe('ComponentPosition', () => {
       }))
       vi.spyOn(cwaResourceManageableComposable, 'useCwaResourceManageable').mockImplementation(() => ({}) as never)
       vi.spyOn(cwaComposable, 'useCwa').mockImplementation(() => ({
-        auth: { isAdmin: computed(() => true), user: { roles: [] }, signedIn: ref(true) },
+        auth: { isAdmin: computed(() => true), canEdit: computed(() => true), user: { roles: [] }, signedIn: ref(true) },
         admin: { isEditing: true, resourceStackManager: { currentIri: ref(undefined) } },
         resources,
         resourcesManager: { addResourceEvent: ref(undefined) },

@@ -10,6 +10,7 @@ export interface ConfirmChoiceOptions extends CwaConfirmOptions {
   extraTone?: ButtonTone
   alternative?: string
   alternativeTone?: ButtonTone
+  blocked?: Partial<Record<'go' | 'extra' | 'alternative', string>>
 }
 
 const discardDraft: CwaConfirmOptions = {

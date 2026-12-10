@@ -7,6 +7,7 @@ import type { ResourceModelField } from '#cwa/resources/model-editors'
 import type { CwaFieldState } from '#cwa/storage/stores/resources/state'
 import CwaUiManagerTab from '#cwa/templates/components/ui/ManagerTab.vue'
 import CwaUiNumber from '#cwa/templates/components/ui/Number.vue'
+import { publishBlocked } from '#cwa/admin/publish-permission'
 
 const { exposeMeta, $cwa } = useCwaResourceManagerTab({
   name: 'Order',
@@ -18,6 +19,8 @@ defineExpose(exposeMeta)
 const stack = $cwa.admin.resourceStackManager
 const positionIri = stack.getClosestStackItemByType(CwaResourceTypes.COMPONENT_POSITION)
 const groupIri = stack.getClosestStackItemByType(CwaResourceTypes.COMPONENT_GROUP)
+
+const blocked = computed(() => publishBlocked($cwa))
 
 const positions = computed(() => groupIri ? $cwa.resources.getOrderedPositionsForGroup(groupIri)?.length ?? 0 : 0)
 
@@ -81,6 +84,8 @@ const orderModel: ResourceModelField<number> = {
       :min="1"
       :max="Math.max(positions, 1)"
       noun="position"
+      :disabled="!!blocked"
+      :disabled-reason="blocked"
       decrement-label="Move up"
       increment-label="Move down"
       min-reason="Already first in this group"

@@ -11,7 +11,7 @@ import CopyableText from './CopyableText.vue'
 import ChangeHistoryValue from './ChangeHistoryValue.vue'
 import { previewRestore, restoreRefusal, restoreVersion } from '#cwa/api/change-history'
 import type { ChangeHistoryEntry, RestorePreview, RestoreRefusal } from '#cwa/api/change-history'
-import { changedFields, entryAuthor, entryTitle, fieldLabel, humanise, KIND_WORDS } from '#cwa/admin/change-history-values'
+import { changedFields, entryAuthor, entryTitle, fieldLabel, humanise, isDeletedUser, KIND_WORDS } from '#cwa/admin/change-history-values'
 import { formatDateTime } from '#cwa/resources/date-time-input'
 import { CwaResourceTypes, getResourceTypeFromIri } from '#cwa/resources/resource-utils'
 import { useCwa } from '#cwa/composables/cwa'
@@ -218,7 +218,7 @@ const details = computed(() => [
             class="cwa:m-0 cwa:flex cwa:flex-wrap cwa:items-center cwa:gap-2 cwa:text-fg-secondary"
             data-testid="history-entry-author"
           >
-            <bdi class="cwa:wrap-anywhere">{{ author ?? 'Not recorded' }}</bdi>
+            <bdi class="cwa:wrap-anywhere">{{ isDeletedUser(entry) && !entry.agent ? 'Deleted user' : author ?? 'Not recorded' }}</bdi>
             <CwaUiBadge
               v-if="entry.agent"
               tone="warning"

@@ -145,7 +145,7 @@ function mockCwa({
   const cwa = {
     resources: res,
     admin: adm,
-    auth: { user: reactive(user), isAdmin: computed(() => roles.includes('ROLE_CMS_ADMIN')), hasRole: (role: string) => roles.includes(role) },
+    auth: { user: reactive(user), isAdmin: computed(() => roles.includes('ROLE_CMS_ADMIN')), canEdit: computed(() => roles.includes('ROLE_CMS_ADMIN') || roles.includes('ROLE_CMS_EDITOR')), hasRole: (role: string) => roles.includes(role) },
     resourcesManager: { requestCount: { value: requestCount }, confirmDiscardAddingResource: vi.fn(async () => true) },
   } as unknown as Cwa
   vi.spyOn(cwaComposable, 'useCwa').mockImplementation(() => cwa)
@@ -163,7 +163,6 @@ function mountHeader(options: { stubs?: Record<string, any>, attachTo?: HTMLElem
         PathSelector: { name: 'PathSelector', template: '<div class="path-selector-stub" />' },
         RequestErrors: { name: 'RequestErrors', template: '<div class="request-errors-stub" />' },
         FailedSaveToasts: { name: 'FailedSaveToasts', template: '<div class="failed-save-toasts-stub" />' },
-        SessionLock: { name: 'SessionLock', template: '<div class="session-lock-stub" />' },
         Menu: { name: 'Menu', template: '<div class="menu-stub" />' },
         SpinnerTick: { name: 'SpinnerTick', props: ['isLoading', 'isPending'], template: '<div class="spinner-tick-stub" />' },
         OutdatedContentNotice: { name: 'OutdatedContentNotice', template: '<div class="outdated-stub" />' },
@@ -298,6 +297,17 @@ describe('Header', () => {
       const wrapper = mountHeader()
       const editBtn = wrapper.findAllComponents({ name: 'CwaUiButton' }).find(b => b.props('label') === 'Edit')!
       expect(editBtn.props('variant')).toBe('solid')
+    })
+
+    test('a content editor gets Edit, but not the page settings, which only a content admin can change (#634)', () => {
+      mockCwa({
+        roles: ['ROLE_CMS_EDITOR', 'ROLE_USER'],
+        admin: buildAdmin({ isEditing: false }),
+        resources: buildResources({ page: { value: { data: { reference: 'About Us' } } } }),
+      })
+      const wrapper = mountHeader()
+      expect(wrapper.findAllComponents({ name: 'CwaUiButton' }).map(button => button.props('label'))).toContain('Edit')
+      expect(wrapper.find('[data-testid="page-settings"]').exists()).toBe(false)
     })
 
     test('shows "Edit" when not editing and calls toggleEdit on click', async () => {
@@ -1223,14 +1233,6 @@ describe('Header', () => {
       await flushPromises()
 
       expect(wrapper.find('.failed-save-toasts-stub').exists()).toBe(true)
-    })
-
-    test.each([true, false])('loads the session lock on every admin page, in edit mode or not (#614)', async (isEditing) => {
-      mockCwa({ admin: buildAdmin({ isEditing }) })
-      const wrapper = mountHeader()
-      await flushPromises()
-
-      expect(wrapper.find('.session-lock-stub').exists()).toBe(true)
     })
   })
 

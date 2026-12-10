@@ -13,8 +13,8 @@ export const onRemoteChange = (iri: MaybeRefOrGetter<string | undefined>, handle
 
   const stopWatching = useProcess().isServer
     ? undefined
-    : watch(() => $cwa.auth.isAdmin.value, async (isAdmin) => {
-        if (!isAdmin || unsubscribe) {
+    : watch(() => $cwa.auth.canEdit.value, async (canEdit) => {
+        if (!canEdit || unsubscribe) {
           return
         }
         const { subscribeToRemoteChanges } = await import('#cwa/admin/remote-changes')

@@ -21,7 +21,7 @@ export function realtimeView($cwa: Cwa): RealtimeLoader {
   const view = shallowRef<RealtimeView>()
   let loading: Promise<RealtimeView | undefined> | undefined
   const load = () => {
-    if (!loading && $cwa.realtimeConfig?.enabled !== false && $cwa.auth.isAdmin.value) {
+    if (!loading && $cwa.realtimeConfig?.enabled !== false && $cwa.auth.canEdit.value) {
       loading = import('#cwa/admin/presence').then(({ usePresence }) => (view.value = usePresence($cwa)))
     }
     return loading ?? Promise.resolve(undefined)
@@ -29,7 +29,7 @@ export function realtimeView($cwa: Cwa): RealtimeLoader {
   const loader = { view, load }
   loaders.set($cwa, loader)
   if (!useProcess().isServer) {
-    effectScope(true).run(() => watch(() => $cwa.auth.isAdmin.value, load, { immediate: true }))
+    effectScope(true).run(() => watch(() => $cwa.auth.canEdit.value, load, { immediate: true }))
   }
   return loader
 }

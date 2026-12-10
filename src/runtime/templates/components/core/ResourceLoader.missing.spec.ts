@@ -23,7 +23,7 @@ describe('ResourceLoader when the app has no component for the resource (#563)',
   function create(data: Record<string, unknown>, registered: string[], isAdmin: boolean, iri = HERO, componentPrefix = 'CwaComponent') {
     // @ts-expect-error
     vi.spyOn(cwaComposables, 'useCwa').mockImplementation(() => ({
-      auth: { user: undefined, signedIn: ref(false), isAdmin: computed(() => isAdmin) },
+      auth: { user: undefined, signedIn: ref(false), canEdit: computed(() => isAdmin) },
       admin: { eventBus: { emit } },
       resources: { getResource: () => ref({ data, apiState: { status: CwaResourceApiStatuses.SUCCESS } }) },
       isStaticRender: false,

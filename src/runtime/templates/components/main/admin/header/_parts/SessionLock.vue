@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, watch } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
   AlertDialogContent,
   AlertDialogDescription,
@@ -13,6 +13,7 @@ import {
   DialogRoot,
   DialogTitle,
 } from 'reka-ui'
+import { withoutTrailingSlash } from 'ufo'
 import { useRouter } from '#app/composables/router'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import LoginPage from '#cwa/templates/components/main/auth/LoginPage.vue'
@@ -24,6 +25,8 @@ import { useCwaToast } from '#cwa/composables/cwa-toast'
 import { formatCountdown } from '#cwa/api/retry-after'
 import { idleMinutesLabel } from '#cwa/api/sessions'
 import { sessionLock } from '#cwa/admin/session-lock'
+import { failedSaves, onFailedSavesChange } from '#cwa/admin/field-states'
+import { loginPath } from '#build/cwa-login-path'
 
 const TwoFactorPage = defineAsyncComponent(() => import('#cwa/templates/components/main/auth/TwoFactorPage.vue'))
 const TwoFactorSetupPage = defineAsyncComponent(() => import('#cwa/templates/components/main/auth/TwoFactorSetupPage.vue'))
@@ -41,7 +44,7 @@ const { error, submitting, signIn, credentials, step, challenge, code, trustDevi
 })
 
 const warning = computed(() => state.phase === 'warning')
-const overlay = computed(() => state.phase === 'locked' || state.phase === 'switched')
+const overlay = computed(() => state.phase === 'enrol' || state.phase === 'locked' || state.phase === 'switched')
 const countdown = computed(() => formatCountdown(state.remaining))
 const here = computed(() => router.currentRoute.value.fullPath)
 const minutes = computed(() => $cwa.auth.user?.effectiveIdleTimeoutMinutes)
@@ -49,8 +52,21 @@ const WHY = {
   idle: () => `Signed out after ${minutes.value ? idleMinutesLabel(minutes.value) : 'a while'} idle, to keep the site safe.`,
   revoked: () => 'You were signed out.',
   ended: () => 'Your session has ended, so nothing can be saved until you sign in again.',
+  enrolled: () => 'Two-factor sign-in is on, so sign in again with your password and a code from your authenticator app.',
 }
 const why = computed(() => WHY[state.reason ?? 'ended']())
+const ssoOnly = computed(() => $cwa.auth.user?.ssoOnly === true)
+const failed = ref(failedSaves($cwa).size)
+const unsaved = computed(() => $cwa.resourcesManager.requestCount.value > 0 || failed.value > 0)
+const ENROL_SSO = 'Your account now needs a second step when you sign in. Sign out, then sign in again with your linked account to set it up.'
+const heading = computed(() => state.phase === 'switched' ? `Signed in as ${state.signedInAs}` : state.phase === 'enrol' ? 'Set up two-factor sign-in' : 'Sign in again to carry on')
+const summary = computed(() => state.phase === 'switched' ? 'The page has to reload.' : state.phase === 'enrol' ? (ssoOnly.value ? ENROL_SSO : 'Your account now needs a second step when you sign in. Changes not saved yet are kept and saved once you\'re signed in again.') : why.value)
+
+watch(() => $cwa.auth.twoFactorEnrolmentRequired, (required) => {
+  if (required) {
+    lock.enrol()
+  }
+}, { immediate: true })
 
 watch(() => state.phase, (phase, was) => {
   if (phase === 'locked') {
@@ -70,8 +86,13 @@ watch(() => state.phase, (phase, was) => {
   }
 })
 
+const stopFailed = onFailedSavesChange($cwa, () => {
+  failed.value = failedSaves($cwa).size
+})
+
 onMounted(() => lock.start())
 onBeforeUnmount(() => {
+  stopFailed()
   if (state.phase === 'switched') {
     lock.reload()
   }
@@ -80,6 +101,17 @@ onBeforeUnmount(() => {
 
 function stillHere() {
   lock.stillHere()
+}
+
+function enrolled() {
+  if (!lock.enrolled() && withoutTrailingSlash(router.currentRoute.value.path) !== loginPath) {
+    router.push({ path: loginPath, query: { redirect: here.value } })
+  }
+}
+
+function signInWithLinkedAccount() {
+  const redirect = here.value
+  return lock.leaveToSignIn(() => router.push({ path: loginPath, query: { redirect, cwa_force: 'true' } }))
 }
 
 async function signOutInstead() {
@@ -138,10 +170,10 @@ async function signOutInstead() {
         @interact-outside.prevent
       >
         <DialogTitle class="cwa:sr-only">
-          {{ state.phase === 'switched' ? `Signed in as ${state.signedInAs}` : 'Sign in again to carry on' }}
+          {{ heading }}
         </DialogTitle>
         <DialogDescription class="cwa:sr-only">
-          {{ state.phase === 'switched' ? 'The page has to reload.' : why }}
+          {{ summary }}
         </DialogDescription>
         <AuthTemplate
           v-if="state.phase === 'switched'"
@@ -159,6 +191,34 @@ async function signOutInstead() {
             Reload the page to carry on as {{ state.signedInAs }}.
           </p>
         </AuthTemplate>
+        <AuthTemplate
+          v-else-if="state.phase === 'enrol' && ssoOnly"
+          title="Set up two-factor sign-in"
+          :submitting="false"
+          submit-button-text="Sign out and sign in again"
+          :main="false"
+          data-testid="session-enrol-sso"
+          @submit="signInWithLinkedAccount"
+        >
+          <p class="cwa:m-0 cwa:text-fg-secondary">
+            {{ ENROL_SSO }}
+          </p>
+          <p
+            v-if="unsaved"
+            class="cwa:m-0 cwa:font-semibold"
+            data-testid="session-enrol-unsaved"
+          >
+            Changes not saved yet are lost.
+          </p>
+        </AuthTemplate>
+        <TwoFactorSetupPage
+          v-else-if="state.phase === 'enrol'"
+          confirm-password
+          restart-text="Sign out instead, losing changes not saved yet"
+          :main="false"
+          @done="enrolled"
+          @restart="signOutInstead"
+        />
         <TwoFactorPage
           v-else-if="step === 'code'"
           v-model:code="code"

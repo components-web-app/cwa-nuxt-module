@@ -2,8 +2,8 @@
   <AuthTemplate
     :title="codes ? 'Save your recovery codes' : 'Set up two-factor sign-in'"
     :submitting="submitting"
-    :submit-button-text="codes ? 'Continue' : 'Turn on'"
-    :hide-submit="!otpauthUri"
+    :submit-button-text="codes || !otpauthUri ? 'Continue' : 'Turn on'"
+    :hide-submit="!otpauthUri && !confirmPassword"
     :error="error"
     :main="main"
     @submit="submit"
@@ -21,10 +21,20 @@
     </template>
     <template v-else>
       <p class="cwa:m-0 cwa:text-fg-secondary">
-        Your account needs a second step when you sign in. Set up an authenticator app to continue.
+        {{ confirmPassword ? 'Your account now needs a second step when you sign in. Enter your password, then set up an authenticator app.' : 'Your account needs a second step when you sign in. Set up an authenticator app to continue.' }}
       </p>
+      <CwaUiInput
+        v-if="confirmPassword && !otpauthUri"
+        v-model="password"
+        label="Password"
+        name="password"
+        type="password"
+        autocomplete="current-password"
+        :invalid="passwordError"
+        required
+      />
       <div
-        v-if="loading"
+        v-else-if="loading"
         class="cwa:grid cwa:min-h-40 cwa:place-items-center"
         aria-busy="true"
         data-testid="two-factor-setup-loading"
@@ -47,7 +57,7 @@
         data-testid="two-factor-restart"
         @click="$emit('restart')"
       >
-        &lt; Back to sign in
+        {{ restartText }}
       </button>
     </div>
   </AuthTemplate>
@@ -57,20 +67,25 @@
 import { onMounted, ref, watch } from 'vue'
 import AuthTemplate from './_parts/AuthTemplate.vue'
 import CwaUiToggle from '../../ui/Toggle.vue'
+import CwaUiInput from '../../ui/Input.vue'
 import Spinner from '../../ui/Spinner.vue'
 import TotpSetup from '../../core/two-factor/TotpSetup.vue'
 import RecoveryCodes from '../../core/two-factor/RecoveryCodes.vue'
 import { confirmTotp, startTotp, twoFactorRefusal } from '#cwa/api/two-factor'
 import { useCwa } from '#cwa/composables/cwa'
 
-const { main = true } = defineProps<{
+const { main = true, confirmPassword = false, restartText = '< Back to sign in' } = defineProps<{
   main?: boolean
+  confirmPassword?: boolean
+  restartText?: string
 }>()
 
 const emit = defineEmits<{ done: [], restart: [] }>()
 
 const $cwa = useCwa()
-const loading = ref(true)
+const loading = ref(!confirmPassword)
+const password = ref('')
+const passwordError = ref<string>()
 const submitting = ref(false)
 const otpauthUri = ref<string>()
 const code = ref('')
@@ -80,6 +95,12 @@ const codes = ref<string[]>()
 const saved = ref(false)
 const site = ref('')
 
+watch(password, (typed) => {
+  if (typed) {
+    passwordError.value = undefined
+  }
+})
+
 watch(code, (typed) => {
   if (typed) {
     codeError.value = undefined
@@ -88,6 +109,9 @@ watch(code, (typed) => {
 
 onMounted(async () => {
   site.value = window.location.host
+  if (confirmPassword) {
+    return
+  }
   try {
     otpauthUri.value = await startTotp($cwa)
   }
@@ -99,6 +123,27 @@ onMounted(async () => {
   }
 })
 
+async function start() {
+  submitting.value = true
+  error.value = undefined
+  try {
+    otpauthUri.value = await startTotp($cwa, password.value)
+  }
+  catch (caught) {
+    const refusal = twoFactorRefusal(caught, 'password')
+    if (refusal.kind === 'password') {
+      passwordError.value = refusal.message
+    }
+    else {
+      error.value = refusal.message
+    }
+  }
+  finally {
+    password.value = ''
+    submitting.value = false
+  }
+}
+
 async function submit() {
   if (submitting.value) {
     return
@@ -109,6 +154,10 @@ async function submit() {
       return
     }
     emit('done')
+    return
+  }
+  if (!otpauthUri.value) {
+    await start()
     return
   }
   submitting.value = true

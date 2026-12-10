@@ -27,7 +27,7 @@ function setup(user: Record<string, unknown> | undefined = { ...ADMIN }) {
       return () => handlers.delete(handler)
     }),
   }
-  const auth = reactive({ user, holdSession: vi.fn() })
+  const auth = reactive({ user, holdSession: vi.fn(), twoFactorEnrolmentRequired: false })
   const $cwa = {
     auth,
     cwaFetch,
@@ -241,6 +241,21 @@ describe('a session that ended while the page was open (#614)', () => {
     t.lock.stop()
   })
 
+  test('a check that answers once the lock has stopped, as when the login page finds the session gone and the admin bar goes, locks nothing, so the next sign-in is not covered', async () => {
+    const t = setup()
+    t.lock.start()
+    let answer!: (error: unknown) => void
+    t.fetch.mockReturnValueOnce(new Promise((_, reject) => {
+      answer = reject
+    }))
+    t.respond401()
+    t.lock.stop()
+    answer(unauthorised())
+    await settle()
+    expect(t.lock.state.phase).toBe('active')
+    expect(t.cwaFetch.holdWrites).not.toHaveBeenCalled()
+  })
+
   test('401s in a row check at most once every ten seconds, so a failing request can never start a loop', async () => {
     const t = setup()
     t.lock.start()
@@ -424,5 +439,156 @@ describe('the lock keeps to what it is (#614)', () => {
     lock.lock('idle')
     lock.signedIn()
     expect(lock.state.phase).toBe('active')
+  })
+})
+
+describe('a session that must set up two-factor sign-in (#657)', () => {
+  function failedSave(iri: string, field: string): FailedSave & { retry: ReturnType<typeof vi.fn> } {
+    return { iri, field, label: () => field, retry: vi.fn(), reset: vi.fn() }
+  }
+
+  test('covers the page with the setup for the user it knows and holds writes, without signing out', () => {
+    const t = setup()
+    t.lock.start()
+    t.lock.enrol()
+    expect(t.lock.state).toMatchObject({ phase: 'enrol', user: { iri: '/users/admin', username: 'admin' } })
+    expect(t.cwaFetch.holdWrites).toHaveBeenCalledExactlyOnceWith(expect.any(Promise))
+    t.lock.enrol()
+    expect(t.cwaFetch.holdWrites).toHaveBeenCalledOnce()
+    expect(t.fetch).not.toHaveBeenCalled()
+    t.lock.stop()
+  })
+
+  test('the idle clock and the 401s that follow turning it on leave the setup alone, so the recovery codes stay on screen', async () => {
+    const t = setup()
+    t.lock.start()
+    t.lock.enrol()
+    t.at(30 * MINUTE)
+    t.respond401()
+    await settle()
+    expect(t.lock.state.phase).toBe('enrol')
+    expect(t.fetch).not.toHaveBeenCalled()
+    t.lock.stop()
+  })
+
+  test('once it is on, the user it knows signs in again in place with the password and a code, then gets the held writes and a retry for the saves the session refused', async () => {
+    const t = setup()
+    t.$cwa.auth.twoFactorEnrolmentRequired = true
+    t.lock.start()
+    const saves = [failedSave('/component/1', 'title'), failedSave('/component/2', 'title'), failedSave('/component/3', 'title')]
+    t.fieldStates['/component/1'] = { title: { status: 'error', error: { kind: 'server', status: 403, message: '' } } }
+    t.fieldStates['/component/2'] = { title: { status: 'error', error: { kind: 'server', status: 401, message: '' } } }
+    t.fieldStates['/component/3'] = { title: { status: 'error', error: { kind: 'server', status: 500, message: '' } } }
+    saves.forEach(save => trackFailedSave(t.$cwa, save))
+    t.lock.enrol()
+    const held = t.cwaFetch.holdWrites.mock.calls[0][0] as Promise<void>
+    let sent = false
+    void held.then(() => {
+      sent = true
+    })
+    expect(t.lock.enrolled()).toBe(true)
+    expect(t.lock.state).toMatchObject({ phase: 'locked', reason: 'enrolled', user: { iri: '/users/admin' } })
+    expect(t.$cwa.auth.twoFactorEnrolmentRequired).toBe(false)
+    await settle()
+    expect(sent).toBe(false)
+    t.lock.signedIn()
+    await settle()
+    expect(sent).toBe(true)
+    expect(t.lock.state).toMatchObject({ phase: 'active', retryable: 2 })
+    t.lock.retryFailed()
+    expect(saves.map(save => save.retry.mock.calls.length)).toEqual([1, 1, 0])
+    saves.forEach(save => forgetFailedSave(t.$cwa, save))
+    t.lock.stop()
+  })
+
+  test('after an idle sign-in only the saves refused with a 401 are offered again', () => {
+    const t = setup()
+    t.lock.start()
+    const save = failedSave('/component/1', 'title')
+    t.fieldStates['/component/1'] = { title: { status: 'error', error: { kind: 'server', status: 403, message: '' } } }
+    trackFailedSave(t.$cwa, save)
+    t.at(30 * MINUTE)
+    t.lock.signedIn()
+    expect(t.lock.state.retryable).toBe(0)
+    forgetFailedSave(t.$cwa, save)
+    t.lock.stop()
+  })
+
+  test('someone who signs in only with a linked account has no password to set it up here, so they are signed out and taken to sign in, the writes held until they have gone', async () => {
+    const t = setup({ ...ADMIN, ssoOnly: true })
+    t.$cwa.auth.twoFactorEnrolmentRequired = true
+    t.lock.start()
+    t.lock.enrol()
+    const held = t.cwaFetch.holdWrites.mock.calls[0][0] as Promise<void>
+    let sent = false
+    void held.then(() => {
+      sent = true
+    })
+    let arrive!: () => void
+    const go = vi.fn(() => new Promise<void>((resolve) => {
+      arrive = resolve
+    }))
+    const leaving = t.lock.leaveToSignIn(go)
+    await settle()
+    expect(t.fetch).toHaveBeenCalledExactlyOnceWith('/logout', { method: 'POST', retry: 0 })
+    expect(go).toHaveBeenCalledOnce()
+    expect(t.fetch.mock.invocationCallOrder[0]).toBeLessThan(go.mock.invocationCallOrder[0])
+    expect(t.$cwa.auth.twoFactorEnrolmentRequired).toBe(false)
+    expect(t.lock.state.phase).toBe('enrol')
+    expect(sent).toBe(false)
+    arrive()
+    await leaving
+    await settle()
+    expect(sent).toBe(true)
+    expect(t.lock.state.phase).toBe('active')
+    t.lock.stop()
+  })
+
+  test('a sign-out that fails still takes them to sign in, and leaving does nothing unless setting up', async () => {
+    const t = setup({ ...ADMIN, ssoOnly: true })
+    t.lock.start()
+    const go = vi.fn().mockResolvedValue(undefined)
+    await t.lock.leaveToSignIn(go)
+    expect(go).not.toHaveBeenCalled()
+    expect(t.fetch).not.toHaveBeenCalled()
+    t.lock.enrol()
+    t.fetch.mockRejectedValueOnce(new Error('offline'))
+    await t.lock.leaveToSignIn(go)
+    expect(go).toHaveBeenCalledOnce()
+    expect(t.lock.state.phase).toBe('active')
+    t.lock.stop()
+  })
+
+  test('with no user known there is nothing to keep: writes go again and it hands over to the sign-in page', async () => {
+    const t = setup(null as never)
+    t.$cwa.auth.twoFactorEnrolmentRequired = true
+    t.lock.start()
+    t.lock.enrol()
+    expect(t.lock.state).toMatchObject({ phase: 'enrol', user: undefined })
+    const held = t.cwaFetch.holdWrites.mock.calls[0][0] as Promise<void>
+    let sent = false
+    void held.then(() => {
+      sent = true
+    })
+    expect(t.lock.enrolled()).toBe(false)
+    await settle()
+    expect(sent).toBe(true)
+    expect(t.cwaFetch.holdWrites).toHaveBeenLastCalledWith(undefined)
+    expect(t.lock.state.phase).toBe('active')
+    expect(t.$cwa.auth.twoFactorEnrolmentRequired).toBe(false)
+    t.lock.stop()
+  })
+
+  test('a sign-in the lock already asks for is left as it is, and finishing does nothing unless setting up', () => {
+    const t = setup()
+    t.lock.start()
+    expect(t.lock.enrolled()).toBe(false)
+    expect(t.lock.state.phase).toBe('active')
+    expect(t.cwaFetch.holdWrites).not.toHaveBeenCalled()
+    t.at(30 * MINUTE)
+    t.lock.enrol()
+    expect(t.lock.state).toMatchObject({ phase: 'locked', reason: 'idle' })
+    expect(t.cwaFetch.holdWrites).toHaveBeenCalledOnce()
+    t.lock.stop()
   })
 })

@@ -24,6 +24,7 @@ interface SetupOpts {
   initAddResource?: ReturnType<typeof vi.fn>
   setAddResourceEventResource?: ReturnType<typeof vi.fn>
   emit?: ReturnType<typeof vi.fn>
+  canPublish?: boolean
 }
 
 function setup(opts: SetupOpts = {}, errorHandler?: (...args: any[]) => void) {
@@ -70,6 +71,7 @@ function setup(opts: SetupOpts = {}, errorHandler?: (...args: any[]) => void) {
       setAddResourceEventResource,
     },
     getComponentMetadata: opts.getComponentMetadata ?? vi.fn().mockResolvedValue({}),
+    auth: { canPublish: ref(opts.canPublish ?? true) },
   }
 
   cwaConfig.resourcesConfig = opts.resourcesConfig ?? {}
@@ -172,6 +174,15 @@ describe('DataPage', () => {
       const btn = findButton(wrapper)
       expect(btn.exists()).toBe(true)
       expect(btn.text()).toBe('Add Hero Image')
+    })
+
+    test('for someone who cannot publish it is disabled, saying who can do it, as filling a slot changes the page data (#634)', () => {
+      const { wrapper } = setup({
+        resourceData: { data: { component: null, _metadata: { staticComponent: null }, pageDataProperty: 'heroImage' } },
+        pageData: pageDataWithProps([{ property: 'heroImage', componentShortName: 'Image' }]),
+        canPublish: false,
+      })
+      expect(findButton(wrapper).props()).toMatchObject({ disabled: true, disabledReason: 'Someone who can publish needs to do this.' })
     })
 
     test('falls back to componentName when config has no name', () => {

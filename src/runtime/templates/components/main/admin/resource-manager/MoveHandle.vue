@@ -9,6 +9,7 @@ import InfoTooltip from '#cwa/templates/components/core/ui/InfoTooltip.vue'
 import { useHoverTip } from '#cwa/templates/components/core/ui/hover-tip'
 import GripIcon from '#cwa/templates/components/ui/icon/GripIcon.vue'
 import { useNuxtApp } from '#app/nuxt'
+import { publishBlocked } from '#cwa/admin/publish-permission'
 
 const { movable, element, redrawCount } = defineProps<{
   movable: MovablePosition
@@ -26,6 +27,7 @@ const { vueApp } = useNuxtApp()
 const grip = useTemplateRef<HTMLElement>('grip')
 const { open, hide, onPointerenter, onPointerleave } = useHoverTip()
 const drag = shallowRef<PositionDragState>()
+const blocked = computed(() => publishBlocked($cwa))
 
 const positions = computed(() => $cwa.resources.getOrderedPositionsForGroup(movable.groupIri) ?? [])
 const boxOf = (positionIri: string) => boxBeside($cwa, positionIri, element)
@@ -85,6 +87,10 @@ const positionDrag = createPositionDrag({
   },
 })
 
+function startDrag(event: PointerEvent) {
+  !blocked.value && positionDrag.start(event, movable.positionIri, event.currentTarget as HTMLElement)
+}
+
 function select() {
   hide()
   $cwa.admin.resourceStackManager.selectFromModule(() => element.dispatchEvent(new Event('click', { bubbles: true, cancelable: true })))
@@ -110,12 +116,13 @@ defineExpose({ isHeld: positionDrag.isHeld, outside: computed(() => !!place.valu
     v-if="handleStyle"
     :style="handleStyle"
     :data-side="place!.side"
-    :class="drag ? 'cwa:cursor-grabbing cwa:opacity-0' : 'cwa:cursor-grab'"
+    :class="drag ? 'cwa:cursor-grabbing cwa:opacity-0' : blocked ? 'cwa:cursor-not-allowed' : 'cwa:cursor-grab'"
+    :data-disabled="blocked ? 'true' : undefined"
     aria-hidden="true"
     data-cwa-move-handle
     data-testid="move-handle"
     class="cwa:group/handle cwa:absolute cwa:z-peer-outline cwa:touch-none cwa:select-none"
-    @pointerdown="positionDrag.start($event, movable.positionIri, $event.currentTarget as HTMLElement)"
+    @pointerdown="startDrag"
     @mousedown.prevent
     @click.stop="select"
     @contextmenu.stop="openStack"
@@ -124,7 +131,8 @@ defineExpose({ isHeld: positionDrag.isHeld, outside: computed(() => !!place.valu
   >
     <div
       ref="grip"
-      class="cwa:flex cwa:size-6 cwa:items-center cwa:justify-center cwa:rounded-sm cwa:bg-surface cwa:text-fg cwa:shadow-md cwa:ring-1 cwa:ring-white/25 cwa:group-hover/handle:text-accent-fg"
+      class="cwa:flex cwa:size-6 cwa:items-center cwa:justify-center cwa:rounded-sm cwa:bg-surface cwa:text-fg cwa:shadow-md cwa:ring-1 cwa:ring-white/25"
+      :class="blocked ? 'cwa:text-fg-disabled' : 'cwa:group-hover/handle:text-accent-fg'"
     >
       <GripIcon class="cwa:size-4" />
     </div>
@@ -140,7 +148,7 @@ defineExpose({ isHeld: positionDrag.isHeld, outside: computed(() => !!place.valu
   />
   <InfoTooltip
     v-model:open="open"
-    text="Drag to reorder"
+    :text="blocked ?? 'Drag to reorder'"
     :reference="grip ?? undefined"
     :side="place ? tooltipSideOf[place.side] : undefined"
     data-testid="move-handle-tooltip"

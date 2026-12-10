@@ -46,7 +46,7 @@ vi.mock('#cwa/server/login-path', () => ({ loginPath: '/sign-in' }))
 
 vi.mock('#cwa/server/is-admin', async importOriginal => ({
   ...await importOriginal<typeof import('./is-admin')>(),
-  isAdmin: (...args: any[]) => mockIsAdmin(...args),
+  canEdit: (...args: any[]) => mockIsAdmin(...args),
 }))
 
 const importHandler = async () => (await import('./server-middleware')).default
@@ -175,7 +175,7 @@ describe('server-middleware', () => {
     expect(mockIsAdmin).toHaveBeenCalledWith(cookie, 3000)
   })
 
-  test.each([['ROLE_SUPER_ADMIN'], ['ROLE_ADMIN'], ['ROLE_CMS_ADMIN']])('asks the API for a token storing %s, since a token holds the stored roles, not the ones they reach (bundle #611)', async (role) => {
+  test.each([['ROLE_SUPER_ADMIN'], ['ROLE_ADMIN'], ['ROLE_CMS_ADMIN'], ['ROLE_CMS_EDITOR']])('asks the API for a token storing %s, since a token holds the stored roles, not the ones they reach (bundle #611)', async (role) => {
     mockResolveConfigEventHandler.mockResolvedValue({ maintenanceModeEnabled: true })
     mockParseCookies.mockReturnValue({ cwa_auth: '1', api_component: 'token' })
     mockJwtDecode.mockReturnValue({ roles: [role, 'ROLE_USER'], exp: Math.floor(Date.now() / 1e3) + 3600 })

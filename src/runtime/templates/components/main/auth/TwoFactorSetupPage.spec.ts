@@ -20,8 +20,8 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-async function mountSetup() {
-  const wrapper = mount(TwoFactorSetupPage, { global: { stubs: { CwaLogo: { render: () => h('svg') } } }, attachTo: document.body })
+async function mountSetup(props: Record<string, unknown> = {}) {
+  const wrapper = mount(TwoFactorSetupPage, { props, global: { stubs: { CwaLogo: { render: () => h('svg') } } }, attachTo: document.body })
   await flushPromises()
   return wrapper
 }
@@ -89,5 +89,68 @@ describe('setting up two-factor sign-in after the password (#657)', () => {
     await wrapper.get('[data-testid="two-factor-restart"]').trigger('click')
     expect(wrapper.emitted('restart')).toHaveLength(1)
     expect(await axe(document.body)).toHaveNoViolations()
+  })
+})
+
+describe('setting up two-factor sign-in for a signed-in session (#657)', () => {
+  const SIGN_OUT = 'Sign out instead, losing changes not saved yet'
+
+  test('asks for the current password first and sends it with the request for a key, then turns it on with the first code', async () => {
+    fetch.mockResolvedValueOnce({ otpauthUri: URI }).mockResolvedValueOnce({ recoveryCodes: ['AAAA-BBBB'] })
+    const wrapper = await mountSetup({ confirmPassword: true, restartText: SIGN_OUT })
+    expect(fetch).not.toHaveBeenCalled()
+    expect(wrapper.find('[data-testid="totp-qr"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="two-factor-setup-loading"]').exists()).toBe(false)
+    expect(wrapper.get('h1').text()).toBe('Set up two-factor sign-in')
+    expect(wrapper.text()).toContain('Enter your password, then set up an authenticator app.')
+    expect(wrapper.get('button[type="submit"]').text()).toBe('Continue')
+    expect(wrapper.get('[data-testid="two-factor-restart"]').text()).toBe(SIGN_OUT)
+    expect(await axe(document.body)).toHaveNoViolations()
+
+    await wrapper.get('input[name="password"]').setValue('s3cret')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(fetch).toHaveBeenNthCalledWith(1, '/2fa/totp', expect.objectContaining({ method: 'POST', body: { password: 's3cret' } }))
+    expect(wrapper.find('input[name="password"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="totp-qr"]').exists()).toBe(true)
+    expect(wrapper.get('button[type="submit"]').text()).toBe('Turn on')
+
+    await wrapper.get('input[name="code"]').setValue('123456')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(fetch).toHaveBeenNthCalledWith(2, '/2fa/totp/confirm', expect.objectContaining({ body: { code: '123456' } }))
+    expect(wrapper.get('h1').text()).toBe('Save your recovery codes')
+    expect(wrapper.find('[data-testid="two-factor-restart"]').exists()).toBe(false)
+  })
+
+  test('a wrong password says so on the field and asks for it again', async () => {
+    fetch.mockRejectedValueOnce(refused(422, { violations: [{ propertyPath: 'password', message: 'This value should be the user\'s current password.' }] }))
+    const wrapper = await mountSetup({ confirmPassword: true })
+    await wrapper.get('input[name="password"]').setValue('wrong')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    const input = wrapper.get('input[name="password"]')
+    expect(input.attributes('aria-invalid')).toBe('true')
+    expect((input.element as HTMLInputElement).value).toBe('')
+    expect(wrapper.text()).toContain('This value should be the user\'s current password.')
+    expect(wrapper.find('[data-testid="auth-error"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="totp-qr"]').exists()).toBe(false)
+    expect(await axe(document.body)).toHaveNoViolations()
+  })
+
+  test('any other refusal of the password step is said above the form', async () => {
+    fetch.mockRejectedValueOnce(refused(429, { reason: 'too_many_attempts' }, { 'Retry-After': '120' }))
+    const wrapper = await mountSetup({ confirmPassword: true })
+    await wrapper.get('input[name="password"]').setValue('s3cret')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.get('[data-testid="auth-error"]').text()).toContain('Too many wrong passwords. Try again in 2 minutes.')
+    expect(wrapper.get('input[name="password"]').attributes('aria-invalid')).toBeUndefined()
+  })
+
+  test('the way out is the sign-in page\'s Back unless it is named', async () => {
+    fetch.mockResolvedValueOnce({ otpauthUri: URI })
+    const wrapper = await mountSetup()
+    expect(wrapper.get('[data-testid="two-factor-restart"]').text()).toBe('< Back to sign in')
   })
 })

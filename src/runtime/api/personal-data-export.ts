@@ -20,7 +20,7 @@ function exportPath(userIri?: string) {
   return userIri ? `/users/${encodeURIComponent(userIdOf(userIri))}/export` : '/me/export'
 }
 
-function proofBody({ password, twoFactorCode }: PersonalDataProof) {
+export function proofBody({ password, twoFactorCode }: PersonalDataProof) {
   return {
     ...(password ? { password } : {}),
     ...(twoFactorCode === undefined ? {} : { twoFactorCode }),

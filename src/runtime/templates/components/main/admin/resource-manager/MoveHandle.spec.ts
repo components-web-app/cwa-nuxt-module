@@ -40,7 +40,7 @@ function elementAt({ left, top, width, height }: Rect, parent: HTMLElement) {
   return element
 }
 
-async function setup(options: { names?: string[], rect?: (index: number) => Rect, layout?: boolean, dynamic?: string } = {}) {
+async function setup(options: { names?: string[], rect?: (index: number) => Rect, layout?: boolean, dynamic?: string, canPublish?: boolean } = {}) {
   const names = options.names ?? NAMES
   const rect = options.rect ?? (index => ({ left: 0, top: index * 100, width: 400, height: 100 }))
   const container = document.body.appendChild(document.createElement('div'))
@@ -62,7 +62,7 @@ async function setup(options: { names?: string[], rect?: (index: number) => Rect
   const refreshComponentGroupOrder = vi.fn(async () => {})
   const queueComponentGroupWrite = vi.fn((_group: string, write: () => Promise<void>) => write())
   const cwa = {
-    auth: { user: { '@id': '/_/users/admin' } },
+    auth: { user: { '@id': '/_/users/admin' }, canPublish: computed(() => options.canPublish ?? true) },
     admin: {
       eventBus,
       emitRedraw: vi.fn(),
@@ -165,6 +165,19 @@ describe('the move handle', () => {
     handle()!.dispatchEvent(pointer('pointerdown', 380, 30))
     await flushPromises()
     expect(find('move-handle-tooltip')).toBeNull()
+  })
+
+  test('for someone who cannot publish it shows, disabled, saying who can reorder, and never drags (#634)', async () => {
+    const { elements, reorder } = await setup({ canPublish: false })
+    await hover(elements.a!)
+    expect(handle()!.dataset.disabled).toBe('true')
+    handle()!.dispatchEvent(pointer('pointerenter', 380, 30))
+    await flushPromises()
+    expect(find('move-handle-tooltip')?.textContent).toContain('Someone who can publish needs to do this.')
+    await drag(elements.a!, 200, 250)
+    expect(find('move-drop-line')).toBeNull()
+    await drop(200, 250)
+    expect(reorder).not.toHaveBeenCalled()
   })
 
   test('never shows on the selected component, even under the pointer', async () => {

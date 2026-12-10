@@ -8,7 +8,7 @@ import * as processComposables from '../composables/process'
 import Auth, { CwaAuthStatus } from './auth'
 import { SSO_SIGN_IN_KEY } from './sso-sign-in-key'
 import { useRoute } from '#app'
-import { ref } from '#imports'
+import { reactive, ref } from '#imports'
 
 const nuxtMockState = vi.hoisted(() => ({
   enabled: false,
@@ -633,6 +633,24 @@ describe('Auth', () => {
     })
   })
 
+  describe('endSession (#620)', () => {
+    test('ends a session the API has already ended without asking /logout again, and leaves an admin page for home', async () => {
+      const { auth, cwaFetch, cookie, authStore } = createAuth()
+      cwaFetch.fetch = vi.fn()
+      cookie.value = '1'
+      nuxtMockState.enabled = true
+      nuxtMockState.nuxtApp = { _processingMiddleware: false }
+      nuxtMockState.route = { meta: { cwa: { admin: true } } }
+
+      await auth.endSession()
+
+      expect(cwaFetch.fetch).not.toHaveBeenCalled()
+      expect(cookie.value).toBe('0')
+      expect(authStore.useStore().data.user).toBeUndefined()
+      expect(nuxtMockState.routerReplace).toHaveBeenCalledWith('/')
+    })
+  })
+
   describe('refreshUser', () => {
     test('should return error AND clear session IF request fails', async () => {
       const {
@@ -926,6 +944,60 @@ describe('Auth', () => {
       }
 
       expect(auth.isAdmin.value).toBe(false)
+    })
+  })
+
+  describe('canEdit: content admins and content editors (#634)', () => {
+    test.each([
+      ['a content admin', ['ROLE_CMS_ADMIN', 'ROLE_CMS_EDITOR', 'ROLE_USER']],
+      ['a content editor', ['ROLE_CMS_EDITOR', 'ROLE_USER']],
+    ])('is true for %s', (_name, roles) => {
+      const { auth, authStore } = createAuth()
+      authStore.useStore().data.user = { roles }
+      expect(auth.canEdit.value).toBe(true)
+    })
+
+    test.each([
+      ['a user admin', ['ROLE_USER_ADMIN', 'ROLE_USER']],
+      ['a user', ['ROLE_USER']],
+    ])('is false for %s', (_name, roles) => {
+      const { auth, authStore } = createAuth()
+      authStore.useStore().data.user = { roles }
+      expect(auth.canEdit.value).toBe(false)
+    })
+
+    test('a content editor is not a content admin', () => {
+      const { auth, authStore } = createAuth()
+      authStore.useStore().data.user = { roles: ['ROLE_CMS_EDITOR', 'ROLE_USER'] }
+      expect(auth.isAdmin.value).toBe(false)
+    })
+  })
+
+  describe('canPublish: /me says so, never the roles (#634)', () => {
+    test('is false only when /me says canPublish is false', () => {
+      const { auth, authStore } = createAuth()
+      authStore.useStore().data.user = { roles: ['ROLE_CMS_ADMIN', 'ROLE_CMS_EDITOR', 'ROLE_USER'], canPublish: false }
+      expect(auth.canPublish.value).toBe(false)
+    })
+
+    test.each([
+      ['canPublish true', { roles: ['ROLE_CMS_EDITOR', 'ROLE_USER'], canPublish: true }],
+      ['no canPublish key', { roles: ['ROLE_CMS_ADMIN', 'ROLE_USER'] }],
+    ])('is true with %s', (_name, user) => {
+      const { auth, authStore } = createAuth()
+      authStore.useStore().data.user = user
+      expect(auth.canPublish.value).toBe(true)
+    })
+
+    test('follows the user as it changes', () => {
+      const { auth, authStore } = createAuth()
+      const store = authStore.useStore()
+      store.data = reactive({ user: undefined })
+      const canPublish = auth.canPublish
+      authStore.useStore().data.user = { roles: ['ROLE_CMS_EDITOR'], canPublish: true }
+      expect(canPublish.value).toBe(true)
+      authStore.useStore().data.user = { roles: ['ROLE_CMS_EDITOR'], canPublish: false }
+      expect(canPublish.value).toBe(false)
     })
   })
 
@@ -1557,5 +1629,81 @@ describe('sign-in and sign-out events for apps and extensions (#487)', () => {
       expect(mercure.init).toHaveBeenCalledWith(true)
       expect(error.mock.calls).toEqual(logged ? [[new Error('shop broke')]] : [])
     })
+  })
+})
+
+describe('a signed-in session that must set up two-factor sign-in (#657)', () => {
+  const refused = (statusCode: number, data: unknown) => Object.assign(new FetchError(String(statusCode)), { statusCode, data })
+  const enrolment = () => refused(403, { reason: 'two_factor_enrolment_required' })
+  const known = { '@id': '/users/1', 'username': 'admin', 'roles': ['ROLE_CMS_ADMIN'] }
+
+  function signedIn(user: unknown) {
+    const created = createAuth()
+    created.cookie.value = '1'
+    created.authStore.useStore().data.user = user as never
+    return created
+  }
+
+  test.each([
+    ['refreshing the user', (auth: Auth) => auth.refreshUser({ hold: false })],
+    ['the first check after the page loads', (auth: Auth) => auth.init()],
+  ])('%s keeps the known user, the edit mode and the page, so the setup can cover it', async (_, request) => {
+    const { auth, cwaFetch, cookie, resourcesStore, fetcherStore, fetcher, admin } = signedIn(known)
+    cwaFetch.fetch.raw = vi.fn().mockRejectedValue(enrolment())
+
+    await request(auth)
+
+    expect(cwaFetch.fetch.raw).toHaveBeenCalledOnce()
+    expect(cookie.value).toBe('1')
+    expect(auth.user).toBe(known)
+    expect(admin.toggleEdit).not.toHaveBeenCalled()
+    expect(resourcesStore.useStore().clearResources).not.toHaveBeenCalled()
+    expect(fetcherStore.useStore().clearFetches).not.toHaveBeenCalled()
+    expect(fetcher.fetchRoute).not.toHaveBeenCalled()
+  })
+
+  test.each([
+    ['a 403 for another reason', refused(403, { reason: 'use_disable' })],
+    ['a 401 with the same reason', refused(401, { reason: 'two_factor_enrolment_required' })],
+  ])('%s still ends the session', async (_, error) => {
+    const { auth, cwaFetch, cookie } = signedIn(known)
+    cwaFetch.fetch.raw = vi.fn().mockRejectedValue(error)
+
+    await auth.refreshUser({ hold: false })
+
+    expect(cookie.value).toBe('0')
+    expect(auth.user).toBeUndefined()
+  })
+
+  test('with no user known there is nothing to keep, so the session is ended and the setup leads to the sign-in page', async () => {
+    const { auth, cwaFetch, cookie } = signedIn(undefined)
+    cwaFetch.fetch.raw = vi.fn().mockRejectedValue(enrolment())
+
+    await auth.init()
+
+    expect(cookie.value).toBe('0')
+    expect(auth.user).toBeUndefined()
+  })
+
+  test('the server render that is answered with it finishes signed out, for the browser to show the setup', async () => {
+    vi.spyOn(processComposables, 'useProcess').mockReturnValue({ isClient: false, isServer: true })
+    const { auth, cwaFetch, cookie, authStore } = signedIn(undefined)
+    nuxtMockState.enabled = true
+    nuxtMockState.nuxtApp = { _processingMiddleware: true }
+    cwaFetch.fetch.raw = vi.fn().mockRejectedValue(enrolment())
+
+    await expect(auth.init()).resolves.toBeUndefined()
+
+    expect(cookie.value).toBe('0')
+    expect(authStore.useStore().data.user).toBeUndefined()
+  })
+
+  test('nothing asks for the setup until a request is refused for it, and the setup clears it', () => {
+    const { auth } = createAuth()
+    expect(auth.twoFactorEnrolmentRequired).toBe(false)
+    auth.twoFactorEnrolmentRequired = true
+    expect(auth.twoFactorEnrolmentRequired).toBe(true)
+    auth.twoFactorEnrolmentRequired = false
+    expect(auth.twoFactorEnrolmentRequired).toBe(false)
   })
 })
