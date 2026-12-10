@@ -6,15 +6,21 @@
       class="cwa:sr-only cwa:focus-visible:not-sr-only cwa:focus-visible:fixed cwa:focus-visible:start-2 cwa:focus-visible:top-2 cwa:focus-visible:z-notifications cwa:focus-visible:rounded cwa:focus-visible:bg-surface-menu cwa:focus-visible:px-3 cwa:focus-visible:py-2 cwa:focus-visible:text-control cwa:focus-visible:text-fg cwa:focus-visible:outline-2 cwa:focus-visible:outline-accent-fg"
       @click.prevent="skipToContent"
     >Skip to content</a>
-    <div ref="spacer" />
+    <div
+      ref="spacer"
+      :style="{ height: `${headerTucked ? 0 : headerHeight}px` }"
+    />
     <div
       ref="header"
       data-cwa-sticky
-      class="cwa:section cwa:border-0 cwa:border-b-2 cwa:border-b-light/30 cwa:fixed cwa:z-manager cwa:flex cwa:items-center cwa:w-full cwa:h-18 cwa:top-0 cwa:dark-blur"
-      :class="highlightClass"
+      data-testid="header-bar"
+      class="cwa:section cwa:border-0 cwa:border-b-2 cwa:border-b-light/30 cwa:fixed cwa:z-manager cwa:flex cwa:items-center cwa:w-full cwa:h-18 cwa:top-0 cwa:dark-blur cwa:transition-[translate] cwa:duration-(--cwa-duration-base) cwa:ease-out cwa:motion-reduce:transition-none"
+      :class="[highlightClass, { 'cwa:-translate-y-full': headerTucked }]"
       @click.stop
     >
       <div
+        :id="headerContentId"
+        :inert="headerTucked || undefined"
         class="cwa:flex cwa:min-w-0 cwa:flex-1 cwa:justify-between cwa:items-center cwa:max-sm:gap-x-2"
         :class="{ 'cwa:sm:grid cwa:sm:grid-cols-[minmax(max-content,1fr)_minmax(0,4fr)_minmax(max-content,1fr)] cwa:sm:gap-x-4': adminChrome }"
       >
@@ -177,6 +183,15 @@
       <OutdatedContentNotice class="cwa:absolute cwa:top-full cwa:mt-1.5 cwa:left-1/2 cwa:-translate-x-1/2 cwa:z-notifications" />
       <CloneHighlight v-if="cloneSource || clonePlaced" />
       <ResourceLoadingIndicator class="cwa:absolute cwa:top-full cwa:left-0 cwa:z-notifications" />
+      <BarTab
+        v-if="oneBar"
+        label="Admin header"
+        side="top"
+        :expanded="!headerTucked"
+        :controls="headerContentId"
+        data-testid="header-tab"
+        @click="show(headerTucked ? 'header' : 'manager')"
+      />
     </div>
     <RequestErrors />
     <FailedSaveToasts />
@@ -199,7 +214,7 @@
 
 <script setup lang="ts">
 import AreaIcon from '#cwa/templates/components/core/admin/AreaIcon.vue'
-import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, useId, useTemplateRef, watch } from 'vue'
 import ResourceLoadingIndicator from '../_common/ResourceLoadingIndicator.vue'
 import SpinnerTick from '../../../utils/SpinnerTick.vue'
 import PathSelector from './_parts/PathSelector.vue'
@@ -225,6 +240,8 @@ import { extensionAreas } from '#build/cwa-extension-areas'
 import { topBarDefault } from '#build/cwa-admin-top-bar'
 import { useStrandedComponentGroups } from '#cwa/admin/stranded-component-groups'
 import { useCloneMode } from '#cwa/admin/clone-mode'
+import { useOneBar } from '#cwa/admin/one-bar'
+import BarTab from '#cwa/templates/components/core/admin/BarTab.vue'
 
 const CloneHighlight = defineAsyncComponent(() => import('../resource-manager/CloneHighlight.vue').then(module => module.default))
 const FailedSaveToasts = defineAsyncComponent(() => import('./_parts/FailedSaveToasts.vue').then(module => module.default))
@@ -236,7 +253,9 @@ const route = useRoute()
 const router = useRouter()
 
 const header = useTemplateRef<undefined | HTMLElement>('header')
-const spacer = useTemplateRef<undefined | HTMLElement>('spacer')
+const headerHeight = ref(0)
+const headerContentId = useId()
+const { oneBar, headerTucked, show } = useOneBar($cwa)
 const status = useTemplateRef<HTMLElement | null>('status')
 const list = useTemplateRef<HTMLElement | null>('list')
 
@@ -407,8 +426,6 @@ function goToAdminPagesView() {
 }
 
 onMounted(() => {
-  if (header.value && spacer.value) {
-    spacer.value.style.height = `${header.value.clientHeight}px`
-  }
+  headerHeight.value = header.value?.clientHeight ?? 0
 })
 </script>

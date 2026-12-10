@@ -27,6 +27,8 @@ import type { PageFieldTarget } from '#cwa/admin/page-fields'
 import { publishBlocked } from '#cwa/admin/publish-permission'
 import { registerBarFields } from '#cwa/admin/write-violations'
 import type { ResourceStackItem } from '#cwa/admin/resource-stack-manager'
+import { useOneBar } from '#cwa/admin/one-bar'
+import BarTab from '#cwa/templates/components/core/admin/BarTab.vue'
 
 const ComponentUsageBadge = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/cta/ComponentUsageBadge.vue'))
 const SharedInstancesHighlight = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/SharedInstancesHighlight.vue'))
@@ -59,6 +61,7 @@ const cloneTarget = shallowRef<ClickedTarget>()
 const linkTarget = shallowRef<ClickedTarget & { link: HTMLAnchorElement, marked?: HTMLElement }>()
 const pageSettings = shallowRef<PageFieldTarget>()
 let clickedTargetKey = 0
+const { oneBar, managerTucked, show: showBar } = useOneBar($cwa)
 const announcer = createAnnouncer()
 provide(announceKey, announcer.announce)
 
@@ -277,11 +280,11 @@ if (import.meta.env.DEV) {
   }, { flush: 'post' })
 }
 
-watch([spacer, managerHolder, currentStackItem, selectedIndex, allTabsMeta], () => {
+watch([spacer, managerHolder, currentStackItem, selectedIndex, allTabsMeta, managerTucked], () => {
   if (!spacer.value || !managerHolder.value || !currentStackItem.value) {
     return
   }
-  const newHeight = managerHolder.value.clientHeight
+  const newHeight = managerTucked.value ? 0 : managerHolder.value.clientHeight
   spacer.value.style.height = `${newHeight}px`
   nextTick().then(() => ($cwa.admin.emitRedraw()))
 }, {
@@ -307,6 +310,7 @@ watch(currentStackItem, (newCurrent, oldCurrent) => {
   if (oldCurrent && newCurrent && $cwa.resources.isIriPublishableEquivalent(oldCurrent.iri, newCurrent.iri)) {
     return
   }
+  newCurrent && showBar('manager')
   allTabsMeta.value = []
   managerTabs.value?.resetTabs()
   currentManagerTabs.value = newCurrent?.managerTabs
@@ -327,7 +331,12 @@ function onPaneKey(e: KeyboardEvent) {
     return
   }
   e.preventDefault()
-  target.focus()
+  if (inBar || !managerTucked.value) {
+    target.focus()
+    return
+  }
+  showBar('manager')
+  nextTick(() => target.focus())
 }
 
 function redrawWhenShown() {
@@ -381,13 +390,25 @@ defineExpose({
   <Transition v-bind="slideUp">
     <div
       v-if="$cwa.admin.resourceStackManager.showManager.value"
-      class="cwa:admin-font cwa:@container cwa:fixed cwa:bottom-0 cwa:z-manager cwa:w-full cwa:bg-surface cwa:text-fg cwa:shadow-[0_-8px_24px_rgb(0_0_0/0.18)] cwa:pointer-coarse:[--cwa-spacing-manager:7rem]"
+      class="cwa:admin-font cwa:@container cwa:fixed cwa:bottom-0 cwa:z-manager cwa:w-full cwa:bg-surface cwa:text-fg cwa:shadow-[0_-8px_24px_rgb(0_0_0/0.18)] cwa:pointer-coarse:[--cwa-spacing-manager:7rem] cwa:transition-[translate] cwa:duration-(--cwa-duration-base) cwa:ease-out cwa:motion-reduce:transition-none"
       data-testid="manager-bar"
+      :class="{ 'cwa:translate-y-full': managerTucked }"
       @click.stop
     >
+      <BarTab
+        v-if="oneBar && allTabsMeta.length"
+        label="Settings bar"
+        side="bottom"
+        :expanded="!managerTucked"
+        :controls="`${tabsId}-bar`"
+        data-testid="manager-tab-button"
+        @click="showBar(managerTucked ? 'manager' : 'header')"
+      />
       <div
         v-if="allTabsMeta.length"
+        :id="`${tabsId}-bar`"
         ref="managerHolder"
+        :inert="managerTucked || undefined"
         class="cwa:relative cwa:grid cwa:min-h-manager cwa:grid-cols-[minmax(0,1fr)_auto] cwa:grid-rows-[var(--cwa-spacing-manager-tabs)_minmax(var(--cwa-spacing-manager-row),auto)] cwa:[--cwa-spacing-manager-tabs:calc(var(--cwa-spacing-control)+2*var(--cwa-spacing-cta-inset)+1px)] cwa:pointer-coarse:[--cwa-spacing-manager-tabs:calc(var(--cwa-spacing-hit)+1px)] cwa:[--cwa-spacing-manager-row:calc(var(--cwa-spacing-manager)-var(--cwa-spacing-manager-tabs))] cwa:pointer-coarse:[--cwa-spacing-cta-inset:0px] cwa:@max-[40rem]:[--cwa-spacing-cta-inset:0px]"
       >
         <ResourceLoadingIndicator
