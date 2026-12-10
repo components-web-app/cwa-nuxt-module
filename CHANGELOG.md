@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Fixed
+
+- After Add or Add and publish the new component goes straight from what you typed to the saved one, with no loading spinner or gap in between ([d00abbb9](https://github.com/components-web-app/cwa-nuxt-module/commit/d00abbb9c21538ef9a56d416c05930a9fab8208e), [#643](https://github.com/components-web-app/cwa-nuxt-module/issues/643)).
+
 ## [2.0.0-alpha.49] - 2026-12-10
 
 Needs api-components-bundle 2.0.0-alpha.59.
