@@ -3,6 +3,8 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { defineComponent, h, nextTick, provide, ref } from 'vue'
 import { tabFieldsKey, tabMetaOnlyKey } from '../core/ui/field-keys'
+import { axe } from '../../../../../test/utils/axe'
+import { onPhone } from '../../../../../test/utils/sheet-media'
 import ManagerTab from './ManagerTab.vue'
 import Input from './Input.vue'
 
@@ -84,5 +86,71 @@ describe('CwaUiManagerTab (#459)', () => {
     expect(row.attributes('aria-label')).toBe('Fields')
     expect(wrapper.get('[data-testid="manager-tab"]').attributes('data-overflow-end')).toBe('true')
     expect(wrapper.get('[data-testid="manager-tab"]').attributes('data-overflow-start')).toBeUndefined()
+  })
+
+  describe('a row with more to scroll to (#659)', () => {
+    afterEach(() => {
+      vi.unstubAllGlobals()
+    })
+
+    async function overflowing(scrollLeft: number) {
+      const wrapper = mount(ManagerTab, { slots: { default: () => h('span', 'x') }, attachTo: document.body })
+      const row = wrapper.get('[data-testid="manager-tab"] > div').element as HTMLElement
+      Object.defineProperty(row, 'scrollWidth', { value: 900 })
+      Object.defineProperty(row, 'clientWidth', { value: 300 })
+      row.scrollLeft = scrollLeft
+      const scrollBy = vi.fn()
+      row.scrollBy = scrollBy as unknown as HTMLElement['scrollBy']
+      row.dispatchEvent(new Event('scroll'))
+      await nextTick()
+      return { wrapper, scrollBy }
+    }
+
+    test('shows an arrow only on a side that has more to scroll to', async () => {
+      const atStart = await overflowing(0)
+      expect(atStart.wrapper.find('[data-testid="scroll-start"]').exists()).toBe(false)
+      expect(atStart.wrapper.find('[data-testid="scroll-end"]').exists()).toBe(true)
+
+      const between = await overflowing(300)
+      expect(between.wrapper.find('[data-testid="scroll-start"]').exists()).toBe(true)
+      expect(between.wrapper.find('[data-testid="scroll-end"]').exists()).toBe(true)
+      expect(between.wrapper.get('[data-testid="manager-tab"]').attributes('data-overflow-start')).toBe('true')
+
+      const atEnd = await overflowing(600)
+      expect(atEnd.wrapper.find('[data-testid="scroll-start"]').exists()).toBe(true)
+      expect(atEnd.wrapper.find('[data-testid="scroll-end"]').exists()).toBe(false)
+    })
+
+    test('an arrow scrolls the row most of its width towards its side, smoothly, and keeps the focus where it was', async () => {
+      const { wrapper, scrollBy } = await overflowing(300)
+
+      const end = wrapper.get('[data-testid="scroll-end"]')
+      const press = new MouseEvent('mousedown', { bubbles: true, cancelable: true })
+      end.element.dispatchEvent(press)
+      await end.trigger('click')
+      await wrapper.get('[data-testid="scroll-start"]').trigger('click')
+
+      expect(press.defaultPrevented).toBe(true)
+      expect(scrollBy.mock.calls).toEqual([[{ left: 240, behavior: 'smooth' }], [{ left: -240, behavior: 'smooth' }]])
+    })
+
+    test('under reduced motion an arrow jumps instead of gliding', async () => {
+      onPhone(false, { reducedMotion: true })
+      const { wrapper, scrollBy } = await overflowing(0)
+
+      await wrapper.get('[data-testid="scroll-end"]').trigger('click')
+
+      expect(scrollBy).toHaveBeenCalledWith({ left: 240, behavior: 'auto' })
+    })
+
+    test('the arrows are pointer-only: never a tab stop and hidden from assistive technology, since the row itself is a focusable region the keys scroll; axe passes', async () => {
+      const { wrapper } = await overflowing(300)
+      const arrows = wrapper.findAll('[data-testid^="scroll-"]')
+
+      expect(arrows).toHaveLength(2)
+      expect(arrows.map(arrow => [arrow.attributes('tabindex'), arrow.attributes('aria-hidden')])).toEqual([['-1', 'true'], ['-1', 'true']])
+      expect(wrapper.get('[data-testid="manager-tab"] > div').attributes('tabindex')).toBe('0')
+      expect(await axe(wrapper.element as HTMLElement, { rules: { region: { enabled: false } } })).toHaveNoViolations()
+    })
   })
 })

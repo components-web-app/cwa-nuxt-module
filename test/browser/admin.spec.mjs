@@ -3602,8 +3602,8 @@ test('105. no admin page is wider than a 390 phone in an app whose body is a fle
     width > 390 && wide.push(`/_cwa${path} is ${width}px`)
     if (path === '/fixture/orders') {
       await page.getByText(order.number).waitFor()
-      const row = await page.getByTestId('list-toolbar').evaluate(toolbar => Math.max(...[...toolbar.querySelectorAll('div')].map(element => element.scrollWidth - element.clientWidth)))
-      assert(row > 0, 'The filters fit at 390, so they prove nothing')
+      const lines = await page.getByTestId('list-toolbar').evaluate(toolbar => new Set([...toolbar.querySelectorAll('button, input, [role=combobox]')].filter(control => control.getClientRects().length).map(control => Math.round(control.getBoundingClientRect().top))).size)
+      assert(lines > 1, 'The filters fit on one line at 390, so they prove nothing')
       process.env.FONT_SHOTS && await page.screenshot({ path: `${process.env.FONT_SHOTS}/orders-390.png` })
     }
   }
