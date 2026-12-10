@@ -1,4 +1,4 @@
-import type { RouteLocationNormalizedLoaded, Router } from 'vue-router'
+import type { LocationQuery, RouteLocationNormalizedLoaded, Router } from 'vue-router'
 import type { FetchResponse } from 'ofetch'
 import {
   CwaResourceTypes,
@@ -31,6 +31,7 @@ export interface FetchResourceEvent {
   isPrimary?: boolean
   iri?: string
   background?: boolean
+  pageQuery?: LocationQuery
 }
 
 export interface FetchManifestEvent {
@@ -38,6 +39,7 @@ export interface FetchManifestEvent {
   token: string
   routeChecked?: Promise<void>
   background?: boolean
+  pageQuery?: LocationQuery
 }
 
 export interface FetchEvent {
@@ -65,6 +67,7 @@ interface FetchBatchEvent {
   noSave?: boolean
   shallowFetch?: boolean | 'noexist'
   background?: boolean
+  pageQuery?: LocationQuery
 }
 
 interface FetchNestedResourcesEvent {
@@ -73,6 +76,7 @@ interface FetchNestedResourcesEvent {
   noSave: boolean
   onlyIfNoExist?: boolean
   background?: boolean
+  pageQuery?: LocationQuery
 }
 
 export default class Fetcher {
@@ -94,6 +98,7 @@ export default class Fetcher {
         return await this.fetchResource({
           path: `${ResourceTypeFromIri.getPathPrefix() || ''}/_/layouts/${encodeURIComponent(route.meta.cwa.layout)}`,
           isPrimary: true,
+          pageQuery: route.query,
         })
       }
       this.fetchStatusManager.clearPrimaryFetch()
@@ -109,10 +114,11 @@ export default class Fetcher {
       path: iri,
       isPrimary: true,
       manifestPath,
+      pageQuery: route.query,
     })
   }
 
-  public async fetchResource({ path, token, manifestPath, preload, shallowFetch, noSave, isPrimary, iri: userProvidedIri, background }: FetchResourceEvent): Promise<CwaResource | undefined> {
+  public async fetchResource({ path, token, manifestPath, preload, shallowFetch, noSave, isPrimary, iri: userProvidedIri, background, pageQuery }: FetchResourceEvent): Promise<CwaResource | undefined> {
     const iri = (userProvidedIri || path.split('?')[0]) as string
     const startFetchResult = this.fetchStatusManager.startFetch({
       path,
@@ -133,7 +139,7 @@ export default class Fetcher {
             releaseManifest = resolve
           })
         : undefined
-      manifestPromise = this.fetchManifest({ token: startFetchResult.token, manifestPath, routeChecked, background })
+      manifestPromise = this.fetchManifest({ token: startFetchResult.token, manifestPath, routeChecked, background, pageQuery })
     }
 
     const fetchEvent = {
@@ -162,8 +168,18 @@ export default class Fetcher {
     let cwaFetchRaw: CwaFetchResponseRaw
     let resource: CwaResource | undefined
     try {
-      cwaFetchRaw = this.fetch({ ...fetchEvent, background })
-      const fetchResponse = await cwaFetchRaw.response
+      const collectionIri = path.split('?')[0] as string
+      const knownQueryParameters = this.fetchStatusManager.getCollectionQueryParameters(collectionIri) !== undefined
+      cwaFetchRaw = this.fetch({ ...fetchEvent, background }, pageQuery)
+      let fetchResponse = await cwaFetchRaw.response
+      const queryParameters = fetchResponse?._data?._metadata?.collection?.queryParameters
+      if (Array.isArray(queryParameters)) {
+        this.fetchStatusManager.setCollectionQueryParameters(collectionIri, queryParameters)
+        if (!knownQueryParameters && this.requestPath(path, pageQuery) !== path) {
+          cwaFetchRaw = this.fetch({ ...fetchEvent, background }, pageQuery)
+          fetchResponse = await cwaFetchRaw.response
+        }
+      }
       resource = this.fetchStatusManager.finishFetchResource({
         ...finishFetchResourceEvent,
         success: true,
@@ -199,7 +215,7 @@ export default class Fetcher {
       if (manifestPromise) {
         await manifestPromise
       }
-      await this.fetchAssociatedResources({ resource, token: startFetchResult.token, noSave: !!noSave, onlyIfNoExist: shallowFetch === 'noexist', background })
+      await this.fetchAssociatedResources({ resource, token: startFetchResult.token, noSave: !!noSave, onlyIfNoExist: shallowFetch === 'noexist', background, pageQuery })
     }
 
     if (!token) {
@@ -224,7 +240,7 @@ export default class Fetcher {
         const flatPaths = resourceTree.flatMap(flattenManifestNode)
         if (flatPaths.length) {
           // need to await otherwise we were getting resource responses from the API in different orders on fast page changes and then the original old request could finish after the new one and result in an error message, not saved as token is no longer current
-          await this.fetchBatch({ paths: flatPaths, token: event.token, background: event.background })
+          await this.fetchBatch({ paths: flatPaths, token: event.token, background: event.background, pageQuery: event.pageQuery })
         }
       }
       this.fetchStatusManager.finishManifestFetch({
@@ -241,7 +257,7 @@ export default class Fetcher {
     }
   }
 
-  private fetchAssociatedResources({ resource, token, noSave, onlyIfNoExist, background }: FetchNestedResourcesEvent): undefined | Promise<(CwaResource | undefined)[]> {
+  private fetchAssociatedResources({ resource, token, noSave, onlyIfNoExist, background, pageQuery }: FetchNestedResourcesEvent): undefined | Promise<(CwaResource | undefined)[]> {
     const iri = resource['@id']
     const type = getResourceTypeFromIri(iri)
     if (!type) {
@@ -283,14 +299,14 @@ export default class Fetcher {
       }
     }
 
-    return this.fetchBatch({ paths: nestedIris, token, noSave, background })
+    return this.fetchBatch({ paths: nestedIris, token, noSave, background, pageQuery })
   }
 
-  public fetchBatch({ paths, token, noSave, shallowFetch, background }: FetchBatchEvent): Promise<(CwaResource | undefined)[]> {
+  public fetchBatch({ paths, token, noSave, shallowFetch, background, pageQuery }: FetchBatchEvent): Promise<(CwaResource | undefined)[]> {
     const promises = []
     for (const path of paths) {
       const pathPromise: Promise<(CwaResource | undefined)> = new Promise((resolve) => {
-        this.fetchResource({ path, token, noSave, shallowFetch, background })
+        this.fetchResource({ path, token, noSave, shallowFetch, background, pageQuery })
           .then((resource: CwaResource | undefined) => {
             resolve(resource)
           })
@@ -303,8 +319,8 @@ export default class Fetcher {
     return Promise.all(promises)
   }
 
-  public fetch(event: FetchEvent): CwaFetchResponseRaw {
-    const url = event.noQuery || !this.consumesPageQuery(event.path) ? event.path : this.appendQueryToPath(event.path)
+  public fetch(event: FetchEvent, pageQuery?: LocationQuery): CwaFetchResponseRaw {
+    const url = event.noQuery ? event.path : this.requestPath(event.path, pageQuery)
     const headers = this.createRequestHeaders(event)
     const response = this.cwaFetch.fetch.raw<any>(url, {
       headers,
@@ -316,13 +332,12 @@ export default class Fetcher {
     }
   }
 
-  private consumesPageQuery(path: string): boolean {
-    const prefix = ResourceTypeFromIri.getPathPrefix() || ''
-    return path.startsWith(`${prefix}/component/collections/`)
-  }
-
-  private appendQueryToPath(path: string): string {
-    return mergeQueryIntoPath(path, this.router.currentRoute.value?.query)
+  private requestPath(path: string, pageQuery = this.router.currentRoute.value?.query): string {
+    const queryParameters = this.fetchStatusManager.getCollectionQueryParameters(path.split('?')[0] as string)
+    if (!queryParameters?.length || !pageQuery) {
+      return path
+    }
+    return mergeQueryIntoPath(path, Object.fromEntries(Object.entries(pageQuery).filter(([key]) => queryParameters.includes(key))))
   }
 
   private createRequestHeaders(event: FetchEvent): Record<string, string> {

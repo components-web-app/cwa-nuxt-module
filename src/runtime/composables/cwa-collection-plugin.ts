@@ -89,19 +89,21 @@ export const withCollection = (): CwaResourcePlugin<{
 
     if (route) {
       watch(() => route.query, async (newQuery, oldQuery) => {
+        const queryParameters: string[] = resource.value?.data?._metadata?.collection?.queryParameters || []
+        const listedQuery = (q: LocationQuery) => Object.fromEntries(Object.entries(q).filter(([key]) => queryParameters.includes(key)))
         const cleanPaginationFromQuery = (q: LocationQuery) => {
           const cleanQuery = { ...q }
           delete cleanQuery.perPage
           delete cleanQuery.page
           return cleanQuery
         }
-        const cleanedOld = cleanPaginationFromQuery(oldQuery)
-        const cleanedNew = cleanPaginationFromQuery(newQuery)
-        if (JSON.stringify(cleanedOld) !== JSON.stringify(cleanedNew)) {
+        const listedOld = listedQuery(oldQuery)
+        const listedNew = listedQuery(newQuery)
+        if (JSON.stringify(cleanPaginationFromQuery(listedOld)) !== JSON.stringify(cleanPaginationFromQuery(listedNew))) {
           pageModel.value = 1
         }
 
-        if (JSON.stringify(oldQuery) === JSON.stringify(newQuery)) {
+        if (JSON.stringify(listedOld) === JSON.stringify(listedNew)) {
           return
         }
         await reloadCollection()
