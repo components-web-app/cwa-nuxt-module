@@ -726,11 +726,14 @@ defineExpose({ requestClose, confirmDiscard, showField, announce })
             <p
               v-if="keptText"
               data-testid="dialog-sub-kept"
-              class="cwa:m-0 cwa:me-auto cwa:text-helper cwa:text-fg-muted cwa:max-sm:hidden"
+              class="cwa:m-0 cwa:me-auto cwa:min-w-0 cwa:text-helper cwa:text-fg-muted cwa:max-sm:flex-1"
             >
               {{ keptText }}
             </p>
-            <div class="cwa:grid cwa:grid-cols-2 cwa:gap-actions cwa:max-sm:w-full cwa:sm:flex">
+            <div
+              class="cwa:grid cwa:shrink-0 cwa:grid-cols-2 cwa:gap-actions cwa:sm:flex"
+              :class="{ 'cwa:max-sm:w-full': !keptText }"
+            >
               <CwaUiButton
                 label="Cancel"
                 data-testid="dialog-sub-cancel"
@@ -751,7 +754,7 @@ defineExpose({ requestClose, confirmDiscard, showField, announce })
             <p
               v-if="blockedText"
               data-testid="dialog-blocked"
-              class="cwa:m-0 cwa:text-helper cwa:text-fg-muted cwa:max-sm:hidden"
+              class="cwa:m-0 cwa:min-w-0 cwa:text-helper cwa:text-fg-muted cwa:max-sm:flex-1"
             >
               {{ blockedText }}
             </p>
@@ -761,7 +764,8 @@ defineExpose({ requestClose, confirmDiscard, showField, announce })
             />
             <div
               v-else
-              class="cwa:grid cwa:grid-cols-2 cwa:gap-actions cwa:max-sm:w-full cwa:sm:flex"
+              class="cwa:grid cwa:shrink-0 cwa:grid-cols-2 cwa:gap-actions cwa:sm:flex"
+              :class="{ 'cwa:max-sm:w-full': !blockedText }"
             >
               <CwaUiButton
                 label="Cancel"

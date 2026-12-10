@@ -817,6 +817,45 @@ describe('TipTapHtmlEditor: the caret when the editor is rebuilt (#435)', () => 
   })
 })
 
+describe('TipTapHtmlEditor: one click into the text (#648)', () => {
+  async function clickedInto(points: { start: { x: number, y: number }, end?: { x: number, y: number } }, offsets: Record<number, number>) {
+    const { replayEditClick } = await import('#cwa/admin/edit-on-click')
+    const { wrapper, editor } = await mountEditor('<p>Hello there</p>', { disabled: true })
+    window.getSelection()!.removeAllRanges()
+    const text = () => editor().view.dom.querySelector('p')!
+    const replay = replayEditClick({ replayClick: dispatch => dispatch() }, points, {
+      elementFromPoint: () => text(),
+      caretFromPoint: x => ({ node: text().firstChild!, offset: offsets[x]! }),
+      frame: () => wait(16).then(() => {}),
+    })
+    await wrapper.setProps({ disabled: false })
+    await replay
+    return { wrapper, editor }
+  }
+
+  test('the read-only text opts in to edit on click, so a click on it selects and then edits where it was clicked', async () => {
+    const { wrapper, editor } = await mountEditor('<p>Hello there</p>', { disabled: true })
+
+    const opted = wrapper.find('[data-cwa-edit-on-click]')
+    expect(opted.exists()).toBe(true)
+    expect(opted.element.contains(editor().view.dom)).toBe(true)
+  })
+
+  test('selecting with one click puts the caret at the clicked point in the editor built for the shared document', async () => {
+    const { editor } = await clickedInto({ start: { x: 40, y: 8 } }, { 40: 5 })
+
+    await vi.waitFor(() => expect(editor().isEditable).toBe(true))
+    expect(editor().isFocused).toBe(true)
+    expect([editor().state.selection.anchor, editor().state.selection.head]).toEqual([6, 6])
+  })
+
+  test('selecting with a drag selects the dragged range in the editor, from where it started to where it ended', async () => {
+    const { editor } = await clickedInto({ start: { x: 70, y: 8 }, end: { x: 20, y: 8 } }, { 70: 7, 20: 2 })
+
+    expect([editor().state.selection.from, editor().state.selection.to]).toEqual([3, 8])
+  })
+})
+
 describe('TipTapHtmlEditor: cursors (#435)', () => {
   test('sends its cursor inside the Yjs event while it has focus, and none once it loses it, with no selection events', async () => {
     const { editor } = await mountEditor()

@@ -168,3 +168,77 @@ test('in practice, the kit toolbar can still be used once the manager bar has op
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
   await expect(sections).toHaveAttribute('aria-expanded', 'true')
 })
+
+const inView = locator => locator.evaluate((element) => {
+  const box = element.getBoundingClientRect()
+  return box.bottom > 1 && box.top < window.innerHeight - 1
+})
+
+test('in practice on a short screen only one bar shows at a time, and each tucked bar comes back from its tab (#659)', async ({ page }) => {
+  await page.setViewportSize({ width: 568, height: 320 })
+  await openPractice(page)
+  await expect(page.getByTestId('kit-practice-status')).toContainText('Selected: Title')
+  const headerTab = page.getByRole('button', { name: 'Admin header' })
+  const barTab = page.getByRole('button', { name: 'Settings bar' })
+  const header = page.getByTestId('header-bar')
+  const panel = page.getByTestId('manager-tab-panel')
+  const spacer = () => page.evaluate(() => document.getElementById('cwa-manager-spacer')?.offsetHeight)
+
+  await expect(headerTab).toHaveAttribute('aria-expanded', 'false')
+  await expect(barTab).toHaveAttribute('aria-expanded', 'true')
+  await expect.poll(() => inView(header)).toBe(false)
+  expect(await inView(panel)).toBe(true)
+  expect(await spacer()).toBeGreaterThan(0)
+
+  await headerTab.click()
+  await expect(headerTab).toHaveAttribute('aria-expanded', 'true')
+  await expect(barTab).toHaveAttribute('aria-expanded', 'false')
+  await expect.poll(() => inView(panel)).toBe(false)
+  expect(await inView(header)).toBe(true)
+  await expect.poll(spacer).toBe(0)
+  await expect(headerTab).toBeFocused()
+
+  await barTab.click()
+  await expect(barTab).toHaveAttribute('aria-expanded', 'true')
+  await expect.poll(() => inView(header)).toBe(false)
+  expect(await inView(panel)).toBe(true)
+  await expect.poll(spacer).toBeGreaterThan(0)
+})
+
+for (const [width, height] of [[1280, 900], [390, 844]]) {
+  test(`in practice at ${width}×${height} both bars show and neither has a tab (#659)`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    await openPractice(page)
+    await expect(page.getByTestId('kit-practice-status')).toContainText('Selected: Title')
+
+    await expect(page.getByRole('button', { name: 'Admin header' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Settings bar' })).toHaveCount(0)
+    expect(await inView(page.getByTestId('header-bar'))).toBe(true)
+    expect(await inView(page.getByTestId('manager-tab-panel'))).toBe(true)
+  })
+}
+
+test('in practice at 320 wide the bar\'s tab strip shows its arrow only towards more tabs, the arrow scrolls it, and the selected tab is scrolled into view (#659)', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  await openPractice(page)
+  await expect(page.getByTestId('kit-practice-status')).toContainText('Selected: Title')
+  const bar = page.getByTestId('manager-bar')
+  const strip = bar.getByRole('tablist')
+  await expect.poll(() => strip.evaluate(element => element.scrollWidth > element.clientWidth + 1)).toBe(true)
+
+  await expect(bar.getByTestId('scroll-end').first()).toBeVisible()
+  await expect(strip.locator('xpath=..').getByTestId('scroll-start')).toHaveCount(0)
+  await strip.locator('xpath=..').getByTestId('scroll-end').click()
+  await expect.poll(() => strip.evaluate(element => element.scrollLeft)).toBeGreaterThan(0)
+  await expect(strip.locator('xpath=..').getByTestId('scroll-start')).toBeVisible()
+
+  await strip.getByRole('tab').first().focus()
+  await page.keyboard.press('End')
+  const last = strip.getByRole('tab').last()
+  await expect(last).toHaveAttribute('aria-selected', 'true')
+  await expect.poll(() => last.evaluate((tab) => {
+    const box = tab.getBoundingClientRect()
+    const area = tab.parentElement.getBoundingClientRect()
+    return box.left >= area.left - 1 && box.right <= area.right + 1
+  })).toBe(true)
+})

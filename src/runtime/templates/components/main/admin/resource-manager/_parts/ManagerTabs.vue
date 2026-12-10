@@ -1,7 +1,9 @@
 <script lang="ts" setup>
-import { computed, nextTick, ref, toRef, watchEffect } from 'vue'
+import { computed, nextTick, ref, toRef, useTemplateRef, watch, watchEffect } from 'vue'
 import ManagerTab from './ManagerTab.vue'
 import TabIndicator from '#cwa/templates/components/core/ui/TabIndicator.vue'
+import ScrollArrows from '#cwa/templates/components/core/ui/ScrollArrows.vue'
+import { useScrollOverflow } from '#cwa/templates/components/core/ui/scroll-overflow'
 import type { CwaResourceManagerTabOptions } from '#cwa/composables/cwa-resource-manager-tab'
 import { badgeFor } from '#cwa/admin/field-badge'
 import type { CwaFieldState } from '#cwa/storage/stores/resources/state'
@@ -12,6 +14,7 @@ const props = defineProps<{
   idPrefix: string
   label: string
 }>()
+defineOptions({ inheritAttrs: false })
 const reactiveTabs = toRef(props, 'tabs')
 const selectedIndex = ref(0)
 
@@ -68,6 +71,15 @@ watchEffect(() => {
   emit('click', newIndex)
 })
 
+const strip = useTemplateRef<HTMLElement>('strip')
+const { start, end, measure, step, reveal } = useScrollOverflow(strip)
+
+watch([selectedIndex, () => orderedTabs.value.length], () => {
+  measure()
+  const selected = strip.value?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+  selected && reveal(selected)
+}, { flush: 'post' })
+
 function fieldsInOrder() {
   return orderedTabs.value.flatMap(tab => tab.fields ?? [])
 }
@@ -77,21 +89,34 @@ defineExpose({ resetTabs, selectOriginal, fieldsInOrder })
 
 <template>
   <div
-    role="tablist"
-    :aria-label="label"
-    class="cwa:relative cwa:flex cwa:h-full cwa:items-stretch cwa:overflow-x-auto cwa:[scrollbar-width:none] cwa:[&::-webkit-scrollbar]:hidden"
+    class="cwa:bar-fades cwa:h-full"
+    :data-overflow-start="start || undefined"
+    :data-overflow-end="end || undefined"
   >
-    <ManagerTab
-      v-for="(tab, index) of orderedTabs"
-      :id="tabId(tab._originalIndex)"
-      :key="`tab_${index}_${tab.name}`"
-      :tab="tab"
-      :selected="index === selectedIndex"
-      :badge="badges[index]"
-      :controls="`${idPrefix}-panel`"
-      @click="selectIndex(index)"
-      @keydown="onKeydown($event, index)"
+    <div
+      v-bind="$attrs"
+      ref="strip"
+      role="tablist"
+      :aria-label="label"
+      class="cwa:relative cwa:flex cwa:h-full cwa:items-stretch cwa:overflow-x-auto cwa:[scrollbar-width:none] cwa:[&::-webkit-scrollbar]:hidden"
+    >
+      <ManagerTab
+        v-for="(tab, index) of orderedTabs"
+        :id="tabId(tab._originalIndex)"
+        :key="`tab_${index}_${tab.name}`"
+        :tab="tab"
+        :selected="index === selectedIndex"
+        :badge="badges[index]"
+        :controls="`${idPrefix}-panel`"
+        @click="selectIndex(index)"
+        @keydown="onKeydown($event, index)"
+      />
+      <TabIndicator />
+    </div>
+    <ScrollArrows
+      :start="start"
+      :end="end"
+      @step="step"
     />
-    <TabIndicator />
   </div>
 </template>

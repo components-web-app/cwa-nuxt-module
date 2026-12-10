@@ -11,6 +11,8 @@ import { ErrorType } from '#cwa/storage/stores/error/state'
 import { consola } from 'consola'
 import CwaUiManagerTab from '#cwa/templates/components/ui/ManagerTab.vue'
 import Group from './_tabs/group/Group.vue'
+import { SHORT_SCREEN_QUERY, useOneBar } from '#cwa/admin/one-bar'
+import { axe } from '../../../../../../../test/utils/axe'
 
 vi.mock('#cwa/templates/components/main/admin/resource-manager/_parts/ClonePlacementMenu.vue', () => ({
   __esModule: true,
@@ -25,9 +27,14 @@ vi.mock('#cwa/templates/components/main/admin/resource-manager/_parts/LinkMenu.v
   __esModule: true,
   default: {
     name: 'LinkMenu',
-    props: ['stack', 'type', 'point', 'link'],
+    props: ['stack', 'type', 'point', 'link', 'edit'],
     template: '<div class="link-menu-stub" />',
   },
+}))
+
+vi.mock('#cwa/admin/edit-on-click', async importOriginal => ({
+  ...await importOriginal<typeof import('#cwa/admin/edit-on-click')>(),
+  replayEditClick: vi.fn(async () => {}),
 }))
 
 enableAutoUnmount(afterEach)
@@ -1053,6 +1060,199 @@ describe('ResourceManager', () => {
     })
   })
 
+  describe('one click into on-page text (#648)', () => {
+    const textStack = [{ iri: '/component/text', displayName: 'Body text' }, { iri: '/_/component_positions/p1' }]
+
+    function page() {
+      const component = document.body.appendChild(document.createElement('article'))
+      const text = component.appendChild(document.createElement('p'))
+      text.setAttribute('data-cwa-edit-on-click', '')
+      text.append('Read about ')
+      const link = text.appendChild(document.createElement('a'))
+      link.setAttribute('href', '/kitchens')
+      link.textContent = 'kitchens'
+      text.append(' here')
+      const plain = component.appendChild(document.createElement('span'))
+      plain.textContent = 'Not opted in'
+      return { component, text, link, plain }
+    }
+
+    async function setUp(opts: { selected?: boolean, isReplay?: boolean, isEditing?: boolean, isModuleSelect?: boolean, cloning?: boolean } = {}) {
+      const stackManager = makeStackManager({
+        isPopulating: ref(true),
+        resourceStack: ref(textStack),
+        selectStackIndex: vi.fn(async () => opts.selected ?? true),
+        isReplay: !!opts.isReplay,
+        isModuleSelect: !!opts.isModuleSelect,
+      })
+      cwaState.cwa = makeCwa({ isEditing: opts.isEditing ?? true, navigationDisabled: true, stackManager })
+      opts.cloning && useCloneMode(cwaState.cwa as Cwa).start('/component/source', 'Source')
+      const wrapper = await mountManager()
+      const { replayEditClick } = await import('#cwa/admin/edit-on-click')
+      const toRoot = (event: MouseEvent) => (wrapper.vm as any).clickHandler(event, 'page')
+      document.body.addEventListener('click', toRoot)
+      return { wrapper, stackManager, replayEditClick: vi.mocked(replayEditClick), stop: () => document.body.removeEventListener('click', toRoot) }
+    }
+
+    function press(target: Element, x: number, y: number) {
+      target.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, clientX: x, clientY: y, detail: 1 }))
+    }
+
+    function release(target: Element, x: number, y: number) {
+      const event = new MouseEvent('click', { bubbles: true, cancelable: true, clientX: x, clientY: y, detail: 1 })
+      target.dispatchEvent(event)
+      return event
+    }
+
+    afterEach(() => {
+      document.body.innerHTML = ''
+      window.getSelection()?.removeAllRanges()
+    })
+
+    test('one click on opted-in text selects the component and then replays the click at its point', async () => {
+      const { text } = page()
+      const { stackManager, replayEditClick, stop } = await setUp()
+
+      press(text, 64, 18)
+      release(text, 64, 18)
+      await flushPromises()
+      stop()
+
+      expect(stackManager.selectStackIndex).toHaveBeenCalledWith(0, false)
+      expect(replayEditClick).toHaveBeenCalledWith(stackManager, { start: { x: 64, y: 18 } })
+    })
+
+    test('a click outside opted-in text only selects', async () => {
+      const { plain } = page()
+      const { stackManager, replayEditClick, stop } = await setUp()
+
+      press(plain, 64, 40)
+      release(plain, 64, 40)
+      await flushPromises()
+      stop()
+
+      expect(stackManager.selectStackIndex).toHaveBeenCalledWith(0, false)
+      expect(replayEditClick).not.toHaveBeenCalled()
+    })
+
+    test('Cancel on the scope confirm replays nothing', async () => {
+      const { text } = page()
+      const { stackManager, replayEditClick, stop } = await setUp({ selected: false })
+
+      press(text, 64, 18)
+      release(text, 64, 18)
+      await flushPromises()
+      stop()
+
+      expect(stackManager.selectStackIndex).toHaveBeenCalledWith(0, false)
+      expect(replayEditClick).not.toHaveBeenCalled()
+    })
+
+    test('a drag over opted-in text lets the component select, as no text selection is left when its own click listener runs, and replays the range', async () => {
+      const { component, text } = page()
+      const { stackManager, replayEditClick, stop } = await setUp()
+      const selectionWhenSelecting: boolean[] = []
+      component.addEventListener('click', () => selectionWhenSelecting.push(window.getSelection()!.isCollapsed))
+
+      press(text, 20, 18)
+      window.getSelection()!.setBaseAndExtent(text.firstChild!, 1, text.lastChild!, 3)
+      release(text, 140, 18)
+      await flushPromises()
+      stop()
+
+      expect(selectionWhenSelecting).toEqual([true])
+      expect(stackManager.selectStackIndex).toHaveBeenCalledWith(0, false)
+      expect(replayEditClick).toHaveBeenCalledWith(stackManager, { start: { x: 20, y: 18 }, end: { x: 140, y: 18 } })
+    })
+
+    test('a link click in opted-in text opens the link menu, which is given the click point for its Edit', async () => {
+      const { link } = page()
+      const { wrapper, stackManager, replayEditClick, stop } = await setUp()
+
+      press(link, 90, 18)
+      const event = release(link, 90, 18)
+      await flushPromises()
+      stop()
+
+      expect(event.defaultPrevented).toBe(true)
+      expect(stackManager.selectStackIndex).not.toHaveBeenCalled()
+      expect(replayEditClick).not.toHaveBeenCalled()
+      expect(wrapper.findComponent({ name: 'LinkMenu' }).props()).toEqual({ stack: textStack, type: 'page', point: { x: 90, y: 18 }, link, edit: { start: { x: 90, y: 18 } } })
+    })
+
+    test('a drag across a link opens no link menu, and selects and replays the range, with the link not followed', async () => {
+      const { text, link } = page()
+      const { wrapper, stackManager, replayEditClick, stop } = await setUp()
+
+      press(link, 90, 18)
+      window.getSelection()!.setBaseAndExtent(link.firstChild!, 2, text.lastChild!, 3)
+      const event = release(link, 140, 18)
+      await flushPromises()
+      stop()
+
+      expect(event.defaultPrevented).toBe(true)
+      expect(wrapper.findComponent({ name: 'LinkMenu' }).exists()).toBe(false)
+      expect(stackManager.selectStackIndex).toHaveBeenCalledWith(0, false)
+      expect(replayEditClick).toHaveBeenCalledWith(stackManager, { start: { x: 90, y: 18 }, end: { x: 140, y: 18 } })
+    })
+
+    test.each([
+      ['outside edit mode', { isEditing: false }],
+      ['in clone mode', { cloning: true }],
+    ])('%s a drag over opted-in text keeps its text selection and replays nothing', async (_name, opts) => {
+      const { text } = page()
+      const { replayEditClick, stop } = await setUp(opts)
+
+      press(text, 20, 18)
+      window.getSelection()!.setBaseAndExtent(text.firstChild!, 1, text.lastChild!, 3)
+      release(text, 140, 18)
+      await flushPromises()
+      stop()
+
+      expect(window.getSelection()!.isCollapsed).toBe(false)
+      expect(replayEditClick).not.toHaveBeenCalled()
+    })
+
+    test('a click the module dispatches to select, as after adding a component, replays nothing', async () => {
+      const { text } = page()
+      const { stackManager, replayEditClick, stop } = await setUp({ isModuleSelect: true })
+
+      release(text, 0, 0)
+      await flushPromises()
+      stop()
+
+      expect(stackManager.selectStackIndex).toHaveBeenCalledWith(0, false)
+      expect(replayEditClick).not.toHaveBeenCalled()
+    })
+
+    test('Enter on a focused link in opted-in text, a click with no pointer, opens the link menu with no point for Edit to replay', async () => {
+      const { link } = page()
+      link.getBoundingClientRect = () => ({ left: 30, bottom: 64, top: 40, right: 90, width: 60, height: 24 }) as DOMRect
+      const { wrapper, stop } = await setUp()
+
+      link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 0 }))
+      await flushPromises()
+      stop()
+
+      expect(wrapper.findComponent({ name: 'LinkMenu' }).props('edit')).toBeUndefined()
+    })
+
+    test('the replayed click itself selects nothing and opens no link menu', async () => {
+      const { link } = page()
+      const { wrapper, stackManager, replayEditClick, stop } = await setUp({ isReplay: true })
+
+      press(link, 90, 18)
+      release(link, 90, 18)
+      await flushPromises()
+      stop()
+
+      expect(stackManager.completeStack).not.toHaveBeenCalled()
+      expect(stackManager.selectStackIndex).not.toHaveBeenCalled()
+      expect(replayEditClick).not.toHaveBeenCalled()
+      expect(wrapper.findComponent({ name: 'LinkMenu' }).exists()).toBe(false)
+    })
+  })
+
   describe('contextMenuHandler', () => {
     test('does nothing (closes) when not editing', async () => {
       const stackManager = makeStackManager({ isContextPopulating: ref(true) })
@@ -1376,5 +1576,111 @@ describe('ResourceManager', () => {
         target.remove()
       }
     })
+  })
+})
+
+describe('ResourceManager on a short screen (#659)', () => {
+  beforeEach(() => {
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(100)
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  function screen(short: boolean) {
+    vi.stubGlobal('matchMedia', vi.fn((query: string) => ({ matches: short && query === SHORT_SCREEN_QUERY, media: query, addEventListener() {}, removeEventListener() {} })))
+  }
+
+  async function openBar(short: boolean) {
+    screen(short)
+    const component = document.createElement('div')
+    component.setAttribute('tabindex', '0')
+    document.body.append(component)
+    const stackManager = makeStackManager({
+      showManager: ref(true),
+      currentStackItem: ref({ iri: '/component/1', domElements: ref([component]), managerTabs: [{ name: 'FieldTab', render: () => h('div') }] }),
+    })
+    cwaState.cwa = makeCwa({ stackManager, isEditing: true })
+    const wrapper = await mountManager(document.body)
+    resolverState.allMeta.value = [{ name: 'Content', fields: [] }]
+    await nextTick()
+    await nextTick()
+    return { wrapper, stackManager, component, bars: useOneBar(cwaState.cwa) }
+  }
+
+  const tab = (wrapper: Awaited<ReturnType<typeof mountManager>>) => wrapper.find('[data-testid="manager-tab-button"]')
+  const holder = (wrapper: Awaited<ReturnType<typeof mountManager>>) => wrapper.get(`[id="${tab(wrapper).attributes('aria-controls')}"]`)
+  const spacerHeight = (wrapper: Awaited<ReturnType<typeof mountManager>>) => (wrapper.get('#cwa-manager-spacer').element as HTMLElement).style.height
+
+  test('the open bar has a tab that tucks it down to make room for the header, and the header\'s tab brings the bar back', async () => {
+    const { wrapper, bars, component } = await openBar(true)
+
+    expect(tab(wrapper).element.tagName).toBe('BUTTON')
+    expect(tab(wrapper).attributes('aria-label')).toBe('Settings bar')
+    expect(tab(wrapper).attributes('aria-expanded')).toBe('true')
+    expect(holder(wrapper).attributes('inert')).toBeUndefined()
+    expect(spacerHeight(wrapper)).toBe('100px')
+    expect(bars.headerTucked.value).toBe(true)
+
+    await tab(wrapper).trigger('click')
+    await nextTick()
+    expect(tab(wrapper).attributes('aria-expanded')).toBe('false')
+    expect(holder(wrapper).attributes('inert')).toBeDefined()
+    expect(wrapper.get('[data-testid="manager-bar"]').classes()).toContain('cwa:translate-y-full')
+    expect(spacerHeight(wrapper)).toBe('0px')
+    expect(bars.headerTucked.value).toBe(false)
+    expect(cwaState.cwa.admin.emitRedraw).toHaveBeenCalled()
+    expect(await axe(wrapper.get('[data-testid="manager-bar"]').element as HTMLElement)).toHaveNoViolations()
+
+    bars.show('manager')
+    await nextTick()
+    expect(tab(wrapper).attributes('aria-expanded')).toBe('true')
+    expect(wrapper.get('[data-testid="manager-bar"]').classes()).not.toContain('cwa:translate-y-full')
+    expect(spacerHeight(wrapper)).toBe('100px')
+    component.remove()
+  })
+
+  test('selecting something else while the header shows brings the bar back; a draft swap of the same resource does not', async () => {
+    const { stackManager, bars, component } = await openBar(true)
+    bars.show('header')
+
+    cwaState.cwa.resources.isIriPublishableEquivalent.mockReturnValueOnce(true)
+    stackManager.currentStackItem.value = { iri: '/component/1?draft', managerTabs: [] }
+    await nextTick()
+    expect(bars.managerTucked.value).toBe(true)
+
+    stackManager.currentStackItem.value = { iri: '/component/2', managerTabs: [] }
+    await nextTick()
+    expect(bars.managerTucked.value).toBe(false)
+    component.remove()
+  })
+
+  test('F6 from the page brings a tucked bar back and focuses its selected tab', async () => {
+    const { wrapper, bars, component } = await openBar(true)
+    bars.show('header')
+    await nextTick()
+
+    component.focus()
+    const event = new KeyboardEvent('keydown', { key: 'F6', bubbles: true, cancelable: true })
+    component.dispatchEvent(event)
+    await nextTick()
+    await nextTick()
+
+    expect(event.defaultPrevented).toBe(true)
+    expect(bars.managerTucked.value).toBe(false)
+    expect(document.activeElement?.textContent).toBe('Content')
+    wrapper.unmount()
+    component.remove()
+  })
+
+  test('nothing changes at a normal height', async () => {
+    const { wrapper, component } = await openBar(false)
+
+    expect(tab(wrapper).exists()).toBe(false)
+    expect(wrapper.find('[inert]').exists()).toBe(false)
+    expect(spacerHeight(wrapper)).toBe('100px')
+    component.remove()
   })
 })
