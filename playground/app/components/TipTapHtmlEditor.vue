@@ -62,7 +62,10 @@
         </BubbleMenuButton>
       </floating-menu>
     </div>
-    <editor-content :editor="editor" />
+    <editor-content
+      :editor="editor"
+      data-cwa-edit-on-click
+    />
     <CwaUiLinkPopover
       v-if="linkAt"
       v-model:open="linkOpen"

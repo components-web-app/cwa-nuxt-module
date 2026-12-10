@@ -1,0 +1,316 @@
+// @vitest-environment happy-dom
+import { afterEach, describe, expect, test, vi } from 'vitest'
+import { computed, defineComponent, h, nextTick, ref } from 'vue'
+import { enableAutoUnmount, mount } from '@vue/test-utils'
+import type { CwaFieldState } from '#cwa/storage/stores/resources/state'
+import type { ResourceModelField } from '#cwa/resources/model-editors'
+import InlineEdit from '#cwa/templates/components/ui/InlineEdit.vue'
+import { editClickPoints, replayEditClick } from './edit-on-click'
+import type { EditClickDom } from './edit-on-click'
+
+const cwa = vi.hoisted(() => ({ resources: { isIriPublishableEquivalent: () => false } }))
+vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => cwa }))
+
+enableAutoUnmount(afterEach)
+
+afterEach(() => {
+  document.body.innerHTML = ''
+  window.getSelection()?.removeAllRanges()
+})
+
+const frame = () => new Promise<void>(resolve => setTimeout(resolve, 0))
+
+function click(target: Element, init: MouseEventInit = {}) {
+  const event = new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX: 40, clientY: 12, ...init })
+  Object.defineProperty(event, 'target', { value: target })
+  return event
+}
+
+function stack() {
+  let active = false
+  return {
+    get active() {
+      return active
+    },
+    replayClick: vi.fn((dispatch: () => void) => {
+      active = true
+      try {
+        dispatch()
+      }
+      finally {
+        active = false
+      }
+    }),
+  }
+}
+
+function dom(under: () => Element | null, caret: (x: number, y: number) => { node: Node, offset: number } | undefined): EditClickDom {
+  return { elementFromPoint: vi.fn(() => under()), caretFromPoint: vi.fn(caret), frame }
+}
+
+function fieldModel(initial: string) {
+  const model: ResourceModelField<string> = {
+    model: ref(initial),
+    state: ref<CwaFieldState>({ status: 'idle', waiting: false, slow: false }),
+    remoteChange: computed(() => undefined),
+    focusListeners: { onFocusin: vi.fn(), onFocusout: vi.fn(), onPointerdown: vi.fn() },
+    editorKey: { iri: () => '/component/title', field: 'title' },
+  }
+  return model
+}
+
+function textOf(element: Element | null | undefined) {
+  return element?.firstChild ?? undefined
+}
+
+describe('editClickPoints (#648)', () => {
+  function optedIn() {
+    const component = document.body.appendChild(document.createElement('div'))
+    const text = component.appendChild(document.createElement('p'))
+    text.setAttribute('data-cwa-edit-on-click', '')
+    const word = text.appendChild(document.createElement('strong'))
+    word.textContent = 'kitchen'
+    const plain = component.appendChild(document.createElement('span'))
+    return { component, text, word, plain }
+  }
+
+  test('a click on opted-in text is an edit at the click point', () => {
+    const { word } = optedIn()
+
+    expect(editClickPoints(click(word), { target: word, x: 40, y: 12 })).toEqual({ start: { x: 40, y: 12 } })
+  })
+
+  test('a click outside opted-in text is not, so it only selects', () => {
+    const { plain } = optedIn()
+
+    expect(editClickPoints(click(plain), { target: plain, x: 40, y: 12 })).toBeUndefined()
+  })
+
+  test('a drag that starts and ends in opted-in text carries where it started and where it ended', () => {
+    const { text, word } = optedIn()
+    window.getSelection()!.setBaseAndExtent(word.firstChild!, 1, word.firstChild!, 5)
+
+    expect(editClickPoints(click(text, { clientX: 90, clientY: 14 }), { target: word, x: 30, y: 10 })).toEqual({ start: { x: 30, y: 10 }, end: { x: 90, y: 14 } })
+  })
+
+  test('a drag that leaves the opted-in text is not an edit, so the text selection keeps the selection as it was', () => {
+    const { component, word } = optedIn()
+    window.getSelection()!.setBaseAndExtent(word.firstChild!, 1, word.firstChild!, 5)
+
+    expect(editClickPoints(click(component), { target: word, x: 30, y: 10 })).toBeUndefined()
+  })
+
+  test('a click in text already being edited is left to its editor', () => {
+    const { text, word } = optedIn()
+    text.setAttribute('contenteditable', 'true')
+
+    expect(editClickPoints(click(word), { target: word, x: 40, y: 12 })).toBeUndefined()
+  })
+
+  test('a click with no element pressed on, as when the press landed on the document, is judged by where it was released', () => {
+    const { word, plain } = optedIn()
+
+    expect(editClickPoints(click(word), { target: document, x: 40, y: 12 })).toEqual({ start: { x: 40, y: 12 } })
+    expect(editClickPoints(click(plain), { target: document, x: 40, y: 12 })).toBeUndefined()
+  })
+})
+
+describe('replayEditClick (#648)', () => {
+  test('replays the click on what is under the point once the page has redrawn, as a click the selection ignores and that follows no link', async () => {
+    const link = document.body.appendChild(document.createElement('a'))
+    link.setAttribute('href', '/elsewhere')
+    const heard: { event: MouseEvent, replaying: boolean }[] = []
+    const stackManager = stack()
+    link.addEventListener('click', event => heard.push({ event, replaying: stackManager.active }))
+    let shown: Element | null = null
+
+    const replay = replayEditClick(stackManager, { start: { x: 40, y: 12 } }, dom(() => shown, () => undefined))
+    shown = link
+    await replay
+
+    expect(heard).toHaveLength(1)
+    expect(heard[0]!.replaying).toBe(true)
+    expect(heard[0]!.event.defaultPrevented).toBe(true)
+    expect([heard[0]!.event.clientX, heard[0]!.event.clientY]).toEqual([40, 12])
+  })
+
+  test('one click into an editor that opens on click starts editing and puts the caret at the clicked character', async () => {
+    const wrapper = mount(InlineEdit, { props: { model: fieldModel('How we build a kitchen'), label: 'Title' }, attachTo: document.body })
+    const under = () => wrapper.find('[data-testid="inline-edit-editor"]').exists() ? wrapper.get('[data-testid="inline-edit-editor"]').element : wrapper.get('[data-testid="inline-edit-value"]').element
+
+    await replayEditClick(stack(), { start: { x: 40, y: 12 } }, dom(under, () => ({ node: textOf(under())!, offset: 7 })))
+
+    const editor = wrapper.get<HTMLElement>('[data-testid="inline-edit-editor"]').element
+    expect(document.activeElement).toBe(editor)
+    const selection = window.getSelection()!
+    expect([selection.anchorNode, selection.anchorOffset, selection.isCollapsed]).toEqual([editor.firstChild, 7, true])
+  })
+
+  test('an editor that mounts only after the component is selected still gets the click point', async () => {
+    const selected = ref(false)
+    const model = fieldModel('How we build a kitchen')
+    const Component = defineComponent(() => () => h('h1', selected.value ? h(InlineEdit, { model, label: 'Title' }) : h('span', { 'data-cwa-edit-on-click': '' }, 'How we build a kitchen')))
+    const wrapper = mount(Component, { attachTo: document.body })
+    const under = () => wrapper.element.querySelector('[contenteditable]') ?? wrapper.element.querySelector('[data-cwa-edit-on-click]')
+
+    selected.value = true
+    await replayEditClick(stack(), { start: { x: 40, y: 12 } }, dom(under, () => ({ node: textOf(under())!, offset: 4 })))
+
+    const editor = wrapper.get<HTMLElement>('[data-testid="inline-edit-editor"]').element
+    expect(document.activeElement).toBe(editor)
+    expect([window.getSelection()!.anchorNode, window.getSelection()!.anchorOffset]).toEqual([editor.firstChild, 4])
+  })
+
+  test('a drag over the text selects the same range in the editor, from where it started to where it ended', async () => {
+    const wrapper = mount(InlineEdit, { props: { model: fieldModel('How we build a kitchen'), label: 'Title' }, attachTo: document.body })
+    const under = () => wrapper.find('[data-testid="inline-edit-editor"]').exists() ? wrapper.get('[data-testid="inline-edit-editor"]').element : wrapper.get('[data-testid="inline-edit-value"]').element
+
+    await replayEditClick(stack(), { start: { x: 90, y: 12 }, end: { x: 30, y: 12 } }, dom(under, x => ({ node: textOf(under())!, offset: x === 90 ? 12 : 4 })))
+
+    const editor = wrapper.get<HTMLElement>('[data-testid="inline-edit-editor"]').element
+    const selection = window.getSelection()!
+    expect([selection.anchorNode, selection.anchorOffset, selection.focusNode, selection.focusOffset]).toEqual([editor.firstChild, 12, editor.firstChild, 4])
+    expect(selection.toString()).toBe('we build')
+  })
+
+  test('waits for an editor that takes focus frames later, as one loading a shared document, then places the caret', async () => {
+    const text = document.body.appendChild(document.createElement('div'))
+    text.textContent = 'Hello there'
+    let frames = 0
+    const slow: EditClickDom = {
+      elementFromPoint: () => text,
+      caretFromPoint: () => ({ node: text.firstChild!, offset: 5 }),
+      frame: async () => {
+        await frame()
+        if (++frames === 4) {
+          text.setAttribute('contenteditable', 'true')
+          text.tabIndex = 0
+          text.focus()
+          window.getSelection()!.collapse(text.firstChild!, 0)
+        }
+      },
+    }
+
+    await replayEditClick(stack(), { start: { x: 40, y: 12 } }, slow)
+
+    expect([window.getSelection()!.anchorNode, window.getSelection()!.anchorOffset]).toEqual([text.firstChild, 5])
+  })
+
+  test.each([
+    ['presses elsewhere', () => document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }))],
+    ['types', () => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }))],
+  ])('moves nothing once the admin %s while it waits', async (_name, act) => {
+    const text = document.body.appendChild(document.createElement('div'))
+    text.textContent = 'Hello there'
+    let frames = 0
+    const slow: EditClickDom = {
+      elementFromPoint: () => text,
+      caretFromPoint: () => ({ node: text.firstChild!, offset: 5 }),
+      frame: async () => {
+        await frame()
+        ++frames === 2 && act()
+        if (frames === 4) {
+          text.setAttribute('contenteditable', 'true')
+          text.tabIndex = 0
+          text.focus()
+          window.getSelection()!.collapse(text.firstChild!, 0)
+        }
+      },
+    }
+
+    await replayEditClick(stack(), { start: { x: 40, y: 12 } }, slow)
+    await frame()
+
+    expect(window.getSelection()!.anchorOffset).toBe(0)
+  })
+
+  test('places no caret in text that is not being edited, or in an editor that is not under the point', async () => {
+    const text = document.body.appendChild(document.createElement('div'))
+    text.textContent = 'Hello there'
+    const other = document.body.appendChild(document.createElement('div'))
+    other.setAttribute('contenteditable', 'true')
+    other.textContent = 'Elsewhere'
+    other.focus()
+    window.getSelection()!.collapse(other.firstChild!, 2)
+    const caretFromPoint = vi.fn(() => ({ node: text.firstChild!, offset: 5 }))
+
+    await replayEditClick(stack(), { start: { x: 40, y: 12 } }, { elementFromPoint: () => text, caretFromPoint, frame: () => Promise.resolve() })
+
+    expect(caretFromPoint).not.toHaveBeenCalled()
+    expect([window.getSelection()!.anchorNode, window.getSelection()!.anchorOffset]).toEqual([other.firstChild, 2])
+  })
+
+  test('replays nothing when nothing is under the point any more', async () => {
+    const stackManager = stack()
+
+    await replayEditClick(stackManager, { start: { x: 40, y: 12 } }, dom(() => null, () => undefined))
+    await nextTick()
+
+    expect(stackManager.replayClick).not.toHaveBeenCalled()
+  })
+})
+
+describe('replayEditClick in the browser (#648)', () => {
+  const stubbed: (keyof Document)[] = []
+
+  function stubDocument<K extends keyof Document>(name: K, value: unknown) {
+    Object.defineProperty(document, name, { value, configurable: true, writable: true })
+    stubbed.push(name)
+  }
+
+  afterEach(() => {
+    for (const name of stubbed.splice(0)) {
+      delete (document as unknown as Record<string, unknown>)[name]
+    }
+  })
+
+  function inlineTitle() {
+    const wrapper = mount(InlineEdit, { props: { model: fieldModel('How we build a kitchen'), label: 'Title' }, attachTo: document.body })
+    const under = () => wrapper.find('[data-testid="inline-edit-editor"]').exists() ? wrapper.get('[data-testid="inline-edit-editor"]').element : wrapper.get('[data-testid="inline-edit-value"]').element
+    stubDocument('elementFromPoint', vi.fn(() => under()))
+    return { wrapper, under }
+  }
+
+  test('reads the caret with caretPositionFromPoint, where the browser has it', async () => {
+    const { wrapper, under } = inlineTitle()
+    const caretPositionFromPoint = vi.fn(() => ({ offsetNode: textOf(under())!, offset: 7 }))
+    stubDocument('caretPositionFromPoint', caretPositionFromPoint)
+    stubDocument('caretRangeFromPoint', vi.fn(() => null))
+
+    await replayEditClick(stack(), { start: { x: 40, y: 12 } })
+
+    const editor = wrapper.get<HTMLElement>('[data-testid="inline-edit-editor"]').element
+    expect(caretPositionFromPoint).toHaveBeenCalledWith(40, 12)
+    expect([window.getSelection()!.anchorNode, window.getSelection()!.anchorOffset]).toEqual([editor.firstChild, 7])
+  })
+
+  test('reads the caret with caretRangeFromPoint in a browser without caretPositionFromPoint', async () => {
+    const { wrapper, under } = inlineTitle()
+    stubDocument('caretPositionFromPoint', undefined)
+    const caretRangeFromPoint = vi.fn(() => {
+      const range = document.createRange()
+      range.setStart(textOf(under())!, 4)
+      return range
+    })
+    stubDocument('caretRangeFromPoint', caretRangeFromPoint)
+
+    await replayEditClick(stack(), { start: { x: 40, y: 12 } })
+
+    const editor = wrapper.get<HTMLElement>('[data-testid="inline-edit-editor"]').element
+    expect(caretRangeFromPoint).toHaveBeenCalledWith(40, 12)
+    expect([window.getSelection()!.anchorNode, window.getSelection()!.anchorOffset]).toEqual([editor.firstChild, 4])
+  })
+
+  test('leaves the caret where the editor put it when the browser can read no caret at the point', async () => {
+    const { wrapper } = inlineTitle()
+    stubDocument('caretPositionFromPoint', vi.fn(() => null))
+    stubDocument('caretRangeFromPoint', vi.fn(() => null))
+    const frames = vi.spyOn(window, 'requestAnimationFrame')
+
+    await replayEditClick(stack(), { start: { x: 40, y: 12 } })
+
+    expect(document.activeElement).toBe(wrapper.get('[data-testid="inline-edit-editor"]').element)
+    expect(frames).toHaveBeenCalled()
+    frames.mockRestore()
+  })
+})
