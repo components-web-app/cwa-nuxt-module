@@ -329,13 +329,13 @@ describe('Toaster (#457)', () => {
     const element = toastEl(wrapper, 'a').element
     await vi.advanceTimersByTimeAsync(3000)
 
-    await show(api, { id: 'a', tone: 'warning', title: 'Still saving', description: 'Slow connection' })
+    await show(api, { id: 'a', tone: 'success', title: 'Still saving', description: 'Slow connection' })
     await vi.advanceTimersByTimeAsync(50)
 
     expect(toastEl(wrapper, 'a').element).toBe(element)
     expect(titles(wrapper)).toEqual(['Still saving', 'Other'])
     expect(live(wrapper).text()).toBe('Still saving. Slow connection')
-    await vi.advanceTimersByTimeAsync(5900)
+    await vi.advanceTimersByTimeAsync(3900)
     expect(wrapper.find('[data-toast-id="a"]').exists()).toBe(true)
     await vi.advanceTimersByTimeAsync(100)
     expect(wrapper.find('[data-toast-id="a"]').exists()).toBe(false)
@@ -344,7 +344,6 @@ describe('Toaster (#457)', () => {
   test.each([
     ['success', 4000],
     ['info', 4000],
-    ['warning', 6000],
   ] as const)('a %s toast goes after %i ms and is closed', async (tone, ms) => {
     const { wrapper, api } = mountToaster()
     const onClose = vi.fn()
@@ -359,6 +358,7 @@ describe('Toaster (#457)', () => {
 
   test.each([
     ['an error', { tone: 'error' } as const],
+    ['a warning (#667)', { tone: 'warning' } as const],
     ['a success with actions', { tone: 'success', actions: [{ label: 'Undo', onClick: () => {} }] } as const],
   ])('%s stays until dismissed', async (_name, options) => {
     const { wrapper, api } = mountToaster()

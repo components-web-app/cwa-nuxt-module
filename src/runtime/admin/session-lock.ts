@@ -17,6 +17,15 @@ const RECHECK_MS = 10000
 
 const WARNING_LEAD_MS = 120000
 
+export function warningLeadLabel(limitMs: number) {
+  const seconds = Math.round(warningLeadMs(limitMs) / 1000)
+  if (seconds < 60) {
+    return `about ${seconds} seconds`
+  }
+  const minutes = Math.round(seconds / 60)
+  return `about ${minutes === 1 ? 'one minute' : 'two minutes'}`
+}
+
 export type SessionEndReason = 'idle' | 'revoked' | 'ended' | 'enrolled'
 
 export function warningLeadMs(limitMs: number) {

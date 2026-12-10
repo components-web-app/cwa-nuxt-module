@@ -152,6 +152,8 @@ function press(delta: number, blocked: boolean) {
   if (!blocked) {
     editing.value = false
     stepBy(delta)
+    const noun = props.noun.charAt(0).toUpperCase() + props.noun.slice(1)
+    announce(Number.isFinite(props.max) ? `${noun} ${text.value} of ${props.max}` : `${noun} ${text.value}`)
   }
 }
 
@@ -241,12 +243,12 @@ function toneOf(tone: FieldTone) {
           +
         </button>
         <span
-          v-if="minReason"
+          v-if="minReason && atMin"
           :id="`${reasonId}-min`"
           class="cwa:sr-only"
         >{{ minReason }}</span>
         <span
-          v-if="maxReason"
+          v-if="maxReason && atMax"
           :id="`${reasonId}-max`"
           class="cwa:sr-only"
         >{{ maxReason }}</span>

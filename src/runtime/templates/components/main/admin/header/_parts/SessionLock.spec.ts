@@ -22,7 +22,7 @@ vi.mock('#cwa/templates/components/main/auth/TwoFactorSetupPage.vue', async () =
     ]),
   } }
 })
-vi.mock('#cwa/admin/session-lock', () => ({ sessionLock: () => fake.lock }))
+vi.mock('#cwa/admin/session-lock', async importOriginal => ({ ...await importOriginal<typeof import('#cwa/admin/session-lock')>(), sessionLock: () => fake.lock }))
 vi.mock('#cwa/composables/login', () => ({ useCwaLogin: (ops: { onSignedIn: () => void }) => {
   fake.login.onSignedIn = ops.onSignedIn
   return fake.login
@@ -114,6 +114,14 @@ describe('SessionLock (#614)', () => {
     await flushPromises()
     expect(byTestId('session-countdown')!.textContent).toBe('0:07')
     expect(await axe(document.body)).toHaveNoViolations()
+  })
+
+  test('with a short idle limit it tells a screen reader the time it really gave, not two minutes (#667)', async () => {
+    setup('warning', {}, { user: { '@id': '/users/admin', 'username': 'admin', 'effectiveIdleTimeoutMinutes': 1 } })
+    await flushPromises()
+    const dialog = byTestId('session-still-there')!
+    expect(dialog.textContent).toContain('about 30 seconds')
+    expect(dialog.textContent).not.toContain('two minutes')
   })
 
   test('"I\'m here", or Escape, tells the lock someone is there', async () => {

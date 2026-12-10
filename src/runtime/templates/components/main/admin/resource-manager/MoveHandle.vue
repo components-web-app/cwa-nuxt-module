@@ -152,5 +152,8 @@ defineExpose({ isHeld: positionDrag.isHeld, outside: computed(() => !!place.valu
     :reference="grip ?? undefined"
     :side="place ? tooltipSideOf[place.side] : undefined"
     data-testid="move-handle-tooltip"
+    data-cwa-move-handle
+    @pointerenter="onPointerenter"
+    @pointerleave="onPointerleave"
   />
 </template>
