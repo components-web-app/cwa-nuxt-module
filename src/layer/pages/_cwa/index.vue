@@ -35,7 +35,7 @@ definePageMeta({
 
 useHead({
   htmlAttrs: {
-    class: 'cwa:scroll-pt-18 cwa:max-sm:scroll-pb-[calc(3.5rem+1px+env(safe-area-inset-bottom))]',
+    class: 'cwa:max-sm:scroll-pb-[calc(3.5rem+1px+env(safe-area-inset-bottom))]',
   },
   bodyAttrs: {
     class: 'cwa:bg-stone-800',

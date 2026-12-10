@@ -185,6 +185,7 @@
       <ResourceLoadingIndicator class="cwa:absolute cwa:top-full cwa:left-0 cwa:z-notifications" />
       <BarTab
         v-if="oneBar"
+        ref="headerTab"
         label="Admin header"
         side="top"
         :expanded="!headerTucked"
@@ -242,6 +243,7 @@ import { useStrandedComponentGroups } from '#cwa/admin/stranded-component-groups
 import { useCloneMode } from '#cwa/admin/clone-mode'
 import { useOneBar } from '#cwa/admin/one-bar'
 import BarTab from '#cwa/templates/components/core/admin/BarTab.vue'
+import { holdScrollPadding } from '#cwa/admin/scroll-padding'
 
 const CloneHighlight = defineAsyncComponent(() => import('../resource-manager/CloneHighlight.vue').then(module => module.default))
 const FailedSaveToasts = defineAsyncComponent(() => import('./_parts/FailedSaveToasts.vue').then(module => module.default))
@@ -256,6 +258,8 @@ const header = useTemplateRef<undefined | HTMLElement>('header')
 const headerHeight = ref(0)
 const headerContentId = useId()
 const { oneBar, headerTucked, show } = useOneBar($cwa)
+const headerTab = useTemplateRef<InstanceType<typeof BarTab> | null>('headerTab')
+const scrollPaddingTop = holdScrollPadding('top')
 const status = useTemplateRef<HTMLElement | null>('status')
 const list = useTemplateRef<HTMLElement | null>('list')
 
@@ -425,7 +429,16 @@ function goToAdminPagesView() {
   router.replace('/_cwa/pages')
 }
 
+function padScrolling() {
+  scrollPaddingTop.set(headerTucked.value ? (headerTab.value?.$el as HTMLElement | undefined)?.clientHeight ?? 0 : headerHeight.value)
+}
+
+watch([headerHeight, headerTucked, headerTab], padScrolling, { flush: 'post' })
+
 onMounted(() => {
   headerHeight.value = header.value?.clientHeight ?? 0
+  padScrolling()
 })
+
+onBeforeUnmount(() => scrollPaddingTop.release())
 </script>
