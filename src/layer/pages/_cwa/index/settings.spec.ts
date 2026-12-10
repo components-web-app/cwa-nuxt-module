@@ -744,8 +744,10 @@ describe('Site settings orphaned resources', () => {
 
     test('scan now scans components only', async () => {
       const wrapper = await setup()
+      mockFetchOrphanReport.mockResolvedValue(orphanReport({ generatedAt: '2026-09-26T09:00:00+00:00' }))
       await scanNowButton(wrapper)!.trigger('click')
       await flushPromises()
+      expect(section(wrapper).text()).toContain('Components Last scanned 26 Sep 2026')
       expect(mockRequestFileScan).not.toHaveBeenCalled()
     })
 
