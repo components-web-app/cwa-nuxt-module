@@ -30,7 +30,7 @@ export const useCwaResourceManageable = (iri: Ref<string | undefined>, ops?: Man
   const pageDepth = inject<number>('cwa-page-own-depth', 0)
 
   const manageableResource = shallowRef<ManageableResource>()
-  const isAdmin = $cwa.auth.isAdmin
+  const canEdit = $cwa.auth.canEdit
   let adminActive = false
 
   const onManageableComponentMounted = (iriMounted: string) => {
@@ -82,14 +82,14 @@ export const useCwaResourceManageable = (iri: Ref<string | undefined>, ops?: Man
   let stopAdminWatch: WatchStopHandle | undefined
 
   onMounted(() => {
-    if (isAdmin.value) {
+    if (canEdit.value) {
       initAdmin()
     }
-    stopAdminWatch = watch(isAdmin, (isAdminValue, wasAdmin) => {
-      if (isAdminValue && !wasAdmin) {
+    stopAdminWatch = watch(canEdit, (canEditNow, couldEdit) => {
+      if (canEditNow && !couldEdit) {
         initAdmin()
       }
-      else if (!isAdminValue && wasAdmin) {
+      else if (!canEditNow && couldEdit) {
         clearAdmin()
       }
     })

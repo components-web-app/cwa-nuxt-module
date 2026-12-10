@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useCwaResourceManagerTab } from '#cwa/composables/cwa-resource-manager-tab'
 import { DEFAULT_TAB_ORDER } from '#cwa/admin/manager-tabs-resolver'
 import { usePublishState } from '#cwa/admin/publish-state'
+import { publishBlocked } from '#cwa/admin/publish-permission'
 import DatePicker from '#cwa/templates/components/ui/DatePicker.vue'
 import CwaUiManagerTab from '#cwa/templates/components/ui/ManagerTab.vue'
 import CwaUiManagerRowDivider from '#cwa/templates/components/ui/ManagerRowDivider.vue'
@@ -16,7 +17,9 @@ const { exposeMeta, $cwa, iri } = useCwaResourceManagerTab({
 
 const { published: publishableState, scheduling, scheduleValue } = usePublishState($cwa, iri)
 
-const editLiveVersion = ref<boolean>(publishableState.value || false)
+const blocked = computed(() => publishBlocked($cwa))
+
+const editLiveVersion = ref<boolean>(!blocked.value && (publishableState.value || false))
 
 const alternateIri = computed(() => {
   if (!iri.value) {
@@ -34,7 +37,7 @@ watch(editLiveVersion, (isEditLive) => {
   $cwa.admin.resourceStackManager.forcePublishedVersion.value = isEditLive
 })
 watch(iri, () => {
-  editLiveVersion.value = publishableState.value || false
+  editLiveVersion.value = !blocked.value && (publishableState.value || false)
 })
 
 const minSchedule = new Date().toISOString()
@@ -49,6 +52,8 @@ defineExpose(exposeMeta)
       v-model="editLiveVersion"
       label="Edit published version"
       info="Changes to the published version go live immediately."
+      :disabled="!!blocked"
+      :disabled-reason="blocked"
     />
     <CwaUiManagerRowDivider v-if="alternateIri && publishableState === false" />
     <template v-if="publishableState === false">
@@ -56,6 +61,8 @@ defineExpose(exposeMeta)
         v-model="scheduling"
         data-schedule-toggle
         label="Schedule"
+        :disabled="!!blocked"
+        :disabled-reason="blocked"
       />
       <CwaReveal :when="scheduling">
         <DatePicker

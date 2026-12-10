@@ -73,7 +73,7 @@ function createWrapper(ops: {
   // @ts-expect-error
   vi.spyOn(cwaComposables, 'useCwa').mockImplementation(() => {
     return {
-      auth: { signedIn: vue.ref(signedIn), isAdmin: vue.computed(() => false) },
+      auth: { signedIn: vue.ref(signedIn), isAdmin: vue.computed(() => false), canEdit: vue.computed(() => false) },
       resources: {
         ...mockCwaResources,
         isLoading: { value: isLoading },

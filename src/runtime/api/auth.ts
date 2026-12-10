@@ -363,6 +363,14 @@ export default class Auth {
     return computed(() => this.hasRole(CwaUserRoles.CMS_ADMIN))
   }
 
+  public get canEdit() {
+    return computed(() => this.hasRole(CwaUserRoles.CMS_ADMIN) || this.hasRole(CwaUserRoles.CMS_EDITOR))
+  }
+
+  public get canPublish() {
+    return computed(() => this.user?.canPublish !== false)
+  }
+
   /** @internal */
   public holdSession(hold?: () => boolean) {
     this.sessionHold = hold

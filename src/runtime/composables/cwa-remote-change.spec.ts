@@ -6,7 +6,7 @@ import * as processComposables from '#cwa/composables/process'
 import { onRemoteChange } from '#cwa/composables/cwa-remote-change'
 
 const isAdmin = ref(false)
-const cwa = { auth: { get isAdmin() {
+const cwa = { auth: { get canEdit() {
   return computed(() => isAdmin.value)
 } } }
 vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => cwa }))

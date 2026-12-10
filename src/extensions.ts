@@ -242,7 +242,7 @@ export function extensionPageRoles(extensions: CwaExtension[]): string[] {
 }
 
 export function adminShellRoles(extensions: CwaExtension[]): string[] {
-  return [...new Set(['ROLE_CMS_ADMIN', 'ROLE_USER_ADMIN', ...extensionPageRoles(extensions)])]
+  return [...new Set(['ROLE_CMS_ADMIN', 'ROLE_CMS_EDITOR', 'ROLE_USER_ADMIN', ...extensionPageRoles(extensions)])]
 }
 
 export function addExtensionAdminPages(pages: NuxtPage[], extensions: CwaExtension[], areaFile: string, listFiles: PageDataListFiles) {

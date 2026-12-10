@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
-import { nextTick, reactive } from 'vue'
+import { computed, nextTick, reactive } from 'vue'
 import CurrentResourceCta from './CurrentResourceCta.vue'
 import * as cwaComposable from '#cwa/composables/cwa'
 import { useCloneMode } from '#cwa/admin/clone-mode'
@@ -391,6 +391,70 @@ describe('CurrentResourceCta', () => {
         expect(useCloneMode($cwa as any).source.value).toEqual({ iri: '/component/c1', name: 'Hero Section', excerpt: 'Shared source component', positionIri: POSITION, move: { positionIri: POSITION, fromLayout: isEditingLayout, from: { componentPosition: POSITION } } })
         expect(emptyStack).toHaveBeenCalledTimes(1)
       })
+    })
+  })
+
+  describe('someone who cannot publish (#634)', () => {
+    const POSITION = '/_/component_positions/p1'
+    const REASON = 'Someone who can publish needs to do this.'
+
+    function mountEditor(resource: Record<string, any>) {
+      const updateResource = vi.fn().mockResolvedValue(undefined)
+      const $cwa = {
+        resourcesManager: { updateResource, initAddResource: vi.fn() },
+        resources: {
+          getResource: vi.fn(() => ({ value: undefined })),
+          pageDataIriOf: vi.fn(() => ({ value: undefined })),
+          findAllPublishableIris: vi.fn((iri: string) => [iri]),
+        },
+        auth: { canPublish: computed(() => false) },
+        admin: {
+          emptyStack: vi.fn(),
+          resourceStackManager: {
+            resourceStack: { value: [{ iri: '/component/draft' }, { iri: POSITION }] },
+            currentStackItem: { value: undefined },
+            isEditingLayout: { value: false },
+            ...stackState(),
+          },
+        },
+      }
+      vi.spyOn(cwaComposable, 'useCwa').mockReturnValue($cwa as any)
+      const wrapper = mount(CurrentResourceCta, {
+        props: { currentIri: '/component/draft', resource: { '@id': '/component/draft', '@type': 'HtmlContent', ...resource } as any },
+        global: { stubs },
+      })
+      const button = wrapper.findComponent(ButtonStub)
+      return { button, options: flatten(button.props('options') as any[]), updateResource }
+    }
+
+    test('Publish now is shown but disabled, saying who can do it, and publishes nothing', async () => {
+      const { button, updateResource } = mountEditor({ _metadata: { persisted: true, publishable: { published: false } } })
+
+      expect(button.props('label')).toBe('Publish now')
+      expect(button.props('disabled')).toBe(true)
+      expect(button.props('disabledReason')).toBe(REASON)
+      button.vm.$emit('click')
+      await flushPromises()
+      expect(updateResource).not.toHaveBeenCalled()
+    })
+
+    test('Cancel schedule, Clone and Move are disabled with the reason, while adding stays open', () => {
+      const { options } = mountEditor({ publishedAt: '2999-01-01T00:00:00Z', _metadata: { persisted: true, publishable: { published: false } } })
+
+      for (const value of ['cancel-schedule', 'clone', 'move']) {
+        expect(options.find(option => option.value === value)).toMatchObject({ disabled: true, disabledReason: REASON })
+      }
+      expect(options.find(option => option.value === 'add-after')?.disabled).toBeUndefined()
+    })
+
+    test('a disabled option chosen anyway does nothing', async () => {
+      const { button, updateResource } = mountEditor({ publishedAt: '2999-01-01T00:00:00Z', _metadata: { persisted: true, publishable: { published: false } } })
+
+      button.vm.$emit('select', { label: 'Cancel schedule', value: 'cancel-schedule' })
+      button.vm.$emit('select', { label: 'Clone', value: 'clone' })
+      await flushPromises()
+
+      expect(updateResource).not.toHaveBeenCalled()
     })
   })
 })

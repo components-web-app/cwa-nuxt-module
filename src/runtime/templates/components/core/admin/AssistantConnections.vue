@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, onMounted, provide, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onMounted, provide, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import type { FetchError } from 'ofetch'
 import CwaUiAlert from '#cwa/templates/components/ui/Alert.vue'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
@@ -7,6 +7,7 @@ import CwaUiFormSection from '#cwa/templates/components/ui/FormSection.vue'
 import CwaUiBadge from '#cwa/templates/components/ui/Badge.vue'
 import CwaUiInput from '#cwa/templates/components/ui/Input.vue'
 import CwaUiToggle from '#cwa/templates/components/ui/Toggle.vue'
+import { PUBLISH_REASON, publishBlocked } from '#cwa/admin/publish-permission'
 import CopyButton from '#cwa/templates/components/core/ui/CopyButton.vue'
 import OrphanRow from './OrphanRow.vue'
 import { createAnnouncer } from '#cwa/templates/components/core/ui/field-context'
@@ -40,6 +41,7 @@ const hostError = ref<string>()
 const adding = ref(false)
 const switching = ref<string>()
 const cannotPublish = ref(false)
+const publishReason = computed(() => publishBlocked($cwa) ?? (cannotPublish.value ? PUBLISH_REASON : undefined))
 const hostList = useTemplateRef<HTMLElement>('hostList')
 const list = useTemplateRef<HTMLElement>('list')
 
@@ -303,7 +305,7 @@ onMounted(load)
               </span>
               <template #actions>
                 <div
-                  v-if="(assistants.liveChangesOffered && !cannotPublish) || connection.liveChanges"
+                  v-if="assistants.liveChangesOffered || connection.liveChanges"
                   class="cwa:flex cwa:items-center cwa:gap-2"
                 >
                   <span
@@ -314,7 +316,8 @@ onMounted(load)
                     :label="`Live changes for ${connection.clientName} at ${connection.redirectHost}`"
                     label-hidden
                     :model-value="connection.liveChanges"
-                    :disabled="switching === connection['@id']"
+                    :disabled="switching === connection['@id'] || (!!publishReason && !connection.liveChanges)"
+                    :disabled-reason="connection.liveChanges ? undefined : publishReason"
                     @update:model-value="switchLive(connection, !!$event)"
                   />
                 </div>

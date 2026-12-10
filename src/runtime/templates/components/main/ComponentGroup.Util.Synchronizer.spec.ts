@@ -63,6 +63,7 @@ function createGroupSynchronizer() {
     signedIn,
     roles,
     isAdmin: computed(() => signedIn.value && roles.value.includes('ROLE_ADMIN')),
+    canEdit: computed(() => signedIn.value && roles.value.some(role => ['ROLE_ADMIN', 'ROLE_CMS_EDITOR'].includes(role))),
   }
   const mockFetchResource = vi.fn()
   const mockGetComponentMetadata = vi.fn().mockResolvedValue({ A: { endpoint: '/component/a' }, B: { endpoint: '/component/b' }, C: { endpoint: '/component/c' } })
@@ -198,6 +199,49 @@ describe('Group synchronizer', () => {
           maxComponents: 3,
         },
       })
+    })
+  })
+
+  describe('a content editor, who may create an empty group but never change one (#634)', () => {
+    function signedInEditor() {
+      const context = createGroupSynchronizer()
+      context.auth.roles.value = ['ROLE_CMS_EDITOR', 'ROLE_USER']
+      context.auth.signedIn.value = true
+      return context
+    }
+
+    test('creates a missing group', async () => {
+      const { groupSynchronizer, resourcesManager } = signedInEditor()
+      createSyncWatcher(groupSynchronizer, { resource: null, location: '/component/missing-location' })
+
+      await flushPromises()
+
+      expect(resourcesManager.createResource).toHaveBeenCalledWith(expect.objectContaining({ endpoint: '/_/component_groups' }))
+    })
+
+    test('leaves a group whose allowed components differ as it is', async () => {
+      const { groupSynchronizer, resourcesManager } = signedInEditor()
+      createSyncWatcher(groupSynchronizer, {
+        resource: { data: { '@id': '/_/component_groups/out-of-sync', 'allowedComponents': ['/component/a'] }, apiState: { status: CwaResourceApiStatuses.SUCCESS } },
+        maxComponents: 3,
+      })
+
+      await flushPromises()
+
+      expect(resourcesManager.updateResource).not.toHaveBeenCalled()
+    })
+
+    test('never attaches a group found by reference to another location', async () => {
+      const { groupSynchronizer, resourcesManager, fetchResource } = signedInEditor()
+      vi.mocked(ResourceUtils.getResourceTypeFromIri).mockReturnValue(CwaResourceTypes.LAYOUT)
+      fetchResource.mockResolvedValue({ '@id': '/_/component_groups/found', 'reference': 'mockReference', 'layouts': ['/_/layouts/other'] })
+      createSyncWatcher(groupSynchronizer, { resource: null, location: '/_/layouts/this' })
+
+      await flushPromises()
+
+      expect(fetchResource).toHaveBeenCalled()
+      expect(resourcesManager.updateResource).not.toHaveBeenCalled()
+      expect(resourcesManager.createResource).not.toHaveBeenCalled()
     })
   })
 
@@ -927,6 +971,29 @@ describe('Group synchronizer', () => {
           layouts: [LAYOUT],
         },
       })
+    })
+
+    test('for a content editor, a create rejected because the reference already exists shows no error and changes no group (#634)', async () => {
+      const { auth, resourcesManager, fetchResource, start } = syncMissingLayoutGroup()
+      auth.roles.value = ['ROLE_CMS_EDITOR', 'ROLE_USER']
+      fetchResource
+        .mockResolvedValueOnce(undefined)
+        .mockResolvedValueOnce({ '@id': GROUP, 'reference': REFERENCE, 'layouts': [] })
+      const duplicateError = {
+        event: { endpoint: '/_/component_groups' },
+        violations: [{ property: 'reference', message: 'There is already a ComponentGroup resource with that reference.' }],
+        timestamp: 1760620000000,
+      }
+      resourcesManager.createResource.mockImplementation(async () => {
+        resourcesManager.errors.push(duplicateError)
+        return undefined
+      })
+      start()
+
+      await flushPromises()
+
+      expect(resourcesManager.removeError).toHaveBeenCalledWith(duplicateError.timestamp)
+      expect(resourcesManager.updateResource).not.toHaveBeenCalled()
     })
 
     test('a create rejected because the reference already exists attaches the existing group, and shows no error', async () => {

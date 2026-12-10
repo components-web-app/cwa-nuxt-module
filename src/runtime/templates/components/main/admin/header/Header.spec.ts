@@ -145,7 +145,7 @@ function mockCwa({
   const cwa = {
     resources: res,
     admin: adm,
-    auth: { user: reactive(user), isAdmin: computed(() => roles.includes('ROLE_CMS_ADMIN')), hasRole: (role: string) => roles.includes(role) },
+    auth: { user: reactive(user), isAdmin: computed(() => roles.includes('ROLE_CMS_ADMIN')), canEdit: computed(() => roles.includes('ROLE_CMS_ADMIN') || roles.includes('ROLE_CMS_EDITOR')), hasRole: (role: string) => roles.includes(role) },
     resourcesManager: { requestCount: { value: requestCount }, confirmDiscardAddingResource: vi.fn(async () => true) },
   } as unknown as Cwa
   vi.spyOn(cwaComposable, 'useCwa').mockImplementation(() => cwa)
@@ -298,6 +298,17 @@ describe('Header', () => {
       const wrapper = mountHeader()
       const editBtn = wrapper.findAllComponents({ name: 'CwaUiButton' }).find(b => b.props('label') === 'Edit')!
       expect(editBtn.props('variant')).toBe('solid')
+    })
+
+    test('a content editor gets Edit, but not the page settings, which only a content admin can change (#634)', () => {
+      mockCwa({
+        roles: ['ROLE_CMS_EDITOR', 'ROLE_USER'],
+        admin: buildAdmin({ isEditing: false }),
+        resources: buildResources({ page: { value: { data: { reference: 'About Us' } } } }),
+      })
+      const wrapper = mountHeader()
+      expect(wrapper.findAllComponents({ name: 'CwaUiButton' }).map(button => button.props('label'))).toContain('Edit')
+      expect(wrapper.find('[data-testid="page-settings"]').exists()).toBe(false)
     })
 
     test('shows "Edit" when not editing and calls toggleEdit on click', async () => {

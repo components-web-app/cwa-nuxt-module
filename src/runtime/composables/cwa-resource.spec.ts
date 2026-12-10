@@ -20,7 +20,7 @@ describe('CWA resources composable', () => {
   const mockManager = { mock: 'manager' }
   const mockCwa = {
     auth: {
-      isAdmin: ref(true),
+      canEdit: ref(true),
     },
     admin: {
       eventBus: {
@@ -134,7 +134,7 @@ describe('CWA resources composable', () => {
   describe('root element changes after mounting', () => {
     test('emits componentUpdated so the admin selection follows the new element', () => {
       vi.spyOn(cwaResourceManageable, 'useCwaResourceManageable').mockImplementation(() => mockManager)
-      mockCwa.auth.isAdmin.value = true
+      mockCwa.auth.canEdit.value = true
       let updatedCallback: (() => void) | undefined
       vi.spyOn(vue, 'onUpdated').mockImplementation((fn: any) => {
         updatedCallback = fn
@@ -150,7 +150,7 @@ describe('CWA resources composable', () => {
 
     test('emits nothing when the visitor is not an admin', () => {
       vi.spyOn(cwaResourceManageable, 'useCwaResourceManageable').mockImplementation(() => mockManager)
-      mockCwa.auth.isAdmin.value = false
+      mockCwa.auth.canEdit.value = false
       let updatedCallback: (() => void) | undefined
       vi.spyOn(vue, 'onUpdated').mockImplementation((fn: any) => {
         updatedCallback = fn
@@ -161,12 +161,12 @@ describe('CWA resources composable', () => {
       updatedCallback!()
 
       expect(mockCwa.admin.eventBus.emit).not.toHaveBeenCalled()
-      mockCwa.auth.isAdmin.value = true
+      mockCwa.auth.canEdit.value = true
     })
 
     test('emits nothing when the element is detached from the DOM', () => {
       vi.spyOn(cwaResourceManageable, 'useCwaResourceManageable').mockImplementation(() => mockManager)
-      mockCwa.auth.isAdmin.value = true
+      mockCwa.auth.canEdit.value = true
       vi.spyOn(vue, 'getCurrentInstance').mockReturnValue({
         proxy: { $el: { isConnected: false } },
       } as any)

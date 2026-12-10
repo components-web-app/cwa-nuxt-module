@@ -8,7 +8,7 @@ import * as processComposables from '../composables/process'
 import Auth, { CwaAuthStatus } from './auth'
 import { SSO_SIGN_IN_KEY } from './sso-sign-in-key'
 import { useRoute } from '#app'
-import { ref } from '#imports'
+import { reactive, ref } from '#imports'
 
 const nuxtMockState = vi.hoisted(() => ({
   enabled: false,
@@ -944,6 +944,60 @@ describe('Auth', () => {
       }
 
       expect(auth.isAdmin.value).toBe(false)
+    })
+  })
+
+  describe('canEdit: content admins and content editors (#634)', () => {
+    test.each([
+      ['a content admin', ['ROLE_CMS_ADMIN', 'ROLE_CMS_EDITOR', 'ROLE_USER']],
+      ['a content editor', ['ROLE_CMS_EDITOR', 'ROLE_USER']],
+    ])('is true for %s', (_name, roles) => {
+      const { auth, authStore } = createAuth()
+      authStore.useStore().data.user = { roles }
+      expect(auth.canEdit.value).toBe(true)
+    })
+
+    test.each([
+      ['a user admin', ['ROLE_USER_ADMIN', 'ROLE_USER']],
+      ['a user', ['ROLE_USER']],
+    ])('is false for %s', (_name, roles) => {
+      const { auth, authStore } = createAuth()
+      authStore.useStore().data.user = { roles }
+      expect(auth.canEdit.value).toBe(false)
+    })
+
+    test('a content editor is not a content admin', () => {
+      const { auth, authStore } = createAuth()
+      authStore.useStore().data.user = { roles: ['ROLE_CMS_EDITOR', 'ROLE_USER'] }
+      expect(auth.isAdmin.value).toBe(false)
+    })
+  })
+
+  describe('canPublish: /me says so, never the roles (#634)', () => {
+    test('is false only when /me says canPublish is false', () => {
+      const { auth, authStore } = createAuth()
+      authStore.useStore().data.user = { roles: ['ROLE_CMS_ADMIN', 'ROLE_CMS_EDITOR', 'ROLE_USER'], canPublish: false }
+      expect(auth.canPublish.value).toBe(false)
+    })
+
+    test.each([
+      ['canPublish true', { roles: ['ROLE_CMS_EDITOR', 'ROLE_USER'], canPublish: true }],
+      ['no canPublish key', { roles: ['ROLE_CMS_ADMIN', 'ROLE_USER'] }],
+    ])('is true with %s', (_name, user) => {
+      const { auth, authStore } = createAuth()
+      authStore.useStore().data.user = user
+      expect(auth.canPublish.value).toBe(true)
+    })
+
+    test('follows the user as it changes', () => {
+      const { auth, authStore } = createAuth()
+      const store = authStore.useStore()
+      store.data = reactive({ user: undefined })
+      const canPublish = auth.canPublish
+      authStore.useStore().data.user = { roles: ['ROLE_CMS_EDITOR'], canPublish: true }
+      expect(canPublish.value).toBe(true)
+      authStore.useStore().data.user = { roles: ['ROLE_CMS_EDITOR'], canPublish: false }
+      expect(canPublish.value).toBe(false)
     })
   })
 

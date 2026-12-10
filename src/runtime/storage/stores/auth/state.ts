@@ -5,6 +5,7 @@ export enum CwaUserRoles {
   SUPER_ADMIN = 'ROLE_SUPER_ADMIN',
   ADMIN = 'ROLE_ADMIN',
   CMS_ADMIN = 'ROLE_CMS_ADMIN',
+  CMS_EDITOR = 'ROLE_CMS_EDITOR',
   USER_ADMIN = 'ROLE_USER_ADMIN',
   ALLOWED_TO_SWITCH = 'ROLE_ALLOWED_TO_SWITCH',
   USER = 'ROLE_USER',
@@ -20,6 +21,7 @@ export interface CwaUser extends CwaResource {
   twoFactorEnabled?: boolean
   twoFactorMethods?: string[]
   ssoOnly?: boolean
+  canPublish?: boolean
   idleTimeoutMinutes?: number | null
   effectiveIdleTimeoutMinutes?: number | null
   defaultIdleTimeoutMinutes?: number | null

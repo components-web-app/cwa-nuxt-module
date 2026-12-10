@@ -52,14 +52,15 @@ export class ComponentGroupUtilSynchronizer {
 
   private async createComponentGroupWatchHandler(
     { allowedComponents, maxComponents, location, fullReference }: SyncWatcherOps,
-    [isAdmin, componentGroupResource]: [boolean, CwaCurrentResourceInterface | undefined],
+    [canEdit, componentGroupResource]: [boolean, CwaCurrentResourceInterface | undefined],
   ) {
-    if (!isAdmin) {
+    if (!canEdit) {
       return
     }
+    const isAdmin = this.auth.isAdmin.value
     // if the component groups exists, we can check if the allowed components are in sync
     if (componentGroupResource) {
-      if (componentGroupResource.apiState.status === CwaResourceApiStatuses.SUCCESS) {
+      if (isAdmin && componentGroupResource.apiState.status === CwaResourceApiStatuses.SUCCESS) {
         await this.updateComponentGroup(allowedComponents, maxComponents, componentGroupResource)
       }
       return
@@ -84,7 +85,7 @@ export class ComponentGroupUtilSynchronizer {
     const resourceByRef = await this.$cwa.fetchResource({ path: lookupPath })
 
     if (resourceByRef) {
-      await this.attachLocation(resourceByRef, locationProperty, locationResource.value.data['@id'])
+      isAdmin && await this.attachLocation(resourceByRef, locationProperty, locationResource.value.data['@id'])
       return
     }
 
@@ -103,7 +104,7 @@ export class ComponentGroupUtilSynchronizer {
     }
     this.resourcesManager.removeError(duplicateReference.timestamp)
     const existing = await this.$cwa.fetchResource({ path: lookupPath })
-    if (existing) {
+    if (existing && isAdmin) {
       await this.attachLocation(existing, locationProperty, locationResource.value.data['@id'])
     }
   }
@@ -139,13 +140,13 @@ export class ComponentGroupUtilSynchronizer {
   public createSyncWatcher(ops: SyncWatcherOps) {
     this.watchStopHandle = watch(
       [
-        this.auth.isAdmin,
+        this.auth.canEdit,
         ops.resource,
-        () => this.auth.isAdmin.value && !ops.resource.value && this.locationGroupsLoading(ops.location),
+        () => this.auth.canEdit.value && !ops.resource.value && this.locationGroupsLoading(ops.location),
       ],
       async (
         [
-          currentIsAdmin,
+          currentCanEdit,
           currentResource,
           mayStillArrive,
         ],
@@ -154,7 +155,7 @@ export class ComponentGroupUtilSynchronizer {
           return
         }
         await this.$cwa.addUniquePromise('component_group_sync', `${ops.fullReference.value}-${ops.location}`, async () => {
-          await this.createComponentGroupWatchHandler(ops, [currentIsAdmin, currentResource])
+          await this.createComponentGroupWatchHandler(ops, [currentCanEdit, currentResource])
         })
       },
       {

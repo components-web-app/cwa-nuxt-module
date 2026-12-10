@@ -13,7 +13,7 @@ function buildCwa({ isAdmin = false, realtime }: { isAdmin?: boolean, realtime?:
   const admin = ref(isAdmin)
   const $cwa = {
     realtimeConfig: realtime,
-    auth: { get isAdmin() {
+    auth: { get canEdit() {
       return computed(() => admin.value)
     } },
   }

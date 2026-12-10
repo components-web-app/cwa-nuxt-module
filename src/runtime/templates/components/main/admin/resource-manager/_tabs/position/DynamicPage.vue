@@ -11,11 +11,14 @@ import CwaUiManagerRowDivider from '#cwa/templates/components/ui/ManagerRowDivid
 import CwaUiManagerTab from '#cwa/templates/components/ui/ManagerTab.vue'
 import CwaUiSelect from '#cwa/templates/components/ui/Select.vue'
 import CwaReveal from '#cwa/templates/components/core/ui/Reveal.vue'
+import { publishBlocked } from '#cwa/admin/publish-permission'
 
 const { exposeMeta, iri, $cwa, resource } = useCwaResourceManagerTab({
   name: 'Dynamic Component',
   order: DEFAULT_TAB_ORDER,
 })
+
+const blocked = computed(() => publishBlocked($cwa))
 
 const { getTypeOptions, getPropertyOptions } = useDynamicPositionSelectOptions($cwa)
 
@@ -130,6 +133,8 @@ defineExpose(exposeMeta)
       :model-value="selectedType"
       label="Data type"
       :options="typeOptions"
+      :disabled="!!blocked"
+      :disabled-reason="blocked"
       @update:model-value="onTypeChange"
     />
     <CwaReveal :when="!!selectedType">
@@ -137,7 +142,8 @@ defineExpose(exposeMeta)
         :model-value="selectedProperty"
         label="Field"
         :options="propertyOptions"
-        :disabled="loadingProperties"
+        :disabled="loadingProperties || !!blocked"
+        :disabled-reason="blocked"
         :placeholder="loadingProperties ? 'Loading…' : undefined"
         @update:model-value="onPropertyChange"
       />
@@ -160,11 +166,15 @@ defineExpose(exposeMeta)
         v-if="canMakeStatic"
         label="Make static"
         tone="danger"
+        :disabled="!!blocked"
+        :disabled-reason="blocked"
         @click="makeStatic"
       />
       <CwaUiButton
         v-if="!resource?.data?.component"
         label="Add fallback component"
+        :disabled="!!blocked"
+        :disabled-reason="blocked"
         @click="addFallbackComponent"
       />
     </template>

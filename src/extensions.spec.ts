@@ -287,17 +287,17 @@ describe('addExtensionAdminPages', () => {
 
     addExtensionAdminPages(pages, [{ ...ecommerce, adminPages: [{ path: 'reports', label: 'Reports', file: '/r.vue', role: 'ROLE_SHOP_ACCOUNTS' }] }], '/area.vue', listFiles)
 
-    expect(pages[1]!.children!.find(page => page.name === '_cwa')!.meta).toEqual({ cwaAdminRole: ['ROLE_CMS_ADMIN', 'ROLE_USER_ADMIN', 'ROLE_SHOP_ACCOUNTS'] })
+    expect(pages[1]!.children!.find(page => page.name === '_cwa')!.meta).toEqual({ cwaAdminRole: ['ROLE_CMS_ADMIN', 'ROLE_CMS_EDITOR', 'ROLE_USER_ADMIN', 'ROLE_SHOP_ACCOUNTS'] })
   })
 
-  test('opens My profile to exactly the roles that get the admin header: content and user admins and every role an extension page needs (#508)', () => {
+  test('opens My profile to exactly the roles that get the admin header: content admins and editors (#634), user admins and every role an extension page needs (#508)', () => {
     const pages = cwaPages()
     pages[1]!.children!.push({ path: 'account', name: '_cwa-account', file: '/layer/pages/_cwa/index/account.vue' })
     const extensions = [{ ...ecommerce, adminPages: [{ path: 'reports', label: 'Reports', file: '/r.vue', role: 'ROLE_SHOP_ACCOUNTS' }] }]
 
     addExtensionAdminPages(pages, extensions, '/area.vue', listFiles)
 
-    expect(adminShellRoles(extensions)).toEqual(['ROLE_CMS_ADMIN', 'ROLE_USER_ADMIN', 'ROLE_SHOP_ACCOUNTS'])
+    expect(adminShellRoles(extensions)).toEqual(['ROLE_CMS_ADMIN', 'ROLE_CMS_EDITOR', 'ROLE_USER_ADMIN', 'ROLE_SHOP_ACCOUNTS'])
     expect(pages[1]!.children!.find(page => page.name === '_cwa-account')!.meta).toEqual({ cwaAdminRole: adminShellRoles(extensions) })
   })
 
@@ -307,7 +307,7 @@ describe('addExtensionAdminPages', () => {
 
     addExtensionAdminPages(pages, [shop], '/area.vue', listFiles)
 
-    expect(pages[1]!.children!.find(page => page.name === '_cwa-account')!.meta).toEqual({ cwaAdminRole: ['ROLE_CMS_ADMIN', 'ROLE_USER_ADMIN'] })
+    expect(pages[1]!.children!.find(page => page.name === '_cwa-account')!.meta).toEqual({ cwaAdminRole: ['ROLE_CMS_ADMIN', 'ROLE_CMS_EDITOR', 'ROLE_USER_ADMIN'] })
   })
 
   test('throws when the layer\'s /_cwa page is missing, since an extension page outside it would be unguarded', () => {

@@ -61,3 +61,42 @@ describe('isAdmin', () => {
     await expect(isAdmin('api_component=jwt', 3000)).resolves.toBe(false)
   })
 })
+
+describe('canEdit, the maintenance bypass for anyone who edits content (#634)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  test.each([
+    [['ROLE_CMS_EDITOR', 'ROLE_USER']],
+    [['ROLE_CMS_ADMIN', 'ROLE_CMS_EDITOR', 'ROLE_USER']],
+  ])('lets %j past maintenance', async (roles) => {
+    mockFetcher.mockResolvedValue({ roles })
+    const { canEdit } = await import('./is-admin')
+
+    await expect(canEdit('api_component=jwt', 3000)).resolves.toBe(true)
+  })
+
+  test.each([
+    [{ roles: ['ROLE_USER_ADMIN', 'ROLE_USER'] }],
+    [{}],
+  ])('refuses %j', async (user) => {
+    mockFetcher.mockResolvedValue(user)
+    const { canEdit } = await import('./is-admin')
+
+    await expect(canEdit('api_component=jwt', 3000)).resolves.toBe(false)
+  })
+
+  test('a content editor is not a content admin, so cannot warm the page cache', async () => {
+    mockFetcher.mockResolvedValue({ roles: ['ROLE_CMS_EDITOR', 'ROLE_USER'] })
+    const isAdmin = await importIsAdmin()
+
+    await expect(isAdmin('api_component=jwt', 3000)).resolves.toBe(false)
+  })
+
+  test('the token pre-filter takes a stored editor role', async () => {
+    const { ADMIN_TOKEN_ROLES } = await import('./is-admin')
+
+    expect(ADMIN_TOKEN_ROLES).toContain('ROLE_CMS_EDITOR')
+  })
+})

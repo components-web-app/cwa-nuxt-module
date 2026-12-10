@@ -187,6 +187,26 @@ describe('CwaUiConfirm (#461)', () => {
     expect(wrapper.emitted('confirm')).toEqual([['extra']])
   })
 
+  test('an action someone may not take is shown, disabled, saying why, and never answered (#634)', async () => {
+    const reason = 'Someone who can publish needs to do this.'
+    const wrapper = mountConfirm({ title: 'Delete this component?', keep: 'Cancel', extra: 'Remove from here', alternative: 'Delete draft', go: 'Delete entire component', blocked: { extra: reason, go: reason } })
+    await flushPromises()
+
+    const button = (id: string) => q<HTMLButtonElement>(`[data-testid="confirm-${id}"]`)
+    expect(button('extra').getAttribute('aria-disabled')).toBe('true')
+    expect(button('extra').getAttribute('title')).toBe(reason)
+    expect(button('go').getAttribute('title')).toBe(reason)
+    expect(button('alternative').getAttribute('aria-disabled')).toBeNull()
+    expect(document.activeElement).toBe(q('[data-testid="confirm-keep"]'))
+    button('extra').click()
+    button('go').click()
+    await flushPromises()
+    expect(wrapper.emitted('confirm')).toBeUndefined()
+    button('alternative').click()
+    await flushPromises()
+    expect(wrapper.emitted('confirm')).toEqual([['alternative']])
+  })
+
   test('a third action sits after the second, keeps focus on the second, and answers alternative', async () => {
     const wrapper = mountConfirm({ title: 'Delete this component?', keep: 'Don\'t delete', extra: 'Remove from here', alternative: 'Discard unpublished changes', go: 'Delete from all 3 places' })
     await flushPromises()
