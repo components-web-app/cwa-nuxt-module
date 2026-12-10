@@ -12,8 +12,6 @@ export interface CwaInlineEditorOps {
   label?: string
 }
 
-const NAME_ATTRIBUTES = ['role', 'aria-multiline', 'aria-label'] as const
-
 function isEditable(element: HTMLElement) {
   return element.getAttribute('contenteditable') === 'true' || element.getAttribute('contenteditable') === ''
 }
@@ -96,13 +94,27 @@ export function useCwaInlineEditor(model: ResourceModelField<any>, element: Mayb
     return type ? (typeNames.value?.[type]?.name ?? type) : undefined
   }
 
+  const mutated = shallowRef(0)
+  const observer = typeof MutationObserver === 'function' ? new MutationObserver(() => mutated.value++) : undefined
+  let observing: HTMLElement | undefined
+
   const stopNaming = watchEffect(() => {
+    void mutated.value
     const el = target()
-    const wanted = !!el && !!ops.label && editor.enabled() && isEditable(el) && !el.hasAttribute('aria-label') && !el.hasAttribute('aria-labelledby')
-    if (named && (named.element !== el || !editor.enabled())) {
+    if (el !== observing) {
+      observer?.disconnect()
+      el && observer?.observe(el, { attributes: true, attributeFilter: ['contenteditable'] })
+      observing = el
+    }
+    const ours = named && named.element === el ? named.added : []
+    const has = (attribute: string) => !!el?.hasAttribute(attribute) && !ours.includes(attribute)
+    const editing = !!el && editor.enabled() && isEditable(el)
+    const readOnly = !editing && el?.getAttribute('role') === 'textbox' && has('role')
+    const wanted = !!ops.label && (editing || readOnly) && !has('aria-label') && !has('aria-labelledby')
+    if (named && (named.element !== el || !wanted)) {
       unname()
     }
-    if (!wanted || named) {
+    if (!wanted) {
       return
     }
     if (!typeNames.value) {
@@ -111,15 +123,21 @@ export function useCwaInlineEditor(model: ResourceModelField<any>, element: Mayb
       })
       return
     }
-    const values: Record<typeof NAME_ATTRIBUTES[number], string> = { 'role': 'textbox', 'aria-multiline': 'true', 'aria-label': [ops.label, componentName()].filter(Boolean).join(', ') }
-    const added = NAME_ATTRIBUTES.filter(attribute => !el!.hasAttribute(attribute))
-    added.forEach(attribute => el!.setAttribute(attribute, values[attribute]))
-    named = { element: el!, added }
+    const label = [ops.label, componentName()].filter(Boolean).join(', ')
+    const values: Record<string, string> = editing ? { 'role': 'textbox', 'aria-multiline': 'true', 'aria-label': label } : { 'aria-label': label, 'aria-readonly': 'true' }
+    const kept = ours.filter((attribute) => {
+      attribute in values || el!.removeAttribute(attribute)
+      return attribute in values
+    })
+    const added = Object.keys(values).filter(attribute => !el!.hasAttribute(attribute))
+    added.forEach(attribute => el!.setAttribute(attribute, values[attribute]!))
+    named = { element: el!, added: [...kept, ...added] }
   }, { flush: 'post' })
 
   onBeforeUnmount(() => {
     listeningOn?.removeEventListener('keydown', onKeydown)
     stopNaming()
+    observer?.disconnect()
     unname()
     unregister()
   })

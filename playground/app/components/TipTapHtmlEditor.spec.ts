@@ -17,6 +17,7 @@ import { htmlHash } from '~/tiptap/y-state'
 import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
 import { useCustomHtmlComponent } from '~/composables/useCustomHtmlComponent'
 import TipTapHtmlEditor from './TipTapHtmlEditor.vue'
+import { axe } from '../../../test/utils/axe'
 
 const LIVE = '/component/html_contents/1'
 const DRAFT = '/component/html_contents/1-draft'
@@ -233,9 +234,11 @@ describe('TipTapHtmlEditor: the co-editing reference editor (#429)', () => {
     expect(editor().state.selection.from).toBe(end(editor()))
   })
 
-  test('the editable editor is a multi-line textbox named for its field, and the read-only one is not (#461)', async () => {
+  test('the editable editor is a multi-line textbox named for its field, and the read-only one is not a textbox at all, so it is never an unnamed one (#461, #668)', async () => {
     const readOnly = await mountEditor('<p>Hello</p>', { disabled: true })
+    expect(readOnly.editor().view.dom.getAttribute('role')).toBe('presentation')
     expect(readOnly.editor().view.dom.hasAttribute('aria-label')).toBe(false)
+    expect(await axe(document.body)).toHaveNoViolations()
     readOnly.wrapper.unmount()
 
     const { editor } = await mountEditor('<p>Hello</p>')

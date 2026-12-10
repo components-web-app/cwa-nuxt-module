@@ -259,6 +259,7 @@ function build(shared?: Shared, wantsFocus = false) {
     parseOptions,
     editorProps: {
       attributes: {
+        role: editable ? 'textbox' : 'presentation',
         class: props.editorClasses || '',
       },
     },
