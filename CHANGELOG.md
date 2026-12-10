@@ -12,6 +12,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Fixed
 
+- A page opened by its resource link (`/_cwa/<encoded IRI>`, as View does) with no title is titled with its reference, or its page data's class, never the encoded IRI ([#666](https://github.com/components-web-app/cwa-nuxt-module/issues/666), [730c0847](https://github.com/components-web-app/cwa-nuxt-module/commit/730c0847d5bfd0eb3714badf2803684e543d352b)).
 - The manager bar's tabs no longer blink when the selection is rebuilt (a second click on the selected component, or a new selection after "Edit the shared layout?"), and a second click keeps the tab you were on ([#642](https://github.com/components-web-app/cwa-nuxt-module/issues/642), [f2038ad0](https://github.com/components-web-app/cwa-nuxt-module/commit/f2038ad0ae78a6202768299a8187c66ed8ddc78d)).
 - Typing a time into a date field with an earliest allowed time (a schedule's go-live date) is no longer rewritten mid-entry; a time before the earliest allowed one becomes it once you leave the field ([#649](https://github.com/components-web-app/cwa-nuxt-module/issues/649), [13263933](https://github.com/components-web-app/cwa-nuxt-module/commit/132639332da01211d90f4bab5fa8f24f2a611419)).
 - The orphan report stops re-reading once you leave its page ([66db8fa7](https://github.com/components-web-app/cwa-nuxt-module/commit/66db8fa7ddaf35b398be0ef108b8b00d918a0287)).
