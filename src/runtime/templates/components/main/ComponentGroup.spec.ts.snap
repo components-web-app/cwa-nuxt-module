@@ -87,12 +87,12 @@ exports[`ComponentGroup > snapshots > should match snapshot IF user is logged in
   
   <!--cwa-start-->
   <editplaceholder-stub
-    info="Visitors see nothing here until a component is added. Use + to add one."
+    info="This group is part of the page template. Add components to it on the template."
     label="Empty group"
   >
     <lazyhotspot-stub
       disabled="true"
-      screen-reader-action="Add component position"
+      screen-reader-action="Add a component to this group"
     />
   </editplaceholder-stub>
   <!--cwa-end-->

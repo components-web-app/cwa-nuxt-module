@@ -28,6 +28,7 @@ import { publishBlocked } from '#cwa/admin/publish-permission'
 import { registerBarFields } from '#cwa/admin/write-violations'
 import type { ResourceStackItem } from '#cwa/admin/resource-stack-manager'
 import { editClickPoints, replayEditClick } from '#cwa/admin/edit-on-click'
+import { componentGroupCapacity } from '#cwa/resources/component-group-capacity'
 import type { EditPoints } from '#cwa/admin/edit-on-click'
 
 const ComponentUsageBadge = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/cta/ComponentUsageBadge.vue'))
@@ -203,6 +204,7 @@ async function clickHandler(e: MouseEvent, type: 'page' | 'layout') {
   if (!cloneMode.source.value && !link) {
     const selected = await stackManager.selectStackIndex(0, false)
     selected && edit && replayEditClick(stackManager, edit)
+    selected && addToEmptyGroup(e)
     return
   }
   const stack = [...stackManager.resourceStack.value]
@@ -219,6 +221,16 @@ async function clickHandler(e: MouseEvent, type: 'page' | 'layout') {
     return
   }
   linkTarget.value = { ...target, link, edit }
+}
+
+function addToEmptyGroup(e: MouseEvent) {
+  const plus = e.target instanceof Element ? e.target.closest('[data-cwa-add-to-group]') : null
+  const groupIri = plus?.getAttribute('data-cwa-add-to-group')
+  const stackManager = $cwa.admin.resourceStackManager
+  if (!groupIri || plus!.getAttribute('aria-disabled') === 'true' || stackManager.currentIri.value !== groupIri || componentGroupCapacity($cwa.resources.getResource(groupIri).value?.data).full) {
+    return
+  }
+  $cwa.resourcesManager.initAddResource(groupIri, true, stackManager.resourceStack.value)
 }
 
 function completeStack(e: MouseEvent, type: undefined | 'page' | 'layout', isContext: boolean = false) {

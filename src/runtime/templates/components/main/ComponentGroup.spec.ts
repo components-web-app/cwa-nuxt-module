@@ -686,20 +686,28 @@ describe('ComponentGroup', () => {
   })
 
   describe('edit placeholder (#461)', () => {
-    test('in edit mode an empty group shows the kit placeholder holding the hot spot, described by the explanation, and nothing out of edit mode', () => {
-      const emptyGroup = () => {
-        vi.spyOn(mockCwaResources, 'getResource').mockImplementationOnce(() => ({ value: { data: { reference: 'anything' } } }))
-        vi.spyOn(mockCwaResources, 'getComponentGroupByReference').mockImplementationOnce(() => ({ data: {} }))
-      }
+    const emptyGroup = () => {
+      vi.spyOn(mockCwaResources, 'getResource').mockImplementationOnce(() => ({ value: { data: { reference: 'anything' } } }))
+      vi.spyOn(mockCwaResources, 'getComponentGroupByReference').mockImplementationOnce(() => ({ data: { '@id': '/_/component_groups/g' } }))
+    }
+
+    function plusIn(placeholder: ReturnType<ReturnType<typeof createWrapper>['find']>) {
+      const [plus] = (placeholder.element as any).__vueParentComponent.slots.default({ describedBy: 'explanation' })
+      return plus.props
+    }
+
+    test('in edit mode an empty group shows the kit placeholder holding a + named for adding to the group, described by the explanation, and nothing out of edit mode (#663)', () => {
       emptyGroup()
       const wrapper = createWrapper({ signedIn: true })
 
       const placeholder = wrapper.find('[label="Empty group"]')
       expect(placeholder.exists()).toBe(true)
-      expect(placeholder.attributes('info')).toBe('Visitors see nothing here until a component is added. Use + to add one.')
-      expect(placeholder.find('[screen-reader-action="Add component position"]').exists()).toBe(true)
-      const [plus] = (placeholder.element as any).__vueParentComponent.slots.default({ describedBy: 'explanation' })
-      expect(plus.props['aria-describedby']).toBe('explanation')
+      expect(placeholder.attributes('info')).toBe('Visitors see nothing here until a component is added.')
+      const plus = plusIn(placeholder)
+      expect(plus['screen-reader-action']).toBe('Add a component to this group')
+      expect(plus['aria-describedby']).toBe('explanation')
+      expect(plus.iri).toBe('/_/component_groups/g')
+      expect(plus.disabled).toBe(false)
 
       emptyGroup()
       expect(createWrapper({ signedIn: true, isEditing: false }).find('[label="Empty group"]').exists()).toBe(false)
@@ -707,13 +715,27 @@ describe('ComponentGroup', () => {
       expect(createWrapper({ signedIn: false, isEditing: false }).find('[label="Empty group"]').exists()).toBe(false)
     })
 
-    test('a group for a component still being added shows the kit placeholder saying so, only in edit mode', () => {
+    test('a group that cannot be edited here, a template\'s on a data page, has a disabled + whose tooltip says why (#663)', () => {
+      emptyGroup()
+      mockIsComponentGroupDisabled.mockReturnValueOnce(true)
+      const wrapper = createWrapper({ signedIn: true })
+
+      const placeholder = wrapper.find('[label="Empty group"]')
+      expect(placeholder.attributes('info')).toBe('This group is part of the page template. Add components to it on the template.')
+      const plus = plusIn(placeholder)
+      expect(plus['screen-reader-action']).toBe('Add a component to this group')
+      expect(plus.disabled).toBe(true)
+    })
+
+    test('a group for a component still being added shows the kit placeholder saying so, with a disabled +, only in edit mode', () => {
       const wrapper = createWrapper({ location: NEW_RESOURCE_IRI })
 
       const placeholder = wrapper.find('[label="Empty group"][info="Add the component to populate this component group."]')
       expect(placeholder.exists()).toBe(true)
-      const [plus] = (placeholder.element as any).__vueParentComponent.slots.default({ describedBy: 'explanation' })
-      expect(plus.props['aria-describedby']).toBe('explanation')
+      const plus = plusIn(placeholder)
+      expect(plus['screen-reader-action']).toBe('Add a component to this group')
+      expect(plus['aria-describedby']).toBe('explanation')
+      expect(plus.disabled).toBe(true)
       expect(createWrapper({ location: NEW_RESOURCE_IRI, isEditing: false }).find('[label="Empty group"]').exists()).toBe(false)
     })
   })

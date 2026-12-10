@@ -989,7 +989,7 @@ const badgeTones = [
           />
           <CwaUiEditPlaceholder
             label="Empty group"
-            info="Visitors see nothing here until a component is added. Use + to add one."
+            info="Visitors see nothing here until a component is added."
             class="kit-placeholder"
           >
             <template #default="{ describedBy }">

@@ -1058,6 +1058,142 @@ describe('ResourceManager', () => {
     })
   })
 
+  describe('the empty group\'s + (#663)', () => {
+    const groupIri = '/_/component_groups/g'
+    const groupStack = [{ iri: groupIri, displayName: 'ComponentGroup' }, { iri: '/_/pages/home' }]
+
+    function emptyGroup(opts: { disabled?: boolean } = {}) {
+      const placeholder = document.body.appendChild(document.createElement('div'))
+      const plus = placeholder.appendChild(document.createElement('button'))
+      plus.setAttribute('data-cwa-add-to-group', groupIri)
+      opts.disabled && plus.setAttribute('aria-disabled', 'true')
+      const glyph = plus.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'svg'))
+      return { placeholder, plus, glyph }
+    }
+
+    async function setUp(opts: { selected?: boolean, currentIri?: string, group?: Record<string, any>, cloning?: boolean } = {}) {
+      const stackManager = makeStackManager({
+        isPopulating: ref(true),
+        resourceStack: ref(groupStack),
+        currentIri: ref(opts.currentIri ?? groupIri),
+        selectStackIndex: vi.fn(async () => opts.selected ?? true),
+      })
+      cwaState.cwa = makeCwa({ isEditing: true, navigationDisabled: true, stackManager })
+      const initAddResource = vi.fn(async () => {})
+      cwaState.cwa.resourcesManager = { initAddResource }
+      cwaState.cwa.resources.getResource = vi.fn((iri: string) => ({ value: iri === groupIri ? { data: { '@id': groupIri, 'componentPositions': [], ...opts.group } } : undefined }))
+      opts.cloning && useCloneMode(cwaState.cwa as Cwa).start('/component/source', 'Source')
+      const wrapper = await mountManager()
+      const toRoot = (event: MouseEvent) => (wrapper.vm as any).clickHandler(event, 'page')
+      document.body.addEventListener('click', toRoot)
+      return { wrapper, stackManager, initAddResource, stop: () => document.body.removeEventListener('click', toRoot) }
+    }
+
+    function click(target: Element, detail = 1) {
+      target.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, detail }))
+      target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail }))
+    }
+
+    afterEach(() => {
+      document.body.innerHTML = ''
+    })
+
+    test('a click on the + selects its group as any click does, then opens Add for that group with the selection\'s stack', async () => {
+      const { glyph } = emptyGroup()
+      const { stackManager, initAddResource, stop } = await setUp()
+
+      click(glyph)
+      await flushPromises()
+      stop()
+
+      expect(stackManager.selectStackIndex).toHaveBeenCalledWith(0, false)
+      expect(initAddResource).toHaveBeenCalledOnce()
+      expect(initAddResource).toHaveBeenCalledWith(groupIri, true, groupStack)
+      expect(stackManager.selectStackIndex.mock.invocationCallOrder[0]).toBeLessThan(initAddResource.mock.invocationCallOrder[0]!)
+    })
+
+    test('Enter on the focused +, a click with no pointer, opens Add too', async () => {
+      const { plus } = emptyGroup()
+      const { initAddResource, stop } = await setUp()
+
+      click(plus, 0)
+      await flushPromises()
+      stop()
+
+      expect(initAddResource).toHaveBeenCalledWith(groupIri, true, groupStack)
+    })
+
+    test('a disabled + only selects, as a click on the placeholder around it does, and opens nothing', async () => {
+      const { plus } = emptyGroup({ disabled: true })
+      const { stackManager, initAddResource, stop } = await setUp()
+
+      click(plus)
+      await flushPromises()
+      stop()
+
+      expect(stackManager.selectStackIndex).toHaveBeenCalledWith(0, false)
+      expect(initAddResource).not.toHaveBeenCalled()
+    })
+
+    test('when the selection is refused, as by cancelling "Edit the shared layout?", Add does not open', async () => {
+      const { plus } = emptyGroup()
+      const { initAddResource, stop } = await setUp({ selected: false })
+
+      click(plus)
+      await flushPromises()
+      stop()
+
+      expect(initAddResource).not.toHaveBeenCalled()
+    })
+
+    test('when the selection lands on something other than the group, Add does not open', async () => {
+      const { plus } = emptyGroup()
+      const { initAddResource, stop } = await setUp({ currentIri: '/component/outer' })
+
+      click(plus)
+      await flushPromises()
+      stop()
+
+      expect(initAddResource).not.toHaveBeenCalled()
+    })
+
+    test('a full group offers no add, as the bar\'s Add to start and Add to end do not', async () => {
+      const { plus } = emptyGroup()
+      const { initAddResource, stop } = await setUp({ group: { componentPositions: ['/_/component_positions/p'], maxComponents: 1 } })
+
+      click(plus)
+      await flushPromises()
+      stop()
+
+      expect(initAddResource).not.toHaveBeenCalled()
+    })
+
+    test('a click elsewhere in the page opens no Add', async () => {
+      emptyGroup()
+      const elsewhere = document.body.appendChild(document.createElement('p'))
+      const { stackManager, initAddResource, stop } = await setUp()
+
+      click(elsewhere)
+      await flushPromises()
+      stop()
+
+      expect(stackManager.selectStackIndex).toHaveBeenCalledWith(0, false)
+      expect(initAddResource).not.toHaveBeenCalled()
+    })
+
+    test('in clone mode the + is a place to clone to like any other, never Add', async () => {
+      const { plus } = emptyGroup()
+      const { wrapper, initAddResource, stop } = await setUp({ cloning: true })
+
+      click(plus)
+      await flushPromises()
+      stop()
+
+      expect(initAddResource).not.toHaveBeenCalled()
+      expect(wrapper.findComponent({ name: 'ClonePlacementMenu' }).exists()).toBe(true)
+    })
+  })
+
   describe('one click into on-page text (#648)', () => {
     const textStack = [{ iri: '/component/text', displayName: 'Body text' }, { iri: '/_/component_positions/p1' }]
 
