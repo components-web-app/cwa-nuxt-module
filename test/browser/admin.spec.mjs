@@ -1158,6 +1158,17 @@ test.describe('presence', () => {
   })
 })
 
+async function clickTextEnd(locator) {
+  await locator.scrollIntoViewIfNeeded()
+  const point = await locator.evaluate((el) => {
+    const range = document.createRange()
+    range.selectNodeContents(el)
+    const rect = [...range.getClientRects()].at(-1)
+    return { x: rect.right - 1, y: rect.top + rect.height / 2 }
+  })
+  await locator.page().mouse.click(point.x, point.y)
+}
+
 function editorParagraph(page, text) {
   return page.locator('.ProseMirror p').filter({ hasText: text })
 }
@@ -2349,7 +2360,7 @@ test('71. typing in a live title on the page saves as it is typed, with no blur 
   await t.api.create('/_/component_positions', { componentGroup: seed.iris.pageAGroup, component: title })
   await openEditMode(t)
 
-  await page.getByTestId('inline-edit-value').filter({ hasText: 'Live title' }).click()
+  await clickTextEnd(page.getByTestId('inline-edit-value').filter({ hasText: 'Live title' }))
   const input = page.getByTestId('inline-edit-editor')
   await eventually(() => input.evaluate(el => document.activeElement === el), 'The title editor was not focused')
   const bar = managerPanel(page).getByRole('textbox', { name: 'Title' })
@@ -3132,7 +3143,7 @@ test('87. after Delete draft the published rich text and title are on the page, 
   }
   await openEditMode(t)
 
-  await shownTitle('Live title').click()
+  await clickTextEnd(shownTitle('Live title'))
   await page.keyboard.type(' typed')
   await eventually(() => t.rehearsal.writes.find(w => w.body?.title === 'Live title typed'), 'The title was never saved')
   await t.settle()
@@ -3591,8 +3602,8 @@ test('105. no admin page is wider than a 390 phone in an app whose body is a fle
     width > 390 && wide.push(`/_cwa${path} is ${width}px`)
     if (path === '/fixture/orders') {
       await page.getByText(order.number).waitFor()
-      const row = await page.getByTestId('list-toolbar').evaluate(toolbar => Math.max(...[...toolbar.querySelectorAll('div')].map(element => element.scrollWidth - element.clientWidth)))
-      assert(row > 0, 'The filters fit at 390, so they prove nothing')
+      const lines = await page.getByTestId('list-toolbar').evaluate(toolbar => new Set([...toolbar.querySelectorAll('button, input, [role=combobox]')].filter(control => control.getClientRects().length).map(control => Math.round(control.getBoundingClientRect().top))).size)
+      assert(lines > 1, 'The filters fit on one line at 390, so they prove nothing')
       process.env.FONT_SHOTS && await page.screenshot({ path: `${process.env.FONT_SHOTS}/orders-390.png` })
     }
   }
