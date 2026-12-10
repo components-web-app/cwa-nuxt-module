@@ -11,6 +11,7 @@ describe('Fetcher State context', () => {
       routeCache: new Map(),
       iriDepths: reactive({}),
       depthPaths: reactive({}),
+      collectionQueryParameters: reactive({}),
     })
   })
 })

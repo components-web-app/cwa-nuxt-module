@@ -111,7 +111,7 @@ describe('Fetcher -> fetchRoute', () => {
       redirectedFrom: undefined,
     })
 
-    expect(fetcher.fetchResource).toHaveBeenCalledWith({ path: apiPath, isPrimary: true, manifestPath })
+    expect(fetcher.fetchResource).toHaveBeenCalledWith({ path: apiPath, isPrimary: true, manifestPath, pageQuery: {} })
     expect(result).toStrictEqual(validCwaResource)
   })
 
@@ -123,7 +123,7 @@ describe('Fetcher -> fetchRoute', () => {
   ])('fetchRoute fetches %s', async (_name, route, expected) => {
     await fetcher.fetchRoute({ path: '/anything', matched: [{}], fullPath: '', query: {}, hash: '', name: '', redirectedFrom: undefined, ...route } as any)
 
-    expect(fetcher.fetchResource).toHaveBeenCalledWith({ ...expected, isPrimary: true })
+    expect(fetcher.fetchResource).toHaveBeenCalledWith({ ...expected, isPrimary: true, pageQuery: {} })
   })
 
   test('fetches nothing for a page that does not opt in', async () => {
@@ -245,7 +245,7 @@ describe('Fetcher -> fetchResource', () => {
     expect(fetcher.fetch).toHaveBeenCalledWith({
       path: '/new-path',
       preload: undefined,
-    })
+    }, undefined)
     expect(fetcher.fetch.mock.invocationCallOrder[0]).toBeGreaterThan(FetchStatusManager.mock.instances[0].startFetchResource.mock.invocationCallOrder[0])
 
     expect(result).toBeUndefined()
@@ -320,7 +320,7 @@ describe('Fetcher -> fetchResource', () => {
     expect(fetcher.fetch).toHaveBeenCalledWith({
       path: '/new-path',
       preload: ['/something'],
-    })
+    }, undefined)
     expect(fetcher.fetch.mock.invocationCallOrder[0]).toBeGreaterThan(FetchStatusManager.mock.instances[0].startFetchResource.mock.invocationCallOrder[0])
     expect(FetchStatusManager.mock.instances[0].finishFetchResource).toHaveBeenCalledWith({
       resource: fetchResourceEvent.path,
@@ -812,7 +812,7 @@ describe('Fetcher -> fetch', () => {
   })
 
   test('The path has query parameters appended to the fetch url', async () => {
-    vi.spyOn(fetcher, 'appendQueryToPath').mockImplementation((path: string): string => {
+    vi.spyOn(fetcher, 'requestPath').mockImplementation((path: string): string => {
       return `${path}?query=value`
     })
     const fetchResourceEvent = {
@@ -822,7 +822,7 @@ describe('Fetcher -> fetch', () => {
     await fetcher.fetchResource(fetchResourceEvent)
     expect(CwaFetch.mock.results[0].value.fetch.raw.mock.calls[0][0]).toBe('/component/collections/1?query=value')
     expect(CwaFetch.mock.results[0].value.fetch.raw.mock.calls[0][1]).toStrictEqual({ headers: { someHeader: 'someValue' } })
-    expect(CwaFetch.mock.results[0].value.fetch.raw.mock.invocationCallOrder[0]).toBeGreaterThan(fetcher.appendQueryToPath.mock.invocationCallOrder[0])
+    expect(CwaFetch.mock.results[0].value.fetch.raw.mock.invocationCallOrder[0]).toBeGreaterThan(fetcher.requestPath.mock.invocationCallOrder[0])
   })
   test('a fetch the user did not cause is sent as a background request, and its stored headers stay the ones that key the cache', async () => {
     const raw = CwaFetch.mock.results[0].value.fetch.raw
@@ -846,60 +846,17 @@ describe('Fetcher -> fetch', () => {
   })
 })
 
-describe('Fetcher -> appendQueryToPath', () => {
-  let fetcher: Fetcher
-
-  function setupMocks(fetcher: Fetcher) {
-    vi.spyOn(fetcher, 'createRequestHeaders').mockImplementation(() => ({}))
-    FetchStatusManager.mock.instances[0].startFetch.mockImplementation(() => {
-      return {
-        continue: true,
-      }
-    })
-    FetchStatusManager.mock.instances[0].startFetchResource.mockImplementation(() => true)
-    FetchStatusManager.mock.instances[0].finishFetchResource.mockImplementation(() => {})
-    FetchStatusManager.mock.instances[0].finishFetch.mockImplementation(() => {})
-    CwaFetch.mock.results[0].value.fetch.raw.mockImplementation(() => {})
-    vi.spyOn(fetcher, 'appendQueryToPath')
-    vi.spyOn(FetchStatusManager.mock.instances[0], 'primaryFetchPath', 'get').mockReturnValue('/primary-fetch-path')
-  }
-
-  afterEach(() => {
-    vi.clearAllMocks()
-  })
-
-  test
-    .each([
-      { query: { something: 1 }, path: '/component/collections/1', result: '/component/collections/1?something=1' },
-      { query: { something: 1 }, path: '/component/collections/1?existing=1', result: '/component/collections/1?existing=1&something=1' },
-      { query: undefined, path: '/component/collections/1', result: '/component/collections/1' },
-      { query: {}, path: '/component/collections/1', result: '/component/collections/1' },
-    ])('If query parameters are \'$query\' and the fetch path is $path we should call a fetch to the url $result', async ({
-      query,
-      path,
-      result,
-    }) => {
-      fetcher = createFetcher(query)
-      setupMocks(fetcher)
-      const fetchResourceEvent = {
-        path,
-        token: 'any',
-      }
-      await fetcher.fetchResource(fetchResourceEvent)
-      expect(fetcher.appendQueryToPath).toReturnWith(result)
-    })
-})
-
 describe('Fetcher -> page query forwarding', () => {
   afterEach(() => {
     ResourceTypeFromIri.setPathPrefix(undefined)
     vi.clearAllMocks()
   })
 
-  function fetchedUrl(query: Record<string, string | null | (string | null)[]>, path: string, prefix?: string) {
+  function fetchedUrl(query: Record<string, string | null | (string | null)[]> | undefined, path: string, prefix?: string, queryParameters: string[] | null = ['page', 'search', 'k1185', 'tags[]', 'published', 'something']) {
     ResourceTypeFromIri.setPathPrefix(prefix)
     const fetcher = createFetcher(query)
     vi.spyOn(fetcher, 'createRequestHeaders').mockImplementation(() => ({}))
+    FetchStatusManager.mock.instances[0].getCollectionQueryParameters.mockReturnValue(queryParameters ?? undefined)
     fetcher.fetch({ path })
     return CwaFetch.mock.results[0].value.fetch.raw.mock.calls[0][0]
   }
@@ -914,18 +871,36 @@ describe('Fetcher -> page query forwarding', () => {
     '/_/component_positions/1',
     '/component/html_contents/1',
   ])('a tracking query on the page is not sent with %s, so the shared cache entry is reused', (path) => {
-    expect(fetchedUrl({ utm_source: 'newsletter', fbclid: 'abc' }, path)).toBe(path)
+    expect(fetchedUrl({ utm_source: 'newsletter', fbclid: 'abc' }, path, undefined, null)).toBe(path)
+  })
+
+  test('a resource not known to be a collection gets nothing from the page, whatever its path', () => {
+    expect(fetchedUrl({ page: '2' }, '/component/collections/1', undefined, null)).toBe('/component/collections/1')
+  })
+
+  test('the parameters a collection lists are looked up by its IRI, without its own query', () => {
+    fetchedUrl({ page: '2' }, '/component/titled_collections/1?published=true')
+    expect(FetchStatusManager.mock.instances[0].getCollectionQueryParameters).toHaveBeenCalledWith('/component/titled_collections/1')
+  })
+
+  test.each([
+    { query: { something: '1' }, path: '/component/collections/1', result: '/component/collections/1?something=1' },
+    { query: { something: '1' }, path: '/component/collections/1?existing=1', result: '/component/collections/1?existing=1&something=1' },
+    { query: undefined, path: '/component/collections/1', result: '/component/collections/1' },
+    { query: {}, path: '/component/collections/1', result: '/component/collections/1' },
+  ])('with the page query $query a collection at $path is fetched at $result', ({ query, path, result }) => {
+    expect(fetchedUrl(query, path)).toBe(result)
   })
 
   test('a resource asking for its published version keeps its own query and gains nothing from the page', () => {
-    expect(fetchedUrl({ utm_source: 'newsletter' }, '/component/html_contents/1?published=true')).toBe('/component/html_contents/1?published=true')
+    expect(fetchedUrl({ utm_source: 'newsletter' }, '/component/html_contents/1?published=true', undefined, null)).toBe('/component/html_contents/1?published=true')
   })
 
-  test('a collection still receives the page query so it can filter and paginate', () => {
+  test('a collection receives the page query parameters it lists so it can filter and paginate', () => {
     expect(fetchedUrl({ page: '2', search: 'cats' }, '/_api/component/collections/1', '/_api')).toBe('/_api/component/collections/1?page=2&search=cats')
   })
 
-  test('a collection on a bare-host API still receives the page query', () => {
+  test('a collection on a bare-host API still receives the page query parameters it lists', () => {
     expect(fetchedUrl({ page: '2' }, '/component/collections/1', '/')).toBe('/component/collections/1?page=2')
   })
 
@@ -951,6 +926,7 @@ describe('Fetcher -> page query forwarding', () => {
   test('noQuery still skips the page query for a collection', () => {
     const fetcher = createFetcher({ page: '2' })
     vi.spyOn(fetcher, 'createRequestHeaders').mockImplementation(() => ({}))
+    FetchStatusManager.mock.instances[0].getCollectionQueryParameters.mockReturnValue(['page'])
     fetcher.fetch({ path: '/component/collections/1', noQuery: true })
     expect(CwaFetch.mock.results[0].value.fetch.raw.mock.calls[0][0]).toBe('/component/collections/1')
   })
@@ -961,7 +937,6 @@ describe('Fetcher -> createRequestHeaders', () => {
 
   beforeEach(() => {
     fetcher = createFetcher()
-    vi.spyOn(fetcher, 'appendQueryToPath').mockImplementation(() => {})
     FetchStatusManager.mock.instances[0].startFetch.mockImplementation(() => {
       return {
         continue: true,
