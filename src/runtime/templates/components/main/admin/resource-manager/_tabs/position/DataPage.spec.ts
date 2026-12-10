@@ -319,11 +319,11 @@ describe('DataPage', () => {
   })
 
   describe('exposeMeta', () => {
-    test('exposes the tab name "Data Placeholder"', () => {
+    test('exposes the tab name "Page data"', () => {
       const { wrapper } = setup({
         resourceData: { data: { component: null, _metadata: { staticComponent: null }, pageDataProperty: null } },
       })
-      expect((wrapper.vm as any).name).toBe('Data Placeholder')
+      expect((wrapper.vm as any).name).toBe('Page data')
     })
   })
 })

@@ -10,7 +10,7 @@ import { publishBlocked } from '#cwa/admin/publish-permission'
 const loadingDynamicMetadata = ref(false)
 
 const { exposeMeta, resource, $cwa, iri } = useCwaResourceManagerTab({
-  name: 'Data Placeholder',
+  name: 'Page data',
   order: DEFAULT_TAB_ORDER,
 })
 

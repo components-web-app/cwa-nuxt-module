@@ -6,6 +6,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Changed
 
+- A page data slot's tab is named Page data, no longer Data Placeholder ([1d880121](https://github.com/components-web-app/cwa-nuxt-module/commit/1d8801210f6df8be89f4772da46bb22fc3de6290)).
 - Restoring an earlier version of something with files says first that its files aren't restored and keep their current files. Needs api-components-bundle 2.0.0-alpha.56 ([958c6870](https://github.com/components-web-app/cwa-nuxt-module/commit/958c687095a32d55dd3a06b81f5694a3151ba960)).
 
 ### Fixed
