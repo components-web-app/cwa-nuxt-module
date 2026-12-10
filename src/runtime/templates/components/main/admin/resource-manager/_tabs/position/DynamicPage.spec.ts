@@ -14,6 +14,7 @@ const mockGetResource = vi.hoisted(() => vi.fn((iri: string) => ({ value: mockRe
 const mockUpdateResource = vi.hoisted(() => vi.fn().mockResolvedValue(undefined))
 const mockInitAddResource = vi.hoisted(() => vi.fn().mockResolvedValue(undefined))
 const mockResourceStackRef = vi.hoisted(() => ({ value: ['stack-item'] }))
+const mockCanPublish = vi.hoisted(() => ({ value: true }))
 
 const mockGetTypeOptions = vi.hoisted(() => vi.fn())
 const mockGetPropertyOptions = vi.hoisted(() => vi.fn())
@@ -30,6 +31,9 @@ vi.mock('#cwa/composables/cwa', () => ({
     },
     resources: { getResource: mockGetResource },
     resourcesManager: { updateResource: mockUpdateResource, initAddResource: mockInitAddResource },
+    auth: { canPublish: { get value() {
+      return mockCanPublish.value
+    } } },
   }),
 }))
 
@@ -65,6 +69,7 @@ describe('DynamicPage', () => {
     mockCurrentIriObj.value = '/_/component_positions/pos-1'
     mockResourceStore.value = {}
     mockResourceStackRef.value = ['stack-item']
+    mockCanPublish.value = true
     mockGetTypeOptions.mockResolvedValue(TYPE_OPTIONS)
     mockGetPropertyOptions.mockResolvedValue(PROPERTY_OPTIONS)
   })
@@ -293,6 +298,26 @@ describe('DynamicPage', () => {
       const fieldSelectAfter = wrapper.findAllComponents(CwaUiSelect).find(s => s.props('label') === 'Field')
       expect(fieldSelectAfter!.props('modelValue')).toBe('heroImage')
     })
+  })
+
+  test('for someone who cannot publish, every control that changes the template\'s position is disabled, saying who can do it (#634)', async () => {
+    mockCanPublish.value = false
+    setPositionResource({
+      pageDataClass: 'App\\Entity\\EventData',
+      pageDataProperty: 'heroImage',
+    })
+    const wrapper = mountComponent()
+    await flushPromises()
+
+    const reason = 'Someone who can publish needs to do this.'
+    for (const select of wrapper.findAllComponents(CwaUiSelect)) {
+      expect(select.props()).toMatchObject({ disabled: true, disabledReason: reason })
+    }
+    const buttons = wrapper.findAllComponents(CwaUiButton).filter(button => ['Make static', 'Add fallback component'].includes(button.props('label')))
+    expect(buttons).toHaveLength(1)
+    for (const button of buttons) {
+      expect(button.props()).toMatchObject({ disabled: true, disabledReason: reason })
+    }
   })
 
   describe('makeStatic', () => {

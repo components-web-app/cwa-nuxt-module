@@ -153,7 +153,7 @@ async function openPage({ slot = 'static', load = 'server as an admin', admin: s
     resourcesManager,
     admin,
     componentGroupReorders: new ComponentGroupReorders(admin, resources, resourcesManager),
-    auth: { isAdmin: computed(() => isAdmin.value), signedIn: computed(() => isAdmin.value), user: signedIn ? { '@id': '/users/1' } : undefined, hasRole: () => signedIn },
+    auth: { isAdmin: computed(() => isAdmin.value), canEdit: computed(() => isAdmin.value), signedIn: computed(() => isAdmin.value), user: signedIn ? { '@id': '/users/1' } : undefined, hasRole: () => signedIn },
     isStaticRender: false,
     addUniquePromise: async (_group: string, _key: string, fn: () => Promise<void>) => fn(),
     fetchResource: (event: any) => fetcher.fetchResource(event),

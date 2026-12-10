@@ -255,6 +255,18 @@ describe('live changes', () => {
     expect(await axe(document.body.innerHTML)).toHaveNoViolations()
   })
 
+  test('for someone who cannot publish the switch is off and disabled, saying who can turn it on, and asks nothing (#634)', async () => {
+    const { wrapper } = await setup({ me: [{ ...ME, canPublish: false }], read: [offered] })
+    const toggle = wrapper.get('[role="switch"]')
+    expect(isOn(wrapper)).toBe(false)
+    expect(toggle.attributes('disabled')).toBeDefined()
+    expect(document.getElementById(toggle.attributes('aria-describedby')!.split(' ')[0]!)?.textContent).toBe('Someone who can publish needs to do this.')
+    await switchLive(wrapper)
+    expect(isOn(wrapper)).toBe(false)
+    expect(confirm).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
   describe('for someone who signs in only with linked accounts (#658)', () => {
     const SSO_ONLY = { ...ME, ssoOnly: true }
 

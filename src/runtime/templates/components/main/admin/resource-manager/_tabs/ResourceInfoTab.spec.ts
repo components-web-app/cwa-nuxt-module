@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
 const usageResponses = new Map<string, Promise<unknown>>()
 const storedResources = new Map<string, Record<string, any>>()
 const closestStackItems = new Map<string, string>()
+const canPublish = ref(true)
 
 const mockCwa = {
   fetch: vi.fn(({ path }: { path: string }) => ({
@@ -31,6 +32,7 @@ const mockCwa = {
     getResource: (id: string) => computed(() => storedResources.has(id) ? { data: storedResources.get(id) } : undefined),
     pageDataIriOf: (id: string) => computed(() => id === '/_/component_positions/dynamic' ? '/page_data/pd1' : undefined),
   },
+  auth: { canPublish: computed(() => canPublish.value) },
   resourcesManager: {
     deleteResource: vi.fn(async () => undefined),
     updateResource: vi.fn(async () => undefined),
@@ -658,5 +660,75 @@ describe('Info tab — a component in several locations', () => {
     await flushPromises()
 
     expect(wrapper.find('[data-testid="resource-id-copy"]').exists()).toBe(false)
+  })
+})
+
+describe('Info tab — someone who cannot publish (#634)', () => {
+  const REASON = 'Someone who can publish needs to do this.'
+
+  beforeEach(() => {
+    canPublish.value = false
+    iri.value = '/component/abc'
+    usageResponses.clear()
+    storedResources.clear()
+    closestStackItems.clear()
+    mocks.confirmChoice.mockReset()
+    mockCwa.resourcesManager.deleteResource.mockClear()
+  })
+
+  afterEach(() => {
+    canPublish.value = true
+  })
+
+  async function clickDelete() {
+    const wrapper = mountInfoTab()
+    await flushPromises()
+    const button = wrapper.find('[data-testid="component-delete"] button')
+    await button.trigger('click')
+    await flushPromises()
+    return button
+  }
+
+  test.each([
+    ['a live component', '/component/abc', publishable(true)],
+    ['a component with no drafts', '/component/abc', { '@id': '/component/abc', '_metadata': { persisted: true } }],
+    ['a scheduled draft', '/component/abc', { ...publishable(false), publishedAt: '2026-01-01T00:00:00Z' }],
+    ['a position', '/_/component_positions/p1', { '@id': '/_/component_positions/p1' }],
+    ['a group', '/_/component_groups/g1', { '@id': '/_/component_groups/g1' }],
+  ])('Delete is shown, disabled, saying who can do it, for %s, and deletes nothing', async (_label, at, data) => {
+    iri.value = at
+    resourceData.value = data
+
+    const button = await clickDelete()
+
+    expect(button.attributes('aria-disabled')).toBe('true')
+    expect(button.attributes('title')).toBe(REASON)
+    expect(mocks.confirmChoice).not.toHaveBeenCalled()
+    expect(mockCwa.resourcesManager.deleteResource).not.toHaveBeenCalled()
+  })
+
+  test('a draft of a live component in several places can delete its draft alone: Remove from here and Delete entire component are disabled', async () => {
+    resourceData.value = { ...publishable(false), _metadata: { persisted: true, publishable: { published: false } }, publishedResource: '/component/live' }
+    inLocations(3)
+    inStackPosition()
+    revealChoosing('alternative')
+
+    await clickDelete()
+
+    expect(mocks.confirmChoice.mock.calls[0]![1]).toMatchObject({ extra: 'Remove from here', alternative: 'Delete draft', go: 'Delete entire component', blocked: { extra: REASON, go: REASON } })
+    expect(mockCwa.resourcesManager.deleteResource.mock.calls).toEqual([[{ endpoint: '/component/abc', refreshEndpoints: ['/_/component_positions/p1'] }, true]])
+  })
+
+  test('a draft never published can still be deleted, and only Remove from here is disabled', async () => {
+    resourceData.value = { ...publishable(false), _metadata: { persisted: true, publishable: { published: false } } }
+    inLocations(3)
+    inStackPosition()
+    revealChoosing('go')
+
+    await clickDelete()
+
+    expect(mocks.confirmChoice.mock.calls[0]![1]).toMatchObject({ extra: 'Remove from here', go: 'Delete draft', blocked: { extra: REASON } })
+    expect(mocks.confirmChoice.mock.calls[0]![1].blocked.go).toBeUndefined()
+    expect(mockCwa.resourcesManager.deleteResource).toHaveBeenCalledTimes(1)
   })
 })

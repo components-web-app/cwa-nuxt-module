@@ -48,7 +48,7 @@ export const useCwaResource = (iri: Ref<string>, ops?: CwaResourceUtilsOps) => {
   })
 
   onUpdated(() => {
-    if (!$cwa.auth.isAdmin.value || isDetached()) {
+    if (!$cwa.auth.canEdit.value || isDetached()) {
       return
     }
     $cwa.admin.eventBus.emit('componentUpdated', iri.value)

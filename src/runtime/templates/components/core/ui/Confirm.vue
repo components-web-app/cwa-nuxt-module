@@ -17,7 +17,7 @@ import type { CwaConfirmFactor, CwaConfirmLine, CwaConfirmPassword, CwaConfirmRe
 import { canUsePasskeys } from '#cwa/api/passkeys'
 import type { ButtonTone } from '../../ui/kit-looks'
 
-const { title, description, list = [], lines = [], keep = 'Keep editing', extra, extraTone, alternative, alternativeTone, go, tone = 'danger', typed, password } = defineProps<{
+const { title, description, list = [], lines = [], keep = 'Keep editing', extra, extraTone, alternative, alternativeTone, go, tone = 'danger', typed, password, blocked } = defineProps<{
   title: string
   description?: string
   list?: string[]
@@ -31,6 +31,7 @@ const { title, description, list = [], lines = [], keep = 'Keep editing', extra,
   tone?: 'danger' | 'accent'
   typed?: CwaConfirmTyped
   password?: CwaConfirmPassword
+  blocked?: Partial<Record<'go' | 'extra' | 'alternative', string>>
 }>()
 
 const emit = defineEmits<{ confirm: [choice: 'go' | 'extra' | 'alternative'], cancel: [] }>()
@@ -172,7 +173,7 @@ async function onOpenAutoFocus(event: Event) {
     (input.value ?? passwordInput.value ?? codeInput.value)?.focus()
     return
   }
-  const first = extraTone === 'danger' ? undefined : extraButton.value
+  const first = extraTone === 'danger' || blocked?.extra ? undefined : extraButton.value
   const element = (first ?? keepButton.value)?.$el as HTMLElement | undefined
   element?.focus()
 }
@@ -396,6 +397,8 @@ function onEnter() {
               ref="extraButton"
               :label="extra"
               :tone="extraTone"
+              :disabled="!!blocked?.extra"
+              :disabled-reason="blocked?.extra"
               data-testid="confirm-extra"
               @click="answer('extra')"
             />
@@ -403,6 +406,8 @@ function onEnter() {
               v-if="alternative"
               :label="alternative"
               :tone="alternativeTone"
+              :disabled="!!blocked?.alternative"
+              :disabled-reason="blocked?.alternative"
               data-testid="confirm-alternative"
               @click="answer('alternative')"
             />
@@ -410,9 +415,9 @@ function onEnter() {
               :label="go"
               variant="solid"
               :tone="tone"
-              :disabled="!matches"
+              :disabled="!matches || !!blocked?.go"
               :loading="checking"
-              :disabled-reason="typed ? `Type the ${typed.noun} in the field above to turn this on.` : password && !hasPassword ? 'Enter your password first.' : password && twoFactor?.blocked ? codeError : password ? 'Enter the code first.' : undefined"
+              :disabled-reason="blocked?.go ?? (typed ? `Type the ${typed.noun} in the field above to turn this on.` : password && !hasPassword ? 'Enter your password first.' : password && twoFactor?.blocked ? codeError : password ? 'Enter the code first.' : undefined)"
               data-testid="confirm-go"
               @click="go_()"
             />

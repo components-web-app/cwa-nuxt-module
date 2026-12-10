@@ -93,7 +93,8 @@
             class="cwa:mt-2"
             label="Let it make live changes"
             :model-value="liveChanges"
-            :disabled="answering !== undefined"
+            :disabled="answering !== undefined || !!publishReason"
+            :disabled-reason="publishReason"
             @update:model-value="switchLive(!!$event)"
           />
         </section>
@@ -174,6 +175,7 @@ import { stepUpPassword } from '#cwa/api/two-factor'
 import type { CwaUser } from '#cwa/storage/stores/auth/state'
 import { assistantRedirectTarget, assistantRequestId, decideAssistantRequest, isAppOnThisComputer, LIVE_CHANGES_PERMISSION, liveChangesConfirm, liveChangesRefusal, readAssistantRequest } from '#cwa/api/assistant-connections'
 import type { AssistantAuthorizationRequest, AssistantDecision } from '#cwa/api/assistant-connections'
+import { PUBLISH_REASON } from '#cwa/admin/publish-permission'
 import { loginPath } from '#build/cwa-login-path'
 import { definePageMeta, navigateTo, useHead, useRoute } from '#imports'
 
@@ -219,6 +221,7 @@ const answering = ref<boolean>()
 const failedAnswer = ref<boolean>()
 const liveChanges = ref(false)
 const liveUnavailable = ref(false)
+const publishReason = computed(() => user.value?.canPublish === false ? PUBLISH_REASON : undefined)
 let livePassword: string | undefined
 let liveCode: CwaConfirmFactor | undefined
 const heading = useTemplateRef<HTMLElement>('heading')

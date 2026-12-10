@@ -99,6 +99,7 @@ function makeCwa(opts: {
   isEditing?: boolean
   navigationDisabled?: boolean
   hasRole?: boolean
+  canEdit?: boolean
   stackManager?: ReturnType<typeof makeStackManager>
 } = {}) {
   const stackManager = opts.stackManager ?? makeStackManager()
@@ -113,6 +114,7 @@ function makeCwa(opts: {
       user: { '@id': '/_/users/admin' },
       hasRole: vi.fn((role: string) => (opts.hasRole ?? false) && role === CwaUserRoles.CMS_ADMIN),
       isAdmin: computed(() => opts.hasRole ?? false),
+      canEdit: computed(() => opts.hasRole ?? opts.canEdit ?? false),
     },
     resources: {
       displayPageIri: { value: undefined },
@@ -672,6 +674,12 @@ describe('ResourceManager', () => {
   describe('admin context menu visibility', () => {
     test('renders the context menu for a content admin (bundle #611)', async () => {
       cwaState.cwa = makeCwa({ hasRole: true })
+      const wrapper = await mountManager()
+      expect(wrapper.findComponent({ name: 'CwaAdminResourceManagerContextMenu' }).exists()).toBe(true)
+    })
+
+    test('renders the context menu for a content editor, who edits drafts (#634)', async () => {
+      cwaState.cwa = makeCwa({ canEdit: true })
       const wrapper = await mountManager()
       expect(wrapper.findComponent({ name: 'CwaAdminResourceManagerContextMenu' }).exists()).toBe(true)
     })

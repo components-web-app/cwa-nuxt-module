@@ -227,6 +227,10 @@
         </CwaUiFormSection>
         <SessionSettings v-model:account="account" />
         <PersonalDataDownload hash="#account" />
+        <AccountErasure
+          v-if="account.canDeleteSelf !== false"
+          hash="#account"
+        />
       </div>
       <div
         v-show="tab === 'security'"
@@ -274,6 +278,7 @@ import { useCwaToast } from '#cwa/composables/cwa-toast'
 import AssistantConnections from '#cwa/templates/components/core/admin/AssistantConnections.vue'
 import SessionSettings from '#cwa/templates/components/core/admin/SessionSettings.vue'
 import PersonalDataDownload from '#cwa/templates/components/core/admin/PersonalDataDownload.vue'
+import AccountErasure from '#cwa/templates/components/core/admin/AccountErasure.vue'
 import TopBarSettings from '#cwa/templates/components/core/admin/TopBarSettings.vue'
 import TwoFactorSettings from '#cwa/templates/components/core/two-factor/TwoFactorSettings.vue'
 import LinkedAccounts from '#cwa/templates/components/core/sso/LinkedAccounts.vue'

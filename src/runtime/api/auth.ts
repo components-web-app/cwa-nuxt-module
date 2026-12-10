@@ -249,6 +249,12 @@ export default class Auth {
     }
   }
 
+  /** @internal */
+  public async endSession() {
+    this.cancelSessionCheck()
+    await this.clearSession()
+  }
+
   public async refreshUser({ hold = true }: { hold?: boolean } = {}) {
     this.cancelSessionCheck()
     this.loading.value = true
@@ -362,6 +368,14 @@ export default class Auth {
 
   public get isAdmin() {
     return computed(() => this.hasRole(CwaUserRoles.CMS_ADMIN))
+  }
+
+  public get canEdit() {
+    return computed(() => this.hasRole(CwaUserRoles.CMS_ADMIN) || this.hasRole(CwaUserRoles.CMS_EDITOR))
+  }
+
+  public get canPublish() {
+    return computed(() => this.user?.canPublish !== false)
   }
 
   /** @internal */

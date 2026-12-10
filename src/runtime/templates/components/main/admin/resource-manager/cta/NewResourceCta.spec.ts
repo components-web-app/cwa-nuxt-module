@@ -17,7 +17,7 @@ enableAutoUnmount(afterEach)
 const CREATED = '/component/images/created'
 const adding = { endpoint: '/component/images', isPublishable: true }
 
-function setup(opts: { isPublishable?: boolean, uploads?: (boolean | undefined)[] } = {}) {
+function setup(opts: { isPublishable?: boolean, uploads?: (boolean | undefined)[], canPublish?: boolean } = {}) {
   const meta = { ...adding, isPublishable: opts.isPublishable ?? true }
   const store = reactive<Record<string, any>>({ __new__: { data: { '@id': '__new__', '_metadata': { persisted: false, adding: meta } } } })
   const answers = [...(opts.uploads ?? [])]
@@ -34,6 +34,7 @@ function setup(opts: { isPublishable?: boolean, uploads?: (boolean | undefined)[
       confirmDiscardAddingResource: vi.fn(async () => true),
     },
     admin: { emptyStack: vi.fn() },
+    auth: { canPublish: computed(() => opts.canPublish ?? true) },
   }
   vi.spyOn(cwaComposable, 'useCwa').mockImplementation(() => $cwa as unknown as Cwa)
   const wrapper = mount(NewResourceCta, { props: { currentIri: '__new__', resource: store.__new__.data } })
@@ -162,5 +163,45 @@ describe('NewResourceCta: a component not added yet, with files held for it (#46
     await retry()
     expect($cwa.resourcesManager.addResourceAction).toHaveBeenLastCalledWith(true, expect.any(Function))
     expect($cwa.admin.emptyStack).toHaveBeenCalledOnce()
+  })
+})
+
+describe('NewResourceCta: someone who cannot publish (#634)', () => {
+  const REASON = 'Someone who can publish needs to do this.'
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  test('adds a draft, never publishing it', async () => {
+    const { $cwa, button } = setup({ canPublish: false })
+
+    expect(button().props('disabled')).toBe(false)
+    await button().vm.$emit('click')
+    await flushPromises()
+
+    expect($cwa.resourcesManager.addResourceAction).toHaveBeenCalledWith(false, expect.any(Function))
+  })
+
+  test('Add and publish is disabled with the reason, and choosing it adds nothing', async () => {
+    const { $cwa, button } = setup({ canPublish: false })
+
+    const items = (button().props('options') as any[]).flatMap(entry => entry.items)
+    expect(items.find(item => item.value === 'add-publish')).toMatchObject({ disabled: true, disabledReason: REASON })
+    await button().vm.$emit('select', { label: 'Add and publish', value: 'add-publish' })
+    await flushPromises()
+
+    expect($cwa.resourcesManager.addResourceAction).not.toHaveBeenCalled()
+  })
+
+  test('a component with no drafts goes live when added, so Add is disabled with the reason', async () => {
+    const { $cwa, button } = setup({ canPublish: false, isPublishable: false })
+
+    expect(button().props('disabled')).toBe(true)
+    expect(button().props('disabledReason')).toBe(REASON)
+    await button().vm.$emit('click')
+    await flushPromises()
+
+    expect($cwa.resourcesManager.addResourceAction).not.toHaveBeenCalled()
   })
 })

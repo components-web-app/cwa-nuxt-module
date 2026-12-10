@@ -178,7 +178,7 @@ watch(() => $cwa.admin.isEditing, async () => {
   flush: 'post',
 })
 
-const showAdmin = $cwa.auth.isAdmin
+const showAdmin = $cwa.auth.canEdit
 const showHeader = computed(() => (adminShellRoles as string[]).some(role => $cwa.auth.hasRole(role)))
 useHead({
   titleTemplate: () => {

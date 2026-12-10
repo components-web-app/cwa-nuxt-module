@@ -47,7 +47,7 @@ function connect({ isAdmin = true, realtime, hub: hubUrl = 'https://api.test/.we
     resourcesManager: {},
     resources: { displayPageIri: computed(() => PAGE), pageDataIriOf: () => computed(() => undefined), findAllPublishableIris: (iri: string) => resourcesStore.findAllPublishableIris(iri) },
     admin: { resourceStackManager: { currentIri: computed(() => undefined), getClosestStackItemByType: () => undefined } },
-    auth: { user: { '@id': '/users/me' }, get isAdmin() {
+    auth: { user: { '@id': '/users/me' }, get canEdit() {
       return computed(() => admin.value)
     } },
   }

@@ -6,12 +6,14 @@ import { resetLocalTimeZone } from '@internationalized/date'
 import { axe } from '../../../../../../../../../test/utils/axe'
 import Publish from './Publish.vue'
 import DatePicker from '#cwa/templates/components/ui/DatePicker.vue'
+import Toggle from '#cwa/templates/components/ui/Toggle.vue'
 
 const iri = ref('/component/draft')
 const resourceData = ref<Record<string, any>>({})
 const updateResource = vi.fn()
 const alternate = ref<string | undefined>()
 const state: Record<string, any> = reactive({})
+const canPublish = ref(true)
 
 const mockCwa = {
   resources: {
@@ -20,6 +22,7 @@ const mockCwa = {
     findPublishedComponentIri: vi.fn(() => computed(() => alternate.value)),
   },
   resourcesManager: { updateResource },
+  auth: { canPublish: computed(() => canPublish.value) },
   admin: {
     resourceStackManager: {
       forcePublishedVersion: ref<boolean | undefined>(false),
@@ -70,6 +73,7 @@ describe('Publish tab on the kit (#459)', () => {
     resetLocalTimeZone()
     vi.useFakeTimers({ now: new Date('2026-09-25T12:00:00Z'), toFake: ['Date'] })
     updateResource.mockReset()
+    canPublish.value = true
     alternate.value = undefined
     mockCwa.admin.resourceStackManager.forcePublishedVersion.value = false
     for (const key of Object.keys(state)) {
@@ -163,5 +167,43 @@ describe('Publish tab on the kit (#459)', () => {
     const wrapper = mountPublish(document.body)
 
     expect(await axe(wrapper.element as HTMLElement)).toHaveNoViolations()
+  })
+
+  describe('someone who cannot publish (#634)', () => {
+    const REASON = 'Someone who can publish needs to do this.'
+
+    function toggleNamed(wrapper: ReturnType<typeof mountPublish>, label: string) {
+      return wrapper.findAllComponents(Toggle).find(toggle => toggle.props('label') === label)!
+    }
+
+    test('Edit published version and Schedule are shown, disabled, saying who can do it', () => {
+      canPublish.value = false
+      alternate.value = '/component/live'
+      draft()
+      const wrapper = mountPublish()
+
+      for (const label of ['Edit published version', 'Schedule']) {
+        expect(toggleNamed(wrapper, label).props()).toMatchObject({ disabled: true, disabledReason: REASON })
+      }
+    })
+
+    test('the published version selected never reads as being edited live', () => {
+      canPublish.value = false
+      alternate.value = '/component/draft-of-live'
+      resourceData.value = { '@id': iri.value, '_metadata': { publishable: { published: true } } }
+      const wrapper = mountPublish()
+
+      expect(toggleNamed(wrapper, 'Edit published version').props('modelValue')).toBe(false)
+    })
+
+    test('someone who can publish gets both enabled', () => {
+      alternate.value = '/component/live'
+      draft()
+      const wrapper = mountPublish()
+
+      for (const label of ['Edit published version', 'Schedule']) {
+        expect(toggleNamed(wrapper, label).props('disabled')).toBe(false)
+      }
+    })
   })
 })

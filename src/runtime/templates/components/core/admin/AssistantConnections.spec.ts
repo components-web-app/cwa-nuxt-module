@@ -1,6 +1,8 @@
 // @vitest-environment nuxt
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { computed } from 'vue'
+import type { ComputedRef } from 'vue'
 import AssistantConnections from './AssistantConnections.vue'
 import { axe } from '../../../../../../test/utils/axe'
 import { formSurfaceKey } from '#cwa/templates/components/core/ui/field-keys'
@@ -32,7 +34,7 @@ function fail(statusCode?: number, data?: unknown) {
   return Object.assign(new Error('failed'), { statusCode, data })
 }
 
-const signedIn: { user?: Record<string, unknown> } = {}
+const signedIn: { user?: Record<string, unknown>, canPublish?: ComputedRef<boolean> } = {}
 
 async function setup(read: unknown[] = [answer], removal?: Error, added: unknown = own, patched: unknown[] = []) {
   const left = [...read]
@@ -365,15 +367,44 @@ describe('live changes', () => {
     expect(show).toHaveBeenCalledWith(expect.objectContaining({ tone: 'error', title: 'Live changes weren\'t turned on for “<b>One</b>”.', description }))
   })
 
-  test('when the admin can\'t publish (403 cannot_publish), the dialog closes, it says why, and only a switch still on stays to turn it off', async () => {
+  test('when the admin can\'t publish (403 cannot_publish), the dialog closes, it says why, and the switch stays off and disabled (#634)', async () => {
     const refusals = confirmWith('secret')
-    const { switches, switchLive, reads, patches } = await setup([{ ...offered, connections: [two, on] }], undefined, own, [fail(403, { status: 403, reason: 'cannot_publish' })])
+    const { wrapper, switches, switchLive, reads, patches, liveSwitch } = await setup([{ ...offered, connections: [two, on] }], undefined, own, [fail(403, { status: 403, reason: 'cannot_publish' })])
     await switchLive()
     expect(refusals).toEqual([undefined])
     expect(patches()).toHaveLength(1)
     expect(reads()).toBe(1)
-    expect(switches()).toEqual([true])
+    expect(switches()).toEqual([false, true])
+    expect(liveSwitch(0).attributes('disabled')).toBeDefined()
+    expect(liveSwitch(1).attributes('disabled')).toBeUndefined()
+    wrapper.unmount()
     expect(show).toHaveBeenCalledWith(expect.objectContaining({ tone: 'error', title: 'Live changes weren\'t turned on for “Two”.', description: 'Your account can\'t publish, so it can\'t give an assistant live changes.' }))
+  })
+
+  describe('someone who cannot publish (#634)', () => {
+    afterEach(() => {
+      delete signedIn.canPublish
+    })
+
+    test('the switch is off and disabled, saying who can turn it on, and asks and sends nothing', async () => {
+      signedIn.canPublish = computed(() => false)
+      const { wrapper, switches, switchLive, liveSwitch, patches } = await setup([offered])
+      expect(switches()).toEqual([false, false])
+      expect(liveSwitch().attributes('disabled')).toBeDefined()
+      expect(document.querySelector(`#${liveSwitch().attributes('aria-describedby')!.split(' ')[0]}`)?.textContent).toBe('Someone who can publish needs to do this.')
+      await switchLive()
+      expect(confirm).not.toHaveBeenCalled()
+      expect(patches()).toEqual([])
+      wrapper.unmount()
+    })
+
+    test('one still on can still be turned off', async () => {
+      signedIn.canPublish = computed(() => false)
+      const { wrapper, liveSwitch } = await setup([{ ...offered, connections: [on, two] }])
+      expect(liveSwitch(0).attributes('disabled')).toBeUndefined()
+      expect(liveSwitch(1).attributes('disabled')).toBeDefined()
+      wrapper.unmount()
+    })
   })
 
   test('a failed request closes the dialog, keeps the switch off and says so, never with the password', async () => {

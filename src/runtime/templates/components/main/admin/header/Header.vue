@@ -26,7 +26,7 @@
               @click="viewSite"
             />
           </template>
-          <template v-else-if="$cwa.auth.isAdmin.value">
+          <template v-else-if="$cwa.auth.canEdit.value">
             <CwaUiButton
               variant="solid"
               class="cwa:min-w-24"

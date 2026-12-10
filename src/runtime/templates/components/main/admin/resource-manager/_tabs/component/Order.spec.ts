@@ -13,6 +13,7 @@ const emit = vi.fn()
 const reorderFailed = ref(false)
 const retry = vi.fn()
 const dismiss = vi.fn()
+const canPublish = ref(true)
 
 vi.mock('#cwa/composables/cwa-resource-manager-tab', () => ({
   useCwaResourceManagerTab: () => ({
@@ -30,6 +31,7 @@ vi.mock('#cwa/composables/cwa-resource-manager-tab', () => ({
         getResource: () => computed(() => ({ data: { _metadata: { sortDisplayNumber: syncingNumber.value } } })),
       },
       resourcesManager: { requestCount },
+      auth: { canPublish: computed(() => canPublish.value) },
       componentGroupReorders: { failed: (iri: string) => iri === '/_/component_groups/g1' && reorderFailed.value, retry, dismiss },
     },
     exposeMeta: { disabled: ref(false), fields: [] },
@@ -57,6 +59,7 @@ describe('Order tab on the kit (#400, #459)', () => {
     reorderFailed.value = false
     retry.mockReset()
     dismiss.mockReset()
+    canPublish.value = true
   })
 
   test('Move up and Move down move the position by one while requests are in flight, so moves are never held back', async () => {
@@ -137,5 +140,14 @@ describe('Order tab on the kit (#400, #459)', () => {
     const wrapper = mount(Order, { attachTo: document.body })
 
     expect(await axe(wrapper.element as HTMLElement)).toHaveNoViolations()
+  })
+
+  test('someone who cannot publish sees the position, disabled, saying who can move it, and moves nothing (#634)', async () => {
+    canPublish.value = false
+    const wrapper = mount(Order)
+
+    expect(wrapper.findComponent(CwaUiNumber).props()).toMatchObject({ disabled: true, disabledReason: 'Someone who can publish needs to do this.' })
+    await step(wrapper, 'Move up').trigger('click')
+    expect(emit).not.toHaveBeenCalled()
   })
 })
