@@ -1,3 +1,4 @@
+import { isUnresolvableRelation } from '../api/unresolvable-relation'
 import { ResourceTypeFromIri } from '../resources/resource-utils'
 import { ErrorType } from '../storage/stores/error/state'
 import type { CwaErrorEvent } from '../storage/stores/error/state'
@@ -27,8 +28,8 @@ interface SentWrite {
   isSourceGone: (error: CwaErrorEvent) => boolean
 }
 
-function cloneSourceGone(componentIri: string) {
-  return (error: CwaErrorEvent) => error.statusCode === 404 || (error.statusCode === 400 && !!error.detail?.startsWith(`Item not found for "${componentIri}"`))
+function cloneSourceGone(field: string, componentIri: string) {
+  return (error: CwaErrorEvent) => error.statusCode === 404 || !!error.violations?.some(violation => isUnresolvableRelation(violation, field, componentIri))
 }
 
 function moveSourceGone(error: CwaErrorEvent) {
@@ -54,7 +55,7 @@ function addPosition($cwa: Cwa, iri: string, groupIri: string, anchor: CloneAnch
     await manager.refreshComponentGroupOrder(groupIri)
     return created
   })
-  return { endpoint, request, placedIri: (created: any) => created?.['@id'], isSourceGone: cloneSourceGone(iri) }
+  return { endpoint, request, placedIri: (created: any) => created?.['@id'], isSourceGone: cloneSourceGone('component', iri) }
 }
 
 function usePageDataSlot($cwa: Cwa, iri: string, positionIri: string, property: string) {
@@ -67,7 +68,7 @@ function usePageDataSlot($cwa: Cwa, iri: string, positionIri: string, property: 
     data: { [property]: iri },
     refreshEndpoints: [positionIri],
   })
-  return { endpoint, request, placedIri: () => positionIri, isSourceGone: cloneSourceGone(iri) }
+  return { endpoint, request, placedIri: () => positionIri, isSourceGone: cloneSourceGone(property, iri) }
 }
 
 function sendMove($cwa: Cwa, sourceIri: string, { positionIri, from }: CloneMove, target: CloneTarget): SentWrite | undefined {

@@ -173,6 +173,29 @@ describe('Errors -> error', () => {
     expect(err.violations).toEqual([{ property: 'name', message: 'This value should not be blank.' }])
   })
 
+  test('a violation keeps its code, so a refusal can be told apart from another at the same field (api-components-bundle#707)', () => {
+    errorsActions.error({ endpoint: '/_/component_positions', data: {} }, createFetchError({
+      options: { method: 'POST' },
+      response: {
+        status: 422,
+        statusText: 'Unprocessable Entity',
+        _data: {
+          type: '/validation_errors/5c2e9a7d-3f1b-4e86-a0d4-8b7c6e1f2a93',
+          detail: 'component: The item "/component/gone" does not exist.',
+          violations: [
+            { propertyPath: 'component', message: 'The item "/component/gone" does not exist.', code: '5c2e9a7d-3f1b-4e86-a0d4-8b7c6e1f2a93' },
+            { propertyPath: 'component', message: 'Not allowed here.', code: null },
+          ],
+        },
+      },
+    }))
+    const err = errorsState.byId[errorsState.allIds[0]]
+    expect(err.violations).toStrictEqual([
+      { property: 'component', message: 'The item "/component/gone" does not exist.', code: '5c2e9a7d-3f1b-4e86-a0d4-8b7c6e1f2a93' },
+      { property: 'component', message: 'Not allowed here.', code: null },
+    ])
+  })
+
   test('problem+json — server error with type URL', () => {
     errorsActions.error({ endpoint: '/bar', data: {} }, createFetchError({
       options: { method: 'GET' },
