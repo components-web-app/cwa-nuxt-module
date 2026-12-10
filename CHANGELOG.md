@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+## [2.0.0-alpha.49] - 2026-12-10
+
+Needs api-components-bundle 2.0.0-alpha.59.
+
 ### Added
 
 - `useCwaComponent<TData>(props)` types a component's data: `resource.value?.data` has your fields and the CWA fields, and a field your type lacks is an error; untyped calls are unchanged ([#669](https://github.com/components-web-app/cwa-nuxt-module/issues/669), [19b11fc7](https://github.com/components-web-app/cwa-nuxt-module/commit/19b11fc721db66dbe09a862c70991fa9173847f4)).
@@ -656,7 +660,8 @@ Needs api-components-bundle 2.0.0-alpha.54.
 
 - First tagged release of `@cwa/nuxt`; releases are now published from `v*` tags ([7c61b7c](https://github.com/components-web-app/cwa-nuxt-module/commit/7c61b7ce331ec4a0cb8e76951a5de2ff806ed07a))
 
-[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.48...HEAD
+[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.49...HEAD
+[2.0.0-alpha.49]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.48...v2.0.0-alpha.49
 [2.0.0-alpha.48]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.47...v2.0.0-alpha.48
 [2.0.0-alpha.47]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.46...v2.0.0-alpha.47
 [2.0.0-alpha.46]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.45...v2.0.0-alpha.46
