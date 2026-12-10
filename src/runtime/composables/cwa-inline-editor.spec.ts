@@ -5,6 +5,7 @@ import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { useCwaInlineEditor } from './cwa-inline-editor'
 import { modelFieldLabel } from '#cwa/resources/model-editors'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
+import { axe } from '../../../test/utils/axe'
 
 const cwa = vi.hoisted(() => ({
   resources: {
@@ -127,5 +128,115 @@ describe('useCwaInlineEditor naming (#461)', () => {
     expect(plain.value!.getAttribute('aria-label')).toBe('Content, Plain')
     expect(plain.value!.getAttribute('role')).toBe('region')
     expect(plain.value!.getAttribute('aria-multiline')).toBe('false')
+  })
+})
+
+describe('useCwaInlineEditor read-only textbox (#668)', () => {
+  async function observed() {
+    await new Promise(resolve => setTimeout(resolve))
+    await settle()
+  }
+
+  test('a read-only editor that calls itself a textbox, as TipTap always does, is named for its field and marked read-only', async () => {
+    const element = shallowRef<HTMLElement | undefined>(editable({ contenteditable: 'false', role: 'textbox' }))
+    mountEditor(element, { label: 'Content' })
+    await settle()
+
+    expect(element.value!.getAttribute('aria-label')).toBe('Content, Body Text')
+    expect(element.value!.getAttribute('aria-readonly')).toBe('true')
+    expect(element.value!.getAttribute('role')).toBe('textbox')
+    expect(element.value!.hasAttribute('aria-multiline')).toBe(false)
+    expect(await axe(element.value!)).toHaveNoViolations()
+  })
+
+  test('a disabled editor that calls itself a textbox is named and marked read-only, and enabling it drops only the read-only mark', async () => {
+    const enabled = ref(false)
+    const element = shallowRef<HTMLElement | undefined>(editable({ role: 'textbox' }))
+    mountEditor(element, { label: 'Content', enabled: () => enabled.value })
+    await settle()
+    expect(element.value!.getAttribute('aria-label')).toBe('Content, Body Text')
+    expect(element.value!.getAttribute('aria-readonly')).toBe('true')
+
+    enabled.value = true
+    await settle()
+    expect(element.value!.getAttribute('aria-label')).toBe('Content, Body Text')
+    expect(element.value!.hasAttribute('aria-readonly')).toBe(false)
+    expect(element.value!.getAttribute('aria-multiline')).toBe('true')
+  })
+
+  test('follows the editor turning editable and back, which changes no reactive state', async () => {
+    const el = editable({ contenteditable: 'false', role: 'textbox' })
+    mountEditor(shallowRef(el), { label: 'Content' })
+    await settle()
+
+    el.setAttribute('contenteditable', 'true')
+    await observed()
+    expect(el.hasAttribute('aria-readonly')).toBe(false)
+    expect(el.getAttribute('aria-multiline')).toBe('true')
+    expect(el.getAttribute('aria-label')).toBe('Content, Body Text')
+
+    el.setAttribute('contenteditable', 'false')
+    await observed()
+    expect(el.getAttribute('aria-readonly')).toBe('true')
+    expect(el.hasAttribute('aria-multiline')).toBe(false)
+    expect(el.getAttribute('aria-label')).toBe('Content, Body Text')
+    expect(el.getAttribute('role')).toBe('textbox')
+  })
+
+  test('an editor it made a textbox stops being one once it is read-only, so nothing unnamed or editable is left', async () => {
+    const el = editable()
+    mountEditor(shallowRef(el), { label: 'Content' })
+    await settle()
+    expect(el.getAttribute('role')).toBe('textbox')
+
+    el.setAttribute('contenteditable', 'false')
+    await observed()
+
+    expect(el.hasAttribute('role')).toBe(false)
+    expect(el.hasAttribute('aria-label')).toBe(false)
+    expect(el.hasAttribute('aria-multiline')).toBe(false)
+    expect(el.hasAttribute('aria-readonly')).toBe(false)
+  })
+
+  test('an editor whose element is created later is named once it exists', async () => {
+    const element = shallowRef<HTMLElement | undefined>()
+    mountEditor(element, { label: 'Content' })
+    await settle()
+
+    element.value = editable({ contenteditable: 'false', role: 'textbox' })
+    await settle()
+
+    expect(element.value.getAttribute('aria-label')).toBe('Content, Body Text')
+    expect(element.value.getAttribute('aria-readonly')).toBe('true')
+  })
+
+  test('unmounting removes only what it added, and stops following the editor', async () => {
+    const el = editable({ contenteditable: 'false', role: 'textbox' })
+    const wrapper = mountEditor(shallowRef(el), { label: 'Content' })
+    await settle()
+    const disconnect = vi.spyOn(MutationObserver.prototype, 'disconnect')
+
+    wrapper.unmount()
+    expect(disconnect).toHaveBeenCalled()
+    expect(el.getAttribute('role')).toBe('textbox')
+    expect(el.hasAttribute('aria-label')).toBe(false)
+    expect(el.hasAttribute('aria-readonly')).toBe(false)
+
+    el.setAttribute('contenteditable', 'true')
+    await observed()
+    expect(el.hasAttribute('aria-label')).toBe(false)
+  })
+
+  test('a read-only textbox the app already named, or that already says it is read-only, keeps what it has', async () => {
+    const named = shallowRef<HTMLElement | undefined>(editable({ 'contenteditable': 'false', 'role': 'textbox', 'aria-labelledby': 'heading' }))
+    mountEditor(named, { label: 'Content' })
+    const marked = shallowRef<HTMLElement | undefined>(editable({ 'contenteditable': 'false', 'role': 'textbox', 'aria-readonly': 'false' }))
+    mountEditor(marked, { label: 'Content' })
+    await settle()
+
+    expect(named.value!.hasAttribute('aria-label')).toBe(false)
+    expect(named.value!.hasAttribute('aria-readonly')).toBe(false)
+    expect(marked.value!.getAttribute('aria-label')).toBe('Content, Body Text')
+    expect(marked.value!.getAttribute('aria-readonly')).toBe('false')
   })
 })
