@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Fixed
+
+- Typing into a component's text on the page shows in the manager bar's field for it as you type, no longer only once the save answers ([#644](https://github.com/components-web-app/cwa-nuxt-module/issues/644), [a3409a2d](https://github.com/components-web-app/cwa-nuxt-module/commit/a3409a2d0cb4f5f39f6a7ede582ffa563378e04f)).
+
 ## [2.0.0-alpha.49] - 2026-12-10
 
 Needs api-components-bundle 2.0.0-alpha.59.
