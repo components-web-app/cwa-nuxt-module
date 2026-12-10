@@ -11,6 +11,8 @@ import { ErrorType } from '#cwa/storage/stores/error/state'
 import { consola } from 'consola'
 import CwaUiManagerTab from '#cwa/templates/components/ui/ManagerTab.vue'
 import Group from './_tabs/group/Group.vue'
+import { SHORT_SCREEN_QUERY, useOneBar } from '#cwa/admin/one-bar'
+import { axe } from '../../../../../../../test/utils/axe'
 
 vi.mock('#cwa/templates/components/main/admin/resource-manager/_parts/ClonePlacementMenu.vue', () => ({
   __esModule: true,
@@ -1574,5 +1576,111 @@ describe('ResourceManager', () => {
         target.remove()
       }
     })
+  })
+})
+
+describe('ResourceManager on a short screen (#659)', () => {
+  beforeEach(() => {
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(100)
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  function screen(short: boolean) {
+    vi.stubGlobal('matchMedia', vi.fn((query: string) => ({ matches: short && query === SHORT_SCREEN_QUERY, media: query, addEventListener() {}, removeEventListener() {} })))
+  }
+
+  async function openBar(short: boolean) {
+    screen(short)
+    const component = document.createElement('div')
+    component.setAttribute('tabindex', '0')
+    document.body.append(component)
+    const stackManager = makeStackManager({
+      showManager: ref(true),
+      currentStackItem: ref({ iri: '/component/1', domElements: ref([component]), managerTabs: [{ name: 'FieldTab', render: () => h('div') }] }),
+    })
+    cwaState.cwa = makeCwa({ stackManager, isEditing: true })
+    const wrapper = await mountManager(document.body)
+    resolverState.allMeta.value = [{ name: 'Content', fields: [] }]
+    await nextTick()
+    await nextTick()
+    return { wrapper, stackManager, component, bars: useOneBar(cwaState.cwa) }
+  }
+
+  const tab = (wrapper: Awaited<ReturnType<typeof mountManager>>) => wrapper.find('[data-testid="manager-tab-button"]')
+  const holder = (wrapper: Awaited<ReturnType<typeof mountManager>>) => wrapper.get(`[id="${tab(wrapper).attributes('aria-controls')}"]`)
+  const spacerHeight = (wrapper: Awaited<ReturnType<typeof mountManager>>) => (wrapper.get('#cwa-manager-spacer').element as HTMLElement).style.height
+
+  test('the open bar has a tab that tucks it down to make room for the header, and the header\'s tab brings the bar back', async () => {
+    const { wrapper, bars, component } = await openBar(true)
+
+    expect(tab(wrapper).element.tagName).toBe('BUTTON')
+    expect(tab(wrapper).attributes('aria-label')).toBe('Settings bar')
+    expect(tab(wrapper).attributes('aria-expanded')).toBe('true')
+    expect(holder(wrapper).attributes('inert')).toBeUndefined()
+    expect(spacerHeight(wrapper)).toBe('100px')
+    expect(bars.headerTucked.value).toBe(true)
+
+    await tab(wrapper).trigger('click')
+    await nextTick()
+    expect(tab(wrapper).attributes('aria-expanded')).toBe('false')
+    expect(holder(wrapper).attributes('inert')).toBeDefined()
+    expect(wrapper.get('[data-testid="manager-bar"]').classes()).toContain('cwa:translate-y-full')
+    expect(spacerHeight(wrapper)).toBe('0px')
+    expect(bars.headerTucked.value).toBe(false)
+    expect(cwaState.cwa.admin.emitRedraw).toHaveBeenCalled()
+    expect(await axe(wrapper.get('[data-testid="manager-bar"]').element as HTMLElement)).toHaveNoViolations()
+
+    bars.show('manager')
+    await nextTick()
+    expect(tab(wrapper).attributes('aria-expanded')).toBe('true')
+    expect(wrapper.get('[data-testid="manager-bar"]').classes()).not.toContain('cwa:translate-y-full')
+    expect(spacerHeight(wrapper)).toBe('100px')
+    component.remove()
+  })
+
+  test('selecting something else while the header shows brings the bar back; a draft swap of the same resource does not', async () => {
+    const { stackManager, bars, component } = await openBar(true)
+    bars.show('header')
+
+    cwaState.cwa.resources.isIriPublishableEquivalent.mockReturnValueOnce(true)
+    stackManager.currentStackItem.value = { iri: '/component/1?draft', managerTabs: [] }
+    await nextTick()
+    expect(bars.managerTucked.value).toBe(true)
+
+    stackManager.currentStackItem.value = { iri: '/component/2', managerTabs: [] }
+    await nextTick()
+    expect(bars.managerTucked.value).toBe(false)
+    component.remove()
+  })
+
+  test('F6 from the page brings a tucked bar back and focuses its selected tab', async () => {
+    const { wrapper, bars, component } = await openBar(true)
+    bars.show('header')
+    await nextTick()
+
+    component.focus()
+    const event = new KeyboardEvent('keydown', { key: 'F6', bubbles: true, cancelable: true })
+    component.dispatchEvent(event)
+    await nextTick()
+    await nextTick()
+
+    expect(event.defaultPrevented).toBe(true)
+    expect(bars.managerTucked.value).toBe(false)
+    expect(document.activeElement?.textContent).toBe('Content')
+    wrapper.unmount()
+    component.remove()
+  })
+
+  test('nothing changes at a normal height', async () => {
+    const { wrapper, component } = await openBar(false)
+
+    expect(tab(wrapper).exists()).toBe(false)
+    expect(wrapper.find('[inert]').exists()).toBe(false)
+    expect(spacerHeight(wrapper)).toBe('100px')
+    component.remove()
   })
 })

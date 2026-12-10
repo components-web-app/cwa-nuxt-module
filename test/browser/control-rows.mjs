@@ -1,6 +1,6 @@
 export const controlRows = (rootSelector) => {
   const root = rootSelector ? document.querySelector(rootSelector) : document.body
-  const skip = '[data-testid="toaster"], [data-reka-popper-content-wrapper], [role="menu"], [role="listbox"], [role="grid"], .cwa\\:sr-only, [data-testid="field-info"], [data-kit-exempt]'
+  const skip = '[data-testid="toaster"], [data-reka-popper-content-wrapper], [role="menu"], [role="listbox"], [role="grid"], .cwa\\:sr-only, [data-testid="field-info"], [data-kit-exempt], [aria-hidden="true"]'
   const visible = (element) => {
     const rect = element.getBoundingClientRect()
     return rect.width > 0 && rect.height > 0 && getComputedStyle(element).visibility !== 'hidden'
