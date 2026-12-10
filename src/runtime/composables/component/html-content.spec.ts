@@ -143,6 +143,19 @@ describe('useCwaHtmlContent', () => {
     expect(props.prefetch).toBe(false)
   })
 
+  test('the link renders only the allowed html of the anchor', async () => {
+    const { h } = await import('vue')
+    const container = setupContainer('<a href="/p"><strong onclick="alert(1)">bold</strong><img src="/a.png" onerror="alert(1)"><script>alert(1)</script></a>')
+    useCwaHtmlContent(container)
+    mounted.cb?.()
+
+    const linkCall = vi.mocked(h).mock.calls.find(([, props]) => props && 'to' in props)!
+    const slots = linkCall[2] as unknown as { default: () => void }
+    slots.default()
+
+    expect(vi.mocked(h)).toHaveBeenLastCalledWith('span', { innerHTML: '<strong>bold</strong><img src="/a.png">' })
+  })
+
   test('processes multiple anchors in the container', () => {
     const container = setupContainer('<a href="/one">1</a><p><a href="/two">2</a></p>')
     useCwaHtmlContent(container)
