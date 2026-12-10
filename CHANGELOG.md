@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Added
+
+- `useCwaComponent<TData>(props)` types a component's data: `resource.value?.data` has your fields and the CWA fields, and a field your type lacks is an error; untyped calls are unchanged ([#669](https://github.com/components-web-app/cwa-nuxt-module/issues/669), [19b11fc7](https://github.com/components-web-app/cwa-nuxt-module/commit/19b11fc721db66dbe09a862c70991fa9173847f4)).
+
 ### Changed
 
 - In edit mode one click into on-page text that opts in (`data-cwa-edit-on-click`, as `CwaUiInlineEdit` and the TipTap reference do) selects its component and puts the cursor where you clicked, and a drag selects that text in the editor ([40015976](https://github.com/components-web-app/cwa-nuxt-module/commit/4001597642155de498e7258765a6773256d32d63), [#648](https://github.com/components-web-app/cwa-nuxt-module/issues/648)).
@@ -13,6 +17,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 ### Fixed
 
 - A site's own Collection subclass now paginates and filters, on a direct load of the paged URL and after a live update too, and a collection receives only the query parameters it accepts. Needs api-components-bundle 2.0.0-alpha.57 ([#676](https://github.com/components-web-app/cwa-nuxt-module/pull/676), [2c906e4e](https://github.com/components-web-app/cwa-nuxt-module/commit/2c906e4ef9e5af819749c200a6d04977235dc947), [#596](https://github.com/components-web-app/cwa-nuxt-module/issues/596)).
+- On site pages the browser scrolls a focused element clear of the admin header and, in edit mode, the manager bar, or of their tabs while tucked ([04508d5c](https://github.com/components-web-app/cwa-nuxt-module/commit/04508d5c91823020227e24f2991aca9a59617e8b), [#657](https://github.com/components-web-app/cwa-nuxt-module/issues/657)).
 - On short and narrow screens the manager bar's rows show that they scroll, with a fade and an arrow, and the selected tab scrolls into view; under about 400px tall only one admin bar shows at a time, the other tucked to a tab; admin list filters wrap, and a dialog's "N to fix" and kept-changes lines show on phones ([#659](https://github.com/components-web-app/cwa-nuxt-module/issues/659), [8e7687c7](https://github.com/components-web-app/cwa-nuxt-module/commit/8e7687c7f7f3e4153ebc2b9cefbb0e7d5a28580a)).
 - The manager bar's tabs no longer blink when the selection is rebuilt (a second click on the selected component, or a new selection after "Edit the shared layout?"), and a second click keeps the tab you were on ([#642](https://github.com/components-web-app/cwa-nuxt-module/issues/642), [f2038ad0](https://github.com/components-web-app/cwa-nuxt-module/commit/f2038ad0ae78a6202768299a8187c66ed8ddc78d)).
 - Typing a time into a date field with an earliest allowed time (a schedule's go-live date) is no longer rewritten mid-entry; a time before the earliest allowed one becomes it once you leave the field ([#649](https://github.com/components-web-app/cwa-nuxt-module/issues/649), [13263933](https://github.com/components-web-app/cwa-nuxt-module/commit/132639332da01211d90f4bab5fa8f24f2a611419)).

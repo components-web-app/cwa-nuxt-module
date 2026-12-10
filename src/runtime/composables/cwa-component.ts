@@ -2,6 +2,7 @@ import { computed, toRef } from 'vue'
 import type { ComputedRef, Ref } from 'vue'
 import type Cwa from '#cwa/cwa'
 import type { CwaCurrentResourceInterface } from '#cwa/storage/stores/resources/state'
+import type { CwaResource } from '#cwa/resources/resource-utils'
 import type { CwaResourceUtilsOps, IriProp } from './cwa-resource'
 import { useCwaResource } from './cwa-resource'
 
@@ -19,16 +20,22 @@ type PluginResults<P extends CwaResourcePlugin<any>[]> = UnionToIntersection<
   { [K in keyof P]: P[K] extends CwaResourcePlugin<infer R> ? R : never }[number] | Record<never, never>
 >
 
-export const useCwaComponent = <P extends CwaResourcePlugin<any>[]>(
+type CwaResourceFields = { [K in keyof CwaResource as string extends K ? never : K]: CwaResource[K] }
+
+type CwaComponentData<TData> = 0 extends 1 & TData ? CwaResource : CwaResourceFields & TData
+
+type CwaComponentResource<TData> = Omit<CwaCurrentResourceInterface, 'data'> & { data?: CwaComponentData<TData> }
+
+export const useCwaComponent = <TData = any, P extends CwaResourcePlugin<any>[] = []>(
   props: IriProp,
   plugins?: [...P],
   ops?: CwaResourceUtilsOps,
 ) => {
   const iri = toRef(props, 'iri')
   const { getResource, $cwa, exposeMeta, styleKeys, uiClassNames } = useCwaResource(iri, ops)
-  const resource = getResource()
+  const resource = getResource() as ComputedRef<CwaComponentResource<TData> | undefined>
   const publishedIri = computed(() => $cwa.resources.findPublishedComponentIri(iri.value).value ?? iri.value)
-  const ctx: CwaResourcePluginContext = { iri, resource, $cwa }
+  const ctx: CwaResourcePluginContext = { iri, resource: getResource(), $cwa }
   const pluginResults = (plugins ?? []).map(plugin => plugin(ctx))
 
   type BaseReturn = {

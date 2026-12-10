@@ -29,6 +29,7 @@ import { registerBarFields } from '#cwa/admin/write-violations'
 import type { ResourceStackItem } from '#cwa/admin/resource-stack-manager'
 import { useOneBar } from '#cwa/admin/one-bar'
 import BarTab from '#cwa/templates/components/core/admin/BarTab.vue'
+import { holdScrollPadding } from '#cwa/admin/scroll-padding'
 import { editClickPoints, replayEditClick } from '#cwa/admin/edit-on-click'
 import type { EditPoints } from '#cwa/admin/edit-on-click'
 
@@ -66,6 +67,8 @@ const linkTarget = shallowRef<ClickedTarget & { link: HTMLAnchorElement, marked?
 const pageSettings = shallowRef<PageFieldTarget>()
 let clickedTargetKey = 0
 const { oneBar, managerTucked, show: showBar } = useOneBar($cwa)
+const managerTab = useTemplateRef<InstanceType<typeof BarTab> | null>('managerTab')
+const scrollPaddingBottom = holdScrollPadding('bottom')
 const announcer = createAnnouncer()
 provide(announceKey, announcer.announce)
 
@@ -301,12 +304,14 @@ if (import.meta.env.DEV) {
   }, { flush: 'post' })
 }
 
-watch([spacer, managerHolder, currentStackItem, selectedIndex, allTabsMeta, managerTucked], () => {
+watch([spacer, managerHolder, currentStackItem, selectedIndex, allTabsMeta, managerTucked, managerTab], () => {
   if (!spacer.value || !managerHolder.value || !currentStackItem.value) {
+    scrollPaddingBottom.release()
     return
   }
   const newHeight = managerTucked.value ? 0 : managerHolder.value.clientHeight
   spacer.value.style.height = `${newHeight}px`
+  scrollPaddingBottom.set(managerTucked.value ? (managerTab.value?.$el as HTMLElement | undefined)?.clientHeight ?? 0 : newHeight)
   nextTick().then(() => ($cwa.admin.emitRedraw()))
 }, {
   flush: 'post',
@@ -384,6 +389,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   unregisterBarFields()
+  scrollPaddingBottom.release()
   document.documentElement.removeAttribute('data-cwa-editing')
   window.removeEventListener('mousedown', mousedownHandler)
   document.removeEventListener('click', markEditClick, true)
@@ -421,6 +427,7 @@ defineExpose({
     >
       <BarTab
         v-if="oneBar && allTabsMeta.length"
+        ref="managerTab"
         label="Settings bar"
         side="bottom"
         :expanded="!managerTucked"
