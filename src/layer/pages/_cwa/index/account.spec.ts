@@ -105,7 +105,7 @@ describe('the profile page', () => {
 
     expect(fetch).toHaveBeenCalledWith('/me')
     expect(document.querySelector('h1')?.textContent?.trim()).toBe('My profile')
-    expect([...document.querySelectorAll('h2')].map(heading => heading.textContent?.trim())).toEqual(['Email', 'Password', 'Your data'])
+    expect([...document.querySelectorAll('h2')].map(heading => heading.textContent?.trim())).toEqual(['Email', 'Password', 'Sign out everywhere', 'Your data'])
     expect(document.body.textContent).toContain('Your email is editor@example.com.')
     expect(await axe(document.body.innerHTML)).toHaveNoViolations()
   })
@@ -341,7 +341,7 @@ describe('the profile page', () => {
 
     test('is left out while the API does not store admin preferences, which /me shows by having no adminPreferences key', async () => {
       await setup()
-      expect(headings()).toEqual(['Email', 'Password', 'Your data'])
+      expect(headings()).toEqual(['Email', 'Password', 'Sign out everywhere', 'Your data'])
       expect(document.querySelector('[data-testid="top-bar-choice"]')).toBeNull()
       expect(document.querySelector('[role="tablist"], [role="tab"], [role="tabpanel"]')).toBeNull()
       expect(shown(fieldByLabel('New email')!)).toBe(true)
@@ -409,7 +409,7 @@ describe('the profile page', () => {
       expect(await axe(document.body.innerHTML)).toHaveNoViolations()
     })
 
-    test('Account settings shows only Email, Password and Your data', async () => {
+    test('Account settings shows Email, Password, Sign out everywhere and Your data', async () => {
       await setup(withPreferences)
       tab('Account settings').click()
       await flushPromises()
@@ -417,7 +417,7 @@ describe('the profile page', () => {
       expect(selected()).toEqual(['Account settings'])
       expect(shownPanels()).toHaveLength(1)
       expect(shownPanels()[0]!.id).toBe(tab('Account settings').getAttribute('aria-controls'))
-      expect([...shownPanels()[0]!.querySelectorAll('h2')].map(heading => heading.textContent?.trim())).toEqual(['Email', 'Password', 'Your data'])
+      expect([...shownPanels()[0]!.querySelectorAll('h2')].map(heading => heading.textContent?.trim())).toEqual(['Email', 'Password', 'Sign out everywhere', 'Your data'])
       expect(await axe(document.body.innerHTML)).toHaveNoViolations()
     })
 

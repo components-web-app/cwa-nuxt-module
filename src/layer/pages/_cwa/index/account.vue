@@ -225,6 +225,7 @@
             </p>
           </form>
         </CwaUiFormSection>
+        <SessionSettings v-model:account="account" />
         <PersonalDataDownload hash="#account" />
       </div>
       <div
@@ -271,6 +272,7 @@ import { writeOwnUser } from '#cwa/api/own-user-write'
 import { useCwa } from '#cwa/composables/cwa'
 import { useCwaToast } from '#cwa/composables/cwa-toast'
 import AssistantConnections from '#cwa/templates/components/core/admin/AssistantConnections.vue'
+import SessionSettings from '#cwa/templates/components/core/admin/SessionSettings.vue'
 import PersonalDataDownload from '#cwa/templates/components/core/admin/PersonalDataDownload.vue'
 import TopBarSettings from '#cwa/templates/components/core/admin/TopBarSettings.vue'
 import TwoFactorSettings from '#cwa/templates/components/core/two-factor/TwoFactorSettings.vue'

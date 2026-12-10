@@ -1,0 +1,308 @@
+import { reactive } from 'vue'
+import type { FetchError } from 'ofetch'
+import type Cwa from '#cwa/cwa'
+import type { CwaUser } from '#cwa/storage/stores/auth/state'
+import { failedSaves } from '#cwa/admin/field-states'
+import type { FailedSave } from '#cwa/admin/field-states'
+
+export type SessionLockPhase = 'active' | 'warning' | 'locked' | 'switched'
+
+export const ACTIVITY_KEY = 'cwa-session-activity'
+export const SIGNED_IN_KEY = 'cwa-session-signed-in'
+export const ACTIVITY_EVENTS = ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const
+
+const TICK_MS = 1000
+const SHARE_EVERY_MS = 5000
+const RECHECK_MS = 10000
+
+const WARNING_LEAD_MS = 120000
+
+export type SessionEndReason = 'idle' | 'revoked' | 'ended'
+
+export function warningLeadMs(limitMs: number) {
+  return Math.min(WARNING_LEAD_MS, Math.round(limitMs / 2))
+}
+
+export function sessionEndReason(error: unknown): SessionEndReason {
+  const reason = ((error as FetchError | undefined)?.data as { reason?: unknown } | undefined)?.reason
+  return reason === 'idle_timeout' ? 'idle' : reason === 'session_revoked' ? 'revoked' : 'ended'
+}
+
+export function idleLimitMs(user: CwaUser | undefined) {
+  const minutes = user?.effectiveIdleTimeoutMinutes
+  return typeof minutes === 'number' && minutes > 0 ? minutes * 60000 : undefined
+}
+
+export interface SessionLockEnvironment {
+  now: () => number
+  storage: () => Storage | undefined
+  reload: () => void
+  target: () => (Window & typeof globalThis) | undefined
+}
+
+const browser: SessionLockEnvironment = {
+  now: () => Date.now(),
+  storage: () => {
+    try {
+      return window.localStorage
+    }
+    catch {
+      return undefined
+    }
+  },
+  reload: () => window.location.reload(),
+  target: () => typeof window === 'undefined' ? undefined : window,
+}
+
+export interface SessionLockState {
+  phase: SessionLockPhase
+  reason?: SessionEndReason
+  remaining: number
+  user?: { iri: string, username: string }
+  signedInAs?: string
+  retryable: number
+}
+
+function statusOf(error: unknown) {
+  return (error as FetchError | undefined)?.statusCode
+}
+
+export class SessionLock {
+  public readonly state: SessionLockState = reactive({ phase: 'active', remaining: 0, retryable: 0 })
+  private lastActivity: number
+  private lastShared = 0
+  private lastCheck = Number.NEGATIVE_INFINITY
+  private checking?: Promise<void>
+  private touching = false
+  private timer?: ReturnType<typeof setInterval>
+  private release?: () => void
+  private retries: FailedSave[] = []
+  private stops: (() => void)[] = []
+
+  constructor(private readonly $cwa: Cwa, private readonly env: SessionLockEnvironment = browser) {
+    this.lastActivity = env.now()
+  }
+
+  public get running() {
+    return !!this.timer
+  }
+
+  public start() {
+    if (this.timer) {
+      return
+    }
+    const target = this.env.target()
+    const onActivity = () => this.activity()
+    const onFocus = () => this.focused()
+    const onStorage = (event: StorageEvent) => this.shared(event)
+    const onVisible = () => target?.document.visibilityState === 'visible' && this.focused()
+    for (const name of ACTIVITY_EVENTS) {
+      target?.addEventListener(name, onActivity, { capture: true, passive: true })
+    }
+    target?.addEventListener('focus', onFocus)
+    target?.addEventListener('storage', onStorage)
+    target?.document.addEventListener('visibilitychange', onVisible)
+    this.stops.push(() => {
+      for (const name of ACTIVITY_EVENTS) {
+        target?.removeEventListener(name, onActivity, { capture: true })
+      }
+      target?.removeEventListener('focus', onFocus)
+      target?.removeEventListener('storage', onStorage)
+      target?.document.removeEventListener('visibilitychange', onVisible)
+    })
+    this.stops.push(this.$cwa.cwaFetch.onUnauthorised(() => this.unauthorised()))
+    this.$cwa.auth.holdSession(() => this.running)
+    this.lastActivity = this.env.now()
+    this.timer = setInterval(() => this.tick(), TICK_MS)
+  }
+
+  public stop() {
+    clearInterval(this.timer)
+    this.timer = undefined
+    this.stops.splice(0).forEach(stop => stop())
+    this.$cwa.auth.holdSession(undefined)
+    if (this.state.phase === 'warning') {
+      this.state.phase = 'active'
+    }
+  }
+
+  private get limitMs() {
+    return idleLimitMs(this.$cwa.auth.user)
+  }
+
+  private sharedActivity() {
+    const stored = Number(this.env.storage()?.getItem(ACTIVITY_KEY))
+    return Number.isFinite(stored) ? stored : 0
+  }
+
+  private share(at: number) {
+    this.lastShared = at
+    this.write(ACTIVITY_KEY, String(at))
+  }
+
+  public activity() {
+    if (this.state.phase !== 'active') {
+      return
+    }
+    const now = this.env.now()
+    this.lastActivity = now
+    if (now - this.lastShared >= SHARE_EVERY_MS) {
+      this.share(now)
+    }
+    const limit = this.limitMs
+    if (limit && !this.touching && now - this.$cwa.cwaFetch.lastUserRequestAt >= limit / 2) {
+      this.touching = true
+      this.touch().finally(() => {
+        this.touching = false
+      })
+    }
+  }
+
+  private async touch() {
+    try {
+      await this.$cwa.cwaFetch.fetch('/me', { retry: 0 })
+      return true
+    }
+    catch (error) {
+      if (statusOf(error) === 401) {
+        this.lock(sessionEndReason(error), false)
+      }
+      return false
+    }
+  }
+
+  public tick() {
+    const limit = this.limitMs
+    if (!limit || this.state.phase === 'locked' || this.state.phase === 'switched') {
+      return
+    }
+    const idle = this.env.now() - Math.max(this.lastActivity, this.sharedActivity())
+    if (idle >= limit) {
+      this.lock('idle')
+      return
+    }
+    if (idle >= limit - warningLeadMs(limit)) {
+      this.state.remaining = Math.ceil((limit - idle) / 1000)
+      this.state.phase = 'warning'
+      return
+    }
+    if (this.state.phase === 'warning') {
+      this.state.phase = 'active'
+    }
+  }
+
+  public async stillHere() {
+    if (this.state.phase !== 'warning') {
+      return
+    }
+    this.state.phase = 'active'
+    const now = this.env.now()
+    this.lastActivity = now
+    this.share(now)
+    await this.touch()
+  }
+
+  public lock(reason: SessionEndReason, endHere = reason === 'idle') {
+    if (this.state.phase === 'locked' || this.state.phase === 'switched') {
+      return
+    }
+    const user = this.$cwa.auth.user
+    this.state.user = user ? { iri: user['@id'], username: user.username } : undefined
+    this.state.reason = reason
+    this.state.phase = 'locked'
+    this.$cwa.cwaFetch.holdWrites(new Promise<void>((resolve) => {
+      this.release = resolve
+    }))
+    if (endHere) {
+      this.$cwa.cwaFetch.fetch('/logout', { method: 'POST', retry: 0 }).catch(() => undefined)
+    }
+  }
+
+  private unauthorised() {
+    if (this.state.phase === 'locked' || this.state.phase === 'switched' || this.checking) {
+      return
+    }
+    const now = this.env.now()
+    if (now - this.lastCheck < RECHECK_MS) {
+      return
+    }
+    this.lastCheck = now
+    this.checking = this.$cwa.cwaFetch.fetch('/me', { retry: 0, background: true })
+      .then(() => undefined, error => statusOf(error) === 401 ? this.lock(sessionEndReason(error), false) : undefined)
+      .finally(() => {
+        this.checking = undefined
+      })
+  }
+
+  private shared(event: StorageEvent) {
+    if (event.key === SIGNED_IN_KEY) {
+      this.focused()
+      return
+    }
+    if (event.key === ACTIVITY_KEY && this.state.phase === 'warning') {
+      this.tick()
+    }
+  }
+
+  private async focused() {
+    if (this.state.phase !== 'locked') {
+      return
+    }
+    const user = await this.$cwa.cwaFetch.fetch<CwaUser>('/me', { retry: 0, background: true }).catch(() => undefined)
+    if (user?.['@id']) {
+      this.signedIn(user)
+    }
+  }
+
+  private write(key: string, value: string) {
+    try {
+      this.env.storage()?.setItem(key, value)
+      return true
+    }
+    catch {
+      return false
+    }
+  }
+
+  public signedIn(user: CwaUser | undefined = this.$cwa.auth.user) {
+    if (this.state.phase !== 'locked' || !user) {
+      return
+    }
+    this.write(SIGNED_IN_KEY, `${user['@id']} ${this.env.now()}`)
+    if (this.state.user && user['@id'] !== this.state.user.iri) {
+      this.state.signedInAs = user.username
+      this.state.phase = 'switched'
+      return
+    }
+    this.retries = [...failedSaves(this.$cwa).values()].filter(save => this.$cwa.resources.getResource(save.iri).value?.fieldStates?.[save.field]?.error?.status === 401)
+    this.state.retryable = this.retries.length
+    this.state.phase = 'active'
+    this.state.reason = undefined
+    const now = this.env.now()
+    this.lastActivity = now
+    this.share(now)
+    this.$cwa.cwaFetch.holdWrites(undefined)
+    this.release?.()
+    this.release = undefined
+  }
+
+  public retryFailed() {
+    this.retries.splice(0).forEach(save => save.retry())
+    this.state.retryable = 0
+  }
+
+  public reload() {
+    this.env.reload()
+  }
+}
+
+const locks = new WeakMap<Cwa, SessionLock>()
+
+export function sessionLock($cwa: Cwa, env?: SessionLockEnvironment) {
+  let lock = locks.get($cwa)
+  if (!lock) {
+    lock = new SessionLock($cwa, env)
+    locks.set($cwa, lock)
+  }
+  return lock
+}

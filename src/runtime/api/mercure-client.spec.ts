@@ -233,6 +233,69 @@ describe('Mercure -> connection loss and recovery (#286)', () => {
     expect(fetcher.fetchResource).not.toHaveBeenCalled()
   })
 
+  test('a hub that refuses the connection, as when the subscriber cookie has run out, is tried again later with growing waits until it opens', () => {
+    vi.useFakeTimers()
+    try {
+      const { eventSource } = setupConnected()
+      eventSource.onopen(new Event('open'))
+      eventSource.readyState = 2
+      eventSource.onerror(new Event('error'))
+      expect(EventSource).toHaveBeenCalledTimes(1)
+      vi.advanceTimersByTime(1999)
+      expect(EventSource).toHaveBeenCalledTimes(1)
+      vi.advanceTimersByTime(1)
+      expect(EventSource).toHaveBeenCalledTimes(2)
+      const second = EventSource.mock.results[1].value
+      second.readyState = 2
+      second.onerror(new Event('error'))
+      vi.advanceTimersByTime(3999)
+      expect(EventSource).toHaveBeenCalledTimes(2)
+      vi.advanceTimersByTime(1)
+      expect(EventSource).toHaveBeenCalledTimes(3)
+      const third = EventSource.mock.results[2].value
+      third.onopen(new Event('open'))
+      third.readyState = 2
+      third.onerror(new Event('error'))
+      vi.advanceTimersByTime(2000)
+      expect(EventSource).toHaveBeenCalledTimes(4)
+    }
+    finally {
+      vi.useRealTimers()
+    }
+  })
+
+  test('a dropped connection the browser reconnects by itself is not opened a second time', () => {
+    vi.useFakeTimers()
+    try {
+      const { eventSource } = setupConnected()
+      eventSource.onopen(new Event('open'))
+      eventSource.readyState = 0
+      eventSource.onerror(new Event('error'))
+      vi.advanceTimersByTime(120000)
+      expect(EventSource).toHaveBeenCalledTimes(1)
+    }
+    finally {
+      vi.useRealTimers()
+    }
+  })
+
+  test('the waits stop growing at a minute', () => {
+    vi.useFakeTimers()
+    try {
+      setupConnected()
+      for (let attempt = 0; attempt < 8; attempt++) {
+        const source = EventSource.mock.results.at(-1)!.value
+        source.readyState = 2
+        source.onerror(new Event('error'))
+        vi.advanceTimersByTime(60000)
+      }
+      expect(EventSource).toHaveBeenCalledTimes(9)
+    }
+    finally {
+      vi.useRealTimers()
+    }
+  })
+
   test('revalidation with no current resources does nothing', async () => {
     const { eventSource, fetcher } = setupConnected([])
 
@@ -855,16 +918,19 @@ describe('Mercure -> fetch', () => {
       path: '/to-fetch-1',
       noSave: true,
       shallowFetch: true,
+      background: true,
     })
     expect(fetcher.fetchResource).toHaveBeenCalledWith({
       path: '/to-fetch-2',
       noSave: true,
       shallowFetch: true,
+      background: true,
     })
     expect(fetcher.fetchResource).toHaveBeenCalledWith({
       path: '/no-resource',
       noSave: true,
       shallowFetch: true,
+      background: true,
     })
   })
 

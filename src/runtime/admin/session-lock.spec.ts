@@ -1,0 +1,428 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { reactive } from 'vue'
+import { forgetFailedSave, trackFailedSave } from '#cwa/admin/field-states'
+import type { FailedSave } from '#cwa/admin/field-states'
+import { ACTIVITY_KEY, sessionEndReason, SessionLock, sessionLock, SIGNED_IN_KEY, warningLeadMs } from './session-lock'
+
+const MINUTE = 60000
+const ADMIN = { '@id': '/users/admin', 'username': 'admin', 'effectiveIdleTimeoutMinutes': 30 }
+
+function unauthorised() {
+  return Object.assign(new Error('401'), { statusCode: 401 })
+}
+
+function setup(user: Record<string, unknown> | undefined = { ...ADMIN }) {
+  let now = 1_000_000
+  const store = new Map<string, string>()
+  const handlers = new Set<() => void>()
+  const fieldStates: Record<string, Record<string, unknown>> = {}
+  const fetch = vi.fn().mockResolvedValue({ ...ADMIN })
+  const cwaFetch = {
+    fetch,
+    lastUserRequestAt: now,
+    holdWrites: vi.fn(),
+    onUnauthorised: vi.fn((handler: () => void) => {
+      handlers.add(handler)
+      return () => handlers.delete(handler)
+    }),
+  }
+  const auth = reactive({ user, holdSession: vi.fn() })
+  const $cwa = {
+    auth,
+    cwaFetch,
+    resources: { getResource: (iri: string) => ({ value: { fieldStates: fieldStates[iri] } }) },
+  }
+  const reload = vi.fn()
+  const storage = {
+    getItem: (key: string) => store.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      store.set(key, value)
+    },
+  } as unknown as Storage
+  const lock = new SessionLock($cwa as never, { now: () => now, storage: () => storage, reload, target: () => window })
+  return {
+    lock,
+    $cwa,
+    cwaFetch,
+    fetch,
+    store,
+    reload,
+    fieldStates,
+    respond401: () => handlers.forEach(handler => handler()),
+    handlers,
+    at: (ms: number) => {
+      now = 1_000_000 + ms
+      lock.tick()
+    },
+    advance: (ms: number) => {
+      now += ms
+    },
+    get now() {
+      return now
+    },
+  }
+}
+
+const settle = () => new Promise(resolve => setTimeout(resolve, 0))
+
+beforeEach(() => {
+  vi.useRealTimers()
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+describe('the idle lock (#614)', () => {
+  test('warns two minutes before the limit, never sooner for a short one than half of it', () => {
+    expect(warningLeadMs(30 * MINUTE)).toBe(2 * MINUTE)
+    expect(warningLeadMs(5 * MINUTE)).toBe(2 * MINUTE)
+    expect(warningLeadMs(2 * MINUTE)).toBe(MINUTE)
+  })
+
+  test('asks "Still there?" two minutes before the limit with the seconds left, and stays quiet before that', () => {
+    const t = setup()
+    t.lock.start()
+    t.at(28 * MINUTE - 1)
+    expect(t.lock.state.phase).toBe('active')
+    t.at(28 * MINUTE)
+    expect(t.lock.state.phase).toBe('warning')
+    expect(t.lock.state.remaining).toBe(120)
+    t.at(28 * MINUTE + 41500)
+    expect(t.lock.state.remaining).toBe(79)
+    t.lock.stop()
+  })
+
+  test('someone with no idle limit is never warned or locked by the clock', () => {
+    const t = setup({ ...ADMIN, effectiveIdleTimeoutMinutes: null })
+    t.lock.start()
+    t.at(24 * 60 * MINUTE)
+    expect(t.lock.state.phase).toBe('active')
+    t.lock.stop()
+  })
+
+  test.each(['pointerdown', 'keydown', 'wheel', 'touchstart'])('a %s before the warning counts as activity, so the limit starts again', (name) => {
+    const t = setup()
+    t.lock.start()
+    t.at(20 * MINUTE)
+    window.dispatchEvent(new Event(name))
+    t.at(48 * MINUTE - 1)
+    expect(t.lock.state.phase).toBe('active')
+    t.at(48 * MINUTE)
+    expect(t.lock.state.phase).toBe('warning')
+    t.lock.stop()
+  })
+
+  test('once it asks, only "I\'m here" answers: moving on the page does not dismiss it', () => {
+    const t = setup()
+    t.lock.start()
+    t.at(28 * MINUTE)
+    window.dispatchEvent(new Event('pointerdown'))
+    t.at(28 * MINUTE + 1000)
+    expect(t.lock.state.phase).toBe('warning')
+    t.lock.stop()
+  })
+
+  test('"I\'m here" reads /me as a user request, so the server counts it as activity too', async () => {
+    const t = setup()
+    t.lock.start()
+    t.at(28 * MINUTE)
+    await t.lock.stillHere()
+    expect(t.fetch).toHaveBeenCalledExactlyOnceWith('/me', { retry: 0 })
+    expect(t.lock.state.phase).toBe('active')
+    expect(t.store.get(ACTIVITY_KEY)).toBe(String(t.now))
+    t.at(28 * MINUTE + 1000)
+    expect(t.lock.state.phase).toBe('active')
+    t.lock.stop()
+  })
+
+  test('"I\'m here" after the server has already ended the session asks for a sign-in', async () => {
+    const t = setup()
+    t.lock.start()
+    t.at(28 * MINUTE)
+    t.fetch.mockRejectedValueOnce(unauthorised())
+    await t.lock.stillHere()
+    expect(t.lock.state).toMatchObject({ phase: 'locked', reason: 'ended' })
+    t.lock.stop()
+  })
+
+  test('activity in another tab of this browser ends the warning here', () => {
+    const t = setup()
+    t.lock.start()
+    t.at(28 * MINUTE)
+    t.store.set(ACTIVITY_KEY, String(t.now))
+    window.dispatchEvent(new StorageEvent('storage', { key: ACTIVITY_KEY }))
+    expect(t.lock.state.phase).toBe('active')
+    t.lock.stop()
+  })
+
+  test('at the limit it locks: writes are held, the session is signed out on the server, and the user is remembered', () => {
+    const t = setup()
+    t.lock.start()
+    t.at(30 * MINUTE)
+    expect(t.lock.state).toMatchObject({ phase: 'locked', reason: 'idle', user: { iri: '/users/admin', username: 'admin' } })
+    expect(t.cwaFetch.holdWrites).toHaveBeenCalledExactlyOnceWith(expect.any(Promise))
+    expect(t.fetch).toHaveBeenCalledExactlyOnceWith('/logout', { method: 'POST', retry: 0 })
+    t.at(31 * MINUTE)
+    expect(t.cwaFetch.holdWrites).toHaveBeenCalledTimes(1)
+    t.lock.stop()
+  })
+
+  test('the clock ticks every second on its own once started, and stops when stopped', () => {
+    vi.useFakeTimers()
+    const t = setup()
+    t.lock.start()
+    t.advance(30 * MINUTE)
+    vi.advanceTimersByTime(1000)
+    expect(t.lock.state.phase).toBe('locked')
+    t.lock.stop()
+    const other = setup()
+    other.lock.start()
+    other.lock.stop()
+    other.advance(30 * MINUTE)
+    vi.advanceTimersByTime(5000)
+    expect(other.lock.state.phase).toBe('active')
+  })
+
+  test('activity with no user request for half the limit reads /me as the user, so the server does not end a session someone is using', async () => {
+    const t = setup()
+    t.lock.start()
+    t.advance(14 * MINUTE)
+    window.dispatchEvent(new Event('keydown'))
+    expect(t.fetch).not.toHaveBeenCalled()
+    t.advance(MINUTE)
+    window.dispatchEvent(new Event('keydown'))
+    window.dispatchEvent(new Event('keydown'))
+    expect(t.fetch).toHaveBeenCalledExactlyOnceWith('/me', { retry: 0 })
+    t.lock.stop()
+  })
+})
+
+describe('a session that ended while the page was open (#614)', () => {
+  test.each([
+    ['idle_timeout', 'idle'],
+    ['session_revoked', 'revoked'],
+    [undefined, 'ended'],
+  ])('a 401 whose reason is %s is told apart as %s', (reason, expected) => {
+    expect(sessionEndReason(Object.assign(unauthorised(), { data: reason ? { reason } : {} }))).toBe(expected)
+  })
+
+  test('a session the server ended for idleness is locked as idle, without signing out again', async () => {
+    const t = setup()
+    t.lock.start()
+    t.fetch.mockRejectedValueOnce(Object.assign(unauthorised(), { data: { reason: 'idle_timeout' } }))
+    t.respond401()
+    await settle()
+    expect(t.lock.state).toMatchObject({ phase: 'locked', reason: 'idle' })
+    expect(t.fetch.mock.calls.some(([path]) => path === '/logout')).toBe(false)
+    t.lock.stop()
+  })
+
+  test('a 401 is checked with a background /me, and only a 401 there asks for a sign-in', async () => {
+    const t = setup()
+    t.lock.start()
+    t.fetch.mockResolvedValueOnce({ ...ADMIN })
+    t.respond401()
+    await settle()
+    expect(t.fetch).toHaveBeenCalledExactlyOnceWith('/me', { retry: 0, background: true })
+    expect(t.lock.state.phase).toBe('active')
+    t.advance(10000)
+    t.fetch.mockRejectedValueOnce(unauthorised())
+    t.respond401()
+    t.respond401()
+    await settle()
+    expect(t.fetch).toHaveBeenCalledTimes(2)
+    expect(t.lock.state).toMatchObject({ phase: 'locked', reason: 'ended' })
+    expect(t.fetch.mock.calls.some(([path]) => path === '/logout')).toBe(false)
+    t.respond401()
+    await settle()
+    expect(t.fetch).toHaveBeenCalledTimes(2)
+    t.lock.stop()
+  })
+
+  test('401s in a row check at most once every ten seconds, so a failing request can never start a loop', async () => {
+    const t = setup()
+    t.lock.start()
+    t.respond401()
+    await settle()
+    t.advance(9999)
+    t.respond401()
+    await settle()
+    expect(t.fetch).toHaveBeenCalledTimes(1)
+    t.lock.stop()
+  })
+
+  test('the lock keeps the session in Auth while it runs, and listens to 401s only while it runs', () => {
+    const t = setup()
+    t.lock.start()
+    const hold = t.$cwa.auth.holdSession.mock.calls[0][0]
+    expect(hold()).toBe(true)
+    t.lock.stop()
+    expect(hold()).toBe(false)
+    expect(t.$cwa.auth.holdSession).toHaveBeenLastCalledWith(undefined)
+    expect(t.handlers.size).toBe(0)
+  })
+})
+
+describe('signing in again (#614)', () => {
+  function failedSave(iri: string, field: string): FailedSave & { retry: ReturnType<typeof vi.fn> } {
+    return { iri, field, label: () => field, retry: vi.fn(), reset: vi.fn() }
+  }
+
+  test('as the same user sends the held writes, and offers to retry only the saves the ended session refused', async () => {
+    const t = setup()
+    t.lock.start()
+    const refused = failedSave('/component/1', 'title')
+    const broken = failedSave('/component/2', 'title')
+    t.fieldStates['/component/1'] = { title: { status: 'error', error: { kind: 'server', status: 401, message: '' } } }
+    t.fieldStates['/component/2'] = { title: { status: 'error', error: { kind: 'server', status: 500, message: '' } } }
+    trackFailedSave(t.$cwa, refused)
+    trackFailedSave(t.$cwa, broken)
+    t.at(30 * MINUTE)
+    const held = t.cwaFetch.holdWrites.mock.calls[0][0] as Promise<void>
+    let sent = false
+    void held.then(() => {
+      sent = true
+    })
+    t.lock.signedIn()
+    await settle()
+    expect(sent).toBe(true)
+    expect(t.cwaFetch.holdWrites).toHaveBeenLastCalledWith(undefined)
+    expect(t.lock.state).toMatchObject({ phase: 'active', retryable: 1 })
+    expect(t.store.get(SIGNED_IN_KEY)).toMatch(/^\/users\/admin \d+$/)
+    t.lock.retryFailed()
+    expect(refused.retry).toHaveBeenCalledOnce()
+    expect(broken.retry).not.toHaveBeenCalled()
+    expect(t.lock.state.retryable).toBe(0)
+    forgetFailedSave(t.$cwa, refused)
+    forgetFailedSave(t.$cwa, broken)
+    t.at(31 * MINUTE)
+    expect(t.lock.state.phase).toBe('active')
+    t.lock.stop()
+  })
+
+  test('as someone else sends nothing the first user left, and asks to reload', async () => {
+    const t = setup()
+    t.lock.start()
+    t.at(30 * MINUTE)
+    const held = t.cwaFetch.holdWrites.mock.calls[0][0] as Promise<void>
+    let sent = false
+    void held.then(() => {
+      sent = true
+    })
+    t.lock.signedIn({ '@id': '/users/other', 'username': 'other' } as never)
+    await settle()
+    expect(sent).toBe(false)
+    expect(t.cwaFetch.holdWrites).toHaveBeenCalledTimes(1)
+    expect(t.lock.state).toMatchObject({ phase: 'switched', signedInAs: 'other' })
+    t.lock.reload()
+    expect(t.reload).toHaveBeenCalledOnce()
+    t.lock.stop()
+  })
+
+  test('in another tab is noticed when this one gets the focus back, with a background /me', async () => {
+    const t = setup()
+    t.lock.start()
+    t.at(30 * MINUTE)
+    t.fetch.mockClear()
+    t.fetch.mockRejectedValueOnce(unauthorised())
+    window.dispatchEvent(new Event('focus'))
+    await settle()
+    expect(t.lock.state.phase).toBe('locked')
+    t.fetch.mockResolvedValueOnce({ ...ADMIN })
+    window.dispatchEvent(new Event('focus'))
+    await settle()
+    expect(t.fetch.mock.calls).toEqual([['/me', { retry: 0, background: true }], ['/me', { retry: 0, background: true }]])
+    expect(t.lock.state.phase).toBe('active')
+    t.lock.stop()
+  })
+
+  test('in another tab is noticed at once through the browser\'s storage', async () => {
+    const t = setup()
+    t.lock.start()
+    t.at(30 * MINUTE)
+    t.fetch.mockResolvedValueOnce({ ...ADMIN })
+    window.dispatchEvent(new StorageEvent('storage', { key: SIGNED_IN_KEY }))
+    await settle()
+    expect(t.lock.state.phase).toBe('active')
+    t.lock.stop()
+  })
+
+  test('in another tab as someone else is the same as signing in as them here', async () => {
+    const t = setup()
+    t.lock.start()
+    t.at(30 * MINUTE)
+    t.fetch.mockResolvedValueOnce({ '@id': '/users/other', 'username': 'other' })
+    window.dispatchEvent(new Event('focus'))
+    await settle()
+    expect(t.lock.state.phase).toBe('switched')
+    t.lock.stop()
+  })
+
+  test('focus while nothing is locked reads nothing', async () => {
+    const t = setup()
+    t.lock.start()
+    window.dispatchEvent(new Event('focus'))
+    await settle()
+    expect(t.fetch).not.toHaveBeenCalled()
+    t.lock.stop()
+  })
+})
+
+describe('the lock keeps to what it is (#614)', () => {
+  test('there is one lock per app, so the header and My profile share its state', () => {
+    const one = setup().$cwa
+    const other = setup().$cwa
+    expect(sessionLock(one as never)).toBe(sessionLock(one as never))
+    expect(sessionLock(other as never)).not.toBe(sessionLock(one as never))
+  })
+
+  test('started twice, it still counts and listens once', () => {
+    const t = setup()
+    t.lock.start()
+    t.lock.start()
+    expect(t.cwaFetch.onUnauthorised).toHaveBeenCalledOnce()
+    t.lock.stop()
+  })
+
+  test('a second reason never replaces the first, so the words stay those of what ended the session', () => {
+    const t = setup()
+    t.lock.lock('revoked')
+    t.lock.lock('idle')
+    expect(t.lock.state.reason).toBe('revoked')
+    expect(t.fetch).not.toHaveBeenCalledWith('/logout', expect.anything())
+  })
+
+  test('I\'m here does nothing unless it was asked, and a sign-in elsewhere does nothing unless locked', async () => {
+    const t = setup()
+    await t.lock.stillHere()
+    expect(t.fetch).not.toHaveBeenCalled()
+    t.lock.signedIn()
+    expect(t.store.has(SIGNED_IN_KEY)).toBe(false)
+    expect(t.cwaFetch.holdWrites).not.toHaveBeenCalled()
+  })
+
+  test('with no environment it reads the browser\'s own clock and storage, and shares activity there', () => {
+    const t = setup()
+    const lock = new SessionLock(t.$cwa as never)
+    window.localStorage.removeItem(ACTIVITY_KEY)
+    lock.start()
+    lock.lock('idle')
+    lock.signedIn()
+    expect(Number(window.localStorage.getItem(ACTIVITY_KEY))).toBeGreaterThan(0)
+    lock.stop()
+    window.localStorage.removeItem(ACTIVITY_KEY)
+  })
+
+  test('storage the browser refuses, as in some private windows, never stops the lock', () => {
+    const t = setup()
+    const refusing = { getItem: () => null, setItem: () => {
+      throw new Error('denied')
+    } } as unknown as Storage
+    const lock = new SessionLock(t.$cwa as never, { now: () => 1, storage: () => refusing, reload: vi.fn(), target: () => window })
+    lock.lock('idle')
+    lock.signedIn()
+    expect(lock.state.phase).toBe('active')
+  })
+})

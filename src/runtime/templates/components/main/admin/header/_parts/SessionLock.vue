@@ -1,0 +1,232 @@
+<script setup lang="ts">
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, watch } from 'vue'
+import {
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogOverlay,
+  AlertDialogPortal,
+  AlertDialogRoot,
+  AlertDialogTitle,
+  DialogContent,
+  DialogDescription,
+  DialogPortal,
+  DialogRoot,
+  DialogTitle,
+} from 'reka-ui'
+import { useRouter } from '#app/composables/router'
+import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
+import LoginPage from '#cwa/templates/components/main/auth/LoginPage.vue'
+import AuthTemplate from '#cwa/templates/components/main/auth/_parts/AuthTemplate.vue'
+import { dialogOpen, overlayOpen } from '#cwa/templates/components/core/ui/open-motion'
+import { useCwa } from '#cwa/composables/cwa'
+import { useCwaLogin } from '#cwa/composables/login'
+import { useCwaToast } from '#cwa/composables/cwa-toast'
+import { formatCountdown } from '#cwa/api/retry-after'
+import { idleMinutesLabel } from '#cwa/api/sessions'
+import { sessionLock } from '#cwa/admin/session-lock'
+
+const TwoFactorPage = defineAsyncComponent(() => import('#cwa/templates/components/main/auth/TwoFactorPage.vue'))
+const TwoFactorSetupPage = defineAsyncComponent(() => import('#cwa/templates/components/main/auth/TwoFactorSetupPage.vue'))
+const SsoSignIn = defineAsyncComponent(() => import('#cwa/templates/components/core/sso/SsoSignIn.vue'))
+
+const $cwa = useCwa()
+const router = useRouter()
+const toast = useCwaToast()
+const lock = sessionLock($cwa)
+const state = lock.state
+
+const { error, submitting, signIn, credentials, step, challenge, code, trustDevice, twoFactorError, locked, verify, finishSignIn, restart } = useCwaLogin({
+  onSignedIn: () => lock.signedIn(),
+  stayOnPage: true,
+})
+
+const warning = computed(() => state.phase === 'warning')
+const overlay = computed(() => state.phase === 'locked' || state.phase === 'switched')
+const countdown = computed(() => formatCountdown(state.remaining))
+const here = computed(() => router.currentRoute.value.fullPath)
+const minutes = computed(() => $cwa.auth.user?.effectiveIdleTimeoutMinutes)
+const WHY = {
+  idle: () => `Signed out after ${minutes.value ? idleMinutesLabel(minutes.value) : 'a while'} idle, to keep the site safe.`,
+  revoked: () => 'You were signed out.',
+  ended: () => 'Your session has ended, so nothing can be saved until you sign in again.',
+}
+const why = computed(() => WHY[state.reason ?? 'ended']())
+
+watch(() => state.phase, (phase, was) => {
+  if (phase === 'locked') {
+    restart()
+    credentials.username = state.user?.username ?? ''
+    credentials.password = ''
+  }
+  if (phase === 'active' && was === 'locked' && state.retryable) {
+    const count = state.retryable
+    toast.show({
+      id: 'cwa-session-retry',
+      tone: 'warning',
+      title: `${count} ${count === 1 ? 'change wasn\'t' : 'changes weren\'t'} saved while you were signed out`,
+      description: 'Retry sends them now.',
+      actions: [{ label: 'Retry', primary: true, onClick: () => lock.retryFailed() }],
+    })
+  }
+})
+
+onMounted(() => lock.start())
+onBeforeUnmount(() => {
+  if (state.phase === 'switched') {
+    lock.reload()
+  }
+  lock.stop()
+})
+
+function stillHere() {
+  lock.stillHere()
+}
+
+async function signOutInstead() {
+  await $cwa.auth.signOut()
+  lock.reload()
+}
+</script>
+
+<template>
+  <AlertDialogRoot :open="warning">
+    <AlertDialogPortal>
+      <AlertDialogOverlay :class="['cwa:fixed cwa:inset-0 cwa:z-session cwa:bg-black/60', overlayOpen]" />
+      <AlertDialogContent
+        data-testid="session-still-there"
+        :class="['cwa:admin-font cwa:fixed cwa:top-1/2 cwa:left-1/2 cwa:z-session cwa:w-[min(24rem,calc(100vw-2rem))] cwa:-translate-x-1/2 cwa:-translate-y-1/2 cwa:bg-surface-menu cwa:p-5 cwa:text-control cwa:text-fg cwa:shadow-popover cwa:outline-none', dialogOpen]"
+        @escape-key-down.prevent="stillHere"
+      >
+        <AlertDialogTitle class="cwa:m-0 cwa:text-confirm cwa:text-fg">
+          Still there?
+        </AlertDialogTitle>
+        <AlertDialogDescription
+          as="div"
+          class="cwa:mt-2 cwa:flex cwa:flex-col cwa:gap-2 cwa:text-fg-secondary"
+        >
+          <p class="cwa:m-0">
+            You haven't done anything for a while. To keep the site safe, you'll be asked to sign in again in
+            <span
+              class="cwa:font-semibold cwa:text-fg cwa:tabular-nums"
+              aria-hidden="true"
+              data-testid="session-countdown"
+            >{{ countdown }}</span><span class="cwa:sr-only">about two minutes</span>.
+          </p>
+          <p class="cwa:m-0">
+            Nothing is saved for you meanwhile.
+          </p>
+        </AlertDialogDescription>
+        <div class="cwa:mt-5 cwa:flex cwa:justify-end">
+          <CwaUiButton
+            variant="solid"
+            label="I'm here"
+            data-testid="session-here"
+            @click="stillHere"
+          />
+        </div>
+      </AlertDialogContent>
+    </AlertDialogPortal>
+  </AlertDialogRoot>
+  <DialogRoot :open="overlay">
+    <DialogPortal>
+      <DialogContent
+        data-testid="session-lock"
+        class="cwa:admin-font cwa:fixed cwa:inset-0 cwa:z-session cwa:overflow-y-auto cwa:bg-stone-950 cwa:outline-none"
+        @escape-key-down.prevent
+        @pointer-down-outside.prevent
+        @focus-outside.prevent
+        @interact-outside.prevent
+      >
+        <DialogTitle class="cwa:sr-only">
+          {{ state.phase === 'switched' ? `Signed in as ${state.signedInAs}` : 'Sign in again to carry on' }}
+        </DialogTitle>
+        <DialogDescription class="cwa:sr-only">
+          {{ state.phase === 'switched' ? 'The page has to reload.' : why }}
+        </DialogDescription>
+        <AuthTemplate
+          v-if="state.phase === 'switched'"
+          :title="`Signed in as ${state.signedInAs}`"
+          :submitting="false"
+          submit-button-text="Reload the page"
+          :main="false"
+          data-testid="session-switched"
+          @submit="lock.reload()"
+        >
+          <p class="cwa:m-0 cwa:text-fg-secondary">
+            The changes {{ state.user?.username }} hadn't saved yet are discarded, so nothing is saved under your name that you didn't do.
+          </p>
+          <p class="cwa:m-0 cwa:font-semibold">
+            Reload the page to carry on as {{ state.signedInAs }}.
+          </p>
+        </AuthTemplate>
+        <TwoFactorPage
+          v-else-if="step === 'code'"
+          v-model:code="code"
+          v-model:trust-device="trustDevice"
+          :methods="challenge?.methods ?? []"
+          :trusted-device-days="challenge?.trustedDeviceDays"
+          :submitting="submitting"
+          :locked="locked"
+          :error="twoFactorError"
+          :main="false"
+          @verify="verify"
+          @restart="restart"
+        />
+        <TwoFactorSetupPage
+          v-else-if="step === 'setup'"
+          :main="false"
+          @done="finishSignIn"
+          @restart="restart"
+        />
+        <LoginPage
+          v-else
+          v-model="credentials"
+          title="Sign in again to carry on"
+          :error="error"
+          :submitting="submitting"
+          submit-button-text="Sign in"
+          :main="false"
+          @submit="signIn"
+        >
+          <template #header>
+            <div
+              class="cwa:flex cwa:flex-col cwa:gap-2 cwa:text-fg-secondary"
+              data-testid="session-lock-why"
+            >
+              <p class="cwa:m-0">
+                {{ why }}
+              </p>
+              <p class="cwa:m-0">
+                This page stays as it is. Changes not saved yet are kept and saved once you're back.
+              </p>
+              <p
+                v-if="$cwa.auth.user?.ssoOnly"
+                class="cwa:m-0"
+              >
+                Signing in with a linked account opens a new tab. Come back to this one when you're done.
+              </p>
+            </div>
+          </template>
+          <template #footer>
+            <div>
+              <button
+                type="button"
+                class="cwa:inline-flex cwa:min-h-target cwa:cursor-pointer cwa:items-center cwa:border-0 cwa:bg-transparent cwa:p-0 cwa:text-label cwa:text-fg-muted cwa:underline cwa:underline-offset-4 cwa:outline-1 cwa:outline-transparent cwa:hover:text-fg cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-accent-fg"
+                data-testid="session-sign-out"
+                @click="signOutInstead"
+              >
+                Sign out instead, losing changes not saved yet
+              </button>
+            </div>
+          </template>
+          <template #after>
+            <SsoSignIn
+              :redirect="here"
+              new-tab
+            />
+          </template>
+        </LoginPage>
+      </DialogContent>
+    </DialogPortal>
+  </DialogRoot>
+</template>

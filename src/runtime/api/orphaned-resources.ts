@@ -66,8 +66,8 @@ export default class OrphanedResources {
 
   constructor(private readonly cwaFetch: CwaFetch) {}
 
-  public async fetchReport(): Promise<OrphanedResourceReport> {
-    return (await this.requests.load()).fetchReport()
+  public async fetchReport(background?: boolean): Promise<OrphanedResourceReport> {
+    return (await this.requests.load()).fetchReport(background)
   }
 
   public async requestScan(): Promise<void> {
@@ -78,8 +78,8 @@ export default class OrphanedResources {
     return (await this.requests.load()).deleteOrphans(request)
   }
 
-  public async fetchFileReport(): Promise<OrphanedFileReport> {
-    return (await this.requests.load()).fetchFileReport()
+  public async fetchFileReport(background?: boolean): Promise<OrphanedFileReport> {
+    return (await this.requests.load()).fetchFileReport(background)
   }
 
   public async requestFileScan(): Promise<void> {

@@ -150,7 +150,10 @@ export type SiteConfigParams = {
   maintenanceModeEnabled: boolean
   sitemapXml: string
   canonicalUrl: string
+  idleTimeoutMinutes?: string
 }
+
+export type SiteConfigChanges = { [Key in keyof SiteConfigParams]?: SiteConfigParams[Key] | null }
 
 export type CwaRenderSiteConfig = Pick<SiteConfigParams, 'siteName' | 'fallbackTitle' | 'concatTitle'>
 

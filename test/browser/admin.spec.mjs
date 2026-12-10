@@ -5575,3 +5575,231 @@ test('150. My profile downloads your data after the password and a code, named a
     { path: '/users/0b6f3a1e-8a4b-4c55-9b0e-2f1d7c3e9a10/export', body: { password: 'admin' }, contentType: 'application/json' },
   ])
 })
+
+const SESSION_ME = { idleTimeoutMinutes: null, effectiveIdleTimeoutMinutes: 5, defaultIdleTimeoutMinutes: 30 }
+
+async function answerSessions(t, answers) {
+  const { page, base } = t
+  const calls = []
+  const headers = { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'content-type,x-cwa-client-id,x-cwa-background', 'access-control-allow-methods': 'GET,POST,PATCH' }
+  await page.route(url => url.pathname === `${apiPrefix}/logout` || url.pathname.endsWith('/sign_out_everywhere'), async (route) => {
+    const request = route.request()
+    if (request.method() === 'OPTIONS') {
+      return route.fulfill({ status: 204, headers })
+    }
+    const path = new URL(request.url()).pathname.replace(apiPrefix, '')
+    calls.push({ method: request.method(), path, background: request.headers()['x-cwa-background'], contentType: request.headers()['content-type'] })
+    const [status, answer] = answers(path)
+    await route.fulfill({ status, headers, contentType: 'application/json', body: answer ? JSON.stringify(answer) : '' })
+  })
+  return { calls }
+}
+
+async function sessionShot(page, name) {
+  if (!process.env.SESSION_SHOTS) {
+    return
+  }
+  await page.evaluate(() => Promise.all(document.getAnimations().filter(animation => animation.effect?.getComputedTiming().iterations !== Infinity).map(animation => animation.finished.catch(() => undefined))))
+  await page.screenshot({ path: `${process.env.SESSION_SHOTS}/${name}.png`, fullPage: false })
+}
+
+async function sessionAtPhoneWidth(page, name, surface = page.locator('html')) {
+  await page.setViewportSize({ width: 390, height: 844 })
+  assert(await surface.evaluate(element => element.scrollWidth) <= 390, `${name} is wider than a phone`)
+  await sessionShot(page, `${name}-phone`)
+  await page.setViewportSize({ width: 1280, height: 900 })
+}
+
+test('139. an admin who does nothing is asked "Still there?" two minutes before their limit with a countdown, I\'m here keeps them, and at the limit a sign-in covers the page in edit mode, signs the session out and lets the same admin carry on where they were', async ({ cwa: t }) => {
+  const { page, settle } = t
+  t.allowConsoleErrors(/^Failed to load resource: the server responded with a status of 401/)
+  let signedIn = true
+  await meWith(t, SESSION_ME, () => signedIn)
+  const { calls } = await answerSessions(t, (path) => {
+    if (path === '/logout') {
+      signedIn = false
+    }
+    return [204]
+  })
+  const { posts } = await answerTwoFactor(t, () => {
+    signedIn = true
+    return [204]
+  })
+  await page.clock.install()
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await openEditMode(t)
+  const url = page.url()
+
+  await page.clock.fastForward('03:01')
+  const warning = page.getByTestId('session-still-there')
+  await expect(warning).toBeVisible()
+  await expect(warning).toHaveAttribute('role', 'alertdialog')
+  await expect(page.getByTestId('session-countdown')).toHaveText(/^1:5\d$/)
+  await page.clock.fastForward('00:10')
+  await expect(page.getByTestId('session-countdown')).toHaveText(/^1:4\d$/)
+  await sessionShot(page, 'still-there')
+  const meReads = page.waitForRequest(request => new URL(request.url()).pathname === `${apiPrefix}/me` && request.method() === 'GET')
+  await warning.getByRole('button', { name: 'I\'m here', exact: true }).click()
+  expect((await meReads).headers()['x-cwa-background']).toBeUndefined()
+  await expect(warning).toHaveCount(0)
+
+  await page.clock.fastForward('05:01')
+  const overlay = page.getByTestId('session-lock')
+  await expect(overlay).toBeVisible()
+  await expect(overlay.getByRole('heading', { level: 1 })).toHaveText('Sign in again to carry on')
+  await expect(overlay).toContainText('Signed out after 5 minutes idle')
+  await expect(page.locator('input[name="username"]')).toHaveValue('admin')
+  expect(calls).toEqual([{ method: 'POST', path: '/logout', background: undefined, contentType: undefined }])
+  await expect(page.getByRole('button', { name: 'Done', exact: true, includeHidden: true })).toBeAttached()
+  await settle()
+  await sessionShot(page, 'overlay')
+  await sessionAtPhoneWidth(page, 'overlay', overlay)
+
+  await page.locator('input[type="password"]').fill('admin')
+  await page.locator('input[type="password"]').press('Enter')
+  await expect(overlay).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Done', exact: true })).toBeVisible()
+  expect(page.url()).toBe(url)
+  expect(posts().map(({ path, body }) => [path, body])).toEqual([['/login', { username: 'admin', password: 'admin' }]])
+  await settle()
+})
+
+test('140. a session that ended on the server is found by the next request the admin makes, which asks them to sign in again with their code, in place', async ({ cwa: t }) => {
+  const { page, settle } = t
+  t.allowConsoleErrors(/^Failed to load resource: the server responded with a status of (401|422)/)
+  let signedIn = true
+  await meWith(t, SESSION_ME, () => signedIn)
+  await answerSessions(t, () => [204])
+  const { posts } = await answerTwoFactor(t, (method, path, body) => {
+    if (path === '/login') {
+      return [200, { twoFactor: { methods: ['totp', 'recovery'], trustedDeviceDays: 30 } }]
+    }
+    if (body.code !== '123456') {
+      return [422, { violations: [{ propertyPath: 'code', code: CODE_REQUIRED, message: 'That code is not valid. Enter the code your authenticator app shows now.' }] }]
+    }
+    signedIn = true
+    return [204]
+  })
+  await page.clock.install()
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await openEditMode(t)
+  const url = page.url()
+
+  signedIn = false
+  await page.clock.fastForward('02:40')
+  await page.keyboard.press('Shift')
+  const overlay = page.getByTestId('session-lock')
+  await expect(overlay).toBeVisible()
+  await expect(overlay).toContainText('Your session has ended')
+  await page.locator('input[type="password"]').fill('admin')
+  await page.locator('input[type="password"]').press('Enter')
+  const code = overlay.getByLabel('Authentication code', { exact: true })
+  await expect(code).toBeVisible()
+  await code.fill('000000')
+  await code.press('Enter')
+  await expect(overlay.getByTestId('auth-error')).toHaveText('That code is not valid. Enter the code your authenticator app shows now.')
+  await settle()
+  await sessionShot(page, 'overlay-two-factor')
+  await code.fill('123456')
+  await code.press('Enter')
+  await expect(overlay).toHaveCount(0)
+  expect(page.url()).toBe(url)
+  expect(posts().map(({ path }) => path)).toEqual(['/login', '/2fa/verify', '/2fa/verify'])
+  await expect(page.getByRole('button', { name: 'Done', exact: true })).toBeVisible()
+  await settle()
+})
+
+test('141. My profile chooses how long before asking to sign in again, up to the site default, shows a refusal on the field, and Sign out everywhere asks first, then signs this browser out too and lands on sign-in', async ({ cwa: t }) => {
+  const { page, base, settle } = t
+  t.allowConsoleErrors(/^Failed to load resource: the server responded with a status of (401|404|422)/)
+  let signedIn = true
+  let chosen = null
+  await meWith(t, { ...SESSION_ME, effectiveIdleTimeoutMinutes: 30 }, () => signedIn)
+  await answerNoAssistants(t)
+  await page.route(url => /\/_\/(routes|resource_manifest)\/\/$/.test(url.pathname), route => route.fulfill({ status: 404, headers: { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true' }, contentType: 'application/json', body: '{}' }))
+  const patches = []
+  await page.route(url => /\/users\/[^/]+$/.test(url.pathname), async (route) => {
+    const request = route.request()
+    if (request.method() !== 'PATCH') {
+      return route.fallback()
+    }
+    const body = request.postDataJSON()
+    patches.push(body)
+    const headers = { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true' }
+    if (body.idleTimeoutMinutes === 30) {
+      return route.fulfill({ status: 422, headers, contentType: 'application/ld+json', body: JSON.stringify({ violations: [{ propertyPath: 'idleTimeoutMinutes', message: 'Choose 15 minutes or less.' }] }) })
+    }
+    chosen = body.idleTimeoutMinutes
+    return route.fulfill({ headers, contentType: 'application/ld+json', body: JSON.stringify({ '@id': new URL(request.url()).pathname, '@type': 'User', 'username': 'admin', 'idleTimeoutMinutes': chosen, 'effectiveIdleTimeoutMinutes': chosen ?? 30, 'defaultIdleTimeoutMinutes': 30 }) })
+  })
+  const { calls } = await answerSessions(t, () => {
+    signedIn = false
+    return [204]
+  })
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto(`${base}/_cwa/account#account`)
+  const section = page.getByTestId('account-inactivity')
+  await expect(section).toBeVisible()
+  const select = section.getByRole('combobox', { name: 'Ask me to sign in again after' })
+  await expect(select).toContainText('Site default (30 minutes)')
+  await select.click()
+  const listbox = page.getByRole('listbox')
+  await expect(listbox.getByRole('option')).toHaveText(['Site default (30 minutes)', '5 minutes', '10 minutes', '15 minutes', '30 minutes'])
+  await listbox.getByRole('option', { name: '15 minutes', exact: true }).click()
+  await expect(select).toContainText('15 minutes')
+  await select.click()
+  await page.getByRole('listbox').getByRole('option', { name: '30 minutes', exact: true }).click()
+  await expect(section).toContainText('Choose 15 minutes or less.')
+  expect(patches).toEqual([{ idleTimeoutMinutes: 15 }, { idleTimeoutMinutes: 30 }])
+  await section.scrollIntoViewIfNeeded()
+  await settle()
+  await sessionShot(page, 'inactivity-setting')
+
+  await page.getByTestId('account-sign-out-everywhere-button').click()
+  const dialog = page.getByRole('alertdialog')
+  await expect(dialog).toContainText('Sign out everywhere?')
+  await expect(dialog).toContainText('This ends every session you have, on every device and browser, this one included.')
+  await expect(dialog).toContainText('Every assistant connected to your account is disconnected')
+  await settle()
+  await sessionShot(page, 'sign-out-everywhere-own')
+  await dialog.getByRole('button', { name: 'Sign out everywhere', exact: true }).click()
+  await page.waitForURL(url => url.pathname === '/login')
+  expect(calls).toEqual([{ method: 'POST', path: '/me/sign_out_everywhere', background: undefined, contentType: 'application/json' }])
+  await settle()
+})
+
+test('142. a user admin sets a user\'s inactivity time in the user dialog and signs them out everywhere after a danger confirm, a refusal said in words, and can\'t do it to themselves', async ({ cwa: t }) => {
+  const { page, base, settle } = t
+  t.allowConsoleErrors(/^Failed to load resource: the server responded with a status of 403/)
+  const user = { '@id': `${apiPrefix}/users/0b6f3a1e-8a4b-4c55-9b0e-2f1d7c3e9a10`, '@type': 'User', 'username': 'pat', 'emailAddress': 'pat@example.com', 'emailAddressVerified': true, 'enabled': true, 'roles': ['ROLE_CMS_ADMIN', 'ROLE_USER'], 'createdAt': '2026-11-01T10:00:00+00:00', 'updatedAt': '2026-12-01T10:00:00+00:00', 'idleTimeoutMinutes': null, 'effectiveIdleTimeoutMinutes': 30, 'defaultIdleTimeoutMinutes': 30, '_metadata': { persisted: true } }
+  const headers = { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true' }
+  await page.route(url => url.pathname.startsWith(`${apiPrefix}/users`) && !url.pathname.endsWith('/sign_out_everywhere'), route => route.fulfill({
+    headers,
+    contentType: 'application/ld+json',
+    body: JSON.stringify(new URL(route.request().url()).pathname === user['@id'] ? user : { '@id': `${apiPrefix}/users`, 'member': [user], 'totalItems': 1 }),
+  }))
+  let refuse = true
+  const { calls } = await answerSessions(t, () => refuse ? [403, { title: 'Forbidden', status: 403, reason: 'cannot_manage_user' }] : [204])
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto(`${base}/_cwa/users/${encodeURIComponent(user['@id'])}`)
+  const section = page.getByTestId('user-sessions')
+  await expect(section.getByLabel('Inactivity time', { exact: true })).toHaveValue('')
+  await section.scrollIntoViewIfNeeded()
+  await page.getByTestId('user-sign-out-everywhere').click()
+  const dialog = page.getByRole('alertdialog')
+  await expect(dialog).toContainText('Sign “pat” out everywhere?')
+  await expect(dialog).toContainText('Every assistant connected to their account is disconnected.')
+  await settle()
+  await sessionShot(page, 'sign-out-everywhere-user')
+  await dialog.getByRole('button', { name: 'Sign out everywhere', exact: true }).click()
+  await expect(page.getByText('You can\'t manage this user, so you can\'t sign them out.')).toBeVisible()
+  refuse = false
+  await page.getByTestId('user-sign-out-everywhere').click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Sign out everywhere', exact: true }).click()
+  await expect(page.getByText('pat is signed out everywhere')).toBeVisible()
+  expect(calls.map(({ path, contentType }) => [path, contentType])).toEqual([
+    ['/users/0b6f3a1e-8a4b-4c55-9b0e-2f1d7c3e9a10/sign_out_everywhere', 'application/json'],
+    ['/users/0b6f3a1e-8a4b-4c55-9b0e-2f1d7c3e9a10/sign_out_everywhere', 'application/json'],
+  ])
+  await settle()
+})
