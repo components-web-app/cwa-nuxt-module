@@ -35,6 +35,7 @@ vi.mock('#cwa/resources/model-editors', () => ({
     editors.push(editor)
     return () => {}
   }),
+  typedLocalValue: () => undefined,
 }))
 vi.mock('#cwa/resources/realtime-view', () => ({ realtimeView: () => ({ view: { value: undefined }, load: vi.fn().mockResolvedValue(undefined) }) }))
 vi.mock('#cwa/composables/cwa-resource-endpoint', () => ({ useCwaResourceEndpoint: (iri: Ref<string | undefined>) => ({ endpoint: computed(() => iri.value) }) }))

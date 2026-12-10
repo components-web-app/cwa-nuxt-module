@@ -37,6 +37,7 @@ const mockRegisterModelEditor = vi.hoisted(() => vi.fn((_cwa: unknown, editor: u
 }))
 vi.mock('#cwa/resources/model-editors', () => ({
   registerModelEditor: mockRegisterModelEditor,
+  typedLocalValue: () => undefined,
 }))
 
 const realtime = vi.hoisted(() => ({
