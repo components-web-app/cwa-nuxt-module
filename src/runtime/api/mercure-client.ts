@@ -23,6 +23,10 @@ function serverTime(value: unknown) {
   return typeof value === 'string' ? Date.parse(value.replace(/(\.\d{3})\d+/, '$1')) : Number.NaN
 }
 
+function isDelete(resource: CwaResource) {
+  return Object.keys(resource).length === 1 && !!resource['@id']
+}
+
 interface MercureMessageInterface {
   event: MessageEvent
   data: CwaResource & { '@type'?: string }
@@ -127,6 +131,9 @@ export default class MercureClient {
   }
 
   private save(resource: CwaResource, path: string | undefined) {
+    if (isDelete(resource) && !this.resourcesStore.current.byId[resource['@id']]) {
+      return
+    }
     if (this.realtime) {
       this.realtime.receive(resource, path)
       return
@@ -241,6 +248,9 @@ export default class MercureClient {
     if (mercureMessage.data && this.realtime?.isOwnEcho(mercureMessage.data)) {
       return
     }
+    if (mercureMessage.data?._metadata?.deleted === true) {
+      mercureMessage.data = { '@id': mercureMessage.data['@id'] } as CwaResource
+    }
 
     if (!this.isMessageForCurrentResource(mercureMessage)) {
       return
@@ -318,13 +328,13 @@ export default class MercureClient {
         continue
       }
 
-      const isDelete = Object.keys(message.data).length === 1 && message.data['@id']
-      if (!isDelete && message.data['@type'] === 'ComponentPosition') {
+      const deleted = isDelete(message.data)
+      if (!deleted && message.data['@type'] === 'ComponentPosition') {
         toFetch.push(message.data['@id'])
         continue
       }
 
-      if (!isDelete && getResourceTypeFromIri(message.data['@id']) === CwaResourceTypes.PAGE_DATA) {
+      if (!deleted && getResourceTypeFromIri(message.data['@id']) === CwaResourceTypes.PAGE_DATA) {
         toFetch.push(...this.positionsBoundToChangedPageData(message.data))
       }
 
