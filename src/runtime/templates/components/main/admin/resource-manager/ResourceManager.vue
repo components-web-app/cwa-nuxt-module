@@ -29,6 +29,8 @@ import { registerBarFields } from '#cwa/admin/write-violations'
 import type { ResourceStackItem } from '#cwa/admin/resource-stack-manager'
 import { useOneBar } from '#cwa/admin/one-bar'
 import BarTab from '#cwa/templates/components/core/admin/BarTab.vue'
+import { editClickPoints, replayEditClick } from '#cwa/admin/edit-on-click'
+import type { EditPoints } from '#cwa/admin/edit-on-click'
 
 const ComponentUsageBadge = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/cta/ComponentUsageBadge.vue'))
 const SharedInstancesHighlight = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/SharedInstancesHighlight.vue'))
@@ -55,10 +57,12 @@ const managerTabs = useTemplateRef<typeof ManagerTabs | null>('managerTabs')
 const currentManagerTabs = ref<ManagerTab[] | undefined>()
 const cachedPosition = { top: 0, left: 0 }
 let mousedownTarget: null | EventTarget = null
+let mousedownPoint = { x: 0, y: 0 }
+const editClicks = new WeakMap<Event, EditPoints>()
 const cloneMode = useCloneMode($cwa)
 type ClickedTarget = { stack: ResourceStackItem[], type: 'page' | 'layout', point: { x: number, y: number }, link?: HTMLAnchorElement, key: number }
 const cloneTarget = shallowRef<ClickedTarget>()
-const linkTarget = shallowRef<ClickedTarget & { link: HTMLAnchorElement, marked?: HTMLElement }>()
+const linkTarget = shallowRef<ClickedTarget & { link: HTMLAnchorElement, marked?: HTMLElement, edit?: EditPoints }>()
 const pageSettings = shallowRef<PageFieldTarget>()
 let clickedTargetKey = 0
 const { oneBar, managerTucked, show: showBar } = useOneBar($cwa)
@@ -115,6 +119,20 @@ function closeContextMenu(e: MouseEvent) {
 
 function mousedownHandler(e: MouseEvent) {
   mousedownTarget = e.target
+  mousedownPoint = { x: e.clientX, y: e.clientY }
+}
+
+function markEditClick(e: MouseEvent) {
+  const stackManager = $cwa.admin.resourceStackManager
+  if (!$cwa.admin.isEditing || !e.detail || cloneMode.source.value || stackManager.isModuleSelect || pageFieldAt($cwa, e.target)) {
+    return
+  }
+  const points = editClickPoints(e, { target: mousedownTarget, ...mousedownPoint })
+  if (!points) {
+    return
+  }
+  points.end && window.getSelection()?.removeAllRanges()
+  editClicks.set(e, points)
 }
 
 function clickedLink(e: MouseEvent) {
@@ -172,11 +190,13 @@ function clickPageField(e: MouseEvent, type: 'page' | 'layout') {
 }
 
 async function clickHandler(e: MouseEvent, type: 'page' | 'layout') {
-  if (clickPageField(e, type)) {
+  if ($cwa.admin.resourceStackManager.isReplay || clickPageField(e, type)) {
     return
   }
-  const link = clickedLink(e)
-  link && e.preventDefault()
+  const edit = editClicks.get(e)
+  const anchor = clickedLink(e)
+  anchor && e.preventDefault()
+  const link = edit?.end ? undefined : anchor
   // attempt to prevent selecting when dragging mouse over different resources which will not trigger a click on either
   if (e.target !== mousedownTarget && !$cwa.admin.resourceStackManager.isPopulating.value && !(link && !e.detail)) {
     return
@@ -184,7 +204,8 @@ async function clickHandler(e: MouseEvent, type: 'page' | 'layout') {
   completeStack(e, type)
   const stackManager = $cwa.admin.resourceStackManager
   if (!cloneMode.source.value && !link) {
-    stackManager.selectStackIndex(0, false)
+    const selected = await stackManager.selectStackIndex(0, false)
+    selected && edit && replayEditClick(stackManager, edit)
     return
   }
   const stack = [...stackManager.resourceStack.value]
@@ -200,7 +221,7 @@ async function clickHandler(e: MouseEvent, type: 'page' | 'layout') {
   if (!link || (stack.length && !await stackManager.switchScope(type))) {
     return
   }
-  linkTarget.value = { ...target, link }
+  linkTarget.value = { ...target, link, edit }
 }
 
 function completeStack(e: MouseEvent, type: undefined | 'page' | 'layout', isContext: boolean = false) {
@@ -345,6 +366,7 @@ function redrawWhenShown() {
 
 onMounted(() => {
   window.addEventListener('mousedown', mousedownHandler)
+  document.addEventListener('click', markEditClick, true)
   window.addEventListener('resize', $cwa.admin.emitRedraw, false)
   window.addEventListener('focus', $cwa.admin.emitRedraw)
   document.addEventListener('visibilitychange', redrawWhenShown)
@@ -363,6 +385,8 @@ onMounted(() => {
 onBeforeUnmount(() => {
   unregisterBarFields()
   document.documentElement.removeAttribute('data-cwa-editing')
+  window.removeEventListener('mousedown', mousedownHandler)
+  document.removeEventListener('click', markEditClick, true)
   window.removeEventListener('resize', $cwa.admin.emitRedraw)
   window.removeEventListener('focus', $cwa.admin.emitRedraw)
   document.removeEventListener('visibilitychange', redrawWhenShown)
@@ -482,6 +506,7 @@ defineExpose({
     :point="linkTarget.point"
     :link="linkTarget.link"
     :page-settings="!!linkTarget.marked"
+    :edit="linkTarget.edit"
     @page-settings="editLinkedPageField"
     @close="linkTarget = undefined"
   />

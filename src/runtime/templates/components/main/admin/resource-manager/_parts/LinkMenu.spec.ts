@@ -19,14 +19,18 @@ vi.mock('#cwa/admin/page-link', async importOriginal => ({
   followPageLink: vi.fn(async () => {}),
 }))
 
+vi.mock('#cwa/admin/edit-on-click', () => ({
+  replayEditClick: vi.fn(async () => {}),
+}))
+
 const STACK = [
   { iri: '/component/link', displayName: 'Call to action', domElements: ref([]), childIris: ref([]) },
   { iri: '/_/component_positions/p1', domElements: ref([]), childIris: ref([]) },
 ]
 
-function makeCwa() {
+function makeCwa(selected = true) {
   return {
-    admin: { resourceStackManager: { selectStack: vi.fn(async () => {}) } },
+    admin: { resourceStackManager: { selectStack: vi.fn(async () => selected) } },
   }
 }
 
@@ -38,13 +42,13 @@ function anchor(href: string) {
 
 const mounted: { unmount: () => void }[] = []
 
-async function mountMenu(opts: { stack?: typeof STACK, href?: string, type?: 'page' | 'layout', pageSettings?: boolean } = {}) {
-  state.cwa = makeCwa()
+async function mountMenu(opts: { stack?: typeof STACK, href?: string, type?: 'page' | 'layout', pageSettings?: boolean, edit?: { start: { x: number, y: number } }, selected?: boolean } = {}) {
+  state.cwa = makeCwa(opts.selected)
   state.router = { options: { history: { base: '' } } }
   const { default: LinkMenu } = await import('./LinkMenu.vue')
   const wrapper = mount(LinkMenu, {
     attachTo: document.body,
-    props: { stack: opts.stack ?? STACK, type: opts.type ?? 'layout', point: { x: 120, y: 80 }, link: anchor(opts.href ?? '/blog/post'), pageSettings: opts.pageSettings },
+    props: { stack: opts.stack ?? STACK, type: opts.type ?? 'layout', point: { x: 120, y: 80 }, link: anchor(opts.href ?? '/blog/post'), pageSettings: opts.pageSettings, edit: opts.edit },
   })
   mounted.push(wrapper)
   await flushPromises()
@@ -123,5 +127,32 @@ describe('LinkMenu', () => {
     items()[0]!.click()
     await flushPromises()
     expect(wrapper.emitted('page-settings')).toHaveLength(1)
+  })
+  test('a link in text that edits on click: Edit selects and then replays the click where the link was clicked, so the caret lands there (#648)', async () => {
+    const { replayEditClick } = await import('#cwa/admin/edit-on-click')
+    const edit = { start: { x: 120, y: 80 } }
+    await mountMenu({ edit })
+
+    items()[0]!.click()
+    await flushPromises()
+
+    expect(state.cwa.admin.resourceStackManager.selectStack).toHaveBeenCalledWith(STACK, 'layout')
+    expect(replayEditClick).toHaveBeenCalledWith(state.cwa.admin.resourceStackManager, edit)
+  })
+
+  test('Edit replays nothing when the selection did not happen, or for a link in text that does not edit on click (#648)', async () => {
+    const { replayEditClick } = await import('#cwa/admin/edit-on-click')
+    await mountMenu({ edit: { start: { x: 120, y: 80 } }, selected: false })
+    items()[0]!.click()
+    await flushPromises()
+    mounted.splice(0).forEach(wrapper => wrapper.unmount())
+    document.body.innerHTML = ''
+
+    await mountMenu()
+    items()[0]!.click()
+    await flushPromises()
+
+    expect(state.cwa.admin.resourceStackManager.selectStack).toHaveBeenCalled()
+    expect(replayEditClick).not.toHaveBeenCalled()
   })
 })
