@@ -22,8 +22,8 @@ function deletionBody<K extends 'iris' | 'paths'>(key: K, selected: unknown, all
 export default class OrphanedResourceRequests {
   constructor(private readonly cwaFetch: CwaFetch) {}
 
-  public fetchReport(): Promise<OrphanedResourceReport> {
-    return this.cwaFetch.fetch<OrphanedResourceReport>('/_/orphaned_resources')
+  public fetchReport(background?: boolean): Promise<OrphanedResourceReport> {
+    return this.cwaFetch.fetch<OrphanedResourceReport>('/_/orphaned_resources', background ? { background } : undefined)
   }
 
   public async requestScan(): Promise<void> {
@@ -38,8 +38,8 @@ export default class OrphanedResourceRequests {
     return await this.post<OrphanedResourceDeletionResult>('/_/orphaned_resources/delete', body)
   }
 
-  public fetchFileReport(): Promise<OrphanedFileReport> {
-    return this.cwaFetch.fetch<OrphanedFileReport>('/_/orphaned_files')
+  public fetchFileReport(background?: boolean): Promise<OrphanedFileReport> {
+    return this.cwaFetch.fetch<OrphanedFileReport>('/_/orphaned_files', background ? { background } : undefined)
   }
 
   public async requestFileScan(): Promise<void> {

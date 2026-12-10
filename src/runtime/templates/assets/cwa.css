@@ -168,6 +168,7 @@
     --cwa-z-index-dialog: 902;
     --cwa-z-index-notifications: 903;
     --cwa-z-index-context: 904;
+    --cwa-z-index-session: 905;
   }
 }
 .cwa\:\@container {
@@ -312,6 +313,9 @@
 }
 .cwa\:z-peer-outline {
   z-index: var(--cwa-z-index-peer-outline);
+}
+.cwa\:z-session {
+  z-index: var(--cwa-z-index-session);
 }
 .cwa\:col-span-2 {
   grid-column: span 2 / span 2;

@@ -204,6 +204,17 @@ describe.each(cases)('$name', ({ methods, others, use, report: reportOf, emptied
       expect(orphans.scanPending.value).toBe(false)
     })
 
+    test('the report read on load and the one right after Scan are the user\'s, but every later poll is a background request', async () => {
+      vi.useFakeTimers()
+      const orphans = await loaded()
+      expect(mockFetchReport.mock.calls[0][0]).toBeFalsy()
+      mockFetchReport.mockClear()
+      const scanning = orphans.scan()
+      await vi.advanceTimersByTimeAsync(60_000)
+      await scanning
+      expect(mockFetchReport.mock.calls.map(([background]) => !!background)).toEqual([false, true, true, true, true, true])
+    })
+
     test('a scan still running after the polling bound stops polling and says it was requested', async () => {
       vi.useFakeTimers()
       const orphans = await loaded()

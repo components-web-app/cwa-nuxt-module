@@ -9,6 +9,7 @@ import { fieldExplanation } from '../../../../../../test/utils/field-info'
 import * as cwaComposable from '#cwa/composables/cwa'
 import Select from '#cwa/templates/components/ui/Select.vue'
 import Toggle from '#cwa/templates/components/ui/Toggle.vue'
+import PersonalDataDownload from '#cwa/templates/components/core/admin/PersonalDataDownload.vue'
 
 const { mockUseResendVerifyEmail, mockConfirm, showToast, route, cwaFetch, showLanding } = vi.hoisted(() => ({
   cwaFetch: vi.fn(),
@@ -601,6 +602,38 @@ describe('admin user dialog (#461)', () => {
     })
   })
 
+  describe('downloading their data (#613)', () => {
+    test('the Info tab offers a user admin Download their data for this user, before Delete', async () => {
+      const { wrapper } = await setup()
+      tab('Info').click()
+      await flushPromises()
+      const download = wrapper.getComponent(PersonalDataDownload)
+      expect(download.props()).toEqual({ user: { iri: userIri, name: 'someone' }, disabledReason: undefined, hash: undefined })
+      expect(q('[data-testid="personal-data-download"]')!.getAttribute('aria-disabled')).toBeNull()
+      expect(download.element.nextElementSibling).toBe(q('[data-testid="user-delete-section"]'))
+      expect(await axe(document.body)).toHaveNoViolations()
+    })
+
+    test('your own is disabled, pointing to My profile', async () => {
+      const { wrapper } = await setup(stored, { signedInAs: userIri })
+      tab('Info').click()
+      await flushPromises()
+      expect(wrapper.getComponent(PersonalDataDownload).props('disabledReason')).toBe('Download your own data in My profile.')
+      const button = q<HTMLButtonElement>('[data-testid="personal-data-download"]')!
+      expect(button.getAttribute('aria-disabled')).toBe('true')
+      expect(button.textContent).toContain('Download your own data in My profile.')
+      expect(await axe(document.body)).toHaveNoViolations()
+    })
+
+    test('is not offered to someone without the user admin role', async () => {
+      const { wrapper } = await setup(stored, { signedInRoles: ['ROLE_ADMIN', 'ROLE_CMS_ADMIN', 'ROLE_USER'] })
+      tab('Info').click()
+      await flushPromises()
+      expect(wrapper.findComponent(PersonalDataDownload).exists()).toBe(false)
+      expect(q('[data-testid="user-delete-section"]')).not.toBeNull()
+    })
+  })
+
   describe('two-factor sign-in (#657)', () => {
     const withTwoFactor = { ...stored, twoFactorEnabled: true, twoFactorMethods: ['totp', 'passkey', 'recovery'] }
 
@@ -758,6 +791,87 @@ describe('admin user dialog (#461)', () => {
       const button = q<HTMLButtonElement>('[data-testid="user-two-factor-reset"]')!
       expect(button.getAttribute('aria-disabled') === 'true' || button.disabled).toBe(true)
       expect(dialog().innerHTML).toContain(reason)
+    })
+  })
+
+  describe('sessions (#614, #615)', () => {
+    async function typeNumber(value: string) {
+      await type('Inactivity time', value)
+      fieldByLabel('Inactivity time')!.dispatchEvent(new Event('blur'))
+      await flushPromises()
+    }
+
+    const withSessions = { ...stored, idleTimeoutMinutes: null, effectiveIdleTimeoutMinutes: 30, defaultIdleTimeoutMinutes: 30 }
+
+    test('a user admin sets the inactivity time from 5 to 1440 minutes, empty for the site default, which it names', async () => {
+      await setup(withSessions)
+      const input = fieldByLabel('Inactivity time')!
+      expect(input.value).toBe('')
+      expect(fieldExplanation(input.closest('[data-cwa-field]')!, 'After this many minutes without using the admin, they\'re asked to sign in again. From 5 to 1440 (a day). Leave it empty for the site default. The site default for them is 30 minutes.')).toEqual({ info: true, line: false })
+      expect(await axe(document.body)).toHaveNoViolations()
+    })
+
+    test('the time saves with the dialog\'s Save', async () => {
+      const { updateResource } = await setup(withSessions)
+      await typeNumber('90')
+      await clickSave()
+      expect(updateResource.mock.calls[0]![0].data).toEqual({ idleTimeoutMinutes: 90 })
+    })
+
+    test('a 422 is shown on the field', async () => {
+      const { refuseWith422 } = await setup(withSessions)
+      refuseWith422('idleTimeoutMinutes', 'This value should be between 5 and 1440.')
+      await typeNumber('90')
+      await clickSave()
+      expect(errorOf('Inactivity time')).toBe('This value should be between 5 and 1440.')
+    })
+
+    test('there is no Sessions section when the API sends no idle times', async () => {
+      await setup()
+      expect(q('[data-testid="user-sessions"]')).toBeNull()
+    })
+
+    test('Sign out everywhere asks first in a danger confirm, then posts to the user\'s own endpoint as JSON and says it is done', async () => {
+      mockConfirm.mockResolvedValue(true)
+      cwaFetch.mockResolvedValue(undefined)
+      await setup(withSessions)
+      q<HTMLButtonElement>('[data-testid="user-sign-out-everywhere"]')!.click()
+      await flushPromises()
+      const asked = mockConfirm.mock.calls[0]![0]
+      expect(asked).toMatchObject({ title: 'Sign “someone” out everywhere?', go: 'Sign out everywhere', tone: 'danger' })
+      expect(asked.lines.map(({ text }: { text: string }) => text).join(' ')).toMatch(/ends every session they have.*Every assistant connected to their account is disconnected/s)
+      expect(cwaFetch).toHaveBeenCalledExactlyOnceWith('/users/uuid-user/sign_out_everywhere', expect.objectContaining({ method: 'POST', headers: { 'content-type': 'application/json' }, body: {} }))
+      expect(showToast).toHaveBeenCalledWith({ tone: 'success', title: 'someone is signed out everywhere' })
+    })
+
+    test('cancelled, it sends nothing', async () => {
+      mockConfirm.mockResolvedValue(false)
+      await setup(withSessions)
+      q<HTMLButtonElement>('[data-testid="user-sign-out-everywhere"]')!.click()
+      await flushPromises()
+      expect(cwaFetch).not.toHaveBeenCalled()
+    })
+
+    test.each([
+      [403, { reason: 'user_admin_required' }, 'Only a user admin can sign someone else out everywhere.'],
+      [403, { reason: 'cannot_manage_user' }, 'You can\'t manage this user, so you can\'t sign them out.'],
+      [404, {}, 'This user no longer exists. Reload the list.'],
+      [500, {}, 'Something went wrong on the server. Nobody was signed out. Try again.'],
+      [undefined, undefined, 'You\'re offline, or the site didn\'t answer. Nobody was signed out. Check your connection, then try again.'],
+    ])('a %s refusal is said in words', async (statusCode, data, words) => {
+      mockConfirm.mockResolvedValue(true)
+      cwaFetch.mockRejectedValue(Object.assign(new Error('refused'), { statusCode, data }))
+      await setup(withSessions)
+      q<HTMLButtonElement>('[data-testid="user-sign-out-everywhere"]')!.click()
+      await flushPromises()
+      expect(showToast).toHaveBeenCalledExactlyOnceWith({ tone: 'error', title: 'someone wasn\'t signed out.', description: words })
+    })
+
+    test('is disabled for yourself, pointing to My profile', async () => {
+      await setup(withSessions, { signedInAs: userIri })
+      const button = q<HTMLButtonElement>('[data-testid="user-sign-out-everywhere"]')!
+      expect(button.getAttribute('aria-disabled') === 'true' || button.disabled).toBe(true)
+      expect(dialog().innerHTML).toContain('Sign yourself out everywhere from My profile.')
     })
   })
 

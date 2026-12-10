@@ -5,7 +5,7 @@ import type {
 import { toRenderConfig } from '#cwa/storage/stores/site-config/getters'
 import type CwaFetch from '#cwa/api/fetcher/cwa-fetch'
 import { useCwaSiteConfig } from '#cwa/composables/useCwaSiteConfig'
-import type { SiteConfigParams } from '#cwa/types'
+import type { SiteConfigChanges, SiteConfigParams } from '#cwa/types'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 import type { SiteConfigSaveFailure } from '#cwa/api/site-config-save'
 import type { PageCacheWarmProgress, PageCacheWarmSummary } from '#cwa/api/page-cache-warm'
@@ -61,7 +61,7 @@ export default class SiteConfig {
     return { serverConfig, config: this.utils.mergeConfig(this.userConfig, serverConfig) }
   }
 
-  public async saveConfig(newConfig: Partial<SiteConfigParams>): Promise<SiteConfigSaveFailure[]> {
+  public async saveConfig(newConfig: SiteConfigChanges): Promise<SiteConfigSaveFailure[]> {
     const { saveSiteConfig } = await import('#cwa/api/site-config-save')
     return saveSiteConfig(this.cwaFetch, this.store, this.userConfig, newConfig, () => this.loadConfig())
   }

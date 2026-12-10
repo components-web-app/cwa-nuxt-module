@@ -15,6 +15,7 @@ export type CwaLoginStep = 'password' | 'code' | 'setup'
 export interface UseCwaLoginOps {
   redirect?: MaybeRefOrGetter<string | undefined>
   onSignedIn?: () => void
+  stayOnPage?: boolean
 }
 
 const INVALID_CREDENTIALS = 'Invalid credentials.'
@@ -49,7 +50,7 @@ function landingChallenge(landing: SsoLanding): TwoFactorChallenge {
 export const useCwaLogin = (ops: UseCwaLoginOps = {}) => {
   const $cwa = useCwa()
   const route = useRoute()
-  const landing = ssoLanding(route.query)
+  const landing = ops.stayOnPage ? {} : ssoLanding(route.query)
 
   const credentials = reactive({
     username: '',
@@ -72,6 +73,9 @@ export const useCwaLogin = (ops: UseCwaLoginOps = {}) => {
 
   function signedIn() {
     ops.onSignedIn?.()
+    if (ops.stayOnPage) {
+      return
+    }
     navigateTo(getRedirectTarget(), { replace: withoutTrailingSlash(route.path) === loginPath })
   }
 
@@ -156,7 +160,7 @@ export const useCwaLogin = (ops: UseCwaLoginOps = {}) => {
     submitting.value = false
   }
 
-  getCurrentInstance() && onMounted(() => {
+  getCurrentInstance() && !ops.stayOnPage && onMounted(() => {
     const query = route.query ?? {}
     if (!SSO_LANDING_KEYS.some(key => key in query)) {
       return

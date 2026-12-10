@@ -481,6 +481,7 @@ export class Presence {
         method: 'POST',
         body: { clientId: this.clientId, ...request.body },
         retry: 0,
+        background: true,
         onResponse: () => {},
       })
       this.failures = 0

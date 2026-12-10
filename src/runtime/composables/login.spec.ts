@@ -78,6 +78,16 @@ describe('useCwaLogin', () => {
     expect(mockNavigateTo).toHaveBeenCalledWith('/', { replace: true })
   })
 
+  test('a sign-in that must keep the page it is on, stayOnPage, tells onSignedIn and goes nowhere, after the password or a code', async () => {
+    const onSignedIn = vi.fn()
+    mockAuth.signIn.mockResolvedValue({ '@id': '/user/1' })
+    await useCwaLogin({ onSignedIn, stayOnPage: true }).signIn()
+    mockAuth.completeSignIn.mockResolvedValue({ '@id': '/user/1' })
+    await useCwaLogin({ onSignedIn, stayOnPage: true }).finishSignIn()
+    expect(onSignedIn).toHaveBeenCalledTimes(2)
+    expect(mockNavigateTo).not.toHaveBeenCalled()
+  })
+
   test.each([
     ['replaces the login page in the history', '/sign-in', true],
     ['replaces the login page opened with a trailing slash', '/sign-in/', true],
@@ -421,6 +431,23 @@ describe('useCwaLogin', () => {
       await flushPromises()
       return wrapper
     }
+
+    test('a form that stays on its page, such as the idle lock, leaves a landing to the page it is on: no code step, no error and the address untouched', async () => {
+      mockRoute.query = { two_factor: '1', sso_linked: 'microsoft', sso_error: 'cancelled' }
+      mount(defineComponent({
+        setup() {
+          login = useCwaLogin({ stayOnPage: true })
+          return () => h('div')
+        },
+      }))
+      await flushPromises()
+      await vi.dynamicImportSettled()
+      await flushPromises()
+      expect(login.step.value).toBe('password')
+      expect(login.challenge.value).toBeUndefined()
+      expect(login.error.value).toBeUndefined()
+      expect(mockNavigateTo).not.toHaveBeenCalled()
+    })
 
     test('a provider that needs the second factor lands on the code step at once with the methods and trusted browser days it names, sends nothing, and drops the landing from the address, keeping the redirect', async () => {
       const query = { two_factor: '1', two_factor_methods: 'totp,passkey,recovery', trusted_device_days: '30', redirect: '/_cwa/pages' }

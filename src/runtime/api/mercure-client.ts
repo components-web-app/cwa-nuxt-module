@@ -16,6 +16,8 @@ import type Cwa from '#cwa/cwa'
 import { useProcess } from '#cwa/composables/process'
 
 const REALTIME_EVENT_TYPE = 'CwaRealtimeEvent'
+const RECONNECT_FIRST_MS = 2000
+const RECONNECT_MAX_MS = 60000
 
 function serverTime(value: unknown) {
   return typeof value === 'string' ? Date.parse(value.replace(/(\.\d{3})\d+/, '$1')) : Number.NaN
@@ -30,6 +32,7 @@ export default class MercureClient {
   private eventSource?: EventSource
   private lastEventId?: string
   private onlineListenerAttached = false
+  private reconnect?: { timer?: ReturnType<typeof setTimeout>, delay: number }
   private mercureMessageQueue: MercureMessageInterface[] = []
   private fetcher?: Fetcher
   private requestCount?: ComputedRef<number>
@@ -84,10 +87,15 @@ export default class MercureClient {
     this.closeMercure()
 
     logger.info(`Initializing Mercure '${this.hubUrl}'`)
-    this.eventSource = new EventSource(this.hubUrl, { withCredentials: true })
-    this.eventSource.onmessage = (event: MessageEvent) => this.handleMercureMessage(event)
-    this.eventSource.onerror = () => this.handleConnectionLost()
-    this.eventSource.onopen = () => this.handleConnectionOpen()
+    const eventSource = this.eventSource = new EventSource(this.hubUrl, { withCredentials: true })
+    eventSource.onmessage = (event: MessageEvent) => this.handleMercureMessage(event)
+    eventSource.onerror = () => {
+      this.handleConnectionLost()
+      if (eventSource === this.eventSource && eventSource.readyState === 2) {
+        this.reconnectLater()
+      }
+    }
+    eventSource.onopen = () => this.handleConnectionOpen()
     this.listenForOnline()
   }
 
@@ -160,7 +168,13 @@ export default class MercureClient {
     logger.warn('Mercure connection lost. Resources will be revalidated when it returns.')
   }
 
+  private reconnectLater() {
+    const delay = Math.min((this.reconnect?.delay ?? RECONNECT_FIRST_MS / 2) * 2, RECONNECT_MAX_MS)
+    this.reconnect = { delay, timer: setTimeout(() => this.init(true), delay) }
+  }
+
   private handleConnectionOpen() {
+    this.reconnect = undefined
     const isReconnect = this.mercureStore.connected === false
     this.mercureStore.connected = true
     if (!isReconnect) {
@@ -197,6 +211,7 @@ export default class MercureClient {
   }
 
   public closeMercure() {
+    clearTimeout(this.reconnect?.timer)
     if (this.eventSource) {
       this.eventSource.close()
       logger.info('Mercure Event Source Closed')
@@ -358,6 +373,7 @@ export default class MercureClient {
           path,
           noSave: true,
           shallowFetch: true,
+          background: true,
         })
         fetchPromises.push(fetchPromise)
       }

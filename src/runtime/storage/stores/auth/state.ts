@@ -21,6 +21,9 @@ export interface CwaUser extends CwaResource {
   twoFactorMethods?: string[]
   ssoOnly?: boolean
   canPublish?: boolean
+  idleTimeoutMinutes?: number | null
+  effectiveIdleTimeoutMinutes?: number | null
+  defaultIdleTimeoutMinutes?: number | null
 }
 
 export interface CwaAuthStateInterface {

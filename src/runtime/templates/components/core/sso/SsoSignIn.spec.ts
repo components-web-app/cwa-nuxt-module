@@ -16,10 +16,10 @@ const PROVIDERS = [
   { id: 'github', name: 'GitHub', preset: 'github', startUrl: 'https://api.example.com/_api/sso/github/start' },
 ]
 
-async function mountLogin(redirect = '/') {
+async function mountLogin(redirect = '/', newTab = false) {
   const wrapper = mount(LoginPage, {
     props: { submitButtonText: 'Sign in', submitting: false, modelValue: { username: '', password: '' } },
-    slots: { after: () => h(SsoSignIn, { redirect }) },
+    slots: { after: () => h(SsoSignIn, { redirect, newTab }) },
     global: { stubs: { CwaLogo: { render: () => h('svg') }, NuxtLink: RouterLinkStub } },
     attachTo: document.body,
   })
@@ -55,6 +55,21 @@ describe('signing in with Google, Microsoft or GitHub (#658)', () => {
     expect(form.contains(links()[0]!)).toBe(false)
     expect(form.compareDocumentPosition(links()[0]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(await axe(document.body)).toHaveNoViolations()
+  })
+
+  test('asked to keep the page it is on, each provider opens in a new tab and says so to a screen reader', async () => {
+    fetch.mockResolvedValue({ providers: PROVIDERS })
+    await mountLogin('/page', true)
+    expect(links().map(link => [link.target, link.rel])).toEqual(PROVIDERS.map(() => ['_blank', 'noopener']))
+    expect(links()[0]!.textContent?.trim()).toBe('Sign in with Google (opens a new tab)')
+    expect(links()[0]!.querySelector('.cwa\\:sr-only')?.textContent).toBe(' (opens a new tab)')
+    expect(await axe(document.body)).toHaveNoViolations()
+  })
+
+  test('otherwise a provider opens in the same tab', async () => {
+    fetch.mockResolvedValue({ providers: PROVIDERS })
+    await mountLogin('/page')
+    expect(links().every(link => !link.hasAttribute('target') && !link.hasAttribute('rel'))).toBe(true)
   })
 
   test('choosing a provider remembers its name, so a refusal on the way back can name it', async () => {
