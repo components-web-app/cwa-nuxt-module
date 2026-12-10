@@ -280,6 +280,41 @@ describe('restoring this version', () => {
     expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ tone: 'danger', lines: expect.arrayContaining([{ text: 'Visitors see it straight away.', emphasis: 'strong' }]) }))
   })
 
+  test.each([
+    [['file'], 'Files aren\'t restored. File keeps its current file. Upload earlier files again if you need them.'],
+    [['image', 'file'], 'Files aren\'t restored. Image and File keep their current files. Upload earlier files again if you need them.'],
+    [['image', 'file', 'logoFile'], 'Files aren\'t restored. Image, File and Logo file keep their current files. Upload earlier files again if you need them.'],
+  ])('the confirm says the files in %j aren\'t restored, and the preview does not', async (fields, line) => {
+    await setup(entry(), { preview: [{ ...draftPreview, files: { restorable: false, reason: 'not_kept', fields } }] })
+    confirm.mockResolvedValue(false)
+    await click('[data-testid="history-open-restore"]')
+    expect(text('[data-testid="history-preview"]')).not.toContain('Files aren\'t restored')
+    await click('[data-testid="history-restore"]')
+    expect(confirm.mock.calls[0]![0].lines).toEqual([
+      { text: 'It comes back as a draft. Visitors see it only once it is published.' },
+      { text: line, emphasis: 'strong' },
+      { text: 'It becomes the newest version in the history, so you can restore another version afterwards.', emphasis: 'muted' },
+    ])
+  })
+
+  test('a resource without files is confirmed without the files line', async () => {
+    await setup()
+    confirm.mockResolvedValue(false)
+    await click('[data-testid="history-open-restore"]')
+    await click('[data-testid="history-restore"]')
+    expect(confirm.mock.calls[0]![0].lines.map((line: { text: string }) => line.text).join(' ')).not.toContain('Files')
+  })
+
+  test('when only its files could differ, nothing would change and there is nothing to press', async () => {
+    const { posts } = await setup(entry(), { preview: [{ changes: {}, result: 'draft', files: { restorable: false, reason: 'not_kept', fields: ['file'] } }] })
+    await click('[data-testid="history-open-restore"]')
+    expect(text('[data-testid="history-preview-nothing"]')).toBe('It already matches this version, so restoring would change nothing.')
+    expect(q('[data-testid="history-restore"]')!.getAttribute('aria-disabled') === 'true' || q<HTMLButtonElement>('[data-testid="history-restore"]')!.disabled).toBe(true)
+    await click('[data-testid="history-restore"]')
+    expect(confirm).not.toHaveBeenCalled()
+    expect(posts()).toEqual([])
+  })
+
   test('once confirmed, posts the restore once, says so and hands back to the list', async () => {
     const { posts, wrapper } = await setup()
     await click('[data-testid="history-open-restore"]')
