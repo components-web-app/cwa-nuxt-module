@@ -6,6 +6,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Changed
 
+- In edit mode one click into on-page text that opts in (`data-cwa-edit-on-click`, as `CwaUiInlineEdit` and the TipTap reference do) selects its component and puts the cursor where you clicked, and a drag selects that text in the editor ([40015976](https://github.com/components-web-app/cwa-nuxt-module/commit/4001597642155de498e7258765a6773256d32d63), [#648](https://github.com/components-web-app/cwa-nuxt-module/issues/648)).
 - Restoring an earlier version of something with files says first that its files aren't restored and keep their current files. Needs api-components-bundle 2.0.0-alpha.56 ([958c6870](https://github.com/components-web-app/cwa-nuxt-module/commit/958c687095a32d55dd3a06b81f5694a3151ba960)).
 
 ### Fixed
