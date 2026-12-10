@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Fixed
+
+- Screen readers no longer find an unnamed image beside Done in edit mode (saves are already announced), and a date field's calendar is named after the field, such as "Go live, December 2026", no longer "Event Date" ([#664](https://github.com/components-web-app/cwa-nuxt-module/issues/664), [84a2edff](https://github.com/components-web-app/cwa-nuxt-module/commit/84a2edffd03b78d0c978fc8c65dc501c9a183448)).
+
 ## [2.0.0-alpha.49] - 2026-12-10
 
 Needs api-components-bundle 2.0.0-alpha.59.
