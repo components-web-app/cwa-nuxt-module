@@ -60,7 +60,7 @@ describe('an extension\'s admin area', () => {
   })
 
   test('the Dashboard opens for everyone the admin header shows for', () => {
-    expect(useRouter().resolve('/_cwa').meta.cwaAdminRole).toEqual(['ROLE_CMS_ADMIN', 'ROLE_USER_ADMIN', 'ROLE_ADMIN', 'ROLE_FIXTURE_REPORTS'])
+    expect(useRouter().resolve('/_cwa').meta.cwaAdminRole).toEqual(['ROLE_CMS_ADMIN', 'ROLE_CMS_EDITOR', 'ROLE_USER_ADMIN', 'ROLE_ADMIN', 'ROLE_FIXTURE_REPORTS'])
   })
 })
 

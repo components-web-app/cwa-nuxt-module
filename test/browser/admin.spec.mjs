@@ -4300,7 +4300,7 @@ test('126. the page where an assistant is allowed cannot be framed, asks nobody 
   expect(writes()).toHaveLength(2)
 })
 
-test('127. My profile lists the connected assistants and the allowed hosts: a refused host shows why on its field, an added one can be removed, Disconnect asks first, and an admin who can\'t publish loses the live changes switch', async ({ cwa: t }) => {
+test('127. My profile lists the connected assistants and the allowed hosts: a refused host shows why on its field, an added one can be removed, Disconnect asks first, and an admin who can\'t publish has the live changes switch off and disabled', async ({ cwa: t }) => {
   const { page, base, settle } = t
   t.allowConsoleErrors(refusedResource, /^Failed to load resource: the server responded with a status of 403/)
   let canPublish = true
@@ -4385,7 +4385,9 @@ test('127. My profile lists the connected assistants and the allowed hosts: a re
   await dialog.getByRole('button', { name: 'Turn on live changes', exact: true }).click()
   await expect(dialog).toHaveCount(0)
   await expect(page.getByText('Your account can\'t publish, so it can\'t give an assistant live changes.', { exact: true })).toBeVisible()
-  await expect(page.getByRole('switch')).toHaveCount(0)
+  const refused = page.getByRole('switch', { name: 'Live changes for Writing Helper at helper.example', exact: true })
+  await expect(refused).toHaveAttribute('aria-checked', 'false')
+  await expect(refused).toBeDisabled()
   await settle()
   await assistantShot(page, 'live-row-cannot-publish')
   expect(writes().at(-1).body).toEqual({ csrfToken: 'list', liveChanges: true, password: 'admin' })
@@ -5476,4 +5478,25 @@ test('138. Site settings\' Security log lists sign-ins and account changes in wo
   await settle()
   expect(asked.filter(path => /site_config|orphaned|\/_\/version|change_histor/.test(path))).toEqual([])
   await auditShot(page, 'security-user-admin')
+})
+
+test('139. a content editor types a title on the page, which saves to its draft, and Publish is shown disabled, saying someone who can publish needs to do it', async ({ cwa: t }) => {
+  const { page, seed } = t
+  await meWith(t, { roles: ['ROLE_CMS_EDITOR', 'ROLE_USER'], canPublish: false })
+  const title = (await t.api.create('/component/titles', { title: 'Title on the page' }))['@id']
+  await t.api.create('/_/component_positions', { componentGroup: seed.iris.pageAGroup, component: title })
+  await openEditMode(t)
+
+  await page.getByTestId('inline-edit-value').filter({ hasText: 'Title on the page' }).click()
+  const input = page.getByTestId('inline-edit-editor')
+  await input.fill('Title edited on the page')
+  await input.press('Enter')
+
+  await eventually(() => t.rehearsal.writes.find(w => w.method === 'PATCH' && w.path.startsWith(title) && w.body?.title === 'Title edited on the page'), `No PATCH of the draft title: ${JSON.stringify(t.rehearsal.writes)}`)
+  const publish = page.getByTestId('component-menu').getByRole('button', { name: /^Publish/ })
+  await eventually(async () => await publish.getAttribute('aria-disabled') === 'true', 'Publish is not disabled for a content editor')
+  const reason = await publish.evaluate(el => document.getElementById(el.getAttribute('aria-describedby'))?.textContent?.trim())
+  expect(reason).toBe('Someone who can publish needs to do this.')
+  await t.settle()
+  expect(t.rehearsal.writes.filter(w => w.method !== 'GET' && w.path.startsWith(title)).map(w => w.method)).toEqual(['PATCH'])
 })

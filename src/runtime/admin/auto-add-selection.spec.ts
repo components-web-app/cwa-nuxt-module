@@ -157,7 +157,7 @@ function build(opts: { publishable?: boolean } = {}) {
     resourcesManager,
     admin,
     componentGroupReorders: new ComponentGroupReorders(admin, resources, resourcesManager),
-    auth: { isAdmin: computed(() => true), signedIn: computed(() => true), user: { '@id': '/_api/users/admin' }, hasRole: () => true },
+    auth: { isAdmin: computed(() => true), canEdit: computed(() => true), signedIn: computed(() => true), user: { '@id': '/_api/users/admin' }, hasRole: () => true },
     isStaticRender: false,
     addUniquePromise: async (_group: string, _key: string, fn: () => Promise<void>) => fn(),
     fetchResource: (event: any) => fetcher.fetchResource(event),
