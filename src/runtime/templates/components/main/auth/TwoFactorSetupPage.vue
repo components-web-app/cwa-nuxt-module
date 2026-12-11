@@ -1,6 +1,6 @@
 <template>
   <AuthTemplate
-    :title="codes ? 'Save your recovery codes' : 'Set up two-factor sign-in'"
+    :title="codes ? 'Save your recovery codes' : 'Protect your account'"
     :submitting="submitting"
     :submit-button-text="codes || !otpauthUri ? 'Continue' : 'Turn on'"
     :hide-submit="loading || (!otpauthUri && !confirmPassword && !choosing)"
@@ -21,7 +21,7 @@
     </template>
     <template v-else>
       <p class="cwa:m-0 cwa:text-fg-secondary">
-        {{ confirmPassword ? `Your account now needs a second step when you sign in. Enter your password, then ${next}.` : `Your account needs a second step when you sign in. ${next[0]!.toUpperCase()}${next.slice(1)} to continue.` }}
+        {{ siteName }} requires two-step sign-in for your account. {{ confirmPassword ? `Enter your password, then ${next}.` : `${next[0]!.toUpperCase()}${next.slice(1)}${methods.length > 1 ? '.' : ' to continue.'}` }}
       </p>
       <div
         v-if="loading"
@@ -49,9 +49,10 @@
         :invalid="codeError"
       />
       <EnrolMethodChoice
-        v-if="choosing && !otpauthUri"
+        v-if="methods.length > 1 && !otpauthUri"
         v-model="method"
         :methods="methods"
+        label="How you'll confirm it's you"
       />
     </template>
     <div>
@@ -106,6 +107,7 @@ const error = ref<string>()
 const codes = ref<string[]>()
 const saved = ref(false)
 const site = ref('')
+const siteName = computed(() => $cwa.siteConfig?.config.siteName || site.value)
 
 watch(password, (typed) => {
   if (typed) {

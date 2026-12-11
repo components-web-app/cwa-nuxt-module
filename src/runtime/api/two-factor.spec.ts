@@ -203,7 +203,7 @@ describe('two-factor requests (#657)', () => {
     const { $cwa } = fakeCwa({ enabled: false, methods: [], enrolMethods: ['passkey', 'email', 'totp'], required: false, recoveryCodesRemaining: 0, passkeysAvailable: true })
     const status = await readTwoFactorStatus($cwa)
     expect(status.enrolMethods).toEqual(['totp', 'passkey'])
-    expect(enrolOptions(status, true)).toEqual(['totp', 'passkey'])
+    expect(enrolOptions(status, true)).toEqual(['passkey', 'totp'])
     expect(enrolOptions(status, false)).toEqual(['totp'])
     expect(enrolOptions({ enrolMethods: ['passkey'] }, true)).toEqual(['passkey'])
     expect((await readTwoFactorStatus(fakeCwa({ enabled: false, methods: [] }).$cwa)).enrolMethods).toEqual([])

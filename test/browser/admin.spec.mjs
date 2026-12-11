@@ -5152,7 +5152,7 @@ test('134. coming back from a provider for an account with two-factor sign-in go
   signedIn = false
   await page.context().clearCookies()
   await page.goto(`${base}/login?two_factor_enrolment=1&redirect=${encodeURIComponent('/_cwa/account')}`)
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Set up two-factor sign-in')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Protect your account')
   await expect(page.getByRole('img', { name: 'QR code for your authenticator app', exact: true })).toBeVisible()
   await settle()
   await ssoShot(page, 'landing-two-factor-enrolment')
@@ -6077,7 +6077,7 @@ test('153. an admin whose session must now have two-factor sign-in is asked for 
   await page.clock.fastForward('02:40')
   await page.keyboard.press('Shift')
   const overlay = page.getByTestId('session-lock')
-  await expect(overlay.getByRole('heading', { level: 1 })).toHaveText('Set up two-factor sign-in')
+  await expect(overlay.getByRole('heading', { level: 1 })).toHaveText('Protect your account')
   await expect(overlay).toContainText('Enter your password, then set up an authenticator app.')
   await expect(page.getByText('Oops! There was a problem.')).toHaveCount(0)
   await settle()

@@ -280,7 +280,9 @@ describe('sign-in security in My profile (#657)', () => {
     const OPTIONS = { challenge: 'Y2g', rp: { name: 'Example' }, user: { id: 'dXNlcg', name: 'admin', displayName: 'admin' }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }] }
     const PASSKEY_ONLY = { ...ON, methods: ['passkey', 'recovery'], enrolMethods: ['totp', 'passkey'] }
     const TOTP_ONLY = { ...ON, methods: ['totp', 'recovery'], enrolMethods: ['totp', 'passkey'], passkeys: [] }
-    const options = (wrapper: ReturnType<typeof mount>) => wrapper.findAll('[data-testid="two-factor-method"] [data-testid="segmented"] button').map(option => option.text())
+    const cards = (wrapper: ReturnType<typeof mount>) => wrapper.findAll('[data-testid="two-factor-method"] [role="radio"]')
+    const options = (wrapper: ReturnType<typeof mount>) => cards(wrapper).map(card => card.get('[data-testid="enrol-method-title"]').text())
+    const card = (wrapper: ReturnType<typeof mount>, title: string) => cards(wrapper).find(option => option.get('[data-testid="enrol-method-title"]').text() === title)!
 
     test('Turn on first offers an authenticator app or a passkey, and a passkey chosen turns it on with the password alone and shows the recovery codes', async () => {
       const webauthn = installWebAuthn()
@@ -291,10 +293,11 @@ describe('sign-in security in My profile (#657)', () => {
         await wrapper.get('[data-testid="two-factor-turn-on"]').trigger('click')
         await settle()
         expect(confirm).not.toHaveBeenCalled()
-        expect(options(wrapper)).toEqual(['Authenticator app', 'Passkey'])
+        expect(options(wrapper)).toEqual(['Passkey', 'Authenticator app'])
+        expect(card(wrapper, 'Passkey').attributes('aria-checked')).toBe('true')
+        expect(wrapper.get('[data-testid="two-factor-method"] [role="radiogroup"]').attributes('aria-label')).toBe('Add a way to confirm it\'s you')
         expect(await axe(document.body)).toHaveNoViolations()
 
-        await wrapper.findAll('[data-testid="two-factor-method"] [data-testid="segmented"] button').find(option => option.text() === 'Passkey')!.trigger('click')
         await wrapper.get('[data-testid="two-factor-method-form"]').trigger('submit')
         await settle()
         expect(confirm.mock.calls[0]![0].password.twoFactor).toBeUndefined()
@@ -318,6 +321,7 @@ describe('sign-in security in My profile (#657)', () => {
         confirmWith('typed-password')
         await wrapper.get('[data-testid="two-factor-turn-on"]').trigger('click')
         await settle()
+        await card(wrapper, 'Authenticator app').trigger('click')
         await wrapper.get('[data-testid="two-factor-method-form"]').trigger('submit')
         await settle()
         expect(posted('/2fa/totp')).toEqual([{ password: 'typed-password' }])

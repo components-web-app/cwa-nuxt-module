@@ -239,7 +239,7 @@ describe('<CwaSignIn />, the whole sign-in in one component for a site\'s own lo
     )
     const wrapper = await mountSignIn({ redirect: '/members' })
     await signInWith(wrapper)
-    expect(card().querySelector('h1')!.textContent?.trim()).toBe('Set up two-factor sign-in')
+    expect(card().querySelector('h1')!.textContent?.trim()).toBe('Protect your account')
     expect(card().firstElementChild).toBe(byTestId('site-header'))
     expect(await axe(document.body)).toHaveNoViolations()
     await wrapper.get('input[name="code"]').setValue('123456')
@@ -270,7 +270,7 @@ describe('<CwaSignIn />, the whole sign-in in one component for a site\'s own lo
       route.query = { two_factor_enrolment: '1' }
       api(answer('/2fa/totp', { otpauthUri: 'otpauth://totp/Example:admin?secret=JBSWY3DPEHPK3PXP&issuer=Example' }))
       await mountSignIn()
-      expect(card().querySelector('h1')!.textContent?.trim()).toBe('Set up two-factor sign-in')
+      expect(card().querySelector('h1')!.textContent?.trim()).toBe('Protect your account')
     })
 
     test('a refusal is said on the password step, naming the provider', async () => {

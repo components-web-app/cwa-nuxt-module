@@ -70,7 +70,7 @@ export function twoFactorMethods(value: unknown): TwoFactorMethod[] {
 }
 
 export function enrolOptions(status: Pick<TwoFactorStatus, 'enrolMethods'>, browserHasPasskeys: boolean) {
-  return ENROL_METHODS.filter(method => status.enrolMethods.includes(method) && (method !== 'passkey' || browserHasPasskeys))
+  return (['passkey', 'totp'] as const).filter(method => status.enrolMethods.includes(method) && (method !== 'passkey' || browserHasPasskeys))
 }
 
 export function twoFactorChallenge(answer: unknown): TwoFactorChallenge | undefined {

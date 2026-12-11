@@ -8,7 +8,8 @@ import { attestationCredential, installWebAuthn, removeWebAuthn } from '../../..
 import TwoFactorSetupPage from './TwoFactorSetupPage.vue'
 
 const fetch = vi.hoisted(() => vi.fn())
-vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => ({ cwaFetch: { fetch } }) }))
+const site = vi.hoisted(() => ({ name: 'Example Site' as string | undefined }))
+vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => ({ cwaFetch: { fetch }, siteConfig: { config: { siteName: site.name } } }) }))
 
 const URI = 'otpauth://totp/Example:admin?secret=JBSWY3DPEHPK3PXP&issuer=Example'
 const TOTP_ONLY = { enabled: false, methods: [], enrolMethods: ['totp'], required: true, recoveryCodesRemaining: 0, passkeysAvailable: false, passkeys: [], trustedDeviceDays: 30 }
@@ -20,6 +21,7 @@ function refused(status: number, data: unknown, headers: Record<string, string> 
 }
 
 afterEach(() => {
+  site.name = 'Example Site'
   fetch.mockReset()
   document.body.innerHTML = ''
 })
@@ -36,7 +38,8 @@ describe('setting up two-factor sign-in after the password (#657)', () => {
     const wrapper = await mountSetup()
     expect(fetch).toHaveBeenNthCalledWith(1, '/2fa', expect.objectContaining({ cache: 'no-store' }))
     expect(fetch).toHaveBeenNthCalledWith(2, '/2fa/totp', expect.objectContaining({ method: 'POST', body: {} }))
-    expect(wrapper.get('h1').text()).toBe('Set up two-factor sign-in')
+    expect(wrapper.get('h1').text()).toBe('Protect your account')
+    expect(wrapper.text()).toContain('Example Site requires two-step sign-in for your account. Set up an authenticator app to continue.')
     expect(wrapper.find('[data-testid="totp-qr"]').exists()).toBe(true)
     expect(await axe(document.body)).toHaveNoViolations()
 
@@ -106,8 +109,8 @@ describe('setting up two-factor sign-in for a signed-in session (#657)', () => {
     expect(fetch.mock.calls.map(([path]) => path)).toEqual(['/2fa'])
     expect(wrapper.find('[data-testid="totp-qr"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="two-factor-setup-loading"]').exists()).toBe(false)
-    expect(wrapper.get('h1').text()).toBe('Set up two-factor sign-in')
-    expect(wrapper.text()).toContain('Enter your password, then set up an authenticator app.')
+    expect(wrapper.get('h1').text()).toBe('Protect your account')
+    expect(wrapper.text()).toContain('Example Site requires two-step sign-in for your account. Enter your password, then set up an authenticator app.')
     expect(wrapper.get('button[type="submit"]').text()).toBe('Continue')
     expect(wrapper.get('[data-testid="two-factor-restart"]').text()).toBe(SIGN_OUT)
     expect(await axe(document.body)).toHaveNoViolations()
@@ -162,7 +165,9 @@ describe('setting up two-factor sign-in for a signed-in session (#657)', () => {
 
 describe('choosing how to set up two-factor sign-in', () => {
   const paths = () => fetch.mock.calls.map(([path]) => path)
-  const choice = (wrapper: ReturnType<typeof mount>) => wrapper.findAll('[data-testid="two-factor-method"] [data-testid="segmented"] button').map(option => option.text())
+  const cards = (wrapper: ReturnType<typeof mount>) => wrapper.findAll('[data-testid="two-factor-method"] [role="radio"]')
+  const choice = (wrapper: ReturnType<typeof mount>) => cards(wrapper).map(card => card.get('[data-testid="enrol-method-title"]').text())
+  const card = (wrapper: ReturnType<typeof mount>, title: string) => cards(wrapper).find(option => option.get('[data-testid="enrol-method-title"]').text() === title)!
 
   test('offers an authenticator app or a passkey when the API offers both and the browser can make passkeys, and asks for nothing until one is chosen', async () => {
     const webauthn = installWebAuthn()
@@ -170,7 +175,11 @@ describe('choosing how to set up two-factor sign-in', () => {
       fetch.mockResolvedValueOnce(BOTH)
       const wrapper = await mountSetup()
       expect(paths()).toEqual(['/2fa'])
-      expect(choice(wrapper)).toEqual(['Authenticator app', 'Passkey'])
+      expect(choice(wrapper)).toEqual(['Passkey', 'Authenticator app'])
+      expect(card(wrapper, 'Passkey').attributes('aria-checked')).toBe('true')
+      expect(card(wrapper, 'Passkey').text()).toContain('Recommended')
+      expect(wrapper.get('h1').text()).toBe('Protect your account')
+      expect(wrapper.text()).toContain('Example Site requires two-step sign-in for your account. Choose how you\'ll confirm it\'s you.')
       expect(wrapper.find('[data-testid="totp-qr"]').exists()).toBe(false)
       expect(wrapper.get('button[type="submit"]').text()).toBe('Continue')
       expect(await axe(document.body)).toHaveNoViolations()
@@ -209,6 +218,7 @@ describe('choosing how to set up two-factor sign-in', () => {
     try {
       fetch.mockResolvedValueOnce(BOTH).mockResolvedValueOnce({ otpauthUri: URI }).mockResolvedValueOnce({ recoveryCodes: ['AAAA-BBBB'] })
       const wrapper = await mountSetup()
+      await card(wrapper, 'Authenticator app').trigger('click')
       await wrapper.get('form').trigger('submit')
       await flushPromises()
       expect(fetch).toHaveBeenNthCalledWith(2, '/2fa/totp', expect.objectContaining({ body: {} }))
@@ -229,7 +239,6 @@ describe('choosing how to set up two-factor sign-in', () => {
       webauthn.create.mockResolvedValue(attestationCredential())
       fetch.mockResolvedValueOnce(BOTH).mockResolvedValueOnce(OPTIONS).mockResolvedValueOnce({ recoveryCodes: ['AAAA-BBBB', 'CCCC-DDDD'] })
       const wrapper = await mountSetup()
-      await wrapper.findAll('[data-testid="two-factor-method"] [data-testid="segmented"] button').find(option => option.text() === 'Passkey')!.trigger('click')
       await wrapper.get('form').trigger('submit')
       await flushPromises()
       expect(fetch).toHaveBeenNthCalledWith(2, '/2fa/passkeys/options', expect.objectContaining({ method: 'POST', body: {} }))
@@ -254,10 +263,9 @@ describe('choosing how to set up two-factor sign-in', () => {
       webauthn.create.mockResolvedValue(attestationCredential())
       fetch.mockResolvedValueOnce(BOTH).mockResolvedValueOnce(OPTIONS).mockResolvedValueOnce({ recoveryCodes: ['AAAA-BBBB'] })
       const wrapper = await mountSetup({ confirmPassword: true })
-      expect(choice(wrapper)).toEqual(['Authenticator app', 'Passkey'])
-      expect(wrapper.text()).toContain('Enter your password, then choose how you\'ll confirm it\'s you.')
+      expect(choice(wrapper)).toEqual(['Passkey', 'Authenticator app'])
+      expect(wrapper.text()).toContain('Example Site requires two-step sign-in for your account. Enter your password, then choose how you\'ll confirm it\'s you.')
       await wrapper.get('input[name="password"]').setValue('typed-password')
-      await wrapper.findAll('[data-testid="two-factor-method"] [data-testid="segmented"] button').find(option => option.text() === 'Passkey')!.trigger('click')
       await wrapper.get('form').trigger('submit')
       await flushPromises()
       expect(fetch).toHaveBeenNthCalledWith(2, '/2fa/passkeys/options', expect.objectContaining({ body: { password: 'typed-password' } }))
@@ -274,12 +282,38 @@ describe('choosing how to set up two-factor sign-in', () => {
       webauthn.create.mockRejectedValue(Object.assign(new Error('no'), { name: 'NotAllowedError' }))
       fetch.mockResolvedValueOnce(BOTH).mockResolvedValueOnce(OPTIONS)
       const wrapper = await mountSetup()
-      await wrapper.findAll('[data-testid="two-factor-method"] [data-testid="segmented"] button').find(option => option.text() === 'Passkey')!.trigger('click')
       await wrapper.get('form').trigger('submit')
       await flushPromises()
       expect(paths()).toEqual(['/2fa', '/2fa/passkeys/options'])
       expect(wrapper.find('[data-testid="auth-error"]').exists()).toBe(false)
-      expect(choice(wrapper)).toEqual(['Authenticator app', 'Passkey'])
+      expect(choice(wrapper)).toEqual(['Passkey', 'Authenticator app'])
+    }
+    finally {
+      webauthn.restore()
+    }
+  })
+})
+
+describe('the page names the site', () => {
+  test('falls back to the address when the site has no name', async () => {
+    site.name = undefined
+    fetch.mockResolvedValueOnce(TOTP_ONLY).mockResolvedValueOnce({ otpauthUri: URI })
+    const wrapper = await mountSetup()
+    expect(wrapper.text()).toContain(`${window.location.host} requires two-step sign-in for your account.`)
+  })
+
+  test('a passkey alone shows no picker, and Continue makes it', async () => {
+    const webauthn = installWebAuthn()
+    try {
+      webauthn.create.mockResolvedValue(attestationCredential())
+      fetch.mockResolvedValueOnce({ ...BOTH, enrolMethods: ['passkey'] }).mockResolvedValueOnce(OPTIONS).mockResolvedValueOnce({ recoveryCodes: ['AAAA-BBBB'] })
+      const wrapper = await mountSetup()
+      expect(wrapper.find('[data-testid="two-factor-method"]').exists()).toBe(false)
+      expect(wrapper.text()).toContain('Example Site requires two-step sign-in for your account. Set up a passkey to continue.')
+      await wrapper.get('form').trigger('submit')
+      await flushPromises()
+      expect(webauthn.create).toHaveBeenCalledTimes(1)
+      expect(wrapper.findAll('[data-testid="recovery-code"]').map(item => item.text())).toEqual(['AAAA-BBBB'])
     }
     finally {
       webauthn.restore()

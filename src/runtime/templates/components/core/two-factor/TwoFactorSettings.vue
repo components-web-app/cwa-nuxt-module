@@ -462,6 +462,7 @@ async function removePasskey(passkey: TwoFactorPasskey) {
           <EnrolMethodChoice
             v-model="method"
             :methods="enrolMethods"
+            label="Add a way to confirm it's you"
           />
           <div class="cwa:flex cwa:flex-wrap cwa:gap-actions">
             <CwaUiButton
