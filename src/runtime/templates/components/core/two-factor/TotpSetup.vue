@@ -39,9 +39,9 @@ const grouped = computed(() => secret.value.match(/.{1,4}/g)?.join(' ') ?? '')
         <p class="cwa:mt-3 cwa:mb-0">
           Can't scan it? Enter this key in the app instead:
         </p>
-        <p class="cwa:mt-1 cwa:mb-0 cwa:flex cwa:flex-wrap cwa:items-center cwa:gap-x-2">
+        <p class="cwa:mt-1 cwa:mb-0 cwa:flex cwa:items-start cwa:gap-x-2">
           <code
-            class="cwa:font-mono cwa:text-control cwa:break-all cwa:text-fg"
+            class="cwa:min-w-0 cwa:font-mono cwa:text-control cwa:break-all cwa:text-fg"
             data-testid="totp-secret"
           >{{ grouped }}</code>
           <CopyButton
@@ -49,7 +49,7 @@ const grouped = computed(() => secret.value.match(/.{1,4}/g)?.join(' ') ?? '')
             label="Copy key"
             copied="Key copied"
             failed="The key couldn't be copied. Select it and copy it yourself."
-            class="cwa:-my-1"
+            class="cwa:-my-1 cwa:shrink-0"
           />
         </p>
       </li>

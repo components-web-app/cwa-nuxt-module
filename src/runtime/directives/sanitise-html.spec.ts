@@ -17,14 +17,14 @@ describe('sanitiseHtml keeps rich text exactly as the editor stores it', () => {
     '<p>Fish &amp; Chips for 2&nbsp;people<br>on Daniel’s page</p>',
     '<h1>One</h1><h2>Two</h2><h3>Three</h3><h4>Four</h4><h5>Five</h5><h6>Six</h6>',
     '<p><strong>bold</strong> <b>b</b> <em>em</em> <i>i</i> <u>u</u> <s>s</s> <code>x &lt; y</code> H<sub>2</sub>O x<sup>2</sup></p>',
-    '<ul><li><p>one</p></li><li><p>two</p></li></ul><ol start="3" type="a"><li>three</li></ol>',
+    '<ul><li><p>one</p></li><li><p>two</p></li></ul><ol start="3"><li>three</li></ol>',
     '<blockquote><p>quoted</p></blockquote><hr><pre><code class="language-js">const a = 1 &gt; 0</code></pre>',
-    '<div class="callout"><span class="note" title="A note">noted</span></div>',
+    '<div class="callout"><span class="note">noted</span></div>',
+    '<p><a href="/a" title="About us">about</a></p>',
     '<p><a href="https://example.com/a?b=1&amp;c=2#d" target="_blank" rel="noopener noreferrer nofollow">external</a></p>',
     '<p><a href="/about">relative</a> <a href="#top">hash</a> <a href="?page=2">query</a> <a href="mailto:hi@example.com">mail</a> <a href="tel:+441234567890">call</a> <a href="//example.com/x">scheme relative</a></p>',
-    '<table><caption>Prices</caption><colgroup><col span="2"></colgroup><thead><tr><th colspan="2">Head</th></tr></thead><tbody><tr><td rowspan="1">a</td><td>b</td></tr></tbody><tfoot><tr><td>f</td><td>g</td></tr></tfoot></table>',
+    '<table><caption>Prices</caption><thead><tr><th colspan="2">Head</th></tr></thead><tbody><tr><td rowspan="1">a</td><td>b</td></tr></tbody><tfoot><tr><td>f</td><td>g</td></tr></tfoot></table>',
     '<p><img src="https://example.com/a.png" alt="An image" width="100" height="50%"> <img src="/files/b.jpg" alt=""></p>',
-    '<p><img src="data:image/png;base64,iVBORw0KGgo=" alt="pixel"></p>',
     '<section><p><abbr title="HyperText Markup Language">HTML</abbr> <cite>A book</cite> <mark>marked</mark> <small>small print</small> <del>old</del> <ins>new</ins></p><address>1 High Street</address></section>',
     '<dl><dt>Term</dt><dd>Definition</dd></dl>',
     '<figure><img src="/a.png" alt="A" title="An image" loading="lazy"><figcaption>Caption</figcaption></figure><img src="/b.png" loading="eager">',
@@ -67,12 +67,16 @@ describe('sanitiseHtml removes everything outside the allow-list', () => {
     ['<p class="a" class="b">x</p>', '<p class="a">x</p>'],
     ['<a href="javascript:alert(1)" href="/a">x</a>', '<a>x</a>'],
     ['<ol start="1e3" type="disc"><li value="2">x</li></ol>', '<ol><li>x</li></ol>'],
+    ['<ol type="a" start="2"><li>x</li></ol>', '<ol start="2"><li>x</li></ol>'],
+    ['<p title="t">a</p><span title="t">b</span><h2 title="t">c</h2><div title="t">d</div>', '<p>a</p><span>b</span><h2>c</h2><div>d</div>'],
+    ['<table><colgroup><col span="2"></colgroup><tr><td>a</td></tr></table>', '<table><tr><td>a</td></tr></table>'],
+    ['<p><img src="data:image/png;base64,iVBORw0KGgo=" alt="pixel"></p>', '<p><img alt="pixel"></p>'],
     ['<td colspan="2;x">x</td>', '<td>x</td>'],
     ['<img src="/a.png" width="100px" height="calc(1px)">', '<img src="/a.png">'],
     ['<img src="/a.png" loading="auto">', '<img src="/a.png">'],
     ['<th scope="all">x</th>', '<th>x</th>'],
     ['<abbr data-x="1" lang="en">x</abbr><figure id="f" style="color:red"><figcaption onclick="alert(1)">c</figcaption></figure>', '<abbr>x</abbr><figure><figcaption>c</figcaption></figure>'],
-    ['<p title=\'say "hi"\' class=unquoted>x</p>', '<p title="say &quot;hi&quot;" class="unquoted">x</p>'],
+    ['<abbr title=\'say "hi"\' class=unquoted>x</abbr>', '<abbr title="say &quot;hi&quot;" class="unquoted">x</abbr>'],
   ])('attributes: %s', (html, expected) => {
     expect(sanitiseHtml(html)).toBe(expected)
   })
@@ -114,7 +118,7 @@ describe('sanitiseHtml removes everything outside the allow-list', () => {
     expect(sanitiseHtml(`<img src="${src}">`)).toBe('<img>')
   })
 
-  test('a data image is only kept as an img src, never as a link', () => {
+  test('a data image is removed from a link as from an image, as the API stores neither', () => {
     expect(sanitiseHtml('<a href="data:image/png;base64,iVBORw0KGgo=">x</a>')).toBe('<a>x</a>')
   })
 
