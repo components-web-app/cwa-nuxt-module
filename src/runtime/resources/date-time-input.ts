@@ -16,6 +16,14 @@ export function formatDateTime(value?: string | null): string {
   return parsed.isValid() ? parsed.format(DISPLAY_FORMAT) : ''
 }
 
+export function formatDay(value?: string | null): string {
+  if (!value) {
+    return ''
+  }
+  const parsed = dayjs(toMillisecondPrecision(value))
+  return parsed.isValid() ? parsed.format('D MMMM YYYY') : ''
+}
+
 function dateTimeOffsetLabel(at?: string | null): string {
   const date = at ? new Date(toMillisecondPrecision(at)) : new Date()
   const offsetMinutes = -(Number.isNaN(date.getTime()) ? new Date() : date).getTimezoneOffset()

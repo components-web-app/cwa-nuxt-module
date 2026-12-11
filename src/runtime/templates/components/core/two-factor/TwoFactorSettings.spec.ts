@@ -275,6 +275,35 @@ describe('sign-in security in My profile (#657)', () => {
     expect(wrapper.find('[data-testid="two-factor-load-error"]').exists()).toBe(false)
   })
 
+  describe('a setup skipped at sign-in', () => {
+    test.each([
+      [{ until: '2027-01-12T10:00:00+00:00' }, 'You skipped setup until 12 January 2027'],
+      [{ until: null }, 'You chose not to set it up'],
+    ])('is said on the two-factor row while it is off (%o)', async (setupSkip, line) => {
+      const wrapper = await setup({ '/2fa': [{ ...OFF, setupSkip }] })
+      expect(wrapper.get('[data-testid="two-factor-skipped"]').text()).toBe(line)
+      expect(wrapper.get('[data-testid="two-factor-state"]').element.contains(wrapper.get('[data-testid="two-factor-skipped"]').element)).toBe(true)
+    })
+
+    test('says nothing with no skip, or once it is on', async () => {
+      const none = await setup({ '/2fa': [{ ...OFF, setupSkip: null }] })
+      expect(none.find('[data-testid="two-factor-skipped"]').exists()).toBe(false)
+      none.unmount()
+      const on = await setup({ '/2fa': [{ ...ON, setupSkip: { until: null } }] })
+      expect(on.find('[data-testid="two-factor-skipped"]').exists()).toBe(false)
+    })
+
+    test('turning it on in My profile never offers a skip', async () => {
+      const wrapper = await setup({ '/2fa': [{ ...OFF, canSkipSetup: true, setupSkipDays: 30, setupSkip: { until: null } }], '/2fa/totp': [{ otpauthUri: URI }] })
+      confirmWith('typed-password')
+      await wrapper.get('[data-testid="two-factor-turn-on"]').trigger('click')
+      await settle()
+      expect(wrapper.find('[data-testid="totp-qr"]').exists()).toBe(true)
+      expect(wrapper.find('[data-testid="two-factor-skip"]').exists()).toBe(false)
+      expect(wrapper.text()).not.toContain('Skip for now')
+    })
+  })
+
   describe('choosing how to turn it on, and adding the other method later', () => {
     const OFF_BOTH = { ...OFF, enrolMethods: ['totp', 'passkey'] }
     const OPTIONS = { challenge: 'Y2g', rp: { name: 'Example' }, user: { id: 'dXNlcg', name: 'admin', displayName: 'admin' }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }] }

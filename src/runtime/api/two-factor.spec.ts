@@ -2,6 +2,8 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { createFetchError, FetchError } from 'ofetch'
 import {
   addTotp,
+  setupSkipLabel,
+  skipTwoFactorSetup,
   confirmAddedTotp,
   confirmTotp,
   enrolOptions,
@@ -119,6 +121,10 @@ describe('two-factor refusals (#657)', () => {
     expect(twoFactorRefusal(refused(status, data)).kind).toBe(kind)
   })
 
+  test('a skip the site no longer allows says to set it up', () => {
+    expect(twoFactorRefusal(refused(403, { reason: 'setup_skip_not_allowed', detail: 'Skipping is not allowed.' }))).toEqual({ kind: 'skip_not_allowed', message: 'You can\'t skip this any more. Set up two-factor sign-in to continue.' })
+  })
+
   test('removing the last way to confirm it\'s you says what to add first', () => {
     expect(twoFactorRefusal(refused(409, { reason: 'last_factor', detail: 'This is the last second factor.' }))).toEqual({ kind: 'last_factor', message: 'This is your only way to confirm it\'s you. Add an authenticator app or another passkey first.' })
   })
@@ -209,9 +215,31 @@ describe('two-factor requests (#657)', () => {
     expect((await readTwoFactorStatus(fakeCwa({ enabled: false, methods: [] }).$cwa)).enrolMethods).toEqual([])
   })
 
+  test('the status says whether setup can be skipped, for how long, and any skip in force', async () => {
+    const status = (answer: Record<string, unknown>) => readTwoFactorStatus(fakeCwa({ enabled: false, methods: [], ...answer }).$cwa)
+    expect(await status({ canSkipSetup: true, setupSkipDays: 30, setupSkip: { until: '2027-01-12T10:00:00+00:00' } })).toMatchObject({ canSkipSetup: true, setupSkipDays: 30, setupSkip: { until: '2027-01-12T10:00:00+00:00' } })
+    expect(await status({ canSkipSetup: true, setupSkipDays: null, setupSkip: { until: null } })).toMatchObject({ canSkipSetup: true, setupSkipDays: null, setupSkip: { until: null } })
+    expect(await status({ canSkipSetup: 'yes', setupSkipDays: '30', setupSkip: 'soon' })).toMatchObject({ canSkipSetup: false, setupSkipDays: null, setupSkip: null })
+  })
+
+  test('skipping setup posts JSON with no body, once and never retried', async () => {
+    const { $cwa, fetch } = fakeCwa()
+    await skipTwoFactorSetup($cwa)
+    expect(fetch).toHaveBeenCalledExactlyOnceWith('/2fa/skip', expect.objectContaining({ method: 'POST', headers: { 'content-type': 'application/json' }, retry: 0 }))
+    expect(fetch.mock.calls[0]![1]).not.toHaveProperty('body')
+  })
+
+  test.each([
+    [30, 'Skip for now · we\'ll ask again in 30 days'],
+    [1, 'Skip for now · we\'ll ask again in 1 day'],
+    [null, 'Skip for now'],
+  ])('the skip for %o days reads %s', (days, label) => {
+    expect(setupSkipLabel(days)).toBe(label)
+  })
+
   test('the status is read uncached and its lists are made safe', async () => {
     const { $cwa, fetch } = fakeCwa({ enabled: true, methods: ['totp', 'x'], required: false, recoveryCodesRemaining: 8, passkeysAvailable: true, trustedDeviceDays: 30 })
-    expect(await readTwoFactorStatus($cwa)).toEqual({ enabled: true, methods: ['totp'], enrolMethods: [], required: false, recoveryCodesRemaining: 8, passkeysAvailable: true, passkeys: [], trustedDeviceDays: 30 })
+    expect(await readTwoFactorStatus($cwa)).toEqual({ enabled: true, methods: ['totp'], enrolMethods: [], required: false, recoveryCodesRemaining: 8, passkeysAvailable: true, passkeys: [], trustedDeviceDays: 30, canSkipSetup: false, setupSkipDays: null, setupSkip: null })
     expect(fetch).toHaveBeenCalledWith('/2fa', expect.objectContaining({ cache: 'no-store' }))
     await expect(readTwoFactorStatus(fakeCwa({}).$cwa)).rejects.toThrow(TypeError)
   })

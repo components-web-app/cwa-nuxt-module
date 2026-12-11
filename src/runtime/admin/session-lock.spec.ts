@@ -510,6 +510,25 @@ describe('a session that must set up two-factor sign-in (#657)', () => {
     t.lock.stop()
   })
 
+  test('a setup skipped for now also signs in again in place, saying it was skipped, and offers the saves refused with a 401 or 403', async () => {
+    const t = setup()
+    t.$cwa.auth.twoFactorEnrolmentRequired = true
+    t.lock.start()
+    const saves = [failedSave('/component/1', 'title'), failedSave('/component/2', 'title')]
+    t.fieldStates['/component/1'] = { title: { status: 'error', error: { kind: 'server', status: 403, message: '' } } }
+    t.fieldStates['/component/2'] = { title: { status: 'error', error: { kind: 'server', status: 401, message: '' } } }
+    saves.forEach(save => trackFailedSave(t.$cwa, save))
+    t.lock.enrol()
+    expect(t.lock.enrolled('skipped')).toBe(true)
+    expect(t.lock.state).toMatchObject({ phase: 'locked', reason: 'skipped' })
+    expect(t.$cwa.auth.twoFactorEnrolmentRequired).toBe(false)
+    t.lock.signedIn()
+    await settle()
+    expect(t.lock.state).toMatchObject({ phase: 'active', retryable: 2 })
+    saves.forEach(save => forgetFailedSave(t.$cwa, save))
+    t.lock.stop()
+  })
+
   test('after an idle sign-in only the saves refused with a 401 are offered again', () => {
     const t = setup()
     t.lock.start()

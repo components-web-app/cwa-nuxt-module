@@ -256,6 +256,23 @@ describe('<CwaSignIn />, the whole sign-in in one component for a site\'s own lo
     expect(navigateTo).toHaveBeenCalledExactlyOnceWith('/members', { replace: true })
   })
 
+  test('an account allowed to skip setup can skip it, which signs in as a finished setup does', async () => {
+    auth.signIn.mockResolvedValue(refused('https://api.example.com/login', 403, { reason: 'two_factor_enrolment_required' }))
+    api(
+      answer('/2fa', { enabled: false, methods: [], enrolMethods: ['totp'], required: true, recoveryCodesRemaining: 0, passkeysAvailable: false, passkeys: [], trustedDeviceDays: null, canSkipSetup: true, setupSkipDays: 30, setupSkip: null }),
+      answer('/2fa/totp', { otpauthUri: 'otpauth://totp/Example:admin?secret=JBSWY3DPEHPK3PXP&issuer=Example' }),
+    )
+    const wrapper = await mountSignIn({ redirect: '/members' })
+    await signInWith(wrapper)
+    auth.completeSignIn.mockResolvedValue({ '@id': '/users/1' })
+    await wrapper.get('[data-testid="two-factor-skip"]').trigger('click')
+    await settle()
+    expect(fetch).toHaveBeenCalledWith('/2fa/skip', expect.objectContaining({ method: 'POST' }))
+    expect(auth.completeSignIn).toHaveBeenCalledOnce()
+    expect(wrapper.emitted('signedIn')).toEqual([[]])
+    expect(navigateTo).toHaveBeenCalledExactlyOnceWith('/members', { replace: true })
+  })
+
   describe('coming back from a provider', () => {
     test('a landing that needs the code opens on the code step with what it names', async () => {
       route.query = { two_factor: '1', two_factor_methods: 'totp', trusted_device_days: '14' }

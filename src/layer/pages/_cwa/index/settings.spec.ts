@@ -869,6 +869,78 @@ describe('Site settings form on the kit (#461)', () => {
     })
   })
 
+  describe('skipping two-factor setup', () => {
+    const SUPER = ['ROLE_CMS_ADMIN', 'ROLE_USER_ADMIN', 'ROLE_SUPER_ADMIN']
+    const section = (wrapper: Wrapper) => wrapper.find('[data-testid="settings-two-factor-skip"]')
+    const select = (wrapper: Wrapper) => wrapper.findAllComponents(CwaUiSelect).find(each => each.props('label') === 'Skipping two-factor setup')!
+    const days = (wrapper: Wrapper) => section(wrapper).find('[role="spinbutton"]')
+    async function choose(wrapper: Wrapper, value: string | null) {
+      ;(select(wrapper).vm as unknown as { value: string | null }).value = value
+      await flushPromises()
+    }
+    async function saved(wrapper: Wrapper) {
+      await save(wrapper).trigger('click')
+      await flushPromises()
+      return mockSaveConfig.mock.calls.at(-1)?.[0]
+    }
+
+    test('is on the General tab for a super admin only, saying what No skip and a skip do', async () => {
+      const wrapper = await setup({ roles: SUPER })
+      const field = select(wrapper)
+      expect((field.props('options') as { label: string, value: string }[]).map(({ label, value }) => `${label}=${value}`)).toEqual(['No skip=0', 'For a number of days=days', 'Never ask again=never'])
+      expect(field.props('nullable')).toBe(true)
+      expect(field.props('noneLabel')).toBe('Default (the server\'s setting)')
+      expect(field.props('info')).toContain('No skip ends every skip already in force at once.')
+      expect(field.props('info')).toContain('While a skip lasts, people in roles that require two-factor sign-in sign in with their password alone.')
+      expect(days(wrapper).exists()).toBe(false)
+      expect(await axe(document.body)).toHaveNoViolations()
+      wrapper.unmount()
+      for (const roles of [['ROLE_CMS_ADMIN', 'ROLE_USER_ADMIN'], ['ROLE_CMS_ADMIN']]) {
+        const other = await setup({ roles })
+        expect(section(other).exists()).toBe(false)
+        other.unmount()
+      }
+    })
+
+    test('a stored number of days shows as that many days, and a new number saves as a string', async () => {
+      const wrapper = await setup({ roles: SUPER, stored: { twoFactorSetupSkipDays: '45' } })
+      expect(select(wrapper).props('modelValue')).toBe('days')
+      expect((days(wrapper).element as HTMLInputElement).value).toBe('45')
+      await days(wrapper).setValue('90')
+      await days(wrapper).trigger('blur')
+      await flushPromises()
+      expect(await saved(wrapper)).toEqual({ twoFactorSetupSkipDays: '90' })
+    })
+
+    test.each([
+      ['0', { twoFactorSetupSkipDays: '0' }],
+      ['never', { twoFactorSetupSkipDays: 'never' }],
+      [null, { twoFactorSetupSkipDays: null }],
+    ])('choosing %o saves it', async (value, sent) => {
+      const wrapper = await setup({ roles: SUPER, stored: { twoFactorSetupSkipDays: '45' } })
+      await choose(wrapper, value)
+      expect(days(wrapper).exists()).toBe(false)
+      expect(await saved(wrapper)).toEqual(sent)
+    })
+
+    test('choosing a number of days again keeps the number', async () => {
+      const wrapper = await setup({ roles: SUPER, stored: { twoFactorSetupSkipDays: '45' } })
+      await choose(wrapper, 'days')
+      expect((days(wrapper).element as HTMLInputElement).value).toBe('45')
+      expect(saveLabel(wrapper)).toBe('Save')
+    })
+
+    test('choosing a number of days starts at 30, between 1 and 365', async () => {
+      const wrapper = await setup({ roles: SUPER, stored: { twoFactorSetupSkipDays: 'never' } })
+      expect(select(wrapper).props('modelValue')).toBe('never')
+      await choose(wrapper, 'days')
+      expect((days(wrapper).element as HTMLInputElement).value).toBe('30')
+      expect(days(wrapper).attributes('aria-valuemin')).toBe('1')
+      expect(days(wrapper).attributes('aria-valuemax')).toBe('365')
+      expect(await saved(wrapper)).toEqual({ twoFactorSetupSkipDays: '30' })
+    })
+  })
+
   test('the AI and non-SEO crawler toggles show only while the site can be indexed', async () => {
     const wrapper = await setup({ hash: '#seo' })
     expect(wrapper.get('[data-cwa-field="robotsAllowAiBots"]').isVisible()).toBe(true)

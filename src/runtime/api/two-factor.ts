@@ -29,6 +29,13 @@ export interface TwoFactorStatus {
   passkeysAvailable: boolean
   passkeys: TwoFactorPasskey[]
   trustedDeviceDays: number | null
+  canSkipSetup: boolean
+  setupSkipDays: number | null
+  setupSkip: TwoFactorSetupSkip | null
+}
+
+export interface TwoFactorSetupSkip {
+  until: string | null
 }
 
 export interface TwoFactorChallenge {
@@ -49,6 +56,7 @@ export type TwoFactorRefusal
     | { kind: 'forbidden', reason?: string, message: string }
     | { kind: 'conflict', message: string }
     | { kind: 'last_factor', message: string }
+    | { kind: 'skip_not_allowed', message: string }
     | { kind: 'no_passkeys', message: string }
     | { kind: 'failed', message: string }
     | { kind: 'offline', message: string }
@@ -62,6 +70,8 @@ const METHODS: TwoFactorMethod[] = ['totp', 'passkey', 'recovery']
 const ENROL_METHODS: TwoFactorEnrolMethod[] = ['totp', 'passkey']
 export const TWO_FACTOR_CODE = 'twoFactorCode'
 export const LAST_FACTOR = 'This is your only way to confirm it\'s you. Add an authenticator app or another passkey first.'
+export const TWO_FACTOR_SETUP_SKIP_SETTING = 'twoFactorSetupSkipDays'
+const SETUP_SKIP_NOT_ALLOWED = 'setup_skip_not_allowed'
 const CODE_REQUIRED = '3c9a6a40-5f7e-4f4b-9d1e-2f6c1d0b8a17'
 
 export function twoFactorMethods(value: unknown): TwoFactorMethod[] {
@@ -138,6 +148,9 @@ export function twoFactorRefusal(caught: unknown, checked?: TwoFactorChecked): T
       if (data?.reason === 'two_factor_enrolment_required') {
         return { kind: 'enrolment_required', message: 'Set up two-factor sign-in to continue.' }
       }
+      if (data?.reason === SETUP_SKIP_NOT_ALLOWED) {
+        return { kind: 'skip_not_allowed', message: 'You can\'t skip this any more. Set up two-factor sign-in to continue.' }
+      }
       if (data?.reason === 'use_disable') {
         return { kind: 'forbidden', reason: 'use_disable', message: 'You can\'t reset your own two-factor sign-in. Turn it off in My profile instead.' }
       }
@@ -177,8 +190,27 @@ function post<T>($cwa: TwoFactorApi, path: string, body?: Record<string, unknown
   return $cwa.cwaFetch.fetch<T>(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: body ?? {}, retry: 0, timeout: TIMEOUT })
 }
 
+function setupSkipOf(status: Record<string, unknown>): Pick<TwoFactorStatus, 'canSkipSetup' | 'setupSkipDays' | 'setupSkip'> {
+  const days = status.setupSkipDays
+  const skip = status.setupSkip as { until?: unknown } | null | undefined
+  const until = skip && typeof skip === 'object' ? skip.until : undefined
+  return {
+    canSkipSetup: status.canSkipSetup === true,
+    setupSkipDays: typeof days === 'number' ? days : null,
+    setupSkip: typeof until === 'string' || until === null ? { until } : null,
+  }
+}
+
+export function setupSkipLabel(days: number | null) {
+  return days === null ? 'Skip for now' : `Skip for now · we'll ask again in ${days} ${days === 1 ? 'day' : 'days'}`
+}
+
+export async function skipTwoFactorSetup($cwa: TwoFactorApi) {
+  await $cwa.cwaFetch.fetch('/2fa/skip', { method: 'POST', headers: { 'content-type': 'application/json' }, retry: 0, timeout: TIMEOUT })
+}
+
 export async function readTwoFactorStatus($cwa: TwoFactorApi) {
-  const status = await $cwa.cwaFetch.fetch<TwoFactorStatus>('/2fa', { timeout: TIMEOUT, cache: 'no-store' })
+  const status = await $cwa.cwaFetch.fetch<TwoFactorStatus & Record<string, unknown>>('/2fa', { timeout: TIMEOUT, cache: 'no-store' })
   if (typeof status?.enabled !== 'boolean') {
     throw new TypeError('The API did not answer with the two-factor status')
   }
@@ -189,6 +221,7 @@ export async function readTwoFactorStatus($cwa: TwoFactorApi) {
     passkeys: Array.isArray(status.passkeys) ? status.passkeys : [],
     recoveryCodesRemaining: Number(status.recoveryCodesRemaining) || 0,
     trustedDeviceDays: typeof status.trustedDeviceDays === 'number' ? status.trustedDeviceDays : null,
+    ...setupSkipOf(status),
   }
 }
 

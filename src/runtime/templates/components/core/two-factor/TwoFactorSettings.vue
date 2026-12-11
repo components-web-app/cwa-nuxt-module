@@ -38,7 +38,7 @@ import { useCwaToast } from '#cwa/composables/cwa-toast'
 import { useSsoStepUp } from '#cwa/composables/sso-step-up'
 import type { SsoStepUp } from '#cwa/composables/sso-step-up'
 import { needsSsoReauthentication } from '#cwa/api/sso'
-import { formatDateTime } from '#cwa/resources/date-time-input'
+import { formatDateTime, formatDay } from '#cwa/resources/date-time-input'
 
 const TotpSetup = defineAsyncComponent(() => import('./TotpSetup.vue'))
 
@@ -423,6 +423,11 @@ async function removePasskey(passkey: TwoFactorPasskey) {
             v-if="status.required"
             class="cwa:text-fg-muted"
           >Required for your account</span>
+          <span
+            v-if="!status.enabled && status.setupSkip"
+            class="cwa:text-fg-muted"
+            data-testid="two-factor-skipped"
+          >{{ status.setupSkip.until ? `You skipped setup until ${formatDay(status.setupSkip.until)}` : 'You chose not to set it up' }}</span>
         </p>
         <template v-if="otpauthUri">
           <form

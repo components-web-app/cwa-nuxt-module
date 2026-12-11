@@ -320,3 +320,55 @@ describe('the page names the site', () => {
     }
   })
 })
+
+describe('skipping setup for now', () => {
+  const SKIPPABLE = { ...TOTP_ONLY, canSkipSetup: true, setupSkipDays: 30, setupSkip: null }
+  const skip = (wrapper: ReturnType<typeof mount>) => wrapper.find('[data-testid="two-factor-skip"]')
+
+  test('offers a quiet skip under Continue, saying when it will ask again, which ends setup with no confirm', async () => {
+    fetch.mockResolvedValueOnce(SKIPPABLE).mockResolvedValueOnce({ otpauthUri: URI }).mockResolvedValueOnce(undefined)
+    const wrapper = await mountSetup()
+    const link = skip(wrapper)
+    expect(link.text()).toBe('Skip for now · we\'ll ask again in 30 days')
+    expect(link.attributes('type')).toBe('button')
+    const submit = wrapper.get('button[type="submit"]').element
+    expect(submit.compareDocumentPosition(link.element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(await axe(document.body)).toHaveNoViolations()
+    await link.trigger('click')
+    await flushPromises()
+    expect(fetch).toHaveBeenNthCalledWith(3, '/2fa/skip', expect.objectContaining({ method: 'POST' }))
+    expect(wrapper.emitted('skipped')).toHaveLength(1)
+    expect(wrapper.emitted('done')).toBeUndefined()
+  })
+
+  test('a skip that never expires says only Skip for now', async () => {
+    fetch.mockResolvedValueOnce({ ...SKIPPABLE, setupSkipDays: null }).mockResolvedValueOnce({ otpauthUri: URI })
+    const wrapper = await mountSetup()
+    expect(skip(wrapper).text()).toBe('Skip for now')
+  })
+
+  test('there is no skip where the site does not allow one', async () => {
+    fetch.mockResolvedValueOnce({ ...SKIPPABLE, canSkipSetup: false }).mockResolvedValueOnce({ otpauthUri: URI })
+    const wrapper = await mountSetup()
+    expect(skip(wrapper).exists()).toBe(false)
+  })
+
+  test('a skip the API refuses says so above the form, and the skip goes', async () => {
+    fetch.mockResolvedValueOnce(SKIPPABLE).mockResolvedValueOnce({ otpauthUri: URI }).mockRejectedValueOnce(refused(403, { reason: 'setup_skip_not_allowed', detail: 'Skipping is not allowed.' }))
+    const wrapper = await mountSetup()
+    await skip(wrapper).trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-testid="auth-error"]').text()).toContain('You can\'t skip this any more. Set up two-factor sign-in to continue.')
+    expect(skip(wrapper).exists()).toBe(false)
+    expect(wrapper.emitted('skipped')).toBeUndefined()
+  })
+
+  test('there is no skip once the recovery codes show', async () => {
+    fetch.mockResolvedValueOnce(SKIPPABLE).mockResolvedValueOnce({ otpauthUri: URI }).mockResolvedValueOnce({ recoveryCodes: ['AAAA-BBBB'] })
+    const wrapper = await mountSetup()
+    await wrapper.get('input[name="code"]').setValue('123456')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(skip(wrapper).exists()).toBe(false)
+  })
+})

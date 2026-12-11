@@ -66,6 +66,22 @@
         {{ restartText }}
       </button>
     </div>
+    <template
+      v-if="canSkip && !codes"
+      #after
+    >
+      <div class="cwa:mt-stack cwa:flex cwa:justify-center">
+        <button
+          type="button"
+          class="cwa:inline-flex cwa:min-h-target cwa:cursor-pointer cwa:items-center cwa:border-0 cwa:bg-transparent cwa:p-0 cwa:text-label cwa:text-fg-muted cwa:underline cwa:underline-offset-4 cwa:outline-1 cwa:outline-transparent cwa:hover:text-fg cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-accent-fg"
+          :aria-disabled="skipping ? 'true' : undefined"
+          data-testid="two-factor-skip"
+          @click="skip"
+        >
+          {{ setupSkipLabel(skipDays) }}
+        </button>
+      </div>
+    </template>
   </AuthTemplate>
 </template>
 
@@ -78,7 +94,7 @@ import Spinner from '../../ui/Spinner.vue'
 import TotpSetup from '../../core/two-factor/TotpSetup.vue'
 import RecoveryCodes from '../../core/two-factor/RecoveryCodes.vue'
 import EnrolMethodChoice from '../../core/two-factor/EnrolMethodChoice.vue'
-import { confirmTotp, enrolOptions, readTwoFactorStatus, registerFirstPasskey, startPasskeyEnrolment, startTotp, twoFactorRefusal } from '#cwa/api/two-factor'
+import { confirmTotp, enrolOptions, readTwoFactorStatus, registerFirstPasskey, setupSkipLabel, skipTwoFactorSetup, startPasskeyEnrolment, startTotp, twoFactorRefusal } from '#cwa/api/two-factor'
 import type { TwoFactorEnrolMethod } from '#cwa/api/two-factor'
 import { canUsePasskeys, createPasskey, PasskeyError } from '#cwa/api/passkeys'
 import { useCwa } from '#cwa/composables/cwa'
@@ -89,7 +105,7 @@ const { main = true, confirmPassword = false, restartText = '< Back to sign in' 
   restartText?: string
 }>()
 
-const emit = defineEmits<{ done: [], restart: [] }>()
+const emit = defineEmits<{ done: [], restart: [], skipped: [] }>()
 
 const $cwa = useCwa()
 const loading = ref(true)
@@ -107,6 +123,9 @@ const error = ref<string>()
 const codes = ref<string[]>()
 const saved = ref(false)
 const site = ref('')
+const canSkip = ref(false)
+const skipDays = ref<number | null>(null)
+const skipping = ref(false)
 const siteName = computed(() => $cwa.siteConfig?.config.siteName || site.value)
 
 watch(password, (typed) => {
@@ -123,7 +142,10 @@ watch(code, (typed) => {
 
 async function offered() {
   try {
-    return enrolOptions(await readTwoFactorStatus($cwa), canUsePasskeys())
+    const status = await readTwoFactorStatus($cwa)
+    canSkip.value = status.canSkipSetup
+    skipDays.value = status.setupSkipDays
+    return enrolOptions(status, canUsePasskeys())
   }
   catch {
     return []
@@ -148,6 +170,28 @@ onMounted(async () => {
     loading.value = false
   }
 })
+
+async function skip() {
+  if (skipping.value) {
+    return
+  }
+  skipping.value = true
+  error.value = undefined
+  try {
+    await skipTwoFactorSetup($cwa)
+    emit('skipped')
+  }
+  catch (caught) {
+    const refusal = twoFactorRefusal(caught)
+    if (refusal.kind === 'skip_not_allowed') {
+      canSkip.value = false
+    }
+    error.value = refusal.message
+  }
+  finally {
+    skipping.value = false
+  }
+}
 
 async function startPasskey(given?: string) {
   codes.value = await registerFirstPasskey($cwa, await createPasskey(await startPasskeyEnrolment($cwa, given)))
