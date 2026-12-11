@@ -14,6 +14,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 - "Still there?" no longer says nothing is saved: it says, as the sign-in cover does, that the page stays and changes not saved yet are saved once you sign in again ([b13c07aa](https://github.com/components-web-app/cwa-nuxt-module/commit/b13c07aa0987f5c547596da7c8aadd669f7122b3)).
 
+### Fixed
+
+- Add a component: picking a component shows its details at once, never an empty body while they slide in ([8f1f683c](https://github.com/components-web-app/cwa-nuxt-module/commit/8f1f683c8a43cb0edea0f9a6c1d0e527489aefd2), [#709](https://github.com/components-web-app/cwa-nuxt-module/issues/709)).
+
 ## [2.0.0-alpha.52] - 2026-12-11
 
 Needs api-components-bundle 2.0.0-alpha.60.
