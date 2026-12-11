@@ -119,6 +119,10 @@ describe('two-factor refusals (#657)', () => {
     expect(twoFactorRefusal(refused(status, data)).kind).toBe(kind)
   })
 
+  test('removing the last way to confirm it\'s you says what to add first', () => {
+    expect(twoFactorRefusal(refused(409, { reason: 'last_factor', detail: 'This is the last second factor.' }))).toEqual({ kind: 'last_factor', message: 'This is your only way to confirm it\'s you. Add an authenticator app or another passkey first.' })
+  })
+
   test('a forbidden answer keeps its reason', () => {
     expect(twoFactorRefusal(refused(403, { reason: 'cannot_manage_user', detail: 'You cannot manage this user.' }))).toEqual({ kind: 'forbidden', reason: 'cannot_manage_user', message: 'You cannot manage this user.' })
     expect(twoFactorRefusal(refused(403, { reason: 'use_disable', detail: 'Turn off your own two-factor sign-in with your password and a second factor instead.' })).message).toBe('You can\'t reset your own two-factor sign-in. Turn it off in My profile instead.')

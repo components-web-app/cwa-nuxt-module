@@ -27,6 +27,7 @@ import {
   stepUpPassword,
   stepUpRefusal,
   twoFactorRefusal,
+  LAST_FACTOR,
 } from '#cwa/api/two-factor'
 import type { TwoFactorEnrolMethod, TwoFactorPasskey, TwoFactorProof, TwoFactorStatus } from '#cwa/api/two-factor'
 import { canUsePasskeys, createPasskey, PasskeyError } from '#cwa/api/passkeys'
@@ -68,6 +69,7 @@ const method = ref<TwoFactorEnrolMethod>('totp')
 const adding = ref(false)
 
 const enrolMethods = computed(() => status.value ? enrolOptions(status.value, browserHasPasskeys.value) : [])
+const lastFactor = computed(() => !!status.value?.enabled && !status.value.methods.includes('totp') && status.value.passkeys.length === 1)
 const offersTotp = computed(() => !!status.value?.enabled && !status.value.methods.includes('totp') && status.value.enrolMethods.includes('totp'))
 
 const methodNames: Record<string, string> = { totp: 'Authenticator app', passkey: 'Passkeys', recovery: 'Recovery codes' }
@@ -576,6 +578,8 @@ async function removePasskey(passkey: TwoFactorPasskey) {
                 label="Remove"
                 :aria-label="`Remove the passkey ${passkey.name}`"
                 :loading="busy === passkey.id"
+                :disabled="lastFactor"
+                :disabled-reason="LAST_FACTOR"
                 @click="removePasskey(passkey)"
               />
             </template>

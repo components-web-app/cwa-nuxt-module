@@ -278,7 +278,7 @@ describe('sign-in security in My profile (#657)', () => {
   describe('choosing how to turn it on, and adding the other method later', () => {
     const OFF_BOTH = { ...OFF, enrolMethods: ['totp', 'passkey'] }
     const OPTIONS = { challenge: 'Y2g', rp: { name: 'Example' }, user: { id: 'dXNlcg', name: 'admin', displayName: 'admin' }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }] }
-    const PASSKEY_ONLY = { ...ON, methods: ['passkey', 'recovery'], enrolMethods: ['totp'] }
+    const PASSKEY_ONLY = { ...ON, methods: ['passkey', 'recovery'], enrolMethods: ['totp', 'passkey'] }
     const TOTP_ONLY = { ...ON, methods: ['totp', 'recovery'], enrolMethods: ['totp', 'passkey'], passkeys: [] }
     const options = (wrapper: ReturnType<typeof mount>) => wrapper.findAll('[data-testid="two-factor-method"] [data-testid="segmented"] button').map(option => option.text())
 
@@ -349,7 +349,7 @@ describe('sign-in security in My profile (#657)', () => {
     })
 
     test('someone with only a passkey is offered an authenticator app, which keeps their recovery codes', async () => {
-      const wrapper = await setup({ '/2fa': [PASSKEY_ONLY, { ...PASSKEY_ONLY, methods: ['totp', 'passkey', 'recovery'], enrolMethods: [] }], '/2fa/totp': [{ otpauthUri: URI }], '/2fa/totp/confirm': [{}] })
+      const wrapper = await setup({ '/2fa': [PASSKEY_ONLY, { ...PASSKEY_ONLY, methods: ['totp', 'passkey', 'recovery'], enrolMethods: [] }], '/2fa/totp': [{ otpauthUri: URI }], '/2fa/totp/confirm': [undefined] })
       expect(wrapper.find('[data-testid="passkey-add"]').exists()).toBe(true)
       confirmWith('secret', '123456')
       await wrapper.get('[data-testid="two-factor-add-totp"]').trigger('click')
@@ -367,6 +367,34 @@ describe('sign-in security in My profile (#657)', () => {
       expect(wrapper.find('[data-testid="recovery-code"]').exists()).toBe(false)
       expect(show).toHaveBeenCalledWith({ tone: 'success', title: 'Authenticator app added' })
       expect(wrapper.find('[data-testid="two-factor-add-totp"]').exists()).toBe(false)
+    })
+
+    test('the only passkey of someone with no authenticator app can\'t be removed, and says why; with another passkey or an app it can', async () => {
+      const ONE = { id: 'pk-1', name: 'Work laptop', createdAt: '2026-12-01T10:00:00+00:00', lastUsedAt: null }
+      const TWO = { ...ONE, id: 'pk-2', name: 'Phone' }
+      const removable = (wrapper: ReturnType<typeof mount>) => wrapper.findAll('[data-testid="passkey-row"] button').map(button => button.attributes('aria-disabled') ?? button.attributes('disabled') ?? 'enabled')
+      const last = await setup({ '/2fa': [{ ...PASSKEY_ONLY, passkeys: [ONE] }] })
+      expect(removable(last)).not.toContain('enabled')
+      await last.get('button[aria-label="Remove the passkey Work laptop"]').trigger('click')
+      await settle()
+      expect(confirm).not.toHaveBeenCalled()
+      expect(last.text()).toContain('This is your only way to confirm it\'s you. Add an authenticator app or another passkey first.')
+      expect(await axe(document.body)).toHaveNoViolations()
+      last.unmount()
+
+      const two = await setup({ '/2fa': [{ ...PASSKEY_ONLY, passkeys: [ONE, TWO] }] })
+      expect(removable(two)).toEqual(['enabled', 'enabled'])
+      two.unmount()
+      const withApp = await setup({ '/2fa': [{ ...ON, passkeys: [ONE] }] })
+      expect(removable(withApp)).toEqual(['enabled'])
+    })
+
+    test('a remove the API refuses as the last factor says what to add first', async () => {
+      const wrapper = await setup({ '/2fa': [ON], '/2fa/passkeys/pk-1/delete': [fail(409, { title: 'An error occurred', status: 409, detail: 'This is the last second factor.', reason: 'last_factor' })] })
+      confirmWith('secret', '123456')
+      await wrapper.get('button[aria-label="Remove the passkey Work laptop"]').trigger('click')
+      await settle()
+      expect(show).toHaveBeenCalledWith({ tone: 'error', title: 'The passkey wasn\'t removed.', description: 'This is your only way to confirm it\'s you. Add an authenticator app or another passkey first.' })
     })
 
     test('someone with only the authenticator app is offered a passkey, as before, and no second app; an app the API does not offer is not offered', async () => {

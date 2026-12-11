@@ -48,6 +48,7 @@ export type TwoFactorRefusal
     | { kind: 'required', message: string }
     | { kind: 'forbidden', reason?: string, message: string }
     | { kind: 'conflict', message: string }
+    | { kind: 'last_factor', message: string }
     | { kind: 'no_passkeys', message: string }
     | { kind: 'failed', message: string }
     | { kind: 'offline', message: string }
@@ -60,6 +61,7 @@ const TIMEOUT = 15000
 const METHODS: TwoFactorMethod[] = ['totp', 'passkey', 'recovery']
 const ENROL_METHODS: TwoFactorEnrolMethod[] = ['totp', 'passkey']
 export const TWO_FACTOR_CODE = 'twoFactorCode'
+export const LAST_FACTOR = 'This is your only way to confirm it\'s you. Add an authenticator app or another passkey first.'
 const CODE_REQUIRED = '3c9a6a40-5f7e-4f4b-9d1e-2f6c1d0b8a17'
 
 export function twoFactorMethods(value: unknown): TwoFactorMethod[] {
@@ -146,6 +148,9 @@ export function twoFactorRefusal(caught: unknown, checked?: TwoFactorChecked): T
     case 404:
       return detail?.startsWith('Passkeys') ? { kind: 'no_passkeys', message: 'Passkeys aren\'t set up for this site.' } : { kind: 'failed', message: 'It wasn\'t found. Reload the page and try again.' }
     case 409:
+      if (data?.reason === 'last_factor') {
+        return { kind: 'last_factor', message: LAST_FACTOR }
+      }
       return { kind: 'conflict', message: detail ?? 'Two-factor sign-in changed in another window. Reload the page.' }
   }
   if (error.statusCode === 422 && Array.isArray(data?.violations)) {
