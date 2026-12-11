@@ -249,8 +249,9 @@ export default class Auth {
             throw error
           }
           if (wait === undefined || !(error.statusCode === undefined || SIGN_OUT_RETRY_STATUSES.includes(error.statusCode))) {
-            if (cancelledReads) {
-              this.fetchPageAgain()
+            const route = this.routeOnScreen()
+            if (cancelledReads && !route.meta.cwa?.admin) {
+              this.fetcher.fetchRoute(route)
             }
             return error
           }
@@ -263,14 +264,12 @@ export default class Auth {
     }
   }
 
-  private fetchPageAgain() {
+  private routeOnScreen() {
     let route!: RouteLocationNormalizedLoaded
     this.nuxtApp.runWithContext(() => {
       route = useRoute()
     })
-    if (!route.meta.cwa?.admin) {
-      this.fetcher.fetchRoute(route)
-    }
+    return route
   }
 
   /** @internal */
@@ -508,10 +507,7 @@ export default class Auth {
     this.mercure.init(true)
     this.resourcesStore.clearResources()
     this.fetcherStore.clearFetches()
-    let route!: RouteLocationNormalizedLoaded
-    this.nuxtApp.runWithContext(() => {
-      route = useRoute()
-    })
+    const route = this.routeOnScreen()
     if (route.meta.cwa?.admin) {
       this.nuxtApp.runWithContext(() => {
         const router = useRouter()

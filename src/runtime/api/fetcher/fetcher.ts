@@ -101,7 +101,7 @@ export default class Fetcher {
     if (!this.waitingReads) {
       return false
     }
-    this.reads.abort(new Error('Cancelled to sign out'))
+    this.reads.abort()
     this.reads = new AbortController()
     return true
   }
