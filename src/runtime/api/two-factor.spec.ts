@@ -1,7 +1,12 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { createFetchError, FetchError } from 'ofetch'
 import {
+  addTotp,
+  confirmAddedTotp,
   confirmTotp,
+  enrolOptions,
+  registerFirstPasskey,
+  startPasskeyEnrolment,
   stepUpPassword,
   stepUpRefusal,
   deletePasskey,
@@ -157,6 +162,11 @@ describe('two-factor requests (#657)', () => {
     ['reset a user with the admin\'s proof', ($cwa: any) => resetTwoFactor($cwa, '/_api/users/0f8d', { password: 'p', twoFactorCode: '1' }), '/2fa/reset/0f8d', { password: 'p', twoFactorCode: '1' }],
     ['start setup with the enrolment cookie', ($cwa: any) => startTotp($cwa).catch(() => undefined), '/2fa/totp', {}],
     ['confirm setup', ($cwa: any) => confirmTotp($cwa, '123456').catch(() => undefined), '/2fa/totp/confirm', { code: '123456' }],
+    ['start a first passkey with the enrolment cookie', ($cwa: any) => startPasskeyEnrolment($cwa), '/2fa/passkeys/options', {}],
+    ['start a first passkey with the password', ($cwa: any) => startPasskeyEnrolment($cwa, 'p'), '/2fa/passkeys/options', { password: 'p' }],
+    ['add the first passkey', ($cwa: any) => registerFirstPasskey($cwa, { id: 'x' }).catch(() => undefined), '/2fa/passkeys', { credential: { id: 'x' } }],
+    ['add an authenticator app while it is on', ($cwa: any) => addTotp($cwa, { password: 'p', code: '1' }).catch(() => undefined), '/2fa/totp', { password: 'p', code: '1' }],
+    ['confirm an added authenticator app', ($cwa: any) => confirmAddedTotp($cwa, '123456'), '/2fa/totp/confirm', { code: '123456' }],
   ])('%s posts JSON, saying so even with an empty body, once and never retried', async (_, call, path, body) => {
     const { $cwa, fetch } = fakeCwa()
     await call($cwa)
@@ -180,9 +190,24 @@ describe('two-factor requests (#657)', () => {
     await expect(confirmTotp(fakeCwa({}).$cwa, '1')).rejects.toThrow(TypeError)
   })
 
+  test('the first passkey answers the recovery codes, as the authenticator app\'s first code does', async () => {
+    expect(await registerFirstPasskey(fakeCwa({ recoveryCodes: ['AAAA-BBBB'] }).$cwa, { id: 'x' })).toEqual(['AAAA-BBBB'])
+    await expect(registerFirstPasskey(fakeCwa({ id: 'pk-1', name: 'Passkey' }).$cwa, { id: 'x' })).rejects.toThrow(TypeError)
+  })
+
+  test('the methods to set up are the API\'s, in its order, never one it did not name, and never a passkey the browser can\'t make', async () => {
+    const { $cwa } = fakeCwa({ enabled: false, methods: [], enrolMethods: ['passkey', 'email', 'totp'], required: false, recoveryCodesRemaining: 0, passkeysAvailable: true })
+    const status = await readTwoFactorStatus($cwa)
+    expect(status.enrolMethods).toEqual(['totp', 'passkey'])
+    expect(enrolOptions(status, true)).toEqual(['totp', 'passkey'])
+    expect(enrolOptions(status, false)).toEqual(['totp'])
+    expect(enrolOptions({ enrolMethods: ['passkey'] }, true)).toEqual(['passkey'])
+    expect((await readTwoFactorStatus(fakeCwa({ enabled: false, methods: [] }).$cwa)).enrolMethods).toEqual([])
+  })
+
   test('the status is read uncached and its lists are made safe', async () => {
     const { $cwa, fetch } = fakeCwa({ enabled: true, methods: ['totp', 'x'], required: false, recoveryCodesRemaining: 8, passkeysAvailable: true, trustedDeviceDays: 30 })
-    expect(await readTwoFactorStatus($cwa)).toEqual({ enabled: true, methods: ['totp'], required: false, recoveryCodesRemaining: 8, passkeysAvailable: true, passkeys: [], trustedDeviceDays: 30 })
+    expect(await readTwoFactorStatus($cwa)).toEqual({ enabled: true, methods: ['totp'], enrolMethods: [], required: false, recoveryCodesRemaining: 8, passkeysAvailable: true, passkeys: [], trustedDeviceDays: 30 })
     expect(fetch).toHaveBeenCalledWith('/2fa', expect.objectContaining({ cache: 'no-store' }))
     await expect(readTwoFactorStatus(fakeCwa({}).$cwa)).rejects.toThrow(TypeError)
   })

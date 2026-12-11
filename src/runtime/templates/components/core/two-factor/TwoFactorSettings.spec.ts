@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { axe } from '../../../../../../test/utils/axe'
-import { attestationCredential, installWebAuthn } from '../../../../../../test/utils/webauthn'
+import { attestationCredential, installWebAuthn, removeWebAuthn } from '../../../../../../test/utils/webauthn'
 import TwoFactorSettings from './TwoFactorSettings.vue'
 import { ssoNavigation } from '#cwa/api/sso'
 
@@ -273,6 +273,116 @@ describe('sign-in security in My profile (#657)', () => {
     await wrapper.get('[data-testid="two-factor-load-error"] button').trigger('click')
     await flushPromises()
     expect(wrapper.find('[data-testid="two-factor-load-error"]').exists()).toBe(false)
+  })
+
+  describe('choosing how to turn it on, and adding the other method later', () => {
+    const OFF_BOTH = { ...OFF, enrolMethods: ['totp', 'passkey'] }
+    const OPTIONS = { challenge: 'Y2g', rp: { name: 'Example' }, user: { id: 'dXNlcg', name: 'admin', displayName: 'admin' }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }] }
+    const PASSKEY_ONLY = { ...ON, methods: ['passkey', 'recovery'], enrolMethods: ['totp'] }
+    const TOTP_ONLY = { ...ON, methods: ['totp', 'recovery'], enrolMethods: ['totp', 'passkey'], passkeys: [] }
+    const options = (wrapper: ReturnType<typeof mount>) => wrapper.findAll('[data-testid="two-factor-method"] [data-testid="segmented"] button').map(option => option.text())
+
+    test('Turn on first offers an authenticator app or a passkey, and a passkey chosen turns it on with the password alone and shows the recovery codes', async () => {
+      const webauthn = installWebAuthn()
+      try {
+        webauthn.create.mockResolvedValue(attestationCredential())
+        const wrapper = await setup({ '/2fa': [OFF_BOTH, { ...ON, methods: ['passkey', 'recovery'] }], '/2fa/passkeys/options': [OPTIONS], '/2fa/passkeys': [{ recoveryCodes: ['AAAA-BBBB', 'CCCC-DDDD'] }] })
+        confirmWith('secret')
+        await wrapper.get('[data-testid="two-factor-turn-on"]').trigger('click')
+        await settle()
+        expect(confirm).not.toHaveBeenCalled()
+        expect(options(wrapper)).toEqual(['Authenticator app', 'Passkey'])
+        expect(await axe(document.body)).toHaveNoViolations()
+
+        await wrapper.findAll('[data-testid="two-factor-method"] [data-testid="segmented"] button').find(option => option.text() === 'Passkey')!.trigger('click')
+        await wrapper.get('[data-testid="two-factor-method-form"]').trigger('submit')
+        await settle()
+        expect(confirm.mock.calls[0]![0].password.twoFactor).toBeUndefined()
+        expect(posted('/2fa/passkeys/options')).toEqual([{ password: 'secret' }])
+        expect(webauthn.create).toHaveBeenCalledTimes(1)
+        expect(posted('/2fa/passkeys')).toEqual([{ credential: expect.objectContaining({ id: 'bmV3', type: 'public-key' }) }])
+        expect(wrapper.findAll('[data-testid="recovery-code"]').map(code => code.text())).toEqual(['AAAA-BBBB', 'CCCC-DDDD'])
+        expect(wrapper.get('[data-testid="two-factor-state"]').text()).toContain('On')
+        expect(show).toHaveBeenCalledWith({ tone: 'success', title: 'Two-factor sign-in is on' })
+        expect(await axe(document.body)).toHaveNoViolations()
+      }
+      finally {
+        webauthn.restore()
+      }
+    })
+
+    test('the authenticator app chosen goes on to its QR code', async () => {
+      const webauthn = installWebAuthn()
+      try {
+        const wrapper = await setup({ '/2fa': [OFF_BOTH], '/2fa/totp': [{ otpauthUri: URI }] })
+        confirmWith('secret')
+        await wrapper.get('[data-testid="two-factor-turn-on"]').trigger('click')
+        await settle()
+        await wrapper.get('[data-testid="two-factor-method-form"]').trigger('submit')
+        await settle()
+        expect(posted('/2fa/totp')).toEqual([{ password: 'secret' }])
+        expect(wrapper.find('[data-testid="two-factor-method"]').exists()).toBe(false)
+        expect(wrapper.find('[data-testid="totp-qr"]').exists()).toBe(true)
+      }
+      finally {
+        webauthn.restore()
+      }
+    })
+
+    test.each([
+      ['the API offers only the authenticator app', { ...OFF, enrolMethods: ['totp'] }, true],
+      ['the browser can\'t make passkeys', OFF_BOTH, false],
+    ])('Turn on goes straight to the password and the QR code when %s', async (_, status, passkeys) => {
+      const webauthn = passkeys ? installWebAuthn() : { restore: removeWebAuthn() }
+      try {
+        const wrapper = await setup({ '/2fa': [status], '/2fa/totp': [{ otpauthUri: URI }] })
+        confirmWith('secret')
+        await wrapper.get('[data-testid="two-factor-turn-on"]').trigger('click')
+        await settle()
+        expect(wrapper.find('[data-testid="two-factor-method"]').exists()).toBe(false)
+        expect(posted('/2fa/totp')).toEqual([{ password: 'secret' }])
+        expect(wrapper.find('[data-testid="totp-qr"]').exists()).toBe(true)
+      }
+      finally {
+        webauthn.restore()
+      }
+    })
+
+    test('someone with only a passkey is offered an authenticator app, which keeps their recovery codes', async () => {
+      const wrapper = await setup({ '/2fa': [PASSKEY_ONLY, { ...PASSKEY_ONLY, methods: ['totp', 'passkey', 'recovery'], enrolMethods: [] }], '/2fa/totp': [{ otpauthUri: URI }], '/2fa/totp/confirm': [{}] })
+      expect(wrapper.find('[data-testid="passkey-add"]').exists()).toBe(true)
+      confirmWith('secret', '123456')
+      await wrapper.get('[data-testid="two-factor-add-totp"]').trigger('click')
+      await settle()
+      expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Add an authenticator app', password: expect.objectContaining({ twoFactor: { methods: ['passkey', 'recovery'] } }) }))
+      expect(posted('/2fa/totp')).toEqual([{ password: 'secret', code: '123456' }])
+      expect(wrapper.find('[data-testid="totp-qr"]').exists()).toBe(true)
+      expect(await axe(document.body)).toHaveNoViolations()
+
+      await wrapper.get('[data-testid="two-factor-setup-form"] input').setValue('654321')
+      await wrapper.get('[data-testid="two-factor-setup-form"]').trigger('submit')
+      await settle()
+      expect(posted('/2fa/totp/confirm')).toEqual([{ code: '654321' }])
+      expect(wrapper.find('[data-testid="totp-qr"]').exists()).toBe(false)
+      expect(wrapper.find('[data-testid="recovery-code"]').exists()).toBe(false)
+      expect(show).toHaveBeenCalledWith({ tone: 'success', title: 'Authenticator app added' })
+      expect(wrapper.find('[data-testid="two-factor-add-totp"]').exists()).toBe(false)
+    })
+
+    test('someone with only the authenticator app is offered a passkey, as before, and no second app; an app the API does not offer is not offered', async () => {
+      const webauthn = installWebAuthn()
+      try {
+        const wrapper = await setup({ '/2fa': [TOTP_ONLY] })
+        expect(wrapper.find('[data-testid="two-factor-add-totp"]').exists()).toBe(false)
+        expect(wrapper.get('[data-testid="passkey-add"]').text()).toBe('Add a passkey')
+        wrapper.unmount()
+        const notOffered = await setup({ '/2fa': [{ ...PASSKEY_ONLY, enrolMethods: [] }] })
+        expect(notOffered.find('[data-testid="two-factor-add-totp"]').exists()).toBe(false)
+      }
+      finally {
+        webauthn.restore()
+      }
+    })
   })
 
   describe('for someone who signs in only with linked accounts (#658, unconfirmed: the bundle\'s security review)', () => {

@@ -3,7 +3,7 @@
     :title="codes ? 'Save your recovery codes' : 'Set up two-factor sign-in'"
     :submitting="submitting"
     :submit-button-text="codes || !otpauthUri ? 'Continue' : 'Turn on'"
-    :hide-submit="!otpauthUri && !confirmPassword"
+    :hide-submit="loading || (!otpauthUri && !confirmPassword && !choosing)"
     :error="error"
     :main="main"
     @submit="submit"
@@ -21,10 +21,19 @@
     </template>
     <template v-else>
       <p class="cwa:m-0 cwa:text-fg-secondary">
-        {{ confirmPassword ? 'Your account now needs a second step when you sign in. Enter your password, then set up an authenticator app.' : 'Your account needs a second step when you sign in. Set up an authenticator app to continue.' }}
+        {{ confirmPassword ? `Your account now needs a second step when you sign in. Enter your password, then ${next}.` : `Your account needs a second step when you sign in. ${next[0]!.toUpperCase()}${next.slice(1)} to continue.` }}
       </p>
+      <div
+        v-if="loading"
+        class="cwa:grid cwa:min-h-40 cwa:place-items-center"
+        aria-busy="true"
+        data-testid="two-factor-setup-loading"
+      >
+        <Spinner size="md" />
+        <span class="cwa:sr-only">{{ choosing || method === 'passkey' ? 'Setting up two-factor sign-in' : 'Getting your authenticator key' }}</span>
+      </div>
       <CwaUiInput
-        v-if="confirmPassword && !otpauthUri"
+        v-else-if="confirmPassword && !otpauthUri"
         v-model="password"
         label="Password"
         name="password"
@@ -33,20 +42,16 @@
         :invalid="passwordError"
         required
       />
-      <div
-        v-else-if="loading"
-        class="cwa:grid cwa:min-h-40 cwa:place-items-center"
-        aria-busy="true"
-        data-testid="two-factor-setup-loading"
-      >
-        <Spinner size="md" />
-        <span class="cwa:sr-only">Getting your authenticator key</span>
-      </div>
       <TotpSetup
         v-else-if="otpauthUri"
         v-model="code"
         :otpauth-uri="otpauthUri"
         :invalid="codeError"
+      />
+      <EnrolMethodChoice
+        v-if="choosing && !otpauthUri"
+        v-model="method"
+        :methods="methods"
       />
     </template>
     <div>
@@ -64,14 +69,17 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import AuthTemplate from './_parts/AuthTemplate.vue'
 import CwaUiToggle from '../../ui/Toggle.vue'
 import CwaUiInput from '../../ui/Input.vue'
 import Spinner from '../../ui/Spinner.vue'
 import TotpSetup from '../../core/two-factor/TotpSetup.vue'
 import RecoveryCodes from '../../core/two-factor/RecoveryCodes.vue'
-import { confirmTotp, startTotp, twoFactorRefusal } from '#cwa/api/two-factor'
+import EnrolMethodChoice from '../../core/two-factor/EnrolMethodChoice.vue'
+import { confirmTotp, enrolOptions, readTwoFactorStatus, registerFirstPasskey, startPasskeyEnrolment, startTotp, twoFactorRefusal } from '#cwa/api/two-factor'
+import type { TwoFactorEnrolMethod } from '#cwa/api/two-factor'
+import { canUsePasskeys, createPasskey, PasskeyError } from '#cwa/api/passkeys'
 import { useCwa } from '#cwa/composables/cwa'
 
 const { main = true, confirmPassword = false, restartText = '< Back to sign in' } = defineProps<{
@@ -83,7 +91,11 @@ const { main = true, confirmPassword = false, restartText = '< Back to sign in' 
 const emit = defineEmits<{ done: [], restart: [] }>()
 
 const $cwa = useCwa()
-const loading = ref(!confirmPassword)
+const loading = ref(true)
+const methods = ref<TwoFactorEnrolMethod[]>([])
+const method = ref<TwoFactorEnrolMethod>('totp')
+const choosing = computed(() => methods.value.length > 1 || method.value === 'passkey')
+const next = computed(() => methods.value.length > 1 ? 'choose how you\'ll confirm it\'s you' : method.value === 'passkey' ? 'set up a passkey' : 'set up an authenticator app')
 const password = ref('')
 const passwordError = ref<string>()
 const submitting = ref(false)
@@ -107,9 +119,21 @@ watch(code, (typed) => {
   }
 })
 
+async function offered() {
+  try {
+    return enrolOptions(await readTwoFactorStatus($cwa), canUsePasskeys())
+  }
+  catch {
+    return []
+  }
+}
+
 onMounted(async () => {
   site.value = window.location.host
-  if (confirmPassword) {
+  methods.value = await offered()
+  method.value = methods.value[0] ?? 'totp'
+  if (confirmPassword || choosing.value) {
+    loading.value = false
     return
   }
   try {
@@ -123,13 +147,27 @@ onMounted(async () => {
   }
 })
 
+async function startPasskey(given?: string) {
+  codes.value = await registerFirstPasskey($cwa, await createPasskey(await startPasskeyEnrolment($cwa, given)))
+}
+
 async function start() {
   submitting.value = true
   error.value = undefined
+  const given = confirmPassword ? password.value : undefined
   try {
-    otpauthUri.value = await startTotp($cwa, password.value)
+    if (method.value === 'passkey') {
+      await startPasskey(given)
+    }
+    else {
+      otpauthUri.value = await startTotp($cwa, given)
+    }
   }
   catch (caught) {
+    if (caught instanceof PasskeyError) {
+      error.value = caught.cancelled ? undefined : caught.message
+      return
+    }
     const refusal = twoFactorRefusal(caught, 'password')
     if (refusal.kind === 'password') {
       passwordError.value = refusal.message

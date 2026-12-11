@@ -7,22 +7,28 @@ import CwaUiFormSection from '#cwa/templates/components/ui/FormSection.vue'
 import CwaUiInput from '#cwa/templates/components/ui/Input.vue'
 import OrphanRow from '../admin/OrphanRow.vue'
 import RecoveryCodes from './RecoveryCodes.vue'
+import EnrolMethodChoice from './EnrolMethodChoice.vue'
 import { createAnnouncer } from '#cwa/templates/components/core/ui/field-context'
 import { announceKey } from '#cwa/templates/components/core/ui/field-keys'
 import {
+  addTotp,
+  confirmAddedTotp,
   confirmTotp,
   deletePasskey,
   disableTwoFactor,
+  enrolOptions,
   passkeyCreationOptions,
   readTwoFactorStatus,
   regenerateRecoveryCodes,
+  registerFirstPasskey,
   registerPasskey,
+  startPasskeyEnrolment,
   startTotp,
   stepUpPassword,
   stepUpRefusal,
   twoFactorRefusal,
 } from '#cwa/api/two-factor'
-import type { TwoFactorPasskey, TwoFactorProof, TwoFactorStatus } from '#cwa/api/two-factor'
+import type { TwoFactorEnrolMethod, TwoFactorPasskey, TwoFactorProof, TwoFactorStatus } from '#cwa/api/two-factor'
 import { canUsePasskeys, createPasskey, PasskeyError } from '#cwa/api/passkeys'
 import { useCwa } from '#cwa/composables/cwa'
 import { useCwaConfirm } from '#cwa/composables/cwa-confirm'
@@ -57,6 +63,12 @@ const passkeyName = ref('')
 const passkeyNameError = ref<string>()
 const browserHasPasskeys = ref(false)
 const site = ref('')
+const choosing = ref(false)
+const method = ref<TwoFactorEnrolMethod>('totp')
+const adding = ref(false)
+
+const enrolMethods = computed(() => status.value ? enrolOptions(status.value, browserHasPasskeys.value) : [])
+const offersTotp = computed(() => !!status.value?.enabled && !status.value.methods.includes('totp') && status.value.enrolMethods.includes('totp'))
 
 const methodNames: Record<string, string> = { totp: 'Authenticator app', passkey: 'Passkeys', recovery: 'Recovery codes' }
 const onMethods = computed(() => status.value?.methods.map(method => methodNames[method]).filter(Boolean).join(', '))
@@ -130,15 +142,32 @@ async function withProof(button: SsoStepUp, options: Omit<CwaConfirmOptions, 'pa
   return { done, failure: await signInAgainFor(step, failure) }
 }
 
-async function turnOn() {
+function turnOn() {
+  if (enrolMethods.value.length > 1) {
+    method.value = enrolMethods.value[0]!
+    choosing.value = true
+    return
+  }
+  return turnOnWith(enrolMethods.value[0] ?? 'totp')
+}
+
+function chosen() {
+  choosing.value = false
+  return turnOnWith(method.value)
+}
+
+async function turnOnWith(chosenMethod: TwoFactorEnrolMethod) {
   let failure: unknown
+  let options: Record<string, unknown> | undefined
   const step = { button: 'Turn on', hash: '#security' }
   if (!await stepUp.ready(step)) {
     return
   }
   await confirm({
     title: 'Turn on two-factor sign-in',
-    description: 'After your password, you\'ll enter a code from an authenticator app each time you sign in. Any connected assistants will be disconnected.',
+    description: chosenMethod === 'passkey'
+      ? 'After your password, you\'ll confirm it\'s you with a passkey each time you sign in. After you confirm, your browser asks you to create the passkey. Any connected assistants will be disconnected.'
+      : 'After your password, you\'ll enter a code from an authenticator app each time you sign in. Any connected assistants will be disconnected.',
     keep: 'Cancel',
     go: 'Continue',
     tone: 'accent',
@@ -146,7 +175,12 @@ async function turnOn() {
       ...($cwa.auth.user?.ssoOnly === true ? { given: '' } : {}),
       submit: async (password) => {
         try {
-          otpauthUri.value = await startTotp($cwa, password || undefined)
+          if (chosenMethod === 'passkey') {
+            options = await startPasskeyEnrolment($cwa, password || undefined)
+          }
+          else {
+            otpauthUri.value = await startTotp($cwa, password || undefined)
+          }
           return undefined
         }
         catch (error) {
@@ -161,12 +195,49 @@ async function turnOn() {
     },
   })
   failure = await signInAgainFor(step, failure)
+  if (!failure && options) {
+    try {
+      codes.value = await registerFirstPasskey($cwa, await createPasskey(options))
+      await changed('Two-factor sign-in is on')
+    }
+    catch (error) {
+      if (!(error instanceof PasskeyError && error.cancelled)) {
+        failure = error
+      }
+    }
+  }
   if (failure) {
     failedToast('Two-factor sign-in wasn\'t turned on.', failure)
   }
 }
 
+async function startAddingTotp() {
+  busy.value = 'totp'
+  let uri: string | undefined
+  const { failure } = await withProof({ button: 'Add authenticator app' }, {
+    title: 'Add an authenticator app',
+    lines: [
+      { text: 'You\'ll be able to confirm it\'s you with a code from the app as well as your passkeys. Your recovery codes stay the same.' },
+      finalLine,
+    ],
+    keep: 'Cancel',
+    go: 'Continue',
+    tone: 'accent',
+  }, async (proof) => {
+    uri = await addTotp($cwa, proof)
+  })
+  busy.value = undefined
+  if (failure) {
+    failedToast('The authenticator app wasn\'t added.', failure)
+  }
+  else if (uri) {
+    adding.value = true
+    otpauthUri.value = uri
+  }
+}
+
 function cancelSetup() {
+  adding.value = false
   otpauthUri.value = undefined
   code.value = ''
   codeError.value = undefined
@@ -178,10 +249,16 @@ async function confirmSetup() {
   }
   turningOn.value = true
   codeError.value = undefined
+  const added = adding.value
   try {
-    codes.value = await confirmTotp($cwa, code.value.trim())
+    if (added) {
+      await confirmAddedTotp($cwa, code.value.trim())
+    }
+    else {
+      codes.value = await confirmTotp($cwa, code.value.trim())
+    }
     cancelSetup()
-    await changed('Two-factor sign-in is on')
+    await changed(added ? 'Authenticator app added' : 'Two-factor sign-in is on')
   }
   catch (error) {
     const refusal = twoFactorRefusal(error, 'code')
@@ -190,7 +267,7 @@ async function confirmSetup() {
       codeError.value = refusal.message
     }
     else {
-      failedToast('Two-factor sign-in wasn\'t turned on.', error)
+      failedToast(added ? 'The authenticator app wasn\'t added.' : 'Two-factor sign-in wasn\'t turned on.', error)
     }
   }
   finally {
@@ -327,7 +404,7 @@ async function removePasskey(passkey: TwoFactorPasskey) {
     <template v-else-if="status">
       <CwaUiFormSection
         title="Two-factor sign-in"
-        :description="status.enabled ? 'After your password, you confirm it\'s you with a code from your authenticator app, a passkey or a recovery code.' : 'Ask for a code from an authenticator app after your password, so a stolen password alone can\'t sign in as you.'"
+        :description="status.enabled ? 'After your password, you confirm it\'s you with a code from your authenticator app, a passkey or a recovery code.' : `Ask for ${enrolMethods.includes('passkey') ? 'a passkey or ' : ''}a code from an authenticator app after your password, so a stolen password alone can't sign in as you.`"
       >
         <p
           class="cwa:m-0 cwa:flex cwa:flex-wrap cwa:items-center cwa:gap-2 cwa:text-control"
@@ -360,7 +437,7 @@ async function removePasskey(passkey: TwoFactorPasskey) {
               <CwaUiButton
                 type="submit"
                 variant="solid"
-                label="Turn on"
+                :label="adding ? 'Add' : 'Turn on'"
                 :loading="turningOn"
                 :disabled="!code.trim()"
                 disabled-reason="Enter the code from the app first."
@@ -374,6 +451,30 @@ async function removePasskey(passkey: TwoFactorPasskey) {
             </div>
           </form>
         </template>
+        <form
+          v-else-if="choosing"
+          class="cwa:flex cwa:flex-col cwa:gap-y-stack"
+          data-testid="two-factor-method-form"
+          @submit.prevent="chosen"
+        >
+          <EnrolMethodChoice
+            v-model="method"
+            :methods="enrolMethods"
+          />
+          <div class="cwa:flex cwa:flex-wrap cwa:gap-actions">
+            <CwaUiButton
+              type="submit"
+              variant="solid"
+              label="Continue"
+              data-testid="two-factor-method-continue"
+            />
+            <CwaUiButton
+              label="Cancel"
+              data-testid="two-factor-cancel-method"
+              @click="choosing = false"
+            />
+          </div>
+        </form>
         <div
           v-else
           class="cwa:flex cwa:flex-wrap cwa:gap-actions"
@@ -394,6 +495,13 @@ async function removePasskey(passkey: TwoFactorPasskey) {
             disabled-reason="Two-factor sign-in is required for your account, so it can't be turned off."
             data-testid="two-factor-turn-off"
             @click="turnOff"
+          />
+          <CwaUiButton
+            v-if="offersTotp"
+            label="Add authenticator app"
+            :loading="busy === 'totp'"
+            data-testid="two-factor-add-totp"
+            @click="startAddingTotp"
           />
         </div>
       </CwaUiFormSection>
