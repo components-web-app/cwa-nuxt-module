@@ -5,7 +5,7 @@ import { useCwa } from '#cwa/composables/cwa'
 import { useNuxtApp } from '#imports'
 import { writeFieldStates } from '#cwa/resources/field-state-writer'
 import type { CwaFieldState } from '#cwa/storage/stores/resources/state'
-import { fieldStateReporter, heldUpload, holdUpload, releaseUpload, sendHeldUpload, sendUpload } from '#cwa/admin/held-uploads'
+import { fieldStateReporter, formatFileSize, heldUpload, holdUpload, releaseUpload, sendHeldUpload, sendUpload } from '#cwa/admin/held-uploads'
 import { createBrowserImageDownscaleDeps, downscaleImageFile, resolveImageDownscaleOptions } from '#cwa/files/image-downscale'
 import type { ImageDownscaleOptions } from '#cwa/files/image-downscale'
 
@@ -203,11 +203,4 @@ export const useCwaResourceUpload = (iri: ComputedRef<string | undefined>, filen
     handleInputChangeFile,
     handleInputDeleteFile,
   }
-}
-
-function formatFileSize(bytes: number) {
-  if (bytes < 1024) {
-    return `${bytes} B`
-  }
-  return bytes < 1024 * 1024 ? `${Math.round(bytes / 1024)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`
 }
