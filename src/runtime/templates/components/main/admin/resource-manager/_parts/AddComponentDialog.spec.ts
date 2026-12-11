@@ -223,6 +223,20 @@ describe('the add component dialog (#461)', () => {
       expect(optionValues()).toContain('Hero')
     })
 
+    test('lists the components from the API docs already loaded, on every open, without fetching them again (#694)', async () => {
+      cwaState.cwa.getComponentMetadata.mockImplementation((refresh?: boolean) => refresh ? new Promise(() => {}) : Promise.resolve(componentMetadata))
+      await mountDialog()
+
+      for (const _ of [1, 2]) {
+        await openDialog()
+        expect(q('[data-testid="dialog-body"]')!.getAttribute('aria-busy')).toBeNull()
+        expect(optionValues()).toContain('Hero')
+        cwaState.cwa.resourcesManager.addResourceEvent.value = undefined
+        await flushPromises()
+      }
+      expect(cwaState.cwa.getComponentMetadata).toHaveBeenCalledTimes(2)
+    })
+
     test('shows the spinner again while a reopened dialog loads', async () => {
       await mountDialog()
       await openDialog()
@@ -291,7 +305,7 @@ describe('the add component dialog (#461)', () => {
       await openDialog()
 
       expect(sectionLabels()).not.toContain('Dynamic')
-      expect(cwaState.cwa.getComponentMetadata).toHaveBeenCalledWith(true, false)
+      expect(cwaState.cwa.getComponentMetadata).toHaveBeenCalledWith(false, false)
     })
 
     test('components the group does not allow and components with no front end are never listed', async () => {

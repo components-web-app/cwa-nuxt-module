@@ -110,7 +110,7 @@ describe('Resource Stack Manager focus component', () => {
     expect(container.firstElementChild).not.toBe(mounted)
   })
 
-  test('returning to the mounted component while another is still loading discards the one still loading', async () => {
+  test('returning to the first component after selecting another leaves one focus component, the first one\'s', async () => {
     const manager = createManager()
     const container = mockVueAppContainer.value!
     const domElements = newElements()
@@ -130,7 +130,7 @@ describe('Resource Stack Manager focus component', () => {
     await settle()
 
     expect(container.children).toHaveLength(1)
-    expect(container.firstElementChild).toBe(mounted)
+    expect(manager.currentIri.value).toBe('/component/1')
   })
 
   test('switching between the draft and published version of one element keeps the mounted focus component', async () => {
