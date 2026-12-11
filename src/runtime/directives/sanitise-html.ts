@@ -1,25 +1,24 @@
 export const CWA_HTML_ALLOWLIST = {
   elements: {
     p: [], br: [], strong: [], b: [], em: [], i: [], u: [], s: [],
-    a: ['href', 'target', 'rel'],
-    ul: [], ol: ['start', 'type'], li: [], blockquote: [],
+    a: ['href', 'title', 'target', 'rel'],
+    ul: [], ol: ['start'], li: [], blockquote: [],
     h1: ['id'], h2: ['id'], h3: ['id'], h4: ['id'], h5: ['id'], h6: ['id'],
     code: [], pre: [], span: [], div: [], hr: [], sub: [], sup: [],
-    table: [], caption: [], colgroup: [], col: ['span'], thead: [], tbody: [], tfoot: [], tr: [],
+    table: [], caption: [], thead: [], tbody: [], tfoot: [], tr: [],
     th: ['colspan', 'rowspan', 'scope'], td: ['colspan', 'rowspan'],
-    img: ['src', 'alt', 'width', 'height', 'loading'],
-    abbr: [], address: [], cite: [], dd: [], dl: [], dt: [], del: [], ins: [], mark: [], section: [], small: [],
+    img: ['src', 'alt', 'title', 'width', 'height', 'loading'],
+    abbr: ['title'], address: [], cite: [], dd: [], dl: [], dt: [], del: [], ins: [], mark: [], section: [], small: [],
     figure: [], figcaption: [],
   },
-  globalAttributes: ['class', 'title'],
+  globalAttributes: ['class'],
   hrefSchemes: ['http', 'https', 'mailto', 'tel'],
   srcSchemes: ['http', 'https'],
-  srcDataImageTypes: ['png', 'jpeg', 'gif', 'webp', 'avif'],
 } as const
 
 type AllowedElement = keyof typeof CWA_HTML_ALLOWLIST.elements
 
-const VOID_ELEMENTS = new Set(['br', 'hr', 'img', 'col'])
+const VOID_ELEMENTS = new Set(['br', 'hr', 'img'])
 const RAW_TEXT_ELEMENTS = new Set(['script', 'style', 'xmp', 'iframe', 'noembed', 'noframes', 'noscript', 'textarea', 'title'])
 const DROPPED_WITH_CONTENT = new Set(['svg', 'math', 'template', 'object', 'select', 'applet', 'frameset', 'head'])
 const WHITESPACE = /[\t\n\f\r ]/
@@ -27,22 +26,20 @@ const WHITESPACE = /[\t\n\f\r ]/
 const NUMBER = /^\d+$/
 const DIMENSION = /^\d+%?$/
 const ATTRIBUTE_VALUES: Record<string, (value: string) => boolean> = {
-  href: value => isAllowedUrl(value, CWA_HTML_ALLOWLIST.hrefSchemes, false),
-  src: value => isAllowedUrl(value, CWA_HTML_ALLOWLIST.srcSchemes, true),
+  href: value => isAllowedUrl(value, CWA_HTML_ALLOWLIST.hrefSchemes),
+  src: value => isAllowedUrl(value, CWA_HTML_ALLOWLIST.srcSchemes),
   target: value => /^_(?:blank|self|parent|top)$/i.test(value),
   start: value => NUMBER.test(value),
-  span: value => NUMBER.test(value),
   colspan: value => NUMBER.test(value),
   rowspan: value => NUMBER.test(value),
   width: value => DIMENSION.test(value),
   height: value => DIMENSION.test(value),
-  type: value => /^[1aAiI]$/.test(value),
   loading: value => /^(?:lazy|eager)$/.test(value),
   id: value => /^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(value),
   scope: value => /^(?:row|col|rowgroup|colgroup)$/.test(value),
 }
 
-function isAllowedUrl(value: string, schemes: readonly string[], allowDataImage: boolean) {
+function isAllowedUrl(value: string, schemes: readonly string[]) {
   // eslint-disable-next-line no-control-regex
   const url = value.replace(/[\u0000-\u0020\u007F-\u009F]/g, '')
   const head = url.split(/[/?#]/, 1)[0]!
@@ -53,10 +50,7 @@ function isAllowedUrl(value: string, schemes: readonly string[], allowDataImage:
   if (colon === -1) {
     return true
   }
-  if (schemes.includes(head.slice(0, colon).toLowerCase())) {
-    return true
-  }
-  return allowDataImage && new RegExp(`^data:image/(?:${CWA_HTML_ALLOWLIST.srcDataImageTypes.join('|')});base64,[a-z\\d+/=]*$`, 'i').test(url)
+  return schemes.includes(head.slice(0, colon).toLowerCase())
 }
 
 function escapeText(text: string) {
