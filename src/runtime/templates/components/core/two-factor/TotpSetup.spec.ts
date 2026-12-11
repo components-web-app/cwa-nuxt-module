@@ -27,6 +27,17 @@ describe('the authenticator setup (#657)', () => {
     expect(wrapper.get('path').attributes('d')).toContain(`M${data[0]!.indexOf(true) + 4} 4h1v1h-1z`)
   })
 
+  test('keeps Copy key beside the key on a narrow screen: the key wraps inside its own box and the row never wraps', () => {
+    const wrapper = mount(TotpSetup, { props: { otpauthUri: URI } })
+    const key = wrapper.get('[data-testid="totp-secret"]')
+    const row = key.element.parentElement!
+    const copy = wrapper.get('button[aria-label="Copy key"]')
+    expect(row.classList).not.toContain('cwa:flex-wrap')
+    expect(row.classList).toContain('cwa:items-start')
+    expect(key.classes()).toEqual(expect.arrayContaining(['cwa:min-w-0', 'cwa:break-all']))
+    expect(copy.element.parentElement === row ? copy.classes() : [...copy.element.parentElement!.classList]).toContain('cwa:shrink-0')
+  })
+
   test('shows the key for manual entry in groups of four, copies it whole, and asks for the first code', async () => {
     const announce = vi.fn()
     const writeText = vi.fn(async () => undefined)
