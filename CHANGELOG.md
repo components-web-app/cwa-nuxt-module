@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Changed
+
+- The resource manager's UI tab is named Styles, the word editors look for ([#670](https://github.com/components-web-app/cwa-nuxt-module/issues/670), [591bbd39](https://github.com/components-web-app/cwa-nuxt-module/commit/591bbd393ff6df01911a3ba803ea630df8862629)).
+
 ## [2.0.0-alpha.51] - 2026-12-10
 
 Needs api-components-bundle 2.0.0-alpha.59.
