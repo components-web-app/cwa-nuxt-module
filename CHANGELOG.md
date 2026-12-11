@@ -6,7 +6,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Fixed
 
-- With the on-screen keyboard up (iOS 26's floating keyboard bar), the manager bar and phone sheets run down behind the keyboard so the whole bar shows above it, and text typed into on the page in edit mode moves up from the keyboard's edge [#PR](https://github.com/components-web-app/cwa-nuxt-module/pull/PR)
+- With the on-screen keyboard up (iOS 26's floating keyboard bar), the manager bar and phone sheets run down behind the keyboard so the whole bar shows above it, and text typed into on the page in edit mode moves up from the keyboard's edge [#712](https://github.com/components-web-app/cwa-nuxt-module/pull/712)
 
 ## [2.0.0-alpha.53] - 2026-12-11
 
