@@ -63,6 +63,7 @@ vi.mock('#app/composables/router', async (importOriginal) => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   nuxtMockState.enabled = false
   nuxtMockState.nuxtApp = { _processingMiddleware: false }
   nuxtMockState.nuxtAppThrows = false
@@ -584,13 +585,16 @@ describe('Auth', () => {
 
   describe('signOut', () => {
     test('should return error IF request fails', async () => {
+      vi.useFakeTimers()
       const { auth, cwaFetch } = createAuth()
       const mockError = new FetchError('oops')
       const clearSessionSpy = vi.spyOn(auth, 'clearSession')
 
       cwaFetch.fetch = vi.fn().mockRejectedValue(mockError)
 
-      const result = await auth.signOut()
+      const signingOut = auth.signOut()
+      await vi.runAllTimersAsync()
+      const result = await signingOut
 
       expect(cwaFetch.fetch).toHaveBeenCalledWith('/logout', {
         method: 'POST',
@@ -630,6 +634,54 @@ describe('Auth', () => {
       })
       expect(clearSessionSpy).toHaveBeenCalled()
       expect(result).toEqual(mockResult)
+    })
+
+    const busy = (statusCode?: number) => Object.assign(new FetchError('busy'), { statusCode })
+
+    test('a sign-out the API is too busy for, or that gets no answer, is sent again after 1 s, staying loading, and then signs out', async () => {
+      vi.useFakeTimers()
+      const { auth, cwaFetch } = createAuth()
+      const clearSessionSpy = vi.spyOn(auth, 'clearSession')
+      cwaFetch.fetch = vi.fn().mockRejectedValueOnce(busy(503)).mockResolvedValueOnce(undefined)
+
+      const signingOut = auth.signOut()
+      await vi.advanceTimersByTimeAsync(999)
+      expect(cwaFetch.fetch).toHaveBeenCalledTimes(1)
+      expect(auth.loading.value).toBe(true)
+      await vi.advanceTimersByTimeAsync(1)
+      await signingOut
+
+      expect(cwaFetch.fetch).toHaveBeenCalledTimes(2)
+      expect(clearSessionSpy).toHaveBeenCalledOnce()
+      expect(auth.loading.value).toBe(false)
+    })
+
+    test('a sign-out still refused after two more tries, 1 s and then 2 s apart, returns the error and keeps the session', async () => {
+      vi.useFakeTimers()
+      const { auth, cwaFetch } = createAuth()
+      const clearSessionSpy = vi.spyOn(auth, 'clearSession')
+      const last = busy(504)
+      cwaFetch.fetch = vi.fn().mockRejectedValueOnce(busy()).mockRejectedValueOnce(busy(502)).mockRejectedValueOnce(last)
+
+      const signingOut = auth.signOut()
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(cwaFetch.fetch).toHaveBeenCalledTimes(2)
+      await vi.advanceTimersByTimeAsync(1999)
+      expect(cwaFetch.fetch).toHaveBeenCalledTimes(2)
+      await vi.advanceTimersByTimeAsync(1)
+
+      expect(await signingOut).toBe(last)
+      expect(cwaFetch.fetch).toHaveBeenCalledTimes(3)
+      expect(clearSessionSpy).not.toHaveBeenCalled()
+    })
+
+    test('any other refusal, such as already being signed out, is not sent again', async () => {
+      const { auth, cwaFetch } = createAuth()
+      const refused = busy(401)
+      cwaFetch.fetch = vi.fn().mockRejectedValue(refused)
+
+      expect(await auth.signOut()).toBe(refused)
+      expect(cwaFetch.fetch).toHaveBeenCalledOnce()
     })
   })
 

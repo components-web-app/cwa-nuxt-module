@@ -48,6 +48,9 @@ interface ResetPasswordEvent extends BaseTokenUserEvent {
   }
 }
 
+const SIGN_OUT_RETRY_DELAYS = [1000, 2000]
+const SIGN_OUT_RETRY_STATUSES = [502, 503, 504]
+
 export default class Auth {
   private loading: Ref<boolean>
   private readonly enrolment = ref(false)
@@ -232,17 +235,24 @@ export default class Auth {
     this.cancelSessionCheck()
     this.loading.value = true
     try {
-      const result = await this.cwaFetch.fetch('/logout', {
-        method: 'POST',
-      })
-      await this.clearSession()
-      return result
-    }
-    catch (error) {
-      if (!(error instanceof FetchError)) {
-        throw error
+      for (const wait of [...SIGN_OUT_RETRY_DELAYS, undefined]) {
+        try {
+          const result = await this.cwaFetch.fetch('/logout', {
+            method: 'POST',
+          })
+          await this.clearSession()
+          return result
+        }
+        catch (error) {
+          if (!(error instanceof FetchError)) {
+            throw error
+          }
+          if (wait === undefined || !(error.statusCode === undefined || SIGN_OUT_RETRY_STATUSES.includes(error.statusCode))) {
+            return error
+          }
+          await new Promise(resolve => setTimeout(resolve, wait))
+        }
       }
-      return error
     }
     finally {
       this.loading.value = false

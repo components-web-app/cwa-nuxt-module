@@ -15,7 +15,8 @@ vi.mock('#app/composables/router', async () => {
   return { useRoute: () => current }
 })
 const roles = vi.hoisted(() => ({ list: ['ROLE_ADMIN', 'ROLE_CMS_ADMIN', 'ROLE_USER'] }))
-const account = vi.hoisted(() => ({ user: undefined as any, signOut: vi.fn() }))
+const account = vi.hoisted(() => ({ user: undefined as any, signOut: vi.fn(), signingOut: vi.fn() }))
+vi.mock('#cwa/admin/sign-out', () => ({ useSignOut: () => account.signingOut }))
 const docs = vi.hoisted(() => ({
   withPageData: { pageDataMetadata: { member: [{ resourceClass: 'App\\Entity\\AbstractPageData' }, { resourceClass: 'App\\Entity\\BlogArticleData' }] } },
   load: vi.fn(),
@@ -294,7 +295,8 @@ describe('the menu\'s other column (#518)', () => {
     expect(signOut.attributes('type')).toBe('button')
     expect(menu.findAll('a').map(link => link.text().trim())).not.toContain('Sign out')
     await signOut.trigger('click')
-    expect(account.signOut).toHaveBeenCalledTimes(1)
+    expect(account.signingOut).toHaveBeenCalledTimes(1)
+    expect(account.signOut).not.toHaveBeenCalled()
   })
 })
 
