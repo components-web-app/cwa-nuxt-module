@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+## [2.0.0-alpha.54] - 2026-12-11
+
+Needs api-components-bundle 2.0.0-alpha.63.
+
 ### Added
 
 - Site settings › Idle sign-out: **Applies to**, the roles the idle timeout covers (`idleTimeoutRoles`), set by user admins; needs api-components-bundle 2.0.0-alpha.63 [#718](https://github.com/components-web-app/cwa-nuxt-module/pull/718)
@@ -726,7 +730,8 @@ Needs api-components-bundle 2.0.0-alpha.54.
 
 - First tagged release of `@cwa/nuxt`; releases are now published from `v*` tags ([7c61b7c](https://github.com/components-web-app/cwa-nuxt-module/commit/7c61b7ce331ec4a0cb8e76951a5de2ff806ed07a))
 
-[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.53...HEAD
+[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.54...HEAD
+[2.0.0-alpha.54]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.53...v2.0.0-alpha.54
 [2.0.0-alpha.53]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.52...v2.0.0-alpha.53
 [2.0.0-alpha.52]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.51...v2.0.0-alpha.52
 [2.0.0-alpha.51]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.49...v2.0.0-alpha.51
