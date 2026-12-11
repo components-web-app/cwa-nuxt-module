@@ -112,10 +112,10 @@ describe('setting up two-factor sign-in for a signed-in session (#657)', () => {
     expect(wrapper.get('[data-testid="two-factor-restart"]').text()).toBe(SIGN_OUT)
     expect(await axe(document.body)).toHaveNoViolations()
 
-    await wrapper.get('input[name="password"]').setValue('s3cret')
+    await wrapper.get('input[name="password"]').setValue('typed-password')
     await wrapper.get('form').trigger('submit')
     await flushPromises()
-    expect(fetch).toHaveBeenNthCalledWith(2, '/2fa/totp', expect.objectContaining({ method: 'POST', body: { password: 's3cret' } }))
+    expect(fetch).toHaveBeenNthCalledWith(2, '/2fa/totp', expect.objectContaining({ method: 'POST', body: { password: 'typed-password' } }))
     expect(wrapper.find('input[name="password"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="totp-qr"]').exists()).toBe(true)
     expect(wrapper.get('button[type="submit"]').text()).toBe('Turn on')
@@ -131,7 +131,7 @@ describe('setting up two-factor sign-in for a signed-in session (#657)', () => {
   test('a wrong password says so on the field and asks for it again', async () => {
     fetch.mockResolvedValueOnce(TOTP_ONLY).mockRejectedValueOnce(refused(422, { violations: [{ propertyPath: 'password', message: 'This value should be the user\'s current password.' }] }))
     const wrapper = await mountSetup({ confirmPassword: true })
-    await wrapper.get('input[name="password"]').setValue('wrong')
+    await wrapper.get('input[name="password"]').setValue('mistyped-password')
     await wrapper.get('form').trigger('submit')
     await flushPromises()
     const input = wrapper.get('input[name="password"]')
@@ -146,7 +146,7 @@ describe('setting up two-factor sign-in for a signed-in session (#657)', () => {
   test('any other refusal of the password step is said above the form', async () => {
     fetch.mockResolvedValueOnce(TOTP_ONLY).mockRejectedValueOnce(refused(429, { reason: 'too_many_attempts' }, { 'Retry-After': '120' }))
     const wrapper = await mountSetup({ confirmPassword: true })
-    await wrapper.get('input[name="password"]').setValue('s3cret')
+    await wrapper.get('input[name="password"]').setValue('typed-password')
     await wrapper.get('form').trigger('submit')
     await flushPromises()
     expect(wrapper.get('[data-testid="auth-error"]').text()).toContain('Too many wrong passwords. Try again in 2 minutes.')
@@ -256,11 +256,11 @@ describe('choosing how to set up two-factor sign-in', () => {
       const wrapper = await mountSetup({ confirmPassword: true })
       expect(choice(wrapper)).toEqual(['Authenticator app', 'Passkey'])
       expect(wrapper.text()).toContain('Enter your password, then choose how you\'ll confirm it\'s you.')
-      await wrapper.get('input[name="password"]').setValue('s3cret')
+      await wrapper.get('input[name="password"]').setValue('typed-password')
       await wrapper.findAll('[data-testid="two-factor-method"] [data-testid="segmented"] button').find(option => option.text() === 'Passkey')!.trigger('click')
       await wrapper.get('form').trigger('submit')
       await flushPromises()
-      expect(fetch).toHaveBeenNthCalledWith(2, '/2fa/passkeys/options', expect.objectContaining({ body: { password: 's3cret' } }))
+      expect(fetch).toHaveBeenNthCalledWith(2, '/2fa/passkeys/options', expect.objectContaining({ body: { password: 'typed-password' } }))
       expect(wrapper.findAll('[data-testid="recovery-code"]').map(item => item.text())).toEqual(['AAAA-BBBB'])
     }
     finally {

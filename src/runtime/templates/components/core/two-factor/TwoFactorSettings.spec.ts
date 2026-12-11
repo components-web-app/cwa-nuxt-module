@@ -89,12 +89,12 @@ describe('sign-in security in My profile (#657)', () => {
     const wrapper = await setup({ '/2fa': [OFF, { ...ON, passkeys: [] }], '/2fa/totp': [{ otpauthUri: URI }], '/2fa/totp/confirm': [{ recoveryCodes: ['AAAA-BBBB', 'CCCC-DDDD'] }] })
     expect(wrapper.get('[data-testid="two-factor-state"]').text()).toContain('Off')
     expect(await axe(document.body)).toHaveNoViolations()
-    confirmWith('secret')
+    confirmWith('typed-password')
     await wrapper.get('[data-testid="two-factor-turn-on"]').trigger('click')
     await settle()
     expect(confirm.mock.calls[0]![0].password.twoFactor).toBeUndefined()
     expect(confirm.mock.calls[0]![0].description).toContain('Any connected assistants will be disconnected.')
-    expect(posted('/2fa/totp')).toEqual([{ password: 'secret' }])
+    expect(posted('/2fa/totp')).toEqual([{ password: 'typed-password' }])
     expect(wrapper.find('[data-testid="totp-qr"]').exists()).toBe(true)
     expect(await axe(document.body)).toHaveNoViolations()
 
@@ -118,7 +118,7 @@ describe('sign-in security in My profile (#657)', () => {
     })
     const refusals: unknown[] = []
     confirm.mockImplementation(async ({ password }) => {
-      refusals.push(await password.submit('wrong'), await password.submit('secret'))
+      refusals.push(await password.submit('mistyped-password'), await password.submit('typed-password'))
       return true
     })
     await wrapper.get('[data-testid="two-factor-turn-on"]').trigger('click')
@@ -136,18 +136,18 @@ describe('sign-in security in My profile (#657)', () => {
     const wrapper = await setup({ '/2fa': [ON], '/2fa/recovery_codes': [{ recoveryCodes: ['NEW1-NEW1'] }] })
     expect(wrapper.text()).toContain('8 of your recovery codes are left.')
     expect(wrapper.find('[data-testid="recovery-codes-low"]').exists()).toBe(false)
-    confirmWith('secret', '123456')
+    confirmWith('typed-password', '123456')
     await wrapper.get('[data-testid="recovery-codes-regenerate"]').trigger('click')
     await flushPromises()
     expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Make new recovery codes?', tone: 'danger', password: expect.objectContaining({ twoFactor: { methods: ['totp', 'passkey', 'recovery'] }, passkey: expect.any(Function) }) }))
-    expect(posted('/2fa/recovery_codes')).toEqual([{ password: 'secret', code: '123456' }])
+    expect(posted('/2fa/recovery_codes')).toEqual([{ password: 'typed-password', code: '123456' }])
     expect(wrapper.findAll('[data-testid="recovery-code"]').map(code => code.text())).toEqual(['NEW1-NEW1'])
     expect(await axe(document.body)).toHaveNoViolations()
   })
 
   test('a code the API refuses goes back to the dialog on the code, and nothing is shown as failed', async () => {
     const wrapper = await setup({ '/2fa': [ON], '/2fa/recovery_codes': [fail(422, { violations: [{ propertyPath: 'code', code: CODE_REQUIRED, hint: 'totp', payload: { methods: ['totp', 'recovery'] }, message: 'That code is not valid.' }] })] })
-    const refusals = confirmWith('secret', '000000')
+    const refusals = confirmWith('typed-password', '000000')
     await wrapper.get('[data-testid="recovery-codes-regenerate"]').trigger('click')
     await flushPromises()
     expect(refusals).toEqual([{ twoFactor: { methods: ['totp', 'recovery'], message: 'That code is not valid.' } }])
@@ -159,7 +159,7 @@ describe('sign-in security in My profile (#657)', () => {
     const wrapper = await setup({ '/2fa': [OFF], '/2fa/totp': [fail(429, { title: 'An error occurred', status: 429, detail: 'Too many password attempts. Try again later.', reason: 'too_many_attempts' }, { 'Retry-After': '600' })] })
     const refusals: unknown[] = []
     confirm.mockImplementation(async ({ password }) => {
-      refusals.push(await password.submit('wrong'))
+      refusals.push(await password.submit('mistyped-password'))
       return false
     })
     await wrapper.get('[data-testid="two-factor-turn-on"]').trigger('click')
@@ -170,7 +170,7 @@ describe('sign-in security in My profile (#657)', () => {
 
   test('too many wrong first codes is said on the code, never as a failure', async () => {
     const wrapper = await setup({ '/2fa': [OFF], '/2fa/totp': [{ otpauthUri: URI }], '/2fa/totp/confirm': [fail(429, { title: 'An error occurred', status: 429, detail: 'Too many two-factor attempts. Try again later.', reason: 'too_many_attempts' }, { 'Retry-After': '900' })] })
-    confirmWith('secret')
+    confirmWith('typed-password')
     await wrapper.get('[data-testid="two-factor-turn-on"]').trigger('click')
     await settle()
     await wrapper.get('[data-testid="two-factor-setup-form"] input').setValue('000000')
@@ -184,7 +184,7 @@ describe('sign-in security in My profile (#657)', () => {
     const wrapper = await setup({ '/2fa': [ON], '/2fa/recovery_codes': [fail(429, { title: 'An error occurred', status: 429, detail: 'Too many two-factor attempts. Try again later.', reason: 'too_many_attempts' }, { 'Retry-After': '900' }), fail(429, { title: 'An error occurred', status: 429, detail: 'Too many password attempts. Try again later.', reason: 'too_many_attempts' }, { 'Retry-After': '600' })] })
     const refusals: unknown[] = []
     confirm.mockImplementation(async ({ password }) => {
-      refusals.push(await password.submit('secret', '000000'), await password.submit('secret'))
+      refusals.push(await password.submit('typed-password', '000000'), await password.submit('typed-password'))
       return false
     })
     await wrapper.get('[data-testid="recovery-codes-regenerate"]').trigger('click')
@@ -202,10 +202,10 @@ describe('sign-in security in My profile (#657)', () => {
 
   test('turning off sends the password and code; where it is required it can\'t be turned off', async () => {
     const wrapper = await setup({ '/2fa': [ON, OFF], '/2fa/disable': [undefined] })
-    confirmWith('secret', '123456')
+    confirmWith('typed-password', '123456')
     await wrapper.get('[data-testid="two-factor-turn-off"]').trigger('click')
     await flushPromises()
-    expect(posted('/2fa/disable')).toEqual([{ password: 'secret', code: '123456' }])
+    expect(posted('/2fa/disable')).toEqual([{ password: 'typed-password', code: '123456' }])
     expect(confirm.mock.calls[0]![0].lines.map(({ text }: { text: string }) => text)).toContain('Any connected assistants will be disconnected.')
     expect(wrapper.get('[data-testid="two-factor-state"]').text()).toContain('Off')
     expect(show).toHaveBeenCalledWith({ tone: 'success', title: 'Two-factor sign-in is off' })
@@ -221,11 +221,11 @@ describe('sign-in security in My profile (#657)', () => {
     expect(wrapper.findAll('[data-testid="passkey-row"]').map(row => row.text())).toEqual([expect.stringContaining('Work laptop')])
     expect(wrapper.get('[data-testid="passkey-row"]').text()).toContain('Never used')
     expect(await axe(document.body)).toHaveNoViolations()
-    confirmWith('secret', '123456')
+    confirmWith('typed-password', '123456')
     await wrapper.get('button[aria-label="Remove the passkey Work laptop"]').trigger('click')
     await flushPromises()
     expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Remove the passkey “Work laptop”?', tone: 'danger' }))
-    expect(posted('/2fa/passkeys/pk-1/delete')).toEqual([{ password: 'secret', code: '123456' }])
+    expect(posted('/2fa/passkeys/pk-1/delete')).toEqual([{ password: 'typed-password', code: '123456' }])
     expect(wrapper.get('[data-testid="passkeys-empty"]').text()).toBe('You have no passkeys.')
   })
 
@@ -235,11 +235,11 @@ describe('sign-in security in My profile (#657)', () => {
       webauthn.create.mockResolvedValue(attestationCredential())
       const options = { challenge: 'Y2g', rp: { name: 'Example' }, user: { id: 'dXNlcg', name: 'admin', displayName: 'admin' }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }] }
       const wrapper = await setup({ '/2fa': [ON], '/2fa/passkeys/options': [options], '/2fa/passkeys': [{ id: 'pk-2', name: 'Phone', createdAt: '2026-12-09T10:00:00+00:00', lastUsedAt: null }] })
-      confirmWith('secret', '123456')
+      confirmWith('typed-password', '123456')
       await wrapper.get('[data-testid="passkey-add-form"] input').setValue('Phone')
       await wrapper.get('[data-testid="passkey-add-form"]').trigger('submit')
       await flushPromises()
-      expect(posted('/2fa/passkeys/options')).toEqual([{ password: 'secret', code: '123456' }])
+      expect(posted('/2fa/passkeys/options')).toEqual([{ password: 'typed-password', code: '123456' }])
       expect(webauthn.create).toHaveBeenCalledTimes(1)
       expect(posted('/2fa/passkeys')).toEqual([{ name: 'Phone', credential: expect.objectContaining({ id: 'bmV3', type: 'public-key' }) }])
       expect(show).toHaveBeenCalledWith({ tone: 'success', title: 'Passkey “Phone” added' })
@@ -254,7 +254,7 @@ describe('sign-in security in My profile (#657)', () => {
     try {
       webauthn.create.mockRejectedValue(Object.assign(new Error('no'), { name: 'NotAllowedError' }))
       const wrapper = await setup({ '/2fa': [ON], '/2fa/passkeys/options': [{ challenge: 'Y2g', rp: {}, user: { id: 'dXNlcg' }, pubKeyCredParams: [] }] })
-      confirmWith('secret', '123456')
+      confirmWith('typed-password', '123456')
       await wrapper.get('[data-testid="passkey-add-form"]').trigger('submit')
       await flushPromises()
       expect(posted('/2fa/passkeys')).toEqual([])
@@ -287,7 +287,7 @@ describe('sign-in security in My profile (#657)', () => {
       try {
         webauthn.create.mockResolvedValue(attestationCredential())
         const wrapper = await setup({ '/2fa': [OFF_BOTH, { ...ON, methods: ['passkey', 'recovery'] }], '/2fa/passkeys/options': [OPTIONS], '/2fa/passkeys': [{ recoveryCodes: ['AAAA-BBBB', 'CCCC-DDDD'] }] })
-        confirmWith('secret')
+        confirmWith('typed-password')
         await wrapper.get('[data-testid="two-factor-turn-on"]').trigger('click')
         await settle()
         expect(confirm).not.toHaveBeenCalled()
@@ -298,7 +298,7 @@ describe('sign-in security in My profile (#657)', () => {
         await wrapper.get('[data-testid="two-factor-method-form"]').trigger('submit')
         await settle()
         expect(confirm.mock.calls[0]![0].password.twoFactor).toBeUndefined()
-        expect(posted('/2fa/passkeys/options')).toEqual([{ password: 'secret' }])
+        expect(posted('/2fa/passkeys/options')).toEqual([{ password: 'typed-password' }])
         expect(webauthn.create).toHaveBeenCalledTimes(1)
         expect(posted('/2fa/passkeys')).toEqual([{ credential: expect.objectContaining({ id: 'bmV3', type: 'public-key' }) }])
         expect(wrapper.findAll('[data-testid="recovery-code"]').map(code => code.text())).toEqual(['AAAA-BBBB', 'CCCC-DDDD'])
@@ -315,12 +315,12 @@ describe('sign-in security in My profile (#657)', () => {
       const webauthn = installWebAuthn()
       try {
         const wrapper = await setup({ '/2fa': [OFF_BOTH], '/2fa/totp': [{ otpauthUri: URI }] })
-        confirmWith('secret')
+        confirmWith('typed-password')
         await wrapper.get('[data-testid="two-factor-turn-on"]').trigger('click')
         await settle()
         await wrapper.get('[data-testid="two-factor-method-form"]').trigger('submit')
         await settle()
-        expect(posted('/2fa/totp')).toEqual([{ password: 'secret' }])
+        expect(posted('/2fa/totp')).toEqual([{ password: 'typed-password' }])
         expect(wrapper.find('[data-testid="two-factor-method"]').exists()).toBe(false)
         expect(wrapper.find('[data-testid="totp-qr"]').exists()).toBe(true)
       }
@@ -336,11 +336,11 @@ describe('sign-in security in My profile (#657)', () => {
       const webauthn = passkeys ? installWebAuthn() : { restore: removeWebAuthn() }
       try {
         const wrapper = await setup({ '/2fa': [status], '/2fa/totp': [{ otpauthUri: URI }] })
-        confirmWith('secret')
+        confirmWith('typed-password')
         await wrapper.get('[data-testid="two-factor-turn-on"]').trigger('click')
         await settle()
         expect(wrapper.find('[data-testid="two-factor-method"]').exists()).toBe(false)
-        expect(posted('/2fa/totp')).toEqual([{ password: 'secret' }])
+        expect(posted('/2fa/totp')).toEqual([{ password: 'typed-password' }])
         expect(wrapper.find('[data-testid="totp-qr"]').exists()).toBe(true)
       }
       finally {
@@ -351,11 +351,11 @@ describe('sign-in security in My profile (#657)', () => {
     test('someone with only a passkey is offered an authenticator app, which keeps their recovery codes', async () => {
       const wrapper = await setup({ '/2fa': [PASSKEY_ONLY, { ...PASSKEY_ONLY, methods: ['totp', 'passkey', 'recovery'], enrolMethods: [] }], '/2fa/totp': [{ otpauthUri: URI }], '/2fa/totp/confirm': [undefined] })
       expect(wrapper.find('[data-testid="passkey-add"]').exists()).toBe(true)
-      confirmWith('secret', '123456')
+      confirmWith('typed-password', '123456')
       await wrapper.get('[data-testid="two-factor-add-totp"]').trigger('click')
       await settle()
       expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Add an authenticator app', password: expect.objectContaining({ twoFactor: { methods: ['passkey', 'recovery'] } }) }))
-      expect(posted('/2fa/totp')).toEqual([{ password: 'secret', code: '123456' }])
+      expect(posted('/2fa/totp')).toEqual([{ password: 'typed-password', code: '123456' }])
       expect(wrapper.find('[data-testid="totp-qr"]').exists()).toBe(true)
       expect(await axe(document.body)).toHaveNoViolations()
 
@@ -391,7 +391,7 @@ describe('sign-in security in My profile (#657)', () => {
 
     test('a remove the API refuses as the last factor says what to add first', async () => {
       const wrapper = await setup({ '/2fa': [ON], '/2fa/passkeys/pk-1/delete': [fail(409, { title: 'An error occurred', status: 409, detail: 'This is the last second factor.', reason: 'last_factor' })] })
-      confirmWith('secret', '123456')
+      confirmWith('typed-password', '123456')
       await wrapper.get('button[aria-label="Remove the passkey Work laptop"]').trigger('click')
       await settle()
       expect(show).toHaveBeenCalledWith({ tone: 'error', title: 'The passkey wasn\'t removed.', description: 'This is your only way to confirm it\'s you. Add an authenticator app or another passkey first.' })
