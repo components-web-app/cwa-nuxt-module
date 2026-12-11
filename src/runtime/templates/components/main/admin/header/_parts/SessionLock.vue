@@ -146,7 +146,7 @@ async function signOutInstead() {
             >{{ countdown }}</span><span class="cwa:sr-only">{{ lead }}</span>.
           </p>
           <p class="cwa:m-0">
-            Nothing is saved for you meanwhile.
+            If you're signed out, this page stays as it is, and changes not saved yet are saved once you sign in again.
           </p>
         </AlertDialogDescription>
         <div class="cwa:mt-5 cwa:flex cwa:justify-end">
