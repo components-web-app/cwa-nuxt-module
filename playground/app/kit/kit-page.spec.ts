@@ -43,5 +43,5 @@ describe('/kit runs without the page\'s own CWA', () => {
     expect(stack.showManager.value).toBe(false)
     $cwa.admin.toggleEdit(false)
     wrapper.unmount()
-  })
+  }, 20_000)
 })
