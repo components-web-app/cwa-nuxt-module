@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Fixed
+
+- Setting up two-factor sign-in on a narrow screen, Copy key stays beside the key when the key wraps, no longer dropping onto a line of its own ([6821efc8](https://github.com/components-web-app/cwa-nuxt-module/commit/6821efc8b3b7d0f853aed4aca296b74e8ee7eb81)).
+
 ## [2.0.0-alpha.51] - 2026-12-10
 
 Needs api-components-bundle 2.0.0-alpha.59.
