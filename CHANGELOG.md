@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Added
+
+- `cwa.admin.startInEditMode`: a signed-in editor opens site pages in edit mode, until they turn it off ([a45e15ad](https://github.com/components-web-app/cwa-nuxt-module/commit/a45e15ad05677025bf0094876873d2b7d03be1d3)).
+
 ## [2.0.0-alpha.51] - 2026-12-10
 
 Needs api-components-bundle 2.0.0-alpha.59.
