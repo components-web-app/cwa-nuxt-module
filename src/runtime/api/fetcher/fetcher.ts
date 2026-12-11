@@ -92,6 +92,24 @@ export default class Fetcher {
     this._store = resourcesStoreDefinition.useStore()
   }
 
+  private reads = new AbortController()
+
+  private waitingReads = 0
+
+  /** @internal */
+  public cancelReads(): boolean {
+    if (!this.waitingReads) {
+      return false
+    }
+    this.reads.abort()
+    this.reads = new AbortController()
+    return true
+  }
+
+  private isCancelledRead(error: unknown, reads: AbortController): boolean {
+    return reads.signal.aborted && (error as { cause?: unknown } | undefined)?.cause === reads.signal.reason
+  }
+
   public async fetchRoute(route: RouteLocationNormalizedLoaded): Promise<CwaResource | undefined> {
     if (!isCwaRoute(route)) {
       if (route.meta.cwa?.layout) {
@@ -167,6 +185,7 @@ export default class Fetcher {
     }
     let cwaFetchRaw: CwaFetchResponseRaw
     let resource: CwaResource | undefined
+    const reads = this.reads
     try {
       const collectionIri = path.split('?')[0] as string
       const knownQueryParameters = this.fetchStatusManager.getCollectionQueryParameters(collectionIri) !== undefined
@@ -190,16 +209,17 @@ export default class Fetcher {
       })
     }
     catch (error: any) {
-      // if (error instanceof FetchError) {
-      //   console.log('error!!!...', error.response)
-      // }
-      const cwaError = createCwaResourceError(error)
-      this.fetchStatusManager.finishFetchResource({
-        ...finishFetchResourceEvent,
-        success: false,
-        error: cwaError,
-        path: path,
-      })
+      if (this.isCancelledRead(error, reads)) {
+        this.fetchStatusManager.cancelFetchResource(finishFetchResourceEvent)
+      }
+      else {
+        this.fetchStatusManager.finishFetchResource({
+          ...finishFetchResourceEvent,
+          success: false,
+          error: createCwaResourceError(error),
+          path: path,
+        })
+      }
     }
 
     const doRedirect = this.fetchStatusManager.primaryFetchPath === path
@@ -322,10 +342,19 @@ export default class Fetcher {
   public fetch(event: FetchEvent, pageQuery?: LocationQuery): CwaFetchResponseRaw {
     const url = event.noQuery ? event.path : this.requestPath(event.path, pageQuery)
     const headers = this.createRequestHeaders(event)
+    const signal = this.isServer ? undefined : this.reads.signal
     const response = this.cwaFetch.fetch.raw<any>(url, {
       headers,
       ...(event.background ? { background: true } : {}),
+      ...(signal ? { signal } : {}),
     })
+    if (signal) {
+      this.waitingReads++
+      const settled = () => {
+        this.waitingReads--
+      }
+      Promise.resolve(response).then(settled, settled)
+    }
     return {
       response,
       headers,

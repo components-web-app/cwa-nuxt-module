@@ -102,6 +102,7 @@
 </template>
 
 <script setup lang="ts">
+import { useSignOut } from '#cwa/admin/sign-out'
 import AreaIcon from '#cwa/templates/components/core/admin/AreaIcon.vue'
 import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
 import { onClickOutside } from '@vueuse/core'
@@ -183,11 +184,13 @@ onClickOutside(menu, () => {
   showMenu.value = false
 }, { ignore: [`[aria-controls="${panelId}"]`] })
 
+const signOutNow = useSignOut()
+
 async function signOut() {
   if ($cwa.navigationDisabled) {
     return
   }
-  await $cwa.auth.signOut()
+  await signOutNow()
 }
 
 watch(
