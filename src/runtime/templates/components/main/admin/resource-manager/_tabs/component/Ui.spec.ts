@@ -37,12 +37,17 @@ vi.mock('#build/cwa-config', () => config)
 
 vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => mockCwa }))
 
+const tabOptions = vi.hoisted(() => ({ value: undefined as undefined | { name: string } }))
+
 vi.mock('#cwa/composables/cwa-resource-manager-tab', () => ({
-  useCwaResourceManagerTab: () => ({
-    iri,
-    $cwa: mockCwa,
-    exposeMeta,
-  }),
+  useCwaResourceManagerTab: (options: { name: string }) => {
+    tabOptions.value = options
+    return {
+      iri,
+      $cwa: mockCwa,
+      exposeMeta,
+    }
+  },
 }))
 
 vi.mock('#cwa/resources/realtime-view', () => ({ realtimeView: () => ({ view: { value: undefined }, load: vi.fn().mockResolvedValue(undefined) }) }))
@@ -110,6 +115,11 @@ beforeEach(() => {
 })
 
 describe('Ui tab on the kit (#460)', () => {
+  test('is named Styles, the word editors look for when they want to change how a component looks (#670)', () => {
+    mountUi()
+    expect(tabOptions.value?.name).toBe('Styles')
+  })
+
   test('is one manager-tab row whose fields are named for the tab badges', () => {
     setStyles(false)
     const wrapper = mountUi()

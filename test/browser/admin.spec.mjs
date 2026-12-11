@@ -6,7 +6,6 @@ import { articleTexts, collectionTexts, seedArticlePages, seedCollection, texts 
 import { controlRows } from './control-rows.mjs'
 
 const notFoundResource = /^Failed to load resource: the server responded with a status of 404/
-const unknownResource = /^Failed to load resource: the server responded with a status of (400|404)/
 const refusedResource = /^Failed to load resource: the server responded with a status of 422/
 
 class AssertionError extends Error {}
@@ -393,10 +392,9 @@ test('13. removing a component from one location DELETEs its position without ?p
   assert(await t.api.status(t.seed.iris.source) === 200, 'The component itself was deleted')
 })
 
-// todo: re-rehearse against api-components-bundle 2.0.0-alpha.59 (#707), then make this a test again
-test.fail('14. a clone whose source was deleted elsewhere ends clone mode with the source-gone message', async ({ cwa: t }) => {
+test('14. a clone whose source was deleted elsewhere ends clone mode with the source-gone message', async ({ cwa: t }) => {
   const { page } = t
-  t.allowConsoleErrors(unknownResource)
+  t.allowConsoleErrors(refusedResource)
   await openEditMode(t)
   await startClone(page)
   await t.api.remove(t.seed.iris.source)
@@ -1860,7 +1858,7 @@ test('66. at 390 wide the UI tab\'s row shows its fade and scrolls by keyboard, 
     await tab.getByRole('button', { name: 'Edit', exact: true }).click()
     await tab.getByRole('button', { name: 'Done', exact: true }).waitFor()
     await tab.getByText(texts.source, { exact: true }).first().click()
-    await tab.getByRole('tab', { name: 'UI', exact: true }).click()
+    await tab.getByRole('tab', { name: 'Styles', exact: true }).click()
     const style = tab.getByTestId('manager-tab-panel').getByRole('combobox', { name: 'Style', exact: true })
     await style.waitFor()
     await tab.waitForLoadState('networkidle')
@@ -2368,7 +2366,10 @@ test('70. a title save that fails once another component is selected raises a to
     refuse = true
     held = undefined
     await page.getByTestId('inline-edit-value').filter({ hasText: /^First title/ }).click()
-    await page.getByTestId('inline-edit-editor').fill(text)
+    const editor = page.getByTestId('inline-edit-editor')
+    await eventually(() => editor.evaluate(el => document.activeElement === el), 'The title editor was not focused')
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.insertText(text)
     await eventually(() => held?.title === text, 'The title PATCH was never held')
     await page.getByTestId('inline-edit-value').filter({ hasText: 'Second title' }).click()
     await page.getByTestId('inline-edit-editor').waitFor()
@@ -2402,8 +2403,7 @@ test('70. a title save that fails once another component is selected raises a to
   await toast.waitFor({ state: 'detached' })
 })
 
-// todo: re-rehearse: #644 shows each key in the bar at once, so a word now goes in one save, not one per key
-test.fail('71. typing in a live title on the page saves as it is typed, with no blur or Enter, and the bar\'s Title field shows each character as it is typed (#461)', async ({ cwa: t }) => {
+test('71. typing in a live title on the page saves as it is typed, with no blur or Enter, and the bar\'s Title field shows each character as it is typed (#461)', async ({ cwa: t }) => {
   const { page, seed } = t
   const title = (await t.api.create('/component/titles', { title: 'Live title', publishedAt: 'now' }))['@id']
   await t.api.create('/_/component_positions', { componentGroup: seed.iris.pageAGroup, component: title })
