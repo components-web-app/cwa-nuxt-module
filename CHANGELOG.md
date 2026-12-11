@@ -6,7 +6,12 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Added
 
+- Site settings › Idle sign-out: **Applies to**, the roles the idle timeout covers (`idleTimeoutRoles`), set by user admins; needs api-components-bundle 2.0.0-alpha.63 [#718](https://github.com/components-web-app/cwa-nuxt-module/pull/718)
 - `CwaUiInlineText`: text edited on the page, shown as plain text outside edit mode and kept on screen until its editor has loaded, so pressing Edit never empties a component; it replaces the `LazyCwaUiInlineEdit` `v-if`/`v-else` pattern, and the editor now loads in the background for anyone who can edit [#717](https://github.com/components-web-app/cwa-nuxt-module/pull/717), [#713](https://github.com/components-web-app/cwa-nuxt-module/issues/713)
+
+### Changed
+
+- Skipping two-factor setup is set by user admins, not super admins, and hidden from anyone else, as api-components-bundle 2.0.0-alpha.63 requires [#718](https://github.com/components-web-app/cwa-nuxt-module/pull/718)
 
 ### Fixed
 
