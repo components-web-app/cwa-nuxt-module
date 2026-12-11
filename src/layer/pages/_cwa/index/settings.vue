@@ -513,7 +513,7 @@ const setupSkipDays = computed<number | null>({
 
 const canSetIdleTimeout = computed(() => $cwa.auth.hasRole('ROLE_USER_ADMIN'))
 const storedRoles = form.model<string | null>(IDLE_TIMEOUT_ROLES_SETTING)
-const idleTimeoutRolesModel: ResourceModelField<string[]> = {
+const idleTimeoutRolesModel = {
   ...storedRoles,
   model: computed<string[]>({
     get: () => idleTimeoutRolesOf(storedRoles.model.value),
@@ -521,7 +521,7 @@ const idleTimeoutRolesModel: ResourceModelField<string[]> = {
       storedRoles.model.value = storedIdleTimeoutRoles(roles)
     },
   }),
-}
+} as unknown as ResourceModelField<string[]>
 const idleTimeoutOptions = [
   ...IDLE_TIMEOUT_CHOICES.map(minutes => ({ label: idleMinutesLabel(minutes), value: String(minutes) })),
   { label: 'Never', value: 'off' },
