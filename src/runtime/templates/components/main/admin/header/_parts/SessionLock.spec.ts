@@ -109,7 +109,8 @@ describe('SessionLock (#614)', () => {
     expect(byTestId('session-countdown')!.textContent).toBe('0:42')
     expect(byTestId('session-countdown')!.getAttribute('aria-hidden')).toBe('true')
     expect(dialog.textContent).toContain('about two minutes')
-    expect(dialog.textContent).toContain('Nothing is saved for you meanwhile.')
+    expect(dialog.textContent).toContain('If you\'re signed out, this page stays as it is, and changes not saved yet are saved once you sign in again.')
+    expect(dialog.textContent).not.toContain('Nothing is saved')
     fake.lock.state.remaining = 7
     await flushPromises()
     expect(byTestId('session-countdown')!.textContent).toBe('0:07')
