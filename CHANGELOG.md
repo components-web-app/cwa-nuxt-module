@@ -4,14 +4,19 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+## [2.0.0-alpha.52] - 2026-12-11
+
+Needs api-components-bundle 2.0.0-alpha.60.
+
 ### Changed
 
+- The resource manager's UI tab is named Styles, the word editors look for ([#670](https://github.com/components-web-app/cwa-nuxt-module/issues/670), [591bbd39](https://github.com/components-web-app/cwa-nuxt-module/commit/591bbd393ff6df01911a3ba803ea630df8862629)).
 - The playground's TipTap reference keeps a heading's `id` (the pattern rich text allows), so editing no longer drops the ids a page's links point to; apps and themes that ported it add its `HeadingId` extension ([#698](https://github.com/components-web-app/cwa-nuxt-module/pull/698), [d82433f1](https://github.com/components-web-app/cwa-nuxt-module/commit/d82433f162f426479ffb6f41699bffac195cad3e)).
 - `v-cwa-html` keeps exactly what api-components-bundle stores: `title` only on links, abbreviations and images, no `type` on lists, no `colgroup` or `col`, and no `data:` images. HTML an app passes in itself loses those ([c9a73d98](https://github.com/components-web-app/cwa-nuxt-module/commit/c9a73d98f11bffb23ef38f06a832cded7e36f32f)).
+
 ### Fixed
 
 - Setting up two-factor sign-in on a narrow screen, Copy key stays beside the key when the key wraps, no longer dropping onto a line of its own ([6821efc8](https://github.com/components-web-app/cwa-nuxt-module/commit/6821efc8b3b7d0f853aed4aca296b74e8ee7eb81)).
-- The resource manager's UI tab is named Styles, the word editors look for ([#670](https://github.com/components-web-app/cwa-nuxt-module/issues/670), [591bbd39](https://github.com/components-web-app/cwa-nuxt-module/commit/591bbd393ff6df01911a3ba803ea630df8862629)).
 
 ## [2.0.0-alpha.51] - 2026-12-10
 
@@ -688,7 +693,8 @@ Needs api-components-bundle 2.0.0-alpha.54.
 
 - First tagged release of `@cwa/nuxt`; releases are now published from `v*` tags ([7c61b7c](https://github.com/components-web-app/cwa-nuxt-module/commit/7c61b7ce331ec4a0cb8e76951a5de2ff806ed07a))
 
-[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.51...HEAD
+[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.52...HEAD
+[2.0.0-alpha.52]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.51...v2.0.0-alpha.52
 [2.0.0-alpha.51]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.49...v2.0.0-alpha.51
 [2.0.0-alpha.49]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.48...v2.0.0-alpha.49
 [2.0.0-alpha.48]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.47...v2.0.0-alpha.48
