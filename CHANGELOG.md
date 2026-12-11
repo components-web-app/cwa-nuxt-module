@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Changed
+
+- `v-cwa-html` keeps exactly what api-components-bundle stores: `title` only on links, abbreviations and images, no `type` on lists, no `colgroup` or `col`, and no `data:` images. HTML an app passes in itself loses those ([c9a73d98](https://github.com/components-web-app/cwa-nuxt-module/commit/c9a73d98f11bffb23ef38f06a832cded7e36f32f)).
+
 ## [2.0.0-alpha.51] - 2026-12-10
 
 Needs api-components-bundle 2.0.0-alpha.59.
