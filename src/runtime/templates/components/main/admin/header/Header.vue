@@ -240,6 +240,9 @@ import type { CwaExtensionArea } from '#cwa/admin/extension-areas'
 import { extensionAreas } from '#build/cwa-extension-areas'
 // @ts-ignore
 import { topBarDefault } from '#build/cwa-admin-top-bar'
+// @ts-ignore
+import { startInEditMode as startsInEditMode } from '#build/cwa-admin-start-in-edit-mode'
+import { startInEditMode } from '#cwa/admin/start-in-edit-mode'
 import { useStrandedComponentGroups } from '#cwa/admin/stranded-component-groups'
 import { useCloneMode } from '#cwa/admin/clone-mode'
 import { useOneBar } from '#cwa/admin/one-bar'
@@ -278,6 +281,12 @@ watch(() => [route.fullPath, !pageIsAdmin.value && !isErrorPage.value && sitePag
   }
   homePath.value = sitePath($cwa)
 }, { immediate: true })
+
+onMounted(() => {
+  if (startsInEditMode) {
+    startInEditMode($cwa, () => !adminChrome.value)
+  }
+})
 
 const hasPageData = ref(false)
 

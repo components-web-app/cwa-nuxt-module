@@ -652,6 +652,7 @@ export default defineNuxtModule<CwaModuleOptions>({
       // clear options no longer needed and add plugin
       delete options.pagesDepth
       const topBarDefault = resolveTopBarDefault(options.admin?.topBar)
+      const startInEditMode = options.admin?.startInEditMode === true
       delete options.admin
       if ('pageData' in options) {
         logger.warn(`${NAME}: cwa.pageData in nuxt.config.ts is no longer read. Move each class to its own file, app/cwa/page-data/<Class>/<Class>.ts, with export default defineCwaPageData({ … }): https://github.com/components-web-app/cwa-nuxt-module#upgrading`)
@@ -716,6 +717,11 @@ export type CwaComponentStyles = { [Name in CwaComponentName]: typeof CwaCompone
         filename: 'cwa-admin-top-bar.ts',
         write: true,
         getContents: () => `export const topBarDefault: string[] | undefined = ${topBarDefault ? JSON.stringify(topBarDefault) : 'undefined'}\n`,
+      })
+      addTemplate({
+        filename: 'cwa-admin-start-in-edit-mode.ts',
+        write: true,
+        getContents: () => `export const startInEditMode: boolean = ${startInEditMode}\n`,
       })
       addTemplate({
         filename: 'cwa-extension-areas.ts',

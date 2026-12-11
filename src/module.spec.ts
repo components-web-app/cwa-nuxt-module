@@ -373,6 +373,24 @@ export const pageDataConfig: Record<string, CwaPageDataMeta> = {
       })
     })
 
+    describe('starting in edit mode', () => {
+      const template = () => (nuxtKit.addTemplate as Mock).mock.calls.map(([entry]) => entry).findLast(entry => entry.filename === 'cwa-admin-start-in-edit-mode.ts')
+      const optionsTemplate = () => (nuxtKit.addTemplate as Mock).mock.calls.map(([entry]) => entry).findLast(entry => entry.filename === 'cwa-options.ts')
+
+      test('is written to its own admin-only template, never to the options every visitor loads', async () => {
+        await setupWithExtension(shop, {}, { admin: { startInEditMode: true } })
+
+        expect(template().getContents()).toBe('export const startInEditMode: boolean = true\n')
+        expect(optionsTemplate().getContents()).not.toContain('startInEditMode')
+      })
+
+      test('is off when the app sets nothing', async () => {
+        await setupWithExtension(shop)
+
+        expect(template().getContents()).toBe('export const startInEditMode: boolean = false\n')
+      })
+    })
+
     test('an app component replacing an extension\'s takes its manager tabs and UI variants only from the app\'s folder, never the extension\'s', async () => {
       await setupWithExtension()
       const template = (nuxtKit.addTemplate as Mock).mock.calls.map(([entry]) => entry).findLast(entry => entry.filename === 'cwa-config.ts')
