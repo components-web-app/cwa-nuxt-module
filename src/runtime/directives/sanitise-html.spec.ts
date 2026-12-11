@@ -149,6 +149,18 @@ describe('sanitiseHtml removes everything outside the allow-list', () => {
   })
 })
 
+describe('heading ids', () => {
+  test.each([
+    ['<h2 id="ingredients">Ingredients</h2>', '<h2 id="ingredients">Ingredients</h2>'],
+    ['<h1 id="a">a</h1><h3 id="b-2">b</h3><h4 id="c_3">c</h4><h5 id="D">d</h5><h6 id="e">e</h6>', '<h1 id="a">a</h1><h3 id="b-2">b</h3><h4 id="c_3">c</h4><h5 id="D">d</h5><h6 id="e">e</h6>'],
+    ['<p id="intro">a</p><div id="x">b</div><a id="y" href="#z">c</a>', '<p>a</p><div>b</div><a href="#z">c</a>'],
+    ['<h2 id="2nd">a</h2><h2 id="has space">b</h2><h2 id="">c</h2><h2 id="a.b">d</h2><h2 id="x&quot;onclick=&quot;y">e</h2>', '<h2>a</h2><h2>b</h2><h2>c</h2><h2>d</h2><h2>e</h2>'],
+    [`<h2 id="${'a'.repeat(64)}">a</h2><h2 id="${'a'.repeat(65)}">b</h2>`, `<h2 id="${'a'.repeat(64)}">a</h2><h2>b</h2>`],
+  ])('%s', (html, expected) => {
+    expect(sanitiseHtml(html)).toBe(expected)
+  })
+})
+
 describe('links that open a new window', () => {
   test.each([
     ['<a href="/a" target="_blank">x</a>', '<a href="/a" target="_blank" rel="noopener noreferrer">x</a>'],
