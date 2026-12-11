@@ -7,6 +7,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 ### Changed
 
 - The playground's TipTap reference keeps a heading's `id` (the pattern rich text allows), so editing no longer drops the ids a page's links point to; apps and themes that ported it add its `HeadingId` extension ([#698](https://github.com/components-web-app/cwa-nuxt-module/pull/698), [d82433f1](https://github.com/components-web-app/cwa-nuxt-module/commit/d82433f162f426479ffb6f41699bffac195cad3e)).
+- `v-cwa-html` keeps exactly what api-components-bundle stores: `title` only on links, abbreviations and images, no `type` on lists, no `colgroup` or `col`, and no `data:` images. HTML an app passes in itself loses those ([c9a73d98](https://github.com/components-web-app/cwa-nuxt-module/commit/c9a73d98f11bffb23ef38f06a832cded7e36f32f)).
 
 ## [2.0.0-alpha.51] - 2026-12-10
 
