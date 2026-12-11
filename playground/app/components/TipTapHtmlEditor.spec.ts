@@ -263,6 +263,11 @@ describe('TipTapHtmlEditor: the co-editing reference editor (#429)', () => {
     expect(shownWhenReady).toEqual([true])
   })
 
+  test('keeps a heading\'s id through loading and editing, so a #pricing link on the page still reaches it after a save', async () => {
+    const { editor } = await mountEditor('<h2 id="pricing">Pricing</h2><p>Hello</p>')
+    expect(editor().getHTML()).toBe('<h2 id="pricing">Pricing</h2><p>Hello</p>')
+  })
+
   test('saves what is typed through the resource model', async () => {
     const { editor, stored } = await mountEditor('<p>Hello</p>')
 

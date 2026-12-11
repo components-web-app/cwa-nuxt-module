@@ -4,6 +4,20 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+## [2.0.0-alpha.52] - 2026-12-11
+
+Needs api-components-bundle 2.0.0-alpha.60.
+
+### Changed
+
+- The resource manager's UI tab is named Styles, the word editors look for ([#670](https://github.com/components-web-app/cwa-nuxt-module/issues/670), [591bbd39](https://github.com/components-web-app/cwa-nuxt-module/commit/591bbd393ff6df01911a3ba803ea630df8862629)).
+- The playground's TipTap reference keeps a heading's `id` (the pattern rich text allows), so editing no longer drops the ids a page's links point to; apps and themes that ported it add its `HeadingId` extension ([#698](https://github.com/components-web-app/cwa-nuxt-module/pull/698), [d82433f1](https://github.com/components-web-app/cwa-nuxt-module/commit/d82433f162f426479ffb6f41699bffac195cad3e)).
+- `v-cwa-html` keeps exactly what api-components-bundle stores: `title` only on links, abbreviations and images, no `type` on lists, no `colgroup` or `col`, and no `data:` images. HTML an app passes in itself loses those ([c9a73d98](https://github.com/components-web-app/cwa-nuxt-module/commit/c9a73d98f11bffb23ef38f06a832cded7e36f32f)).
+
+### Fixed
+
+- Setting up two-factor sign-in on a narrow screen, Copy key stays beside the key when the key wraps, no longer dropping onto a line of its own ([6821efc8](https://github.com/components-web-app/cwa-nuxt-module/commit/6821efc8b3b7d0f853aed4aca296b74e8ee7eb81)).
+
 ## [2.0.0-alpha.51] - 2026-12-10
 
 Needs api-components-bundle 2.0.0-alpha.59.
@@ -16,7 +30,7 @@ Needs api-components-bundle 2.0.0-alpha.59.
 
 - After Add or Add and publish the new component goes straight from what you typed to the saved one, with no loading spinner or gap in between ([d00abbb9](https://github.com/components-web-app/cwa-nuxt-module/commit/d00abbb9c21538ef9a56d416c05930a9fab8208e), [#643](https://github.com/components-web-app/cwa-nuxt-module/issues/643)).
 - Typing into a component's text on the page shows in the manager bar's field for it as you type, no longer only once the save answers ([#644](https://github.com/components-web-app/cwa-nuxt-module/issues/644), [a3409a2d](https://github.com/components-web-app/cwa-nuxt-module/commit/a3409a2d0cb4f5f39f6a7ede582ffa563378e04f)).
-- Entering edit mode on a phone no longer drops a component's text for a few frames: the playground's TipTap reference keeps the read-only HTML on screen until the editor is ready; apps that ported it need the same change ([#647](https://github.com/components-web-app/cwa-nuxt-module/issues/647), [cff48589](https://github.com/components-web-app/cwa-nuxt-module/commit/cff48589c3819d72942091d8578b9af67166e3ce)).
+- Entering edit mode on a phone no longer drops a component's text for a few frames: the playground's TipTap reference keeps the read-only HTML on screen until the editor is ready; apps that ported it need the same change, and must take the HTML component and the editor together: an editor that never emits `ready` stays hidden, so the text can't be edited on the page ([#647](https://github.com/components-web-app/cwa-nuxt-module/issues/647), [cff48589](https://github.com/components-web-app/cwa-nuxt-module/commit/cff48589c3819d72942091d8578b9af67166e3ce)).
 - Screen readers no longer find an unnamed image beside Done in edit mode (saves are already announced), and a date field's calendar is named after the field, such as "Go live, December 2026", no longer "Event Date" ([#664](https://github.com/components-web-app/cwa-nuxt-module/issues/664), [84a2edff](https://github.com/components-web-app/cwa-nuxt-module/commit/84a2edffd03b78d0c978fc8c65dc501c9a183448)).
 - Admin motion, timing and status messages: the Order tab's Move up and Move down say the new position, and only the limit reached is read as the reason; the empty group's + pulses three times, then rests; the move handle's tooltip stays while you hover it; the session warning tells a screen reader the time it really gives; warning toasts stay until closed ([#667](https://github.com/components-web-app/cwa-nuxt-module/issues/667), [fca49c33](https://github.com/components-web-app/cwa-nuxt-module/commit/fca49c33a27814e01cf29aad0bb1ef3b971549cd)).
 - On site pages the admin header is a region named Site editor, the manager bar a region named for the selection ("<Name> settings"), and Skip to content moves focus past the header to the page ([#658](https://github.com/components-web-app/cwa-nuxt-module/issues/658), [1ed0772c](https://github.com/components-web-app/cwa-nuxt-module/commit/1ed0772c1ae3a776782c5b2667c6673295d54a03)).
@@ -679,7 +693,8 @@ Needs api-components-bundle 2.0.0-alpha.54.
 
 - First tagged release of `@cwa/nuxt`; releases are now published from `v*` tags ([7c61b7c](https://github.com/components-web-app/cwa-nuxt-module/commit/7c61b7ce331ec4a0cb8e76951a5de2ff806ed07a))
 
-[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.51...HEAD
+[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.52...HEAD
+[2.0.0-alpha.52]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.51...v2.0.0-alpha.52
 [2.0.0-alpha.51]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.49...v2.0.0-alpha.51
 [2.0.0-alpha.49]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.48...v2.0.0-alpha.49
 [2.0.0-alpha.48]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.47...v2.0.0-alpha.48
