@@ -174,6 +174,7 @@ export interface CwaModuleOptions {
   }
   admin?: {
     topBar?: string[]
+    startInEditMode?: boolean
   }
   upload?: {
     image?: Partial<ImageDownscaleOptions>
