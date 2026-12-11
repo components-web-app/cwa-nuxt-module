@@ -2823,8 +2823,27 @@ test('89. adding to a group with one allowed component opens on its detail from 
   const list = await addNextTo(page, 'Add before')
   await list.getByTestId('combobox-input').waitFor()
   assert(await list.getByTestId('add-component-place').count() === 0 && !/primary|before/.test(await list.innerText()), `The list says where it adds: ${await list.innerText()}`)
+  await page.evaluate(() => {
+    const frames = []
+    window.__cwaBodyFrames = frames
+    const sample = () => {
+      const main = document.querySelector('[data-testid="dialog"] [data-testid="sub-view-main"]')
+      const sub = document.querySelector('[data-testid="dialog"] [data-testid="sub-view"]')
+      frames.push({ listShown: !!main && !main.hidden, detailOpacity: sub ? Number(getComputedStyle(sub).opacity) : 0 })
+      window.__cwaBodyFrames === frames && requestAnimationFrame(sample)
+    }
+    requestAnimationFrame(sample)
+  })
   await list.locator('[role="option"][data-value="HtmlContent"]').click()
   await list.getByTestId('add-component-place').filter({ hasText: `“${texts.source}”` }).waitFor()
+  await settle()
+  const frames = await page.evaluate(() => {
+    const frames = window.__cwaBodyFrames
+    window.__cwaBodyFrames = undefined
+    return frames
+  })
+  const blank = frames.filter(frame => !frame.listShown && frame.detailOpacity < 1)
+  assert(frames.some(frame => !frame.listShown) && blank.length === 0, `The body showed neither the list nor the detail for ${blank.length} of ${frames.length} frames: ${JSON.stringify(blank.slice(0, 5))}`)
 })
 
 test('90. a group with hide-component-search shows the add dialog\'s list without its search, focused, ringed and worked with the keyboard alone (#535)', async ({ cwa: t }) => {
