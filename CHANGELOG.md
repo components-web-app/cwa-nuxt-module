@@ -4,9 +4,13 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
-## [2.0.0-alpha.50] - 2026-12-10
+## [2.0.0-alpha.51] - 2026-12-10
 
 Needs api-components-bundle 2.0.0-alpha.59.
+
+### Changed
+
+- Rich text keeps an `id` on h1–h6 (a letter, then up to 63 letters, digits, `-` or `_`), so a page can link to its headings; needs api-components-bundle 2.0.0-alpha.60 to store it ([2bf743f3](https://github.com/components-web-app/cwa-nuxt-module/commit/2bf743f38469b759621996be111c72222f33d299)).
 
 ### Fixed
 
@@ -16,6 +20,8 @@ Needs api-components-bundle 2.0.0-alpha.59.
 - Screen readers no longer find an unnamed image beside Done in edit mode (saves are already announced), and a date field's calendar is named after the field, such as "Go live, December 2026", no longer "Event Date" ([#664](https://github.com/components-web-app/cwa-nuxt-module/issues/664), [84a2edff](https://github.com/components-web-app/cwa-nuxt-module/commit/84a2edffd03b78d0c978fc8c65dc501c9a183448)).
 - Admin motion, timing and status messages: the Order tab's Move up and Move down say the new position, and only the limit reached is read as the reason; the empty group's + pulses three times, then rests; the move handle's tooltip stays while you hover it; the session warning tells a screen reader the time it really gives; warning toasts stay until closed ([#667](https://github.com/components-web-app/cwa-nuxt-module/issues/667), [fca49c33](https://github.com/components-web-app/cwa-nuxt-module/commit/fca49c33a27814e01cf29aad0bb1ef3b971549cd)).
 - On site pages the admin header is a region named Site editor, the manager bar a region named for the selection ("<Name> settings"), and Skip to content moves focus past the header to the page ([#658](https://github.com/components-web-app/cwa-nuxt-module/issues/658), [1ed0772c](https://github.com/components-web-app/cwa-nuxt-module/commit/1ed0772c1ae3a776782c5b2667c6673295d54a03)).
+- Confirming "Edit the shared layout?" or "Edit the page?" with nothing selected no longer shows the page undimmed for a moment before the selection is drawn ([#654](https://github.com/components-web-app/cwa-nuxt-module/issues/654), [fc27017d](https://github.com/components-web-app/cwa-nuxt-module/commit/fc27017d48cb0fe85c1b4fc20213bb429bce7393)).
+- The add component dialog lists the components at once, no longer showing a spinner while it fetched the API docs again on every open ([#694](https://github.com/components-web-app/cwa-nuxt-module/issues/694), [05ed18ed](https://github.com/components-web-app/cwa-nuxt-module/commit/05ed18eddd8bd09a6dbeecdb56244a260c182277)).
 
 ## [2.0.0-alpha.49] - 2026-12-10
 
@@ -673,8 +679,8 @@ Needs api-components-bundle 2.0.0-alpha.54.
 
 - First tagged release of `@cwa/nuxt`; releases are now published from `v*` tags ([7c61b7c](https://github.com/components-web-app/cwa-nuxt-module/commit/7c61b7ce331ec4a0cb8e76951a5de2ff806ed07a))
 
-[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.50...HEAD
-[2.0.0-alpha.50]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.49...v2.0.0-alpha.50
+[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.51...HEAD
+[2.0.0-alpha.51]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.49...v2.0.0-alpha.51
 [2.0.0-alpha.49]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.48...v2.0.0-alpha.49
 [2.0.0-alpha.48]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.47...v2.0.0-alpha.48
 [2.0.0-alpha.47]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.46...v2.0.0-alpha.47
