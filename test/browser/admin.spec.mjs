@@ -2366,7 +2366,10 @@ test('70. a title save that fails once another component is selected raises a to
     refuse = true
     held = undefined
     await page.getByTestId('inline-edit-value').filter({ hasText: /^First title/ }).click()
-    await page.getByTestId('inline-edit-editor').fill(text)
+    const editor = page.getByTestId('inline-edit-editor')
+    await eventually(() => editor.evaluate(el => document.activeElement === el), 'The title editor was not focused')
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.insertText(text)
     await eventually(() => held?.title === text, 'The title PATCH was never held')
     await page.getByTestId('inline-edit-value').filter({ hasText: 'Second title' }).click()
     await page.getByTestId('inline-edit-editor').waitFor()
