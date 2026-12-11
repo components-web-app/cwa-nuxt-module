@@ -1,35 +1,38 @@
 export const CWA_HTML_ALLOWLIST = {
   elements: {
     p: [], br: [], strong: [], b: [], em: [], i: [], u: [], s: [],
-    a: ['href', 'title', 'target', 'rel'],
-    ul: [], ol: ['start'], li: [], blockquote: [],
+    a: ['href', 'target', 'rel'],
+    ul: [], ol: ['start', 'type'], li: [], blockquote: [],
     h1: ['id'], h2: ['id'], h3: ['id'], h4: ['id'], h5: ['id'], h6: ['id'],
     code: [], pre: [], span: [], div: [], hr: [], sub: [], sup: [],
-    table: [], caption: [], thead: [], tbody: [], tfoot: [], tr: [],
+    table: [], caption: [], colgroup: ['span'], col: ['span'], thead: [], tbody: [], tfoot: [], tr: [],
     th: ['colspan', 'rowspan', 'scope'], td: ['colspan', 'rowspan'],
-    img: ['src', 'alt', 'title', 'width', 'height', 'loading'],
-    abbr: ['title'], address: [], cite: [], dd: [], dl: [], dt: [], del: [], ins: [], mark: [], section: [], small: [],
+    img: ['src', 'alt', 'width', 'height', 'loading'],
+    abbr: [], address: [], cite: [], dd: [], dl: [], dt: [], del: [], ins: [], mark: [], section: [], small: [],
     figure: [], figcaption: [],
   },
-  globalAttributes: ['class'],
+  globalAttributes: ['class', 'title'],
   hrefSchemes: ['http', 'https', 'mailto', 'tel'],
   srcSchemes: ['http', 'https'],
 } as const
 
 type AllowedElement = keyof typeof CWA_HTML_ALLOWLIST.elements
 
-const VOID_ELEMENTS = new Set(['br', 'hr', 'img'])
+const VOID_ELEMENTS = new Set(['br', 'hr', 'img', 'col'])
 const RAW_TEXT_ELEMENTS = new Set(['script', 'style', 'xmp', 'iframe', 'noembed', 'noframes', 'noscript', 'textarea', 'title'])
 const DROPPED_WITH_CONTENT = new Set(['svg', 'math', 'template', 'object', 'select', 'applet', 'frameset', 'head'])
 const WHITESPACE = /[\t\n\f\r ]/
 
 const NUMBER = /^\d+$/
 const DIMENSION = /^\d+%?$/
+const DATA_IMAGE = /^data:image\/(?:png|jpeg|gif|webp|avif);base64,[A-Za-z0-9+/]+={0,2}$/
 const ATTRIBUTE_VALUES: Record<string, (value: string) => boolean> = {
   href: value => isAllowedUrl(value, CWA_HTML_ALLOWLIST.hrefSchemes),
-  src: value => isAllowedUrl(value, CWA_HTML_ALLOWLIST.srcSchemes),
+  src: value => DATA_IMAGE.test(value) || isAllowedUrl(value, CWA_HTML_ALLOWLIST.srcSchemes),
   target: value => /^_(?:blank|self|parent|top)$/i.test(value),
   start: value => NUMBER.test(value),
+  type: value => /^[1aAiI]$/.test(value),
+  span: value => NUMBER.test(value),
   colspan: value => NUMBER.test(value),
   rowspan: value => NUMBER.test(value),
   width: value => DIMENSION.test(value),

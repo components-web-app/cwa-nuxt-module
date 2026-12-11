@@ -8,6 +8,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 - `CwaUiInlineText`: text edited on the page, shown as plain text outside edit mode and kept on screen until its editor has loaded, so pressing Edit never empties a component; it replaces the `LazyCwaUiInlineEdit` `v-if`/`v-else` pattern, and the editor now loads in the background for anyone who can edit [#717](https://github.com/components-web-app/cwa-nuxt-module/pull/717), [#713](https://github.com/components-web-app/cwa-nuxt-module/issues/713)
 
+### Changed
+
+- The rich-text allow-list matches api-components-bundle's: `title` on every allowed tag, `ol type` (1, a, A, i or I), `colgroup`/`col` with a numeric `span`, and base64 PNG, JPEG, GIF, WebP or AVIF `data:` images in `img src` (never SVG, never in a link) [#PR](https://github.com/components-web-app/cwa-nuxt-module/pull/PR)
+
 ### Fixed
 
 - With the on-screen keyboard up (iOS 26's floating keyboard bar), the manager bar and phone sheets run down behind the keyboard so the whole bar shows above it, and text typed into on the page in edit mode moves up from the keyboard's edge [#712](https://github.com/components-web-app/cwa-nuxt-module/pull/712)

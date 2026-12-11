@@ -27,6 +27,10 @@ describe('sanitiseHtml keeps rich text exactly as the editor stores it', () => {
     '<p><img src="https://example.com/a.png" alt="An image" width="100" height="50%"> <img src="/files/b.jpg" alt=""></p>',
     '<section><p><abbr title="HyperText Markup Language">HTML</abbr> <cite>A book</cite> <mark>marked</mark> <small>small print</small> <del>old</del> <ins>new</ins></p><address>1 High Street</address></section>',
     '<dl><dt>Term</dt><dd>Definition</dd></dl>',
+    '<p title="t">a</p><ul title="t"><li title="t">b</li></ul><h2 title="t">c</h2><blockquote title="t">d</blockquote><table title="t"><tbody><tr><td title="t">e</td></tr></tbody></table><span title="t">f</span><div title="t">g</div>',
+    '<ol start="3" type="a"><li>a</li></ol><ol type="1"><li>b</li></ol><ol type="A"><li>c</li></ol><ol type="i"><li>d</li></ol><ol type="I"><li>e</li></ol>',
+    '<table><colgroup span="2"><col span="1"><col></colgroup><tbody><tr><td>a</td></tr></tbody></table>',
+    '<p><img src="data:image/png;base64,iVBORw0KGgo=" alt="pixel"> <img src="data:image/jpeg;base64,/9j/4AAQ"> <img src="data:image/gif;base64,R0lGODlh"> <img src="data:image/webp;base64,UklGRg+/"> <img src="data:image/avif;base64,AAAAIGZ0eXA="></p>',
     '<figure><img src="/a.png" alt="A" title="An image" loading="lazy"><figcaption>Caption</figcaption></figure><img src="/b.png" loading="eager">',
     '<table><thead><tr><th scope="col">A</th><th scope="colgroup">B</th></tr></thead><tbody><tr><th scope="row">C</th><td>d</td></tr><tr><th scope="rowgroup">E</th><td>f</td></tr></tbody></table>',
     '<p><a href=" HTTPS://example.com/\n">spaced</a> <a href="ht\ttps://example.com/">tab</a> <a href="/a&amp;b">ampersand in a path</a></p>',
@@ -67,10 +71,15 @@ describe('sanitiseHtml removes everything outside the allow-list', () => {
     ['<p class="a" class="b">x</p>', '<p class="a">x</p>'],
     ['<a href="javascript:alert(1)" href="/a">x</a>', '<a>x</a>'],
     ['<ol start="1e3" type="disc"><li value="2">x</li></ol>', '<ol><li>x</li></ol>'],
-    ['<ol type="a" start="2"><li>x</li></ol>', '<ol start="2"><li>x</li></ol>'],
-    ['<p title="t">a</p><span title="t">b</span><h2 title="t">c</h2><div title="t">d</div>', '<p>a</p><span>b</span><h2>c</h2><div>d</div>'],
-    ['<table><colgroup><col span="2"></colgroup><tr><td>a</td></tr></table>', '<table><tr><td>a</td></tr></table>'],
-    ['<p><img src="data:image/png;base64,iVBORw0KGgo=" alt="pixel"></p>', '<p><img alt="pixel"></p>'],
+    ['<ol type="x" start="2"><li>x</li></ol><ol type="aa"><li>y</li></ol>', '<ol start="2"><li>x</li></ol><ol><li>y</li></ol>'],
+    ['<table><colgroup span="x"><col span="2;x"></colgroup><tr><td>a</td></tr></table>', '<table><colgroup><col></colgroup><tr><td>a</td></tr></table>'],
+    ['<p><img src="data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=" alt="svg"></p>', '<p><img alt="svg"></p>'],
+    ['<img src="data:Image/PNG;base64,iVBORw0KGgo=" alt="a">', '<img alt="a">'],
+    ['<img src="data:image/png;charset=utf-8;base64,iVBORw0KGgo=" alt="a">', '<img alt="a">'],
+    ['<img src="data:image/png,iVBORw0KGgo=" alt="a">', '<img alt="a">'],
+    ['<img src="data:image/png;base64,iVBOR w0KGgo=" alt="a">', '<img alt="a">'],
+    ['<img src="data:image/png;base64,iVBORw0KGgo===" alt="a">', '<img alt="a">'],
+    ['<img src="data:image/bmp;base64,Qk0=" alt="a">', '<img alt="a">'],
     ['<td colspan="2;x">x</td>', '<td>x</td>'],
     ['<img src="/a.png" width="100px" height="calc(1px)">', '<img src="/a.png">'],
     ['<img src="/a.png" loading="auto">', '<img src="/a.png">'],
@@ -118,7 +127,7 @@ describe('sanitiseHtml removes everything outside the allow-list', () => {
     expect(sanitiseHtml(`<img src="${src}">`)).toBe('<img>')
   })
 
-  test('a data image is removed from a link as from an image, as the API stores neither', () => {
+  test('a data image is removed from a link, which the API never stores, though an image may show one', () => {
     expect(sanitiseHtml('<a href="data:image/png;base64,iVBORw0KGgo=">x</a>')).toBe('<a>x</a>')
   })
 
@@ -172,6 +181,7 @@ describe('links that open a new window', () => {
     ['<a href="/a" rel="noreferrer" target="_blank">x</a>', '<a href="/a" rel="noreferrer noopener" target="_blank">x</a>'],
     ['<a href="/a" target="_self">x</a>', '<a href="/a" target="_self">x</a>'],
     ['<a href="/a" target="_blank" rel="">x</a>', '<a href="/a" target="_blank" rel="noopener noreferrer">x</a>'],
+    ['<a href="/a" target="_blank" rel="opener">x</a>', '<a href="/a" target="_blank" rel="opener noopener noreferrer">x</a>'],
   ])('%s', (html, expected) => {
     expect(sanitiseHtml(html)).toBe(expected)
   })
