@@ -1860,7 +1860,7 @@ test('66. at 390 wide the UI tab\'s row shows its fade and scrolls by keyboard, 
     await tab.getByRole('button', { name: 'Edit', exact: true }).click()
     await tab.getByRole('button', { name: 'Done', exact: true }).waitFor()
     await tab.getByText(texts.source, { exact: true }).first().click()
-    await tab.getByRole('tab', { name: 'UI', exact: true }).click()
+    await tab.getByRole('tab', { name: 'Styles', exact: true }).click()
     const style = tab.getByTestId('manager-tab-panel').getByRole('combobox', { name: 'Style', exact: true })
     await style.waitFor()
     await tab.waitForLoadState('networkidle')
