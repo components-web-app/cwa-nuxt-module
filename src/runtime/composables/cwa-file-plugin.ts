@@ -1,8 +1,11 @@
-import { computed, reactive } from 'vue'
+import { computed, reactive, shallowRef, watch } from 'vue'
 import type { UnwrapNestedRefs } from 'vue'
 import type { FileOpsType, MediaFile, CwaFileReturnType } from '#cwa/composables/cwa-file'
 import { useCwaFile } from '#cwa/composables/cwa-file'
+import { lazyImport } from '#cwa/lazy-import'
 import type { CwaResourcePlugin } from './cwa-component'
+
+const heldUploads = lazyImport(() => import('#cwa/admin/held-uploads'))
 
 export type FilePluginOps = Omit<FileOpsType, 'mediaObjects'>
 
@@ -10,7 +13,7 @@ export const withFile = (fileOps?: FilePluginOps): CwaResourcePlugin<{
   files: Record<string, UnwrapNestedRefs<CwaFileReturnType>>
 }> => {
   return (ctx) => {
-    const { iri, resource } = ctx
+    const { iri, resource, $cwa } = ctx
 
     const mediaObjects = computed<Record<string, MediaFile[]>>(() => {
       return resource.value?.data?._metadata?.mediaObjects ?? {}
@@ -23,8 +26,23 @@ export const withFile = (fileOps?: FilePluginOps): CwaResourcePlugin<{
       mediaObjects,
     })
 
+    const held = shallowRef(heldUploads.loaded)
+    watch(() => $cwa.admin.isEditing, (editing) => {
+      editing && !held.value && heldUploads.load().then((module) => {
+        held.value = module
+      })
+    }, { immediate: true })
+    const heldMedia = computed(() => held.value?.heldMedia($cwa, iri.value, fileProp))
+
     return {
-      files: { [fileProp]: reactive(field) },
+      files: {
+        [fileProp]: reactive({
+          ...field,
+          displayMedia: computed(() => heldMedia.value ?? field.displayMedia.value),
+          contentUrl: computed(() => heldMedia.value?.contentUrl ?? field.contentUrl.value),
+          srcset: computed(() => heldMedia.value ? undefined : field.srcset.value),
+        }),
+      },
     }
   }
 }

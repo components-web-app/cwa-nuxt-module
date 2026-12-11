@@ -26,7 +26,7 @@ export function warningLeadLabel(limitMs: number) {
   return `about ${minutes === 1 ? 'one minute' : 'two minutes'}`
 }
 
-export type SessionEndReason = 'idle' | 'revoked' | 'ended' | 'enrolled'
+export type SessionEndReason = 'idle' | 'revoked' | 'ended' | 'enrolled' | 'skipped'
 
 export function warningLeadMs(limitMs: number) {
   return Math.min(WARNING_LEAD_MS, Math.round(limitMs / 2))
@@ -249,7 +249,7 @@ export class SessionLock {
     }
   }
 
-  public enrolled() {
+  public enrolled(how: 'enrolled' | 'skipped' = 'enrolled') {
     if (this.state.phase !== 'enrol') {
       return false
     }
@@ -258,7 +258,7 @@ export class SessionLock {
       this.uncover()
       return false
     }
-    this.state.reason = 'enrolled'
+    this.state.reason = how
     this.state.phase = 'locked'
     return true
   }
@@ -329,7 +329,7 @@ export class SessionLock {
       this.state.phase = 'switched'
       return
     }
-    const refused = this.state.reason === 'enrolled' ? [401, 403] : [401]
+    const refused = this.state.reason === 'enrolled' || this.state.reason === 'skipped' ? [401, 403] : [401]
     this.retries = [...failedSaves(this.$cwa).values()].filter(save => refused.includes(this.$cwa.resources.getResource(save.iri).value?.fieldStates?.[save.field]?.error?.status as number))
     this.state.retryable = this.retries.length
     const now = this.env.now()

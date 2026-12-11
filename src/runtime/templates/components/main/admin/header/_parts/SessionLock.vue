@@ -53,7 +53,8 @@ const WHY = {
   idle: () => `Signed out after ${minutes.value ? idleMinutesLabel(minutes.value) : 'a while'} idle, to keep the site safe.`,
   revoked: () => 'You were signed out.',
   ended: () => 'Your session has ended, so nothing can be saved until you sign in again.',
-  enrolled: () => 'Two-factor sign-in is on, so sign in again with your password and a code from your authenticator app.',
+  enrolled: () => 'Two-factor sign-in is on, so sign in again with your password, then confirm it\'s you.',
+  skipped: () => 'You skipped setting up two-factor sign-in for now, so sign in again with your password.',
 }
 const why = computed(() => WHY[state.reason ?? 'ended']())
 const ssoOnly = computed(() => $cwa.auth.user?.ssoOnly === true)
@@ -104,8 +105,8 @@ function stillHere() {
   lock.stillHere()
 }
 
-function enrolled() {
-  if (!lock.enrolled() && withoutTrailingSlash(router.currentRoute.value.path) !== loginPath) {
+function enrolled(how: 'enrolled' | 'skipped' = 'enrolled') {
+  if (!lock.enrolled(how) && withoutTrailingSlash(router.currentRoute.value.path) !== loginPath) {
     router.push({ path: loginPath, query: { redirect: here.value } })
   }
 }
@@ -146,7 +147,7 @@ async function signOutInstead() {
             >{{ countdown }}</span><span class="cwa:sr-only">{{ lead }}</span>.
           </p>
           <p class="cwa:m-0">
-            Nothing is saved for you meanwhile.
+            If you're signed out, this page stays as it is, and changes not saved yet are saved once you sign in again.
           </p>
         </AlertDialogDescription>
         <div class="cwa:mt-5 cwa:flex cwa:justify-end">
@@ -217,7 +218,8 @@ async function signOutInstead() {
           confirm-password
           restart-text="Sign out instead, losing changes not saved yet"
           :main="false"
-          @done="enrolled"
+          @done="enrolled()"
+          @skipped="enrolled('skipped')"
           @restart="signOutInstead"
         />
         <TwoFactorPage
@@ -237,6 +239,7 @@ async function signOutInstead() {
           v-else-if="step === 'setup'"
           :main="false"
           @done="finishSignIn"
+          @skipped="finishSignIn"
           @restart="restart"
         />
         <LoginPage

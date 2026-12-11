@@ -239,7 +239,7 @@ describe('<CwaSignIn />, the whole sign-in in one component for a site\'s own lo
     )
     const wrapper = await mountSignIn({ redirect: '/members' })
     await signInWith(wrapper)
-    expect(card().querySelector('h1')!.textContent?.trim()).toBe('Set up two-factor sign-in')
+    expect(card().querySelector('h1')!.textContent?.trim()).toBe('Protect your account')
     expect(card().firstElementChild).toBe(byTestId('site-header'))
     expect(await axe(document.body)).toHaveNoViolations()
     await wrapper.get('input[name="code"]').setValue('123456')
@@ -251,6 +251,23 @@ describe('<CwaSignIn />, the whole sign-in in one component for a site\'s own lo
     auth.completeSignIn.mockResolvedValue({ '@id': '/users/1' })
     await wrapper.get('form').trigger('submit')
     await settle()
+    expect(auth.completeSignIn).toHaveBeenCalledOnce()
+    expect(wrapper.emitted('signedIn')).toEqual([[]])
+    expect(navigateTo).toHaveBeenCalledExactlyOnceWith('/members', { replace: true })
+  })
+
+  test('an account allowed to skip setup can skip it, which signs in as a finished setup does', async () => {
+    auth.signIn.mockResolvedValue(refused('https://api.example.com/login', 403, { reason: 'two_factor_enrolment_required' }))
+    api(
+      answer('/2fa', { enabled: false, methods: [], enrolMethods: ['totp'], required: true, recoveryCodesRemaining: 0, passkeysAvailable: false, passkeys: [], trustedDeviceDays: null, canSkipSetup: true, setupSkipDays: 30, setupSkip: null }),
+      answer('/2fa/totp', { otpauthUri: 'otpauth://totp/Example:admin?secret=JBSWY3DPEHPK3PXP&issuer=Example' }),
+    )
+    const wrapper = await mountSignIn({ redirect: '/members' })
+    await signInWith(wrapper)
+    auth.completeSignIn.mockResolvedValue({ '@id': '/users/1' })
+    await wrapper.get('[data-testid="two-factor-skip"]').trigger('click')
+    await settle()
+    expect(fetch).toHaveBeenCalledWith('/2fa/skip', expect.objectContaining({ method: 'POST' }))
     expect(auth.completeSignIn).toHaveBeenCalledOnce()
     expect(wrapper.emitted('signedIn')).toEqual([[]])
     expect(navigateTo).toHaveBeenCalledExactlyOnceWith('/members', { replace: true })
@@ -270,7 +287,7 @@ describe('<CwaSignIn />, the whole sign-in in one component for a site\'s own lo
       route.query = { two_factor_enrolment: '1' }
       api(answer('/2fa/totp', { otpauthUri: 'otpauth://totp/Example:admin?secret=JBSWY3DPEHPK3PXP&issuer=Example' }))
       await mountSignIn()
-      expect(card().querySelector('h1')!.textContent?.trim()).toBe('Set up two-factor sign-in')
+      expect(card().querySelector('h1')!.textContent?.trim()).toBe('Protect your account')
     })
 
     test('a refusal is said on the password step, naming the provider', async () => {

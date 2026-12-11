@@ -14,6 +14,7 @@
   <TwoFactorSetupPage
     v-else-if="step === 'setup'"
     @done="finishSignIn"
+    @skipped="finishSignIn"
     @restart="restart"
   />
   <LoginPage

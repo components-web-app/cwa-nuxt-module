@@ -7,6 +7,8 @@ import { formatDateTime } from '#cwa/resources/date-time-input'
 
 export type TwoFactorMethod = 'totp' | 'passkey' | 'recovery'
 
+export type TwoFactorEnrolMethod = 'totp' | 'passkey'
+
 export type PasskeyCredentialJson = Record<string, unknown>
 
 export type TwoFactorFactor = string | PasskeyCredentialJson
@@ -21,11 +23,19 @@ export interface TwoFactorPasskey {
 export interface TwoFactorStatus {
   enabled: boolean
   methods: TwoFactorMethod[]
+  enrolMethods: TwoFactorEnrolMethod[]
   required: boolean
   recoveryCodesRemaining: number
   passkeysAvailable: boolean
   passkeys: TwoFactorPasskey[]
   trustedDeviceDays: number | null
+  canSkipSetup: boolean
+  setupSkipDays: number | null
+  setupSkip: TwoFactorSetupSkip | null
+}
+
+export interface TwoFactorSetupSkip {
+  until: string | null
 }
 
 export interface TwoFactorChallenge {
@@ -45,6 +55,8 @@ export type TwoFactorRefusal
     | { kind: 'required', message: string }
     | { kind: 'forbidden', reason?: string, message: string }
     | { kind: 'conflict', message: string }
+    | { kind: 'last_factor', message: string }
+    | { kind: 'skip_not_allowed', message: string }
     | { kind: 'no_passkeys', message: string }
     | { kind: 'failed', message: string }
     | { kind: 'offline', message: string }
@@ -55,12 +67,20 @@ type TwoFactorApi = Pick<Cwa, 'cwaFetch'>
 
 const TIMEOUT = 15000
 const METHODS: TwoFactorMethod[] = ['totp', 'passkey', 'recovery']
+const ENROL_METHODS: TwoFactorEnrolMethod[] = ['totp', 'passkey']
 export const TWO_FACTOR_CODE = 'twoFactorCode'
+export const LAST_FACTOR = 'This is your only way to confirm it\'s you. Add an authenticator app or another passkey first.'
+export const TWO_FACTOR_SETUP_SKIP_SETTING = 'twoFactorSetupSkipDays'
+const SETUP_SKIP_NOT_ALLOWED = 'setup_skip_not_allowed'
 const CODE_REQUIRED = '3c9a6a40-5f7e-4f4b-9d1e-2f6c1d0b8a17'
 
 export function twoFactorMethods(value: unknown): TwoFactorMethod[] {
   const listed = Array.isArray(value) ? value : typeof value === 'string' ? value.split(',') : []
   return METHODS.filter(method => listed.includes(method))
+}
+
+export function enrolOptions(status: Pick<TwoFactorStatus, 'enrolMethods'>, browserHasPasskeys: boolean) {
+  return (['passkey', 'totp'] as const).filter(method => status.enrolMethods.includes(method) && (method !== 'passkey' || browserHasPasskeys))
 }
 
 export function twoFactorChallenge(answer: unknown): TwoFactorChallenge | undefined {
@@ -128,6 +148,9 @@ export function twoFactorRefusal(caught: unknown, checked?: TwoFactorChecked): T
       if (data?.reason === 'two_factor_enrolment_required') {
         return { kind: 'enrolment_required', message: 'Set up two-factor sign-in to continue.' }
       }
+      if (data?.reason === SETUP_SKIP_NOT_ALLOWED) {
+        return { kind: 'skip_not_allowed', message: 'You can\'t skip this any more. Set up two-factor sign-in to continue.' }
+      }
       if (data?.reason === 'use_disable') {
         return { kind: 'forbidden', reason: 'use_disable', message: 'You can\'t reset your own two-factor sign-in. Turn it off in My profile instead.' }
       }
@@ -138,6 +161,9 @@ export function twoFactorRefusal(caught: unknown, checked?: TwoFactorChecked): T
     case 404:
       return detail?.startsWith('Passkeys') ? { kind: 'no_passkeys', message: 'Passkeys aren\'t set up for this site.' } : { kind: 'failed', message: 'It wasn\'t found. Reload the page and try again.' }
     case 409:
+      if (data?.reason === 'last_factor') {
+        return { kind: 'last_factor', message: LAST_FACTOR }
+      }
       return { kind: 'conflict', message: detail ?? 'Two-factor sign-in changed in another window. Reload the page.' }
   }
   if (error.statusCode === 422 && Array.isArray(data?.violations)) {
@@ -164,17 +190,38 @@ function post<T>($cwa: TwoFactorApi, path: string, body?: Record<string, unknown
   return $cwa.cwaFetch.fetch<T>(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: body ?? {}, retry: 0, timeout: TIMEOUT })
 }
 
+function setupSkipOf(status: Record<string, unknown>): Pick<TwoFactorStatus, 'canSkipSetup' | 'setupSkipDays' | 'setupSkip'> {
+  const days = status.setupSkipDays
+  const skip = status.setupSkip as { until?: unknown } | null | undefined
+  const until = skip && typeof skip === 'object' ? skip.until : undefined
+  return {
+    canSkipSetup: status.canSkipSetup === true,
+    setupSkipDays: typeof days === 'number' ? days : null,
+    setupSkip: typeof until === 'string' || until === null ? { until } : null,
+  }
+}
+
+export function setupSkipLabel(days: number | null) {
+  return days === null ? 'Skip for now' : `Skip for now · we'll ask again in ${days} ${days === 1 ? 'day' : 'days'}`
+}
+
+export async function skipTwoFactorSetup($cwa: TwoFactorApi) {
+  await $cwa.cwaFetch.fetch('/2fa/skip', { method: 'POST', headers: { 'content-type': 'application/json' }, retry: 0, timeout: TIMEOUT })
+}
+
 export async function readTwoFactorStatus($cwa: TwoFactorApi) {
-  const status = await $cwa.cwaFetch.fetch<TwoFactorStatus>('/2fa', { timeout: TIMEOUT, cache: 'no-store' })
+  const status = await $cwa.cwaFetch.fetch<TwoFactorStatus & Record<string, unknown>>('/2fa', { timeout: TIMEOUT, cache: 'no-store' })
   if (typeof status?.enabled !== 'boolean') {
     throw new TypeError('The API did not answer with the two-factor status')
   }
   return {
     ...status,
     methods: twoFactorMethods(status.methods),
+    enrolMethods: ENROL_METHODS.filter(method => Array.isArray(status.enrolMethods) && status.enrolMethods.includes(method)),
     passkeys: Array.isArray(status.passkeys) ? status.passkeys : [],
     recoveryCodesRemaining: Number(status.recoveryCodesRemaining) || 0,
     trustedDeviceDays: typeof status.trustedDeviceDays === 'number' ? status.trustedDeviceDays : null,
+    ...setupSkipOf(status),
   }
 }
 
@@ -186,12 +233,23 @@ export function passkeyRequestOptions($cwa: TwoFactorApi) {
   return post<Record<string, unknown>>($cwa, '/2fa/passkey_options')
 }
 
-export async function startTotp($cwa: TwoFactorApi, password?: string) {
-  const answer = await post<{ otpauthUri?: unknown }>($cwa, '/2fa/totp', password === undefined ? undefined : { password })
+function enrolStepUp(password?: string) {
+  return password === undefined ? undefined : { password }
+}
+
+function otpauthUriOf(answer: { otpauthUri?: unknown } | undefined) {
   if (typeof answer?.otpauthUri !== 'string' || !answer.otpauthUri.startsWith('otpauth://')) {
     throw new TypeError('The API did not answer with an authenticator address')
   }
   return answer.otpauthUri
+}
+
+export async function startTotp($cwa: TwoFactorApi, password?: string) {
+  return otpauthUriOf(await post<{ otpauthUri?: unknown }>($cwa, '/2fa/totp', enrolStepUp(password)))
+}
+
+export function startPasskeyEnrolment($cwa: TwoFactorApi, password?: string) {
+  return post<Record<string, unknown>>($cwa, '/2fa/passkeys/options', enrolStepUp(password))
 }
 
 function recoveryCodes(answer: { recoveryCodes?: unknown } | undefined) {
@@ -203,6 +261,14 @@ function recoveryCodes(answer: { recoveryCodes?: unknown } | undefined) {
 
 export async function confirmTotp($cwa: TwoFactorApi, code: string) {
   return recoveryCodes(await post<{ recoveryCodes?: unknown }>($cwa, '/2fa/totp/confirm', { code }))
+}
+
+export async function registerFirstPasskey($cwa: TwoFactorApi, credential: PasskeyCredentialJson) {
+  return recoveryCodes(await post<{ recoveryCodes?: unknown }>($cwa, '/2fa/passkeys', { credential }))
+}
+
+export async function confirmAddedTotp($cwa: TwoFactorApi, code: string) {
+  await post<unknown>($cwa, '/2fa/totp/confirm', { code })
 }
 
 export interface TwoFactorProof {
@@ -220,6 +286,10 @@ export function disableTwoFactor($cwa: TwoFactorApi, proof: TwoFactorProof) {
 
 export async function regenerateRecoveryCodes($cwa: TwoFactorApi, proof: TwoFactorProof) {
   return recoveryCodes(await post<{ recoveryCodes?: unknown }>($cwa, '/2fa/recovery_codes', proofBody(proof)))
+}
+
+export async function addTotp($cwa: TwoFactorApi, proof: TwoFactorProof) {
+  return otpauthUriOf(await post<{ otpauthUri?: unknown }>($cwa, '/2fa/totp', proofBody(proof)))
 }
 
 export function passkeyCreationOptions($cwa: TwoFactorApi, proof: TwoFactorProof) {

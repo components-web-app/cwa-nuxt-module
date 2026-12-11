@@ -4,6 +4,25 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+## [2.0.0-alpha.53] - 2026-12-11
+
+Needs api-components-bundle 2.0.0-alpha.62, and its migration (one user column).
+
+### Added
+
+- Setting up two-factor sign-in, on the sign-in page, in a session that must set it up and in My profile, opens on "Protect your account" naming the site and, when the site and browser offer both, a choice of cards with the passkey first and recommended, or an authenticator app; either ends on the recovery codes; someone with only a passkey can add an authenticator app in My profile, and can't remove their only passkey. Needs api-components-bundle 2.0.0-alpha.62 ([705b15a1](https://github.com/components-web-app/cwa-nuxt-module/commit/705b15a1158334da7228a27a4b39198905b2c9ba), [265ee34d](https://github.com/components-web-app/cwa-nuxt-module/commit/265ee34d1d65f44e14afb61ec674fa04f76c2bb1), [4ca4286f](https://github.com/components-web-app/cwa-nuxt-module/commit/4ca4286f9edd90ad7e174d5abb6d998febf3dc49)).
+- Someone who must set up two-factor sign-in can skip it for now when the site allows, and is told in My profile while a skip lasts; a super admin sets how long a skip lasts, or turns skipping off, in Site settings. Needs api-components-bundle 2.0.0-alpha.62 ([37e08c7e](https://github.com/components-web-app/cwa-nuxt-module/commit/37e08c7eea71330967d7f9bbab97ed8879f9e831), [#703](https://github.com/components-web-app/cwa-nuxt-module/pull/703))
+- `cwa.admin.startInEditMode`: a signed-in editor opens site pages in edit mode, until they turn it off ([a45e15ad](https://github.com/components-web-app/cwa-nuxt-module/commit/a45e15ad05677025bf0094876873d2b7d03be1d3)).
+
+### Changed
+
+- "Still there?" no longer says nothing is saved: it says, as the sign-in cover does, that the page stays and changes not saved yet are saved once you sign in again ([b13c07aa](https://github.com/components-web-app/cwa-nuxt-module/commit/b13c07aa0987f5c547596da7c8aadd669f7122b3)).
+
+### Fixed
+
+- Add a component: picking a component shows its details at once, never an empty body while they slide in ([8f1f683c](https://github.com/components-web-app/cwa-nuxt-module/commit/8f1f683c8a43cb0edea0f9a6c1d0e527489aefd2), [#709](https://github.com/components-web-app/cwa-nuxt-module/issues/709)).
+- An image uploaded before Add shows on the page as soon as it is ready, not only once the component is added; its preview is let go on Remove, Replace, Discard and once the uploaded file arrives ([0800b1ac](https://github.com/components-web-app/cwa-nuxt-module/commit/0800b1acba7d42a4e300c84c12af67291029be77), [#708](https://github.com/components-web-app/cwa-nuxt-module/issues/708)).
+
 ## [2.0.0-alpha.52] - 2026-12-11
 
 Needs api-components-bundle 2.0.0-alpha.60.
@@ -693,7 +712,8 @@ Needs api-components-bundle 2.0.0-alpha.54.
 
 - First tagged release of `@cwa/nuxt`; releases are now published from `v*` tags ([7c61b7c](https://github.com/components-web-app/cwa-nuxt-module/commit/7c61b7ce331ec4a0cb8e76951a5de2ff806ed07a))
 
-[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.52...HEAD
+[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.53...HEAD
+[2.0.0-alpha.53]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.52...v2.0.0-alpha.53
 [2.0.0-alpha.52]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.51...v2.0.0-alpha.52
 [2.0.0-alpha.51]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.49...v2.0.0-alpha.51
 [2.0.0-alpha.49]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.48...v2.0.0-alpha.49

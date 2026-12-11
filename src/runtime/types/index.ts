@@ -151,6 +151,7 @@ export type SiteConfigParams = {
   sitemapXml: string
   canonicalUrl: string
   idleTimeoutMinutes?: string
+  twoFactorSetupSkipDays?: string | null
 }
 
 export type SiteConfigChanges = { [Key in keyof SiteConfigParams]?: SiteConfigParams[Key] | null }
@@ -174,6 +175,7 @@ export interface CwaModuleOptions {
   }
   admin?: {
     topBar?: string[]
+    startInEditMode?: boolean
   }
   upload?: {
     image?: Partial<ImageDownscaleOptions>

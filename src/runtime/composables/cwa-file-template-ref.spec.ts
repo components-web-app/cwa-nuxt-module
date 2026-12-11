@@ -84,7 +84,7 @@ describe('#267 duplicate template-ref registration', () => {
         const ctx = {
           iri: ref('/resource/1'),
           resource: computed(() => undefined),
-          $cwa: {} as never,
+          $cwa: { admin: { isEditing: false } } as never,
         }
 
         const Comp = defineComponent({
@@ -196,7 +196,7 @@ describe('#267 duplicate template-ref registration', () => {
       const ctx = {
         iri: ref('/resource/1'),
         resource: computed(() => undefined),
-        $cwa: {} as never,
+        $cwa: { admin: { isEditing: false } } as never,
       }
 
       const Comp = defineComponent({

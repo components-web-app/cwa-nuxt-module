@@ -2823,8 +2823,27 @@ test('89. adding to a group with one allowed component opens on its detail from 
   const list = await addNextTo(page, 'Add before')
   await list.getByTestId('combobox-input').waitFor()
   assert(await list.getByTestId('add-component-place').count() === 0 && !/primary|before/.test(await list.innerText()), `The list says where it adds: ${await list.innerText()}`)
+  await page.evaluate(() => {
+    const frames = []
+    window.__cwaBodyFrames = frames
+    const sample = () => {
+      const main = document.querySelector('[data-testid="dialog"] [data-testid="sub-view-main"]')
+      const sub = document.querySelector('[data-testid="dialog"] [data-testid="sub-view"]')
+      frames.push({ listShown: !!main && !main.hidden, detailOpacity: sub ? Number(getComputedStyle(sub).opacity) : 0 })
+      window.__cwaBodyFrames === frames && requestAnimationFrame(sample)
+    }
+    requestAnimationFrame(sample)
+  })
   await list.locator('[role="option"][data-value="HtmlContent"]').click()
   await list.getByTestId('add-component-place').filter({ hasText: `“${texts.source}”` }).waitFor()
+  await settle()
+  const frames = await page.evaluate(() => {
+    const frames = window.__cwaBodyFrames
+    window.__cwaBodyFrames = undefined
+    return frames
+  })
+  const blank = frames.filter(frame => !frame.listShown && frame.detailOpacity < 1)
+  assert(frames.some(frame => !frame.listShown) && blank.length === 0, `The body showed neither the list nor the detail for ${blank.length} of ${frames.length} frames: ${JSON.stringify(blank.slice(0, 5))}`)
 })
 
 test('90. a group with hide-component-search shows the add dialog\'s list without its search, focused, ringed and worked with the keyboard alone (#535)', async ({ cwa: t }) => {
@@ -5114,7 +5133,7 @@ test('133. the login page offers Google, Microsoft and GitHub below the password
   await expectCardInsetOnPhone(page, 'The module\'s forgot password page')
 })
 
-test('134. coming back from a provider for an account with two-factor sign-in goes straight to the code step with the methods and trusted browser days the landing names, and the code signs in to the redirect; one that must set it up goes to setup', async ({ cwa: t }) => {
+test('134. coming back from a provider for an account with two-factor sign-in goes straight to the code step with the methods and trusted browser days the landing names, and the code signs in to the redirect; one that must set it up goes to setup, choosing a method or skipping it for now', async ({ cwa: t }) => {
   const { page, base, settle } = t
   t.allowConsoleErrors(/^Failed to load resource: the server responded with a status of (401|422)/)
   await page.context().clearCookies()
@@ -5122,9 +5141,17 @@ test('134. coming back from a provider for an account with two-factor sign-in go
   await meWith(t, {}, () => signedIn)
   await answerNoAssistants(t)
   await answerSso(t, () => [404])
+  let skippable = false
   const { posts } = await answerTwoFactor(t, (method, path, body) => {
     if (path === '/2fa/totp') {
       return [200, { otpauthUri: TOTP_URI }]
+    }
+    if (skippable && method === 'GET' && path === '/2fa') {
+      return [200, { enabled: false, methods: [], enrolMethods: ['totp', 'passkey'], required: true, recoveryCodesRemaining: 0, passkeysAvailable: true, passkeys: [], trustedDeviceDays: 30, canSkipSetup: true, setupSkipDays: 30, setupSkip: null }]
+    }
+    if (skippable && path === '/2fa/skip') {
+      signedIn = true
+      return [204]
     }
     if (path !== '/2fa/verify') {
       return [404]
@@ -5152,10 +5179,26 @@ test('134. coming back from a provider for an account with two-factor sign-in go
   signedIn = false
   await page.context().clearCookies()
   await page.goto(`${base}/login?two_factor_enrolment=1&redirect=${encodeURIComponent('/_cwa/account')}`)
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Set up two-factor sign-in')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Protect your account')
   await expect(page.getByRole('img', { name: 'QR code for your authenticator app', exact: true })).toBeVisible()
   await settle()
   await ssoShot(page, 'landing-two-factor-enrolment')
+
+  skippable = true
+  await page.goto(`${base}/login?two_factor_enrolment=1&redirect=${encodeURIComponent('/_cwa/account')}`)
+  const choice = page.getByRole('radiogroup', { name: 'How you\'ll confirm it\'s you', exact: true })
+  await expect(choice.getByRole('radio')).toHaveCount(2)
+  await expect(choice.getByRole('radio').first()).toHaveAccessibleName('Passkey')
+  await expect(choice.getByRole('radio').first()).toHaveAttribute('aria-checked', 'true')
+  await expect(choice.getByText('Recommended', { exact: true })).toBeVisible()
+  const skip = page.getByRole('button', { name: 'Skip for now · we\'ll ask again in 30 days', exact: true })
+  await expect(skip).toBeVisible()
+  await settle()
+  await ssoShot(page, 'landing-two-factor-enrolment-choice')
+  await skip.click()
+  await page.getByRole('heading', { name: 'My profile' }).waitFor()
+  expect(new URL(page.url()).pathname).toBe('/_cwa/account')
+  expect(posts().filter(({ path }) => path === '/2fa/skip').map(({ body }) => body)).toEqual([undefined])
 })
 
 test('135. My profile lists linked accounts: Link asks for the password and leaves for the provider, coming back linked says so, Remove asks first, and the last way to sign in is refused in words', async ({ cwa: t }) => {
@@ -6077,7 +6120,7 @@ test('153. an admin whose session must now have two-factor sign-in is asked for 
   await page.clock.fastForward('02:40')
   await page.keyboard.press('Shift')
   const overlay = page.getByTestId('session-lock')
-  await expect(overlay.getByRole('heading', { level: 1 })).toHaveText('Set up two-factor sign-in')
+  await expect(overlay.getByRole('heading', { level: 1 })).toHaveText('Protect your account')
   await expect(overlay).toContainText('Enter your password, then set up an authenticator app.')
   await expect(page.getByText('Oops! There was a problem.')).toHaveCount(0)
   await settle()
@@ -6098,7 +6141,7 @@ test('153. an admin whose session must now have two-factor sign-in is asked for 
   await overlay.getByRole('button', { name: 'Continue', exact: true }).click()
 
   await expect(overlay.getByRole('heading', { level: 1 })).toHaveText('Sign in again to carry on')
-  await expect(overlay).toContainText('Two-factor sign-in is on, so sign in again with your password and a code from your authenticator app.')
+  await expect(overlay).toContainText('Two-factor sign-in is on, so sign in again with your password, then confirm it\'s you.')
   await expect(page.locator('input[name="username"]')).toHaveValue('admin')
   await settle()
   await sessionShot(page, 'enrolment-sign-in')

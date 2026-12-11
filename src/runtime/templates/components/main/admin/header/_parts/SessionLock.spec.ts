@@ -15,9 +15,10 @@ vi.mock('#cwa/templates/components/main/auth/TwoFactorSetupPage.vue', async () =
   const { h } = await import('vue')
   return { __esModule: true, default: {
     props: { confirmPassword: Boolean, restartText: String, main: { type: Boolean, default: true } },
-    emits: ['done', 'restart'],
-    setup: (props: { confirmPassword: boolean, restartText: string, main: boolean }, { emit }: { emit: (event: 'done' | 'restart') => void }) => () => h('div', { 'data-testid': 'setup-stub', 'data-confirm-password': String(props.confirmPassword), 'data-restart-text': props.restartText, 'data-main': String(props.main) }, [
+    emits: ['done', 'restart', 'skipped'],
+    setup: (props: { confirmPassword: boolean, restartText: string, main: boolean }, { emit }: { emit: (event: 'done' | 'restart' | 'skipped') => void }) => () => h('div', { 'data-testid': 'setup-stub', 'data-confirm-password': String(props.confirmPassword), 'data-restart-text': props.restartText, 'data-main': String(props.main) }, [
       h('button', { 'data-testid': 'setup-stub-done', 'onClick': () => emit('done') }, 'Continue'),
+      h('button', { 'data-testid': 'setup-stub-skip', 'onClick': () => emit('skipped') }, 'Skip for now'),
       h('button', { 'data-testid': 'setup-stub-restart', 'onClick': () => emit('restart') }, props.restartText),
     ]),
   } }
@@ -109,7 +110,8 @@ describe('SessionLock (#614)', () => {
     expect(byTestId('session-countdown')!.textContent).toBe('0:42')
     expect(byTestId('session-countdown')!.getAttribute('aria-hidden')).toBe('true')
     expect(dialog.textContent).toContain('about two minutes')
-    expect(dialog.textContent).toContain('Nothing is saved for you meanwhile.')
+    expect(dialog.textContent).toContain('If you\'re signed out, this page stays as it is, and changes not saved yet are saved once you sign in again.')
+    expect(dialog.textContent).not.toContain('Nothing is saved')
     fake.lock.state.remaining = 7
     await flushPromises()
     expect(byTestId('session-countdown')!.textContent).toBe('0:07')
@@ -265,9 +267,24 @@ describe('a session that must set up two-factor sign-in (#657)', () => {
     expect(lock.enrolled).toHaveBeenCalledOnce()
     expect(fake.push).not.toHaveBeenCalled()
     expect(byTestId('setup-stub')).toBeNull()
-    expect(byTestId('session-lock-why')!.querySelector('p')!.textContent!.trim()).toBe('Two-factor sign-in is on, so sign in again with your password and a code from your authenticator app.')
+    expect(byTestId('session-lock-why')!.querySelector('p')!.textContent!.trim()).toBe('Two-factor sign-in is on, so sign in again with your password, then confirm it\'s you.')
     expect(login.credentials).toEqual({ username: 'admin', password: '' })
     expect(await axe(document.body)).toHaveNoViolations()
+  })
+
+  test('a setup skipped for now signs in again in place, saying it was skipped', async () => {
+    const { lock } = setup('enrol')
+    lock.enrolled.mockImplementation(() => {
+      lock.state.phase = 'locked'
+      lock.state.reason = 'skipped'
+      return true
+    })
+    await vi.dynamicImportSettled()
+    await flushPromises()
+    byTestId('setup-stub-skip')!.click()
+    await flushPromises()
+    expect(lock.enrolled).toHaveBeenCalledExactlyOnceWith('skipped')
+    expect(byTestId('session-lock-why')!.querySelector('p')!.textContent!.trim()).toBe('You skipped setting up two-factor sign-in for now, so sign in again with your password.')
   })
 
   test('with nobody to keep it goes to the sign-in page, which brings them back to this page', async () => {

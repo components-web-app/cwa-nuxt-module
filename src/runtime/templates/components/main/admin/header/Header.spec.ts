@@ -35,6 +35,12 @@ vi.mock('#build/cwa-admin-top-bar', () => ({
   get topBarDefault() { return extensionState.topBarDefault },
 }))
 
+const editModeOption = vi.hoisted(() => ({ startInEditMode: false }))
+
+vi.mock('#build/cwa-admin-start-in-edit-mode', () => ({
+  get startInEditMode() { return editModeOption.startInEditMode },
+}))
+
 vi.mock('#cwa/templates/components/core/admin/StrandedComponentGroupsModal.vue', () => ({
   default: {
     name: 'StrandedComponentGroupsModal',
@@ -227,6 +233,7 @@ describe('Header', () => {
     FakeResizeObserver.all = []
     extensionState.areas = []
     extensionState.topBarDefault = undefined
+    editModeOption.startInEditMode = false
     strandedState.stranded = []
     strandedState.shown = []
   })
@@ -275,6 +282,100 @@ describe('Header', () => {
       modal.vm.$emit('close')
       await flushPromises()
       expect(wrapper.findComponent({ name: 'StrandedComponentGroupsModal' }).exists()).toBe(false)
+    })
+  })
+
+  describe('starting in edit mode (cwa.admin.startInEditMode)', () => {
+    function editableAdmin() {
+      const admin = buildAdmin()
+      admin.toggleEdit = vi.fn((editing?: boolean) => {
+        admin.isEditing = editing ?? !admin.isEditing
+      })
+      return admin
+    }
+
+    test('turns edit mode on once the signed-in editor is known on a site page', async () => {
+      editModeOption.startInEditMode = true
+      const roles = reactive<string[]>([])
+      const { adm } = mockCwa({ admin: editableAdmin(), roles })
+      mountHeader()
+      await flushPromises()
+      expect(adm.isEditing).toBe(false)
+
+      roles.push('ROLE_CMS_ADMIN')
+      await flushPromises()
+      expect(adm.toggleEdit).toHaveBeenCalledWith(true)
+      expect(adm.isEditing).toBe(true)
+    })
+
+    test('waits for the page to load, as the Edit button does', async () => {
+      editModeOption.startInEditMode = true
+      const res = buildResources({ isLoading: { value: true } })
+      const { adm } = mockCwa({ admin: editableAdmin(), resources: res })
+      mountHeader()
+      await flushPromises()
+      expect(adm.isEditing).toBe(false)
+
+      res.isLoading.value = false
+      await flushPromises()
+      expect(adm.isEditing).toBe(true)
+    })
+
+    test('leaves edit mode off after the admin turns it off, through later navigations', async () => {
+      editModeOption.startInEditMode = true
+      const res = buildResources()
+      const { adm } = mockCwa({ admin: editableAdmin(), resources: res })
+      const wrapper = mountHeader()
+      await flushPromises()
+      expect(adm.isEditing).toBe(true)
+
+      await wrapper.findAll('button').find(button => button.text() === 'Done')!.trigger('click')
+      await flushPromises()
+      expect(adm.isEditing).toBe(false)
+
+      res.isLoading.value = true
+      mockRouteMeta.cwa = { admin: true }
+      mockRoute.path = mockRoute.fullPath = '/_cwa/pages'
+      await flushPromises()
+      res.isLoading.value = false
+      mockRouteMeta.cwa = { fetch: true }
+      mockRoute.path = mockRoute.fullPath = '/about'
+      await flushPromises()
+      wrapper.unmount()
+      mountHeader()
+      await flushPromises()
+      expect(adm.isEditing).toBe(false)
+    })
+
+    test('changes nothing when the option is off', async () => {
+      const { adm } = mockCwa({ admin: editableAdmin() })
+      mountHeader()
+      await flushPromises()
+      expect(adm.toggleEdit).not.toHaveBeenCalled()
+      expect(adm.isEditing).toBe(false)
+    })
+
+    test('never turns it on for a signed-in user who cannot edit', async () => {
+      editModeOption.startInEditMode = true
+      const { adm } = mockCwa({ admin: editableAdmin(), roles: ['ROLE_USER_ADMIN', 'ROLE_USER'] })
+      mountHeader()
+      await flushPromises()
+      expect(adm.toggleEdit).not.toHaveBeenCalled()
+    })
+
+    test('never turns it on on an admin page, and does once the admin reaches a site page', async () => {
+      editModeOption.startInEditMode = true
+      mockRouteMeta.cwa = { admin: true }
+      mockRoute.path = mockRoute.fullPath = '/_cwa'
+      const { adm } = mockCwa({ admin: editableAdmin() })
+      mountHeader()
+      await flushPromises()
+      expect(adm.toggleEdit).not.toHaveBeenCalled()
+
+      mockRouteMeta.cwa = { fetch: true }
+      mockRoute.path = mockRoute.fullPath = '/'
+      await flushPromises()
+      expect(adm.isEditing).toBe(true)
     })
   })
 
