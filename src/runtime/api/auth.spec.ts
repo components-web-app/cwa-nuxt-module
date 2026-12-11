@@ -63,6 +63,7 @@ vi.mock('#app/composables/router', async (importOriginal) => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   nuxtMockState.enabled = false
   nuxtMockState.nuxtApp = { _processingMiddleware: false }
   nuxtMockState.nuxtAppThrows = false
@@ -133,6 +134,7 @@ function createAuth() {
   }
   const mockFetcher = {
     fetchRoute: vi.fn(),
+    cancelReads: vi.fn(() => false),
   }
   const mockAdmin = {
     toggleEdit: vi.fn(),
@@ -584,13 +586,16 @@ describe('Auth', () => {
 
   describe('signOut', () => {
     test('should return error IF request fails', async () => {
+      vi.useFakeTimers()
       const { auth, cwaFetch } = createAuth()
       const mockError = new FetchError('oops')
       const clearSessionSpy = vi.spyOn(auth, 'clearSession')
 
       cwaFetch.fetch = vi.fn().mockRejectedValue(mockError)
 
-      const result = await auth.signOut()
+      const signingOut = auth.signOut()
+      await vi.runAllTimersAsync()
+      const result = await signingOut
 
       expect(cwaFetch.fetch).toHaveBeenCalledWith('/logout', {
         method: 'POST',
@@ -630,6 +635,90 @@ describe('Auth', () => {
       })
       expect(clearSessionSpy).toHaveBeenCalled()
       expect(result).toEqual(mockResult)
+    })
+
+    const busy = (statusCode?: number) => Object.assign(new FetchError('busy'), { statusCode })
+
+    test('a sign-out the API is too busy for, or that gets no answer, is sent again after 1 s, staying loading, and then signs out', async () => {
+      vi.useFakeTimers()
+      const { auth, cwaFetch } = createAuth()
+      const clearSessionSpy = vi.spyOn(auth, 'clearSession')
+      cwaFetch.fetch = vi.fn().mockRejectedValueOnce(busy(503)).mockResolvedValueOnce(undefined)
+
+      const signingOut = auth.signOut()
+      await vi.advanceTimersByTimeAsync(999)
+      expect(cwaFetch.fetch).toHaveBeenCalledTimes(1)
+      expect(auth.loading.value).toBe(true)
+      await vi.advanceTimersByTimeAsync(1)
+      await signingOut
+
+      expect(cwaFetch.fetch).toHaveBeenCalledTimes(2)
+      expect(clearSessionSpy).toHaveBeenCalledOnce()
+      expect(auth.loading.value).toBe(false)
+    })
+
+    test('a sign-out still refused after two more tries, 1 s and then 2 s apart, returns the error and keeps the session', async () => {
+      vi.useFakeTimers()
+      const { auth, cwaFetch } = createAuth()
+      const clearSessionSpy = vi.spyOn(auth, 'clearSession')
+      const last = busy(504)
+      cwaFetch.fetch = vi.fn().mockRejectedValueOnce(busy()).mockRejectedValueOnce(busy(502)).mockRejectedValueOnce(last)
+
+      const signingOut = auth.signOut()
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(cwaFetch.fetch).toHaveBeenCalledTimes(2)
+      await vi.advanceTimersByTimeAsync(1999)
+      expect(cwaFetch.fetch).toHaveBeenCalledTimes(2)
+      await vi.advanceTimersByTimeAsync(1)
+
+      expect(await signingOut).toBe(last)
+      expect(cwaFetch.fetch).toHaveBeenCalledTimes(3)
+      expect(clearSessionSpy).not.toHaveBeenCalled()
+    })
+
+    test('the reads this tab still has waiting are cancelled before sign-out is sent, as the API runs them first', async () => {
+      const { auth, cwaFetch, fetcher } = createAuth()
+      fetcher.cancelReads = vi.fn(() => true)
+      cwaFetch.fetch = vi.fn().mockResolvedValue(undefined)
+
+      await auth.signOut()
+
+      expect(fetcher.cancelReads).toHaveBeenCalledOnce()
+      expect(fetcher.cancelReads.mock.invocationCallOrder[0]).toBeLessThan(cwaFetch.fetch.mock.invocationCallOrder[0])
+    })
+
+    test('when sign-out still fails, the page on screen is fetched again, so nothing it cancelled is left half loaded', async () => {
+      vi.useFakeTimers()
+      const { auth, cwaFetch, fetcher } = createAuth()
+      fetcher.cancelReads = vi.fn(() => true)
+      fetcher.fetchRoute = vi.fn()
+      cwaFetch.fetch = vi.fn().mockRejectedValue(busy(503))
+
+      const signingOut = auth.signOut()
+      await vi.runAllTimersAsync()
+      await signingOut
+
+      expect(fetcher.fetchRoute).toHaveBeenCalledExactlyOnceWith(useRoute())
+    })
+
+    test('when sign-out fails having cancelled nothing, nothing is fetched again', async () => {
+      const { auth, cwaFetch, fetcher } = createAuth()
+      fetcher.cancelReads = vi.fn(() => false)
+      fetcher.fetchRoute = vi.fn()
+      cwaFetch.fetch = vi.fn().mockRejectedValue(busy(401))
+
+      await auth.signOut()
+
+      expect(fetcher.fetchRoute).not.toHaveBeenCalled()
+    })
+
+    test('any other refusal, such as already being signed out, is not sent again', async () => {
+      const { auth, cwaFetch } = createAuth()
+      const refused = busy(401)
+      cwaFetch.fetch = vi.fn().mockRejectedValue(refused)
+
+      expect(await auth.signOut()).toBe(refused)
+      expect(cwaFetch.fetch).toHaveBeenCalledOnce()
     })
   })
 

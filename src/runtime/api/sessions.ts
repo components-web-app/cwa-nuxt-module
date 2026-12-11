@@ -9,6 +9,25 @@ const TIMEOUT = 15000
 export const IDLE_TIMEOUT_SETTING = 'idleTimeoutMinutes'
 export const IDLE_TIMEOUT_DEFAULT_MINUTES = 30
 export const IDLE_TIMEOUT_CHOICES = [5, 10, 15, 30, 60, 120, 240, 480, 720, 1440]
+export const IDLE_TIMEOUT_ROLES_SETTING = 'idleTimeoutRoles'
+export const IDLE_TIMEOUT_ROLES = [
+  { label: 'Users', value: 'ROLE_USER' },
+  { label: 'Content editors', value: 'ROLE_CMS_EDITOR' },
+  { label: 'Content admins', value: 'ROLE_CMS_ADMIN' },
+  { label: 'User admins', value: 'ROLE_USER_ADMIN' },
+  { label: 'Admins', value: 'ROLE_ADMIN' },
+  { label: 'Super admins', value: 'ROLE_SUPER_ADMIN' },
+]
+
+export function idleTimeoutRolesOf(stored: unknown): string[] {
+  const listed = typeof stored === 'string' ? stored.split(',').map(role => role.trim()) : []
+  return IDLE_TIMEOUT_ROLES.map(({ value }) => value).filter(role => listed.includes(role))
+}
+
+export function storedIdleTimeoutRoles(roles: string[] | null | undefined): string | null {
+  const chosen = idleTimeoutRolesOf((roles ?? []).join(','))
+  return chosen.length ? chosen.join(',') : null
+}
 
 function post($cwa: SessionsApi, path: string) {
   return $cwa.cwaFetch.fetch<undefined>(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: {}, retry: 0, timeout: TIMEOUT })

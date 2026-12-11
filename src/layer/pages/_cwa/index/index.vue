@@ -46,6 +46,7 @@
 </template>
 
 <script setup lang="ts">
+import { useSignOut } from '#cwa/admin/sign-out'
 import { computed, onMounted, ref, useId } from 'vue'
 import type { Component } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
@@ -127,9 +128,7 @@ const groups = computed(() => {
   ].filter(group => group.cards.length)
 })
 
-async function signOut() {
-  await $cwa.auth.signOut()
-}
+const signOut = useSignOut()
 
 useHead({
   title: 'Dashboard',

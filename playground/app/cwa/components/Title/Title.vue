@@ -1,14 +1,12 @@
 <template>
   <h1 class="text-primary text-4xl font-bold">
-    <LazyCwaUiInlineEdit
-      v-if="$cwa.admin.isEditing"
+    <CwaUiInlineText
       :model="title"
       label="Title"
       placeholder="Add a title"
-    />
-    <template v-else>
+    >
       {{ resource?.data?.title || 'No Title' }}
-    </template>
+    </CwaUiInlineText>
     <span
       v-if="styleKeys.includes('underlined')"
       class="block mt-3 h-1 w-16 bg-primary"
@@ -34,7 +32,7 @@ defineCwaConfig({
 })
 
 const props = defineProps<IriProp>()
-const { resource, exposeMeta, $cwa, styleKeys } = useCwaComponent<{ title?: string | null }>(props)
+const { resource, exposeMeta, styleKeys } = useCwaComponent<{ title?: string | null }>(props)
 const title = useCwaResourceModel<string>(toRef(props, 'iri'), 'title')
 defineExpose(exposeMeta)
 </script>

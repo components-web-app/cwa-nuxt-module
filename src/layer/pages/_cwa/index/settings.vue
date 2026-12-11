@@ -110,6 +110,15 @@
               :disabled="!canSetIdleTimeout"
               disabled-reason="Only a user admin can change this."
             />
+            <CwaUiMultiSelect
+              :model="idleTimeoutRolesModel"
+              label="Applies to"
+              :options="IDLE_TIMEOUT_ROLES"
+              placeholder="Default (content and user admins)"
+              info="Which accounts are signed out after this time. Choosing a role also covers every role above it. Accounts it doesn't cover are never signed out for being idle."
+              :disabled="!canSetIdleTimeout"
+              disabled-reason="Only a user admin can change this."
+            />
           </CwaUiFormSection>
           <CwaUiFormSection
             v-if="canSetSetupSkip"
@@ -427,7 +436,8 @@ import CwaUiToggle from '#cwa/templates/components/ui/Toggle.vue'
 import CwaUiSelect from '#cwa/templates/components/ui/Select.vue'
 import CwaUiNumber from '#cwa/templates/components/ui/Number.vue'
 import { TWO_FACTOR_SETUP_SKIP_SETTING } from '#cwa/api/two-factor'
-import { IDLE_TIMEOUT_CHOICES, IDLE_TIMEOUT_DEFAULT_MINUTES, IDLE_TIMEOUT_SETTING, idleMinutesLabel } from '#cwa/api/sessions'
+import { IDLE_TIMEOUT_CHOICES, IDLE_TIMEOUT_DEFAULT_MINUTES, IDLE_TIMEOUT_ROLES, IDLE_TIMEOUT_ROLES_SETTING, IDLE_TIMEOUT_SETTING, idleMinutesLabel, idleTimeoutRolesOf, storedIdleTimeoutRoles } from '#cwa/api/sessions'
+import type { ResourceModelField } from '#cwa/resources/model-editors'
 import CwaReveal from '#cwa/templates/components/core/ui/Reveal.vue'
 import CwaUiTextarea from '#cwa/templates/components/ui/Textarea.vue'
 import CwaUiAlert from '#cwa/templates/components/ui/Alert.vue'
@@ -472,7 +482,7 @@ const tabs: [DialogTab, ...DialogTab[]] = contentAdmin
 
 const tab = useHashTab(tabs, { queryPerTab: true })
 
-const canSetSetupSkip = $cwa.auth.hasRole('ROLE_SUPER_ADMIN')
+const canSetSetupSkip = $cwa.auth.hasRole('ROLE_USER_ADMIN')
 const setupSkipOptions = [
   { label: 'No skip', value: '0' },
   { label: 'For a number of days', value: 'days' },
@@ -502,6 +512,16 @@ const setupSkipDays = computed<number | null>({
 })
 
 const canSetIdleTimeout = computed(() => $cwa.auth.hasRole('ROLE_USER_ADMIN'))
+const storedRoles = form.model<string | null>(IDLE_TIMEOUT_ROLES_SETTING)
+const idleTimeoutRolesModel = {
+  ...storedRoles,
+  model: computed<string[]>({
+    get: () => idleTimeoutRolesOf(storedRoles.model.value),
+    set: (roles) => {
+      storedRoles.model.value = storedIdleTimeoutRoles(roles)
+    },
+  }),
+} as unknown as ResourceModelField<string[]>
 const idleTimeoutOptions = [
   ...IDLE_TIMEOUT_CHOICES.map(minutes => ({ label: idleMinutesLabel(minutes), value: String(minutes) })),
   { label: 'Never', value: 'off' },

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useSignOut } from '#cwa/admin/sign-out'
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
   AlertDialogContent,
@@ -116,8 +117,10 @@ function signInWithLinkedAccount() {
   return lock.leaveToSignIn(() => router.push({ path: loginPath, query: { redirect, cwa_force: 'true' } }))
 }
 
+const signOut = useSignOut()
+
 async function signOutInstead() {
-  await $cwa.auth.signOut()
+  await signOut()
   lock.reload()
 }
 </script>

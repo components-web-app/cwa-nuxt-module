@@ -6,6 +6,7 @@ import { createMemoryHistory, createRouter, routerKey } from 'vue-router'
 import { axe } from '../../../../../test/utils/axe'
 import { drawsFocusRing } from '../../../../../test/utils/focus-ring'
 import SettingsPage from './settings.vue'
+import CwaUiMultiSelect from '#cwa/templates/components/ui/MultiSelect.vue'
 import CwaUiSelect from '#cwa/templates/components/ui/Select.vue'
 import * as cwaComposable from '#cwa/composables/cwa'
 import { useRouter } from '#app/composables/router'
@@ -867,10 +868,72 @@ describe('Site settings form on the kit (#461)', () => {
       expect(select(wrapper).props('disabled')).toBe(true)
       expect(select(wrapper).props('disabledReason')).toBe('Only a user admin can change this.')
     })
+
+    describe('who it applies to (idleTimeoutRoles)', () => {
+      const USER_ADMIN = ['ROLE_CMS_ADMIN', 'ROLE_USER_ADMIN']
+      const roles = (wrapper: Wrapper) => wrapper.findAllComponents(CwaUiMultiSelect).find(each => each.props('label') === 'Applies to')!
+      const chosen = (wrapper: Wrapper) => (roles(wrapper).props('model') as { model: { value: string[] | null } }).model.value
+      const choose = async (wrapper: Wrapper, value: string[]) => {
+        (roles(wrapper).props('model') as { model: { value: string[] } }).model.value = value
+        await flushPromises()
+      }
+
+      test('sits under the timeout, offering each role by name in order, unset showing the default, and saying a role covers those above it', async () => {
+        const wrapper = await setup({ roles: USER_ADMIN })
+        const field = roles(wrapper)
+        expect(wrapper.get('[data-testid="settings-idle-sign-out"]').findAllComponents(CwaUiMultiSelect)).toHaveLength(1)
+        expect((field.props('options') as { label: string, value: string }[]).map(({ label, value }) => `${label}=${value}`)).toEqual([
+          'Users=ROLE_USER', 'Content editors=ROLE_CMS_EDITOR', 'Content admins=ROLE_CMS_ADMIN', 'User admins=ROLE_USER_ADMIN', 'Admins=ROLE_ADMIN', 'Super admins=ROLE_SUPER_ADMIN',
+        ])
+        expect(field.props('placeholder')).toBe('Default (content and user admins)')
+        expect(field.props('info')).toContain('also covers every role above it')
+        expect(field.props('disabled')).toBe(false)
+        expect(chosen(wrapper)).toEqual([])
+        expect(await axe(document.body)).toHaveNoViolations()
+      })
+
+      test('a stored list shows as those roles, spaces and repeats ignored', async () => {
+        const wrapper = await setup({ roles: USER_ADMIN, stored: { idleTimeoutRoles: 'ROLE_CMS_EDITOR, ROLE_USER_ADMIN,ROLE_CMS_EDITOR' } })
+        expect(chosen(wrapper)).toEqual(['ROLE_CMS_EDITOR', 'ROLE_USER_ADMIN'])
+      })
+
+      test('choosing roles saves them as one comma-separated setting in role order', async () => {
+        const wrapper = await setup({ roles: USER_ADMIN })
+        await choose(wrapper, ['ROLE_ADMIN', 'ROLE_CMS_EDITOR'])
+        expect(saveLabel(wrapper)).toBe('Save 1 change')
+        await save(wrapper).trigger('click')
+        await flushPromises()
+        expect(mockSaveConfig).toHaveBeenCalledExactlyOnceWith({ idleTimeoutRoles: 'ROLE_CMS_EDITOR,ROLE_ADMIN' })
+      })
+
+      test('clearing every role removes the setting, never saving an empty list, which the API refuses', async () => {
+        const wrapper = await setup({ roles: USER_ADMIN, stored: { idleTimeoutRoles: 'ROLE_CMS_ADMIN' } })
+        await choose(wrapper, [])
+        await save(wrapper).trigger('click')
+        await flushPromises()
+        expect(mockSaveConfig).toHaveBeenCalledExactlyOnceWith({ idleTimeoutRoles: null })
+      })
+
+      test('a list the API refuses shows its message on the field', async () => {
+        const refused = Object.assign(new Error('422'), { statusCode: 422, data: { violations: [{ propertyPath: 'value', message: 'Enter a comma-separated list of roles from: ROLE_USER.' }] } })
+        mockSaveConfig.mockImplementation(async (changed: Record<string, any>) => Object.keys(changed).map(key => ({ key, error: refused })))
+        const wrapper = await setup({ roles: USER_ADMIN })
+        await choose(wrapper, ['ROLE_USER'])
+        await save(wrapper).trigger('click')
+        await flushPromises()
+        expect(wrapper.get('[data-testid="settings-idle-sign-out"]').text()).toContain('Enter a comma-separated list of roles from: ROLE_USER.')
+      })
+
+      test('anyone but a user admin sees it read-only, saying why', async () => {
+        const wrapper = await setup({ roles: ['ROLE_CMS_ADMIN'] })
+        expect(roles(wrapper).props('disabled')).toBe(true)
+        expect(roles(wrapper).props('disabledReason')).toBe('Only a user admin can change this.')
+      })
+    })
   })
 
   describe('skipping two-factor setup', () => {
-    const SUPER = ['ROLE_CMS_ADMIN', 'ROLE_USER_ADMIN', 'ROLE_SUPER_ADMIN']
+    const SUPER = ['ROLE_CMS_ADMIN', 'ROLE_USER_ADMIN']
     const section = (wrapper: Wrapper) => wrapper.find('[data-testid="settings-two-factor-skip"]')
     const select = (wrapper: Wrapper) => wrapper.findAllComponents(CwaUiSelect).find(each => each.props('label') === 'Skipping two-factor setup')!
     const days = (wrapper: Wrapper) => section(wrapper).find('[role="spinbutton"]')
@@ -884,7 +947,7 @@ describe('Site settings form on the kit (#461)', () => {
       return mockSaveConfig.mock.calls.at(-1)?.[0]
     }
 
-    test('is on the General tab for a super admin only, saying what No skip and a skip do', async () => {
+    test('is on the General tab for a user admin only, saying what No skip and a skip do, and hidden from anyone else', async () => {
       const wrapper = await setup({ roles: SUPER })
       const field = select(wrapper)
       expect((field.props('options') as { label: string, value: string }[]).map(({ label, value }) => `${label}=${value}`)).toEqual(['No skip=0', 'For a number of days=days', 'Never ask again=never'])
@@ -895,7 +958,7 @@ describe('Site settings form on the kit (#461)', () => {
       expect(days(wrapper).exists()).toBe(false)
       expect(await axe(document.body)).toHaveNoViolations()
       wrapper.unmount()
-      for (const roles of [['ROLE_CMS_ADMIN', 'ROLE_USER_ADMIN'], ['ROLE_CMS_ADMIN']]) {
+      for (const roles of [['ROLE_CMS_ADMIN'], ['ROLE_CMS_ADMIN', 'ROLE_SUPER_ADMIN']]) {
         const other = await setup({ roles })
         expect(section(other).exists()).toBe(false)
         other.unmount()
