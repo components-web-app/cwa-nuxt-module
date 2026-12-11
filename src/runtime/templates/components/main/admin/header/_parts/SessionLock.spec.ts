@@ -7,6 +7,8 @@ import { axe } from '../../../../../../../../test/utils/axe'
 import SessionLock from './SessionLock.vue'
 import { forgetFailedSave, trackFailedSave } from '#cwa/admin/field-states'
 
+const { signingOut } = vi.hoisted(() => ({ signingOut: vi.fn(async () => {}) }))
+vi.mock('#cwa/admin/sign-out', () => ({ useSignOut: () => signingOut }))
 const fake = vi.hoisted(() => ({ $cwa: undefined as any, lock: undefined as any, login: undefined as any, route: { path: '/about', fullPath: '/about?tab=1' }, push: vi.fn() }))
 vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => fake.$cwa }))
 vi.mock('#app/composables/router', () => ({ useRouter: () => ({ currentRoute: { value: fake.route }, push: fake.push }) }))
@@ -183,11 +185,11 @@ describe('SessionLock (#614)', () => {
   })
 
   test('"Sign out instead" signs out and reloads, dropping what was not saved', async () => {
-    const { lock, $cwa } = setup('locked')
+    const { lock } = setup('locked')
     await flushPromises()
     byTestId('session-sign-out')!.click()
     await flushPromises()
-    expect($cwa.auth.signOut).toHaveBeenCalledOnce()
+    expect(signingOut).toHaveBeenCalledOnce()
     expect(lock.reload).toHaveBeenCalledOnce()
   })
 
@@ -357,12 +359,12 @@ describe('a session that must set up two-factor sign-in (#657)', () => {
   })
 
   test('signing out instead signs out and reloads', async () => {
-    const { lock, $cwa } = setup('enrol')
+    const { lock } = setup('enrol')
     await vi.dynamicImportSettled()
     await flushPromises()
     byTestId('setup-stub-restart')!.click()
     await flushPromises()
-    expect($cwa.auth.signOut).toHaveBeenCalledOnce()
+    expect(signingOut).toHaveBeenCalledOnce()
     expect(lock.reload).toHaveBeenCalledOnce()
   })
 })

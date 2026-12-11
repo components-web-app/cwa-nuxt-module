@@ -48,6 +48,9 @@ interface ResetPasswordEvent extends BaseTokenUserEvent {
   }
 }
 
+const SIGN_OUT_RETRY_DELAYS = [1000, 2000]
+const SIGN_OUT_RETRY_STATUSES = [502, 503, 504]
+
 export default class Auth {
   private loading: Ref<boolean>
   private readonly enrolment = ref(false)
@@ -231,22 +234,42 @@ export default class Auth {
   public async signOut() {
     this.cancelSessionCheck()
     this.loading.value = true
+    const cancelledReads = this.fetcher.cancelReads()
     try {
-      const result = await this.cwaFetch.fetch('/logout', {
-        method: 'POST',
-      })
-      await this.clearSession()
-      return result
-    }
-    catch (error) {
-      if (!(error instanceof FetchError)) {
-        throw error
+      for (const wait of [...SIGN_OUT_RETRY_DELAYS, undefined]) {
+        try {
+          const result = await this.cwaFetch.fetch('/logout', {
+            method: 'POST',
+          })
+          await this.clearSession()
+          return result
+        }
+        catch (error) {
+          if (!(error instanceof FetchError)) {
+            throw error
+          }
+          if (wait === undefined || !(error.statusCode === undefined || SIGN_OUT_RETRY_STATUSES.includes(error.statusCode))) {
+            const route = this.routeOnScreen()
+            if (cancelledReads && !route.meta.cwa?.admin) {
+              this.fetcher.fetchRoute(route)
+            }
+            return error
+          }
+          await new Promise(resolve => setTimeout(resolve, wait))
+        }
       }
-      return error
     }
     finally {
       this.loading.value = false
     }
+  }
+
+  private routeOnScreen() {
+    let route!: RouteLocationNormalizedLoaded
+    this.nuxtApp.runWithContext(() => {
+      route = useRoute()
+    })
+    return route
   }
 
   /** @internal */
@@ -484,10 +507,7 @@ export default class Auth {
     this.mercure.init(true)
     this.resourcesStore.clearResources()
     this.fetcherStore.clearFetches()
-    let route!: RouteLocationNormalizedLoaded
-    this.nuxtApp.runWithContext(() => {
-      route = useRoute()
-    })
+    const route = this.routeOnScreen()
     if (route.meta.cwa?.admin) {
       this.nuxtApp.runWithContext(() => {
         const router = useRouter()

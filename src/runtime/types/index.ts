@@ -152,6 +152,7 @@ export type SiteConfigParams = {
   canonicalUrl: string
   idleTimeoutMinutes?: string
   twoFactorSetupSkipDays?: string | null
+  idleTimeoutRoles?: string | null
 }
 
 export type SiteConfigChanges = { [Key in keyof SiteConfigParams]?: SiteConfigParams[Key] | null }

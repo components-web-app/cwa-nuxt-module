@@ -69,6 +69,8 @@ export default class FetchStatusManager {
   private readonly incompleteRender: { handler?: () => void } = {}
   private readonly backgroundFetchLastGoodStates = new Map<string, CwaResourceApiStateSuccess>()
 
+  private readonly startStates = new Map<string, CwaResourceApiStateSuccess>()
+
   constructor(
     fetcherStoreDefinition: FetcherStore,
     mercure: Mercure,
@@ -176,8 +178,12 @@ export default class FetchStatusManager {
     const addedToFetcherResources = this.fetcherStore.addFetchResource(event)
     if (addedToFetcherResources) {
       const current = this.resourcesStore.current.byId?.[event.resource]
-      if (noSave && current?.apiState.status === CwaResourceApiStatuses.SUCCESS) {
-        this.backgroundFetchLastGoodStates.set(this.backgroundFetchKey(event.token, event.resource), { ...current.apiState })
+      if (current?.apiState.status === CwaResourceApiStatuses.SUCCESS) {
+        const key = this.backgroundFetchKey(event.token, event.resource)
+        this.startStates.set(key, { ...current.apiState })
+        if (noSave) {
+          this.backgroundFetchLastGoodStates.set(key, { ...current.apiState })
+        }
       }
       this.resourcesStore.setResourceFetchStatus({ iri: event.resource, isComplete: false, path: event.path, headers: event.headers })
     }
@@ -195,7 +201,22 @@ export default class FetchStatusManager {
     return lastGoodState
   }
 
+  /** @internal */
+  public cancelFetchResource({ token, resource }: { token: string, resource: string }) {
+    const key = this.backgroundFetchKey(token, resource)
+    const startState = this.startStates.get(key)
+    this.startStates.delete(key)
+    this.backgroundFetchLastGoodStates.delete(key)
+    if (this.fetcherStore.fetches[token]) {
+      this.abortFetch(token)
+    }
+    if (startState) {
+      this.resourcesStore.restoreResourceApiState({ iri: resource, apiState: startState })
+    }
+  }
+
   public finishFetchResource(event: FinishFetchResourceSuccessEvent | FinishFetchResourceErrorEvent): CwaResource | undefined {
+    this.startStates.delete(this.backgroundFetchKey(event.token, event.resource))
     const lastGoodState = this.takeBackgroundFetchLastGoodState(event.token, event.resource)
     // if resource is already in success state, leave it alone, we may have already been fetching, we can set it as an error if token old and new one will save it.
     // What if order of api responses is different? Then it'd be a success already and skipped for error.

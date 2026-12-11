@@ -821,17 +821,17 @@ describe('Fetcher -> fetch', () => {
     }
     await fetcher.fetchResource(fetchResourceEvent)
     expect(CwaFetch.mock.results[0].value.fetch.raw.mock.calls[0][0]).toBe('/component/collections/1?query=value')
-    expect(CwaFetch.mock.results[0].value.fetch.raw.mock.calls[0][1]).toStrictEqual({ headers: { someHeader: 'someValue' } })
+    expect(CwaFetch.mock.results[0].value.fetch.raw.mock.calls[0][1]).toStrictEqual({ headers: { someHeader: 'someValue' }, signal: expect.any(AbortSignal) })
     expect(CwaFetch.mock.results[0].value.fetch.raw.mock.invocationCallOrder[0]).toBeGreaterThan(fetcher.requestPath.mock.invocationCallOrder[0])
   })
   test('a fetch the user did not cause is sent as a background request, and its stored headers stay the ones that key the cache', async () => {
     const raw = CwaFetch.mock.results[0].value.fetch.raw
     raw.mockReturnValue(Promise.resolve({ _data: { '@id': '/component/1' } }))
     const result = fetcher.fetch({ path: '/component/1', background: true })
-    expect(raw.mock.calls[0][1]).toStrictEqual({ headers: { someHeader: 'someValue' }, background: true })
+    expect(raw.mock.calls[0][1]).toStrictEqual({ headers: { someHeader: 'someValue' }, background: true, signal: expect.any(AbortSignal) })
     expect(result.headers).toStrictEqual({ someHeader: 'someValue' })
     fetcher.fetch({ path: '/component/1' })
-    expect(raw.mock.calls[1][1]).toStrictEqual({ headers: { someHeader: 'someValue' } })
+    expect(raw.mock.calls[1][1]).toStrictEqual({ headers: { someHeader: 'someValue' }, signal: expect.any(AbortSignal) })
   })
 
   test('a background fetch of a resource passes it on to its manifest, its own request and its nested resources', async () => {

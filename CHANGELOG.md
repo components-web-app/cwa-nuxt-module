@@ -4,16 +4,26 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
-### Added
-
-- `CwaUiInlineText`: text edited on the page, shown as plain text outside edit mode and kept on screen until its editor has loaded, so pressing Edit never empties a component; it replaces the `LazyCwaUiInlineEdit` `v-if`/`v-else` pattern, and the editor now loads in the background for anyone who can edit [#717](https://github.com/components-web-app/cwa-nuxt-module/pull/717), [#713](https://github.com/components-web-app/cwa-nuxt-module/issues/713)
-
 ### Changed
 
 - The rich-text allow-list matches api-components-bundle's: `title` on every allowed tag, `ol type` (1, a, A, i or I), `colgroup`/`col` with a numeric `span`, and base64 PNG, JPEG, GIF, WebP or AVIF `data:` images in `img src` (never SVG, never in a link) [#723](https://github.com/components-web-app/cwa-nuxt-module/pull/723)
 
+## [2.0.0-alpha.54] - 2026-12-11
+
+Needs api-components-bundle 2.0.0-alpha.63.
+
+### Added
+
+- Site settings › Idle sign-out: **Applies to**, the roles the idle timeout covers (`idleTimeoutRoles`), set by user admins; needs api-components-bundle 2.0.0-alpha.63 [#718](https://github.com/components-web-app/cwa-nuxt-module/pull/718)
+- `CwaUiInlineText`: text edited on the page, shown as plain text outside edit mode and kept on screen until its editor has loaded, so pressing Edit never empties a component; it replaces the `LazyCwaUiInlineEdit` `v-if`/`v-else` pattern, and the editor now loads in the background for anyone who can edit [#717](https://github.com/components-web-app/cwa-nuxt-module/pull/717), [#713](https://github.com/components-web-app/cwa-nuxt-module/issues/713)
+
+### Changed
+
+- Skipping two-factor setup is set by user admins, not super admins, and hidden from anyone else, as api-components-bundle 2.0.0-alpha.63 requires [#718](https://github.com/components-web-app/cwa-nuxt-module/pull/718)
+
 ### Fixed
 
+- Signing out first cancels the page reads the tab still has waiting, which the API would otherwise run before it; a busy sign-out (a 502, 503 or 504, or no answer) is tried twice more, 1 s and then 2 s later; if it still fails, an error toast says you're still signed in, with Try again [#721](https://github.com/components-web-app/cwa-nuxt-module/pull/721), [#706](https://github.com/components-web-app/cwa-nuxt-module/issues/706)
 - With the on-screen keyboard up (iOS 26's floating keyboard bar), the manager bar and phone sheets run down behind the keyboard so the whole bar shows above it, and text typed into on the page in edit mode moves up from the keyboard's edge [#712](https://github.com/components-web-app/cwa-nuxt-module/pull/712)
 
 ## [2.0.0-alpha.53] - 2026-12-11
@@ -724,7 +734,8 @@ Needs api-components-bundle 2.0.0-alpha.54.
 
 - First tagged release of `@cwa/nuxt`; releases are now published from `v*` tags ([7c61b7c](https://github.com/components-web-app/cwa-nuxt-module/commit/7c61b7ce331ec4a0cb8e76951a5de2ff806ed07a))
 
-[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.53...HEAD
+[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.54...HEAD
+[2.0.0-alpha.54]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.53...v2.0.0-alpha.54
 [2.0.0-alpha.53]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.52...v2.0.0-alpha.53
 [2.0.0-alpha.52]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.51...v2.0.0-alpha.52
 [2.0.0-alpha.51]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.49...v2.0.0-alpha.51
