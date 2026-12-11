@@ -234,6 +234,7 @@ export default class Auth {
   public async signOut() {
     this.cancelSessionCheck()
     this.loading.value = true
+    const cancelledReads = this.fetcher.cancelReads()
     try {
       for (const wait of [...SIGN_OUT_RETRY_DELAYS, undefined]) {
         try {
@@ -248,6 +249,9 @@ export default class Auth {
             throw error
           }
           if (wait === undefined || !(error.statusCode === undefined || SIGN_OUT_RETRY_STATUSES.includes(error.statusCode))) {
+            if (cancelledReads) {
+              this.fetchPageAgain()
+            }
             return error
           }
           await new Promise(resolve => setTimeout(resolve, wait))
@@ -256,6 +260,16 @@ export default class Auth {
     }
     finally {
       this.loading.value = false
+    }
+  }
+
+  private fetchPageAgain() {
+    let route!: RouteLocationNormalizedLoaded
+    this.nuxtApp.runWithContext(() => {
+      route = useRoute()
+    })
+    if (!route.meta.cwa?.admin) {
+      this.fetcher.fetchRoute(route)
     }
   }
 

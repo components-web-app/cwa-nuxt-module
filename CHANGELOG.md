@@ -10,7 +10,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Fixed
 
-- Signing out while the API is busy (a 502, 503 or 504, or no answer) is tried twice more, 1 s and then 2 s later; if it still fails, an error toast says you're still signed in, with Try again [#721](https://github.com/components-web-app/cwa-nuxt-module/pull/721), [#706](https://github.com/components-web-app/cwa-nuxt-module/issues/706)
+- Signing out first cancels the page reads the tab still has waiting, which the API would otherwise run before it; a busy sign-out (a 502, 503 or 504, or no answer) is tried twice more, 1 s and then 2 s later; if it still fails, an error toast says you're still signed in, with Try again [#721](https://github.com/components-web-app/cwa-nuxt-module/pull/721), [#706](https://github.com/components-web-app/cwa-nuxt-module/issues/706)
 - With the on-screen keyboard up (iOS 26's floating keyboard bar), the manager bar and phone sheets run down behind the keyboard so the whole bar shows above it, and text typed into on the page in edit mode moves up from the keyboard's edge [#712](https://github.com/components-web-app/cwa-nuxt-module/pull/712)
 
 ## [2.0.0-alpha.53] - 2026-12-11
