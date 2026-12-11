@@ -6236,3 +6236,25 @@ test('154. on a phone, entering and leaving edit mode never removes or moves any
   const leaving = await sampledLayoutTexts(page, 45)
   assert(leaving.length === 0, `Leaving edit mode removed or moved: ${[...new Set(leaving)].join(', ')}`)
 })
+
+test('156. entering and leaving edit mode never removes or moves the text of a title and rich text on the page in any frame, even on the first press of Edit (#713)', async ({ cwa: t }) => {
+  const { page, base, settle, seed } = t
+  await seedDrafts(t, { drafted: false })
+  await page.goto(`${base}${seed.paths.home}`)
+  await page.getByText('Live title', { exact: true }).waitFor()
+  await page.getByRole('button', { name: 'Edit', exact: true }).waitFor()
+  await settle()
+
+  await sampleLayoutTexts(page, 45)
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  const entering = await sampledLayoutTexts(page, 45)
+  assert(entering.length === 0, `Entering edit mode removed or moved: ${[...new Set(entering)].join(', ')}`)
+  await page.getByTestId('inline-edit-value').filter({ hasText: 'Live title' }).waitFor()
+  await page.locator('.ProseMirror').filter({ hasText: 'Live text' }).first().waitFor()
+  await settle()
+
+  await sampleLayoutTexts(page, 45)
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
+  const leaving = await sampledLayoutTexts(page, 45)
+  assert(leaving.length === 0, `Leaving edit mode removed or moved: ${[...new Set(leaving)].join(', ')}`)
+})

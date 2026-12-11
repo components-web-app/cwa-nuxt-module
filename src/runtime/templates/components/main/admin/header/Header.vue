@@ -243,6 +243,7 @@ import { topBarDefault } from '#build/cwa-admin-top-bar'
 // @ts-ignore
 import { startInEditMode as startsInEditMode } from '#build/cwa-admin-start-in-edit-mode'
 import { startInEditMode } from '#cwa/admin/start-in-edit-mode'
+import { warmInlineEditors } from '#cwa/admin/warm-inline-editors'
 import { useStrandedComponentGroups } from '#cwa/admin/stranded-component-groups'
 import { useCloneMode } from '#cwa/admin/clone-mode'
 import { useOneBar } from '#cwa/admin/one-bar'
@@ -283,6 +284,7 @@ watch(() => [route.fullPath, !pageIsAdmin.value && !isErrorPage.value && sitePag
 }, { immediate: true })
 
 onMounted(() => {
+  warmInlineEditors($cwa)
   if (startsInEditMode) {
     startInEditMode($cwa, () => !adminChrome.value)
   }
