@@ -14,6 +14,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 - "Still there?" no longer says nothing is saved: it says, as the sign-in cover does, that the page stays and changes not saved yet are saved once you sign in again ([b13c07aa](https://github.com/components-web-app/cwa-nuxt-module/commit/b13c07aa0987f5c547596da7c8aadd669f7122b3)).
 
+### Fixed
+
+- An image uploaded before Add shows on the page as soon as it is ready, not only once the component is added; its preview is let go on Remove, Replace, Discard and once the uploaded file arrives ([0800b1ac](https://github.com/components-web-app/cwa-nuxt-module/commit/0800b1acba7d42a4e300c84c12af67291029be77), [#708](https://github.com/components-web-app/cwa-nuxt-module/issues/708)).
+
 ## [2.0.0-alpha.52] - 2026-12-11
 
 Needs api-components-bundle 2.0.0-alpha.60.
