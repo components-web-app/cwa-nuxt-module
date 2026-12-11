@@ -17,7 +17,7 @@ import { componentUiAllowance, isUiAllowed } from '#cwa/resources/component-ui-a
 import { ResourceTypeFromIri } from '#cwa/resources/resource-utils'
 
 const { exposeMeta, $cwa, iri } = useCwaResourceManagerTab({
-  name: 'UI',
+  name: 'Styles',
   order: DEFAULT_TAB_ORDER,
 })
 

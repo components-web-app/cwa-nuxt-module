@@ -85,6 +85,7 @@
 
 <script lang="ts" setup>
 import { StarterKit } from '@tiptap/starter-kit'
+import { HeadingId } from '~/tiptap/heading-id'
 import { Placeholder } from '@tiptap/extension-placeholder'
 import { Link } from '@tiptap/extension-link'
 import { Collaboration } from '@tiptap/extension-collaboration'
@@ -173,6 +174,7 @@ function extensions(shared?: Shared) {
       link: false,
       ...(shared ? { undoRedo: false as const } : {}),
     }),
+    HeadingId,
     Placeholder.configure({
       placeholder: 'Write something …',
       emptyEditorClass: 'is-editor-empty text-inherit opacity-50',
