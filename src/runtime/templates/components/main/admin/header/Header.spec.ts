@@ -41,6 +41,12 @@ vi.mock('#build/cwa-admin-start-in-edit-mode', () => ({
   get startInEditMode() { return editModeOption.startInEditMode },
 }))
 
+const warmState = vi.hoisted(() => ({ warm: vi.fn() }))
+
+vi.mock('#cwa/admin/warm-inline-editors', () => ({
+  warmInlineEditors: (...args: unknown[]) => warmState.warm(...args),
+}))
+
 vi.mock('#cwa/templates/components/core/admin/StrandedComponentGroupsModal.vue', () => ({
   default: {
     name: 'StrandedComponentGroupsModal',
@@ -283,6 +289,14 @@ describe('Header', () => {
       await flushPromises()
       expect(wrapper.findComponent({ name: 'StrandedComponentGroupsModal' }).exists()).toBe(false)
     })
+  })
+
+  test('once mounted it starts loading the inline editor in the background for this app, so pressing Edit swaps text for the editor with no empty frame (#713)', async () => {
+    warmState.warm.mockClear()
+    const { cwa } = mockCwa()
+    mountHeader()
+    await flushPromises()
+    expect(warmState.warm).toHaveBeenCalledExactlyOnceWith(cwa)
   })
 
   describe('starting in edit mode (cwa.admin.startInEditMode)', () => {

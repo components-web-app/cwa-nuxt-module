@@ -1,0 +1,20 @@
+import { markRaw, shallowRef } from 'vue'
+import type { Component } from 'vue'
+
+const editor = shallowRef<Component>()
+let loading: Promise<void> | undefined
+
+export function inlineEditor() {
+  return editor
+}
+
+export function loadInlineEditor() {
+  loading ??= import('#cwa/templates/components/ui/InlineEdit.vue')
+    .then(({ default: loaded }) => {
+      editor.value = markRaw(loaded)
+    })
+    .catch(() => {
+      loading = undefined
+    })
+  return loading
+}
