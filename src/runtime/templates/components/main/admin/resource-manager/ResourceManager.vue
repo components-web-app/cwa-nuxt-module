@@ -34,6 +34,7 @@ import { editClickPoints, replayEditClick } from '#cwa/admin/edit-on-click'
 import { componentGroupCapacity } from '#cwa/resources/component-group-capacity'
 import type { EditPoints } from '#cwa/admin/edit-on-click'
 import { barActionKey } from '#cwa/admin/action-focus'
+import { useKeyboardInsetWhileFocused, useTypingClearOfKeyboard } from '#cwa/admin/keyboard-inset'
 
 const ComponentUsageBadge = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/cta/ComponentUsageBadge.vue'))
 const SharedInstancesHighlight = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/SharedInstancesHighlight.vue'))
@@ -49,6 +50,9 @@ const { slideUp } = useTransitions()
 const currentStackItem = $cwa.admin.resourceStackManager.currentStackItem
 const spacer = useTemplateRef<HTMLElement | null>('spacer')
 const managerHolder = useTemplateRef<HTMLElement | null>('managerHolder')
+const managerBar = useTemplateRef<HTMLElement | null>('managerBar')
+const barKeyboardInset = useKeyboardInsetWhileFocused(() => managerBar.value)
+useTypingClearOfKeyboard(() => managerBar.value, () => $cwa.admin.isEditing)
 const allTabsMeta = ref<CwaResourceManagerTabOptions[]>([])
 const selectedIndex = ref(0)
 const tabsId = useId()
@@ -442,11 +446,13 @@ defineExpose({
   <Transition v-bind="slideUp">
     <div
       v-if="$cwa.admin.resourceStackManager.showManager.value"
+      ref="managerBar"
       class="cwa:admin-font cwa:@container cwa:fixed cwa:bottom-0 cwa:z-manager cwa:w-full cwa:bg-surface cwa:text-fg cwa:shadow-[0_-8px_24px_rgb(0_0_0/0.18)] cwa:pointer-coarse:[--cwa-spacing-manager:7rem] cwa:transition-[translate] cwa:duration-(--cwa-duration-base) cwa:ease-out cwa:motion-reduce:transition-none"
       data-testid="manager-bar"
       role="region"
       :aria-label="tabsLabel"
       :class="{ 'cwa:translate-y-full': managerTucked }"
+      :style="barKeyboardInset ? { paddingBottom: `${barKeyboardInset}px` } : undefined"
       @click.stop
     >
       <BarTab

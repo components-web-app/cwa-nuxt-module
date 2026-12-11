@@ -15,6 +15,7 @@ import CwaUiManagerTab from '#cwa/templates/components/ui/ManagerTab.vue'
 import Group from './_tabs/group/Group.vue'
 import { SHORT_SCREEN_QUERY, useOneBar } from '#cwa/admin/one-bar'
 import { axe } from '../../../../../../../test/utils/axe'
+import { stubVisualViewport } from '../../../../../../../test/utils/sheet-media'
 
 vi.mock('#cwa/templates/components/main/admin/resource-manager/_parts/ClonePlacementMenu.vue', () => ({
   __esModule: true,
@@ -543,6 +544,87 @@ describe('ResourceManager', () => {
       expect(bar.attributes('aria-label')).toBe('Body Text settings')
       expect(await axe(bar.element as HTMLElement)).toHaveNoViolations()
       wrapper.unmount()
+    })
+
+    test('while focus is in the bar, it runs down behind the on-screen keyboard with its content padded clear of it, so the whole bar shows above iOS 26\'s floating keyboard bar and the gap under that shows the bar, not the page', async () => {
+      vi.stubGlobal('innerHeight', 800)
+      const viewport = stubVisualViewport({ height: 800 })
+      const stackManager = makeStackManager({
+        showManager: ref(true),
+        currentStackItem: ref({ iri: '/component/1', displayName: 'Body Text', managerTabs: [{ name: 'FieldTab', render: () => h('div') }] }),
+      })
+      cwaState.cwa = makeCwa({ stackManager })
+      const outside = document.body.appendChild(document.createElement('button'))
+      const wrapper = await mountManager(document.body)
+      resolverState.allMeta.value = [{ name: 'Publish', fields: [] }]
+      await nextTick()
+      const bar = wrapper.get('[data-testid="manager-bar"]').element as HTMLElement
+      const field = wrapper.get('[data-testid="bar-summary"]').element as HTMLElement
+
+      viewport.resize({ height: 500 })
+      await nextTick()
+      expect(bar.style.paddingBottom).toBe('')
+
+      field.focus()
+      await nextTick()
+      expect(bar.style.paddingBottom).toBe('300px')
+
+      viewport.resize({ height: 420, offsetTop: 30 })
+      await nextTick()
+      expect(bar.style.paddingBottom).toBe('350px')
+
+      viewport.resize({ height: 800, offsetTop: 0 })
+      await nextTick()
+      expect(bar.style.paddingBottom).toBe('')
+
+      viewport.resize({ height: 500 })
+      await nextTick()
+      expect(bar.style.paddingBottom).toBe('300px')
+      field.blur()
+      await nextTick()
+      expect(bar.style.paddingBottom).toBe('')
+      expect(viewport.listening()).toBe(0)
+
+      field.focus()
+      await nextTick()
+      expect(bar.style.paddingBottom).toBe('300px')
+      outside.focus()
+      await nextTick()
+      expect(bar.style.paddingBottom).toBe('')
+      expect(viewport.listening()).toBe(0)
+
+      field.focus()
+      await nextTick()
+      wrapper.unmount()
+      expect(viewport.listening()).toBe(0)
+      outside.remove()
+    })
+
+    test('in edit mode, text typed into on the page moves up clear of the on-screen keyboard once it opens, and the bar\'s own fields do not', async () => {
+      vi.stubGlobal('innerHeight', 800)
+      const scrollBy = vi.fn()
+      vi.stubGlobal('scrollBy', scrollBy)
+      const viewport = stubVisualViewport({ height: 800 })
+      const stackManager = makeStackManager({
+        showManager: ref(true),
+        currentStackItem: ref({ iri: '/component/1', displayName: 'Title', managerTabs: [{ name: 'FieldTab', render: () => h('div') }] }),
+      })
+      cwaState.cwa = makeCwa({ stackManager, isEditing: true })
+      const title = document.body.appendChild(document.createElement('h1'))
+      title.contentEditable = 'true'
+      vi.spyOn(title, 'getBoundingClientRect').mockReturnValue({ top: 440, bottom: 480, left: 0, right: 300, width: 300, height: 40, x: 0, y: 440, toJSON: () => ({}) })
+      const wrapper = await mountManager(document.body)
+      resolverState.allMeta.value = [{ name: 'Publish', fields: [] }]
+      await nextTick()
+
+      ;(wrapper.get('[data-testid="bar-summary"]').element as HTMLElement).focus()
+      viewport.resize({ height: 460 })
+      expect(scrollBy).not.toHaveBeenCalled()
+
+      title.focus()
+      expect(scrollBy).toHaveBeenCalledExactlyOnceWith({ top: 287 })
+      wrapper.unmount()
+      title.remove()
     })
 
     test('a selection with no display name names its tablist Settings (#461)', async () => {
