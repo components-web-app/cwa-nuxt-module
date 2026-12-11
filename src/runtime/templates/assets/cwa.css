@@ -1439,11 +1439,17 @@
 .cwa\:border-fg {
   border-color: var(--cwa-color-fg);
 }
+.cwa\:border-fg-muted {
+  border-color: var(--cwa-color-fg-muted);
+}
 .cwa\:border-line {
   border-color: var(--cwa-color-line);
 }
 .cwa\:border-success {
   border-color: var(--cwa-color-success);
+}
+.cwa\:border-transparent {
+  border-color: transparent;
 }
 .cwa\:border-type-dynamic {
   border-color: var(--cwa-color-type-dynamic);
@@ -2560,6 +2566,9 @@
 :is(:where(.cwa\:group)[data-highlighted] .cwa\:group-data-highlighted\:text-fg-secondary) {
   color: var(--cwa-color-fg-secondary);
 }
+:is(:where(.cwa\:group\/card)[data-state="checked"] .cwa\:group-data-\[state\=checked\]\/card\:border-accent-fg) {
+  border-color: var(--cwa-color-accent-fg);
+}
 .cwa\:placeholder\:text-fg-disabled::placeholder {
   color: var(--cwa-color-fg-disabled);
 }
@@ -3079,8 +3088,14 @@
   --tw-translate-x: calc(var(--cwa-spacing) * 4);
   translate: var(--tw-translate-x) var(--tw-translate-y);
 }
+.cwa\:data-\[state\=checked\]\:border-accent-fg[data-state="checked"] {
+  border-color: var(--cwa-color-accent-fg);
+}
 .cwa\:data-\[state\=checked\]\:bg-accent[data-state="checked"] {
   background-color: var(--cwa-color-accent);
+}
+.cwa\:data-\[state\=checked\]\:bg-accent-tint[data-state="checked"] {
+  background-color: var(--cwa-color-accent-tint);
 }
 .cwa\:data-\[state\=checked\]\:font-medium[data-state="checked"] {
   --tw-font-weight: var(--cwa-font-weight-medium);

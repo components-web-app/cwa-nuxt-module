@@ -111,6 +111,28 @@
               disabled-reason="Only a user admin can change this."
             />
           </CwaUiFormSection>
+          <CwaUiFormSection
+            v-if="canSetSetupSkip"
+            title="Two-factor setup"
+            data-testid="settings-two-factor-skip"
+          >
+            <CwaUiSelect
+              v-model="setupSkipMode"
+              label="Skipping two-factor setup"
+              :options="setupSkipOptions"
+              nullable
+              none-label="Default (the server's setting)"
+              info="Whether people who must set up two-factor sign-in can skip it for a while, and for how long. No skip ends every skip already in force at once. While a skip lasts, people in roles that require two-factor sign-in sign in with their password alone."
+            />
+            <CwaReveal :when="setupSkipMode === 'days'">
+              <CwaUiNumber
+                v-model="setupSkipDays"
+                label="Days before asking again"
+                :min="1"
+                :max="365"
+              />
+            </CwaReveal>
+          </CwaUiFormSection>
         </template>
         <template #seo>
           <CwaUiFormSection
@@ -403,6 +425,8 @@ import CwaUiFormSection from '#cwa/templates/components/ui/FormSection.vue'
 import CwaUiInput from '#cwa/templates/components/ui/Input.vue'
 import CwaUiToggle from '#cwa/templates/components/ui/Toggle.vue'
 import CwaUiSelect from '#cwa/templates/components/ui/Select.vue'
+import CwaUiNumber from '#cwa/templates/components/ui/Number.vue'
+import { TWO_FACTOR_SETUP_SKIP_SETTING } from '#cwa/api/two-factor'
 import { IDLE_TIMEOUT_CHOICES, IDLE_TIMEOUT_DEFAULT_MINUTES, IDLE_TIMEOUT_SETTING, idleMinutesLabel } from '#cwa/api/sessions'
 import CwaReveal from '#cwa/templates/components/core/ui/Reveal.vue'
 import CwaUiTextarea from '#cwa/templates/components/ui/Textarea.vue'
@@ -447,6 +471,35 @@ const tabs: [DialogTab, ...DialogTab[]] = contentAdmin
   : [securityTab]
 
 const tab = useHashTab(tabs, { queryPerTab: true })
+
+const canSetSetupSkip = $cwa.auth.hasRole('ROLE_SUPER_ADMIN')
+const setupSkipOptions = [
+  { label: 'No skip', value: '0' },
+  { label: 'For a number of days', value: 'days' },
+  { label: 'Never ask again', value: 'never' },
+]
+const storedSetupSkip = computed(() => local.value?.[TWO_FACTOR_SETUP_SKIP_SETTING] as string | null | undefined)
+const setupSkipMode = computed<string | null>({
+  get: () => {
+    const value = storedSetupSkip.value
+    return value === undefined || value === null || value === '' ? null : value === '0' || value === 'never' ? value : 'days'
+  },
+  set: (mode) => {
+    if (!local.value) {
+      return
+    }
+    const days = Number(storedSetupSkip.value)
+    local.value[TWO_FACTOR_SETUP_SKIP_SETTING] = mode === 'days' ? (days > 0 ? String(days) : '30') : mode
+  },
+})
+const setupSkipDays = computed<number | null>({
+  get: () => Number(storedSetupSkip.value) || null,
+  set: (days) => {
+    if (local.value && days) {
+      local.value[TWO_FACTOR_SETUP_SKIP_SETTING] = String(days)
+    }
+  },
+})
 
 const canSetIdleTimeout = computed(() => $cwa.auth.hasRole('ROLE_USER_ADMIN'))
 const idleTimeoutOptions = [

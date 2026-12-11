@@ -4,6 +4,11 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Added
+
+- Setting up two-factor sign-in, on the sign-in page, in a session that must set it up and in My profile, opens on "Protect your account" naming the site and, when the site and browser offer both, a choice of cards with the passkey first and recommended, or an authenticator app; either ends on the recovery codes; someone with only a passkey can add an authenticator app in My profile, and can't remove their only passkey. Needs api-components-bundle 2.0.0-alpha.62 ([705b15a1](https://github.com/components-web-app/cwa-nuxt-module/commit/705b15a1158334da7228a27a4b39198905b2c9ba), [265ee34d](https://github.com/components-web-app/cwa-nuxt-module/commit/265ee34d1d65f44e14afb61ec674fa04f76c2bb1), [4ca4286f](https://github.com/components-web-app/cwa-nuxt-module/commit/4ca4286f9edd90ad7e174d5abb6d998febf3dc49)).
+- Someone who must set up two-factor sign-in can skip it for now when the site allows, and is told in My profile while a skip lasts; a super admin sets how long a skip lasts, or turns skipping off, in Site settings. Needs api-components-bundle 2.0.0-alpha.62 ([37e08c7e](https://github.com/components-web-app/cwa-nuxt-module/commit/37e08c7eea71330967d7f9bbab97ed8879f9e831), [#703](https://github.com/components-web-app/cwa-nuxt-module/pull/703))
+
 ### Changed
 
 - "Still there?" no longer says nothing is saved: it says, as the sign-in cover does, that the page stays and changes not saved yet are saved once you sign in again ([b13c07aa](https://github.com/components-web-app/cwa-nuxt-module/commit/b13c07aa0987f5c547596da7c8aadd669f7122b3)).
