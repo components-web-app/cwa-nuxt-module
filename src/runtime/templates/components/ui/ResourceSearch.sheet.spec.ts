@@ -71,7 +71,7 @@ describe('CwaUiResourceSearch on a phone (#461)', () => {
     expect(sheet!.querySelector('[data-testid="search-count"]')!.textContent).toContain('Showing 20 of 21.')
   })
 
-  test('sits above the on-screen keyboard and inside the visible viewport', async () => {
+  test('runs behind the on-screen keyboard with its content padded clear of it, inside the visible viewport', async () => {
     vi.stubGlobal('innerHeight', 844)
     const viewport = stubVisualViewport({ height: 844 })
     const { sheet } = await tapOpen({ load: async () => ({ items: many, total: 21 }) })
@@ -79,8 +79,8 @@ describe('CwaUiResourceSearch on a phone (#461)', () => {
     viewport.resize({ height: 450 })
     await flushPromises()
 
-    expect(sheet!.style.bottom).toBe('394px')
-    expect(sheet!.style.height).toBe('434px')
+    expect(sheet!.style.paddingBottom).toBe('394px')
+    expect(sheet!.style.height).toBe('828px')
   })
 
   test('typing in the sheet searches after 250 ms, and the field is the combobox controlling the sheet', async () => {

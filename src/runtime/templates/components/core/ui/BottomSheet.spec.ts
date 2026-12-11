@@ -264,19 +264,27 @@ describe('BottomSheet (#461)', () => {
     expect(document.activeElement).toBe(opener)
   })
 
-  test('sits above the on-screen keyboard and never taller than the visible viewport, sized from visualViewport as it changes', async () => {
+  test('runs down behind the on-screen keyboard with its content padded clear of it, so iOS 26\'s floating keyboard bar shows the sheet behind it rather than the page, its content never taller than the visible viewport', async () => {
     vi.stubGlobal('innerHeight', 844)
     const viewport = stubVisualViewport({ height: 844 })
     const { sheet, open } = await openSheet()
 
-    expect(sheet.style.bottom).toBe('0px')
+    expect(sheet.className).toContain('cwa:box-border')
+    expect(sheet.className).toContain('cwa:bottom-0')
+    expect(sheet.style.bottom).toBe('')
+    expect(sheet.style.paddingBottom).toBe('')
     expect(sheet.style.maxHeight).toBe('590.8px')
     expect(sheet.style.height).toBe('')
 
     viewport.resize({ height: 500, offsetTop: 0 })
     await flushPromises()
-    expect(sheet.style.bottom).toBe('344px')
-    expect(sheet.style.maxHeight).toBe('484px')
+    expect(sheet.style.bottom).toBe('')
+    expect(sheet.style.paddingBottom).toBe('344px')
+    expect(sheet.style.maxHeight).toBe('828px')
+
+    viewport.resize({ height: 844, offsetTop: 0 })
+    await flushPromises()
+    expect(sheet.style.paddingBottom).toBe('')
 
     open.value = false
     await flushPromises()
@@ -292,7 +300,8 @@ describe('BottomSheet (#461)', () => {
     expect(sheet.style.height).toBe('506.4px')
     viewport.resize({ height: 400 })
     await flushPromises()
-    expect(sheet.style.height).toBe('384px')
+    expect(sheet.style.height).toBe('828px')
+    expect(sheet.style.paddingBottom).toBe('444px')
   })
 
   test.each([
