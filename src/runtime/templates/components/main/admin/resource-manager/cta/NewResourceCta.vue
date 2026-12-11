@@ -6,7 +6,7 @@ import { useCwa } from '#cwa/composables/cwa'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import type { MenuEntry, MenuItem } from '#cwa/templates/components/core/ui/menu-entries'
 import { useCwaToast } from '#cwa/composables/cwa-toast'
-import { heldFields, moveHeldUploads, sendHeldUpload } from '#cwa/admin/held-uploads'
+import { heldFields, moveHeldUploads, sendHeldUpload, whileAdding } from '#cwa/admin/held-uploads'
 import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
 import { publishBlocked } from '#cwa/admin/publish-permission'
 import { useAnnounce } from '#cwa/templates/components/core/ui/field-context'
@@ -43,16 +43,17 @@ async function addResourceAction(publish?: boolean) {
     const fields = heldFields($cwa, NEW_RESOURCE_IRI)
     const publishAfter = !!fields.length && !!publish && !!isPublishable.value
     const draft = !!isPublishable.value
-    const created = await $cwa.resourcesManager.addResourceAction(publishAfter ? false : publish, () => addResourceAction(publish))
+    const created = await whileAdding($cwa, async () => {
+      const created = await $cwa.resourcesManager.addResourceAction(publishAfter ? false : publish, () => addResourceAction(publish))
+      created && fields.length && moveHeldUploads($cwa, NEW_RESOURCE_IRI, created['@id'], fields)
+      return created
+    })
     if (!created) {
       return
     }
     const bar = managerBar()
     $cwa.admin.emptyStack()
     showAdded(created['@id'], bar)
-    if (fields.length) {
-      moveHeldUploads($cwa, NEW_RESOURCE_IRI, created['@id'], fields)
-    }
     if (!fields.length || await uploadHeld(created['@id'], fields, publishAfter, draft)) {
       announce(!draft ? 'Added' : publish ? 'Published' : 'Draft added')
     }

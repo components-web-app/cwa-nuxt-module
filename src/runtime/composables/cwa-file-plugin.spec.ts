@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 
-import { describe, expect, test, vi, beforeEach } from 'vitest'
-import { ref, computed, useTemplateRef } from 'vue'
+import { describe, expect, test, vi, beforeEach, afterEach } from 'vitest'
+import { ref, computed, reactive, useTemplateRef } from 'vue'
+import { flushPromises } from '@vue/test-utils'
 import * as cwaFileModule from '#cwa/composables/cwa-file'
 import { withFile } from '#cwa/composables/cwa-file-plugin'
 
@@ -20,12 +21,33 @@ vi.mock('#cwa/composables/cwa-file', () => ({
   })),
 }))
 
+const loads = vi.hoisted(() => ({ count: 0 }))
+
+vi.mock('#cwa/lazy-import', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('#cwa/lazy-import')>()
+  return {
+    lazyImport: <T>(importer: () => Promise<T>) => {
+      const real = actual.lazyImport(importer)
+      return {
+        get loaded() {
+          return real.loaded
+        },
+        load: () => {
+          loads.count++
+          return real.load()
+        },
+      }
+    },
+  }
+})
+vi.mock('#cwa/resources/field-state-writer', () => ({ writeFieldStates: vi.fn() }))
+
 describe('withFile', () => {
   function makeCtx(resourceValue: any = undefined) {
     return {
       iri: ref('/image/1'),
       resource: ref(resourceValue),
-      $cwa: {} as any,
+      $cwa: { admin: { isEditing: false } } as any,
     }
   }
 
@@ -84,5 +106,59 @@ describe('withFile', () => {
     expect(vi.mocked(useTemplateRef)).not.toHaveBeenCalled()
     const passed = vi.mocked(cwaFileModule.useCwaFile).mock.calls[0]![1]
     expect(passed.imageRef).toBeUndefined()
+  })
+})
+
+describe('withFile with an upload held for a component not added yet', () => {
+  const adding = {}
+  const store = reactive<Record<string, any>>({})
+
+  async function setup(isEditing: boolean) {
+    vi.resetModules()
+    loads.count = 0
+    store.__new__ = { data: { '@id': '__new__', '_metadata': { persisted: false, adding } } }
+    const admin = reactive({ isEditing })
+    const $cwa = { admin, resources: { getResource: (iri: string) => computed(() => store[iri]) } } as any
+    const { withFile: plugin } = await import('#cwa/composables/cwa-file-plugin')
+    const { files } = plugin()({ iri: ref('__new__'), resource: computed(() => store.__new__), $cwa })
+    await vi.dynamicImportSettled()
+    await flushPromises()
+    return { files, $cwa, admin }
+  }
+
+  beforeEach(() => {
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:held'), revokeObjectURL: vi.fn() }))
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  test('in edit mode the page shows the held file as soon as it is held, and stops when it is removed', async () => {
+    const { files, $cwa } = await setup(true)
+    const { holdUpload, releaseUpload } = await import('#cwa/admin/held-uploads')
+    expect(files.file!.displayMedia).toBeUndefined()
+
+    holdUpload($cwa, '__new__', 'file', new File(['x'], 'cat.png', { type: 'image/png' }))
+
+    expect(files.file!.contentUrl).toBe('blob:held')
+    expect(files.file!.displayMedia).toMatchObject({ contentUrl: 'blob:held', mimeType: 'image/png' })
+    expect(files.file!.srcset).toBeUndefined()
+
+    releaseUpload($cwa, '__new__', 'file')
+
+    expect(files.file!.contentUrl).toBe('/mock.jpg')
+    expect(files.file!.displayMedia).toBeUndefined()
+  })
+
+  test('a visitor never loads the held uploads, and an admin loads them on entering edit mode', async () => {
+    const { admin } = await setup(false)
+    expect(loads.count).toBe(0)
+
+    admin.isEditing = true
+    await flushPromises()
+    await vi.dynamicImportSettled()
+
+    expect(loads.count).toBe(1)
   })
 })

@@ -17,6 +17,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 ### Fixed
 
 - Add a component: picking a component shows its details at once, never an empty body while they slide in ([8f1f683c](https://github.com/components-web-app/cwa-nuxt-module/commit/8f1f683c8a43cb0edea0f9a6c1d0e527489aefd2), [#709](https://github.com/components-web-app/cwa-nuxt-module/issues/709)).
+- An image uploaded before Add shows on the page as soon as it is ready, not only once the component is added; its preview is let go on Remove, Replace, Discard and once the uploaded file arrives ([0800b1ac](https://github.com/components-web-app/cwa-nuxt-module/commit/0800b1acba7d42a4e300c84c12af67291029be77), [#708](https://github.com/components-web-app/cwa-nuxt-module/issues/708)).
 
 ## [2.0.0-alpha.52] - 2026-12-11
 
