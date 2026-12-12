@@ -36,18 +36,11 @@ const chosen = ref<string | null>(null)
 const direction = ref<Direction>('auto')
 const content = useTemplateRef<{ $el: HTMLElement }>('content')
 
-const names = (() => {
-  try {
-    return new Intl.DisplayNames([typeof navigator === 'undefined' ? 'en' : navigator.language || 'en'], { type: 'language', languageDisplay: 'standard', fallback: 'code' })
-  }
-  catch {
-    return undefined
-  }
-})()
+const names = new Intl.DisplayNames(typeof navigator === 'undefined' ? [] : [navigator.language], { type: 'language', languageDisplay: 'standard', fallback: 'code' })
 
 function nameOf(tag: string) {
   try {
-    return names?.of(tag) ?? tag
+    return names.of(tag) ?? tag
   }
   catch {
     return tag
@@ -143,10 +136,8 @@ function chooseDirection(next: string | null | undefined) {
 }
 
 function apply() {
-  if (!canApply.value || !chosen.value) {
-    return
-  }
-  emit('apply', direction.value === 'auto' ? { lang: chosen.value } : { lang: chosen.value, dir: direction.value })
+  const lang = chosen.value!
+  emit('apply', direction.value === 'auto' ? { lang } : { lang, dir: direction.value })
   open.value = false
 }
 

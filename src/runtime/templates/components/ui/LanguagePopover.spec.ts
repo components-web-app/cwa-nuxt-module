@@ -103,6 +103,17 @@ describe('CwaUiLanguagePopover: marking a passage\'s language (#728)', () => {
     expect(onApply).toHaveBeenCalledWith({ lang: 'gsw-CH' })
   })
 
+  test('a typed tag that passes the API\'s rule but that Intl cannot read, such as fren, is still offered and applied by its code', async () => {
+    const { panel, search, button, direction, onApply } = await openPopover()
+    await type(search, 'fren')
+    await choose(panel, 'fren')
+
+    expect(direction()).toBe('Auto')
+    button('Apply')!.click()
+    await flushPromises()
+    expect(onApply).toHaveBeenCalledWith({ lang: 'fren' })
+  })
+
   test('a typed tag that breaks the API\'s rule (en_GB) shows a message, is never offered and cannot be applied', async () => {
     const { panel, search, button, onApply } = await openPopover({ lang: 'fr' })
     await type(search, 'en_GB')
@@ -181,6 +192,38 @@ describe('CwaUiLanguagePopover: marking a passage\'s language (#728)', () => {
     await flushPromises()
     expect(onRemove).toHaveBeenCalled()
     expect(onUpdateOpen).toHaveBeenCalledWith(false)
+  })
+
+  test('reopening starts again from the passage\'s language, dropping a choice that was never applied', async () => {
+    const { wrapper, panel, search, direction } = await openPopover({ lang: 'fr' })
+    await type(search, 'arab')
+    await choose(panel, 'Arabic · ar')
+
+    await wrapper.setProps({ open: false })
+    await wrapper.setProps({ open: true })
+    await flushPromises()
+
+    const reopened = document.querySelector<HTMLElement>('[data-testid="language-popover"]')!
+    expect(reopened.querySelector('[data-testid="language-chosen"]')!.textContent).toContain('French · fr')
+    expect(reopened.querySelector<HTMLInputElement>('[data-testid="combobox-input"]')!.value).toBe('')
+    expect(direction()).toBe('Auto')
+  })
+
+  test('a press on the element it is anchored to leaves it open, so that element\'s click can close it; a press elsewhere closes it', async () => {
+    const trigger = document.createElement('button')
+    trigger.append(document.createElement('span'))
+    document.body.append(trigger)
+    const { onUpdateOpen } = await openPopover({ at: trigger })
+    await new Promise(resolve => setTimeout(resolve))
+
+    trigger.firstElementChild!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' }))
+    await flushPromises()
+    expect(onUpdateOpen).not.toHaveBeenCalled()
+
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' }))
+    await flushPromises()
+    expect(onUpdateOpen).toHaveBeenCalledWith(false)
+    trigger.remove()
   })
 
   test('Escape cancels, closing it without applying or removing anything', async () => {
