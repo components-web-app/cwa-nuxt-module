@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Changed
+
+- The rich-text allow-list matches api-components-bundle's: `title` on every allowed tag, `ol type` (1, a, A, i or I), `colgroup`/`col` with a numeric `span`, and base64 PNG, JPEG, GIF, WebP or AVIF `data:` images in `img src` (never SVG, never in a link) [#723](https://github.com/components-web-app/cwa-nuxt-module/pull/723)
+
 ### Fixed
 
 - In edit mode, **Skip to content** moves focus to the page again, instead of opening the link menu off screen [#725](https://github.com/components-web-app/cwa-nuxt-module/pull/725), [#714](https://github.com/components-web-app/cwa-nuxt-module/issues/714)
