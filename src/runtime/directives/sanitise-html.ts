@@ -11,7 +11,7 @@ export const CWA_HTML_ALLOWLIST = {
     abbr: [], address: [], cite: [], dd: [], dl: [], dt: [], del: [], ins: [], mark: [], section: [], small: [],
     figure: [], figcaption: [],
   },
-  globalAttributes: ['class', 'title'],
+  globalAttributes: ['class', 'title', 'lang', 'dir'],
   hrefSchemes: ['http', 'https', 'mailto', 'tel'],
   srcSchemes: ['http', 'https'],
 } as const
@@ -40,6 +40,8 @@ const ATTRIBUTE_VALUES: Record<string, (value: string) => boolean> = {
   loading: value => /^(?:lazy|eager)$/.test(value),
   id: value => /^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(value),
   scope: value => /^(?:row|col|rowgroup|colgroup)$/.test(value),
+  lang: value => /^[A-Za-z]{1,8}(?:-[A-Za-z0-9]{1,8})*$/.test(value),
+  dir: value => /^(?:ltr|rtl|auto)$/i.test(value),
 }
 
 function isAllowedUrl(value: string, schemes: readonly string[]) {
