@@ -40,6 +40,20 @@ describe('sanitiseHtml keeps rich text exactly as the editor stores it', () => {
   })
 })
 
+describe('sanitiseHtml keeps lang and dir on any allowed tag, so another language is announced and laid out correctly, as api-components-bundle#721 does (#726)', () => {
+  test.each([
+    ['<p lang="fr-CA" dir="rtl">a</p>', '<p lang="fr-CA" dir="rtl">a</p>'],
+    ['<span lang="zh-Hant-TW" dir="AUTO">b</span><td lang="en" dir="Ltr">c</td>', '<span lang="zh-Hant-TW" dir="AUTO">b</span><td lang="en" dir="Ltr">c</td>'],
+    ['<h2 lang="de">d</h2><li dir="rtl">e</li><img src="/a.png" lang="cy" dir="auto">', '<h2 lang="de">d</h2><li dir="rtl">e</li><img src="/a.png" lang="cy" dir="auto">'],
+    ['<p lang="fr ca" dir="up">f</p>', '<p>f</p>'],
+    ['<p lang=" en" dir="rtl ">g</p>', '<p>g</p>'],
+    ['<p lang="toolongsubtag" dir="">h</p><p lang="en-" dir="ltr">i</p><p lang="-en">j</p><p lang="">k</p>', '<p>h</p><p dir="ltr">i</p><p>j</p><p>k</p>'],
+    ['<p lang="x" onclick="alert(1)">l</p>', '<p lang="x">l</p>'],
+  ])('%s', (html, expected) => {
+    expect(sanitiseHtml(html)).toBe(expected)
+  })
+})
+
 describe('sanitiseHtml removes everything outside the allow-list', () => {
   test.each([
     ['<p>a</p><script>alert(1)</script><p>b</p>', '<p>a</p><p>b</p>'],
@@ -65,7 +79,7 @@ describe('sanitiseHtml removes everything outside the allow-list', () => {
     ['<img src="/a.png" onerror="alert(1)">', '<img src="/a.png">'],
     ['<p ONCLICK="alert(1)" onmouseover=alert(1) class="a">x</p>', '<p class="a">x</p>'],
     ['<p/onclick=alert(1)>x</p>', '<p>x</p>'],
-    ['<p style="position:fixed;inset:0" id="x" data-x="1" lang="en" dir="rtl" hidden>x</p>', '<p>x</p>'],
+    ['<p style="position:fixed;inset:0" id="x" data-x="1" hidden>x</p>', '<p>x</p>'],
     ['<a href="/a" download ping="https://example.com" referrerpolicy="unsafe-url" target="frame">x</a>', '<a href="/a">x</a>'],
     ['<img src="/a.png" srcset="javascript:alert(1) 1x" usemap="#m" loading="lazy">', '<img src="/a.png" loading="lazy">'],
     ['<p class="a" class="b">x</p>', '<p class="a">x</p>'],
@@ -84,7 +98,7 @@ describe('sanitiseHtml removes everything outside the allow-list', () => {
     ['<img src="/a.png" width="100px" height="calc(1px)">', '<img src="/a.png">'],
     ['<img src="/a.png" loading="auto">', '<img src="/a.png">'],
     ['<th scope="all">x</th>', '<th>x</th>'],
-    ['<abbr data-x="1" lang="en">x</abbr><figure id="f" style="color:red"><figcaption onclick="alert(1)">c</figcaption></figure>', '<abbr>x</abbr><figure><figcaption>c</figcaption></figure>'],
+    ['<abbr data-x="1">x</abbr><figure id="f" style="color:red"><figcaption onclick="alert(1)">c</figcaption></figure>', '<abbr>x</abbr><figure><figcaption>c</figcaption></figure>'],
     ['<abbr title=\'say "hi"\' class=unquoted>x</abbr>', '<abbr title="say &quot;hi&quot;" class="unquoted">x</abbr>'],
   ])('attributes: %s', (html, expected) => {
     expect(sanitiseHtml(html)).toBe(expected)
