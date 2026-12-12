@@ -55,13 +55,19 @@ describe('CwaUiDayRangePicker (#461)', () => {
     vi.useRealTimers()
   })
 
-  test('shows the range as the days chosen, whatever the computer\'s time zone, named by its label, or Any dates when empty', () => {
+  test('shows the range as the days chosen, whatever the computer\'s time zone, named by its label and the range it shows, or Any dates when empty, so a screen reader says the value (#716)', () => {
+    const accessibleName = (picker: Picker) => trigger(picker).attributes('aria-labelledby')!.split(' ')
+      .map(labelledBy => document.getElementById(labelledBy)!.textContent!.trim())
+      .join(' ')
+
     const wrapper = mountPicker({ modelValue: ['2026-10-01', '2026-10-14'] })
     expect(trigger(wrapper).text()).toBe('1 Oct 2026 – 14 Oct 2026')
-    expect(document.getElementById(trigger(wrapper).attributes('aria-labelledby')!)!.textContent).toBe('Show between')
+    expect(accessibleName(wrapper)).toBe('Show between 1 Oct 2026 – 14 Oct 2026')
+    wrapper.unmount()
 
     const empty = mountPicker()
     expect(trigger(empty).text()).toBe('Any dates')
+    expect(accessibleName(empty)).toBe('Show between Any dates')
   })
 
   test('the field, a trigger showing text, shows its calendar open with its hover fill and the line under its text, and not once it closes, with no axe violations open', async () => {

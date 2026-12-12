@@ -3,7 +3,7 @@
     <a
       :href="pageIsAdmin ? '#cwa-admin-main' : '#'"
       class="cwa:sr-only cwa:focus-visible:not-sr-only cwa:focus-visible:fixed cwa:focus-visible:start-2 cwa:focus-visible:top-2 cwa:focus-visible:z-notifications cwa:focus-visible:rounded cwa:focus-visible:bg-surface-menu cwa:focus-visible:px-3 cwa:focus-visible:py-2 cwa:focus-visible:text-control cwa:focus-visible:text-fg cwa:focus-visible:outline-2 cwa:focus-visible:outline-accent-fg"
-      @click.prevent="skipToContent"
+      @click.prevent.stop="skipToContent"
     >Skip to content</a>
     <div
       ref="spacer"
@@ -249,6 +249,7 @@ import { useCloneMode } from '#cwa/admin/clone-mode'
 import { useOneBar } from '#cwa/admin/one-bar'
 import BarTab from '#cwa/templates/components/core/admin/BarTab.vue'
 import { holdScrollPadding } from '#cwa/admin/scroll-padding'
+import { moveFocus } from '#cwa/templates/components/core/ui/move-focus'
 
 const CloneHighlight = defineAsyncComponent(() => import('../resource-manager/CloneHighlight.vue').then(module => module.default))
 const FailedSaveToasts = defineAsyncComponent(() => import('./_parts/FailedSaveToasts.vue').then(module => module.default))
@@ -368,15 +369,7 @@ function skipToContent() {
     document.getElementById('cwa-admin-main')?.focus()
     return
   }
-  const area = document.querySelector<HTMLElement>('[data-cwa-page-area]')
-  if (!area) {
-    return
-  }
-  if (!area.hasAttribute('tabindex')) {
-    area.setAttribute('tabindex', '-1')
-    area.addEventListener('blur', () => area.removeAttribute('tabindex'), { once: true })
-  }
-  area.focus()
+  moveFocus(document.querySelector<HTMLElement>('[data-cwa-page-area]'))
 }
 
 function viewSite() {

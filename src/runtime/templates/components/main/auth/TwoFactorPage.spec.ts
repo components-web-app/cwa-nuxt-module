@@ -104,3 +104,22 @@ describe('the sign-in code step (#657)', () => {
     expect(await axe(document.body)).toHaveNoViolations()
   })
 })
+
+describe('focus as the code step opens (#715)', () => {
+  test('a step that replaced the password form takes focus on the code field', async () => {
+    await mountStep({ takeFocus: true })
+    expect(document.activeElement).toBe(codeInput())
+  })
+
+  test('a locked step, with no field, takes focus on its title', async () => {
+    await mountStep({ takeFocus: true, locked: true })
+    const title = document.querySelector('h1')!
+    expect(document.activeElement).toBe(title)
+    expect(title.getAttribute('tabindex')).toBe('-1')
+  })
+
+  test('a step the page opened on leaves focus where it was', async () => {
+    await mountStep()
+    expect(document.activeElement).toBe(document.body)
+  })
+})

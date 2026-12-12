@@ -1,5 +1,6 @@
 <template>
   <AuthTemplate
+    ref="template"
     title="Confirm it's you"
     :submitting="submitting"
     :submit-button-text="recovery ? 'Use recovery code' : 'Verify'"
@@ -68,20 +69,21 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, useTemplateRef } from 'vue'
 import AuthTemplate from './_parts/AuthTemplate.vue'
 import CwaUiInput from '../../ui/Input.vue'
 import CwaUiToggle from '../../ui/Toggle.vue'
 import CwaUiButton from '../../ui/Button.vue'
 import { canUsePasskeys } from '#cwa/api/passkeys'
 
-const { methods, trustedDeviceDays, locked = false, error = undefined, main = true } = defineProps<{
+const { methods, trustedDeviceDays, locked = false, error = undefined, main = true, takeFocus = false } = defineProps<{
   methods: string[]
   trustedDeviceDays?: number
   submitting: boolean
   locked?: boolean
   error?: string
   main?: boolean
+  takeFocus?: boolean
 }>()
 
 defineEmits<{ verify: [method: 'code' | 'passkey'], restart: [] }>()
@@ -94,8 +96,19 @@ const linkClasses = 'cwa:inline-flex cwa:min-h-target cwa:cursor-pointer cwa:ite
 const recovery = ref(false)
 const browserHasPasskeys = ref(false)
 
+const template = useTemplateRef<InstanceType<typeof AuthTemplate>>('template')
+
 onMounted(() => {
   browserHasPasskeys.value = canUsePasskeys()
+  if (!takeFocus) {
+    return
+  }
+  if (locked) {
+    template.value?.focusTitle()
+  }
+  else {
+    template.value?.focusField('code')
+  }
 })
 
 const offersPasskey = computed(() => browserHasPasskeys.value && methods.includes('passkey'))
