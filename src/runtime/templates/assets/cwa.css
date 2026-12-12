@@ -358,6 +358,9 @@
 .cwa\:mx-3 {
   margin-inline: calc(var(--cwa-spacing) * 3);
 }
+.cwa\:mx-6 {
+  margin-inline: calc(var(--cwa-spacing) * 6);
+}
 .cwa\:mx-auto {
   margin-inline: auto;
 }
@@ -378,6 +381,9 @@
 }
 .cwa\:my-1 {
   margin-block: var(--cwa-spacing);
+}
+.cwa\:my-2 {
+  margin-block: calc(var(--cwa-spacing) * 2);
 }
 .cwa\:my-stack {
   margin-block: var(--cwa-spacing-stack);
@@ -453,6 +459,9 @@
 }
 .cwa\:mr-2 {
   margin-right: calc(var(--cwa-spacing) * 2);
+}
+.cwa\:mr-auto {
+  margin-right: auto;
 }
 .cwa\:mb-0 {
   margin-bottom: 0px;
@@ -702,6 +711,9 @@
 }
 .cwa\:max-h-\[calc\(100dvh-11rem\)\] {
   max-height: calc(100dvh - 11rem);
+}
+.cwa\:max-h-\[min\(32rem\,calc\(100vh-1rem\)\)\] {
+  max-height: min(32rem, calc(100vh - 1rem));
 }
 .cwa\:min-h-0 {
   min-height: 0px;
@@ -3191,6 +3203,9 @@
   }
   .cwa\:max-sm\:mx-1 {
     margin-inline: var(--cwa-spacing);
+  }
+  .cwa\:max-sm\:mx-4 {
+    margin-inline: calc(var(--cwa-spacing) * 4);
   }
   .cwa\:max-sm\:line-clamp-2 {
     overflow: hidden;
