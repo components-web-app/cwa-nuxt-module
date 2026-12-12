@@ -11,6 +11,7 @@
       <SignInHeader v-if="signInCard" />
       <h1
         v-if="title"
+        ref="title"
         class="cwa:mt-0 cwa:mb-stack cwa:text-title cwa:text-fg"
       >
         {{ title }}
@@ -69,6 +70,7 @@ import { computed, inject, provide, useTemplateRef, watch } from 'vue'
 import CwaUiAlert from '../../../ui/Alert.vue'
 import CwaUiButton from '../../../ui/Button.vue'
 import { formSurfaceKey } from '../../../core/ui/field-keys'
+import { moveFocus } from '../../../core/ui/move-focus'
 import AuthFrame from './AuthFrame.vue'
 import { signInCardKey } from './sign-in-card'
 
@@ -104,6 +106,7 @@ const announcement = computed(() => errorText.value ?? props.fieldErrors ?? prop
 
 const form = useTemplateRef<HTMLFormElement>('form')
 const successAlert = useTemplateRef<{ focus: () => void }>('successAlert')
+const titleHeading = useTemplateRef<HTMLElement>('title')
 
 watch(() => props.fieldErrors, (fieldErrors) => {
   if (fieldErrors) {
@@ -124,8 +127,18 @@ function submitForm() {
   form.value.submit()
 }
 
+function focusTitle() {
+  moveFocus(titleHeading.value)
+}
+
+function focusField(name: string) {
+  form.value?.querySelector<HTMLElement>(`[name="${name}"]`)?.focus()
+}
+
 defineExpose({
   submitForm,
+  focusTitle,
+  focusField,
 })
 defineSlots<{
   default(): any
