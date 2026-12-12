@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Added
+
+- `CwaUiLanguagePopover` lets an author mark a passage's language and direction in rich text, searching common languages by name or code or typing any language tag; the playground's reference editor has a Language button that uses it [#729](https://github.com/components-web-app/cwa-nuxt-module/pull/729), [#728](https://github.com/components-web-app/cwa-nuxt-module/issues/728)
+
 ### Changed
 
 - Rich text keeps `lang` and `dir` on any allowed tag, so text in another language or writing direction is announced and laid out correctly; a value that isn't a language tag or `ltr`, `rtl` or `auto` is dropped, as api-components-bundle#721 does [#727](https://github.com/components-web-app/cwa-nuxt-module/pull/727), [#726](https://github.com/components-web-app/cwa-nuxt-module/issues/726)

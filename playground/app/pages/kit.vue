@@ -16,6 +16,7 @@ import {
   CwaUiImageSlots,
   CwaUiInlineEdit,
   CwaUiInlineHandoff,
+  CwaUiLanguagePopover,
   CwaUiLinkPopover,
   CwaUiFileUpload,
   CwaUiMultiSelect,
@@ -151,12 +152,21 @@ const linkAt = ref<HTMLElement>()
 const linkOpen = ref(false)
 const linkHref = ref<string | null>('/kitchens')
 const linkNewTab = ref(false)
+const languageAt = ref<HTMLElement>()
+const languageOpen = ref(false)
+const languageLang = ref<string | null>('fr-CA')
+const languageDir = ref<string | null>(null)
 const stackArea = useTemplateRef<HTMLElement>('stackArea')
 let stopLongPress: (() => void) | undefined
 onMounted(() => {
   stopLongPress = stackArea.value ? listenForLongPress(stackArea.value) : undefined
 })
 onBeforeUnmount(() => stopLongPress?.())
+
+function openLanguage(event: MouseEvent) {
+  languageAt.value = event.currentTarget as HTMLElement
+  languageOpen.value = !languageOpen.value
+}
 
 function openLink(event: MouseEvent) {
   linkAt.value = event.currentTarget as HTMLElement
@@ -1022,6 +1032,28 @@ const badgeTones = [
           :new-tab="linkNewTab"
           @apply="({ href, newTab }) => { linkHref = href; linkNewTab = newTab }"
           @remove="linkHref = null"
+        />
+        <h3>LanguagePopover</h3>
+        <p class="kit-note">
+          The rich-text editor's Language button. Language: <output data-testid="kit-language">{{ languageLang ?? 'none' }}{{ languageLang && languageDir ? ` (${languageDir})` : '' }}</output>
+        </p>
+        <div class="kit-row">
+          <CwaUiButton
+            label="Language"
+            size="sm"
+            aria-haspopup="dialog"
+            :aria-expanded="languageOpen ? 'true' : 'false'"
+            @click="openLanguage"
+          />
+        </div>
+        <CwaUiLanguagePopover
+          v-if="languageAt"
+          v-model:open="languageOpen"
+          :at="languageAt"
+          :lang="languageLang"
+          :dir="languageDir"
+          @apply="({ lang, dir }) => { languageLang = lang; languageDir = dir ?? null }"
+          @remove="languageLang = null; languageDir = null"
         />
       </section>
 
