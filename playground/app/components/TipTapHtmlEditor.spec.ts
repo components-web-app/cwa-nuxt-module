@@ -386,6 +386,44 @@ describe('TipTapHtmlEditor: links (#461)', () => {
   })
 })
 
+describe('TipTapHtmlEditor: a passage\'s language (#728)', () => {
+  test('Language in the bubble menu opens the kit language popover for the selection, and Apply saves the span through the model', async () => {
+    const { wrapper, editor, stored } = await mountEditor('<p>Hello bonjour there</p>')
+    editor().commands.setTextSelection({ from: 7, to: 14 })
+    const language = wrapper.getComponent(BubbleMenu).findAll('button').find(button => button.text() === 'Language')!
+    expect(language.attributes('aria-haspopup')).toBe('dialog')
+
+    await language.trigger('click')
+    await vi.waitFor(() => expect(document.querySelector('[data-testid="language-popover"]')).not.toBeNull())
+    expect(language.attributes('aria-expanded')).toBe('true')
+    const panel = document.querySelector<HTMLElement>('[data-testid="language-popover"]')!
+    const search = panel.querySelector<HTMLInputElement>('[data-testid="combobox-input"]')!
+    search.value = 'fr-CA'
+    search.dispatchEvent(new Event('input', { bubbles: true }))
+    await vi.waitFor(() => expect(panel.querySelector('[role="option"][data-value="fr-CA"]')).not.toBeNull())
+    panel.querySelector<HTMLElement>('[role="option"][data-value="fr-CA"]')!.click()
+    await vi.waitFor(() => expect(panel.querySelector('[data-testid="language-chosen"]')!.textContent).toContain('· fr-CA'))
+    ;[...panel.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.trim() === 'Apply')!.click()
+
+    await vi.waitFor(() => expect(stored.value).toBe('<p>Hello <span lang="fr-CA">bonjour</span> there</p>'))
+  })
+
+  test('Language shows as active inside a marked passage, opens on its language, and Remove language unmarks it', async () => {
+    const { wrapper, editor, stored } = await mountEditor('<p>Hello <span lang="ar" dir="rtl">مرحبا</span> there</p>')
+    editor().commands.setTextSelection(9)
+    const language = () => wrapper.getComponent(BubbleMenu).findAll('button').find(button => button.text() === 'Language')!
+    await vi.waitFor(() => expect(language().classes()).toContain('bg-black'))
+
+    await language().trigger('click')
+    await vi.waitFor(() => expect(document.querySelector('[data-testid="language-popover"]')).not.toBeNull())
+    const panel = document.querySelector<HTMLElement>('[data-testid="language-popover"]')!
+    expect(panel.querySelector('[data-testid="language-chosen"]')!.textContent).toContain('· ar')
+    ;[...panel.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.trim() === 'Remove language')!.click()
+
+    await vi.waitFor(() => expect(stored.value).toBe('<p>Hello مرحبا there</p>'))
+  })
+})
+
 describe('TipTapHtmlEditor: edits that merge, over Yjs (#435)', () => {
   test('opening the editor saves nothing, even when the stored HTML is not written the way TipTap writes it', async () => {
     const { writes } = await mountEditor('<p>Hello</p>\n')
