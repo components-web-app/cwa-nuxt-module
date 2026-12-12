@@ -4,6 +4,12 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Fixed
+
+- In edit mode, **Skip to content** moves focus to the page again, instead of opening the link menu off screen [#725](https://github.com/components-web-app/cwa-nuxt-module/pull/725), [#714](https://github.com/components-web-app/cwa-nuxt-module/issues/714)
+- Focus follows each two-factor step, in My profile and when signing in, instead of falling to the top of the page [#725](https://github.com/components-web-app/cwa-nuxt-module/pull/725), [#715](https://github.com/components-web-app/cwa-nuxt-module/issues/715)
+- The date range field's name includes the dates it shows, so a screen reader reads "Dates, Any dates" [#725](https://github.com/components-web-app/cwa-nuxt-module/pull/725), [#716](https://github.com/components-web-app/cwa-nuxt-module/issues/716)
+
 ## [2.0.0-alpha.54] - 2026-12-11
 
 Needs api-components-bundle 2.0.0-alpha.63.

@@ -1,5 +1,6 @@
 <template>
   <AuthTemplate
+    ref="template"
     :title="codes ? 'Save your recovery codes' : 'Protect your account'"
     :submitting="submitting"
     :submit-button-text="codes || !otpauthUri ? 'Continue' : 'Turn on'"
@@ -86,7 +87,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 import AuthTemplate from './_parts/AuthTemplate.vue'
 import CwaUiToggle from '../../ui/Toggle.vue'
 import CwaUiInput from '../../ui/Input.vue'
@@ -99,10 +100,11 @@ import type { TwoFactorEnrolMethod } from '#cwa/api/two-factor'
 import { canUsePasskeys, createPasskey, PasskeyError } from '#cwa/api/passkeys'
 import { useCwa } from '#cwa/composables/cwa'
 
-const { main = true, confirmPassword = false, restartText = '< Back to sign in' } = defineProps<{
+const { main = true, confirmPassword = false, restartText = '< Back to sign in', takeFocus = false } = defineProps<{
   main?: boolean
   confirmPassword?: boolean
   restartText?: string
+  takeFocus?: boolean
 }>()
 
 const emit = defineEmits<{ done: [], restart: [], skipped: [] }>()
@@ -126,6 +128,14 @@ const site = ref('')
 const canSkip = ref(false)
 const skipDays = ref<number | null>(null)
 const skipping = ref(false)
+const template = useTemplateRef<InstanceType<typeof AuthTemplate>>('template')
+
+async function showCodes(recoveryCodes: string[]) {
+  codes.value = recoveryCodes
+  await nextTick()
+  template.value?.focusTitle()
+}
+
 const siteName = computed(() => $cwa.siteConfig?.config.siteName || site.value)
 
 watch(password, (typed) => {
@@ -154,6 +164,9 @@ async function offered() {
 
 onMounted(async () => {
   site.value = window.location.host
+  if (takeFocus) {
+    template.value?.focusTitle()
+  }
   methods.value = await offered()
   method.value = methods.value[0] ?? 'totp'
   if (confirmPassword || choosing.value) {
@@ -194,7 +207,7 @@ async function skip() {
 }
 
 async function startPasskey(given?: string) {
-  codes.value = await registerFirstPasskey($cwa, await createPasskey(await startPasskeyEnrolment($cwa, given)))
+  await showCodes(await registerFirstPasskey($cwa, await createPasskey(await startPasskeyEnrolment($cwa, given))))
 }
 
 async function start() {
@@ -247,7 +260,7 @@ async function submit() {
   submitting.value = true
   error.value = undefined
   try {
-    codes.value = await confirmTotp($cwa, code.value.trim())
+    await showCodes(await confirmTotp($cwa, code.value.trim()))
   }
   catch (caught) {
     const refusal = twoFactorRefusal(caught, 'code')
