@@ -890,6 +890,26 @@ export const pageDataConfig: Record<string, CwaPageDataMeta> = {
       expect(sources.indexOf(join('./runtime/plugin-page-loading.client'))).toBeGreaterThan(sources.indexOf(join('./runtime/plugin')))
     })
 
+    test('loads the layout the route rules give a page before showing it, from a plugin that runs in the browser only', async () => {
+      ;(nuxtKit.addPlugin as Mock).mockClear()
+      await prepareMockNuxt({}, {
+        hook: vi.fn((hookName, callback) => {
+          if (hookName === 'modules:done') {
+            callback()
+          }
+        }),
+        options: {
+          runtimeConfig: { public: { cwa: {} } },
+          alias: {},
+          css: [],
+          build: { transpile: [] },
+          dir: { app: '' },
+          sitemap: {},
+        },
+      })
+      expect(nuxtKit.addPlugin as Mock).toHaveBeenCalledWith({ src: join('./runtime/plugin-route-layout.client'), mode: 'client' })
+    })
+
     test('should add template', async () => {
       const mockOptions = {
         mock: true,
