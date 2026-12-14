@@ -71,6 +71,9 @@ declare module 'nuxt/schema' {
         path: string
         timeout: number
       }
+      csp?: {
+        scriptSrc: string[]
+      }
     }
   }
 }
@@ -654,6 +657,8 @@ export default defineNuxtModule<CwaModuleOptions>({
       const topBarDefault = resolveTopBarDefault(options.admin?.topBar)
       const startInEditMode = options.admin?.startInEditMode === true
       delete options.admin
+      const csp = options.csp
+      delete options.csp
       if ('pageData' in options) {
         logger.warn(`${NAME}: cwa.pageData in nuxt.config.ts is no longer read. Move each class to its own file, app/cwa/page-data/<Class>/<Class>.ts, with export default defineCwaPageData({ … }): https://github.com/components-web-app/cwa-nuxt-module#upgrading`)
         delete options.pageData
@@ -908,6 +913,13 @@ declare module '#app' {
         apiUrl: '',
         readiness: { ...READINESS_DEFAULTS },
       })
+
+      if (!nuxt.options.dev && csp !== false) {
+        addServerPlugin(resolve('./runtime/server/script-csp-plugin'))
+        nuxt.options.runtimeConfig.cwa = defu(nuxt.options.runtimeConfig.cwa, {
+          csp: { scriptSrc: csp?.scriptSrc ?? [] },
+        })
+      }
 
       if (options.pageCache?.enabled ?? true) {
         if (options.staticRender ?? hasStaticRouteRules()) {

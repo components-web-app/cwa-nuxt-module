@@ -1385,6 +1385,7 @@ export type CwaComponentStyles`)
           apiUrl: '',
           pageCacheWarm: { concurrency: 3, timeout: 30000, origin: '' },
           readiness: { path: '/_/health', timeout: 2000 },
+          csp: { scriptSrc: [] },
         })
         expect(mockNuxt.options.runtimeConfig.public.cwa).not.toHaveProperty('pageCacheWarm')
       })
@@ -1407,6 +1408,7 @@ export type CwaComponentStyles`)
         expect(mockNuxt.options.runtimeConfig.cwa).toEqual({
           apiUrl: '',
           readiness: { path: '/_/health', timeout: 2000 },
+          csp: { scriptSrc: [] },
         })
       })
 
@@ -1435,6 +1437,65 @@ export type CwaComponentStyles`)
         const mockNuxt = await prepare({}, { public: { cwa: {} }, cwa: { pageCacheWarm: { concurrency: 5, origin: 'http://caddy' } } })
 
         expect(mockNuxt.options.runtimeConfig.cwa.pageCacheWarm).toEqual({ concurrency: 5, timeout: 30000, origin: 'http://caddy' })
+      })
+    })
+
+    describe('script content security policy (#732)', () => {
+      const cspPlugin = expect.stringMatching(/runtime\/server\/script-csp-plugin$/)
+
+      async function prepare(moduleOptions: any = {}, nuxtOptions: any = {}) {
+        ;(nuxtKit.addServerPlugin as Mock).mockClear()
+        ;(nuxtKit.addTemplate as Mock).mockClear()
+        return prepareMockNuxt({ ...moduleOptions }, {
+          hook: vi.fn((hookName, callback) => {
+            if (hookName === 'modules:done') {
+              callback()
+            }
+          }),
+          options: {
+            runtimeConfig: { public: { cwa: {} } },
+            alias: {},
+            css: [],
+            build: { transpile: [] },
+            dir: { app: '' },
+            sitemap: {},
+            ...nuxtOptions,
+          },
+        })
+      }
+
+      function cwaOptionsTemplate() {
+        const { calls } = (nuxtKit.addTemplate as Mock).mock
+        return calls.find(([template]) => template.filename === 'cwa-options.ts')![0].getContents()
+      }
+
+      test('sends the policy from a production build, with no sources of the site\'s own by default', async () => {
+        const mockNuxt = await prepare()
+
+        expect(nuxtKit.addServerPlugin as Mock).toHaveBeenCalledWith(cspPlugin)
+        expect(mockNuxt.options.runtimeConfig.cwa.csp).toEqual({ scriptSrc: [] })
+      })
+
+      test('does not send it under nuxt dev, where Vite injects its own scripts', async () => {
+        const mockNuxt = await prepare({}, { dev: true })
+
+        expect(nuxtKit.addServerPlugin as Mock).not.toHaveBeenCalledWith(cspPlugin)
+        expect(mockNuxt.options.runtimeConfig.cwa.csp).toBeUndefined()
+      })
+
+      test('does not send it when the site turns it off to send its own policy', async () => {
+        const mockNuxt = await prepare({ csp: false })
+
+        expect(nuxtKit.addServerPlugin as Mock).not.toHaveBeenCalledWith(cspPlugin)
+        expect(mockNuxt.options.runtimeConfig.cwa.csp).toBeUndefined()
+      })
+
+      test('passes the site\'s script sources to the server through the private runtime config only', async () => {
+        const mockNuxt = await prepare({ csp: { scriptSrc: ['https://analytics.example'] } })
+
+        expect(mockNuxt.options.runtimeConfig.cwa.csp).toEqual({ scriptSrc: ['https://analytics.example'] })
+        expect(mockNuxt.options.runtimeConfig.public.cwa.csp).toBeUndefined()
+        expect(cwaOptionsTemplate()).not.toContain('analytics.example')
       })
     })
 

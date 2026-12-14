@@ -38,7 +38,7 @@ async function waitForApp() {
 
 async function get(path, cookie) {
   const response = await fetch(`${appBase}${path}`, { redirect: 'manual', headers: { accept: 'text/html', ...(cookie ? { cookie } : {}) } })
-  return { status: response.status, location: response.headers.get('location'), csp: response.headers.get('content-security-policy'), xfo: response.headers.get('x-frame-options'), html: await response.text() }
+  return { status: response.status, location: response.headers.get('location'), csp: (response.headers.get('content-security-policy') ?? '').split(',').map(policy => policy.trim()).filter(policy => policy && !policy.startsWith('script-src ')).join(', ') || null, xfo: response.headers.get('x-frame-options'), html: await response.text() }
 }
 
 function expect(condition, message) {

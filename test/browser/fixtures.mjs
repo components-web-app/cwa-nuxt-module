@@ -145,6 +145,7 @@ export const test = base.extend({
     const allowedConsoleErrors = []
     const errors = []
     const consoleErrors = []
+    const cspViolations = []
     let finished
     try {
       await api.login()
@@ -154,6 +155,8 @@ export const test = base.extend({
         { name: 'cwa_auth', value: '1', url: appBase },
         ...(api.authCookie ? [{ ...api.authCookie, url: appBase, httpOnly: true }] : []),
       ])
+      await context.exposeBinding('__cwaCspViolation', (_, violation) => cspViolations.push(violation))
+      await context.addInitScript(() => document.addEventListener('securitypolicyviolation', event => window.__cwaCspViolation(`${event.effectiveDirective} ${event.blockedURI} ${event.sourceFile}:${event.lineNumber}`)))
       page.on('pageerror', error => errors.push(error.message))
       page.on('console', (message) => {
         if (message.type() === 'error') {
@@ -173,6 +176,7 @@ export const test = base.extend({
         allowConsoleErrors: (...patterns) => allowedConsoleErrors.push(...patterns),
       })
       expect(scenario.unrecorded, 'Requests missing from the rehearsal').toEqual([])
+      expect(cspViolations, 'Content Security Policy violations').toEqual([])
       expect(errors, 'Uncaught page errors').toEqual([])
       expect(consoleErrors.filter(message => !allowedConsoleErrors.some(pattern => pattern.test(message))), 'Console errors').toEqual([])
       finished = true
