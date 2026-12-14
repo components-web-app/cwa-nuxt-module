@@ -4,12 +4,14 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { h } from 'vue'
 import { createFetchError } from 'ofetch'
 import { axe } from '../../../../../../test/utils/axe'
+import { withRaw } from '../../../../../../test/utils/fetch-raw'
 import { attestationCredential, installWebAuthn, removeWebAuthn } from '../../../../../../test/utils/webauthn'
 import TwoFactorSetupPage from './TwoFactorSetupPage.vue'
 
 const fetch = vi.hoisted(() => vi.fn())
 const site = vi.hoisted(() => ({ name: 'Example Site' as string | undefined }))
-vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => ({ cwaFetch: { fetch }, siteConfig: { config: { siteName: site.name } } }) }))
+const statusHeaders = vi.hoisted(() => ({ value: {} as Record<string, string> }))
+vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => ({ cwaFetch: { fetch: withRaw(fetch, path => path === '/2fa' ? statusHeaders.value : {}) }, siteConfig: { config: { siteName: site.name } } }) }))
 
 const URI = 'otpauth://totp/Example:admin?secret=JBSWY3DPEHPK3PXP&issuer=Example'
 const TOTP_ONLY = { enabled: false, methods: [], enrolMethods: ['totp'], required: true, recoveryCodesRemaining: 0, passkeysAvailable: false, passkeys: [], trustedDeviceDays: 30 }
@@ -22,6 +24,7 @@ function refused(status: number, data: unknown, headers: Record<string, string> 
 
 afterEach(() => {
   site.name = 'Example Site'
+  statusHeaders.value = {}
   fetch.mockReset()
   document.body.innerHTML = ''
 })
@@ -361,6 +364,32 @@ describe('skipping setup for now', () => {
     expect(wrapper.get('[data-testid="auth-error"]').text()).toContain('You can\'t skip this any more. Set up two-factor sign-in to continue.')
     expect(skip(wrapper).exists()).toBe(false)
     expect(wrapper.emitted('skipped')).toBeUndefined()
+  })
+
+  describe('under an enforced deadline (api-components-bundle#733)', () => {
+    const DEADLINE = { ...SKIPPABLE, setupSkipDeadlineEnforced: true, setupSkip: { until: '2026-12-17T09:00:00Z' } }
+    const left = (wrapper: ReturnType<typeof mount>) => wrapper.find('[data-testid="two-factor-skip-left"]')
+
+    test('says under Skip for now how many days are left to skip, counted from the API\'s own Date', async () => {
+      statusHeaders.value = { Date: 'Mon, 14 Dec 2026 10:00:00 GMT' }
+      fetch.mockResolvedValueOnce(DEADLINE).mockResolvedValueOnce({ otpauthUri: URI })
+      const wrapper = await mountSetup()
+      expect(left(wrapper).text()).toBe('You can skip this for 3 more days')
+      expect(skip(wrapper).element.compareDocumentPosition(left(wrapper).element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(await axe(document.body)).toHaveNoViolations()
+    })
+
+    test('a skip the API refuses takes the days left with it', async () => {
+      statusHeaders.value = { Date: 'Mon, 14 Dec 2026 10:00:00 GMT' }
+      fetch.mockResolvedValueOnce(DEADLINE).mockResolvedValueOnce({ otpauthUri: URI }).mockRejectedValueOnce(refused(403, { reason: 'setup_skip_not_allowed', detail: 'Skipping is not allowed.' }))
+      const wrapper = await mountSetup()
+      expect(left(wrapper).exists()).toBe(true)
+      await skip(wrapper).trigger('click')
+      await flushPromises()
+      expect(skip(wrapper).exists()).toBe(false)
+      expect(left(wrapper).exists()).toBe(false)
+      expect(await axe(document.body)).toHaveNoViolations()
+    })
   })
 
   test('there is no skip once the recovery codes show', async () => {
