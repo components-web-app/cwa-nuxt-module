@@ -17,6 +17,12 @@ const RECHECK_MS = 10000
 
 const WARNING_LEAD_MS = 120000
 
+export const EXPIRY_WARNING_LEAD_MS = 600000
+
+export function expiryLeadLabel() {
+  return `about ${Math.round(EXPIRY_WARNING_LEAD_MS / 60000)} minutes`
+}
+
 export function warningLeadLabel(limitMs: number) {
   const seconds = Math.round(warningLeadMs(limitMs) / 1000)
   if (seconds < 60) {
@@ -26,7 +32,7 @@ export function warningLeadLabel(limitMs: number) {
   return `about ${minutes === 1 ? 'one minute' : 'two minutes'}`
 }
 
-export type SessionEndReason = 'idle' | 'expired' | 'revoked' | 'ended' | 'enrolled' | 'skipped'
+export type SessionEndReason = 'idle' | 'expired' | 'renewing' | 'revoked' | 'ended' | 'enrolled' | 'skipped'
 
 export type SessionWarning = 'idle' | 'expiry'
 
@@ -228,10 +234,13 @@ export class SessionLock {
   }
 
   public tick() {
+    const now = this.env.now()
     if (this.covered) {
+      if (this.state.reason === 'renewing' && this.ending?.at !== undefined && this.ending.at <= now) {
+        this.state.reason = 'expired'
+      }
       return
     }
-    const now = this.env.now()
     const limit = this.limitMs
     const endsAt = this.endsAt
     const idleLeft = limit ? limit - (now - Math.max(this.lastActivity, this.sharedActivity())) : Number.POSITIVE_INFINITY
@@ -241,7 +250,7 @@ export class SessionLock {
       this.lock(expiryFirst ? 'expired' : 'idle')
       return
     }
-    if (expiryFirst && expiryLeft <= WARNING_LEAD_MS && this.dismissed !== endsAt) {
+    if (expiryFirst && expiryLeft <= EXPIRY_WARNING_LEAD_MS && this.dismissed !== endsAt) {
       this.warn('expiry', expiryLeft)
       return
     }
@@ -295,6 +304,22 @@ export class SessionLock {
     if (endHere) {
       this.$cwa.cwaFetch.fetch('/logout', { method: 'POST', retry: 0 }).catch(() => undefined)
     }
+  }
+
+  public renew() {
+    if (this.state.phase !== 'warning' || this.state.warningFor !== 'expiry') {
+      return
+    }
+    this.state.reason = 'renewing'
+    this.cover('locked')
+  }
+
+  public cancelRenew() {
+    if (this.state.phase !== 'locked' || this.state.reason !== 'renewing') {
+      return
+    }
+    this.uncover()
+    this.tick()
   }
 
   public enrol() {
@@ -358,7 +383,7 @@ export class SessionLock {
       return
     }
     const user = await this.$cwa.cwaFetch.fetch<CwaUser>('/me', { retry: 0, background: true }).catch(() => undefined)
-    if (user?.['@id']) {
+    if (user?.['@id'] && (this.state.reason !== 'renewing' || user.sessionEndsAt !== this.$cwa.auth.user?.sessionEndsAt)) {
       this.signedIn(user)
     }
   }

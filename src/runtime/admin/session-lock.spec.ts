@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { reactive } from 'vue'
 import { forgetFailedSave, trackFailedSave } from '#cwa/admin/field-states'
 import type { FailedSave } from '#cwa/admin/field-states'
-import { ACTIVITY_KEY, sessionEndReason, SessionLock, sessionLock, SIGNED_IN_KEY, warningLeadLabel, warningLeadMs } from './session-lock'
+import { ACTIVITY_KEY, EXPIRY_WARNING_LEAD_MS, expiryLeadLabel, sessionEndReason, SessionLock, sessionLock, SIGNED_IN_KEY, warningLeadLabel, warningLeadMs } from './session-lock'
 
 const MINUTE = 60000
 const ADMIN = { '@id': '/users/admin', 'username': 'admin', 'effectiveIdleTimeoutMinutes': 30 }
@@ -292,93 +292,92 @@ describe('a session that ended while the page was open (#614)', () => {
 
 describe('a session that reaches its maximum length', () => {
   const ENDS_AT = '2026-12-14T12:00:00Z'
+  const SENT = 'Mon, 14 Dec 2026 11:30:00 GMT'
 
-  function ending(sessionEndsAt: string | undefined, idleMinutes: number | null = null) {
-    return { ...ADMIN, effectiveIdleTimeoutMinutes: idleMinutes, ...(sessionEndsAt ? { sessionEndsAt } : {}) }
+  function ending(sessionEndsAt: string | null | undefined, idleMinutes: number | null = null) {
+    return { ...ADMIN, effectiveIdleTimeoutMinutes: idleMinutes, ...(sessionEndsAt !== undefined ? { sessionEndsAt } : {}) }
   }
 
   function me(date: string | undefined, sessionEndsAt = ENDS_AT) {
     return { headers: new Headers(date ? { Date: date } : {}), _data: ending(sessionEndsAt) }
   }
 
-  test('warns before sessionEndsAt, measured from the response\'s own Date header and never the browser clock', async () => {
-    const t = setup(ending(ENDS_AT))
-    t.fetch.raw.mockResolvedValue(me('Mon, 14 Dec 2026 11:50:00 GMT'))
+  async function started(sent = SENT, user = ending(ENDS_AT)) {
+    const t = setup(user)
+    t.fetch.raw.mockResolvedValue(me(sent))
     t.lock.start()
     t.at(0)
     await settle()
+    return t
+  }
+
+  test('warns ten minutes before sessionEndsAt, measured from the response\'s own Date header and never the browser clock', async () => {
+    const t = await started()
     expect(t.fetch.raw).toHaveBeenCalledExactlyOnceWith('/me', { retry: 0, background: true })
-    t.at(8 * MINUTE - 1)
+    t.at(20 * MINUTE - 1)
     expect(t.lock.state.phase).toBe('active')
-    t.at(8 * MINUTE)
-    expect(t.lock.state).toMatchObject({ phase: 'warning', warningFor: 'expiry', remaining: 120 })
-    t.at(10 * MINUTE)
+    t.at(20 * MINUTE)
+    expect(t.lock.state).toMatchObject({ phase: 'warning', warningFor: 'expiry', remaining: 600 })
+    t.at(30 * MINUTE)
     expect(t.lock.state).toMatchObject({ phase: 'locked', reason: 'expired' })
     expect(t.fetch.mock.calls.some(([path]) => path === '/logout')).toBe(false)
     expect(t.fetch.raw).toHaveBeenCalledOnce()
     t.lock.stop()
   })
 
-  test('OK puts the warning away until the session ends, as being there cannot make it longer', async () => {
-    const t = setup(ending(ENDS_AT))
-    t.fetch.raw.mockResolvedValue(me('Mon, 14 Dec 2026 11:50:00 GMT'))
-    t.lock.start()
-    t.at(0)
-    await settle()
-    t.at(9 * MINUTE)
+  test('says the lead in words from the same ten minutes', () => {
+    expect(EXPIRY_WARNING_LEAD_MS).toBe(10 * MINUTE)
+    expect(expiryLeadLabel()).toBe('about 10 minutes')
+  })
+
+  test('Later puts the warning away until the session ends, as being there cannot make it longer', async () => {
+    const t = await started()
+    t.at(25 * MINUTE)
     await t.lock.stillHere()
     expect(t.lock.state.phase).toBe('active')
     expect(t.fetch).not.toHaveBeenCalled()
-    t.at(10 * MINUTE - 1)
+    t.at(30 * MINUTE - 1)
     expect(t.lock.state.phase).toBe('active')
-    t.at(10 * MINUTE)
+    t.at(30 * MINUTE)
     expect(t.lock.state).toMatchObject({ phase: 'locked', reason: 'expired' })
     t.lock.stop()
   })
 
   test('signing in again measures the new sessionEndsAt, so the old one never warns or locks again', async () => {
-    const t = setup(ending(ENDS_AT))
-    t.fetch.raw.mockResolvedValue(me('Mon, 14 Dec 2026 11:50:00 GMT'))
-    t.lock.start()
-    t.at(0)
-    await settle()
-    t.at(10 * MINUTE)
+    const t = await started()
+    t.at(30 * MINUTE)
     expect(t.lock.state.phase).toBe('locked')
     t.$cwa.auth.user = ending('2026-12-21T12:01:00Z')
     t.fetch.raw.mockResolvedValue(me('Mon, 14 Dec 2026 12:01:00 GMT', '2026-12-21T12:01:00Z'))
     t.lock.signedIn()
-    t.at(10 * MINUTE + 1000)
+    t.at(30 * MINUTE + 1000)
     expect(t.lock.state.phase).toBe('active')
     await settle()
     expect(t.fetch.raw).toHaveBeenCalledTimes(2)
-    t.at(10 * MINUTE + 1000 + 7 * 24 * 60 * MINUTE - 2 * MINUTE - 1)
+    t.at(30 * MINUTE + 1000 + 7 * 24 * 60 * MINUTE - 10 * MINUTE - 1)
     expect(t.lock.state.phase).toBe('active')
-    t.at(10 * MINUTE + 1000 + 7 * 24 * 60 * MINUTE - 2 * MINUTE)
+    t.at(30 * MINUTE + 1000 + 7 * 24 * 60 * MINUTE - 10 * MINUTE)
     expect(t.lock.state).toMatchObject({ phase: 'warning', warningFor: 'expiry' })
     t.lock.stop()
   })
 
   test('signing in again in another tab measures again, even before this tab\'s user holds the new sessionEndsAt', async () => {
-    const t = setup(ending(ENDS_AT))
-    t.fetch.raw.mockResolvedValue(me('Mon, 14 Dec 2026 11:50:00 GMT'))
-    t.lock.start()
-    t.at(0)
-    await settle()
-    t.at(10 * MINUTE)
+    const t = await started()
+    t.at(30 * MINUTE)
     expect(t.lock.state.phase).toBe('locked')
     t.fetch.raw.mockResolvedValue(me('Mon, 14 Dec 2026 12:01:00 GMT', '2026-12-21T12:01:00Z'))
     t.lock.signedIn(ending('2026-12-21T12:01:00Z'))
-    t.at(10 * MINUTE + 1000)
+    t.at(30 * MINUTE + 1000)
     expect(t.lock.state.phase).toBe('active')
     await settle()
     expect(t.fetch.raw).toHaveBeenCalledTimes(2)
-    t.at(11 * MINUTE)
+    t.at(31 * MINUTE)
     expect(t.lock.state.phase).toBe('active')
     t.lock.stop()
   })
 
-  test('with no sessionEndsAt nothing is read and nothing warns', async () => {
-    const t = setup(ending(undefined))
+  test.each([undefined, null])('with sessionEndsAt %s nothing is read and nothing warns', async (sessionEndsAt) => {
+    const t = setup(ending(sessionEndsAt))
     t.lock.start()
     t.at(0)
     await settle()
@@ -402,7 +401,7 @@ describe('a session that reaches its maximum length', () => {
 
   test('a read that fails is tried again at most every ten seconds', async () => {
     const t = setup(ending(ENDS_AT))
-    t.fetch.raw.mockRejectedValueOnce(new Error('offline')).mockResolvedValue(me('Mon, 14 Dec 2026 11:50:00 GMT'))
+    t.fetch.raw.mockRejectedValueOnce(new Error('offline')).mockResolvedValue(me(SENT))
     t.lock.start()
     t.at(0)
     await settle()
@@ -412,26 +411,21 @@ describe('a session that reaches its maximum length', () => {
     t.at(10000)
     await settle()
     expect(t.fetch.raw).toHaveBeenCalledTimes(2)
-    t.at(10000 + 8 * MINUTE)
+    t.at(10000 + 20 * MINUTE)
     expect(t.lock.state).toMatchObject({ phase: 'warning', warningFor: 'expiry' })
     t.lock.stop()
   })
 
   test.each([
-    [20, 18 * MINUTE, 'expiry'],
-    [60, 28 * MINUTE, 'idle'],
-  ])('with an idle limit of 30 minutes and the session ending in %s, it warns at %sms for whichever comes first (%s)', async (endsInMinutes, warnAt, warningFor) => {
-    const t = setup(ending(ENDS_AT, 30))
-    const sent = new Date(Date.parse(ENDS_AT) - endsInMinutes * MINUTE).toUTCString()
-    t.fetch.raw.mockResolvedValue(me(sent))
-    t.lock.start()
-    t.at(0)
-    await settle()
+    [20, 10 * MINUTE, 20 * MINUTE, 'expiry'],
+    [60, 28 * MINUTE, 30 * MINUTE, 'idle'],
+  ])('with an idle limit of 30 minutes and the session ending in %s minutes, it warns at %sms for whichever comes first, each with its own lead', async (endsInMinutes, warnAt, lockAt, warningFor) => {
+    const t = await started(new Date(Date.parse(ENDS_AT) - endsInMinutes * MINUTE).toUTCString(), ending(ENDS_AT, 30))
     t.at(warnAt - 1)
     expect(t.lock.state.phase).toBe('active')
     t.at(warnAt)
     expect(t.lock.state).toMatchObject({ phase: 'warning', warningFor })
-    t.at(warnAt + 2 * MINUTE)
+    t.at(lockAt)
     expect(t.lock.state).toMatchObject({ phase: 'locked', reason: warningFor === 'expiry' ? 'expired' : 'idle' })
     t.lock.stop()
   })
@@ -446,6 +440,100 @@ describe('a session that reaches its maximum length', () => {
     t.lock.signedIn()
     expect(t.lock.state).toMatchObject({ phase: 'active', retryable: 1 })
     forgetFailedSave(t.$cwa, save)
+    t.lock.stop()
+  })
+})
+
+describe('signing in again before the session ends', () => {
+  const ENDS_AT = '2026-12-14T12:00:00Z'
+  const NEXT_ENDS_AT = '2026-12-21T11:55:00Z'
+
+  async function warned() {
+    const t = setup({ ...ADMIN, effectiveIdleTimeoutMinutes: null, sessionEndsAt: ENDS_AT })
+    t.fetch.raw.mockResolvedValue({ headers: new Headers({ Date: 'Mon, 14 Dec 2026 11:30:00 GMT' }), _data: { ...ADMIN, sessionEndsAt: ENDS_AT } })
+    t.lock.start()
+    t.at(0)
+    await settle()
+    t.at(25 * MINUTE)
+    expect(t.lock.state).toMatchObject({ phase: 'warning', warningFor: 'expiry' })
+    return t
+  }
+
+  test('covers the page with the sign-in while the session is still valid, holding writes and never signing out first', async () => {
+    const t = await warned()
+    t.lock.renew()
+    expect(t.lock.state).toMatchObject({ phase: 'locked', reason: 'renewing', user: { iri: '/users/admin', username: 'admin' } })
+    expect(t.cwaFetch.holdWrites).toHaveBeenCalledOnce()
+    expect(t.fetch).not.toHaveBeenCalled()
+    t.lock.stop()
+  })
+
+  test('is only offered from the warning before the session ends', async () => {
+    const t = setup()
+    t.lock.start()
+    t.lock.renew()
+    expect(t.lock.state.phase).toBe('active')
+    t.at(28 * MINUTE)
+    t.lock.renew()
+    expect(t.lock.state).toMatchObject({ phase: 'warning', warningFor: 'idle' })
+    expect(t.cwaFetch.holdWrites).not.toHaveBeenCalled()
+    t.lock.stop()
+  })
+
+  test('cancelling goes back to the warning with its countdown, and sends the writes it held', async () => {
+    const t = await warned()
+    t.lock.renew()
+    const held = t.cwaFetch.holdWrites.mock.calls[0][0] as Promise<void>
+    let sent = false
+    void held.then(() => {
+      sent = true
+    })
+    t.at(26 * MINUTE)
+    t.lock.cancelRenew()
+    await settle()
+    expect(sent).toBe(true)
+    expect(t.cwaFetch.holdWrites).toHaveBeenLastCalledWith(undefined)
+    expect(t.lock.state).toMatchObject({ phase: 'warning', warningFor: 'expiry', remaining: 240 })
+    t.lock.stop()
+  })
+
+  test('signing in starts a new session: the new sessionEndsAt is measured and the warning goes', async () => {
+    const t = await warned()
+    t.lock.renew()
+    t.$cwa.auth.user = { ...ADMIN, effectiveIdleTimeoutMinutes: null, sessionEndsAt: NEXT_ENDS_AT } as never
+    t.fetch.raw.mockResolvedValue({ headers: new Headers({ Date: 'Mon, 14 Dec 2026 11:55:00 GMT' }), _data: { ...ADMIN, sessionEndsAt: NEXT_ENDS_AT } })
+    t.lock.signedIn()
+    expect(t.lock.state.phase).toBe('active')
+    t.at(25 * MINUTE + 1000)
+    await settle()
+    t.at(31 * MINUTE)
+    expect(t.lock.state.phase).toBe('active')
+    expect(t.fetch.raw).toHaveBeenCalledTimes(2)
+    t.lock.stop()
+  })
+
+  test('if the session ends while signing in, it becomes the expired lock, and cancelling no longer goes back', async () => {
+    const t = await warned()
+    t.lock.renew()
+    t.at(30 * MINUTE)
+    expect(t.lock.state).toMatchObject({ phase: 'locked', reason: 'expired' })
+    t.lock.cancelRenew()
+    expect(t.lock.state).toMatchObject({ phase: 'locked', reason: 'expired' })
+    expect(t.cwaFetch.holdWrites).toHaveBeenCalledOnce()
+    t.lock.stop()
+  })
+
+  test('the focus coming back finds the same session still valid and leaves the sign-in open, but takes a new one from another tab', async () => {
+    const t = await warned()
+    t.lock.renew()
+    t.fetch.mockResolvedValueOnce({ ...ADMIN, sessionEndsAt: ENDS_AT })
+    window.dispatchEvent(new Event('focus'))
+    await settle()
+    expect(t.lock.state).toMatchObject({ phase: 'locked', reason: 'renewing' })
+    t.fetch.mockResolvedValueOnce({ ...ADMIN, sessionEndsAt: NEXT_ENDS_AT })
+    window.dispatchEvent(new Event('focus'))
+    await settle()
+    expect(t.lock.state.phase).toBe('active')
     t.lock.stop()
   })
 })
