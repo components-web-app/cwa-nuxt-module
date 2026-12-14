@@ -119,7 +119,7 @@ jobs:
 
       - name: Upload admin browser test traces
         if: failure() && matrix.e2e
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: admin-browser-traces
           path: ${{ runner.temp }}/admin-browser-results
@@ -127,7 +127,7 @@ jobs:
 
       - name: Upload test artifacts
         if: matrix.coverage
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: vitest-logs-unit${{ matrix.node }}
           path: ./coverage
