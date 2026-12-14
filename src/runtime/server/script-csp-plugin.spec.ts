@@ -6,7 +6,7 @@ import { createApp, eventHandler, setResponseHeader, toNodeListener } from 'h3'
 import { createHooks } from 'hookable'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
-const settings = vi.hoisted(() => ({ options: {} as { csp?: { scriptSrc?: string[] } }, cdnURL: '' }))
+const settings = vi.hoisted(() => ({ options: {} as { csp?: { scriptSrc?: string[], edgeNonce?: boolean, reportOnly?: boolean } }, cdnURL: '' }))
 
 vi.mock('nitropack/runtime', () => ({
   defineNitroPlugin: (setup: unknown) => setup,
@@ -25,7 +25,7 @@ afterEach(() => {
   settings.cdnURL = ''
 })
 
-async function cspOf(body: string, contentType = 'text/html;charset=utf-8', routeRuleCsp?: string) {
+async function cspOf(body: string, contentType = 'text/html;charset=utf-8', routeRuleCsp?: string, header = 'content-security-policy', sent?: { body?: string }) {
   const plugin = (await import('./script-csp-plugin')).default
   const hooks = createHooks<Record<string, any>>()
   ;(plugin as unknown as (nitro: unknown) => void)({ hooks })
@@ -37,6 +37,9 @@ async function cspOf(body: string, contentType = 'text/html;charset=utf-8', rout
     const response = { body, headers: { 'content-type': contentType } }
     await hooks.callHook('render:response', response, { event })
     setResponseHeader(event, 'Content-Type', contentType)
+    if (sent) {
+      sent.body = response.body
+    }
     return response.body
   }))
   server = http.createServer(toNodeListener(app))
@@ -44,7 +47,7 @@ async function cspOf(body: string, contentType = 'text/html;charset=utf-8', rout
   return await new Promise<string[] | undefined>((resolve, reject) => {
     http.get({ port: (server!.address() as AddressInfo).port, path: '/' }, (response) => {
       response.resume()
-      resolve(response.headersDistinct['content-security-policy'])
+      resolve(response.headersDistinct[header])
     }).on('error', reject)
   })
 }
@@ -80,5 +83,43 @@ describe('the script policy sent with each rendered page', () => {
 
   test.each(['application/json;charset=utf-8', 'text/plain'])('is not sent with a %s response from the renderer', async (contentType) => {
     expect(await cspOf('{"a":"<script>a()</script>"}', contentType)).toBeUndefined()
+  })
+
+  describe('with edgeNonce', () => {
+    const nonceOf = (policy: string | undefined) => policy?.match(/'nonce-([^']+)'/)?.[1]
+
+    test('adds a nonce of 128 random bits after the hashes, fresh for every render', async () => {
+      settings.options.csp = { scriptSrc: [], edgeNonce: true }
+      const [first] = (await cspOf(page))!
+      const [second] = (await cspOf(page))!
+      expect(first).toMatch(new RegExp(`^script-src 'self' ${hash('a()').replace(/[+/]/g, '\\$&')} 'nonce-[A-Za-z0-9+/]{22}==';`))
+      expect(nonceOf(first)).not.toBe(nonceOf(second))
+    })
+
+    test('never puts the nonce in the page itself', async () => {
+      settings.options.csp = { scriptSrc: [], edgeNonce: true }
+      const sent: { body?: string } = {}
+      const [policy] = (await cspOf(page, undefined, undefined, undefined, sent))!
+      expect(sent.body).toBe(page)
+      expect(sent.body).not.toContain(nonceOf(policy)!)
+    })
+
+    test('adds none when it is off', async () => {
+      settings.options.csp = { scriptSrc: [], edgeNonce: false }
+      expect(await cspOf(page)).toEqual([`script-src 'self' ${hash('a()')}; object-src 'none'; base-uri 'self'`])
+    })
+  })
+
+  describe('with reportOnly', () => {
+    test('sends the same policy to be reported, never enforced', async () => {
+      settings.options.csp = { scriptSrc: [], reportOnly: true }
+      expect(await cspOf(page, undefined, undefined, 'content-security-policy-report-only')).toEqual([`script-src 'self' ${hash('a()')}; object-src 'none'; base-uri 'self'`])
+      expect(await cspOf(page)).toBeUndefined()
+    })
+
+    test('leaves the frame-ancestors policy enforced', async () => {
+      settings.options.csp = { scriptSrc: [], reportOnly: true }
+      expect(await cspOf(page, undefined, 'frame-ancestors \'self\'')).toEqual(['frame-ancestors \'self\''])
+    })
   })
 })

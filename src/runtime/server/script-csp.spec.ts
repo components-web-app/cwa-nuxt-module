@@ -86,6 +86,10 @@ describe('the script-src policy of a page', () => {
     expect(scriptSrcPolicy('<script>t("é—😀")</script>')).toBe(`script-src 'self' 'sha256-VJiQrE96ZnYS9Kqlw3kG98x2+4fStG08KKd2IABEFoo='${rest}`)
   })
 
+  test('adds a nonce after the hashes, for a script the edge adds to the page later', () => {
+    expect(scriptSrcPolicy('<script>a()</script>', ['https://cdn.example'], 'n0nce')).toBe(`script-src 'self' https://cdn.example ${hash('a()')} 'nonce-n0nce'${rest}`)
+  })
+
   test('adds the sources a site lists after its own', () => {
     expect(scriptSrcPolicy('<script>a()</script>', ['https://analytics.example', '\'wasm-unsafe-eval\'']))
       .toBe(`script-src 'self' https://analytics.example 'wasm-unsafe-eval' ${hash('a()')}${rest}`)

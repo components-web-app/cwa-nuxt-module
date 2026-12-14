@@ -62,7 +62,8 @@ export function executedInlineScripts(html: string): string[] {
   return scripts
 }
 
-export function scriptSrcPolicy(html: string, sources: string[] = []): string {
+export function scriptSrcPolicy(html: string, sources: string[] = [], nonce?: string): string {
   const hashes = executedInlineScripts(html).map(source => `'sha256-${createHash('sha256').update(source, 'utf8').digest('base64')}'`)
-  return `${['script-src', '\'self\'', ...new Set([...sources, ...hashes])].join(' ')}; object-src 'none'; base-uri 'self'`
+  const nonces = nonce ? [`'nonce-${nonce}'`] : []
+  return `${['script-src', '\'self\'', ...new Set([...sources, ...hashes]), ...nonces].join(' ')}; object-src 'none'; base-uri 'self'`
 }

@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto'
 import type { H3Event } from 'h3'
 import { appendResponseHeader } from 'h3'
 import { defineNitroPlugin, useRuntimeConfig } from 'nitropack/runtime'
@@ -25,6 +26,7 @@ export default defineNitroPlugin((nitroApp) => {
     }
     const { app, cwa } = useRuntimeConfig(event)
     const sources = [...cdnOrigin(app.cdnURL), ...(cwa.csp?.scriptSrc ?? [])]
-    appendResponseHeader(event, 'Content-Security-Policy', scriptSrcPolicy(response.body, sources))
+    const nonce = cwa.csp?.edgeNonce === true ? randomBytes(16).toString('base64') : undefined
+    appendResponseHeader(event, cwa.csp?.reportOnly === true ? 'Content-Security-Policy-Report-Only' : 'Content-Security-Policy', scriptSrcPolicy(response.body, sources, nonce))
   })
 })
