@@ -47,11 +47,13 @@ const { error, submitting, signIn, credentials, step, challenge, code, trustDevi
 const warning = computed(() => state.phase === 'warning')
 const overlay = computed(() => state.phase === 'enrol' || state.phase === 'locked' || state.phase === 'switched')
 const countdown = computed(() => formatCountdown(state.remaining))
-const lead = computed(() => warningLeadLabel(idleLimitMs($cwa.auth.user) ?? Number.POSITIVE_INFINITY))
+const expiry = computed(() => state.warningFor === 'expiry')
+const lead = computed(() => warningLeadLabel((expiry.value ? undefined : idleLimitMs($cwa.auth.user)) ?? Number.POSITIVE_INFINITY))
 const here = computed(() => router.currentRoute.value.fullPath)
 const minutes = computed(() => $cwa.auth.user?.effectiveIdleTimeoutMinutes)
 const WHY = {
   idle: () => `Signed out after ${minutes.value ? idleMinutesLabel(minutes.value) : 'a while'} idle, to keep the site safe.`,
+  expired: () => 'Sessions end a set time after you sign in, so please sign in again.',
   revoked: () => 'You were signed out.',
   ended: () => 'Your session has ended, so nothing can be saved until you sign in again.',
   enrolled: () => 'Two-factor sign-in is on, so sign in again with your password, then confirm it\'s you.',
@@ -135,14 +137,14 @@ async function signOutInstead() {
         @escape-key-down.prevent="stillHere"
       >
         <AlertDialogTitle class="cwa:m-0 cwa:text-confirm cwa:text-fg">
-          Still there?
+          {{ expiry ? 'Your session is ending' : 'Still there?' }}
         </AlertDialogTitle>
         <AlertDialogDescription
           as="div"
           class="cwa:mt-2 cwa:flex cwa:flex-col cwa:gap-2 cwa:text-fg-secondary"
         >
           <p class="cwa:m-0">
-            You haven't done anything for a while. To keep the site safe, you'll be asked to sign in again in
+            {{ expiry ? 'Your session is reaching its time limit, so you\'ll be asked to sign in again in' : 'You haven\'t done anything for a while. To keep the site safe, you\'ll be asked to sign in again in' }}
             <span
               class="cwa:font-semibold cwa:text-fg cwa:tabular-nums"
               aria-hidden="true"
@@ -156,7 +158,7 @@ async function signOutInstead() {
         <div class="cwa:mt-5 cwa:flex cwa:justify-end">
           <CwaUiButton
             variant="solid"
-            label="I'm here"
+            :label="expiry ? 'OK' : 'I\'m here'"
             data-testid="session-here"
             @click="stillHere"
           />

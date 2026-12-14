@@ -26,7 +26,9 @@ export function warningLeadLabel(limitMs: number) {
   return `about ${minutes === 1 ? 'one minute' : 'two minutes'}`
 }
 
-export type SessionEndReason = 'idle' | 'revoked' | 'ended' | 'enrolled' | 'skipped'
+export type SessionEndReason = 'idle' | 'expired' | 'revoked' | 'ended' | 'enrolled' | 'skipped'
+
+export type SessionWarning = 'idle' | 'expiry'
 
 export function warningLeadMs(limitMs: number) {
   return Math.min(WARNING_LEAD_MS, Math.round(limitMs / 2))
@@ -34,7 +36,13 @@ export function warningLeadMs(limitMs: number) {
 
 export function sessionEndReason(error: unknown): SessionEndReason {
   const reason = ((error as FetchError | undefined)?.data as { reason?: unknown } | undefined)?.reason
-  return reason === 'idle_timeout' ? 'idle' : reason === 'session_revoked' ? 'revoked' : 'ended'
+  return reason === 'idle_timeout' ? 'idle' : reason === 'session_expired' ? 'expired' : reason === 'session_revoked' ? 'revoked' : 'ended'
+}
+
+function sessionEndsInMs({ headers, _data }: { headers: Headers, _data?: CwaUser }) {
+  const endsAt = Date.parse(_data?.sessionEndsAt ?? '')
+  const sentAt = Date.parse(headers.get('Date') ?? '')
+  return Number.isNaN(endsAt) || Number.isNaN(sentAt) ? undefined : endsAt - sentAt
 }
 
 export function idleLimitMs(user: CwaUser | undefined) {
@@ -66,6 +74,7 @@ const browser: SessionLockEnvironment = {
 export interface SessionLockState {
   phase: SessionLockPhase
   reason?: SessionEndReason
+  warningFor?: SessionWarning
   remaining: number
   user?: { iri: string, username: string }
   signedInAs?: string
@@ -86,6 +95,9 @@ export class SessionLock {
   private timer?: ReturnType<typeof setInterval>
   private release?: () => void
   private retries: FailedSave[] = []
+  private ending?: { for: string, at?: number }
+  private lastMeasure = Number.NEGATIVE_INFINITY
+  private dismissed?: number
   private stops: (() => void)[] = []
 
   constructor(private readonly $cwa: Cwa, private readonly env: SessionLockEnvironment = browser) {
@@ -184,19 +196,57 @@ export class SessionLock {
     }
   }
 
+  private get endsAt() {
+    const endsAt = this.$cwa.auth.user?.sessionEndsAt
+    if (!endsAt) {
+      return undefined
+    }
+    if (this.ending?.for === endsAt) {
+      return this.ending.at
+    }
+    this.measure(endsAt)
+    return undefined
+  }
+
+  private measure(endsAt: string) {
+    const now = this.env.now()
+    if (now - this.lastMeasure < RECHECK_MS) {
+      return
+    }
+    this.lastMeasure = now
+    this.$cwa.cwaFetch.fetch.raw<CwaUser>('/me', { retry: 0, background: true })
+      .then((response) => {
+        const endsIn = sessionEndsInMs(response)
+        this.ending = { for: endsAt, at: endsIn === undefined ? undefined : this.env.now() + endsIn }
+      }, () => undefined)
+  }
+
+  private warn(warningFor: SessionWarning, leftMs: number) {
+    this.state.remaining = Math.ceil(leftMs / 1000)
+    this.state.warningFor = warningFor
+    this.state.phase = 'warning'
+  }
+
   public tick() {
+    if (this.covered) {
+      return
+    }
+    const now = this.env.now()
     const limit = this.limitMs
-    if (!limit || this.covered) {
+    const endsAt = this.endsAt
+    const idleLeft = limit ? limit - (now - Math.max(this.lastActivity, this.sharedActivity())) : Number.POSITIVE_INFINITY
+    const expiryLeft = endsAt === undefined ? Number.POSITIVE_INFINITY : endsAt - now
+    const expiryFirst = expiryLeft < idleLeft
+    if (Math.min(idleLeft, expiryLeft) <= 0) {
+      this.lock(expiryFirst ? 'expired' : 'idle')
       return
     }
-    const idle = this.env.now() - Math.max(this.lastActivity, this.sharedActivity())
-    if (idle >= limit) {
-      this.lock('idle')
+    if (expiryFirst && expiryLeft <= WARNING_LEAD_MS && this.dismissed !== endsAt) {
+      this.warn('expiry', expiryLeft)
       return
     }
-    if (idle >= limit - warningLeadMs(limit)) {
-      this.state.remaining = Math.ceil((limit - idle) / 1000)
-      this.state.phase = 'warning'
+    if (!expiryFirst && limit && idleLeft <= warningLeadMs(limit)) {
+      this.warn('idle', idleLeft)
       return
     }
     if (this.state.phase === 'warning') {
@@ -209,6 +259,10 @@ export class SessionLock {
       return
     }
     this.state.phase = 'active'
+    if (this.state.warningFor === 'expiry') {
+      this.dismissed = this.ending?.at
+      return
+    }
     const now = this.env.now()
     this.lastActivity = now
     this.share(now)
@@ -332,6 +386,8 @@ export class SessionLock {
     const refused = this.state.reason === 'enrolled' || this.state.reason === 'skipped' ? [401, 403] : [401]
     this.retries = [...failedSaves(this.$cwa).values()].filter(save => refused.includes(this.$cwa.resources.getResource(save.iri).value?.fieldStates?.[save.field]?.error?.status as number))
     this.state.retryable = this.retries.length
+    this.ending = undefined
+    this.dismissed = undefined
     const now = this.env.now()
     this.lastActivity = now
     this.share(now)

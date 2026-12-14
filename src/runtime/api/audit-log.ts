@@ -12,6 +12,7 @@ export const AUDIT_EVENTS = [
   'sso_linked', 'sso_unlinked',
   'personal_data_exported', 'user_forgotten',
   'impersonation_started', 'impersonation_ended',
+  'access_denied',
 ] as const
 
 export type AuditEvent = typeof AUDIT_EVENTS[number]

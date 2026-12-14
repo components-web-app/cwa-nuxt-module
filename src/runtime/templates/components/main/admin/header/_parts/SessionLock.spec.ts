@@ -128,6 +128,27 @@ describe('SessionLock (#614)', () => {
     expect(dialog.textContent).not.toContain('two minutes')
   })
 
+  test('a session reaching its time limit says so, not that they were idle, and counts down the two minutes it gives whatever the idle limit', async () => {
+    const { lock } = setup('warning', { warningFor: 'expiry' }, { user: { '@id': '/users/admin', 'username': 'admin', 'effectiveIdleTimeoutMinutes': 1 } })
+    await flushPromises()
+    const dialog = byTestId('session-still-there')!
+    expect(dialog.querySelector('h2')!.textContent!.trim()).toBe('Your session is ending')
+    expect(dialog.textContent).toContain('Your session is reaching its time limit, so you\'ll be asked to sign in again in 0:42about two minutes.')
+    expect(dialog.textContent).not.toContain('haven\'t done anything')
+    expect(dialog.textContent).toContain('If you\'re signed out, this page stays as it is, and changes not saved yet are saved once you sign in again.')
+    expect(byTestId('session-here')!.textContent!.trim()).toBe('OK')
+    byTestId('session-here')!.click()
+    expect(lock.stillHere).toHaveBeenCalledOnce()
+    expect(await axe(document.body)).toHaveNoViolations()
+  })
+
+  test('an idle warning still asks "Still there?"', async () => {
+    setup('warning', { warningFor: 'idle' })
+    await flushPromises()
+    expect(byTestId('session-still-there')!.querySelector('h2')!.textContent!.trim()).toBe('Still there?')
+    expect(byTestId('session-here')!.textContent!.trim()).toBe('I\'m here')
+  })
+
   test('"I\'m here", or Escape, tells the lock someone is there', async () => {
     const { lock } = setup('warning')
     await flushPromises()
@@ -163,6 +184,12 @@ describe('SessionLock (#614)', () => {
     setup('locked', { reason })
     await flushPromises()
     expect(byTestId('session-lock-why')!.querySelector('p')!.textContent!.trim()).toBe(words)
+  })
+
+  test('says the session reached its time limit when it expired', async () => {
+    setup('locked', { reason: 'expired' })
+    await flushPromises()
+    expect(byTestId('session-lock-why')!.querySelector('p')!.textContent!.trim()).toBe('Sessions end a set time after you sign in, so please sign in again.')
   })
 
   test('signing in there hands over to the lock without leaving the page', async () => {
