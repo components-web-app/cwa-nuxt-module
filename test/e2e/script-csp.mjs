@@ -80,7 +80,8 @@ async function load(path) {
 async function expectCovered(label, path, { status = 200, framed = false } = {}) {
   const page = await load(path)
   const scriptSrc = page.policies.filter(policy => policy.startsWith('script-src '))
-  const sources = scriptSrc[0]?.split(' ').slice(1) ?? []
+  const directives = scriptSrc[0]?.split(';').map(directive => directive.trim()) ?? []
+  const sources = directives[0]?.split(' ').slice(1) ?? []
   const scripts = scriptsOf(page.html)
   const executed = scripts.filter(script => script.src === null && javaScriptTypes.includes(script.type))
   const expected = [...new Set(executed.map(script => `'sha256-${createHash('sha256').update(script.text, 'utf8').digest('base64')}'`))]
@@ -89,6 +90,7 @@ async function expectCovered(label, path, { status = 200, framed = false } = {})
 
   check(`${label}: answers ${status}`, page.status === status, String(page.status))
   check(`${label}: one script-src policy, starting with 'self'`, scriptSrc.length === 1 && sources[0] === '\'self\'', `${scriptSrc.length} script-src`)
+  check(`${label}: allows no plugins and no base URL from another site`, directives.slice(1).join('; ') === 'object-src \'none\'; base-uri \'self\'', directives.slice(1).join('; '))
   check(`${label}: has inline scripts to cover`, executed.length > 0, `${executed.length}`)
   check(`${label}: every executed inline script is hashed, and nothing else`, expected.length === hashes.length && expected.every(hash => hashes.includes(hash)), `${hashes.length} hashes${expected.length === hashes.length ? '' : `, expected ${expected.length}`}`)
   check(`${label}: the JSON payload is not hashed`, scripts.some(script => script.type === 'application/json') && !scripts.filter(script => script.type === 'application/json').some(script => hashes.includes(`'sha256-${createHash('sha256').update(script.text, 'utf8').digest('base64')}'`)))
