@@ -50,7 +50,7 @@ describe('the admin font a site can set', () => {
     expect(readFileSync(file, 'utf8')).toMatch(root)
   })
 
-  test.each(['core/ComponentPlaceholder.vue', 'ui/InlineEdit.vue', 'main/ComponentGroup.vue', 'main/CwaPage.vue', 'main/auth/_parts/AuthTemplate.vue'])('%s, which visitors see, keeps the app\'s font', (file) => {
+  test.each(['core/ComponentPlaceholder.vue', 'core/ui/InlineEdit.vue', 'main/ComponentGroup.vue', 'main/CwaPage.vue', 'main/auth/_parts/AuthTemplate.vue'])('%s, which visitors see, keeps the app\'s font', (file) => {
     expect(readFileSync(join(runtime, 'templates/components', file), 'utf8')).not.toContain('admin-font')
   })
 })

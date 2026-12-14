@@ -4,7 +4,7 @@ import { computed, defineComponent, h, nextTick, ref } from 'vue'
 import { enableAutoUnmount, mount } from '@vue/test-utils'
 import type { CwaFieldState } from '#cwa/storage/stores/resources/state'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
-import InlineEdit from '#cwa/templates/components/ui/InlineEdit.vue'
+import InlineEdit from '#cwa/templates/components/core/ui/InlineEdit.vue'
 import { editClickPoints, replayEditClick } from './edit-on-click'
 import type { EditClickDom } from './edit-on-click'
 

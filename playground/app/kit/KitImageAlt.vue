@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { CwaUiButton, CwaUiDialog, CwaUiFormSection, CwaUiImageAlt, CwaUiImageSlots, CwaUiManagerTab } from '#components'
+import { CwaUiButton, CwaUiDialog, CwaUiFormSection, CwaUiImageAlt, CwaUiManagerTab } from '#components'
+import ImageSlots from '../../../src/runtime/templates/components/core/ui/ImageSlots.vue'
 import { createFakeSaveServer, liveFieldModel } from './fake-save-server'
 import { kitFieldSet } from './kit-field-set'
 
@@ -21,7 +22,7 @@ const dialogOpen = ref(false)
           :upload="set.upload"
           :alt="alt"
         />
-        <CwaUiImageSlots
+        <ImageSlots
           label="Images"
           :slots="[{ label: 'Desktop', upload: set.upload }, { label: 'Mobile', upload: set.upload }]"
         />
