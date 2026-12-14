@@ -5195,7 +5195,7 @@ test('134. coming back from a provider for an account with two-factor sign-in go
   await expect(choice.getByRole('radio').first()).toHaveAccessibleName('Passkey')
   await expect(choice.getByRole('radio').first()).toHaveAttribute('aria-checked', 'true')
   await expect(choice.getByText('Recommended', { exact: true })).toBeVisible()
-  const skip = page.getByRole('button', { name: 'Skip for now · we\'ll ask again in 30 days', exact: true })
+  const skip = page.getByRole('button', { name: 'Remind me in 30 days', exact: true })
   await expect(skip).toBeVisible()
   await settle()
   await ssoShot(page, 'landing-two-factor-enrolment-choice')

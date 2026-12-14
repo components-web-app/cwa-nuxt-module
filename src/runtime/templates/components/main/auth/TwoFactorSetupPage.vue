@@ -71,7 +71,7 @@
       v-if="canSkip && !codes"
       #after
     >
-      <div class="cwa:mt-stack cwa:flex cwa:justify-center">
+      <div class="cwa:mt-stack cwa:flex cwa:flex-col cwa:items-center">
         <button
           type="button"
           class="cwa:inline-flex cwa:min-h-target cwa:cursor-pointer cwa:items-center cwa:border-0 cwa:bg-transparent cwa:p-0 cwa:text-label cwa:text-fg-muted cwa:underline cwa:underline-offset-4 cwa:outline-1 cwa:outline-transparent cwa:hover:text-fg cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-accent-fg"
@@ -81,6 +81,13 @@
         >
           {{ setupSkipLabel(skipDays) }}
         </button>
+        <p
+          v-if="skipOnce && skipDays !== null"
+          class="cwa:m-0 cwa:text-label cwa:text-fg-muted"
+          data-testid="two-factor-skip-once"
+        >
+          You can only do this once
+        </p>
       </div>
     </template>
   </AuthTemplate>
@@ -127,6 +134,7 @@ const saved = ref(false)
 const site = ref('')
 const canSkip = ref(false)
 const skipDays = ref<number | null>(null)
+const skipOnce = ref(false)
 const skipping = ref(false)
 const template = useTemplateRef<InstanceType<typeof AuthTemplate>>('template')
 
@@ -155,6 +163,7 @@ async function offered() {
     const status = await readTwoFactorStatus($cwa)
     canSkip.value = status.canSkipSetup
     skipDays.value = status.setupSkipDays
+    skipOnce.value = status.setupSkipDeadlineEnforced
     return enrolOptions(status, canUsePasskeys())
   }
   catch {

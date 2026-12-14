@@ -7,6 +7,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 ### Added
 
 - The script policy adds a random nonce to its header, never to the page, so a script an edge adds later (Cloudflare's JavaScript Detections) can run; on by default, `cwa.csp.edgeNonce: false` turns it off. `cwa.csp.reportOnly: true` sends the policy as `Content-Security-Policy-Report-Only`, to see what it would block without blocking it [#756](https://github.com/components-web-app/cwa-nuxt-module/pull/756), [#755](https://github.com/components-web-app/cwa-nuxt-module/issues/755)
+- Two-factor setup's skip reads "Remind me in 7 days", and when the API allows only one skip it says "You can only do this once" under it (needs api-components-bundle's `setupSkipDeadlineEnforced`, #733) [#754](https://github.com/components-web-app/cwa-nuxt-module/pull/754)
 
 ### Changed
 
