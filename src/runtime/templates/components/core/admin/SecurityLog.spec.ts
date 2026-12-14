@@ -304,7 +304,8 @@ describe('filters kept in the query', () => {
     const { wrapper, route, reads } = await setup()
     const select = wrapper.getComponent(Select)
     const options = select.props('options') as MenuEntry[]
-    expect(options.map(option => 'group' in option ? option.group : option.label)).toEqual(['All events', 'Signing in', 'Linked accounts', 'Password and email', 'Users', 'Personal data', 'Acting as another user', 'Two-factor', 'Assistants', 'Settings'])
+    expect(options.map(option => 'group' in option ? option.group : option.label)).toEqual(['All events', 'Signing in', 'Linked accounts', 'Password and email', 'Users', 'Personal data', 'Acting as another user', 'Two-factor', 'Assistants', 'Settings', 'Access'])
+    expect((options[10] as { items: { label: string }[] }).items.map(item => item.label)).toEqual(['Access refused'])
     expect((options[1] as { items: { label: string }[] }).items.map(item => item.label)).toEqual(['Signed in', 'Signed out', 'Signed out everywhere', 'Session ended'])
     expect((options[5] as { items: { label: string }[] }).items.map(item => item.label)).toEqual(['Personal data downloaded'])
     expect((options[6] as { items: { label: string }[] }).items.map(item => item.label)).toEqual(['Started acting as another user', 'Stopped acting as another user'])
@@ -441,6 +442,14 @@ describe('an event opened', () => {
     expect(document.querySelector('[data-testid="security-entry-result"] [data-testid="badge-mark"]')).not.toBeNull()
     expect(detail('security-entry-person')).toBe('Not signed in')
     expect(document.querySelector('[data-testid="security-filter-actor"]')).toBeNull()
+  })
+
+  test('a refused request reads Access refused with its reason, and the resource it asked for as its item', async () => {
+    const { wrapper } = await setup([page([entry('1', { event: 'access_denied', outcome: 'failure', reason: 'cannot_publish', target: { '@id': '/component/html_contents/1', 'type': 'HtmlContent' } })])])
+    await openRow(wrapper)
+    expect(document.querySelector('[data-testid="dialog"] h2')!.textContent!.trim()).toBe('Access refused')
+    expect(detail('security-entry-result')).toBe('Failed Cannot publish')
+    expect(detail('security-entry-target')).toBe('/component/html_contents/1 Only this item')
   })
 
   test('an unknown username shows its fingerprint as text with Copy, and no item', async () => {

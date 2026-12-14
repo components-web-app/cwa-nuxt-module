@@ -25,7 +25,7 @@ import { useCwaLogin } from '#cwa/composables/login'
 import { useCwaToast } from '#cwa/composables/cwa-toast'
 import { formatCountdown } from '#cwa/api/retry-after'
 import { idleMinutesLabel } from '#cwa/api/sessions'
-import { idleLimitMs, sessionLock, warningLeadLabel } from '#cwa/admin/session-lock'
+import { expiryLeadLabel, idleLimitMs, sessionLock, warningLeadLabel } from '#cwa/admin/session-lock'
 import { failedSaves, onFailedSavesChange } from '#cwa/admin/field-states'
 import { loginPath } from '#build/cwa-login-path'
 
@@ -47,11 +47,15 @@ const { error, submitting, signIn, credentials, step, challenge, code, trustDevi
 const warning = computed(() => state.phase === 'warning')
 const overlay = computed(() => state.phase === 'enrol' || state.phase === 'locked' || state.phase === 'switched')
 const countdown = computed(() => formatCountdown(state.remaining))
-const lead = computed(() => warningLeadLabel(idleLimitMs($cwa.auth.user) ?? Number.POSITIVE_INFINITY))
+const expiry = computed(() => state.warningFor === 'expiry')
+const lead = computed(() => expiry.value ? expiryLeadLabel() : warningLeadLabel(idleLimitMs($cwa.auth.user) ?? Number.POSITIVE_INFINITY))
+const renewing = computed(() => state.phase === 'locked' && state.reason === 'renewing')
 const here = computed(() => router.currentRoute.value.fullPath)
 const minutes = computed(() => $cwa.auth.user?.effectiveIdleTimeoutMinutes)
 const WHY = {
   idle: () => `Signed out after ${minutes.value ? idleMinutesLabel(minutes.value) : 'a while'} idle, to keep the site safe.`,
+  renewing: () => 'Sign in again to start a new session before this one reaches its time limit.',
+  expired: () => 'Sessions end a set time after you sign in, so please sign in again.',
   revoked: () => 'You were signed out.',
   ended: () => 'Your session has ended, so nothing can be saved until you sign in again.',
   enrolled: () => 'Two-factor sign-in is on, so sign in again with your password, then confirm it\'s you.',
@@ -62,7 +66,7 @@ const ssoOnly = computed(() => $cwa.auth.user?.ssoOnly === true)
 const failed = ref(failedSaves($cwa).size)
 const unsaved = computed(() => $cwa.resourcesManager.requestCount.value > 0 || failed.value > 0)
 const ENROL_SSO = 'Your account now needs a second step when you sign in. Sign out, then sign in again with your linked account to set it up.'
-const heading = computed(() => state.phase === 'switched' ? `Signed in as ${state.signedInAs}` : state.phase === 'enrol' ? 'Set up two-factor sign-in' : 'Sign in again to carry on')
+const heading = computed(() => state.phase === 'switched' ? `Signed in as ${state.signedInAs}` : state.phase === 'enrol' ? 'Set up two-factor sign-in' : renewing.value ? 'Start a new session' : 'Sign in again to carry on')
 const summary = computed(() => state.phase === 'switched' ? 'The page has to reload.' : state.phase === 'enrol' ? (ssoOnly.value ? ENROL_SSO : 'Your account now needs a second step when you sign in. Changes not saved yet are kept and saved once you\'re signed in again.') : why.value)
 
 watch(() => $cwa.auth.twoFactorEnrolmentRequired, (required) => {
@@ -106,6 +110,13 @@ function stillHere() {
   lock.stillHere()
 }
 
+function overlayEscape(event: KeyboardEvent) {
+  event.preventDefault()
+  if (renewing.value) {
+    lock.cancelRenew()
+  }
+}
+
 function enrolled(how: 'enrolled' | 'skipped' = 'enrolled') {
   if (!lock.enrolled(how) && withoutTrailingSlash(router.currentRoute.value.path) !== loginPath) {
     router.push({ path: loginPath, query: { redirect: here.value } })
@@ -135,14 +146,14 @@ async function signOutInstead() {
         @escape-key-down.prevent="stillHere"
       >
         <AlertDialogTitle class="cwa:m-0 cwa:text-confirm cwa:text-fg">
-          Still there?
+          {{ expiry ? 'Your session is ending' : 'Still there?' }}
         </AlertDialogTitle>
         <AlertDialogDescription
           as="div"
           class="cwa:mt-2 cwa:flex cwa:flex-col cwa:gap-2 cwa:text-fg-secondary"
         >
           <p class="cwa:m-0">
-            You haven't done anything for a while. To keep the site safe, you'll be asked to sign in again in
+            {{ expiry ? 'Your session is reaching its time limit, so you\'ll be asked to sign in again in' : 'You haven\'t done anything for a while. To keep the site safe, you\'ll be asked to sign in again in' }}
             <span
               class="cwa:font-semibold cwa:text-fg cwa:tabular-nums"
               aria-hidden="true"
@@ -153,12 +164,19 @@ async function signOutInstead() {
             If you're signed out, this page stays as it is, and changes not saved yet are saved once you sign in again.
           </p>
         </AlertDialogDescription>
-        <div class="cwa:mt-5 cwa:flex cwa:justify-end">
+        <div class="cwa:mt-5 cwa:flex cwa:justify-end cwa:gap-2">
           <CwaUiButton
-            variant="solid"
-            label="I'm here"
+            :variant="expiry ? 'soft' : 'solid'"
+            :label="expiry ? 'Later' : 'I\'m here'"
             data-testid="session-here"
             @click="stillHere"
+          />
+          <CwaUiButton
+            v-if="expiry"
+            variant="solid"
+            label="Sign in again now"
+            data-testid="session-renew"
+            @click="lock.renew()"
           />
         </div>
       </AlertDialogContent>
@@ -169,7 +187,7 @@ async function signOutInstead() {
       <DialogContent
         data-testid="session-lock"
         class="cwa:admin-font cwa:fixed cwa:inset-0 cwa:z-session cwa:overflow-y-auto cwa:bg-stone-950 cwa:outline-none"
-        @escape-key-down.prevent
+        @escape-key-down="overlayEscape"
         @pointer-down-outside.prevent
         @focus-outside.prevent
         @interact-outside.prevent
@@ -248,7 +266,7 @@ async function signOutInstead() {
         <LoginPage
           v-else
           v-model="credentials"
-          title="Sign in again to carry on"
+          :title="heading"
           :error="error"
           :submitting="submitting"
           submit-button-text="Sign in"
@@ -277,6 +295,16 @@ async function signOutInstead() {
           <template #footer>
             <div>
               <button
+                v-if="renewing"
+                type="button"
+                class="cwa:inline-flex cwa:min-h-target cwa:cursor-pointer cwa:items-center cwa:border-0 cwa:bg-transparent cwa:p-0 cwa:text-label cwa:text-fg-muted cwa:underline cwa:underline-offset-4 cwa:outline-1 cwa:outline-transparent cwa:hover:text-fg cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-accent-fg"
+                data-testid="session-renew-cancel"
+                @click="lock.cancelRenew()"
+              >
+                Not now
+              </button>
+              <button
+                v-else
                 type="button"
                 class="cwa:inline-flex cwa:min-h-target cwa:cursor-pointer cwa:items-center cwa:border-0 cwa:bg-transparent cwa:p-0 cwa:text-label cwa:text-fg-muted cwa:underline cwa:underline-offset-4 cwa:outline-1 cwa:outline-transparent cwa:hover:text-fg cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-accent-fg"
                 data-testid="session-sign-out"
