@@ -124,7 +124,7 @@ export async function previewRestore($cwa: HistoryApi, entry: Pick<ChangeHistory
 }
 
 export async function restoreVersion($cwa: HistoryApi, entry: Pick<ChangeHistoryEntry, '@id'>) {
-  return await $cwa.cwaFetch.fetch<RestoreResult>(`${entry['@id']}/restore`, { method: 'POST', body: {}, retry: 0, timeout: TIMEOUT })
+  return await $cwa.cwaFetch.fetch<RestoreResult>(`${entry['@id']}/restore`, { method: 'POST', body: {}, retry: 0, timeout: TIMEOUT, withoutWriteHeaders: true })
 }
 
 export function restoreRefusal(error: unknown): RestoreRefusal {

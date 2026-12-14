@@ -46,6 +46,8 @@ function setup(phase = 'active', extra: Record<string, unknown> = {}, auth: Reco
     start: vi.fn(),
     stop: vi.fn(),
     stillHere: vi.fn(),
+    renew: vi.fn(),
+    cancelRenew: vi.fn(),
     signedIn: vi.fn(),
     enrol: vi.fn(),
     enrolled: vi.fn(),
@@ -128,6 +130,75 @@ describe('SessionLock (#614)', () => {
     expect(dialog.textContent).not.toContain('two minutes')
   })
 
+  test('a session reaching its time limit says so, not that they were idle, and counts down the ten minutes it gives whatever the idle limit', async () => {
+    const { lock } = setup('warning', { warningFor: 'expiry' }, { user: { '@id': '/users/admin', 'username': 'admin', 'effectiveIdleTimeoutMinutes': 1 } })
+    await flushPromises()
+    const dialog = byTestId('session-still-there')!
+    expect(dialog.getAttribute('role')).toBe('alertdialog')
+    expect(dialog.querySelector('h2')!.textContent!.trim()).toBe('Your session is ending')
+    expect(dialog.textContent).toContain('Your session is reaching its time limit, so you\'ll be asked to sign in again in 0:42about 10 minutes.')
+    expect(dialog.textContent).not.toContain('haven\'t done anything')
+    expect(dialog.textContent).toContain('If you\'re signed out, this page stays as it is, and changes not saved yet are saved once you sign in again.')
+    expect(byTestId('session-here')!.textContent!.trim()).toBe('Later')
+    expect(byTestId('session-renew')!.textContent!.trim()).toBe('Sign in again now')
+    byTestId('session-here')!.click()
+    expect(lock.stillHere).toHaveBeenCalledOnce()
+    expect(lock.renew).not.toHaveBeenCalled()
+    expect(await axe(document.body)).toHaveNoViolations()
+  })
+
+  test('"Sign in again now" opens the sign-in over the page, taking the focus there, and cancelling brings the focus back to the warning', async () => {
+    const { lock, login } = setup('warning', { warningFor: 'expiry' })
+    lock.renew.mockImplementation(() => {
+      lock.state.phase = 'locked'
+      lock.state.reason = 'renewing'
+    })
+    lock.cancelRenew.mockImplementation(() => {
+      lock.state.phase = 'warning'
+      lock.state.reason = undefined
+    })
+    await flushPromises()
+    byTestId('session-renew')!.click()
+    await flushPromises()
+    expect(lock.renew).toHaveBeenCalledOnce()
+    expect(byTestId('session-still-there')).toBeNull()
+    const overlay = byTestId('session-lock')!
+    expect(overlay.contains(document.activeElement)).toBe(true)
+    expect(overlay.getAttribute('aria-labelledby') && document.getElementById(overlay.getAttribute('aria-labelledby')!)!.textContent!.trim()).toBe('Start a new session')
+    expect(overlay.getAttribute('aria-describedby') && document.getElementById(overlay.getAttribute('aria-describedby')!)!.textContent!.trim()).toBe('Sign in again to start a new session before this one reaches its time limit.')
+    expect(byTestId('session-lock-why')!.querySelector('p')!.textContent!.trim()).toBe('Sign in again to start a new session before this one reaches its time limit.')
+    expect(login.credentials).toEqual({ username: 'admin', password: '' })
+    expect(byTestId('session-sign-out')).toBeNull()
+    expect(await axe(document.body)).toHaveNoViolations()
+    byTestId('session-renew-cancel')!.click()
+    await flushPromises()
+    expect(lock.cancelRenew).toHaveBeenCalledOnce()
+    expect(byTestId('session-lock')).toBeNull()
+    expect(byTestId('session-still-there')!.contains(document.activeElement)).toBe(true)
+  })
+
+  test('Escape closes the early sign-in back to the warning, but never the lock of a session that has ended', async () => {
+    const { lock } = setup('locked', { reason: 'renewing' })
+    await flushPromises()
+    byTestId('session-lock')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    expect(lock.cancelRenew).toHaveBeenCalledOnce()
+    lock.state.reason = 'expired'
+    await flushPromises()
+    byTestId('session-lock')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    expect(lock.cancelRenew).toHaveBeenCalledOnce()
+    expect(byTestId('session-lock')).not.toBeNull()
+    expect(byTestId('session-renew-cancel')).toBeNull()
+    expect(byTestId('session-sign-out')).not.toBeNull()
+  })
+
+  test('an idle warning still asks "Still there?"', async () => {
+    setup('warning', { warningFor: 'idle' })
+    await flushPromises()
+    expect(byTestId('session-still-there')!.querySelector('h2')!.textContent!.trim()).toBe('Still there?')
+    expect(byTestId('session-here')!.textContent!.trim()).toBe('I\'m here')
+    expect(byTestId('session-renew')).toBeNull()
+  })
+
   test('"I\'m here", or Escape, tells the lock someone is there', async () => {
     const { lock } = setup('warning')
     await flushPromises()
@@ -163,6 +234,12 @@ describe('SessionLock (#614)', () => {
     setup('locked', { reason })
     await flushPromises()
     expect(byTestId('session-lock-why')!.querySelector('p')!.textContent!.trim()).toBe(words)
+  })
+
+  test('says the session reached its time limit when it expired', async () => {
+    setup('locked', { reason: 'expired' })
+    await flushPromises()
+    expect(byTestId('session-lock-why')!.querySelector('p')!.textContent!.trim()).toBe('Sessions end a set time after you sign in, so please sign in again.')
   })
 
   test('signing in there hands over to the lock without leaving the page', async () => {

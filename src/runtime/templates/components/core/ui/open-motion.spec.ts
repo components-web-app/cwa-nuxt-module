@@ -64,7 +64,7 @@ describe('surfaces that open with the motion (#461)', () => {
   test('every popover, menu and select in the admin binds the shared popover motion', () => {
     const bare = floatingSurfaces.filter(surface => !/\b(popoverOpen|menuPanel|infoPanel|infoPopover)\b/.test(surface.tag)).map(surface => `${surface.file} ${surface.name}`)
 
-    expect(floatingSurfaces.length).toBe(16)
+    expect(floatingSurfaces.length).toBe(17)
     expect(bare).toEqual([])
   })
 })

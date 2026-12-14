@@ -1,5 +1,6 @@
 <template>
   <AuthTemplate
+    ref="template"
     :title="title"
     :submitting="submitting"
     :submit-button-text="submitButtonText"
@@ -50,7 +51,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted, useTemplateRef } from 'vue'
 import AuthTemplate from './_parts/AuthTemplate.vue'
 import AuthPageLink from './_parts/AuthPageLink.vue'
 import CwaUiInput from '../../ui/Input.vue'
@@ -69,12 +70,22 @@ const props = withDefaults(defineProps<{
   main?: boolean
   homePath?: string | false
   forgotPasswordPath?: string | false
+  takeFocus?: boolean
 }>(), {
   title: 'Sign in',
   error: undefined,
   main: true,
   homePath: '/',
   forgotPasswordPath: '/forgot-password',
+  takeFocus: false,
+})
+
+const template = useTemplateRef<InstanceType<typeof AuthTemplate>>('template')
+
+onMounted(() => {
+  if (props.takeFocus) {
+    template.value?.focusField('username')
+  }
 })
 
 defineSlots<{

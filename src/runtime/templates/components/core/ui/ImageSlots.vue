@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import CwaUiFileUpload from './FileUpload.vue'
-import type { CwaUploadField } from './FileUpload.vue'
+import CwaUiFileUpload from '../../ui/FileUpload.vue'
+import type { CwaUploadField } from '../../ui/FileUpload.vue'
 
 const { label, slots, accept = 'image/*' } = defineProps<{
   label: string

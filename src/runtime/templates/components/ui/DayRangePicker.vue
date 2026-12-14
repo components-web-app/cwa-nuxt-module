@@ -111,7 +111,7 @@ function clear() {
         <PopoverRoot v-model:open="open">
           <PopoverTrigger
             :id="id"
-            :aria-labelledby="labelId"
+            :aria-labelledby="`${labelId} ${id}-value`"
             :aria-describedby="describedBy"
             :aria-invalid="tone === 'danger' ? 'true' : undefined"
             :aria-busy="busy ? 'true' : undefined"
@@ -120,6 +120,7 @@ function clear() {
             :class="[fieldBox, fieldFill(tone, inactive), 'cwa:cursor-pointer cwa:gap-2 cwa:px-3 cwa:text-left cwa:aria-expanded:bg-field-hover cwa:aria-expanded:shadow-[inset_0_-2px_0_currentColor] cwa:outline-1 cwa:outline-transparent cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-accent-fg cwa:disabled:cursor-not-allowed']"
           >
             <span
+              :id="`${id}-value`"
               class="cwa:min-w-0 cwa:flex-1 cwa:truncate"
               :class="range ? 'cwa:text-fg' : 'cwa:text-fg-muted'"
             >{{ text }}</span>

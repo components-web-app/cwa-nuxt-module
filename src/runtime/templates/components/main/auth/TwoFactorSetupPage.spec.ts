@@ -372,3 +372,46 @@ describe('skipping setup for now', () => {
     expect(skip(wrapper).exists()).toBe(false)
   })
 })
+
+describe('focus follows each setup step (#715)', () => {
+  const title = () => document.querySelector('h1')!
+
+  test('a setup step that replaced the password form takes focus on its Protect your account heading; one the page opened on leaves focus where it was', async () => {
+    fetch.mockResolvedValueOnce(TOTP_ONLY).mockResolvedValueOnce({ otpauthUri: URI })
+    const taken = await mountSetup({ takeFocus: true })
+    expect(title().textContent?.trim()).toBe('Protect your account')
+    expect(document.activeElement).toBe(title())
+    taken.unmount()
+
+    fetch.mockResolvedValueOnce(TOTP_ONLY).mockResolvedValueOnce({ otpauthUri: URI })
+    await mountSetup()
+    expect(document.activeElement).toBe(document.body)
+  })
+
+  test('the first code accepted, which replaces the key and its field, moves focus to the Save your recovery codes heading', async () => {
+    fetch.mockResolvedValueOnce(TOTP_ONLY).mockResolvedValueOnce({ otpauthUri: URI }).mockResolvedValueOnce({ recoveryCodes: ['AAAA-BBBB'] })
+    const wrapper = await mountSetup()
+    await wrapper.get('input[name="code"]').setValue('123456')
+    ;(document.querySelector('input[name="code"]') as HTMLElement).focus()
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(title().textContent?.trim()).toBe('Save your recovery codes')
+    expect(document.activeElement).toBe(title())
+  })
+
+  test('a passkey made moves focus to the Save your recovery codes heading too', async () => {
+    const webauthn = installWebAuthn()
+    try {
+      webauthn.create.mockResolvedValue(attestationCredential())
+      fetch.mockResolvedValueOnce(BOTH).mockResolvedValueOnce(OPTIONS).mockResolvedValueOnce({ recoveryCodes: ['AAAA-BBBB'] })
+      const wrapper = await mountSetup()
+      await wrapper.get('form').trigger('submit')
+      await flushPromises()
+      expect(title().textContent?.trim()).toBe('Save your recovery codes')
+      expect(document.activeElement).toBe(title())
+    }
+    finally {
+      webauthn.restore()
+    }
+  })
+})

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onMounted, provide, ref, shallowRef } from 'vue'
+import { computed, nextTick, onMounted, provide, ref, shallowRef, useTemplateRef } from 'vue'
+import type { Component } from 'vue'
 import CwaUiAlert from '#cwa/templates/components/ui/Alert.vue'
 import CwaUiBadge from '#cwa/templates/components/ui/Badge.vue'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
@@ -9,6 +10,7 @@ import OrphanRow from '../admin/OrphanRow.vue'
 import RecoveryCodes from './RecoveryCodes.vue'
 import EnrolMethodChoice from './EnrolMethodChoice.vue'
 import { createAnnouncer } from '#cwa/templates/components/core/ui/field-context'
+import { moveFocus } from '#cwa/templates/components/core/ui/move-focus'
 import { announceKey } from '#cwa/templates/components/core/ui/field-keys'
 import {
   addTotp,
@@ -40,7 +42,11 @@ import type { SsoStepUp } from '#cwa/composables/sso-step-up'
 import { needsSsoReauthentication } from '#cwa/api/sso'
 import { formatDateTime, formatDay } from '#cwa/resources/date-time-input'
 
-const TotpSetup = defineAsyncComponent(() => import('./TotpSetup.vue'))
+const totpSetup = shallowRef<Component>()
+
+async function loadTotpSetup() {
+  totpSetup.value ??= (await import('./TotpSetup.vue')).default
+}
 
 const available = defineModel<boolean>('available')
 
@@ -67,6 +73,27 @@ const site = ref('')
 const choosing = ref(false)
 const method = ref<TwoFactorEnrolMethod>('totp')
 const adding = ref(false)
+const root = useTemplateRef<HTMLElement>('root')
+const newCodesSection = useTemplateRef<{ $el: HTMLElement }>('newCodesSection')
+
+async function focusIn(selector: string) {
+  await nextTick()
+  root.value?.querySelector<HTMLElement>(selector)?.focus()
+}
+
+async function focusCodeField() {
+  await loadTotpSetup()
+  await focusIn('[data-testid="two-factor-setup-form"] input')
+}
+
+async function focusNewCodes() {
+  await nextTick()
+  const section = newCodesSection.value?.$el
+  const headingId = section?.getAttribute('aria-labelledby')
+  moveFocus(headingId ? section!.ownerDocument.getElementById(headingId) : undefined)
+}
+
+const focusTurnOn = () => focusIn('[data-testid="two-factor-turn-on"]')
 
 const enrolMethods = computed(() => status.value ? enrolOptions(status.value, browserHasPasskeys.value) : [])
 const lastFactor = computed(() => !!status.value?.enabled && !status.value.methods.includes('totp') && status.value.passkeys.length === 1)
@@ -148,14 +175,22 @@ function turnOn() {
   if (enrolMethods.value.length > 1) {
     method.value = enrolMethods.value[0]!
     choosing.value = true
-    return
+    return focusIn('[data-testid="two-factor-method"] [role="radio"][aria-checked="true"]')
   }
   return turnOnWith(enrolMethods.value[0] ?? 'totp')
 }
 
-function chosen() {
+function cancelChoosing() {
   choosing.value = false
-  return turnOnWith(method.value)
+  return focusTurnOn()
+}
+
+async function chosen() {
+  choosing.value = false
+  await turnOnWith(method.value)
+  if (!otpauthUri.value && !codes.value) {
+    await focusTurnOn()
+  }
 }
 
 async function turnOnWith(chosenMethod: TwoFactorEnrolMethod) {
@@ -197,9 +232,13 @@ async function turnOnWith(chosenMethod: TwoFactorEnrolMethod) {
     },
   })
   failure = await signInAgainFor(step, failure)
+  if (otpauthUri.value) {
+    await focusCodeField()
+  }
   if (!failure && options) {
     try {
       codes.value = await registerFirstPasskey($cwa, await createPasskey(options))
+      await focusNewCodes()
       await changed('Two-factor sign-in is on')
     }
     catch (error) {
@@ -235,7 +274,13 @@ async function startAddingTotp() {
   else if (uri) {
     adding.value = true
     otpauthUri.value = uri
+    await focusCodeField()
   }
+}
+
+function savedCodes() {
+  codes.value = undefined
+  return focusIn('[data-testid="recovery-codes-regenerate"]')
 }
 
 function cancelSetup() {
@@ -260,6 +305,9 @@ async function confirmSetup() {
       codes.value = await confirmTotp($cwa, code.value.trim())
     }
     cancelSetup()
+    if (codes.value) {
+      await focusNewCodes()
+    }
     await changed(added ? 'Authenticator app added' : 'Two-factor sign-in is on')
   }
   catch (error) {
@@ -389,7 +437,10 @@ async function removePasskey(passkey: TwoFactorPasskey) {
 </script>
 
 <template>
-  <div data-testid="two-factor-settings">
+  <div
+    ref="root"
+    data-testid="two-factor-settings"
+  >
     <CwaUiAlert
       v-if="loadFailed && !status && offered"
       tone="danger"
@@ -435,7 +486,9 @@ async function removePasskey(passkey: TwoFactorPasskey) {
             data-testid="two-factor-setup-form"
             @submit.prevent="confirmSetup"
           >
-            <TotpSetup
+            <component
+              :is="totpSetup"
+              v-if="totpSetup"
               v-model="code"
               :otpauth-uri="otpauthUri"
               :invalid="codeError"
@@ -479,7 +532,7 @@ async function removePasskey(passkey: TwoFactorPasskey) {
             <CwaUiButton
               label="Cancel"
               data-testid="two-factor-cancel-method"
-              @click="choosing = false"
+              @click="cancelChoosing"
             />
           </div>
         </form>
@@ -515,6 +568,7 @@ async function removePasskey(passkey: TwoFactorPasskey) {
       </CwaUiFormSection>
       <CwaUiFormSection
         v-if="codes"
+        ref="newCodesSection"
         title="Your new recovery codes"
       >
         <RecoveryCodes
@@ -525,7 +579,7 @@ async function removePasskey(passkey: TwoFactorPasskey) {
           <CwaUiButton
             label="I've saved them"
             data-testid="recovery-codes-done"
-            @click="codes = undefined"
+            @click="savedCodes"
           />
         </div>
       </CwaUiFormSection>

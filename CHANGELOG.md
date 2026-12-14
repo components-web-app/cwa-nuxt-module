@@ -4,6 +4,33 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+## [2.0.0-alpha.55] - 2026-12-14
+
+Needs api-components-bundle 2.0.0-alpha.66.
+
+### Added
+
+- A session the API ends for its maximum length locks with its own words and keeps the page; the admin is warned ten minutes before `/me`'s `sessionEndsAt` and can sign in again early to start a new session (needs api-components-bundle's `sessionEndsAt`), and the security log words `access_denied` under a new Access group [#733](https://github.com/components-web-app/cwa-nuxt-module/pull/733)
+- Production pages send a strict `Content-Security-Policy: script-src 'self'` with a SHA-256 hash of each inline script they run, so a cached page's policy still matches it; `cwa.csp.scriptSrc` adds a site's own script sources and `cwa.csp: false` turns it off [#734](https://github.com/components-web-app/cwa-nuxt-module/pull/734), [#732](https://github.com/components-web-app/cwa-nuxt-module/issues/732)
+- `CwaUiLanguagePopover` lets an author mark a passage's language and direction in rich text, searching common languages by name or code or typing any language tag; the playground's reference editor has a Language button that uses it [#729](https://github.com/components-web-app/cwa-nuxt-module/pull/729), [#728](https://github.com/components-web-app/cwa-nuxt-module/issues/728)
+
+### Changed
+
+- `CwaUiBackgroundParticles` and `CwaUiImageSlots` are internal and no longer global components: the first is only the error page's background, the second only the kit's image row [#731](https://github.com/components-web-app/cwa-nuxt-module/pull/731)
+- Rich text keeps `lang` and `dir` on any allowed tag, so text in another language or writing direction is announced and laid out correctly; a value that isn't a language tag or `ltr`, `rtl` or `auto` is dropped, as api-components-bundle#721 does [#727](https://github.com/components-web-app/cwa-nuxt-module/pull/727), [#726](https://github.com/components-web-app/cwa-nuxt-module/issues/726)
+- The rich-text allow-list matches api-components-bundle's: `title` on every allowed tag, `ol type` (1, a, A, i or I), `colgroup`/`col` with a numeric `span`, and base64 PNG, JPEG, GIF, WebP or AVIF `data:` images in `img src` (never SVG, never in a link) [#723](https://github.com/components-web-app/cwa-nuxt-module/pull/723)
+
+### Deprecated
+
+- `CwaUiInlineEdit`: use `CwaUiInlineText`, which renders the editor in edit mode. It warns once in development and will be removed in the next alpha without further warning [#731](https://github.com/components-web-app/cwa-nuxt-module/pull/731)
+
+### Fixed
+
+- Restoring a version from the change history updates the page in the tab that restored it, positions, page data and routes included: the restore is sent without this tab's client id, so its live updates are applied here as they arrive [#736](https://github.com/components-web-app/cwa-nuxt-module/pull/736)
+- In edit mode, **Skip to content** moves focus to the page again, instead of opening the link menu off screen [#725](https://github.com/components-web-app/cwa-nuxt-module/pull/725), [#714](https://github.com/components-web-app/cwa-nuxt-module/issues/714)
+- Focus follows each two-factor step, in My profile and when signing in, instead of falling to the top of the page [#725](https://github.com/components-web-app/cwa-nuxt-module/pull/725), [#715](https://github.com/components-web-app/cwa-nuxt-module/issues/715)
+- The date range field's name includes the dates it shows, so a screen reader reads "Dates, Any dates" [#725](https://github.com/components-web-app/cwa-nuxt-module/pull/725), [#716](https://github.com/components-web-app/cwa-nuxt-module/issues/716)
+
 ## [2.0.0-alpha.54] - 2026-12-11
 
 Needs api-components-bundle 2.0.0-alpha.63.
@@ -730,7 +757,8 @@ Needs api-components-bundle 2.0.0-alpha.54.
 
 - First tagged release of `@cwa/nuxt`; releases are now published from `v*` tags ([7c61b7c](https://github.com/components-web-app/cwa-nuxt-module/commit/7c61b7ce331ec4a0cb8e76951a5de2ff806ed07a))
 
-[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.54...HEAD
+[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.55...HEAD
+[2.0.0-alpha.55]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.54...v2.0.0-alpha.55
 [2.0.0-alpha.54]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.53...v2.0.0-alpha.54
 [2.0.0-alpha.53]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.52...v2.0.0-alpha.53
 [2.0.0-alpha.52]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.51...v2.0.0-alpha.52

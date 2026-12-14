@@ -75,6 +75,7 @@ describe('an event in words', () => {
   test.each([
     ['idle_timeout', 'Session ended after inactivity'],
     ['session_revoked', 'Session ended'],
+    ['session_expired', 'Session reached its maximum length'],
     [null, 'Session ended'],
   ])('a session that ended with the reason %s reads “%s”, and its reason is not repeated after it', (reason, words) => {
     const ended = entry({ event: 'session_refresh', outcome: 'failure', reason, target: { '@id': '/users/1', 'type': 'User', 'label': 'alice' } })
@@ -87,6 +88,31 @@ describe('an event in words', () => {
     expect(entryResult(entry({ event: 'session_refresh', outcome: 'success' }))).toBe('success')
     expect(entryResult(entry({ outcome: 'failure', reason: 'invalid_credentials' }))).toBe('failure')
     expect(entryResult(entry())).toBe('success')
+  })
+
+  test('words an access_denied failure as Access refused with its reason', () => {
+    const denied = entry({ event: 'access_denied', outcome: 'failure', reason: 'forbidden', target: { '@id': '/component/html_contents/1', 'type': 'HtmlContent' } })
+    expect(eventWords(denied)).toBe('Access refused')
+    expect(entrySummary(denied)).toBe('alice · Not allowed')
+    expect(entryResult(denied)).toBe('failure')
+  })
+
+  test.each([
+    ['invalid_token', 'Sign-in token refused'],
+    ['session_revoked', 'Session ended'],
+  ])('a refused credential with the reason %s reads “%s” after Access refused', (reason, words) => {
+    const denied = entry({ event: 'access_denied', outcome: 'failure', reason, target: null })
+    expect(eventWords(denied)).toBe('Access refused')
+    expect(entrySummary(denied)).toBe(`alice · ${words}`)
+  })
+
+  test('humanises a reason it has no words for', () => {
+    const denied = entry({ event: 'access_denied', outcome: 'failure', reason: 'cannot_publish', target: { '@id': '/component/html_contents/1', 'type': 'HtmlContent' } })
+    expect(entrySummary(denied)).toBe('alice · Cannot publish')
+  })
+
+  test('lists access_denied under Access in the event filter', () => {
+    expect(AUDIT_EVENT_GROUPS.find(({ group }) => group === 'Access')?.events).toEqual(['access_denied'])
   })
 
   test('no reason has no words', () => {

@@ -8,11 +8,13 @@
     :submitting="submitting"
     :locked="locked"
     :error="twoFactorError"
+    :take-focus="stepChanged"
     @verify="verify"
     @restart="restart"
   />
   <TwoFactorSetupPage
     v-else-if="step === 'setup'"
+    :take-focus="stepChanged"
     @done="finishSignIn"
     @skipped="finishSignIn"
     @restart="restart"
@@ -25,6 +27,7 @@
     submit-button-text="Sign in"
     :home-path="homePath"
     :forgot-password-path="forgotPasswordPath"
+    :take-focus="stepChanged"
     @submit="signIn"
   >
     <template
@@ -37,7 +40,7 @@
 </template>
 
 <script setup lang="ts">
-import { defineAsyncComponent, provide } from 'vue'
+import { defineAsyncComponent, provide, ref, watch } from 'vue'
 import LoginPage from './auth/LoginPage.vue'
 import { signInCardKey } from './auth/_parts/sign-in-card'
 import { useCwaLogin } from '#cwa/composables/login'
@@ -69,5 +72,10 @@ provide(signInCardKey, { header: () => slots.header?.() })
 const { error, submitting, signIn, credentials, step, challenge, code, trustDevice, twoFactorError, locked, verify, finishSignIn, restart, redirectTarget } = useCwaLogin({
   redirect: () => props.redirect,
   onSignedIn: () => emit('signedIn'),
+})
+
+const stepChanged = ref(false)
+watch(step, () => {
+  stepChanged.value = true
 })
 </script>

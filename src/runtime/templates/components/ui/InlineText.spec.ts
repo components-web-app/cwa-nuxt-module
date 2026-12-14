@@ -32,7 +32,7 @@ function fieldModel(text: string | null): ResourceModelField<string> {
 
 async function freshModules() {
   vi.resetModules()
-  vi.doMock('#cwa/templates/components/ui/InlineEdit.vue', editorModule)
+  vi.doMock('#cwa/templates/components/core/ui/InlineEdit.vue', editorModule)
   const { default: InlineText } = await import('./InlineText.vue')
   const loader = await import('#cwa/templates/components/core/ui/inline-editor-loader')
   return { InlineText, loader }
@@ -128,6 +128,21 @@ describe('CwaUiInlineText (#713)', () => {
     expect(editorLoad.calls).toBe(1)
   })
 
+  test('in edit mode it renders the internal InlineEdit, never the deprecated CwaUiInlineEdit that warns', async () => {
+    vi.resetModules()
+    vi.doMock('#cwa/templates/components/core/ui/InlineEdit.vue', editorModule)
+    vi.doMock('#cwa/templates/components/ui/InlineEdit.vue', () => ({ default: defineComponent({ props: ['model'], setup: () => () => h('span', { 'data-testid': 'deprecated-editor' }) }) }))
+    const { default: InlineText } = await import('./InlineText.vue')
+    const { html } = renders(InlineText, fieldModel('How we build'))
+
+    cwa.admin.isEditing = true
+    await flushPromises()
+
+    expect(html()).toContain('data-testid="editor"')
+    expect(html()).not.toContain('deprecated-editor')
+    vi.doUnmock('#cwa/templates/components/ui/InlineEdit.vue')
+  })
+
   test('a failed load leaves the text on screen, reports nothing, and is tried again next time', async () => {
     editorLoad.fail = true
     const { InlineText, loader } = await freshModules()
@@ -137,7 +152,7 @@ describe('CwaUiInlineText (#713)', () => {
     expect(html()).toBe('<h1>How we build</h1>')
 
     editorLoad.fail = false
-    vi.doMock('#cwa/templates/components/ui/InlineEdit.vue', editorModule)
+    vi.doMock('#cwa/templates/components/core/ui/InlineEdit.vue', editorModule)
     await loader.loadInlineEditor()
     await flushPromises()
     expect(html()).toContain('data-testid="editor"')

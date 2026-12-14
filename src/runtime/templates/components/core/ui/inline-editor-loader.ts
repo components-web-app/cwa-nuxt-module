@@ -9,7 +9,7 @@ export function inlineEditor() {
 }
 
 export function loadInlineEditor() {
-  loading ??= import('#cwa/templates/components/ui/InlineEdit.vue')
+  loading ??= import('#cwa/templates/components/core/ui/InlineEdit.vue')
     .then(({ default: loaded }) => {
       editor.value = markRaw(loaded)
     })

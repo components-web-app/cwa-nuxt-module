@@ -667,6 +667,25 @@ describe('Header', () => {
       area.remove()
     })
 
+    test('in edit mode on a site page, Skip to content is never taken as a site link: its click stops at the header, so no link menu opens (#714)', async () => {
+      mockCwa({ admin: buildAdmin({ isEditing: true }) })
+      const area = document.createElement('div')
+      area.setAttribute('data-cwa-page-area', '')
+      document.body.append(area)
+      const root = document.createElement('div')
+      const rootClick = vi.fn()
+      root.addEventListener('click', rootClick)
+      document.body.append(root)
+      const wrapper = mountHeader({ attachTo: root })
+      await flushPromises()
+      await skip(wrapper)[0]!.trigger('click')
+      expect(document.activeElement).toBe(area)
+      expect(rootClick).not.toHaveBeenCalled()
+      wrapper.unmount()
+      root.remove()
+      area.remove()
+    })
+
     test('the page area keeps a tabindex of its own after Skip to content leaves it (#658)', async () => {
       mockCwa()
       const area = document.createElement('div')

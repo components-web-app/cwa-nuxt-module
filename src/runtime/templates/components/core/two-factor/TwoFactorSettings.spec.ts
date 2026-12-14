@@ -518,4 +518,112 @@ describe('sign-in security in My profile (#657)', () => {
       expect(posted('/2fa/totp')).toEqual([{}])
     })
   })
+
+  describe('focus follows each step (#715)', () => {
+    const OFF_BOTH = { ...OFF, enrolMethods: ['totp', 'passkey'] }
+    const OPTIONS = { challenge: 'Y2g', rp: { name: 'Example' }, user: { id: 'dXNlcg', name: 'admin', displayName: 'admin' }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }] }
+    const checkedCard = () => document.querySelector('[data-testid="two-factor-method"] [role="radio"][aria-checked="true"]')
+    const turnOnButton = () => document.querySelector('[data-testid="two-factor-turn-on"]')
+    const codeField = () => document.querySelector('[data-testid="two-factor-setup-form"] input')
+    const newCodesHeading = () => [...document.querySelectorAll('h1, h2, h3, h4')].find(heading => heading.textContent?.trim() === 'Your new recovery codes')
+
+    test('Turn on, which the method cards replace, moves focus to the chosen card, and Cancel on the cards moves it back to Turn on', async () => {
+      const webauthn = installWebAuthn()
+      try {
+        const wrapper = await setup({ '/2fa': [OFF_BOTH] })
+        ;(turnOnButton() as HTMLElement).focus()
+        await wrapper.get('[data-testid="two-factor-turn-on"]').trigger('click')
+        await settle()
+        expect(checkedCard()).not.toBeNull()
+        expect(document.activeElement).toBe(checkedCard())
+
+        await wrapper.get('[data-testid="two-factor-cancel-method"]').trigger('click')
+        await settle()
+        expect(document.activeElement).toBe(turnOnButton())
+      }
+      finally {
+        webauthn.restore()
+      }
+    })
+
+    test('once the password is confirmed, focus is on the Code from the app field that replaced Turn on', async () => {
+      const wrapper = await setup({ '/2fa': [OFF], '/2fa/totp': [{ otpauthUri: URI }] })
+      confirmWith('typed-password')
+      await wrapper.get('[data-testid="two-factor-turn-on"]').trigger('click')
+      await settle()
+      expect(codeField()).not.toBeNull()
+      expect(document.activeElement).toBe(codeField())
+    })
+
+    test('once the password and code are confirmed for Add authenticator app, focus is on the Code from the app field that replaced it', async () => {
+      const PASSKEY_ONLY = { ...ON, methods: ['passkey', 'recovery'], enrolMethods: ['totp', 'passkey'] }
+      const wrapper = await setup({ '/2fa': [PASSKEY_ONLY], '/2fa/totp': [{ otpauthUri: URI }] })
+      confirmWith('typed-password', '123456')
+      await wrapper.get('[data-testid="two-factor-add-totp"]').trigger('click')
+      await settle()
+      expect(codeField()).not.toBeNull()
+      expect(document.activeElement).toBe(codeField())
+    })
+
+    test('once the password is confirmed for an authenticator app chosen on the cards, focus is on the Code from the app field; a password dialog cancelled there puts it back on Turn on', async () => {
+      const webauthn = installWebAuthn()
+      try {
+        const wrapper = await setup({ '/2fa': [OFF_BOTH], '/2fa/totp': [{ otpauthUri: URI }] })
+        confirm.mockResolvedValue(false)
+        await wrapper.get('[data-testid="two-factor-turn-on"]').trigger('click')
+        await settle()
+        await wrapper.get('[data-testid="two-factor-method-form"]').trigger('submit')
+        await settle()
+        expect(document.activeElement).toBe(turnOnButton())
+
+        confirmWith('typed-password')
+        await wrapper.get('[data-testid="two-factor-turn-on"]').trigger('click')
+        await settle()
+        await wrapper.findAll('[data-testid="two-factor-method"] [role="radio"]').find(card => card.text().includes('Authenticator app'))!.trigger('click')
+        await wrapper.get('[data-testid="two-factor-method-form"]').trigger('submit')
+        await settle()
+        expect(document.activeElement).toBe(codeField())
+      }
+      finally {
+        webauthn.restore()
+      }
+    })
+
+    test('once the code is accepted, focus is on the Your new recovery codes heading, and I\'ve saved them moves it to Make new recovery codes, the control now in their place', async () => {
+      const wrapper = await setup({ '/2fa': [OFF, { ...ON, passkeys: [] }], '/2fa/totp': [{ otpauthUri: URI }], '/2fa/totp/confirm': [{ recoveryCodes: ['AAAA-BBBB', 'CCCC-DDDD'] }] })
+      confirmWith('typed-password')
+      await wrapper.get('[data-testid="two-factor-turn-on"]').trigger('click')
+      await settle()
+      await wrapper.get('[data-testid="two-factor-setup-form"] input').setValue('123456')
+      await wrapper.get('[data-testid="two-factor-setup-form"]').trigger('submit')
+      await settle()
+      const heading = newCodesHeading()!
+      expect(heading).toBeDefined()
+      expect(document.activeElement).toBe(heading)
+      expect(heading.getAttribute('tabindex')).toBe('-1')
+
+      await wrapper.get('[data-testid="recovery-codes-done"]').trigger('click')
+      await settle()
+      expect(newCodesHeading()).toBeUndefined()
+      expect(document.activeElement).toBe(document.querySelector('[data-testid="recovery-codes-regenerate"]'))
+    })
+
+    test('a passkey that turns it on also moves focus to the Your new recovery codes heading', async () => {
+      const webauthn = installWebAuthn()
+      try {
+        webauthn.create.mockResolvedValue(attestationCredential())
+        const wrapper = await setup({ '/2fa': [OFF_BOTH, { ...ON, methods: ['passkey', 'recovery'] }], '/2fa/passkeys/options': [OPTIONS], '/2fa/passkeys': [{ recoveryCodes: ['AAAA-BBBB'] }] })
+        confirmWith('typed-password')
+        await wrapper.get('[data-testid="two-factor-turn-on"]').trigger('click')
+        await settle()
+        await wrapper.get('[data-testid="two-factor-method-form"]').trigger('submit')
+        await settle()
+        expect(newCodesHeading()).toBeDefined()
+        expect(document.activeElement).toBe(newCodesHeading())
+      }
+      finally {
+        webauthn.restore()
+      }
+    })
+  })
 })

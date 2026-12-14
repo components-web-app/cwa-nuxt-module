@@ -13,9 +13,8 @@ import {
   CwaUiDescriptorFields,
   CwaUiEditPlaceholder,
   CwaUiImageAlt,
-  CwaUiImageSlots,
-  CwaUiInlineEdit,
   CwaUiInlineHandoff,
+  CwaUiLanguagePopover,
   CwaUiLinkPopover,
   CwaUiFileUpload,
   CwaUiMultiSelect,
@@ -44,6 +43,8 @@ import type { CwaResource } from '../../../src/runtime/resources/resource-utils'
 import type { MenuEntry } from '../../../src/runtime/templates/components/core/ui/menu-entries'
 import Toast from '../../../src/runtime/templates/components/core/ui/Toast.vue'
 import FormGroup from '../../../src/runtime/templates/components/core/ui/FormGroup.vue'
+import ImageSlots from '../../../src/runtime/templates/components/core/ui/ImageSlots.vue'
+import InlineEdit from '../../../src/runtime/templates/components/core/ui/InlineEdit.vue'
 import ResourceStack from '../../../src/runtime/templates/components/core/ui/ResourceStack.vue'
 import type { CwaToastOptions } from '../../../src/runtime/composables/cwa-toast'
 import { badgeTintPercent } from '../../../src/runtime/templates/components/ui/kit-looks'
@@ -151,12 +152,21 @@ const linkAt = ref<HTMLElement>()
 const linkOpen = ref(false)
 const linkHref = ref<string | null>('/kitchens')
 const linkNewTab = ref(false)
+const languageAt = ref<HTMLElement>()
+const languageOpen = ref(false)
+const languageLang = ref<string | null>('fr-CA')
+const languageDir = ref<string | null>(null)
 const stackArea = useTemplateRef<HTMLElement>('stackArea')
 let stopLongPress: (() => void) | undefined
 onMounted(() => {
   stopLongPress = stackArea.value ? listenForLongPress(stackArea.value) : undefined
 })
 onBeforeUnmount(() => stopLongPress?.())
+
+function openLanguage(event: MouseEvent) {
+  languageAt.value = event.currentTarget as HTMLElement
+  languageOpen.value = !languageOpen.value
+}
 
 function openLink(event: MouseEvent) {
   linkAt.value = event.currentTarget as HTMLElement
@@ -919,7 +929,7 @@ const badgeTones = [
           </div>
           <div class="kit-bar">
             <CwaUiManagerTab>
-              <CwaUiImageSlots
+              <ImageSlots
                 label="Before and after"
                 :slots="[{ label: 'Before', upload: uploadSamples[0]!.upload }, { label: 'After', upload: uploadSamples[1]!.upload }]"
               />
@@ -933,15 +943,15 @@ const badgeTones = [
           In-page editing
         </h2>
         <p class="kit-note">
-          InlineEdit edits short text where it sits, in the page's own type: click or Enter to edit, and typing saves as you go and never changes how the text looks. Enter or Escape stops editing. InlineHandoff is the bar's side of it: Edit on page scrolls to the editor on the page and focuses it, and Escape there comes back to the button; with no editor on the page it opens a dialog.
+          InlineText edits short text where it sits; outside edit mode it is plain text, and in edit mode it renders the internal InlineEdit shown here, which edits it, in the page's own type: click or Enter to edit, and typing saves as you go and never changes how the text looks. Enter or Escape stops editing. InlineHandoff is the bar's side of it: Edit on page scrolls to the editor on the page and focuses it, and Escape there comes back to the button; with no editor on the page it opens a dialog.
         </p>
-        <h3>InlineEdit</h3>
+        <h3>InlineText's editor</h3>
         <div
           class="kit-page-sample"
           data-testid="kit-inline-edit"
         >
           <h1 class="kit-page-title">
-            <CwaUiInlineEdit
+            <InlineEdit
               :model="inlineTitle"
               label="Title"
               placeholder="Add a title"
@@ -951,14 +961,14 @@ const badgeTones = [
             class="kit-page-title kit-page-title-styled"
             data-testid="kit-inline-edit-styled"
           >
-            <CwaUiInlineEdit
+            <InlineEdit
               :model="inlineStyled"
               label="Centred title"
               placeholder="Add a title"
             />
           </h1>
           <p data-testid="kit-inline-edit-empty">
-            <CwaUiInlineEdit
+            <InlineEdit
               :model="inlineEmpty"
               label="Strapline"
               placeholder="Add a strapline"
@@ -1022,6 +1032,28 @@ const badgeTones = [
           :new-tab="linkNewTab"
           @apply="({ href, newTab }) => { linkHref = href; linkNewTab = newTab }"
           @remove="linkHref = null"
+        />
+        <h3>LanguagePopover</h3>
+        <p class="kit-note">
+          The rich-text editor's Language button. Language: <output data-testid="kit-language">{{ languageLang ?? 'none' }}{{ languageLang && languageDir ? ` (${languageDir})` : '' }}</output>
+        </p>
+        <div class="kit-row">
+          <CwaUiButton
+            label="Language"
+            size="sm"
+            aria-haspopup="dialog"
+            :aria-expanded="languageOpen ? 'true' : 'false'"
+            @click="openLanguage"
+          />
+        </div>
+        <CwaUiLanguagePopover
+          v-if="languageAt"
+          v-model:open="languageOpen"
+          :at="languageAt"
+          :lang="languageLang"
+          :dir="languageDir"
+          @apply="({ lang, dir }) => { languageLang = lang; languageDir = dir ?? null }"
+          @remove="languageLang = null; languageDir = null"
         />
       </section>
 

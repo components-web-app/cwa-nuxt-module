@@ -273,6 +273,54 @@ describe('<CwaSignIn />, the whole sign-in in one component for a site\'s own lo
     expect(navigateTo).toHaveBeenCalledExactlyOnceWith('/members', { replace: true })
   })
 
+  describe('focus follows each step (#715)', () => {
+    test('the code step, which replaces the password form, takes focus on its code field', async () => {
+      await atCodeStep()
+      expect(document.activeElement).toBe(document.querySelector('input[name="code"]'))
+    })
+
+    test('the setup step, which replaces the password form, takes focus on its Protect your account heading', async () => {
+      auth.signIn.mockResolvedValue(refused('https://api.example.com/login', 403, { reason: 'two_factor_enrolment_required' }))
+      api(answer('/2fa/totp', { otpauthUri: 'otpauth://totp/Example:admin?secret=JBSWY3DPEHPK3PXP&issuer=Example' }))
+      const wrapper = await mountSignIn()
+      await signInWith(wrapper)
+      const heading = card().querySelector('h1')!
+      expect(heading.textContent?.trim()).toBe('Protect your account')
+      expect(document.activeElement).toBe(heading)
+    })
+
+    test('a provider landing that opens on the code step leaves focus where the page load put it', async () => {
+      route.query = { two_factor: '1' }
+      await mountSignIn()
+      expect(card().querySelector('h1')!.textContent?.trim()).toBe('Confirm it\'s you')
+      expect(document.activeElement).toBe(document.body)
+    })
+
+    test('a provider landing that opens on the setup step leaves focus where the page load put it', async () => {
+      route.query = { two_factor_enrolment: '1' }
+      api(answer('/2fa/totp', { otpauthUri: 'otpauth://totp/Example:admin?secret=JBSWY3DPEHPK3PXP&issuer=Example' }))
+      await mountSignIn()
+      expect(card().querySelector('h1')!.textContent?.trim()).toBe('Protect your account')
+      expect(document.activeElement).toBe(document.body)
+    })
+
+    test('Back to sign in, which replaces the step with the password form, takes focus on the username field', async () => {
+      const wrapper = await atCodeStep()
+      await wrapper.get('[data-testid="two-factor-restart"]').trigger('click')
+      await settle()
+      expect(card().querySelector('h1')!.textContent?.trim()).toBe('Sign in')
+      expect(document.activeElement).toBe(document.querySelector('input[name="username"]'))
+    })
+
+    test('Back to sign in from a provider landing also takes focus on the username field', async () => {
+      route.query = { two_factor: '1' }
+      const wrapper = await mountSignIn()
+      await wrapper.get('[data-testid="two-factor-restart"]').trigger('click')
+      await settle()
+      expect(document.activeElement).toBe(document.querySelector('input[name="username"]'))
+    })
+  })
+
   describe('coming back from a provider', () => {
     test('a landing that needs the code opens on the code step with what it names', async () => {
       route.query = { two_factor: '1', two_factor_methods: 'totp', trusted_device_days: '14' }

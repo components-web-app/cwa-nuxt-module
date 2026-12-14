@@ -12,6 +12,7 @@ export const AUDIT_EVENT_GROUPS: { group: string, events: AuditEvent[] }[] = [
   { group: 'Two-factor', events: ['two_factor_enabled', 'two_factor_disabled', 'two_factor_reset', 'two_factor_locked', 'step_up'] },
   { group: 'Assistants', events: ['assistant_connected', 'assistant_live_changes_enabled', 'assistant_live_changes_disabled', 'assistant_disconnected'] },
   { group: 'Settings', events: ['site_setting_changed'] },
+  { group: 'Access', events: ['access_denied'] },
 ]
 
 const EVENT_WORDS: Record<string, string> = {
@@ -46,6 +47,7 @@ const EVENT_WORDS: Record<string, string> = {
   site_setting_changed: 'Site setting changed',
   sso_linked: 'Linked account added',
   sso_unlinked: 'Linked account removed',
+  access_denied: 'Access refused',
 }
 
 const FAILED_EVENT_WORDS: Record<string, string> = {
@@ -79,6 +81,9 @@ const REASON_WORDS: Record<string, string> = {
   token_reused: 'Its sign-in token was reused',
   link_required: 'Account not linked to this provider yet',
   email_not_verified: 'Email address not verified',
+  session_expired: 'Session reached its maximum length',
+  forbidden: 'Not allowed',
+  invalid_token: 'Sign-in token refused',
 }
 
 const PROVIDER_NAMES: Record<string, string> = {

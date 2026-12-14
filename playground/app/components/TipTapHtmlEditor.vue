@@ -39,6 +39,15 @@
         >
           Link
         </button>
+        <button
+          class="px-1.5 py-1 content-center items-center aria-expanded:bg-blue-600 aria-expanded:text-white"
+          :class="[editor.isActive('language') ? 'bg-black text-white' : null]"
+          aria-haspopup="dialog"
+          :aria-expanded="languageOpen ? 'true' : 'false'"
+          @click="showLanguageManager"
+        >
+          Language
+        </button>
       </bubble-menu>
 
       <floating-menu
@@ -75,6 +84,15 @@
       @apply="applyLink"
       @remove="removeLink"
     />
+    <CwaUiLanguagePopover
+      v-if="languageAt"
+      v-model:open="languageOpen"
+      :at="languageAt"
+      :lang="languageLang"
+      :dir="languageDir"
+      @apply="applyLanguage"
+      @remove="removeLanguage"
+    />
     <CwaUiRemoteChangeConflict
       v-if="remoteChange"
       :change="remoteChange"
@@ -86,6 +104,7 @@
 <script lang="ts" setup>
 import { StarterKit } from '@tiptap/starter-kit'
 import { HeadingId } from '~/tiptap/heading-id'
+import { Language } from '~/tiptap/language'
 import { Placeholder } from '@tiptap/extension-placeholder'
 import { Link } from '@tiptap/extension-link'
 import { Collaboration } from '@tiptap/extension-collaboration'
@@ -175,6 +194,7 @@ function extensions(shared?: Shared) {
       ...(shared ? { undoRedo: false as const } : {}),
     }),
     HeadingId,
+    Language,
     Placeholder.configure({
       placeholder: 'Write something …',
       emptyEditorClass: 'is-editor-empty text-inherit opacity-50',
@@ -509,6 +529,33 @@ function removeLink() {
 }
 
 watch(linkOpen, (open) => {
+  !open && editor.value?.commands.focus()
+})
+
+const languageAt = ref<{ x: number, y: number }>()
+const languageOpen = ref(false)
+const languageLang = ref<string | null>(null)
+const languageDir = ref<string | null>(null)
+
+function showLanguageManager(event: MouseEvent) {
+  if (!editor.value) return
+  const { lang, dir } = editor.value.getAttributes('language')
+  const { left, bottom } = (event.currentTarget as HTMLElement).getBoundingClientRect()
+  languageLang.value = lang ?? null
+  languageDir.value = dir ?? null
+  languageAt.value = { x: left, y: bottom }
+  languageOpen.value = true
+}
+
+function applyLanguage({ lang, dir }: { lang: string, dir?: 'ltr' | 'rtl' }) {
+  editor.value?.chain().focus().extendMarkRange('language').setLanguage({ lang, dir: dir ?? null }).run()
+}
+
+function removeLanguage() {
+  editor.value?.chain().focus().extendMarkRange('language').unsetLanguage().run()
+}
+
+watch(languageOpen, (open) => {
   !open && editor.value?.commands.focus()
 })
 

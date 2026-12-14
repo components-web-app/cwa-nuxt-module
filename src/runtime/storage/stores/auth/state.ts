@@ -25,6 +25,7 @@ export interface CwaUser extends CwaResource {
   idleTimeoutMinutes?: number | null
   effectiveIdleTimeoutMinutes?: number | null
   defaultIdleTimeoutMinutes?: number | null
+  sessionEndsAt?: string | null
 }
 
 export interface CwaAuthStateInterface {
