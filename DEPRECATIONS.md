@@ -208,21 +208,3 @@ Until then a short value is still read in places.
 
 **Precondition:** the module requires an api-components-bundle release
 containing #431, and its upgrade notes tell sites to run the prefix command.
-
----
-
-## Remove in the alpha after 2.0.0-alpha.55
-
-### The public `CwaUiInlineEdit`
-
-The in-page text editor is internal (`core/ui/InlineEdit.vue`): sites use
-`CwaUiInlineText`, which renders it in edit mode and keeps the text on screen
-until it has loaded ([#713](https://github.com/components-web-app/cwa-nuxt-module/issues/713)).
-`ui/InlineEdit.vue` is kept for one alpha as a wrapper that warns once per app
-in development.
-
-**Delete:** `src/runtime/templates/components/ui/InlineEdit.vue` and
-`ui/InlineEdit.spec.ts`, and the "never the deprecated CwaUiInlineEdit" test in
-`ui/InlineText.spec.ts`.
-
-**Precondition:** 2.0.0-alpha.55 is released with the warning.
