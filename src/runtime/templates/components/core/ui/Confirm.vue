@@ -11,6 +11,7 @@ import {
 import CwaUiButton from '../../ui/Button.vue'
 import StateGlyph from './StateGlyph.vue'
 import { dialogOpen, overlayOpen } from './open-motion'
+import { moveFocus } from './move-focus'
 import { fieldBox, fieldFill } from './field-looks'
 import { typedCanStillMatch, typedMatches } from '#cwa/composables/cwa-confirm'
 import type { CwaConfirmFactor, CwaConfirmLine, CwaConfirmPassword, CwaConfirmRefused, CwaConfirmTwoFactor, CwaConfirmTyped } from '#cwa/composables/cwa-confirm'
@@ -59,6 +60,7 @@ const extraButton = useTemplateRef<InstanceType<typeof CwaUiButton>>('extraButto
 const input = useTemplateRef<HTMLInputElement>('input')
 const passwordInput = useTemplateRef<HTMLInputElement>('passwordInput')
 const codeInput = useTemplateRef<HTMLInputElement>('codeInput')
+const codeErrorText = useTemplateRef<HTMLElement>('codeErrorText')
 
 const hasPassword = computed(() => !asksPassword || secret.value !== '')
 const allowsRecovery = computed(() => !!twoFactor.value?.methods.includes('recovery'))
@@ -127,6 +129,11 @@ async function go_(factor?: CwaConfirmFactor) {
     code.value = ''
     await nextTick()
     codeError.value = refusal.twoFactor.message
+    if (twoFactor.value.blocked) {
+      await nextTick()
+      moveFocus(codeErrorText.value)
+      return
+    }
     codeInput.value?.focus()
     return
   }
@@ -359,6 +366,7 @@ function onEnter() {
           <p
             v-if="codeError"
             :id="codeErrorId"
+            ref="codeErrorText"
             role="alert"
             data-testid="confirm-code-error"
             class="cwa:mt-2 cwa:mb-0 cwa:flex cwa:items-start cwa:gap-1.5 cwa:text-helper cwa:text-danger-fg"

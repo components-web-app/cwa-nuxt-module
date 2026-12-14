@@ -123,3 +123,25 @@ describe('focus as the code step opens (#715)', () => {
     expect(document.activeElement).toBe(document.body)
   })
 })
+
+describe('focus when the code step locks (#746)', () => {
+  test('a code step that locks moves focus from the code field to the message that replaces it', async () => {
+    const wrapper = await mountStep()
+    codeInput()!.focus()
+    await wrapper.setProps({ locked: true, error: 'Two-factor sign-in is blocked until 10/12/2026 09:30. An administrator can reset it sooner.' })
+    await flushPromises()
+    expect(codeInput()).toBeNull()
+    const message = byTestId('auth-error')!
+    expect(message.textContent).toContain('An administrator can reset it sooner.')
+    expect(document.activeElement).toBe(message)
+    expect(await axe(document.body)).toHaveNoViolations()
+  })
+
+  test('a wrong code that does not lock leaves focus where it was', async () => {
+    const wrapper = await mountStep()
+    codeInput()!.focus()
+    await wrapper.setProps({ error: 'Too many wrong codes. Try again in 15 minutes.' })
+    await flushPromises()
+    expect(document.activeElement).toBe(codeInput())
+  })
+})

@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Fixed
+
+- Keyboard focus no longer falls to the top of the page when Cancel closes the authenticator app's QR code form in My profile (it goes back to the button that opened it) or when a two-factor code step locks, at sign-in or in a step-up (it goes to the message that replaces the code field) [#748](https://github.com/components-web-app/cwa-nuxt-module/pull/748), [#746](https://github.com/components-web-app/cwa-nuxt-module/issues/746)
+
 ## [2.0.0-alpha.55] - 2026-12-14
 
 Needs api-components-bundle 2.0.0-alpha.66.

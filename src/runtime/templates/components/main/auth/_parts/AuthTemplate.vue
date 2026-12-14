@@ -25,6 +25,7 @@
       </p>
       <CwaUiAlert
         v-if="errorText"
+        ref="errorAlert"
         tone="danger"
         :title="errorText"
         data-testid="auth-error"
@@ -106,6 +107,7 @@ const announcement = computed(() => errorText.value ?? props.fieldErrors ?? prop
 
 const form = useTemplateRef<HTMLFormElement>('form')
 const successAlert = useTemplateRef<{ focus: () => void }>('successAlert')
+const errorAlert = useTemplateRef<{ focus: () => void }>('errorAlert')
 const titleHeading = useTemplateRef<HTMLElement>('title')
 
 watch(() => props.fieldErrors, (fieldErrors) => {
@@ -131,6 +133,10 @@ function focusTitle() {
   moveFocus(titleHeading.value)
 }
 
+function focusError() {
+  errorAlert.value?.focus()
+}
+
 function focusField(name: string) {
   form.value?.querySelector<HTMLElement>(`[name="${name}"]`)?.focus()
 }
@@ -138,6 +144,7 @@ function focusField(name: string) {
 defineExpose({
   submitForm,
   focusTitle,
+  focusError,
   focusField,
 })
 defineSlots<{
