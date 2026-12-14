@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Added
+
+- Two-factor setup says how many days are left to skip it ("You can skip this for 3 more days") under Skip for now, counted from the API's own `Date`, when the API enforces a skip deadline (needs api-components-bundle's `setupSkipDeadlineEnforced`, #733) [#754](https://github.com/components-web-app/cwa-nuxt-module/pull/754)
+
 ### Fixed
 
 - Keyboard focus no longer falls to the top of the page when Cancel closes the authenticator app's QR code form in My profile (it goes back to the button that opened it) or when a two-factor code step locks, at sign-in or in a step-up (it goes to the message that replaces the code field) [#748](https://github.com/components-web-app/cwa-nuxt-module/pull/748), [#746](https://github.com/components-web-app/cwa-nuxt-module/issues/746)
