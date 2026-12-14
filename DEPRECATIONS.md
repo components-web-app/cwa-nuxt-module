@@ -8,6 +8,27 @@ entry with no precondition is not a deprecation, it is a todo.
 
 ---
 
+## Remove when Nuxt keeps the old page until a new layout has loaded
+
+### Loading a route rule's layout before navigating
+
+In Nuxt 4.7.1 `NuxtLayoutProvider` provides `isCurrent: (route) => name === false || …`
+(`nuxt/dist/app/components/nuxt-layout.js`), so a page with `layout: false` treats every
+route as its own. Navigating from one (`/_cwa/connect`) to a page whose layout has not
+loaded mounts that page with no layout, then again inside the layout, and anything
+typed or autofilled in between is lost. Nuxt's prefetch plugin loads the layout first
+only when page meta names it, and the module's default layout is the `appLayout` route
+rule, so `plugin-route-layout.client.ts` loads that layout in a `beforeEach`.
+
+**Delete:** `src/runtime/plugin-route-layout.client.ts`, its spec, its `addPlugin` in
+`module.ts` and the test in `module.spec.ts`.
+
+**First:** a Nuxt release that keeps the old page on screen until a new layout's code
+has loaded, or that loads a route rule's `appLayout` before the navigation as it does
+page meta's (check that scenario 126 still passes with the plugin removed).
+
+---
+
 ## Remove when the bundle defaults a page's title to `null`
 
 ### Skipping the `'Unnamed Page'` title

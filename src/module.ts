@@ -909,6 +909,11 @@ declare module '#app' {
         mode: 'client',
       })
 
+      addPlugin({
+        src: resolve('./runtime/plugin-route-layout.client'),
+        mode: 'client',
+      })
+
       nuxt.options.runtimeConfig.cwa = defu(nuxt.options.runtimeConfig.cwa, {
         apiUrl: '',
         readiness: { ...READINESS_DEFAULTS },
