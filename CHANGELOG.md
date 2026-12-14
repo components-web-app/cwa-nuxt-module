@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+## [2.0.0-alpha.56] - 2026-12-14
+
+Needs api-components-bundle 2.0.0-alpha.67.
+
 ### Added
 
 - The script policy adds a random nonce to its header, never to the page, so a script an edge adds later (Cloudflare's JavaScript Detections) can run; on by default, `cwa.csp.edgeNonce: false` turns it off. `cwa.csp.reportOnly: true` sends the policy as `Content-Security-Policy-Report-Only`, to see what it would block without blocking it [#756](https://github.com/components-web-app/cwa-nuxt-module/pull/756), [#755](https://github.com/components-web-app/cwa-nuxt-module/issues/755)
@@ -776,7 +780,8 @@ Needs api-components-bundle 2.0.0-alpha.54.
 
 - First tagged release of `@cwa/nuxt`; releases are now published from `v*` tags ([7c61b7c](https://github.com/components-web-app/cwa-nuxt-module/commit/7c61b7ce331ec4a0cb8e76951a5de2ff806ed07a))
 
-[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.55...HEAD
+[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.56...HEAD
+[2.0.0-alpha.56]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.55...v2.0.0-alpha.56
 [2.0.0-alpha.55]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.54...v2.0.0-alpha.55
 [2.0.0-alpha.54]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.53...v2.0.0-alpha.54
 [2.0.0-alpha.53]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.52...v2.0.0-alpha.53
