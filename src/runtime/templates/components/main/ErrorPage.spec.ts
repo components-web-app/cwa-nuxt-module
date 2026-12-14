@@ -31,7 +31,7 @@ function createWrapper(error: Record<string, unknown>, path = '/') {
     global: {
       stubs: {
         CwaLogo: true,
-        CwaUiBackgroundParticles: true,
+        BackgroundParticles: true,
         NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
         ClientOnly: { template: '<div><slot /></div>' },
         CwaLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },

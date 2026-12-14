@@ -7,12 +7,18 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 ### Added
 
 - A session the API ends for its maximum length locks with its own words and keeps the page; the admin is warned ten minutes before `/me`'s `sessionEndsAt` and can sign in again early to start a new session (needs api-components-bundle's `sessionEndsAt`), and the security log words `access_denied` under a new Access group [#733](https://github.com/components-web-app/cwa-nuxt-module/pull/733)
+- Production pages send a strict `Content-Security-Policy: script-src 'self'` with a SHA-256 hash of each inline script they run, so a cached page's policy still matches it; `cwa.csp.scriptSrc` adds a site's own script sources and `cwa.csp: false` turns it off [#734](https://github.com/components-web-app/cwa-nuxt-module/pull/734), [#732](https://github.com/components-web-app/cwa-nuxt-module/issues/732)
 - `CwaUiLanguagePopover` lets an author mark a passage's language and direction in rich text, searching common languages by name or code or typing any language tag; the playground's reference editor has a Language button that uses it [#729](https://github.com/components-web-app/cwa-nuxt-module/pull/729), [#728](https://github.com/components-web-app/cwa-nuxt-module/issues/728)
 
 ### Changed
 
+- `CwaUiBackgroundParticles` and `CwaUiImageSlots` are internal and no longer global components: the first is only the error page's background, the second only the kit's image row [#731](https://github.com/components-web-app/cwa-nuxt-module/pull/731)
 - Rich text keeps `lang` and `dir` on any allowed tag, so text in another language or writing direction is announced and laid out correctly; a value that isn't a language tag or `ltr`, `rtl` or `auto` is dropped, as api-components-bundle#721 does [#727](https://github.com/components-web-app/cwa-nuxt-module/pull/727), [#726](https://github.com/components-web-app/cwa-nuxt-module/issues/726)
 - The rich-text allow-list matches api-components-bundle's: `title` on every allowed tag, `ol type` (1, a, A, i or I), `colgroup`/`col` with a numeric `span`, and base64 PNG, JPEG, GIF, WebP or AVIF `data:` images in `img src` (never SVG, never in a link) [#723](https://github.com/components-web-app/cwa-nuxt-module/pull/723)
+
+### Deprecated
+
+- `CwaUiInlineEdit`: use `CwaUiInlineText`, which renders the editor in edit mode. It warns once in development and will be removed in the next alpha without further warning [#731](https://github.com/components-web-app/cwa-nuxt-module/pull/731)
 
 ### Fixed
 

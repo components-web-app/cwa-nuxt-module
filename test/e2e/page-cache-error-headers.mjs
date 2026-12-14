@@ -110,10 +110,14 @@ function expectRobots(label, robots, blocked) {
   check(label, Object.values(robots).every(value => value === blocked), JSON.stringify(robots))
 }
 
+function framePolicies(headers) {
+  return (headers.get('content-security-policy') ?? '').split(',').map(policy => policy.trim()).filter(policy => policy && !policy.startsWith('script-src ')).join(', ')
+}
+
 async function loadFrameHeaders(path) {
   const response = await fetch(`${appBase}${path}`, { redirect: 'manual', headers: { accept: 'text/html' } })
   await response.text()
-  return { csp: response.headers.get('content-security-policy'), xfo: response.headers.get('x-frame-options') }
+  return { csp: framePolicies(response.headers) || null, xfo: response.headers.get('x-frame-options') }
 }
 
 async function expectFraming(label, path, refused) {
@@ -224,7 +228,7 @@ async function main() {
     check(path, status === 200 && (headers.get('content-security-policy') ?? '').split(',').map(value => value.trim()).includes('frame-ancestors \'none\'') && headers.get('cache-control') === 'private, no-store' && headers.get('referrer-policy') === 'no-referrer' && !headers.has('surrogate-key'), `${status} csp=${headers.get('content-security-policy')} cache-control=${headers.get('cache-control')} referrer-policy=${headers.get('referrer-policy')}`)
   }
   const other = await fetch(`${appBase}/_cwa`, { headers: { accept: 'text/html' } })
-  check('another admin page keeps its own headers', other.headers.get('content-security-policy') === 'frame-ancestors \'self\'' && !other.headers.has('referrer-policy'), `csp=${other.headers.get('content-security-policy')} referrer-policy=${other.headers.get('referrer-policy')}`)
+  check('another admin page keeps its own headers', framePolicies(other.headers) === 'frame-ancestors \'self\'' && !other.headers.has('referrer-policy'), `csp=${other.headers.get('content-security-policy')} referrer-policy=${other.headers.get('referrer-policy')}`)
 
   console.log('\nsearch engines are blocked only by the stored setting\n')
 

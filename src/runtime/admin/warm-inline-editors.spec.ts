@@ -80,7 +80,7 @@ describe('loading the inline editor before Edit is pressed (#713)', () => {
   test('by default it loads the editor CwaUiInlineText shows, so entering edit mode swaps the text for it in one render', async () => {
     vi.useFakeTimers()
     vi.resetModules()
-    vi.doMock('#cwa/templates/components/ui/InlineEdit.vue', () => ({ default: { name: 'InlineEditStub' } }))
+    vi.doMock('#cwa/templates/components/core/ui/InlineEdit.vue', () => ({ default: { name: 'InlineEditStub' } }))
     const { warmInlineEditors: warm } = await import('./warm-inline-editors')
     const { inlineEditor } = await import('#cwa/templates/components/core/ui/inline-editor-loader')
     const { $cwa } = makeCwa(true)
@@ -91,6 +91,6 @@ describe('loading the inline editor before Edit is pressed (#713)', () => {
     await vi.dynamicImportSettled()
 
     expect(inlineEditor().value).toMatchObject({ name: 'InlineEditStub' })
-    vi.doUnmock('#cwa/templates/components/ui/InlineEdit.vue')
+    vi.doUnmock('#cwa/templates/components/core/ui/InlineEdit.vue')
   })
 })

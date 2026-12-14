@@ -14,7 +14,7 @@ const forbidden = [
   { marker: 'Invalid DateTime', source: 'luxon' },
   { marker: 'InvalidXml', source: 'fast-xml-parser' },
   { marker: 'data-reka-date-field-segment', source: 'reka-ui' },
-  { marker: 'OES_texture_half_float', source: 'ui/BackgroundParticles.vue' },
+  { marker: 'OES_texture_half_float', source: 'core/ui/BackgroundParticles.vue' },
   { marker: 'CwaLayoutSecondary:[]', source: 'cwa-component-group-declarations' },
   { marker: 'last_event_id', source: 'api/mercure-client.ts' },
   { marker: 'orphaned_resources/delete', source: 'api/orphaned-resource-requests.ts' },

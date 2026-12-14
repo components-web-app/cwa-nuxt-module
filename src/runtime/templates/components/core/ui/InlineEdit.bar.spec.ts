@@ -5,8 +5,8 @@ import type { Ref } from 'vue'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { useCwaResourceModel } from '#cwa/composables/cwa-resource-model'
 import InlineEdit from './InlineEdit.vue'
-import ManagerTab from './ManagerTab.vue'
-import Input from './Input.vue'
+import ManagerTab from '../../ui/ManagerTab.vue'
+import Input from '../../ui/Input.vue'
 
 const store = vi.hoisted(() => ({ resources: {} as Record<string, { data: Record<string, unknown> }> }))
 const selected = vi.hoisted(() => ({ iri: undefined as unknown as { value: string } }))
