@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Changed
+
+- The script policy counts only the script elements a browser runs, read with an HTML tokenizer, and also sends `object-src 'none'` and `base-uri 'self'` [#PR](https://github.com/components-web-app/cwa-nuxt-module/pull/PR)
+
 ## [2.0.0-alpha.55] - 2026-12-14
 
 Needs api-components-bundle 2.0.0-alpha.66.

@@ -51,31 +51,31 @@ async function cspOf(body: string, contentType = 'text/html;charset=utf-8', rout
 
 describe('the script policy sent with each rendered page', () => {
   test('allows the site and the page\'s own inline scripts', async () => {
-    expect(await cspOf(page)).toEqual([`script-src 'self' ${hash('a()')}`])
+    expect(await cspOf(page)).toEqual([`script-src 'self' ${hash('a()')}; object-src 'none'; base-uri 'self'`])
   })
 
   test('is a header of its own beside the frame-ancestors policy, which stays as it was', async () => {
-    expect(await cspOf(page, undefined, 'frame-ancestors \'self\'')).toEqual(['frame-ancestors \'self\'', `script-src 'self' ${hash('a()')}`])
+    expect(await cspOf(page, undefined, 'frame-ancestors \'self\'')).toEqual(['frame-ancestors \'self\'', `script-src 'self' ${hash('a()')}; object-src 'none'; base-uri 'self'`])
   })
 
   test('adds the sources the site lists in cwa.csp.scriptSrc', async () => {
     settings.options.csp = { scriptSrc: ['https://analytics.example'] }
-    expect(await cspOf(page)).toEqual([`script-src 'self' https://analytics.example ${hash('a()')}`])
+    expect(await cspOf(page)).toEqual([`script-src 'self' https://analytics.example ${hash('a()')}; object-src 'none'; base-uri 'self'`])
   })
 
   test('allows the origin of a CDN the built assets are served from', async () => {
     settings.cdnURL = 'https://cdn.example/site/'
-    expect(await cspOf(page)).toEqual([`script-src 'self' https://cdn.example ${hash('a()')}`])
+    expect(await cspOf(page)).toEqual([`script-src 'self' https://cdn.example ${hash('a()')}; object-src 'none'; base-uri 'self'`])
   })
 
   test('allows the host of a protocol-relative CDN URL, on the page\'s own scheme', async () => {
     settings.cdnURL = '//cdn.example/site/'
-    expect(await cspOf(page)).toEqual([`script-src 'self' cdn.example ${hash('a()')}`])
+    expect(await cspOf(page)).toEqual([`script-src 'self' cdn.example ${hash('a()')}; object-src 'none'; base-uri 'self'`])
   })
 
   test('adds nothing for a CDN URL on the site itself', async () => {
     settings.cdnURL = '/assets/'
-    expect(await cspOf(page)).toEqual([`script-src 'self' ${hash('a()')}`])
+    expect(await cspOf(page)).toEqual([`script-src 'self' ${hash('a()')}; object-src 'none'; base-uri 'self'`])
   })
 
   test.each(['application/json;charset=utf-8', 'text/plain'])('is not sent with a %s response from the renderer', async (contentType) => {
