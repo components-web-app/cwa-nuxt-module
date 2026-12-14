@@ -11,6 +11,7 @@
     ref="listContent"
     fetch-url="/_/layouts"
     noun="layouts"
+    singular-noun="layout"
     :columns="columns"
     :search-fields="['reference', 'uiComponent']"
   >

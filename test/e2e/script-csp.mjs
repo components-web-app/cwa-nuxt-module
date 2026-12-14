@@ -80,7 +80,8 @@ async function load(path) {
 async function expectCovered(label, path, { status = 200, framed = false } = {}) {
   const page = await load(path)
   const scriptSrc = page.policies.filter(policy => policy.startsWith('script-src '))
-  const sources = scriptSrc[0]?.split(' ').slice(1) ?? []
+  const directives = scriptSrc[0]?.split(';').map(directive => directive.trim()) ?? []
+  const sources = directives[0]?.split(' ').slice(1) ?? []
   const scripts = scriptsOf(page.html)
   const executed = scripts.filter(script => script.src === null && javaScriptTypes.includes(script.type))
   const expected = [...new Set(executed.map(script => `'sha256-${createHash('sha256').update(script.text, 'utf8').digest('base64')}'`))]
@@ -89,8 +90,11 @@ async function expectCovered(label, path, { status = 200, framed = false } = {})
 
   check(`${label}: answers ${status}`, page.status === status, String(page.status))
   check(`${label}: one script-src policy, starting with 'self'`, scriptSrc.length === 1 && sources[0] === '\'self\'', `${scriptSrc.length} script-src`)
+  check(`${label}: allows no plugins and no base URL from another site`, directives.slice(1).join('; ') === 'object-src \'none\'; base-uri \'self\'', directives.slice(1).join('; '))
   check(`${label}: has inline scripts to cover`, executed.length > 0, `${executed.length}`)
   check(`${label}: every executed inline script is hashed, and nothing else`, expected.length === hashes.length && expected.every(hash => hashes.includes(hash)), `${hashes.length} hashes${expected.length === hashes.length ? '' : `, expected ${expected.length}`}`)
+  const nonces = sources.filter(source => source.startsWith('\'nonce-'))
+  check(`${label}: one nonce for scripts the edge adds, never written into the page`, nonces.length === 1 && /^'nonce-[A-Za-z0-9+/]{22}=='$/.test(nonces[0]) && !page.html.includes(nonces[0].slice(7, -1)), nonces.join(' '))
   check(`${label}: the JSON payload is not hashed`, scripts.some(script => script.type === 'application/json') && !scripts.filter(script => script.type === 'application/json').some(script => hashes.includes(`'sha256-${createHash('sha256').update(script.text, 'utf8').digest('base64')}'`)))
   check(`${label}: its entry module is served from the site itself`, entries.length > 0 && entries.every(script => script.src.startsWith('/') && !script.src.startsWith('//')), entries.map(script => script.src).join(' '))
   check(`${label}: ${framed ? 'keeps' : 'has no'} frame-ancestors policy beside it`, page.policies.includes('frame-ancestors \'self\'') === framed, page.policies.filter(policy => !policy.startsWith('script-src')).join(' | '))
@@ -121,7 +125,9 @@ async function main() {
   const cached = await expectCovered('a CWA page', '/real')
   check('a CWA page: the policy is sent with the HTML a shared cache stores', !!cached.surrogateKey?.startsWith('cwa-html'), cached.surrogateKey)
   const again = await load('/real')
-  check('a CWA page: the same page renders the same policy again', again.policies.join() === cached.policies.join())
+  const withoutNonce = policies => policies.join().replace(/ 'nonce-[^']+'/, '')
+  const nonceOf = policies => policies.join().match(/'nonce-[^']+'/)?.[0]
+  check('a CWA page: the same page renders the same policy again, with a new nonce', withoutNonce(again.policies) === withoutNonce(cached.policies) && nonceOf(again.policies) !== nonceOf(cached.policies), `${nonceOf(cached.policies)} then ${nonceOf(again.policies)}`)
   await expectCovered('an app\'s own page', '/static')
   await expectCovered('a URL with no route, rendered by the error page', '/nope-123', { status: 404 })
   await expectCovered('an API failure during the render', '/broken', { status: 500 })

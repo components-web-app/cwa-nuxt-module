@@ -4,6 +4,29 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+## [2.0.0-alpha.56] - 2026-12-14
+
+Needs api-components-bundle 2.0.0-alpha.67.
+
+### Added
+
+- The script policy adds a random nonce to its header, never to the page, so a script an edge adds later (Cloudflare's JavaScript Detections) can run; on by default, `cwa.csp.edgeNonce: false` turns it off. `cwa.csp.reportOnly: true` sends the policy as `Content-Security-Policy-Report-Only`, to see what it would block without blocking it [#756](https://github.com/components-web-app/cwa-nuxt-module/pull/756), [#755](https://github.com/components-web-app/cwa-nuxt-module/issues/755)
+- Two-factor setup's skip reads "Remind me in 7 days", and when the API allows only one skip it says "You can only do this once" under it (needs api-components-bundle's `setupSkipDeadlineEnforced`, #733) [#754](https://github.com/components-web-app/cwa-nuxt-module/pull/754)
+
+### Changed
+
+- The script policy counts only the script elements a browser runs, read with an HTML tokenizer, and also sends `object-src 'none'` and `base-uri 'self'` [#749](https://github.com/components-web-app/cwa-nuxt-module/pull/749)
+
+### Removed
+
+- `CwaUiInlineEdit`, deprecated in 2.0.0-alpha.55: use `CwaUiInlineText` [#752](https://github.com/components-web-app/cwa-nuxt-module/pull/752)
+
+### Fixed
+
+- In edit mode a component whose root element is a paragraph is now a named group, so screen readers read its name, and a list that has loaded one item announces it in the singular ("1 user", not "1 users") [#753](https://github.com/components-web-app/cwa-nuxt-module/pull/753), [#751](https://github.com/components-web-app/cwa-nuxt-module/issues/751)
+- Keyboard focus no longer falls to the top of the page when Cancel closes the authenticator app's QR code form in My profile (it goes back to the button that opened it) or when a two-factor code step locks, at sign-in or in a step-up (it goes to the message that replaces the code field) [#748](https://github.com/components-web-app/cwa-nuxt-module/pull/748), [#746](https://github.com/components-web-app/cwa-nuxt-module/issues/746)
+- The login page reached from the page that allows an assistant no longer mounts twice, which lost anything typed, or filled in by a password manager, before the site's layout had loaded: a layout given by a route rule now loads before the navigation, as one named in page meta does [#750](https://github.com/components-web-app/cwa-nuxt-module/pull/750)
+
 ## [2.0.0-alpha.55] - 2026-12-14
 
 Needs api-components-bundle 2.0.0-alpha.66.
@@ -757,7 +780,8 @@ Needs api-components-bundle 2.0.0-alpha.54.
 
 - First tagged release of `@cwa/nuxt`; releases are now published from `v*` tags ([7c61b7c](https://github.com/components-web-app/cwa-nuxt-module/commit/7c61b7ce331ec4a0cb8e76951a5de2ff806ed07a))
 
-[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.55...HEAD
+[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.56...HEAD
+[2.0.0-alpha.56]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.55...v2.0.0-alpha.56
 [2.0.0-alpha.55]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.54...v2.0.0-alpha.55
 [2.0.0-alpha.54]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.53...v2.0.0-alpha.54
 [2.0.0-alpha.53]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.52...v2.0.0-alpha.53

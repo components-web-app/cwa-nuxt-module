@@ -890,6 +890,26 @@ export const pageDataConfig: Record<string, CwaPageDataMeta> = {
       expect(sources.indexOf(join('./runtime/plugin-page-loading.client'))).toBeGreaterThan(sources.indexOf(join('./runtime/plugin')))
     })
 
+    test('loads the layout the route rules give a page before showing it, from a plugin that runs in the browser only', async () => {
+      ;(nuxtKit.addPlugin as Mock).mockClear()
+      await prepareMockNuxt({}, {
+        hook: vi.fn((hookName, callback) => {
+          if (hookName === 'modules:done') {
+            callback()
+          }
+        }),
+        options: {
+          runtimeConfig: { public: { cwa: {} } },
+          alias: {},
+          css: [],
+          build: { transpile: [] },
+          dir: { app: '' },
+          sitemap: {},
+        },
+      })
+      expect(nuxtKit.addPlugin as Mock).toHaveBeenCalledWith({ src: join('./runtime/plugin-route-layout.client'), mode: 'client' })
+    })
+
     test('should add template', async () => {
       const mockOptions = {
         mock: true,
@@ -1385,7 +1405,7 @@ export type CwaComponentStyles`)
           apiUrl: '',
           pageCacheWarm: { concurrency: 3, timeout: 30000, origin: '' },
           readiness: { path: '/_/health', timeout: 2000 },
-          csp: { scriptSrc: [] },
+          csp: { scriptSrc: [], edgeNonce: true, reportOnly: false },
         })
         expect(mockNuxt.options.runtimeConfig.public.cwa).not.toHaveProperty('pageCacheWarm')
       })
@@ -1408,7 +1428,7 @@ export type CwaComponentStyles`)
         expect(mockNuxt.options.runtimeConfig.cwa).toEqual({
           apiUrl: '',
           readiness: { path: '/_/health', timeout: 2000 },
-          csp: { scriptSrc: [] },
+          csp: { scriptSrc: [], edgeNonce: true, reportOnly: false },
         })
       })
 
@@ -1473,7 +1493,13 @@ export type CwaComponentStyles`)
         const mockNuxt = await prepare()
 
         expect(nuxtKit.addServerPlugin as Mock).toHaveBeenCalledWith(cspPlugin)
-        expect(mockNuxt.options.runtimeConfig.cwa.csp).toEqual({ scriptSrc: [] })
+        expect(mockNuxt.options.runtimeConfig.cwa.csp).toEqual({ scriptSrc: [], edgeNonce: true, reportOnly: false })
+      })
+
+      test('passes the site\'s edgeNonce and reportOnly to the server (#755)', async () => {
+        const mockNuxt = await prepare({ csp: { scriptSrc: ['https://a.example'], edgeNonce: false, reportOnly: true } })
+
+        expect(mockNuxt.options.runtimeConfig.cwa.csp).toEqual({ scriptSrc: ['https://a.example'], edgeNonce: false, reportOnly: true })
       })
 
       test('does not send it under nuxt dev, where Vite injects its own scripts', async () => {
@@ -1493,7 +1519,7 @@ export type CwaComponentStyles`)
       test('passes the site\'s script sources to the server through the private runtime config only', async () => {
         const mockNuxt = await prepare({ csp: { scriptSrc: ['https://analytics.example'] } })
 
-        expect(mockNuxt.options.runtimeConfig.cwa.csp).toEqual({ scriptSrc: ['https://analytics.example'] })
+        expect(mockNuxt.options.runtimeConfig.cwa.csp).toEqual({ scriptSrc: ['https://analytics.example'], edgeNonce: true, reportOnly: false })
         expect(mockNuxt.options.runtimeConfig.public.cwa.csp).toBeUndefined()
         expect(cwaOptionsTemplate()).not.toContain('analytics.example')
       })

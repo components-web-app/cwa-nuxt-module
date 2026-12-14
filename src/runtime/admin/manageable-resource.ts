@@ -86,7 +86,7 @@ export default class ManageableResource {
         continue
       }
       const values: Record<string, string> = { 'tabindex': '0', 'aria-label': label }
-      if (['DIV', 'SPAN'].includes(el.tagName)) {
+      if (['DIV', 'SPAN', 'P'].includes(el.tagName)) {
         values.role = 'group'
       }
       const added = Object.keys(values).filter(attribute => !el.hasAttribute(attribute))

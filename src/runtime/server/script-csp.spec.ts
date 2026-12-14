@@ -31,6 +31,7 @@ describe('the inline scripts a browser executes', () => {
     ['a src script', '<script type="module" src="/_nuxt/entry.js" crossorigin></script>'],
     ['a src script with inline text, which the browser ignores', '<script src="/a.js">a()</script>'],
     ['an empty src, which never runs inline', '<script src>a()</script>'],
+    ['a type that is not JavaScript, which a repeated type never overrides', '<script type="text/plain" TYPE="module">a()</script>'],
     ['a src after a quoted attribute holding a bracket', '<script data-x="1>2" src="/a.js">a()</script>'],
   ])('leave out %s', (_, html) => {
     expect(executedInlineScripts(`<html><head>${html}</head></html>`)).toEqual([])
@@ -54,27 +55,51 @@ describe('the inline scripts a browser executes', () => {
     expect(executedInlineScripts('<scripts>a()</scripts><script>b()</script>')).toEqual(['b()'])
   })
 
+  test.each([
+    ['an attribute value', '<meta name="description" content="x <script>alert(1)</script>">'],
+    ['a single-quoted attribute value', '<meta name="description" content=\'x <script>alert(1)</script>\'>'],
+    ['a comment', '<!-- <script>alert(1)</script> -->'],
+    ['a title', '<title><script>alert(1)</script></title>'],
+    ['a textarea', '<textarea><script>alert(1)</script></textarea>'],
+    ['a style element', '<style><script>alert(1)</script></style>'],
+    ['noscript', '<noscript><script>alert(1)</script></noscript>'],
+    ['a template', '<template><script>alert(1)</script></template>'],
+    ['a template inside a template', '<template><template></template><script>alert(1)</script></template>'],
+  ])('never hashes script text inside %s, which the browser never runs', (_, html) => {
+    expect(executedInlineScripts(`<html><head>${html}</head><body><script>real()</script></body></html>`)).toEqual(['real()'])
+  })
+
   test('does not hash a script with no end tag, which the browser never runs', () => {
     expect(executedInlineScripts('<script>a()</script><script>b()')).toEqual(['a()'])
   })
 })
 
+const rest = '; object-src \'none\'; base-uri \'self\''
+
 describe('the script-src policy of a page', () => {
   test('allows the site itself and the hash of each executed inline script, once each', () => {
     const html = '<script>a()</script><script type="application/json">{}</script><script type="module" src="/entry.js"></script><script>b()</script><script>a()</script>'
-    expect(scriptSrcPolicy(html)).toBe(`script-src 'self' ${hash('a()')} ${hash('b()')}`)
+    expect(scriptSrcPolicy(html)).toBe(`script-src 'self' ${hash('a()')} ${hash('b()')}${rest}`)
   })
 
   test('hashes the UTF-8 bytes of the script', () => {
-    expect(scriptSrcPolicy('<script>t("é—😀")</script>')).toBe('script-src \'self\' \'sha256-VJiQrE96ZnYS9Kqlw3kG98x2+4fStG08KKd2IABEFoo=\'')
+    expect(scriptSrcPolicy('<script>t("é—😀")</script>')).toBe(`script-src 'self' 'sha256-VJiQrE96ZnYS9Kqlw3kG98x2+4fStG08KKd2IABEFoo='${rest}`)
+  })
+
+  test('adds a nonce after the hashes, for a script the edge adds to the page later', () => {
+    expect(scriptSrcPolicy('<script>a()</script>', ['https://cdn.example'], 'n0nce')).toBe(`script-src 'self' https://cdn.example ${hash('a()')} 'nonce-n0nce'${rest}`)
   })
 
   test('adds the sources a site lists after its own', () => {
     expect(scriptSrcPolicy('<script>a()</script>', ['https://analytics.example', '\'wasm-unsafe-eval\'']))
-      .toBe(`script-src 'self' https://analytics.example 'wasm-unsafe-eval' ${hash('a()')}`)
+      .toBe(`script-src 'self' https://analytics.example 'wasm-unsafe-eval' ${hash('a()')}${rest}`)
+  })
+
+  test('allows no plugins and no base URL from another site', () => {
+    expect(scriptSrcPolicy('<p>a</p>').split('; ').slice(1)).toEqual(['object-src \'none\'', 'base-uri \'self\''])
   })
 
   test('is only the site itself on a page with no inline scripts', () => {
-    expect(scriptSrcPolicy('<p>a</p>')).toBe('script-src \'self\'')
+    expect(scriptSrcPolicy('<p>a</p>')).toBe(`script-src 'self'${rest}`)
   })
 })

@@ -73,6 +73,8 @@ declare module 'nuxt/schema' {
       }
       csp?: {
         scriptSrc: string[]
+        edgeNonce: boolean
+        reportOnly: boolean
       }
     }
   }
@@ -909,6 +911,11 @@ declare module '#app' {
         mode: 'client',
       })
 
+      addPlugin({
+        src: resolve('./runtime/plugin-route-layout.client'),
+        mode: 'client',
+      })
+
       nuxt.options.runtimeConfig.cwa = defu(nuxt.options.runtimeConfig.cwa, {
         apiUrl: '',
         readiness: { ...READINESS_DEFAULTS },
@@ -917,7 +924,7 @@ declare module '#app' {
       if (!nuxt.options.dev && csp !== false) {
         addServerPlugin(resolve('./runtime/server/script-csp-plugin'))
         nuxt.options.runtimeConfig.cwa = defu(nuxt.options.runtimeConfig.cwa, {
-          csp: { scriptSrc: csp?.scriptSrc ?? [] },
+          csp: { scriptSrc: csp?.scriptSrc ?? [], edgeNonce: csp?.edgeNonce ?? true, reportOnly: csp?.reportOnly ?? false },
         })
       }
 

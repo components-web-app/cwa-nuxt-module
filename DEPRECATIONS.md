@@ -8,6 +8,27 @@ entry with no precondition is not a deprecation, it is a todo.
 
 ---
 
+## Remove when Nuxt keeps the old page until a new layout has loaded
+
+### Loading a route rule's layout before navigating
+
+In Nuxt 4.7.1 `NuxtLayoutProvider` provides `isCurrent: (route) => name === false || …`
+(`nuxt/dist/app/components/nuxt-layout.js`), so a page with `layout: false` treats every
+route as its own. Navigating from one (`/_cwa/connect`) to a page whose layout has not
+loaded mounts that page with no layout, then again inside the layout, and anything
+typed or autofilled in between is lost. Nuxt's prefetch plugin loads the layout first
+only when page meta names it, and the module's default layout is the `appLayout` route
+rule, so `plugin-route-layout.client.ts` loads that layout in a `beforeEach`.
+
+**Delete:** `src/runtime/plugin-route-layout.client.ts`, its spec, its `addPlugin` in
+`module.ts` and the test in `module.spec.ts`.
+
+**First:** a Nuxt release that keeps the old page on screen until a new layout's code
+has loaded, or that loads a route rule's `appLayout` before the navigation as it does
+page meta's (check that scenario 126 still passes with the plugin removed).
+
+---
+
 ## Remove when the bundle defaults a page's title to `null`
 
 ### Skipping the `'Unnamed Page'` title
@@ -187,21 +208,3 @@ Until then a short value is still read in places.
 
 **Precondition:** the module requires an api-components-bundle release
 containing #431, and its upgrade notes tell sites to run the prefix command.
-
----
-
-## Remove in the alpha after 2.0.0-alpha.55
-
-### The public `CwaUiInlineEdit`
-
-The in-page text editor is internal (`core/ui/InlineEdit.vue`): sites use
-`CwaUiInlineText`, which renders it in edit mode and keeps the text on screen
-until it has loaded ([#713](https://github.com/components-web-app/cwa-nuxt-module/issues/713)).
-`ui/InlineEdit.vue` is kept for one alpha as a wrapper that warns once per app
-in development.
-
-**Delete:** `src/runtime/templates/components/ui/InlineEdit.vue` and
-`ui/InlineEdit.spec.ts`, and the "never the deprecated CwaUiInlineEdit" test in
-`ui/InlineText.spec.ts`.
-
-**Precondition:** 2.0.0-alpha.55 is released with the warning.

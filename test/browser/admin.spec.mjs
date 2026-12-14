@@ -2702,6 +2702,10 @@ test('81. the Dashboard lays its areas out as cards of one height in three colum
     await page.setViewportSize({ width, height: 900 })
     await page.goto(`${base}/_cwa`)
     await page.locator('main').getByRole('link', { name: 'Data', exact: true }).waitFor()
+    await page.waitForFunction(() => {
+      const header = document.querySelector('[data-testid="header-bar"]')?.clientHeight
+      return header > 0 && document.querySelector('main').getBoundingClientRect().top >= header
+    })
     await page.evaluate(() => document.fonts.ready)
     const before = await placed()
     assert(before.length > 0 && await totals.count() === 0, 'The totals were there before the lists answered')
@@ -5136,7 +5140,7 @@ test('133. the login page offers Google, Microsoft and GitHub below the password
 test('134. coming back from a provider for an account with two-factor sign-in goes straight to the code step with the methods and trusted browser days the landing names, and the code signs in to the redirect; one that must set it up goes to setup, choosing a method or skipping it for now', async ({ cwa: t }) => {
   const { page, base, settle } = t
   t.allowConsoleErrors(/^Failed to load resource: the server responded with a status of (401|422)/)
-  await page.context().clearCookies()
+  await page.context().clearCookies({ name: 'cwa_auth' })
   let signedIn = false
   await meWith(t, {}, () => signedIn)
   await answerNoAssistants(t)
@@ -5177,7 +5181,7 @@ test('134. coming back from a provider for an account with two-factor sign-in go
   expect(posts().filter(({ path }) => path === '/2fa/verify').map(({ body }) => body)).toEqual([{ code: '123456' }])
 
   signedIn = false
-  await page.context().clearCookies()
+  await page.context().clearCookies({ name: 'cwa_auth' })
   await page.goto(`${base}/login?two_factor_enrolment=1&redirect=${encodeURIComponent('/_cwa/account')}`)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Protect your account')
   await expect(page.getByRole('img', { name: 'QR code for your authenticator app', exact: true })).toBeVisible()
@@ -5191,7 +5195,7 @@ test('134. coming back from a provider for an account with two-factor sign-in go
   await expect(choice.getByRole('radio').first()).toHaveAccessibleName('Passkey')
   await expect(choice.getByRole('radio').first()).toHaveAttribute('aria-checked', 'true')
   await expect(choice.getByText('Recommended', { exact: true })).toBeVisible()
-  const skip = page.getByRole('button', { name: 'Skip for now · we\'ll ask again in 30 days', exact: true })
+  const skip = page.getByRole('button', { name: 'Remind me in 30 days', exact: true })
   await expect(skip).toBeVisible()
   await settle()
   await ssoShot(page, 'landing-two-factor-enrolment-choice')

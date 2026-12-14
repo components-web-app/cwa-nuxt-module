@@ -1,8 +1,5 @@
 import { createHash } from 'node:crypto'
-
-const OPEN_TAG = /<script(?=[\s/>])((?:[^>"']|"[^"]*"|'[^']*')*)>/gi
-const CLOSE_TAG = /<\/script[\s/>]/i
-const ATTRIBUTE = /([^\s"'>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g
+import { SAXParser } from 'parse5-sax-parser'
 
 const EXECUTED_TYPES = new Set([
   '',
@@ -27,17 +24,6 @@ const EXECUTED_TYPES = new Set([
   'text/x-javascript',
 ])
 
-function attributesOf(tag: string) {
-  const attributes = new Map<string, string>()
-  for (const [, name, double, single, bare] of tag.matchAll(ATTRIBUTE)) {
-    const key = name!.toLowerCase()
-    if (!attributes.has(key)) {
-      attributes.set(key, double ?? single ?? bare ?? '')
-    }
-  }
-  return attributes
-}
-
 function isExecutedInline(attributes: Map<string, string>) {
   if (attributes.has('src')) {
     return false
@@ -47,23 +33,37 @@ function isExecutedInline(attributes: Map<string, string>) {
 
 export function executedInlineScripts(html: string): string[] {
   const scripts: string[] = []
-  OPEN_TAG.lastIndex = 0
-  let open: RegExpExecArray | null
-  while ((open = OPEN_TAG.exec(html))) {
-    const start = OPEN_TAG.lastIndex
-    const close = html.slice(start).search(CLOSE_TAG)
-    if (close === -1) {
-      break
+  const parser = new SAXParser()
+  let templates = 0
+  let script: string | undefined
+  parser.on('startTag', ({ tagName, attrs, selfClosing }) => {
+    if (tagName === 'template' && !selfClosing) {
+      templates++
     }
-    if (isExecutedInline(attributesOf(open[1]!))) {
-      scripts.push(html.slice(start, start + close).replace(/\r\n?/g, '\n'))
+    else if (tagName === 'script' && !templates && isExecutedInline(new Map(attrs.map(({ name, value }) => [name, value])))) {
+      script = ''
     }
-    OPEN_TAG.lastIndex = start + close
-  }
+  })
+  parser.on('text', ({ text }) => {
+    if (script !== undefined) {
+      script += text
+    }
+  })
+  parser.on('endTag', ({ tagName }) => {
+    if (tagName === 'template' && templates) {
+      templates--
+    }
+    else if (tagName === 'script' && script !== undefined) {
+      scripts.push(script)
+      script = undefined
+    }
+  })
+  parser.end(html)
   return scripts
 }
 
-export function scriptSrcPolicy(html: string, sources: string[] = []): string {
+export function scriptSrcPolicy(html: string, sources: string[] = [], nonce?: string): string {
   const hashes = executedInlineScripts(html).map(source => `'sha256-${createHash('sha256').update(source, 'utf8').digest('base64')}'`)
-  return ['script-src', '\'self\'', ...new Set([...sources, ...hashes])].join(' ')
+  const nonces = nonce ? [`'nonce-${nonce}'`] : []
+  return `${['script-src', '\'self\'', ...new Set([...sources, ...hashes]), ...nonces].join(' ')}; object-src 'none'; base-uri 'self'`
 }

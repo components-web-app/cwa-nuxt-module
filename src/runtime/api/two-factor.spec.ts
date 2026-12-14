@@ -222,6 +222,13 @@ describe('two-factor requests (#657)', () => {
     expect(await status({ canSkipSetup: 'yes', setupSkipDays: '30', setupSkip: 'soon' })).toMatchObject({ canSkipSetup: false, setupSkipDays: null, setupSkip: null })
   })
 
+  test('the status says whether a skip can only be used once, and never for anything but true', async () => {
+    const status = (answer: Record<string, unknown>) => readTwoFactorStatus(fakeCwa({ enabled: false, methods: [], ...answer }).$cwa)
+    expect((await status({ setupSkipDeadlineEnforced: true })).setupSkipDeadlineEnforced).toBe(true)
+    expect((await status({ setupSkipDeadlineEnforced: 'true' })).setupSkipDeadlineEnforced).toBe(false)
+    expect((await status({})).setupSkipDeadlineEnforced).toBe(false)
+  })
+
   test('skipping setup posts JSON with no body, once and never retried', async () => {
     const { $cwa, fetch } = fakeCwa()
     await skipTwoFactorSetup($cwa)
@@ -230,8 +237,8 @@ describe('two-factor requests (#657)', () => {
   })
 
   test.each([
-    [30, 'Skip for now · we\'ll ask again in 30 days'],
-    [1, 'Skip for now · we\'ll ask again in 1 day'],
+    [30, 'Remind me in 30 days'],
+    [1, 'Remind me in 1 day'],
     [null, 'Skip for now'],
   ])('the skip for %o days reads %s', (days, label) => {
     expect(setupSkipLabel(days)).toBe(label)
@@ -239,7 +246,7 @@ describe('two-factor requests (#657)', () => {
 
   test('the status is read uncached and its lists are made safe', async () => {
     const { $cwa, fetch } = fakeCwa({ enabled: true, methods: ['totp', 'x'], required: false, recoveryCodesRemaining: 8, passkeysAvailable: true, trustedDeviceDays: 30 })
-    expect(await readTwoFactorStatus($cwa)).toEqual({ enabled: true, methods: ['totp'], enrolMethods: [], required: false, recoveryCodesRemaining: 8, passkeysAvailable: true, passkeys: [], trustedDeviceDays: 30, canSkipSetup: false, setupSkipDays: null, setupSkip: null })
+    expect(await readTwoFactorStatus($cwa)).toEqual({ enabled: true, methods: ['totp'], enrolMethods: [], required: false, recoveryCodesRemaining: 8, passkeysAvailable: true, passkeys: [], trustedDeviceDays: 30, canSkipSetup: false, setupSkipDays: null, setupSkip: null, setupSkipDeadlineEnforced: false })
     expect(fetch).toHaveBeenCalledWith('/2fa', expect.objectContaining({ cache: 'no-store' }))
     await expect(readTwoFactorStatus(fakeCwa({}).$cwa)).rejects.toThrow(TypeError)
   })
