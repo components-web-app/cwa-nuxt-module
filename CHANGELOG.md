@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+## [2.0.0-alpha.55] - 2026-12-14
+
+Needs api-components-bundle 2.0.0-alpha.66.
+
 ### Added
 
 - A session the API ends for its maximum length locks with its own words and keeps the page; the admin is warned ten minutes before `/me`'s `sessionEndsAt` and can sign in again early to start a new session (needs api-components-bundle's `sessionEndsAt`), and the security log words `access_denied` under a new Access group [#733](https://github.com/components-web-app/cwa-nuxt-module/pull/733)
@@ -753,7 +757,8 @@ Needs api-components-bundle 2.0.0-alpha.54.
 
 - First tagged release of `@cwa/nuxt`; releases are now published from `v*` tags ([7c61b7c](https://github.com/components-web-app/cwa-nuxt-module/commit/7c61b7ce331ec4a0cb8e76951a5de2ff806ed07a))
 
-[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.54...HEAD
+[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.55...HEAD
+[2.0.0-alpha.55]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.54...v2.0.0-alpha.55
 [2.0.0-alpha.54]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.53...v2.0.0-alpha.54
 [2.0.0-alpha.53]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.52...v2.0.0-alpha.53
 [2.0.0-alpha.52]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.51...v2.0.0-alpha.52
