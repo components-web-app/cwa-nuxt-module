@@ -3,7 +3,6 @@ import { createFetchError, FetchError } from 'ofetch'
 import {
   addTotp,
   setupSkipLabel,
-  setupSkipLeftLine,
   skipTwoFactorSetup,
   confirmAddedTotp,
   confirmTotp,
@@ -28,7 +27,6 @@ import {
   verifyTwoFactor,
 } from './two-factor'
 import { formatDateTime } from '#cwa/resources/date-time-input'
-import { withRaw } from '../../../test/utils/fetch-raw'
 
 function refused(status: number, data: unknown, headers: Record<string, string> = {}) {
   return createFetchError({
@@ -40,8 +38,8 @@ function refused(status: number, data: unknown, headers: Record<string, string> 
 
 const CODE_REQUIRED = '3c9a6a40-5f7e-4f4b-9d1e-2f6c1d0b8a17'
 
-function fakeCwa(answer?: unknown, headers: Record<string, string> = {}) {
-  const fetch = withRaw(vi.fn(async (_path: string, _options?: unknown) => answer), () => headers)
+function fakeCwa(answer?: unknown) {
+  const fetch = vi.fn(async () => answer)
   return { $cwa: { cwaFetch: { fetch } } as any, fetch }
 }
 
@@ -224,36 +222,11 @@ describe('two-factor requests (#657)', () => {
     expect(await status({ canSkipSetup: 'yes', setupSkipDays: '30', setupSkip: 'soon' })).toMatchObject({ canSkipSetup: false, setupSkipDays: null, setupSkip: null })
   })
 
-  describe('days left to skip under an enforced deadline (api-components-bundle#733)', () => {
-    const DATE = 'Mon, 14 Dec 2026 10:00:00 GMT'
-    const ENFORCED = { enabled: false, methods: [], canSkipSetup: true, setupSkipDays: 30, setupSkipDeadlineEnforced: true }
-    afterEach(() => {
-      vi.useRealTimers()
-    })
-
-    const daysLeft = async (answer: Record<string, unknown>, headers: Record<string, string> = { Date: DATE }) => (await readTwoFactorStatus(fakeCwa({ ...ENFORCED, ...answer }, headers).$cwa)).setupSkipDaysLeft
-
-    test('are counted from the response\'s own Date, never the browser clock, rounded up', async () => {
-      vi.useFakeTimers({ now: new Date('2030-01-01T00:00:00Z') })
-      expect(await daysLeft({ setupSkip: { until: '2026-12-17T09:00:00Z' } })).toBe(3)
-      expect(await daysLeft({ setupSkip: { until: '2026-12-14T11:00:00Z' } })).toBe(1)
-    })
-
-    test('read as a line naming the days, one day as a day', () => {
-      expect(setupSkipLeftLine(3)).toBe('You can skip this for 3 more days')
-      expect(setupSkipLeftLine(1)).toBe('You can skip this for 1 more day')
-    })
-
-    test.each([
-      ['no enforced deadline', { setupSkipDeadlineEnforced: false, setupSkip: { until: '2026-12-17T09:00:00Z' } }, { Date: DATE }],
-      ['no until', { setupSkip: { until: null } }, { Date: DATE }],
-      ['no skip yet', { setupSkip: null }, { Date: DATE }],
-      ['no Date header', { setupSkip: { until: '2026-12-17T09:00:00Z' } }, {}],
-      ['no time left', { setupSkip: { until: '2026-12-14T10:00:00Z' } }, { Date: DATE }],
-    ])('are none with %s', async (_case, answer, headers) => {
-      vi.useFakeTimers({ now: new Date('2026-01-01T00:00:00Z') })
-      expect(await daysLeft(answer, headers)).toBeNull()
-    })
+  test('the status says whether a skip can only be used once, and never for anything but true', async () => {
+    const status = (answer: Record<string, unknown>) => readTwoFactorStatus(fakeCwa({ enabled: false, methods: [], ...answer }).$cwa)
+    expect((await status({ setupSkipDeadlineEnforced: true })).setupSkipDeadlineEnforced).toBe(true)
+    expect((await status({ setupSkipDeadlineEnforced: 'true' })).setupSkipDeadlineEnforced).toBe(false)
+    expect((await status({})).setupSkipDeadlineEnforced).toBe(false)
   })
 
   test('skipping setup posts JSON with no body, once and never retried', async () => {
@@ -264,8 +237,8 @@ describe('two-factor requests (#657)', () => {
   })
 
   test.each([
-    [30, 'Skip for now · we\'ll ask again in 30 days'],
-    [1, 'Skip for now · we\'ll ask again in 1 day'],
+    [30, 'Remind me in 30 days'],
+    [1, 'Remind me in 1 day'],
     [null, 'Skip for now'],
   ])('the skip for %o days reads %s', (days, label) => {
     expect(setupSkipLabel(days)).toBe(label)
@@ -273,7 +246,7 @@ describe('two-factor requests (#657)', () => {
 
   test('the status is read uncached and its lists are made safe', async () => {
     const { $cwa, fetch } = fakeCwa({ enabled: true, methods: ['totp', 'x'], required: false, recoveryCodesRemaining: 8, passkeysAvailable: true, trustedDeviceDays: 30 })
-    expect(await readTwoFactorStatus($cwa)).toEqual({ enabled: true, methods: ['totp'], enrolMethods: [], required: false, recoveryCodesRemaining: 8, passkeysAvailable: true, passkeys: [], trustedDeviceDays: 30, canSkipSetup: false, setupSkipDays: null, setupSkip: null, setupSkipDaysLeft: null })
+    expect(await readTwoFactorStatus($cwa)).toEqual({ enabled: true, methods: ['totp'], enrolMethods: [], required: false, recoveryCodesRemaining: 8, passkeysAvailable: true, passkeys: [], trustedDeviceDays: 30, canSkipSetup: false, setupSkipDays: null, setupSkip: null, setupSkipDeadlineEnforced: false })
     expect(fetch).toHaveBeenCalledWith('/2fa', expect.objectContaining({ cache: 'no-store' }))
     await expect(readTwoFactorStatus(fakeCwa({}).$cwa)).rejects.toThrow(TypeError)
   })

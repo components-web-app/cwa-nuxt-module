@@ -32,7 +32,7 @@ export interface TwoFactorStatus {
   canSkipSetup: boolean
   setupSkipDays: number | null
   setupSkip: TwoFactorSetupSkip | null
-  setupSkipDaysLeft: number | null
+  setupSkipDeadlineEnforced: boolean
 }
 
 export interface TwoFactorSetupSkip {
@@ -191,17 +191,7 @@ function post<T>($cwa: TwoFactorApi, path: string, body?: Record<string, unknown
   return $cwa.cwaFetch.fetch<T>(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: body ?? {}, retry: 0, timeout: TIMEOUT })
 }
 
-const DAY_MS = 86_400_000
-
-function daysLeft(until: unknown, answeredAt: string | null) {
-  if (typeof until !== 'string' || !answeredAt) {
-    return null
-  }
-  const left = Math.ceil((Date.parse(until) - Date.parse(answeredAt)) / DAY_MS)
-  return left > 0 ? left : null
-}
-
-function setupSkipOf(status: Record<string, unknown>, answeredAt: string | null): Pick<TwoFactorStatus, 'canSkipSetup' | 'setupSkipDays' | 'setupSkip' | 'setupSkipDaysLeft'> {
+function setupSkipOf(status: Record<string, unknown>): Pick<TwoFactorStatus, 'canSkipSetup' | 'setupSkipDays' | 'setupSkip' | 'setupSkipDeadlineEnforced'> {
   const days = status.setupSkipDays
   const skip = status.setupSkip as { until?: unknown } | null | undefined
   const until = skip && typeof skip === 'object' ? skip.until : undefined
@@ -209,16 +199,12 @@ function setupSkipOf(status: Record<string, unknown>, answeredAt: string | null)
     canSkipSetup: status.canSkipSetup === true,
     setupSkipDays: typeof days === 'number' ? days : null,
     setupSkip: typeof until === 'string' || until === null ? { until } : null,
-    setupSkipDaysLeft: status.setupSkipDeadlineEnforced === true ? daysLeft(until, answeredAt) : null,
+    setupSkipDeadlineEnforced: status.setupSkipDeadlineEnforced === true,
   }
 }
 
-export function setupSkipLeftLine(days: number) {
-  return `You can skip this for ${days} more ${days === 1 ? 'day' : 'days'}`
-}
-
 export function setupSkipLabel(days: number | null) {
-  return days === null ? 'Skip for now' : `Skip for now · we'll ask again in ${days} ${days === 1 ? 'day' : 'days'}`
+  return days === null ? 'Skip for now' : `Remind me in ${days} ${days === 1 ? 'day' : 'days'}`
 }
 
 export async function skipTwoFactorSetup($cwa: TwoFactorApi) {
@@ -226,8 +212,7 @@ export async function skipTwoFactorSetup($cwa: TwoFactorApi) {
 }
 
 export async function readTwoFactorStatus($cwa: TwoFactorApi) {
-  const response = await $cwa.cwaFetch.fetch.raw<TwoFactorStatus & Record<string, unknown>>('/2fa', { timeout: TIMEOUT, cache: 'no-store' })
-  const status = response._data
+  const status = await $cwa.cwaFetch.fetch<TwoFactorStatus & Record<string, unknown>>('/2fa', { timeout: TIMEOUT, cache: 'no-store' })
   if (typeof status?.enabled !== 'boolean') {
     throw new TypeError('The API did not answer with the two-factor status')
   }
@@ -238,7 +223,7 @@ export async function readTwoFactorStatus($cwa: TwoFactorApi) {
     passkeys: Array.isArray(status.passkeys) ? status.passkeys : [],
     recoveryCodesRemaining: Number(status.recoveryCodesRemaining) || 0,
     trustedDeviceDays: typeof status.trustedDeviceDays === 'number' ? status.trustedDeviceDays : null,
-    ...setupSkipOf(status, response.headers.get('date')),
+    ...setupSkipOf(status),
   }
 }
 

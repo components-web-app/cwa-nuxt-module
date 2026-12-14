@@ -82,11 +82,11 @@
           {{ setupSkipLabel(skipDays) }}
         </button>
         <p
-          v-if="skipDaysLeft"
+          v-if="skipOnce && skipDays !== null"
           class="cwa:m-0 cwa:text-label cwa:text-fg-muted"
-          data-testid="two-factor-skip-left"
+          data-testid="two-factor-skip-once"
         >
-          {{ setupSkipLeftLine(skipDaysLeft) }}
+          You can only do this once
         </p>
       </div>
     </template>
@@ -102,7 +102,7 @@ import Spinner from '../../ui/Spinner.vue'
 import TotpSetup from '../../core/two-factor/TotpSetup.vue'
 import RecoveryCodes from '../../core/two-factor/RecoveryCodes.vue'
 import EnrolMethodChoice from '../../core/two-factor/EnrolMethodChoice.vue'
-import { confirmTotp, enrolOptions, readTwoFactorStatus, registerFirstPasskey, setupSkipLabel, setupSkipLeftLine, skipTwoFactorSetup, startPasskeyEnrolment, startTotp, twoFactorRefusal } from '#cwa/api/two-factor'
+import { confirmTotp, enrolOptions, readTwoFactorStatus, registerFirstPasskey, setupSkipLabel, skipTwoFactorSetup, startPasskeyEnrolment, startTotp, twoFactorRefusal } from '#cwa/api/two-factor'
 import type { TwoFactorEnrolMethod } from '#cwa/api/two-factor'
 import { canUsePasskeys, createPasskey, PasskeyError } from '#cwa/api/passkeys'
 import { useCwa } from '#cwa/composables/cwa'
@@ -134,7 +134,7 @@ const saved = ref(false)
 const site = ref('')
 const canSkip = ref(false)
 const skipDays = ref<number | null>(null)
-const skipDaysLeft = ref<number | null>(null)
+const skipOnce = ref(false)
 const skipping = ref(false)
 const template = useTemplateRef<InstanceType<typeof AuthTemplate>>('template')
 
@@ -163,7 +163,7 @@ async function offered() {
     const status = await readTwoFactorStatus($cwa)
     canSkip.value = status.canSkipSetup
     skipDays.value = status.setupSkipDays
-    skipDaysLeft.value = status.setupSkipDaysLeft
+    skipOnce.value = status.setupSkipDeadlineEnforced
     return enrolOptions(status, canUsePasskeys())
   }
   catch {

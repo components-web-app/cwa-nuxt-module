@@ -5,7 +5,6 @@ import { h } from 'vue'
 import { createFetchError } from 'ofetch'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { axe } from '../../../../../test/utils/axe'
-import { withRaw } from '../../../../../test/utils/fetch-raw'
 import { installWebAuthn, assertionCredential } from '../../../../../test/utils/webauthn'
 import type { FakeWebAuthn } from '../../../../../test/utils/webauthn'
 import SignIn from './SignIn.vue'
@@ -19,7 +18,7 @@ const { navigateTo, route, auth, fetch } = vi.hoisted(() => ({
 mockNuxtImport('navigateTo', () => navigateTo)
 mockNuxtImport('useRoute', () => () => route)
 vi.mock('#build/cwa-login-path', () => ({ loginPath: '/sign-in' }))
-vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => ({ auth, cwaFetch: { fetch: withRaw(fetch) } }) }))
+vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => ({ auth, cwaFetch: { fetch } }) }))
 
 const PROVIDERS = [
   { id: 'google', name: 'Google', preset: 'google', startUrl: 'https://api.example.com/sso/google/start' },

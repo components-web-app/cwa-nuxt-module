@@ -4,7 +4,6 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter, routerKey } from 'vue-router'
 import AccountPage from './account.vue'
 import { axe } from '../../../../../test/utils/axe'
-import { withRaw } from '../../../../../test/utils/fetch-raw'
 import { useRouter } from '#app/composables/router'
 import * as cwaComposable from '#cwa/composables/cwa'
 import Select from '#cwa/templates/components/ui/Select.vue'
@@ -54,7 +53,7 @@ async function setup(user: Record<string, any> = me, opts: { loadFails?: boolean
   const refreshUser = vi.fn(async () => ({ ...user }))
   // @ts-expect-error partial mock
   vi.spyOn(cwaComposable, 'useCwa').mockImplementation(() => ({
-    cwaFetch: { fetch: withRaw(opts.fetched ?? fetch) },
+    cwaFetch: { fetch: opts.fetched ?? fetch },
     auth: { user: { ...user }, hasRole: (role: string) => user.roles.includes(role), resendVerifyNewEmail, resendVerifyEmail: vi.fn(), refreshUser },
     resourcesManager: { updateResource, removeError: vi.fn(), get errors() { return errors } },
   }))

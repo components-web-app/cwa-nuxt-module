@@ -6,7 +6,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Added
 
-- Two-factor setup says how many days are left to skip it ("You can skip this for 3 more days") under Skip for now, counted from the API's own `Date`, when the API enforces a skip deadline (needs api-components-bundle's `setupSkipDeadlineEnforced`, #733) [#754](https://github.com/components-web-app/cwa-nuxt-module/pull/754)
+- Two-factor setup's skip reads "Remind me in 7 days", and when the API allows only one skip it says "You can only do this once" under it (needs api-components-bundle's `setupSkipDeadlineEnforced`, #733) [#754](https://github.com/components-web-app/cwa-nuxt-module/pull/754)
 
 ### Changed
 
