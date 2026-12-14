@@ -71,7 +71,7 @@ describe('restoring a version', () => {
   test('the restore is posted there as JSON and never sent again by itself', async () => {
     const { fetch, $cwa } = api({ result: 'live', entry: null, resource: null })
     await restoreVersion($cwa, entry)
-    expect(fetch.mock.calls).toEqual([[`${entry['@id']}/restore`, expect.objectContaining({ method: 'POST', body: {}, retry: 0 })]])
+    expect(fetch.mock.calls).toEqual([[`${entry['@id']}/restore`, expect.objectContaining({ method: 'POST', body: {}, retry: 0, withoutWriteHeaders: true })]])
   })
 
   test.each([

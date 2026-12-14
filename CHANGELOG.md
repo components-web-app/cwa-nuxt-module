@@ -22,6 +22,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Fixed
 
+- Restoring a version from the change history updates the page in the tab that restored it, positions, page data and routes included: the restore is sent without this tab's client id, so its live updates are applied here as they arrive [#736](https://github.com/components-web-app/cwa-nuxt-module/pull/736)
 - In edit mode, **Skip to content** moves focus to the page again, instead of opening the link menu off screen [#725](https://github.com/components-web-app/cwa-nuxt-module/pull/725), [#714](https://github.com/components-web-app/cwa-nuxt-module/issues/714)
 - Focus follows each two-factor step, in My profile and when signing in, instead of falling to the top of the page [#725](https://github.com/components-web-app/cwa-nuxt-module/pull/725), [#715](https://github.com/components-web-app/cwa-nuxt-module/issues/715)
 - The date range field's name includes the dates it shows, so a screen reader reads "Dates, Any dates" [#725](https://github.com/components-web-app/cwa-nuxt-module/pull/725), [#716](https://github.com/components-web-app/cwa-nuxt-module/issues/716)

@@ -368,6 +368,16 @@ describe('CwaFetch -> headers sent only on writes, for the co-editing client id 
     expect(ctx.options.headers.get('x-cwa-client-id')).toBe('tab-1')
   })
 
+  test('a write asked to go without them carries none', () => {
+    const { cwaFetch, onRequest } = create()
+    cwaFetch.writeHeaders['x-cwa-client-id'] = 'tab-1'
+    const ctx = { request: '/history/1/restore', options: { method: 'POST', withoutWriteHeaders: true, headers: new Headers() } }
+
+    onRequest(ctx)
+
+    expect(ctx.options.headers.has('x-cwa-client-id')).toBe(false)
+  })
+
   test.each([undefined, 'GET'])('a read (%s) never carries them', (method) => {
     const { cwaFetch, onRequest } = create()
     cwaFetch.writeHeaders['x-cwa-client-id'] = 'tab-1'
