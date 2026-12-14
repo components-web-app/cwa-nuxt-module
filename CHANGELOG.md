@@ -10,8 +10,13 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Changed
 
+- `CwaUiBackgroundParticles` and `CwaUiImageSlots` are internal and no longer global components: the first is only the error page's background, the second only the kit's image row [#731](https://github.com/components-web-app/cwa-nuxt-module/pull/731)
 - Rich text keeps `lang` and `dir` on any allowed tag, so text in another language or writing direction is announced and laid out correctly; a value that isn't a language tag or `ltr`, `rtl` or `auto` is dropped, as api-components-bundle#721 does [#727](https://github.com/components-web-app/cwa-nuxt-module/pull/727), [#726](https://github.com/components-web-app/cwa-nuxt-module/issues/726)
 - The rich-text allow-list matches api-components-bundle's: `title` on every allowed tag, `ol type` (1, a, A, i or I), `colgroup`/`col` with a numeric `span`, and base64 PNG, JPEG, GIF, WebP or AVIF `data:` images in `img src` (never SVG, never in a link) [#723](https://github.com/components-web-app/cwa-nuxt-module/pull/723)
+
+### Deprecated
+
+- `CwaUiInlineEdit`: use `CwaUiInlineText`, which renders the editor in edit mode. It warns once in development and will be removed in the next alpha without further warning [#731](https://github.com/components-web-app/cwa-nuxt-module/pull/731)
 
 ### Fixed
 

@@ -3,6 +3,7 @@ import type { NuxtError } from 'nuxt/app'
 import { onMounted, ref, computed } from 'vue'
 import { navigateTo, useHead, useRoute } from '#imports'
 import { useCwa } from '#cwa/composables/cwa'
+import BackgroundParticles from '../core/ui/BackgroundParticles.vue'
 import { loginPath } from '#build/cwa-login-path'
 
 const props = defineProps<{
@@ -118,7 +119,7 @@ onMounted(() => {
     class="cwa:h-full cwa:relative cwa:z-overlay cwa:transition-opacity cwa:duration-300"
     :class="[showingErrorPage ? 'cwa:opacity-100' : 'cwa:opacity-0']"
   >
-    <CwaUiBackgroundParticles class="cwa:absolute cwa:inset-0 cwa:-z-10 cwa:opacity-30 cwa:invert cwa:dark:invert-0" />
+    <BackgroundParticles class="cwa:absolute cwa:inset-0 cwa:-z-10 cwa:opacity-30 cwa:invert cwa:dark:invert-0" />
     <main class="cwa:h-full cwa:flex cwa:flex-col cwa:p-6 cwa:lg:p-8">
       <div class="cwa:flex cwa:justify-center cwa:grow cwa:h-full cwa:items-center">
         <div class="cwa:text-center">

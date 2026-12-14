@@ -13,8 +13,6 @@ import {
   CwaUiDescriptorFields,
   CwaUiEditPlaceholder,
   CwaUiImageAlt,
-  CwaUiImageSlots,
-  CwaUiInlineEdit,
   CwaUiInlineHandoff,
   CwaUiLanguagePopover,
   CwaUiLinkPopover,
@@ -45,6 +43,8 @@ import type { CwaResource } from '../../../src/runtime/resources/resource-utils'
 import type { MenuEntry } from '../../../src/runtime/templates/components/core/ui/menu-entries'
 import Toast from '../../../src/runtime/templates/components/core/ui/Toast.vue'
 import FormGroup from '../../../src/runtime/templates/components/core/ui/FormGroup.vue'
+import ImageSlots from '../../../src/runtime/templates/components/core/ui/ImageSlots.vue'
+import InlineEdit from '../../../src/runtime/templates/components/core/ui/InlineEdit.vue'
 import ResourceStack from '../../../src/runtime/templates/components/core/ui/ResourceStack.vue'
 import type { CwaToastOptions } from '../../../src/runtime/composables/cwa-toast'
 import { badgeTintPercent } from '../../../src/runtime/templates/components/ui/kit-looks'
@@ -929,7 +929,7 @@ const badgeTones = [
           </div>
           <div class="kit-bar">
             <CwaUiManagerTab>
-              <CwaUiImageSlots
+              <ImageSlots
                 label="Before and after"
                 :slots="[{ label: 'Before', upload: uploadSamples[0]!.upload }, { label: 'After', upload: uploadSamples[1]!.upload }]"
               />
@@ -943,15 +943,15 @@ const badgeTones = [
           In-page editing
         </h2>
         <p class="kit-note">
-          InlineEdit edits short text where it sits, in the page's own type: click or Enter to edit, and typing saves as you go and never changes how the text looks. Enter or Escape stops editing. InlineHandoff is the bar's side of it: Edit on page scrolls to the editor on the page and focuses it, and Escape there comes back to the button; with no editor on the page it opens a dialog.
+          InlineText edits short text where it sits; outside edit mode it is plain text, and in edit mode it renders the internal InlineEdit shown here, which edits it, in the page's own type: click or Enter to edit, and typing saves as you go and never changes how the text looks. Enter or Escape stops editing. InlineHandoff is the bar's side of it: Edit on page scrolls to the editor on the page and focuses it, and Escape there comes back to the button; with no editor on the page it opens a dialog.
         </p>
-        <h3>InlineEdit</h3>
+        <h3>InlineText's editor</h3>
         <div
           class="kit-page-sample"
           data-testid="kit-inline-edit"
         >
           <h1 class="kit-page-title">
-            <CwaUiInlineEdit
+            <InlineEdit
               :model="inlineTitle"
               label="Title"
               placeholder="Add a title"
@@ -961,14 +961,14 @@ const badgeTones = [
             class="kit-page-title kit-page-title-styled"
             data-testid="kit-inline-edit-styled"
           >
-            <CwaUiInlineEdit
+            <InlineEdit
               :model="inlineStyled"
               label="Centred title"
               placeholder="Add a title"
             />
           </h1>
           <p data-testid="kit-inline-edit-empty">
-            <CwaUiInlineEdit
+            <InlineEdit
               :model="inlineEmpty"
               label="Strapline"
               placeholder="Add a strapline"

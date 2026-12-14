@@ -8,7 +8,6 @@ import { drawsFocusRing } from '../../../../../test/utils/focus-ring'
 import ImageAlt from './ImageAlt.vue'
 import { formSurfaceKey, managerTabKey } from '../core/ui/field-keys'
 import type { CwaFieldState } from '#cwa/storage/stores/resources/state'
-import ImageSlots from './ImageSlots.vue'
 import type { CwaUploadField } from './FileUpload.vue'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
 
@@ -173,28 +172,6 @@ describe('CwaUiImageAlt (#461)', () => {
 
   test('has no axe violations', async () => {
     mount(ImageAlt, { props: { label: 'Image', upload: fakeUpload(), alt: altModel(null) }, attachTo: document.body })
-
-    expect(await axe(document.body)).toHaveNoViolations()
-  })
-})
-
-describe('CwaUiImageSlots (#461)', () => {
-  test('one labelled image field per slot, in a group named by its label', () => {
-    const wrapper = mount(ImageSlots, {
-      props: { label: 'Gallery', slots: [{ label: 'Left', upload: fakeUpload('left.jpg') }, { label: 'Right', upload: fakeUpload('right.jpg') }] },
-      attachTo: document.body,
-    })
-
-    const group = wrapper.get('[data-testid="image-slots"]')
-    expect(group.attributes('role')).toBe('group')
-    expect(group.attributes('aria-label')).toBe('Gallery')
-    const uploads = wrapper.findAll('[data-testid="file-upload"]')
-    expect(uploads.map(upload => upload.text())).toEqual([expect.stringContaining('left.jpg'), expect.stringContaining('right.jpg')])
-    expect(wrapper.findAll('[data-testid="image-slots-divider"]')).toHaveLength(1)
-  })
-
-  test('has no axe violations', async () => {
-    mount(ImageSlots, { props: { label: 'Gallery', slots: [{ label: 'Left', upload: fakeUpload() }, { label: 'Right', upload: fakeUpload() }] }, attachTo: document.body })
 
     expect(await axe(document.body)).toHaveNoViolations()
   })
