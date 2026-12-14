@@ -21,6 +21,7 @@
     ref="listContent"
     :fetch-url="endpoint"
     :noun="names.plural"
+    :singular-noun="names.singular"
     :columns="columns"
     :search-fields="['title']"
     @loaded="load"
