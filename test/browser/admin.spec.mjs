@@ -5136,7 +5136,7 @@ test('133. the login page offers Google, Microsoft and GitHub below the password
 test('134. coming back from a provider for an account with two-factor sign-in goes straight to the code step with the methods and trusted browser days the landing names, and the code signs in to the redirect; one that must set it up goes to setup, choosing a method or skipping it for now', async ({ cwa: t }) => {
   const { page, base, settle } = t
   t.allowConsoleErrors(/^Failed to load resource: the server responded with a status of (401|422)/)
-  await page.context().clearCookies()
+  await page.context().clearCookies({ name: 'cwa_auth' })
   let signedIn = false
   await meWith(t, {}, () => signedIn)
   await answerNoAssistants(t)
@@ -5177,7 +5177,7 @@ test('134. coming back from a provider for an account with two-factor sign-in go
   expect(posts().filter(({ path }) => path === '/2fa/verify').map(({ body }) => body)).toEqual([{ code: '123456' }])
 
   signedIn = false
-  await page.context().clearCookies()
+  await page.context().clearCookies({ name: 'cwa_auth' })
   await page.goto(`${base}/login?two_factor_enrolment=1&redirect=${encodeURIComponent('/_cwa/account')}`)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Protect your account')
   await expect(page.getByRole('img', { name: 'QR code for your authenticator app', exact: true })).toBeVisible()
