@@ -69,7 +69,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, useTemplateRef } from 'vue'
+import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
 import AuthTemplate from './_parts/AuthTemplate.vue'
 import CwaUiInput from '../../ui/Input.vue'
 import CwaUiToggle from '../../ui/Toggle.vue'
@@ -110,6 +110,12 @@ onMounted(() => {
     template.value?.focusField('code')
   }
 })
+
+watch(() => locked, (now) => {
+  if (now) {
+    template.value?.focusError()
+  }
+}, { flush: 'post' })
 
 const offersPasskey = computed(() => browserHasPasskeys.value && methods.includes('passkey'))
 const switchLabel = computed(() => {

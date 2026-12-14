@@ -567,6 +567,36 @@ describe('a confirm that asks for a second factor beside the password (#657)', (
     expect(await axe(document.body)).toHaveNoViolations()
   })
 
+  test('a second factor that locks moves focus from the code field to the message that replaces it (#746)', async () => {
+    const blocked = 'Two-factor sign-in is blocked until 10/12/2026 09:30. An administrator can reset it sooner.'
+    const submit = vi.fn(async () => ({ twoFactor: { methods: [], message: blocked, blocked: true } }))
+    mountConfirm(stepUp({ submit, twoFactor: { methods: ['totp', 'recovery'] } }))
+    await flushPromises()
+    await fill(field(), 'secret')
+    await fill(codeField(), '123456')
+    codeField().focus()
+    go().click()
+    await flushPromises()
+    expect(codeField()).toBeNull()
+    const message = q('[data-testid="confirm-code-error"]')
+    expect(message.textContent?.trim()).toBe(blocked)
+    expect(document.activeElement).toBe(message)
+    expect(message.getAttribute('tabindex')).toBe('-1')
+    expect(await axe(document.body)).toHaveNoViolations()
+  })
+
+  test('too many wrong codes keeps the code field, and focus on it, with the wait (#746)', async () => {
+    const submit = vi.fn(async () => ({ twoFactor: { methods: [], message: 'Too many wrong codes. Try again in 15 minutes.' } }))
+    mountConfirm(stepUp({ submit, twoFactor: { methods: ['totp', 'recovery'] } }))
+    await flushPromises()
+    await fill(field(), 'secret')
+    await fill(codeField(), '123456')
+    go().click()
+    await flushPromises()
+    expect(q('[data-testid="confirm-code-error"]').textContent?.trim()).toBe('Too many wrong codes. Try again in 15 minutes.')
+    expect(document.activeElement).toBe(codeField())
+  })
+
   test('a cancelled passkey keeps it open and says so on the code field', async () => {
     withPasskeys()
     const submit = vi.fn(async () => undefined)

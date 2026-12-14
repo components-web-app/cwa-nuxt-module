@@ -608,6 +608,34 @@ describe('sign-in security in My profile (#657)', () => {
       expect(document.activeElement).toBe(document.querySelector('[data-testid="recovery-codes-regenerate"]'))
     })
 
+    test('Cancel on the QR code form puts focus back on Turn on, the control that opened it (#746)', async () => {
+      const wrapper = await setup({ '/2fa': [OFF], '/2fa/totp': [{ otpauthUri: URI }] })
+      confirmWith('typed-password')
+      await wrapper.get('[data-testid="two-factor-turn-on"]').trigger('click')
+      await settle()
+      ;(document.querySelector('[data-testid="two-factor-cancel-setup"]') as HTMLElement).focus()
+      await wrapper.get('[data-testid="two-factor-cancel-setup"]').trigger('click')
+      await settle()
+      expect(codeField()).toBeNull()
+      expect(turnOnButton()).not.toBeNull()
+      expect(document.activeElement).toBe(turnOnButton())
+      expect(await axe(document.body)).toHaveNoViolations()
+    })
+
+    test('Cancel on the QR code form for Add authenticator app puts focus back on Add authenticator app (#746)', async () => {
+      const PASSKEY_ONLY = { ...ON, methods: ['passkey', 'recovery'], enrolMethods: ['totp', 'passkey'] }
+      const wrapper = await setup({ '/2fa': [PASSKEY_ONLY], '/2fa/totp': [{ otpauthUri: URI }] })
+      confirmWith('typed-password', '123456')
+      await wrapper.get('[data-testid="two-factor-add-totp"]').trigger('click')
+      await settle()
+      ;(document.querySelector('[data-testid="two-factor-cancel-setup"]') as HTMLElement).focus()
+      await wrapper.get('[data-testid="two-factor-cancel-setup"]').trigger('click')
+      await settle()
+      expect(codeField()).toBeNull()
+      expect(document.activeElement).toBe(document.querySelector('[data-testid="two-factor-add-totp"]'))
+      expect(await axe(document.body)).toHaveNoViolations()
+    })
+
     test('a passkey that turns it on also moves focus to the Your new recovery codes heading', async () => {
       const webauthn = installWebAuthn()
       try {

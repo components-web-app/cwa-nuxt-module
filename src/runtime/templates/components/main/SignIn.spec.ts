@@ -279,6 +279,17 @@ describe('<CwaSignIn />, the whole sign-in in one component for a site\'s own lo
       expect(document.activeElement).toBe(document.querySelector('input[name="code"]'))
     })
 
+    test('a code step that locks after the daily cap moves focus from the code field to the message that replaces it (#746)', async () => {
+      const wrapper = await atCodeStep()
+      api(answer('/2fa/verify', refused('https://api.example.com/2fa/verify', 429, { reason: 'two_factor_locked', until: '2026-12-10T09:30:00+00:00' }, { 'Retry-After': '86400' })))
+      await wrapper.get('input[name="code"]').setValue('000000')
+      ;(document.querySelector('input[name="code"]') as HTMLElement).focus()
+      await wrapper.get('form').trigger('submit')
+      await settle()
+      expect(wrapper.find('input[name="code"]').exists()).toBe(false)
+      expect(document.activeElement).toBe(byTestId('auth-error'))
+    })
+
     test('the setup step, which replaces the password form, takes focus on its Protect your account heading', async () => {
       auth.signIn.mockResolvedValue(refused('https://api.example.com/login', 403, { reason: 'two_factor_enrolment_required' }))
       api(answer('/2fa/totp', { otpauthUri: 'otpauth://totp/Example:admin?secret=JBSWY3DPEHPK3PXP&issuer=Example' }))

@@ -290,6 +290,12 @@ function cancelSetup() {
   codeError.value = undefined
 }
 
+function cancelSetupForm() {
+  const added = adding.value
+  cancelSetup()
+  return added ? focusIn('[data-testid="two-factor-add-totp"]') : focusTurnOn()
+}
+
 async function confirmSetup() {
   if (turningOn.value) {
     return
@@ -506,7 +512,7 @@ async function removePasskey(passkey: TwoFactorPasskey) {
               <CwaUiButton
                 label="Cancel"
                 data-testid="two-factor-cancel-setup"
-                @click="cancelSetup"
+                @click="cancelSetupForm"
               />
             </div>
           </form>
