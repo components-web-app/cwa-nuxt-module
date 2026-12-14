@@ -32,6 +32,7 @@ export interface TwoFactorStatus {
   canSkipSetup: boolean
   setupSkipDays: number | null
   setupSkip: TwoFactorSetupSkip | null
+  setupSkipDeadlineEnforced: boolean
 }
 
 export interface TwoFactorSetupSkip {
@@ -190,7 +191,7 @@ function post<T>($cwa: TwoFactorApi, path: string, body?: Record<string, unknown
   return $cwa.cwaFetch.fetch<T>(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: body ?? {}, retry: 0, timeout: TIMEOUT })
 }
 
-function setupSkipOf(status: Record<string, unknown>): Pick<TwoFactorStatus, 'canSkipSetup' | 'setupSkipDays' | 'setupSkip'> {
+function setupSkipOf(status: Record<string, unknown>): Pick<TwoFactorStatus, 'canSkipSetup' | 'setupSkipDays' | 'setupSkip' | 'setupSkipDeadlineEnforced'> {
   const days = status.setupSkipDays
   const skip = status.setupSkip as { until?: unknown } | null | undefined
   const until = skip && typeof skip === 'object' ? skip.until : undefined
@@ -198,11 +199,12 @@ function setupSkipOf(status: Record<string, unknown>): Pick<TwoFactorStatus, 'ca
     canSkipSetup: status.canSkipSetup === true,
     setupSkipDays: typeof days === 'number' ? days : null,
     setupSkip: typeof until === 'string' || until === null ? { until } : null,
+    setupSkipDeadlineEnforced: status.setupSkipDeadlineEnforced === true,
   }
 }
 
 export function setupSkipLabel(days: number | null) {
-  return days === null ? 'Skip for now' : `Skip for now · we'll ask again in ${days} ${days === 1 ? 'day' : 'days'}`
+  return days === null ? 'Skip for now' : `Remind me in ${days} ${days === 1 ? 'day' : 'days'}`
 }
 
 export async function skipTwoFactorSetup($cwa: TwoFactorApi) {

@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Added
+
+- Two-factor setup's skip reads "Remind me in 7 days", and when the API allows only one skip it says "You can only do this once" under it (needs api-components-bundle's `setupSkipDeadlineEnforced`, #733) [#754](https://github.com/components-web-app/cwa-nuxt-module/pull/754)
+
 ### Changed
 
 - The script policy counts only the script elements a browser runs, read with an HTML tokenizer, and also sends `object-src 'none'` and `base-uri 'self'` [#749](https://github.com/components-web-app/cwa-nuxt-module/pull/749)
