@@ -192,6 +192,8 @@ export interface CwaModuleOptions {
   }
   csp?: false | {
     scriptSrc?: string[]
+    edgeNonce?: boolean
+    reportOnly?: boolean
   }
   layoutName?: string
 }
