@@ -6,7 +6,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Removed
 
-- `CwaUiInlineEdit`, deprecated in 2.0.0-alpha.55: use `CwaUiInlineText` [#PR](https://github.com/components-web-app/cwa-nuxt-module/pull/PR)
+- `CwaUiInlineEdit`, deprecated in 2.0.0-alpha.55: use `CwaUiInlineText` [#752](https://github.com/components-web-app/cwa-nuxt-module/pull/752)
 
 ### Fixed
 
