@@ -135,7 +135,7 @@ jobs:
 
       - name: Upload coverage results to Codecov
         if: matrix.coverage
-        uses: codecov/codecov-action@v6
+        uses: codecov/codecov-action@v7
         with:
           name: vitest-node-${{ matrix.node }}
           flags: vitest
