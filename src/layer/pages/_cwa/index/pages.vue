@@ -24,6 +24,7 @@
     ref="listContent"
     fetch-url="/_/pages"
     noun="pages"
+    singular-noun="page"
     :columns="columns"
     :search-fields="['reference', 'title', 'uiComponent']"
     @loaded="load"

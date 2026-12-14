@@ -9,6 +9,7 @@
     ref="listContent"
     fetch-url="/_/routes"
     noun="routes"
+    singular-noun="route"
     :columns="columns"
     :search-fields="['path']"
     @loaded="now = new Date()"
