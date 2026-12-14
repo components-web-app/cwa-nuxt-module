@@ -12,8 +12,13 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 - The script policy counts only the script elements a browser runs, read with an HTML tokenizer, and also sends `object-src 'none'` and `base-uri 'self'` [#749](https://github.com/components-web-app/cwa-nuxt-module/pull/749)
 
+### Removed
+
+- `CwaUiInlineEdit`, deprecated in 2.0.0-alpha.55: use `CwaUiInlineText` [#752](https://github.com/components-web-app/cwa-nuxt-module/pull/752)
+
 ### Fixed
 
+- In edit mode a component whose root element is a paragraph is now a named group, so screen readers read its name, and a list that has loaded one item announces it in the singular ("1 user", not "1 users") [#753](https://github.com/components-web-app/cwa-nuxt-module/pull/753), [#751](https://github.com/components-web-app/cwa-nuxt-module/issues/751)
 - Keyboard focus no longer falls to the top of the page when Cancel closes the authenticator app's QR code form in My profile (it goes back to the button that opened it) or when a two-factor code step locks, at sign-in or in a step-up (it goes to the message that replaces the code field) [#748](https://github.com/components-web-app/cwa-nuxt-module/pull/748), [#746](https://github.com/components-web-app/cwa-nuxt-module/issues/746)
 - The login page reached from the page that allows an assistant no longer mounts twice, which lost anything typed, or filled in by a password manager, before the site's layout had loaded: a layout given by a route rule now loads before the navigation, as one named in page meta does [#750](https://github.com/components-web-app/cwa-nuxt-module/pull/750)
 

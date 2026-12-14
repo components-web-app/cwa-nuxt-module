@@ -89,6 +89,24 @@ describe('ManageableResource keyboard access (#461)', () => {
     expect(['tabindex', 'aria-label', 'role'].map(attribute => el.hasAttribute(attribute))).toEqual([false, false, false])
   })
 
+  test('a component whose root is a paragraph is a named group in edit mode, since a paragraph cannot carry a name (#751)', async () => {
+    const { wrapper, admin } = setup({ tag: 'p' })
+    await nextTick()
+    const el = wrapper.element as HTMLElement
+    expect(el.getAttribute('aria-label')).toBe('Body Text component')
+    expect(el.getAttribute('role')).toBe('group')
+
+    admin.isEditing = false
+    await nextTick()
+    expect(el.hasAttribute('role')).toBe(false)
+  })
+
+  test('a role the element already has is never replaced (#751)', async () => {
+    const { wrapper } = setup({ tag: 'p', attrs: { role: 'note' } })
+    await nextTick()
+    expect(wrapper.element.getAttribute('role')).toBe('note')
+  })
+
   test('the name follows the resource it shows', async () => {
     const { wrapper, type } = setup()
     await nextTick()

@@ -116,6 +116,18 @@ describe('ListContent', () => {
     expect(wrapper.get('[data-testid="list-announcer"]').text()).toBe('Loading pages')
   })
 
+  test.each([
+    [1, 'users', 'user', '1 user'],
+    [2, 'users', 'user', '2 users'],
+    [0, 'users', 'user', '0 users'],
+    [1, 'users', undefined, '1 users'],
+  ])('announces %i loaded as a count of %s, singular %s: "%s" (#751)', async (totalItems, noun, singularNoun, announced) => {
+    mockCwa({ fetchImpl: vi.fn(() => makeFetchResponse(Array.from({ length: totalItems }, (_, i) => ({ '@id': `/u/${i}` })), { totalItems })) })
+    const wrapper = mountComponent({}, '/users', undefined, { noun, ...(singularNoun ? { singularNoun } : {}) })
+    await flushPromises()
+    expect(wrapper.get('[data-testid="list-announcer"]').text()).toBe(announced)
+  })
+
   test('fetches items from the fetchUrl on mount', async () => {
     mockCwa({ fetchImpl: vi.fn(() => makeFetchResponse([{ '@id': '/a' }])) })
     mountComponent()

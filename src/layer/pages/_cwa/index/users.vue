@@ -12,6 +12,7 @@
       ref="listContent"
       fetch-url="/users"
       noun="users"
+      singular-noun="user"
       :columns="columns"
       :search-fields="['emailAddress', 'username']"
     >

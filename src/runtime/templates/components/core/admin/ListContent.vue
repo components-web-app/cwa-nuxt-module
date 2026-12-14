@@ -168,6 +168,7 @@ const props = withDefaults(defineProps<{
   fetchUrl: string
   searchFields?: string[]
   noun?: string
+  singularNoun?: string
   columns?: ListColumn[]
   reorder?: CwaListReorder
   sorted?: boolean
@@ -298,7 +299,7 @@ async function reloadItems() {
     loadError.value = undefined
     loadedAt.value = Date.now()
     loading.value = false
-    announcement.value = `${hydraData.value.totalItems} ${props.noun}`
+    announcement.value = `${hydraData.value.totalItems} ${hydraData.value.totalItems === 1 && props.singularNoun ? props.singularNoun : props.noun}`
     emit('loaded', items.value)
   }
   catch (error) {
