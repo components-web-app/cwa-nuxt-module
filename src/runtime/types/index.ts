@@ -190,5 +190,8 @@ export interface CwaModuleOptions {
     sharedMaxAge?: number
     staleWhileRevalidate?: number
   }
+  csp?: false | {
+    scriptSrc?: string[]
+  }
   layoutName?: string
 }

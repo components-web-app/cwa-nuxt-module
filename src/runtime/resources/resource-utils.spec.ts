@@ -175,6 +175,12 @@ describe('Resource Utilities getResourceTypeFromIri function', () => {
   })
 })
 
+describe('Resource Utilities ResourceTypeFromIri under a strict script policy (#732)', () => {
+  test('is not built through the Function constructor, which a policy without \'unsafe-eval\' refuses as it loads', () => {
+    expect(ResourceTypeFromIri).not.toBeInstanceOf(Function)
+  })
+})
+
 describe('Resource Utilities getResourceTypeFromIri path prefix handling', () => {
   afterEach(() => {
     ResourceTypeFromIri.setPathPrefix(undefined)

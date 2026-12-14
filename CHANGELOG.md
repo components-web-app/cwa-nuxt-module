@@ -6,6 +6,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Added
 
+- Production pages send a strict `Content-Security-Policy: script-src 'self'` with a SHA-256 hash of each inline script they run, so a cached page's policy still matches it; `cwa.csp.scriptSrc` adds a site's own script sources and `cwa.csp: false` turns it off [#734](https://github.com/components-web-app/cwa-nuxt-module/pull/734), [#732](https://github.com/components-web-app/cwa-nuxt-module/issues/732)
 - `CwaUiLanguagePopover` lets an author mark a passage's language and direction in rich text, searching common languages by name or code or typing any language tag; the playground's reference editor has a Language button that uses it [#729](https://github.com/components-web-app/cwa-nuxt-module/pull/729), [#728](https://github.com/components-web-app/cwa-nuxt-module/issues/728)
 
 ### Changed

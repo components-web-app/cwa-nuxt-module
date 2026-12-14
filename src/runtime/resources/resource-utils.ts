@@ -58,7 +58,7 @@ export function normaliseApiPathPrefix(prefix?: string): string | undefined {
   return prefix?.replace(/\/+$/, '') || undefined
 }
 
-export class ResourceTypeFromIriCls extends Function {
+export class ResourceTypeFromIriCls {
   private pathPrefix: string | undefined
 
   setPathPrefix(prefix?: string) {
