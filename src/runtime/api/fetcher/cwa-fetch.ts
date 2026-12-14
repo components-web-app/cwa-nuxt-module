@@ -9,6 +9,7 @@ import { useRequestHeaders } from '#imports'
 declare module 'ofetch' {
   interface FetchOptions {
     background?: boolean
+    withoutWriteHeaders?: boolean
   }
 }
 
@@ -83,7 +84,7 @@ export default class CwaFetch {
           activity.at = Date.now()
         }
         if (ctx.options.method && ctx.options.method !== 'GET') {
-          for (const name in writeHeaders) {
+          for (const name in ctx.options.withoutWriteHeaders ? {} : writeHeaders) {
             ctx.options.headers.set(name, writeHeaders[name]!)
           }
           if (writes.held && !isSignInPath(typeof ctx.request === 'string' ? ctx.request : ctx.request.url, baseUrlObj)) {
