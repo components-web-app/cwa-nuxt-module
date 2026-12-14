@@ -2702,6 +2702,10 @@ test('81. the Dashboard lays its areas out as cards of one height in three colum
     await page.setViewportSize({ width, height: 900 })
     await page.goto(`${base}/_cwa`)
     await page.locator('main').getByRole('link', { name: 'Data', exact: true }).waitFor()
+    await page.waitForFunction(() => {
+      const header = document.querySelector('[data-testid="header-bar"]')?.clientHeight
+      return header > 0 && document.querySelector('main').getBoundingClientRect().top >= header
+    })
     await page.evaluate(() => document.fonts.ready)
     const before = await placed()
     assert(before.length > 0 && await totals.count() === 0, 'The totals were there before the lists answered')
