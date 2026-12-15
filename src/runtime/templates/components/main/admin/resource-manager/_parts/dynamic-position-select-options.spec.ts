@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import * as ResourceUtils from '#cwa/resources/resource-utils'
-import { useDynamicPositionSelectOptions } from './useDynamicPositionSelectOptions'
+import { useDynamicPositionSelectOptions } from './dynamic-position-select-options'
 
 const mocks = vi.hoisted(() => ({ pageDataConfig: {} as Record<string, any> }))
 vi.mock('#build/cwa-page-data', () => ({ pageDataConfig: mocks.pageDataConfig }))

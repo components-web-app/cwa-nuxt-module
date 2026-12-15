@@ -6,7 +6,7 @@ import type { Resources } from '../../resources/resources'
 import type { ApiDocumentationComponentMetadataCollection } from '../../api/api-documentation'
 import type { CloneAnchor, CloneTarget } from './clone-component'
 import type { CloneMove } from './clone-mode'
-import { isComponentAllowedInGroup } from '#cwa/templates/components/main/admin/resource-manager/_parts/available-components'
+import { isComponentAllowedInGroup } from '#cwa/resources/component-allowed-in-group'
 
 export type CloneScope = 'layout' | 'page'
 

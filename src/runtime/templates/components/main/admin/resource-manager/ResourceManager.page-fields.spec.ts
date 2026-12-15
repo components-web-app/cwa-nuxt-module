@@ -11,7 +11,7 @@ import type Cwa from '#cwa/cwa'
 import ResourceManager from './ResourceManager.vue'
 import { CwaServices } from '#cwa/cwa-services'
 
-vi.mock('#cwa/templates/components/main/admin/resource-manager/PageFieldSettings.vue', () => ({
+vi.mock('#cwa/templates/components/main/admin/resource-manager/_parts/PageFieldSettings.vue', () => ({
   __esModule: true,
   default: { name: 'PageFieldSettings', props: ['target'], emits: ['close'], template: '<div />' },
 }))
@@ -19,7 +19,7 @@ vi.mock('#cwa/templates/components/main/admin/resource-manager/_parts/LinkMenu.v
   __esModule: true,
   default: { name: 'LinkMenu', props: ['stack', 'type', 'point', 'link', 'pageSettings'], emits: ['close', 'page-settings'], template: '<div />' },
 }))
-vi.mock('#cwa/templates/components/core/useDataResolver', () => ({ useDataResolver: vi.fn() }))
+vi.mock('#cwa/templates/components/main/admin/resource-manager/_parts/data-resolver', () => ({ useDataResolver: vi.fn() }))
 vi.mock('#app/nuxt', async importOriginal => ({
   ...await importOriginal<typeof import('#app/nuxt')>(),
   useNuxtApp: () => ({ vueApp: {} }),
@@ -95,7 +95,7 @@ function page(html: string) {
 async function mountManager() {
   wrapper = mount(ResourceManager, {
     attachTo: document.body,
-    global: { stubs: { CwaAdminResourceManagerContextMenu: true, AddComponentDialog: true, PeerOutlines: true, DraftMarkers: true } },
+    global: { stubs: { ResourceManagerContextMenu: true, AddComponentDialog: true, PeerOutlines: true, DraftMarkers: true } },
   })
   await vi.dynamicImportSettled()
   await flushPromises()

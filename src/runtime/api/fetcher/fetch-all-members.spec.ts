@@ -1,5 +1,5 @@
 import { describe, test, expect, vi } from 'vitest'
-import { fetchAllMembers } from './fetchAllMembers'
+import { fetchAllMembers } from './fetch-all-members'
 
 function mockCwa(responses: any[]) {
   const fetch = vi.fn()

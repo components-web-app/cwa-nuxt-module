@@ -3,7 +3,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { computed, ref, shallowRef } from 'vue'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { axe } from '../../../../../../../../test/utils/axe'
-import CwaResourceManagerContextMenu from './CwaResourceManagerContextMenu.vue'
+import ResourceManagerContextMenu from './ResourceManagerContextMenu.vue'
 
 const state = vi.hoisted(() => ({ cwa: null as any, route: null as any }))
 
@@ -51,7 +51,7 @@ async function openMenu(cwa = makeCwa(), expectPanel = true) {
   state.cwa = cwa
   state.route = ref({ fullPath: '/' })
   const onUpdate = vi.fn()
-  const wrapper = mount(CwaResourceManagerContextMenu, {
+  const wrapper = mount(ResourceManagerContextMenu, {
     props: { 'modelValue': true, 'point': { x: 10, y: 20, key: 1 }, 'onUpdate:modelValue': onUpdate },
     attachTo: document.body,
   })
@@ -64,7 +64,7 @@ function names(panel: HTMLElement) {
   return [...panel.querySelectorAll('[role="treeitem"]')].map(level => level.getAttribute('aria-label'))
 }
 
-describe('CwaResourceManagerContextMenu (#461)', () => {
+describe('ResourceManagerContextMenu (#461)', () => {
   test('opens the resource stack with the components, positions and groups under the pointer, never the page or layout', async () => {
     const { panel } = await openMenu()
 
@@ -140,7 +140,7 @@ describe('CwaResourceManagerContextMenu (#461)', () => {
   test('shows nothing while closed', async () => {
     state.cwa = makeCwa()
     state.route = ref({ fullPath: '/' })
-    mount(CwaResourceManagerContextMenu, { props: { modelValue: false, point: { x: 10, y: 20, key: 1 } }, attachTo: document.body })
+    mount(ResourceManagerContextMenu, { props: { modelValue: false, point: { x: 10, y: 20, key: 1 } }, attachTo: document.body })
     await flushPromises()
 
     expect(document.querySelector('[data-testid="resource-stack"]')).toBeNull()

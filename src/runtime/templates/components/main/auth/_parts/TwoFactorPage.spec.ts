@@ -2,9 +2,9 @@
 import { afterEach, describe, expect, test } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { h } from 'vue'
-import { axe } from '../../../../../../test/utils/axe'
-import { installWebAuthn } from '../../../../../../test/utils/webauthn'
-import type { FakeWebAuthn } from '../../../../../../test/utils/webauthn'
+import { axe } from '../../../../../../../test/utils/axe'
+import { installWebAuthn } from '../../../../../../../test/utils/webauthn'
+import type { FakeWebAuthn } from '../../../../../../../test/utils/webauthn'
 import TwoFactorPage from './TwoFactorPage.vue'
 
 let webAuthn: FakeWebAuthn | undefined

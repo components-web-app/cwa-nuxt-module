@@ -41,7 +41,7 @@ describe('ManagerTabsResolver', () => {
   })
 
   describe('resolve', () => {
-    test('always includes ResourceInfoTab as first tab', () => {
+    test('always includes the Info tab as first tab', () => {
       const resolver = new ManagerTabsResolver()
       const tabs = resolver.resolve({ resource: makeResource() })
       expect(tabs).toHaveLength(1)

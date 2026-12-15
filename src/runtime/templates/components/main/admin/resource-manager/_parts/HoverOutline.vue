@@ -10,7 +10,7 @@ import { pageFieldAt, pageFieldControl } from '#cwa/admin/editing/page-fields'
 import { useReorderUndo } from '#cwa/admin/reorder/reorder-undo'
 import { toneBehind } from '#cwa/admin/editing/save-outline'
 import { CwaResourceTypes, getResourceTypeFromIri } from '#cwa/resources/resource-utils'
-import MoveHandle from '#cwa/templates/components/main/admin/resource-manager/MoveHandle.vue'
+import MoveHandle from '#cwa/templates/components/main/admin/resource-manager/_parts/MoveHandle.vue'
 import { useOverlayLayer } from '#cwa/admin/editing/overlay-layer'
 
 interface Hovered {

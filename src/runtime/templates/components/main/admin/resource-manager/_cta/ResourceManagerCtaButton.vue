@@ -18,9 +18,9 @@
 import { computed } from 'vue'
 import { useCwa } from '#cwa/composables/public/cwa'
 import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
-import NewResourceCta from '#cwa/templates/components/main/admin/resource-manager/cta/NewResourceCta.vue'
+import NewResourceCta from '#cwa/templates/components/main/admin/resource-manager/_cta/NewResourceCta.vue'
 import CurrentResourceCta
-  from '#cwa/templates/components/main/admin/resource-manager/cta/CurrentResourceCta.vue'
+  from '#cwa/templates/components/main/admin/resource-manager/_cta/CurrentResourceCta.vue'
 
 const $cwa = useCwa()
 const currentIri = $cwa.admin.resourceStackManager.currentIri

@@ -28,7 +28,7 @@ const { dynamicOptions, cwaState, cwaConfig } = vi.hoisted(() => ({
 
 vi.mock('#build/cwa-config', () => cwaConfig)
 
-vi.mock('#cwa/templates/components/main/admin/_common/useDynamicPositionSelectOptions', () => ({
+vi.mock('#cwa/templates/components/main/admin/resource-manager/_parts/dynamic-position-select-options', () => ({
   useDynamicPositionSelectOptions: () => dynamicOptions,
 }))
 

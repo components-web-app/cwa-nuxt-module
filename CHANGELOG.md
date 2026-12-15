@@ -21,6 +21,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 ### Removed
 
 - `CwaUiKitLooks`, `CwaComponentGroupUtilEvents`, `CwaComponentGroupUtilPositions` and `CwaComponentGroupUtilSynchronizer`, TypeScript helpers that were registered as global components by mistake; only `.vue` files in the module's component folders are registered now (architecture review)
+- The resource manager's internal parts and the sign-in steps are no longer global components: `CwaAdminResourceManagerCloneHighlight`, `…ComponentFocus`, `…DraftMarkers`, `…HoverOutline`, `…MoveHandle`, `…PageFieldSettings`, `…PeerOutlines`, `…SharedInstancesHighlight`, `…CtaComponentUsageBadge`, `…CtaCurrentResourceCta`, `…CtaNewResourceCta`, `…CtaButton`, `CwaAuthLoginPage`, `CwaAuthTwoFactorPage` and `CwaAuthTwoFactorSetupPage`; use `<CwaSignIn />` for a sign-in form (architecture review)
 
 ### Fixed
 

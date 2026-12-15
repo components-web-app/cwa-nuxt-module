@@ -6,7 +6,7 @@ import { consola } from 'consola'
 import type { Ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
-import { useDataResolver } from './useDataResolver'
+import { useDataResolver } from './data-resolver'
 
 const realApp = createApp({ render: () => null })
 const realVueApp: any = realApp

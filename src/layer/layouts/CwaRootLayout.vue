@@ -60,7 +60,7 @@ import { styleClasses } from '#build/cwa-styles'
 // @ts-ignore
 import { adminShellRoles } from '#build/cwa-extension-menu'
 
-const SessionLock = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/header/_parts/session-lock-loader').then(module => module.default))
+const SessionLock = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/_parts/session-lock-loader').then(module => module.default))
 
 const $cwa = useCwa()
 const resourceManager = ref<null | InstanceType<typeof LazyCwaAdminResourceManager>>(null)

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { isComponentAllowedInGroup } from './available-components'
+import { isComponentAllowedInGroup } from './component-allowed-in-group'
 
 const open = { endpoint: '/component/open', explicitAllowOnly: false }
 const restricted = { endpoint: '/component/restricted', explicitAllowOnly: true }

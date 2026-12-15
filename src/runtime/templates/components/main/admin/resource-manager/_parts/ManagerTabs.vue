@@ -1,7 +1,7 @@
 <!-- The manager bar's tab row: ordered tabs, arrow keys, badges and the sliding indicator. -->
 <script lang="ts" setup>
 import { computed, nextTick, ref, toRef, useTemplateRef, watch, watchEffect } from 'vue'
-import ManagerTab from './ManagerTab.vue'
+import ManagerTabButton from './ManagerTabButton.vue'
 import TabIndicator from '#cwa/templates/components/core/ui/TabIndicator.vue'
 import ScrollArrows from '#cwa/templates/components/core/ui/ScrollArrows.vue'
 import { useScrollOverflow } from '#cwa/templates/components/core/ui/scroll-overflow'
@@ -101,7 +101,7 @@ defineExpose({ resetTabs, selectOriginal, fieldsInOrder })
       :aria-label="label"
       class="cwa:relative cwa:flex cwa:h-full cwa:items-stretch cwa:overflow-x-auto cwa:[scrollbar-width:none] cwa:[&::-webkit-scrollbar]:hidden"
     >
-      <ManagerTab
+      <ManagerTabButton
         v-for="(tab, index) of orderedTabs"
         :id="tabId(tab._originalIndex)"
         :key="`tab_${index}_${tab.name}`"

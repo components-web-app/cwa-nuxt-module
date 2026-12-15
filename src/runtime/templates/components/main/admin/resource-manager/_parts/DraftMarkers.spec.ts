@@ -7,7 +7,7 @@ import DraftMarkers from './DraftMarkers.vue'
 import * as cwaComposable from '#cwa/composables/public/cwa'
 import { registerInstance, unregisterInstance } from '#cwa/admin/editing/manageable-instances'
 import { formatDateTime } from '#cwa/resources/date-time-input'
-import { axe } from '../../../../../../../test/utils/axe'
+import { axe } from '../../../../../../../../test/utils/axe'
 import type Cwa from '#cwa/cwa'
 import { CwaServices } from '#cwa/cwa-services'
 

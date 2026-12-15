@@ -16,7 +16,7 @@ import type { TempCwaResource } from '#cwa-layer/_composables/useItemPage'
 import { useParentPageLoader } from '#cwa-layer/_composables/useParentPageLoader'
 import { useParentPageDataLoader } from '#cwa-layer/_composables/useParentPageDataLoader'
 import { useDynamicPageLoader } from '#cwa-layer/_composables/useDynamicPageLoader'
-import { fetchAllMembers } from '#cwa-layer/_composables/fetchAllMembers'
+import { fetchAllMembers } from '#cwa/api/fetcher/fetch-all-members'
 
 export interface PageDetailsOptionsOptions {
   rootIri: Ref<string | undefined>

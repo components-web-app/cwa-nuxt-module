@@ -51,7 +51,7 @@ const resolverState = vi.hoisted(() => ({
   ops: null as any,
 }))
 
-vi.mock('#cwa/templates/components/core/useDataResolver', () => ({
+vi.mock('#cwa/templates/components/main/admin/resource-manager/_parts/data-resolver', () => ({
   useDataResolver: vi.fn((allMeta: any, ops: any) => {
     resolverState.allMeta = allMeta
     resolverState.ops = ops
@@ -160,8 +160,8 @@ async function mountManager(attachTo?: HTMLElement) {
           } },
           template: '<div class="manager-tabs-stub" @click="$emit(\'click\', 1)"><button v-for="(tab, index) of tabs" :id="`${idPrefix}-tab-${index}`" type="button">{{ tab?.name }}</button></div>',
         },
-        CwaAdminResourceManagerContextMenu: {
-          name: 'CwaAdminResourceManagerContextMenu',
+        ResourceManagerContextMenu: {
+          name: 'ResourceManagerContextMenu',
           props: ['modelValue', 'point'],
           template: '<div class="context-menu-stub" />',
         },
@@ -853,19 +853,19 @@ describe('ResourceManager', () => {
     test('renders the context menu for a content admin (bundle #611)', async () => {
       cwaState.cwa = makeCwa({ hasRole: true })
       const wrapper = await mountManager()
-      expect(wrapper.findComponent({ name: 'CwaAdminResourceManagerContextMenu' }).exists()).toBe(true)
+      expect(wrapper.findComponent({ name: 'ResourceManagerContextMenu' }).exists()).toBe(true)
     })
 
     test('renders the context menu for a content editor, who edits drafts (#634)', async () => {
       cwaState.cwa = makeCwa({ canEdit: true })
       const wrapper = await mountManager()
-      expect(wrapper.findComponent({ name: 'CwaAdminResourceManagerContextMenu' }).exists()).toBe(true)
+      expect(wrapper.findComponent({ name: 'ResourceManagerContextMenu' }).exists()).toBe(true)
     })
 
     test('hides the context menu from a user who is not a content admin', async () => {
       cwaState.cwa = makeCwa({ hasRole: false })
       const wrapper = await mountManager()
-      expect(wrapper.findComponent({ name: 'CwaAdminResourceManagerContextMenu' }).exists()).toBe(false)
+      expect(wrapper.findComponent({ name: 'ResourceManagerContextMenu' }).exists()).toBe(false)
     })
   })
 
@@ -1612,15 +1612,15 @@ describe('ResourceManager', () => {
       await nextTick()
       expect(preventDefault).toHaveBeenCalled()
       expect(stackManager.completeStack).toHaveBeenCalledWith({ clickTarget: evt.target }, true, 'page')
-      expect(wrapper.findComponent({ name: 'CwaAdminResourceManagerContextMenu' }).props('modelValue')).toBe(true)
-      expect(wrapper.findComponent({ name: 'CwaAdminResourceManagerContextMenu' }).props('point')).toEqual({ x: 20, y: 30, key: expect.any(Number) })
+      expect(wrapper.findComponent({ name: 'ResourceManagerContextMenu' }).props('modelValue')).toBe(true)
+      expect(wrapper.findComponent({ name: 'ResourceManagerContextMenu' }).props('point')).toEqual({ x: 20, y: 30, key: expect.any(Number) })
     })
 
     test('a right-click elsewhere while open reopens the menu at the new point, as a new menu (#461)', async () => {
       const stackManager = makeStackManager({ isContextPopulating: ref(true) })
       cwaState.cwa = makeCwa({ isEditing: true, hasRole: true, stackManager })
       const wrapper = await mountManager()
-      const menu = () => wrapper.findComponent({ name: 'CwaAdminResourceManagerContextMenu' })
+      const menu = () => wrapper.findComponent({ name: 'ResourceManagerContextMenu' })
 
       ;(wrapper.vm as any).contextMenuHandler({ clientX: 20, clientY: 30, preventDefault: vi.fn(), target: document.createElement('div') }, 'page')
       await nextTick()
@@ -1641,7 +1641,7 @@ describe('ResourceManager', () => {
       })
       cwaState.cwa = makeCwa({ isEditing: true, hasRole: true, stackManager })
       const wrapper = await mountManager()
-      const menu = () => wrapper.findComponent({ name: 'CwaAdminResourceManagerContextMenu' })
+      const menu = () => wrapper.findComponent({ name: 'ResourceManagerContextMenu' })
       ;(wrapper.vm as any).contextMenuHandler({ clientX: 20, clientY: 30, preventDefault: vi.fn(), target: document.createElement('div') }, type)
       await nextTick()
       expect(menu().props('modelValue')).toBe(true)
@@ -1663,12 +1663,12 @@ describe('ResourceManager', () => {
       const evt = { clientX: 20, clientY: 30, preventDefault: vi.fn(), target: document.createElement('div') } as unknown as MouseEvent
       ;(wrapper.vm as any).contextMenuHandler(evt, 'page')
       await nextTick()
-      expect(wrapper.findComponent({ name: 'CwaAdminResourceManagerContextMenu' }).props('modelValue')).toBe(true)
+      expect(wrapper.findComponent({ name: 'ResourceManagerContextMenu' }).props('modelValue')).toBe(true)
 
       const evt2 = { clientX: 22, clientY: 31, preventDefault: vi.fn(), target: document.createElement('div') } as unknown as MouseEvent
       ;(wrapper.vm as any).contextMenuHandler(evt2, 'page')
       await nextTick()
-      expect(wrapper.findComponent({ name: 'CwaAdminResourceManagerContextMenu' }).props('modelValue')).toBe(false)
+      expect(wrapper.findComponent({ name: 'ResourceManagerContextMenu' }).props('modelValue')).toBe(false)
     })
   })
 
@@ -1688,7 +1688,7 @@ describe('ResourceManager', () => {
       expect(stackManager.completeStack).not.toHaveBeenCalled()
       expect(stackManager.resetStack).toHaveBeenCalledWith(true)
       expect(stackManager.selectStackIndex).not.toHaveBeenCalled()
-      expect(wrapper.findComponent({ name: 'CwaAdminResourceManagerContextMenu' }).props('modelValue')).toBe(false)
+      expect(wrapper.findComponent({ name: 'ResourceManagerContextMenu' }).props('modelValue')).toBe(false)
     })
   })
 

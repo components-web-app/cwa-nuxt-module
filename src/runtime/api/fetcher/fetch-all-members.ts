@@ -1,3 +1,4 @@
+// Reads every page of a collection and returns all of its members.
 import { mergeQueryIntoPath } from '#cwa/api/fetcher/query-utils'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 import type Cwa from '#cwa/cwa'

@@ -4,7 +4,7 @@ import { ResourceTypeFromIri } from '#cwa/resources/resource-utils'
 import { pageDataConfig } from '#build/cwa-page-data'
 import type Cwa from '#cwa/cwa'
 import { capitalise, pageDataNames } from '#cwa/admin/pages/page-data-names'
-import { isComponentAllowedInGroup } from '#cwa/templates/components/main/admin/resource-manager/_parts/available-components'
+import { isComponentAllowedInGroup } from '#cwa/resources/component-allowed-in-group'
 
 function toReadableLabel(str: string): string {
   return str.replace(/([A-Z])/g, ' $1').trim().replace(/^./, s => s.toUpperCase())

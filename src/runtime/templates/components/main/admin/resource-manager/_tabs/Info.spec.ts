@@ -4,7 +4,7 @@ import { enableAutoUnmount, mount, flushPromises } from '@vue/test-utils'
 import { computed, ref } from 'vue'
 import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
 import { axe } from '../../../../../../../../test/utils/axe'
-import ResourceInfoTab from './ResourceInfoTab.vue'
+import InfoTab from './Info.vue'
 import { CwaResourceTypes } from '#cwa/resources/resource-utils'
 
 const iri = ref<string>('/component/abc')
@@ -73,7 +73,7 @@ vi.mock('#cwa/composables/public/cwa-resource-manager-tab', () => ({
 enableAutoUnmount(afterEach)
 
 function mountInfoTab() {
-  return mount(ResourceInfoTab, { attachTo: document.body })
+  return mount(InfoTab, { attachTo: document.body })
 }
 
 function usage(total: number) {

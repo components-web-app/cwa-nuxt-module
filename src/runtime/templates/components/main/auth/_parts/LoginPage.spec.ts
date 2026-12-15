@@ -3,7 +3,7 @@ import { afterEach, describe, expect, test } from 'vitest'
 import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import { createSSRApp, defineComponent, h, reactive } from 'vue'
 import { renderToString } from 'vue/server-renderer'
-import { axe } from '../../../../../../test/utils/axe'
+import { axe } from '../../../../../../../test/utils/axe'
 import LoginPage from './LoginPage.vue'
 
 function loginApp(credentials: { username: string, password: string }, onSubmit: () => void = () => {}) {

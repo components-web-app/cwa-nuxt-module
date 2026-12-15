@@ -53,9 +53,9 @@
 
 <script setup lang="ts">
 import { computed, onMounted, useTemplateRef } from 'vue'
-import AuthTemplate from './_parts/AuthTemplate.vue'
-import AuthPageLink from './_parts/AuthPageLink.vue'
-import CwaUiInput from '../../ui/Input.vue'
+import AuthTemplate from './AuthTemplate.vue'
+import AuthPageLink from './AuthPageLink.vue'
+import CwaUiInput from '../../../ui/Input.vue'
 
 const emit = defineEmits(['submit', 'update:modelValue'])
 
