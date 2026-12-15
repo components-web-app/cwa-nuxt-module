@@ -6,13 +6,13 @@
       class="cwa:inline-flex"
     ><Spinner /><span class="cwa:sr-only">Loading</span></span>
   </div>
-  <CwaUiAlertWarning v-else-if="warningPlaceholder">
+  <CwaUiAlert tone="warning" role="alert" v-else-if="warningPlaceholder">
     <p>{{ warningPlaceholder }}</p>
-  </CwaUiAlertWarning>
+  </CwaUiAlert>
   <template v-else-if="missingWarning && isMounted && $cwa.auth.canEdit.value">
-    <CwaUiAlertWarning @vue:mounted="$cwa.admin.eventBus.emit('componentUpdated', iri)">
+    <CwaUiAlert tone="warning" role="alert" @vue:mounted="$cwa.admin.eventBus.emit('componentUpdated', iri)">
       <p>{{ missingWarning }}</p>
-    </CwaUiAlertWarning>
+    </CwaUiAlert>
     <component
       v-bind="$attrs"
       :is="resolvedComponent"

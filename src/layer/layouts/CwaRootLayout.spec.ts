@@ -215,7 +215,7 @@ describe('CwaRootLayout unresolvable uiComponent', () => {
 
   test('a visitor gets the default layout with no warning', () => {
     const { wrapper } = setup({ uiComponent: UNRESOLVABLE, layoutIri: LAYOUT_IRI, registeredComponents: ['CwaLayoutPrimary'] })
-    expect(wrapper.findComponent({ name: 'CwaUiAlertWarning' }).exists()).toBe(false)
+    expect(wrapper.findComponent({ name: 'CwaUiAlert' }).exists()).toBe(false)
     expect(wrapper.find('.page-content').exists()).toBe(true)
   })
 
@@ -227,7 +227,7 @@ describe('CwaRootLayout unresolvable uiComponent', () => {
 
   test('warns an admin, naming the component and the layout resource', () => {
     const { wrapper } = setup({ isAdmin: true, uiComponent: UNRESOLVABLE, layoutIri: LAYOUT_IRI, registeredComponents: ['CwaLayoutPrimary'] })
-    const alert = wrapper.findComponent({ name: 'CwaUiAlertWarning' })
+    const alert = wrapper.findComponent({ name: 'CwaUiAlert' })
     expect(alert.exists()).toBe(true)
     expect(alert.text()).toContain(UNRESOLVABLE)
     expect(alert.text()).toContain(LAYOUT_IRI)
@@ -242,7 +242,7 @@ describe('CwaRootLayout unresolvable uiComponent', () => {
 
   test('does not warn when the uiComponent resolves', () => {
     const { wrapper } = setup({ isAdmin: true, uiComponent: 'CwaLayoutPrimary', layoutIri: LAYOUT_IRI, registeredComponents: ['CwaLayoutPrimary'] })
-    expect(wrapper.findComponent({ name: 'CwaUiAlertWarning' }).exists()).toBe(false)
+    expect(wrapper.findComponent({ name: 'CwaUiAlert' }).exists()).toBe(false)
     expect(wrapper.find('.page-content').exists()).toBe(true)
   })
 
@@ -260,7 +260,7 @@ describe('CwaRootLayout unresolvable uiComponent', () => {
 
   test('does not warn when there is no named layout at all', () => {
     const { wrapper } = setup({ isAdmin: true, registeredComponents: ['CwaLayoutPrimary'] })
-    expect(wrapper.findComponent({ name: 'CwaUiAlertWarning' }).exists()).toBe(false)
+    expect(wrapper.findComponent({ name: 'CwaUiAlert' }).exists()).toBe(false)
     expect(wrapper.find('.page-content').exists()).toBe(true)
   })
 })
