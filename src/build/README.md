@@ -1,6 +1,6 @@
 # src/build
 
-Code that runs only while Nuxt builds the app, called from `src/module.ts`. It is never imported by `src/runtime` or `src/layer` (a lint rule enforces it); a value both need goes in `src/runtime/shared/`.
+Code that runs only while Nuxt builds the app, called from `src/module.ts`. It is never imported by `src/runtime` or `src/layer` (a lint rule enforces it); a value both need goes in `src/runtime/build-shared/`.
 
 Each file has one job, named in its first line. Put a new function in the file whose job it belongs to, or start a new file for a new job.
 

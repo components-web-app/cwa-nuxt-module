@@ -3,7 +3,7 @@ import { createError, defaultContentType, defineEventHandler, setResponseHeader 
 import { consola } from 'consola'
 import useFetcher from '#cwa/server/useFetcher'
 import type { CwaResource } from '#cwa/resources/resource-utils'
-import { mergeSiteConfig, responseToSiteConfig } from '#cwa/shared/site-config'
+import { mergeSiteConfig, responseToSiteConfig } from '#cwa/build-shared/site-config'
 import { buildCustomSitemapCacheHeaders } from '#cwa/api/site/sitemap-cache'
 import { useSitemapCacheSettings } from './sitemap-cache-config'
 

@@ -1,5 +1,5 @@
 // Resolves the readiness settings and decides from a probe whether the API is ready.
-import { READINESS_DEFAULTS } from '#cwa/shared/readiness-defaults'
+import { READINESS_DEFAULTS } from '#cwa/build-shared/readiness-defaults'
 
 export interface ReadinessConfig {
   path?: string

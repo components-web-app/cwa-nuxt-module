@@ -4,7 +4,7 @@ import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import SiteConfig from '#cwa/api/site/site-config'
 import { createPinia, setActivePinia } from 'pinia'
 import { SiteConfigStore } from '#cwa/storage/stores/site-config/site-config-store'
-import { defaultSiteConfig } from '#cwa/shared/site-config'
+import { defaultSiteConfig } from '#cwa/build-shared/site-config'
 
 const mockUpdateSiteConfig = vi.hoisted(() => vi.fn())
 mockNuxtImport('updateSiteConfig', () => mockUpdateSiteConfig)

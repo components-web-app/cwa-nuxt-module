@@ -1,8 +1,8 @@
 // Sends an extension area's route to the first page of it the user can open.
 import { defineNuxtRouteMiddleware, navigateTo, useNuxtApp } from 'nuxt/app'
 import type { RouteLocationNormalized } from 'vue-router'
-import { extensionRouteName, openablePages } from '../shared/extension-areas'
-import type { CwaExtensionArea } from '../shared/extension-areas'
+import { extensionRouteName, openablePages } from '../build-shared/extension-areas'
+import type { CwaExtensionArea } from '../build-shared/extension-areas'
 // @ts-ignore
 import { extensionAreas } from '#build/cwa-extension-areas'
 

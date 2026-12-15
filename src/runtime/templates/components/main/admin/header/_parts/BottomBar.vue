@@ -117,9 +117,9 @@ import { computed, ref, useTemplateRef } from 'vue'
 import BottomSheet from '../../../../core/ui/BottomSheet.vue'
 import { useCwa, useRoute, useRouter } from '#imports'
 import { bottomBar, currentArea } from '#cwa/admin/editing/top-bar'
-import { topBarItems } from '#cwa/shared/admin-areas'
+import { topBarItems } from '#cwa/build-shared/admin-areas'
 import { hasPageDataTypes } from '#cwa/admin/pages/page-data-presence'
-import type { CwaExtensionArea } from '#cwa/shared/extension-areas'
+import type { CwaExtensionArea } from '#cwa/build-shared/extension-areas'
 // @ts-ignore
 import { extensionAreas } from '#build/cwa-extension-areas'
 // @ts-ignore

@@ -29,9 +29,9 @@ import {
   tryResolveModule,
 } from '@nuxt/kit'
 import type { Component, ComponentsDir, ModuleDependencies, Nuxt, NuxtPage, ViteConfig } from '@nuxt/schema'
-import { READINESS_DEFAULTS } from './runtime/shared/readiness-defaults'
-import { defaultSiteConfig } from './runtime/shared/site-config'
-import { unknownTopBarIds } from './runtime/shared/admin-areas'
+import { READINESS_DEFAULTS } from './runtime/build-shared/readiness-defaults'
+import { defaultSiteConfig } from './runtime/build-shared/site-config'
+import { unknownTopBarIds } from './runtime/build-shared/admin-areas'
 import { scanComponentGroupDeclarations } from './build/component-group-declarations'
 import { scanCwaConfigDeclarations } from './build/cwa-config-declarations'
 import type { CwaConfigDeclarations } from './build/cwa-config-declarations'
@@ -47,7 +47,7 @@ import type { CwaExtension, ExtensionNames } from './build/extensions'
 import { moveLoginPage, resolveLoginPath } from './build/login-path'
 import { frameAncestorRouteRules, framedPaths } from './build/frame-ancestors'
 import { cwaRuntimeOptions } from './build/runtime-options'
-import { SITEMAP_CACHE_DEFAULTS } from './runtime/shared/sitemap-cache-defaults'
+import { SITEMAP_CACHE_DEFAULTS } from './runtime/build-shared/sitemap-cache-defaults'
 import type { CwaComponentAdminConfig, CwaModuleOptions, CwaPageDataMeta, CwaResourcesConfig, CwaResourcesMeta, CwaStyleClasses, CwaStyles, CwaUiVariantConfig, GlobalComponentNames } from './runtime/types'
 
 export type { CwaExtension, CwaExtensionAdminPage, CwaExtensionPageDataList, CwaExtensionPageDataTab } from './build/extensions'
@@ -742,7 +742,7 @@ export const startInEditMode: boolean = ${startInEditMode}
       addTemplate({
         filename: 'cwa-extension-areas.ts',
         write: true,
-        getContents: () => `import type { CwaExtensionArea } from '#cwa/shared/extension-areas'
+        getContents: () => `import type { CwaExtensionArea } from '#cwa/build-shared/extension-areas'
 export const extensionAreas: CwaExtensionArea[] = ${JSON.stringify(extensionAreas(extensions, (icon) => {
   const svg = lucideIconSvg(readLucideIcons(), icon)
   if (!svg) {

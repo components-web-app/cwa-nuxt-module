@@ -2,7 +2,7 @@
 
 import { describe, expect, test } from 'vitest'
 import { classifyReadiness, resolveReadinessSettings } from './readiness'
-import { READINESS_DEFAULTS } from '#cwa/shared/readiness-defaults'
+import { READINESS_DEFAULTS } from '#cwa/build-shared/readiness-defaults'
 
 const url = 'https://api.example.com/_api/_/health'
 

@@ -1,7 +1,7 @@
 // Checks the extensions registered through cwa:extend and turns them into admin pages, route rules and templates.
 import { relative } from 'node:path'
 import type { NuxtPage } from '@nuxt/schema'
-import type { CwaExtensionArea } from '../runtime/shared/extension-areas'
+import type { CwaExtensionArea } from '../runtime/build-shared/extension-areas'
 
 export interface CwaExtensionAdminPage {
   path: string

@@ -234,10 +234,10 @@ import EyeIcon from '#cwa/templates/components/ui/icon/EyeIcon.vue'
 import CwaUiMenu from '#cwa/templates/components/ui/Menu.vue'
 import type { MenuItem } from '#cwa/templates/components/core/ui/menu-entries'
 import { currentArea, fitTopBar, rememberSitePath, sitePath } from '#cwa/admin/editing/top-bar'
-import { topBarItems } from '#cwa/shared/admin-areas'
+import { topBarItems } from '#cwa/build-shared/admin-areas'
 import { sitePageLoaded } from '#cwa/admin/editing/site-page-loaded'
 import { hasPageDataTypes } from '#cwa/admin/pages/page-data-presence'
-import type { CwaExtensionArea } from '#cwa/shared/extension-areas'
+import type { CwaExtensionArea } from '#cwa/build-shared/extension-areas'
 // @ts-ignore
 import { extensionAreas } from '#build/cwa-extension-areas'
 // @ts-ignore

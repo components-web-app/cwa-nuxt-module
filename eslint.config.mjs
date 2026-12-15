@@ -57,7 +57,21 @@ flatConfigComposer.append({
     'no-restricted-imports': ['error', {
       patterns: [{
         regex: '^(?:\\.\\./)+(?:src/)?build(?:/|$)',
-        message: 'src/build runs only while Nuxt builds the app. Put a value the app also needs in src/runtime/shared.',
+        message: 'src/build runs only while Nuxt builds the app. Put a value the app also needs in src/runtime/build-shared.',
+      }],
+    }],
+  },
+})
+
+flatConfigComposer.append({
+  files: ['src/runtime/build-shared/**/*.ts'],
+  ignores: ['**/*.spec.ts'],
+  rules: {
+    '@typescript-eslint/no-restricted-imports': ['error', {
+      patterns: [{
+        regex: '^(?:#|vue$|vue/|vue-router$|nuxt$|nuxt/|pinia$|@vue/|\\.\\./)',
+        allowTypeImports: true,
+        message: 'src/runtime/build-shared is loaded by module.ts in Node at build time: import only from this folder or a plain package, or use a type import.',
       }],
     }],
   },

@@ -1,6 +1,6 @@
 // Builds the route to an extension's admin page, throwing in development when it does not exist.
 import { useRouter } from '#app/composables/router'
-import { extensionRouteName } from '../../shared/extension-areas'
+import { extensionRouteName } from '../../build-shared/extension-areas'
 
 export function cwaAdminRoute(extension: string, page: string, iri?: string) {
   const name = `${extensionRouteName(extension, page)}${iri === undefined ? '' : '-iri'}`

@@ -427,7 +427,7 @@ import { computed, defineAsyncComponent, onMounted, ref, useTemplateRef, watch }
 import ListHeading from '#cwa/templates/components/core/admin/ListHeading.vue'
 import FormGroup from '#cwa/templates/components/core/ui/FormGroup.vue'
 import type { DialogTab } from '#cwa/templates/components/core/ui/dialog-form'
-import type { CwaExtensionArea } from '#cwa/shared/extension-areas'
+import type { CwaExtensionArea } from '#cwa/build-shared/extension-areas'
 // @ts-ignore
 import { extensionAreas } from '#build/cwa-extension-areas'
 import CwaUiFormSection from '#cwa/templates/components/ui/FormSection.vue'

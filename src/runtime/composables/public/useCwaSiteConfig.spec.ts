@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, test } from 'vitest'
 import { useCwaSiteConfig } from '#cwa/composables/public/useCwaSiteConfig'
-import { defaultSiteConfig } from '#cwa/shared/site-config'
+import { defaultSiteConfig } from '#cwa/build-shared/site-config'
 
 describe('useCwaSiteConfig', () => {
   test('gives an app the shared site config utils under their public names', () => {

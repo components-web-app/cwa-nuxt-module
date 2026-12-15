@@ -114,8 +114,8 @@ import { useRoute } from '#app/composables/router'
 import { useTransitions } from '#cwa/composables/transitions'
 import MenuLink from '#cwa/templates/components/main/admin/header/_parts/MenuLink.vue'
 import { hasPageDataTypes } from '#cwa/admin/pages/page-data-presence'
-import { topBarItems } from '#cwa/shared/admin-areas'
-import type { CwaExtensionArea } from '#cwa/shared/extension-areas'
+import { topBarItems } from '#cwa/build-shared/admin-areas'
+import type { CwaExtensionArea } from '#cwa/build-shared/extension-areas'
 // @ts-ignore
 import { extensionAreas } from '#build/cwa-extension-areas'
 // @ts-ignore
