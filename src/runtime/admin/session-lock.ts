@@ -428,13 +428,6 @@ export class SessionLock {
   }
 }
 
-const locks = new WeakMap<Cwa, SessionLock>()
-
 export function sessionLock($cwa: Cwa, env?: SessionLockEnvironment) {
-  let lock = locks.get($cwa)
-  if (!lock) {
-    lock = new SessionLock($cwa, env)
-    locks.set($cwa, lock)
-  }
-  return lock
+  return $cwa.services.get('sessionLock', () => new SessionLock($cwa, env))
 }

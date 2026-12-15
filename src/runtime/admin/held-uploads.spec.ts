@@ -3,13 +3,14 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { computed, nextTick, reactive } from 'vue'
 import type Cwa from '#cwa/cwa'
 import { heldMedia, holdUpload, moveHeldUploads, releaseUpload, whileAdding } from '#cwa/admin/held-uploads'
+import { CwaServices } from '#cwa/cwa-services'
 
 vi.mock('#cwa/resources/field-state-writer', () => ({
   writeFieldStates: vi.fn(),
 }))
 
 function fakeCwa(store: Record<string, any>) {
-  return { resources: { getResource: (iri: string) => computed(() => store[iri]) } } as unknown as Cwa
+  return { resources: { getResource: (iri: string) => computed(() => store[iri]) }, services: new CwaServices() } as unknown as Cwa
 }
 
 describe('held uploads', () => {

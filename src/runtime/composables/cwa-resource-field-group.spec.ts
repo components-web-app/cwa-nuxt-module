@@ -4,6 +4,7 @@ import { computed, nextTick, reactive, ref } from 'vue'
 import type { Ref } from 'vue'
 import { useCwaResourceFieldGroup } from '#cwa/composables/cwa-resource-field-group'
 import type { ModelEditor } from '#cwa/resources/model-editors'
+import { CwaServices } from '#cwa/cwa-services'
 
 vi.mock('vue', async () => {
   const mod = await vi.importActual<typeof import('vue')>('vue')
@@ -18,6 +19,7 @@ vi.mock('#cwa/composables/cwa', async () => {
   const { computed } = await vi.importActual<typeof import('vue')>('vue')
   return {
     useCwa: () => ({
+      services: new CwaServices(),
       resources: {
         getResource: (iri: string) => computed(() => store.byId[iri]),
         findPublishedComponentIri: (iri: string) => computed(() => store.published[iri]),

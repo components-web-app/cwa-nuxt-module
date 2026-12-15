@@ -4,6 +4,7 @@ import { reactive } from 'vue'
 import { forgetFailedSave, trackFailedSave } from '#cwa/admin/field-states'
 import type { FailedSave } from '#cwa/admin/field-states'
 import { ACTIVITY_KEY, EXPIRY_WARNING_LEAD_MS, expiryLeadLabel, sessionEndReason, SessionLock, sessionLock, SIGNED_IN_KEY, warningLeadLabel, warningLeadMs } from './session-lock'
+import { CwaServices } from '#cwa/cwa-services'
 
 const MINUTE = 60000
 const ADMIN = { '@id': '/users/admin', 'username': 'admin', 'effectiveIdleTimeoutMinutes': 30 }
@@ -30,6 +31,7 @@ function setup(user: Record<string, unknown> | undefined = { ...ADMIN }) {
   const releaseHold = vi.fn()
   const auth = reactive({ user, holdSession: vi.fn((_hold: () => boolean) => releaseHold), releaseHold, twoFactorEnrolmentRequired: false })
   const $cwa = {
+    services: new CwaServices(),
     auth,
     cwaFetch,
     resources: { getResource: (iri: string) => ({ value: { fieldStates: fieldStates[iri] } }) },

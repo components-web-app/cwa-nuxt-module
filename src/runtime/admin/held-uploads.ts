@@ -1,4 +1,4 @@
-import { effectScope, shallowReactive, watch } from 'vue'
+import { shallowReactive, watch } from 'vue'
 import type Cwa from '#cwa/cwa'
 import type { MediaFile } from '#cwa/composables/cwa-file'
 import type { CwaResource } from '#cwa/resources/resource-utils'
@@ -10,18 +10,21 @@ export interface HeldUpload {
   adding?: unknown
 }
 
-const heldByCwa = new WeakMap<Cwa, Map<string, HeldUpload>>()
-const addsByCwa = new WeakMap<Cwa, number>()
+export interface HeldUploads {
+  held: Map<string, HeldUpload>
+  adds: number
+}
+
+function uploadsOf($cwa: Cwa): HeldUploads {
+  return $cwa.services.get('heldUploads', () => {
+    const held = shallowReactive(new Map<string, HeldUpload>())
+    watch(() => staleKeys($cwa, held).length, stale => stale && releaseStale($cwa))
+    return { held, adds: 0 }
+  })
+}
 
 function heldOf($cwa: Cwa) {
-  let held = heldByCwa.get($cwa)
-  if (!held) {
-    const created = shallowReactive(new Map<string, HeldUpload>())
-    heldByCwa.set($cwa, created)
-    effectScope(true).run(() => watch(() => staleKeys($cwa, created).length, stale => stale && releaseStale($cwa)))
-    held = created
-  }
-  return held
+  return uploadsOf($cwa).held
 }
 
 const keyOf = (iri: string, field: string) => `${iri}\u0000${field}`
@@ -31,7 +34,7 @@ function staleKeys($cwa: Cwa, held: Map<string, HeldUpload>) {
 }
 
 function releaseStale($cwa: Cwa) {
-  if (addsByCwa.get($cwa)) {
+  if (uploadsOf($cwa).adds) {
     return
   }
   for (const key of staleKeys($cwa, heldOf($cwa))) {
@@ -41,12 +44,13 @@ function releaseStale($cwa: Cwa) {
 }
 
 export async function whileAdding<T>($cwa: Cwa, add: () => Promise<T>) {
-  addsByCwa.set($cwa, (addsByCwa.get($cwa) ?? 0) + 1)
+  const uploads = uploadsOf($cwa)
+  uploads.adds++
   try {
     return await add()
   }
   finally {
-    addsByCwa.set($cwa, addsByCwa.get($cwa)! - 1)
+    uploads.adds--
     releaseStale($cwa)
   }
 }

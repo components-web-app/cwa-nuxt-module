@@ -4,6 +4,7 @@ import { computed, nextTick, reactive, ref } from 'vue'
 import { useCwaResourceModel } from '#cwa/composables/cwa-resource-model'
 import { failedSaves, forgetFailedSave } from '#cwa/admin/field-states'
 import { labelModelField } from '#cwa/resources/model-editors'
+import { CwaServices } from '#cwa/cwa-services'
 
 vi.mock('vue', async () => {
   const mod = await vi.importActual<typeof import('vue')>('vue')
@@ -34,6 +35,7 @@ beforeEach(() => {
   answers = []
   fake.endpoint.value = A
   fake.$cwa = {
+    services: new CwaServices(),
     resources: {
       getResource: (iri: string) => computed(() => store[iri]),
       findAllPublishableIris: (iri: string) => [iri],

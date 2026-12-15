@@ -6,6 +6,7 @@ import { axe } from '../../../../../../../../../test/utils/axe'
 import Select from '#cwa/templates/components/ui/Select.vue'
 import MultiSelect from '#cwa/templates/components/ui/MultiSelect.vue'
 import Ui from './Ui.vue'
+import { CwaServices } from '#cwa/cwa-services'
 
 enableAutoUnmount(afterEach)
 
@@ -16,6 +17,7 @@ const exposeMeta = { disabled: ref(false), fields: [] as string[] }
 const mockUpdateResource = vi.fn()
 
 const mockCwa = {
+  services: new CwaServices(),
   resources: {
     getResource: (at: string) => computed(() => store.byId[at]),
     findPublishedComponentIri: (at: string) => computed(() => store.published[at] ?? at),

@@ -16,6 +16,7 @@ import Group from './_tabs/group/Group.vue'
 import { SHORT_SCREEN_QUERY, useOneBar } from '#cwa/admin/one-bar'
 import { axe } from '../../../../../../../test/utils/axe'
 import { stubVisualViewport } from '../../../../../../../test/utils/sheet-media'
+import { CwaServices } from '#cwa/cwa-services'
 
 vi.mock('#cwa/templates/components/main/admin/resource-manager/_parts/ClonePlacementMenu.vue', () => ({
   __esModule: true,
@@ -115,6 +116,7 @@ function makeCwa(opts: {
 } = {}) {
   const stackManager = opts.stackManager ?? makeStackManager()
   return {
+    services: new CwaServices(),
     navigationDisabled: opts.navigationDisabled ?? opts.isEditing ?? false,
     admin: {
       isEditing: opts.isEditing ?? false,

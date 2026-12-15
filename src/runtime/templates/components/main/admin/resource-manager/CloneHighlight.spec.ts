@@ -7,6 +7,7 @@ import * as cwaComposable from '#cwa/composables/cwa'
 import { registerInstance, unregisterInstance } from '#cwa/admin/manageable-instances'
 import { PLACED_FLASH_MS, useCloneMode } from '#cwa/admin/clone-mode'
 import type Cwa from '#cwa/cwa'
+import { CwaServices } from '#cwa/cwa-services'
 
 const appContainer = vi.hoisted(() => ({ element: undefined as HTMLElement | undefined }))
 
@@ -46,6 +47,7 @@ function mockCwa() {
   })
   const page = reactive<{ iri: string | undefined, loading: boolean }>({ iri: '/_/pages/home', loading: false })
   const cwa = {
+    services: new CwaServices(),
     admin,
     auth: reactive({ user: { '@id': '/_/users/admin' } }),
     resources: {

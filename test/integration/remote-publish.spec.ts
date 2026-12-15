@@ -24,6 +24,7 @@ import { useCwaResource } from '#cwa/composables/cwa-resource'
 import ComponentGroup from '#cwa/templates/components/main/ComponentGroup.vue'
 import { installFakeEventSource } from '../utils/fake-event-source'
 import { fakeWriteHeaders } from '../utils/fake-write-headers'
+import { CwaServices } from '#cwa/cwa-services'
 
 const holder = vi.hoisted(() => ({ cwa: undefined as any }))
 mockNuxtImport('useCwa', () => () => holder.cwa)
@@ -147,6 +148,7 @@ async function openPage({ slot = 'static', load = 'server as an admin', admin: s
   const resourcesManager = new ResourcesManager(cwaFetch as never, resourcesStoreDef, manager, new ErrorStore('cwa'), fetcher, admin, resources, {} as never)
   const store = resourcesStoreDef.useStore()
   const $cwa = holder.cwa = {
+    services: new CwaServices(),
     realtimeConfig: { enabled: realtime },
     apiUrlBase: 'https://api.test',
     cwaFetch,

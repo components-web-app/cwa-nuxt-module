@@ -1,11 +1,12 @@
 import { describe, expect, test, vi } from 'vitest'
 import { hasPageDataTypes } from './page-data-presence'
 import type Cwa from '#cwa/cwa'
+import { CwaServices } from '#cwa/cwa-services'
 
 const docs = (classes: string[]) => ({ pageDataMetadata: { member: classes.map(resourceClass => ({ resourceClass })) } })
 
 function cwaWith(getApiDocumentation: () => Promise<unknown>) {
-  return { getApiDocumentation: vi.fn(getApiDocumentation) } as unknown as Cwa & { getApiDocumentation: ReturnType<typeof vi.fn> }
+  return { getApiDocumentation: vi.fn(getApiDocumentation), services: new CwaServices() } as unknown as Cwa & { getApiDocumentation: ReturnType<typeof vi.fn> }
 }
 
 describe('hasPageDataTypes', () => {

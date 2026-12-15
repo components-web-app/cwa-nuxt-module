@@ -87,7 +87,7 @@ export interface RealtimeEvent {
   'expiresAt'?: string
 }
 
-interface PresenceState {
+export interface PresenceState {
   active: boolean
   paused: boolean
   idle: boolean
@@ -97,7 +97,7 @@ interface PresenceState {
   focus: { owner: symbol, iri: string, field: string } | undefined
 }
 
-interface Listener {
+export interface Listener {
   iri: () => string | undefined
   event: string
   handler: RealtimeEventHandler
@@ -130,26 +130,17 @@ export const SELF_COLOUR = '#a8a29e'
 const BROWSERS: [RegExp, string][] = [[/Edg(e|A|iOS)?\//, 'Edge'], [/OPR\//, 'Opera'], [/Firefox\/|FxiOS/, 'Firefox'], [/Chrome\/|CriOS/, 'Chrome'], [/Safari\//, 'Safari']]
 const SYSTEMS: [RegExp, string][] = [[/iPhone|iPad|iPod/, 'iOS'], [/Android/, 'Android'], [/CrOS/, 'ChromeOS'], [/Mac OS X|Macintosh/, 'macOS'], [/Windows/, 'Windows'], [/Linux/, 'Linux']]
 
-const states = new WeakMap<Cwa, PresenceState>()
-const listeners = new WeakMap<Cwa, Set<Listener>>()
-const transports = new WeakMap<Cwa, Presence>()
-
-function listenersOf($cwa: Cwa) {
-  let set = listeners.get($cwa)
-  if (!set) {
-    set = new Set()
-    listeners.set($cwa, set)
-  }
-  return set
+export interface PresenceServices {
+  state: PresenceState
+  listeners: Set<Listener>
+  transport?: Presence
 }
 
-function presenceState($cwa: Cwa): PresenceState {
-  let state = states.get($cwa)
-  if (!state) {
-    state = reactive({ active: false, paused: false, idle: false, page: undefined, peers: {}, names: {}, focus: undefined })
-    states.set($cwa, state)
-  }
-  return state
+function presenceOf($cwa: Cwa): PresenceServices {
+  return $cwa.services.get('presence', () => ({
+    state: reactive({ active: false, paused: false, idle: false, page: undefined, peers: {}, names: {}, focus: undefined }),
+    listeners: new Set<Listener>(),
+  }))
 }
 
 function serverTime(value: unknown) {
@@ -179,7 +170,8 @@ export function deviceLabel(userAgent: string): string | undefined {
 }
 
 export function usePresence($cwa: Cwa) {
-  const state = presenceState($cwa)
+  const presence = presenceOf($cwa)
+  const { state } = presence
   const peers = computed(() => state.active ? Object.values(state.peers) : [])
   const peersOn = (iri: string) => {
     const iris = $cwa.resources.findAllPublishableIris(iri)
@@ -220,12 +212,12 @@ export function usePresence($cwa: Cwa) {
         state.focus = undefined
       }
     },
-    send: (iri: string, event: string, data: unknown): boolean => transports.get($cwa)?.emit(iri, event, data) ?? false,
+    send: (iri: string, event: string, data: unknown): boolean => presence.transport?.emit(iri, event, data) ?? false,
     on: (iri: () => string | undefined, event: string, handler: RealtimeEventHandler) => {
       const listener = { iri, event, handler }
-      listenersOf($cwa).add(listener)
+      presence.listeners.add(listener)
       return () => {
-        listenersOf($cwa).delete(listener)
+        presence.listeners.delete(listener)
       }
     },
   }
@@ -267,8 +259,9 @@ export class Presence {
     private readonly router: Router,
     private readonly clientId: string,
   ) {
-    this.state = presenceState($cwa)
-    transports.set($cwa, this)
+    const presence = presenceOf($cwa)
+    this.state = presence.state
+    presence.transport = this
   }
 
   public start(connected: boolean) {
@@ -535,7 +528,7 @@ export class Presence {
     const { iri } = event
     const isSelf = user.id === this.$cwa.auth.user?.['@id']
     const message: RealtimeMessage = { clientId, user: { ...user }, name: peerName(user.name, isSelf), isSelf, colour: peerColour({ user, isSelf }), event: event.event!, data: event.data, sentAt: event.sentAt }
-    for (const listener of [...listenersOf(this.$cwa)]) {
+    for (const listener of [...presenceOf(this.$cwa).listeners]) {
       const on = listener.iri()
       if (listener.event === event.event && on && iri && this.$cwa.resources.findAllPublishableIris(on).includes(iri)) {
         try {

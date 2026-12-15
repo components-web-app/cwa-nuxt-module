@@ -19,6 +19,7 @@ import { ComponentGroupReorders } from '#cwa/admin/component-group-reorder'
 import { useCwaResource } from '#cwa/composables/cwa-resource'
 import ComponentGroup from '#cwa/templates/components/main/ComponentGroup.vue'
 import ResourceManager from '#cwa/templates/components/main/admin/resource-manager/ResourceManager.vue'
+import { CwaServices } from '#cwa/cwa-services'
 
 const cwaConfig = vi.hoisted(() => ({
   resourcesConfig: { Title: { name: 'Title', instantAdd: true } } as Record<string, any>,
@@ -152,6 +153,7 @@ function build(opts: { publishable?: boolean } = {}) {
   }
 
   holder.cwa = {
+    services: new CwaServices(),
     realtimeConfig: { enabled: false },
     resources,
     resourcesManager,

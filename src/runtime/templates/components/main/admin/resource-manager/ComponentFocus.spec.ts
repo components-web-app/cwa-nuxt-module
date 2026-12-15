@@ -9,6 +9,7 @@ import { registerInstance, unregisterInstance } from '#cwa/admin/manageable-inst
 import type Cwa from '#cwa/cwa'
 import { ResourceTypeFromIri } from '#cwa/resources/resource-utils'
 import { FOCUS_CUTOUT_OFFSET, FOCUS_CUTOUT_RADIUS, focusRadiusAt, saveOutlineStyle } from '#cwa/admin/save-outline'
+import { CwaServices } from '#cwa/cwa-services'
 
 const { instanceListenerStops } = vi.hoisted(() => ({ instanceListenerStops: [] as Array<ReturnType<typeof vi.fn>> }))
 
@@ -63,6 +64,7 @@ function mockCwa(getResourceImpl: (iri: string) => any = () => ref(undefined)) {
   emitRedraw = vi.fn()
   getResourceMock = vi.fn(getResourceImpl)
   const cwa = {
+    services: new CwaServices(),
     admin: {
       eventBus: makeEventBus(),
       emitRedraw,

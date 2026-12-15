@@ -9,6 +9,7 @@ import type { FailedSave } from '#cwa/admin/field-states'
 import { registerInstance, unregisterInstance } from '#cwa/admin/manageable-instances'
 import type { CwaToastOptions } from '#cwa/composables/cwa-toast'
 import type { CwaFieldState } from '#cwa/storage/stores/resources/state'
+import { CwaServices } from '#cwa/cwa-services'
 
 const fake = vi.hoisted(() => ({ $cwa: undefined as any, router: undefined as any }))
 vi.mock('#build/cwa-config', () => ({ resourcesConfig: { HtmlContent: { name: 'Text' }, Image: { name: 'Picture' } } }))
@@ -72,6 +73,7 @@ beforeEach(() => {
   currentIri = ref()
   const same = (a: string, b: string) => (store.publishable[a] ?? [a]).includes(b)
   fake.$cwa = {
+    services: new CwaServices(),
     resources: {
       getResource: (iri: string) => computed(() => store.byId[iri]),
       findAllPublishableIris: (iri: string) => store.publishable[iri] ?? [iri],

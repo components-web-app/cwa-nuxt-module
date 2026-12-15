@@ -9,6 +9,7 @@ import { registerInstance, unregisterInstance } from '#cwa/admin/manageable-inst
 import { useCloneMode } from '#cwa/admin/clone-mode'
 import type Cwa from '#cwa/cwa'
 import ResourceManager from './ResourceManager.vue'
+import { CwaServices } from '#cwa/cwa-services'
 
 vi.mock('#cwa/templates/components/main/admin/resource-manager/PageFieldSettings.vue', () => ({
   __esModule: true,
@@ -39,6 +40,7 @@ function makeCwa() {
   editing = ref(true)
   selection = ref(false)
   return {
+    services: new CwaServices(),
     get navigationDisabled() {
       return editing.value
     },

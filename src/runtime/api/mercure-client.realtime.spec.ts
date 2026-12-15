@@ -18,6 +18,7 @@ import type Cwa from '#cwa/cwa'
 import type Fetcher from '#cwa/api/fetcher/fetcher'
 import { installFakeEventSource } from '../../../test/utils/fake-event-source'
 import { fakeWriteHeaders } from '../../../test/utils/fake-write-headers'
+import { CwaServices } from '#cwa/cwa-services'
 
 const appCwa = vi.hoisted(() => ({ current: undefined as unknown }))
 vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => appCwa.current }))
@@ -42,6 +43,7 @@ function connect({ isAdmin = true, realtime, hub: hubUrl = 'https://api.test/.we
   const { writeHeaders, setWriteHeader } = fakeWriteHeaders()
   const fetch = vi.fn().mockResolvedValue(undefined)
   const $cwa = {
+    services: new CwaServices(),
     realtimeConfig: realtime,
     apiUrlBase: 'https://api.test',
     cwaFetch: { setWriteHeader, fetch },

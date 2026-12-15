@@ -63,10 +63,12 @@ vi.mock('#cwa/storage/stores/resources/state', () => {
   }
 })
 
-vi.mock('../cwa', () => {
+vi.mock('../cwa', async () => {
+  const { CwaServices } = await import('#cwa/cwa-services')
   return {
     default: vi.fn(function () {
       return {
+        services: new CwaServices(),
         admin: {
           eventBus: {
             on: vi.fn(),

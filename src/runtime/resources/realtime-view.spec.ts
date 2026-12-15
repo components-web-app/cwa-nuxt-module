@@ -5,6 +5,7 @@ import { flushPromises } from '@vue/test-utils'
 import * as processComposables from '#cwa/composables/process'
 import { realtimeView } from '#cwa/resources/realtime-view'
 import type Cwa from '#cwa/cwa'
+import { CwaServices } from '#cwa/cwa-services'
 
 const mockUsePresence = vi.hoisted(() => vi.fn(() => ({ peers: vi.fn(() => []) })))
 vi.mock('#cwa/admin/presence', () => ({ usePresence: mockUsePresence }))
@@ -13,6 +14,7 @@ function buildCwa({ isAdmin = false, realtime }: { isAdmin?: boolean, realtime?:
   const admin = ref(isAdmin)
   const $cwa = {
     realtimeConfig: realtime,
+    services: new CwaServices(),
     auth: { get canEdit() {
       return computed(() => admin.value)
     } },
@@ -76,6 +78,18 @@ describe('realtimeView: the admin real-time code, loaded only for an admin (#429
     vi.spyOn(processComposables, 'useProcess').mockReturnValue({ isServer: true, isClient: false })
     const { $cwa } = buildCwa({ isAdmin: true })
     const { view } = realtimeView($cwa)
+    await flushPromises()
+
+    expect(view.value).toBeUndefined()
+    expect(mockUsePresence).not.toHaveBeenCalled()
+  })
+
+  test('once its Cwa is disposed, signing in as an admin loads nothing', async () => {
+    const { $cwa, admin } = buildCwa()
+    const { view } = realtimeView($cwa)
+    $cwa.services.dispose()
+
+    admin.value = true
     await flushPromises()
 
     expect(view.value).toBeUndefined()

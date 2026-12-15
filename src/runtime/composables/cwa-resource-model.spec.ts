@@ -3,6 +3,7 @@ import { describe, expect, test, vi, beforeEach, afterEach } from 'vitest'
 import { ref, nextTick, onBeforeUnmount, shallowRef } from 'vue'
 import { useCwaResourceModel } from '#cwa/composables/cwa-resource-model'
 import type { ModelEditor } from '#cwa/resources/model-editors'
+import { CwaServices } from '#cwa/cwa-services'
 
 vi.mock('vue', async () => {
   const mod = await vi.importActual<typeof import('vue')>('vue')
@@ -20,6 +21,7 @@ const mockRegisterPendingUpdate = vi.hoisted(() => vi.fn((iri: string, flush: (k
 
 vi.mock('#cwa/composables/cwa', () => ({
   useCwa: () => ({
+    services: new CwaServices(),
     resources: { getResource: mockGetResource },
     resourcesManager: {
       getWaitForRequestPromise: mockGetWaitForRequestPromise,

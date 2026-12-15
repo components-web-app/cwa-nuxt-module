@@ -13,6 +13,7 @@ import type { Router } from 'vue-router'
 import type { NuxtApp } from 'nuxt/app'
 import type Cwa from '#cwa/cwa'
 import { fakeWriteHeaders } from '../../../test/utils/fake-write-headers'
+import { CwaServices } from '#cwa/cwa-services'
 
 const cloneMode = vi.hoisted(() => ({
   source: { value: undefined as undefined | { iri: string, move?: { positionIri: string } } },
@@ -35,6 +36,7 @@ function buildCwa() {
   const currentIri = computed(() => shownVersion.value ?? stack.value[0]?.iri)
   const groupWrites = new Map<string, Promise<void>>()
   const $cwa = {
+    services: new CwaServices(),
     cwaFetch: { ...fakeWriteHeaders(), fetch: vi.fn().mockResolvedValue(undefined) },
     apiUrlBase: 'https://api.test',
     auth: { user: { '@id': '/_/users/1' } },

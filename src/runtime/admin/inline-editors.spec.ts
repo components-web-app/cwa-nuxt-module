@@ -5,7 +5,8 @@ import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { findInlineEditor, INLINE_EDITOR_FLASH_MS, openInlineEditor, registerInlineEditor } from './inline-editors'
 import type { InlineEditor } from './inline-editors'
 
-const cwa = vi.hoisted(() => ({
+const cwa = await vi.hoisted(async () => ({
+  services: new (await import('#cwa/cwa-services')).CwaServices(),
   resources: { isIriPublishableEquivalent: (a: string, b: string) => [a, b].sort().join() === ['/component/1', '/component/1-draft'].join() },
 }))
 

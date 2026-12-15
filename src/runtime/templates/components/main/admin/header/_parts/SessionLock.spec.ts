@@ -6,6 +6,7 @@ import { reactive, ref } from 'vue'
 import { axe } from '../../../../../../../../test/utils/axe'
 import SessionLock from './SessionLock.vue'
 import { forgetFailedSave, trackFailedSave } from '#cwa/admin/field-states'
+import { CwaServices } from '#cwa/cwa-services'
 
 const { signingOut } = vi.hoisted(() => ({ signingOut: vi.fn(async () => {}) }))
 vi.mock('#cwa/admin/sign-out', () => ({ useSignOut: () => signingOut }))
@@ -40,7 +41,7 @@ vi.mock('#cwa/composables/cwa-toast', () => ({ useCwaToast: () => toast }))
 let wrapper: VueWrapper | undefined
 
 function setup(phase = 'active', extra: Record<string, unknown> = {}, auth: Record<string, unknown> = {}) {
-  fake.$cwa = { auth: reactive({ user: { '@id': '/users/admin', 'username': 'admin', 'effectiveIdleTimeoutMinutes': 30 }, signOut: vi.fn().mockResolvedValue(undefined), twoFactorEnrolmentRequired: false, ...auth }), resourcesManager: { requestCount: ref(0) } }
+  fake.$cwa = { services: new CwaServices(), auth: reactive({ user: { '@id': '/users/admin', 'username': 'admin', 'effectiveIdleTimeoutMinutes': 30 }, signOut: vi.fn().mockResolvedValue(undefined), twoFactorEnrolmentRequired: false, ...auth }), resourcesManager: { requestCount: ref(0) } }
   fake.lock = {
     state: reactive({ phase, reason: 'idle', remaining: 42, user: { iri: '/users/admin', username: 'admin' }, signedInAs: undefined, retryable: 0, ...extra }),
     start: vi.fn(),

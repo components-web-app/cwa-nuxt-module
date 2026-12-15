@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import type { Ref } from 'vue'
 import { instancesAt, instancesOf, onInstancesChange, registerInstance, registeredIriOf, unregisterInstance } from './manageable-instances'
 import type Cwa from '#cwa/cwa'
+import { CwaServices } from '#cwa/cwa-services'
 
 const DRAFT_IRI = '/component/html_contents/draft'
 const PUBLISHED_IRI = '/component/html_contents/published'
@@ -12,6 +13,7 @@ function buildCwa(publishable: Record<string, string[]> = {}) {
     resources: {
       findAllPublishableIris: vi.fn((iri: string) => publishable[iri] ?? [iri]),
     },
+    services: new CwaServices(),
   } as unknown as Cwa
 }
 

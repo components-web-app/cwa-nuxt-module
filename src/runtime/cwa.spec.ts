@@ -2,7 +2,7 @@
 
 import { afterEach, describe, expect, test, vi, beforeEach } from 'vitest'
 import { createHooks } from 'hookable'
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import type { CwaModuleOptions } from '#cwa/types'
 import type { Router } from 'vue-router'
@@ -172,7 +172,7 @@ vi.mock('./admin/navigation-guard', function () {
 
 const storeName = 'dummystore'
 const $router = vi.fn()
-const requestNuxtApp = { name: 'REQUEST_NUXT_APP', vueApp: { name: 'REQUEST_VUE_APP' }, payload: {} }
+const requestNuxtApp = { name: 'REQUEST_NUXT_APP', vueApp: { name: 'REQUEST_VUE_APP', onUnmount: vi.fn() }, payload: {} }
 
 type CwaTestOptions = CwaModuleOptions & {
   apiUrl?: string
@@ -325,6 +325,23 @@ describe('Cwa class test', () => {
     const followsRedirects = Fetcher.mock.calls[0][5]
     expect(followsRedirects(route)).toBe(follows)
     expect($cwa.followsRedirect(route)).toBe(follows)
+  })
+
+  test('the services filled for one Cwa are disposed of, with their watchers, when its Vue app unmounts', () => {
+    const $cwa = createCwa({ storeName })
+    const source = ref(0)
+    const seen: number[] = []
+    const first = $cwa.services.get('sitePath', () => {
+      watch(source, value => seen.push(value), { flush: 'sync' })
+      return { path: '/first' }
+    })
+
+    const unmounted = requestNuxtApp.vueApp.onUnmount.mock.calls.at(-1)![0] as () => void
+    unmounted()
+    source.value = 1
+
+    expect(seen).toEqual([])
+    expect($cwa.services.get('sitePath', () => ({ path: '/' }))).not.toBe(first)
   })
 
   test('Resources is initialised and accessible', () => {

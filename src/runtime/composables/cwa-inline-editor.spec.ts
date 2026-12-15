@@ -7,7 +7,8 @@ import { modelFieldLabel } from '#cwa/resources/model-editors'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
 import { axe } from '../../../test/utils/axe'
 
-const cwa = vi.hoisted(() => ({
+const cwa = await vi.hoisted(async () => ({
+  services: new (await import('#cwa/cwa-services')).CwaServices(),
   resources: {
     isIriPublishableEquivalent: () => false,
     getResource: (iri: string) => ({ value: { '/component/body': { data: { '@type': 'HtmlContent' } }, '/component/plain': { data: { '@type': 'Plain' } } }[iri] }),

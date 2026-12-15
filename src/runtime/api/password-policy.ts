@@ -8,12 +8,10 @@ export interface PasswordPolicy {
   notCompromised: boolean
 }
 
-interface Loaded {
+export interface LoadedPasswordPolicy {
   policy: ShallowRef<PasswordPolicy | undefined>
   request?: Promise<void>
 }
-
-const loaded = new WeakMap<object, Loaded>()
 
 function readPolicy(answer: unknown): PasswordPolicy | undefined {
   const { minLength, maxLength, notCompromised } = (answer ?? {}) as Record<string, unknown>
@@ -23,13 +21,8 @@ function readPolicy(answer: unknown): PasswordPolicy | undefined {
   return { minLength: minLength as number, maxLength: maxLength as number, notCompromised }
 }
 
-export function passwordPolicy($cwa: Pick<Cwa, 'cwaFetch'>): Readonly<ShallowRef<PasswordPolicy | undefined>> {
-  let entry = loaded.get($cwa)
-  if (!entry) {
-    entry = { policy: shallowRef() }
-    loaded.set($cwa, entry)
-  }
-  const current = entry
+export function passwordPolicy($cwa: Pick<Cwa, 'cwaFetch' | 'services'>): Readonly<ShallowRef<PasswordPolicy | undefined>> {
+  const current = $cwa.services.get('passwordPolicy', () => ({ policy: shallowRef() }))
   if (!current.policy.value && !current.request) {
     current.request = $cwa.cwaFetch.fetch('/_/password_policy')
       .then((answer) => {

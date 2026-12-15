@@ -16,6 +16,7 @@ import ResourceStackManager from '#cwa/admin/resource-stack-manager'
 import type Resources from '#cwa/resources/resources'
 import { installFakeEventSource } from '../../../test/utils/fake-event-source'
 import { fakeWriteHeaders } from '../../../test/utils/fake-write-headers'
+import { CwaServices } from '#cwa/cwa-services'
 
 const appCwa = vi.hoisted(() => ({ current: undefined as unknown }))
 vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => appCwa.current }))
@@ -50,11 +51,12 @@ async function pageWithSelectedComponent({ isAdmin = true }: { isAdmin?: boolean
   const addError = vi.fn()
   const emptyStack = vi.fn()
   const $cwa = {
+    services: new CwaServices(),
     apiUrlBase: 'https://api.test',
     cwaFetch: { setWriteHeader, fetch: vi.fn().mockResolvedValue(undefined) },
     resources: { displayPageIri: computed(() => PAGE), pageDataIriOf: () => computed(() => undefined), findAllPublishableIris: (iri: string) => resourcesStore.findAllPublishableIris(iri) },
     admin: { resourceStackManager: stackManager, emptyStack },
-    resourcesManager: { isUpdating: () => false, groupWritesSettled: () => Promise.resolve(), addError },
+    resourcesManager: { isUpdating: () => false, groupWritesSettled: () => Promise.resolve(), addError, onPreconditionFailed: () => () => undefined },
     auth: { user: { '@id': '/_/users/1' }, get canEdit() {
       return computed(() => admin.value)
     } },

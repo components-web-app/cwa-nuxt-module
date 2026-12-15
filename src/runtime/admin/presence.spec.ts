@@ -12,6 +12,7 @@ import CwaFetch from '../api/fetcher/cwa-fetch'
 import * as processComposables from '../composables/process'
 import { deviceLabel, Presence, presenceColour, SELF_COLOUR, usePresence } from './presence'
 import type Cwa from '#cwa/cwa'
+import { CwaServices } from '#cwa/cwa-services'
 
 const CLIENT_ID = '0b3c8f0e-5a7d-4d1e-9f2a-1c2b3d4e5f60'
 const PEER_ID = '7f1e2d3c-4b5a-4c6d-8e7f-9a0b1c2d3e4f'
@@ -45,6 +46,7 @@ function build(options: { page?: string, routePath?: string, fetch?: ReturnType<
   const pageDataByPosition: Record<string, string> = {}
   const updating = reactive(new Set<string>())
   const $cwa = {
+    services: new CwaServices(),
     apiUrlBase: 'https://api.test/_api',
     auth: { user: { '@id': ME } },
     cwaFetch: { fetch },

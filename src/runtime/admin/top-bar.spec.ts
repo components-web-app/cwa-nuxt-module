@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest'
 import { adminAreas, bottomBar, currentArea, fitTopBar, rememberSitePath, sitePath, topBarChoices, topBarItems, unknownTopBarIds } from './top-bar'
 import type { CwaExtensionArea } from './extension-areas'
 import type Cwa from '#cwa/cwa'
+import { CwaServices } from '#cwa/cwa-services'
 
 const shop: CwaExtensionArea = { segment: 'shop', label: 'Shop', icon: '<svg id="shop" />', topBar: true, pages: [{ path: '', label: 'Orders', role: 'ROLE_SHOP_ADMIN' }] }
 const reports: CwaExtensionArea = { segment: 'reports', label: 'Reports', icon: '<svg id="reports" />', pages: [{ path: '', label: 'Sales', role: 'ROLE_ADMIN' }] }
@@ -153,8 +154,8 @@ describe('unknownTopBarIds', () => {
 
 describe('the site page to go back to', () => {
   test('is the last site page remembered for this Cwa, else the home page', () => {
-    const cwa = {} as Cwa
-    const other = {} as Cwa
+    const cwa = { services: new CwaServices() } as unknown as Cwa
+    const other = { services: new CwaServices() } as unknown as Cwa
     expect(sitePath(cwa)).toBe('/')
     rememberSitePath(cwa, '/blog/first?tag=news#comments')
     rememberSitePath(cwa, '/about')

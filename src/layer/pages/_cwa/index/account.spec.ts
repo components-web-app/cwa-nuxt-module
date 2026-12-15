@@ -10,6 +10,7 @@ import Select from '#cwa/templates/components/ui/Select.vue'
 import Toggle from '#cwa/templates/components/ui/Toggle.vue'
 import PersonalDataDownload from '#cwa/templates/components/core/admin/PersonalDataDownload.vue'
 import AccountErasure from '#cwa/templates/components/core/admin/AccountErasure.vue'
+import { CwaServices } from '#cwa/cwa-services'
 
 const { showToast } = vi.hoisted(() => ({ showToast: vi.fn() }))
 
@@ -53,6 +54,7 @@ async function setup(user: Record<string, any> = me, opts: { loadFails?: boolean
   const refreshUser = vi.fn(async () => ({ ...user }))
   // @ts-expect-error partial mock
   vi.spyOn(cwaComposable, 'useCwa').mockImplementation(() => ({
+    services: new CwaServices(),
     cwaFetch: { fetch: opts.fetched ?? fetch },
     auth: { user: { ...user }, hasRole: (role: string) => user.roles.includes(role), resendVerifyNewEmail, resendVerifyEmail: vi.fn(), refreshUser },
     resourcesManager: { updateResource, removeError: vi.fn(), get errors() { return errors } },

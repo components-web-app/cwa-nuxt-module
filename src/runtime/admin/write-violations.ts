@@ -11,14 +11,23 @@ export interface BarFields {
   show: (field: string) => void
 }
 
-const bars = new WeakMap<Cwa, BarFields>()
-const claims = new WeakMap<Cwa, Map<number, CwaViolationError[]>>()
-const clearing = new WeakSet<Cwa>()
+export interface WriteViolations {
+  bar?: BarFields
+  claims: Map<number, CwaViolationError[]>
+  clearing: boolean
+}
+
+function violationsOf($cwa: Cwa): WriteViolations {
+  return $cwa.services.get('writeViolations', () => ({ claims: new Map(), clearing: false }))
+}
 
 export function registerBarFields($cwa: Cwa, bar: BarFields) {
-  bars.set($cwa, bar)
+  const violations = violationsOf($cwa)
+  violations.bar = bar
   return () => {
-    bars.get($cwa) === bar && bars.delete($cwa)
+    if (violations.bar === bar) {
+      violations.bar = undefined
+    }
   }
 }
 
@@ -34,10 +43,11 @@ function writesTo($cwa: Cwa, event: ApiResourceEvent, current: string) {
 }
 
 function clearOnSave($cwa: Cwa) {
-  if (clearing.has($cwa)) {
+  const violations = violationsOf($cwa)
+  if (violations.clearing) {
     return
   }
-  clearing.add($cwa)
+  violations.clearing = true
   $cwa.resourcesManager.onWriteSaved((event) => {
     const iri = iriOf(event)
     for (const each of new Set([iri, ...$cwa.resources.findAllPublishableIris(iri)])) {
@@ -50,7 +60,7 @@ function clearOnSave($cwa: Cwa) {
 function claim($cwa: Cwa, error: CwaErrorEvent): CwaViolationError[] {
   const violations = error.violations ?? []
   const event = error.event
-  const bar = bars.get($cwa)
+  const bar = violationsOf($cwa).bar
   const current = bar?.iri()
   if (error.statusCode !== 422 || !violations.length || !event || !('data' in event) || event.onRequest || !bar || !current || !writesTo($cwa, event, current)) {
     return violations
@@ -78,11 +88,7 @@ function claim($cwa: Cwa, error: CwaErrorEvent): CwaViolationError[] {
 }
 
 export function unclaimedViolations($cwa: Cwa, error: CwaErrorEvent): CwaViolationError[] {
-  let claimed = claims.get($cwa)
-  if (!claimed) {
-    claimed = new Map()
-    claims.set($cwa, claimed)
-  }
+  const claimed = violationsOf($cwa).claims
   let left = claimed.get(error.timestamp)
   if (!left) {
     left = claim($cwa, error)

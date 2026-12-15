@@ -3,10 +3,11 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { computed, effectScope, nextTick, ref } from 'vue'
 import type Cwa from '#cwa/cwa'
 import { warmInlineEditors } from './warm-inline-editors'
+import { CwaServices } from '#cwa/cwa-services'
 
 function makeCwa(canEdit: boolean) {
   const edit = ref(canEdit)
-  return { $cwa: { auth: { canEdit: computed(() => edit.value) } } as unknown as Cwa, edit }
+  return { $cwa: { auth: { canEdit: computed(() => edit.value) }, services: new CwaServices() } as unknown as Cwa, edit }
 }
 
 describe('loading the inline editor before Edit is pressed (#713)', () => {

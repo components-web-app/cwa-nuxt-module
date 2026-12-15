@@ -18,6 +18,7 @@ import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
 import { useCustomHtmlComponent } from '~/composables/useCustomHtmlComponent'
 import TipTapHtmlEditor from './TipTapHtmlEditor.vue'
 import { axe } from '../../../test/utils/axe'
+import { CwaServices } from '#cwa/cwa-services'
 
 const LIVE = '/component/html_contents/1'
 const DRAFT = '/component/html_contents/1-draft'
@@ -153,6 +154,7 @@ function tab(name: string, colour = '#c084fc') {
 
 function cwaFor(model: ReturnType<typeof resourceModel>, drafts: Record<string, string> = {}) {
   return {
+    services: new CwaServices(),
     cwaFetch: { fetch: api.fetch },
     resources: {
       getResource: (iri: string) => computed(() => ({ data: { '@id': iri, 'html': model.stored.value, '_metadata': { lastWrite: model.lastWrite.value ? { clientId: model.lastWrite.value } : undefined } } })),
@@ -990,6 +992,7 @@ async function mountVersions({ live, draft, selected }: { live: string, draft?: 
   } })
   const on = tab('me')
   realtime.current = { tab: on, cwa: {
+    services: new CwaServices(),
     cwaFetch: { fetch: api.fetch },
     resources: {
       getResource: (at: string) => computed(() => at in stored ? { data: { '@id': at, 'html': stored[at], '_metadata': {} } } : undefined),

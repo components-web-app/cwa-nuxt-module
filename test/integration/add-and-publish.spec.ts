@@ -20,6 +20,7 @@ import { ComponentGroupReorders } from '#cwa/admin/component-group-reorder'
 import { useCwaResource } from '#cwa/composables/cwa-resource'
 import ComponentGroup from '#cwa/templates/components/main/ComponentGroup.vue'
 import { fakeWriteHeaders } from '../utils/fake-write-headers'
+import { CwaServices } from '#cwa/cwa-services'
 
 const holder = vi.hoisted(() => ({ cwa: undefined as any }))
 mockNuxtImport('useCwa', () => () => holder.cwa)
@@ -115,6 +116,7 @@ async function openPageAdding() {
   const admin = new Admin(adminStoreDef, resourcesStoreDef, resources, {} as never)
   const resourcesManager = new ResourcesManager(cwaFetch as never, resourcesStoreDef, manager, new ErrorStore('cwa'), fetcher, admin, resources, {} as never)
   holder.cwa = {
+    services: new CwaServices(),
     realtimeConfig: { enabled: false },
     apiUrlBase: 'https://api.test',
     cwaFetch,

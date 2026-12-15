@@ -142,12 +142,14 @@ export function bottomBar<T>(items: T[]) {
   return { shown: items.slice(0, 3), more: items.slice(3) }
 }
 
-const sitePaths = new WeakMap<Cwa, string>()
+function sitePathOf($cwa: Cwa) {
+  return $cwa.services.get('sitePath', () => ({ path: '/' }))
+}
 
 export function rememberSitePath($cwa: Cwa, path: string) {
-  sitePaths.set($cwa, path)
+  sitePathOf($cwa).path = path
 }
 
 export function sitePath($cwa: Cwa) {
-  return sitePaths.get($cwa) ?? '/'
+  return sitePathOf($cwa).path
 }

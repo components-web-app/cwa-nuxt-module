@@ -1,20 +1,13 @@
 import type { Ref } from 'vue'
 import type Cwa from '#cwa/cwa'
 
-interface InstanceRegistry {
+export interface InstanceRegistry {
   instances: Map<string, Set<Ref<HTMLElement[]>>>
   listeners: Set<() => void>
 }
 
-const registries = new WeakMap<Cwa, InstanceRegistry>()
-
 function registryOf($cwa: Cwa): InstanceRegistry {
-  let registry = registries.get($cwa)
-  if (!registry) {
-    registry = { instances: new Map(), listeners: new Set() }
-    registries.set($cwa, registry)
-  }
-  return registry
+  return $cwa.services.get('manageableInstances', () => ({ instances: new Map(), listeners: new Set<() => void>() }))
 }
 
 function notify(registry: InstanceRegistry) {

@@ -32,7 +32,7 @@ interface Subscription {
   handler: RemoteChangeHandler
 }
 
-interface RealtimeState {
+export interface RealtimeState {
   clientId: string
   subscriptions: Set<Subscription>
 }
@@ -46,8 +46,6 @@ interface Conflict {
 const IGNORED_FIELDS = ['@id', '@context', '_metadata']
 const VERSION_FIELDS = ['publishedAt', 'publishedResource', 'draftResource', 'componentPositions', 'componentGroups', 'createdAt', 'modifiedAt']
 
-const states = new WeakMap<Cwa, RealtimeState>()
-
 function createClientId() {
   if (globalThis.crypto.randomUUID) {
     return globalThis.crypto.randomUUID()
@@ -60,12 +58,7 @@ function createClientId() {
 }
 
 function realtimeState($cwa: Cwa): RealtimeState {
-  let state = states.get($cwa)
-  if (!state) {
-    state = { clientId: createClientId(), subscriptions: new Set() }
-    states.set($cwa, state)
-  }
-  return state
+  return $cwa.services.get('remoteChanges', () => ({ clientId: createClientId(), subscriptions: new Set() }))
 }
 
 export function subscribeToRemoteChanges($cwa: Cwa, iri: () => string | undefined, handler: RemoteChangeHandler) {

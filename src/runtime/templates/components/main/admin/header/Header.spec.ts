@@ -12,6 +12,7 @@ import { CwaResourceApiStatuses } from '#cwa/storage/stores/resources/state'
 import { SHORT_SCREEN_QUERY, useOneBar } from '#cwa/admin/one-bar'
 import { axe } from '../../../../../../../test/utils/axe'
 import { drawsFocusRing } from '../../../../../../../test/utils/focus-ring'
+import { CwaServices } from '#cwa/cwa-services'
 
 const strandedState = reactive({
   stranded: [] as any[],
@@ -158,6 +159,7 @@ function mockCwa({
   const res = resources ?? buildResources()
   const adm = admin ?? buildAdmin()
   const cwa = {
+    services: new CwaServices(),
     resources: res,
     admin: adm,
     auth: { user: reactive(user), isAdmin: computed(() => roles.includes('ROLE_CMS_ADMIN')), canEdit: computed(() => roles.includes('ROLE_CMS_ADMIN') || roles.includes('ROLE_CMS_EDITOR')), hasRole: (role: string) => roles.includes(role) },

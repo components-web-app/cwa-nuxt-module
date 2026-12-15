@@ -9,6 +9,7 @@ import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
 import { announceKey } from '#cwa/templates/components/core/ui/field-keys'
 import { barActionKey } from '#cwa/admin/action-focus'
 import { registerInstance } from '#cwa/admin/manageable-instances'
+import { CwaServices } from '#cwa/cwa-services'
 
 const ButtonStub = {
   name: 'CwaUiButton',
@@ -36,6 +37,7 @@ function stackState() {
 function mountCta() {
   const updateResource = vi.fn().mockResolvedValue(undefined)
   const $cwa = {
+    services: new CwaServices(),
     resourcesManager: { updateResource },
     resources: { getResource: vi.fn(() => ({ value: undefined })) },
     admin: { resourceStackManager: { resourceStack: { value: [] }, ...stackState() } },
@@ -108,6 +110,7 @@ describe('CurrentResourceCta', () => {
       }))
       const stack = { resourceStack: { value: [] }, ...stackState() }
       const $cwa = {
+        services: new CwaServices(),
         resourcesManager: { updateResource },
         resources: { getResource: vi.fn(() => ({ value: undefined })) },
         admin: { resourceStackManager: stack },
@@ -185,6 +188,7 @@ describe('CurrentResourceCta', () => {
     function mountFor(currentIri: string, group: Record<string, any>) {
       const groups: Record<string, any> = { [groupIri]: { data: { '@id': groupIri, ...group } } }
       const $cwa = {
+        services: new CwaServices(),
         resourcesManager: { updateResource: vi.fn(), initAddResource: vi.fn() },
         resources: { getResource: vi.fn((iri: string) => ({ value: groups[iri] })) },
         admin: { resourceStackManager: { resourceStack: { value: [{ iri: '/component/c1' }, { iri: '/_/component_positions/p1' }, { iri: groupIri }, { iri: '/_/layouts/l1' }] }, ...stackState() } },
@@ -239,6 +243,7 @@ describe('CurrentResourceCta', () => {
     function mountClone(currentIri: string, metadata: Record<string, any> = { persisted: true }, ops: { stack?: string[], byId?: Record<string, any>, isEditingLayout?: boolean, pageDataOf?: Record<string, string>, publishable?: string[][] } = {}) {
       const emptyStack = vi.fn()
       const $cwa = {
+        services: new CwaServices(),
         resourcesManager: { updateResource: vi.fn(), initAddResource: vi.fn() },
         resources: {
           getResource: vi.fn((iri: string) => ({ value: ops.byId?.[iri] ? { data: ops.byId[iri] } : undefined })),
@@ -404,6 +409,7 @@ describe('CurrentResourceCta', () => {
     function mountEditor(resource: Record<string, any>) {
       const updateResource = vi.fn().mockResolvedValue(undefined)
       const $cwa = {
+        services: new CwaServices(),
         resourcesManager: { updateResource, initAddResource: vi.fn() },
         resources: {
           getResource: vi.fn(() => ({ value: undefined })),
@@ -495,6 +501,7 @@ describe('CurrentResourceCta: focus and what is said after an action (#656)', ()
       return answer
     })
     const $cwa = {
+      services: new CwaServices(),
       resourcesManager: { updateResource, initAddResource: vi.fn() },
       resources: {
         getResource: vi.fn(() => ({ value: undefined })),

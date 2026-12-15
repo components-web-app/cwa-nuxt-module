@@ -17,7 +17,8 @@ vi.mock('#app/nuxt', async importOriginal => ({
   ...await importOriginal<typeof import('#app/nuxt')>(),
   useNuxtApp: () => ({ vueApp: { config: {}, _context: {} } }),
 }))
-const mockCwa = vi.hoisted(() => ({
+const mockCwa = await vi.hoisted(async () => ({
+  services: new (await import('#cwa/cwa-services')).CwaServices(),
   fetchResource: vi.fn(async () => undefined),
   resources: { getResource: (iri: string) => mockGetResource(iri) },
   resourcesManager: { updateResource: (...args: unknown[]) => mockUpdateResource(...args) },

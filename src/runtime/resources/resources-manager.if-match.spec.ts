@@ -21,6 +21,7 @@ import { useCwaResourceModel } from '#cwa/composables/cwa-resource-model'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 import { installFakeEventSource } from '../../../test/utils/fake-event-source'
 import { fakeWriteHeaders } from '../../../test/utils/fake-write-headers'
+import { CwaServices } from '#cwa/cwa-services'
 
 const appCwa = vi.hoisted(() => ({ current: undefined as unknown }))
 vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => appCwa.current }))
@@ -70,6 +71,7 @@ function setup({ realtime = false }: { realtime?: boolean } = {}) {
   const cwaFetch = { fetch, ...fakeWriteHeaders() }
   const isAdmin = ref(true)
   const $cwa: Record<string, unknown> = {
+    services: new CwaServices(),
     realtimeConfig: realtime ? undefined : { enabled: false },
     apiUrlBase: 'https://api.test',
     cwaFetch,

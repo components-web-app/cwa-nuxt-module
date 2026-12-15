@@ -6,6 +6,7 @@ import type { CwaErrorEvent, CwaViolationError } from '#cwa/storage/stores/error
 import { CwaResourceApiStatuses, NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
 import type { CwaCurrentResourceInterface } from '#cwa/storage/stores/resources/state'
 import type Cwa from '#cwa/cwa'
+import { CwaServices } from '#cwa/cwa-services'
 
 const DRAFT = '/component/images/draft'
 const LIVE = '/component/images/live'
@@ -26,6 +27,7 @@ function setup(current: string = DRAFT, fields = ['alt', 'file']) {
     [NEW_RESOURCE_IRI]: entry(NEW_RESOURCE_IRI, { _metadata: { persisted: false, adding: { endpoint: '/component/images' } } }),
   })
   const $cwa = {
+    services: new CwaServices(),
     resources: {
       getResource: (iri: string) => computed(() => entries[iri]),
       findAllPublishableIris: (iri: string) => [DRAFT, LIVE].includes(iri) ? [DRAFT, LIVE] : [iri],

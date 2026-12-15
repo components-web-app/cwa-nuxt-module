@@ -11,6 +11,7 @@ import { registerInstance } from './manageable-instances'
 import type Cwa from '#cwa/cwa'
 import { FetchError } from 'ofetch'
 import type { SendOutcome } from '../resources/resources-manager'
+import { CwaServices } from '#cwa/cwa-services'
 
 const DRAFT_IRI = '/component/html_contents/draft-uuid'
 const PUBLISHED_IRI = '/component/html_contents/published-uuid'
@@ -77,7 +78,7 @@ function buildCwa(ops: { published?: Record<string, string | undefined>, pageDat
     pageDataIriOf: vi.fn((iri: string) => computed(() => (ops.pageData ?? { [DYNAMIC_POSITION_IRI]: PAGE_DATA_IRI })[iri])),
     findAllPublishableIris: vi.fn((iri: string) => [iri]),
   }
-  const $cwa = { admin, auth, resourcesManager, resources } as unknown as Cwa
+  const $cwa = { admin, auth, resourcesManager, resources, services: new CwaServices() } as unknown as Cwa
   cwas.push($cwa)
   return { $cwa, admin, resourcesManager, resources, errors, order }
 }

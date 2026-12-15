@@ -1,5 +1,6 @@
 import type { CwaCurrentResourceInterface, CwaFieldState } from '#cwa/storage/stores/resources/state'
 import type { CwaResource } from '#cwa/resources/resource-utils'
+import type Cwa from '#cwa/cwa'
 
 type Entry = CwaCurrentResourceInterface | undefined
 
@@ -275,26 +276,26 @@ export interface FailedSave {
   reset: () => void
 }
 
-const failures = new WeakMap<object, { saves: Map<string, FailedSave>, listeners: Set<() => void> }>()
+export interface FailedSaves {
+  saves: Map<string, FailedSave>
+  listeners: Set<() => void>
+}
 
-function failuresOf(owner: object) {
-  let registry = failures.get(owner)
-  if (!registry) {
-    registry = { saves: new Map(), listeners: new Set() }
-    failures.set(owner, registry)
-  }
-  return registry
+type Owner = Pick<Cwa, 'services'>
+
+function failuresOf(owner: Owner): FailedSaves {
+  return owner.services.get('failedSaves', () => ({ saves: new Map(), listeners: new Set<() => void>() }))
 }
 
 function failedSaveKey(save: FailedSave) {
   return `${save.iri} ${save.field}`
 }
 
-export function failedSaves(owner: object): ReadonlyMap<string, FailedSave> {
+export function failedSaves(owner: Owner): ReadonlyMap<string, FailedSave> {
   return failuresOf(owner).saves
 }
 
-export function onFailedSavesChange(owner: object, listener: () => void) {
+export function onFailedSavesChange(owner: Owner, listener: () => void) {
   const { listeners } = failuresOf(owner)
   listeners.add(listener)
   return () => {
@@ -302,16 +303,16 @@ export function onFailedSavesChange(owner: object, listener: () => void) {
   }
 }
 
-function changed(owner: object) {
+function changed(owner: Owner) {
   failuresOf(owner).listeners.forEach(listener => listener())
 }
 
-export function trackFailedSave(owner: object, save: FailedSave) {
+export function trackFailedSave(owner: Owner, save: FailedSave) {
   failuresOf(owner).saves.set(failedSaveKey(save), save)
   changed(owner)
 }
 
-export function forgetFailedSave(owner: object, save: FailedSave) {
+export function forgetFailedSave(owner: Owner, save: FailedSave) {
   const { saves } = failuresOf(owner)
   const key = failedSaveKey(save)
   if (saves.get(key) === save) {

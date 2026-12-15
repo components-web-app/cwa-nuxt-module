@@ -1,5 +1,6 @@
 import { shallowReactive } from 'vue'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
+import type Cwa from '#cwa/cwa'
 
 export interface InlineEditorKey {
   iri: () => string | undefined
@@ -16,24 +17,28 @@ export interface InlineEditor {
   returnTo?: HTMLElement
 }
 
-interface EquivalenceSource {
+type Owner = Pick<Cwa, 'services'>
+
+interface EquivalenceSource extends Owner {
   resources: { isIriPublishableEquivalent: (a: string, b: string) => boolean }
 }
 
 export const INLINE_EDITOR_FLASH_MS = 600
 
-const registries = new WeakMap<object, Set<InlineEditor>>()
-
-function registry(owner: object) {
-  let editors = registries.get(owner)
-  if (!editors) {
-    editors = shallowReactive(new Set<InlineEditor>())
-    registries.set(owner, editors)
-  }
-  return editors
+export interface InlineEditors {
+  editors: Set<InlineEditor>
+  barStatus?: BarStatus
 }
 
-export function registerInlineEditor(owner: object, editor: InlineEditor) {
+function inlineEditorsOf(owner: Owner): InlineEditors {
+  return owner.services.get('inlineEditors', () => ({ editors: shallowReactive(new Set<InlineEditor>()) }))
+}
+
+function registry(owner: Owner) {
+  return inlineEditorsOf(owner).editors
+}
+
+export function registerInlineEditor(owner: Owner, editor: InlineEditor) {
   const editors = registry(owner)
   editors.add(editor)
   return () => {
@@ -89,15 +94,16 @@ export interface BarStatus {
   open: (field: string) => boolean
 }
 
-const barStatuses = new WeakMap<object, BarStatus>()
-
-export function registerBarStatus(owner: object, status: BarStatus) {
-  barStatuses.set(owner, status)
+export function registerBarStatus(owner: Owner, status: BarStatus) {
+  const slot = inlineEditorsOf(owner)
+  slot.barStatus = status
   return () => {
-    barStatuses.get(owner) === status && barStatuses.delete(owner)
+    if (slot.barStatus === status) {
+      slot.barStatus = undefined
+    }
   }
 }
 
-export function openBarStatus(owner: object, field: string) {
-  return barStatuses.get(owner)?.open(field) ?? false
+export function openBarStatus(owner: Owner, field: string) {
+  return inlineEditorsOf(owner).barStatus?.open(field) ?? false
 }

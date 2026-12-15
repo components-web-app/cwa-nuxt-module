@@ -14,7 +14,9 @@ const saves = vi.hoisted(() => [] as { endpoint: string, data: Record<string, un
 
 vi.mock('#cwa/composables/cwa', async () => {
   const { computed, reactive } = await vi.importActual<typeof import('vue')>('vue')
+  const { CwaServices } = await import('#cwa/cwa-services')
   const cwa = {
+    services: new CwaServices(),
     admin: { isEditing: true, resourceStackManager: { currentIri: computed(() => selected.iri.value), forcePublishedVersion: computed(() => undefined) } },
     resources: {
       getResource: (iri: string) => computed(() => store.resources[iri]),

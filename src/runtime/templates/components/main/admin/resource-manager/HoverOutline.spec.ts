@@ -9,6 +9,7 @@ import { registerInstance, unregisterInstance } from '#cwa/admin/manageable-inst
 import { useCloneMode } from '#cwa/admin/clone-mode'
 import type Cwa from '#cwa/cwa'
 import { axe } from '../../../../../../test/utils/axe'
+import { CwaServices } from '#cwa/cwa-services'
 
 const appContainer = vi.hoisted(() => ({ element: undefined as HTMLElement | undefined }))
 
@@ -29,6 +30,7 @@ const registered: Array<[Cwa, string, Ref<HTMLElement[]>]> = []
 function mockCwa() {
   const currentStackItem = shallowRef<{ iri: string, domElements: Ref<HTMLElement[]> } | undefined>()
   const cwa = {
+    services: new CwaServices(),
     auth: { user: { '@id': '/_/users/admin' } },
     resources: {
       findAllPublishableIris: (iri: string) => [iri],

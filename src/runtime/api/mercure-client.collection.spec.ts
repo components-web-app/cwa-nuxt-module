@@ -17,6 +17,7 @@ import FetchStatusManager from '#cwa/api/fetcher/fetch-status-manager'
 import Fetcher from '#cwa/api/fetcher/fetcher'
 import { installFakeEventSource } from '../../../test/utils/fake-event-source'
 import { fakeWriteHeaders } from '../../../test/utils/fake-write-headers'
+import { CwaServices } from '#cwa/cwa-services'
 
 vi.mock('#cwa/api/mercure')
 vi.mock('#cwa/api/api-documentation')
@@ -73,9 +74,10 @@ async function connect({ isAdmin = false, query = { page: '2', utm_source: 'mail
   admins.push(admin)
   const { writeHeaders, setWriteHeader } = fakeWriteHeaders()
   const $cwa = {
+    services: new CwaServices(),
     apiUrlBase: 'https://api.test',
     cwaFetch: { setWriteHeader, fetch: vi.fn().mockResolvedValue(undefined) },
-    resourcesManager: {},
+    resourcesManager: { onPreconditionFailed: () => () => undefined },
     resources: { displayPageIri: computed(() => '/_/pages/blog'), pageDataIriOf: () => computed(() => undefined), findAllPublishableIris: (iri: string) => resourcesStore.findAllPublishableIris(iri) },
     admin: { resourceStackManager: { currentIri: computed(() => undefined), getClosestStackItemByType: () => undefined } },
     auth: { user: { '@id': '/users/me' }, get canEdit() {

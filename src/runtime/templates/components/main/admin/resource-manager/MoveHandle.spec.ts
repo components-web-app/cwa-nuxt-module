@@ -11,6 +11,7 @@ import { registerInstance, unregisterInstance } from '#cwa/admin/manageable-inst
 import { useCloneMode } from '#cwa/admin/clone-mode'
 import type { CwaToastOptions } from '#cwa/admin/toaster'
 import type Cwa from '#cwa/cwa'
+import { CwaServices } from '#cwa/cwa-services'
 
 const appContainer = vi.hoisted(() => ({ element: undefined as HTMLElement | undefined }))
 vi.mock('#app/nuxt', async importOriginal => ({
@@ -62,6 +63,7 @@ async function setup(options: { names?: string[], rect?: (index: number) => Rect
   const refreshComponentGroupOrder = vi.fn(async () => {})
   const queueComponentGroupWrite = vi.fn((_group: string, write: () => Promise<void>) => write())
   const cwa = {
+    services: new CwaServices(),
     auth: { user: { '@id': '/_/users/admin' }, canPublish: computed(() => options.canPublish ?? true) },
     admin: {
       eventBus,

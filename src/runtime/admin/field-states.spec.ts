@@ -4,6 +4,7 @@ import { edited, failed, failedSaves, forgetFailedSave, held, cleared, onFailedS
 import type { FailedSave } from './field-states'
 import type { CwaCurrentResourceInterface } from '#cwa/storage/stores/resources/state'
 import { CwaResourceApiStatuses } from '#cwa/storage/stores/resources/state'
+import { CwaServices } from '#cwa/cwa-services'
 
 function entry(): CwaCurrentResourceInterface {
   return reactive({ apiState: { status: CwaResourceApiStatuses.SUCCESS, headers: {}, fetchedAt: 0 }, data: { '@id': '/component/titles/1', '@type': 'Title' } }) as CwaCurrentResourceInterface
@@ -342,7 +343,7 @@ describe('failed saves kept for a toast once the bar no longer shows the field (
   }
 
   test('a newer failure of the same field replaces the older, and forgetting the older keeps the newer', () => {
-    const owner = {}
+    const owner = { services: new CwaServices() }
     const listener = vi.fn()
     onFailedSavesChange(owner, listener)
     const older = save()

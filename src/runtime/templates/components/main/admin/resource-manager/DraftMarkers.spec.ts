@@ -9,6 +9,7 @@ import { registerInstance, unregisterInstance } from '#cwa/admin/manageable-inst
 import { formatDateTime } from '#cwa/resources/date-time-input'
 import { axe } from '../../../../../../../test/utils/axe'
 import type Cwa from '#cwa/cwa'
+import { CwaServices } from '#cwa/cwa-services'
 
 const app = vi.hoisted(() => ({ container: undefined as HTMLElement | undefined }))
 
@@ -42,6 +43,7 @@ function setup(selected?: { iri: string, domElements: Ref<HTMLElement[]> }) {
   })
   const selectFromModule = vi.fn((dispatch: () => void) => dispatch())
   const cwa = {
+    services: new CwaServices(),
     admin: {
       resourceStackManager: { currentStackItem: computed(() => state.selected), selectFromModule },
       eventBus: { on: (_: string, handler: () => void) => handlers.add(handler), off: (_: string, handler: () => void) => handlers.delete(handler) },

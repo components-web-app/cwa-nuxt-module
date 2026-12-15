@@ -24,6 +24,7 @@ import { ResourceTypeFromIri } from '#cwa/resources/resource-utils'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 import SiteConfig from '#cwa/api/site-config'
 import OrphanedResources from '#cwa/api/orphaned-resources'
+import { CwaServices } from '#cwa/cwa-services'
 import type { ApiUrlRuntimeConfig } from '#cwa/api/api-url'
 import { resolveApiUrl } from '#cwa/api/api-url'
 
@@ -64,6 +65,9 @@ export default class Cwa {
 
   /** @internal */
   public readonly componentGroupReorders: ComponentGroupReorders
+
+  /** @internal */
+  public readonly services = new CwaServices()
 
   public readonly currentModulePackageInfo: { version: string, name: string }
 
@@ -110,6 +114,7 @@ export default class Cwa {
     this.mercure.setFetcher(this.fetcher)
     this.mercure.setRequestCount(this.resourcesManager.requestCount)
     this.adminNavGuard = new NavigationGuard($router, this.storage.stores.admin, nuxtApp.payload)
+    nuxtApp.vueApp.onUnmount(() => this.services.dispose())
   }
 
   public get apiHttpCacheState() {
