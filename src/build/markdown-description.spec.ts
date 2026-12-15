@@ -86,19 +86,19 @@ describe('links in a description', () => {
     expect(html('[x]( javascript:alert)')).toBe('<p>[x]( javascript:alert)</p>')
   })
 
-  test('an encoded scheme stays a literal relative URL', () => {
-    expect(html('[x](javascript&#58;alert)')).toBe('<p><a href="javascript&amp;#58;alert">x</a></p>')
+  test('an encoded scheme is decoded and refused, so it is never a link', () => {
+    expect(html('[x](javascript&#58;alert)')).toBe('<p>[x](javascript&amp;#58;alert)</p>')
   })
 })
 
 describe('hostile descriptions', () => {
   test('HTML is escaped, never passed through', () => {
-    expect(html('<script>alert(1)</script> <img src=x onerror="alert(1)"> & \'quotes\'')).toBe('<p>&lt;script&gt;alert(1)&lt;/script&gt; &lt;img src=x onerror=&quot;alert(1)&quot;&gt; &amp; &#39;quotes&#39;</p>')
+    expect(html('<script>alert(1)</script> <img src=x onerror="alert(1)"> & \'quotes\'')).toBe('<p>&lt;script&gt;alert(1)&lt;/script&gt; &lt;img src=x onerror=&quot;alert(1)&quot;&gt; &amp; \'quotes\'</p>')
   })
 
   test('a quote in a URL cannot leave the href attribute', () => {
-    expect(html('[x](/a"onmouseover="alert(1))')).not.toMatch(/<a [^>]*onmouseover/)
-    expect(html('[x](/a"onmouseover="alert)')).toBe('<p><a href="/a&quot;onmouseover=&quot;alert">x</a></p>')
+    expect(html('[x](/a"onmouseover="alert(1))')).not.toMatch(/<a [^>]*\sonmouseover=/)
+    expect(html('[x](/a"onmouseover="alert)')).toBe('<p><a href="/a%22onmouseover=%22alert">x</a></p>')
   })
 
   test('HTML in a link text or code is escaped', () => {

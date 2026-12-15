@@ -1,65 +1,37 @@
 // Converts a component description's inline Markdown to the small, safe HTML the add component dialog shows.
-const ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '\'': '&#39;' }
-const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: '\'', nbsp: ' ', ['#39']: '\'' }
+import MarkdownIt from 'markdown-it'
+import type Token from 'markdown-it/lib/token.mjs'
 
-const CODE_SPAN = /`([^`\n]+)`/g
-const BACKSLASH_ESCAPE = /\\([\\`*_[\]()#!|-])/g
-const LINK = /\[([^[\]\n]+)\]\(([^()\s]+)\)/g
-const SCHEME = /^([a-z][a-z\d+.-]*):/i
 const SAFE_SCHEMES = ['http', 'https', 'mailto']
-const TOKEN = /\0(\d+)\0/g
+const SCHEME = /^([a-z][a-z\d+.-]*):/i
 
 export interface MarkdownDescription {
   html: string
   text: string
 }
 
-function escapeHtml(text: string): string {
-  return text.replace(/[&<>"']/g, char => ESCAPES[char]!)
-}
-
-function decodeHtml(text: string): string {
-  return text.replace(/&(amp|lt|gt|quot|apos|nbsp|#39);/g, (_, entity: string) => ENTITIES[entity]!)
-}
-
-function emphasis(escaped: string): string {
-  return escaped
-    .replace(/\*\*(?=[^*\s<])([^*<]*[^*\s<])\*\*/g, '<strong>$1</strong>')
-    .replace(/\*(?=[^*\s<])([^*<]*[^*\s<])\*/g, '<em>$1</em>')
-    .replace(/(?<![\p{L}\p{N}_])_(?=[^_\s<])([^_<]*[^_\s<])_(?![\p{L}\p{N}_])/gu, '<em>$1</em>')
-}
-
-function linkAttributes(url: string): string | undefined {
-  const raw = decodeHtml(url)
-  if (raw.includes('\\') || [...raw].some(char => char.charCodeAt(0) < 0x20 || char.charCodeAt(0) === 0x7F)) {
-    return
+function isSafeLink(href: string): boolean {
+  if (/%(?:5c|[01][\da-f]|7f)/i.test(href)) {
+    return false
   }
-  const scheme = SCHEME.exec(raw)?.[1]?.toLowerCase()
-  if (scheme && !SAFE_SCHEMES.includes(scheme)) {
-    return
-  }
-  const external = scheme === 'http' || scheme === 'https' || raw.startsWith('//')
-  return `href="${url}"${external ? ' target="_blank" rel="noopener noreferrer"' : ''}`
+  const scheme = SCHEME.exec(href)?.[1]?.toLowerCase()
+  return !scheme || SAFE_SCHEMES.includes(scheme)
 }
 
-function inline(source: string): string {
-  const tokens: string[] = []
-  const store = (html: string) => `\0${tokens.push(html) - 1}\0`
-
-  const escaped = escapeHtml(source
-    .replace(CODE_SPAN, (_, code: string) => store(`<code>${escapeHtml(code)}</code>`))
-    .replace(BACKSLASH_ESCAPE, (_, char: string) => store(escapeHtml(char))))
-
-  const linked = escaped.replace(LINK, (_, label: string, url: string) => {
-    const attributes = linkAttributes(url)
-    return store(attributes ? `<a ${attributes}>${emphasis(label)}</a>` : emphasis(label))
-  })
-
-  let html = emphasis(linked)
-  while (html.includes('\0')) {
-    html = html.replace(TOKEN, (_, index: string) => tokens[Number(index)]!)
+const markdown = new MarkdownIt('zero', { html: false, breaks: true })
+  .enable(['escape', 'backticks', 'emphasis', 'link', 'newline'])
+markdown.validateLink = isSafeLink
+markdown.renderer.rules.link_open = (tokens, index, options, _env, self) => {
+  const href = tokens[index]!.attrGet('href') ?? ''
+  if (/^(?:https?:)?\/\//i.test(href)) {
+    tokens[index]!.attrSet('target', '_blank')
+    tokens[index]!.attrSet('rel', 'noopener noreferrer')
   }
-  return html
+  return self.renderToken(tokens, index, options)
+}
+
+function plainText(tokens: Token[]): string {
+  return tokens.map(token => ['text', 'code_inline'].includes(token.type) ? token.content : token.type === 'softbreak' || token.type === 'hardbreak' ? ' ' : '').join('')
 }
 
 export function markdownDescription(source: string): MarkdownDescription {
@@ -69,10 +41,10 @@ export function markdownDescription(source: string): MarkdownDescription {
     .split(/\n[ \t]*\n/)
     .map(paragraph => paragraph.split('\n').map(line => line.trim()).filter(Boolean).join('\n'))
     .filter(Boolean)
-    .map(paragraph => inline(paragraph).replace(/\n/g, '<br>'))
+    .map(paragraph => markdown.parseInline(paragraph, {})[0]!)
 
   return {
-    html: paragraphs.map(paragraph => `<p>${paragraph}</p>`).join(''),
-    text: decodeHtml(paragraphs.join(' ').replace(/<br>/g, ' ').replace(/<[^>]*>/g, '')).replace(/\s+/g, ' ').trim(),
+    html: paragraphs.map(paragraph => `<p>${markdown.renderer.renderInline(paragraph.children ?? [], markdown.options, {}).replace(/<br>\n/g, '<br>')}</p>`).join(''),
+    text: paragraphs.map(paragraph => plainText(paragraph.children ?? [])).join(' ').replace(/\s+/g, ' ').trim(),
   }
 }
