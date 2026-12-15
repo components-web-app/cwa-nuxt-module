@@ -4,9 +4,9 @@ import { join } from 'path'
 import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { Mock } from 'vitest'
 import * as nuxtKit from '@nuxt/kit'
-import { scanComponentGroupDeclarations } from './component-group-declarations'
-import { scanCwaConfigDeclarations } from './cwa-config-declarations'
-import { loadPageDataConfig } from './page-data-config'
+import { scanComponentGroupDeclarations } from './build/component-group-declarations'
+import { scanCwaConfigDeclarations } from './build/cwa-config-declarations'
+import { loadPageDataConfig } from './build/page-data-config'
 
 vi.mock('@nuxt/kit', async () => {
   const actual = await vi.importActual<typeof nuxtKit>('@nuxt/kit')
@@ -39,16 +39,16 @@ vi.mock('@nuxt/kit', async () => {
   }
 })
 
-vi.mock('./component-group-declarations', () => ({
+vi.mock('./build/component-group-declarations', () => ({
   scanComponentGroupDeclarations: vi.fn(() => ({})),
 }))
 
-vi.mock('./cwa-config-declarations', () => ({
+vi.mock('./build/cwa-config-declarations', () => ({
   scanCwaConfigDeclarations: vi.fn(() => ({ components: {}, ui: {}, layouts: {}, pages: {} })),
 }))
 
-vi.mock('./page-data-config', async importOriginal => ({
-  ...await importOriginal<typeof import('./page-data-config')>(),
+vi.mock('./build/page-data-config', async importOriginal => ({
+  ...await importOriginal<typeof import('./build/page-data-config')>(),
   loadPageDataConfig: vi.fn(async () => ({})),
   pageDataClassNames: vi.fn(() => []),
 }))

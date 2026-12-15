@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { cwaRuntimeOptions } from './runtime-options'
-import type { CwaModuleOptions } from './runtime/types'
+import type { CwaModuleOptions } from '../runtime/types'
 
 const everyOption: CwaModuleOptions & Record<string, unknown> = {
   storeName: 'cwa',

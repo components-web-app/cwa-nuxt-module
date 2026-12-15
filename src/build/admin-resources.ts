@@ -1,5 +1,5 @@
 import { relative, resolve } from 'node:path'
-import type { CwaComponentKind } from './runtime/types'
+import type { CwaComponentKind } from '../runtime/types'
 import { markdownDescription } from './markdown-description'
 
 export const GENERIC_ICON = 'lucide:component'

@@ -1,5 +1,5 @@
 import path from 'node:path'
-import type { CwaComponentConfig, CwaTemplateConfig, CwaUiVariantConfig } from './runtime/types'
+import type { CwaComponentConfig, CwaTemplateConfig, CwaUiVariantConfig } from '../runtime/types'
 import type { ReadSfc, SfcRead } from './sfc-source'
 
 interface RegisteredComponent {

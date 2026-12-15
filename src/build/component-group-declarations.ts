@@ -1,4 +1,4 @@
-import type { ComponentGroupDeclaration, ComponentGroupDeclarations } from './runtime/admin/stranded-component-groups'
+import type { ComponentGroupDeclaration, ComponentGroupDeclarations } from '../runtime/admin/stranded-component-groups'
 import type { ReadSfc, SfcSource } from './sfc-source'
 
 interface RegisteredComponent {

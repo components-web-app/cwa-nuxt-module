@@ -8,7 +8,7 @@ const imports: { name: string, from: string, type?: boolean }[] = publicImports(
 
 describe('the auto-imports an app gets', () => {
   test.each(imports)('$name is exported by $from', ({ name, from, type }) => {
-    const source = readFileSync(join(dirname(fileURLToPath(import.meta.url)), `${from}.ts`), 'utf8')
+    const source = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', `${from}.ts`), 'utf8')
 
     expect(source).toMatch(type
       ? new RegExp(`^export (?:(?:type|interface) ${name}\\b|type \\{[^}]*\\b${name}\\b)`, 'm')

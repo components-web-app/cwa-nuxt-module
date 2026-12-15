@@ -51,4 +51,16 @@ flatConfigComposer.override('nuxt/typescript/rules', {
   },
 })
 
+flatConfigComposer.append({
+  files: ['src/runtime/**/*.ts', 'src/runtime/**/*.vue', 'src/layer/**/*.ts', 'src/layer/**/*.vue'],
+  rules: {
+    'no-restricted-imports': ['error', {
+      patterns: [{
+        regex: '^(?:\\.\\./)+(?:src/)?build(?:/|$)',
+        message: 'src/build runs only while Nuxt builds the app. Put a value the app also needs in src/runtime/shared.',
+      }],
+    }],
+  },
+})
+
 export default flatConfigComposer

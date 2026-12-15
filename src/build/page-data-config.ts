@@ -2,7 +2,7 @@ import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { createJiti } from 'jiti'
 import slugify from 'slugify'
-import type { CwaPageDataConfig, CwaPageDataField, CwaPageDataFieldMeta, CwaPageDataMeta, CwaPageDataTabMeta } from './runtime/types'
+import type { CwaPageDataConfig, CwaPageDataField, CwaPageDataFieldMeta, CwaPageDataMeta, CwaPageDataTabMeta } from '../runtime/types'
 
 export interface PageDataLayer {
   root: string

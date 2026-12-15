@@ -1,4 +1,4 @@
-import type { CwaModuleOptions, CwaRuntimeOptions } from './runtime/types'
+import type { CwaModuleOptions, CwaRuntimeOptions } from '../runtime/types'
 
 export interface ResolvedRuntimeOptions {
   staticRender: boolean
