@@ -1,3 +1,4 @@
+// Reads and parses each Vue file once for every build scanner.
 import { babelParse, parse } from 'vue/compiler-sfc'
 import type { SFCDescriptor } from 'vue/compiler-sfc'
 

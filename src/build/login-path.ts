@@ -1,3 +1,4 @@
+// Checks cwa.auth.loginPath and moves the login page to it.
 import { existsSync, realpathSync } from 'node:fs'
 import type { NuxtPage } from '@nuxt/schema'
 

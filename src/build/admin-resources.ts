@@ -1,3 +1,4 @@
+// Builds the admin-only template of component descriptions, icons and previews for the add component dialog.
 import { relative, resolve } from 'node:path'
 import type { CwaComponentKind } from '../runtime/types'
 import { markdownDescription } from './markdown-description'

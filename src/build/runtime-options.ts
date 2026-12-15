@@ -1,3 +1,4 @@
+// The allow-list of module options that reach the app at runtime.
 import type { CwaModuleOptions, CwaRuntimeOptions } from '../runtime/types'
 
 export interface ResolvedRuntimeOptions {

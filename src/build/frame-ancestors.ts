@@ -1,3 +1,4 @@
+// Route rules that stop other sites framing the admin, the sign-in path and the auth pages.
 type RouteRules = Record<string, Record<string, unknown>>
 
 const FRAME_HEADERS: Record<string, string> = {

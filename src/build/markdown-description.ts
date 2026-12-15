@@ -1,3 +1,4 @@
+// Converts a component description's inline Markdown to the small, safe HTML the add component dialog shows.
 const ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '\'': '&#39;' }
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: '\'', nbsp: ' ', ['#39']: '\'' }
 

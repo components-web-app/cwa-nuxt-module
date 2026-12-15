@@ -1,3 +1,4 @@
+// Finds the cwa folders of the app, its layers and extensions, and merges their files and config by priority.
 import type { CwaConfigDeclarations } from './cwa-config-declarations'
 
 export type CwaFolder = 'components' | 'layouts' | 'pages'

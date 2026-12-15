@@ -1,3 +1,4 @@
+// Reads the defineCwaConfig object of each component, UI variant, layout and page file.
 import path from 'node:path'
 import type { CwaComponentConfig, CwaTemplateConfig, CwaUiVariantConfig } from '../runtime/types'
 import type { ReadSfc, SfcRead } from './sfc-source'

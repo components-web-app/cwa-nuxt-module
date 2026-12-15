@@ -1,3 +1,4 @@
+// Loads each page data class's cwa/page-data config file for the admin-only page data template.
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { createJiti } from 'jiti'
