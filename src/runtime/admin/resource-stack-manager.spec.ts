@@ -29,12 +29,15 @@ vi.mock('#cwa/templates/components/main/admin/resource-manager/ComponentFocus.vu
   },
 }))
 
-const mockVueAppContainer = vi.hoisted(() => ({ value: null as null | HTMLElement }))
-vi.mock('#app/nuxt', () => ({
-  useNuxtApp: () => ({ vueApp: { _container: mockVueAppContainer.value } }),
-}))
+const mockVueAppContainer = { value: null as null | HTMLElement }
 
-const fakeVueApp = () => ({ config: {}, _context: {} }) as any
+const fakeVueApp = () => ({
+  config: {},
+  _context: {},
+  get _container() {
+    return mockVueAppContainer.value
+  },
+}) as any
 
 function createResourceManager(mockStore?: any) {
   const mockAdminStore = {

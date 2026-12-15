@@ -4,6 +4,7 @@ import { DialogContent, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } f
 import CheckGlyph from './CheckGlyph.vue'
 import XMarkIcon from '../../ui/icon/XMarkIcon.vue'
 import { prefersReducedMotion } from './sheet-media'
+import { appContainer } from '#cwa/admin/app-container'
 
 defineOptions({ inheritAttrs: false })
 
@@ -31,7 +32,7 @@ defineSlots<{
 const SLOP = 6
 const FLICK = 0.5
 
-const app = getCurrentInstance()?.appContext.app as { _container?: unknown } | undefined
+const app = getCurrentInstance()?.appContext.app
 const content = useTemplateRef<{ $el: HTMLElement } | null>('content')
 const scrim = useTemplateRef<{ $el: HTMLElement } | null>('scrim')
 const viewport = ref<{ bottom: number, height: number, layout: number }>()
@@ -73,8 +74,8 @@ function hold() {
   holding = true
   finished = false
   nextTick(() => {
-    const container = app?._container
-    if (holding && container instanceof HTMLElement && !container.hasAttribute('inert')) {
+    const container = app && appContainer(app)
+    if (holding && container && !container.hasAttribute('inert')) {
       behind = container
       container.setAttribute('inert', '')
     }
