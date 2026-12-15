@@ -13,7 +13,7 @@ import { useRouter } from '#app/composables/router'
 import { PageCacheWarmInterruptedError } from '#cwa/api/page-cache-warm'
 
 const { mockOptions, mockConfirm, mockPurgePageCache, mockPurgeHttpCache, mockWarmPageCache, mockFetchOrphanReport, mockRequestOrphanScan, mockFetchFileReport, mockRequestFileScan, mockSaveConfig, mockFetch, mockGetApiDocumentation, mockHistoryFetch } = vi.hoisted(() => ({
-  mockOptions: { pageCache: undefined as undefined | { enabled?: boolean } },
+  mockOptions: { pageCacheEnabled: true },
   mockConfirm: vi.fn(),
   mockPurgePageCache: vi.fn(),
   mockPurgeHttpCache: vi.fn(),
@@ -126,7 +126,7 @@ async function clickPurge(wrapper: Wrapper) {
 
 describe('Site settings page cache purge', () => {
   beforeEach(() => {
-    mockOptions.pageCache = undefined
+    mockOptions.pageCacheEnabled = true
     mockConfirm.mockResolvedValue(true)
     mockPurgePageCache.mockResolvedValue(undefined)
   })
@@ -144,7 +144,7 @@ describe('Site settings page cache purge', () => {
   })
 
   test('hides the page cache section when page caching is disabled', async () => {
-    mockOptions.pageCache = { enabled: false }
+    mockOptions.pageCacheEnabled = false
     const wrapper = await setup()
     expect(wrapper.text()).not.toContain('Page cache')
     expect(purgeButton(wrapper)).toBeUndefined()
@@ -226,7 +226,7 @@ async function clickWarm(wrapper: Wrapper) {
 
 describe('Site settings page cache warm', () => {
   beforeEach(() => {
-    mockOptions.pageCache = undefined
+    mockOptions.pageCacheEnabled = true
     mockConfirm.mockResolvedValue(true)
     mockWarmPageCache.mockResolvedValue({ total: 36, warmed: 36, failed: [] })
   })
@@ -244,7 +244,7 @@ describe('Site settings page cache warm', () => {
   })
 
   test('does not offer warming when page caching is disabled', async () => {
-    mockOptions.pageCache = { enabled: false }
+    mockOptions.pageCacheEnabled = false
     const wrapper = await setup()
     expect(warmButton(wrapper)).toBeUndefined()
   })
@@ -396,7 +396,7 @@ async function clickPurgeAll(wrapper: Wrapper) {
 
 describe('Site settings full cache purge', () => {
   beforeEach(() => {
-    mockOptions.pageCache = undefined
+    mockOptions.pageCacheEnabled = true
     mockConfirm.mockResolvedValue(true)
     mockPurgeHttpCache.mockResolvedValue(undefined)
     mockWarmPageCache.mockResolvedValue({ total: 36, warmed: 36, failed: [] })
@@ -417,7 +417,7 @@ describe('Site settings full cache purge', () => {
   })
 
   test('offers purging everything when page caching is off, with no page cache actions', async () => {
-    mockOptions.pageCache = { enabled: false }
+    mockOptions.pageCacheEnabled = false
     const wrapper = await setup()
     expect(purgeAllButton(wrapper)!.text()).toBe('Purge all cached data')
     expect(wrapper.text()).toContain('Pages are rendered fresh on every visit in this configuration, so this purges the API cache only.')
@@ -518,7 +518,7 @@ describe('Site settings full cache purge', () => {
   })
 
   test('does not offer the warm after a successful full purge when page caching is off', async () => {
-    mockOptions.pageCache = { enabled: false }
+    mockOptions.pageCacheEnabled = false
     const wrapper = await setup()
     await clickPurgeAll(wrapper)
     expect(wrapper.text()).toContain('All cached data has been purged')
@@ -551,7 +551,7 @@ function orphanStatusError(statusCode: number) {
 
 describe('Site settings orphaned resources', () => {
   beforeEach(() => {
-    mockOptions.pageCache = undefined
+    mockOptions.pageCacheEnabled = true
     mockFetchOrphanReport.mockReset().mockResolvedValue(orphanReport())
     mockRequestOrphanScan.mockReset().mockResolvedValue(undefined)
     mockFetchFileReport.mockReset().mockResolvedValue(fileReport({ orphanedFiles: [], missingFiles: [] }))
@@ -764,7 +764,7 @@ describe('Site settings orphaned resources', () => {
 
 describe('Site settings form on the kit (#461)', () => {
   beforeEach(() => {
-    mockOptions.pageCache = undefined
+    mockOptions.pageCacheEnabled = true
     mockConfirm.mockResolvedValue(true)
     mockFetchOrphanReport.mockReset().mockResolvedValue(orphanReport())
     mockFetchFileReport.mockReset().mockResolvedValue(fileReport())
@@ -1136,7 +1136,7 @@ describe('Site settings form on the kit (#461)', () => {
 
 describe('Site settings CWA version', () => {
   beforeEach(() => {
-    mockOptions.pageCache = undefined
+    mockOptions.pageCacheEnabled = true
     mockFetchOrphanReport.mockReset().mockResolvedValue(undefined)
     mockFetchFileReport.mockReset().mockResolvedValue(undefined)
   })
@@ -1198,7 +1198,7 @@ describe('Site settings CWA version', () => {
 
 describe('Site settings About the CWA (#518)', () => {
   beforeEach(() => {
-    mockOptions.pageCache = undefined
+    mockOptions.pageCacheEnabled = true
     mockFetchOrphanReport.mockReset().mockResolvedValue(undefined)
     mockFetchFileReport.mockReset().mockResolvedValue(undefined)
   })
@@ -1217,7 +1217,7 @@ describe('Site settings About the CWA (#518)', () => {
 
 describe('Site settings About: installed extensions (#518)', () => {
   beforeEach(() => {
-    mockOptions.pageCache = undefined
+    mockOptions.pageCacheEnabled = true
     mockFetchOrphanReport.mockReset().mockResolvedValue(undefined)
     mockFetchFileReport.mockReset().mockResolvedValue(undefined)
   })
@@ -1251,7 +1251,7 @@ describe('Site settings About: installed extensions (#518)', () => {
 
 describe('Site settings tabs (#461)', () => {
   beforeEach(() => {
-    mockOptions.pageCache = undefined
+    mockOptions.pageCacheEnabled = true
     mockConfirm.mockResolvedValue(true)
     mockFetchOrphanReport.mockReset().mockResolvedValue(undefined)
     mockFetchFileReport.mockReset().mockResolvedValue(undefined)

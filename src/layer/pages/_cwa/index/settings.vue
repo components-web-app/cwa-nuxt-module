@@ -427,7 +427,7 @@ import { computed, defineAsyncComponent, onMounted, ref, useTemplateRef, watch }
 import ListHeading from '#cwa/templates/components/core/admin/ListHeading.vue'
 import FormGroup from '#cwa/templates/components/core/ui/FormGroup.vue'
 import type { DialogTab } from '#cwa/templates/components/core/ui/dialog-form'
-import type { CwaExtensionArea } from '#cwa/admin/extension-areas'
+import type { CwaExtensionArea } from '#cwa/shared/extension-areas'
 // @ts-ignore
 import { extensionAreas } from '#build/cwa-extension-areas'
 import CwaUiFormSection from '#cwa/templates/components/ui/FormSection.vue'
@@ -446,7 +446,6 @@ import Spinner from '#cwa/templates/components/ui/Spinner.vue'
 import { buttonLooks } from '#cwa/templates/components/ui/kit-looks'
 import { useCwaConfirm } from '#cwa/composables/cwa-confirm'
 import { definePageMeta, useCwa, useRequestURL, useHead } from '#imports'
-import { resolvePageCacheOptions } from '#cwa/api/http-cache'
 import { PageCacheWarmInterruptedError } from '#cwa/api/page-cache-warm'
 import type { PageCacheWarmFailure, PageCacheWarmProgress, PageCacheWarmSummary } from '#cwa/api/page-cache-warm'
 import { options } from '#build/cwa-options'
@@ -625,7 +624,7 @@ function announce(text: string) {
   group.value?.announce(text)
 }
 
-const pageCacheEnabled = resolvePageCacheOptions(options.pageCache).enabled
+const pageCacheEnabled = options.pageCacheEnabled
 const purgingPageCache = ref(false)
 const purgePageCacheResult = ref<{ success: true } | { success: false, message: string }>()
 

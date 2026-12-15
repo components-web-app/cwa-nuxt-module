@@ -1,4 +1,4 @@
-import { useRuntimeConfig } from '#imports'
+import { useRuntimeConfig } from 'nitropack/runtime'
 import { resolveReadinessSettings, readinessUrl } from './readiness'
 import type { ReadinessConfig, ReadinessSettings } from './readiness'
 import type { ApiUrlRuntimeConfig } from '#cwa/api/api-url'

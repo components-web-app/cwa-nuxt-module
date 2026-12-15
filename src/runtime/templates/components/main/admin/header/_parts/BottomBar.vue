@@ -117,13 +117,14 @@ import AreaIcon from '#cwa/templates/components/core/admin/AreaIcon.vue'
 import { computed, ref, useTemplateRef } from 'vue'
 import BottomSheet from '../../../../core/ui/BottomSheet.vue'
 import { useCwa, useRoute, useRouter } from '#imports'
-import { bottomBar, currentArea, topBarItems } from '#cwa/admin/top-bar'
+import { bottomBar, currentArea } from '#cwa/admin/top-bar'
+import { topBarItems } from '#cwa/shared/admin-areas'
 import { hasPageDataTypes } from '#cwa/admin/page-data-presence'
-import type { CwaExtensionArea } from '#cwa/admin/extension-areas'
+import type { CwaExtensionArea } from '#cwa/shared/extension-areas'
 // @ts-ignore
 import { extensionAreas } from '#build/cwa-extension-areas'
 // @ts-ignore
-import { topBarDefault } from '#build/cwa-admin-top-bar'
+import { topBarDefault } from '#build/cwa-admin-options'
 
 const $cwa = useCwa()
 const route = useRoute()

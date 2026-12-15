@@ -31,13 +31,10 @@ vi.mock('#build/cwa-extension-areas', () => ({
   get extensionAreas() { return extensionState.areas },
 }))
 
-vi.mock('#build/cwa-admin-top-bar', () => ({
-  get topBarDefault() { return extensionState.topBarDefault },
-}))
-
 const editModeOption = vi.hoisted(() => ({ startInEditMode: false }))
 
-vi.mock('#build/cwa-admin-start-in-edit-mode', () => ({
+vi.mock('#build/cwa-admin-options', () => ({
+  get topBarDefault() { return extensionState.topBarDefault },
   get startInEditMode() { return editModeOption.startInEditMode },
 }))
 

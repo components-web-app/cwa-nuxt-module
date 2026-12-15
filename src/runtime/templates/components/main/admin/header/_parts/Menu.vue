@@ -113,12 +113,12 @@ import { useRoute } from '#app/composables/router'
 import { useTransitions } from '#cwa/composables/transitions'
 import MenuLink from '#cwa/templates/components/main/admin/header/_parts/MenuLink.vue'
 import { hasPageDataTypes } from '#cwa/admin/page-data-presence'
-import { topBarItems } from '#cwa/admin/top-bar'
-import type { CwaExtensionArea } from '#cwa/admin/extension-areas'
+import { topBarItems } from '#cwa/shared/admin-areas'
+import type { CwaExtensionArea } from '#cwa/shared/extension-areas'
 // @ts-ignore
 import { extensionAreas } from '#build/cwa-extension-areas'
 // @ts-ignore
-import { topBarDefault } from '#build/cwa-admin-top-bar'
+import { topBarDefault } from '#build/cwa-admin-options'
 
 const $cwa = useCwa()
 const { menu: menuTransition } = useTransitions()

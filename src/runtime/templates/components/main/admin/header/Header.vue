@@ -232,16 +232,15 @@ import PageResourceAdminModal from '#cwa/templates/components/core/admin/PageRes
 import EyeIcon from '#cwa/templates/components/ui/icon/EyeIcon.vue'
 import CwaUiMenu from '#cwa/templates/components/ui/Menu.vue'
 import type { MenuItem } from '#cwa/templates/components/core/ui/menu-entries'
-import { currentArea, fitTopBar, rememberSitePath, sitePath, topBarItems } from '#cwa/admin/top-bar'
+import { currentArea, fitTopBar, rememberSitePath, sitePath } from '#cwa/admin/top-bar'
+import { topBarItems } from '#cwa/shared/admin-areas'
 import { sitePageLoaded } from '#cwa/admin/site-page-loaded'
 import { hasPageDataTypes } from '#cwa/admin/page-data-presence'
-import type { CwaExtensionArea } from '#cwa/admin/extension-areas'
+import type { CwaExtensionArea } from '#cwa/shared/extension-areas'
 // @ts-ignore
 import { extensionAreas } from '#build/cwa-extension-areas'
 // @ts-ignore
-import { topBarDefault } from '#build/cwa-admin-top-bar'
-// @ts-ignore
-import { startInEditMode as startsInEditMode } from '#build/cwa-admin-start-in-edit-mode'
+import { startInEditMode as startsInEditMode, topBarDefault } from '#build/cwa-admin-options'
 import { startInEditMode } from '#cwa/admin/start-in-edit-mode'
 import { warmInlineEditors } from '#cwa/admin/warm-inline-editors'
 import { useStrandedComponentGroups } from '#cwa/admin/stranded-component-groups'

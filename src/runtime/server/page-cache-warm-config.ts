@@ -1,4 +1,4 @@
-import { useRuntimeConfig } from '#imports'
+import { useRuntimeConfig } from 'nitropack/runtime'
 import { resolvePageCacheWarmSettings } from './page-cache-warm'
 import type { PageCacheWarmConfig, PageCacheWarmSettings } from './page-cache-warm'
 import type { ApiUrlRuntimeConfig } from '#cwa/api/api-url'

@@ -8,9 +8,8 @@ import { ResourceTypeFromIri } from '#cwa/resources/resource-utils'
 const mockEvent = vi.hoisted(() => ({ value: undefined as undefined | { context: Record<string, unknown>, headers: Headers } }))
 mockNuxtImport('useRequestEvent', () => () => mockEvent.value)
 
-vi.mock('#build/cwa-options', () => ({
-  options: { pageCache: { enabled: true, sharedMaxAge: 300, staleWhileRevalidate: 0 } },
-  currentModulePackageInfo: { name: '@cwa/nuxt', version: '0.0.0' },
+vi.mock('#build/cwa-render-options', () => ({
+  pageCache: { enabled: true, sharedMaxAge: 300, staleWhileRevalidate: 0 },
 }))
 
 const importPlugin = async () => (await import('./plugin-page-cache.server')).default

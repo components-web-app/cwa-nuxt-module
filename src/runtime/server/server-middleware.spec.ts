@@ -29,8 +29,8 @@ vi.mock('jwt-decode', () => ({
   jwtDecode: (...args: any[]) => mockJwtDecode(...args),
 }))
 
-vi.mock('#cwa/composables/useCwaSiteConfig', () => ({
-  default: () => ({ resolvedConfigToSiteConfig: mockResolvedConfigToSiteConfig }),
+vi.mock('#cwa/shared/site-config', () => ({
+  resolvedConfigToSiteConfig: (...args: any[]) => mockResolvedConfigToSiteConfig(...args),
 }))
 
 vi.mock('#site-config/server/composables', () => ({

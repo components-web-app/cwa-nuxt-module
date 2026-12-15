@@ -56,12 +56,12 @@ import { computed } from 'vue'
 import CwaUiToggle from '#cwa/templates/components/ui/Toggle.vue'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import ChevronDownIcon from '#cwa/templates/components/ui/icon/ChevronDownIcon.vue'
-import { topBarChoices } from '#cwa/admin/top-bar'
-import type { CwaExtensionArea } from '#cwa/admin/extension-areas'
+import { topBarChoices } from '#cwa/shared/admin-areas'
+import type { CwaExtensionArea } from '#cwa/shared/extension-areas'
 // @ts-ignore
 import { extensionAreas } from '#build/cwa-extension-areas'
 // @ts-ignore
-import { topBarDefault } from '#build/cwa-admin-top-bar'
+import { topBarDefault } from '#build/cwa-admin-options'
 
 const { modelValue } = defineProps<{
   modelValue: string[] | null

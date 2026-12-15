@@ -1,12 +1,8 @@
 import { normaliseApiPathPrefix } from '#cwa/resources/resource-utils'
 import { RENDERED_HTML_SURROGATE_KEY, SURROGATE_KEY_SEPARATOR } from './http-cache'
+import { SITEMAP_CACHE_DEFAULTS } from '#cwa/shared/sitemap-cache-defaults'
 
 const ROUTE_COLLECTION_IRI = '/_/routes'
-
-export const SITEMAP_CACHE_DEFAULTS = {
-  sharedMaxAge: 600,
-  staleWhileRevalidate: 0,
-}
 
 export interface SitemapCacheOptions {
   sharedMaxAge: number

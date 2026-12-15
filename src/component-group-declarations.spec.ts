@@ -2,6 +2,7 @@
 import { dirname, resolve } from 'node:path'
 import { describe, expect, test } from 'vitest'
 import { scanComponentGroupDeclarations } from './component-group-declarations'
+import { createSfcReader } from './sfc-source'
 
 const APP = '/site/app'
 const GROUP_FILE = '/module/runtime/templates/components/main/ComponentGroup.vue'
@@ -14,7 +15,7 @@ function scan(files: Record<string, string>, templates: Entry[], components: Ent
     templates,
     components: [...templates, ...components, { pascalName: 'CwaComponentGroup', filePath: GROUP_FILE }],
     componentGroupFile: GROUP_FILE,
-    readFile: file => files[file],
+    readSfc: createSfcReader(file => files[file]),
     resolveImport: (source, importer) => {
       if (source.startsWith('~/')) {
         return `${APP}/${source.slice(2)}`
@@ -445,12 +446,12 @@ import Group from '#cwa/templates/components/main/ComponentGroup.vue'
         templates: [template('CwaPageImported', 'cwa/pages/Imported.vue')],
         components: [],
         componentGroupFile: GROUP_FILE,
-        readFile: file => file === `${APP}/cwa/pages/Imported.vue`
+        readSfc: createSfcReader(file => file === `${APP}/cwa/pages/Imported.vue`
           ? `<template><Group reference="primary" :location="props.iri" /></template>
 <script setup lang="ts">
 import Group from '#cwa/templates/components/main/ComponentGroup.vue'
 </script>`
-          : undefined,
+          : undefined),
         resolveImport: source => source.replace('#cwa', '/module/runtime'),
       })
 

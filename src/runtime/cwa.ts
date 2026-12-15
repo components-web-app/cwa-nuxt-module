@@ -2,7 +2,7 @@ import { ref } from 'vue'
 import type { NuxtApp } from 'nuxt/app'
 import { useCookie, useNuxtApp, useRuntimeConfig } from '#imports'
 import type { RouteLocationNormalizedLoaded, Router } from 'vue-router'
-import type { CwaModuleOptions } from '#cwa/types'
+import type { CwaRuntimeOptions } from '#cwa/types'
 import { Storage } from './storage/storage'
 import type { FetchEvent, FetchResourceEvent } from './api/fetcher/fetcher'
 import Fetcher from './api/fetcher/fetcher'
@@ -33,7 +33,7 @@ export default class Cwa {
   private readonly nuxtApp: NuxtApp
   private sessionStart?: Promise<void>
   private readonly apiUrl: string
-  private readonly options: CwaModuleOptions
+  private readonly options: CwaRuntimeOptions
   private readonly storage: Storage
   private readonly apiDocumentation: ApiDocumentation
   private readonly mercure: Mercure
@@ -67,7 +67,7 @@ export default class Cwa {
 
   public readonly currentModulePackageInfo: { version: string, name: string }
 
-  constructor($router: Router, options: CwaModuleOptions, currentModulePackageInfo: { version: string, name: string }) {
+  constructor($router: Router, options: CwaRuntimeOptions, currentModulePackageInfo: { version: string, name: string }) {
     this.currentModulePackageInfo = currentModulePackageInfo
     const { isServer } = useProcess()
     this.apiUrl = resolveApiUrl(useRuntimeConfig() as ApiUrlRuntimeConfig, isServer).url

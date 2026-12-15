@@ -1,6 +1,6 @@
 import path from 'node:path'
-import { babelParse, parse } from 'vue/compiler-sfc'
 import type { CwaComponentConfig, CwaTemplateConfig, CwaUiVariantConfig } from './runtime/types'
+import type { ReadSfc, SfcRead } from './sfc-source'
 
 interface RegisteredComponent {
   pascalName: string
@@ -10,7 +10,7 @@ interface RegisteredComponent {
 export interface ScanCwaConfigDeclarationsOptions {
   templates: RegisteredComponent[]
   isUi?: (template: RegisteredComponent) => boolean
-  readFile: (filePath: string) => string | undefined
+  readSfc: ReadSfc
   onUncheckable?: (filePath: string, reason: string) => void
   onIgnoredKeys?: (filePath: string, keys: string[]) => void
 }
@@ -36,19 +36,6 @@ interface Node {
 }
 
 class NotLiteral extends Error {}
-
-function babelPlugins(lang: string | undefined): ('typescript' | 'jsx')[] {
-  if (lang === 'ts') {
-    return ['typescript']
-  }
-  if (lang === 'tsx') {
-    return ['typescript', 'jsx']
-  }
-  if (lang === 'jsx') {
-    return ['jsx']
-  }
-  return []
-}
 
 function isMacroCall(statement: Node): boolean {
   return statement.type === 'ExpressionStatement'
@@ -125,28 +112,11 @@ function literalValue(node: Node): unknown {
   throw new NotLiteral('passes defineCwaConfig something that is not a literal')
 }
 
-function readConfig(filePath: string, source: string | undefined): Record<string, unknown> | string | undefined {
-  if (source === undefined) {
-    return 'could not be read'
+function readConfig(read: SfcRead): Record<string, unknown> | string | undefined {
+  if (typeof read === 'string') {
+    return read
   }
-  const { descriptor, errors } = parse(source, { filename: filePath })
-  if (errors.length) {
-    return 'could not be parsed'
-  }
-  const calls: Node[] = []
-  for (const script of [descriptor.script, descriptor.scriptSetup]) {
-    if (!script) {
-      continue
-    }
-    let program
-    try {
-      program = babelParse(script.content, { sourceType: 'module', plugins: babelPlugins(script.lang) }).program
-    }
-    catch {
-      return 'could not be parsed'
-    }
-    calls.push(...(program.body as Node[]).filter(isMacroCall).map(statement => statement.expression))
-  }
+  const calls = read.programs.flatMap(program => (program.body as Node[]).filter(isMacroCall).map(statement => statement.expression))
   if (!calls.length) {
     return undefined
   }
@@ -185,7 +155,7 @@ export function scanCwaConfigDeclarations(options: ScanCwaConfigDeclarationsOpti
   const isUi = options.isUi ?? (({ filePath }) => path.basename(path.dirname(filePath)) === 'ui')
   for (const template of options.templates) {
     const { pascalName, filePath } = template
-    const config = readConfig(filePath, options.readFile(filePath))
+    const config = readConfig(options.readSfc(filePath))
     if (config === undefined) {
       continue
     }

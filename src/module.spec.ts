@@ -306,6 +306,19 @@ export const pageDataConfig: Record<string, CwaPageDataMeta> = {
         expect(['cwa-page-data.ts', 'cwa-config.ts', 'cwa-options.ts'].filter(filename => filter!({ filename } as any))).toEqual(['cwa-page-data.ts'])
       })
 
+      test('a file added or removed is logged with the templates it regenerates, a changed one is not', async () => {
+        const logger = { info: vi.fn(), warn: vi.fn(), debug: vi.fn(), error: vi.fn(), success: vi.fn() }
+        vi.spyOn(nuxtKit, 'useLogger').mockReturnValue(logger as any)
+        const { hooks } = await setupWithExtension(shop, { dir: { app: '/site/app' } })
+        const updating = () => logger.info.mock.calls.filter(([message]) => String(message).startsWith('Updating '))
+
+        await hooks['builder:watch']!('change', 'cwa/page-data/options.ts')
+        expect(updating()).toEqual([])
+
+        await hooks['builder:watch']!('add', 'cwa/page-data/options.ts')
+        expect(updating()).toEqual([[expect.stringContaining('cwa-page-data.ts')]])
+      })
+
       test('cwa.pageData left in nuxt.config.ts is not read or shipped to visitors, and one warning says where it moved', async () => {
         const logger = { info: vi.fn(), warn: vi.fn(), debug: vi.fn(), error: vi.fn(), success: vi.fn() }
         vi.spyOn(nuxtKit, 'useLogger').mockReturnValue(logger as any)
@@ -324,7 +337,7 @@ export const pageDataConfig: Record<string, CwaPageDataMeta> = {
 
     describe('the admin top bar default', () => {
       const withIcon = { ...shop, icon: 'lucide:shopping-cart' }
-      const template = () => (nuxtKit.addTemplate as Mock).mock.calls.map(([entry]) => entry).findLast(entry => entry.filename === 'cwa-admin-top-bar.ts')
+      const template = () => (nuxtKit.addTemplate as Mock).mock.calls.map(([entry]) => entry).findLast(entry => entry.filename === 'cwa-admin-options.ts')
       const optionsTemplate = () => (nuxtKit.addTemplate as Mock).mock.calls.map(([entry]) => entry).findLast(entry => entry.filename === 'cwa-options.ts')
       const warnings = (logger: { warn: Mock }) => logger.warn.mock.calls.map(([message]) => String(message)).filter(message => message.includes('admin.topBar'))
 
@@ -334,11 +347,11 @@ export const pageDataConfig: Record<string, CwaPageDataMeta> = {
         return logger
       }
 
-      test('is written to its own admin-only template, never to the options every visitor loads', async () => {
+      test('is written to the admin-only options template, never to the options every visitor loads', async () => {
         const logger = mockLogger()
         await setupWithExtension(withIcon, {}, { admin: { topBar: ['routes', 'ext:shop'] } })
 
-        expect(template().getContents()).toBe('export const topBarDefault: string[] | undefined = ["routes","ext:shop"]\n')
+        expect(template().getContents()).toContain('export const topBarDefault: string[] | undefined = ["routes","ext:shop"]\n')
         expect(optionsTemplate().getContents()).not.toContain('topBar')
         expect(warnings(logger)).toEqual([])
       })
@@ -346,7 +359,7 @@ export const pageDataConfig: Record<string, CwaPageDataMeta> = {
       test('is undefined when the app sets none, so the built-in default applies', async () => {
         await setupWithExtension(withIcon)
 
-        expect(template().getContents()).toBe('export const topBarDefault: string[] | undefined = undefined\n')
+        expect(template().getContents()).toContain('export const topBarDefault: string[] | undefined = undefined\n')
       })
 
       test('warns once that the ids it names are not quick links, saying what a quick link is, and keeps the list as given', async () => {
@@ -369,25 +382,25 @@ export const pageDataConfig: Record<string, CwaPageDataMeta> = {
         await setupWithExtension(withIcon, {}, { admin: { topBar: 'pages,routes' } })
 
         expect(warnings(logger)).toEqual([expect.stringContaining('admin.topBar must be a list of top bar ids')])
-        expect(template().getContents()).toBe('export const topBarDefault: string[] | undefined = undefined\n')
+        expect(template().getContents()).toContain('export const topBarDefault: string[] | undefined = undefined\n')
       })
     })
 
     describe('starting in edit mode', () => {
-      const template = () => (nuxtKit.addTemplate as Mock).mock.calls.map(([entry]) => entry).findLast(entry => entry.filename === 'cwa-admin-start-in-edit-mode.ts')
+      const template = () => (nuxtKit.addTemplate as Mock).mock.calls.map(([entry]) => entry).findLast(entry => entry.filename === 'cwa-admin-options.ts')
       const optionsTemplate = () => (nuxtKit.addTemplate as Mock).mock.calls.map(([entry]) => entry).findLast(entry => entry.filename === 'cwa-options.ts')
 
-      test('is written to its own admin-only template, never to the options every visitor loads', async () => {
+      test('is written to the admin-only options template, never to the options every visitor loads', async () => {
         await setupWithExtension(shop, {}, { admin: { startInEditMode: true } })
 
-        expect(template().getContents()).toBe('export const startInEditMode: boolean = true\n')
+        expect(template().getContents()).toContain('export const startInEditMode: boolean = true\n')
         expect(optionsTemplate().getContents()).not.toContain('startInEditMode')
       })
 
       test('is off when the app sets nothing', async () => {
         await setupWithExtension(shop)
 
-        expect(template().getContents()).toBe('export const startInEditMode: boolean = false\n')
+        expect(template().getContents()).toContain('export const startInEditMode: boolean = false\n')
       })
     })
 
@@ -731,13 +744,22 @@ export const pageDataConfig: Record<string, CwaPageDataMeta> = {
 
       const { lastCall: [{ filename, getContents }] } = (nuxtKit.addServerTemplate as Mock).mock
 
-      expect(filename).toEqual('#cwa/server-options.ts')
+      expect(filename).toEqual('#cwa-server-options')
 
       expect(getContents()).toEqual(`export const options = {
   "siteConfig": {
     "opA": "valA"
   },
   "loginPath": "/login"
+}
+`)
+      const typeCall = (nuxtKit.addTypeTemplate as Mock).mock.calls.find(([template]) => template.filename === 'types/cwa-server-options.d.ts')!
+      expect(typeCall[1]).toEqual({ nitro: true, nuxt: true })
+      expect(typeCall[0].getContents()).toBe(`declare module '#cwa-server-options' {
+  export const options: {
+    siteConfig: Partial<import('#cwa/types').SiteConfigParams>
+    loginPath: string
+  }
 }
 `)
 
@@ -767,9 +789,9 @@ export const pageDataConfig: Record<string, CwaPageDataMeta> = {
             ...nuxtOptions,
           },
         })
-        const { lastCall: [{ getContents }] } = (nuxtKit.addTemplate as Mock).mock
+        const { getContents } = (nuxtKit.addTemplate as Mock).mock.calls.map(([template]) => template).findLast(({ filename }) => filename === 'cwa-options.ts')
         const contents = await getContents({ app: { components: [] } })
-        return JSON.parse(contents.split('export const options:CwaModuleOptions = ')[1].split('\nexport const')[0]).staticRender
+        return JSON.parse(contents.split('export const options:CwaRuntimeOptions = ')[1].split('\nexport const')[0]).staticRender
       }
 
       test('is false when the app has no routeRules', async () => {
@@ -820,9 +842,9 @@ export const pageDataConfig: Record<string, CwaPageDataMeta> = {
             ...nuxtOptions,
           },
         })
-        const { lastCall: [{ getContents }] } = (nuxtKit.addTemplate as Mock).mock
+        const { getContents } = (nuxtKit.addTemplate as Mock).mock.calls.map(([template]) => template).findLast(({ filename }) => filename === 'cwa-options.ts')
         const contents = await getContents({ app: { components: [] } })
-        const generated = JSON.parse(contents.split('export const options:CwaModuleOptions = ')[1].split('\nexport const')[0])
+        const generated = JSON.parse(contents.split('export const options:CwaRuntimeOptions = ')[1].split('\nexport const')[0])
         const registered = (nuxtKit.addPlugin as Mock).mock.calls.some(([plugin]) => plugin.src === pluginSrc)
         return { mockNuxt, generated, registered }
       }
@@ -910,10 +932,17 @@ export const pageDataConfig: Record<string, CwaPageDataMeta> = {
       expect(nuxtKit.addPlugin as Mock).toHaveBeenCalledWith({ src: join('./runtime/plugin-route-layout.client'), mode: 'client' })
     })
 
-    test('should add template', async () => {
+    test('should add template with only the options the app reads at runtime, never server, build or admin settings', async () => {
       const mockOptions = {
         mock: true,
         foo: 'bar',
+        storeName: 'cwa',
+        pagesDepth: 2,
+        sitemapCache: { sharedMaxAge: 60 },
+        pageCache: { sharedMaxAge: 30 },
+        csp: { scriptSrc: ['https://cdn.example'] },
+        admin: { topBar: ['pages'], startInEditMode: true },
+        auth: { loginPath: '/sign-in' },
       }
       await prepareMockNuxt(mockOptions, {
         hook: vi.fn((hookName, callback) => {
@@ -963,11 +992,11 @@ export const pageDataConfig: Record<string, CwaPageDataMeta> = {
         },
       ]
 
-      expect(await getContents({ app: { components } })).toEqual(`import type { CwaModuleOptions } from '#cwa/types';
-export const options:CwaModuleOptions = {
-  "mock": true,
-  "foo": "bar",
-  "staticRender": false
+      expect(await getContents({ app: { components } })).toEqual(`import type { CwaRuntimeOptions } from '#cwa/types';
+export const options:CwaRuntimeOptions = {
+  "storeName": "cwa",
+  "staticRender": false,
+  "pageCacheEnabled": true
 }
 export const currentModulePackageInfo:{ version: string, name: string } = {
   "version": "1.0.0",
@@ -977,7 +1006,7 @@ export const currentModulePackageInfo:{ version: string, name: string } = {
 
       expect((nuxtKit.addTypeTemplate as Mock)).toHaveBeenCalled()
 
-      const { lastCall: [{ filename: tFilename, write, getContents: tGetContents }] } = (nuxtKit.addTypeTemplate as Mock).mock
+      const { filename: tFilename, write, getContents: tGetContents } = (nuxtKit.addTypeTemplate as Mock).mock.calls.map(([template]) => template).findLast(({ filename }) => filename === 'types/cwa.d.ts')
 
       expect(tFilename).toEqual('types/cwa.d.ts')
       expect(write).toEqual(true)
@@ -1405,6 +1434,7 @@ export type CwaComponentStyles`)
           apiUrl: '',
           pageCacheWarm: { concurrency: 3, timeout: 30000, origin: '' },
           readiness: { path: '/_/health', timeout: 2000 },
+          sitemapCache: { sharedMaxAge: 600, staleWhileRevalidate: 0 },
           csp: { scriptSrc: [], edgeNonce: true, reportOnly: false },
         })
         expect(mockNuxt.options.runtimeConfig.public.cwa).not.toHaveProperty('pageCacheWarm')
@@ -1428,6 +1458,7 @@ export type CwaComponentStyles`)
         expect(mockNuxt.options.runtimeConfig.cwa).toEqual({
           apiUrl: '',
           readiness: { path: '/_/health', timeout: 2000 },
+          sitemapCache: { sharedMaxAge: 600, staleWhileRevalidate: 0 },
           csp: { scriptSrc: [], edgeNonce: true, reportOnly: false },
         })
       })
@@ -1445,12 +1476,37 @@ export type CwaComponentStyles`)
         expect(nuxtKit.addServerPlugin as Mock).not.toHaveBeenCalledWith(expect.stringMatching(/runtime\/server\/page-cache-plugin$/))
       })
 
-      test('passes the sitemap cache settings to the server options the nitro plugin reads', async () => {
-        await prepare({ sitemapCache: { sharedMaxAge: 60 } })
+      test('puts the sitemap cache settings in private runtime config, so each can be overridden per environment', async () => {
+        const mockNuxt = await prepare({ sitemapCache: { sharedMaxAge: 60 } })
 
+        expect(mockNuxt.options.runtimeConfig.cwa.sitemapCache).toEqual({ sharedMaxAge: 60, staleWhileRevalidate: 0 })
+        expect(mockNuxt.options.runtimeConfig.public.cwa).not.toHaveProperty('sitemapCache')
         const { lastCall: [{ getContents }] } = (nuxtKit.addServerTemplate as Mock).mock
+        expect(getContents()).not.toContain('sitemapCache')
+      })
 
-        expect(JSON.parse(getContents().split('export const options = ')[1]).sitemapCache).toEqual({ sharedMaxAge: 60 })
+      test('gives the server render the page cache settings in their own template, and the browser only whether it is on', async () => {
+        await prepare({ pageCache: { sharedMaxAge: 45, staleWhileRevalidate: 15 } })
+        const templates = (nuxtKit.addTemplate as Mock).mock.calls.map(([template]) => template)
+
+        expect(templates.findLast(({ filename }) => filename === 'cwa-render-options.ts').getContents()).toBe(`import type { CwaModuleOptions } from '#cwa/types'
+export const pageCache: CwaModuleOptions['pageCache'] = {
+  "sharedMaxAge": 45,
+  "staleWhileRevalidate": 15
+}
+`)
+        const runtimeOptions: string = templates.findLast(({ filename }) => filename === 'cwa-options.ts').getContents()
+        expect(runtimeOptions).toContain('"pageCacheEnabled": true')
+        expect(runtimeOptions).not.toContain('sharedMaxAge')
+      })
+
+      test('tells the browser the page cache is off, and adds no render options, when the app turns it off', async () => {
+        ;(nuxtKit.addTemplate as Mock).mockClear()
+        await prepare({ pageCache: { enabled: false } })
+        const templates = (nuxtKit.addTemplate as Mock).mock.calls.map(([template]) => template)
+
+        expect(templates.findLast(({ filename }) => filename === 'cwa-options.ts').getContents()).toContain('"pageCacheEnabled": false')
+        expect(templates.some(({ filename }) => filename === 'cwa-render-options.ts')).toBe(false)
       })
 
       test('keeps warm settings the app has configured', async () => {
@@ -1884,6 +1940,78 @@ export const styleClasses: CwaStyleClasses = {
         expect(contents).not.toContain('"resources"')
       })
 
+      describe('one template cycle', () => {
+        const CONFIG_TEMPLATES = ['cwa-config.ts', 'cwa-styles.ts', 'cwa-admin-resources.ts', 'cwa-component-names.ts']
+
+        async function prepareCycle() {
+          const hooks: Record<string, () => void> = {}
+          await prepareMockNuxt({}, {
+            hook: vi.fn((hookName, callback) => {
+              hooks[hookName] = callback
+              hookName === 'modules:done' && callback()
+            }),
+          })
+          const templates = (nuxtKit.addTemplate as Mock).mock.calls.map(([template]) => template)
+          const generate = async (app: { components: unknown[] }) => {
+            for (const filename of CONFIG_TEMPLATES) {
+              await templates.findLast(template => template.filename === filename).getContents({ app })
+            }
+          }
+          return { generate, startCycle: () => hooks['app:templates']!() }
+        }
+
+        test('resolves the SFC config once for every template that reads it', async () => {
+          vi.mocked(scanCwaConfigDeclarations).mockReturnValue(declarations)
+          const { generate } = await prepareCycle()
+          vi.mocked(scanCwaConfigDeclarations).mockClear()
+
+          await generate({ components })
+
+          expect(scanCwaConfigDeclarations).toHaveBeenCalledOnce()
+        })
+
+        test('resolves it again in the next cycle, since an edited file keeps the same components list in dev', async () => {
+          vi.mocked(scanCwaConfigDeclarations).mockReturnValue(declarations)
+          const { generate, startCycle } = await prepareCycle()
+          const app = { components }
+          await generate(app)
+          vi.mocked(scanCwaConfigDeclarations).mockClear()
+
+          startCycle()
+          await generate(app)
+
+          expect(scanCwaConfigDeclarations).toHaveBeenCalledOnce()
+        })
+
+        test('resolves it again for another components list in the same cycle', async () => {
+          vi.mocked(scanCwaConfigDeclarations).mockReturnValue(declarations)
+          const { generate } = await prepareCycle()
+          vi.mocked(scanCwaConfigDeclarations).mockClear()
+
+          await generate({ components })
+          await generate({ components: [...components] })
+
+          expect(scanCwaConfigDeclarations).toHaveBeenCalledTimes(2)
+        })
+
+        test('the config and stranded group scans read each file through one shared reader, new in each cycle', async () => {
+          const { generate, startCycle } = await prepareCycle()
+          const groupTemplate = (nuxtKit.addTemplate as Mock).mock.calls.map(([template]) => template).findLast(template => template.filename === 'cwa-component-group-declarations.ts')
+          const readers = () => [vi.mocked(scanCwaConfigDeclarations).mock.lastCall![0].readSfc, vi.mocked(scanComponentGroupDeclarations).mock.lastCall![0].readSfc]
+
+          await generate({ components })
+          await groupTemplate.getContents({ app: { components } })
+          const [configReader, groupReader] = readers()
+          startCycle()
+          await generate({ components })
+          await groupTemplate.getContents({ app: { components } })
+
+          expect(groupReader).toBe(configReader)
+          expect(readers()[0]).not.toBe(configReader)
+          expect(readers()[1]).toBe(readers()[0])
+        })
+      })
+
       test('warns once per file and reason that its config is ignored, naming both', async () => {
         const logger = { info: vi.fn(), warn: vi.fn(), debug: vi.fn(), error: vi.fn(), success: vi.fn() }
         vi.spyOn(nuxtKit, 'useLogger').mockReturnValue(logger as any)
@@ -2260,11 +2388,17 @@ export const styleClasses: CwaStyleClasses = {
       expect(mockPages.filter(page => page.path.includes(':cwaPage0'))).toEqual([])
     })
 
-    test('pagesDepth limits how many path segments are matched', async () => {
+    test('pagesDepth limits how many path segments are matched, though Nuxt extends the pages after modules:done', async () => {
       const { callbacks } = capturePageCallbacks()
       const mockPages: any[] = []
 
-      await prepareMockNuxt({ pagesDepth: 2 })
+      await prepareMockNuxt({ pagesDepth: 2 }, {
+        hook: vi.fn((hookName, callback) => {
+          if (hookName === 'modules:done') {
+            callback()
+          }
+        }),
+      })
       callbacks[0](mockPages)
 
       expect(mockPages.map(page => page.path)).toEqual([
