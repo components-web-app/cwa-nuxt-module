@@ -1,4 +1,5 @@
 import { computed } from 'vue'
+import type { MaybeRefOrGetter, Ref } from 'vue'
 import { useCwa } from '#cwa/composables/cwa'
 import type { CwaConfirmOptions } from '#cwa/composables/cwa-confirm'
 import { useCwaToast } from '#cwa/composables/cwa-toast'
@@ -13,7 +14,15 @@ export interface CwaAdminItemAction {
   success?: string
 }
 
-export const useCwaAdminItem = (ops: Parameters<typeof useItemPage>[0]) => {
+export interface CwaAdminItemOptions {
+  createEndpoint: string | Ref<string>
+  emit: ((evt: 'close') => void) & ((evt: 'reload') => void)
+  resourceType?: string
+  defaultResource: MaybeRefOrGetter<Record<string, unknown>>
+  endpoint?: Ref<string | undefined>
+}
+
+export const useCwaAdminItem = (ops: CwaAdminItemOptions) => {
   const $cwa = useCwa()
   const toast = useCwaToast()
   const itemPage = useItemPage(ops)

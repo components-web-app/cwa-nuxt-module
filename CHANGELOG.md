@@ -8,6 +8,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 - `CwaAdminList` takes `searchFields`, `headTitle` and a `fetchUrl` that may come later, emits `loaded`, announces one item with `singularNoun`, and shows its `back` slot above its own heading outside an area; the built-in Layouts, Pages, Users and Data lists are built on it (architecture review)
 
+### Changed
+
+- `useCwaAdminItem` takes the typed `CwaAdminItemOptions` (`createEndpoint`, `emit`, `resourceType`, `defaultResource`, `endpoint`) and no longer accepts the internal item page options (architecture review)
+
 ### Fixed
 
 - Two-factor setup's Remind button is described by "You can only do this once", so someone who tabs straight to it hears it [#758](https://github.com/components-web-app/cwa-nuxt-module/pull/758)
