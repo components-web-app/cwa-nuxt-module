@@ -3,7 +3,8 @@ import type { SelectOption } from '#cwa/composables/cwa-select'
 import { ResourceTypeFromIri } from '#cwa/resources/resource-utils'
 import { pageDataConfig } from '#build/cwa-page-data'
 import type Cwa from '#cwa/cwa'
-import { capitalise, pageDataNames } from '#cwa/admin/pages/page-data-names'
+import { pageDataNames } from '#cwa/admin/pages/page-data-names'
+import { capitalise } from '#cwa/utils/text'
 import { isComponentAllowedInGroup } from '#cwa/resources/component-allowed-in-group'
 
 function toReadableLabel(str: string): string {

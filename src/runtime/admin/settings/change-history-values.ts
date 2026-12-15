@@ -2,7 +2,8 @@
 import type { ChangeHistoryEntry, ChangeKind } from '#cwa/api/reports/change-history'
 import { formatDateTime } from '#cwa/resources/date-time-input'
 import { CwaResourceTypes, getResourceTypeFromIri } from '#cwa/resources/resource-utils'
-import { capitalise, pageDataNames } from '#cwa/admin/pages/page-data-names'
+import { pageDataNames } from '#cwa/admin/pages/page-data-names'
+import { capitalise } from '#cwa/utils/text'
 import { resourcesConfig } from '#build/cwa-config'
 import { assistantAuthor } from '#cwa/admin/account/assistant-author'
 

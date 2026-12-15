@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { capitalise, pageDataNames } from './page-data-names'
+import { pageDataNames } from './page-data-names'
 
 const mocks = vi.hoisted(() => ({
   config: {} as Record<string, { name?: string, pluralName?: string }>,
@@ -91,12 +91,5 @@ describe('pageDataNames', () => {
     mocks.config.BlogArticleData = { name: '', pluralName: '' }
 
     expect(pageDataNames('BlogArticleData')).toEqual({ singular: 'blog article data', plural: 'blog article data' })
-  })
-})
-
-describe('capitalise', () => {
-  test('capitalises only the first letter, for where a title starts', () => {
-    expect(capitalise('blog article data')).toBe('Blog article data')
-    expect(capitalise('FAQs')).toBe('FAQs')
   })
 })
