@@ -352,6 +352,8 @@ describe('skipping setup for now', () => {
     const wrapper = await mountSetup()
     const once = wrapper.get('[data-testid="two-factor-skip-once"]')
     expect(once.text()).toBe('You can only do this once')
+    expect(skip(wrapper).attributes('aria-describedby')).toBe(once.attributes('id'))
+    expect(once.attributes('id')).toBeTruthy()
     expect(skip(wrapper).element.compareDocumentPosition(once.element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(await axe(document.body)).toHaveNoViolations()
   })
@@ -363,6 +365,7 @@ describe('skipping setup for now', () => {
     fetch.mockResolvedValueOnce({ ...SKIPPABLE, ...answer }).mockResolvedValueOnce({ otpauthUri: URI })
     const wrapper = await mountSetup()
     expect(wrapper.find('[data-testid="two-factor-skip-once"]').exists()).toBe(false)
+    expect(skip(wrapper).attributes('aria-describedby')).toBeUndefined()
   })
 
   test('there is no skip where the site does not allow one', async () => {
