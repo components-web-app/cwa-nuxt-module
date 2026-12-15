@@ -1,3 +1,4 @@
+<!-- The list of pages. -->
 <template>
   <CwaAdminList
     title="Pages"

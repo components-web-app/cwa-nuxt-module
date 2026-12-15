@@ -945,7 +945,6 @@ describe('Fetcher -> createRequestHeaders', () => {
   })
 
   afterEach(() => {
-    // module-level singleton — must not leak the prefix into other tests or spec files
     ResourceTypeFromIri.setPathPrefix(undefined)
     vi.clearAllMocks()
   })
@@ -960,7 +959,6 @@ describe('Fetcher -> createRequestHeaders', () => {
       path,
       headers,
     }) => {
-      // FetchStatusManager.mock.results[0].value.primaryFetchPath.mockImplementation(() => 'anything')
       const fetchResourceEvent = {
         path,
         preload,
@@ -1091,7 +1089,6 @@ describe('Fetcher -> fetchAssociatedResources', () => {
         persisted: true,
       },
       'layout': '/_/layouts/layout-resource',
-      // componentGroups has been removed here for the test
     }
     FetchStatusManager.mock.instances[0].finishFetchResource.mockImplementationOnce(() => (mockResource))
     const fetchResourceEvent = {

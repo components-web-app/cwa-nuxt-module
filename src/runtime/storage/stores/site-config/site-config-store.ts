@@ -15,16 +15,10 @@ import type { CwaSiteConfigGettersInterface } from './getters'
 import CwaSiteConfigActions from './actions'
 import type { CwaSiteConfigActionsInterface } from './actions'
 
-/**
- * Interface Definitions
- */
 export interface CwaSiteConfigInterface extends CwaSiteConfigStateInterface, CwaSiteConfigActionsInterface, CwaSiteConfigGettersInterface {}
 export type CwaSiteConfigStoreDefinitionInterface = CwaPiniaStoreDefinitionInterface<`${string}.siteConfig`, CwaSiteConfigInterface>
 export type CwaSiteConfigStoreInterface = CwaPiniaStoreInterface<`${string}.siteConfig`, CwaSiteConfigInterface>
 
-/**
- * Main Store Class
- */
 export class SiteConfigStore implements CwaStore {
   private readonly storeDefinition: CwaSiteConfigStoreDefinitionInterface
 

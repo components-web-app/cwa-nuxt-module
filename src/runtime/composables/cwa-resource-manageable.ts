@@ -19,7 +19,6 @@ const manageableResourceClass = lazyImport(() => import('../admin/manageable-res
 
 /**
  * @internal
- * @description Advanced usage - usually this composable will be initialised from useCwaResource where disableManager does not equal true. Primarily separated for the ComponentGroup component
  */
 export const useCwaResourceManageable = (iri: Ref<string | undefined>, ops?: ManageableResourceOps, proxy?: ComponentPublicInstance) => {
   const useProxy = proxy || getCurrentInstance()?.proxy

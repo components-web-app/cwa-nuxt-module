@@ -1,3 +1,4 @@
+// The orphan reports' confirm, delete, re-read and View steps, shared by both reports.
 import { computed, ref } from 'vue'
 import type { Ref } from 'vue'
 import { consola as logger } from 'consola'

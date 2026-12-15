@@ -1,3 +1,4 @@
+<!-- The list of users. -->
 <template>
   <div>
     <CwaAdminList

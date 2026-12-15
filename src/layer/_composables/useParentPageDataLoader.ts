@@ -1,3 +1,4 @@
+// Loads the page data types and instances offered as a page's parent.
 import { ref } from 'vue'
 import { useCwa } from '#cwa/composables/public/cwa'
 import type { PageDataMetadataResource } from '#cwa/storage/stores/api-documentation/state'

@@ -381,7 +381,6 @@ describe('ResourceLoader', () => {
       expect(watchSpy.mock.lastCall[0][0].value).toEqual(wrapper.vm.hasSilentError)
       expect(watchSpy.mock.lastCall[0][1].value).toEqual(wrapper.vm.resource)
       expect(watchSpy.mock.lastCall[0][2]()).toEqual(true)
-      // expect(watchSpy.mock.lastCall[0]).toEqual([wrapper.vm.hasSilentError, wrapper.vm.resource])
       expect(watchSpy.mock.lastCall[1]).toEqual(wrapper.vm.methods.fetchResource)
       expect(watchSpy.mock.lastCall[2]).toEqual({ immediate: true })
     })

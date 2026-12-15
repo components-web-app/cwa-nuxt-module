@@ -92,16 +92,15 @@ function drawPageFocus(ctx: CanvasRenderingContext2D) {
 
   const coordsThree = { x: layoutRect.width, y: bottomPage }
   const pageFocusCoords: { x: number, y: number }[] = [
-    { x: layoutRect.width, y: 0 }, // 2
-    coordsThree, // 3
-    { x: rightPage, y: bottomPage }, // 4
-    { x: rightPage, y: pageCoords.top }, // 5
-    { x: pageCoords.left, y: pageCoords.top }, // 6
-    { x: pageCoords.left, y: bottomPage }, // 7
-    coordsThree, // 8
-    { x: layoutRect.width, y: layoutRect.height }, // 9
-    { x: 0, y: layoutRect.height }, // 10
-    // it will return to start automatically when finished 0:0
+    { x: layoutRect.width, y: 0 },
+    coordsThree,
+    { x: rightPage, y: bottomPage },
+    { x: rightPage, y: pageCoords.top },
+    { x: pageCoords.left, y: pageCoords.top },
+    { x: pageCoords.left, y: bottomPage },
+    coordsThree,
+    { x: layoutRect.width, y: layoutRect.height },
+    { x: 0, y: layoutRect.height },
   ]
 
   ctx.moveTo(0, 0)

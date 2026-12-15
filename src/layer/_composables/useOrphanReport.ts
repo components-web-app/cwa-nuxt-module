@@ -1,3 +1,4 @@
+// Loads an orphan report, requests a scan and polls until it changes.
 import { computed, getCurrentScope, onScopeDispose, ref } from 'vue'
 import type { Ref } from 'vue'
 import { consola as logger } from 'consola'

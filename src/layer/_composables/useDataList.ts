@@ -1,3 +1,4 @@
+// The page data types for the Data list, named from the API docs.
 import { onMounted, ref } from 'vue'
 import { useCwa } from '#cwa/composables/public/cwa'
 import type { CwaApiDocumentationDataInterface, PageDataMetadataResource } from '#cwa/storage/stores/api-documentation/state'
@@ -12,7 +13,6 @@ export const useDataList = () => {
   const docs = ref<CwaApiDocumentationDataInterface>()
 
   function fqcnToEntrypointKey(fqcn: string) {
-    // e.g. App\\Entity\\BlogArticleData -> blogArticleData
     const className = fqcn.split('\\').pop()
     if (!className) {
       return
@@ -29,7 +29,6 @@ export const useDataList = () => {
       return
     }
     isLoadingDataTypes.value = true
-    // need to fetch a resource to get the docs from link header if not set - user should always be there as we are logged in
     await $cwa.fetchResource({
       path: $cwa.auth.user?.['@id'],
     })

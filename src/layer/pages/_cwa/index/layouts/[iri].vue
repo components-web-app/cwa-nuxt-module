@@ -1,3 +1,4 @@
+<!-- The layout dialog, for adding and editing a layout. -->
 <template>
   <CwaUiDialog
     v-if="localResourceData || isLoading || loadFailed"

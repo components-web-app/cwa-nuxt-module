@@ -1,3 +1,4 @@
+<!-- The list of layouts. -->
 <template>
   <CwaAdminList
     title="Layouts"

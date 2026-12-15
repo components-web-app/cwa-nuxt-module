@@ -458,7 +458,6 @@ describe('Mercure -> handleMercureMessage', () => {
 
     expect(mercure.processMessageQueue).not.toHaveBeenCalled()
 
-    // update resource so not pending
     current.byId.id.apiState.status = CwaResourceApiStatuses.SUCCESS
     await flushPromises()
     expect(mercure.processMessageQueue).toHaveBeenCalledTimes(1)

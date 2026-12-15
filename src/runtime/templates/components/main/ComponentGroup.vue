@@ -66,7 +66,6 @@
 
 <script setup lang="ts">
 import EditorWarning from '../core/ui/EditorWarning.vue'
-// Comments around the resource loaders is to allow component groups not to need to be wrapped in a dev and so we know when one cg ends
 import {
   computed,
   onMounted,
@@ -130,8 +129,6 @@ const locationResource = computed(() => {
 })
 
 const fullReference = computed(() => {
-  // do not use reference as configured by the user as this can change, so use IRI as reference here
-  // const locationResourceReference = locationResource.value.data?.reference
   return `${props.reference}_${props.locationReference || resolvedLocation.value}`
 })
 
@@ -149,15 +146,12 @@ const showLoader = computed(() => {
   if (!hasLocation.value) {
     return false
   }
-  // is the whole resource chain loading is not loading, do not show the group as loading
   if (!$cwa.resources.isLoading.value) {
     return false
   }
-  // if the resource has not been initialised yet, show the loader
   if (!resource.value) {
     return true
   }
-  // if we do not have data yet (nothing cached either) and the api fetch status is in progress
   return !resource.value?.data && resource.value?.apiState?.status === CwaResourceApiStatuses.IN_PROGRESS
 })
 

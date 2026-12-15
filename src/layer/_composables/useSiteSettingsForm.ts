@@ -1,3 +1,4 @@
+// The site settings form: loads the site config and saves the keys that changed.
 import { computed, reactive, ref, watch } from 'vue'
 import isEqual from 'lodash-es/isEqual'
 import { asArray, parseRobotsTxt, validateRobots } from '#robots/util'

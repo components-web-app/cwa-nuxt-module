@@ -1,3 +1,4 @@
+<!-- The Dashboard: every area the user can open and what needs attention. -->
 <template>
   <ListHeading title="Dashboard" />
   <div class="cwa:mx-auto cwa:flex cwa:w-full cwa:max-w-6xl cwa:flex-col cwa:gap-section cwa:px-4 cwa:pb-12 cwa:sm:px-8">

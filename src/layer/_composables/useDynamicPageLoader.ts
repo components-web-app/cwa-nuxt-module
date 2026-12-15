@@ -1,3 +1,4 @@
+// Loads the template pages offered when choosing a page data's template.
 import { ref } from 'vue'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 import { useCwa } from '#imports'

@@ -40,8 +40,6 @@ export const useCwaResource = (iri: Ref<string>, ops?: CwaResourceUtilsOps) => {
   onMounted(() => {
     // todo: !! But needs to be done here, or when this component is mounted and not the parent component position resource
     // we need to emit this after we have already init manageable component so the first click event is this resource to clear the stack
-    // otherwise the stack will not be cleared when the first event already is a resource existing in the current stack, clicking from one to another in same group
-    // this is for adding a new resource where click events have already been assigned to the group etc. and clicking between components
     if (isDetached()) {
       return
     }
@@ -74,7 +72,6 @@ export const useCwaResource = (iri: Ref<string>, ops?: CwaResourceUtilsOps) => {
 
   return {
     $cwa,
-    // this needs to be a function so useCwa is not called early - would get issues from ComponentPosition and more
     getResource,
     exposeMeta,
     styleKeys,

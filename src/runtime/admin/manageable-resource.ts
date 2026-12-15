@@ -52,10 +52,7 @@ export default class ManageableResource {
     this.keydownListener = this.keydownListener.bind(this)
   }
 
-  // PUBLIC
   public init(iri: Ref<string | undefined>) {
-    // because we need to be able to call this once resolving an IRI in some cases, if this is called again with a new
-    // IRI, we should destroy what we need to for the old iri which is no longer relevant for this component instance
     this.clear(false)
     this.currentIri = iri
     this.$cwa.admin.eventBus.on('componentMounted', this.componentMountedListener)
@@ -156,7 +153,6 @@ export default class ManageableResource {
         this.unwatchCurrentIri = undefined
       }
       if (this.currentIri) {
-        // must set to undefined and not just update the reactive variable as the reactive is probably a readonly prop
         this.currentIri = undefined
       }
     }
@@ -164,7 +160,6 @@ export default class ManageableResource {
     this.isIriInit = false
   }
 
-  // REFRESHING INITIALISATION
   private componentMountedListener(iri: string) {
     // to avoid firing the initialisation in the wrong order, where the component needs to be the first click event fired in the stack, we skip here and let the manageable composable call the initialisation of the click handler before emitting the componentMounted event
     const currentIri = this.currentIri?.value
@@ -229,7 +224,6 @@ export default class ManageableResource {
     })
   }
 
-  // GET DOM ELEMENTS TO ADD CLICK EVENTS TO
   private getAllEls(): any[] {
     const allSiblings: any[] = []
     const subTree = this.component.$?.subTree
@@ -325,8 +319,6 @@ export default class ManageableResource {
     }
   }
 
-  // This will be called by the click event listener in context of this, and can be removed as well.
-  // if we define with a name and call that, the `this` context will be the clicked dom element
   private clickListener(evt: MouseEvent) {
     if (!this.currentIri?.value || !this.currentResource || this.ops.value.disabled === true) {
       return

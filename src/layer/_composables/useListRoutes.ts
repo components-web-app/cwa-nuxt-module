@@ -1,3 +1,4 @@
+// Reads the routes of a page or page data list's rows in one request.
 import { ref } from 'vue'
 import { consola } from 'consola'
 import { useCwa } from '#cwa/composables/public/cwa'

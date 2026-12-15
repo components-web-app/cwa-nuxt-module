@@ -236,7 +236,6 @@ describe('CwaRootLayout unresolvable uiComponent', () => {
 
   test('falls back to the default layout instead of emitting an unknown element', () => {
     const { wrapper } = setup({ uiComponent: UNRESOLVABLE, layoutIri: LAYOUT_IRI, registeredComponents: ['CwaLayoutPrimary'] })
-    // the OPENING TAG specifically - the name legitimately appears in the warning text
     expect(wrapper.html().toLowerCase()).not.toContain(`<${UNRESOLVABLE.toLowerCase()}`)
     expect(wrapper.find('.page-content').exists()).toBe(true)
   })

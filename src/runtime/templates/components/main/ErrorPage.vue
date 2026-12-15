@@ -10,7 +10,6 @@ import { loginPath } from '#build/cwa-login-path'
 const props = defineProps<{
   error: NuxtError
 }>()
-// Deliberately prevent reactive update when error is cleared
 const _error = props.error
 
 // TODO: extract to a separate utility

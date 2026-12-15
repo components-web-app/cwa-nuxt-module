@@ -222,20 +222,17 @@ export default defineNuxtModule<CwaModuleOptions>({
       apiUrlBrowser: '',
     })
 
-    // common alias due to releasing different package names
     nuxt.options.alias['#cwa'] = resolve('./runtime')
     nuxt.options.alias['#cwa-layer'] = resolve('./layer')
     const appDir = resolve(`${nuxt.options.dir.app}`)
 
     const loginPath = resolveLoginPath(options.auth?.loginPath)
 
-    // do not server-side render internal routes. Use with client-side auth values
     extendRouteRules('/_cwa/**', { ssr: false, robots: false })
     const rootLayoutName = options.layoutName || 'cwa-root-layout'
     extendRouteRules('/**', { appLayout: rootLayoutName })
     extendRouteRules(loginPath, { appMiddleware: { 'cwa-login': true } })
 
-    // transpile runtime
     const runtimeDir = resolve('./runtime')
     nuxt.options.build.transpile.push(runtimeDir)
 
@@ -1036,7 +1033,6 @@ export const pageCache: CwaModuleOptions['pageCache'] = ${JSON.stringify(options
 
     nuxt.hook('components:dirs', (dirs) => {
       logger.info(`Configuring component directories for ${NAME} module...`)
-      // component dirs from module
       dirs.unshift({
         path: join(cwaVueComponentsDir, 'main'),
         prefix: 'Cwa',
@@ -1052,7 +1048,6 @@ export const pageCache: CwaModuleOptions['pageCache'] = ${JSON.stringify(options
 
       // todo: https://github.com/nuxt/nuxt/issues/14036#issuecomment-2110180751
       // todo: components do not need to be global and can be imported using import.meta.glob("~/components/modal/*.vue"); to reduce bundle size
-      // component dirs to be configured by application - global, so they are split and can be loaded dynamically
       const cwaDirs = (root: string, options: Partial<ComponentsDir> = {}): ComponentsDir[] => [
         { path: join(root, 'components'), prefix: 'CwaComponent', global: true, ...options, ignore: ['**/*.spec.{cts,mts,ts}'] },
         { path: join(root, 'pages'), prefix: 'CwaPage', global: true, ...options, ignore: ['**/admin/*', '**/*.spec.{cts,mts,ts}'] },
@@ -1104,13 +1099,11 @@ export const pageCache: CwaModuleOptions['pageCache'] = ${JSON.stringify(options
       const optimizeDepPackages = ['slugify', 'dayjs', 'cookie', 'set-cookie-parser']
 
       for (const opPkg of optimizeDepPackages) {
-        // does it exist in excludes? remove
         const pkgIndex = config.optimizeDeps.exclude.indexOf(opPkg)
         if (pkgIndex > -1) {
           config.optimizeDeps.exclude.splice(pkgIndex, 1)
         }
 
-        // if not already in the includes for optimising, add it
         if (!config.optimizeDeps.include.includes(opPkg)) {
           config.optimizeDeps.include.push(opPkg)
         }

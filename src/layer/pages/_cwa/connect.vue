@@ -1,3 +1,4 @@
+<!-- The Allow screen where a signed-in user connects an assistant. -->
 <template>
   <main class="cwa:admin-font cwa:box-border cwa:flex cwa:min-h-dvh cwa:w-full cwa:min-w-0 cwa:justify-center cwa:bg-surface cwa:px-4 cwa:py-8 cwa:text-control cwa:text-fg cwa:sm:items-center">
     <div

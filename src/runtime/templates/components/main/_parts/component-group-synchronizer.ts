@@ -59,7 +59,6 @@ export class ComponentGroupUtilSynchronizer {
       return
     }
     const isAdmin = this.auth.isAdmin.value
-    // if the component groups exists, we can check if the allowed components are in sync
     if (componentGroupResource) {
       if (isAdmin && componentGroupResource.apiState.status === CwaResourceApiStatuses.SUCCESS) {
         await this.updateComponentGroup(allowedComponents, maxComponents, componentGroupResource)
@@ -73,15 +72,11 @@ export class ComponentGroupUtilSynchronizer {
       return
     }
 
-    // find the resource where this component group should be located
     const locationResource = this.resources.getResource(location)
-    // no location, no action
     if (!locationResource.value?.data) {
       return
     }
 
-    // at this point we are going to be performing an API request to update or create resources.
-    // Check if the resource reference already exists, may not be assigned to this location yet
     const lookupPath = `/_/component_groups/${fullReference.value}`
     const resourceByRef = await this.$cwa.fetchResource({ path: lookupPath })
 
@@ -111,9 +106,6 @@ export class ComponentGroupUtilSynchronizer {
   }
 
   private async attachLocation(componentGroup: CwaResource, locationProperty: LocationProperty, locationIri: string) {
-    // simpler to update the location resource, except for when there are multiple simultaneous requests which can happen.
-    // then we could lose data of a component group being added. Safer to update the component group as it's less
-    // common for there to be another simultaneous update call
     const existingLocations = this.toIris(componentGroup[locationProperty])
     if (existingLocations.includes(locationIri)) {
       return

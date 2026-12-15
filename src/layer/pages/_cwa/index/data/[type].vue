@@ -1,3 +1,4 @@
+<!-- The list of one page data type. -->
 <template>
   <CwaAdminList
     :title="capitalise(names.plural)"

@@ -78,7 +78,6 @@ export class Resources {
 
   private get displayFetchStatus() {
     const fetchingToken = this.fetcherStore.primaryFetch.fetchingToken
-    // if the page is fetched in a primary fetching token in progress we start showing that page load progress
     if (fetchingToken) {
       const fetchingStatus = this.fetcherStore.fetches[fetchingToken]
       if (fetchingStatus) {
@@ -464,10 +463,8 @@ export class Resources {
       if (!componentPositions) {
         continue
       }
-      // refresh all positions. this only includes backwards relations though and not if component added as page data
       refreshEndpoints.push(...componentPositions)
 
-      // and related groups as position may have a delete cascade
       for (const posIri of componentPositions) {
         const positionResource = this.getResource(posIri).value
         if (positionResource?.data?.componentGroup) {

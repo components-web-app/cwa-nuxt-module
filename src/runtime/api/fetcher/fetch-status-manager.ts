@@ -56,9 +56,6 @@ function isClientErrorStatus(statusCode: number | undefined): boolean {
   return !!statusCode && statusCode >= 400 && statusCode < 500
 }
 
-/**
- * This class manages the state across the fetcher store, resources store and additional services for API Documentation and Mercure
- */
 export default class FetchStatusManager {
   private readonly mercure: Mercure
   private readonly apiDocumentation: ApiDocumentation
@@ -219,8 +216,6 @@ export default class FetchStatusManager {
   public finishFetchResource(event: FinishFetchResourceSuccessEvent | FinishFetchResourceErrorEvent): CwaResource | undefined {
     this.startStates.delete(this.backgroundFetchKey(event.token, event.resource))
     const lastGoodState = this.takeBackgroundFetchLastGoodState(event.token, event.resource)
-    // if resource is already in success state, leave it alone, we may have already been fetching, we can set it as an error if token old and new one will save it.
-    // What if order of api responses is different? Then it'd be a success already and skipped for error.
 
     if (
       this.resourcesStore.current.byId?.[event.resource]?.apiState.status === CwaResourceApiStatuses.SUCCESS

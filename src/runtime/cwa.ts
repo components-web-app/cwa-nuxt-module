@@ -50,13 +50,10 @@ export default class Cwa {
 
   public readonly prerendered = ref<boolean>(false)
 
-  // public resources repository and utility getters
   public readonly resources: Resources
 
-  // public service for managing resources - CRUD functions etc.
   public readonly resourcesManager: ResourcesManager
 
-  // public service for authentication
   public readonly auth: Auth
 
   public readonly forms: Forms
@@ -136,7 +133,6 @@ export default class Cwa {
     return !this.navigationDisabled || route.path === this.admin.visitPath
   }
 
-  // API Documentation service is private, exposing only function required by applications
   public async getApiDocumentation(refresh = false): Promise<CwaApiDocumentationDataInterface | undefined> {
     return await this.apiDocumentation.getApiDocumentation(refresh)
   }
@@ -145,7 +141,6 @@ export default class Cwa {
     return await this.apiDocumentation.getComponentMetadata(refresh, includePosition)
   }
 
-  // fetcher is private, exposing the only function required by applications
   public fetchResource(event: FetchResourceEvent) {
     return this.fetcher.fetchResource(event)
   }
@@ -167,7 +162,6 @@ export default class Cwa {
     this.fetchStatusManager.clearPrimaryFetch()
   }
 
-  // Added as utility to bridge primary functionality of initialising 2 CWA services - this is not required by an application though, perhaps could be moved
   public async initClientSide() {
     this.startRealtime()
     if (this.sessionStart) {

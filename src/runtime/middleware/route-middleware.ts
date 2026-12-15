@@ -54,10 +54,7 @@ export default defineNuxtRouteMiddleware(async (to: RouteLocationNormalized, fro
   }
 
   const handleRouteRedirect = async (resource: CwaResource | undefined) => {
-    // only check for the redirect path, we know the resource returned is the primary resource,
-    // and we have requested to fetch a route, so will be a route resource.
     if (resource?.redirectPath && nuxtApp.$cwa.followsRedirect(resource)) {
-      // we are not just returning the route to redirect to for client side, and that's all navigateTo does if processing middleware it true
       if (isClient && nuxtApp._processingMiddleware) {
         await waitForMiddleware()
       }
@@ -70,16 +67,11 @@ export default defineNuxtRouteMiddleware(async (to: RouteLocationNormalized, fro
         ? `${resource.redirectPath}${resource.redirectPath.includes('?') ? '&' : '?'}cwa_force=true`
         : resource.redirectPath
       return navigateTo(redirectPath, { redirectCode: 308 })
-      // this may be in place to help with multiple redirects on a client side... stop stop
-      // infinite loop and crashing
-      // return callWithNuxt(nuxtApp, navigateTo, [resource.redirectPath, { redirectCode: 308 }])
     }
   }
 
   // todo: pending https://github.com/nuxt/framework/issues/9705
-  // need to await this, but if we do then returning to original page will not be triggered
   if (!isClient) {
-    // the promise will be returned fast and nested fetches/manifest resource fetches not waited for if we are redirecting
     nuxtApp.$cwa.siteConfig.loadRenderConfig(useRequestEvent()?.context).catch((error: unknown) => {
       logger.error('Could not load the site configuration', error)
     })
@@ -89,9 +81,6 @@ export default defineNuxtRouteMiddleware(async (to: RouteLocationNormalized, fro
 
   const isFirstClientSideRun = nuxtApp.isHydrating && nuxtApp.payload.serverRendered
 
-  // skip on first client side run as server-side will have completed
-  // if a path outside CWA redirects (e.g. what the admin pages to) it still detects as a first time client load
-  // we will still need to fetch the route data now for client-side. first loads, the from path is equal to the to path
   if (
     isFirstClientSideRun
     && from.fullPath === to.fullPath

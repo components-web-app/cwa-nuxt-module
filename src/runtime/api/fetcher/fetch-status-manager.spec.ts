@@ -702,9 +702,6 @@ describe('FetchStatusManager -> finishFetch (finish a fetch chain)', () => {
       token: 'a-token',
     })
 
-    // expect(vue.computed).toHaveBeenCalledTimes(1)
-    // expect(vue.computed.mock.calls[0][0]).toBeTypeOf('function')
-
     expect(vue.watch.mock.calls[0][0]).toBe(fetchStatusManager.computedFetchChainComplete.mock.results[0].value)
     expect(vue.watch.mock.calls[0][1]).toBeTypeOf('function')
     expect(vue.watch.mock.calls[0][2]).toStrictEqual({ immediate: true })

@@ -10,16 +10,10 @@ import type {
 import type { CwaAuthStateInterface } from './state'
 import CwaAuthState from './state'
 
-/**
- * Interface Definitions
- */
 export type CwaAuthInterface = CwaAuthStateInterface
 export type CwaAuthStoreDefinitionInterface = CwaPiniaStoreDefinitionInterface<`${string}.auth`, CwaAuthInterface>
 export type CwaAuthStoreInterface = CwaPiniaStoreInterface<`${string}.auth`, CwaAuthInterface>
 
-/**
- * Main Store Class
- */
 export class AuthStore implements CwaStore {
   private readonly storeDefinition: CwaAuthStoreDefinitionInterface
 

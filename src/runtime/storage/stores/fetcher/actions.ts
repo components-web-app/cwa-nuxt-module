@@ -235,7 +235,6 @@ export default function (fetcherState: CwaFetcherStateInterface, fetcherGetters:
           }
         }
         catch (error) {
-          // if the request has been aborted finished and cleared already, but then manifest was returned and tries to continue
           return {
             continue: false,
             resources: [],
@@ -244,21 +243,17 @@ export default function (fetcherState: CwaFetcherStateInterface, fetcherGetters:
         }
       }
 
-      // if we are doing a primary fetch and there is a success token already, let's check if that one is valid
       if (event.isPrimary && fetcherState.primaryFetch.successToken) {
         const lastSuccessState = fetcherState.fetches[fetcherState.primaryFetch.successToken]
-        // check if this new path is the same as the last successful primary fetch and that the chain of fetch is complete
         // todo: when working on the redirect after finalising, we could check here if the fetched path is a route resource, and if the redirect path matches the new event path, then it is also the same fetch
         // todo: what if only some of the resource paths are different.. do we really need to fetch everything again or can we skip everything that has the correct headers and continue fetching the chain for anything that's changed...
         if (lastSuccessState?.path === event.path && event.isCurrentSuccessResourcesResolved) {
-          // we may have been in progress with a new primary fetch, but we do not need that anymore
           fetcherState.primaryFetch.fetchingToken = undefined
           fetcherState.primaryFetch.displayedToken = fetcherState.primaryFetch.successToken
 
           for (const [existingToken, existingValue] of Object.entries(fetcherState.fetches)) {
             if (existingToken !== fetcherState.primaryFetch.successToken) {
               const secondsDifference = (timestamp - existingValue.timestamp) / 1000
-              // abort old requests or previous primary fetches
               const abortRequest = existingValue.isPrimary || secondsDifference >= 1
               if (abortRequest) {
                 existingValue.abort = true
@@ -266,8 +261,6 @@ export default function (fetcherState: CwaFetcherStateInterface, fetcherGetters:
             }
           }
 
-          // we do not need to continue fetching, the previous result can be returned
-          // e.g. client-side load after server-side or we return to the original page before the new one has finished loading
           return {
             continue: false,
             resources: lastSuccessState.resources,
@@ -276,7 +269,6 @@ export default function (fetcherState: CwaFetcherStateInterface, fetcherGetters:
         }
       }
 
-      // initialise
       const token = uuidv4()
       const initialState: FetchStatus = reactive({
         path: event.path,
@@ -303,7 +295,6 @@ export default function (fetcherState: CwaFetcherStateInterface, fetcherGetters:
       if (
         !fetchStatus.isPrimary
       ) {
-        // chain not needed anymore, will not be referenced anywhere
         cleanupFetch(event.token)
         return
       }
@@ -318,7 +309,6 @@ export default function (fetcherState: CwaFetcherStateInterface, fetcherGetters:
       const initialSuccessToken = fetcherState.primaryFetch.successToken
       const initialDisplayedToken = fetcherState.primaryFetch.displayedToken
 
-      // update the token references
       if (event.token === initialFetchingToken) {
         fetcherState.primaryFetch.fetchingToken = undefined
         fetcherState.primaryFetch.successToken = event.token
@@ -330,8 +320,6 @@ export default function (fetcherState: CwaFetcherStateInterface, fetcherGetters:
         cleanupFetch(initialDisplayedToken)
       }
 
-      // we should delete an old success token if a new one is being set
-      // we should not delete if it is the old success token that we are setting it back to
       if (
         initialSuccessToken && fetcherState.primaryFetch.successToken !== initialSuccessToken
       ) {
@@ -345,7 +333,6 @@ export default function (fetcherState: CwaFetcherStateInterface, fetcherGetters:
     addFetchResource(event: AddFetchResourceEvent) {
       const fetchStatus = getFetchStatusFromToken(event.token)
 
-      // isFetchStatusCurrent return true if not primary or if primary and current
       if (fetchStatus.resources.includes(event.resource) || !fetcherGetters.isCurrentFetchingToken.value(event.token)) {
         return false
       }

@@ -1,3 +1,4 @@
+<!-- The root layout: the CWA layout for the page, with the admin header and manager for editors. -->
 <template>
   <div
     id="cwa-root-layout"
@@ -168,7 +169,6 @@ watch(() => $cwa.admin.isEditing, () => {
 })
 
 watch(() => $cwa.admin.isEditing, async () => {
-  // when lots of elements on the page are replaced with drafts, it can cause the scroll to revert to the top of the page. Prevent this.
   // we may need to wait for other components to have loaded in from drafts... todo: have a think about draft component loading and taking some time.
   await nextTick()
   setTimeout(() => {

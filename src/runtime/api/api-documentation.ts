@@ -55,7 +55,6 @@ export default class ApiDocumentation {
   }
 
   public async getApiDocumentation(refresh = false): Promise<CwaApiDocumentationDataInterface | undefined> {
-    // check if api docs is set and if not, wait for it to be set and continue
     if (!this.docsPath) {
       logger.debug('Waiting for docsPath to bet set to fetch API Documentation')
       return this.reRunGetApiDocumentationWhenReady(refresh)
@@ -78,10 +77,8 @@ export default class ApiDocumentation {
       return
     }
 
-    // Discover all properties for a resource that are available - perhaps overkill as so far we just need to know if publishable
     const properties = docs['supportedClass'].reduce(
       (obj, supportedClass) => {
-        // note: was rdfs:label - APIP4 seems to miss this
         obj[supportedClass['title']] = supportedClass['supportedProperty'].map(supportedProperty => supportedProperty['title'])
         return obj
       },
@@ -106,20 +103,10 @@ export default class ApiDocumentation {
       const rType = getResourceTypeFromIri(endpoint)
       if (rType && typeCheckArray.includes(rType)) {
         const resourceName = key.charAt(0).toUpperCase() + key.slice(1)
-        // should check whether we have configured a front-end component for this API resource
-        // if (!getUiComponent(resourceName)) {
-        //   continue
-        // }
         const isPublishable = properties?.[resourceName]?.includes('publishedAt') || false
         const explicitAllowOnly = explicitAllowOnlyByClass?.[resourceName] || false
         const prefix = ResourceTypeFromIri.getPathPrefix()
-        let normalizedEndpoint = endpoint
-        try {
-          normalizedEndpoint = new URL(endpoint).pathname
-        }
-        catch {
-          // already a relative path
-        }
+        let normalizedEndpoint = URL.canParse(endpoint) ? new URL(endpoint).pathname : endpoint
         if (prefix && prefix !== '/' && normalizedEndpoint.startsWith(prefix)) {
           normalizedEndpoint = normalizedEndpoint.slice(prefix.length)
         }

@@ -68,9 +68,6 @@ const props = withDefaults(
 const resource = computed(() => $cwa.resources.getResource(props.iri).value)
 const resourceComponent = useTemplateRef<CwaResourceMeta>('resourceComponent')
 
-// Due to the nature of fetching down the tree of resources, a parent resource can know about a child IRI and place the resource loader immediately
-// This can happen a split second before the API request is started. We do not want to assume that the child will begin to be fetched. The application is
-// complicated so having a fallback with an error stating the resource was not fetched can be useful.
 const resourceLoadBuffering = ref(!resource.value)
 onBeforeMount(() => {
   if (resourceLoadBuffering.value) {
@@ -180,8 +177,6 @@ const ssrNoDataWithSilentError = computed(() => {
 })
 
 const ssrPositionHasPartialData = computed(() => {
-  // error caused by position and component both re-fetching at the same time. We get a scheduler flush issue - 'Cannot read properties of null (reading 'parentNode')'
-  // occurs if the component only has a draft version and on server load, then client-side tries to refresh the component and the position at the same time
   return resource.value?.apiState.ssr
     && !!$cwa.auth.user
     && getResourceTypeFromIri(props.iri) === CwaResourceTypes.COMPONENT_POSITION
@@ -195,11 +190,8 @@ const refetchPublishedSsrResourceToResolveDraft = computed(() => {
   if (!resource.value) {
     return
   }
-  // will always have metadata even if not auth saying whether it's published or not
   const publishableState = getPublishedResourceState(resource.value)
 
-  // if we already fetched a draft then we had permissions, if it was from server, and fetched published, we should re-fetch to check for draft version
-  // the next fetch would simply fetch the draft if it's available as the default response from the API
   return publishableState === true
     && resource.value?.apiState.ssr
     && $cwa.auth.user
@@ -231,10 +223,6 @@ const methods = {
     ) {
       await clientFetchResource()
     }
-
-    // once we have a resource we need to make sure we have loaded the published as well if it is a draft, and the draft
-    // if it is published. Just in case the server was also authenticated to load the draft - so we cannot guarantee that
-    // a draft being loaded will also have the published
   },
 }
 

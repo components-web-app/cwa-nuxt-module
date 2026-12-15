@@ -87,7 +87,6 @@ async function addDynamicComponent() {
       return
     }
     await $cwa.resourcesManager.initAddResource(iri.value, null, $cwa.admin.resourceStackManager.resourceStack.value, pageDataProperty.value)
-    // need to add the addResourceEvent
     await $cwa.resourcesManager.setAddResourceEventResource(componentName.value, apiMetadata.endpoint, apiMetadata.isPublishable, instantAdd.value)
   }
   finally {

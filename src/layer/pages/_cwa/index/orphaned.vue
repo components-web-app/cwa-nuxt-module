@@ -1,3 +1,4 @@
+<!-- The orphaned resources and files reports. -->
 <template>
   <ListHeading
     title="Orphaned resources"

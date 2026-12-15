@@ -1,3 +1,4 @@
+<!-- The page data dialog over its type's list. -->
 <template>
   <PageResourceAdminModal
     :resource-type="dataTypeClassName || ''"

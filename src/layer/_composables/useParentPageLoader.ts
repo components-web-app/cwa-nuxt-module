@@ -1,3 +1,4 @@
+// Loads the pages offered as a page's parent.
 import { ref } from 'vue'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 import { useCwa } from '#imports'

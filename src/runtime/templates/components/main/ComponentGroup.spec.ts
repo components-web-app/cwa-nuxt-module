@@ -99,8 +99,6 @@ function createWrapper(ops: {
     }
   })
 
-  // vi.spyOn(cwaResourceManageableComposables, 'useCwaResourceManageable').mockImplementation
-
   return mount(ComponentGroup, {
     props: {
       reference,
@@ -243,7 +241,7 @@ describe('ComponentGroup', () => {
         const wrapper = createWrapper()
 
         expect(wrapper.vm.componentPositions).toBeUndefined()
-        void wrapper.vm.resource // ensure getComponentGroupByReference mock is always consumed
+        void wrapper.vm.resource
       })
 
       test('should return resource component positions from resources store', () => {
@@ -333,7 +331,7 @@ describe('ComponentGroup', () => {
           isEditing,
         })
 
-        void wrapper.vm.resource // ensure getComponentGroupByReference mock is always consumed
+        void wrapper.vm.resource
         expect(wrapper.vm.signedInAndResourceExists).toEqual(expected)
       })
     })

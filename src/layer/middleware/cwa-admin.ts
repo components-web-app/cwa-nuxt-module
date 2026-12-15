@@ -1,3 +1,4 @@
+// Lets into /_cwa pages only a signed-in user with the role the page needs.
 import { defineNuxtRouteMiddleware, navigateTo, useNuxtApp } from 'nuxt/app'
 import type { RouteLocationNormalized } from 'vue-router'
 import { useProcess } from '#cwa/utils/process'

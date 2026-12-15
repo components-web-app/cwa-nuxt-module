@@ -494,7 +494,6 @@ export default class Auth {
     }
     this.admin.toggleEdit(false)
 
-    // Hacky fix... we don't want to use useRoute in the clearSession when processing middleware
     const isProcessingMiddleware = () => {
       let processing = false
       this.nuxtApp.runWithContext(() => {

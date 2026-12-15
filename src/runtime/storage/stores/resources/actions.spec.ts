@@ -1393,7 +1393,6 @@ describe('resources action -> resetNewResource', () => {
         '@id': resourceIri,
         '@type': 'ComponentPosition',
         '_metadata': { persisted: false },
-        // no componentGroup
       },
     }
     resourcesState.current.allIds.push(resourceIri)
@@ -1410,7 +1409,7 @@ describe('resources action -> resetNewResource', () => {
 
     const groupIri = '/_/component_groups/group-1'
     const resourceIri = '__new__'
-    resourcesState.current.byId[groupIri] = { apiState: { status: undefined } } // no data
+    resourcesState.current.byId[groupIri] = { apiState: { status: undefined } }
     resourcesState.current.byId[resourceIri] = {
       apiState: { status: undefined },
       data: {

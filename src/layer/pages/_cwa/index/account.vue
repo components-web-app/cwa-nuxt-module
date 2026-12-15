@@ -1,3 +1,4 @@
+<!-- My profile: quick links and account settings. -->
 <template>
   <ListHeading title="My profile" />
   <div

@@ -1,3 +1,4 @@
+<!-- The Data area: the page data types to list. -->
 <template>
   <ListHeading title="Page data" />
   <div class="cwa:mx-auto cwa:w-full cwa:max-w-6xl cwa:px-4 cwa:pb-12 cwa:sm:px-8">

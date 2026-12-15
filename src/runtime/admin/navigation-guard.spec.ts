@@ -60,7 +60,6 @@ describe('Test NavigationGuard Class', () => {
 
     const args = [{ path: '/new-path' }]
 
-    // call wrapped router method
     guard.router[method](...args)
 
     expect(router[method]).toHaveBeenCalledWith(...args)

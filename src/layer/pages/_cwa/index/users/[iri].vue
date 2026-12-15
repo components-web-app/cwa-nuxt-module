@@ -1,3 +1,4 @@
+<!-- The user dialog, for adding and editing a user. -->
 <template>
   <CwaUiDialog
     v-if="localResourceData || isLoading || loadFailed"

@@ -1,3 +1,4 @@
+<!-- Site settings, with the change history and security log tabs. -->
 <template>
   <ListHeading :title="contentAdmin ? 'Site settings' : 'Security log'" />
   <div class="cwa:mx-auto cwa:w-full cwa:max-w-6xl cwa:px-4 cwa:pb-16 cwa:sm:px-8">

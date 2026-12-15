@@ -89,13 +89,11 @@ export default class MercureClient {
       return
     }
 
-    // Event is already setup and in a ready state to the correct URL
     if (!forceRestart && this.eventSource && this.eventSource.readyState === 1 && this.eventSource.url === this.hubUrl) {
       logger.debug(`Mercure already initialized '${this.hubUrl}'`)
       return
     }
 
-    // It may be setup but not in the correct state or with the correct URL
     this.closeMercure()
 
     logger.info(`Initializing Mercure '${this.hubUrl}'`)
@@ -297,7 +295,6 @@ export default class MercureClient {
     for (const message of messages) {
       this.lastEventId = message.event.lastEventId
 
-      // re-check to make sure message is still current
       if (!this.isMessageForCurrentResource(message) || this.isOlderThanStored(message.data)) {
         continue
       }
@@ -344,13 +341,11 @@ export default class MercureClient {
 
   private async fetch(paths: string[]) {
     const resources: CwaResource[] = []
-    // this is all so that we can set all the new resources in 1 batch and do not have a chance of the user getting further new resources for the same batch of new resources
     if (paths.length) {
       if (!this.fetcher) {
         throw new Error('Mercure cannot fetch resources. Fetcher is not set.')
       }
 
-      // create all promises
       const fetchPromises = []
       for (const path of paths) {
         const fetchPromise = this.fetcher.fetchResource({
@@ -362,7 +357,6 @@ export default class MercureClient {
         fetchPromises.push(fetchPromise)
       }
 
-      // wait for all promises
       await Promise.all(fetchPromises).then((responses) => {
         for (const resource of responses) {
           if (!resource) {

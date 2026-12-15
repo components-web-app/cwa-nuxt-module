@@ -134,7 +134,6 @@ export class ResourcesManager {
         return
       }
       const unwatch = watch(this.requestsInProgress, () => {
-        // look for current events processing which are not from the same source, but are for the same resource and property
         if (hasRequestConflict()) {
           return
         }
@@ -268,8 +267,6 @@ export class ResourcesManager {
   }
 
   public async updateResource(event: DataApiResourceEvent) {
-    // we can add an iri in the event optionally - this is because for files we could be adding
-    // more postfixes for upload/download, so instead of endless complicated normalization, if the endpoint is getting complete we just provide the IRI so we can do comparisons on returned IRI and other features
     const iri = (event.iri || event.endpoint).split('?')[0] as string
 
     if (!(event.data instanceof FormData) && event.data && 'publishedAt' in event.data) {
@@ -299,8 +296,6 @@ export class ResourcesManager {
       reqOps,
     ]
 
-    // if the resource is not persisted to the api but a request is updated, we just save it locally in the store
-    // it'll update anything visually until client-side refresh
     if (currentResource?._metadata?.persisted === false) {
       const newResource = mergeWith(currentResource, event.data, (_a, b) => {
         if (isArray(b) || b === null) {
@@ -364,7 +359,6 @@ export class ResourcesManager {
       await this.fetcher.fetchBatch({ paths, shallowFetch: 'noexist' })
     }
     catch (err) {
-      // issues refreshing endpoints which are no longer found can be common
       const fetchError = err as FetchError<any>
       if (fetchError?.statusCode !== 404) {
         throw err
@@ -384,7 +378,6 @@ export class ResourcesManager {
     this.errorStore.removeByEndpoint(args[0])
 
     try {
-      // not a fetch - is a post patch or delete so do not use fetcher
       const resource = await this.cwaFetch.fetch<CwaResource>(...args)
       if (args[1].method === 'POST' && resource.componentPositions?.length) {
         await this.refreshEndpoints(resource.componentPositions)
@@ -408,8 +401,6 @@ export class ResourcesManager {
           resource: iri,
         })
       }
-      // required if we need to update the store further before we process mercure requests again, but need the new resource to be up to date in data as well.
-      // implemented to ensure we remove old drafts when a new live has been overwritten
       if (postSaveFn) {
         await postSaveFn(resource as CwaResource | undefined)
       }
@@ -507,8 +498,6 @@ export class ResourcesManager {
           return stackItem.iri
         }
       }
-      // group not in a stack on dynamic data page and not needed if adding into a position
-      // throw new Error(`Could not find a resource with type '${type}' in the stack`)
     }
 
     const findClosestPositionFromGroupEvent = (event: BaseEvent): string | undefined => {
@@ -634,7 +623,6 @@ export class ResourcesManager {
       }
     }
     else if (!addEvent.pageDataProperty) {
-      // adding the resource to a position resource, adding a fallback component on a dynamic page/template
       const addingToIri = addEvent.targetIri
       if (getResourceTypeFromIri(addingToIri) !== CwaResourceTypes.COMPONENT_POSITION) {
         throw new Error('Cannot add to arbitrary IRIs. Only to component positions.')

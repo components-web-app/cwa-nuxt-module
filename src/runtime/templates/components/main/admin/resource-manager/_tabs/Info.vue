@@ -186,7 +186,6 @@ const isDeleteEnabled = computed(() => {
     return true
   }
   const groupIri = $cwa.admin.resourceStackManager.getClosestStackItemByType(CwaResourceTypes.COMPONENT_GROUP)
-  // on a data page, not editing layout and not adding new.
   return $cwa.resources.isPageDataResource(iri.value).value || !!groupIri
 })
 

@@ -1,3 +1,4 @@
+// Loads, edits and saves one resource for an admin dialog or page: changed fields, violations and leaving.
 import { computed, isRef, onMounted, reactive, ref, shallowRef, toRaw, toValue, watch } from 'vue'
 import type { ComputedRef, MaybeRefOrGetter, Ref } from 'vue'
 import type { FetchError } from 'ofetch'
@@ -165,7 +166,6 @@ export const useItemPage = ({ emit, resourceType, defaultResource, createEndpoin
       requestCompleteFn,
       saveCompleteFn: () => {
         deleted = true
-        // if in cwa view
         emit('reload')
         emit('close')
       },

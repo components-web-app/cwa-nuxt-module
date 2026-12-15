@@ -1,3 +1,4 @@
+// Sends someone already signed in away from the login page.
 import { defineNuxtRouteMiddleware, navigateTo, useNuxtApp } from 'nuxt/app'
 import type { RouteLocationNormalized } from 'vue-router'
 import { resolveRedirectTarget } from '#cwa/api/auth/login-redirect'

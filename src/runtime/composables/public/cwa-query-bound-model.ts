@@ -79,7 +79,6 @@ export const useCwaQueryBoundModel = (queryParam: string | string[], ops?: Model
   let skipNextQueryWrite = false
 
   watch(matchedQueryParamValue, (newValue) => {
-    // if the query param value(s) changes, update the model
     if (newValue === null && ops?.defaultValue !== undefined) {
       if (toRaw(model.value) !== toRaw(ops.defaultValue)) {
         skipNextQueryWrite = true
@@ -91,7 +90,6 @@ export const useCwaQueryBoundModel = (queryParam: string | string[], ops?: Model
   })
 
   watch(model, async (newValue) => {
-    // update the query params on model change
     if (debounced) {
       debounced.cancel()
     }

@@ -27,7 +27,6 @@ vi.mock('vue', async () => {
           options.render()
         }
         catch {
-          // render may reference h() result internals; ignore
         }
       }
       const app = {

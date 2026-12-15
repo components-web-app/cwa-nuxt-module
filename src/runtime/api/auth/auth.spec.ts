@@ -788,7 +788,6 @@ describe('Auth', () => {
       const { auth, cwaFetch } = createAuth()
       const mockError = new Error('oops')
 
-      // cwaFetch.fetch = vi.fn().mockRejectedValue(mockError)
       cwaFetch.fetch.raw = vi.fn().mockRejectedValue(mockError)
 
       await expect(auth.refreshUser()).rejects.toThrow(mockError)

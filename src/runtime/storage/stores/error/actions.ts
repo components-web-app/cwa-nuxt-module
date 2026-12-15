@@ -45,7 +45,6 @@ function publishRefusal(reason: unknown) {
 
 export default function (errorState: CwaErrorStateInterface): CwaErrorActionsInterface {
   return {
-    // use endpoint to make error be replace
     error(event: ApiResourceEvent, error: FetchError) {
       const id = new Date().getTime()
       const err: Partial<CwaErrorEvent> = { event, timestamp: id }
