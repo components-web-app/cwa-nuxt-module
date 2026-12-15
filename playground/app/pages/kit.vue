@@ -47,7 +47,7 @@ import ImageSlots from '../../../src/runtime/templates/components/core/ui/ImageS
 import InlineEdit from '../../../src/runtime/templates/components/core/ui/InlineEdit.vue'
 import ResourceStack from '../../../src/runtime/templates/components/core/ui/ResourceStack.vue'
 import type { CwaToastOptions } from '../../../src/runtime/composables/public/cwa-toast'
-import { badgeTintPercent } from '../../../src/runtime/templates/components/ui/kit-looks'
+import { badgeTintPercent } from '../../../src/runtime/templates/components/core/ui/kit-looks'
 import { kitColourLabel, kitColourTokens, kitContrastPairs, kitThemeStyle, kitTokenCss, measureKitPair } from '../../../src/tailwind/kit-tokens'
 import KitWorkbench from '../kit/KitWorkbench.vue'
 import KitLabs from '../kit/KitLabs.vue'

@@ -68,6 +68,7 @@
 </template>
 
 <script lang="ts" setup>
+import { capitalise } from '#cwa/utils/text'
 import { computed, inject, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import type { RouteLocationRaw } from 'vue-router'
@@ -136,10 +137,6 @@ const countText = computed(() => {
   }
   return `${count} ${count === 1 && singular.value ? singular.value : props.noun}`
 })
-
-function capitalise(text: string) {
-  return text.charAt(0).toUpperCase() + text.slice(1)
-}
 
 useHead({
   title: () => props.headTitle ?? props.title,

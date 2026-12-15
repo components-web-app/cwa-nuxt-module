@@ -27,7 +27,7 @@ describe('kit field binding (#459)', () => {
     const error = vi.spyOn(consola, 'error').mockImplementation(() => {})
     const wrapper = mount(Input, { props: { label: 'Title', field: 'title' } })
 
-    expect(error).toHaveBeenCalledWith('`field="title"` needs a CwaUiManagerTab, CwaUiDialog or CwaUiFormGroup')
+    expect(error).toHaveBeenCalledWith('`field="title"` needs a CwaUiManagerTab or CwaUiDialog around it; anywhere else, bind the control with :model or v-model')
     expect(wrapper.get('input').attributes('disabled')).toBeDefined()
   })
 

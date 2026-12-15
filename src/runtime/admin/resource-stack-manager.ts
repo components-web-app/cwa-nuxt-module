@@ -59,7 +59,7 @@ export default class ResourceStackManager {
   private focusWrapper: HTMLElement | undefined
   private focusProxy: ComponentPublicInstance | undefined
   private focusGeneration = 0
-  private focusModule: typeof import('#cwa/templates/components/main/admin/resource-manager/ComponentFocus.vue') | undefined
+  private focusModule: typeof import('#cwa/templates/components/main/admin/resource-manager/_parts/ComponentFocus.vue') | undefined
   private moduleSelecting = false
   private replaying = false
   private focusDomElements: Ref<HTMLElement[]> | undefined
@@ -577,7 +577,7 @@ export default class ResourceStackManager {
   }
 
   private async loadFocusComponent() {
-    this.focusModule ??= await import('#cwa/templates/components/main/admin/resource-manager/ComponentFocus.vue')
+    this.focusModule ??= await import('#cwa/templates/components/main/admin/resource-manager/_parts/ComponentFocus.vue')
     return this.focusModule
   }
 

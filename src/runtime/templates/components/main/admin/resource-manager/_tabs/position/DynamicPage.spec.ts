@@ -37,7 +37,7 @@ vi.mock('#cwa/composables/public/cwa', () => ({
   }),
 }))
 
-vi.mock('#cwa/templates/components/main/admin/_common/useDynamicPositionSelectOptions', () => ({
+vi.mock('#cwa/templates/components/main/admin/resource-manager/_parts/dynamic-position-select-options', () => ({
   useDynamicPositionSelectOptions: () => ({
     getTypeOptions: mockGetTypeOptions,
     getPropertyOptions: mockGetPropertyOptions,

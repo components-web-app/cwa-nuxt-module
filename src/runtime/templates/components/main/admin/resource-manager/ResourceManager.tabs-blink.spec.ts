@@ -47,7 +47,7 @@ const tabModule = vi.hoisted(() => async (name: string) => {
   }
 })
 
-vi.mock('#cwa/templates/components/main/admin/resource-manager/_tabs/ResourceInfoTab.vue', () => tabModule('Info'))
+vi.mock('#cwa/templates/components/main/admin/resource-manager/_tabs/Info.vue', () => tabModule('Info'))
 vi.mock('#cwa/templates/components/main/admin/resource-manager/_tabs/component/Ui.vue', () => tabModule('Ui'))
 vi.mock('#cwa/templates/components/main/admin/resource-manager/_tabs/component/Order.vue', () => tabModule('Order'))
 
@@ -102,7 +102,7 @@ async function mountManager() {
     global: {
       stubs: {
         ResourceLoadingIndicator: true,
-        CwaAdminResourceManagerContextMenu: true,
+        ResourceManagerContextMenu: true,
         ResourceManagerCtaButton: true,
         BarSummary: true,
         ComponentUsageBadge: true,

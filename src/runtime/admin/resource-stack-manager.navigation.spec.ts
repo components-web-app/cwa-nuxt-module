@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { nextTick, reactive, ref } from 'vue'
 import ResourceStackManager from './resource-stack-manager'
 
-vi.mock('#cwa/templates/components/main/admin/resource-manager/ComponentFocus.vue', () => ({ default: { name: 'ComponentFocus', props: ['iri', 'domElements'], render: () => null } }))
+vi.mock('#cwa/templates/components/main/admin/resource-manager/_parts/ComponentFocus.vue', () => ({ default: { name: 'ComponentFocus', props: ['iri', 'domElements'], render: () => null } }))
 
 function setup() {
   const displayPageIri = ref<string | undefined>('/_/pages/home')

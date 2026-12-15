@@ -19,10 +19,6 @@ function inSentence(name: string) {
   return /^.[A-Z]/.test(name) ? name : name.charAt(0).toLowerCase() + name.slice(1)
 }
 
-export function capitalise(text: string) {
-  return text.charAt(0).toUpperCase() + text.slice(1)
-}
-
 export function pageDataNames(type: string | undefined, docs?: CwaApiDocumentationDataInterface): PageDataNames {
   const className = type?.split('\\').pop() ?? ''
   const config = pageDataConfig[className]

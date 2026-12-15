@@ -4,7 +4,7 @@ import { mount } from '@vue/test-utils'
 import { h } from 'vue'
 import { axe } from '../../../../../test/utils/axe'
 import Badge from './Badge.vue'
-import { badgeTintPercent } from './kit-looks'
+import { badgeTintPercent } from '../core/ui/kit-looks'
 
 const Clock = { name: 'ClockIcon', render: () => h('svg', { 'data-testid': 'clock' }) }
 

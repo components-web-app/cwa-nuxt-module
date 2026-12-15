@@ -45,6 +45,7 @@
 </template>
 
 <script setup lang="ts">
+import { capitalise } from '#cwa/utils/text'
 import { computed } from 'vue'
 import isEqual from 'lodash-es/isEqual'
 import SearchField from '#cwa/templates/components/core/ui/SearchField.vue'
@@ -88,8 +89,4 @@ const sortModel = computed({
     option && (orderModel.value = option.value)
   },
 })
-
-function capitalise(text: string) {
-  return text.charAt(0).toUpperCase() + text.slice(1)
-}
 </script>

@@ -6,12 +6,12 @@ import { computed, reactive, ref } from 'vue'
 import ComponentPosition from '../core/ComponentPosition.vue'
 import ComponentGroup from './ComponentGroup.vue'
 import { CwaResourceApiStatuses, NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
-import { ComponentGroupUtilSynchronizer } from '#cwa/templates/components/main/ComponentGroup.Util.Synchronizer'
+import { ComponentGroupUtilSynchronizer } from '#cwa/templates/components/main/_parts/component-group-synchronizer'
 import * as cwaComposables from '#cwa/composables/public/cwa'
 import * as cwaResourceManageableComposables from '#cwa/composables/cwa-resource-manageable'
-import { useComponentGroupPositions } from '#cwa/templates/components/main/ComponentGroup.Util.Positions'
+import { useComponentGroupPositions } from '#cwa/templates/components/main/_parts/component-group-positions'
 
-vi.mock('./ComponentGroup.Util.Synchronizer', () => {
+vi.mock('./_parts/component-group-synchronizer', () => {
   return {
     ComponentGroupUtilSynchronizer: vi.fn(function () {
       return {
@@ -21,7 +21,7 @@ vi.mock('./ComponentGroup.Util.Synchronizer', () => {
   }
 })
 
-vi.mock('./ComponentGroup.Util.Positions', () => {
+vi.mock('./_parts/component-group-positions', () => {
   return {
     useComponentGroupPositions: vi.fn(() => {
       return {

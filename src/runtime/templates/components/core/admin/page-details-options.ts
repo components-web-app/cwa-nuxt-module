@@ -6,7 +6,8 @@ import { pagesConfig } from '#build/cwa-config'
 import { componentNames } from '#components'
 import { useCwa } from '#cwa/composables/public/cwa'
 import { selectedStyleKeys } from '#cwa/composables/cwa-styles'
-import { capitalise, pageDataNames } from '#cwa/admin/pages/page-data-names'
+import { pageDataNames } from '#cwa/admin/pages/page-data-names'
+import { capitalise } from '#cwa/utils/text'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 import type { CwaStyles } from '#cwa/types'
 import type { MenuEntry } from '#cwa/templates/components/core/ui/menu-entries'
@@ -16,7 +17,7 @@ import type { TempCwaResource } from '#cwa-layer/_composables/useItemPage'
 import { useParentPageLoader } from '#cwa-layer/_composables/useParentPageLoader'
 import { useParentPageDataLoader } from '#cwa-layer/_composables/useParentPageDataLoader'
 import { useDynamicPageLoader } from '#cwa-layer/_composables/useDynamicPageLoader'
-import { fetchAllMembers } from '#cwa-layer/_composables/fetchAllMembers'
+import { fetchAllMembers } from '#cwa/api/fetcher/fetch-all-members'
 
 export interface PageDetailsOptionsOptions {
   rootIri: Ref<string | undefined>

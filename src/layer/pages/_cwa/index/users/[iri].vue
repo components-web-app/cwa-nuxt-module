@@ -350,7 +350,7 @@ import { resetTwoFactor, stepUpPassword, stepUpRefusal, TWO_FACTOR_CODE, twoFact
 import StateGlyph from '#cwa/templates/components/core/ui/StateGlyph.vue'
 import type { MenuEntry } from '#cwa/templates/components/core/ui/menu-entries'
 import type { DialogTab } from '#cwa/templates/components/core/ui/dialog-form'
-import { buttonLooks } from '#cwa/templates/components/ui/kit-looks'
+import { buttonLooks } from '#cwa/templates/components/core/ui/kit-looks'
 import type { RouteLocationRaw } from 'vue-router'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
 import type { CwaFieldState } from '#cwa/storage/stores/resources/state'

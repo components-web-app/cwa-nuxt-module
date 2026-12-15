@@ -5,8 +5,8 @@ import type { Component } from 'vue'
 import Spinner from './Spinner.vue'
 import Menu from './Menu.vue'
 import type { MenuEntry, MenuItem } from '../core/ui/menu-entries'
-import { buttonLooks, openTriggerMark } from './kit-looks'
-import type { ButtonTone, ButtonVariant } from './kit-looks'
+import { buttonLooks, openTriggerMark } from '../core/ui/kit-looks'
+import type { ButtonTone, ButtonVariant } from '../core/ui/kit-looks'
 
 const {
   label,

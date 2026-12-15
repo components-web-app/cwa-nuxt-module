@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import { h } from 'vue'
 import { axe } from '../../../../../../test/utils/axe'
-import LoginPage from '../../main/auth/LoginPage.vue'
+import LoginPage from '../../main/auth/_parts/LoginPage.vue'
 import SsoSignIn from './SsoSignIn.vue'
 import { SSO_SIGN_IN_KEY } from '#cwa/api/auth/auth'
 

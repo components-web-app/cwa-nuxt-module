@@ -1,5 +1,5 @@
-import { badgeLookColours, badgeTintPercent, buttonLookColours, statLookColours } from '../runtime/templates/components/ui/kit-looks'
-import type { BadgeTone, ButtonTone, ButtonVariant, KitLookColour, StatTone } from '../runtime/templates/components/ui/kit-looks'
+import { badgeLookColours, badgeTintPercent, buttonLookColours, statLookColours } from '../runtime/templates/components/core/ui/kit-looks'
+import type { BadgeTone, ButtonTone, ButtonVariant, KitLookColour, StatTone } from '../runtime/templates/components/core/ui/kit-looks'
 
 export type KitTheme = 'dark' | 'light'
 

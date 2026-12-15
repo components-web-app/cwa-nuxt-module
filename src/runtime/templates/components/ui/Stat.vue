@@ -2,8 +2,8 @@
 <script setup lang="ts">
 import type { RouteLocationRaw } from 'vue-router'
 import { NuxtLink } from '#components'
-import { statLook, statTones } from './kit-looks'
-import type { StatDirection, StatTone } from './kit-looks'
+import { statLook, statTones } from '../core/ui/kit-looks'
+import type { StatDirection, StatTone } from '../core/ui/kit-looks'
 
 export interface StatChange {
   text: string

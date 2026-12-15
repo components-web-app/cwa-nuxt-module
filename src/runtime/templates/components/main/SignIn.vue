@@ -42,12 +42,12 @@
 
 <script setup lang="ts">
 import { defineAsyncComponent, provide, ref, watch } from 'vue'
-import LoginPage from './auth/LoginPage.vue'
+import LoginPage from './auth/_parts/LoginPage.vue'
 import { signInCardKey } from './auth/_parts/sign-in-card'
 import { useCwaLogin } from '#cwa/composables/public/cwa-login'
 
-const TwoFactorPage = defineAsyncComponent(() => import('./auth/TwoFactorPage.vue'))
-const TwoFactorSetupPage = defineAsyncComponent(() => import('./auth/TwoFactorSetupPage.vue'))
+const TwoFactorPage = defineAsyncComponent(() => import('./auth/_parts/TwoFactorPage.vue'))
+const TwoFactorSetupPage = defineAsyncComponent(() => import('./auth/_parts/TwoFactorSetupPage.vue'))
 const SsoSignIn = defineAsyncComponent(() => import('../core/sso/SsoSignIn.vue'))
 
 const props = withDefaults(defineProps<{

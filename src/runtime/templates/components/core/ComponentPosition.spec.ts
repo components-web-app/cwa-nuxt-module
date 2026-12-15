@@ -281,7 +281,7 @@ describe('ComponentPosition', () => {
         global: {
           stubs: {
             ComponentPlaceholder: true,
-            CwaUiAlertWarning: { template: '<div class="warning"><slot /></div>' },
+            CwaUiAlert: { template: '<div class="warning"><slot /></div>' },
           },
           components: {
             CwaComponentHtmlContent: { name: 'CwaComponentHtmlContent', props: ['iri'], template: '<div class="html-content">{{ iri }}</div>' },

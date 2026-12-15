@@ -219,7 +219,7 @@
 import AreaIcon from '#cwa/templates/components/core/admin/AreaIcon.vue'
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, useId, useTemplateRef, watch } from 'vue'
 import ResourceLoadingIndicator from '../_common/ResourceLoadingIndicator.vue'
-import SpinnerTick from '../../../utils/SpinnerTick.vue'
+import SpinnerTick from '../../../core/ui/SpinnerTick.vue'
 import PathSelector from './_parts/PathSelector.vue'
 import RequestErrors from './_parts/RequestErrors.vue'
 import Menu from './_parts/Menu.vue'
@@ -251,7 +251,7 @@ import BarTab from '#cwa/templates/components/core/admin/BarTab.vue'
 import { holdScrollPadding } from '#cwa/admin/editing/scroll-padding'
 import { moveFocus } from '#cwa/templates/components/core/ui/move-focus'
 
-const CloneHighlight = defineAsyncComponent(() => import('../resource-manager/CloneHighlight.vue').then(module => module.default))
+const CloneHighlight = defineAsyncComponent(() => import('../resource-manager/_parts/CloneHighlight.vue').then(module => module.default))
 const FailedSaveToasts = defineAsyncComponent(() => import('./_parts/FailedSaveToasts.vue').then(module => module.default))
 const PresenceIndicator = defineAsyncComponent(() => import('./_parts/PresenceIndicator.vue').then(module => module.default))
 const StrandedComponentGroupsModal = defineAsyncComponent(() => import('#cwa/templates/components/core/admin/StrandedComponentGroupsModal.vue').then(module => module.default))

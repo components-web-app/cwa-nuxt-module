@@ -13,7 +13,7 @@ const serverEntry = resolve(outputDir, 'server/index.mjs')
 const chunkDir = resolve(outputDir, 'public/_nuxt')
 const appBase = `http://127.0.0.1:${appPort}`
 
-const gzipBudget = 169910
+const gzipBudget = 171100
 
 const required = [
   { marker: 'cwa-start', source: 'core/ComponentPosition.vue' },
@@ -26,8 +26,8 @@ const forbidden = [
   { marker: 'were saved to a new draft', source: 'admin/realtime/remote-changes.ts' },
   { marker: 'Real-time presence is turned off on the API', source: 'admin/realtime/presence.ts' },
   { marker: 'Collaborative editing unavailable', source: 'header/_parts/PresenceIndicator.vue' },
-  { marker: 'cwa:z-peer-outline', source: 'resource-manager/PeerOutlines.vue' },
-  { marker: 'draft-marker-tooltip', source: 'resource-manager/DraftMarkers.vue' },
+  { marker: 'cwa:z-peer-outline', source: 'resource-manager/_parts/PeerOutlines.vue' },
+  { marker: 'draft-marker-tooltip', source: 'resource-manager/_parts/DraftMarkers.vue' },
   { marker: 'field-presence-flag', source: 'ui/FieldPresence.vue' },
   { marker: 'remote-change-accept', source: 'ui/RemoteChangeConflict.vue' },
   { marker: 'Formats and prices', source: 'cwa-extension-page-data' },

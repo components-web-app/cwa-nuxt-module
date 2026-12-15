@@ -120,6 +120,7 @@
 </template>
 
 <script setup lang="ts">
+import { capitalise } from '#cwa/utils/text'
 import { computed, onMounted, provide, ref, watch } from 'vue'
 import { consola as logger } from 'consola'
 import { useRoute, useRouter } from 'vue-router'
@@ -233,10 +234,6 @@ reorder && provide(listReorderKey, reorder.context)
 
 function clearFilters() {
   router.replace({ query: Object.fromEntries(Object.entries(route.query).filter(([key]) => key !== 'page' && NOT_A_FILTER.test(key))) })
-}
-
-function capitalise(text: string) {
-  return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
 function loadFailureMessage(error: unknown) {

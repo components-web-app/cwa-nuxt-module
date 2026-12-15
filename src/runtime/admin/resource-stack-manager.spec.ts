@@ -17,7 +17,7 @@ vi.mock('vuejs-confirm-dialog', () => ({ install: vi.fn(), createConfirmDialog: 
 vi.mock('#cwa/templates/components/core/ui/Confirm.vue', () => ({ default: {} }))
 const mockComponentFocusRedraw = vi.hoisted(() => vi.fn())
 const mockComponentFocusProps = vi.hoisted(() => [] as Array<{ iri: { value: string | undefined } }>)
-vi.mock('#cwa/templates/components/main/admin/resource-manager/ComponentFocus.vue', () => ({
+vi.mock('#cwa/templates/components/main/admin/resource-manager/_parts/ComponentFocus.vue', () => ({
   default: {
     name: 'ComponentFocus',
     props: ['iri', 'domElements'],

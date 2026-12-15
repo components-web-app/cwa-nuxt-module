@@ -15,9 +15,13 @@
         class="cwa:absolute cwa:top-0 cwa:mt-1.5 cwa:left-1/2 cwa:-translate-x-1/2 cwa:z-50"
       />
       <SessionLock v-if="showHeader || $cwa.auth.twoFactorEnrolmentRequired" />
-      <CwaUiAlertWarning v-if="showAdmin && unresolvableWarning">
+      <CwaUiAlert
+        v-if="showAdmin && unresolvableWarning"
+        tone="warning"
+        role="alert"
+      >
         <p>{{ unresolvableWarning }}</p>
-      </CwaUiAlertWarning>
+      </CwaUiAlert>
     </ClientOnly>
     <component
       :is="resolvedComponent"
@@ -60,7 +64,7 @@ import { styleClasses } from '#build/cwa-styles'
 // @ts-ignore
 import { adminShellRoles } from '#build/cwa-extension-menu'
 
-const SessionLock = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/header/_parts/session-lock-loader').then(module => module.default))
+const SessionLock = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/_parts/session-lock-loader').then(module => module.default))
 
 const $cwa = useCwa()
 const resourceManager = ref<null | InstanceType<typeof LazyCwaAdminResourceManager>>(null)

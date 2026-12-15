@@ -22,7 +22,7 @@ import { CwaServices } from '#cwa/cwa-services'
 const appCwa = vi.hoisted(() => ({ current: undefined as unknown }))
 vi.mock('#cwa/composables/public/cwa', () => ({ useCwa: () => appCwa.current }))
 vi.mock('#app/nuxt', () => ({ useNuxtApp: () => ({ vueApp: { _container: null } }) }))
-vi.mock('#cwa/templates/components/main/admin/resource-manager/ComponentFocus.vue', () => ({
+vi.mock('#cwa/templates/components/main/admin/resource-manager/_parts/ComponentFocus.vue', () => ({
   default: { name: 'ComponentFocus', render: () => null },
 }))
 

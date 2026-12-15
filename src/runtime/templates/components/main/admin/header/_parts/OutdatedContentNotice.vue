@@ -1,7 +1,7 @@
 <!-- The notice that the page's content is outdated, with Update to apply the new content. -->
 <script setup lang="ts">
 import { useCwa } from '#cwa/composables/public/cwa'
-import { buttonLooks } from '#cwa/templates/components/ui/kit-looks'
+import { buttonLooks } from '#cwa/templates/components/core/ui/kit-looks'
 
 const $cwa = useCwa()
 

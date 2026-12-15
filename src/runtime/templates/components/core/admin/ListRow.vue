@@ -4,7 +4,7 @@ import { inject } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 import PenIcon from '../../ui/icon/PenIcon.vue'
 import EyeIcon from '../../ui/icon/EyeIcon.vue'
-import { buttonLooks } from '../../ui/kit-looks'
+import { buttonLooks } from '../ui/kit-looks'
 import { listItemKey, listReorderKey } from '../ui/field-keys'
 import ListReorderHandle from './ListReorderHandle.vue'
 

@@ -5,7 +5,7 @@ import { describe, expect, test } from 'vitest'
 const root = join(import.meta.dirname, '..')
 const scanned = ['src/runtime/templates/components', 'src/layer', 'src/tailwind', 'playground/app']
 const sources = /\.(?:vue|ts|css)$/
-const hoverOutline = 'src/runtime/templates/components/main/admin/resource-manager/HoverOutline.vue'
+const hoverOutline = 'src/runtime/templates/components/main/admin/resource-manager/_parts/HoverOutline.vue'
 const dashed = /\b(?:dashed|dotted)\b|line-dash/
 
 function filesUnder(path: string): string[] {

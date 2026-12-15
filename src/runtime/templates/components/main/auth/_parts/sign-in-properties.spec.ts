@@ -6,7 +6,7 @@ import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import { h } from 'vue'
 import { axe } from '../../../../../../../test/utils/axe'
 import { kitColourTokens } from '../../../../../../tailwind/kit-tokens'
-import LoginPage from '../LoginPage.vue'
+import LoginPage from './LoginPage.vue'
 import SsoSignIn from '../../../core/sso/SsoSignIn.vue'
 
 const { fetch } = vi.hoisted(() => ({ fetch: vi.fn() }))

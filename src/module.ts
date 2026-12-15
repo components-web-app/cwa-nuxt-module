@@ -1040,11 +1040,13 @@ export const pageCache: CwaModuleOptions['pageCache'] = ${JSON.stringify(options
       dirs.unshift({
         path: join(cwaVueComponentsDir, 'main'),
         prefix: 'Cwa',
+        extensions: ['vue'],
         ignore: ['**/_*/*', '**/*.spec.{cts,mts,ts}'],
       })
       dirs.unshift({
         path: join(cwaVueComponentsDir, 'ui'),
         prefix: 'CwaUi',
+        extensions: ['vue'],
         ignore: ['**/*.spec.{cts,mts,ts}'],
       })
 

@@ -6,16 +6,16 @@ import { consola } from 'consola'
 import ResourceLoadingIndicator
   from '../_common/ResourceLoadingIndicator.vue'
 import ManagerTabs from './_parts/ManagerTabs.vue'
-import CwaAdminResourceManagerContextMenu from './_parts/CwaResourceManagerContextMenu.vue'
+import ResourceManagerContextMenu from './_parts/ResourceManagerContextMenu.vue'
 import { useCwa } from '#imports'
 import { useTransitions } from '#cwa/composables/transitions'
 import type { CwaResourceManagerTabOptions } from '#cwa/composables/public/cwa-resource-manager-tab'
 import type { ManagerTab } from '#cwa/types'
 import ResourceManagerCtaButton
-  from '#cwa/templates/components/main/admin/resource-manager/cta/ResourceManagerCtaButton.vue'
+  from '#cwa/templates/components/main/admin/resource-manager/_cta/ResourceManagerCtaButton.vue'
 import AddComponentDialog
   from '#cwa/templates/components/main/admin/resource-manager/_parts/AddComponentDialog.vue'
-import { useDataResolver } from '#cwa/templates/components/core/useDataResolver'
+import { useDataResolver } from '#cwa/templates/components/main/admin/resource-manager/_parts/data-resolver'
 import { useCloneMode } from '#cwa/admin/clone/clone-mode'
 import { CwaResourceTypes, getResourceTypeFromIri } from '#cwa/resources/resource-utils'
 import BarSummary from '#cwa/templates/components/core/admin/BarSummary.vue'
@@ -38,13 +38,13 @@ import type { EditPoints } from '#cwa/admin/editing/edit-on-click'
 import { barActionKey } from '#cwa/admin/editing/action-focus'
 import { useKeyboardInsetWhileFocused, useTypingClearOfKeyboard } from '#cwa/admin/editing/keyboard-inset'
 
-const ComponentUsageBadge = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/cta/ComponentUsageBadge.vue'))
-const SharedInstancesHighlight = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/SharedInstancesHighlight.vue'))
-const PeerOutlines = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/PeerOutlines.vue'))
+const ComponentUsageBadge = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/_cta/ComponentUsageBadge.vue'))
+const SharedInstancesHighlight = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/_parts/SharedInstancesHighlight.vue'))
+const PeerOutlines = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/_parts/PeerOutlines.vue'))
 const ClonePlacementMenu = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/_parts/ClonePlacementMenu.vue'))
-const HoverOutline = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/HoverOutline.vue'))
-const PageFieldSettings = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/PageFieldSettings.vue'))
-const DraftMarkers = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/DraftMarkers.vue'))
+const HoverOutline = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/_parts/HoverOutline.vue'))
+const PageFieldSettings = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/_parts/PageFieldSettings.vue'))
+const DraftMarkers = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/_parts/DraftMarkers.vue'))
 const LinkMenu = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/_parts/LinkMenu.vue'))
 
 const $cwa = useCwa()
@@ -523,7 +523,7 @@ defineExpose({
     aria-live="polite"
     data-testid="bar-live-region"
   >{{ announcer.message.value }}</span>
-  <CwaAdminResourceManagerContextMenu
+  <ResourceManagerContextMenu
     v-if="showAdmin"
     v-model="isOpen"
     :point="contextPoint"

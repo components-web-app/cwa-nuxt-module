@@ -2,7 +2,8 @@ import { onMounted, ref } from 'vue'
 import { useCwa } from '#cwa/composables/public/cwa'
 import type { CwaApiDocumentationDataInterface, PageDataMetadataResource } from '#cwa/storage/stores/api-documentation/state'
 import { pageDataTypes } from '#cwa/admin/pages/page-data-types'
-import { capitalise, pageDataNames } from '#cwa/admin/pages/page-data-names'
+import { pageDataNames } from '#cwa/admin/pages/page-data-names'
+import { capitalise } from '#cwa/utils/text'
 
 export const useDataList = () => {
   const $cwa = useCwa()

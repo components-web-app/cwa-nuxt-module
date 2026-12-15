@@ -15,6 +15,7 @@ import {
 } from 'reka-ui'
 import Field from '../core/ui/Field.vue'
 import { keepForTriggerArea } from '../core/ui/keep-for-trigger-area'
+import { POPOVER_GAP } from '../core/ui/popover-gap'
 import type { FieldWidth } from '../core/ui/Field.vue'
 import ChevronGlyph from '../core/ui/ChevronGlyph.vue'
 import OptionIcon from '../core/ui/OptionIcon.vue'
@@ -237,7 +238,7 @@ const inactive = computed(() => props.disabled || unbound)
             position="popper"
             side="bottom"
             align="start"
-            :side-offset="4"
+            :side-offset="POPOVER_GAP"
             :collision-padding="8"
             :class="[menuPanel, 'cwa:min-w-(--reka-combobox-trigger-width)']"
             data-testid="multi-menu"

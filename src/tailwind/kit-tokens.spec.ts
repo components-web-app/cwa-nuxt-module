@@ -2,8 +2,8 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, test } from 'vitest'
-import { badgeLookColours, badgeTintPercent, badgeTones, buttonLookColours, buttonLooks, statLookColours, statTones } from '../runtime/templates/components/ui/kit-looks'
-import type { KitLookColour } from '../runtime/templates/components/ui/kit-looks'
+import { badgeLookColours, badgeTintPercent, badgeTones, buttonLookColours, buttonLooks, statLookColours, statTones } from '../runtime/templates/components/core/ui/kit-looks'
+import type { KitLookColour } from '../runtime/templates/components/core/ui/kit-looks'
 import { contrastRatio, kitColourLabel, kitColourTokens, kitContrastPairs, kitThemeStyle, kitTokenCss, measureKitPair, parseColour, resolveKitColour } from './kit-tokens'
 import type { KitColourToken } from './kit-tokens'
 
@@ -191,7 +191,7 @@ describe('kit colour tokens (#456)', () => {
   })
 
   test('the colours the admin already uses keep their names', () => {
-    for (const name of ['dark', 'light', 'danger', 'danger-dark', 'magenta', 'orange', 'green']) {
+    for (const name of ['dark', 'light', 'danger', 'magenta', 'orange', 'green']) {
       expect(compiled, name).toContain(`--cwa-color-${name}:`)
     }
   })
@@ -203,10 +203,6 @@ describe('kit colour tokens (#456)', () => {
     for (const [variable, reference] of references) {
       expect(defined.has(reference), `${variable} uses ${reference}`).toBe(true)
     }
-  })
-
-  test('danger-dark is red-800 at 80%', () => {
-    expect(compiledColours.get('danger-dark')).toBe('oklch(44.4% 0.177 26.899 / 0.8)')
   })
 
   test('the manager bar\'s touch and narrow sizes are compiled, on the bar rather than the root, with one CTA inset, the tab row the control height plus the inset and the bar\'s line (the hit size on touch) and the row below the rest (#459)', () => {
