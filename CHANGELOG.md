@@ -10,7 +10,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Changed
 
-- `useCwaAdminItem` takes the typed `CwaAdminItemOptions` (`createEndpoint`, `emit`, `resourceType`, `defaultResource`, `endpoint`) and no longer accepts the internal item page options (architecture review)
+- `useCwaAdminItem` takes the typed `CwaAdminItemOptions` (`createEndpoint`, `emit`, `resourceType`, `defaultResource`, `endpoint`) and no longer accepts the internal item page options; its `actionRunning` is read-only (architecture review)
 
 ### Fixed
 
