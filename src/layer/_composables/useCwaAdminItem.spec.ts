@@ -37,15 +37,9 @@ function setup() {
   })
   const errors = reactive<any[]>([])
   const outcomes: Outcome[] = []
-  const send = vi.fn(async (endpoint: string, _method: string, _body: unknown) => {
-    const index = errors.findIndex(error => error.event.endpoint === endpoint)
-    index > -1 && errors.splice(index, 1)
+  const send = vi.fn(async (_endpoint: string, _method: string, _body: unknown) => {
     const outcome = outcomes.shift() ?? { ok: true }
-    if (!outcome.ok) {
-      errors.push({ timestamp: 1, event: { endpoint }, detail: 'failed' })
-      return undefined
-    }
-    return outcome.body
+    return outcome.ok ? { ok: true, body: outcome.body } : { ok: false, error: new Error('failed') }
   })
   const fetchResource = vi.fn()
   // @ts-expect-error

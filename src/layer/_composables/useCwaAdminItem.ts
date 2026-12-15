@@ -29,8 +29,8 @@ export const useCwaAdminItem = (ops: Parameters<typeof useItemPage>[0]) => {
       if (action.confirm && !(await confirm(action.confirm))) {
         return false
       }
-      await $cwa.resourcesManager.send(action.endpoint, action.method ?? 'POST', action.body)
-      if ($cwa.resourcesManager.errors.some(error => error.event?.endpoint === action.endpoint)) {
+      const sent = await $cwa.resourcesManager.send(action.endpoint, action.method ?? 'POST', action.body)
+      if (!sent.ok) {
         return false
       }
       if (action.success) {

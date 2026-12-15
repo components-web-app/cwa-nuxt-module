@@ -9,6 +9,8 @@ import { UNRESOLVABLE_RELATION_CODE } from '../api/unresolvable-relation'
 import { cloneComponent, moveComponent } from './clone-component'
 import { registerInstance } from './manageable-instances'
 import type Cwa from '#cwa/cwa'
+import { FetchError } from 'ofetch'
+import type { SendOutcome } from '../resources/resources-manager'
 
 const DRAFT_IRI = '/component/html_contents/draft-uuid'
 const PUBLISHED_IRI = '/component/html_contents/published-uuid'
@@ -54,9 +56,9 @@ function buildCwa(ops: { published?: Record<string, string | undefined>, pageDat
     refreshEndpoints: vi.fn(async (_paths: string[]) => {
       order.push('refreshEndpoints')
     }),
-    send: vi.fn(async (_endpoint: string, _method: string, _body: any): Promise<{ componentPosition: string | null } | undefined> => {
+    send: vi.fn(async (_endpoint: string, _method: string, _body: any): Promise<SendOutcome<{ componentPosition: string | null }>> => {
       order.push('send')
-      return { componentPosition: SOURCE_POSITION_IRI }
+      return { ok: true, body: { componentPosition: SOURCE_POSITION_IRI } }
     }),
     removeResource: vi.fn(),
     addError: vi.fn((error: CwaErrorEvent) => {
@@ -387,7 +389,7 @@ describe('moveComponent (#415, api-components-bundle#526)', () => {
         violations: property === undefined ? [] : [{ property, message: detail }],
         timestamp: 2000 + statusCode,
       })
-      return undefined
+      return { ok: false as const, error: new FetchError(detail) }
     }
   }
 
@@ -426,7 +428,7 @@ describe('moveComponent (#415, api-components-bundle#526)', () => {
     const { $cwa, resourcesManager, resources, order } = buildCwa()
     resourcesManager.send.mockImplementationOnce(async () => {
       order.push('send')
-      return { componentPosition: null }
+      return { ok: true, body: { componentPosition: null } }
     })
     const result = await moveComponent($cwa, { sourceIri: PUBLISHED_IRI, move: fromPosition, target: toSlot })
     expect(result).toBe('added')
@@ -444,7 +446,7 @@ describe('moveComponent (#415, api-components-bundle#526)', () => {
 
   test('a slot sends the page data and property recorded when Move started, never the page data on screen now', async () => {
     const { $cwa, resourcesManager } = buildCwa()
-    resourcesManager.send.mockResolvedValueOnce({ componentPosition: MOVED_POSITION_IRI })
+    resourcesManager.send.mockResolvedValueOnce({ ok: true, body: { componentPosition: MOVED_POSITION_IRI } })
     const result = await moveComponent($cwa, { sourceIri: PUBLISHED_IRI, move: fromSlot, target: toGroup })
     expect(result).toBe('added')
     expect(resourcesManager.send).toHaveBeenCalledWith(`${PUBLISHED_IRI}/move`, 'POST', {
@@ -459,14 +461,14 @@ describe('moveComponent (#415, api-components-bundle#526)', () => {
 
   test('a slot on screen re-reads its page data and position after the move', async () => {
     const { $cwa, resourcesManager } = buildCwa({ currentIds: [OTHER_PAGE_DATA_IRI, DYNAMIC_POSITION_IRI] })
-    resourcesManager.send.mockResolvedValueOnce({ componentPosition: MOVED_POSITION_IRI })
+    resourcesManager.send.mockResolvedValueOnce({ ok: true, body: { componentPosition: MOVED_POSITION_IRI } })
     await moveComponent($cwa, { sourceIri: PUBLISHED_IRI, move: fromSlot, target: toGroup })
     expect(resourcesManager.refreshEndpoints.mock.calls).toEqual([[[OTHER_PAGE_DATA_IRI, DYNAMIC_POSITION_IRI, GROUP_IRI]]])
   })
 
   test('the same slot on another page-data page moves from the recorded page data to the one on screen, with no group write', async () => {
     const { $cwa, resourcesManager } = buildCwa()
-    resourcesManager.send.mockResolvedValueOnce({ componentPosition: null })
+    resourcesManager.send.mockResolvedValueOnce({ ok: true, body: { componentPosition: null } })
     const result = await moveComponent($cwa, { sourceIri: PUBLISHED_IRI, move: fromSlot, target: toSlot })
     expect(result).toBe('added')
     expect(resourcesManager.send).toHaveBeenCalledWith(`${PUBLISHED_IRI}/move`, 'POST', {
@@ -583,7 +585,7 @@ describe('showing what was placed', () => {
     const { $cwa, admin, resourcesManager } = buildCwa()
     const created = '/_/component_positions/created-by-move'
     const move = { positionIri: DYNAMIC_POSITION_IRI, fromLayout: false, from: { pageData: PAGE_DATA_IRI, property: 'heroComponent' } }
-    resourcesManager.send.mockResolvedValueOnce({ componentPosition: created })
+    resourcesManager.send.mockResolvedValueOnce({ ok: true, body: { componentPosition: created } })
     useCloneMode($cwa).start(PUBLISHED_IRI, 'Hero', move)
     expect(await moveComponent($cwa, { sourceIri: PUBLISHED_IRI, move, target: { kind: 'position', groupIri: GROUP_IRI, anchor: {} } })).toBe('added')
     expect(useCloneMode($cwa).placed.value).toBe(created)
