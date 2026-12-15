@@ -2,7 +2,7 @@
 import type Cwa from '#cwa/cwa'
 import type { CwaConfirmFactor } from '#cwa/types/confirm'
 import { twoFactorRefusal, userIdOf } from './two-factor'
-import { jsonPost, proofBody } from '../json-post'
+import { jsonPost, proofBody } from './json-post'
 
 export interface PersonalDataProof {
   password: string

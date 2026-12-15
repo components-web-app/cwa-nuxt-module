@@ -1,5 +1,6 @@
 // Resolves the readiness settings and decides from a probe whether the API is ready.
 import { READINESS_DEFAULTS } from '#cwa/build-shared/readiness-defaults'
+import { positiveInteger } from './positive-integer'
 
 export interface ReadinessConfig {
   path?: string
@@ -20,11 +21,6 @@ export interface ReadinessProbe {
 export interface ReadinessVerdict {
   ready: boolean
   reason?: string
-}
-
-function positiveInteger(value: number | string | undefined): number | undefined {
-  const number = Number(value)
-  return Number.isInteger(number) && number > 0 ? number : undefined
 }
 
 export function resolveReadinessSettings({ readiness }: { readiness?: ReadinessConfig }): ReadinessSettings {
