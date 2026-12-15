@@ -134,6 +134,7 @@ import { mergeQueryIntoPath } from '#cwa/api/fetcher/query-utils'
 import { useListReorder } from '#cwa/admin/list-reorder'
 import type { CwaListReorder } from '#cwa/admin/list-reorder'
 import { listReorderKey } from '#cwa/templates/components/core/ui/field-keys'
+import { prefersReducedMotion } from '#cwa/templates/components/core/ui/sheet-media'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 
 export interface ListColumn {
@@ -153,7 +154,7 @@ const { model: perPageModel } = useCwaQueryBoundModel('perPage', { defaultValue:
 const { model: pageModel } = useCwaQueryBoundModel('page', { defaultValue: 1, asNumber: true })
 
 watch(pageModel, () => {
-  window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+  window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
 })
 
 watch(perPageModel, (newValue) => {

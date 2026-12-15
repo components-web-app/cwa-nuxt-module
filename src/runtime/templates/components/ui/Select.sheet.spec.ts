@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import { axe } from '../../../../../test/utils/axe'
+import { axeBehindModal } from '../../../../../test/utils/axe'
 import { drag, onPhone } from '../../../../../test/utils/sheet-media'
 import Select from './Select.vue'
 import { failingInk, shownFill } from '../../../../../test/utils/kit-css'
@@ -172,11 +172,11 @@ describe('CwaUiSelect on a phone (#461)', () => {
 
   test('has no axe violations open, and with an option highlighted', async () => {
     const { sheet } = await openSelect({ nullable: true })
-    expect(await axe(document.body)).toHaveNoViolations()
+    expect(await axeBehindModal(document.body)).toHaveNoViolations()
 
     await key(document.activeElement!, 'ArrowDown')
     expect(sheet!.contains(document.activeElement)).toBe(true)
-    expect(await axe(document.body)).toHaveNoViolations()
+    expect(await axeBehindModal(document.body)).toHaveNoViolations()
   })
 })
 

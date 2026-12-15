@@ -7,7 +7,7 @@ import BottomSheet from './BottomSheet.vue'
 import { placeResourceStack } from './resource-stack'
 import type { ResourceStackLevel, StackPoint } from './resource-stack'
 import { useAnnounce } from './field-context'
-import { opensAsSheet } from './sheet-media'
+import { opensAsSheet, prefersReducedMotion } from './sheet-media'
 
 const { levels, selected, at, label = 'Select a resource', limit = 5, select, minWidth, avoid, returnTo, trigger, keyboard = false } = defineProps<{
   levels: ResourceStackLevel[]
@@ -94,7 +94,7 @@ function place() {
 }
 
 function reducedMotion(panel: HTMLElement) {
-  return typeof panel.animate !== 'function' || !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  return typeof panel.animate !== 'function' || prefersReducedMotion()
 }
 
 async function standsPlaced(panel: HTMLElement) {
@@ -140,7 +140,7 @@ function close(refocus: boolean) {
     return
   }
   open.value = false
-  emit('close')
+  !sheet && emit('close')
   const target = returnTo ?? opener
   !sheet && refocus && target?.isConnected && target.focus({ preventScroll: true })
 }
@@ -405,6 +405,7 @@ defineExpose({ close, contentId: computed(() => position.value && dialogId()) })
     :return-to="returnTo ?? opener"
     test-id="resource-stack"
     @update:open="onOpenChange"
+    @closed="emit('close')"
     @pointer-down-outside="onPointerDownOutside"
     @escape-key-down="onEscape"
   >

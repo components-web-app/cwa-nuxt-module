@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import { axe } from '../../../../../test/utils/axe'
+import { axeBehindModal } from '../../../../../test/utils/axe'
 import { drag, onPhone } from '../../../../../test/utils/sheet-media'
 import MultiSelect from './MultiSelect.vue'
 import { failingInk, shownFill } from '../../../../../test/utils/kit-css'
@@ -270,13 +270,13 @@ describe('CwaUiMultiSelect on a phone (#461)', () => {
 
   test('has no axe violations open, filtered, and with a chip marked', async () => {
     await tapOpen()
-    expect(await axe(document.body)).toHaveNoViolations()
+    expect(await axeBehindModal(document.body)).toHaveNoViolations()
 
     await key(search(), 'ArrowDown')
-    expect(await axe(document.body)).toHaveNoViolations()
+    expect(await axeBehindModal(document.body)).toHaveNoViolations()
 
     await key(search(), 'Backspace')
-    expect(await axe(document.body)).toHaveNoViolations()
+    expect(await axeBehindModal(document.body)).toHaveNoViolations()
   })
 })
 

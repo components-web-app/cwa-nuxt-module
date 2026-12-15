@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import { axe } from '../../../../../test/utils/axe'
+import { axeBehindModal } from '../../../../../test/utils/axe'
 import { onPhone, stubVisualViewport } from '../../../../../test/utils/sheet-media'
 import ResourceSearch from './ResourceSearch.vue'
 import { announceKey } from '../core/ui/field-keys'
@@ -15,10 +15,10 @@ enableAutoUnmount(afterEach)
 const page = (n: number) => ({ '@id': `/_/routes/${n}`, '@type': 'Route', 'path': `/page-${n}` })
 const many = Array.from({ length: 20 }, (_, i) => page(i + 1))
 
-function mountSearch(props: Record<string, unknown> = {}, said: string[] = []) {
+function mountSearch(props: Record<string, unknown> = {}, said: string[] = [], transitions = false) {
   return mount(ResourceSearch, {
     props: { label: 'Page', endpoint: '/_/routes', modelValue: null, labelOf: (r: any) => r.path, ...props },
-    global: { provide: { [announceKey as symbol]: (message: string) => said.push(message) } },
+    global: { provide: { [announceKey as symbol]: (message: string) => said.push(message) }, stubs: transitions ? { transition: false } : {} },
     attachTo: document.body,
   })
 }
@@ -69,6 +69,25 @@ describe('CwaUiResourceSearch on a phone (#461)', () => {
     expect(options(sheet!)).toHaveLength(21)
     expect(options(sheet!)[0]!.className).toContain('cwa:min-h-hit')
     expect(sheet!.querySelector('[data-testid="search-count"]')!.textContent).toContain('Showing 20 of 21.')
+  })
+
+  test('mounts its search only while the sheet is open or sliding out, so the field holds one combobox the rest of the time', async () => {
+    const wrapper = mountSearch({ load: async () => ({ items: many, total: 21 }) }, [], true)
+    await flushPromises()
+    const comboboxes = () => wrapper.findAll('[dir]').length
+    expect(comboboxes()).toBe(1)
+    const input = wrapper.get<HTMLInputElement>('[data-testid="search-input"]').element
+    input.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))
+    input.click()
+    await flushPromises()
+    expect(comboboxes()).toBe(2)
+
+    await key(search(), 'Escape')
+    expect(comboboxes()).toBe(2)
+    await new Promise(resolve => setTimeout(resolve, 50))
+
+    expect(document.querySelector('[data-testid="search-sheet"]')).toBeNull()
+    expect(comboboxes()).toBe(1)
   })
 
   test('runs behind the on-screen keyboard with its content padded clear of it, inside the visible viewport', async () => {
@@ -180,10 +199,10 @@ describe('CwaUiResourceSearch on a phone (#461)', () => {
     ['failed', () => Promise.reject(new Error('down'))],
   ])('has no axe violations %s, and with a result highlighted', async (_, load) => {
     await tapOpen({ load })
-    expect(await axe(document.body)).toHaveNoViolations()
+    expect(await axeBehindModal(document.body)).toHaveNoViolations()
 
     await key(search(), 'ArrowDown')
-    expect(await axe(document.body)).toHaveNoViolations()
+    expect(await axeBehindModal(document.body)).toHaveNoViolations()
   })
 })
 

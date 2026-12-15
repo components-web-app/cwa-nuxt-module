@@ -16,7 +16,8 @@ import ChevronGlyph from '../core/ui/ChevronGlyph.vue'
 import SearchIcon from './icon/SearchIcon.vue'
 import ResourceSearchList from '../core/ui/ResourceSearchList.vue'
 import SheetSearch from '../core/ui/SheetSearch.vue'
-import { opensAsSheet } from '../core/ui/sheet-media'
+import { useSheetOrPopover } from '../core/ui/sheet-or-popover'
+import { prefersReducedMotion } from '../core/ui/sheet-media'
 import { useAnnounce, useFieldModel } from '../core/ui/field-context'
 import { fieldBox, fieldDisabled, fieldFill, menuPanel, placeholderLook } from '../core/ui/field-looks'
 import { useCwa } from '#cwa/composables/cwa'
@@ -80,12 +81,13 @@ const $cwa = useCwa()
 const { model, value, state, unbound } = useFieldModel<string>(props, emit)
 const announce = useAnnounce()
 const id = useId()
-const open = ref(false)
-const sheetOpen = ref(false)
-const sheetId = `${id}-sheet`
-const returnTo = ref<HTMLElement | null>()
 const anchor = useTemplateRef<{ $el: HTMLElement }>('anchor')
 const toggle = useTemplateRef<{ $el: HTMLElement }>('toggle')
+const { open, sheetOpen, sheetId, returnTo, setOpen, anyOpen, sheetControls, close, onAnchorMousedown } = useSheetOrPopover({
+  id,
+  anchor: () => anchor.value?.$el,
+  fallback: () => toggle.value?.$el,
+})
 const query = ref('')
 const results = ref<CwaResource[]>()
 const total = ref(0)
@@ -186,7 +188,7 @@ function onQuery(next: string | undefined) {
   debounceTimer = setTimeout(() => run(query.value.trim(), 1), DEBOUNCE)
 }
 
-watch(() => open.value || sheetOpen.value, (isOpen) => {
+watch(anyOpen, (isOpen) => {
   if (isOpen) {
     !results.value && announce(`Loading ${props.noun}`)
     run(query.value.trim(), 1)
@@ -195,20 +197,6 @@ watch(() => open.value || sheetOpen.value, (isOpen) => {
   query.value = ''
   cancel()
 })
-
-function setOpen(next: boolean) {
-  if (next && opensAsSheet()) {
-    const focused = document.activeElement
-    returnTo.value = focused instanceof HTMLElement && anchor.value?.$el.contains(focused) ? focused : toggle.value?.$el
-    sheetOpen.value = true
-    return
-  }
-  open.value = next
-}
-
-function onAnchorMousedown(event: MouseEvent) {
-  opensAsSheet() && event.preventDefault()
-}
 
 onBeforeUnmount(cancel)
 
@@ -228,15 +216,14 @@ function choose(next: unknown) {
   if (next !== value.value) {
     value.value = next
   }
-  open.value = false
-  sheetOpen.value = false
+  close()
 }
 
 const firstLoad = computed(() => loading.value && !results.value)
 const chosenFirst = computed(() => !!value.value && !!chosenResource.value && !results.value?.some(resource => resource['@id'] === value.value))
 const more = computed(() => (results.value?.length ?? 0) < total.value)
 const inactive = computed(() => props.disabled || unbound)
-const reducedMotion = typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+const reducedMotion = prefersReducedMotion()
 const list = computed(() => ({
   firstLoad: firstLoad.value,
   loading: loading.value,
@@ -306,7 +293,7 @@ const list = computed(() => ({
             :aria-invalid="tone === 'danger' ? 'true' : undefined"
             :aria-busy="busy || chosenLoading ? 'true' : undefined"
             data-testid="search-input"
-            v-bind="sheetOpen ? { 'aria-expanded': 'true', 'aria-controls': sheetId } : {}"
+            v-bind="sheetControls"
             class="cwa:h-full cwa:w-0 cwa:min-w-0 cwa:flex-1 cwa:appearance-none cwa:truncate cwa:border-0 cwa:bg-transparent cwa:p-0 cwa:text-control cwa:text-inherit cwa:outline-none cwa:focus:ring-0 cwa:disabled:cursor-not-allowed cwa:pointer-coarse:text-base"
             :class="[placeholderLook(inactive), { 'cwa:sr-only': chosenLoading && !open }]"
             @update:model-value="onQuery"
@@ -346,7 +333,6 @@ const list = computed(() => ({
         </ComboboxPortal>
       </ComboboxRoot>
       <SheetSearch
-        v-if="sheetOpen"
         v-model:open="sheetOpen"
         :query="query"
         :model-value="value ?? undefined"

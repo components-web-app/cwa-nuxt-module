@@ -10,6 +10,7 @@ import CheckGlyph from '../core/ui/CheckGlyph.vue'
 import DialogPanel from '../core/ui/DialogPanel.vue'
 import TabIndicator from '../core/ui/TabIndicator.vue'
 import { overlayOpen } from '../core/ui/open-motion'
+import { prefersReducedMotion } from '../core/ui/sheet-media'
 import { announceKey, dialogSubViewKey, fieldGroupKey, formSurfaceKey, presenceLayerKey } from '../core/ui/field-keys'
 import type { DialogSubViewClaim, DialogSubViewGuard } from '../core/ui/field-keys'
 import { changesText, dialogTabBadge, dialogTabWords, listText } from '../core/ui/dialog-form'
@@ -324,7 +325,7 @@ const hasIssue = computed(() => !!(conflictFields.value.length || errorFields.va
 
 const loadFailedText = computed(() => `This ${props.noun} couldn't be loaded.`)
 
-const reducedMotion = !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+const reducedMotion = prefersReducedMotion()
 const arrived = ref(false)
 const edge = computed(() => reducedMotion ? undefined : props.loading ? 'loading' : arrived.value ? 'arrived' : undefined)
 const headerEdge = computed(() => props.loadFailed ? 'cwa:border-danger' : props.kind ? kindEdges[props.kind.tone] : 'cwa:border-line')
@@ -418,8 +419,7 @@ const closing = ref(false)
 let finishClosing: (() => void) | undefined
 
 function slidesOut() {
-  const media = (query: string) => !!globalThis.matchMedia?.(query).matches
-  return props.placement === 'right' && media('(min-width: 40rem)') && !media('(prefers-reduced-motion: reduce)')
+  return props.placement === 'right' && !!globalThis.matchMedia?.('(min-width: 40rem)').matches && !prefersReducedMotion()
 }
 
 function closed() {

@@ -198,8 +198,7 @@ function choose(item: MenuItem) {
     </DropdownMenuPortal>
   </DropdownMenuRoot>
   <BottomSheet
-    v-if="open && sheet"
-    :open="true"
+    :open="open && sheet"
     :label="label"
     :return-to="sheetReturnTo"
     test-id="kit-menu-sheet"
