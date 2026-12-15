@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import * as cwaComposable from '#cwa/composables/public/cwa'
-import { useCwaAccount } from '#cwa/composables/public/useCwaAccount'
+import { useCwaAccount } from '#cwa/composables/public/cwa-account'
 
 function mockCwa(fetch: ReturnType<typeof vi.fn>) {
   // @ts-expect-error partial mock

@@ -10,10 +10,10 @@ import CwaUiToggle from '#cwa/templates/components/ui/Toggle.vue'
 import CwaUiFormSection from '#cwa/templates/components/ui/FormSection.vue'
 import StateGlyph from '#cwa/templates/components/core/ui/StateGlyph.vue'
 import RouteRecommendation from '#cwa/templates/components/core/admin/RouteRecommendation.vue'
-import type { CwaRouteLiveAt, RouteLiveState } from '#cwa/resources/route-publication'
-import { getRouteOwnLiveState, inheritedRouteEnd, isRouteGatedByAncestor, routeReachableAt } from '#cwa/resources/route-publication'
+import type { CwaRouteLiveAt, RouteLiveState } from '#cwa/templates/components/core/admin/route-publication'
+import { getRouteOwnLiveState, inheritedRouteEnd, isRouteGatedByAncestor, routeReachableAt } from '#cwa/templates/components/core/admin/route-publication'
 import { earliestSelectable, formatDateTime } from '#cwa/resources/date-time-input'
-import { normaliseRoutePath, routePathProblem } from '#cwa/resources/route-path'
+import { normaliseRoutePath, routePathProblem } from '#cwa/templates/components/core/admin/route-path'
 
 const { currentPath, lockedPrefix, routePublication, recommendedPath, recommendedFrom, childPaths = [], redirectCount = 0, pathError, liveUntilError, noun = 'page', deleting = false, optional = false } = defineProps<{
   currentPath: string

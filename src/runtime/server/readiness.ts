@@ -1,5 +1,6 @@
 // Resolves the readiness settings and decides from a probe whether the API is ready.
 import { READINESS_DEFAULTS } from '#cwa/build-shared/readiness-defaults'
+import { positiveInteger } from './positive-integer'
 
 export interface ReadinessConfig {
   path?: string
@@ -20,11 +21,6 @@ export interface ReadinessProbe {
 export interface ReadinessVerdict {
   ready: boolean
   reason?: string
-}
-
-function positiveInteger(value: number | string | undefined): number | undefined {
-  const number = Number(value)
-  return Number.isInteger(number) && number > 0 ? number : undefined
 }
 
 export function resolveReadinessSettings({ readiness }: { readiness?: ReadinessConfig }): ReadinessSettings {
@@ -50,9 +46,6 @@ export function classifyReadiness(url: string, { status, location, error }: Read
   }
   if (status >= 300 && status < 400) {
     return { ready: false, reason: `${url} responded ${status}${location ? `, redirecting to ${location}` : ''}` }
-  }
-  if (status === 404) {
-    return { ready: true, reason: `${url} responded 404. The API is answering, but it has no health endpoint - upgrade the API to report readiness accurately.` }
   }
   if (status >= 400) {
     return { ready: true, reason: `${url} responded ${status}. The API is answering, but the health endpoint is not public.` }

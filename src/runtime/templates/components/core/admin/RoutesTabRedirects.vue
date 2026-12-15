@@ -9,7 +9,7 @@ import CwaUiPlusIcon from '#cwa/templates/components/ui/icon/PlusIcon.vue'
 import BinIcon from '#cwa/templates/components/ui/icon/BinIcon.vue'
 import RouteSubStatus from '#cwa/templates/components/core/admin/RouteSubStatus.vue'
 import type { CwaResource } from '#cwa/resources/resource-utils'
-import { normaliseRoutePath, routePathProblem } from '#cwa/resources/route-path'
+import { normaliseRoutePath, routePathProblem } from '#cwa/templates/components/core/admin/route-path'
 
 const { redirects = [], path, form = false, error, status, busy = false, addDisabledReason } = defineProps<{
   redirects?: CwaResource[]

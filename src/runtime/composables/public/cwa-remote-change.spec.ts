@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { computed, effectScope, ref } from 'vue'
 import { flushPromises } from '@vue/test-utils'
-import * as processComposables from '#cwa/composables/process'
+import * as processComposables from '#cwa/utils/process'
 import { onRemoteChange } from '#cwa/composables/public/cwa-remote-change'
 
 const isAdmin = ref(false)

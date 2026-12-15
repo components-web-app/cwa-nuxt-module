@@ -144,7 +144,7 @@ export const useCwaResourceUpload = (iri: ComputedRef<string | undefined>, filen
   }
 
   async function confirmDelete() {
-    const { confirmResourceAction } = await import('#cwa/admin/saving/resource-confirm')
+    const { confirmResourceAction } = await import('#cwa/admin/dialogs/resource-confirm')
     return confirmResourceAction(vueApp, {
       title: `Delete this ${fileDisplayType.toLowerCase()}?`,
       description: 'This can\'t be undone.',

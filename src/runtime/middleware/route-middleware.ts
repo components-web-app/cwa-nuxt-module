@@ -11,7 +11,7 @@ import {
   useNuxtApp,
   useRequestEvent,
 } from 'nuxt/app'
-import { useProcess } from '#cwa/composables/process'
+import { useProcess } from '#cwa/utils/process'
 
 let middlewareToken = ''
 

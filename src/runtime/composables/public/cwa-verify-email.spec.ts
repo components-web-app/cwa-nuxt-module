@@ -2,7 +2,7 @@
 import { describe, expect, test, vi, beforeEach } from 'vitest'
 import { FetchError } from 'ofetch'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
-import { useCwaVerifyEmail } from '#cwa/composables/public/useCwaVerifyEmail'
+import { useCwaVerifyEmail } from '#cwa/composables/public/cwa-verify-email'
 
 // vi.hoisted runs before imports — plain object, no reactive needed for params
 const mockParams = vi.hoisted(() => ({} as Record<string, string | string[]>))

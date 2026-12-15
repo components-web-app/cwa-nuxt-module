@@ -2,7 +2,7 @@
 import type { ObjectPlugin } from '#app/nuxt'
 import { addRouteMiddleware, defineNuxtPlugin, useRouter } from '#imports'
 import CwaRouteMiddleware from '#cwa/middleware/route-middleware'
-import { keepPageOnScreen } from '#cwa/middleware/navigation-end'
+import { keepPageOnScreen } from '#cwa/router/navigation-end'
 import Cwa from '#cwa/cwa'
 // @ts-ignore
 import { options, currentModulePackageInfo } from '#build/cwa-options'

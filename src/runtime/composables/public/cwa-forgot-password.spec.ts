@@ -4,7 +4,7 @@ import { createFetchError } from 'ofetch'
 import { consola as logger } from 'consola'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import * as cwaComposable from '#cwa/composables/public/cwa'
-import { useCwaForgotPassword } from '#cwa/composables/public/forgot-password'
+import { useCwaForgotPassword } from '#cwa/composables/public/cwa-forgot-password'
 
 vi.mock('#build/cwa-login-path', () => ({ loginPath: '/sign-in' }))
 

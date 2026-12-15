@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { getRouteLiveState, isRouteGatedByAncestor, routePublicationFromResource, routeStatus } from '../../../src/runtime/resources/route-publication'
+import { getRouteLiveState, isRouteGatedByAncestor, routePublicationFromResource, routeStatus } from '../../../src/runtime/templates/components/core/admin/route-publication'
 import { kitListPage, kitRoute, kitRoutes } from './fake-routes'
 
 const now = new Date('2026-11-18T12:00:00Z')

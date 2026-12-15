@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { computed, ref } from 'vue'
 import { flushPromises } from '@vue/test-utils'
-import * as processComposables from '#cwa/composables/process'
+import * as processComposables from '#cwa/utils/process'
 import { realtimeView } from '#cwa/resources/realtime-view'
 import type Cwa from '#cwa/cwa'
 import { CwaServices } from '#cwa/cwa-services'

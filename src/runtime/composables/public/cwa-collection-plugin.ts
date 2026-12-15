@@ -4,7 +4,7 @@ import type { ComputedRef, Ref } from 'vue'
 import { useRoute } from 'vue-router'
 import type { LocationQuery } from 'vue-router'
 import type { CwaResource } from '#cwa/resources/resource-utils'
-import { useCwaResourceRoute } from '#cwa/composables/public/useCwaResourceRoute'
+import { useCwaResourceRoute } from '#cwa/composables/public/cwa-resource-route'
 import { useCwaQueryBoundModel } from '#imports'
 import type { CwaResourcePlugin } from './cwa-component'
 

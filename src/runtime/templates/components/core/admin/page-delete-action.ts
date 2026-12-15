@@ -79,7 +79,7 @@ export function usePageDelete({ resource, form, isPage, isDisplayedPage, name, t
     checkingDelete.value = true
     const iri = resource.value?.['@id']
     const [notice] = await Promise.all([
-      iri ? import('#cwa/admin/saving/resource-confirm').then(({ editingNotice }) => editingNotice($cwa, iri)).catch(() => undefined) : undefined,
+      iri ? import('#cwa/admin/dialogs/resource-confirm').then(({ editingNotice }) => editingNotice($cwa, iri)).catch(() => undefined) : undefined,
       refreshCounts(),
     ])
     checkingDelete.value = false

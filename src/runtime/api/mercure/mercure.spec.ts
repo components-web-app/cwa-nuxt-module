@@ -7,7 +7,7 @@ import { flushPromises } from '@vue/test-utils'
 import { MercureStore } from '../../storage/stores/mercure/mercure-store'
 import { ResourcesStore } from '../../storage/stores/resources/resources-store'
 import { FetcherStore } from '../../storage/stores/fetcher/fetcher-store'
-import * as processComposables from '../../composables/process'
+import * as processComposables from '../../utils/process'
 import Mercure from './mercure'
 import MercureClient from './mercure-client'
 

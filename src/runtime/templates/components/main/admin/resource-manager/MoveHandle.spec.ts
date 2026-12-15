@@ -9,7 +9,7 @@ import InfoTooltip from '#cwa/templates/components/core/ui/InfoTooltip.vue'
 import * as cwaComposable from '#cwa/composables/public/cwa'
 import { registerInstance, unregisterInstance } from '#cwa/admin/editing/manageable-instances'
 import { useCloneMode } from '#cwa/admin/clone/clone-mode'
-import type { CwaToastOptions } from '#cwa/admin/saving/toaster'
+import type { CwaToastOptions } from '#cwa/admin/toaster'
 import type Cwa from '#cwa/cwa'
 import { CwaServices } from '#cwa/cwa-services'
 

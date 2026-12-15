@@ -3,7 +3,7 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { $fetch } from 'ofetch'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
-import * as processComposables from '#cwa/composables/process'
+import * as processComposables from '#cwa/utils/process'
 import CwaFetch from './cwa-fetch'
 
 vi.mock('ofetch')

@@ -11,7 +11,7 @@ import RouteStatusBadge from '#cwa/templates/components/core/admin/RouteStatusBa
 import RouteSubStatus from '#cwa/templates/components/core/admin/RouteSubStatus.vue'
 import RouteRecommendation from '#cwa/templates/components/core/admin/RouteRecommendation.vue'
 import { fieldGroupKey } from '#cwa/templates/components/core/ui/field-keys'
-import { inheritedRouteEnd, isRouteGatedByAncestor, routePublicationFromResource, routeReachableAt } from '#cwa/resources/route-publication'
+import { inheritedRouteEnd, isRouteGatedByAncestor, routePublicationFromResource, routeReachableAt } from '#cwa/templates/components/core/admin/route-publication'
 import { formatDateTime } from '#cwa/resources/date-time-input'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 import type { TempCwaResource } from '#cwa-layer/_composables/useItemPage'

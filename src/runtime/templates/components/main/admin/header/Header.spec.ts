@@ -19,7 +19,7 @@ const strandedState = reactive({
   shown: [] as any[],
 })
 
-vi.mock('#cwa/admin/pages/stranded-component-groups', () => ({
+vi.mock('#cwa/admin/components/stranded-component-groups', () => ({
   useStrandedComponentGroups: () => ({
     stranded: computed(() => strandedState.stranded),
     shown: computed(() => strandedState.shown),

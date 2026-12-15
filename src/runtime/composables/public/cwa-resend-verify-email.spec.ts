@@ -3,7 +3,7 @@ import { afterEach, describe, expect, test, vi, beforeEach } from 'vitest'
 import { createFetchError } from 'ofetch'
 import { consola as logger } from 'consola'
 import * as cwaComposable from '#cwa/composables/public/cwa'
-import { useCwaResendVerifyEmail } from '#cwa/composables/public/useCwaResendVerifyEmail'
+import { useCwaResendVerifyEmail } from '#cwa/composables/public/cwa-resend-verify-email'
 
 function makeFetchError(status: number, message?: string, statusMessage?: string) {
   return createFetchError({

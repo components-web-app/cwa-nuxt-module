@@ -23,7 +23,7 @@ vi.mock('#app/nuxt', async importOriginal => ({
   useNuxtApp: () => ({ vueApp: { name: 'vue-app' } }),
 }))
 
-vi.mock('#cwa/admin/saving/resource-confirm', () => ({
+vi.mock('#cwa/admin/dialogs/resource-confirm', () => ({
   confirmResourceAction: vi.fn(async (_app: unknown, options: unknown) => {
     state.confirm.asked.push(options)
     return state.confirm.answer
@@ -542,7 +542,7 @@ describe('ClonePlacementMenu', () => {
       const wrapper = await mountMenu()
 
       let editingLayoutWhenAsked: boolean | undefined
-      const { confirmResourceAction } = await import('#cwa/admin/saving/resource-confirm')
+      const { confirmResourceAction } = await import('#cwa/admin/dialogs/resource-confirm')
       vi.mocked(confirmResourceAction).mockImplementationOnce(async (_app, options) => {
         state.confirm.asked.push(options)
         editingLayoutWhenAsked = state.cwa.admin.resourceStackManager.isEditingLayout.value
@@ -628,7 +628,7 @@ describe('ClonePlacementMenu', () => {
 
       expect(cloneMode.target.value).toEqual(elements.value)
       let targetWhenAsked: unknown
-      const { confirmResourceAction } = await import('#cwa/admin/saving/resource-confirm')
+      const { confirmResourceAction } = await import('#cwa/admin/dialogs/resource-confirm')
       vi.mocked(confirmResourceAction).mockImplementationOnce(async () => {
         targetWhenAsked = cloneMode.target.value
         return false

@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { createApp, defineComponent, h, useId } from 'vue'
-import { createConfirmDialog } from '#cwa/admin/saving/confirm-dialog'
-import { mountToaster } from '#cwa/admin/saving/toaster'
+import { createConfirmDialog } from '#cwa/admin/dialogs/confirm-dialog'
+import { mountToaster } from '#cwa/admin/toaster'
 import Confirm from '#cwa/templates/components/core/ui/Confirm.vue'
 
 const AppPage = defineComponent({

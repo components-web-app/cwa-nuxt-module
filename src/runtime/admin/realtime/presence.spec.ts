@@ -9,7 +9,7 @@ import type { CwaResourcesStoreInterface } from '../../storage/stores/resources/
 import { getResourceTypeFromIri } from '../../resources/resource-utils'
 import type { CwaResourceTypes } from '../../resources/resource-utils'
 import CwaFetch from '../../api/fetcher/cwa-fetch'
-import * as processComposables from '../../composables/process'
+import * as processComposables from '../../utils/process'
 import { deviceLabel, Presence, presenceColour, SELF_COLOUR, usePresence } from './presence'
 import type Cwa from '#cwa/cwa'
 import { CwaServices } from '#cwa/cwa-services'

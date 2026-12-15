@@ -10,7 +10,7 @@ import { ResourcesStore } from '../../storage/stores/resources/resources-store'
 import { CwaResourceApiStatuses } from '../../storage/stores/resources/state'
 import * as ResourceUtils from '../../resources/resource-utils'
 import { FetcherStore } from '../../storage/stores/fetcher/fetcher-store'
-import * as processComposables from '../../composables/process'
+import * as processComposables from '../../utils/process'
 import Mercure from './mercure-client'
 import Fetcher from '../fetcher/fetcher'
 

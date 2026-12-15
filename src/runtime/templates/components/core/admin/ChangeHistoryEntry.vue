@@ -12,13 +12,14 @@ import CopyableText from './CopyableText.vue'
 import ChangeHistoryValue from './ChangeHistoryValue.vue'
 import { previewRestore, restoreRefusal, restoreVersion } from '#cwa/api/reports/change-history'
 import type { ChangeHistoryEntry, RestorePreview, RestoreRefusal } from '#cwa/api/reports/change-history'
-import { changedFields, entryAuthor, entryTitle, fieldLabel, humanise, isDeletedUser, KIND_WORDS } from '#cwa/admin/settings/change-history-values'
+import { changedFields, entryAuthor, entryTitle, fieldLabel, KIND_WORDS } from '#cwa/admin/settings/change-history-values'
+import { humanise, isDeletedUser } from '#cwa/admin/settings/log-words'
 import { formatDateTime } from '#cwa/resources/date-time-input'
 import { CwaResourceTypes, getResourceTypeFromIri } from '#cwa/resources/resource-utils'
 import { useCwa } from '#cwa/composables/public/cwa'
 import { useCwaConfirm } from '#cwa/composables/public/cwa-confirm'
 import { useCwaToast } from '#cwa/composables/public/cwa-toast'
-import { useCwaResourceRoute } from '#cwa/composables/public/useCwaResourceRoute'
+import { useCwaResourceRoute } from '#cwa/composables/public/cwa-resource-route'
 
 const { entry } = defineProps<{
   entry: ChangeHistoryEntry
@@ -227,7 +228,7 @@ const details = computed(() => [
             class="cwa:m-0 cwa:flex cwa:flex-wrap cwa:items-center cwa:gap-2 cwa:text-fg-secondary"
             data-testid="history-entry-author"
           >
-            <bdi class="cwa:wrap-anywhere">{{ isDeletedUser(entry) && !entry.agent ? 'Deleted user' : author ?? 'Not recorded' }}</bdi>
+            <bdi class="cwa:wrap-anywhere">{{ isDeletedUser(entry.user?.username) && !entry.agent ? 'Deleted user' : author ?? 'Not recorded' }}</bdi>
             <CwaUiBadge
               v-if="entry.agent"
               tone="warning"

@@ -8,7 +8,7 @@ import type { ResourceModelField } from '#cwa/resources/model-editors'
 import type { CwaFieldState } from '#cwa/storage/stores/resources/state'
 import CwaUiManagerTab from '#cwa/templates/components/ui/ManagerTab.vue'
 import CwaUiNumber from '#cwa/templates/components/ui/Number.vue'
-import { publishBlocked } from '#cwa/admin/saving/publish-permission'
+import { publishBlocked } from '#cwa/admin/publish-permission'
 
 const { exposeMeta, $cwa } = useCwaResourceManagerTab({
   name: 'Order',

@@ -3,7 +3,7 @@
 import { describe, expect, test, vi, beforeEach } from 'vitest'
 import { ref, nextTick } from 'vue'
 
-import { useCwaHtmlContent } from '#cwa/composables/public/html-content'
+import { useCwaHtmlContent } from '#cwa/composables/public/cwa-html-content'
 
 const mounted = vi.hoisted(() => ({ cb: undefined as undefined | (() => void) }))
 const beforeUnmount = vi.hoisted(() => ({ cb: undefined as undefined | (() => void) }))

@@ -28,7 +28,7 @@ import { useCwa } from '#cwa/composables/public/cwa'
 import { useCwaToast } from '#cwa/composables/public/cwa-toast'
 import { useStepUpAction } from '#cwa/composables/step-up-action'
 import { usePersonalDataDownload } from '#cwa/composables/personal-data-download'
-import { confirmChoice } from '#cwa/admin/saving/resource-confirm'
+import { confirmChoice } from '#cwa/admin/dialogs/resource-confirm'
 import { deleteOwnAccount, erasureRefusal, forgetUser } from '#cwa/api/auth/account-erasure'
 
 const { user, disabledReason, hash } = defineProps<{

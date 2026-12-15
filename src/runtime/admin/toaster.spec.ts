@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { createApp, nextTick } from 'vue'
-import { mountToaster } from '#cwa/admin/saving/toaster'
+import { mountToaster } from '#cwa/admin/toaster'
 
 afterEach(() => {
   document.body.innerHTML = ''

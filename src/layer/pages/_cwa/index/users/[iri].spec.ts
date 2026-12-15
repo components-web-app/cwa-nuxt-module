@@ -22,7 +22,7 @@ const { mockUseResendVerifyEmail, mockConfirm, showToast, route, cwaFetch, showL
   route: { name: '_cwa-users-user-iri', params: { iri: '/users/uuid-user' } as Record<string, string>, query: {}, hash: '' },
 }))
 
-vi.mock('#cwa/composables/public/useCwaResendVerifyEmail', () => ({
+vi.mock('#cwa/composables/public/cwa-resend-verify-email', () => ({
   useCwaResendVerifyEmail: mockUseResendVerifyEmail,
 }))
 

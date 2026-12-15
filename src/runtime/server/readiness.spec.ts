@@ -18,13 +18,6 @@ describe('classifyReadiness', () => {
     expect(verdict.reason).toContain(url)
   })
 
-  test('a 404 is ready but reported, because the API may predate the health endpoint', () => {
-    const verdict = classifyReadiness(url, { status: 404 })
-
-    expect(verdict.ready).toBe(true)
-    expect(verdict.reason).toContain(url)
-  })
-
   test('a redirect is not ready and says where it was sent', () => {
     expect(classifyReadiness(url, { status: 308, location: 'https://elsewhere.example.com/' })).toEqual({
       ready: false,

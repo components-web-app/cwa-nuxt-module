@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { clearSessionCaches } from './session-caches'
+import { clearSessionCaches } from './clear-session-caches'
 
 function stubCacheStorage(names: string[]) {
   const store = new Set(names)

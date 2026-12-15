@@ -11,7 +11,7 @@ import type { CwaFetcherStoreInterface, FetcherStore } from '../../storage/store
 import type Fetcher from '../fetcher/fetcher'
 import { encodePathHeader } from '../fetcher/path-header'
 import type { RealtimeEvent } from '#cwa/admin/realtime/presence'
-import { useProcess } from '#cwa/composables/process'
+import { useProcess } from '#cwa/utils/process'
 
 const REALTIME_EVENT_TYPE = 'CwaRealtimeEvent'
 const RECONNECT_FIRST_MS = 2000

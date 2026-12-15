@@ -116,7 +116,7 @@ function createSyncWatcher(groupSynchronizer: ComponentGroupUtilSynchronizer, op
 
 describe('Group synchronizer', () => {
   beforeAll(async () => {
-    await import('../../../admin/pages/allowed-components')
+    await import('../../../admin/components/allowed-components')
   })
 
   beforeEach(() => {

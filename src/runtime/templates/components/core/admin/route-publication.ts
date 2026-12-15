@@ -1,5 +1,5 @@
 // Works out a route's go-live and end state, inherited or its own, and the badge text for it.
-import { formatDateTime } from './date-time-input'
+import { formatDateTime } from '../../../../resources/date-time-input'
 
 export type RouteLiveState = 'live' | 'scheduled' | 'draft'
 export type RouteReachState = RouteLiveState | 'ended'
@@ -98,10 +98,6 @@ export function isRouteGatedByAncestor(resource?: CwaRouteLiveAt | null, now: Da
     return false
   }
   return effective > own && effective > now.getTime()
-}
-
-export function routeLiveStateLabel(resource?: CwaRouteLiveAt | null, now: Date = new Date()): string {
-  return stateLabels[getRouteLiveState(resource, now)]
 }
 
 export function routeStatus(resource?: CwaRouteLiveAt | null, now: Date = new Date()): RouteStatus {

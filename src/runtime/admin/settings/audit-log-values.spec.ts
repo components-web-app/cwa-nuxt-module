@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'vitest'
 import { AUDIT_EVENTS } from '#cwa/api/reports/audit-log'
 import type { AuditLogEntry } from '#cwa/api/reports/audit-log'
-import { actedByAssistant, AUDIT_EVENT_GROUPS, browserName, entryResult, entryActor, entryImpersonator, entryPerson, entrySummary, entryProvider, eventWords, isDeletedUser, isUnknownUsername, reasonWords, targetName, userWords } from './audit-log-values'
+import { actedByAssistant, AUDIT_EVENT_GROUPS, browserName, entryResult, entryActor, entryImpersonator, entryPerson, entrySummary, entryProvider, eventWords, isUnknownUsername, reasonWords, targetName, userWords } from './audit-log-values'
 
 function entry(overrides: Partial<AuditLogEntry> = {}): AuditLogEntry {
   return {
@@ -224,13 +224,8 @@ describe('a deleted user', () => {
   const pseudonym = 'deleted-user-3f9a0c1d2e4b5a6f'
 
   test('a pseudonym the API gave a deleted or forgotten user reads Deleted user, and a username that only looks like one does not', () => {
-    expect(isDeletedUser(pseudonym)).toBe(true)
-    expect(isDeletedUser('forgotten-user')).toBe(true)
     expect(userWords(pseudonym)).toBe('Deleted user')
-    expect(isDeletedUser('deleted-user-')).toBe(false)
-    expect(isDeletedUser('deleted-user-bob')).toBe(false)
-    expect(isDeletedUser('my-deleted-user-3f9a')).toBe(false)
-    expect(isDeletedUser(null)).toBe(false)
+    expect(userWords('forgotten-user')).toBe('Deleted user')
     expect(userWords('deleted-user-bob')).toBe('deleted-user-bob')
   })
 

@@ -2,7 +2,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, useId, useTemplateRef, watch } from 'vue'
 import type { ComponentPublicInstance } from 'vue'
-import type { CwaToastOptions, CwaToastTone } from '#cwa/admin/saving/toaster'
+import type { CwaToastOptions, CwaToastTone } from '#cwa/admin/toaster'
 import Button from '../../ui/Button.vue'
 import Toast from './Toast.vue'
 

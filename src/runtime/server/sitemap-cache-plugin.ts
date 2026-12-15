@@ -2,7 +2,7 @@
 import type { H3Event } from 'h3'
 import { setResponseHeader } from 'h3'
 import { defineNitroPlugin } from 'nitropack/runtime'
-import { buildSitemapCacheHeaders } from '#cwa/api/site/sitemap-cache'
+import { buildSitemapCacheHeaders } from '#cwa/server/sitemap-cache-headers'
 import { useSitemapCacheSettings } from './sitemap-cache-config'
 
 export default defineNitroPlugin((nitroApp) => {

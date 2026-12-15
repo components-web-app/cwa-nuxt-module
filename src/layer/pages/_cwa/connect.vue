@@ -175,7 +175,7 @@ import { stepUpPassword } from '#cwa/api/auth/two-factor'
 import type { CwaUser } from '#cwa/storage/stores/auth/state'
 import { assistantRedirectTarget, assistantRequestId, decideAssistantRequest, isAppOnThisComputer, LIVE_CHANGES_PERMISSION, liveChangesConfirm, liveChangesRefusal, readAssistantRequest } from '#cwa/api/auth/assistant-connections'
 import type { AssistantAuthorizationRequest, AssistantDecision } from '#cwa/api/auth/assistant-connections'
-import { PUBLISH_REASON } from '#cwa/admin/saving/publish-permission'
+import { PUBLISH_REASON } from '#cwa/admin/publish-permission'
 import { loginPath } from '#build/cwa-login-path'
 import { definePageMeta, navigateTo, useHead, useRoute } from '#imports'
 

@@ -3,7 +3,7 @@ import { defineEventHandler, parseCookies, getRequestURL, getRequestHeader, crea
 import { jwtDecode } from 'jwt-decode'
 import { resolvedConfigToSiteConfig } from '#cwa/build-shared/site-config'
 import { updateSiteConfig } from '#site-config/server/composables'
-import { fallbackSiteConfig, resolveConfigEventHandler } from '#cwa/server/useFetcher'
+import { fallbackSiteConfig, resolveConfigEventHandler } from '#cwa/server/site-config-lookup'
 import { ADMIN_TOKEN_ROLES, canEdit } from '#cwa/server/is-admin'
 import { loginPath } from '#cwa/server/login-path'
 

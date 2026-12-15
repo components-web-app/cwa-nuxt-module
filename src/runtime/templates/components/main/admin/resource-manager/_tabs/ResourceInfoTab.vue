@@ -6,8 +6,8 @@ import { useNuxtApp } from '#app/nuxt'
 import { useCwaResourceManagerTab } from '#cwa/composables/public/cwa-resource-manager-tab'
 import { DEFAULT_TAB_ORDER } from '#cwa/admin/manager-tabs-resolver'
 import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
-import { fetchComponentUsage } from '#cwa/admin/pages/component-usage'
-import type { ComponentUsage } from '#cwa/admin/pages/component-usage'
+import { fetchComponentUsage } from '#cwa/admin/components/component-usage'
+import type { ComponentUsage } from '#cwa/admin/components/component-usage'
 import type { CwaConfirmLine } from '#cwa/types/confirm'
 import CwaUiBadge from '#cwa/templates/components/ui/Badge.vue'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
@@ -15,7 +15,7 @@ import CwaUiInput from '#cwa/templates/components/ui/Input.vue'
 import CopyButton from '#cwa/templates/components/core/ui/CopyButton.vue'
 import CwaUiManagerRowDivider from '#cwa/templates/components/ui/ManagerRowDivider.vue'
 import CwaUiManagerTab from '#cwa/templates/components/ui/ManagerTab.vue'
-import { publishBlocked } from '#cwa/admin/saving/publish-permission'
+import { publishBlocked } from '#cwa/admin/publish-permission'
 
 const { exposeMeta, iri, $cwa, resource } = useCwaResourceManagerTab({
   name: 'Info',
@@ -73,7 +73,7 @@ function deleteLines(total: number, here: boolean, draft: DraftState): CwaConfir
 }
 
 async function chooseDelete(componentIri: string, total: number, here: boolean, draft: DraftState): Promise<DeleteChoice | undefined> {
-  const { confirmChoice, editingNotice } = await import('#cwa/admin/saving/resource-confirm')
+  const { confirmChoice, editingNotice } = await import('#cwa/admin/dialogs/resource-confirm')
   const notice = await editingNotice($cwa, componentIri)
   const shared = total > 1
   const choices = [...(here ? ['here' as const] : []), ...(draft === 'live' ? ['draft' as const] : [])]

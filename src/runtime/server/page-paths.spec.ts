@@ -1,12 +1,12 @@
 // @vitest-environment node
 
 import { beforeEach, describe, expect, test, vi } from 'vitest'
-import { fetchCwaPagePaths } from './cwa-page-paths'
+import { fetchCwaPagePaths } from './page-paths'
 
 const mockFetcher = vi.fn()
 const mockResolveConfigEventHandler = vi.fn()
 
-vi.mock('./useFetcher', () => ({
+vi.mock('./site-config-lookup', () => ({
   default: () => ({ fetcher: mockFetcher }),
   resolveConfigEventHandler: (...args: any[]) => mockResolveConfigEventHandler(...args),
 }))

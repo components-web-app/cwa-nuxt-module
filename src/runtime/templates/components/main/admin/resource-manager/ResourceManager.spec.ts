@@ -64,7 +64,7 @@ vi.mock('#cwa/composables/transitions', () => ({
 
 const confirmState = vi.hoisted(() => ({ reveal: vi.fn(async () => ({ isCanceled: false })) }))
 
-vi.mock('#cwa/admin/saving/confirm-dialog', () => ({
+vi.mock('#cwa/admin/dialogs/confirm-dialog', () => ({
   createConfirmDialog: vi.fn(async () => ({ reveal: confirmState.reveal })),
 }))
 

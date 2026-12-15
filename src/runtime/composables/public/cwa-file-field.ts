@@ -1,7 +1,7 @@
 // useCwaFileField: the media, URL and srcset of one file field of a resource.
 import { computed, toRef } from 'vue'
 import type { FileOpsType } from '#cwa/composables/cwa-file'
-import type { MediaFile, CwaFileReturnType } from '#cwa/composables/public/cwa-file'
+import type { MediaFile, CwaFileReturnType } from '#cwa/composables/public/cwa-file-types'
 import { useCwaFile } from '#cwa/composables/cwa-file'
 import { useCwa } from '#cwa/composables/public/cwa'
 import type { IriProp } from './cwa-resource'

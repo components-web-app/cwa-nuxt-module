@@ -42,10 +42,6 @@ function cleanUiName(componentName: string) {
   return componentName.replace(/^CwaPage/, '')
 }
 
-function fullPageUiName(uiComponent: string | null | undefined) {
-  return uiComponent ? 'CwaPage' + cleanUiName(uiComponent) : uiComponent
-}
-
 export function logLoadFailure(what: string) {
   return (error: unknown) => {
     consola.error(`[CWA] Could not load the ${what}`, error)
@@ -97,15 +93,7 @@ export function usePageDetailsOptions({ rootIri, localResourceData, form, apiDoc
     }
   }))
 
-  const pageUiModel = {
-    ...form.model<string>('uiComponent'),
-    model: computed({
-      get: () => fullPageUiName(localResourceData.value?.uiComponent),
-      set: (value: string | null | undefined) => {
-        localResourceData.value && (localResourceData.value.uiComponent = value)
-      },
-    }),
-  } as ReturnType<typeof form.model<string>>
+  const pageUiModel = form.model<string>('uiComponent')
 
   const pageStyles = computed<CwaStyles | undefined>(() => {
     const uiComponent = localResourceData.value?.uiComponent

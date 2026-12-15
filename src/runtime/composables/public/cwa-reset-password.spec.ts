@@ -2,7 +2,7 @@
 import { describe, expect, test, vi, beforeEach } from 'vitest'
 import { FetchError } from 'ofetch'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
-import { useCwaResetPassword } from '#cwa/composables/public/reset-password'
+import { useCwaResetPassword } from '#cwa/composables/public/cwa-reset-password'
 
 vi.mock('#build/cwa-login-path', () => ({ loginPath: '/sign-in' }))
 

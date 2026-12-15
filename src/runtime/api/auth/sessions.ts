@@ -2,6 +2,7 @@
 import type { FetchError } from 'ofetch'
 import type Cwa from '#cwa/cwa'
 import { userIdOf } from '#cwa/api/auth/two-factor'
+import { jsonPost } from './json-post'
 
 type SessionsApi = Pick<Cwa, 'cwaFetch'>
 
@@ -31,7 +32,7 @@ export function storedIdleTimeoutRoles(roles: string[] | null | undefined): stri
 }
 
 function post($cwa: SessionsApi, path: string) {
-  return $cwa.cwaFetch.fetch<undefined>(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: {}, retry: 0, timeout: TIMEOUT })
+  return $cwa.cwaFetch.fetch<undefined>(path, jsonPost(undefined, TIMEOUT))
 }
 
 export function signOutEverywhere($cwa: SessionsApi) {

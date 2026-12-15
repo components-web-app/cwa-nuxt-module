@@ -14,7 +14,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import * as app from 'nuxt/app'
 import { createError } from 'h3'
 import { toRaw } from 'vue'
-import * as processComposables from '../../../composables/process'
+import * as processComposables from '../../../utils/process'
 
 vi.mock('../../../resources/resource-utils', async (importOriginal) => {
   const actual = await importOriginal<typeof ResourceUtils>()

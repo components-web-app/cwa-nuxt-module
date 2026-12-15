@@ -9,7 +9,7 @@ import { flush } from './replay-cwa-fetch'
 import { CHAPTER_ONE_PAGE, settle } from './nav-helpers'
 import type { Harness } from './nav-helpers'
 import routeMiddleware from '#cwa/middleware/route-middleware'
-import * as processComposables from '#cwa/composables/process'
+import * as processComposables from '#cwa/utils/process'
 
 const REDIRECT_ROUTE = '/topic-1'
 const REDIRECT_TARGET = '/topic-1/chapter-one'

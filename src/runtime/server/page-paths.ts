@@ -1,5 +1,5 @@
 // Lists the paths of routes that render a page, leaving out redirects.
-import useFetcher from './useFetcher'
+import useFetcher from './site-config-lookup'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 
 const ROUTES_PATH = '/_/routes?pagination=false'

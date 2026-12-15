@@ -4,7 +4,7 @@ import type Cwa from '#cwa/cwa'
 import type { CwaConfirmPassword, CwaConfirmRefused } from '#cwa/types/confirm'
 import type { CwaUser } from '#cwa/storage/stores/auth/state'
 import { retryAfterSeconds } from '../retry-after'
-import { jsonPost, proofBody } from '../json-post'
+import { jsonPost, proofBody } from './json-post'
 import { formatDateTime } from '#cwa/resources/date-time-input'
 
 export type TwoFactorMethod = 'totp' | 'passkey' | 'recovery'

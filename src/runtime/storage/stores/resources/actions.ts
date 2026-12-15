@@ -27,7 +27,7 @@ import { navigateTo, showError, useRequestHeaders, useRequestURL, useResponseHea
 import type { NuxtApp } from 'nuxt/app'
 import { parse as parseCookie } from 'set-cookie-parser'
 import { type SetCookie, stringifySetCookie } from 'cookie'
-import { useProcess } from '#cwa/composables/process'
+import { useProcess } from '#cwa/utils/process'
 import { clearsSentCookie } from '#cwa/api/auth/cleared-cookies'
 
 export interface SaveResourceEvent { resource: CwaResource, isNew?: undefined | false }

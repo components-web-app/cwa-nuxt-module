@@ -27,7 +27,7 @@ vi.mock('#cwa/templates/components/main/auth/TwoFactorSetupPage.vue', async () =
   } }
 })
 vi.mock('#cwa/admin/account/session-lock', async importOriginal => ({ ...await importOriginal<typeof import('#cwa/admin/account/session-lock')>(), sessionLock: () => fake.lock }))
-vi.mock('#cwa/composables/public/login', () => ({ useCwaLogin: (ops: { onSignedIn: () => void }) => {
+vi.mock('#cwa/composables/public/cwa-login', () => ({ useCwaLogin: (ops: { onSignedIn: () => void }) => {
   fake.login.onSignedIn = ops.onSignedIn
   return fake.login
 } }))
