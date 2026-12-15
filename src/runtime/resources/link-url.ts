@@ -1,8 +1,11 @@
 const PATH = /^\/(?!\/)\S*$/
 const ABSOLUTE = /^https?:\/\/[^\s/?#]+(?:[/?#]\S*)?$/i
+const IN_PAGE = /^#\S*$/
+const CONTACT = /^(?:mailto|tel):\S+$/i
+const MAX_LENGTH = 2048
 
 export function isLinkUrl(value: unknown): boolean {
-  return typeof value === 'string' && (PATH.test(value) || ABSOLUTE.test(value))
+  return typeof value === 'string' && value.length <= MAX_LENGTH && [PATH, ABSOLUTE, IN_PAGE, CONTACT].some(pattern => pattern.test(value))
 }
 
 export function isOffSiteUrl(value: unknown): boolean {
