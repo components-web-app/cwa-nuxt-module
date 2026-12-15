@@ -104,9 +104,9 @@ import Spinner from '../../ui/Spinner.vue'
 import TotpSetup from '../../core/two-factor/TotpSetup.vue'
 import RecoveryCodes from '../../core/two-factor/RecoveryCodes.vue'
 import EnrolMethodChoice from '../../core/two-factor/EnrolMethodChoice.vue'
-import { confirmTotp, enrolOptions, readTwoFactorStatus, registerFirstPasskey, setupSkipLabel, skipTwoFactorSetup, startPasskeyEnrolment, startTotp, twoFactorRefusal } from '#cwa/api/two-factor'
-import type { TwoFactorEnrolMethod } from '#cwa/api/two-factor'
-import { canUsePasskeys, createPasskey, PasskeyError } from '#cwa/api/passkeys'
+import { confirmTotp, enrolOptions, readTwoFactorStatus, registerFirstPasskey, setupSkipLabel, skipTwoFactorSetup, startPasskeyEnrolment, startTotp, twoFactorRefusal } from '#cwa/api/auth/two-factor'
+import type { TwoFactorEnrolMethod } from '#cwa/api/auth/two-factor'
+import { canUsePasskeys, createPasskey, PasskeyError } from '#cwa/api/auth/passkeys'
 import { useCwa } from '#cwa/composables/public/cwa'
 
 const { main = true, confirmPassword = false, restartText = '< Back to sign in', takeFocus = false } = defineProps<{

@@ -10,10 +10,10 @@ import { MercureStore } from '#cwa/storage/stores/mercure/mercure-store'
 import { ResourcesStore } from '#cwa/storage/stores/resources/resources-store'
 import { FetcherStore } from '#cwa/storage/stores/fetcher/fetcher-store'
 import * as processComposables from '#cwa/composables/process'
-import MercureClient from '#cwa/api/mercure-client'
+import MercureClient from '#cwa/api/mercure/mercure-client'
 import { watchRealtime } from '#cwa/admin/realtime/realtime-start'
-import { installFakeEventSource } from '../../../test/utils/fake-event-source'
-import { fakeWriteHeaders } from '../../../test/utils/fake-write-headers'
+import { installFakeEventSource } from '../../../../test/utils/fake-event-source'
+import { fakeWriteHeaders } from '../../../../test/utils/fake-write-headers'
 import { CwaServices } from '#cwa/cwa-services'
 
 vi.mock('#app/nuxt', () => ({ useNuxtApp: () => ({ vueApp: { _container: null } }) }))

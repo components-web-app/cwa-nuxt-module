@@ -7,7 +7,7 @@ import RoutesTab from './RoutesTab.vue'
 import RoutesTabView from './RoutesTabView.vue'
 import RoutesTabManage from './RoutesTabManage.vue'
 import * as cwaComposable from '#cwa/composables/public/cwa'
-import Mercure from '#cwa/api/mercure'
+import Mercure from '#cwa/api/mercure/mercure'
 import ApiDocumentation from '#cwa/api/api-documentation'
 import Fetcher from '#cwa/api/fetcher/fetcher'
 import FetchStatusManager from '#cwa/api/fetcher/fetch-status-manager'
@@ -17,7 +17,7 @@ import { CwaResourceApiStatuses } from '#cwa/storage/stores/resources/state'
 import { ResourceTypeFromIri } from '#cwa/resources/resource-utils'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 
-vi.mock('#cwa/api/mercure')
+vi.mock('#cwa/api/mercure/mercure')
 vi.mock('#cwa/api/api-documentation')
 
 enableAutoUnmount(afterEach)

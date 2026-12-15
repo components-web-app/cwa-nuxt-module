@@ -7,8 +7,8 @@ import type CwaFetch from '#cwa/api/fetcher/cwa-fetch'
 import { useCwaSiteConfig } from '#cwa/composables/public/useCwaSiteConfig'
 import type { SiteConfigChanges, SiteConfigParams } from '#cwa/types'
 import type { CwaResource } from '#cwa/resources/resource-utils'
-import type { SiteConfigSaveFailure } from '#cwa/api/site-config-save'
-import type { PageCacheWarmProgress, PageCacheWarmSummary } from '#cwa/api/page-cache-warm'
+import type { SiteConfigSaveFailure } from '#cwa/api/site/site-config-save'
+import type { PageCacheWarmProgress, PageCacheWarmSummary } from '#cwa/api/site/page-cache-warm'
 
 export default class SiteConfig {
   private utils: ReturnType<typeof useCwaSiteConfig>
@@ -62,7 +62,7 @@ export default class SiteConfig {
   }
 
   public async saveConfig(newConfig: SiteConfigChanges): Promise<SiteConfigSaveFailure[]> {
-    const { saveSiteConfig } = await import('#cwa/api/site-config-save')
+    const { saveSiteConfig } = await import('#cwa/api/site/site-config-save')
     return saveSiteConfig(this.cwaFetch, this.store, this.userConfig, newConfig, () => this.loadConfig())
   }
 
@@ -88,7 +88,7 @@ export default class SiteConfig {
       method: 'POST',
       responseType: 'stream',
     })
-    const { readWarmStream } = await import('#cwa/api/page-cache-warm')
+    const { readWarmStream } = await import('#cwa/api/site/page-cache-warm')
     return readWarmStream(stream, onProgress)
   }
 

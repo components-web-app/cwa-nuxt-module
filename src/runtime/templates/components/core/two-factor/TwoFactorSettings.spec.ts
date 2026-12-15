@@ -4,7 +4,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { axe } from '../../../../../../test/utils/axe'
 import { attestationCredential, installWebAuthn, removeWebAuthn } from '../../../../../../test/utils/webauthn'
 import TwoFactorSettings from './TwoFactorSettings.vue'
-import { ssoNavigation } from '#cwa/api/sso'
+import { ssoNavigation } from '#cwa/api/auth/sso'
 
 const { fetch, confirm, show, refreshUser, user } = vi.hoisted(() => ({ fetch: vi.fn(), confirm: vi.fn(), show: vi.fn(), refreshUser: vi.fn(), user: { current: {} as Record<string, unknown> } }))
 vi.mock('#cwa/composables/public/cwa', () => ({

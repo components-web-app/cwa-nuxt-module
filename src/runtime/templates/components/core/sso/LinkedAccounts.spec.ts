@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter, routerKey } from 'vue-router'
 import { axe } from '../../../../../../test/utils/axe'
-import { ssoNavigation } from '#cwa/api/sso'
+import { ssoNavigation } from '#cwa/api/auth/sso'
 import LinkedAccounts from './LinkedAccounts.vue'
 
 const { fetch, confirm, show, user } = vi.hoisted(() => ({ fetch: vi.fn(), confirm: vi.fn(), show: vi.fn(), user: { current: {} as Record<string, unknown> } }))

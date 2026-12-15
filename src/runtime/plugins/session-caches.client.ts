@@ -1,7 +1,7 @@
 import type { ObjectPlugin } from '#app/nuxt'
 import { defineNuxtPlugin } from '#imports'
 import type Cwa from '#cwa/cwa'
-import { clearSessionCaches } from '#cwa/api/session-caches'
+import { clearSessionCaches } from '#cwa/api/site/session-caches'
 // @ts-ignore
 import { options } from '#build/cwa-options'
 

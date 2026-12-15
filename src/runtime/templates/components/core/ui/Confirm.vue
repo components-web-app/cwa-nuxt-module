@@ -15,7 +15,7 @@ import { moveFocus } from './move-focus'
 import { fieldBox, fieldFill } from './field-looks'
 import { typedCanStillMatch, typedMatches } from './confirm-typed'
 import type { CwaConfirmFactor, CwaConfirmLine, CwaConfirmPassword, CwaConfirmRefused, CwaConfirmTwoFactor, CwaConfirmTyped } from '#cwa/types/confirm'
-import { canUsePasskeys } from '#cwa/api/passkeys'
+import { canUsePasskeys } from '#cwa/api/auth/passkeys'
 import type { ButtonTone } from '../../ui/kit-looks'
 
 const { title, description, list = [], lines = [], keep = 'Keep editing', extra, extraTone, alternative, alternativeTone, go, tone = 'danger', typed, password, blocked } = defineProps<{

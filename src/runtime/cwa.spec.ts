@@ -9,7 +9,7 @@ import type { Router } from 'vue-router'
 import Cwa from './cwa'
 import { Storage } from './storage/storage'
 import ApiDocumentation from './api/api-documentation'
-import Mercure from './api/mercure'
+import Mercure from './api/mercure/mercure'
 import Fetcher from './api/fetcher/fetcher'
 import CwaFetch from './api/fetcher/cwa-fetch'
 import FetchStatusManager from './api/fetcher/fetch-status-manager'
@@ -19,9 +19,9 @@ import * as processComposables from './composables/process'
 import Admin from './admin/admin'
 import NavigationGuard from './admin/navigation-guard'
 import { ComponentGroupReorders } from './admin/reorder/component-group-reorder'
-import Auth from './api/auth'
-import SiteConfig from '#cwa/api/site-config'
-import OrphanedResources from '#cwa/api/orphaned-resources'
+import Auth from './api/auth/auth'
+import SiteConfig from '#cwa/api/site/site-config'
+import OrphanedResources from '#cwa/api/reports/orphaned-resources'
 import { UNSET_API_URL } from '#cwa/api/api-url'
 import { watchRealtime } from './admin/realtime/realtime-start'
 import * as nuxtApp from '#app/nuxt'
@@ -82,7 +82,7 @@ vi.mock('./api/fetcher/fetcher', function () {
 
 vi.mock('./admin/realtime/realtime-start', () => ({ watchRealtime: vi.fn() }))
 
-vi.mock('./api/mercure', function () {
+vi.mock('./api/mercure/mercure', function () {
   const MercureInstance = vi.fn(function () {
     return {
       name: 'MERCURE',
@@ -112,7 +112,7 @@ vi.mock('./api/api-documentation', function () {
   }
 })
 
-vi.mock('#cwa/api/site-config', function () {
+vi.mock('#cwa/api/site/site-config', function () {
   return {
     default: vi.fn(function () {
       return {
@@ -142,7 +142,7 @@ vi.mock('./resources/resources-manager', function () {
   }
 })
 vi.mock('./resources/resources')
-vi.mock('./api/auth', function () {
+vi.mock('./api/auth/auth', function () {
   return {
     default: vi.fn(function () {
       return {
@@ -152,7 +152,7 @@ vi.mock('./api/auth', function () {
   }
 })
 vi.mock('./api/forms')
-vi.mock('#cwa/api/orphaned-resources')
+vi.mock('#cwa/api/reports/orphaned-resources')
 vi.mock('./admin/admin', function () {
   return {
     default: vi.fn(function () {

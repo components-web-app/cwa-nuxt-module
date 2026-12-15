@@ -5,7 +5,7 @@ import { h } from 'vue'
 import { axe } from '../../../../../../test/utils/axe'
 import LoginPage from '../../main/auth/LoginPage.vue'
 import SsoSignIn from './SsoSignIn.vue'
-import { SSO_SIGN_IN_KEY } from '#cwa/api/auth'
+import { SSO_SIGN_IN_KEY } from '#cwa/api/auth/auth'
 
 const { fetch } = vi.hoisted(() => ({ fetch: vi.fn() }))
 vi.mock('#cwa/composables/public/cwa', () => ({ useCwa: () => ({ cwaFetch: { fetch } }) }))

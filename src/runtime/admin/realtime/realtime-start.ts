@@ -3,7 +3,7 @@ import type { NuxtApp } from 'nuxt/app'
 import type Cwa from '#cwa/cwa'
 import type { CwaMercureStoreInterface } from '#cwa/storage/stores/mercure/mercure-store'
 import type { CwaResourcesStoreInterface } from '#cwa/storage/stores/resources/resources-store'
-import type { MercureSink } from '#cwa/api/mercure-client'
+import type { MercureSink } from '#cwa/api/mercure/mercure-client'
 import type { RealtimeSession } from '#cwa/admin/realtime/realtime-session'
 
 export interface RealtimeStartOptions {

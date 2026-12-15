@@ -1,6 +1,6 @@
 import type Cwa from '#cwa/cwa'
 import type { PersonalDataProof } from './personal-data-export'
-import { jsonPost, proofBody } from './json-post'
+import { jsonPost, proofBody } from '../json-post'
 import { twoFactorRefusal, userIdOf } from './two-factor'
 
 const TIMEOUT = 30000

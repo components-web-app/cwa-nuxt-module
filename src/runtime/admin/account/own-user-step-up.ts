@@ -2,7 +2,7 @@ import type Cwa from '#cwa/cwa'
 import type { CwaConfirmFactor, CwaConfirmOptions, CwaConfirmRefused } from '#cwa/types/confirm'
 import { writeOwnUser } from './own-user-write'
 import type { OwnUserWriteResult } from './own-user-write'
-import { stepUpPassword, stepUpRefusal, TWO_FACTOR_CODE } from '#cwa/api/two-factor'
+import { stepUpPassword, stepUpRefusal, TWO_FACTOR_CODE } from '#cwa/api/auth/two-factor'
 
 export interface OwnUserStepUp {
   description: string

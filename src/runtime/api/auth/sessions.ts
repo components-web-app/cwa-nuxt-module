@@ -1,6 +1,6 @@
 import type { FetchError } from 'ofetch'
 import type Cwa from '#cwa/cwa'
-import { userIdOf } from '#cwa/api/two-factor'
+import { userIdOf } from '#cwa/api/auth/two-factor'
 
 type SessionsApi = Pick<Cwa, 'cwaFetch'>
 

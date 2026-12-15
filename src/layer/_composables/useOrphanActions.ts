@@ -4,7 +4,7 @@ import { consola as logger } from 'consola'
 import { useCwa } from '#cwa/composables/public/cwa'
 import { useCwaConfirm } from '#cwa/composables/public/cwa-confirm'
 import type { CwaConfirmOptions } from '#cwa/types/confirm'
-import { orphanedResourceEndpoint } from '#cwa/api/orphaned-resources'
+import { orphanedResourceEndpoint } from '#cwa/api/reports/orphaned-resources'
 import { isNotFound, statusLabel } from './useOrphanReport'
 
 export interface DeletableRow {

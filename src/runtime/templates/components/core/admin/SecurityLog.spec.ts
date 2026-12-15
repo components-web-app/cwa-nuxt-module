@@ -8,7 +8,7 @@ import SecurityLog from './SecurityLog.vue'
 import Select from '#cwa/templates/components/ui/Select.vue'
 import Segmented from '#cwa/templates/components/ui/Segmented.vue'
 import DayRangePicker from '#cwa/templates/components/ui/DayRangePicker.vue'
-import type { AuditLogEntry } from '#cwa/api/audit-log'
+import type { AuditLogEntry } from '#cwa/api/reports/audit-log'
 import type { MenuEntry } from '#cwa/templates/components/core/ui/menu-entries'
 import * as cwaComposable from '#cwa/composables/public/cwa'
 

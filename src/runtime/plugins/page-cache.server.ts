@@ -1,7 +1,7 @@
 import type { ObjectPlugin } from '#app/nuxt'
 import { defineNuxtPlugin, useRequestEvent } from '#imports'
 import type Cwa from '#cwa/cwa'
-import { buildPageCacheHeaders, resolvePageCacheOptions } from '#cwa/api/http-cache'
+import { buildPageCacheHeaders, resolvePageCacheOptions } from '#cwa/api/site/http-cache'
 // @ts-ignore
 import { pageCache } from '#build/cwa-render-options'
 

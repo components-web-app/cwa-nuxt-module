@@ -26,14 +26,14 @@ export function useSsoStepUp() {
     if (!router) {
       return window.location.pathname
     }
-    const { SSO_LANDING_KEYS } = await import('#cwa/api/sso-landing')
+    const { SSO_LANDING_KEYS } = await import('#cwa/api/auth/sso-landing')
     const { path, query } = router.currentRoute.value
     return router.resolve({ path, query: Object.fromEntries(Object.entries(query).filter(([key]) => !(SSO_LANDING_KEYS as readonly string[]).includes(key))) }).fullPath
   }
 
   async function reauthenticate(step: SsoStepUp) {
-    const sso = await import('#cwa/api/sso')
-    const { twoFactorRefusal } = await import('#cwa/api/two-factor')
+    const sso = await import('#cwa/api/auth/sso')
+    const { twoFactorRefusal } = await import('#cwa/api/auth/two-factor')
     let identities
     try {
       identities = await sso.readSsoIdentities($cwa)
@@ -75,7 +75,7 @@ export function useSsoStepUp() {
     if (user?.ssoOnly !== true) {
       return true
     }
-    const { recentlyReauthenticated } = await import('#cwa/api/sso')
+    const { recentlyReauthenticated } = await import('#cwa/api/auth/sso')
     return recentlyReauthenticated() || reauthenticate(step)
   }
 
@@ -87,8 +87,8 @@ export function useSsoStepUp() {
     if (!('sso_reauthenticated' in route.query) && !('sso_error' in route.query)) {
       return undefined
     }
-    const { takeSsoReauthentication, ssoReauthenticationError } = await import('#cwa/api/sso')
-    const { SSO_LANDING_KEYS } = await import('#cwa/api/sso-landing')
+    const { takeSsoReauthentication, ssoReauthenticationError } = await import('#cwa/api/auth/sso')
+    const { SSO_LANDING_KEYS } = await import('#cwa/api/auth/sso-landing')
     const landed = takeSsoReauthentication(route.query)
     if (!landed) {
       return undefined

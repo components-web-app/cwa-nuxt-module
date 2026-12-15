@@ -3,7 +3,7 @@ import { consola } from 'consola'
 import useFetcher from '#cwa/server/useFetcher'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 import { mergeSiteConfig, responseToSiteConfig } from '#cwa/shared/site-config'
-import { buildCustomSitemapCacheHeaders } from '#cwa/api/sitemap-cache'
+import { buildCustomSitemapCacheHeaders } from '#cwa/api/site/sitemap-cache'
 import { useSitemapCacheSettings } from './sitemap-cache-config'
 
 // this endpoint will return a sitemap as defined by a user in the settings page

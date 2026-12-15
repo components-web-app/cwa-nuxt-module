@@ -9,7 +9,7 @@ import { MercureStore } from '#cwa/storage/stores/mercure/mercure-store'
 import { ResourcesStore } from '#cwa/storage/stores/resources/resources-store'
 import { FetcherStore } from '#cwa/storage/stores/fetcher/fetcher-store'
 import * as processComposables from '#cwa/composables/process'
-import MercureClient from '#cwa/api/mercure-client'
+import MercureClient from '#cwa/api/mercure/mercure-client'
 import { installFakeEventSource } from './fake-event-source'
 
 let hub: ReturnType<typeof installFakeEventSource>

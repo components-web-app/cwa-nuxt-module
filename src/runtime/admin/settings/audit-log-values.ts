@@ -1,4 +1,4 @@
-import type { AuditEvent, AuditLogEntry } from '#cwa/api/audit-log'
+import type { AuditEvent, AuditLogEntry } from '#cwa/api/reports/audit-log'
 import { assistantAuthor } from '#cwa/admin/account/assistant-author'
 import { humanise } from '#cwa/admin/settings/change-history-values'
 

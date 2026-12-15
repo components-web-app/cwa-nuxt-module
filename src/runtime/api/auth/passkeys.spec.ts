@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, test } from 'vitest'
-import { assertionCredential, attestationCredential, installWebAuthn, removeWebAuthn } from '../../../test/utils/webauthn'
-import type { FakeWebAuthn } from '../../../test/utils/webauthn'
+import { assertionCredential, attestationCredential, installWebAuthn, removeWebAuthn } from '../../../../test/utils/webauthn'
+import type { FakeWebAuthn } from '../../../../test/utils/webauthn'
 import { canUsePasskeys, createPasskey, creationOptions, fromBase64url, getPasskey, NO_PASSKEY_SUPPORT, PasskeyError, requestOptions, toBase64url } from './passkeys'
 
 const text = (buffer: ArrayBuffer) => new TextDecoder().decode(buffer)

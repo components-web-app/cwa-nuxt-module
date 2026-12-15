@@ -5,7 +5,7 @@ import CwaUiDialog from '#cwa/templates/components/ui/Dialog.vue'
 import CwaUiBadge from '#cwa/templates/components/ui/Badge.vue'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import CopyableText from './CopyableText.vue'
-import type { AuditLogEntry } from '#cwa/api/audit-log'
+import type { AuditLogEntry } from '#cwa/api/reports/audit-log'
 import { actedByAssistant, browserName, entryActor, entryAssistantName, entryImpersonator, entryProvider, entryReason, entryResult, eventWords, isDeletedUser, isUnknownUsername, targetName, targetTypeWords } from '#cwa/admin/settings/audit-log-values'
 import { formatDateTime } from '#cwa/resources/date-time-input'
 

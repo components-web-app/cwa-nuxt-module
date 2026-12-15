@@ -2,7 +2,7 @@ import { computed, watch, watchEffect } from 'vue'
 import type { ComputedRef, WatchStopHandle } from 'vue'
 import { consola as logger } from 'consola'
 import { storeToRefs } from 'pinia'
-import type Mercure from '../mercure'
+import type Mercure from '../mercure/mercure'
 import type ApiDocumentation from '../api-documentation'
 import type { CwaFetcherStoreInterface, FetcherStore } from '../../storage/stores/fetcher/fetcher-store'
 import type {

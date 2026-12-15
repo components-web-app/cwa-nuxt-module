@@ -74,7 +74,7 @@ import AuthTemplate from './_parts/AuthTemplate.vue'
 import CwaUiInput from '../../ui/Input.vue'
 import CwaUiToggle from '../../ui/Toggle.vue'
 import CwaUiButton from '../../ui/Button.vue'
-import { canUsePasskeys } from '#cwa/api/passkeys'
+import { canUsePasskeys } from '#cwa/api/auth/passkeys'
 
 const { methods, trustedDeviceDays, locked = false, error = undefined, main = true, takeFocus = false } = defineProps<{
   methods: string[]

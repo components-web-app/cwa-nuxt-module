@@ -4,11 +4,11 @@ import { FetchError } from 'ofetch'
 import { withoutTrailingSlash } from 'ufo'
 import { navigateTo, useRoute } from '#imports'
 import { useCwa } from '#cwa/composables/public/cwa'
-import { resolveRedirectTarget } from '#cwa/api/login-redirect'
+import { resolveRedirectTarget } from '#cwa/api/auth/login-redirect'
 import { loginPath } from '#build/cwa-login-path'
-import type { TwoFactorChallenge, TwoFactorMethod } from '#cwa/api/two-factor'
-import { forgetSsoSignIn, recalledSsoProvider, SSO_LANDING_KEYS, ssoLanding, ssoSignInError } from '#cwa/api/sso-landing'
-import type { SsoLanding } from '#cwa/api/sso-landing'
+import type { TwoFactorChallenge, TwoFactorMethod } from '#cwa/api/auth/two-factor'
+import { forgetSsoSignIn, recalledSsoProvider, SSO_LANDING_KEYS, ssoLanding, ssoSignInError } from '#cwa/api/auth/sso-landing'
+import type { SsoLanding } from '#cwa/api/auth/sso-landing'
 
 type CwaLoginStep = 'password' | 'code' | 'setup'
 
@@ -99,7 +99,7 @@ export const useCwaLogin = (ops: UseCwaLoginOps = {}) => {
         step.value = 'setup'
       }
       else if (user.status === 429) {
-        const { twoFactorRefusal } = await import('#cwa/api/two-factor')
+        const { twoFactorRefusal } = await import('#cwa/api/auth/two-factor')
         error.value = twoFactorRefusal(user, 'password').message
       }
       else {
@@ -107,7 +107,7 @@ export const useCwaLogin = (ops: UseCwaLoginOps = {}) => {
       }
     }
     else if (user && 'twoFactor' in user) {
-      const { twoFactorChallenge } = await import('#cwa/api/two-factor')
+      const { twoFactorChallenge } = await import('#cwa/api/auth/two-factor')
       credentials.password = ''
       challenge.value = twoFactorChallenge(user)
       step.value = 'code'
@@ -134,8 +134,8 @@ export const useCwaLogin = (ops: UseCwaLoginOps = {}) => {
     }
     submitting.value = true
     twoFactorError.value = undefined
-    const api = await import('#cwa/api/two-factor')
-    const passkeys = method === 'passkey' ? await import('#cwa/api/passkeys') : undefined
+    const api = await import('#cwa/api/auth/two-factor')
+    const passkeys = method === 'passkey' ? await import('#cwa/api/auth/passkeys') : undefined
     try {
       const factor = passkeys ? await passkeys.getPasskey(await api.passkeyRequestOptions($cwa)) : code.value.trim()
       await api.verifyTwoFactor($cwa, factor, trustDevice.value)

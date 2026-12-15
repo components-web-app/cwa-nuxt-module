@@ -6,7 +6,7 @@ import { Headers } from 'ofetch'
 import { storeToRefs } from 'pinia'
 import { computed, reactive } from 'vue'
 import { consola as logger } from 'consola'
-import Mercure from '../mercure'
+import Mercure from '../mercure/mercure'
 import ApiDocumentation from '../api-documentation'
 import { FetcherStore } from '../../storage/stores/fetcher/fetcher-store'
 import { ResourcesStore } from '../../storage/stores/resources/resources-store'
@@ -44,7 +44,7 @@ vi.mock('../../storage/stores/resources/resources-store', () => {
     }),
   }
 })
-vi.mock('../mercure')
+vi.mock('../mercure/mercure')
 vi.mock('../api-documentation')
 vi.mock('vue', async () => {
   const actual = await vi.importActual<{ watch: typeof vue.watch, watchEffect: typeof vue.watchEffect, computed: typeof vue.computed }>('vue')

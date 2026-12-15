@@ -31,7 +31,7 @@ beforeEach(async () => {
   confirm.mockReset()
   assign.mockReset()
   sessionStorage.clear()
-  const { ssoNavigation } = await import('#cwa/api/sso')
+  const { ssoNavigation } = await import('#cwa/api/auth/sso')
   ssoNavigation.assign = assign
 })
 

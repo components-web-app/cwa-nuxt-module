@@ -5,7 +5,7 @@ import { defineComponent, h, ref } from 'vue'
 import { axe } from '../../../../../../test/utils/axe'
 import { drawsFocusRing, fadesFocusRingFromText } from '../../../../../../test/utils/focus-ring'
 import EnrolMethodChoice from './EnrolMethodChoice.vue'
-import type { TwoFactorEnrolMethod } from '#cwa/api/two-factor'
+import type { TwoFactorEnrolMethod } from '#cwa/api/auth/two-factor'
 
 afterEach(() => {
   document.body.innerHTML = ''

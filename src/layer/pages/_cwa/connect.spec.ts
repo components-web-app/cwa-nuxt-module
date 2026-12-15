@@ -6,7 +6,7 @@ import ConnectPage from './connect.vue'
 import { axe } from '../../../../test/utils/axe'
 import { useRouter } from '#app/composables/router'
 import * as cwaComposable from '#cwa/composables/public/cwa'
-import { resolveRedirectTarget } from '#cwa/api/login-redirect'
+import { resolveRedirectTarget } from '#cwa/api/auth/login-redirect'
 
 const { navigateTo, route, confirm, ready, reauthenticate, showLanding } = vi.hoisted(() => ({ navigateTo: vi.fn(), route: { path: '/_cwa/connect', query: {} as Record<string, unknown> }, confirm: vi.fn(), ready: vi.fn(async () => true), reauthenticate: vi.fn(async () => false), showLanding: vi.fn() }))
 mockNuxtImport('navigateTo', () => navigateTo)

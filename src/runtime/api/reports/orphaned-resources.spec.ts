@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import OrphanedResources, { orphanedResourceEndpoint } from '#cwa/api/orphaned-resources'
+import OrphanedResources, { orphanedResourceEndpoint } from '#cwa/api/reports/orphaned-resources'
 import { ResourceTypeFromIri } from '#cwa/resources/resource-utils'
 
 const requestsModule = vi.hoisted(() => ({ loads: 0 }))
 
-vi.mock('#cwa/api/orphaned-resource-requests', async (importOriginal) => {
+vi.mock('#cwa/api/reports/orphaned-resource-requests', async (importOriginal) => {
   requestsModule.loads++
   return await importOriginal()
 })

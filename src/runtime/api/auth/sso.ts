@@ -1,5 +1,5 @@
 import type Cwa from '#cwa/cwa'
-import { jsonPost, proofBody } from './json-post'
+import { jsonPost, proofBody } from '../json-post'
 
 export type SsoPreset = 'google' | 'microsoft' | 'github' | 'oidc'
 

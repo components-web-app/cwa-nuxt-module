@@ -3,8 +3,8 @@ import { useCwaConfirm } from '#cwa/composables/public/cwa-confirm'
 import type { CwaConfirmFactor, CwaConfirmOptions, CwaConfirmRefused, CwaConfirmTwoFactor } from '#cwa/types/confirm'
 import { useSsoStepUp } from '#cwa/composables/sso-step-up'
 import type { SsoStepUp } from '#cwa/composables/sso-step-up'
-import { needsSsoReauthentication } from '#cwa/api/sso'
-import { stepUpPassword, stepUpRefusal } from '#cwa/api/two-factor'
+import { needsSsoReauthentication } from '#cwa/api/auth/sso'
+import { stepUpPassword, stepUpRefusal } from '#cwa/api/auth/two-factor'
 
 export interface StepUpProof {
   password: string

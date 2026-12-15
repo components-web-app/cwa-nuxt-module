@@ -12,7 +12,7 @@ import type { RealtimeState } from './admin/realtime/remote-changes'
 import type { WriteViolations } from './admin/saving/write-violations'
 import type { InlineEditors } from './admin/editing/inline-editors'
 import type { FailedSaves, FieldStateBookkeeping } from './admin/saving/field-states'
-import type { LoadedPasswordPolicy } from './api/password-policy'
+import type { LoadedPasswordPolicy } from './api/auth/password-policy'
 
 export interface CwaServiceTypes {
   cloneMode: CloneMode

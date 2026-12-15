@@ -1,6 +1,6 @@
 import { useRuntimeConfig } from 'nitropack/runtime'
-import { resolveSitemapCacheOptions } from '#cwa/api/sitemap-cache'
-import type { SitemapCacheOptions } from '#cwa/api/sitemap-cache'
+import { resolveSitemapCacheOptions } from '#cwa/api/site/sitemap-cache'
+import type { SitemapCacheOptions } from '#cwa/api/site/sitemap-cache'
 import type { ApiUrlRuntimeConfig } from '#cwa/api/api-url'
 import { resolveApiUrl } from '#cwa/api/api-url'
 

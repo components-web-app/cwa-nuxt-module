@@ -1,4 +1,4 @@
-import type { ChangeHistoryEntry, ChangeKind } from '#cwa/api/change-history'
+import type { ChangeHistoryEntry, ChangeKind } from '#cwa/api/reports/change-history'
 import { formatDateTime } from '#cwa/resources/date-time-input'
 import { CwaResourceTypes, getResourceTypeFromIri } from '#cwa/resources/resource-utils'
 import { capitalise, pageDataNames } from '#cwa/admin/pages/page-data-names'

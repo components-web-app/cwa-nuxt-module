@@ -28,9 +28,9 @@ import {
   startTotp,
   twoFactorRefusal,
   LAST_FACTOR,
-} from '#cwa/api/two-factor'
-import type { TwoFactorEnrolMethod, TwoFactorPasskey, TwoFactorProof, TwoFactorStatus } from '#cwa/api/two-factor'
-import { canUsePasskeys, createPasskey, PasskeyError } from '#cwa/api/passkeys'
+} from '#cwa/api/auth/two-factor'
+import type { TwoFactorEnrolMethod, TwoFactorPasskey, TwoFactorProof, TwoFactorStatus } from '#cwa/api/auth/two-factor'
+import { canUsePasskeys, createPasskey, PasskeyError } from '#cwa/api/auth/passkeys'
 import { useCwa } from '#cwa/composables/public/cwa'
 import type { CwaConfirmLine, CwaConfirmOptions } from '#cwa/types/confirm'
 import { useCwaToast } from '#cwa/composables/public/cwa-toast'

@@ -1028,7 +1028,7 @@ declare module 'vue-router' {
 }
 declare module '#app' {
   interface RuntimeNuxtHooks {
-    'cwa:auth:signed-in': (payload: { user: import('#cwa/storage/stores/auth/state').CwaUser, method: import('#cwa/api/auth').CwaSignInMethod }) => void | Promise<void>
+    'cwa:auth:signed-in': (payload: { user: import('#cwa/storage/stores/auth/state').CwaUser, method: import('#cwa/api/auth/auth').CwaSignInMethod }) => void | Promise<void>
     'cwa:auth:signed-out': () => void | Promise<void>
   }
 }`)

@@ -1,7 +1,7 @@
 // @vitest-environment nuxt
 import { describe, expect, test, vi, beforeEach } from 'vitest'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
-import SiteConfig from '#cwa/api/site-config'
+import SiteConfig from '#cwa/api/site/site-config'
 import { createPinia, setActivePinia } from 'pinia'
 import { SiteConfigStore } from '#cwa/storage/stores/site-config/site-config-store'
 import { defaultSiteConfig } from '#cwa/shared/site-config'
@@ -11,11 +11,11 @@ mockNuxtImport('updateSiteConfig', () => mockUpdateSiteConfig)
 
 const warmModule = vi.hoisted(() => ({ loads: 0 }))
 const saveModule = vi.hoisted(() => ({ loads: 0 }))
-vi.mock('#cwa/api/site-config-save', async (importOriginal) => {
+vi.mock('#cwa/api/site/site-config-save', async (importOriginal) => {
   saveModule.loads++
   return await importOriginal()
 })
-vi.mock('#cwa/api/page-cache-warm', async (importOriginal) => {
+vi.mock('#cwa/api/site/page-cache-warm', async (importOriginal) => {
   warmModule.loads++
   return await importOriginal()
 })

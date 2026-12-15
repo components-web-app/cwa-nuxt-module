@@ -62,7 +62,7 @@ export function orphanedResourceEndpoint(iri: string): string {
 }
 
 export default class OrphanedResources {
-  private readonly requests = lazyImport(() => import('#cwa/api/orphaned-resource-requests').then(({ default: OrphanedResourceRequests }) => new OrphanedResourceRequests(this.cwaFetch)))
+  private readonly requests = lazyImport(() => import('#cwa/api/reports/orphaned-resource-requests').then(({ default: OrphanedResourceRequests }) => new OrphanedResourceRequests(this.cwaFetch)))
 
   constructor(private readonly cwaFetch: CwaFetch) {}
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { SsoPreset } from '#cwa/api/sso'
+import type { SsoPreset } from '#cwa/api/auth/sso'
 
 defineProps<{ preset: SsoPreset | string }>()
 </script>

@@ -1,6 +1,6 @@
 import { defineNuxtRouteMiddleware, navigateTo, useNuxtApp } from 'nuxt/app'
 import type { RouteLocationNormalized } from 'vue-router'
-import { resolveRedirectTarget } from '#cwa/api/login-redirect'
+import { resolveRedirectTarget } from '#cwa/api/auth/login-redirect'
 import { useProcess } from '#cwa/composables/process'
 
 export default defineNuxtRouteMiddleware(async (to: RouteLocationNormalized) => {

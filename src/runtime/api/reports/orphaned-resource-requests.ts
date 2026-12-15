@@ -6,7 +6,7 @@ import type {
   OrphanedResourceDeletionRequest,
   OrphanedResourceDeletionResult,
   OrphanedResourceReport,
-} from '#cwa/api/orphaned-resources'
+} from '#cwa/api/reports/orphaned-resources'
 
 function emptyDeletionResult(): OrphanedResourceDeletionResult {
   return { deleted: { componentGroups: [], componentPositions: [], components: [] }, rejected: [] }

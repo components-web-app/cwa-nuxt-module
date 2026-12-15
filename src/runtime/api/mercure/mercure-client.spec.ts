@@ -5,16 +5,16 @@ import { setActivePinia } from 'pinia'
 import { consola as logger } from 'consola'
 import { computed, reactive, ref } from 'vue'
 import { flushPromises } from '@vue/test-utils'
-import { MercureStore } from '../storage/stores/mercure/mercure-store'
-import { ResourcesStore } from '../storage/stores/resources/resources-store'
-import { CwaResourceApiStatuses } from '../storage/stores/resources/state'
-import * as ResourceUtils from '../resources/resource-utils'
-import { FetcherStore } from '../storage/stores/fetcher/fetcher-store'
-import * as processComposables from '../composables/process'
+import { MercureStore } from '../../storage/stores/mercure/mercure-store'
+import { ResourcesStore } from '../../storage/stores/resources/resources-store'
+import { CwaResourceApiStatuses } from '../../storage/stores/resources/state'
+import * as ResourceUtils from '../../resources/resource-utils'
+import { FetcherStore } from '../../storage/stores/fetcher/fetcher-store'
+import * as processComposables from '../../composables/process'
 import Mercure from './mercure-client'
-import Fetcher from './fetcher/fetcher'
+import Fetcher from '../fetcher/fetcher'
 
-vi.mock('./fetcher/fetcher')
+vi.mock('../fetcher/fetcher')
 
 const EventSource = vi.fn(function () {
   return {

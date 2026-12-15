@@ -1,7 +1,7 @@
 // @vitest-environment nuxt
 import { describe, expect, test } from 'vitest'
-import { AUDIT_EVENTS } from '#cwa/api/audit-log'
-import type { AuditLogEntry } from '#cwa/api/audit-log'
+import { AUDIT_EVENTS } from '#cwa/api/reports/audit-log'
+import type { AuditLogEntry } from '#cwa/api/reports/audit-log'
 import { actedByAssistant, AUDIT_EVENT_GROUPS, browserName, entryResult, entryActor, entryImpersonator, entryPerson, entrySummary, entryProvider, eventWords, isDeletedUser, isUnknownUsername, reasonWords, targetName, userWords } from './audit-log-values'
 
 function entry(overrides: Partial<AuditLogEntry> = {}): AuditLogEntry {

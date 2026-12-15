@@ -2,8 +2,8 @@ import { $fetch } from 'ofetch'
 import type { $Fetch } from 'ofetch'
 import type { RequestHeaders } from 'h3'
 import { useProcess } from '../../composables/process'
-import type { ApiCacheDirectives } from '../http-cache'
-import { mergeCacheDirectives, readResponseCacheDirectives } from '../http-cache'
+import type { ApiCacheDirectives } from '../site/http-cache'
+import { mergeCacheDirectives, readResponseCacheDirectives } from '../site/http-cache'
 import { useRequestHeaders } from '#imports'
 
 declare module 'ofetch' {

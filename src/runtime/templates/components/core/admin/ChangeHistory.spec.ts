@@ -7,7 +7,7 @@ import { axe } from '../../../../../../test/utils/axe'
 import ChangeHistory from './ChangeHistory.vue'
 import Select from '#cwa/templates/components/ui/Select.vue'
 import DayRangePicker from '#cwa/templates/components/ui/DayRangePicker.vue'
-import type { ChangeHistoryEntry } from '#cwa/api/change-history'
+import type { ChangeHistoryEntry } from '#cwa/api/reports/change-history'
 import * as cwaComposable from '#cwa/composables/public/cwa'
 
 const { confirm, show } = vi.hoisted(() => ({ confirm: vi.fn(), show: vi.fn() }))

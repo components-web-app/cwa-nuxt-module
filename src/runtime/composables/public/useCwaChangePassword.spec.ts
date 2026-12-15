@@ -197,7 +197,7 @@ describe('useCwaChangePassword', () => {
         .mockResolvedValueOnce({ authorizationUrl: 'https://accounts.google.com/o/oauth2/v2/auth?x=1' })
       Object.assign(vi.mocked(cwaComposable.useCwa)(), { cwaFetch: { fetch } })
       confirm.mockResolvedValue(true)
-      return import('#cwa/api/sso').then(({ ssoNavigation }) => vi.spyOn(ssoNavigation, 'assign').mockImplementation(() => {}))
+      return import('#cwa/api/auth/sso').then(({ ssoNavigation }) => vi.spyOn(ssoNavigation, 'assign').mockImplementation(() => {}))
     }
 
     test('no current password is needed, and none is sent once they have signed in again', async () => {

@@ -1,5 +1,5 @@
 import { computed, reactive } from 'vue'
-import type { OrphanedResourceDeletionRequest, OrphanedResourceDeletionResult, OrphanedResourceKind, OrphanedResourceRejection } from '#cwa/api/orphaned-resources'
+import type { OrphanedResourceDeletionRequest, OrphanedResourceDeletionResult, OrphanedResourceKind, OrphanedResourceRejection } from '#cwa/api/reports/orphaned-resources'
 import { useCwa } from '#cwa/composables/public/cwa'
 import { useOrphanedResourceReport } from './useOrphanReport'
 import { deletionConfirm, useOrphanDeletion, useOrphanView } from './useOrphanActions'

@@ -2,7 +2,7 @@
 import { computed, useId } from 'vue'
 import { RadioGroupIndicator, RadioGroupItem, RadioGroupRoot } from 'reka-ui'
 import CwaUiBadge from '../../ui/Badge.vue'
-import type { TwoFactorEnrolMethod } from '#cwa/api/two-factor'
+import type { TwoFactorEnrolMethod } from '#cwa/api/auth/two-factor'
 
 const { methods, label } = defineProps<{
   methods: TwoFactorEnrolMethod[]

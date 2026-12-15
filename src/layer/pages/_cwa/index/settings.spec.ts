@@ -10,7 +10,7 @@ import CwaUiMultiSelect from '#cwa/templates/components/ui/MultiSelect.vue'
 import CwaUiSelect from '#cwa/templates/components/ui/Select.vue'
 import * as cwaComposable from '#cwa/composables/public/cwa'
 import { useRouter } from '#app/composables/router'
-import { PageCacheWarmInterruptedError } from '#cwa/api/page-cache-warm'
+import { PageCacheWarmInterruptedError } from '#cwa/api/site/page-cache-warm'
 
 const { mockOptions, mockConfirm, mockPurgePageCache, mockPurgeHttpCache, mockWarmPageCache, mockFetchOrphanReport, mockRequestOrphanScan, mockFetchFileReport, mockRequestFileScan, mockSaveConfig, mockFetch, mockGetApiDocumentation, mockHistoryFetch } = vi.hoisted(() => ({
   mockOptions: { pageCacheEnabled: true },

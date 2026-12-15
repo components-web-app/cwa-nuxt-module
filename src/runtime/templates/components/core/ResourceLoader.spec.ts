@@ -5,7 +5,7 @@ import { createSSRApp, h, ref, transformVNodeArgs } from 'vue'
 import * as vue from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import ResourceLoader from './ResourceLoader.vue'
-import { CwaAuthStatus } from '#cwa/api/auth'
+import { CwaAuthStatus } from '#cwa/api/auth/auth'
 import { CwaResourceApiStatuses } from '#cwa/storage/stores/resources/state'
 import * as cwaComposables from '#cwa/composables/public/cwa'
 

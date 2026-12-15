@@ -2,7 +2,7 @@
 
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import Mercure from '../mercure'
+import Mercure from '../mercure/mercure'
 import ApiDocumentation from '../api-documentation'
 import { ResourcesStore } from '../../storage/stores/resources/resources-store'
 import { FetcherStore } from '../../storage/stores/fetcher/fetcher-store'
@@ -11,7 +11,7 @@ import type { CwaResource } from '../../resources/resource-utils'
 import FetchStatusManager from './fetch-status-manager'
 import Fetcher from './fetcher'
 
-vi.mock('../mercure')
+vi.mock('../mercure/mercure')
 vi.mock('../api-documentation')
 
 const componentIri = '/component/html_contents/hero'

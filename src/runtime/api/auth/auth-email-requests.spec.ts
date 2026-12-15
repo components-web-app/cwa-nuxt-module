@@ -3,7 +3,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { FetchError } from 'ofetch'
 import { ref } from 'vue'
 import Auth from './auth'
-import CwaFetch from './fetcher/cwa-fetch'
+import CwaFetch from '../fetcher/cwa-fetch'
 
 function createAuth() {
   const cwaFetch = new CwaFetch('https://api.test/_api')

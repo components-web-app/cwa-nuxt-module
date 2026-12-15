@@ -5,7 +5,7 @@ import { FetchError } from 'ofetch'
 import { flushPromises } from '@vue/test-utils'
 import { FinishFetchManifestType } from '../../storage/stores/fetcher/actions'
 import { FetcherStore } from '../../storage/stores/fetcher/fetcher-store'
-import Mercure from '../mercure'
+import Mercure from '../mercure/mercure'
 import ApiDocumentation from '../api-documentation'
 import { ResourcesStore } from '../../storage/stores/resources/resources-store'
 import { CwaResourceTypes, ResourceTypeFromIri } from '../../resources/resource-utils'
@@ -39,7 +39,7 @@ vi.mock('../../storage/stores/resources/resources-store', () => {
   }
 })
 vi.mock('./fetch-status-manager')
-vi.mock('../mercure')
+vi.mock('../mercure/mercure')
 vi.mock('../api-documentation')
 
 function delay(time: number, returnValue: any = undefined) {

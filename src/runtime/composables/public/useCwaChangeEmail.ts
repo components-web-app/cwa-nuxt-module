@@ -5,7 +5,7 @@ import { useCwaToast } from '#cwa/composables/public/cwa-toast'
 import { useSsoStepUp } from '#cwa/composables/sso-step-up'
 import { writeOwnUser } from '#cwa/admin/account/own-user-write'
 import { writeOwnUserWithStepUp } from '#cwa/admin/account/own-user-step-up'
-import { needsSsoReauthentication } from '#cwa/api/sso'
+import { needsSsoReauthentication } from '#cwa/api/auth/sso'
 import type { CwaUser } from '#cwa/storage/stores/auth/state'
 
 export const useCwaChangeEmail = () => {

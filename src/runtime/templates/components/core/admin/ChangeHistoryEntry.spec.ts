@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { axe } from '../../../../../../test/utils/axe'
 import ChangeHistoryEntry from './ChangeHistoryEntry.vue'
-import type { ChangeHistoryEntry as Entry } from '#cwa/api/change-history'
+import type { ChangeHistoryEntry as Entry } from '#cwa/api/reports/change-history'
 import * as cwaComposable from '#cwa/composables/public/cwa'
 
 const { confirm, show } = vi.hoisted(() => ({ confirm: vi.fn(), show: vi.fn() }))
