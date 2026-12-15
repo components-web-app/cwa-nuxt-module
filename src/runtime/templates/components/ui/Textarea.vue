@@ -1,3 +1,4 @@
+<!-- The kit multi-line text field for forms and dialogs, which grows with its content. -->
 <script setup lang="ts">
 import { computed, getCurrentInstance, inject, nextTick, onMounted, useId, useTemplateRef, watch } from 'vue'
 import { consola } from 'consola'

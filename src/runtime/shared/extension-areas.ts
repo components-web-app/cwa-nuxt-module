@@ -1,3 +1,4 @@
+// The extension area shape, its route names and the pages a user's roles can open.
 export interface CwaExtensionArea {
   segment: string
   label: string

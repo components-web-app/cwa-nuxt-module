@@ -1,3 +1,4 @@
+// The Undo toast after a drag reorder, withdrawn once the order or the page changes.
 import { onBeforeUnmount, shallowRef, watch } from 'vue'
 import type Cwa from '#cwa/cwa'
 import { useCwaToast } from '#cwa/composables/public/cwa-toast'

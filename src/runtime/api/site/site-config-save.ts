@@ -1,3 +1,4 @@
+// Saves changed site settings, one request per key, and stores what saved.
 import { updateSiteConfig } from '#imports'
 import type CwaFetch from '#cwa/api/fetcher/cwa-fetch'
 import type { CwaSiteConfigStoreInterface } from '#cwa/storage/stores/site-config/site-config-store'

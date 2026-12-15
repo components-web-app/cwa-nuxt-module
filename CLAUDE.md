@@ -10,7 +10,7 @@ Only add store getters, composable properties, or fetched resource types when th
 ### No narrative code comments
 Do not add comments that explain what the code does or why a change was made — not in source, not in specs, not in Vue templates. The behaviour and the reason for it are carried by the test name and its setup, which is why a test must cover both the change and the use case that motivated it. Design rationale belongs here in CLAUDE.md or in the issue, never in the code.
 
-A file in `src/build/` starts with one line naming its job, repeated in `src/build/README.md`; nothing else in it explains itself.
+Every source file in `src/build/` and `src/runtime/` (not specs) starts with one line naming its job (`// …`, or `<!-- … -->` in a `.vue`, after any licence header), so a new function's home is clear; `src/build/README.md` repeats the build ones. A new file gets one too. Nothing else in a file explains itself.
 
 Keep only what a tool reads or what is not prose: directives (`@vitest-environment`, `eslint-disable*`, `@ts-expect-error`, `@internal`, `@deprecated`), licence headers, and `todo`/`FIXME` notes. Mirrors api-components-bundle#226, which applies the same principle there.
 

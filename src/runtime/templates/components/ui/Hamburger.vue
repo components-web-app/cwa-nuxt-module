@@ -1,3 +1,4 @@
+<!-- The admin header's menu button, a hamburger that turns into a cross when open. -->
 <template>
   <button
     type="button"

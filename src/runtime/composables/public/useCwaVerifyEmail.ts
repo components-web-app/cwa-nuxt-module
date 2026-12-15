@@ -1,3 +1,4 @@
+// useCwaVerifyEmail: verifies an email address, or confirms a new one, from the link's route params.
 import { ref } from 'vue'
 import { FetchError } from 'ofetch'
 import { useRoute } from '#imports'

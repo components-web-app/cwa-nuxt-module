@@ -1,3 +1,4 @@
+// Reports which field of a resource this tab has focused, for presence, and lists the peers focused on it.
 import { computed } from 'vue'
 import type { Ref } from 'vue'
 import type Cwa from '#cwa/cwa'

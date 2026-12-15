@@ -1,3 +1,4 @@
+// The orphaned resources service and report types; loads its requests on first use.
 import type CwaFetch from '#cwa/api/fetcher/cwa-fetch'
 import { lazyImport } from '#cwa/utils/lazy-import'
 import { CwaResourceTypes, getResourceTypeFromIri } from '#cwa/resources/resource-utils'

@@ -1,3 +1,4 @@
+// The page delete confirm's lines, and the counts of pages and addresses built from a template.
 import { mergeQueryIntoPath } from '#cwa/api/fetcher/query-utils'
 import type { CwaConfirmLine } from '#cwa/types/confirm'
 import type Cwa from '#cwa/cwa'

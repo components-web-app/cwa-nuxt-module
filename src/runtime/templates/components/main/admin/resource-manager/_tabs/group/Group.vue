@@ -1,3 +1,4 @@
+<!-- The manager bar's Group tab: add a component to the start or end of the group. -->
 <script lang="ts" setup>
 import { computed } from 'vue'
 import { useCwaResourceManagerTab } from '#cwa/composables/public/cwa-resource-manager-tab'

@@ -1,3 +1,4 @@
+<!-- The manager bar's Styles tab: a component's UI variant and styles. -->
 <script lang="ts" setup>
 import { computed, watchEffect } from 'vue'
 import {

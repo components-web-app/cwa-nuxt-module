@@ -1,3 +1,4 @@
+// Actions of the fetcher store: starting, finishing and aborting fetches, manifests, depths and the route cache.
 import { v4 as uuidv4 } from 'uuid'
 import { reactive } from 'vue'
 import { consola as logger } from 'consola'

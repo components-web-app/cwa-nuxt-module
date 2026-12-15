@@ -1,3 +1,4 @@
+// PATCHes the signed-in user's own account and puts each violation on the field it names.
 import type { FetchError } from 'ofetch'
 import type Cwa from '#cwa/cwa'
 import type { CwaUser } from '#cwa/storage/stores/auth/state'

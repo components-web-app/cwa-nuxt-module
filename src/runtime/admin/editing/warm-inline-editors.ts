@@ -1,3 +1,4 @@
+// Loads the inline editor code when the browser is idle, for anyone who can edit.
 import { watch } from 'vue'
 import type Cwa from '#cwa/cwa'
 import { loadInlineEditor } from '#cwa/templates/components/core/ui/inline-editor-loader'

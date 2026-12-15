@@ -1,3 +1,4 @@
+<!-- The status badge of a page or page data row in an admin list. -->
 <script setup lang="ts">
 import { computed } from 'vue'
 import CwaUiBadge from '#cwa/templates/components/ui/Badge.vue'

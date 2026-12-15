@@ -1,3 +1,4 @@
+<!-- The sign-in page's single sign-on buttons, one link per provider the API offers. -->
 <script setup lang="ts">
 import { onMounted, shallowRef } from 'vue'
 import ProviderLogo from './ProviderLogo.vue'

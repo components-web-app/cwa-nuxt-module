@@ -1,3 +1,4 @@
+<!-- A table of figures to read, which stacks its rows into label and value pairs in a narrow container. -->
 <script setup lang="ts">
 import { computed, inject, provide, useId, useSlots } from 'vue'
 import { countItems } from '../core/ui/count-items'

@@ -1,3 +1,4 @@
+// useCwaFormInput: one Symfony form field's value, errors and debounced validation against the API.
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import type { Ref } from 'vue'
 import debounce from 'lodash-es/debounce'

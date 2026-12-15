@@ -1,3 +1,4 @@
+// Puts a refused write's violations on the bar fields that hold them, leaving the rest to toast.
 import type Cwa from '#cwa/cwa'
 import { violationField } from '#cwa/admin/saving/field-states'
 import { writeFieldStates } from '#cwa/resources/field-state-writer'

@@ -1,3 +1,4 @@
+// Holds the selected resource stack, the manager bar's visibility and the layout or page scope.
 import { CwaResourceTypes, getResourceTypeFromIri } from '#cwa/resources/resource-utils'
 import type { Resources } from '#cwa/resources/resources'
 import type { ComponentUi, ManagerTab } from '#cwa/types'

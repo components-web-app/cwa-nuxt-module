@@ -1,3 +1,4 @@
+// Words and display values for change history entries and their field changes.
 import type { ChangeHistoryEntry, ChangeKind } from '#cwa/api/reports/change-history'
 import { formatDateTime } from '#cwa/resources/date-time-input'
 import { CwaResourceTypes, getResourceTypeFromIri } from '#cwa/resources/resource-utils'

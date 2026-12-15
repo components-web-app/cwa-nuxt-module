@@ -1,3 +1,4 @@
+// The withCollection plugin: a collection component's items and paging, reloaded when a listed query key changes.
 import { computed, ref, watch } from 'vue'
 import type { ComputedRef, Ref } from 'vue'
 import { useRoute } from 'vue-router'

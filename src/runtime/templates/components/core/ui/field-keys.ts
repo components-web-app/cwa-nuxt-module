@@ -1,3 +1,4 @@
+// Injection keys and context types shared by kit fields, tabs, dialogs, forms and lists.
 import type { InjectionKey, Ref } from 'vue'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
 import type { ListReorderContext } from '#cwa/admin/reorder/list-reorder'

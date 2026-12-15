@@ -1,3 +1,4 @@
+// Types for a resource's media files and for what the file composables return.
 import type { ComputedRef, Ref } from 'vue'
 
 export type MediaFile = {

@@ -1,3 +1,4 @@
+// The orphaned resource and file report requests: read, scan and delete.
 import type CwaFetch from '#cwa/api/fetcher/cwa-fetch'
 import type {
   OrphanedFileDeletionRequest,

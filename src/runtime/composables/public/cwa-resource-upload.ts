@@ -1,3 +1,4 @@
+// useCwaResourceUpload: uploads to a file field, downscaling images and holding files for a component not added yet.
 import { computed, getCurrentScope, onScopeDispose, ref, watch } from 'vue'
 import type { ComputedRef } from 'vue'
 import { useCwaResourceEndpoint } from '#cwa/composables/public/cwa-resource-endpoint'

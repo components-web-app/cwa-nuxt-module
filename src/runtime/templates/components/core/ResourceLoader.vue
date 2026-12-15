@@ -1,3 +1,4 @@
+<!-- Renders the component for a resource IRI, with its styles, a loading state and warnings for editors. -->
 <template>
   <div v-if="isLoading">
     <span

@@ -1,3 +1,4 @@
+<!-- Lets you choose passkey or authenticator app when setting up two-factor sign-in. -->
 <script setup lang="ts">
 import { computed, useId } from 'vue'
 import { RadioGroupIndicator, RadioGroupItem, RadioGroupRoot } from 'reka-ui'

@@ -1,3 +1,4 @@
+<!-- One change history entry's detail, with its changed fields and Restore. -->
 <script setup lang="ts">
 import { computed, ref, shallowRef } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'

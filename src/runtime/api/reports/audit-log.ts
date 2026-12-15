@@ -1,3 +1,4 @@
+// Reads the security log with its filters and words its refusals.
 import type { FetchError } from 'ofetch'
 import type Cwa from '#cwa/cwa'
 import { dayEndInstant, dayStartInstant } from '#cwa/resources/date-time-input'

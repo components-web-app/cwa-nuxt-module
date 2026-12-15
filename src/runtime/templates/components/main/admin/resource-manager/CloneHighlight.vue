@@ -1,3 +1,4 @@
+<!-- Outlines the clone or move source's instances, the chosen target and the placed position. -->
 <script setup lang="ts">
 import { computed, watch } from 'vue'
 import { useCwa } from '#imports'

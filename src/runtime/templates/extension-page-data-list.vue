@@ -1,3 +1,4 @@
+<!-- An extension's list of one page data type, with its columns. -->
 <template>
   <CwaAdminList
     v-if="list && endpoint"

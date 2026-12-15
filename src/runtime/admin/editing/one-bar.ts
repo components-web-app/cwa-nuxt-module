@@ -1,3 +1,4 @@
+// Shows only one admin bar, the header or the manager bar, on short screens.
 import { computed, getCurrentScope, onScopeDispose, ref } from 'vue'
 import type { Ref } from 'vue'
 import type Cwa from '#cwa/cwa'

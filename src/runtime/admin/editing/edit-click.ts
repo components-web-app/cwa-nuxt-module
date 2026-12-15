@@ -1,3 +1,4 @@
+// Decides what a click in edit mode does: ignore it, select, place a clone, or open the link menu.
 export type EditClick = 'ignore' | 'select' | 'place' | 'link'
 
 export interface EditClickState {

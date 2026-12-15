@@ -1,3 +1,4 @@
+// Clears the configured browser caches when the session ends.
 import type { ObjectPlugin } from '#app/nuxt'
 import { defineNuxtPlugin } from '#imports'
 import type Cwa from '#cwa/cwa'

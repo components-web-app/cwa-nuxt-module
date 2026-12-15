@@ -1,3 +1,4 @@
+<!-- The badge beside the bar's CTA saying how many places use the component, and listing them. -->
 <script lang="ts" setup>
 import { POPOVER_GAP } from '#cwa/templates/components/core/ui/popover-gap'
 import { keepForTriggerArea } from '#cwa/templates/components/core/ui/keep-for-trigger-area'

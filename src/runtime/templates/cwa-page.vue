@@ -1,3 +1,4 @@
+<!-- The catch-all CWA page: renders the page tree from depth 0 and sets its head and og image. -->
 <template>
   <div
     ref="cwaPage"

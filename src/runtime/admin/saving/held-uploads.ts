@@ -1,3 +1,4 @@
+// Holds files chosen for a component not added yet, and sends them once it exists.
 import { shallowReactive, watch } from 'vue'
 import type Cwa from '#cwa/cwa'
 import type { MediaFile } from '#cwa/composables/public/cwa-file'

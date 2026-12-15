@@ -1,3 +1,4 @@
+<!-- A small kit badge in a tone, with an optional icon or dot before its text. -->
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { Component } from 'vue'

@@ -1,3 +1,4 @@
+<!-- A link, or a button without a target, styled for the admin menu. -->
 <template>
   <CwaLink
     v-if="to"

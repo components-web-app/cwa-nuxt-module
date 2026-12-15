@@ -1,3 +1,4 @@
+// The readiness endpoint, which probes the API's health check.
 import { defineEventHandler, setResponseHeaders, setResponseStatus } from 'h3'
 import { consola } from 'consola'
 import useFetcher from './useFetcher'

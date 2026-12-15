@@ -1,3 +1,4 @@
+// The user role levels an admin can choose, read from the roles reached and saved as stored roles.
 export interface UserRoleLevel {
   value: string
   label: string

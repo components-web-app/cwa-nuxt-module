@@ -1,3 +1,4 @@
+// Sets or removes one field's save state in a resource's field states, returning a new object.
 import type { CwaFieldState } from './state'
 
 type FieldStates = { [field: string]: CwaFieldState }

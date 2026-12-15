@@ -1,3 +1,4 @@
+// The admin's named Vue transition classes: menus, overlays, toasts, spinners and the like.
 interface Transitions {
   [key: string]: {
     enterActiveClass: string

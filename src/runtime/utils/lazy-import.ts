@@ -1,3 +1,4 @@
+// Imports a module once on demand and runs callbacks with it, at once once it has loaded.
 export interface LazyImport<T> {
   readonly loaded: T | undefined
   load: () => Promise<T>

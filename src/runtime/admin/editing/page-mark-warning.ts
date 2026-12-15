@@ -1,3 +1,4 @@
+// Warns once about a data-cwa-page-field or data-cwa-page-tab value that matches nothing in page settings.
 import { consola } from 'consola'
 
 const warned = new Set<string>()

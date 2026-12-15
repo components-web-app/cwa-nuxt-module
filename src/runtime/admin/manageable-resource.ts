@@ -1,3 +1,4 @@
+// Makes one rendered resource selectable in edit mode: its elements, clicks, keyboard access and stack item.
 import { resourcesConfig } from '#build/cwa-config'
 import { CwaResourceTypes, getResourceTypeFromIri } from '#cwa/resources/resource-utils'
 import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'

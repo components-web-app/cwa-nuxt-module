@@ -1,3 +1,4 @@
+<!-- The phone bottom bar on admin pages: Dashboard, the first quick links and More. -->
 <template>
   <nav
     aria-label="Admin"

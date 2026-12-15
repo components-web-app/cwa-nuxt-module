@@ -1,3 +1,4 @@
+// The ResourcesManager service ($cwa.resourcesManager): creates, updates, deletes and orders resources through the API.
 import { computed, nextTick, reactive, ref, shallowReactive, watch } from 'vue'
 import type { App, ComputedRef, Ref } from 'vue'
 import type { FetchError } from 'ofetch'

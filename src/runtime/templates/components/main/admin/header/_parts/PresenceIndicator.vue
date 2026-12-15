@@ -1,3 +1,4 @@
+<!-- Shows who else is editing, on this page or elsewhere, and when co-editing is unavailable. -->
 <script lang="ts" setup>
 import { resourcesConfig } from '#build/cwa-config'
 import { POPOVER_GAP } from '#cwa/templates/components/core/ui/popover-gap'

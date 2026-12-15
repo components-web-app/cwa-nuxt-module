@@ -1,3 +1,4 @@
+// Decides the page cache headers for a server render once it has rendered.
 import type { ObjectPlugin } from '#app/nuxt'
 import { defineNuxtPlugin, useRequestEvent } from '#imports'
 import type Cwa from '#cwa/cwa'

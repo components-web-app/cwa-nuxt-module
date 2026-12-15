@@ -1,3 +1,4 @@
+<!-- The page dialog's Details fields for page data: title, meta description and template. -->
 <template>
   <CwaUiFormSection>
     <CwaUiInput

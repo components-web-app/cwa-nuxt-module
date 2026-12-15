@@ -1,3 +1,4 @@
+<!-- The ⓘ button and its information popover, opened by click, or also by hover. -->
 <script setup lang="ts">
 import { ref, useTemplateRef } from 'vue'
 import { PopoverArrow, PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'

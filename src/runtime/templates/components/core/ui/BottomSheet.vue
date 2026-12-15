@@ -1,3 +1,4 @@
+<!-- The phone bottom sheet that menus and pickers open in, with swipe to close and staged choices. -->
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { DialogContent, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'

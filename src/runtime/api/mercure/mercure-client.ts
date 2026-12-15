@@ -1,3 +1,4 @@
+// The Mercure EventSource client: subscribes, reconnects and applies resource updates.
 import { consola as logger } from 'consola'
 import { storeToRefs } from 'pinia'
 import { computed, shallowRef, watch } from 'vue'

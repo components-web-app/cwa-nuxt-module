@@ -1,3 +1,4 @@
+// Defines a CWA page's default og image through nuxt-og-image.
 import type { MaybeRefOrGetter } from 'vue'
 import { defineOgImage } from '#imports'
 

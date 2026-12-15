@@ -1,3 +1,4 @@
+// Runs WebAuthn passkey ceremonies and converts their options and credentials to and from JSON.
 import type { PasskeyCredentialJson } from './two-factor'
 
 export class PasskeyError extends Error {

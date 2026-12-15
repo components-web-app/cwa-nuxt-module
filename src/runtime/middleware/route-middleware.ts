@@ -1,3 +1,4 @@
+// Global route middleware that fetches the CWA page for a route and follows route redirects.
 import { v4 as uuidv4 } from 'uuid'
 import { consola as logger } from 'consola'
 import type { RouteLocationNormalized } from 'vue-router'

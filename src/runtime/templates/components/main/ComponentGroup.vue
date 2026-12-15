@@ -1,3 +1,4 @@
+<!-- CwaComponentGroup: renders a group's positions, with the loading, empty and add states. -->
 <template>
   <div
     v-if="showLoader"

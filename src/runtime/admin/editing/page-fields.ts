@@ -1,3 +1,4 @@
+// Finds the page settings field or tab that an element marked data-cwa-page-field or data-cwa-page-tab opens.
 import type Cwa from '#cwa/cwa'
 import { instancesAt } from '#cwa/admin/editing/manageable-instances'
 import { publishBlocked } from '#cwa/admin/saving/publish-permission'

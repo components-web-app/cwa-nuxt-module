@@ -1,3 +1,4 @@
+// useCwaResendVerifyEmail: resends a verification email, counting down while the API throttles it.
 import { getCurrentScope, onScopeDispose, ref } from 'vue'
 import { FetchError } from 'ofetch'
 import { consola as logger } from 'consola'

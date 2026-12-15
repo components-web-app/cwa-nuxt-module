@@ -1,3 +1,4 @@
+// Finds component groups that no template declares, and merges one into another.
 import { computed } from 'vue'
 import type Cwa from '#cwa/cwa'
 import { useCwa } from '#cwa/composables/public/cwa'

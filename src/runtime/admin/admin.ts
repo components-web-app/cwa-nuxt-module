@@ -1,3 +1,4 @@
+// The $cwa.admin service: edit mode, the admin event bus and the resource stack manager.
 import mitt from 'mitt'
 import type { Emitter } from 'mitt'
 import { watch } from 'vue'

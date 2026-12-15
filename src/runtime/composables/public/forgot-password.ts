@@ -1,3 +1,4 @@
+// useCwaForgotPassword: asks for a password reset email and words the API's refusals.
 import { reactive, ref } from 'vue'
 import { FetchError } from 'ofetch'
 import { consola as logger } from 'consola'

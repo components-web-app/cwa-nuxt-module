@@ -1,3 +1,4 @@
+// useCwaResource: a component's stored resource, expose meta and style keys, telling the admin when it mounts or updates.
 import { computed, getCurrentInstance, onMounted, onUpdated } from 'vue'
 import type { ComputedRef, Ref } from 'vue'
 import { useCwa } from './cwa'

@@ -1,3 +1,4 @@
+<!-- The kit select field, opening as a bottom sheet on a phone. -->
 <script setup lang="ts">
 import { computed, useId, useTemplateRef, watch } from 'vue'
 import { consola } from 'consola'

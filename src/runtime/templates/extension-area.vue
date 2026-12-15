@@ -1,3 +1,4 @@
+<!-- An extension's admin area: its heading and a tab for each page the user can open. -->
 <template>
   <div
     v-if="area"

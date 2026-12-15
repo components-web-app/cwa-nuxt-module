@@ -1,3 +1,4 @@
+<!-- The menu a link opens in edit mode: Edit, Visit, Open in new tab or Go to section. -->
 <template>
   <CwaUiMenu
     v-model:open="menuOpen"

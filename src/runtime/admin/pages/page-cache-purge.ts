@@ -1,3 +1,4 @@
+// Builds the cache purge request body for the page on screen from its manifest.
 import type { NestedJsonStructure } from '../../storage/stores/fetcher/state'
 import { flattenManifestNode, manifestDepthPath } from '../../storage/stores/fetcher/manifest-utils'
 import { CwaResourceTypes, getResourceTypeFromIri } from '../../resources/resource-utils'

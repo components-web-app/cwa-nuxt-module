@@ -1,3 +1,4 @@
+<!-- Edits a single line of text where it sits on the page, saving through its field model as you type. -->
 <script setup lang="ts">
 import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
 import CwaUiRemoteChangeConflict from '../../ui/RemoteChangeConflict.vue'

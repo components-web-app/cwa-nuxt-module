@@ -1,3 +1,4 @@
+<!-- The + button that adds a component to an empty group in edit mode. -->
 <script setup lang="ts">
 import { onMounted } from 'vue'
 import { useCwa } from '#cwa/composables/public/cwa'

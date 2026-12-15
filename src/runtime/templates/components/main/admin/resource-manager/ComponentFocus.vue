@@ -1,3 +1,4 @@
+<!-- Draws the selection's outline, dimmed surround and save state over the page. -->
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, toRef, useTemplateRef, watch } from 'vue'
 import type { ComputedRef, Ref } from 'vue'

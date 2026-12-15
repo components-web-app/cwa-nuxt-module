@@ -1,3 +1,4 @@
+<!-- Opens the page settings dialog for a clicked page field or tab, and leaves a deleted page. -->
 <template>
   <PageResourceAdminModal
     :iri="target.iri"

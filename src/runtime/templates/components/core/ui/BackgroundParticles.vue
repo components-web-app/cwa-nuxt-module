@@ -1,3 +1,4 @@
+<!-- The error page's animated WebGL particle background. -->
 <template>
   <div
     id="particles-container"

@@ -1,3 +1,4 @@
+<!-- An image upload field with an Alt chip that opens a popover to edit the image's alt text. -->
 <script setup lang="ts">
 import { POPOVER_GAP } from '../core/ui/popover-gap'
 import { keepForTriggerArea } from '../core/ui/keep-for-trigger-area'

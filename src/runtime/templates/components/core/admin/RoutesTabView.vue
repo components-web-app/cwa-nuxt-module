@@ -1,3 +1,4 @@
+<!-- The Routes tab's main view: the route, its status and links to its sub-views. -->
 <script setup lang="ts">
 import { computed, inject, ref, useId } from 'vue'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'

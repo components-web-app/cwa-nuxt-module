@@ -1,3 +1,4 @@
+<!-- The toast region: shows up to three toasts, queues the rest and handles timing and focus. -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, useId, useTemplateRef, watch } from 'vue'
 import type { ComponentPublicInstance } from 'vue'

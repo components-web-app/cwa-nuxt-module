@@ -1,3 +1,4 @@
+// Measures the on-screen keyboard and keeps focused admin surfaces and typed page text clear of it.
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 
 export function keyboardInset(): number {

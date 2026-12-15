@@ -1,3 +1,4 @@
+// Reads the API's password policy once per Cwa instance.
 import { shallowRef } from 'vue'
 import type { ShallowRef } from 'vue'
 import type Cwa from '#cwa/cwa'

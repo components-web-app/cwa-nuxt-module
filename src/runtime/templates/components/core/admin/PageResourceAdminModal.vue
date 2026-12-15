@@ -1,3 +1,4 @@
+<!-- The page and page data dialog: Details, Routes, Info and extension tabs, for adding and editing. -->
 <template>
   <CwaUiDialog
     v-if="localResourceData || isLoading || loadFailed"

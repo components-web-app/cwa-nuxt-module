@@ -1,5 +1,5 @@
+// useCwa: the app's whole Cwa instance, for what no narrower composable covers.
 import { useNuxtApp } from '#imports'
 import type Cwa from '#cwa/cwa'
 
-// This is for advanced use cases - usually there are composables exposing the specific functionality required for a developer's use case in the final application
 export const useCwa = () => useNuxtApp().$cwa as Cwa

@@ -1,3 +1,4 @@
+<!-- One security log entry's detail: who, what, the target, the result and the browser. -->
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'

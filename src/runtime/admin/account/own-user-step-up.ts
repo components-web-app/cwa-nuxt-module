@@ -1,3 +1,4 @@
+// Writes the signed-in user's own account, asking for their password and two-factor code when the API wants them.
 import type Cwa from '#cwa/cwa'
 import type { CwaConfirmFactor, CwaConfirmOptions, CwaConfirmRefused } from '#cwa/types/confirm'
 import { writeOwnUser } from './own-user-write'

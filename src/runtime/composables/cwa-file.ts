@@ -1,3 +1,4 @@
+// Picks the media a file field shows and builds its URL, srcset and loaded state from the resource's media objects.
 import { useCwaResourceEndpoint } from '#cwa/composables/public/cwa-resource-endpoint'
 import { computed, onMounted, ref, type Ref, type ShallowRef, type ComputedRef } from 'vue'
 import type { CwaFileReturnType, MediaFile } from '#cwa/composables/public/cwa-file'

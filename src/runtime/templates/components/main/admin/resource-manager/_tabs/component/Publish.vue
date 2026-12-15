@@ -1,3 +1,4 @@
+<!-- The manager bar's Publish tab: the published or draft version and scheduling. -->
 <script lang="ts" setup>
 import { computed, ref, watch } from 'vue'
 import { useCwaResourceManagerTab } from '#cwa/composables/public/cwa-resource-manager-tab'

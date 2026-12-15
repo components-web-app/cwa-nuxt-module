@@ -1,3 +1,4 @@
+// After each navigation, clears the CWA page on leaving CWA content, or fetches it again after a failed one.
 import { NavigationFailureType, isNavigationFailure } from 'vue-router'
 import type { Router } from 'vue-router'
 import type Cwa from '#cwa/cwa'

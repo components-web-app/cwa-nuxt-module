@@ -1,3 +1,4 @@
+// Works out a route's go-live and end state, inherited or its own, and the badge text for it.
 import { formatDateTime } from './date-time-input'
 
 export type RouteLiveState = 'live' | 'scheduled' | 'draft'

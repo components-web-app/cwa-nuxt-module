@@ -1,3 +1,4 @@
+// The Auth service: sign-in, sign-out, the session check, roles and the auth events.
 import type { CookieRef, NuxtApp } from 'nuxt/app'
 import type { RouteLocationNormalizedLoaded } from 'vue-router'
 import { FetchError } from 'ofetch'

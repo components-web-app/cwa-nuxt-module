@@ -1,3 +1,4 @@
+<!-- A search box over a sectioned list of choices, used by the add component dialog. -->
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, useId, useTemplateRef, watch } from 'vue'
 import { ComboboxGroup, ComboboxInput, ComboboxItem, ComboboxLabel, ComboboxRoot, ListboxContent } from 'reka-ui'

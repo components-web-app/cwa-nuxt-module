@@ -1,3 +1,4 @@
+// Attaches the admin manager to a resource's component while the user can edit, and detaches it when they can't.
 import {
   getCurrentInstance,
   inject,

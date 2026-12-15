@@ -1,3 +1,4 @@
+<!-- Picks the bar's CTA for the selection: adding a new component or acting on a saved one. -->
 <template>
   <template v-if="isAddingNew">
     <NewResourceCta

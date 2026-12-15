@@ -1,3 +1,4 @@
+// Registry of every on-screen instance of each manageable resource, looked up by IRI or node.
 import { shallowReactive } from 'vue'
 import type { Ref } from 'vue'
 import type Cwa from '#cwa/cwa'

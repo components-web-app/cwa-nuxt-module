@@ -1,3 +1,4 @@
+<!-- A popover anchored to a disabled button that says why it is unavailable. -->
 <script setup lang="ts">
 import { POPOVER_GAP } from './popover-gap'
 import { onMounted } from 'vue'

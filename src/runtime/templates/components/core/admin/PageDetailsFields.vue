@@ -1,3 +1,4 @@
+<!-- The page dialog's Details fields for a page: reference, layout, UI, style and search engine text. -->
 <template>
   <CwaUiFormSection>
     <CwaUiInput

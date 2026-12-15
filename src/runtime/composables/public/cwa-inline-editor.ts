@@ -1,3 +1,4 @@
+// useCwaInlineEditor: registers an on-page editor for a field model and gives its element an accessible name.
 import { onBeforeUnmount, onMounted, shallowRef, toValue, watchEffect } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 import { useCwa } from '#cwa/composables/public/cwa'

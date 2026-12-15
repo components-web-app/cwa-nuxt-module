@@ -1,3 +1,4 @@
+<!-- A tile showing one figure with its label, change and caption, optionally as a link. -->
 <script setup lang="ts">
 import type { RouteLocationRaw } from 'vue-router'
 import { NuxtLink } from '#components'

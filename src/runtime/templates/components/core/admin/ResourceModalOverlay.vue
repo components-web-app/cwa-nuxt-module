@@ -1,3 +1,4 @@
+<!-- Renders a list's item dialog route and closes it back to the list. -->
 <template>
   <ResourceModalOverlayTemplate
     v-if="overlay"

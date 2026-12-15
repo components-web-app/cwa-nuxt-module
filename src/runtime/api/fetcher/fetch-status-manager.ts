@@ -1,3 +1,4 @@
+// Tracks fetch chains and their resources' status, the displayed page and the route cache.
 import { computed, watch, watchEffect } from 'vue'
 import type { ComputedRef, WatchStopHandle } from 'vue'
 import { consola as logger } from 'consola'

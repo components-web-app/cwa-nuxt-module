@@ -1,3 +1,4 @@
+// Resource types, the CwaResource shape and helpers to read a resource's type and published state from its IRI.
 import type { CwaCurrentResourceInterface } from '#cwa/storage/stores/resources/state'
 
 export enum CwaResourceTypes {

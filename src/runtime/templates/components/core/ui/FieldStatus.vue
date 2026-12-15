@@ -1,3 +1,4 @@
+<!-- A field's status line and its popover for saving, saved, error, conflict and Undo. -->
 <script setup lang="ts">
 import { POPOVER_GAP } from './popover-gap'
 import { popoverOpen } from './open-motion'

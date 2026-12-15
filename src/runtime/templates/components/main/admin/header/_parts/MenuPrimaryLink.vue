@@ -1,3 +1,4 @@
+<!-- A main admin menu entry: an icon beside its label. -->
 <template>
   <NuxtLink
     :to="to"

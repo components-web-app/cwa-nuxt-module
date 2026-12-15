@@ -1,3 +1,4 @@
+<!-- Renders a component position: its component (draft, live or one being added), or a placeholder while editing. -->
 <template>
   <!--cwa-start-->
   <ResourceLoader

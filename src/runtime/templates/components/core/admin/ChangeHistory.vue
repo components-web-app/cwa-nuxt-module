@@ -1,3 +1,4 @@
+<!-- Site settings' History tab: the filtered list of changes and the entry they open. -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import type { FetchError } from 'ofetch'

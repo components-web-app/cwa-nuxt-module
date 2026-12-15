@@ -1,3 +1,4 @@
+// Renders each manager tab off-screen to read its exposed metadata for the resource manager.
 import { useNuxtApp } from '#imports'
 import {
   defineComponent,

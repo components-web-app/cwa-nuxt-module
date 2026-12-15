@@ -1,3 +1,4 @@
+// Fetches routes, manifests and resources with their nested resources and request headers.
 import type { LocationQuery, RouteLocationNormalizedLoaded, Router } from 'vue-router'
 import type { FetchResponse } from 'ofetch'
 import {

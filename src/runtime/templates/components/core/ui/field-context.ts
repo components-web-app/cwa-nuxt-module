@@ -1,3 +1,4 @@
+// Binds kit field controls to their field, model or v-model, and announces messages through the live region.
 import { computed, getCurrentInstance, inject, ref } from 'vue'
 import { consola } from 'consola'
 import { useCwaResourceModel } from '#cwa/composables/public/cwa-resource-model'

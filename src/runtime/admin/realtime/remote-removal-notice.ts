@@ -1,3 +1,4 @@
+// Tells the admin when someone else published or deleted what they had selected or were cloning.
 import type { NuxtApp } from 'nuxt/app'
 import type Cwa from '#cwa/cwa'
 import { useCwaToast } from '#cwa/composables/public/cwa-toast'

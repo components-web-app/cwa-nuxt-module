@@ -1,3 +1,4 @@
+// Gives a component group its ordered positions and holds its shared reorder sync while mounted.
 import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
 import type { ComputedRef } from 'vue'
 import type Cwa from '#cwa/cwa'

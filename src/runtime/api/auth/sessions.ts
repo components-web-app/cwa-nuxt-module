@@ -1,3 +1,4 @@
+// Idle timeout settings and the requests to sign a user out everywhere.
 import type { FetchError } from 'ofetch'
 import type Cwa from '#cwa/cwa'
 import { userIdOf } from '#cwa/api/auth/two-factor'

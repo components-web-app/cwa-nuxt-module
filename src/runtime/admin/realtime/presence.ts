@@ -1,3 +1,4 @@
+// Sends this tab's presence and app events to /_/realtime and tracks other editors' presence.
 import { consola as logger } from 'consola'
 import { computed, reactive, watch } from 'vue'
 import type { FetchError } from 'ofetch'

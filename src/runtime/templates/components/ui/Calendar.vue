@@ -2,6 +2,7 @@
   Ported from Nuxt UI's Calendar component (https://github.com/nuxt/ui), MIT License,
   Copyright (c) 2023 NuxtLabs. Restyled with cwa: utilities, without its theme variants.
 -->
+<!-- A calendar for picking a date, several dates or a range, switchable between day, month and year views. -->
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue'
 import type { Component } from 'vue'

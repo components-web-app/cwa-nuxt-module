@@ -1,3 +1,4 @@
+// Tells whether a response clears a cookie the request sent.
 import type { Cookie } from 'set-cookie-parser'
 
 function isCleared(cookie: Cookie, now: number) {

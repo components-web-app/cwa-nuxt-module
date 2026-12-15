@@ -1,3 +1,4 @@
+// Holds a field model's conflicting remote change and reports it to the field's save state.
 import { computed, shallowRef } from 'vue'
 import type { Ref } from 'vue'
 import type { RemoteFieldChange } from '#cwa/resources/model-editors'

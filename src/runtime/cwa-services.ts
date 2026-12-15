@@ -1,3 +1,4 @@
+// A per-Cwa registry of services created on first use, each inside one effect scope.
 import { effectScope } from 'vue'
 import type { EffectScope, Ref, WatchHandle } from 'vue'
 import type { CloneMode } from './admin/clone/clone-mode'

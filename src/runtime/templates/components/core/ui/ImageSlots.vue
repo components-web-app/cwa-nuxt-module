@@ -1,3 +1,4 @@
+<!-- A labelled row of image upload controls, one per slot. -->
 <script setup lang="ts">
 import CwaUiFileUpload from '../../ui/FileUpload.vue'
 import type { CwaUploadField } from '../../ui/FileUpload.vue'

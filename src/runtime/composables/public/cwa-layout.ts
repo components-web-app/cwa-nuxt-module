@@ -1,3 +1,4 @@
+// useCwaLayout: the layout on screen and its uiClassNames.
 import { computed } from 'vue'
 import type { ComputedRef } from 'vue'
 import type { CwaCurrentResourceInterface } from '#cwa/storage/stores/resources/state'

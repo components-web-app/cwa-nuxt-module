@@ -1,3 +1,4 @@
+// Works out which page numbers a collection's pagination shows around the current page.
 import { computed } from 'vue'
 
 export type CwaPaginationProps = {

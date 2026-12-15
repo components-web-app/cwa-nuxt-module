@@ -1,3 +1,4 @@
+// Classifies a link clicked in edit mode and follows it from the link menu.
 import { isScriptProtocol } from 'ufo'
 import type { Router } from 'vue-router'
 import type Cwa from '#cwa/cwa'

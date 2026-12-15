@@ -1,3 +1,4 @@
+// Requests to delete your own account or forget another user, and the words for their refusals.
 import type Cwa from '#cwa/cwa'
 import type { PersonalDataProof } from './personal-data-export'
 import { jsonPost, proofBody } from '../json-post'

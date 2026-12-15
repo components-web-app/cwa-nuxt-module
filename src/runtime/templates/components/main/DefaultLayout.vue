@@ -1,3 +1,4 @@
+<!-- The layout used when a CWA layout names no UI component, or one that cannot be resolved. -->
 <script lang="ts" setup>
 defineSlots<{
   default(): any

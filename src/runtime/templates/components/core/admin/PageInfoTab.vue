@@ -1,3 +1,4 @@
+<!-- The page dialog's Info tab: ID, history, cache purge and Delete. -->
 <template>
   <CwaUiFormSection>
     <ResourceIdDetail

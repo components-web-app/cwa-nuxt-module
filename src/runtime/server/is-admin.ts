@@ -1,3 +1,4 @@
+// Checks a request's roles with the API's /me on the server.
 import useFetcher from './useFetcher'
 
 const CONTENT_ADMIN_ROLE = 'ROLE_CMS_ADMIN'

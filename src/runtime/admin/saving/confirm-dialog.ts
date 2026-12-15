@@ -1,3 +1,4 @@
+// Loads the confirm dialog library and installs it once per app with its own id prefix.
 import type { App, Component } from 'vue'
 import { lazyImport } from '../../utils/lazy-import'
 

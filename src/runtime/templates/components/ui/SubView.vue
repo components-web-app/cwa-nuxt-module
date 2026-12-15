@@ -1,3 +1,4 @@
+<!-- A dialog sub-view with its own title and Back, which keeps the dialog's scroll and focus. -->
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, ref, useId, useTemplateRef, watch } from 'vue'
 

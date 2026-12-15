@@ -1,3 +1,4 @@
+// Loads the in-page text editor once and shares it between every caller.
 import { markRaw, shallowRef } from 'vue'
 import type { Component } from 'vue'
 

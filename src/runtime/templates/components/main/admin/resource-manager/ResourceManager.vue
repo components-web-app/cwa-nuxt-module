@@ -1,3 +1,4 @@
+<!-- The resource manager: the manager bar with its tabs and CTA, and the edit mode click handling. -->
 <script lang="ts" setup>
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, toRaw, toValue, useId, useTemplateRef, watch } from 'vue'
 import type { ComponentPublicInstance } from 'vue'

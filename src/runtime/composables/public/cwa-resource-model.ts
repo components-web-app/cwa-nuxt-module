@@ -1,3 +1,4 @@
+// useCwaResourceModel: a resource field's two-way model, saved after a debounce, with save state, conflicts and presence.
 import { computed, getCurrentInstance, onBeforeUnmount, ref, watch } from 'vue'
 import type { Ref } from 'vue'
 import debounce from 'lodash-es/debounce'

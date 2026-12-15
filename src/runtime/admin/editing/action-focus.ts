@@ -1,3 +1,4 @@
+// Moves focus to where it belongs after an action removes its own control.
 import { nextTick, watch } from 'vue'
 import type { InjectionKey } from 'vue'
 import { instancesOf } from './manageable-instances'

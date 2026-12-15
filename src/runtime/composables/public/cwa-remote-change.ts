@@ -1,3 +1,4 @@
+// onRemoteChange: calls a handler when another admin changes a resource, for users who can edit.
 import { getCurrentScope, onScopeDispose, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 import { useCwa } from '#cwa/composables/public/cwa'

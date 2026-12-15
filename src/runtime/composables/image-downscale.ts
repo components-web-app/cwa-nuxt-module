@@ -1,3 +1,4 @@
+// Downscales large JPEG, PNG and still WebP images in the browser before they are uploaded.
 export interface ImageDownscaleOptions {
   enabled: boolean
   thresholdEdge: number

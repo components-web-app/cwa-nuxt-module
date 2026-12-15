@@ -1,3 +1,4 @@
+// The deprecated useCwaCollectionResource: useCwaResource combined with withCollection.
 import type { Ref } from 'vue'
 import type { CwaResourceUtilsOps } from './cwa-resource'
 import { useCwaResource } from './cwa-resource'

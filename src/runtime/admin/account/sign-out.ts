@@ -1,3 +1,4 @@
+// Signs out, with a Try again toast when the API still has the admin signed in.
 import { FetchError } from 'ofetch'
 import { useCwa } from '#cwa/composables/public/cwa'
 import { useCwaToast } from '#cwa/composables/public/cwa-toast'

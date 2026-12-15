@@ -1,3 +1,4 @@
+<!-- My profile's choice of how long the admin waits idle before asking you to sign in again. -->
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import CwaUiFormSection from '#cwa/templates/components/ui/FormSection.vue'

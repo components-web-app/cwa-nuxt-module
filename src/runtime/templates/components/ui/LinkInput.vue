@@ -1,3 +1,4 @@
+<!-- A link field that is either a chosen page's route or a typed URL. -->
 <script setup lang="ts">
 import { computed } from 'vue'
 import CwaUiEitherOr from './EitherOr.vue'

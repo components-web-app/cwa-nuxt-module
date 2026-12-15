@@ -1,3 +1,4 @@
+// Drag and keyboard reordering of admin list rows, saved through the extension's function.
 import { nextTick, onBeforeUnmount, shallowRef } from 'vue'
 import type { Ref } from 'vue'
 import { consola as logger } from 'consola'

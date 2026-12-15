@@ -1,3 +1,4 @@
+// Class sets for the kit's button, badge and stat looks, shared with the contrast checks.
 export type ButtonVariant = 'solid' | 'soft' | 'ghost'
 export type ButtonTone = 'accent' | 'danger'
 export type BadgeTone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger'

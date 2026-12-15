@@ -1,3 +1,4 @@
+<!-- A tab row for forms and pages, with error and conflict badges and arrow-key selection. -->
 <script setup lang="ts">
 import { nextTick } from 'vue'
 import StateGlyph from './StateGlyph.vue'

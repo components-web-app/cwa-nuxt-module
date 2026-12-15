@@ -1,3 +1,4 @@
+// Locks the admin after idle time or a session end, holding writes until the same admin signs in again.
 import { reactive } from 'vue'
 import type { FetchError } from 'ofetch'
 import type Cwa from '#cwa/cwa'

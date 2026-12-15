@@ -1,3 +1,4 @@
+<!-- A route's live status badge: live, scheduled, ended or not live. -->
 <script setup lang="ts">
 import { computed } from 'vue'
 import CwaUiBadge from '#cwa/templates/components/ui/Badge.vue'

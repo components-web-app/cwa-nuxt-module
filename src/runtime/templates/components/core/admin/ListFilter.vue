@@ -1,3 +1,4 @@
+<!-- An admin list's toolbar: search, filters, sort, the count and the Create button. -->
 <template>
   <div
     class="cwa:mx-auto cwa:w-full cwa:max-w-6xl cwa:px-4 cwa:pb-4 cwa:sm:px-8"

@@ -1,3 +1,4 @@
+<!-- My profile's list of connected assistants: add a host, remove one, switch live changes. -->
 <script setup lang="ts">
 import { computed, nextTick, onMounted, provide, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import type { FetchError } from 'ofetch'

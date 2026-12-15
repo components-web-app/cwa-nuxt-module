@@ -1,3 +1,4 @@
+<!-- The kit dropdown menu, anchored to a trigger or a point, opening as a bottom sheet on a phone. -->
 <script setup lang="ts">
 import { keepForTriggerArea } from '../core/ui/keep-for-trigger-area'
 import { computed, getCurrentInstance, ref, useId, useTemplateRef, watch } from 'vue'

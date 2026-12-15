@@ -1,3 +1,4 @@
+<!-- The idle lock: Still there? warning, the in-place sign-in and the forced two-factor setup. -->
 <script setup lang="ts">
 import { useSignOut } from '#cwa/admin/account/sign-out'
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'

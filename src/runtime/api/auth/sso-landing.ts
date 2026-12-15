@@ -1,3 +1,4 @@
+// Reads a single sign-on landing's query and keeps the provider chosen in session storage.
 import { SSO_SIGN_IN_KEY } from './auth'
 
 export const SSO_LANDING_KEYS = ['two_factor', 'two_factor_methods', 'trusted_device_days', 'two_factor_enrolment', 'sso_error', 'sso_linked', 'sso_reauthenticated'] as const

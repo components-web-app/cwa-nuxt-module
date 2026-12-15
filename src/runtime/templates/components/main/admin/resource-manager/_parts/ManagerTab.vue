@@ -1,3 +1,4 @@
+<!-- One tab button in the manager bar's tab row, with its field state badge. -->
 <script lang="ts" setup>
 import { computed } from 'vue'
 import StateGlyph from '#cwa/templates/components/core/ui/StateGlyph.vue'

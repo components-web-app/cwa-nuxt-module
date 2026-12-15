@@ -1,3 +1,4 @@
+// Default site settings, and reading and merging the settings the API returns.
 import type { CwaResource } from '#cwa/resources/resource-utils'
 import type { CwaSiteConfigParameter } from '#cwa/storage/stores/site-config/state'
 import type { SiteConfigParams } from '#cwa/types'

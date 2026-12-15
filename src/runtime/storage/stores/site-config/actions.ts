@@ -1,3 +1,4 @@
+// Actions of the site config store: writing setting values read from the API.
 import type { CwaSiteConfigStateInterface } from '#cwa/storage/stores/site-config/state'
 import type { SiteConfigParams } from '#cwa/types'
 

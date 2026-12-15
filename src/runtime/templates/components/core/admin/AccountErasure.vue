@@ -1,3 +1,4 @@
+<!-- Delete my account, or a user admin's Forget this user: a typed confirm, then the step-up. -->
 <template>
   <CwaUiFormSection
     :title="user ? 'Forget this user' : 'Delete my account'"

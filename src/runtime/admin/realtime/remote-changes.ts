@@ -1,3 +1,4 @@
+// Applies other editors' Mercure updates in place and raises conflicts on fields with unsent changes.
 import type Cwa from '#cwa/cwa'
 import type { CwaResourcesStoreInterface } from '#cwa/storage/stores/resources/resources-store'
 import type { CwaResource } from '#cwa/resources/resource-utils'

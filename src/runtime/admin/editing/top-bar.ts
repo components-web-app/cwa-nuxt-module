@@ -1,3 +1,4 @@
+// Fits the admin quick links into the bar and remembers the last site page for View site.
 import type Cwa from '#cwa/cwa'
 
 export function fitTopBar(widths: number[], available: number, { active, more }: { active: number, more: number }) {

@@ -1,3 +1,4 @@
+<!-- Puts an orange dot on each draft component on screen in edit mode. -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, shallowRef, toValue, useId, watch } from 'vue'
 import { useCwa } from '#cwa/composables/public/cwa'

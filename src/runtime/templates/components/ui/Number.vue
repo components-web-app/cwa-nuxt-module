@@ -1,3 +1,4 @@
+<!-- The kit number field, with decrease and increase buttons and min and max reasons. -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, useId, watch } from 'vue'
 import Field from '../core/ui/Field.vue'

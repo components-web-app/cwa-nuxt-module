@@ -1,3 +1,4 @@
+// The withFile plugin: a component's file fields, showing a held upload in their place while editing.
 import { computed, reactive, shallowRef, watch } from 'vue'
 import type { UnwrapNestedRefs } from 'vue'
 import type { FileOpsType } from '#cwa/composables/cwa-file'

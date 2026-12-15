@@ -1,3 +1,4 @@
+// Registry of on-page text editors per Cwa, and the bar status they open on a failed save.
 import { shallowReactive } from 'vue'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
 import { prefersReducedMotion } from '#cwa/templates/components/core/ui/sheet-media'

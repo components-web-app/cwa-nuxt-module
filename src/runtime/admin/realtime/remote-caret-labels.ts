@@ -1,3 +1,4 @@
+// Places each peer's text cursor name above or below the caret, or hides it where neither fits.
 const OUTLINE_GAP_PX = 3
 
 export function placeRemoteCaretLabels(elements: HTMLElement[], clearTop: number) {

@@ -1,3 +1,4 @@
+// Writes each field's save state to the store and tracks failed saves for their toasts.
 import { toRaw } from 'vue'
 import type { CwaFieldState } from '#cwa/storage/stores/resources/state'
 import type { CwaResource } from '#cwa/resources/resource-utils'

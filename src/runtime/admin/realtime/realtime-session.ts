@@ -1,3 +1,4 @@
+// Starts and stops remote changes and presence together for an admin with real-time on.
 import type { NuxtApp } from 'nuxt/app'
 import type Cwa from '#cwa/cwa'
 import type { CwaResourcesStoreInterface } from '#cwa/storage/stores/resources/resources-store'

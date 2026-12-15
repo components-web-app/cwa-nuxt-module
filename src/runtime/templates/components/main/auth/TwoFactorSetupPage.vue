@@ -1,3 +1,4 @@
+<!-- The two-factor setup step: choose a method, turn it on and save the recovery codes. -->
 <template>
   <AuthTemplate
     ref="template"

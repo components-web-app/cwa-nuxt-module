@@ -1,3 +1,4 @@
+<!-- Renders one field a page data config declares, with the kit control for its kind. -->
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { Component } from 'vue'

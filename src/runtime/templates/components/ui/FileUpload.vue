@@ -1,3 +1,4 @@
+<!-- A file field that uploads, replaces or removes a resource's file, with a preview and save state. -->
 <script setup lang="ts">
 import { computed, inject, ref, useId, useTemplateRef, watch } from 'vue'
 import Field from '../core/ui/Field.vue'

@@ -1,3 +1,4 @@
+<!-- The username and password step of the sign-in form. -->
 <template>
   <AuthTemplate
     ref="template"

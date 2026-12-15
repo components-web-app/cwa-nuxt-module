@@ -1,3 +1,4 @@
+<!-- The icon, preview skeleton or dynamic dot at the start of an add component row, chip or title. -->
 <script setup lang="ts">
 import { computed } from 'vue'
 import { adminResourceIcons, adminResources } from '#build/cwa-admin-resources'

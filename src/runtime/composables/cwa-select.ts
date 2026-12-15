@@ -1,3 +1,4 @@
+// Keeps a select's own model in step with an outside model and its options, matching option values deeply.
 import { ref, watch } from 'vue'
 import type { Ref } from 'vue'
 import isEqual from 'lodash-es/isEqual'

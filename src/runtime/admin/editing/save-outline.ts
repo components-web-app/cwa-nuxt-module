@@ -1,3 +1,4 @@
+// The selection outline's save phase and geometry, and the tone of the background behind it.
 import { computed, onScopeDispose, ref, watch } from 'vue'
 import type { ComputedRef, Ref } from 'vue'
 import { badgeFor } from '../saving/field-badge'

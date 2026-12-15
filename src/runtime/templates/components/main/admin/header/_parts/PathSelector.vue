@@ -1,3 +1,4 @@
+<!-- The header's path selector: names the selection and opens the resource stack to choose a level. -->
 <template>
   <div v-if="name">
     <button

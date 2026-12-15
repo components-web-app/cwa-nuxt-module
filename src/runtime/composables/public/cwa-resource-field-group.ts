@@ -1,3 +1,4 @@
+// useCwaResourceFieldGroup: either/or fields, where saving one option clears the others, with Undo.
 import { computed, ref, shallowReactive, watch } from 'vue'
 import type { Ref } from 'vue'
 import { useCwa } from '#cwa/composables/public/cwa'

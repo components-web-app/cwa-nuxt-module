@@ -1,3 +1,4 @@
+// Resolves a group's allowedComponents names, UIs and styles into the endpoints and values the API stores.
 import { consola as logger } from 'consola'
 import { resourcesConfig } from '#build/cwa-config'
 import { ResourceTypeFromIri } from '../../resources/resource-utils'

@@ -1,3 +1,4 @@
+<!-- The built-in Form component: renders a form resource's text fields and submits it. -->
 <template>
   <form @submit.prevent="form.submit()">
     <p

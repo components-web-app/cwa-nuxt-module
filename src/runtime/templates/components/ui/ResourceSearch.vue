@@ -1,3 +1,4 @@
+<!-- A field that searches an API collection and saves the chosen resource's IRI. -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, useId, useTemplateRef, watch } from 'vue'
 import {

@@ -1,3 +1,4 @@
+// Lists the page data types and properties a dynamic position can be bound to.
 import type { SelectOption } from '#cwa/composables/cwa-select'
 import { ResourceTypeFromIri } from '#cwa/resources/resource-utils'
 import { pageDataConfig } from '#build/cwa-page-data'

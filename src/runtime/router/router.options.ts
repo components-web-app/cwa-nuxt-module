@@ -1,3 +1,4 @@
+// Nuxt's scroll behaviour, reproduced to wait for CWA content before restoring the scroll position.
 import { START_LOCATION } from 'vue-router'
 import type { RouteLocationNormalized, RouterOptions } from 'vue-router'
 import { SCROLL_TARGET_TIMEOUT, waitForScrollTarget } from './wait-for-scroll-target'

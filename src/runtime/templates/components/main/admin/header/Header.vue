@@ -1,3 +1,4 @@
+<!-- The admin header: menu, quick links, edit toggle, path selector, status and notices. -->
 <template>
   <div class="cwa:admin-font">
     <a

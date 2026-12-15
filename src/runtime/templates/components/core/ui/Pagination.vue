@@ -1,3 +1,4 @@
+<!-- Page links for admin lists, with the range shown and gaps for long runs. -->
 <script setup lang="ts">
 import { computed } from 'vue'
 import ChevronGlyph from './ChevronGlyph.vue'

@@ -1,3 +1,4 @@
+// useCwaResourceManagerTab: a manager tab's selected resource, its tab meta and state shared through the stack.
 import { computed, provide, ref } from 'vue'
 import type { Ref } from 'vue'
 import { useCwa } from '#cwa/composables/public/cwa'

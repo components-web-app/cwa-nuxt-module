@@ -1,3 +1,4 @@
+// Actions of the resources store: saving, deleting and evicting resources, fetch statuses and new resources.
 import { consola } from 'consola'
 import { toRaw } from 'vue'
 import type { CwaFetchRequestHeaders } from '#cwa/api/fetcher/fetcher'

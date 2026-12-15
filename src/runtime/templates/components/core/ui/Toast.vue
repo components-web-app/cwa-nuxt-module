@@ -1,3 +1,4 @@
+<!-- A single toast: tone glyph, title, description, actions and Dismiss. -->
 <script setup lang="ts">
 import Button from '../../ui/Button.vue'
 import XMarkIcon from '../../ui/icon/XMarkIcon.vue'

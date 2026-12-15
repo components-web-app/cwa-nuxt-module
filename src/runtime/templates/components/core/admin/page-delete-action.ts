@@ -1,3 +1,4 @@
+// Deletes a page or page data from its dialog, after a confirm saying what goes with it.
 import { computed, ref } from 'vue'
 import type { Ref } from 'vue'
 import { navigateTo } from '#imports'

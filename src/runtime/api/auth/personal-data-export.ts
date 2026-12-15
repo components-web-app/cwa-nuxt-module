@@ -1,3 +1,4 @@
+// Requests a personal data export, names the downloaded file and words its refusals.
 import type Cwa from '#cwa/cwa'
 import type { CwaConfirmFactor } from '#cwa/types/confirm'
 import { twoFactorRefusal, userIdOf } from './two-factor'

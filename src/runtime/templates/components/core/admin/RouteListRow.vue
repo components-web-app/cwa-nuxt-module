@@ -1,3 +1,4 @@
+<!-- One route in the Routes list: path, status badge, related page and Delete. -->
 <template>
   <ListRow
     :to="linkTo"

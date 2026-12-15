@@ -1,3 +1,4 @@
+<!-- The manager bar's tab row: ordered tabs, arrow keys, badges and the sliding indicator. -->
 <script lang="ts" setup>
 import { computed, nextTick, ref, toRef, useTemplateRef, watch, watchEffect } from 'vue'
 import ManagerTab from './ManagerTab.vue'

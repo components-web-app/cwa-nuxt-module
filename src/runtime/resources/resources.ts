@@ -1,3 +1,4 @@
+// The Resources service ($cwa.resources): computed reads of stored resources and the page on screen at each depth.
 import { computed, inject } from 'vue'
 import type { ComputedRef } from 'vue'
 import type { CwaResourcesStoreInterface, ResourcesStore } from '../storage/stores/resources/resources-store'

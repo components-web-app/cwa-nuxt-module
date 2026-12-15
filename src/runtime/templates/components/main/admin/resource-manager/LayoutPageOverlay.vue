@@ -1,3 +1,4 @@
+<!-- Dims and blurs the layout or the page, whichever is not being edited. -->
 <script lang="ts" setup>
 import { nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useWindowSize } from '@vueuse/core'

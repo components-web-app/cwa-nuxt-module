@@ -1,3 +1,4 @@
+<!-- Shows two-factor recovery codes once, with Copy and Download. -->
 <script setup lang="ts">
 import { computed } from 'vue'
 import CwaUiButton from '../../ui/Button.vue'

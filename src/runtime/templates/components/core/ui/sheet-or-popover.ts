@@ -1,3 +1,4 @@
+// Opens a control's picker as a bottom sheet on a phone, else as a popover, and returns focus.
 import { computed, ref } from 'vue'
 import { opensAsSheet } from './sheet-media'
 

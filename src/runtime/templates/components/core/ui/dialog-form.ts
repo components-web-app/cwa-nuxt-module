@@ -1,3 +1,4 @@
+// Types for a dialog or page form and its tabs, plus the badge and wording helpers they share.
 import type { ResourceModelField } from '#cwa/resources/model-editors'
 
 export interface DialogFieldConflict {

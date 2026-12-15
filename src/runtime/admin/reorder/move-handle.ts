@@ -1,3 +1,4 @@
+// Places the move handle on a hovered component and slides it into place after a drop.
 import { nextTick } from 'vue'
 import type Cwa from '#cwa/cwa'
 import { instancesAt, instancesOf } from '#cwa/admin/editing/manageable-instances'

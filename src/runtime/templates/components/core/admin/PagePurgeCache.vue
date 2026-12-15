@@ -1,3 +1,4 @@
+<!-- Purges the cache of the page on screen and says how it went. -->
 <template>
   <div
     v-if="body"

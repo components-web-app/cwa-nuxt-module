@@ -1,3 +1,4 @@
+// Measures the admin top bar's room and each quick link's width for fitting them in.
 export function measureTopBar(list: HTMLElement) {
   const gap = Number.parseFloat(getComputedStyle(list).columnGap) || 0
   const home = list.querySelector<HTMLElement>('[data-top-bar-home]')

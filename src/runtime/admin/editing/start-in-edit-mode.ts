@@ -1,3 +1,4 @@
+// Turns edit mode on once, the first time an editor's site page has loaded.
 import { watch } from 'vue'
 import type Cwa from '#cwa/cwa'
 

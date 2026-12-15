@@ -1,3 +1,4 @@
+// Loads and starts the real-time session while Mercure has a hub and the user can edit.
 import { watch } from 'vue'
 import type { NuxtApp } from 'nuxt/app'
 import type Cwa from '#cwa/cwa'

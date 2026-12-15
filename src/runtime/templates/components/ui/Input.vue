@@ -1,3 +1,4 @@
+<!-- The kit single-line text input, bound to a resource field, a model or v-model. -->
 <script setup lang="ts">
 import { computed, defineAsyncComponent, inject, ref, useId, useTemplateRef, watch } from 'vue'
 import type { Directive } from 'vue'

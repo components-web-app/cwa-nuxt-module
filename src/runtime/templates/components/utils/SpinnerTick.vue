@@ -1,3 +1,4 @@
+<!-- The admin header's loader that turns into a tick when saving finishes. -->
 <script lang="ts" setup>
 // Based on. Credit https://codepen.io/splitti/pen/jLZjgx
 defineProps<{ isLoading: boolean, isPending?: boolean }>()

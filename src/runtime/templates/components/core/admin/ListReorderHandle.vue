@@ -1,3 +1,4 @@
+<!-- A list row's drag handle, which also moves the row with the up and down arrow keys. -->
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
 import GripIcon from '../../ui/icon/GripIcon.vue'

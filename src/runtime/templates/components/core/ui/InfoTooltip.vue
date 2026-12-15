@@ -1,3 +1,4 @@
+<!-- A tooltip on the information surface, anchored to an element and opened by its caller. -->
 <script setup lang="ts">
 import { PopoverArrow, PopoverContent, PopoverPortal, PopoverRoot } from 'reka-ui'
 import { infoArrow, infoPopover } from './field-looks'

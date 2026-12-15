@@ -1,3 +1,4 @@
+// Nuxt plugin that creates the Cwa instance, provides it as $cwa and adds the global route middleware.
 import type { ObjectPlugin } from '#app/nuxt'
 import { addRouteMiddleware, defineNuxtPlugin, useRouter } from '#imports'
 import CwaRouteMiddleware from '#cwa/middleware/route-middleware'

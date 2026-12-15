@@ -1,3 +1,4 @@
+<!-- A popover for setting a link on selected text in an editor, to a page or a URL. -->
 <script setup lang="ts">
 import { POPOVER_GAP } from '../core/ui/popover-gap'
 import { popoverOpen } from '../core/ui/open-motion'

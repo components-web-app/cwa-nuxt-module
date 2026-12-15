@@ -1,3 +1,4 @@
+// Holds a navigation until the layout named by its route rules has loaded.
 import type { Component } from 'vue'
 import type { Router } from 'vue-router'
 import type { ObjectPlugin } from '#app/nuxt'

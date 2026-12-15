@@ -1,3 +1,4 @@
+// Runs an action behind the password and second-factor step-up, signing an SSO-only user in again when needed.
 import { useCwa } from '#cwa/composables/public/cwa'
 import { useCwaConfirm } from '#cwa/composables/public/cwa-confirm'
 import type { CwaConfirmFactor, CwaConfirmOptions, CwaConfirmRefused, CwaConfirmTwoFactor } from '#cwa/types/confirm'

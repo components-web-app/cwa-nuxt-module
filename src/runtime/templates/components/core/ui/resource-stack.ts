@@ -1,3 +1,4 @@
+// Builds the resource stack's levels and works out where its menu is placed.
 import { CwaResourceTypes, getResourceTypeFromIri } from '#cwa/resources/resource-utils'
 
 export interface ResourceStackLevel {

@@ -1,3 +1,4 @@
+// The catalogue of admin areas, built-in and extension, and the quick links chosen from it.
 import type { RouteLocationRaw } from 'vue-router'
 import { extensionRouteName, openablePages } from './extension-areas'
 import type { CwaExtensionArea } from './extension-areas'

@@ -1,3 +1,4 @@
+<!-- A titled section of a form whose fields sit in one or two columns. -->
 <script setup lang="ts">
 import { inject, useId } from 'vue'
 import type { VNode } from 'vue'

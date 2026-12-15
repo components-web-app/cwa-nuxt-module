@@ -1,3 +1,4 @@
+// Reads change history, previews and restores a version, and words the refusals.
 import type { FetchError } from 'ofetch'
 import type Cwa from '#cwa/cwa'
 import { dayEndInstant, dayStartInstant } from '#cwa/resources/date-time-input'

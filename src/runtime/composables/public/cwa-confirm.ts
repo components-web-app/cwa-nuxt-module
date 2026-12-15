@@ -1,3 +1,4 @@
+// useCwaConfirm: opens the kit's confirm dialog, loaded on demand, and resolves whether the user went ahead.
 import { useNuxtApp } from '#app/nuxt'
 import type { CwaConfirmOptions } from '#cwa/types/confirm'
 

@@ -1,3 +1,4 @@
+// Builds the see-through copy of a component or list row that follows the pointer while dragging.
 const SMALL_PX = 100
 const LEFT_OUT = new Set(['script', 'style', 'link', 'meta', 'base', 'source', 'track', 'template', 'noscript'])
 const STILLS = new Set(['img', 'video', 'audio', 'canvas', 'iframe', 'object', 'embed'])

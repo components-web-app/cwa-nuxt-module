@@ -1,3 +1,4 @@
+<!-- A pressed or not filter button coloured by page type, for the Pages list. -->
 <script setup lang="ts">
 import CheckGlyph from './CheckGlyph.vue'
 

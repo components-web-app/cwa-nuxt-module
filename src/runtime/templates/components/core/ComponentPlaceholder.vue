@@ -1,3 +1,4 @@
+<!-- An empty position's placeholder, shown to editors in edit mode in place of a missing component. -->
 <template>
   <EditPlaceholder
     :label="name || 'Empty position'"

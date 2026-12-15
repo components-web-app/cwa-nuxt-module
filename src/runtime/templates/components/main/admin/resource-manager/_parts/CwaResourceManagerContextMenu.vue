@@ -1,3 +1,4 @@
+<!-- The right-click menu that opens the resource stack to choose a level. -->
 <script lang="ts" setup>
 import { defineAsyncComponent, provide, shallowRef, watch } from 'vue'
 import { useRouter } from '#app/composables/router'

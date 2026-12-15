@@ -1,3 +1,4 @@
+<!-- CwaSignIn: the sign-in form with its code, setup and provider steps. -->
 <template>
   <TwoFactorPage
     v-if="step === 'code'"

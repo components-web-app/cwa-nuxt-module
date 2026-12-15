@@ -1,3 +1,4 @@
+<!-- The Save form for an admin page: tabs, unsaved count, Cancel and Save, and the leave guard. -->
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, provide, reactive, ref, useId, useTemplateRef, watch } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'

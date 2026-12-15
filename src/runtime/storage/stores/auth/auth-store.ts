@@ -1,3 +1,4 @@
+// The auth Pinia store, defined per Cwa store name.
 import {
   defineStore,
 } from 'pinia'

@@ -1,3 +1,4 @@
+// useCwaResourceEndpoint: a resource's endpoint with the published or draft query for the version being viewed.
 import type { Ref } from 'vue'
 import { computed } from 'vue'
 import { getPublishedResourceState } from '#cwa/resources/resource-utils'

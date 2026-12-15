@@ -1,3 +1,4 @@
+// The ofetch wrapper for every API request, with cookies, write headers, held writes and 401 handling.
 import { $fetch } from 'ofetch'
 import type { $Fetch } from 'ofetch'
 import type { RequestHeaders } from 'h3'

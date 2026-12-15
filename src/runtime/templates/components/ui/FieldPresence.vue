@@ -1,3 +1,4 @@
+<!-- Wraps a field and flags which other admins are editing it, in their presence colour. -->
 <script setup lang="ts">
 import { computed, inject, onBeforeUnmount, ref, useAttrs, useTemplateRef, watch } from 'vue'
 import type { FocusedPeer } from '#cwa/admin/realtime/presence'

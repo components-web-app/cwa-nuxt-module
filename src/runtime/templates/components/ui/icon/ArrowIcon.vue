@@ -1,3 +1,4 @@
+<!-- A chevron arrow icon in the current text colour. -->
 <template>
   <svg
     viewBox="0 0 17 10"

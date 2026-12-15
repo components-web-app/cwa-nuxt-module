@@ -1,3 +1,4 @@
+// The kit confirms for deleting or discarding a resource, and for choices with extra actions.
 import type { App } from 'vue'
 import { createConfirmDialog } from './confirm-dialog'
 import type Cwa from '#cwa/cwa'

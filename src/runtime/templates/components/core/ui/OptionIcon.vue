@@ -1,3 +1,4 @@
+<!-- Shows an option's SVG icon inside selects and segmented controls. -->
 <script setup lang="ts">
 const { svg } = defineProps<{ svg: string }>()
 </script>

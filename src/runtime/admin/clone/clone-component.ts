@@ -1,3 +1,4 @@
+// Places a cloned or moved component in a group or page data slot through the API.
 import { isUnresolvableRelation } from '../../api/unresolvable-relation'
 import { ResourceTypeFromIri } from '../../resources/resource-utils'
 import { ErrorType } from '../../storage/stores/error/state'

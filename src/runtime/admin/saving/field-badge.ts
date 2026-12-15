@@ -1,3 +1,4 @@
+// Counts conflicts and errors among field states and words them for badges.
 import type { CwaFieldState } from '#cwa/storage/stores/resources/state'
 
 export interface FieldBadge {

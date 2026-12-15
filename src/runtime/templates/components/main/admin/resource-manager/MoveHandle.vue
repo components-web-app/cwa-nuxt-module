@@ -1,3 +1,4 @@
+<!-- The drag handle that reorders a component within its group, with ghost, drop line and Undo. -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, shallowRef, useTemplateRef } from 'vue'
 import { useCwa } from '#cwa/composables/public/cwa'

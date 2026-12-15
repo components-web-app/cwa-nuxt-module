@@ -1,3 +1,4 @@
+// Types for field models and the per-Cwa registry of model editors used for conflicts and labels.
 import { shallowReactive } from 'vue'
 import type Cwa from '#cwa/cwa'
 import type { CwaResource } from '#cwa/resources/resource-utils'

@@ -1,3 +1,4 @@
+<!-- The page dialog's Routes tab, with its sub-views for the route, forwarding, redirects and children. -->
 <template>
   <CwaUiSubView
     :open="!!sub"

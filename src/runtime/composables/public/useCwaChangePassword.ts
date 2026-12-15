@@ -1,3 +1,4 @@
+// useCwaChangePassword: changes the signed-in user's password, with the step-up when needed.
 import { computed, ref } from 'vue'
 import { useCwa } from '#cwa/composables/public/cwa'
 import { useCwaToast } from '#cwa/composables/public/cwa-toast'

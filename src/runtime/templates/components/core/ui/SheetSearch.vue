@@ -1,3 +1,4 @@
+<!-- A bottom sheet with a search field and a listbox, for searchable pickers on a phone. -->
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { ComboboxInput, ComboboxRoot, ListboxContent } from 'reka-ui'

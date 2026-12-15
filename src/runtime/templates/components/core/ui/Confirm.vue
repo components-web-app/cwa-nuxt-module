@@ -1,3 +1,4 @@
+<!-- The kit's confirm dialog: title, lines, actions, and an optional typed check, password or two-factor code. -->
 <script setup lang="ts">
 import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
 import {

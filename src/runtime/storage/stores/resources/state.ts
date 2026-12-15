@@ -1,3 +1,4 @@
+// State of the resources store: every stored resource with its API and field save states, and their indexes.
 import { reactive, ref } from 'vue'
 import type { Ref } from 'vue'
 import type { CwaResourceErrorObject } from '../../../errors/cwa-resource-error'

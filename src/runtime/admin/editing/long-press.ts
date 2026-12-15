@@ -1,3 +1,4 @@
+// Turns a touch long press in edit mode into a contextmenu event.
 export const LONG_PRESS_MS = 500
 const SLOP_PX = 8
 const SWALLOW_MS = 1000

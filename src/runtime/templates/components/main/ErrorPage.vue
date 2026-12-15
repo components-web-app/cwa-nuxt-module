@@ -1,3 +1,4 @@
+<!-- CwaErrorPage: the error page, with status, message, stack trace in development and a way home. -->
 <script setup lang="ts">
 import type { NuxtError } from 'nuxt/app'
 import { onMounted, ref, computed } from 'vue'

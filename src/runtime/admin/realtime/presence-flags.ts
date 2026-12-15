@@ -1,3 +1,4 @@
+// Shows each peer's name flag for 3 seconds after their presence changes.
 import { onScopeDispose, shallowReactive, watch } from 'vue'
 
 const FLAG_MS = 3000

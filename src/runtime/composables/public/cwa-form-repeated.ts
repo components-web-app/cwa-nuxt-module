@@ -1,3 +1,4 @@
+// useCwaFormRepeated: the two inputs of a repeated Symfony form field, validated together.
 import type { ComputedRef, Ref } from 'vue'
 import { computed, ref } from 'vue'
 import debounce from 'lodash-es/debounce'

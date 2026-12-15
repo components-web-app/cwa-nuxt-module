@@ -1,3 +1,4 @@
+<!-- The Routes tab's focusable status line, saying what just changed. -->
 <script setup lang="ts">
 import { ref } from 'vue'
 import StateGlyph from '#cwa/templates/components/core/ui/StateGlyph.vue'

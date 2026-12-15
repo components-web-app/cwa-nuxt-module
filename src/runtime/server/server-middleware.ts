@@ -1,3 +1,4 @@
+// Loads the site config for each request and enforces maintenance mode.
 import { defineEventHandler, parseCookies, getRequestURL, getRequestHeader, createError } from 'h3'
 import { jwtDecode } from 'jwt-decode'
 import { resolvedConfigToSiteConfig } from '#cwa/shared/site-config'

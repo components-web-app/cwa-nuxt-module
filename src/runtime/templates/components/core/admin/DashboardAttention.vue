@@ -1,3 +1,4 @@
+<!-- The Dashboard's Needs attention list: maintenance mode, blocked search engines and missing files. -->
 <template>
   <div
     v-if="items.length"

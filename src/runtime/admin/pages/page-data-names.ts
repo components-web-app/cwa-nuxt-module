@@ -1,3 +1,4 @@
+// Names a page data type, singular and plural, from the app's config, an extension or its class.
 import type { CwaApiDocumentationDataInterface } from '../../storage/stores/api-documentation/state'
 import { pageDataConfig } from '#build/cwa-page-data'
 // @ts-ignore

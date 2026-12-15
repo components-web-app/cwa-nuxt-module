@@ -1,3 +1,4 @@
+<!-- The resource stack menu of levels under the pointer, for the right-click menu and the path selector. -->
 <script setup lang="ts">
 import { computed, h, nextTick, onBeforeUnmount, onMounted, ref, useId, useTemplateRef, watch } from 'vue'
 import type { VNode } from 'vue'

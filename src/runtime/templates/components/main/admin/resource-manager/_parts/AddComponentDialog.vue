@@ -1,3 +1,4 @@
+<!-- The add component dialog: search, list, detail and Add. -->
 <script setup lang="ts">
 import { resourcesConfig } from '#build/cwa-config'
 import { computed, nextTick, ref, unref, useTemplateRef, watch } from 'vue'

@@ -1,3 +1,4 @@
+// Options for the confirm dialog: its lines, typed confirmation and password step-up.
 export interface CwaConfirmLine {
   text: string
   emphasis?: 'strong' | 'muted'

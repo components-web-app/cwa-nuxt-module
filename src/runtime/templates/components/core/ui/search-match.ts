@@ -1,3 +1,4 @@
+// Finds a search term in text and cuts a long text so its match shows.
 const SHOWN_LENGTH = 40
 const LEAD_LENGTH = 20
 

@@ -1,3 +1,4 @@
+// Matches extensions' page data tabs and lists to the page data types that have their property.
 import type { Component } from 'vue'
 import type { CwaApiDocumentationDataInterface } from '../../storage/stores/api-documentation/state'
 import { pageDataEntrypointKey, pageDataTypes } from './page-data-types'

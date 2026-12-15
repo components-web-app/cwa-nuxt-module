@@ -1,3 +1,4 @@
+<!-- The manager bar's Info tab: ID, Copy ID, usage and Delete. -->
 <script lang="ts" setup>
 import { CwaResourceTypes, getPublishedResourceState, getResourceTypeFromIri } from '#cwa/resources/resource-utils'
 import { computed, ref, watch } from 'vue'

@@ -1,3 +1,4 @@
+// Finds, creates or attaches a component group by reference and keeps its allowed components and limit in sync.
 import type Cwa from '#cwa/cwa'
 import { watch } from 'vue'
 import type { ComputedRef, WatchStopHandle } from 'vue'

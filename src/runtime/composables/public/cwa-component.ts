@@ -1,3 +1,4 @@
+// useCwaComponent: a component's resource, expose meta and its plugins' results, typed by the component's data.
 import { computed, toRef } from 'vue'
 import type { ComputedRef, Ref } from 'vue'
 import type Cwa from '#cwa/cwa'

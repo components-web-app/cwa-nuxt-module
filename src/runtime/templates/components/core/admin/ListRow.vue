@@ -1,3 +1,4 @@
+<!-- One admin list row: its title link, type colour, sub line, cells and actions. -->
 <script setup lang="ts">
 import { inject } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'

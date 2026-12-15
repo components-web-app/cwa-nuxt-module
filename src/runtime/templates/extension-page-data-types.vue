@@ -1,3 +1,4 @@
+<!-- An extension's page data list of types, going straight to the list when there is only one. -->
 <template>
   <NuxtPage v-if="route.params.type" />
   <div

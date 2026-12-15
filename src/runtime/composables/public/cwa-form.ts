@@ -1,3 +1,4 @@
+// useCwaForm: submits a CWA form resource and exposes its submitting state, success and form-level errors.
 import { computed, ref } from 'vue'
 import type { Ref } from 'vue'
 import { useCwa } from '#cwa/composables/public/cwa'

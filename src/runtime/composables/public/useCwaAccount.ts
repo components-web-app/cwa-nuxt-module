@@ -1,3 +1,4 @@
+// useCwaAccount: reads the signed-in user's own account from /me.
 import { getCurrentInstance, onMounted, ref } from 'vue'
 import { useCwa } from '#cwa/composables/public/cwa'
 import type { CwaUser } from '#cwa/storage/stores/auth/state'

@@ -1,3 +1,4 @@
+// Scrolls revealed content into view when it appears soon after the user's own press or key.
 import { nextTick, onMounted, watch } from 'vue'
 import { scrollBy, scrollerOf, spanOf, viewOf } from './reveal-geometry'
 import { prefersReducedMotion } from './sheet-media'

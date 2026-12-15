@@ -1,3 +1,4 @@
+<!-- My profile's two-factor sign-in settings: turn on or off, passkeys, authenticator app and recovery codes. -->
 <script setup lang="ts">
 import { computed, nextTick, onMounted, provide, ref, shallowRef, useTemplateRef } from 'vue'
 import type { Component } from 'vue'

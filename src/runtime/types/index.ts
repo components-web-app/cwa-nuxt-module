@@ -1,3 +1,4 @@
+// Shared types for component config, page data config, site settings and module options.
 import type { ModelValue } from '../composables/cwa-select'
 import type { ImageDownscaleOptions } from '../composables/image-downscale'
 import type { DefineComponent, GlobalComponents } from 'vue'

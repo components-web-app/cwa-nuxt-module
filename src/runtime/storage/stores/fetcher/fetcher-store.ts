@@ -1,3 +1,4 @@
+// The fetcher Pinia store, combining its state, getters and actions.
 import {
   defineStore,
 } from 'pinia'

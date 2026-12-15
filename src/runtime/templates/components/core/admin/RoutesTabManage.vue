@@ -1,3 +1,4 @@
+<!-- Edits a route's path after its locked prefix, its go-live and end dates, and deletes it. -->
 <script setup lang="ts">
 import { computed, ref, useId, watch } from 'vue'
 import CwaUiInput from '#cwa/templates/components/ui/Input.vue'

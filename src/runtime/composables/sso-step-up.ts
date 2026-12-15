@@ -1,3 +1,4 @@
+// Sends an SSO-only user to sign in again with their provider before a step-up, and handles their return.
 import { inject } from 'vue'
 import { routerKey } from 'vue-router'
 import type { Router } from 'vue-router'

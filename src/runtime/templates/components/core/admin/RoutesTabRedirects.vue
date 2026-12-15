@@ -1,3 +1,4 @@
+<!-- The Routes tab's redirects sub-view: the tree of old addresses, adding and deleting them. -->
 <script setup lang="ts">
 import { computed } from 'vue'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'

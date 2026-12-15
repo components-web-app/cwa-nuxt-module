@@ -1,3 +1,4 @@
+// Nitro plugin that warns about API and site URL config and feeds site settings to the sitemap and robots.txt.
 import process from 'node:process'
 import type { H3Event } from 'h3'
 import { consola } from 'consola'

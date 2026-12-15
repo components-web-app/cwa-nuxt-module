@@ -1,3 +1,4 @@
+// Endpoint that warms the page cache for an admin and streams NDJSON progress.
 import { createError, defineEventHandler, getRequestHeader, getRequestHost, setResponseHeaders } from 'h3'
 import type { H3Event } from 'h3'
 import { fetchCwaPagePaths } from './cwa-page-paths'

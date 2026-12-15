@@ -1,3 +1,4 @@
+<!-- Lists component groups on the page that no template declares, to merge or delete them. -->
 <template>
   <CwaUiDialog
     title="Stranded component groups"

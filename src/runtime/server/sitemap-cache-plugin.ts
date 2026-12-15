@@ -1,3 +1,4 @@
+// Nitro plugin that sets the sitemaps' Surrogate-Key and Cache-Control headers.
 import type { H3Event } from 'h3'
 import { setResponseHeader } from 'h3'
 import { defineNitroPlugin } from 'nitropack/runtime'

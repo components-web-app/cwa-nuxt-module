@@ -1,3 +1,4 @@
+<!-- The kit on and off switch field. -->
 <script setup lang="ts">
 import { useId } from 'vue'
 import { SwitchRoot, SwitchThumb } from 'reka-ui'

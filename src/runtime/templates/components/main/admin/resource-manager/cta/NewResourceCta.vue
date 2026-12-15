@@ -1,3 +1,4 @@
+<!-- The bar's CTA for a component being added: + Add or + Draft, with Add and publish. -->
 <script lang="ts" setup>
 import { computed, inject, ref } from 'vue'
 import { consola } from 'consola'

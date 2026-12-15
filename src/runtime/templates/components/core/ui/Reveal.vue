@@ -1,3 +1,4 @@
+<!-- Scrolls content into view when a choice the user just made reveals it. -->
 <script setup lang="ts">
 import { getCurrentInstance, useTemplateRef } from 'vue'
 import { useCwaReveal } from './reveal'

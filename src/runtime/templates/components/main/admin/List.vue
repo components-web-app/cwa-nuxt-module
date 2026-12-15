@@ -1,3 +1,4 @@
+<!-- CwaAdminList: an admin list page with heading, filters, items, paging and an item dialog outlet. -->
 <template>
   <ListHeading
     v-if="!inArea"

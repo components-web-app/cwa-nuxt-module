@@ -1,3 +1,4 @@
+// Waits until the page is tall enough, or a hash target exists, before restoring the scroll position.
 export const SCROLL_TARGET_TIMEOUT = 1000
 
 const STABLE_TICKS = 3

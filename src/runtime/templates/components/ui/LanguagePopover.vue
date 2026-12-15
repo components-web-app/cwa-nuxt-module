@@ -1,3 +1,4 @@
+<!-- A popover for choosing the language and text direction of selected text in an editor. -->
 <script setup lang="ts">
 import { POPOVER_GAP } from '../core/ui/popover-gap'
 import { popoverOpen } from '../core/ui/open-motion'

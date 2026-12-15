@@ -1,3 +1,4 @@
+// Pointer dragging of positions: the drop target, the drop line and the ghost.
 import { createDragGhost } from '#cwa/admin/reorder/drag-ghost'
 
 export interface DragBox {

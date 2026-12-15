@@ -1,3 +1,4 @@
+// The SiteConfig service: loads site settings, saves them and runs cache purges and warms.
 import type {
   CwaSiteConfigStoreInterface,
   SiteConfigStore,

@@ -1,3 +1,4 @@
+<!-- One text, email or multi-line field of the built-in Form component. -->
 <template>
   <div>
     <label :for="field.vars.value?.id">{{ field.vars.value?.label }}</label>

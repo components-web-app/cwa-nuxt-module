@@ -1,3 +1,4 @@
+// Shared class strings for kit fields, menus and information popovers.
 import { popoverOpen } from './open-motion'
 
 export type FieldTone = 'danger' | 'warning' | undefined

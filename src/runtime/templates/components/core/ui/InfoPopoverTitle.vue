@@ -1,3 +1,4 @@
+<!-- The title row of an information popover: blue ⓘ, title and Close. -->
 <script setup lang="ts">
 import { PopoverClose } from 'reka-ui'
 import { infoClose } from './field-looks'

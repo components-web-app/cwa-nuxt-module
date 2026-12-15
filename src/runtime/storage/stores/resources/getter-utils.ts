@@ -1,3 +1,4 @@
+// Helpers for the resources getters that count resources still being fetched.
 import { CwaResourceApiStatuses } from './state'
 import type { CwaResourcesStateInterface } from './state'
 

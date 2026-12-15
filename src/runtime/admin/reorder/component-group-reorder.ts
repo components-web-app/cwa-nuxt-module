@@ -1,3 +1,4 @@
+// Reorders a group's positions on screen at once and syncs the order with the API, one request at a time.
 import { shallowReactive } from 'vue'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 import { compareSortValues } from '#cwa/resources/component-position-order'

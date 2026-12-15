@@ -1,3 +1,4 @@
+<!-- The show or hide button for a password or secret input. -->
 <script setup lang="ts">
 import EyeIcon from '../../ui/icon/EyeIcon.vue'
 import EyeOffIcon from '../../ui/icon/EyeOffIcon.vue'

@@ -1,3 +1,4 @@
+<!-- Lists the API's password rules under a password field and ticks each one the password meets. -->
 <script setup lang="ts">
 import { computed, onMounted, shallowRef } from 'vue'
 import type { ShallowRef } from 'vue'

@@ -1,3 +1,4 @@
+<!-- Text with a Copy button beside it, named after what it copies (ID, path, fingerprint, pseudonym). -->
 <script setup lang="ts">
 import { computed } from 'vue'
 import CopyButton from '#cwa/templates/components/core/ui/CopyButton.vue'

@@ -1,3 +1,4 @@
+<!-- A kit alert box in an info, success, warning or danger tone, with a title, text and actions. -->
 <script setup lang="ts">
 import { computed, useId, useTemplateRef } from 'vue'
 import StateGlyph from '../core/ui/StateGlyph.vue'

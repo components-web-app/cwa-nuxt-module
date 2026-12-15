@@ -1,3 +1,4 @@
+// Loads the presence view once per Cwa for an admin who can edit with real-time on.
 import { shallowRef, watch } from 'vue'
 import type { ShallowRef } from 'vue'
 import type Cwa from '#cwa/cwa'

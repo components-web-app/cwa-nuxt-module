@@ -1,3 +1,4 @@
+// Loads and builds the page dialog's options: layouts, templates, parents, page data types and UIs.
 import { computed, ref, watch } from 'vue'
 import type { Ref } from 'vue'
 import { consola } from 'consola'

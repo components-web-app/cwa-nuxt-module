@@ -1,3 +1,4 @@
+<!-- The Routes tab's tree of child routes, with each one's status and a menu to edit or visit it. -->
 <script setup lang="ts">
 import { computed } from 'vue'
 import CwaUiTree from '#cwa/templates/components/ui/Tree.vue'

@@ -1,3 +1,4 @@
+<!-- CwaLoadingIndicator: Nuxt's loading bar driven by the CWA page load's progress. -->
 <script setup lang="ts">
 import { onBeforeUnmount } from 'vue'
 import { useNuxtApp } from '#app/nuxt'

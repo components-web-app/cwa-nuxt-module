@@ -1,3 +1,4 @@
+<!-- The kit button: soft, solid or ghost, with icon, loading state, disabled reason and a split options menu. -->
 <script setup lang="ts">
 import { computed, defineAsyncComponent, ref, useId, useTemplateRef, watch } from 'vue'
 import type { Component } from 'vue'

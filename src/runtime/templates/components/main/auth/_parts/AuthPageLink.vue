@@ -1,3 +1,4 @@
+<!-- A muted link below an auth form, such as Forgot password. -->
 <template>
   <NuxtLink
     :to="props.linkTo"

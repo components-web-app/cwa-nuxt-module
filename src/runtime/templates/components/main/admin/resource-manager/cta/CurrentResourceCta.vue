@@ -1,3 +1,4 @@
+<!-- The bar's CTA for a saved resource: Publish or Schedule, with its options menu. -->
 <script lang="ts" setup>
 import { computed, inject, toRef } from 'vue'
 import {

@@ -1,3 +1,4 @@
+// The API contract for connecting an assistant: requests, decisions, connections, hosts and live changes.
 import type { FetchError } from 'ofetch'
 import type Cwa from '#cwa/cwa'
 import type { CwaConfirmFactor, CwaConfirmTwoFactor } from '#cwa/types/confirm'

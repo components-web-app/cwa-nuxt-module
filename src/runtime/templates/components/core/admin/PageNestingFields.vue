@@ -1,3 +1,4 @@
+<!-- The page dialog's Nesting fields: no parent, a parent page or a parent page data. -->
 <template>
   <CwaUiFormSection title="Nesting">
     <CwaUiSegmented

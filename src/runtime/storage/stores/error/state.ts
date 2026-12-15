@@ -1,3 +1,4 @@
+// State of the error store: failed API writes by id and by endpoint, and their types.
 import { reactive } from 'vue'
 // TODO: move this interface?
 import type { ApiResourceEvent } from '../../../resources/resources-manager'

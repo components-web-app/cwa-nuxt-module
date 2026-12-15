@@ -1,3 +1,4 @@
+<!-- The result list of the resource search: options, groups, Show more, loading and failure rows. -->
 <script setup lang="ts">
 import { ComboboxItem, ComboboxItemIndicator } from 'reka-ui'
 import CwaUiSpinner from '../../ui/Spinner.vue'

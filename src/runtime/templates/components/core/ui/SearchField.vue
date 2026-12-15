@@ -1,3 +1,4 @@
+<!-- A search input with its icon and a Clear button, for admin list filters. -->
 <script setup lang="ts">
 import { useTemplateRef } from 'vue'
 import SearchIcon from '../../ui/icon/SearchIcon.vue'

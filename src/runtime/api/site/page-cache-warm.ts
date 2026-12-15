@@ -1,3 +1,4 @@
+// Reads the page cache warm's NDJSON progress stream.
 export interface PageCacheWarmProgress {
   completed: number
   total: number

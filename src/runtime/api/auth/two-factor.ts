@@ -1,3 +1,4 @@
+// Two-factor sign-in requests, their status and challenge shapes, and the words for their refusals.
 import type { FetchError } from 'ofetch'
 import type Cwa from '#cwa/cwa'
 import type { CwaConfirmPassword, CwaConfirmRefused } from '#cwa/types/confirm'

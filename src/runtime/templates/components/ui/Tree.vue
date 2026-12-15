@@ -1,3 +1,4 @@
+<!-- A tree of nested items with keyboard navigation and actions on each row. -->
 <script setup lang="ts">
 import { computed, nextTick, reactive, ref, useTemplateRef, watch } from 'vue'
 import type { Component } from 'vue'

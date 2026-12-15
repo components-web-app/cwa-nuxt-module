@@ -1,3 +1,4 @@
+<!-- My profile's Quick links: show, hide and order the admin's quick links, or reset them. -->
 <template>
   <div class="cwa:flex cwa:flex-col cwa:gap-3">
     <ul class="cwa:m-0 cwa:flex cwa:list-none cwa:flex-col cwa:p-0">

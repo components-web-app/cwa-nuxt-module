@@ -1,3 +1,4 @@
+<!-- The forgot password form that asks for a reset link. -->
 <template>
   <AuthTemplate
     title="Reset your password"

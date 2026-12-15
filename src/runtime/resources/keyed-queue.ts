@@ -1,3 +1,4 @@
+// Runs async tasks one after another per key, and tells whether a key still has tasks waiting.
 import { shallowReactive } from 'vue'
 
 export interface KeyedQueue<K> {

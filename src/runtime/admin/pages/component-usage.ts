@@ -1,3 +1,4 @@
+// Reads where a component is used from its /usage endpoint.
 import type Cwa from '#cwa/cwa'
 
 export interface ComponentUsagePage {

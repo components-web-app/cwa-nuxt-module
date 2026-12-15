@@ -1,3 +1,4 @@
+// A paged list whose filters live in the URL query, with Retry and a request-id guard.
 import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import type { LocationQuery, LocationQueryRaw } from 'vue-router'

@@ -1,3 +1,4 @@
+<!-- A segmented control for choosing one of a few options. -->
 <script setup lang="ts">
 import { useId } from 'vue'
 import { ToggleGroupItem, ToggleGroupRoot } from 'reka-ui'

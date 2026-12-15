@@ -1,3 +1,4 @@
+// Publish and schedule state for a resource, shared by the bar's CTA and the Publish tab.
 import { computed } from 'vue'
 import type { Ref } from 'vue'
 import type Cwa from '#cwa/cwa'

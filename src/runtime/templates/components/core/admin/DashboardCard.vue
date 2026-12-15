@@ -1,3 +1,4 @@
+<!-- One Dashboard card: an icon, a link or button, a description and an optional total. -->
 <template>
   <li class="cwa:relative cwa:flex cwa:min-h-14 cwa:items-center cwa:gap-4 cwa:bg-field cwa:ps-4 cwa:pe-20 cwa:py-2 cwa:text-muted-on-field cwa:hover:bg-button cwa:hover:text-fg-secondary cwa:sm:flex-col cwa:sm:items-start cwa:sm:gap-3 cwa:sm:p-5">
     <span

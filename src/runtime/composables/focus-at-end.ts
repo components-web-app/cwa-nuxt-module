@@ -1,3 +1,4 @@
+// Focuses an element and puts the caret at the end of its editable text.
 export function focusAtEnd(element: HTMLElement) {
   element.focus({ preventScroll: true })
   const selection = window.getSelection?.()

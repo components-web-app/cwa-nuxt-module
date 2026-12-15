@@ -1,3 +1,4 @@
+// Words for the security log: event groups, actors, targets, reasons and results.
 import type { AuditEvent, AuditLogEntry } from '#cwa/api/reports/audit-log'
 import { assistantAuthor } from '#cwa/admin/account/assistant-author'
 import { humanise } from '#cwa/admin/settings/change-history-values'

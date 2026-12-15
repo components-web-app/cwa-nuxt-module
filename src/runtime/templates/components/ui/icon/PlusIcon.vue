@@ -1,3 +1,4 @@
+<!-- A plus icon for add actions, in the current text colour. -->
 <template>
   <svg
     viewBox="0 0 16 16"

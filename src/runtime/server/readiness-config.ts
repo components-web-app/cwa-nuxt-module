@@ -1,3 +1,4 @@
+// Reads the readiness probe settings and URL from runtime config.
 import { useRuntimeConfig } from 'nitropack/runtime'
 import { resolveReadinessSettings, readinessUrl } from './readiness'
 import type { ReadinessConfig, ReadinessSettings } from './readiness'

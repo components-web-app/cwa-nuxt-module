@@ -1,3 +1,4 @@
+<!-- A red warning alert shown to admins in place of something that cannot render. -->
 <template>
   <div
     class="cwa:p-1.5"

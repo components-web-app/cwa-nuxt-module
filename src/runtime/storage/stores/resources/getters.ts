@@ -1,3 +1,4 @@
+// Getters of the resources store: ordered positions, draft and published IRIs, and page load progress.
 import type { ComputedRef } from 'vue'
 import { computed } from 'vue'
 import {

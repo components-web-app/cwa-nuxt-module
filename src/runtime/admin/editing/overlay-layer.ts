@@ -1,3 +1,4 @@
+// Teleport target and redraw signal for outlines drawn over the page.
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { Ref } from 'vue'
 import type Cwa from '#cwa/cwa'

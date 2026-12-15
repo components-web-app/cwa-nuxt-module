@@ -1,3 +1,4 @@
+// Says whether the site page on a route has loaded, so View site can return to it.
 import type { RouteLocationNormalizedLoaded } from 'vue-router'
 import type Cwa from '#cwa/cwa'
 import { isCwaRoute } from '#cwa/resources/cwa-route'

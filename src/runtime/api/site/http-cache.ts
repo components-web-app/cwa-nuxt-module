@@ -1,3 +1,4 @@
+// Decides the page HTML's Surrogate-Key and Cache-Control from the API responses it used.
 import { getResourceTypeFromIri } from '#cwa/resources/resource-utils'
 import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
 

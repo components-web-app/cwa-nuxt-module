@@ -1,3 +1,4 @@
+// useCwaQueryBoundModel: a model kept in step with one or more URL query parameters.
 import { useRouter, useRoute } from 'vue-router'
 import type { LocationQueryValue } from 'vue-router'
 import { computed, ref, toRaw, watch } from 'vue'

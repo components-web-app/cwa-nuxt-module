@@ -1,3 +1,4 @@
+// Mounts the Toaster in its own Vue app and exposes show and dismiss.
 import { createApp } from 'vue'
 import type { App } from 'vue'
 import { appContainer } from '#cwa/admin/editing/app-container'

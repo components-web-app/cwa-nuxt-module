@@ -1,3 +1,4 @@
+// Loads the API's Hydra documentation and reads component types and metadata from it.
 import type { Ref } from 'vue'
 import { ref, watch } from 'vue'
 import { consola as logger } from 'consola'

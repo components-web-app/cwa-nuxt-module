@@ -1,3 +1,4 @@
+// useCwaHtmlContent: renders HTML content through v-cwa-html and turns its links into CwaLinks.
 import { createApp, h, onBeforeUnmount, onMounted, toValue, watch } from 'vue'
 import type { Ref, WatchStopHandle, App, MaybeRefOrGetter } from 'vue'
 import { useRouter } from 'vue-router'

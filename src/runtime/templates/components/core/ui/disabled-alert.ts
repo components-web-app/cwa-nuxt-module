@@ -1,3 +1,4 @@
+// Opens the alert that says why a disabled menu option can't be chosen.
 import type { App } from 'vue'
 import { disabledReasons, disabledTitle } from './menu-entries'
 import type { MenuItem } from './menu-entries'

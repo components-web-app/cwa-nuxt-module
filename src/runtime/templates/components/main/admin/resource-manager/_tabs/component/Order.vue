@@ -1,3 +1,4 @@
+<!-- The manager bar's Order tab: a component's place in its group. -->
 <script lang="ts" setup>
 import { computed, ref, watch } from 'vue'
 import { useCwaResourceManagerTab } from '#cwa/composables/public/cwa-resource-manager-tab'

@@ -1,3 +1,4 @@
+// Measures elements and their scrollers, and scrolls them, for revealing content.
 export type Axis = 'y' | 'x'
 
 export type Span = { start: number, end: number }

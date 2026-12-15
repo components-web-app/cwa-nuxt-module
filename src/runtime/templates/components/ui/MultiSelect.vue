@@ -1,3 +1,4 @@
+<!-- A searchable field for choosing several options, opening as a bottom sheet on a phone. -->
 <script setup lang="ts">
 import { computed, ref, useId, useTemplateRef, watch } from 'vue'
 import {

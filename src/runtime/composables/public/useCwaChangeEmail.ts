@@ -1,3 +1,4 @@
+// useCwaChangeEmail: changes the signed-in user's email, or cancels a pending change.
 import { computed, ref } from 'vue'
 import { useCwa } from '#cwa/composables/public/cwa'
 import { useCwaConfirm } from '#cwa/composables/public/cwa-confirm'

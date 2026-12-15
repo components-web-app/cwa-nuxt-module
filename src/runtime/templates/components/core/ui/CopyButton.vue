@@ -1,3 +1,4 @@
+<!-- An icon button that copies text to the clipboard and announces whether it worked. -->
 <script setup lang="ts">
 import CwaUiButton from '../../ui/Button.vue'
 import CopyGlyph from './CopyGlyph.vue'

@@ -2,6 +2,7 @@
   Ported from Nuxt UI's InputDate component (https://github.com/nuxt/ui), MIT License,
   Copyright (c) 2023 NuxtLabs. Restyled with cwa: utilities, without its theme variants.
 -->
+<!-- A date and time field typed in segments, for a single date or a range. -->
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { Component } from 'vue'

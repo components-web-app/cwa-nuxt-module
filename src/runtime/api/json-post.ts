@@ -1,3 +1,4 @@
+// Builds JSON POST options and step-up proof bodies for requests.
 export function proofBody<T extends { password?: string }>({ password, ...proof }: T): Record<string, unknown> {
   const body: Record<string, unknown> = password ? { password } : {}
   for (const [key, value] of Object.entries(proof)) {

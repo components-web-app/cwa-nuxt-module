@@ -1,3 +1,4 @@
+<!-- One row of a manager bar tab, giving its fields the resource IRI and scrolling sideways when full. -->
 <script setup lang="ts">
 import { computed, inject, onBeforeUnmount, onMounted, provide, useTemplateRef } from 'vue'
 import { managerTabKey, managerTabMountedKey, presenceLayerKey, tabFieldsKey, tabMetaOnlyKey } from '../core/ui/field-keys'

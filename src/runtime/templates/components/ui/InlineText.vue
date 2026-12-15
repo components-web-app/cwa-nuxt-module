@@ -1,3 +1,4 @@
+<!-- Shows text on the page, swapping in its inline editor in edit mode once the editor has loaded. -->
 <script setup lang="ts">
 import { watch } from 'vue'
 import { useCwa } from '#cwa/composables/public/cwa'

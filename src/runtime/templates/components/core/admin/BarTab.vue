@@ -1,3 +1,4 @@
+<!-- The tab that tucks or shows the admin header or manager bar on a short screen. -->
 <script setup lang="ts">
 import ChevronDownIcon from '../../ui/icon/ChevronDownIcon.vue'
 

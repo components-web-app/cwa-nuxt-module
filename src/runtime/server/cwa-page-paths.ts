@@ -1,3 +1,4 @@
+// Lists the paths of routes that render a page, leaving out redirects.
 import useFetcher from './useFetcher'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 

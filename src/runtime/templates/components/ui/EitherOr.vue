@@ -1,3 +1,4 @@
+<!-- Groups fields where only one option may be set, switched with a segmented control. -->
 <script setup lang="ts">
 import { computed, inject, provide, reactive } from 'vue'
 import CwaUiBadge from './Badge.vue'

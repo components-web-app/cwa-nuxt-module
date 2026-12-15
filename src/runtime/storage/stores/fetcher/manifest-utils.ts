@@ -1,3 +1,4 @@
+// Reads a resource manifest tree: flattens it, finds a node and works out the path header for a depth.
 import { CwaResourceTypes, getResourceTypeFromIri, ResourceTypeFromIri } from '../../../resources/resource-utils'
 import type { NestedJsonStructure } from './state'
 

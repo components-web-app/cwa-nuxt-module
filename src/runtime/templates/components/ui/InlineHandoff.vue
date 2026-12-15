@@ -1,3 +1,4 @@
+<!-- A bar field that hands multi-line text to its on-page editor, or edits it in a dialog when there is none. -->
 <script setup lang="ts">
 import { computed, defineAsyncComponent, ref, useId, useTemplateRef } from 'vue'
 import Field from '../core/ui/Field.vue'

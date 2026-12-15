@@ -1,3 +1,4 @@
+// useCwaLogin: signs in with a password, a second factor or a provider's landing, then redirects.
 import { computed, getCurrentInstance, onMounted, reactive, ref, toValue } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 import { FetchError } from 'ofetch'

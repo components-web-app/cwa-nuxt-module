@@ -1,3 +1,4 @@
+// The Cwa class ($cwa): wires every service together, one instance per app and per SSR request.
 import { ref } from 'vue'
 import type { NuxtApp } from 'nuxt/app'
 import { useCookie, useNuxtApp, useRuntimeConfig } from '#imports'

@@ -1,3 +1,4 @@
+<!-- Outlines the components other editors are in, with their name flags and dots. -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, toValue, watch } from 'vue'
 import { useCwa } from '#cwa/composables/public/cwa'

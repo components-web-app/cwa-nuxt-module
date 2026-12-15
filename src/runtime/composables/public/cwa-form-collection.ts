@@ -1,3 +1,4 @@
+// useCwaFormCollection: adds and removes entries of a Symfony form collection from its prototype.
 import { computed, reactive, watch } from 'vue'
 import type { Ref } from 'vue'
 import { useCwa } from '#cwa/composables/public/cwa'

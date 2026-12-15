@@ -1,3 +1,4 @@
+<!-- An admin list's loading skeleton or empty message. -->
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import Spinner from '../../ui/Spinner.vue'

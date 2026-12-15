@@ -1,3 +1,4 @@
+// Downloads your own or another user's personal data after the step-up and saves it as a JSON file.
 import { computed } from 'vue'
 import { useCwa } from '#cwa/composables/public/cwa'
 import { useCwaToast } from '#cwa/composables/public/cwa-toast'

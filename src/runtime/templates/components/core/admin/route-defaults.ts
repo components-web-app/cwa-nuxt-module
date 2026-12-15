@@ -1,3 +1,4 @@
+// Works out a route's locked path prefix and recommended path, and if a parent holds the page back.
 import { computed, ref, watch } from 'vue'
 import slugify from 'slugify'
 import { useCwa } from '#cwa/composables/public/cwa'

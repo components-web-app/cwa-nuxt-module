@@ -1,3 +1,4 @@
+// Follows the page on screen to its new path after a parent change rewrote its route.
 import type { Router } from 'vue-router'
 import type Cwa from '#cwa/cwa'
 

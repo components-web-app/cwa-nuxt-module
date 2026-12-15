@@ -1,3 +1,4 @@
+<!-- The dimmed, fading overlay behind an item dialog. -->
 <template>
   <Transition v-bind="overlay">
     <div

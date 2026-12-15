@@ -1,3 +1,4 @@
+// Holds Nuxt's page:loading:end until the CWA page has loaded.
 import { watch } from 'vue'
 import type { Router } from 'vue-router'
 import type { ObjectPlugin } from '#app/nuxt'

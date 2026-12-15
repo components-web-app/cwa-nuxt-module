@@ -1,3 +1,4 @@
+// Sends one change at a time, keeping only the newest waiting change for each IRI.
 export interface QueuedChange {
   iri: string
   endpoint: string

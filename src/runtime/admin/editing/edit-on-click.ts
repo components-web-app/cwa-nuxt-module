@@ -1,3 +1,4 @@
+// Replays a selecting click on on-page text, putting the caret or selection in the editor under it.
 export interface EditPoint {
   x: number
   y: number

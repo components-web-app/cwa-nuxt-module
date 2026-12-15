@@ -1,3 +1,4 @@
+// useCwaToast: shows and dismisses admin toasts, loading the toaster on first use.
 import { consola } from 'consola'
 import { getCurrentInstance, onMounted } from 'vue'
 import type { App } from 'vue'

@@ -1,3 +1,4 @@
+<!-- The kit dialog, centred or a right slide-over, with tabs, sub-views and a form's Save and Cancel. -->
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, provide, reactive, ref, shallowRef, useId, useTemplateRef, watch } from 'vue'
 import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'

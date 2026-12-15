@@ -1,3 +1,4 @@
+<!-- Outlines the selected component's other instances on screen. -->
 <script setup lang="ts">
 import { computed, unref } from 'vue'
 import type { Ref } from 'vue'

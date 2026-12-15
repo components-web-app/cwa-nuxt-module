@@ -1,3 +1,4 @@
+<!-- The admin's date and time field: typed segments plus a calendar, saving a UTC ISO string or null. -->
 <script setup lang="ts">
 import { POPOVER_GAP } from '../core/ui/popover-gap'
 import { keepForTriggerArea } from '../core/ui/keep-for-trigger-area'

@@ -1,3 +1,4 @@
+// Sets <html>'s scroll padding for an admin bar and gives back the app's own value on release.
 export function holdScrollPadding(side: 'top' | 'bottom') {
   const property = `scroll-padding-${side}`
   let own: { value: string, priority: string } | undefined

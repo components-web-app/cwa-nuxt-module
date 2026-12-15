@@ -1,3 +1,4 @@
+// useCwaRealtime: a resource's real-time peers, and sending and hearing an app's own real-time events.
 import { computed, getCurrentScope, onScopeDispose, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 import { useCwa } from '#cwa/composables/public/cwa'

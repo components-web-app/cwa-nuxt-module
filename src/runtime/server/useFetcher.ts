@@ -1,3 +1,4 @@
+// The server's API fetcher and the per-request site config lookup.
 import { $fetch } from 'ofetch'
 import { consola } from 'consola'
 import { useRuntimeConfig } from 'nitropack/runtime'

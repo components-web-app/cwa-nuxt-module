@@ -1,3 +1,4 @@
+<!-- Shows one value from a change history entry: text, date, list or JSON, cut short with Show more. -->
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import CopyableText from './CopyableText.vue'

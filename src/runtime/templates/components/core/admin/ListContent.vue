@@ -1,3 +1,4 @@
+<!-- An admin list's table: column headings, rows, the load error with Retry, and paging. -->
 <template>
   <div
     class="cwa:mx-auto cwa:w-full cwa:max-w-6xl cwa:px-4 cwa:pb-12 cwa:sm:px-8"

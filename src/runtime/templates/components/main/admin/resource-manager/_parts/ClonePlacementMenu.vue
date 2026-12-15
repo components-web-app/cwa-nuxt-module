@@ -1,3 +1,4 @@
+<!-- The menu where a clone or move is placed, at the clicked point. -->
 <template>
   <CwaUiMenu
     v-model:open="menuOpen"

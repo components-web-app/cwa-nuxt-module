@@ -1,3 +1,4 @@
+<!-- One cell of an admin list row, hidden on phones unless it holds the row's actions. -->
 <script setup lang="ts">
 const { align, action = false } = defineProps<{
   align?: 'end'

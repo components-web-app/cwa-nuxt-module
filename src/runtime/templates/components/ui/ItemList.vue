@@ -1,3 +1,4 @@
+<!-- A list of things an admin opens, each row with its details, badge and action, plus a failure alert. -->
 <script setup lang="ts">
 import { nextTick, useId, useTemplateRef, watch } from 'vue'
 import Alert from './Alert.vue'

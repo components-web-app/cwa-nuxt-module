@@ -1,3 +1,4 @@
+// Serves the sitemap XML written in the site settings.
 import { createError, defaultContentType, defineEventHandler, setResponseHeader } from 'h3'
 import { consola } from 'consola'
 import useFetcher from '#cwa/server/useFetcher'
@@ -6,7 +7,6 @@ import { mergeSiteConfig, responseToSiteConfig } from '#cwa/shared/site-config'
 import { buildCustomSitemapCacheHeaders } from '#cwa/api/site/sitemap-cache'
 import { useSitemapCacheSettings } from './sitemap-cache-config'
 
-// this endpoint will return a sitemap as defined by a user in the settings page
 export default defineEventHandler(async (event) => {
   const { fetcher, options } = useFetcher()
   try {

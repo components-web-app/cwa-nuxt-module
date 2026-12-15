@@ -1,3 +1,4 @@
+<!-- Site settings' Security log: the filtered audit log and the entry it opens. -->
 <script setup lang="ts">
 import { computed, shallowRef, useTemplateRef } from 'vue'
 import CwaUiAlert from '#cwa/templates/components/ui/Alert.vue'

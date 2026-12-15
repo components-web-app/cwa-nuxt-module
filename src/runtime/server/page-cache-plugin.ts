@@ -1,3 +1,4 @@
+// Nitro plugin that sends the page cache decision as Surrogate-Key and Cache-Control headers.
 import type { H3Event } from 'h3'
 import { removeResponseHeader, setResponseHeader } from 'h3'
 import { defineNitroPlugin, getRouteRules } from 'nitropack/runtime'

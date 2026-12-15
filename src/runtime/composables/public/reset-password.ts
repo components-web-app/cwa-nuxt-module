@@ -1,3 +1,4 @@
+// useCwaResetPassword: sets a new password from a reset link and shows the form's errors.
 import { computed, reactive, ref } from 'vue'
 import { FetchError } from 'ofetch'
 import { navigateTo, useRoute } from '#imports'

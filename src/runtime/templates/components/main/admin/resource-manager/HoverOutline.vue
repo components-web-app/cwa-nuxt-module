@@ -1,3 +1,4 @@
+<!-- The hover outline on the component under the pointer or reached by keyboard, with its move handle. -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, toValue, useTemplateRef, watch } from 'vue'
 import type { Ref } from 'vue'

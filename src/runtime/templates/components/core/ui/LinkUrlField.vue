@@ -1,3 +1,4 @@
+<!-- The URL input of a link field, checking the address on blur or Enter. -->
 <script setup lang="ts">
 import { computed, inject, ref, watch } from 'vue'
 import CwaUiInput from '../../ui/Input.vue'

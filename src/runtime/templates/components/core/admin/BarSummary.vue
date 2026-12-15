@@ -1,3 +1,4 @@
+<!-- The manager bar's save status, with its badge and the popover listing the fields to fix. -->
 <script setup lang="ts">
 import { POPOVER_GAP } from '../ui/popover-gap'
 import { keepForTriggerArea } from '../ui/keep-for-trigger-area'

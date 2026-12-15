@@ -1,3 +1,4 @@
+<!-- The manager bar's Page data tab: select or add the component a data page holds for a dynamic position. -->
 <script lang="ts" setup>
 import { resourcesConfig } from '#build/cwa-config'
 import { computed, ref } from 'vue'

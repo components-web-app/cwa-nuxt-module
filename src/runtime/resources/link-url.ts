@@ -1,3 +1,4 @@
+// Checks whether a value is a link address the admin accepts, and whether it points to another site.
 const PATH = /^\/(?!\/)\S*$/
 const ABSOLUTE = /^https?:\/\/[^\s/?#]+(?:[/?#]\S*)?$/i
 const IN_PAGE = /^#\S*$/

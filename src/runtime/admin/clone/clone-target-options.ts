@@ -1,3 +1,4 @@
+// Works out where a cloned or moved component may go from a click's stack, with a reason for each refusal.
 import { CwaResourceTypes, getResourceTypeFromIri, ResourceTypeFromIri } from '../../resources/resource-utils'
 import { componentGroupCapacity } from '../../resources/component-group-capacity'
 import { componentUiAllowance, isUiAllowed, refusedStyles } from '../../resources/component-ui-allowance'

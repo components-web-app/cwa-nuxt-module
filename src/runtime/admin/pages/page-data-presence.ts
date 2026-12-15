@@ -1,3 +1,4 @@
+// Answers once per Cwa whether the API has any page data types.
 import { pageDataTypes } from './page-data-types'
 import type Cwa from '#cwa/cwa'
 

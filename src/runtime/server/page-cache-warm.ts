@@ -1,3 +1,4 @@
+// Requests pages to warm the cache, a few at a time, and resolves the warm settings.
 import http from 'node:http'
 import https from 'node:https'
 

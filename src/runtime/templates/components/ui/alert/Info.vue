@@ -1,3 +1,4 @@
+<!-- A blue information alert with an info icon before its text. -->
 <script lang="ts" setup>
 defineSlots<{
   default(): any

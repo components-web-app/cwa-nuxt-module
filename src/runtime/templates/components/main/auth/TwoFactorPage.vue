@@ -1,3 +1,4 @@
+<!-- The sign-in step that asks for a two-factor code, recovery code or passkey. -->
 <template>
   <AuthTemplate
     ref="template"

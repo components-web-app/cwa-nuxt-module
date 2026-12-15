@@ -1,3 +1,4 @@
+// The admin Pinia store, combining its state and actions.
 import {
   defineStore,
 } from 'pinia'

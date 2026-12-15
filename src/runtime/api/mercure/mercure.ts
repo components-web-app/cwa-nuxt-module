@@ -1,3 +1,4 @@
+// Holds the Mercure hub and loads the Mercure client in the browser after hydration.
 import { consola as logger } from 'consola'
 import { storeToRefs } from 'pinia'
 import type { ComputedRef } from 'vue'

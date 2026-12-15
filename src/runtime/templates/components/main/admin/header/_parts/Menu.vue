@@ -1,3 +1,4 @@
+<!-- The admin header's hamburger menu: Dashboard, quick links, settings, profile and sign out. -->
 <template>
   <div
     class="cwa:flex cwa:relative cwa:h-full cwa:items-center cwa:z-dialog"

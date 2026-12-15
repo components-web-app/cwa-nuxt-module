@@ -1,3 +1,4 @@
+// Works out the manager bar's tabs for a selected component, position or group.
 import { defineAsyncComponent } from 'vue'
 import type { CwaResourceMeta, ManagerTab } from '#cwa/types'
 import type { CwaCurrentResourceInterface } from '#cwa/storage/stores/resources/state'

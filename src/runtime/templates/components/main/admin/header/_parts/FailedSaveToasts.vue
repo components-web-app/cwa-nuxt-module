@@ -1,3 +1,4 @@
+<!-- Raises a toast for each resource with a failed field save that the bar no longer shows. -->
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, shallowReactive, watch } from 'vue'
 import { useRouter } from '#app/composables/router'

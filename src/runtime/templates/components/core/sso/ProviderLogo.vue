@@ -1,3 +1,4 @@
+<!-- Inline logo for a single sign-on provider preset, or a neutral key for any other. -->
 <script setup lang="ts">
 import type { SsoPreset } from '#cwa/api/auth/sso'
 

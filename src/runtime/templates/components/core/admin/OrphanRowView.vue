@@ -1,3 +1,4 @@
+<!-- An orphan row's loaded data shown as JSON, or its loading or error line. -->
 <script setup lang="ts">
 import Spinner from '../../ui/Spinner.vue'
 

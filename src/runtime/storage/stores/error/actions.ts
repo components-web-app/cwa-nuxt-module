@@ -1,3 +1,4 @@
+// Actions of the error store: turning a failed request into a worded error, and clearing errors.
 import type { FetchError } from 'ofetch'
 import type { ApiResourceEvent } from '../../../resources/resources-manager'
 import type { CwaErrorEvent, CwaErrorStateInterface } from './state'

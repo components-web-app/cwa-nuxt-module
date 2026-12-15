@@ -1,3 +1,4 @@
+// Lists the API's concrete page data types and their entrypoint keys.
 import type { CwaApiDocumentationDataInterface, PageDataMetadataResource } from '../../storage/stores/api-documentation/state'
 
 export function pageDataTypes(docs: CwaApiDocumentationDataInterface | undefined): PageDataMetadataResource[] {

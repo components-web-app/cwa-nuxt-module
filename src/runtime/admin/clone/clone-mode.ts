@@ -1,3 +1,4 @@
+// Holds clone and move mode per Cwa: the source, the clicked target and the placed flash.
 import { effectScope, shallowReadonly, shallowRef, watch } from 'vue'
 import type { EffectScope, Ref } from 'vue'
 import type Cwa from '#cwa/cwa'

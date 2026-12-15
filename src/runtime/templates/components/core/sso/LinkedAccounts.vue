@@ -1,3 +1,4 @@
+<!-- My profile's linked accounts: lists single sign-on providers and links or unlinks your accounts with them. -->
 <script setup lang="ts">
 import { computed, onMounted, provide, ref, shallowRef } from 'vue'
 import { useRouter } from 'vue-router'
