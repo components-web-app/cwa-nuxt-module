@@ -15,7 +15,11 @@
         class="cwa:absolute cwa:top-0 cwa:mt-1.5 cwa:left-1/2 cwa:-translate-x-1/2 cwa:z-50"
       />
       <SessionLock v-if="showHeader || $cwa.auth.twoFactorEnrolmentRequired" />
-      <CwaUiAlert tone="warning" role="alert" v-if="showAdmin && unresolvableWarning">
+      <CwaUiAlert
+        v-if="showAdmin && unresolvableWarning"
+        tone="warning"
+        role="alert"
+      >
         <p>{{ unresolvableWarning }}</p>
       </CwaUiAlert>
     </ClientOnly>

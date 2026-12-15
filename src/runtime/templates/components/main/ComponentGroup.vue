@@ -39,7 +39,10 @@
   <template v-else-if="hasLocation && !locationResource && !$cwa.resources.isLoading.value">
     <!--cwa-start-->
     <div>
-      <CwaUiAlert tone="warning" role="alert">
+      <CwaUiAlert
+        tone="warning"
+        role="alert"
+      >
         The location provided `{{ resolvedLocation }}` is not a current resource
       </CwaUiAlert>
     </div>

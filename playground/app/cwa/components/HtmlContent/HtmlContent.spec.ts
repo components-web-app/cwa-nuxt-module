@@ -3,7 +3,7 @@ import { describe, expect, test, vi } from 'vitest'
 import { computed, ref } from 'vue'
 import { mount } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
-import HtmlContent from '../../playground/app/cwa/components/HtmlContent/HtmlContent.vue'
+import HtmlContent from './HtmlContent.vue'
 import { vCwaHtml } from '#cwa/directives/cwa-html'
 
 const isEditing = vi.hoisted(() => ({ value: false }))

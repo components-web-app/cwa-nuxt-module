@@ -2,9 +2,9 @@
 import { describe, expect, test, vi } from 'vitest'
 import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import { h } from 'vue'
-import { axe } from '../../test/utils/axe'
-import SignIn from '../runtime/templates/components/main/SignIn.vue'
-import LoginPage from './pages/login.vue'
+import { axe } from '../../../test/utils/axe'
+import SignIn from '../../runtime/templates/components/main/SignIn.vue'
+import LoginPage from './login.vue'
 
 vi.mock('#cwa/composables/public/cwa', () => ({ useCwa: () => ({ auth: {}, cwaFetch: { fetch: vi.fn().mockResolvedValue({ providers: [] }) } }) }))
 
