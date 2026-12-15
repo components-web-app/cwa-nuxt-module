@@ -19,7 +19,7 @@ vi.mock('vue', async () => {
   const mod = await vi.importActual<typeof import('vue')>('vue')
   return {
     ...mod,
-    watch: vi.fn(() => {}),
+    watch: vi.fn(mod.watch),
   }
 })
 

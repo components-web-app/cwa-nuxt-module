@@ -5,6 +5,7 @@ import { axe } from '../../../../../../test/utils/axe'
 import ChangeHistoryEntry from './ChangeHistoryEntry.vue'
 import type { ChangeHistoryEntry as Entry } from '#cwa/api/reports/change-history'
 import * as cwaComposable from '#cwa/composables/public/cwa'
+import { httpError } from '../../../../../../test/utils/http-error'
 
 const { confirm, show } = vi.hoisted(() => ({ confirm: vi.fn(), show: vi.fn() }))
 vi.mock('#cwa/composables/public/cwa-confirm', () => ({ useCwaConfirm: () => confirm }))
@@ -34,10 +35,6 @@ function entry(overrides: Partial<Entry> = {}): Entry {
     'canRestore': true,
     ...overrides,
   }
-}
-
-function fail(statusCode?: number, data?: unknown) {
-  return Object.assign(new Error(`${statusCode}`), { statusCode, data })
 }
 
 const draftPreview = { changes: { title: { now: 'Welcome back', restored: 'Welcome' } }, result: 'draft' }
@@ -325,9 +322,9 @@ describe('restoring this version', () => {
   })
 
   test.each([
-    ['gone', fail(409, goneDetail), 'It no longer exists, so this version can\'t be restored.'],
-    ['its group gone', fail(409, placeGoneDetail), 'The component group this version puts it back in no longer exists, so it can\'t be restored.'],
-    ['at an address another route now has', fail(409, reusedDetail), 'Another route now uses this address, so this version can\'t be restored.'],
+    ['gone', httpError(409, goneDetail), 'It no longer exists, so this version can\'t be restored.'],
+    ['its group gone', httpError(409, placeGoneDetail), 'The component group this version puts it back in no longer exists, so it can\'t be restored.'],
+    ['at an address another route now has', httpError(409, reusedDetail), 'Another route now uses this address, so this version can\'t be restored.'],
   ])('a restore refused because it is %s says so, leaves nothing to press and has the list read again', async (_case, error, title) => {
     const { wrapper, posts } = await setup(entry({ resource: '/_/routes/about', resourceType: 'Route', label: '/about' }), { restore: [error] })
     await click('[data-testid="history-open-restore"]')
@@ -342,7 +339,7 @@ describe('restoring this version', () => {
 
   test('a restore that lost a race says someone changed it, reads what would change again and can be restored again', async () => {
     const changed = { changes: { title: { now: 'Someone else', restored: 'Welcome' } }, result: 'draft' }
-    const { wrapper, previews, posts } = await setup(entry(), { preview: [draftPreview, changed], restore: [fail(409, raceDetail), { result: 'draft', entry: null, resource: null }] })
+    const { wrapper, previews, posts } = await setup(entry(), { preview: [draftPreview, changed], restore: [httpError(409, raceDetail), { result: 'draft', entry: null, resource: null }] })
     await click('[data-testid="history-open-restore"]')
     await click('[data-testid="history-restore"]')
     expect(text('[data-testid="history-restore-refused"]')).toBe('Someone changed it while this version was being restored. Nothing was restored. Check what would change now, then restore again.')
@@ -359,7 +356,7 @@ describe('restoring this version', () => {
     ['gone', goneDetail],
     ['at an address another item now has', reusedDetail],
   ])('once the preview says it is %s, its View link goes with Restore', async (_case, detail) => {
-    await setup(entry({ resource: '/_/pages/1', resourceType: 'Page' }), { preview: [fail(409, detail)] })
+    await setup(entry({ resource: '/_/pages/1', resourceType: 'Page' }), { preview: [httpError(409, detail)] })
     expect(q('[data-testid="history-entry-view"]')).not.toBeNull()
     await click('[data-testid="history-open-restore"]')
     await click('[data-testid="sub-view-back"]')
@@ -368,7 +365,7 @@ describe('restoring this version', () => {
   })
 
   test('a change that could still be restored keeps its View link after a race', async () => {
-    await setup(entry({ resource: '/_/pages/1', resourceType: 'Page' }), { restore: [fail(409, raceDetail)] })
+    await setup(entry({ resource: '/_/pages/1', resourceType: 'Page' }), { restore: [httpError(409, raceDetail)] })
     await click('[data-testid="history-open-restore"]')
     await click('[data-testid="history-restore"]')
     await click('[data-testid="sub-view-back"]')
@@ -382,7 +379,7 @@ describe('restoring this version', () => {
   })
 
   test('a preview refused because it is gone says so before anything is pressed', async () => {
-    const { wrapper } = await setup(entry(), { preview: [fail(409, goneDetail)] })
+    const { wrapper } = await setup(entry(), { preview: [httpError(409, goneDetail)] })
     await click('[data-testid="history-open-restore"]')
     expect(text('[data-testid="history-restore-refused"]')).toContain('It no longer exists')
     expect(q('[data-testid="history-preview-failed"]')).toBeNull()
@@ -390,7 +387,7 @@ describe('restoring this version', () => {
   })
 
   test('a conflict the module has no words for says what the API said, has the list read again and leaves Restore to try again', async () => {
-    const { wrapper, posts } = await setup(entry(), { restore: [fail(409, { status: 409, reason: 'something_new', detail: 'Something new happened.', current: null })] })
+    const { wrapper, posts } = await setup(entry(), { restore: [httpError(409, { status: 409, reason: 'something_new', detail: 'Something new happened.', current: null })] })
     await click('[data-testid="history-open-restore"]')
     await click('[data-testid="history-restore"]')
     expect(text('[data-testid="history-restore-refused"]')).toBe('This version wasn\'t restored. Something new happened.')
@@ -400,7 +397,7 @@ describe('restoring this version', () => {
   })
 
   test('a preview refused by a conflict with no reason says what the API said, not that it couldn\'t be loaded', async () => {
-    const { wrapper } = await setup(entry(), { preview: [fail(409, { status: 409, detail: 'Something new happened.', current: null })] })
+    const { wrapper } = await setup(entry(), { preview: [httpError(409, { status: 409, detail: 'Something new happened.', current: null })] })
     await click('[data-testid="history-open-restore"]')
     expect(text('[data-testid="history-restore-refused"]')).toBe('This version wasn\'t restored. Something new happened.')
     expect(q('[data-testid="history-preview-failed"]')).toBeNull()
@@ -408,13 +405,13 @@ describe('restoring this version', () => {
   })
 
   test('a 422 says this change has no version to restore', async () => {
-    await setup(entry(), { preview: [fail(422, { detail: 'A delete has no version to restore.' })] })
+    await setup(entry(), { preview: [httpError(422, { detail: 'A delete has no version to restore.' })] })
     await click('[data-testid="history-open-restore"]')
     expect(text('[data-testid="history-restore-refused"]')).toBe('This change has no version to restore.')
   })
 
   test('a refusal of its own keeps its words and Restore, to try again', async () => {
-    const { posts } = await setup(entry(), { restore: [fail(403, { detail: 'You may not change this.' })] })
+    const { posts } = await setup(entry(), { restore: [httpError(403, { detail: 'You may not change this.' })] })
     await click('[data-testid="history-open-restore"]')
     await click('[data-testid="history-restore"]')
     expect(text('[data-testid="history-restore-refused"]')).toBe('This version wasn\'t restored. You may not change this.')

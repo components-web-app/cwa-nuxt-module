@@ -4,9 +4,6 @@ import { describe, vi, afterEach, test, expect, beforeEach } from 'vitest'
 import { FetchError } from 'ofetch'
 import { flushPromises } from '@vue/test-utils'
 import { FinishFetchManifestType } from '../../storage/stores/fetcher/actions'
-import { FetcherStore } from '../../storage/stores/fetcher/fetcher-store'
-import Mercure from '../mercure/mercure'
-import ApiDocumentation from '../api-documentation'
 import { ResourcesStore } from '../../storage/stores/resources/resources-store'
 import { CwaResourceTypes, ResourceTypeFromIri } from '../../resources/resource-utils'
 import type { CwaResource } from '../../resources/resource-utils'
@@ -15,6 +12,7 @@ import Fetcher from './fetcher'
 import CwaFetch from './cwa-fetch'
 import FetchStatusManager from './fetch-status-manager'
 import preloadHeaders from './preload-headers'
+import { mockedInstance } from '../../../../test/utils/mocked-instance'
 
 vi.mock('./cwa-fetch', () => {
   return {
@@ -27,7 +25,6 @@ vi.mock('./cwa-fetch', () => {
     }),
   }
 })
-vi.mock('../../storage/stores/fetcher/fetcher-store')
 vi.mock('../../storage/stores/resources/resources-store', () => {
   return {
     ResourcesStore: vi.fn(function () {
@@ -39,8 +36,6 @@ vi.mock('../../storage/stores/resources/resources-store', () => {
   }
 })
 vi.mock('./fetch-status-manager')
-vi.mock('../mercure/mercure')
-vi.mock('../api-documentation')
 
 function delay(time: number, returnValue: any = undefined) {
   return new Promise((resolve) => {
@@ -52,8 +47,8 @@ function delay(time: number, returnValue: any = undefined) {
 
 function createFetcher(query?: Record<string, string | null | (string | null)[]>, isServer?: boolean, followsRedirects?: (route: CwaResource) => boolean): Fetcher {
   const cwaFetch = new CwaFetch('https://api-url')
-  const resourcesStore = new ResourcesStore()
-  const statusManager = new FetchStatusManager(new FetcherStore(), new Mercure(), new ApiDocumentation(), resourcesStore)
+  const resourcesStore = mockedInstance(ResourcesStore)
+  const statusManager = mockedInstance(FetchStatusManager)
 
   const vueRouter = {
     currentRoute: {

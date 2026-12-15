@@ -3,8 +3,6 @@ import { describe, expect, test, vi, beforeEach } from 'vitest'
 import { computed, ref } from 'vue'
 import { useCwaResourceManagerTab } from '#cwa/composables/public/cwa-resource-manager-tab'
 
-// vi.hoisted runs before imports, so we cannot use `ref` from vue inside it.
-// Use a plain object with a .value property to satisfy the ref contract for tests.
 const mockCurrentIriObj = vi.hoisted(() => ({ value: '/current/resource' as string | undefined }))
 const mockResourceStackManager = vi.hoisted(() => ({
   currentIri: mockCurrentIriObj,

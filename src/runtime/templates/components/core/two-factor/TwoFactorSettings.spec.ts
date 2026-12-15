@@ -5,6 +5,7 @@ import { axe } from '../../../../../../test/utils/axe'
 import { attestationCredential, installWebAuthn, removeWebAuthn } from '../../../../../../test/utils/webauthn'
 import TwoFactorSettings from './TwoFactorSettings.vue'
 import { ssoNavigation } from '#cwa/api/auth/sso'
+import { httpError } from '../../../../../../test/utils/http-error'
 
 const { fetch, confirm, show, refreshUser, user } = vi.hoisted(() => ({ fetch: vi.fn(), confirm: vi.fn(), show: vi.fn(), refreshUser: vi.fn(), user: { current: {} as Record<string, unknown> } }))
 vi.mock('#cwa/composables/public/cwa', () => ({
@@ -25,10 +26,6 @@ const URI = 'otpauth://totp/Example:admin?secret=JBSWY3DPEHPK3PXP&issuer=Example
 const OFF = { enabled: false, methods: [], required: false, recoveryCodesRemaining: 0, passkeysAvailable: true, passkeys: [], trustedDeviceDays: 30 }
 const ON = { enabled: true, methods: ['totp', 'passkey', 'recovery'], required: false, recoveryCodesRemaining: 8, passkeysAvailable: true, passkeys: [{ id: 'pk-1', name: 'Work laptop', createdAt: '2026-12-01T10:00:00+00:00', lastUsedAt: null }], trustedDeviceDays: 30 }
 const CODE_REQUIRED = '3c9a6a40-5f7e-4f4b-9d1e-2f6c1d0b8a17'
-
-function fail(statusCode: number, data?: unknown, headers: Record<string, string> = {}) {
-  return Object.assign(new Error(`${statusCode}`), { statusCode, data, response: { headers: new Headers(headers) } })
-}
 
 type Routes = Record<string, unknown[]>
 
@@ -113,8 +110,8 @@ describe('sign-in security in My profile (#657)', () => {
   test('a wrong password keeps the dialog open with the reason; a wrong first code stays on the key with the reason', async () => {
     const wrapper = await setup({
       '/2fa': [OFF],
-      '/2fa/totp': [fail(422, { violations: [{ propertyPath: 'password', message: 'The password is not correct.' }] }), { otpauthUri: URI }],
-      '/2fa/totp/confirm': [fail(422, { violations: [{ propertyPath: 'code', message: 'That code is not valid.' }] })],
+      '/2fa/totp': [httpError(422, { violations: [{ propertyPath: 'password', message: 'The password is not correct.' }] }), { otpauthUri: URI }],
+      '/2fa/totp/confirm': [httpError(422, { violations: [{ propertyPath: 'code', message: 'That code is not valid.' }] })],
     })
     const refusals: unknown[] = []
     confirm.mockImplementation(async ({ password }) => {
@@ -146,7 +143,7 @@ describe('sign-in security in My profile (#657)', () => {
   })
 
   test('a code the API refuses goes back to the dialog on the code, and nothing is shown as failed', async () => {
-    const wrapper = await setup({ '/2fa': [ON], '/2fa/recovery_codes': [fail(422, { violations: [{ propertyPath: 'code', code: CODE_REQUIRED, hint: 'totp', payload: { methods: ['totp', 'recovery'] }, message: 'That code is not valid.' }] })] })
+    const wrapper = await setup({ '/2fa': [ON], '/2fa/recovery_codes': [httpError(422, { violations: [{ propertyPath: 'code', code: CODE_REQUIRED, hint: 'totp', payload: { methods: ['totp', 'recovery'] }, message: 'That code is not valid.' }] })] })
     const refusals = confirmWith('typed-password', '000000')
     await wrapper.get('[data-testid="recovery-codes-regenerate"]').trigger('click')
     await flushPromises()
@@ -156,7 +153,7 @@ describe('sign-in security in My profile (#657)', () => {
   })
 
   test('too many wrong passwords is said on the password when turning on, never as a failure', async () => {
-    const wrapper = await setup({ '/2fa': [OFF], '/2fa/totp': [fail(429, { title: 'An error occurred', status: 429, detail: 'Too many password attempts. Try again later.', reason: 'too_many_attempts' }, { 'Retry-After': '600' })] })
+    const wrapper = await setup({ '/2fa': [OFF], '/2fa/totp': [httpError(429, { title: 'An error occurred', status: 429, detail: 'Too many password attempts. Try again later.', reason: 'too_many_attempts' }, { headers: { 'Retry-After': '600' } })] })
     const refusals: unknown[] = []
     confirm.mockImplementation(async ({ password }) => {
       refusals.push(await password.submit('mistyped-password'))
@@ -169,7 +166,7 @@ describe('sign-in security in My profile (#657)', () => {
   })
 
   test('too many wrong first codes is said on the code, never as a failure', async () => {
-    const wrapper = await setup({ '/2fa': [OFF], '/2fa/totp': [{ otpauthUri: URI }], '/2fa/totp/confirm': [fail(429, { title: 'An error occurred', status: 429, detail: 'Too many two-factor attempts. Try again later.', reason: 'too_many_attempts' }, { 'Retry-After': '900' })] })
+    const wrapper = await setup({ '/2fa': [OFF], '/2fa/totp': [{ otpauthUri: URI }], '/2fa/totp/confirm': [httpError(429, { title: 'An error occurred', status: 429, detail: 'Too many two-factor attempts. Try again later.', reason: 'too_many_attempts' }, { headers: { 'Retry-After': '900' } })] })
     confirmWith('typed-password')
     await wrapper.get('[data-testid="two-factor-turn-on"]').trigger('click')
     await settle()
@@ -181,7 +178,7 @@ describe('sign-in security in My profile (#657)', () => {
   })
 
   test('the limit after a code is said on the code, and before a code on the password', async () => {
-    const wrapper = await setup({ '/2fa': [ON], '/2fa/recovery_codes': [fail(429, { title: 'An error occurred', status: 429, detail: 'Too many two-factor attempts. Try again later.', reason: 'too_many_attempts' }, { 'Retry-After': '900' }), fail(429, { title: 'An error occurred', status: 429, detail: 'Too many password attempts. Try again later.', reason: 'too_many_attempts' }, { 'Retry-After': '600' })] })
+    const wrapper = await setup({ '/2fa': [ON], '/2fa/recovery_codes': [httpError(429, { title: 'An error occurred', status: 429, detail: 'Too many two-factor attempts. Try again later.', reason: 'too_many_attempts' }, { headers: { 'Retry-After': '900' } }), httpError(429, { title: 'An error occurred', status: 429, detail: 'Too many password attempts. Try again later.', reason: 'too_many_attempts' }, { headers: { 'Retry-After': '600' } })] })
     const refusals: unknown[] = []
     confirm.mockImplementation(async ({ password }) => {
       refusals.push(await password.submit('typed-password', '000000'), await password.submit('typed-password'))
@@ -266,7 +263,7 @@ describe('sign-in security in My profile (#657)', () => {
   })
 
   test('a status that failed to load offers Try again', async () => {
-    const wrapper = await setup({ '/2fa': [fail(500), ON] })
+    const wrapper = await setup({ '/2fa': [httpError(500), ON] })
     expect(wrapper.emitted('update:available')).toEqual([[true]])
     expect(wrapper.get('[data-testid="two-factor-load-error"]').text()).toContain('Your sign-in security couldn\'t be loaded.')
     expect(await axe(document.body)).toHaveNoViolations()
@@ -423,7 +420,7 @@ describe('sign-in security in My profile (#657)', () => {
     })
 
     test('a remove the API refuses as the last factor says what to add first', async () => {
-      const wrapper = await setup({ '/2fa': [ON], '/2fa/passkeys/pk-1/delete': [fail(409, { title: 'An error occurred', status: 409, detail: 'This is the last second factor.', reason: 'last_factor' })] })
+      const wrapper = await setup({ '/2fa': [ON], '/2fa/passkeys/pk-1/delete': [httpError(409, { title: 'An error occurred', status: 409, detail: 'This is the last second factor.', reason: 'last_factor' })] })
       confirmWith('typed-password', '123456')
       await wrapper.get('button[aria-label="Remove the passkey Work laptop"]').trigger('click')
       await settle()
@@ -477,7 +474,7 @@ describe('sign-in security in My profile (#657)', () => {
       expect(posted('/2fa/disable')).toEqual([{ code: '123456' }])
     })
 
-    const ranOut = fail(403, { title: 'An error occurred', status: 403, detail: 'Confirm it is you with the provider you sign in with.', reason: 'sso_reauthentication_required' })
+    const ranOut = httpError(403, { title: 'An error occurred', status: 403, detail: 'Confirm it is you with the provider you sign in with.', reason: 'sso_reauthentication_required' })
 
     test('a sign-in again that ran out before turning off sends them to sign in again, with no error', async () => {
       sessionStorage.setItem('cwa_sso_reauthenticated', JSON.stringify(Date.now()))

@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, test, vi } from 'vitest'
 import { addAllowedHost, assistantRedirectTarget, assistantRequestId, decideAssistantRequest, disconnectAssistant, isAppOnThisComputer, liveChangesRefusal, readAssistantConnections, readAssistantRequest, setAssistantLiveChanges } from './assistant-connections'
+import { httpError } from '../../../../test/utils/http-error'
 
 describe('where the browser may go after an answer', () => {
   test.each([
@@ -142,24 +143,20 @@ describe('live changes', () => {
     await expect(setAssistantLiveChanges(api(answer).$cwa, connection as never, { csrfToken: 'list', liveChanges: false })).rejects.toThrow()
   })
 
-  function fail(statusCode: number, data?: unknown, headers: Record<string, string> = {}) {
-    return Object.assign(new Error(`${statusCode}`), { statusCode, data, response: { headers: new Headers(headers) } })
-  }
-
   test.each([
-    ['a wrong password', fail(422, { violations: [{ propertyPath: 'password', message: 'The password is not correct.' }] }), 'password', { password: 'The password is not correct.' }],
-    ['a password with no message', fail(422, { violations: [{ propertyPath: 'password' }] }), 'password', { password: 'Enter your current password.' }],
-    ['too many wrong passwords', fail(429, { title: 'An error occurred', status: 429, detail: 'Too many password attempts. Try again later.', reason: 'too_many_attempts' }, { 'Retry-After': '600' }), 'password', { password: 'Too many wrong passwords. Try again in 10 minutes.' }],
-    ['too many wrong passwords with no wait given', fail(429, { title: 'An error occurred', status: 429, detail: 'Too many password attempts. Try again later.', reason: 'too_many_attempts' }), 'password', { password: 'Too many wrong passwords. Try again later.' }],
-    ['the site switch off', fail(422, { violations: [{ propertyPath: 'liveChanges', message: 'Live changes by assistants are switched off for this site.' }] }), 'password', { unavailable: true }],
-    ['another violation', fail(422, { violations: [{ propertyPath: 'csrfToken' }] }), 'password', undefined],
-    ['a 422 with no violations', fail(422, 'Send csrfToken as a string.'), 'password', undefined],
-    ['an admin who can\'t publish', fail(403, { status: 403, reason: 'cannot_publish' }), 'password', { cannotPublish: true }],
-    ['a stale token', fail(403, { status: 403, reason: 'csrf' }), 'password', undefined],
-    ['a second factor the account needs (#657)', fail(422, { violations: [{ propertyPath: 'twoFactorCode', code: '3c9a6a40-5f7e-4f4b-9d1e-2f6c1d0b8a17', hint: 'totp,recovery', payload: { methods: ['totp', 'passkey', 'recovery'] }, message: 'Confirm with a code from your authenticator app, a passkey or a recovery code.' }] }), 'password', { twoFactor: { methods: ['totp', 'passkey', 'recovery'], message: 'Confirm with a code from your authenticator app, a passkey or a recovery code.' } }],
-    ['a wrong second factor (#657)', fail(422, { violations: [{ propertyPath: 'twoFactorCode', code: '3c9a6a40-5f7e-4f4b-9d1e-2f6c1d0b8a17', hint: 'totp', payload: { methods: ['totp'] }, message: 'That code is not valid. Confirm with a code from your authenticator app.' }] }), 'code', { twoFactor: { methods: ['totp'], message: 'That code is not valid. Confirm with a code from your authenticator app.' } }],
-    ['too many wrong codes (#657)', fail(429, { title: 'An error occurred', status: 429, detail: 'Too many two-factor attempts. Try again later.', reason: 'too_many_attempts' }, { 'Retry-After': '900' }), 'code', { twoFactor: { methods: [], message: 'Too many wrong codes. Try again in 15 minutes.' } }],
-    ['a 403 with no reason', fail(403), 'password', undefined],
+    ['a wrong password', httpError(422, { violations: [{ propertyPath: 'password', message: 'The password is not correct.' }] }), 'password', { password: 'The password is not correct.' }],
+    ['a password with no message', httpError(422, { violations: [{ propertyPath: 'password' }] }), 'password', { password: 'Enter your current password.' }],
+    ['too many wrong passwords', httpError(429, { title: 'An error occurred', status: 429, detail: 'Too many password attempts. Try again later.', reason: 'too_many_attempts' }, { headers: { 'Retry-After': '600' } }), 'password', { password: 'Too many wrong passwords. Try again in 10 minutes.' }],
+    ['too many wrong passwords with no wait given', httpError(429, { title: 'An error occurred', status: 429, detail: 'Too many password attempts. Try again later.', reason: 'too_many_attempts' }), 'password', { password: 'Too many wrong passwords. Try again later.' }],
+    ['the site switch off', httpError(422, { violations: [{ propertyPath: 'liveChanges', message: 'Live changes by assistants are switched off for this site.' }] }), 'password', { unavailable: true }],
+    ['another violation', httpError(422, { violations: [{ propertyPath: 'csrfToken' }] }), 'password', undefined],
+    ['a 422 with no violations', httpError(422, 'Send csrfToken as a string.'), 'password', undefined],
+    ['an admin who can\'t publish', httpError(403, { status: 403, reason: 'cannot_publish' }), 'password', { cannotPublish: true }],
+    ['a stale token', httpError(403, { status: 403, reason: 'csrf' }), 'password', undefined],
+    ['a second factor the account needs (#657)', httpError(422, { violations: [{ propertyPath: 'twoFactorCode', code: '3c9a6a40-5f7e-4f4b-9d1e-2f6c1d0b8a17', hint: 'totp,recovery', payload: { methods: ['totp', 'passkey', 'recovery'] }, message: 'Confirm with a code from your authenticator app, a passkey or a recovery code.' }] }), 'password', { twoFactor: { methods: ['totp', 'passkey', 'recovery'], message: 'Confirm with a code from your authenticator app, a passkey or a recovery code.' } }],
+    ['a wrong second factor (#657)', httpError(422, { violations: [{ propertyPath: 'twoFactorCode', code: '3c9a6a40-5f7e-4f4b-9d1e-2f6c1d0b8a17', hint: 'totp', payload: { methods: ['totp'] }, message: 'That code is not valid. Confirm with a code from your authenticator app.' }] }), 'code', { twoFactor: { methods: ['totp'], message: 'That code is not valid. Confirm with a code from your authenticator app.' } }],
+    ['too many wrong codes (#657)', httpError(429, { title: 'An error occurred', status: 429, detail: 'Too many two-factor attempts. Try again later.', reason: 'too_many_attempts' }, { headers: { 'Retry-After': '900' } }), 'code', { twoFactor: { methods: [], message: 'Too many wrong codes. Try again in 15 minutes.' } }],
+    ['a 403 with no reason', httpError(403), 'password', undefined],
     ['no answer', new Error('offline'), 'password', undefined],
   ] as const)('%s is read as the refusal it is', (_case, error, checked, expected) => {
     expect(liveChangesRefusal(error, checked)).toEqual(expected)

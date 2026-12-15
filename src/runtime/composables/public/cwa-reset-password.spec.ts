@@ -1,12 +1,11 @@
 // @vitest-environment nuxt
 import { describe, expect, test, vi, beforeEach } from 'vitest'
-import { FetchError } from 'ofetch'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { useCwaResetPassword } from '#cwa/composables/public/cwa-reset-password'
+import { httpError } from '../../../../test/utils/http-error'
 
 vi.mock('#build/cwa-login-path', () => ({ loginPath: '/sign-in' }))
 
-// vi.hoisted runs before imports — plain object, no reactive needed
 const mockParams = vi.hoisted(() => ({} as Record<string, string | string[]>))
 const mockNavigateTo = vi.hoisted(() => vi.fn())
 
@@ -31,14 +30,6 @@ vi.mock('#cwa/composables/public/cwa', () => ({
     resourcesManager: mockResourcesManager,
   }),
 }))
-
-function makeFetchError(status: number, data: any = {}): FetchError {
-  const err = new FetchError('error')
-  err.status = status
-  err.statusMessage = 'error'
-  err.data = data
-  return err
-}
 
 describe('useCwaResetPassword', () => {
   beforeEach(() => {
@@ -99,7 +90,7 @@ describe('useCwaResetPassword', () => {
     test('sets error for 404 FetchError', async () => {
       mockParams.username = 'alice'
       mockParams.token = 'tok'
-      mockAuth.resetPassword.mockResolvedValue(makeFetchError(404))
+      mockAuth.resetPassword.mockResolvedValue(httpError(404, {}))
       const { resetPassword, error } = useCwaResetPassword()
       await resetPassword()
       expect(error.value).toContain('invalid or has expired')
@@ -108,7 +99,7 @@ describe('useCwaResetPassword', () => {
     test('saves resource and sets form IRI for 422 FetchError', async () => {
       mockParams.username = 'alice'
       mockParams.token = 'tok'
-      const fetchError = makeFetchError(422, { '@id': '/forms/reset/1', 'violations': [] })
+      const fetchError = httpError(422, { '@id': '/forms/reset/1', 'violations': [] })
       mockAuth.resetPassword.mockResolvedValue(fetchError)
       const { resetPassword } = useCwaResetPassword()
       await resetPassword()
@@ -118,7 +109,7 @@ describe('useCwaResetPassword', () => {
     test('sets generic error message for unexpected FetchError', async () => {
       mockParams.username = 'alice'
       mockParams.token = 'tok'
-      mockAuth.resetPassword.mockResolvedValue(makeFetchError(500, { message: 'Server error' }))
+      mockAuth.resetPassword.mockResolvedValue(httpError(500, { message: 'Server error' }))
       const { resetPassword, error } = useCwaResetPassword()
       await resetPassword()
       expect(error.value).toBe('Server error')
@@ -127,7 +118,7 @@ describe('useCwaResetPassword', () => {
     test('removes previous form resource before new submission', async () => {
       mockParams.username = 'alice'
       mockParams.token = 'tok'
-      mockAuth.resetPassword.mockResolvedValue(makeFetchError(422, { '@id': '/forms/1' }))
+      mockAuth.resetPassword.mockResolvedValue(httpError(422, { '@id': '/forms/1' }))
       const { resetPassword } = useCwaResetPassword()
       await resetPassword()
       expect(mockResourcesManager.storeResource).toHaveBeenCalledTimes(1)

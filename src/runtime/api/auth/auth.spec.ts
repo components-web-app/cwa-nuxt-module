@@ -1336,10 +1336,6 @@ describe('Auth', () => {
       expect(capturedApp.runWithContext).toHaveBeenCalled()
     })
   })
-
-  describe.todo('authStore getter', () => {})
-  describe.todo('resourcesStore getter', () => {})
-  describe.todo('fetcherStore getter', () => {})
 })
 
 describe('Auth session end handler', () => {

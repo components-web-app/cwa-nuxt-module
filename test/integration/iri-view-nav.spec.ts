@@ -2,7 +2,7 @@
 import { describe, test, expect } from 'vitest'
 import { buildHarness } from './harness'
 import { flush } from './replay-cwa-fetch'
-import cassette from '../cassettes/topic-1-nested.json'
+import cassette from './cassettes/topic-1-nested.json'
 
 const PAGE = '/_api/_/pages/88688683-ee11-49df-8d65-da537fd38b2b'
 const UUID = '88688683-ee11-49df-8d65-da537fd38b2b'

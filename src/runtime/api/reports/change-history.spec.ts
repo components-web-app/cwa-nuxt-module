@@ -1,14 +1,11 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { resetLocalTimeZone } from '@internationalized/date'
 import { changeHistoryQuery, previewRestore, readChangeHistory, restoreRefusal, restoreVersion } from './change-history'
+import { httpError } from '../../../../test/utils/http-error'
 
 function api(answer?: unknown) {
   const fetch = vi.fn(async (..._args: any[]) => answer)
   return { fetch, $cwa: { cwaFetch: { fetch } } as never }
-}
-
-function fail(statusCode?: number, data?: unknown) {
-  return Object.assign(new Error(`${statusCode}`), { statusCode, data })
 }
 
 const entry = { '@id': '/_api/_/change_history_entries/0b6c1f0e-1111-4111-8111-111111111111' }
@@ -75,17 +72,17 @@ describe('restoring a version', () => {
   })
 
   test.each([
-    ['the resource gone', fail(409, { status: 409, reason: 'gone', detail: 'Reworded.', current: null }), { kind: 'gone' }],
-    ['the moved group gone', fail(409, { status: 409, reason: 'group_gone', detail: 'Reworded.', current: { componentGroup: '/_/component_groups/2' } }), { kind: 'place-gone' }],
-    ['a change meanwhile', fail(409, { status: 409, reason: 'changed', detail: 'Reworded.', current: { title: 'C' } }), { kind: 'race' }],
-    ['a change meanwhile that removed it', fail(409, { status: 409, reason: 'changed', current: null }), { kind: 'race' }],
-    ['another item at its address', fail(409, { status: 409, reason: 'address_reused', detail: 'Reworded.', current: null }), { kind: 'address-reused' }],
-    ['a conflict with no reason, by its words alone', fail(409, { detail: 'The resource of this version no longer exists.', current: null }), { kind: 'conflict', detail: 'The resource of this version no longer exists.' }],
-    ['a conflict with a reason not known yet', fail(409, { reason: 'something_new', detail: 'Something new.', current: { title: 'C' } }), { kind: 'conflict', detail: 'Something new.' }],
-    ['a conflict with no words', fail(409), { kind: 'conflict', detail: undefined }],
-    ['a delete', fail(422, { detail: 'A delete has no version to restore.' }), { kind: 'not-restorable' }],
-    ['a refusal of its own', fail(403, { detail: 'You may not.' }), { kind: 'refused', detail: 'You may not.' }],
-    ['a refusal with no words', fail(500), { kind: 'refused', detail: undefined }],
+    ['the resource gone', httpError(409, { status: 409, reason: 'gone', detail: 'Reworded.', current: null }), { kind: 'gone' }],
+    ['the moved group gone', httpError(409, { status: 409, reason: 'group_gone', detail: 'Reworded.', current: { componentGroup: '/_/component_groups/2' } }), { kind: 'place-gone' }],
+    ['a change meanwhile', httpError(409, { status: 409, reason: 'changed', detail: 'Reworded.', current: { title: 'C' } }), { kind: 'race' }],
+    ['a change meanwhile that removed it', httpError(409, { status: 409, reason: 'changed', current: null }), { kind: 'race' }],
+    ['another item at its address', httpError(409, { status: 409, reason: 'address_reused', detail: 'Reworded.', current: null }), { kind: 'address-reused' }],
+    ['a conflict with no reason, by its words alone', httpError(409, { detail: 'The resource of this version no longer exists.', current: null }), { kind: 'conflict', detail: 'The resource of this version no longer exists.' }],
+    ['a conflict with a reason not known yet', httpError(409, { reason: 'something_new', detail: 'Something new.', current: { title: 'C' } }), { kind: 'conflict', detail: 'Something new.' }],
+    ['a conflict with no words', httpError(409), { kind: 'conflict', detail: undefined }],
+    ['a delete', httpError(422, { detail: 'A delete has no version to restore.' }), { kind: 'not-restorable' }],
+    ['a refusal of its own', httpError(403, { detail: 'You may not.' }), { kind: 'refused', detail: 'You may not.' }],
+    ['a refusal with no words', httpError(500), { kind: 'refused', detail: undefined }],
     ['no answer', new Error('offline'), { kind: 'unreachable' }],
   ])('%s is read as the refusal it is', (_case, error, expected) => {
     expect(restoreRefusal(error)).toEqual(expected)

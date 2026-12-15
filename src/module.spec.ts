@@ -767,11 +767,6 @@ export const pageDataConfig: Record<string, CwaPageDataMeta> = {
       expect(mockNuxt.options.serverHandlers).toEqual([{ middleware: true, handler: './runtime/server/site-config-middleware' }, robotsMiddleware])
     })
 
-    /**
-     * `staticRender` tells `ResourceLoader` to re-fetch payload-hydrated resources on mount. It has
-     * to be resolved at build time: an ISR/SWR-cached response is indistinguishable from a fresh SSR
-     * one at runtime, and when served from cache the server never ran. See #262.
-     */
     describe('staticRender detection from routeRules', () => {
       async function getStaticRender(nuxtOptions: any, moduleOptions: any = {}) {
         await prepareMockNuxt({ mock: true, ...moduleOptions }, {

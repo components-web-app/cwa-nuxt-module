@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, nextTick, reactive, ref, watch } from 'vue'
+import { flushPromises } from '@vue/test-utils'
 import { consola as logger } from 'consola'
 import { createConfirmDialog } from 'vuejs-confirm-dialog'
 import { CwaResourceTypes } from '#cwa/resources/resource-utils'
@@ -9,7 +10,7 @@ vi.mock('vue', async () => {
   const mod = await vi.importActual<typeof import('vue')>('vue')
   return {
     ...mod,
-    watch: vi.fn(() => {}), // mod.watch(...args)
+    watch: vi.fn(mod.watch),
   }
 })
 
@@ -62,16 +63,6 @@ function createResourceManager(mockStore?: any) {
 }
 
 describe('Resource Manager', () => {
-  test.todo('Constructor should initialise a watcher', () => {
-    // todo: mock properly and ensure watcher is initialised with the correct function handlers
-    vi.spyOn(ResourceStackManager.prototype, 'listenEditModeChange').mockImplementationOnce(() => {})
-    vi.spyOn(ResourceStackManager.prototype, 'listenCurrentIri').mockImplementationOnce(() => {})
-    const mockStore = { state: { isEditing: true } }
-    const { manager } = createResourceManager(mockStore)
-    expect(manager.listenEditModeChange).toHaveBeenCalledOnce()
-    expect(manager.listenCurrentIri).toHaveBeenCalledOnce()
-  })
-
   describe('adminStore getter', () => {
     test('should return reference to store', () => {
       const mockStore = { state: { isEditing: true } }
@@ -321,10 +312,8 @@ describe('Resource Manager', () => {
         manager.showManager.value = true
         vi.clearAllMocks()
 
-        // const resetStackSpy = vi.spyOn(manager, 'resetStack')
         manager.listenEditModeChange(newEditingState)
         expect(manager.showManager.value).toEqual(showManager)
-        // expect(resetStackSpy).toHaveBeenCalledTimes(timesToCall)
       })
 
       test('resets _isEditingLayout to false and calls resetStack(true) when isEditing becomes false', () => {
@@ -1110,14 +1099,16 @@ describe('Resource Manager', () => {
       ;(manager as any).removeFocusComponent()
     })
 
-    test('mounts nothing when the focus is removed while the component is still loading', async () => {
+    test('mounts nothing when the selection is emptied while the focus is still loading', async () => {
       const manager = createManagerForFocus()
       manager.showManager.value = true
       ;(manager as any).currentResourceStack.value = [{ iri: '/component/1', domElements: ref([]), childIris: ref([]) }]
+      await nextTick()
 
       const pending = (manager as any).createFocusComponent()
-      ;(manager as any).removeFocusComponent()
+      ;(manager as any).currentResourceStack.value = []
       await pending
+      await flushPromises()
 
       expect((manager as any).focusComponent).toBeUndefined()
       expect((manager as any).focusWrapper).toBeUndefined()

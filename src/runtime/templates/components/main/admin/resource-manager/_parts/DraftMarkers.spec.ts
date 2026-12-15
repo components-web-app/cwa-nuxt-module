@@ -10,6 +10,7 @@ import { formatDateTime } from '#cwa/resources/date-time-input'
 import { axe } from '../../../../../../../../test/utils/axe'
 import type Cwa from '#cwa/cwa'
 import { CwaServices } from '#cwa/cwa-services'
+import { elementAt } from '../../../../../../../../test/utils/element-at'
 
 const app = vi.hoisted(() => ({ container: undefined as HTMLElement | undefined }))
 
@@ -27,11 +28,9 @@ const UNSCHEDULED_TEXT = 'Draft. Visitors don\'t see this version.'
 
 type Publishable = { published: boolean, publishedAt?: string }
 
-function elementAt(top: number, parent: HTMLElement = document.body) {
-  const element = document.createElement('div')
+function focusableAt(top: number, parent: HTMLElement = document.body) {
+  const element = elementAt({ top, left: 20, right: 220, bottom: top + 50 }, parent)
   element.tabIndex = 0
-  element.getBoundingClientRect = () => ({ top, left: 20, right: 220, bottom: top + 50, width: 200, height: 50 }) as DOMRect
-  parent.appendChild(element)
   return element
 }
 
@@ -89,10 +88,10 @@ describe('DraftMarkers (#531)', () => {
 
   test('marks a component shown as a draft on its top right corner, in the app\'s own container, and never a live one, one that is not publishable or a position', async () => {
     const { cwa } = setup()
-    registerInstance(cwa, LIVE, ref([elementAt(0)]))
-    registerInstance(cwa, PLAIN, ref([elementAt(100)]))
-    registerInstance(cwa, POSITION, ref([elementAt(200)]))
-    registerInstance(cwa, DRAFT, ref([elementAt(300)]))
+    registerInstance(cwa, LIVE, ref([focusableAt(0)]))
+    registerInstance(cwa, PLAIN, ref([focusableAt(100)]))
+    registerInstance(cwa, POSITION, ref([focusableAt(200)]))
+    registerInstance(cwa, DRAFT, ref([focusableAt(300)]))
     await mountMarkers()
 
     expect(dots().map(dot => dot.getAttribute('style'))).toEqual(['top: 307px; left: 220px;'])
@@ -103,7 +102,7 @@ describe('DraftMarkers (#531)', () => {
   test.each([220, 150])('a component reaching the page\'s right edge, or past it, holds its whole dot, so a dot never widens the page: page %ipx wide', async (width) => {
     const { cwa } = setup()
     setPageWidth(width)
-    registerInstance(cwa, DRAFT, ref([elementAt(0)]))
+    registerInstance(cwa, DRAFT, ref([focusableAt(0)]))
     await mountMarkers()
 
     expect(dots()[0]!.style.left).toBe('213px')
@@ -111,7 +110,7 @@ describe('DraftMarkers (#531)', () => {
 
   test('the draft state is the component\'s own description for a screen reader, with no extra tab stop, and goes with the dot', async () => {
     const { cwa, state } = setup()
-    const draft = elementAt(0)
+    const draft = focusableAt(0)
     draft.setAttribute('role', 'group')
     draft.setAttribute('aria-label', 'Rich text component')
     registerInstance(cwa, DRAFT, ref([draft]))
@@ -129,7 +128,7 @@ describe('DraftMarkers (#531)', () => {
 
   test('keeps a description the app gave the component', async () => {
     const { cwa } = setup()
-    const draft = elementAt(0)
+    const draft = focusableAt(0)
     draft.setAttribute('aria-describedby', 'app-text')
     registerInstance(cwa, DRAFT, ref([draft]))
     await mountMarkers()
@@ -141,7 +140,7 @@ describe('DraftMarkers (#531)', () => {
   test.each(['2999-01-02T10:00:00.000Z', '2001-01-02T10:00:00.000Z'])('a draft the API has not published names its date, whatever the browser clock says: %s', async (publishedAt) => {
     const { cwa, state } = setup()
     state.publishable[DRAFT] = { published: false, publishedAt }
-    const draft = elementAt(0)
+    const draft = focusableAt(0)
     registerInstance(cwa, DRAFT, ref([draft]))
     await mountMarkers()
 
@@ -149,10 +148,10 @@ describe('DraftMarkers (#531)', () => {
   })
 
   test('the selected component has no dot, whether it or its position is selected, and its other copies and a selected group\'s components keep theirs', async () => {
-    const selected = ref([elementAt(0)])
+    const selected = ref([focusableAt(0)])
     const { cwa, state } = setup({ iri: DRAFT, domElements: selected })
     registerInstance(cwa, DRAFT, selected)
-    registerInstance(cwa, DRAFT, ref([elementAt(100)]))
+    registerInstance(cwa, DRAFT, ref([focusableAt(100)]))
     await mountMarkers()
     expect(dots().map(dot => dot.style.top)).toEqual(['107px'])
 
@@ -171,7 +170,7 @@ describe('DraftMarkers (#531)', () => {
 
   test('follows the version on screen: the first edit swaps the live component for its draft, and showing the published version or deleting the draft swaps it back', async () => {
     const { cwa } = setup()
-    const elements = ref([elementAt(0)])
+    const elements = ref([focusableAt(0)])
     registerInstance(cwa, LIVE, elements)
     await mountMarkers()
     expect(dots()).toHaveLength(0)
@@ -189,7 +188,7 @@ describe('DraftMarkers (#531)', () => {
 
   test('a draft hidden by the page, or cut off by a scrolling or collapsed parent, has no dot until it shows', async () => {
     const { cwa, handlers } = setup()
-    const hidden = elementAt(0)
+    const hidden = focusableAt(0)
     hidden.style.display = 'none'
     const panel = document.createElement('div')
     panel.style.overflow = 'hidden'
@@ -197,7 +196,7 @@ describe('DraftMarkers (#531)', () => {
     panel.getBoundingClientRect = () => ({ top: 100, left: 0, right: 400, bottom: panelBottom }) as DOMRect
     document.body.appendChild(panel)
     registerInstance(cwa, DRAFT, ref([hidden]))
-    registerInstance(cwa, DRAFT, ref([elementAt(100, panel)]))
+    registerInstance(cwa, DRAFT, ref([focusableAt(100, panel)]))
     await mountMarkers()
     expect(dots()).toHaveLength(0)
 
@@ -214,7 +213,7 @@ describe('DraftMarkers (#531)', () => {
 
   test('hovering the dot with a mouse says it is a draft and hovers its component, so the hover outline shows which one it marks, and the tooltip goes when the draft does', async () => {
     const { cwa, state } = setup()
-    const draft = elementAt(0)
+    const draft = focusableAt(0)
     registerInstance(cwa, DRAFT, ref([draft]))
     await mountMarkers()
     const componentHovered = vi.fn()
@@ -237,7 +236,7 @@ describe('DraftMarkers (#531)', () => {
 
   test('a click selects the marked component as a click on it would, and a right-click opens its stack at the pointer', async () => {
     const { cwa, selectFromModule } = setup()
-    const draft = elementAt(0)
+    const draft = focusableAt(0)
     registerInstance(cwa, DRAFT, ref([draft]))
     await mountMarkers()
     const clicked = vi.fn()
@@ -257,7 +256,7 @@ describe('DraftMarkers (#531)', () => {
 
   test('leaves nothing behind when edit mode ends', async () => {
     const { cwa, handlers } = setup()
-    const draft = elementAt(0)
+    const draft = focusableAt(0)
     registerInstance(cwa, DRAFT, ref([draft]))
     await mountMarkers()
     expect(handlers.size).toBe(1)

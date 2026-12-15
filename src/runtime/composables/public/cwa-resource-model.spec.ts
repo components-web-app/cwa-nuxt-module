@@ -52,7 +52,6 @@ const realtime = vi.hoisted(() => ({
 }))
 vi.mock('#cwa/resources/realtime-view', () => ({ realtimeView: () => realtime }))
 
-// vi.hoisted runs before imports — use a plain object with .value instead of Vue ref
 const mockEndpoint = vi.hoisted(() => ({ value: '/my/resource' }))
 
 vi.mock('#cwa/composables/public/cwa-resource-endpoint', () => ({

@@ -6,6 +6,7 @@ import type { FailedSave } from './field-states'
 import { ResourcesStore } from '#cwa/storage/stores/resources/resources-store'
 import { CwaServices } from '#cwa/cwa-services'
 import type Cwa from '#cwa/cwa'
+import { httpError } from '../../../../test/utils/http-error'
 
 let owner: Cwa
 let store: ReturnType<ResourcesStore['useStore']>
@@ -28,10 +29,6 @@ function entry(iri = `/component/titles/${++resources}`): string {
 
 function statesOf(iri: string) {
   return store.current.byId[iri]?.fieldStates
-}
-
-function httpError(statusCode: number | undefined, data?: unknown) {
-  return Object.assign(new Error('Request failed'), { statusCode, data })
 }
 
 describe('field states (#458)', () => {

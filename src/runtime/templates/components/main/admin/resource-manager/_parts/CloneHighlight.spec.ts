@@ -8,6 +8,7 @@ import { registerInstance, unregisterInstance } from '#cwa/admin/editing/managea
 import { PLACED_FLASH_MS, useCloneMode } from '#cwa/admin/clone/clone-mode'
 import type Cwa from '#cwa/cwa'
 import { CwaServices } from '#cwa/cwa-services'
+import { elementAt } from '../../../../../../../../test/utils/element-at'
 
 const appContainer = vi.hoisted(() => ({ element: undefined as HTMLElement | undefined }))
 
@@ -50,13 +51,6 @@ function mockCwa() {
     page,
     emit: (event: string) => handlers[event]?.forEach(handler => handler()),
   }
-}
-
-function elementAt(rect: { top: number, left: number, right: number, bottom: number }) {
-  const element = document.createElement('div')
-  element.getBoundingClientRect = vi.fn(() => ({ ...rect, width: rect.right - rect.left, height: rect.bottom - rect.top }) as DOMRect)
-  document.body.appendChild(element)
-  return element
 }
 
 function mountHighlight() {

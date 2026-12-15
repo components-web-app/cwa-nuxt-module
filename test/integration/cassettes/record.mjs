@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
  * Usage (dev API must be running; self-signed cert is accepted):
- *   node test/cassettes/record.mjs <cassette-name> <routePath> [routePath...]
+ *   node test/integration/cassettes/record.mjs <cassette-name> <routePath> [routePath...]
  *
- * e.g. node test/cassettes/record.mjs topic-1-nested /topic-1 /topic-1/chapter-one /topic-1/chapter-two /
+ * e.g. node test/integration/cassettes/record.mjs topic-1-nested /topic-1 /topic-1/chapter-one /topic-1/chapter-two /
  */
 import { writeFileSync, mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
@@ -18,7 +18,7 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 const cassetteName = process.argv[2]
 const routePaths = process.argv.slice(3)
 if (!cassetteName || !routePaths.length) {
-  console.error('Usage: node test/cassettes/record.mjs <cassette-name> <routePath> [routePath...]')
+  console.error('Usage: node test/integration/cassettes/record.mjs <cassette-name> <routePath> [routePath...]')
   process.exit(1)
 }
 
@@ -76,4 +76,4 @@ for (const rp of routePaths) {
 mkdirSync(HERE, { recursive: true })
 const outPath = `${HERE}/${cassetteName}.json`
 writeFileSync(outPath, JSON.stringify({ name: cassetteName, recordedAt: '', entries: [...entries.values()] }, null, 2))
-console.log(`\nRecorded ${entries.size} entries -> test/cassettes/${cassetteName}.json`)
+console.log(`\nRecorded ${entries.size} entries -> test/integration/cassettes/${cassetteName}.json`)

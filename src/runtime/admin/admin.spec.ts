@@ -7,6 +7,7 @@ import { ResourcesStore } from '../storage/stores/resources/resources-store'
 import { Resources } from '../resources/resources'
 import Admin from './admin'
 import ResourceStackManager from './resource-stack-manager'
+import { mockedInstance } from '../../../test/utils/mocked-instance'
 
 vi.mock('./resource-manager', () => {
   return {
@@ -64,7 +65,7 @@ vi.mock('mitt', () => {
 const vueApp = { name: 'VUE_APP' } as unknown as App
 
 function createAdmin() {
-  return new Admin(new AdminStore('storeName'), new ResourcesStore('storeName'), new Resources(), vueApp)
+  return new Admin(new AdminStore('storeName'), new ResourcesStore('storeName'), mockedInstance(Resources), vueApp)
 }
 
 describe('Admin class', () => {

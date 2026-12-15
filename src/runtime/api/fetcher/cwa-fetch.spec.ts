@@ -8,7 +8,6 @@ import CwaFetch from './cwa-fetch'
 
 vi.mock('ofetch')
 
-// `vi.mock('#imports')` does not intercept here — use mockNuxtImport (see CLAUDE.md)
 const mockUseRequestHeaders = vi.hoisted(() => vi.fn(() => ({}) as Record<string, string | undefined>))
 mockNuxtImport('useRequestHeaders', () => mockUseRequestHeaders)
 

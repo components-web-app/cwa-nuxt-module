@@ -11,6 +11,7 @@ import DayRangePicker from '#cwa/templates/components/ui/DayRangePicker.vue'
 import type { AuditLogEntry } from '#cwa/api/reports/audit-log'
 import type { MenuEntry } from '#cwa/templates/components/core/ui/menu-entries'
 import * as cwaComposable from '#cwa/composables/public/cwa'
+import { httpError } from '../../../../../../test/utils/http-error'
 
 enableAutoUnmount(afterEach)
 
@@ -35,10 +36,6 @@ function entry(id: string, overrides: Partial<AuditLogEntry> = {}): AuditLogEntr
 
 function page(entries: AuditLogEntry[], totalItems = entries.length, number = 1) {
   return { '@id': '/_/audit_log_entries', '@type': 'AuditLog', totalItems, 'itemsPerPage': 50, 'page': number, entries }
-}
-
-function fail(statusCode?: number, data?: unknown) {
-  return Object.assign(new Error(`${statusCode}`), { statusCode, data })
 }
 
 type Answer = unknown | (() => Promise<unknown>)
@@ -210,7 +207,7 @@ describe('the list', () => {
     [401, 'Your session has ended.', 'Sign in again to see the security log.'],
     [403, 'Your account can\'t read the security log.', 'Only a user admin can see who signed in and what changed on accounts.'],
   ])('a %s says why there is no log, in words, with nothing to retry and no filters', async (status, title, text) => {
-    const { wrapper } = await setup([fail(status)])
+    const { wrapper } = await setup([httpError(status)])
     const alert = wrapper.get('[data-testid="security-log-unavailable"]')
     expect(alert.text()).toContain(title)
     expect(alert.text()).toContain(text)
@@ -225,7 +222,7 @@ describe('the list', () => {
     ['createdAt[after] must be an RFC 3339 date and time.', 'The API refused the Dates filter. Change it, or clear the filters.'],
     ['Bad Request', 'The API refused these filters. Change them, or clear the filters.'],
   ])('a 400 saying “%s” is told in words, and Clear filters reads the whole log', async (detailText, message) => {
-    const { wrapper, route, rows } = await setup([fail(400, { detail: detailText }), page([entry('1')])], '/_cwa/settings?actor=%2F_%2Fpages%2F1#security')
+    const { wrapper, route, rows } = await setup([httpError(400, { detail: detailText }), page([entry('1')])], '/_cwa/settings?actor=%2F_%2Fpages%2F1#security')
     expect(wrapper.get('[data-testid="alert"]').text()).toContain(message)
     expect(await axe(document.body)).toHaveNoViolations()
     await wrapper.get('[data-testid="security-log-clear-filters"]').trigger('click')
@@ -238,7 +235,7 @@ describe('the list', () => {
   })
 
   test('a failure keeps the events already shown, dimmed, and Retry reads them again', async () => {
-    const { wrapper, rows, reads } = await setup([page([entry('1')]), fail(500), page([entry('2', { event: 'sign_out' })])])
+    const { wrapper, rows, reads } = await setup([page([entry('1')]), httpError(500), page([entry('2', { event: 'sign_out' })])])
     await router.replace({ hash: '#security', query: { outcome: 'success' } })
     await flushPromises()
     expect(wrapper.get('[data-testid="alert"]').text()).toContain('The security log couldn\'t be loaded. The server answered 500.')
@@ -254,7 +251,7 @@ describe('the list', () => {
   })
 
   test('a connection that failed asks to check it', async () => {
-    const { wrapper } = await setup([fail()])
+    const { wrapper } = await setup([httpError()])
     expect(wrapper.get('[data-testid="alert"]').text()).toContain('The security log couldn\'t be loaded. Check your connection, then try again.')
   })
 

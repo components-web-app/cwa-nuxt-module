@@ -3,7 +3,7 @@
 import { computed } from 'vue'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import * as nuxt from 'nuxt/app'
-import cassette from '../cassettes/topic-1-nested.json'
+import cassette from './cassettes/topic-1-nested.json'
 import { buildHarness } from './harness'
 import { flush } from './replay-cwa-fetch'
 import { CHAPTER_ONE_PAGE, settle } from './nav-helpers'

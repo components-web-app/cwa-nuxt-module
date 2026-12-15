@@ -4,7 +4,6 @@ import { effectScope, nextTick } from 'vue'
 import type { EffectScope } from 'vue'
 import { useCwaQueryBoundModel } from '#cwa/composables/public/cwa-query-bound-model'
 
-// vi.hoisted can't use vue's reactive — var is hoisted (no TDZ), assigned in the mock factory
 // eslint-disable-next-line no-var
 var mockQuery: Record<string, any>
 const mockRouterReplace = vi.hoisted(() => vi.fn())

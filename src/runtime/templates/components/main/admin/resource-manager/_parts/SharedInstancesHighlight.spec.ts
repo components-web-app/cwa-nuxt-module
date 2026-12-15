@@ -8,6 +8,7 @@ import * as cwaComposable from '#cwa/composables/public/cwa'
 import { registerInstance, unregisterInstance } from '#cwa/admin/editing/manageable-instances'
 import type Cwa from '#cwa/cwa'
 import { CwaServices } from '#cwa/cwa-services'
+import { elementAt } from '../../../../../../../../test/utils/element-at'
 
 const appContainer = vi.hoisted(() => ({ element: undefined as HTMLElement | undefined }))
 
@@ -19,13 +20,6 @@ vi.mock('#app/nuxt', async importOriginal => ({
 const COMPONENT = '/component/html_contents/shared'
 const DRAFT = '/component/html_contents/shared-draft'
 const OTHER = '/component/html_contents/other'
-
-function elementAt(rect: { top: number, left: number, right: number, bottom: number }) {
-  const element = document.createElement('div')
-  element.getBoundingClientRect = vi.fn(() => ({ ...rect, width: rect.right - rect.left, height: rect.bottom - rect.top }) as DOMRect)
-  document.body.appendChild(element)
-  return element
-}
 
 const registered: Array<[Cwa, string, Ref<HTMLElement[]>]> = []
 

@@ -400,6 +400,4 @@ describe('CWA resource manageable composable', () => {
       expect(refreshElementsSpy).not.toHaveBeenCalled()
     })
   })
-
-  test.todo('Watch options')
 })

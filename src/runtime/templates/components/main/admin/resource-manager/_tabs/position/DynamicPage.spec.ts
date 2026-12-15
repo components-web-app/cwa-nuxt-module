@@ -159,6 +159,7 @@ describe('DynamicPage', () => {
       })
       mountComponent()
       await flushPromises()
+      expect(mockGetResource).toHaveBeenCalledWith('/_/component_groups/cg-1')
       expect(mockGetPropertyOptions).toHaveBeenCalledWith('App\\Entity\\EventData', ['/_api/component/images'])
     })
 

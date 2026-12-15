@@ -12,6 +12,7 @@ import { registerInstance, unregisterInstance } from '#cwa/admin/editing/managea
 import { ResourcesStore } from '#cwa/storage/stores/resources/resources-store'
 import type Cwa from '#cwa/cwa'
 import { CwaServices } from '#cwa/cwa-services'
+import { elementAt } from '../../../../../../../../test/utils/element-at'
 
 const appContainer = vi.hoisted(() => ({ element: undefined as HTMLElement | undefined }))
 
@@ -72,13 +73,6 @@ function mockCwa() {
 
 function arrive(clientId: string, user: { id: string, name?: string }, data: Record<string, unknown>) {
   presence!.receive({ '@type': 'CwaRealtimeEvent', 'v': 1, clientId, user, 'event': 'presence', 'data': { v: 1, state: 'selected', page: HOME, ...data }, 'sentAt': '2026-10-21T10:00:00Z', 'expiresAt': '2026-10-21T10:00:45Z' })
-}
-
-function elementAt(rect: { top: number, left: number, right: number, bottom: number }) {
-  const element = document.createElement('div')
-  element.getBoundingClientRect = vi.fn(() => ({ ...rect, width: rect.right - rect.left, height: rect.bottom - rect.top }) as DOMRect)
-  document.body.appendChild(element)
-  return element
 }
 
 function register(cwa: Cwa, iri: string, elements: HTMLElement[]) {

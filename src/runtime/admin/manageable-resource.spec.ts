@@ -10,6 +10,7 @@ import * as ManagerTabsResolver from './manager-tabs-resolver'
 import { flushPromises } from '@vue/test-utils'
 import { instancesOf } from './editing/manageable-instances'
 import { getResourceTypeFromIri } from '#cwa/resources/resource-utils'
+import { mockedInstance } from '../../../test/utils/mocked-instance'
 
 const Node = {
   ELEMENT_NODE: 1,
@@ -110,7 +111,7 @@ vi.mock('vue', async () => {
   const mod = await vi.importActual<typeof import('vue')>('vue')
   return {
     ...mod,
-    watch: vi.fn(),
+    watch: vi.fn(mod.watch),
   }
 })
 
@@ -141,7 +142,7 @@ function createManageableResource($el?: DummyDom) {
   const component = {
     $el: $el || createDomElement(1),
   }
-  const $cwa = new Cwa()
+  const $cwa = mockedInstance(Cwa)
   return {
     instance: new ManageableResource(component, $cwa, ref({})),
     $cwa,
@@ -960,29 +961,6 @@ describe('ManageableResource Class', () => {
       cwaConfig.resourcesConfig = { MyComponent: { name: 'Fancy Widget' } }
       instance.currentIri = ref('/component/1')
       expect((instance as any).displayName).toBe('Fancy Widget')
-    })
-  })
-
-  describe.todo('resourceConfig getter', () => {
-
-  })
-
-  describe.todo('displayName getter', () => {
-    test.todo('should add to stack with computed displayName', () => {
-      const { instance, $cwa } = createManageableResource()
-      const mockEvent = { target: 'mock' }
-      const mockName = 'some name'
-
-      instance.currentIri = '/mock'
-
-      instance.clickListener(mockEvent)
-
-      expect($cwa.admin.resourceStackManager.addToStack).toHaveBeenCalledWith({
-        iri: instance.currentIri,
-        domElements: instance.domElements,
-        clickTarget: mockEvent.target,
-        displayName: mockName,
-      })
     })
   })
 })

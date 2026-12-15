@@ -194,7 +194,7 @@ describe('Test route middleware', () => {
     expect(loadConfigFn).toHaveBeenCalledWith(undefined)
   })
 
-  test.todo('Test we await promise for server-side requests.', async () => {
+  test('Server-side waits for the route fetch before the middleware ends', async () => {
     vi.spyOn(processComposables, 'useProcess').mockImplementation(() => {
       return {
         isClient: false,

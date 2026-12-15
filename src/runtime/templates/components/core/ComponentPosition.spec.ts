@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { flushPromises, mount, shallowMount } from '@vue/test-utils'
-import { computed, defineComponent, h, ref } from 'vue'
+import { computed, createApp, defineComponent, h, ref } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 import * as cwaComposable from '../../../composables/public/cwa'
 import * as cwaResourceComposables from '../../../composables/public/cwa-resource'
@@ -243,6 +243,7 @@ describe('ComponentPosition', () => {
         { fetchBatch: vi.fn().mockResolvedValue(undefined) } as never,
         { emptyStack: vi.fn(), resourceStackManager: { forcePublishedVersion: { value: undefined } } } as never,
         resources,
+        createApp({}),
       )
       const store = resourcesStoreDef.useStore()
       store.saveResource({ resource: { '@id': liveIri, '@type': 'HtmlContent', 'draftResource': draftIri, 'componentPositions': [positionIri], '_metadata': { persisted: true, publishable: { published: true } } } as never })

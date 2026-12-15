@@ -5,14 +5,11 @@ import { ResourcesManager } from './resources-manager'
 import { ResourcesStore } from '#cwa/storage/stores/resources/resources-store'
 import { ErrorStore } from '#cwa/storage/stores/error/error-store'
 import type { CwaResource } from '#cwa/resources/resource-utils'
+import { httpError } from '../../../test/utils/http-error'
 
 const PAGE = '/_/pages/1'
 const LIVE = '/component/titles/live'
 const DRAFT = '/component/titles/draft'
-
-function httpError(statusCode: number | undefined, data?: unknown) {
-  return Object.assign(new Error('Request failed'), { statusCode, data })
-}
 
 function setup() {
   setActivePinia(createPinia())

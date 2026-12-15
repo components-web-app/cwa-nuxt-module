@@ -6,7 +6,7 @@ import {
   CHAPTER_ONE_PAGE, CHAPTER_TWO_PAGE, FORM_PAGE, HOME_PAGE, TOPIC1_PAGE,
   type Harness, isRoute, settle, startNav,
 } from './nav-helpers'
-import cassette from '../cassettes/topic-1-nested.json'
+import cassette from './cassettes/topic-1-nested.json'
 
 // Fetch a route and follow a redirect the way `handleRouteRedirect` → navigateTo would.
 async function fetchWithRedirect(h: Harness, path: string): Promise<string> {
