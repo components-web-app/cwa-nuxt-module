@@ -14,7 +14,7 @@ import { dialogOpen, overlayOpen } from './open-motion'
 import { moveFocus } from './move-focus'
 import { fieldBox, fieldFill } from './field-looks'
 import { typedCanStillMatch, typedMatches } from '#cwa/composables/cwa-confirm'
-import type { CwaConfirmFactor, CwaConfirmLine, CwaConfirmPassword, CwaConfirmRefused, CwaConfirmTwoFactor, CwaConfirmTyped } from '#cwa/composables/cwa-confirm'
+import type { CwaConfirmFactor, CwaConfirmLine, CwaConfirmPassword, CwaConfirmRefused, CwaConfirmTwoFactor, CwaConfirmTyped } from '#cwa/types/confirm'
 import { canUsePasskeys } from '#cwa/api/passkeys'
 import type { ButtonTone } from '../../ui/kit-looks'
 

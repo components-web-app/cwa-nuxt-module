@@ -1,7 +1,7 @@
 import { ref } from 'vue'
 import { useCwa } from '#cwa/composables/cwa'
 import { useCwaConfirm } from '#cwa/composables/cwa-confirm'
-import type { CwaConfirmOptions } from '#cwa/composables/cwa-confirm'
+import type { CwaConfirmOptions } from '#cwa/types/confirm'
 import { useCwaToast } from '#cwa/composables/cwa-toast'
 import { useItemPage } from './useItemPage'
 

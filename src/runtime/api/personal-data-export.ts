@@ -1,5 +1,5 @@
 import type Cwa from '#cwa/cwa'
-import type { CwaConfirmFactor } from '#cwa/composables/cwa-confirm'
+import type { CwaConfirmFactor } from '#cwa/types/confirm'
 import { twoFactorRefusal, userIdOf } from './two-factor'
 
 export interface PersonalDataProof {

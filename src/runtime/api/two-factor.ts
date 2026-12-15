@@ -1,6 +1,6 @@
 import type { FetchError } from 'ofetch'
 import type Cwa from '#cwa/cwa'
-import type { CwaConfirmPassword, CwaConfirmRefused } from '#cwa/composables/cwa-confirm'
+import type { CwaConfirmPassword, CwaConfirmRefused } from '#cwa/types/confirm'
 import type { CwaUser } from '#cwa/storage/stores/auth/state'
 import { retryAfterSeconds } from './retry-after'
 import { formatDateTime } from '#cwa/resources/date-time-input'

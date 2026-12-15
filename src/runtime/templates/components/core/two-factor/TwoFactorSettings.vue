@@ -26,20 +26,16 @@ import {
   registerPasskey,
   startPasskeyEnrolment,
   startTotp,
-  stepUpPassword,
-  stepUpRefusal,
   twoFactorRefusal,
   LAST_FACTOR,
 } from '#cwa/api/two-factor'
 import type { TwoFactorEnrolMethod, TwoFactorPasskey, TwoFactorProof, TwoFactorStatus } from '#cwa/api/two-factor'
 import { canUsePasskeys, createPasskey, PasskeyError } from '#cwa/api/passkeys'
 import { useCwa } from '#cwa/composables/cwa'
-import { useCwaConfirm } from '#cwa/composables/cwa-confirm'
-import type { CwaConfirmLine, CwaConfirmOptions } from '#cwa/composables/cwa-confirm'
+import type { CwaConfirmLine, CwaConfirmOptions } from '#cwa/types/confirm'
 import { useCwaToast } from '#cwa/composables/cwa-toast'
-import { useSsoStepUp } from '#cwa/composables/sso-step-up'
+import { useStepUpAction } from '#cwa/composables/step-up-action'
 import type { SsoStepUp } from '#cwa/composables/sso-step-up'
-import { needsSsoReauthentication } from '#cwa/api/sso'
 import { formatDateTime, formatDay } from '#cwa/resources/date-time-input'
 
 const totpSetup = shallowRef<Component>()
@@ -51,9 +47,8 @@ async function loadTotpSetup() {
 const available = defineModel<boolean>('available')
 
 const $cwa = useCwa()
-const confirm = useCwaConfirm()
 const toast = useCwaToast()
-const stepUp = useSsoStepUp()
+const stepUpAction = useStepUpAction()
 const { message, announce } = createAnnouncer()
 provide(announceKey, announce)
 
@@ -132,43 +127,14 @@ function failedToast(title: string, error: unknown) {
   toast.show({ tone: 'error', title, description: error instanceof PasskeyError ? error.message : twoFactorRefusal(error).message })
 }
 
-async function signInAgainFor(step: SsoStepUp, failure: unknown) {
-  if (!failure || !needsSsoReauthentication(failure)) {
-    return failure
-  }
-  await stepUp.reauthenticate(step)
-  return undefined
-}
-
-async function withProof(button: SsoStepUp, options: Omit<CwaConfirmOptions, 'password'>, act: (proof: TwoFactorProof) => Promise<void>) {
-  let failure: unknown
-  let done = false
-  const step = { ...button, hash: '#security' }
-  if (!await stepUp.ready(step)) {
-    return { done, failure }
-  }
-  await confirm({
-    ...options,
-    password: stepUpPassword($cwa, {
-      twoFactor: { methods: status.value?.methods ?? [] },
-      submit: async (password, factor) => {
-        try {
-          await act({ password, code: factor ?? '' })
-          done = true
-          return undefined
-        }
-        catch (error) {
-          const refusal = stepUpRefusal(error, factor ? 'code' : 'password')
-          if (refusal) {
-            return refusal
-          }
-          failure = error
-          return undefined
-        }
-      },
-    }, $cwa.auth.user),
+async function withProof(button: SsoStepUp, options: Omit<CwaConfirmOptions, 'password' | 'typed'>, act: (proof: TwoFactorProof) => Promise<void>) {
+  const outcome = await stepUpAction({
+    step: { ...button, hash: '#security' },
+    confirm: options,
+    twoFactor: { methods: status.value?.methods ?? [] },
+    send: ({ password, twoFactorCode }) => act({ password, code: twoFactorCode ?? '' }),
   })
-  return { done, failure: await signInAgainFor(step, failure) }
+  return { done: outcome.kind === 'done', failure: outcome.kind === 'failed' ? outcome.error : undefined }
 }
 
 function turnOn() {
@@ -194,44 +160,29 @@ async function chosen() {
 }
 
 async function turnOnWith(chosenMethod: TwoFactorEnrolMethod) {
-  let failure: unknown
   let options: Record<string, unknown> | undefined
-  const step = { button: 'Turn on', hash: '#security' }
-  if (!await stepUp.ready(step)) {
-    return
-  }
-  await confirm({
-    title: 'Turn on two-factor sign-in',
-    description: chosenMethod === 'passkey'
-      ? 'After your password, you\'ll confirm it\'s you with a passkey each time you sign in. After you confirm, your browser asks you to create the passkey. Any connected assistants will be disconnected.'
-      : 'After your password, you\'ll enter a code from an authenticator app each time you sign in. Any connected assistants will be disconnected.',
-    keep: 'Cancel',
-    go: 'Continue',
-    tone: 'accent',
-    password: {
-      ...($cwa.auth.user?.ssoOnly === true ? { given: '' } : {}),
-      submit: async (password) => {
-        try {
-          if (chosenMethod === 'passkey') {
-            options = await startPasskeyEnrolment($cwa, password || undefined)
-          }
-          else {
-            otpauthUri.value = await startTotp($cwa, password || undefined)
-          }
-          return undefined
-        }
-        catch (error) {
-          const refusal = stepUpRefusal(error, 'password')
-          if (refusal?.password) {
-            return refusal.password
-          }
-          failure = error
-          return undefined
-        }
-      },
+  const outcome = await stepUpAction({
+    step: { button: 'Turn on', hash: '#security' },
+    confirm: {
+      title: 'Turn on two-factor sign-in',
+      description: chosenMethod === 'passkey'
+        ? 'After your password, you\'ll confirm it\'s you with a passkey each time you sign in. After you confirm, your browser asks you to create the passkey. Any connected assistants will be disconnected.'
+        : 'After your password, you\'ll enter a code from an authenticator app each time you sign in. Any connected assistants will be disconnected.',
+      keep: 'Cancel',
+      go: 'Continue',
+      tone: 'accent',
+    },
+    passwordOnly: true,
+    send: async ({ password }) => {
+      if (chosenMethod === 'passkey') {
+        options = await startPasskeyEnrolment($cwa, password || undefined)
+      }
+      else {
+        otpauthUri.value = await startTotp($cwa, password || undefined)
+      }
     },
   })
-  failure = await signInAgainFor(step, failure)
+  let failure = outcome.kind === 'failed' ? outcome.error : undefined
   if (otpauthUri.value) {
     await focusCodeField()
   }

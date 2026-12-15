@@ -1,6 +1,6 @@
 import type { FetchError } from 'ofetch'
 import type Cwa from '#cwa/cwa'
-import type { CwaConfirmFactor, CwaConfirmTwoFactor } from '#cwa/composables/cwa-confirm'
+import type { CwaConfirmFactor, CwaConfirmTwoFactor } from '#cwa/types/confirm'
 import { stepUpRefusal } from './two-factor'
 import type { TwoFactorChecked } from './two-factor'
 

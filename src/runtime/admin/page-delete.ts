@@ -1,5 +1,5 @@
 import { mergeQueryIntoPath } from '#cwa/api/fetcher/query-utils'
-import type { CwaConfirmLine } from '#cwa/composables/cwa-confirm'
+import type { CwaConfirmLine } from '#cwa/types/confirm'
 import type Cwa from '#cwa/cwa'
 
 export const PAGE_DELETE_CHECK_TIMEOUT = 3000
