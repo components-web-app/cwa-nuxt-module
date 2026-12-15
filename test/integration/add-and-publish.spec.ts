@@ -19,6 +19,8 @@ import Admin from '#cwa/admin/admin'
 import { ComponentGroupReorders } from '#cwa/admin/component-group-reorder'
 import { useCwaResource } from '#cwa/composables/cwa-resource'
 import ComponentGroup from '#cwa/templates/components/main/ComponentGroup.vue'
+import { fakeWriteHeaders } from '../utils/fake-write-headers'
+import { CwaServices } from '#cwa/cwa-services'
 
 const holder = vi.hoisted(() => ({ cwa: undefined as any }))
 mockNuxtImport('useCwa', () => () => holder.cwa)
@@ -106,7 +108,7 @@ async function openPageAdding() {
   const resourcesStoreDef = new ResourcesStore('cwa')
   const fetcherStoreDef = new FetcherStore('cwa')
   const adminStoreDef = new AdminStore('cwa')
-  const cwaFetch = { writeHeaders: {}, fetch: Object.assign(vi.fn(api.fetch), { raw: api.raw }) }
+  const cwaFetch = { setWriteHeader: fakeWriteHeaders().setWriteHeader, fetch: Object.assign(vi.fn(api.fetch), { raw: api.raw }) }
   const $router = { currentRoute: shallowRef({ path: '/', query: {}, meta: {} }) }
   const manager = new FetchStatusManager(fetcherStoreDef, {} as never, {} as never, resourcesStoreDef, undefined, { runWithContext: (fn: () => unknown) => fn() } as never)
   const fetcher = new Fetcher(cwaFetch as never, manager, $router as never, resourcesStoreDef)
@@ -114,6 +116,7 @@ async function openPageAdding() {
   const admin = new Admin(adminStoreDef, resourcesStoreDef, resources, {} as never)
   const resourcesManager = new ResourcesManager(cwaFetch as never, resourcesStoreDef, manager, new ErrorStore('cwa'), fetcher, admin, resources, {} as never)
   holder.cwa = {
+    services: new CwaServices(),
     realtimeConfig: { enabled: false },
     apiUrlBase: 'https://api.test',
     cwaFetch,

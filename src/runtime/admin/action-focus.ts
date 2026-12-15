@@ -1,6 +1,6 @@
-import { nextTick } from 'vue'
+import { nextTick, watch } from 'vue'
 import type { InjectionKey } from 'vue'
-import { instancesOf, onInstancesChange } from './manageable-instances'
+import { instancesOf } from './manageable-instances'
 import type Cwa from '#cwa/cwa'
 
 export const ACTION_FOCUS_TIMEOUT_MS = 2000
@@ -57,17 +57,14 @@ export function selectWhenShown($cwa: Cwa, iri: string) {
       select()
       return
     }
-    const stop = onInstancesChange($cwa, () => {
-      if (isShown()) {
-        stopWaiting()
+    const stop = watch(isShown, (shown) => {
+      if (shown) {
+        clearTimeout(timer)
+        stop()
         select()
       }
     })
     const timer = setTimeout(stop, ACTION_FOCUS_TIMEOUT_MS)
-    function stopWaiting() {
-      clearTimeout(timer)
-      stop()
-    }
   })
 }
 

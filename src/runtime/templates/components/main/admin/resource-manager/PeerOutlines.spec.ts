@@ -11,6 +11,7 @@ import { Presence, presenceColour, SELF_COLOUR } from '#cwa/admin/presence'
 import { registerInstance, unregisterInstance } from '#cwa/admin/manageable-instances'
 import { ResourcesStore } from '#cwa/storage/stores/resources/resources-store'
 import type Cwa from '#cwa/cwa'
+import { CwaServices } from '#cwa/cwa-services'
 
 const appContainer = vi.hoisted(() => ({ element: undefined as HTMLElement | undefined }))
 
@@ -39,6 +40,7 @@ function mockCwa() {
   const state = reactive({ pageIri: HOME, loading: false })
   const selection = shallowRef<{ iri: string, domElements: Ref<HTMLElement[]> }>()
   const cwa = {
+    services: new CwaServices(),
     apiUrlBase: 'https://api.test',
     auth: { user: { '@id': ME.id } },
     cwaFetch: { fetch: vi.fn().mockResolvedValue(undefined) },

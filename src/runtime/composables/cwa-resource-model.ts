@@ -1,4 +1,4 @@
-import { computed, getCurrentInstance, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { computed, getCurrentInstance, onBeforeUnmount, ref, watch } from 'vue'
 import type { Ref } from 'vue'
 import debounce from 'lodash-es/debounce'
 import get from 'lodash-es/get'
@@ -7,10 +7,11 @@ import set from 'lodash-es/set'
 import { useCwa } from '#cwa/composables/cwa'
 import { useCwaResourceEndpoint } from '#cwa/composables/cwa-resource-endpoint'
 import { modelFieldLabel, registerModelEditor, typedLocalValue } from '#cwa/resources/model-editors'
-import type { ModelEditor, RemoteFieldChange } from '#cwa/resources/model-editors'
-import { realtimeView } from '#cwa/resources/realtime-view'
+import type { ModelEditor } from '#cwa/resources/model-editors'
 import { writeFieldStates } from '#cwa/resources/field-state-writer'
-import type { FocusedPeer } from '#cwa/admin/presence'
+import { latestChangeQueue } from '#cwa/resources/latest-change-queue'
+import { useFieldConflict } from '#cwa/composables/field-conflict'
+import { useFieldPresence } from '#cwa/composables/field-presence'
 import type { FailedSave } from '#cwa/admin/field-states'
 import type { CwaFieldState } from '#cwa/storage/stores/resources/state'
 import type { CwaResource } from '#cwa/resources/resource-utils'
@@ -87,75 +88,18 @@ export const useCwaResourceModel = <T, S = T>(iri: Ref<string | undefined>, prop
   const requests = ref(0)
   const isSubmitting = computed(() => requests.value > 0)
   let debouncing = false
-  let episode: Promise<void> | undefined
-  let episodes = 0
-  const queued = new Map<string, Change>()
   const state = computed<CwaFieldState>(() => resource.value?.fieldStates?.[rootProperty.value] ?? IDLE)
-  const heldChange = shallowRef<{ iri: string, change: RemoteFieldChange<T> }>()
-  const remoteChange = computed(() => heldChange.value?.iri === iri.value ? heldChange.value?.change : undefined)
-  const realtime = realtimeView($cwa)
-  const focusOwner = Symbol(source)
-  const focusedBy = computed<FocusedPeer[]>(() => iri.value && realtime.view.value ? realtime.view.value.focusedBy(iri.value, rootProperty.value) : [])
-
-  function focus() {
-    const focusIri = iri.value
-    focusIri && realtime.load().then(view => view?.focus(focusOwner, focusIri, rootProperty.value))
-  }
-
-  let stopWatchingOutside: (() => void) | undefined
-
-  function blur() {
-    stopWatchingOutside?.()
-    stopWatchingOutside = undefined
-    realtime.load().then(view => view?.blur(focusOwner))
-  }
-
-  function holds(root: Element, node: EventTarget | Element | null) {
-    if (!(node instanceof Node)) {
-      return false
-    }
-    if (root.contains(node)) {
-      return true
-    }
-    const controls = [root, ...root.querySelectorAll('[aria-controls]')].flatMap(control => control.getAttribute('aria-controls')?.split(' ') ?? [])
-    return controls.some(id => !!id && !!document.getElementById(id)?.contains(node))
-  }
-
-  function watchOutside(root: Element) {
-    if (stopWatchingOutside) {
-      return
-    }
-    const outside = (down: Event) => {
-      holds(root, down.target) || holds(root, document.activeElement) || blur()
-    }
-    const focusMoved = (event: Event) => {
-      holds(root, event.target) || (event.target instanceof Node && event.target.contains(root)) || blur()
-    }
-    document.addEventListener('pointerdown', outside, true)
-    document.addEventListener('focusin', focusMoved, true)
-    stopWatchingOutside = () => {
-      document.removeEventListener('pointerdown', outside, true)
-      document.removeEventListener('focusin', focusMoved, true)
-    }
-  }
-
-  const focusListeners = {
-    onFocusin: () => focus(),
-    onFocusout: (event: FocusEvent) => {
-      const root = event.currentTarget as Element
-      if (!holds(root, event.relatedTarget)) {
-        blur()
-      }
-      else if (!root.contains(event.relatedTarget as Node)) {
-        watchOutside(root)
-      }
+  const { remoteChange, isHeld, conflict } = useFieldConflict<T>(iri, (at, held) => record(at, (states, target, field) => states.held($cwa, target, field, held)))
+  const { focus, blur, focusedBy, focusListeners } = useFieldPresence($cwa, iri, () => rootProperty.value, source)
+  const queue = latestChangeQueue<Change>({
+    save: change => updateResource(change.value, change.iri, change.endpoint),
+    isHeld,
+    hold,
+    queued: (change) => {
+      pendingSubmit.value = true
+      record(change.iri, (states, target, field) => states.edited($cwa, target, field))
     },
-    // Safari does not focus a button, checkbox or switch on click, so focusin never fires for them
-    onPointerdown: (event: PointerEvent) => {
-      focus()
-      watchOutside(event.currentTarget as Element)
-    },
-  }
+  })
 
   function rootValue(value: any, at = iri.value) {
     if (!isNestedProperty.value && !isObject(value)) {
@@ -171,21 +115,20 @@ export const useCwaResourceModel = <T, S = T>(iri: Ref<string | undefined>, prop
 
   type States = Parameters<Parameters<typeof writeFieldStates>[0]>[0]
 
-  function record(at: string | undefined, write: (states: States, entry: ReturnType<typeof resourceAt>, field: string) => void) {
+  function record(at: string | undefined, write: (states: States, target: string, field: string) => void) {
     const field = rootProperty.value
-    at && writeFieldStates(states => write(states, resourceAt(at), field))
+    at && writeFieldStates(states => write(states, at, field))
   }
 
   function onRequest(sentTo: string, done: Promise<{ resource?: CwaResource, error?: any }> | undefined, sent: Sent) {
     if (!done) {
-      record(sentTo, (states, entry, field) => states.skipped(entry, field))
+      record(sentTo, (states, target, field) => states.skipped($cwa, target, field))
       return
     }
     const field = rootProperty.value
-    const sending = $cwa.resources.getResource(sentTo).value
-    writeFieldStates(states => states.started(sending, [field]))
+    writeFieldStates(states => states.started($cwa, sentTo, [field]))
     done.then(({ resource, error }) => writeFieldStates((states) => {
-      states.settled(sending, [field], resource, error, at => $cwa.resources.getResource(at).value)
+      states.settled($cwa, sentTo, [field], resource, error)
       error && states.trackFailedSave($cwa, failedSave(sentTo, sent))
     }))
   }
@@ -212,7 +155,7 @@ export const useCwaResourceModel = <T, S = T>(iri: Ref<string | undefined>, prop
       reset: () => {
         for (const at of new Set([sentTo, ...$cwa.resources.findAllPublishableIris(sentTo)])) {
           resetValue(at)
-          record(at, (states, entry, each) => states.cleared(entry, each))
+          record(at, (states, target, field) => states.cleared($cwa, target, field))
         }
       },
     }
@@ -223,11 +166,9 @@ export const useCwaResourceModel = <T, S = T>(iri: Ref<string | undefined>, prop
     debouncing = false
     untrackPendingUpdate?.()
     untrackPendingUpdate = undefined
-    const dropped = [iri.value, ...queued.keys()]
-    queued.forEach(change => change.untrack?.())
-    queued.clear()
+    const dropped = [iri.value, ...queue.drop()]
     pendingSubmit.value = false
-    new Set(dropped).forEach(at => record(at, (states, entry, field) => states.unqueued(entry, field)))
+    new Set(dropped).forEach(at => record(at, (states, target, field) => states.unqueued($cwa, target, field)))
   }
 
   function hold(untrack?: () => void) {
@@ -236,46 +177,6 @@ export const useCwaResourceModel = <T, S = T>(iri: Ref<string | undefined>, prop
       return
     }
     untrackPendingUpdate = untrack
-  }
-
-  function send(change: Change): Promise<void> {
-    if (episode) {
-      queued.get(change.iri)?.untrack?.()
-      queued.delete(change.iri)
-      queued.set(change.iri, change)
-      pendingSubmit.value = true
-      record(change.iri, (states, entry, field) => states.edited(entry, field))
-      return episode
-    }
-    return start(change)
-  }
-
-  function start(change: Change): Promise<void> {
-    change.untrack?.()
-    const sending: Promise<void> = run(change).finally(() => {
-      episode === sending && (episode = undefined)
-    })
-    episode = sending
-    return sending
-  }
-
-  async function run(first: Change) {
-    const id = ++episodes
-    let change = first
-    for (;;) {
-      const savedAs = await updateResource(change.value, change.iri, change.endpoint)
-      const [next] = queued.values()
-      if (id !== episodes || !next) {
-        return
-      }
-      queued.delete(next.iri)
-      if (heldChange.value) {
-        hold(next.untrack)
-        return
-      }
-      next.untrack?.()
-      change = savedAs && savedAs !== change.iri && next.iri === change.iri ? { ...next, iri: savedAs, endpoint: savedAs } : next
-    }
   }
 
   function isEqual(value1: any, value2: any) {
@@ -300,27 +201,22 @@ export const useCwaResourceModel = <T, S = T>(iri: Ref<string | undefined>, prop
       return
     }
 
-    // consider: another field is updating the same object and the request is not complete, we could overwrite that change with the new change as we are merging objects from the root property
-    // consider: it doesn't matter if THIS field is updated and there is a pending request, we can continue and override that change
-    // consider: it doesn't matter if another request is in progress for a DIFFERENT property, it'll update the store value and this request will not interfere
-    // consider: it is all about the external sync status of a nested object property that we should need to wait for
     const mergeFromRoot = isNestedProperty.value || isObject(newLocalValue)
 
     mergeFromRoot && await $cwa.resourcesManager.getWaitForRequestPromise(submittingEndpoint, rootProperty.value, source)
 
     if (ops?.valid && !ops.valid(newLocalValue)) {
-      pendingSubmit.value = debouncing || !!queued.size
-      record(submittingIri, (states, entry, field) => states.unqueued(entry, field))
+      pendingSubmit.value = debouncing || queue.hasWaiting()
+      record(submittingIri, (states, target, field) => states.unqueued($cwa, target, field))
       return
     }
 
     const submittingResource = resourceAt(submittingIri)
     const extra = submittingResource && ops?.alsoSend?.(rootValue(newLocalValue, submittingIri), submittingIri)
     const hasExtra = !!extra && Object.keys(extra).length > 0
-    // if the resource has been deleted, this will trigger a store value update but we do not need to submit this
     if (submittingResource === undefined || (!isSubmitting.value && !hasExtra && isUnchanged(submittingResource.data ? get(submittingResource.data, property) : undefined, newLocalValue))) {
-      pendingSubmit.value = debouncing || !!queued.size
-      record(submittingIri, (states, entry, field) => states.skipped(entry, field))
+      pendingSubmit.value = debouncing || queue.hasWaiting()
+      record(submittingIri, (states, target, field) => states.skipped($cwa, target, field))
       submittingIri === iri.value && !debouncing && isEqual(localValue.value, newLocalValue) && resetValue()
       return
     }
@@ -328,8 +224,8 @@ export const useCwaResourceModel = <T, S = T>(iri: Ref<string | undefined>, prop
     requests.value++
     const submittingValue = rootValue(newLocalValue, submittingIri)
 
-    pendingSubmit.value = debouncing || !!queued.size
-    record(submittingIri, (states, entry, field) => states.unqueued(entry, field))
+    pendingSubmit.value = debouncing || queue.hasWaiting()
+    record(submittingIri, (states, target, field) => states.unqueued($cwa, target, field))
     let failed = false
     let local = false
     const data = {
@@ -358,9 +254,6 @@ export const useCwaResourceModel = <T, S = T>(iri: Ref<string | undefined>, prop
       moveLocalValue(submittingIri, newResource['@id'])
     }
 
-    // we want to make sure the value is in sync with the store if we are not updating, which means resetting the locally stored variable
-    // sequence of updating is:
-    // local var > debounce > submitting var > store value
     isEqual(storeValue.value, submittingValue) && isEqual(storeValue.value, localValue.value) && resetValue()
     return newResource?.['@id']
   }
@@ -392,7 +285,7 @@ export const useCwaResourceModel = <T, S = T>(iri: Ref<string | undefined>, prop
     const typedIri = iri.value
     const typedEndpoint = endpoint.value
     waitingIri = typedIri
-    record(typedIri, (states, entry, field) => states.edited(entry, field))
+    record(typedIri, (states, target, field) => states.edited($cwa, target, field))
     const submit = debounce(() => {
       debouncing = false
       if (remoteChange.value) {
@@ -401,7 +294,7 @@ export const useCwaResourceModel = <T, S = T>(iri: Ref<string | undefined>, prop
       const untrack = untrackPendingUpdate
       untrackPendingUpdate = undefined
       typedIri && typedIri !== iri.value && resetValue(typedIri)
-      return typedIri ? send({ value: newLocalValue, iri: typedIri, endpoint: typedEndpoint, untrack }) : untrack?.()
+      return typedIri ? queue.send({ value: newLocalValue, iri: typedIri, endpoint: typedEndpoint, untrack }) : untrack?.()
     }, debounceTime)
     debounced = submit
     untrackPendingUpdate = iri.value ? $cwa.resourcesManager.registerPendingUpdate(iri.value, (keepConflict = true) => remoteChange.value ? keepConflict && remoteChange.value.keep() : submit.flush()) : undefined
@@ -417,7 +310,6 @@ export const useCwaResourceModel = <T, S = T>(iri: Ref<string | undefined>, prop
       if (typedElsewhere !== undefined) {
         return typedElsewhere
       }
-      // when deleted, the store value is updating to undefined, then this model getter is null
       if (storeValue.value === undefined) {
         return null
       }
@@ -448,28 +340,20 @@ export const useCwaResourceModel = <T, S = T>(iri: Ref<string | undefined>, prop
     submit: () => {
       const value = localValue.value
       cancelPending()
-      return start({ value, iri: iri.value!, endpoint: endpoint.value })
+      return queue.start({ value, iri: iri.value!, endpoint: endpoint.value })
     },
-    conflict: (held) => {
-      const previous = heldChange.value
-      heldChange.value = held as typeof heldChange.value
-      previous && record(previous.iri, (states, entry, field) => states.held(entry, field, undefined))
-      held && record(held.iri, (states, entry, field) => states.held(entry, field, {
-        ...(held.change.user && { user: { id: held.change.user.id, name: held.change.name } }),
-        value: held.change.value,
-      }))
-    },
+    conflict,
   }
   const unregisterEditor = registerModelEditor($cwa, editor)
 
   function retry() {
     if (localValue.value === undefined) {
-      record(iri.value, (states, entry, field) => states.retryWrite(entry, field))
+      record(iri.value, (states, target, field) => states.retryWrite($cwa, target, field))
       return Promise.resolve()
     }
     const value = localValue.value
     cancelPending()
-    return send({ value, iri: iri.value!, endpoint: endpoint.value })
+    return queue.send({ value, iri: iri.value!, endpoint: endpoint.value })
   }
 
   async function reset() {
@@ -479,7 +363,7 @@ export const useCwaResourceModel = <T, S = T>(iri: Ref<string | undefined>, prop
     }
     cancelPending()
     resetValue()
-    record(iri.value, (states, entry, field) => states.cleared(entry, field))
+    record(iri.value, (states, target, field) => states.cleared($cwa, target, field))
   }
 
   onBeforeUnmount(() => {
@@ -506,7 +390,6 @@ export const useCwaResourceModel = <T, S = T>(iri: Ref<string | undefined>, prop
     retry,
     reset,
     model: shown,
-    localValueWithIri,
     remoteChange: shownRemoteChange,
     focus,
     blur,

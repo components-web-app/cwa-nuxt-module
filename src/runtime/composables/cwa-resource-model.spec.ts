@@ -3,6 +3,8 @@ import { describe, expect, test, vi, beforeEach, afterEach } from 'vitest'
 import { ref, nextTick, onBeforeUnmount, shallowRef } from 'vue'
 import { useCwaResourceModel } from '#cwa/composables/cwa-resource-model'
 import type { ModelEditor } from '#cwa/resources/model-editors'
+import { CwaServices } from '#cwa/cwa-services'
+import { fakeSetFieldState } from '../../../test/utils/fake-field-states'
 
 vi.mock('vue', async () => {
   const mod = await vi.importActual<typeof import('vue')>('vue')
@@ -18,13 +20,17 @@ const mockRegisterPendingUpdate = vi.hoisted(() => vi.fn((iri: string, flush: (k
   return () => pendingUpdates.delete(iri)
 }))
 
+const cwaServices = vi.hoisted(() => ({ current: undefined as CwaServices | undefined }))
+
 vi.mock('#cwa/composables/cwa', () => ({
   useCwa: () => ({
+    services: cwaServices.current ??= new CwaServices(),
     resources: { getResource: mockGetResource },
     resourcesManager: {
       getWaitForRequestPromise: mockGetWaitForRequestPromise,
       updateResource: mockUpdateResource,
       registerPendingUpdate: mockRegisterPendingUpdate,
+      setFieldState: (...args: Parameters<ReturnType<typeof fakeSetFieldState>>) => fakeSetFieldState(iri => mockGetResource(iri)?.value)(...args),
     },
   }),
 }))
@@ -90,6 +96,7 @@ describe('useCwaResourceModel', () => {
   const iri = ref<string | undefined>('/my/resource')
 
   beforeEach(() => {
+    cwaServices.current = new CwaServices()
     iri.value = '/my/resource'
     mockEndpoint.value = '/my/resource'
     vi.clearAllMocks()
@@ -236,11 +243,11 @@ describe('useCwaResourceModel', () => {
 
     test('skips update and resets when resource is undefined', async () => {
       mockGetResource.mockReturnValue(ref<any>(undefined))
-      const { model, localValueWithIri } = useCwaResourceModel(iri, 'title')
+      const { model } = useCwaResourceModel(iri, 'title')
       model.value = 'New'
       await flushDebounceAndAsync()
       expect(mockUpdateResource).not.toHaveBeenCalled()
-      expect(localValueWithIri.value['/my/resource']).toBeUndefined()
+      expect((registeredEditors.at(-1) as ModelEditor).localAt('/my/resource')).toBeUndefined()
     })
 
     test('skips update when value equals store value', async () => {
@@ -304,10 +311,10 @@ describe('useCwaResourceModel', () => {
     test('transfers localValue to new IRI when response returns different IRI', async () => {
       mockGetResource.mockReturnValue(ref({ data: { title: 'Old' } }))
       mockUpdateResource.mockResolvedValue({ '@id': '/my/new-resource', 'title': 'New' })
-      const { model, localValueWithIri } = useCwaResourceModel(iri, 'title')
+      const { model } = useCwaResourceModel(iri, 'title')
       model.value = 'New'
       await flushDebounceAndAsync()
-      expect(localValueWithIri.value['/my/new-resource']).toBe('New')
+      expect((registeredEditors.at(-1) as ModelEditor).localAt('/my/new-resource')).toBe('New')
     })
 
     test.each([
@@ -320,7 +327,7 @@ describe('useCwaResourceModel', () => {
     ])('a change typed on one IRI and sent, by %s, after another window\'s save moved the field to its draft, is never sent again when the field moves back', async (_by, send) => {
       mockGetResource.mockReturnValue(ref({ data: { title: 'Store' } }))
       const shown = ref('/my/resource')
-      const { model, localValueWithIri } = useCwaResourceModel(shown, 'title')
+      const { model } = useCwaResourceModel(shown, 'title')
       model.value = 'Typed on live'
       await nextTick()
       shown.value = '/my/resource-draft'
@@ -333,7 +340,7 @@ describe('useCwaResourceModel', () => {
       await flushDebounceAndAsync()
 
       expect(mockUpdateResource).toHaveBeenCalledOnce()
-      expect(localValueWithIri.value['/my/resource']).toBeUndefined()
+      expect((registeredEditors.at(-1) as ModelEditor).localAt('/my/resource')).toBeUndefined()
     })
 
     test('a second keystroke before the save goes out keeps showing what was typed, and only that is sent', async () => {
@@ -354,7 +361,7 @@ describe('useCwaResourceModel', () => {
     test('a change typed on one IRI and overtaken by typing after another window\'s save moved the field to its draft is never sent when the field moves back', async () => {
       mockGetResource.mockReturnValue(ref({ data: { title: 'Store' } }))
       const shown = ref('/my/resource')
-      const { model, localValueWithIri } = useCwaResourceModel(shown, 'title')
+      const { model } = useCwaResourceModel(shown, 'title')
       model.value = 'Typed on live'
       await nextTick()
       shown.value = '/my/resource-draft'
@@ -368,7 +375,7 @@ describe('useCwaResourceModel', () => {
 
       expect(mockUpdateResource).toHaveBeenCalledOnce()
       expect(mockUpdateResource).toHaveBeenCalledWith(expect.objectContaining({ data: { title: 'Typed on the draft' } }))
-      expect(localValueWithIri.value['/my/resource']).toBeUndefined()
+      expect((registeredEditors.at(-1) as ModelEditor).localAt('/my/resource')).toBeUndefined()
     })
 
     test('a waiting save is sent at once when a publish asks for it, and only once (#394)', async () => {
@@ -837,10 +844,11 @@ describe('useCwaResourceModel', () => {
 
     test('retry() with nothing typed runs again the whole-resource write the API refused for this field (#461)', async () => {
       const { writeRefused } = await import('#cwa/admin/field-states')
+      const { useCwa } = await import('#cwa/composables/cwa')
       const resource = ref<any>({ data: { title: 'Store' } })
       mockGetResource.mockReturnValue(resource)
       const write = vi.fn()
-      writeRefused(resource.value, { title: 'Add a title.' }, 422, write)
+      writeRefused(useCwa(), '/my/resource', { title: 'Add a title.' }, 422, write)
       const { retry } = useCwaResourceModel(iri, 'title')
 
       await retry()

@@ -52,7 +52,6 @@ export interface ModelEditor {
   conflict: (held?: { iri: string, change: RemoteFieldChange }) => void
 }
 
-const editors = new WeakMap<Cwa, Set<ModelEditor>>()
 const labels = new WeakMap<object, string>()
 
 export function labelModelField(key: object, label: string | undefined) {
@@ -63,22 +62,22 @@ export function modelFieldLabel(key: object) {
   return labels.get(key)
 }
 
+function editorsOf($cwa: Cwa) {
+  return $cwa.services.get('modelEditors', () => shallowReactive(new Set<ModelEditor>()))
+}
+
 export function registerModelEditor($cwa: Cwa, editor: ModelEditor) {
-  let registered = editors.get($cwa)
-  if (!registered) {
-    registered = shallowReactive(new Set<ModelEditor>())
-    editors.set($cwa, registered)
-  }
+  const registered = editorsOf($cwa)
   registered.add(editor)
   return () => registered.delete(editor)
 }
 
 export function modelEditors($cwa: Cwa): ModelEditor[] {
-  return [...(editors.get($cwa) ?? [])]
+  return [...editorsOf($cwa)]
 }
 
 export function typedLocalValue($cwa: Cwa, property: string, at: string) {
-  for (const editor of editors.get($cwa) ?? []) {
+  for (const editor of editorsOf($cwa)) {
     const value = editor.property === property ? editor.localAt(at) : undefined
     if (value !== undefined) {
       return value

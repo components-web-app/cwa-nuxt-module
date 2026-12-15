@@ -6,6 +6,7 @@ import { DropdownMenuContent } from 'reka-ui'
 import { useCloneMode } from '#cwa/admin/clone-mode'
 import type Cwa from '#cwa/cwa'
 import { onPhone } from '../../../../../../../../test/utils/sheet-media'
+import { CwaServices } from '#cwa/cwa-services'
 
 const cwaConfig = vi.hoisted(() => ({
   resourcesConfig: { HtmlContent: { name: 'Body Text' } } as Record<string, any>,
@@ -88,6 +89,7 @@ function textElement(text: string) {
 
 function makeCwa() {
   return {
+    services: new CwaServices(),
     admin: {
       isEditing: true,
       resourceStackManager: { isEditingLayout: ref(false) },

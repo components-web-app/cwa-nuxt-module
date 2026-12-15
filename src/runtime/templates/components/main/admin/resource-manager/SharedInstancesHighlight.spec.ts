@@ -7,6 +7,7 @@ import SharedInstancesHighlight from './SharedInstancesHighlight.vue'
 import * as cwaComposable from '#cwa/composables/cwa'
 import { registerInstance, unregisterInstance } from '#cwa/admin/manageable-instances'
 import type Cwa from '#cwa/cwa'
+import { CwaServices } from '#cwa/cwa-services'
 
 const appContainer = vi.hoisted(() => ({ element: undefined as HTMLElement | undefined }))
 
@@ -37,6 +38,7 @@ function mockCwa(selected: { iri: string, domElements: Ref<HTMLElement[]> } | un
   const handlers: Record<string, Set<() => void>> = {}
   const state = reactive({ selected, pageIri: '/_/pages/home', loading: false })
   const cwa = {
+    services: new CwaServices(),
     admin: {
       resourceStackManager: { currentStackItem: computed(() => state.selected) },
       eventBus: {

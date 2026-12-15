@@ -21,7 +21,7 @@ const fieldStates = reactive<Record<string, CwaFieldState>>({})
 const stackState = reactive<Record<string, any>>({})
 const updateResource = vi.fn()
 
-const cwa = vi.hoisted(() => ({}))
+const cwa = await vi.hoisted(async () => ({ services: new (await import('#cwa/cwa-services')).CwaServices() }))
 vi.mock('#cwa/composables/cwa', () => ({
   useCwa: () => Object.assign(cwa, {
     admin: {

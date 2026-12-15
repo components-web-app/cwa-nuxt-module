@@ -5,9 +5,10 @@ import { ref } from 'vue'
 import { ACTION_FOCUS_TIMEOUT_MS, componentElement, focusComponent, focusWhenReady } from './action-focus'
 import { registerInstance, unregisterInstance } from './manageable-instances'
 import type Cwa from '#cwa/cwa'
+import { CwaServices } from '#cwa/cwa-services'
 
 function makeCwa(publishable: Record<string, string[]> = {}) {
-  return { resources: { findAllPublishableIris: (iri: string) => publishable[iri] ?? [] } } as unknown as Cwa
+  return { resources: { findAllPublishableIris: (iri: string) => publishable[iri] ?? [] }, services: new CwaServices() } as unknown as Cwa
 }
 
 function element(tag = 'div', focusable = true) {

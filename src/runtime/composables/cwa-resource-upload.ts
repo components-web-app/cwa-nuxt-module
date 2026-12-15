@@ -67,16 +67,16 @@ export const useCwaResourceUpload = (iri: ComputedRef<string | undefined>, filen
     if (held.value && sendIri) {
       return send(() => sendHeldUpload($cwa, sendIri, filename, updateEndpoint.value))
     }
-    const entry = resource.value
-    entry && writeFieldStates(states => states.retryWrite(entry, filename))
+    const at = iri.value
+    at && writeFieldStates(states => states.retryWrite($cwa, at, filename))
     return Promise.resolve()
   }
 
   async function reset() {
     lastSend = undefined
     dropWaiting()
-    const entry = resource.value
-    entry && writeFieldStates(states => states.cleared(entry, filename))
+    const at = iri.value
+    at && writeFieldStates(states => states.cleared($cwa, at, filename))
   }
 
   const file = computed(() => {
@@ -129,8 +129,8 @@ export const useCwaResourceUpload = (iri: ComputedRef<string | undefined>, filen
     const uploadIri = heldIri.value
     if (!persisted.value) {
       holdUpload($cwa, uploadIri, filename, uploadFile)
-      const entry = resource.value
-      entry && writeFieldStates(states => states.cleared(entry, filename))
+      const at = iri.value
+      at && writeFieldStates(states => states.cleared($cwa, at, filename))
       updating.value = false
       return
     }

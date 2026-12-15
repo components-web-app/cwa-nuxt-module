@@ -11,6 +11,7 @@ import Select from '#cwa/templates/components/ui/Select.vue'
 import Toggle from '#cwa/templates/components/ui/Toggle.vue'
 import PersonalDataDownload from '#cwa/templates/components/core/admin/PersonalDataDownload.vue'
 import AccountErasure from '#cwa/templates/components/core/admin/AccountErasure.vue'
+import { CwaServices } from '#cwa/cwa-services'
 
 const { mockUseResendVerifyEmail, mockConfirm, showToast, route, cwaFetch, showLanding } = vi.hoisted(() => ({
   cwaFetch: vi.fn(),
@@ -99,6 +100,7 @@ async function setup(user: Record<string, any> = stored, opts: { adding?: boolea
   })
   // @ts-expect-error partial mock
   vi.spyOn(cwaComposable, 'useCwa').mockImplementation(() => ({
+    services: new CwaServices(),
     resources: { getResource: vi.fn((iri: string) => computed(() => store[iri])) },
     resourcesManager: {
       updateResource,

@@ -12,9 +12,12 @@ import { FetcherStore } from '#cwa/storage/stores/fetcher/fetcher-store'
 import { AdminStore } from '#cwa/storage/stores/admin/admin-store'
 import * as processComposables from '#cwa/composables/process'
 import MercureClient from '#cwa/api/mercure-client'
+import { watchRealtime } from '#cwa/admin/realtime-start'
 import ResourceStackManager from '#cwa/admin/resource-stack-manager'
 import type Resources from '#cwa/resources/resources'
 import { installFakeEventSource } from '../../../test/utils/fake-event-source'
+import { fakeWriteHeaders } from '../../../test/utils/fake-write-headers'
+import { CwaServices } from '#cwa/cwa-services'
 
 const appCwa = vi.hoisted(() => ({ current: undefined as unknown }))
 vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => appCwa.current }))
@@ -46,22 +49,24 @@ async function selectedLiveComponentInThisTab() {
   ;(stackManager as unknown as { currentResourceStack: Ref<unknown[]> }).currentResourceStack.value = [{ iri: LIVE, domElements: ref([]), childIris: ref([]) }]
   const admin = ref(true)
   admins.push(admin)
-  const writeHeaders: Record<string, string> = {}
+  const { writeHeaders, setWriteHeader } = fakeWriteHeaders()
   const $cwa = {
+    services: new CwaServices(),
     apiUrlBase: 'https://api.test',
-    cwaFetch: { writeHeaders, fetch: vi.fn().mockResolvedValue(undefined) },
+    cwaFetch: { setWriteHeader, fetch: vi.fn().mockResolvedValue(undefined) },
     resources: { displayPageIri: computed(() => PAGE), pageDataIriOf: () => computed(() => undefined), findAllPublishableIris: (iri: string) => resourcesStore.findAllPublishableIris(iri) },
     admin: { resourceStackManager: stackManager, emptyStack: vi.fn() },
-    resourcesManager: { isUpdating: () => false, groupWritesSettled: () => Promise.resolve() },
+    resourcesManager: { isUpdating: () => false, groupWritesSettled: () => Promise.resolve(), onPreconditionFailed: () => () => undefined },
     auth: { user: { '@id': '/_/users/1' }, get canEdit() {
       return computed(() => admin.value)
     } },
   }
   appCwa.current = $cwa
   const $router = { currentRoute: shallowRef({ path: '/', meta: {} }) }
-  const client = new MercureClient(mercureStoreDef, resourcesStoreDef, new FetcherStore('cwa', resourcesStoreDef), { $cwa, $router } as unknown as NuxtApp)
+  const client = new MercureClient(mercureStoreDef, resourcesStoreDef, new FetcherStore('cwa', resourcesStoreDef))
   client.setRequestCount(computed(() => 0))
   client.init()
+  watchRealtime({ $cwa: $cwa as never, nuxtApp: { $cwa, $router } as unknown as NuxtApp, resourcesStore: resourcesStoreDef.useStore(), mercureStore: mercureStoreDef.useStore(), setSink: sink => client.setSink(sink) })
   await vi.waitFor(() => expect(writeHeaders['X-CWA-Client-Id']).toBeDefined())
   expect(stackManager.currentIri.value).toBe(LIVE)
   return { resourcesStore, stackManager }

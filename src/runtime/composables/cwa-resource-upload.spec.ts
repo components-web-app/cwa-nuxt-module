@@ -17,7 +17,8 @@ vi.mock('#app/nuxt', async importOriginal => ({
   ...await importOriginal<typeof import('#app/nuxt')>(),
   useNuxtApp: () => ({ vueApp: { config: {}, _context: {} } }),
 }))
-const mockCwa = vi.hoisted(() => ({
+const mockCwa = await vi.hoisted(async () => ({
+  services: new (await import('#cwa/cwa-services')).CwaServices(),
   fetchResource: vi.fn(async () => undefined),
   resources: { getResource: (iri: string) => mockGetResource(iri) },
   resourcesManager: { updateResource: (...args: unknown[]) => mockUpdateResource(...args) },
@@ -533,8 +534,8 @@ describe('useCwaResourceUpload', () => {
       await upload.handleInputChangeFile(new File(['x'], 'a.png', { type: 'image/png' }))
       await Promise.resolve()
 
-      expect(stateWrites.started).toHaveBeenCalledWith(entry, ['image'])
-      expect(stateWrites.settled).toHaveBeenCalledWith(entry, ['image'], { '@id': '/resources/1' }, undefined, expect.any(Function))
+      expect(stateWrites.started).toHaveBeenCalledWith(mockCwa, '/resources/1', ['image'])
+      expect(stateWrites.settled).toHaveBeenCalledWith(mockCwa, '/resources/1', ['image'], { '@id': '/resources/1' }, undefined)
       expect(upload.state.value.status).toBe('saved')
     })
 
@@ -560,7 +561,7 @@ describe('useCwaResourceUpload', () => {
       await upload.reset()
       await upload.retry()
 
-      expect(stateWrites.cleared).toHaveBeenCalledWith(entry, 'file')
+      expect(stateWrites.cleared).toHaveBeenCalledWith(mockCwa, '/resources/1', 'file')
       expect(mockUpdateResource).not.toHaveBeenCalled()
     })
 
@@ -642,7 +643,7 @@ describe('useCwaResourceUpload', () => {
 
       await upload.handleInputChangeFile(new File(['1'], 'bench.jpg', { type: 'image/jpeg' }))
 
-      expect(stateWrites.cleared).toHaveBeenCalledExactlyOnceWith(entry, 'image')
+      expect(stateWrites.cleared).toHaveBeenCalledExactlyOnceWith(mockCwa, NEW.value, 'image')
     })
 
     test('Retry with no file to send runs again the write the API refused for this field (#461)', async () => {
@@ -652,7 +653,7 @@ describe('useCwaResourceUpload', () => {
 
       await upload.retry()
 
-      expect(stateWrites.retryWrite).toHaveBeenCalledExactlyOnceWith(entry, 'poster')
+      expect(stateWrites.retryWrite).toHaveBeenCalledExactlyOnceWith(mockCwa, '/resources/1', 'poster')
       expect(mockUpdateResource).not.toHaveBeenCalled()
     })
   })

@@ -60,8 +60,6 @@ export function excerptOf(elements: readonly Node[]): string | undefined {
   return `${(space > 0 ? cut.slice(0, space) : cut).trimEnd()}…`
 }
 
-const cloneModes = new WeakMap<Cwa, CloneMode>()
-
 function isDialogOpen() {
   return !!document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"], [aria-modal="true"]')
 }
@@ -137,10 +135,5 @@ function createCloneMode($cwa: Cwa): CloneMode {
 }
 
 export function useCloneMode($cwa: Cwa): CloneMode {
-  let mode = cloneModes.get($cwa)
-  if (!mode) {
-    mode = createCloneMode($cwa)
-    cloneModes.set($cwa, mode)
-  }
-  return mode
+  return $cwa.services.get('cloneMode', () => createCloneMode($cwa))
 }

@@ -7,6 +7,7 @@ import { useCloneMode } from '#cwa/admin/clone-mode'
 import type Cwa from '#cwa/cwa'
 import ManagerTabsResolver from '#cwa/admin/manager-tabs-resolver'
 import { CwaResourceTypes } from '#cwa/resources/resource-utils'
+import { CwaServices } from '#cwa/cwa-services'
 
 enableAutoUnmount(afterEach)
 
@@ -81,6 +82,7 @@ function makeCwa() {
     getClosestStackItemByType: vi.fn(),
   }
   return {
+    services: new CwaServices(),
     navigationDisabled: true,
     admin: { isEditing: true, resourceStackManager: stackManager, emitRedraw: vi.fn() },
     auth: { user: { '@id': '/_/users/admin' }, hasRole: vi.fn(() => true), isAdmin: computed(() => true), canEdit: computed(() => true) },

@@ -10,6 +10,7 @@ import ProductItem from '#cwa/templates/extension-page-data-item.vue'
 import PageResourceAdminModal from '#cwa/templates/components/core/admin/PageResourceAdminModal.vue'
 import ListFilter from '#cwa/templates/components/core/admin/ListFilter.vue'
 import Orders from './orders.vue'
+import { CwaServices } from '#cwa/cwa-services'
 
 enableAutoUnmount(afterEach)
 
@@ -51,6 +52,7 @@ function cwa({ withVariants = ['BookPageData', 'MusicPageData'], roles = ['ROLE_
     return { response: Promise.resolve({ _data: { member, totalItems: member.length } }) }
   })
   vi.spyOn(cwaComposable, 'useCwa').mockImplementation(() => ({
+    services: new CwaServices(),
     fetch,
     fetchResource: vi.fn(async ({ path }: { path: string }) => {
       if (path === dune['@id']) {

@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { bottomBar, currentArea, fitTopBar, rememberSitePath, sitePath } from './top-bar'
 import type Cwa from '#cwa/cwa'
+import { CwaServices } from '#cwa/cwa-services'
 
 describe('fitTopBar', () => {
   test('shows every link when they all fit, with nothing behind More', () => {
@@ -52,8 +53,8 @@ describe('bottomBar', () => {
 
 describe('the site page to go back to', () => {
   test('is the last site page remembered for this Cwa, else the home page', () => {
-    const cwa = {} as Cwa
-    const other = {} as Cwa
+    const cwa = { services: new CwaServices() } as unknown as Cwa
+    const other = { services: new CwaServices() } as unknown as Cwa
     expect(sitePath(cwa)).toBe('/')
     rememberSitePath(cwa, '/blog/first?tag=news#comments')
     rememberSitePath(cwa, '/about')

@@ -15,6 +15,7 @@ import { ErrorStore } from '#cwa/storage/stores/error/error-store'
 import FetchStatusManager from '#cwa/api/fetcher/fetch-status-manager'
 import Fetcher from '#cwa/api/fetcher/fetcher'
 import MercureClient from '#cwa/api/mercure-client'
+import { watchRealtime } from '#cwa/admin/realtime-start'
 import { Resources } from '#cwa/resources/resources'
 import { ResourcesManager } from '#cwa/resources/resources-manager'
 import { ResourceTypeFromIri } from '#cwa/resources/resource-utils'
@@ -23,6 +24,8 @@ import { ComponentGroupReorders } from '#cwa/admin/component-group-reorder'
 import { useCwaResource } from '#cwa/composables/cwa-resource'
 import ComponentGroup from '#cwa/templates/components/main/ComponentGroup.vue'
 import { installFakeEventSource } from '../utils/fake-event-source'
+import { fakeWriteHeaders } from '../utils/fake-write-headers'
+import { CwaServices } from '#cwa/cwa-services'
 
 const holder = vi.hoisted(() => ({ cwa: undefined as any }))
 mockNuxtImport('useCwa', () => () => holder.cwa)
@@ -136,8 +139,8 @@ async function openPage({ slot = 'static', load = 'server as an admin', admin: s
   const mercureStoreDef = new MercureStore('cwa')
   const adminStoreDef = new AdminStore('cwa')
   mercureStoreDef.useStore().hub = 'https://api.test/.well-known/mercure'
-  const writeHeaders: Record<string, string> = {}
-  const cwaFetch = { writeHeaders, fetch: Object.assign(vi.fn().mockResolvedValue(undefined), { raw: api.raw }) }
+  const { writeHeaders, setWriteHeader } = fakeWriteHeaders()
+  const cwaFetch = { setWriteHeader, fetch: Object.assign(vi.fn().mockResolvedValue(undefined), { raw: api.raw }) }
   const $router = { currentRoute: shallowRef({ path: '/', query: {}, meta: {} }) }
   const manager = new FetchStatusManager(fetcherStoreDef, {} as never, {} as never, resourcesStoreDef, undefined, { runWithContext: (fn: () => unknown) => fn() } as never)
   const fetcher = new Fetcher(cwaFetch as never, manager, $router as never, resourcesStoreDef)
@@ -146,6 +149,7 @@ async function openPage({ slot = 'static', load = 'server as an admin', admin: s
   const resourcesManager = new ResourcesManager(cwaFetch as never, resourcesStoreDef, manager, new ErrorStore('cwa'), fetcher, admin, resources, {} as never)
   const store = resourcesStoreDef.useStore()
   const $cwa = holder.cwa = {
+    services: new CwaServices(),
     realtimeConfig: { enabled: realtime },
     apiUrlBase: 'https://api.test',
     cwaFetch,
@@ -178,15 +182,16 @@ async function openPage({ slot = 'static', load = 'server as an admin', admin: s
     expect(admin.resourceStackManager.currentIri.value).toBe(DRAFT)
   }
 
-  const client = new MercureClient(mercureStoreDef, resourcesStoreDef, fetcherStoreDef, { $cwa, $router, runWithContext: (fn: () => unknown) => fn() } as never)
+  const client = new MercureClient(mercureStoreDef, resourcesStoreDef, fetcherStoreDef)
   client.setFetcher(fetcher)
   client.setRequestCount(resourcesManager.requestCount)
   client.init()
+  watchRealtime({ $cwa: $cwa as never, nuxtApp: { $cwa, $router, runWithContext: (fn: () => unknown) => fn() } as never, resourcesStore: resourcesStoreDef.useStore(), mercureStore: mercureStoreDef.useStore(), setSink: sink => client.setSink(sink) })
   signedIn && realtime && await vi.waitFor(() => expect(writeHeaders['X-CWA-Client-Id']).toBeDefined(), { timeout: 10000 })
   return { api, store, wrapper, toAdmin: signedIn }
 }
 
-beforeAll(() => Promise.all([import('#cwa/admin/remote-changes'), import('#cwa/admin/presence')]))
+beforeAll(() => import('#cwa/admin/realtime-session'))
 
 beforeEach(() => {
   vi.spyOn(processComposables, 'useProcess').mockReturnValue({ isServer: false, isClient: true })

@@ -3,7 +3,7 @@ import type { Ref } from 'vue'
 import type Cwa from '#cwa/cwa'
 import { useNuxtApp } from '#app/nuxt'
 import { appContainer } from '#cwa/admin/app-container'
-import { onInstancesChange } from '#cwa/admin/manageable-instances'
+import { allInstances } from '#cwa/admin/manageable-instances'
 
 export interface OverlayLayerOptions {
   followsPage?: boolean
@@ -37,7 +37,7 @@ export function useOverlayLayer($cwa: Cwa, { followsPage = true, captured = [] }
     })
   }
 
-  const stopInstances = followsPage ? onInstancesChange($cwa, redrawAfterRender) : undefined
+  followsPage && watch(() => allInstances($cwa), redrawAfterRender)
   followsPage && watch(() => [$cwa.resources.displayPageIri.value, $cwa.resources.isLoading.value], redrawAfterRender)
 
   onMounted(() => {
@@ -48,7 +48,6 @@ export function useOverlayLayer($cwa: Cwa, { followsPage = true, captured = [] }
 
   onBeforeUnmount(() => {
     frame !== undefined && cancelAnimationFrame(frame)
-    stopInstances?.()
     $cwa.admin.eventBus.off('redrawFocus', redraw)
     window.removeEventListener('resize', redraw)
     captured.forEach(event => window.removeEventListener(event, redraw, true))

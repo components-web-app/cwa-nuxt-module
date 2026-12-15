@@ -11,7 +11,7 @@ import { consola } from 'consola'
 import InlineHandoff from './InlineHandoff.vue'
 import ManagerTab from './ManagerTab.vue'
 
-const cwa = vi.hoisted(() => ({ resources: { isIriPublishableEquivalent: () => false }, admin: { resourceStackManager: { currentIri: { value: '/component/html' } } } }))
+const cwa = await vi.hoisted(async () => ({ services: new (await import('#cwa/cwa-services')).CwaServices(), resources: { isIriPublishableEquivalent: () => false }, admin: { resourceStackManager: { currentIri: { value: '/component/html' } } } }))
 vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => cwa }))
 vi.mock('#cwa/composables/cwa-confirm', () => ({ useCwaConfirm: () => vi.fn(async () => true) }))
 

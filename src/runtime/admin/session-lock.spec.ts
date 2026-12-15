@@ -4,6 +4,7 @@ import { reactive } from 'vue'
 import { forgetFailedSave, trackFailedSave } from '#cwa/admin/field-states'
 import type { FailedSave } from '#cwa/admin/field-states'
 import { ACTIVITY_KEY, EXPIRY_WARNING_LEAD_MS, expiryLeadLabel, sessionEndReason, SessionLock, sessionLock, SIGNED_IN_KEY, warningLeadLabel, warningLeadMs } from './session-lock'
+import { CwaServices } from '#cwa/cwa-services'
 
 const MINUTE = 60000
 const ADMIN = { '@id': '/users/admin', 'username': 'admin', 'effectiveIdleTimeoutMinutes': 30 }
@@ -27,8 +28,10 @@ function setup(user: Record<string, unknown> | undefined = { ...ADMIN }) {
       return () => handlers.delete(handler)
     }),
   }
-  const auth = reactive({ user, holdSession: vi.fn(), twoFactorEnrolmentRequired: false })
+  const releaseHold = vi.fn()
+  const auth = reactive({ user, holdSession: vi.fn((_hold: () => boolean) => releaseHold), releaseHold, twoFactorEnrolmentRequired: false })
   const $cwa = {
+    services: new CwaServices(),
     auth,
     cwaFetch,
     resources: { getResource: (iri: string) => ({ value: { fieldStates: fieldStates[iri] } }) },
@@ -285,7 +288,8 @@ describe('a session that ended while the page was open (#614)', () => {
     expect(hold()).toBe(true)
     t.lock.stop()
     expect(hold()).toBe(false)
-    expect(t.$cwa.auth.holdSession).toHaveBeenLastCalledWith(undefined)
+    expect(t.$cwa.auth.holdSession).toHaveBeenCalledOnce()
+    expect(t.$cwa.auth.releaseHold).toHaveBeenCalledOnce()
     expect(t.handlers.size).toBe(0)
   })
 })

@@ -20,6 +20,8 @@ import {
 } from './resource-utils'
 import type { CwaResource } from './resource-utils'
 import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
+import type { CwaFieldState } from '#cwa/storage/stores/resources/state'
+import { keyedQueue } from './keyed-queue'
 import type Fetcher from '#cwa/api/fetcher/fetcher'
 import type { AddResourceEvent, ResourceStackItem } from '#cwa/admin/resource-stack-manager'
 import type Admin from '#cwa/admin/admin'
@@ -59,22 +61,23 @@ interface RequestOptions {
   body?: any
 }
 
+export type SendOutcome<T> = { ok: true, body: T | undefined } | { ok: false, error: FetchError<any> }
+
 export class ResourcesManager {
   private readonly cwaFetch: CwaFetch
   private readonly fetchStatusManager: FetchStatusManager
   private readonly pendingUpdates = shallowReactive(new Map<string, Set<(keepConflict?: boolean) => unknown>>())
-  private readonly groupWrites = shallowReactive(new Map<string, Promise<void>>())
-  private readonly writes = new Map<string, Promise<void>>()
+  private readonly groupWrites = keyedQueue<string>()
+  private readonly versionedWrites = keyedQueue<string>()
+  private readonly inFlight = shallowReactive(new Map<string, Set<Promise<void>>>())
   private requestsInProgress = reactive<{ [source: string]: { [id: string]: { event: ApiResourceEvent, args: [string, RequestOptions] } } }>({})
   private readonly reqCount = ref(0)
   private readonly _addResourceEvent: Ref<undefined | AddResourceEvent> = ref()
   private _requestCount?: ComputedRef<number>
   private readonly _resourcesStore: CwaResourcesStoreInterface
   private readonly _errorStore: CwaErrorStoreInterface
-  /** @internal */
-  public preconditionFailed?: (event: ApiResourceEvent, iri: string, resource: CwaResource) => boolean
-  /** @internal */
-  public writeSaved?: (event: DataApiResourceEvent) => void
+  private readonly preconditionFailedHandlers = new Set<(event: ApiResourceEvent, iri: string, resource: CwaResource) => boolean>()
+  private readonly writeSavedHandlers = new Set<(event: DataApiResourceEvent) => void>()
 
   constructor(
     cwaFetch: CwaFetch,
@@ -159,35 +162,43 @@ export class ResourcesManager {
   }
 
   /** @internal */
+  public setFieldState(iri: string, field: string, state: CwaFieldState | undefined) {
+    this.resourcesStore.setFieldState({ iri, field, state })
+  }
+
+  /** @internal */
   public isUpdating(iri: string) {
-    return this.pendingUpdates.has(iri) || this.groupWrites.has(iri) || this.hasRequestInProgress(iri)
+    return this.pendingUpdates.has(iri) || this.groupWrites.has(iri) || this.inFlight.has(iri)
   }
 
   // @internal
   public groupWritesSettled(groupIri: string) {
-    return this.groupWrites.get(groupIri) ?? Promise.resolve()
+    return this.groupWrites.settled(groupIri)
   }
 
-  private hasRequestInProgress(iri: string) {
-    return Object.values(this.requestsInProgress).some(sourceReqs =>
-      Object.values(sourceReqs).some(req => (req.event.iri || req.event.endpoint).split('?')[0] === iri),
-    )
+  private trackInFlight(iri: string) {
+    let done!: () => void
+    const request = new Promise<void>((resolve) => {
+      done = resolve
+    })
+    const requests = this.inFlight.get(iri) ?? new Set()
+    requests.add(request)
+    this.inFlight.has(iri) || this.inFlight.set(iri, requests)
+    return () => {
+      done()
+      requests.delete(request)
+      if (!requests.size && this.inFlight.get(iri) === requests) {
+        this.inFlight.delete(iri)
+      }
+    }
   }
 
   private async settleUpdates(iri: string) {
     await Promise.all([...(this.pendingUpdates.get(iri) ?? [])].map(flush => flush()))
-    if (!this.hasRequestInProgress(iri)) {
-      return
+    let requests: Set<Promise<void>> | undefined
+    while ((requests = this.inFlight.get(iri))) {
+      await Promise.all(requests)
     }
-    await new Promise<void>((resolve) => {
-      const unwatch = watch(this.requestsInProgress, () => {
-        if (this.hasRequestInProgress(iri)) {
-          return
-        }
-        unwatch()
-        resolve()
-      }, { deep: true })
-    })
   }
 
   public createResource(event: DataApiResourceEvent) {
@@ -248,13 +259,7 @@ export class ResourcesManager {
       return send(false)
     }
     const stored = this.resourcesStore.getResource(iri)?.data?.publishedResource
-    const key = typeof stored === 'string' ? stored : iri
-    const previous = this.writes.get(key)
-    const next = (previous ?? Promise.resolve()).then(() => send(!!previous))
-    const settled = next.then(() => undefined, () => undefined)
-    this.writes.set(key, settled)
-    settled.then(() => this.writes.get(key) === settled && this.writes.delete(key))
-    return next
+    return this.versionedWrites.run(typeof stored === 'string' ? stored : iri, send)
   }
 
   public removeResource(event: DeleteResourceEvent) {
@@ -373,6 +378,7 @@ export class ResourcesManager {
     const iri = eventIriOrEndpoint.split('?')[0] as string
 
     set(this.requestsInProgress, [source, id], { event, args })
+    const settled = this.trackInFlight(iri)
 
     this.errorStore.removeByEndpoint(args[0])
 
@@ -409,18 +415,37 @@ export class ResourcesManager {
       if (event.saveCompleteFn) {
         await event.saveCompleteFn(resource as CwaResource | undefined)
       }
-      'data' in event && !event.onRequest && this.writeSaved?.(event)
+      if ('data' in event && !event.onRequest) {
+        this.writeSavedHandlers.forEach(handler => handler(event))
+      }
       return resource
     }
     catch (err) {
       const error = err as FetchError<any>
-      if ((error?.statusCode !== 412 || !this.preconditionFailed?.(event, iri, error.data)) && event.reportErrors !== false) {
+      if ((error?.statusCode !== 412 || ![...this.preconditionFailedHandlers].some(handler => handler(event, iri, error.data))) && event.reportErrors !== false) {
         this.errorStore.error(event, error)
       }
       onError?.(error)
     }
     finally {
       unset(this.requestsInProgress, [source, id])
+      settled()
+    }
+  }
+
+  /** @internal */
+  public onPreconditionFailed(handler: (event: ApiResourceEvent, iri: string, resource: CwaResource) => boolean) {
+    this.preconditionFailedHandlers.add(handler)
+    return () => {
+      this.preconditionFailedHandlers.delete(handler)
+    }
+  }
+
+  /** @internal */
+  public onWriteSaved(handler: (event: DataApiResourceEvent) => void) {
+    this.writeSavedHandlers.add(handler)
+    return () => {
+      this.writeSavedHandlers.delete(handler)
     }
   }
 
@@ -671,39 +696,36 @@ export class ResourcesManager {
   }
 
   public queueComponentGroupWrite<T>(groupIri: string, write: () => Promise<T>): Promise<T> {
-    const next = (this.groupWrites.get(groupIri) ?? Promise.resolve()).then(write)
-    const settled = next.then(() => undefined, () => undefined)
-    this.groupWrites.set(groupIri, settled)
-    settled.then(() => {
-      if (this.groupWrites.get(groupIri) === settled) {
-        this.groupWrites.delete(groupIri)
-      }
-    })
-    return next
+    return this.groupWrites.run(groupIri, () => write())
   }
 
   /** @internal */
-  public async send<T>(endpoint: string, method: 'POST' | 'PATCH', body: unknown): Promise<T | undefined> {
+  public async send<T>(endpoint: string, method: 'POST' | 'PATCH', body: unknown): Promise<SendOutcome<T>> {
     const event = { endpoint }
     const id = ++this.reqCount.value
     const args: [string, RequestOptions] = [endpoint, { ...this.requestOptions(method), body }]
     set(this.requestsInProgress, [endpoint, id], { event, args })
+    const settled = this.trackInFlight(endpoint.split('?')[0] as string)
     this.errorStore.removeByEndpoint(endpoint)
     try {
-      return await this.cwaFetch.fetch<T>(...args)
+      return { ok: true, body: await this.cwaFetch.fetch<T>(...args) }
     }
     catch (err) {
-      this.errorStore.error(event, err as FetchError<any>)
+      const error = err as FetchError<any>
+      this.errorStore.error(event, error)
+      return { ok: false, error }
     }
     finally {
       unset(this.requestsInProgress, [endpoint, id])
+      settled()
     }
   }
 
   public async orderComponentGroup(groupIri: string, positionIris: string[]): Promise<boolean> {
-    const response = await this.send<ComponentGroupOrder>(`${groupIri}/order`, 'PATCH', { componentPositions: positionIris })
-    await (response ? this.reconcileOrder(groupIri, response) : this.refreshComponentGroupOrder(groupIri))
-    return !!response
+    const sent = await this.send<ComponentGroupOrder>(`${groupIri}/order`, 'PATCH', { componentPositions: positionIris })
+    const order = sent.ok ? sent.body : undefined
+    await (order ? this.reconcileOrder(groupIri, order) : this.refreshComponentGroupOrder(groupIri))
+    return !!order
   }
 
   public async refreshComponentGroupOrder(groupIri: string): Promise<void> {

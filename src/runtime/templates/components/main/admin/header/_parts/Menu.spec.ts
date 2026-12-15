@@ -23,8 +23,10 @@ const docs = vi.hoisted(() => ({
 }))
 vi.mock('#cwa/composables/cwa', async () => {
   const { computed } = await import('vue')
+  const { CwaServices } = await import('#cwa/cwa-services')
   return {
     useCwa: () => ({
+      services: new CwaServices(),
       config: { siteName: 'Site' },
       auth: { get user() { return account.user }, signOut: account.signOut, isAdmin: computed(() => roles.list.includes('ROLE_CMS_ADMIN')), hasRole: (role: string) => roles.list.includes(role) },
       getApiDocumentation: docs.load,

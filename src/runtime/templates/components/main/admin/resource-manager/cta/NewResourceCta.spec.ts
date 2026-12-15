@@ -10,6 +10,7 @@ import type Cwa from '#cwa/cwa'
 import { announceKey } from '#cwa/templates/components/core/ui/field-keys'
 import { barActionKey } from '#cwa/admin/action-focus'
 import { registerInstance } from '#cwa/admin/manageable-instances'
+import { CwaServices } from '#cwa/cwa-services'
 
 const toast = vi.hoisted(() => ({ show: vi.fn(), dismiss: vi.fn() }))
 vi.mock('#cwa/composables/cwa-toast', () => ({ useCwaToast: () => toast }))
@@ -25,6 +26,7 @@ function setup(opts: { isPublishable?: boolean, uploads?: (boolean | undefined)[
   const store = reactive<Record<string, any>>({ __new__: { data: { '@id': '__new__', '_metadata': { persisted: false, adding: meta } } } })
   const answers = [...(opts.uploads ?? [])]
   const $cwa = {
+    services: new CwaServices(),
     resources: { getResource: (iri: string) => computed(() => store[iri]), findAllPublishableIris: () => [] },
     resourcesManager: {
       addResourceAction: vi.fn(async () => ({ '@id': CREATED })),

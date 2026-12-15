@@ -1,11 +1,12 @@
 import { describe, expect, test, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { passwordPolicy } from './password-policy'
+import { CwaServices } from '#cwa/cwa-services'
 
 const rules = { minLength: 12, maxLength: 4096, notCompromised: true }
 
 function cwaWith(fetch: (...args: any[]) => Promise<unknown>) {
-  return { cwaFetch: { fetch: vi.fn(fetch) } } as any
+  return { cwaFetch: { fetch: vi.fn(fetch) }, services: new CwaServices() } as any
 }
 
 describe('the password policy (#616)', () => {

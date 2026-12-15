@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { effectScope, ref } from 'vue'
 import { SHORT_SCREEN_QUERY, useOneBar } from './one-bar'
+import { CwaServices } from '#cwa/cwa-services'
 
 function mediaQuery(matches: boolean) {
   const listeners = new Set<(event: { matches: boolean }) => void>()
@@ -23,7 +24,7 @@ function mediaQuery(matches: boolean) {
 }
 
 function host(open = true) {
-  return { admin: { resourceStackManager: { showManager: ref(open) } } }
+  return { admin: { resourceStackManager: { showManager: ref(open) } }, services: new CwaServices() }
 }
 
 describe('one bar at a time on a short screen (#659)', () => {

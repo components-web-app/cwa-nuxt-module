@@ -1,23 +1,17 @@
 import { computed, getCurrentScope, onScopeDispose, ref } from 'vue'
 import type { Ref } from 'vue'
+import type Cwa from '#cwa/cwa'
 
 export const SHORT_SCREEN_QUERY = '(max-height: 25rem)'
 
 export type AdminBar = 'header' | 'manager'
 
-interface OneBarHost {
+type OneBarHost = Pick<Cwa, 'services'> & {
   admin: { resourceStackManager: { showManager: Ref<boolean> } }
 }
 
-const shownBars = new WeakMap<OneBarHost, Ref<AdminBar>>()
-
 function shownBar($cwa: OneBarHost) {
-  let shown = shownBars.get($cwa)
-  if (!shown) {
-    shown = ref<AdminBar>('manager')
-    shownBars.set($cwa, shown)
-  }
-  return shown
+  return $cwa.services.get('oneBar', () => ref<AdminBar>('manager'))
 }
 
 function shortScreen() {

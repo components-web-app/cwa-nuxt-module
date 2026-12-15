@@ -3,7 +3,9 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { computed, nextTick, reactive, ref } from 'vue'
 import { useCwaResourceModel } from '#cwa/composables/cwa-resource-model'
 import { failedSaves, forgetFailedSave } from '#cwa/admin/field-states'
-import { labelModelField } from '#cwa/resources/model-editors'
+import { labelModelField, modelEditors } from '#cwa/resources/model-editors'
+import { CwaServices } from '#cwa/cwa-services'
+import { fakeSetFieldState } from '../../../test/utils/fake-field-states'
 
 vi.mock('vue', async () => {
   const mod = await vi.importActual<typeof import('vue')>('vue')
@@ -34,6 +36,7 @@ beforeEach(() => {
   answers = []
   fake.endpoint.value = A
   fake.$cwa = {
+    services: new CwaServices(),
     resources: {
       getResource: (iri: string) => computed(() => store[iri]),
       findAllPublishableIris: (iri: string) => [iri],
@@ -41,6 +44,7 @@ beforeEach(() => {
     resourcesManager: {
       getWaitForRequestPromise: vi.fn().mockResolvedValue(undefined),
       registerPendingUpdate: vi.fn(() => () => {}),
+      setFieldState: fakeSetFieldState(iri => store[iri]),
       updateResource: vi.fn((event: { endpoint: string, onRequest?: (iri: string, done: Promise<unknown>) => void }) => new Promise((resolve) => {
         let settle!: (outcome: unknown) => void
         const done = new Promise((answered) => {
@@ -110,7 +114,7 @@ describe('a failed field save can be retried and reset after the field has gone 
     store[A].data = { '@id': A, 'title': 'Mine' }
     answers[1]!({ resource: { '@id': A, 'title': 'Mine' } })
     await vi.waitFor(() => expect(store[A].fieldStates.title.status).toBe('saved'))
-    expect(field.localValueWithIri.value[A]).toBeUndefined()
+    expect(modelEditors(fake.$cwa)[0]!.localAt(A)).toBeUndefined()
     iri.value = A
     expect(field.model.value).toBe('Mine')
   })
@@ -130,7 +134,7 @@ describe('a failed field save can be retried and reset after the field has gone 
   test('Reset clears the field\'s state and its local value, so it shows the stored value again, and sends nothing', async () => {
     const { iri, field } = await failAfterMovingOn()
     const [save] = failedSaves(fake.$cwa).values()
-    expect(field.localValueWithIri.value[A]).toBe('Mine')
+    expect(modelEditors(fake.$cwa)[0]!.localAt(A)).toBe('Mine')
 
     save!.reset()
 

@@ -90,7 +90,8 @@ function sendMove($cwa: Cwa, sourceIri: string, { positionIri, from }: CloneMove
   ])
 
   const write = async () => {
-    const moved = await manager.send<{ componentPosition: string | null }>(`${iri}/move`, 'POST', { from, to })
+    const sent = await manager.send<{ componentPosition: string | null }>(`${iri}/move`, 'POST', { from, to })
+    const moved = sent.ok ? sent.body : undefined
     if (moved) {
       if (fromPosition && !toGroup) {
         manager.removeResource({ resource: fromPosition })

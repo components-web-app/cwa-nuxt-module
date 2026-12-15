@@ -138,7 +138,7 @@ export class SessionLock {
       target?.document.removeEventListener('visibilitychange', onVisible)
     })
     this.stops.push(this.$cwa.cwaFetch.onUnauthorised(() => this.unauthorised()))
-    this.$cwa.auth.holdSession(() => this.running)
+    this.stops.push(this.$cwa.auth.holdSession(() => this.running))
     this.lastActivity = this.env.now()
     this.timer = setInterval(() => this.tick(), TICK_MS)
   }
@@ -147,7 +147,6 @@ export class SessionLock {
     clearInterval(this.timer)
     this.timer = undefined
     this.stops.splice(0).forEach(stop => stop())
-    this.$cwa.auth.holdSession(undefined)
     if (this.state.phase === 'warning') {
       this.state.phase = 'active'
     }
@@ -429,13 +428,6 @@ export class SessionLock {
   }
 }
 
-const locks = new WeakMap<Cwa, SessionLock>()
-
 export function sessionLock($cwa: Cwa, env?: SessionLockEnvironment) {
-  let lock = locks.get($cwa)
-  if (!lock) {
-    lock = new SessionLock($cwa, env)
-    locks.set($cwa, lock)
-  }
-  return lock
+  return $cwa.services.get('sessionLock', () => new SessionLock($cwa, env))
 }

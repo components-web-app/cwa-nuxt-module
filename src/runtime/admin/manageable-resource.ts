@@ -15,11 +15,9 @@ import {
 } from 'vue'
 import type { ComponentPublicInstance, Ref, WatchStopHandle, ComputedRef } from 'vue'
 import type Cwa from '../cwa'
-import { lazyImport } from '../lazy-import'
 import ManagerTabsResolver from './manager-tabs-resolver'
+import { registerInstance, unregisterInstance } from './manageable-instances'
 import type { CwaCurrentResourceInterface } from '#cwa/storage/stores/resources/state'
-
-const manageableInstances = lazyImport(() => import('./manageable-instances'))
 
 const NATIVELY_FOCUSABLE = 'a[href], button, input, select, textarea, summary, [contenteditable]:not([contenteditable="false"])'
 
@@ -269,7 +267,7 @@ export default class ManageableResource {
     if (this.registeredIri === undefined) {
       return
     }
-    manageableInstances.loaded?.unregisterInstance(this.$cwa, this.registeredIri, this.domElements)
+    unregisterInstance(this.$cwa, this.registeredIri, this.domElements)
     this.registeredIri = undefined
   }
 
@@ -280,16 +278,7 @@ export default class ManageableResource {
       return
     }
     this.registeredIri = iri
-    const loaded = manageableInstances.loaded
-    if (loaded) {
-      loaded.registerInstance(this.$cwa, iri, this.domElements)
-      return
-    }
-    void manageableInstances.load().then((module) => {
-      if (this.registeredIri === iri) {
-        module.registerInstance(this.$cwa, iri, this.domElements)
-      }
-    })
+    registerInstance(this.$cwa, iri, this.domElements)
   }
 
   private addClickEventListeners() {

@@ -5,6 +5,7 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import * as cwaComposable from '#cwa/composables/cwa'
 import Orders from './orders.vue'
 import Order from './order.vue'
+import { CwaServices } from '#cwa/cwa-services'
 
 enableAutoUnmount(afterEach)
 
@@ -26,10 +27,11 @@ const paid = { '@id': ORDER, '@type': 'Order', '_metadata': { persisted: true },
 function cwa(order: Record<string, unknown>) {
   const store = reactive<Record<string, any>>({ [ORDER]: { data: { ...order }, apiState: { status: 'SUCCESS' } } })
   const errors = reactive<any[]>([])
-  const send = vi.fn(async () => undefined)
+  const send = vi.fn(async () => ({ ok: true, body: undefined }))
   const fetchResource = vi.fn()
   const fetch = vi.fn(() => ({ response: Promise.resolve({ _data: { member: [order], totalItems: 1 } }) }))
   vi.spyOn(cwaComposable, 'useCwa').mockImplementation(() => ({
+    services: new CwaServices(),
     fetch,
     fetchResource,
     admin: { isEditing: false, resourceStackManager: { forcePublishedVersion: computed(() => undefined) } },

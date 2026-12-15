@@ -17,6 +17,7 @@ vi.mock('./mercure-client', () => ({
       init: vi.fn(),
       setFetcher: vi.fn(),
       setRequestCount: vi.fn(),
+      setSink: vi.fn(),
     }
   }),
 }))
@@ -112,13 +113,13 @@ describe('Mercure -> init loads the client lazily (#382)', () => {
     expect(MercureClient).not.toHaveBeenCalled()
   })
 
-  test('after hydration the client is loaded, given the stores and the app, and initialised', async () => {
+  test('after hydration the client is loaded, given the stores, and initialised', async () => {
     const nuxtApp = createNuxtApp()
     const mercure = createMercure(nuxtApp)
     mercure.init(true)
     await flushPromises()
     expect(MercureClient).toHaveBeenCalledOnce()
-    expect(MercureClient).toHaveBeenCalledWith(mercureStoreDef, resourcesStoreDef, fetcherStoreDef, nuxtApp)
+    expect(MercureClient).toHaveBeenCalledWith(mercureStoreDef, resourcesStoreDef, fetcherStoreDef)
     expect(client().init).toHaveBeenCalledWith(true)
   })
 
@@ -158,6 +159,18 @@ describe('Mercure -> init loads the client lazily (#382)', () => {
 
     mercure.setRequestCount(requestCount)
     expect(client().setRequestCount).toHaveBeenCalledWith(requestCount)
+  })
+
+  test('the client gets the message sink set before it loads, and any change after', async () => {
+    const mercure = createMercure()
+    const sink = { sink: true }
+    mercure.setSink(sink as never)
+    mercure.init()
+    await flushPromises()
+    expect(client().setSink).toHaveBeenCalledWith(sink)
+
+    mercure.setSink(undefined)
+    expect(client().setSink).toHaveBeenLastCalledWith(undefined)
   })
 
   test('a client that fails to load is logged', async () => {

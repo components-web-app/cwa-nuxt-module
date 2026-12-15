@@ -4,6 +4,7 @@ import { useCwa, useNuxtApp, useRouter } from '#imports'
 import { CwaComponentGroup, CwaUiButton, CwaUiSelect, CwaUiToggle, LazyCwaAdminHeader, LazyCwaAdminResourceManager, LazyCwaAdminResourceManagerLayoutPageOverlay } from '#components'
 import { Presence } from '#cwa/admin/presence'
 import { RemoteChanges } from '#cwa/admin/remote-changes'
+import { remoteRemovalNotice } from '#cwa/admin/remote-removal-notice'
 import { useCloneMode } from '#cwa/admin/clone-mode'
 import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
 import { createFakeSaveServer, kitFailures } from './fake-save-server'
@@ -255,7 +256,8 @@ onMounted(async () => {
   fetcherStore.fetches[DISPLAY_TOKEN] = { path: PRACTICE.page, isPrimary: true, resources: Object.values(PRACTICE), timestamp: Date.now() }
   fetcherStore.primaryFetch.displayedToken = DISPLAY_TOKEN
   const wasEditing = $cwa.admin.isEditing
-  remote = new RemoteChanges($cwa, resourcesStore, nuxtApp)
+  remote = new RemoteChanges($cwa, resourcesStore)
+  remote.onRemoved(remoteRemovalNotice($cwa, nuxtApp))
   remote.connect()
   ready.value = true
   $cwa.admin.toggleEdit(true)

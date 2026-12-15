@@ -266,6 +266,27 @@ describe('Auth', () => {
       expect(fetcher.fetchRoute).not.toHaveBeenCalled()
     })
 
+    test('the session is held while any registered hold holds it, and a removed hold no longer counts', async () => {
+      const { auth, cwaFetch, resourcesStore, authStore, cookie } = createAuth()
+      authStore.useStore().data.user = { '@id': '/users/1' }
+      cookie.value = '1'
+      const letsGo = vi.fn(() => false)
+      const holds = vi.fn(() => true)
+      auth.holdSession(letsGo)
+      const release = auth.holdSession(holds)
+      cwaFetch.fetch.raw = vi.fn().mockRejectedValue(Object.assign(new FetchError('401'), { statusCode: 401 }))
+
+      await auth.refreshUser()
+      expect(holds).toHaveBeenCalledOnce()
+      expect(resourcesStore.useStore().clearResources).not.toHaveBeenCalled()
+
+      release()
+      await auth.refreshUser()
+      expect(letsGo).toHaveBeenCalledTimes(2)
+      expect(holds).toHaveBeenCalledOnce()
+      expect(resourcesStore.useStore().clearResources).toHaveBeenCalled()
+    })
+
     test('a 401 asked for by the login page itself is never held, so it shows its form once the session is gone', async () => {
       const { auth, cwaFetch, resourcesStore, authStore } = createAuth()
       authStore.useStore().data.user = { '@id': '/users/1' }
@@ -283,7 +304,7 @@ describe('Auth', () => {
       ['the failure is not a 401', () => true, 500],
     ])('the session is cleared as before when %s', async (_, hold, statusCode) => {
       const { auth, cwaFetch, resourcesStore } = createAuth()
-      auth.holdSession(hold)
+      hold && auth.holdSession(hold)
       cwaFetch.fetch.raw = vi.fn().mockRejectedValue(Object.assign(new FetchError('failed'), { statusCode }))
       await auth.refreshUser()
       expect(resourcesStore.useStore().clearResources).toHaveBeenCalled()
@@ -1324,7 +1345,7 @@ describe('Auth', () => {
 describe('Auth session end handler', () => {
   function createAuthWithHandler(handler: () => unknown = vi.fn()) {
     const created = createAuth()
-    const onUnauthorised = vi.fn()
+    const onUnauthorised = vi.fn(() => vi.fn())
     Object.assign(created.cwaFetch, { onUnauthorised })
     created.auth.onSessionEnd(handler)
     return { ...created, handler, onUnauthorised }
@@ -1428,6 +1449,37 @@ describe('Auth session end handler', () => {
     expect(handler).toHaveBeenCalledTimes(1)
     expect(clearSessionSpy).not.toHaveBeenCalled()
     expect(cookie.value).toBe('1')
+  })
+
+  test('every handler hears a session end until it is removed, through one 401 listener', async () => {
+    const { auth, cookie, handler, onUnauthorised } = createAuthWithHandler()
+    const second = vi.fn()
+    const removeSecond = auth.onSessionEnd(second)
+    expect(onUnauthorised).toHaveBeenCalledTimes(1)
+    const unauthorised = onUnauthorised.mock.calls[0][0]
+    cookie.value = '1'
+
+    unauthorised()
+    removeSecond()
+    unauthorised()
+
+    expect(handler).toHaveBeenCalledTimes(2)
+    expect(second).toHaveBeenCalledOnce()
+  })
+
+  test('removing the last session end handler stops listening for 401s', () => {
+    const created = createAuth()
+    const stopWatching = vi.fn()
+    const onUnauthorised = vi.fn(() => stopWatching)
+    Object.assign(created.cwaFetch, { onUnauthorised })
+    const removeFirst = created.auth.onSessionEnd(vi.fn())
+    const removeSecond = created.auth.onSessionEnd(vi.fn())
+    expect(onUnauthorised).toHaveBeenCalledOnce()
+
+    removeFirst()
+    expect(stopWatching).not.toHaveBeenCalled()
+    removeSecond()
+    expect(stopWatching).toHaveBeenCalledOnce()
   })
 
   test('a signed-in session ending during the server render records sessionEnded', async () => {

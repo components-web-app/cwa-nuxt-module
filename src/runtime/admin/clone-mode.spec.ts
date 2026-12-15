@@ -8,6 +8,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { AdminStore } from '../storage/stores/admin/admin-store'
 import { excerptOf, PLACED_FLASH_MS, useCloneMode } from './clone-mode'
 import type Cwa from '#cwa/cwa'
+import { CwaServices } from '#cwa/cwa-services'
 
 const SOURCE_IRI = '/component/html_contents/source-uuid'
 
@@ -30,7 +31,7 @@ function buildCwa(storeName = 'cwa') {
   const resources = {
     displayPageIri: computed(() => display.pageIri),
   }
-  const $cwa = { admin, auth, resources } as unknown as Cwa
+  const $cwa = { admin, auth, resources, services: new CwaServices() } as unknown as Cwa
   return { $cwa, admin, auth, adminStore, display }
 }
 

@@ -12,6 +12,7 @@ import { registerInstance } from '#cwa/admin/manageable-instances'
 import { announceKey } from '#cwa/templates/components/core/ui/field-keys'
 import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
 import type { KitColour } from '../../../../../../../../src/tailwind/kit-tokens'
+import { CwaServices } from '#cwa/cwa-services'
 
 const { dynamicOptions, cwaState, cwaConfig } = vi.hoisted(() => ({
   dynamicOptions: {
@@ -93,6 +94,7 @@ function makeCwa() {
   const addResourceEvent = ref<any>(undefined)
   const newResource = ref<any>(undefined)
   return {
+    services: new CwaServices(),
     store,
     getComponentMetadata: vi.fn(async () => componentMetadata),
     getApiDocumentation: vi.fn(async () => undefined),

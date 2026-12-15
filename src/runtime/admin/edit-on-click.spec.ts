@@ -8,7 +8,7 @@ import InlineEdit from '#cwa/templates/components/core/ui/InlineEdit.vue'
 import { editClickPoints, replayEditClick } from './edit-on-click'
 import type { EditClickDom } from './edit-on-click'
 
-const cwa = vi.hoisted(() => ({ resources: { isIriPublishableEquivalent: () => false } }))
+const cwa = await vi.hoisted(async () => ({ services: new (await import('#cwa/cwa-services')).CwaServices(), resources: { isIriPublishableEquivalent: () => false } }))
 vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => cwa }))
 
 enableAutoUnmount(afterEach)

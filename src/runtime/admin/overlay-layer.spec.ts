@@ -7,18 +7,16 @@ import { useOverlayLayer } from './overlay-layer'
 import type { OverlayLayer, OverlayLayerOptions } from './overlay-layer'
 
 const app = vi.hoisted(() => ({ container: undefined as HTMLElement | undefined }))
-const instances = vi.hoisted(() => ({ listeners: new Set<() => void>() }))
 
 vi.mock('#app/nuxt', async importOriginal => ({
   ...await importOriginal<typeof import('#app/nuxt')>(),
   useNuxtApp: () => ({ vueApp: { _container: app.container } }),
 }))
 
+const instances = reactive({ all: [] as string[] })
+
 vi.mock('#cwa/admin/manageable-instances', () => ({
-  onInstancesChange: vi.fn((_cwa: Cwa, listener: () => void) => {
-    instances.listeners.add(listener)
-    return () => instances.listeners.delete(listener)
-  }),
+  allInstances: vi.fn(() => [...instances.all]),
 }))
 
 function mockCwa() {
@@ -62,7 +60,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals()
-  instances.listeners.clear()
+  instances.all = []
   app.container?.remove()
   app.container = undefined
 })
@@ -119,7 +117,8 @@ describe('useOverlayLayer', () => {
     const { cwa, state } = mockCwa()
     const { layer, wrapper } = mountLayer(cwa)
 
-    instances.listeners.forEach(listener => listener())
+    instances.all = ['/component/a']
+    await nextTick()
     expect(layer.redrawCount.value).toBe(1)
     await nextTick()
     runFrames()
@@ -155,9 +154,9 @@ describe('useOverlayLayer', () => {
     const { layer, wrapper } = mountLayer(cwa, { followsPage: false })
 
     state.pageIri = '/_/pages/about'
+    instances.all = ['/component/a']
     await nextTick()
 
-    expect(instances.listeners.size).toBe(0)
     expect(layer.redrawCount.value).toBe(0)
     wrapper.unmount()
   })
@@ -173,8 +172,9 @@ describe('useOverlayLayer', () => {
     emit('redrawFocus')
     window.dispatchEvent(new Event('resize'))
     document.body.dispatchEvent(new Event('scroll'))
+    instances.all = ['/component/a']
+    await nextTick()
 
     expect(layer.redrawCount.value).toBe(1)
-    expect(instances.listeners.size).toBe(0)
   })
 })

@@ -1,8 +1,9 @@
 import { describe, expect, test, vi } from 'vitest'
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import type { Ref } from 'vue'
-import { instancesAt, instancesOf, onInstancesChange, registerInstance, registeredIriOf, unregisterInstance } from './manageable-instances'
+import { allInstances, instancesAt, instancesOf, registerInstance, registeredIriOf, unregisterInstance } from './manageable-instances'
 import type Cwa from '#cwa/cwa'
+import { CwaServices } from '#cwa/cwa-services'
 
 const DRAFT_IRI = '/component/html_contents/draft'
 const PUBLISHED_IRI = '/component/html_contents/published'
@@ -12,6 +13,7 @@ function buildCwa(publishable: Record<string, string[]> = {}) {
     resources: {
       findAllPublishableIris: vi.fn((iri: string) => publishable[iri] ?? [iri]),
     },
+    services: new CwaServices(),
   } as unknown as Cwa
 }
 
@@ -89,10 +91,10 @@ describe('manageable instances', () => {
     expect(instancesOf($cwa, '/component/a')).toEqual([])
   })
 
-  test('tells listeners when an instance is registered or unregistered', () => {
+  test('a watcher of the instances hears when one is registered or unregistered', () => {
     const $cwa = buildCwa()
     const listener = vi.fn()
-    const stop = onInstancesChange($cwa, listener)
+    const stop = watch(() => allInstances($cwa), listener, { flush: 'sync' })
     const first = elements()
 
     registerInstance($cwa, '/component/a', first)
@@ -110,13 +112,28 @@ describe('manageable instances', () => {
     expect(listener).toHaveBeenCalledTimes(2)
   })
 
-  test('does not tell listeners of another Cwa instance', () => {
+  test('a watcher of one Cwa instance does not hear another\'s instances', () => {
     const listener = vi.fn()
-    onInstancesChange(buildCwa(), listener)
+    const $cwa = buildCwa()
+    watch(() => allInstances($cwa), listener, { flush: 'sync' })
 
     registerInstance(buildCwa(), '/component/a', elements())
 
     expect(listener).not.toHaveBeenCalled()
+    registerInstance($cwa, '/component/a', elements())
+    expect(listener).toHaveBeenCalledOnce()
+  })
+
+  test('a watcher of one IRI\'s instances hears that IRI change, draft and published as one, and not another IRI', () => {
+    const $cwa = buildCwa({ [DRAFT_IRI]: [PUBLISHED_IRI, DRAFT_IRI] })
+    const listener = vi.fn()
+    watch(() => instancesOf($cwa, DRAFT_IRI).length, listener, { flush: 'sync' })
+
+    registerInstance($cwa, '/component/other', elements())
+    expect(listener).not.toHaveBeenCalled()
+
+    registerInstance($cwa, PUBLISHED_IRI, elements())
+    expect(listener).toHaveBeenCalledWith(1, 0, expect.anything())
   })
 
   test('instancesAt lists every instance holding a node, with its IRI, for the hover outline to pick the innermost', () => {

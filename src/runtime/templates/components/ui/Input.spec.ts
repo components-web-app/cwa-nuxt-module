@@ -9,6 +9,7 @@ import { drawsFocusRing } from '../../../../../test/utils/focus-ring'
 import { shownColour } from '../../../../../test/utils/kit-css'
 import { fieldGroupKey, formSurfaceKey } from '../core/ui/field-keys'
 import Input from './Input.vue'
+import { CwaServices } from '#cwa/cwa-services'
 
 const { cwa } = vi.hoisted(() => ({ cwa: { current: {} as any } }))
 
@@ -18,7 +19,7 @@ enableAutoUnmount(afterEach)
 
 function policyAnswered() {
   const fetch = vi.fn(async () => ({ minLength: 12, maxLength: 4096, notCompromised: true }))
-  cwa.current = { cwaFetch: { fetch } }
+  cwa.current = { services: new CwaServices(), cwaFetch: { fetch } }
   return fetch
 }
 
@@ -382,6 +383,7 @@ describe('CwaUiInput (#459)', () => {
 
     test('while the rules can\'t be read the field is described by nothing that is missing', async () => {
       cwa.current = {
+        services: new CwaServices(),
         cwaFetch: {
           fetch: vi.fn(async () => {
             throw new Error('offline')

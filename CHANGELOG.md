@@ -12,6 +12,8 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 - Only the module options the app reads at runtime reach the browser: `sitemapCache`, the page cache's timings and other server or build settings no longer ship in the visitor entry, and `sitemapCache` is private runtime config, so `NUXT_CWA_SITEMAP_CACHE_SHARED_MAX_AGE` and `NUXT_CWA_SITEMAP_CACHE_STALE_WHILE_REVALIDATE` override it (architecture review)
 - `useCwaAdminItem` takes the typed `CwaAdminItemOptions` (`createEndpoint`, `emit`, `resourceType`, `defaultResource`, `endpoint`) and no longer accepts the internal item page options; its `actionRunning` is read-only (architecture review)
+- `$cwa.auth.onSessionEnd` keeps every handler and returns a function that removes it, and `$cwa.cwaFetch.writeHeaders` and an assignable `$cwa.admin.visitPath` are gone (`cwaFetch.setWriteHeader`, `admin.allowVisit`) (architecture review)
+- `useCwaResourceModel` no longer returns `localValueWithIri`; read a field through `model` (architecture review)
 
 ### Fixed
 

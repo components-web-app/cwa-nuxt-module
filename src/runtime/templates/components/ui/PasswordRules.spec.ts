@@ -5,6 +5,7 @@ import { createSSRApp, h } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import { axe } from '../../../../../test/utils/axe'
 import PasswordRules from './PasswordRules.vue'
+import { CwaServices } from '#cwa/cwa-services'
 
 const { cwa } = vi.hoisted(() => ({ cwa: { current: {} as any } }))
 
@@ -16,7 +17,7 @@ const policy = { minLength: 12, maxLength: 4096, notCompromised: true }
 
 function answering(answer: () => Promise<unknown>) {
   const fetch = vi.fn(answer)
-  cwa.current = { cwaFetch: { fetch } }
+  cwa.current = { services: new CwaServices(), cwaFetch: { fetch } }
   return fetch
 }
 

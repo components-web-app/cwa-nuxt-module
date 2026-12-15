@@ -10,7 +10,7 @@ import type { CwaFieldState } from '#cwa/storage/stores/resources/state'
 import type { RemoteFieldChange, ResourceModelField } from '#cwa/resources/model-editors'
 import InlineEdit from './InlineEdit.vue'
 
-const cwa = vi.hoisted(() => ({ resources: { isIriPublishableEquivalent: () => false } }))
+const cwa = await vi.hoisted(async () => ({ services: new (await import('#cwa/cwa-services')).CwaServices(), resources: { isIriPublishableEquivalent: () => false } }))
 vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => cwa }))
 
 const EDITOR = '[data-testid="inline-edit-editor"]'

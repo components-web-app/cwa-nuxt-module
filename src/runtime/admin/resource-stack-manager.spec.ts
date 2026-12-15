@@ -841,6 +841,25 @@ describe('Resource Manager', () => {
     })
   })
 
+  describe('the click being dispatched, read by the resource manager\'s click handlers', () => {
+    test.each([
+      ['selectFromModule', 'isModuleSelect'],
+      ['replayClick', 'isReplay'],
+    ] as const)('%s marks %s only while its dispatch runs, even when it throws', (method, flag) => {
+      const manager = new ResourceStackManager({ useStore: () => ({ state: reactive({ isEditing: true }) }) } as any, { useStore: () => ({ state: reactive({}) }) } as any, {} as any, fakeVueApp())
+      const seen: boolean[] = []
+
+      manager[method](() => seen.push(manager[flag]))
+      expect(() => manager[method](() => {
+        seen.push(manager[flag])
+        throw new Error('handler')
+      })).toThrow('handler')
+
+      expect(seen).toEqual([true, true])
+      expect(manager[flag]).toBe(false)
+    })
+  })
+
   describe('insertResourceStackItem', () => {
     function createManagerWithFindAll() {
       const mockAdminStore = {

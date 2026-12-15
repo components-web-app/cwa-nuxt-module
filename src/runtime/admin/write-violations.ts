@@ -11,13 +11,23 @@ export interface BarFields {
   show: (field: string) => void
 }
 
-const bars = new WeakMap<Cwa, BarFields>()
-const claims = new WeakMap<Cwa, Map<number, CwaViolationError[]>>()
+export interface WriteViolations {
+  bar?: BarFields
+  claims: Map<number, CwaViolationError[]>
+  clearing: boolean
+}
+
+function violationsOf($cwa: Cwa): WriteViolations {
+  return $cwa.services.get('writeViolations', () => ({ claims: new Map(), clearing: false }))
+}
 
 export function registerBarFields($cwa: Cwa, bar: BarFields) {
-  bars.set($cwa, bar)
+  const violations = violationsOf($cwa)
+  violations.bar = bar
   return () => {
-    bars.get($cwa) === bar && bars.delete($cwa)
+    if (violations.bar === bar) {
+      violations.bar = undefined
+    }
   }
 }
 
@@ -33,19 +43,23 @@ function writesTo($cwa: Cwa, event: ApiResourceEvent, current: string) {
 }
 
 function clearOnSave($cwa: Cwa) {
-  $cwa.resourcesManager.writeSaved ??= (event) => {
+  const violations = violationsOf($cwa)
+  if (violations.clearing) {
+    return
+  }
+  violations.clearing = true
+  $cwa.resourcesManager.onWriteSaved((event) => {
     const iri = iriOf(event)
     for (const each of new Set([iri, ...$cwa.resources.findAllPublishableIris(iri)])) {
-      const entry = $cwa.resources.getResource(each).value
-      entry && writeFieldStates(states => states.writeSaved(entry))
+      writeFieldStates(states => states.writeSaved($cwa, each))
     }
-  }
+  })
 }
 
 function claim($cwa: Cwa, error: CwaErrorEvent): CwaViolationError[] {
   const violations = error.violations ?? []
   const event = error.event
-  const bar = bars.get($cwa)
+  const bar = violationsOf($cwa).bar
   const current = bar?.iri()
   if (error.statusCode !== 422 || !violations.length || !event || !('data' in event) || event.onRequest || !bar || !current || !writesTo($cwa, event, current)) {
     return violations
@@ -62,22 +76,17 @@ function claim($cwa: Cwa, error: CwaErrorEvent): CwaViolationError[] {
     messages[field] ??= violation.message
   }
   const first = fields.find(field => field in messages)
-  const entry = $cwa.resources.getResource(current).value
-  if (!first || !entry) {
+  if (!first || !$cwa.resources.getResource(current).value) {
     return violations
   }
   clearOnSave($cwa)
-  writeFieldStates(states => states.writeRefused(entry, messages, 422, event.retry))
+  writeFieldStates(states => states.writeRefused($cwa, current, messages, 422, event.retry))
   bar.show(first)
   return left
 }
 
 export function unclaimedViolations($cwa: Cwa, error: CwaErrorEvent): CwaViolationError[] {
-  let claimed = claims.get($cwa)
-  if (!claimed) {
-    claimed = new Map()
-    claims.set($cwa, claimed)
-  }
+  const claimed = violationsOf($cwa).claims
   let left = claimed.get(error.timestamp)
   if (!left) {
     left = claim($cwa, error)

@@ -7,10 +7,13 @@ import type { CwaResourcesStoreInterface } from '../storage/stores/resources/res
 import type { ModelEditor, RemoteFieldChange } from '../resources/model-editors'
 import { registerModelEditor } from '../resources/model-editors'
 import { CLIENT_ID_HEADER, RemoteChanges, subscribeToRemoteChanges } from './remote-changes'
+import { remoteRemovalNotice } from './remote-removal-notice'
 import { Presence } from './presence'
 import type { Router } from 'vue-router'
 import type { NuxtApp } from 'nuxt/app'
 import type Cwa from '#cwa/cwa'
+import { fakeWriteHeaders } from '../../../test/utils/fake-write-headers'
+import { CwaServices } from '#cwa/cwa-services'
 
 const cloneMode = vi.hoisted(() => ({
   source: { value: undefined as undefined | { iri: string, move?: { positionIri: string } } },
@@ -33,7 +36,8 @@ function buildCwa() {
   const currentIri = computed(() => shownVersion.value ?? stack.value[0]?.iri)
   const groupWrites = new Map<string, Promise<void>>()
   const $cwa = {
-    cwaFetch: { writeHeaders: {} as Record<string, string>, fetch: vi.fn().mockResolvedValue(undefined) },
+    services: new CwaServices(),
+    cwaFetch: { ...fakeWriteHeaders(), fetch: vi.fn().mockResolvedValue(undefined) },
     apiUrlBase: 'https://api.test',
     auth: { user: { '@id': '/_/users/1' } },
     resources: { displayPageIri: computed(() => '/_/pages/home') },
@@ -55,6 +59,7 @@ function buildCwa() {
       }),
       updateResource: vi.fn().mockResolvedValue({ '@id': '/component/titles/new-draft' }),
       addError: vi.fn(),
+      onPreconditionFailed: vi.fn(() => vi.fn()),
     },
   }
   return { $cwa: $cwa as unknown as Cwa, mocks: $cwa, stack, shownVersion }
@@ -105,7 +110,8 @@ describe('RemoteChanges: another admin\'s saved drafts reach a signed-in admin (
     setActivePinia(createPinia())
     store = new ResourcesStore('test').useStore()
     cwa = buildCwa()
-    remote = new RemoteChanges(cwa.$cwa, store, nuxtApp)
+    remote = new RemoteChanges(cwa.$cwa, store)
+    remote.onRemoved(remoteRemovalNotice(cwa.$cwa, nuxtApp))
     cloneMode.source.value = undefined
     vi.clearAllMocks()
   })
@@ -125,20 +131,34 @@ describe('RemoteChanges: another admin\'s saved drafts reach a signed-in admin (
       expect(cwa.mocks.cwaFetch.writeHeaders).not.toHaveProperty(CLIENT_ID_HEADER)
     })
 
+    test('connecting again replaces its 412 handler and client id rather than adding a second', () => {
+      remote.connect()
+      const firstOff = cwa.mocks.resourcesManager.onPreconditionFailed.mock.results[0]!.value
+      remote.connect()
+
+      expect(firstOff).toHaveBeenCalledOnce()
+      expect(cwa.mocks.resourcesManager.onPreconditionFailed).toHaveBeenCalledTimes(2)
+      expect(cwa.mocks.cwaFetch.writeHeaders[CLIENT_ID_HEADER]).toBe(remote.clientId)
+
+      remote.disconnect()
+      expect(cwa.mocks.resourcesManager.onPreconditionFailed.mock.results[1]!.value).toHaveBeenCalledOnce()
+      expect(cwa.mocks.cwaFetch.writeHeaders).not.toHaveProperty(CLIENT_ID_HEADER)
+    })
+
     test('without crypto.randomUUID (an insecure context) the id is still a v4 UUID, which the bundle requires', () => {
       const { getRandomValues } = globalThis.crypto
       vi.stubGlobal('crypto', { getRandomValues: getRandomValues.bind(globalThis.crypto) })
       const v4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 
-      const ids = [buildCwa(), buildCwa(), buildCwa()].map(({ $cwa }) => new RemoteChanges($cwa, store, nuxtApp).clientId)
+      const ids = [buildCwa(), buildCwa(), buildCwa()].map(({ $cwa }) => new RemoteChanges($cwa, store).clientId)
 
       ids.forEach(id => expect(id).toMatch(v4))
       expect(new Set(ids).size).toBe(3)
     })
 
     test('the id is kept per Cwa instance, so each tab has its own', () => {
-      expect(new RemoteChanges(cwa.$cwa, store, nuxtApp).clientId).toBe(remote.clientId)
-      expect(new RemoteChanges(buildCwa().$cwa, store, nuxtApp).clientId).not.toBe(remote.clientId)
+      expect(new RemoteChanges(cwa.$cwa, store).clientId).toBe(remote.clientId)
+      expect(new RemoteChanges(buildCwa().$cwa, store).clientId).not.toBe(remote.clientId)
     })
 
     test('an update carrying this tab\'s client id is its own save coming back', () => {
@@ -658,6 +678,29 @@ describe('RemoteChanges: another admin\'s saved drafts reach a signed-in admin (
       expect(editor.discardLocal).toHaveBeenCalledOnce()
       expect(cwa.mocks.resourcesManager.updateResource).not.toHaveBeenCalled()
       expect(cwa.mocks.resourcesManager.addError).toHaveBeenCalledWith(expect.objectContaining({ detail: 'The component you were editing was removed by someone else. Your unsaved changes could not be saved.' }))
+    })
+
+    test('is one typed removal event to every listener, and none to a listener removed by its off', async () => {
+      seed({ '@id': LIVE, '@type': 'Title', 'title': 'live', 'draftResource': DRAFT, '_metadata': { publishable: { published: true } } })
+      seed({ '@id': DRAFT, '@type': 'Title', 'title': 'old', 'publishedResource': LIVE, '_metadata': { publishable: { published: false } } })
+      editorOn({ iri: DRAFT, field: 'title', hasLocalChange: () => true, localPatch: () => 'mine' })
+      const bare = new RemoteChanges(cwa.$cwa, store)
+      const first = vi.fn()
+      const second = vi.fn()
+      const removed = vi.fn()
+      bare.onRemoved(first)
+      bare.onRemoved(second)
+      bare.onRemoved(removed)()
+
+      await bare.receive({ '@id': DRAFT }, '/page')
+
+      expect(first).toHaveBeenCalledExactlyOnceWith({ iri: DRAFT, kind: 'draft', published: false, unsavedMoved: expect.any(Promise) })
+      expect(await first.mock.calls[0]![0].unsavedMoved).toBe(true)
+      expect(second).toHaveBeenCalledOnce()
+      expect(removed).not.toHaveBeenCalled()
+      expect(stored(DRAFT)).toBeUndefined()
+      expect(cwa.mocks.admin.emptyStack).not.toHaveBeenCalled()
+      expect(cwa.mocks.resourcesManager.addError).not.toHaveBeenCalled()
     })
 
     test('of anything else only removes it', async () => {

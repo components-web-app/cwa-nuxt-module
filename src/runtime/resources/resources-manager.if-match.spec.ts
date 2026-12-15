@@ -16,10 +16,13 @@ import { AdminStore } from '#cwa/storage/stores/admin/admin-store'
 import ResourceStackManager from '#cwa/admin/resource-stack-manager'
 import type Resources from '#cwa/resources/resources'
 import MercureClient from '#cwa/api/mercure-client'
+import { watchRealtime } from '#cwa/admin/realtime-start'
 import * as processComposables from '#cwa/composables/process'
 import { useCwaResourceModel } from '#cwa/composables/cwa-resource-model'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 import { installFakeEventSource } from '../../../test/utils/fake-event-source'
+import { fakeWriteHeaders } from '../../../test/utils/fake-write-headers'
+import { CwaServices } from '#cwa/cwa-services'
 
 const appCwa = vi.hoisted(() => ({ current: undefined as unknown }))
 vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => appCwa.current }))
@@ -66,9 +69,10 @@ function setup({ realtime = false }: { realtime?: boolean } = {}) {
     pageDataIriOf: () => computed(() => undefined),
     findAllPublishableIris: (iri: string) => store.findAllPublishableIris(iri),
   }
-  const cwaFetch = { fetch, writeHeaders: {} as Record<string, string> }
+  const cwaFetch = { fetch, ...fakeWriteHeaders() }
   const isAdmin = ref(true)
   const $cwa: Record<string, unknown> = {
+    services: new CwaServices(),
     realtimeConfig: realtime ? undefined : { enabled: false },
     apiUrlBase: 'https://api.test',
     cwaFetch,
@@ -82,9 +86,10 @@ function setup({ realtime = false }: { realtime?: boolean } = {}) {
 
   const mercureStoreDef = new MercureStore('cwa')
   mercureStoreDef.useStore().hub = 'https://api.test/.well-known/mercure'
-  const client = new MercureClient(mercureStoreDef, resourcesStoreDef, new FetcherStore('cwa', resourcesStoreDef), { $cwa, $router: { currentRoute: shallowRef({ path: '/', meta: {} }) } } as unknown as NuxtApp)
+  const client = new MercureClient(mercureStoreDef, resourcesStoreDef, new FetcherStore('cwa', resourcesStoreDef))
   client.setRequestCount(computed(() => 0))
   client.init()
+  watchRealtime({ $cwa: $cwa as never, nuxtApp: { $cwa, $router: { currentRoute: shallowRef({ path: '/', meta: {} }) } } as unknown as NuxtApp, resourcesStore: resourcesStoreDef.useStore(), mercureStore: mercureStoreDef.useStore(), setSink: sink => client.setSink(sink) })
 
   function seed(resource: CwaResource) {
     store.saveResource({ resource })

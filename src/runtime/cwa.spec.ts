@@ -2,7 +2,7 @@
 
 import { afterEach, describe, expect, test, vi, beforeEach } from 'vitest'
 import { createHooks } from 'hookable'
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import type { CwaModuleOptions } from '#cwa/types'
 import type { Router } from 'vue-router'
@@ -23,6 +23,7 @@ import Auth from './api/auth'
 import SiteConfig from '#cwa/api/site-config'
 import OrphanedResources from '#cwa/api/orphaned-resources'
 import { UNSET_API_URL } from '#cwa/api/api-url'
+import { watchRealtime } from './admin/realtime-start'
 import * as nuxtApp from '#app/nuxt'
 
 vi.mock('#app/composables/cookie.js', () => {
@@ -78,6 +79,8 @@ vi.mock('./api/fetcher/fetcher', function () {
     }),
   }
 })
+
+vi.mock('./admin/realtime-start', () => ({ watchRealtime: vi.fn() }))
 
 vi.mock('./api/mercure', function () {
   const MercureInstance = vi.fn(function () {
@@ -172,7 +175,7 @@ vi.mock('./admin/navigation-guard', function () {
 
 const storeName = 'dummystore'
 const $router = vi.fn()
-const requestNuxtApp = { name: 'REQUEST_NUXT_APP', vueApp: { name: 'REQUEST_VUE_APP' }, payload: {} }
+const requestNuxtApp = { name: 'REQUEST_NUXT_APP', vueApp: { name: 'REQUEST_VUE_APP', onUnmount: vi.fn() }, payload: {} }
 
 type CwaTestOptions = CwaModuleOptions & {
   apiUrl?: string
@@ -325,6 +328,23 @@ describe('Cwa class test', () => {
     const followsRedirects = Fetcher.mock.calls[0][5]
     expect(followsRedirects(route)).toBe(follows)
     expect($cwa.followsRedirect(route)).toBe(follows)
+  })
+
+  test('the services filled for one Cwa are disposed of, with their watchers, when its Vue app unmounts', () => {
+    const $cwa = createCwa({ storeName })
+    const source = ref(0)
+    const seen: number[] = []
+    const first = $cwa.services.get('sitePath', () => {
+      watch(source, value => seen.push(value), { flush: 'sync' })
+      return { path: '/first' }
+    })
+
+    const unmounted = requestNuxtApp.vueApp.onUnmount.mock.calls.at(-1)![0] as () => void
+    unmounted()
+    source.value = 1
+
+    expect(seen).toEqual([])
+    expect($cwa.services.get('sitePath', () => ({ path: '/' }))).not.toBe(first)
   })
 
   test('Resources is initialised and accessible', () => {
@@ -483,6 +503,31 @@ describe('Cwa delegation methods and getters', () => {
       answer()
       await flushPromises()
       expect(mercure.init).toHaveBeenCalledOnce()
+    })
+
+    test('once the page has hydrated, the admin side starts watching for real-time once, whatever the session check answers, given this Cwa, the stores and Mercure\'s message sink', async () => {
+      const { $cwa, start, hydrated, mercure } = firstLoad({ signedIn: true })
+      Object.assign(mercure, { setSink: vi.fn() })
+      start()
+      await flushPromises()
+      expect(watchRealtime).not.toHaveBeenCalled()
+
+      await hydrated()
+      await flushPromises()
+      expect(watchRealtime).toHaveBeenCalledOnce()
+
+      await $cwa.initClientSide()
+      await flushPromises()
+      await hydrated()
+      expect(watchRealtime).toHaveBeenCalledOnce()
+      const storage = vi.mocked(Storage).mock.results[0]!.value
+      const options = vi.mocked(watchRealtime).mock.calls[0]![0]
+      expect(options).toMatchObject({ $cwa, nuxtApp: requestNuxtApp })
+      expect(storage.stores.resources.useStore).toHaveBeenCalled()
+      expect(storage.stores.mercure.useStore).toHaveBeenCalled()
+      const sink = { sink: true }
+      options.setSink(sink as never)
+      expect(mercure.setSink).toHaveBeenCalledWith(sink)
     })
 
     test('with nothing hydrating the check starts at once, still without waiting', async () => {

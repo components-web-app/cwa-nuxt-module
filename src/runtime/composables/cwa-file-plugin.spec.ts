@@ -5,6 +5,7 @@ import { ref, computed, reactive, useTemplateRef } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import * as cwaFileModule from '#cwa/composables/cwa-file'
 import { withFile } from '#cwa/composables/cwa-file-plugin'
+import { CwaServices } from '#cwa/cwa-services'
 
 vi.mock('vue', async () => {
   const mod = await vi.importActual<typeof import('vue')>('vue')
@@ -118,7 +119,7 @@ describe('withFile with an upload held for a component not added yet', () => {
     loads.count = 0
     store.__new__ = { data: { '@id': '__new__', '_metadata': { persisted: false, adding } } }
     const admin = reactive({ isEditing })
-    const $cwa = { admin, resources: { getResource: (iri: string) => computed(() => store[iri]) } } as any
+    const $cwa = { admin, resources: { getResource: (iri: string) => computed(() => store[iri]) }, services: new CwaServices() } as any
     const { withFile: plugin } = await import('#cwa/composables/cwa-file-plugin')
     const { files } = plugin()({ iri: ref('__new__'), resource: computed(() => store.__new__), $cwa })
     await vi.dynamicImportSettled()

@@ -90,7 +90,12 @@ describe('pageLinkLabel', () => {
 describe('followPageLink', () => {
   function makeCwa() {
     return {
-      admin: { visitPath: undefined as string | undefined },
+      admin: {
+        visitPath: undefined as string | undefined,
+        allowVisit: vi.fn(function (this: { visitPath?: string }, path: string) {
+          this.visitPath = path
+        }),
+      },
       resourcesManager: { flushPendingUpdates: vi.fn(async () => {}) },
     }
   }

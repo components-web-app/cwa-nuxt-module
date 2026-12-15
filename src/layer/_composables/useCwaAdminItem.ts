@@ -30,8 +30,8 @@ export const useCwaAdminItem = (ops: CwaAdminItemOptions) => {
 
   async function runAction(action: CwaAdminItemAction): Promise<boolean> {
     const done = await run(async () => {
-      await $cwa.resourcesManager.send(action.endpoint, action.method ?? 'POST', action.body)
-      if ($cwa.resourcesManager.errors.some(error => error.event?.endpoint === action.endpoint)) {
+      const sent = await $cwa.resourcesManager.send(action.endpoint, action.method ?? 'POST', action.body)
+      if (!sent.ok) {
         return false
       }
       if (action.success) {
