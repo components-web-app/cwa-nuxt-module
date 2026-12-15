@@ -1,28 +1,18 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
-import { computed, createApp, defineComponent, ref, shallowRef } from 'vue'
-import type { App, Ref } from 'vue'
+import { afterEach, describe, expect, test, vi } from 'vitest'
+import { computed, createApp, defineComponent, ref } from 'vue'
+import type { Ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { consola as logger } from 'consola'
-import type { NuxtApp } from 'nuxt/app'
-import { ResourcesManager } from './resources-manager'
+import { ResourcesManager } from '#cwa/resources/resources-manager'
 import { ResourcesStore } from '#cwa/storage/stores/resources/resources-store'
 import { ErrorStore } from '#cwa/storage/stores/error/error-store'
-import { MercureStore } from '#cwa/storage/stores/mercure/mercure-store'
-import { FetcherStore } from '#cwa/storage/stores/fetcher/fetcher-store'
-import { AdminStore } from '#cwa/storage/stores/admin/admin-store'
-import ResourceStackManager from '#cwa/admin/resource-stack-manager'
-import type Resources from '#cwa/resources/resources'
-import MercureClient from '#cwa/api/mercure/mercure-client'
-import { watchRealtime } from '#cwa/admin/realtime/realtime-start'
-import * as processComposables from '#cwa/composables/process'
 import { useCwaResourceModel } from '#cwa/composables/public/cwa-resource-model'
 import type { CwaResource } from '#cwa/resources/resource-utils'
-import { installFakeEventSource } from '../../../test/utils/fake-event-source'
-import { fakeWriteHeaders } from '../../../test/utils/fake-write-headers'
 import { CwaServices } from '#cwa/cwa-services'
+import { fakeWriteHeaders } from '../utils/fake-write-headers'
+import { realtimeHooks, selectedIn, startMercure } from './realtime-harness'
 
 const appCwa = vi.hoisted(() => ({ current: undefined as unknown }))
 vi.mock('#cwa/composables/public/cwa', () => ({ useCwa: () => appCwa.current }))
@@ -36,6 +26,7 @@ const LIVE = '/component/titles/live'
 const DRAFT = '/component/titles/draft'
 const THEIRS = { lastWrite: { at: '2026-10-22T10:00:00.000+00:00', clientId: 'other-tab', userId: '/_/users/2' } }
 
+const hooks = realtimeHooks()
 const mounted: VueWrapper[] = []
 
 function preconditionFailed(body: CwaResource) {
@@ -48,13 +39,7 @@ function setup({ realtime = false }: { realtime?: boolean } = {}) {
   const store = resourcesStoreDef.useStore()
   const api = vi.fn()
   const fetch = vi.fn((path: string, options: unknown) => path === '/_/realtime' ? Promise.resolve(undefined) : api(path, options))
-  const adminStoreDef = new AdminStore('cwa')
-  adminStoreDef.useStore().state.isEditing = true
-  const resourceStackManager = new ResourceStackManager(adminStoreDef, resourcesStoreDef, {} as Resources, {} as App)
-  resourceStackManager.showManager.value = true
-  const select = (iri: string) => {
-    (resourceStackManager as unknown as { currentResourceStack: Ref<unknown[]> }).currentResourceStack.value = [{ iri, domElements: ref([]), childIris: ref([]) }]
-  }
+  const { stackManager: resourceStackManager, select } = selectedIn(resourcesStoreDef)
   const admin = {
     isEditing: true,
     emptyStack: vi.fn(),
@@ -70,7 +55,7 @@ function setup({ realtime = false }: { realtime?: boolean } = {}) {
     findAllPublishableIris: (iri: string) => store.findAllPublishableIris(iri),
   }
   const cwaFetch = { fetch, ...fakeWriteHeaders() }
-  const isAdmin = ref(true)
+  const isAdmin = hooks.editor(true)
   const $cwa: Record<string, unknown> = {
     services: new CwaServices(),
     realtimeConfig: realtime ? undefined : { enabled: false },
@@ -84,12 +69,7 @@ function setup({ realtime = false }: { realtime?: boolean } = {}) {
   $cwa.resourcesManager = resourcesManager
   appCwa.current = $cwa
 
-  const mercureStoreDef = new MercureStore('cwa')
-  mercureStoreDef.useStore().hub = 'https://api.test/.well-known/mercure'
-  const client = new MercureClient(mercureStoreDef, resourcesStoreDef, new FetcherStore('cwa', resourcesStoreDef))
-  client.setRequestCount(computed(() => 0))
-  client.init()
-  watchRealtime({ $cwa: $cwa as never, nuxtApp: { $cwa, $router: { currentRoute: shallowRef({ path: '/', meta: {} }) } } as unknown as NuxtApp, resourcesStore: resourcesStoreDef.useStore(), mercureStore: mercureStoreDef.useStore(), setSink: sink => client.setSink(sink) })
+  const client = startMercure({ $cwa, resourcesStoreDef })
 
   function seed(resource: CwaResource) {
     store.saveResource({ resource })
@@ -114,21 +94,8 @@ function editTitle(iri: Ref<string | undefined>) {
   return field
 }
 
-beforeAll(() => {
-  logger.wrapAll()
-  logger.mockTypes(() => vi.fn())
-})
-
-beforeEach(() => {
-  vi.spyOn(processComposables, 'useProcess').mockReturnValue({ isServer: false, isClient: true })
-  installFakeEventSource()
-})
-
-afterEach(async () => {
+afterEach(() => {
   mounted.splice(0).forEach(wrapper => wrapper.unmount())
-  await flushPromises()
-  vi.unstubAllGlobals()
-  vi.restoreAllMocks()
 })
 
 describe('ResourcesManager: optimistic concurrency with If-Match (api-components-bundle#561)', () => {

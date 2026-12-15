@@ -1,25 +1,14 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import { consola as logger } from 'consola'
-import { computed, ref, shallowRef } from 'vue'
-import type { Ref } from 'vue'
 import { flushPromises } from '@vue/test-utils'
-import type { NuxtApp } from 'nuxt/app'
-import { MercureStore } from '#cwa/storage/stores/mercure/mercure-store'
 import { ResourcesStore } from '#cwa/storage/stores/resources/resources-store'
-import { FetcherStore } from '#cwa/storage/stores/fetcher/fetcher-store'
-import * as processComposables from '#cwa/composables/process'
-import MercureClient from '#cwa/api/mercure/mercure-client'
-import { watchRealtime } from '#cwa/admin/realtime/realtime-start'
 import { usePresence } from '#cwa/admin/realtime/presence'
 import { realtimeView } from '#cwa/resources/realtime-view'
 import { useCwaRealtime } from '#cwa/composables/public/cwa-realtime'
 import type Cwa from '#cwa/cwa'
 import type Fetcher from '#cwa/api/fetcher/fetcher'
-import { installFakeEventSource } from '../../../../test/utils/fake-event-source'
-import { fakeWriteHeaders } from '../../../../test/utils/fake-write-headers'
-import { CwaServices } from '#cwa/cwa-services'
+import { HUB, realtimeHooks, startMercure, stubCwa } from './realtime-harness'
 
 const appCwa = vi.hoisted(() => ({ current: undefined as unknown }))
 vi.mock('#cwa/composables/public/cwa', () => ({ useCwa: () => appCwa.current }))
@@ -28,38 +17,18 @@ const IRI = '/component/titles/draft'
 const PAGE = '/_/pages/home'
 const OTHER_TAB = { lastWrite: { clientId: 'other-tab', userId: '/_/users/2' } }
 
-let hub: ReturnType<typeof installFakeEventSource>
-const admins: Ref<boolean>[] = []
+const realtime = realtimeHooks()
 
-function connect({ isAdmin = true, realtime, hub: hubUrl = 'https://api.test/.well-known/mercure' }: { isAdmin?: boolean, realtime?: { enabled?: boolean }, hub?: string } = {}) {
+function connect({ isAdmin = true, realtime: realtimeConfig, hub: hubUrl = HUB }: { isAdmin?: boolean, realtime?: { enabled?: boolean }, hub?: string } = {}) {
   setActivePinia(createPinia())
-  const mercureStoreDef = new MercureStore('cwa')
-  mercureStoreDef.useStore().hub = hubUrl
   const resourcesStoreDef = new ResourcesStore('cwa')
   const resourcesStore = resourcesStoreDef.useStore()
-  resourcesStore.saveResource({ resource: { '@id': IRI, '@type': 'Title', 'title': 'old' } })
+  resourcesStore.saveResource({ resource: { '@id': IRI, '@type': 'Title', 'title': 'old', '_metadata': { persisted: true } } })
   resourcesStore.resetCurrentResources([IRI])
-  const admin = ref(isAdmin)
-  admins.push(admin)
-  const { writeHeaders, setWriteHeader } = fakeWriteHeaders()
-  const fetch = vi.fn().mockResolvedValue(undefined)
-  const $cwa = {
-    services: new CwaServices(),
-    realtimeConfig: realtime,
-    apiUrlBase: 'https://api.test',
-    cwaFetch: { setWriteHeader, fetch },
-    resourcesManager: { onPreconditionFailed: () => () => undefined },
-    resources: { displayPageIri: computed(() => PAGE), pageDataIriOf: () => computed(() => undefined), findAllPublishableIris: (iri: string) => resourcesStore.findAllPublishableIris(iri) },
-    admin: { resourceStackManager: { currentIri: computed(() => undefined), getClosestStackItemByType: () => undefined } },
-    auth: { user: { '@id': '/users/me' }, get canEdit() {
-      return computed(() => admin.value)
-    } },
-  }
-  const $router = { currentRoute: shallowRef({ path: '/', meta: {} }) }
-  const client = new MercureClient(mercureStoreDef, resourcesStoreDef, new FetcherStore('cwa', resourcesStoreDef))
-  client.setRequestCount(computed(() => 0))
-  client.init()
-  watchRealtime({ $cwa: $cwa as never, nuxtApp: { $cwa, $router } as unknown as NuxtApp, resourcesStore: resourcesStoreDef.useStore(), mercureStore: mercureStoreDef.useStore(), setSink: sink => client.setSink(sink) })
+  const admin = realtime.editor(isAdmin)
+  const { $cwa, writeHeaders, fetch } = stubCwa(resourcesStore, admin, { page: PAGE, user: '/users/me' })
+  $cwa.realtimeConfig = realtimeConfig
+  const client = startMercure({ $cwa, resourcesStoreDef, hub: hubUrl })
   return { client, resourcesStore, writeHeaders, admin, fetch, $cwa: $cwa as unknown as Cwa }
 }
 
@@ -67,29 +36,10 @@ function presenceSent(fetch: ReturnType<typeof vi.fn>) {
   return fetch.mock.calls.filter(([path]) => path === '/_/realtime').map(([, options]) => options.body.data)
 }
 
-async function deliver(data: unknown) {
-  hub.deliver(data)
-  await flushPromises()
-}
+const { deliver } = realtime
 
-beforeAll(() => {
-  logger.wrapAll()
-  logger.mockTypes(() => vi.fn())
-})
-
-beforeEach(() => {
-  vi.spyOn(processComposables, 'useProcess').mockReturnValue({ isServer: false, isClient: true })
-  hub = installFakeEventSource()
-})
-
-afterEach(async () => {
-  admins.splice(0).forEach((admin) => {
-    admin.value = false
-  })
-  await flushPromises()
+afterEach(() => {
   delete (navigator as unknown as Record<string, unknown>).userAgent
-  vi.unstubAllGlobals()
-  vi.restoreAllMocks()
 })
 
 describe('MercureClient: another admin\'s saved drafts for a signed-in admin (#429)', () => {
@@ -183,9 +133,9 @@ describe('MercureClient: another admin\'s saved drafts for a signed-in admin (#4
     const fetchResource = vi.fn().mockResolvedValue({ '@id': IRI, '@type': 'Title', 'title': 'revalidated' })
     client.setFetcher({ fetchResource } as unknown as Fetcher)
 
-    hub.latest().open()
-    hub.latest().fail()
-    hub.latest().open()
+    realtime.hub.latest().open()
+    realtime.hub.latest().fail()
+    realtime.hub.latest().open()
     await flushPromises()
 
     expect(fetchResource).toHaveBeenCalledOnce()
@@ -340,12 +290,12 @@ describe('MercureClient: presence for a signed-in admin (#429)', () => {
   test('a lost connection pauses presence; reconnecting says hello again', async () => {
     const { $cwa, fetch } = connect()
     await vi.waitFor(() => expect(presenceSent(fetch)).toHaveLength(1))
-    hub.latest().open()
+    realtime.hub.latest().open()
 
-    hub.latest().fail()
+    realtime.hub.latest().fail()
     expect(usePresence($cwa).paused.value).toBe(true)
 
-    hub.latest().open()
+    realtime.hub.latest().open()
     expect(usePresence($cwa).paused.value).toBe(false)
     await vi.waitFor(() => expect(presenceSent(fetch)).toHaveLength(2))
     expect(presenceSent(fetch)[1]).toMatchObject({ hello: true })

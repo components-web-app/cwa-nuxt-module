@@ -9,13 +9,10 @@ import { createPinia, setActivePinia } from 'pinia'
 import * as processComposables from '#cwa/composables/process'
 import { ResourcesStore } from '#cwa/storage/stores/resources/resources-store'
 import { FetcherStore } from '#cwa/storage/stores/fetcher/fetcher-store'
-import { MercureStore } from '#cwa/storage/stores/mercure/mercure-store'
 import { AdminStore } from '#cwa/storage/stores/admin/admin-store'
 import { ErrorStore } from '#cwa/storage/stores/error/error-store'
 import FetchStatusManager from '#cwa/api/fetcher/fetch-status-manager'
 import Fetcher from '#cwa/api/fetcher/fetcher'
-import MercureClient from '#cwa/api/mercure/mercure-client'
-import { watchRealtime } from '#cwa/admin/realtime/realtime-start'
 import { Resources } from '#cwa/resources/resources'
 import { ResourcesManager } from '#cwa/resources/resources-manager'
 import { ResourceTypeFromIri } from '#cwa/resources/resource-utils'
@@ -26,6 +23,7 @@ import ComponentGroup from '#cwa/templates/components/main/ComponentGroup.vue'
 import { installFakeEventSource } from '../utils/fake-event-source'
 import { fakeWriteHeaders } from '../utils/fake-write-headers'
 import { CwaServices } from '#cwa/cwa-services'
+import { startMercure } from './realtime-harness'
 
 const holder = vi.hoisted(() => ({ cwa: undefined as any }))
 mockNuxtImport('useCwa', () => () => holder.cwa)
@@ -136,9 +134,7 @@ async function openPage({ slot = 'static', load = 'server as an admin', admin: s
   const api = createApi(slot)
   const resourcesStoreDef = new ResourcesStore('cwa')
   const fetcherStoreDef = new FetcherStore('cwa')
-  const mercureStoreDef = new MercureStore('cwa')
   const adminStoreDef = new AdminStore('cwa')
-  mercureStoreDef.useStore().hub = 'https://api.test/.well-known/mercure'
   const { writeHeaders, setWriteHeader } = fakeWriteHeaders()
   const cwaFetch = { setWriteHeader, fetch: Object.assign(vi.fn().mockResolvedValue(undefined), { raw: api.raw }) }
   const $router = { currentRoute: shallowRef({ path: '/', query: {}, meta: {} }) }
@@ -182,11 +178,7 @@ async function openPage({ slot = 'static', load = 'server as an admin', admin: s
     expect(admin.resourceStackManager.currentIri.value).toBe(DRAFT)
   }
 
-  const client = new MercureClient(mercureStoreDef, resourcesStoreDef, fetcherStoreDef)
-  client.setFetcher(fetcher)
-  client.setRequestCount(resourcesManager.requestCount)
-  client.init()
-  watchRealtime({ $cwa: $cwa as never, nuxtApp: { $cwa, $router, runWithContext: (fn: () => unknown) => fn() } as never, resourcesStore: resourcesStoreDef.useStore(), mercureStore: mercureStoreDef.useStore(), setSink: sink => client.setSink(sink) })
+  startMercure({ $cwa, resourcesStoreDef, fetcherStoreDef, fetcher, requestCount: resourcesManager.requestCount, $router })
   signedIn && realtime && await vi.waitFor(() => expect(writeHeaders['X-CWA-Client-Id']).toBeDefined(), { timeout: 10000 })
   return { api, store, wrapper, toAdmin: signedIn }
 }

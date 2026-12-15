@@ -19,6 +19,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Fixed
 
+- `CwaResource`'s `_metadata.publishable.publishedAt` is typed `string | null` and optional, as the API sends a draft's (architecture review)
 - `cwa.pagesDepth` is honoured again: it was dropped before the CWA page routes were generated, so every app got 4 (architecture review)
 - The Link field's error lists every address it accepts: a page address starting /, https://, #section, mailto: or tel: [#759](https://github.com/components-web-app/cwa-nuxt-module/pull/759)
 - Two-factor setup's Remind button is described by "You can only do this once", so someone who tabs straight to it hears it [#758](https://github.com/components-web-app/cwa-nuxt-module/pull/758)

@@ -28,7 +28,7 @@ export interface CwaResource {
     persisted: boolean
     publishable?: {
       published: boolean
-      publishedAt: string
+      publishedAt?: string | null
     }
     // added and used locally for new/temp position resources to mix in with persisted sort values calculated from resource data
     sortDisplayNumber?: number
