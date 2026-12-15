@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { exportFileName, exportRefusal, requestPersonalDataExport, truncatedLists, truncatedMessage } from './personal-data-export'
+import { httpError } from '../../../../test/utils/http-error'
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -7,10 +8,6 @@ afterEach(() => {
 })
 
 const now = new Date(2026, 11, 9, 23, 30)
-
-function fail(statusCode?: number, data?: unknown) {
-  return Object.assign(new Error('failed'), { statusCode, data })
-}
 
 describe('the file name (api-components-bundle#662)', () => {
   test.each([
@@ -82,14 +79,14 @@ describe('the request', () => {
 
 describe('refusals in words', () => {
   test.each([
-    [fail(403, { reason: 'user_admin_required', detail: 'Only a user admin can export a user\'s data.' }), 'Only a user admin can download another user\'s data.'],
-    [fail(403, { reason: 'cannot_manage_user', detail: 'You cannot manage this user.' }), 'You can\'t manage this user, so you can\'t download their data.'],
-    [fail(404, { detail: 'Not Found' }), 'This user wasn\'t found. They may have been deleted.'],
-    [fail(401, { detail: 'Sign in to export your data.' }), 'Your sign-in has expired. Sign in again.'],
-    [fail(415, { detail: 'The content type must be application/json.' }), 'The site couldn\'t prepare the file. Try again.'],
-    [fail(403, { reason: 'cross_site', detail: 'A cross-site request to this endpoint must send a JSON content type.' }), 'The site couldn\'t prepare the file. Try again.'],
-    [fail(500), 'The site couldn\'t prepare the file. Try again.'],
-    [fail(), 'You\'re offline, or the site didn\'t answer. Check your connection, then try again.'],
+    [httpError(403, { reason: 'user_admin_required', detail: 'Only a user admin can export a user\'s data.' }), 'Only a user admin can download another user\'s data.'],
+    [httpError(403, { reason: 'cannot_manage_user', detail: 'You cannot manage this user.' }), 'You can\'t manage this user, so you can\'t download their data.'],
+    [httpError(404, { detail: 'Not Found' }), 'This user wasn\'t found. They may have been deleted.'],
+    [httpError(401, { detail: 'Sign in to export your data.' }), 'Your sign-in has expired. Sign in again.'],
+    [httpError(415, { detail: 'The content type must be application/json.' }), 'The site couldn\'t prepare the file. Try again.'],
+    [httpError(403, { reason: 'cross_site', detail: 'A cross-site request to this endpoint must send a JSON content type.' }), 'The site couldn\'t prepare the file. Try again.'],
+    [httpError(500), 'The site couldn\'t prepare the file. Try again.'],
+    [httpError(), 'You\'re offline, or the site didn\'t answer. Check your connection, then try again.'],
   ])('%#', (error, message) => {
     expect(exportRefusal(error)).toBe(message)
   })

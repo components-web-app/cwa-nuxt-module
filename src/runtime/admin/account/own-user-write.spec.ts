@@ -1,10 +1,7 @@
 import { describe, expect, test, vi } from 'vitest'
 import type Cwa from '#cwa/cwa'
 import { writeOwnUser } from './own-user-write'
-
-function fail(statusCode?: number, data?: unknown) {
-  return Object.assign(new Error('failed'), { statusCode, data })
-}
+import { httpError } from '../../../../test/utils/http-error'
 
 function cwaWith(answer: { resource?: Record<string, unknown>, error?: unknown }, user: Record<string, unknown> | null = { '@id': '/_api/users/1' }) {
   const updateResource = vi.fn(async (event: { onRequest?: (iri: string, done?: Promise<unknown>) => void }) => {
@@ -30,13 +27,13 @@ describe('writing the signed-in user', () => {
   })
 
   test('words its own failures, so the manager stores no error to toast', async () => {
-    const { $cwa, updateResource } = cwaWith({ error: fail(500) })
+    const { $cwa, updateResource } = cwaWith({ error: httpError(500) })
     await writeOwnUser($cwa, { plainPassword: 'new' }, ['plainPassword'])
     expect(updateResource).toHaveBeenCalledWith(expect.objectContaining({ reportErrors: false }))
   })
 
   test('puts each violation on the field it names, and joins the rest into the failure', async () => {
-    const error = fail(422, { violations: [
+    const error = httpError(422, { violations: [
       { propertyPath: 'oldPassword', message: 'The password is not correct.' },
       { propertyPath: 'oldPassword', message: 'A second message is not shown.' },
       { propertyPath: 'plainPassword', code: 'd9bcdbfe-a9d6-4bfa-a8ff-da5fd93e0f6d', message: 'Breached.' },
@@ -55,15 +52,15 @@ describe('writing the signed-in user', () => {
   })
 
   test('a 422 whose violations all land on fields has no failure line', async () => {
-    const error = fail(422, { violations: [{ propertyPath: 'newEmailAddress', message: 'Not an email.' }] })
+    const error = httpError(422, { violations: [{ propertyPath: 'newEmailAddress', message: 'Not an email.' }] })
     const { $cwa } = cwaWith({ error })
     expect(await writeOwnUser($cwa, { newEmailAddress: 'x' }, ['newEmailAddress'])).toEqual({ fieldErrors: { newEmailAddress: 'Not an email.' }, error, failure: undefined })
   })
 
   test.each([
-    [fail(500), 'The server couldn\'t save it. Nothing changed.'],
-    [fail(403, { reason: 'csrf' }), 'The server couldn\'t save it. Nothing changed.'],
-    [fail(), 'You\'re offline. Nothing was saved.'],
+    [httpError(500), 'The server couldn\'t save it. Nothing changed.'],
+    [httpError(403, { reason: 'csrf' }), 'The server couldn\'t save it. Nothing changed.'],
+    [httpError(), 'You\'re offline. Nothing was saved.'],
   ])('any other failure is said in words: %#', async (error, failure) => {
     const { $cwa } = cwaWith({ error })
     expect(await writeOwnUser($cwa, { plainPassword: 'new' }, ['plainPassword'])).toEqual({ fieldErrors: {}, error, failure })

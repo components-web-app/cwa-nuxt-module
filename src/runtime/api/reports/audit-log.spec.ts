@@ -1,14 +1,11 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { resetLocalTimeZone } from '@internationalized/date'
 import { auditLogQuery, auditLogRefusal, readAuditLog } from './audit-log'
+import { httpError } from '../../../../test/utils/http-error'
 
 function api(answer?: unknown) {
   const fetch = vi.fn(async (..._args: any[]) => answer)
   return { fetch, $cwa: { cwaFetch: { fetch } } as never }
-}
-
-function fail(statusCode?: number, data?: unknown) {
-  return Object.assign(new Error(`${statusCode}`), { statusCode, data })
 }
 
 describe('the list request', () => {
@@ -49,8 +46,8 @@ describe('the list request', () => {
 
 describe('a refused read', () => {
   test('a 401 is a session that has ended and a 403 an account that can\'t read the log', () => {
-    expect(auditLogRefusal(fail(401))).toEqual({ kind: 'signed-out' })
-    expect(auditLogRefusal(fail(403))).toEqual({ kind: 'forbidden' })
+    expect(auditLogRefusal(httpError(401))).toEqual({ kind: 'signed-out' })
+    expect(auditLogRefusal(httpError(403))).toEqual({ kind: 'forbidden' })
   })
 
   test.each([
@@ -63,7 +60,7 @@ describe('a refused read', () => {
     ['createdAt[before] must be an RFC 3339 date and time.', 'dates'],
     ['createdAt takes only after and before.', 'dates'],
   ])('a 400 whose detail is “%s” names the %s filter', (detail, filter) => {
-    expect(auditLogRefusal(fail(400, { detail }))).toEqual({ kind: 'bad-filter', filter })
+    expect(auditLogRefusal(httpError(400, { detail }))).toEqual({ kind: 'bad-filter', filter })
   })
 
   test.each([
@@ -76,24 +73,24 @@ describe('a refused read', () => {
     ['outcome', 'outcome'],
     ['page', 'page'],
   ])('a 400 whose parameter is %s names the %s filter, whatever its detail says', (parameter, filter) => {
-    expect(auditLogRefusal(fail(400, { parameter, detail: 'Bad Request' }))).toEqual({ kind: 'bad-filter', filter })
-    expect(auditLogRefusal(fail(400, { parameter, detail: 'page must be a positive integer.' }))).toEqual({ kind: 'bad-filter', filter })
+    expect(auditLogRefusal(httpError(400, { parameter, detail: 'Bad Request' }))).toEqual({ kind: 'bad-filter', filter })
+    expect(auditLogRefusal(httpError(400, { parameter, detail: 'page must be a positive integer.' }))).toEqual({ kind: 'bad-filter', filter })
   })
 
   test('a 400 whose parameter is not a filter falls back to its detail', () => {
-    expect(auditLogRefusal(fail(400, { parameter: 'order', detail: 'event must be one of sign_in.' }))).toEqual({ kind: 'bad-filter', filter: 'event' })
-    expect(auditLogRefusal(fail(400, { parameter: 42, detail: 'outcome must be one of success, failure.' }))).toEqual({ kind: 'bad-filter', filter: 'outcome' })
-    expect(auditLogRefusal(fail(400, { parameter: 'order', detail: 'Bad Request' }))).toEqual({ kind: 'bad-filter' })
+    expect(auditLogRefusal(httpError(400, { parameter: 'order', detail: 'event must be one of sign_in.' }))).toEqual({ kind: 'bad-filter', filter: 'event' })
+    expect(auditLogRefusal(httpError(400, { parameter: 42, detail: 'outcome must be one of success, failure.' }))).toEqual({ kind: 'bad-filter', filter: 'outcome' })
+    expect(auditLogRefusal(httpError(400, { parameter: 'order', detail: 'Bad Request' }))).toEqual({ kind: 'bad-filter' })
   })
 
   test('a 400 that names no filter, as a production API\'s plain “Bad Request” does, is still a refused filter', () => {
-    expect(auditLogRefusal(fail(400, { detail: 'Bad Request' }))).toEqual({ kind: 'bad-filter' })
-    expect(auditLogRefusal(fail(400))).toEqual({ kind: 'bad-filter' })
-    expect(auditLogRefusal(fail(400, { detail: 'pages must be one of' }))).toEqual({ kind: 'bad-filter' })
+    expect(auditLogRefusal(httpError(400, { detail: 'Bad Request' }))).toEqual({ kind: 'bad-filter' })
+    expect(auditLogRefusal(httpError(400))).toEqual({ kind: 'bad-filter' })
+    expect(auditLogRefusal(httpError(400, { detail: 'pages must be one of' }))).toEqual({ kind: 'bad-filter' })
   })
 
   test('anything else keeps its status, and no status is a connection that failed', () => {
-    expect(auditLogRefusal(fail(500))).toEqual({ kind: 'failed', status: 500 })
+    expect(auditLogRefusal(httpError(500))).toEqual({ kind: 'failed', status: 500 })
     expect(auditLogRefusal(new Error('offline'))).toEqual({ kind: 'failed' })
     expect(auditLogRefusal(undefined)).toEqual({ kind: 'failed' })
   })

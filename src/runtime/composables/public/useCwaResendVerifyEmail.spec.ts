@@ -4,17 +4,7 @@ import { createFetchError } from 'ofetch'
 import { consola as logger } from 'consola'
 import * as cwaComposable from '#cwa/composables/public/cwa'
 import { useCwaResendVerifyEmail } from '#cwa/composables/public/useCwaResendVerifyEmail'
-
-function makeFetchError(status: number, message?: string, statusMessage?: string) {
-  return createFetchError({
-    options: { method: 'POST' },
-    response: {
-      status,
-      statusText: statusMessage ?? '',
-      _data: message ? { message } : {},
-    },
-  })
-}
+import { httpError } from '../../../../test/utils/http-error'
 
 describe('useCwaResendVerifyEmail', () => {
   const mockAuth = {
@@ -95,21 +85,21 @@ describe('useCwaResendVerifyEmail', () => {
   })
 
   test('FetchError 404 sets username not found message', async () => {
-    mockAuth.resendVerifyEmail.mockResolvedValue(makeFetchError(404))
+    mockAuth.resendVerifyEmail.mockResolvedValue(httpError(404, {}))
     const { resendVerifyEmail, error } = useCwaResendVerifyEmail()
     await resendVerifyEmail('ghost@example.com', 'current')
     expect(error.value).toBe('Username not found')
   })
 
   test('FetchError uses data.message when available', async () => {
-    mockAuth.resendVerifyEmail.mockResolvedValue(makeFetchError(500, 'Custom error message'))
+    mockAuth.resendVerifyEmail.mockResolvedValue(httpError(500, { message: 'Custom error message' }))
     const { resendVerifyEmail, error } = useCwaResendVerifyEmail()
     await resendVerifyEmail('user@example.com', 'current')
     expect(error.value).toBe('Custom error message')
   })
 
   test('FetchError falls back to statusMessage', async () => {
-    mockAuth.resendVerifyEmail.mockResolvedValue(makeFetchError(502, undefined, 'Bad Gateway'))
+    mockAuth.resendVerifyEmail.mockResolvedValue(httpError(502, {}, { statusText: 'Bad Gateway' }))
     const { resendVerifyEmail, error } = useCwaResendVerifyEmail()
     await resendVerifyEmail('user@example.com', 'current')
     expect(error.value).toBe('Bad Gateway')
@@ -160,8 +150,8 @@ describe('useCwaResendVerifyEmail', () => {
     })
 
     test.each(['current', 'new'] as const)('for the %s address, a failed send says so and allows an immediate retry', async (type) => {
-      mockAuth.resendVerifyEmail.mockResolvedValue(makeFetchError(503, 'Symfony mailer transport error'))
-      mockAuth.resendVerifyNewEmail.mockResolvedValue(makeFetchError(503, 'Symfony mailer transport error'))
+      mockAuth.resendVerifyEmail.mockResolvedValue(httpError(503, { message: 'Symfony mailer transport error' }))
+      mockAuth.resendVerifyNewEmail.mockResolvedValue(httpError(503, { message: 'Symfony mailer transport error' }))
       const { resendVerifyEmail, error, success, retryIn } = useCwaResendVerifyEmail()
 
       await resendVerifyEmail('user@example.com', type)
@@ -191,7 +181,7 @@ describe('useCwaResendVerifyEmail', () => {
     ] as const)('for the %s address, a following %i leaves success false', async (type, status) => {
       const endpoint = type === 'new' ? mockAuth.resendVerifyNewEmail : mockAuth.resendVerifyEmail
       endpoint.mockResolvedValueOnce({})
-      endpoint.mockResolvedValueOnce(makeFetchError(status))
+      endpoint.mockResolvedValueOnce(httpError(status, {}))
       const { resendVerifyEmail, error, success } = useCwaResendVerifyEmail()
 
       await resendVerifyEmail('user@example.com', type)
@@ -206,8 +196,8 @@ describe('useCwaResendVerifyEmail', () => {
   describe('the API refusing to send the email (#356)', () => {
     test.each(['current', 'new'] as const)('for the %s address, a 400 with no body asks the visitor to contact the administrator and warns once', async (type) => {
       const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
-      mockAuth.resendVerifyEmail.mockResolvedValue(makeFetchError(400, undefined, 'Bad Request'))
-      mockAuth.resendVerifyNewEmail.mockResolvedValue(makeFetchError(400, undefined, 'Bad Request'))
+      mockAuth.resendVerifyEmail.mockResolvedValue(httpError(400, {}, { statusText: 'Bad Request' }))
+      mockAuth.resendVerifyNewEmail.mockResolvedValue(httpError(400, {}, { statusText: 'Bad Request' }))
       const { resendVerifyEmail, error, success } = useCwaResendVerifyEmail()
 
       await resendVerifyEmail('user@example.com', type)

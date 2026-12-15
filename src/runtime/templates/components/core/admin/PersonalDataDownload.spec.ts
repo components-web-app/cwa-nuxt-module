@@ -4,6 +4,7 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import PersonalDataDownload from './PersonalDataDownload.vue'
 import { axe } from '../../../../../../test/utils/axe'
 import * as cwaComposable from '#cwa/composables/public/cwa'
+import { httpError } from '../../../../../../test/utils/http-error'
 
 const { confirm, show, ready, reauthenticate } = vi.hoisted(() => ({ confirm: vi.fn(), show: vi.fn(), ready: vi.fn(async () => true), reauthenticate: vi.fn(async () => false) }))
 vi.mock('#cwa/composables/public/cwa-confirm', () => ({ useCwaConfirm: () => confirm }))
@@ -15,12 +16,8 @@ enableAutoUnmount(afterEach)
 const exported = { exportedAt: '2026-12-09T10:00:00+00:00', user: { username: 'me' }, truncated: { sessions: false, auditLog: false, changeHistory: false } }
 const disposition = 'attachment; filename=personal-data-0b6f.json'
 
-function fail(statusCode?: number, data?: unknown) {
-  return Object.assign(new Error('failed'), { statusCode, data })
-}
-
-const codeRequired = fail(422, { violations: [{ propertyPath: 'twoFactorCode', message: 'Confirm with a code from your authenticator app.', code: '3c9a6a40-5f7e-4f4b-9d1e-2f6c1d0b8a17', payload: { methods: ['totp'] } }] })
-const wrongPassword = fail(422, { violations: [{ propertyPath: 'password', message: 'The password is not correct.', code: null }] })
+const codeRequired = httpError(422, { violations: [{ propertyPath: 'twoFactorCode', message: 'Confirm with a code from your authenticator app.', code: '3c9a6a40-5f7e-4f4b-9d1e-2f6c1d0b8a17', payload: { methods: ['totp'] } }] })
+const wrongPassword = httpError(422, { violations: [{ propertyPath: 'password', message: 'The password is not correct.', code: null }] })
 
 let saved: { name: string, href: string | null, blob: Blob, revokedBefore: string[] }[]
 let revoked: string[]
@@ -170,7 +167,7 @@ describe('your own data, in My profile (#613)', () => {
 
   test('a sign-in again that has run out sends them through it again, with no error (#658)', async () => {
     confirmWith([undefined])
-    const { download } = await setup([fail(403, { reason: 'sso_reauthentication_required', detail: 'Sign in again.' })], { user: { ssoOnly: true }, props: { hash: '#account' } })
+    const { download } = await setup([httpError(403, { reason: 'sso_reauthentication_required', detail: 'Sign in again.' })], { user: { ssoOnly: true }, props: { hash: '#account' } })
     await download()
     expect(reauthenticate).toHaveBeenCalledWith({ button: 'Download my data', hash: '#account' })
     expect(show).not.toHaveBeenCalled()
@@ -197,7 +194,7 @@ describe('your own data, in My profile (#613)', () => {
 
   test('an expired sign-in is said in words', async () => {
     confirmWith(['secret'])
-    const { download } = await setup([fail(401, { detail: 'Sign in to export your data.' })])
+    const { download } = await setup([httpError(401, { detail: 'Sign in to export your data.' })])
     await download()
     expect(show).toHaveBeenCalledExactlyOnceWith({ tone: 'error', title: 'Your data wasn\'t downloaded.', description: 'Your sign-in has expired. Sign in again.' })
   })
@@ -222,9 +219,9 @@ describe('a user\'s data, in the user dialog (#613)', () => {
   })
 
   test.each([
-    [fail(403, { reason: 'cannot_manage_user', detail: 'You cannot manage this user.' }), 'You can\'t manage this user, so you can\'t download their data.'],
-    [fail(403, { reason: 'user_admin_required', detail: 'Only a user admin can export a user\'s data.' }), 'Only a user admin can download another user\'s data.'],
-    [fail(404, { detail: 'Not Found' }), 'This user wasn\'t found. They may have been deleted.'],
+    [httpError(403, { reason: 'cannot_manage_user', detail: 'You cannot manage this user.' }), 'You can\'t manage this user, so you can\'t download their data.'],
+    [httpError(403, { reason: 'user_admin_required', detail: 'Only a user admin can export a user\'s data.' }), 'Only a user admin can download another user\'s data.'],
+    [httpError(404, { detail: 'Not Found' }), 'This user wasn\'t found. They may have been deleted.'],
   ])('a refusal is said in words: %#', async (error, description) => {
     confirmWith(['admin-secret'])
     const { download } = await setup([error], { props: { user } })

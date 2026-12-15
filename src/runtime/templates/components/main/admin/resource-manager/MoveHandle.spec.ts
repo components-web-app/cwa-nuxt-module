@@ -12,6 +12,7 @@ import { useCloneMode } from '#cwa/admin/clone/clone-mode'
 import type { CwaToastOptions } from '#cwa/admin/saving/toaster'
 import type Cwa from '#cwa/cwa'
 import { CwaServices } from '#cwa/cwa-services'
+import { elementAt } from '../../../../../../../test/utils/element-at'
 
 const appContainer = vi.hoisted(() => ({ element: undefined as HTMLElement | undefined }))
 vi.mock('#app/nuxt', async importOriginal => ({
@@ -33,11 +34,9 @@ let wrapper: ReturnType<typeof mount> | undefined
 
 type Rect = { left: number, top: number, width: number, height: number }
 
-function elementAt({ left, top, width, height }: Rect, parent: HTMLElement) {
-  const element = document.createElement('div')
-  element.getBoundingClientRect = () => ({ left, top, width, height, right: left + width, bottom: top + height }) as DOMRect
+function blockAt({ left, top, width, height }: Rect, parent: HTMLElement) {
+  const element = elementAt({ left, top, right: left + width, bottom: top + height }, parent)
   element.animate = vi.fn(() => ({ finished: Promise.resolve() })) as any
-  parent.appendChild(element)
   return element
 }
 
@@ -92,7 +91,7 @@ async function setup(options: { names?: string[], rect?: (index: number) => Rect
     return elements
   }
   const elements = Object.fromEntries(names.map((name, index) => {
-    const element = elementAt(rect(index), area)
+    const element = blockAt(rect(index), area)
     add(positionOf(name), element)
     add(componentOf(name), element)
     return [name, element]
@@ -226,7 +225,7 @@ describe('the move handle', () => {
 
   test('a component alone in its group has none, and never its parent\'s', async () => {
     const { elements, add, cwa } = await setup()
-    const inner = elementAt({ left: 10, top: 10, width: 200, height: 60 }, elements.a!)
+    const inner = blockAt({ left: 10, top: 10, width: 200, height: 60 }, elements.a!)
     const getOrdered = cwa.resources.getOrderedPositionsForGroup
     const getResource = cwa.resources.getResource
     ;(cwa.resources as any).getOrderedPositionsForGroup = (iri: string) => iri === '/_/component_groups/inner' ? [positionOf('inner')] : (getOrdered as any)(iri)
@@ -397,7 +396,7 @@ describe('dragging by the move handle', () => {
     const copy = document.createElement('div')
     area.before(copy)
     for (const name of NAMES) {
-      const hidden = elementAt({ left: 0, top: 0, width: 0, height: 0 }, copy)
+      const hidden = blockAt({ left: 0, top: 0, width: 0, height: 0 }, copy)
       add(positionOf(name), hidden)
     }
     registered.filter(([, iri]) => iri.startsWith('/_/')).slice(0, 3).forEach(([cwa, iri, instance]) => {

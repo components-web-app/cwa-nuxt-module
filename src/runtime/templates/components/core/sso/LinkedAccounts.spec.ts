@@ -5,6 +5,7 @@ import { createMemoryHistory, createRouter, routerKey } from 'vue-router'
 import { axe } from '../../../../../../test/utils/axe'
 import { ssoNavigation } from '#cwa/api/auth/sso'
 import LinkedAccounts from './LinkedAccounts.vue'
+import { httpError } from '../../../../../../test/utils/http-error'
 
 const { fetch, confirm, show, user } = vi.hoisted(() => ({ fetch: vi.fn(), confirm: vi.fn(), show: vi.fn(), user: { current: {} as Record<string, unknown> } }))
 vi.mock('#cwa/composables/public/cwa', () => ({
@@ -31,12 +32,8 @@ const AUTHORIZE = 'https://accounts.google.com/o/oauth2/v2/auth?state=abc'
 const CODE_REQUIRED = '3c9a6a40-5f7e-4f4b-9d1e-2f6c1d0b8a17'
 const LAST_WAY = '8e3b6a2c-4d1f-4c7e-9b5a-2f0e6d7c1a94'
 
-function fail(statusCode: number, data?: unknown) {
-  return Object.assign(new Error(`${statusCode}`), { statusCode, data, response: { headers: new Headers() } })
-}
-
-const passwordNeeded = () => fail(422, { violations: [{ propertyPath: 'password', message: 'Enter your current password.' }] })
-const codeNeeded = (sent = false) => fail(422, { violations: [{ propertyPath: 'twoFactorCode', code: CODE_REQUIRED, hint: 'totp,recovery', payload: { methods: ['totp', 'recovery'] }, message: sent ? 'That code is not valid. Confirm with a code from your authenticator app or a recovery code.' : 'Confirm with a code from your authenticator app or a recovery code.' }] })
+const passwordNeeded = () => httpError(422, { violations: [{ propertyPath: 'password', message: 'Enter your current password.' }] })
+const codeNeeded = (sent = false) => httpError(422, { violations: [{ propertyPath: 'twoFactorCode', code: CODE_REQUIRED, hint: 'totp,recovery', payload: { methods: ['totp', 'recovery'] }, message: sent ? 'That code is not valid. Confirm with a code from your authenticator app or a recovery code.' : 'Confirm with a code from your authenticator app or a recovery code.' }] })
 
 type Answer = unknown | ((options: { method?: string, body?: Record<string, unknown> }) => unknown)
 
@@ -107,7 +104,7 @@ describe('linked accounts in My profile (#658)', () => {
 
   test.each([
     ['no providers', { providers: [] }],
-    ['a failed providers request', fail(503)],
+    ['a failed providers request', httpError(503)],
   ])('with %s the section is not shown and nothing more is asked', async (_, providers) => {
     const { wrapper } = await setup({ 'GET /sso/providers': [providers] })
     expect(wrapper.emitted('update:available') ?? []).not.toContainEqual([true])
@@ -116,7 +113,7 @@ describe('linked accounts in My profile (#658)', () => {
   })
 
   test('a failed list says so and Try again reads it again', async () => {
-    await setup({ 'GET /sso/providers': [{ providers: PROVIDERS }], 'GET /sso/identities': [fail(503), { identities: [GOOGLE] }] })
+    await setup({ 'GET /sso/providers': [{ providers: PROVIDERS }], 'GET /sso/identities': [httpError(503), { identities: [GOOGLE] }] })
     expect(document.querySelector('[data-testid="linked-accounts-load-error"]')).not.toBeNull()
     expect(await axe(document.body)).toHaveNoViolations()
     await click([...document.querySelectorAll('button')].find(button => button.textContent?.trim() === 'Try again')!)
@@ -124,7 +121,7 @@ describe('linked accounts in My profile (#658)', () => {
   })
 
   test('Link asks for the password, sends it with the page to come back to, and leaves for the provider', async () => {
-    await setup({ 'GET /sso/providers': [{ providers: PROVIDERS }], 'GET /sso/identities': [{ identities: [] }], 'POST /sso/microsoft/link': [passwordNeeded(), fail(422, { violations: [{ propertyPath: 'password', message: 'The password is not correct.' }] }), { authorizationUrl: AUTHORIZE }] })
+    await setup({ 'GET /sso/providers': [{ providers: PROVIDERS }], 'GET /sso/identities': [{ identities: [] }], 'POST /sso/microsoft/link': [passwordNeeded(), httpError(422, { violations: [{ propertyPath: 'password', message: 'The password is not correct.' }] }), { authorizationUrl: AUTHORIZE }] })
     const refusals: unknown[] = []
     confirm.mockImplementation(async (options) => {
       refusals.push(await options.password.submit('wrong'), await options.password.submit('secret'))
@@ -160,7 +157,7 @@ describe('linked accounts in My profile (#658)', () => {
 
   test('too many tries says what was wrong, on the code when a code was sent and on the password when only the password was', async () => {
     user.current = { '@id': '/_/users/1', 'twoFactorEnabled': true, 'twoFactorMethods': ['totp', 'recovery'] }
-    const limited = () => fail(429, { reason: 'too_many_attempts' })
+    const limited = () => httpError(429, { reason: 'too_many_attempts' })
     await setup({ 'GET /sso/providers': [{ providers: PROVIDERS }], 'GET /sso/identities': [{ identities: [] }], 'POST /sso/google/link': [passwordNeeded(), limited(), limited()] })
     const refusals: unknown[] = []
     confirm.mockImplementation(async (options) => {
@@ -192,7 +189,7 @@ describe('linked accounts in My profile (#658)', () => {
   })
 
   test('a refusal that is not about the password or code is a toast, and nothing is opened', async () => {
-    await setup({ 'GET /sso/providers': [{ providers: PROVIDERS }], 'GET /sso/identities': [{ identities: [] }], 'POST /sso/google/link': [fail(422, { violations: [{ propertyPath: 'provider', message: 'A Google account is already linked. Remove it before linking another.' }] })] })
+    await setup({ 'GET /sso/providers': [{ providers: PROVIDERS }], 'GET /sso/identities': [{ identities: [] }], 'POST /sso/google/link': [httpError(422, { violations: [{ propertyPath: 'provider', message: 'A Google account is already linked. Remove it before linking another.' }] })] })
     await click(row('google').querySelector('[data-sso-link]'))
     expect(confirm).not.toHaveBeenCalled()
     expect(assign).not.toHaveBeenCalled()
@@ -209,7 +206,7 @@ describe('linked accounts in My profile (#658)', () => {
   })
 
   test('Remove asks with a danger confirm that takes the password, sends it, removes the account and reads the list again', async () => {
-    await setup({ 'GET /sso/providers': [{ providers: PROVIDERS }], 'GET /sso/identities': [{ identities: [GOOGLE, GITHUB] }, { identities: [GITHUB] }], 'POST /sso/identities/google/unlink': [fail(422, { violations: [{ propertyPath: 'password', message: 'The password is not correct.' }] }), undefined] })
+    await setup({ 'GET /sso/providers': [{ providers: PROVIDERS }], 'GET /sso/identities': [{ identities: [GOOGLE, GITHUB] }, { identities: [GITHUB] }], 'POST /sso/identities/google/unlink': [httpError(422, { violations: [{ propertyPath: 'password', message: 'The password is not correct.' }] }), undefined] })
     const refusals: unknown[] = []
     confirm.mockImplementation(async (options) => {
       refusals.push(await options.password.submit('wrong'), await options.password.submit('secret'))
@@ -235,7 +232,7 @@ describe('linked accounts in My profile (#658)', () => {
   })
 
   test('removing the last way to sign in is refused in words, and the account stays', async () => {
-    await setup({ 'GET /sso/providers': [{ providers: PROVIDERS }], 'GET /sso/identities': [{ identities: [GOOGLE] }], 'POST /sso/identities/google/unlink': [fail(422, { violations: [{ propertyPath: 'provider', code: LAST_WAY, message: 'This is the only way left to sign in to your account, so it cannot be removed.' }] })] })
+    await setup({ 'GET /sso/providers': [{ providers: PROVIDERS }], 'GET /sso/identities': [{ identities: [GOOGLE] }], 'POST /sso/identities/google/unlink': [httpError(422, { violations: [{ propertyPath: 'provider', code: LAST_WAY, message: 'This is the only way left to sign in to your account, so it cannot be removed.' }] })] })
     confirm.mockImplementation(async options => (await options.password.submit('secret')) === undefined)
     await click(row('google').querySelector('[data-sso-unlink]'))
     expect(show).toHaveBeenCalledExactlyOnceWith({ tone: 'error', title: 'Your Google account wasn\'t removed.', description: 'Google is the only way left to sign in to your account. Link another account first.' })
@@ -263,7 +260,7 @@ describe('linked accounts in My profile (#658)', () => {
   })
 
   test('a link limited for this network says to wait, in words', async () => {
-    await setup({ 'GET /sso/providers': [{ providers: PROVIDERS }], 'GET /sso/identities': [{ identities: [] }], 'POST /sso/google/link': [fail(429, { title: 'An error occurred', status: 429, detail: 'Too many requests. Try again shortly.', reason: 'too_many_requests' })] })
+    await setup({ 'GET /sso/providers': [{ providers: PROVIDERS }], 'GET /sso/identities': [{ identities: [] }], 'POST /sso/google/link': [httpError(429, { title: 'An error occurred', status: 429, detail: 'Too many requests. Try again shortly.', reason: 'too_many_requests' })] })
     await click(row('google').querySelector('[data-sso-link]'))
     expect(confirm).not.toHaveBeenCalled()
     expect(show).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ tone: 'error', title: 'Your Google account wasn\'t linked.', description: expect.stringMatching(/^Too many attempts from this network\./) }))
@@ -271,7 +268,7 @@ describe('linked accounts in My profile (#658)', () => {
 
   describe('someone who signs in only with linked accounts (unconfirmed: the bundle\'s security review)', () => {
     const REAUTHORIZE = 'https://accounts.google.com/o/oauth2/v2/auth?state=again'
-    const reauthenticationNeeded = () => fail(403, { title: 'An error occurred', status: 403, detail: 'Sign in again with a linked account.', reason: 'sso_reauthentication_required' })
+    const reauthenticationNeeded = () => httpError(403, { title: 'An error occurred', status: 403, detail: 'Sign in again with a linked account.', reason: 'sso_reauthentication_required' })
 
     beforeEach(() => {
       user.current = { '@id': '/_/users/1', 'ssoOnly': true }
@@ -367,7 +364,7 @@ describe('linked accounts in My profile (#658)', () => {
 describe('an OpenID Connect provider the site configured (api-components-bundle#673)', () => {
   const ACME = { id: 'acme', name: 'Acme sign-in', preset: 'oidc', startUrl: 'https://api.example.com/_api/sso/acme/start' }
   const ACME_LINKED = { provider: 'acme', name: 'Acme sign-in', email: 'p***@acme.test', linkedAt: '2026-12-01T10:00:00+00:00', lastUsedAt: null }
-  const unavailable = () => fail(502, { title: 'An error occurred', status: 502, detail: 'Acme sign-in is not available. Try again later.', reason: 'provider_error' })
+  const unavailable = () => httpError(502, { title: 'An error occurred', status: 502, detail: 'Acme sign-in is not available. Try again later.', reason: 'provider_error' })
 
   test('is listed by the site\'s label with a key, and Link and Remove name it', async () => {
     await setup({ 'GET /sso/providers': [{ providers: [PROVIDERS[0], ACME] }], 'GET /sso/identities': [{ identities: [ACME_LINKED] }] })
@@ -416,7 +413,7 @@ describe('an OpenID Connect provider the site configured (api-components-bundle#
   })
 
   test('a 502 the provider is not named in is not blamed on the provider', async () => {
-    await setup({ 'GET /sso/providers': [{ providers: [ACME] }], 'GET /sso/identities': [{ identities: [] }], 'POST /sso/acme/link': [fail(502)] })
+    await setup({ 'GET /sso/providers': [{ providers: [ACME] }], 'GET /sso/identities': [{ identities: [] }], 'POST /sso/acme/link': [httpError(502)] })
     await click(row('acme').querySelector('[data-sso-link]'))
     expect(show).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ tone: 'error', title: 'Your Acme sign-in account wasn\'t linked.' }))
   })

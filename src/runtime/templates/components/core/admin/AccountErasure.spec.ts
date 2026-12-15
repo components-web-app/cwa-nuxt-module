@@ -4,6 +4,7 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import AccountErasure from './AccountErasure.vue'
 import { axe } from '../../../../../../test/utils/axe'
 import * as cwaComposable from '#cwa/composables/public/cwa'
+import { httpError } from '../../../../../../test/utils/http-error'
 
 const { confirm, choose, show, ready, reauthenticate, download, owners } = vi.hoisted(() => ({
   confirm: vi.fn(),
@@ -39,13 +40,9 @@ afterEach(() => {
   owners.length = 0
 })
 
-function fail(statusCode?: number, data?: unknown) {
-  return Object.assign(new Error('failed'), { statusCode, data })
-}
-
-const codeRequired = fail(422, { violations: [{ propertyPath: 'twoFactorCode', message: 'Confirm with a code from your authenticator app.', code: '3c9a6a40-5f7e-4f4b-9d1e-2f6c1d0b8a17', payload: { methods: ['totp'] } }] })
-const wrongPassword = fail(422, { violations: [{ propertyPath: 'password', message: 'The password is not correct.', code: null }] })
-const lastSuperAdmin = fail(422, { detail: 'This is the last super admin account.', violations: [{ propertyPath: '', message: 'This is the last super admin account.', code: null }] })
+const codeRequired = httpError(422, { violations: [{ propertyPath: 'twoFactorCode', message: 'Confirm with a code from your authenticator app.', code: '3c9a6a40-5f7e-4f4b-9d1e-2f6c1d0b8a17', payload: { methods: ['totp'] } }] })
+const wrongPassword = httpError(422, { violations: [{ propertyPath: 'password', message: 'The password is not correct.', code: null }] })
+const lastSuperAdmin = httpError(422, { detail: 'This is the last super admin account.', violations: [{ propertyPath: '', message: 'This is the last super admin account.', code: null }] })
 
 async function setup(answers: unknown[], { user, props = {} }: { user?: Record<string, unknown>, props?: Record<string, unknown> } = {}) {
   const left = [...answers]
@@ -197,7 +194,7 @@ describe('Delete my account, in My profile (#620)', () => {
   test('a sign-in again that has run out sends them through it again, with no error (#658)', async () => {
     choose.mockResolvedValue('go')
     confirmWith([undefined])
-    const { erase, endSession } = await setup([fail(403, { reason: 'sso_reauthentication_required', detail: 'Sign in again.' })], { user: { ssoOnly: true }, props: { hash: '#account' } })
+    const { erase, endSession } = await setup([httpError(403, { reason: 'sso_reauthentication_required', detail: 'Sign in again.' })], { user: { ssoOnly: true }, props: { hash: '#account' } })
     await erase()
     expect(reauthenticate).toHaveBeenCalledWith({ button: 'Delete my account', hash: '#account' })
     expect(show).not.toHaveBeenCalled()
@@ -216,8 +213,8 @@ describe('Delete my account, in My profile (#620)', () => {
 
   test.each([
     ['the last super admin', lastSuperAdmin, 'You\'re the last super admin. Make someone else a super admin first.'],
-    ['self-deletion turned off', fail(404, { detail: 'Not Found' }), 'Deleting your own account is turned off on this site. Ask a user admin.'],
-    ['a cross-site request', fail(403, { reason: 'cross_site', detail: 'A cross-site request to this endpoint must send a JSON content type.' }), 'A cross-site request to this endpoint must send a JSON content type.'],
+    ['self-deletion turned off', httpError(404, { detail: 'Not Found' }), 'Deleting your own account is turned off on this site. Ask a user admin.'],
+    ['a cross-site request', httpError(403, { reason: 'cross_site', detail: 'A cross-site request to this endpoint must send a JSON content type.' }), 'A cross-site request to this endpoint must send a JSON content type.'],
   ])('a refusal is said in words and keeps the session: %s', async (_name, error, description) => {
     choose.mockResolvedValue('go')
     confirmWith(['secret'])
@@ -263,10 +260,10 @@ describe('Forget this user, in the user dialog (#620)', () => {
 
   test.each([
     ['the last super admin', lastSuperAdmin, 'They\'re the last super admin. Make someone else a super admin first.'],
-    ['a user they can\'t manage', fail(403, { reason: 'cannot_manage_user', detail: 'You cannot manage this user.' }), 'You can\'t manage this user, so you can\'t forget them.'],
-    ['not a user admin', fail(403, { reason: 'user_admin_required', detail: 'Only a user admin can forget a user.' }), 'Only a user admin can forget a user.'],
-    ['themselves', fail(403, { reason: 'use_self_delete', detail: 'Delete your own account instead.' }), 'You can\'t forget yourself. Delete your account in My profile instead.'],
-    ['an unknown user', fail(404, { detail: 'Not Found' }), 'This user wasn\'t found.'],
+    ['a user they can\'t manage', httpError(403, { reason: 'cannot_manage_user', detail: 'You cannot manage this user.' }), 'You can\'t manage this user, so you can\'t forget them.'],
+    ['not a user admin', httpError(403, { reason: 'user_admin_required', detail: 'Only a user admin can forget a user.' }), 'Only a user admin can forget a user.'],
+    ['themselves', httpError(403, { reason: 'use_self_delete', detail: 'Delete your own account instead.' }), 'You can\'t forget yourself. Delete your account in My profile instead.'],
+    ['an unknown user', httpError(404, { detail: 'Not Found' }), 'This user wasn\'t found.'],
   ])('a refusal is said in words and forgets no one: %s', async (_name, error, description) => {
     choose.mockResolvedValue('go')
     confirmWith(['admin-secret'])

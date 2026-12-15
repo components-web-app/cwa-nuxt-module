@@ -6,6 +6,7 @@ import List from './List.vue'
 import ListRow from '../../core/admin/ListRow.vue'
 import { axe } from '../../../../../../test/utils/axe'
 import { drawsFocusRing } from '../../../../../../test/utils/focus-ring'
+import { deferred } from '../../../../../../test/utils/deferred'
 
 enableAutoUnmount(afterEach)
 
@@ -45,16 +46,6 @@ vi.mock('#cwa/composables/public/cwa', () => ({
 const methods = ['Card', 'PayPal', 'Invoice', 'Cash'].map(name => ({ '@id': `/m/${name.toLowerCase()}`, name }))
 let serverOrder = methods
 let save: ReturnType<typeof vi.fn>
-
-function deferred() {
-  let resolve!: () => void
-  let reject!: (error: unknown) => void
-  const promise = new Promise<void>((done, fail) => {
-    resolve = done
-    reject = fail
-  })
-  return { promise, resolve, reject }
-}
 
 async function mountList(props: Record<string, unknown> = {}) {
   const wrapper = mount(List, {

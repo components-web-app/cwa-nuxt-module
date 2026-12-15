@@ -9,6 +9,7 @@ import Select from '#cwa/templates/components/ui/Select.vue'
 import DayRangePicker from '#cwa/templates/components/ui/DayRangePicker.vue'
 import type { ChangeHistoryEntry } from '#cwa/api/reports/change-history'
 import * as cwaComposable from '#cwa/composables/public/cwa'
+import { httpError } from '../../../../../../test/utils/http-error'
 
 const { confirm, show } = vi.hoisted(() => ({ confirm: vi.fn(), show: vi.fn() }))
 vi.mock('#cwa/composables/public/cwa-confirm', () => ({ useCwaConfirm: () => confirm }))
@@ -39,10 +40,6 @@ function entry(id: string, overrides: Partial<ChangeHistoryEntry> = {}): ChangeH
 
 function page(entries: ChangeHistoryEntry[], totalItems = entries.length, number = 1) {
   return { '@id': '/_/change_history_entries', '@type': 'ChangeHistory', totalItems, 'itemsPerPage': 30, 'page': number, entries }
-}
-
-function fail(statusCode?: number, data?: unknown) {
-  return Object.assign(new Error(`${statusCode}`), { statusCode, data })
 }
 
 type Answer = unknown | (() => Promise<unknown>)
@@ -149,14 +146,14 @@ describe('the list', () => {
     [404, 'The change history isn\'t turned on for this site.'],
     [403, 'Your account can\'t see the change history.'],
   ])('a %s says why there is no history, with nothing to retry', async (status, title) => {
-    const { wrapper } = await setup([fail(status)])
+    const { wrapper } = await setup([httpError(status)])
     expect(wrapper.get('[data-testid="history-unavailable"]').text()).toContain(title)
     expect(wrapper.find('[data-testid="item-list-retry"]').exists()).toBe(false)
     expect(wrapper.find('input[type="search"]').exists()).toBe(false)
   })
 
   test('a failure keeps the versions already shown, dimmed, and Retry reads them again', async () => {
-    const { wrapper, rows, reads } = await setup([page([entry('1')]), fail(500), page([entry('2')])])
+    const { wrapper, rows, reads } = await setup([page([entry('1')]), httpError(500), page([entry('2')])])
     await router.replace({ hash: '#history', query: { kind: 'publish' } })
     await flushPromises()
     expect(wrapper.get('[data-testid="alert"]').text()).toContain('The history couldn\'t be loaded. The server answered 500.')
@@ -314,7 +311,7 @@ describe('a version opened', () => {
     const { wrapper, reads, fetch } = await setup()
     fetch.mockImplementationOnce(async () => ({ changes: { title: { now: 'B', restored: 'A' } }, result: 'draft' }))
     fetch.mockImplementationOnce(async () => {
-      throw fail(409, { detail: 'The resource of this version no longer exists.', current: null })
+      throw httpError(409, { detail: 'The resource of this version no longer exists.', current: null })
     })
     await wrapper.get('[data-testid="item-list-open"]').trigger('click')
     await flushPromises()

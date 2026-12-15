@@ -1,11 +1,8 @@
 import { describe, expect, test, vi } from 'vitest'
 import { deleteOwnAccount, erasureRefusal, forgetUser } from './account-erasure'
+import { httpError } from '../../../../test/utils/http-error'
 
-function fail(statusCode?: number, data?: unknown) {
-  return Object.assign(new Error('failed'), { statusCode, data })
-}
-
-const lastSuperAdmin = fail(422, { detail: 'This is the last super admin account.', violations: [{ propertyPath: '', message: 'This is the last super admin account.', code: null }] })
+const lastSuperAdmin = httpError(422, { detail: 'This is the last super admin account.', violations: [{ propertyPath: '', message: 'This is the last super admin account.', code: null }] })
 
 function api() {
   const fetch = vi.fn(async () => undefined)
@@ -29,11 +26,11 @@ describe('the requests (api-components-bundle#671)', () => {
 describe('your own account\'s refusals, in words', () => {
   test.each([
     ['the last super admin', lastSuperAdmin, 'You\'re the last super admin. Make someone else a super admin first.'],
-    ['self-deletion turned off', fail(404, { detail: 'Not Found' }), 'Deleting your own account is turned off on this site. Ask a user admin.'],
-    ['a cross-site request', fail(403, { reason: 'cross_site', detail: 'A cross-site request to this endpoint must send a JSON content type.' }), 'A cross-site request to this endpoint must send a JSON content type.'],
-    ['an expired sign-in', fail(401, { detail: 'Sign in to delete your account.' }), 'Your sign-in has expired. Sign in again.'],
-    ['a server error', fail(500), 'Something went wrong on the server. Nothing changed. Try again.'],
-    ['no answer', fail(), 'You\'re offline, or the site didn\'t answer. Check your connection, then try again.'],
+    ['self-deletion turned off', httpError(404, { detail: 'Not Found' }), 'Deleting your own account is turned off on this site. Ask a user admin.'],
+    ['a cross-site request', httpError(403, { reason: 'cross_site', detail: 'A cross-site request to this endpoint must send a JSON content type.' }), 'A cross-site request to this endpoint must send a JSON content type.'],
+    ['an expired sign-in', httpError(401, { detail: 'Sign in to delete your account.' }), 'Your sign-in has expired. Sign in again.'],
+    ['a server error', httpError(500), 'Something went wrong on the server. Nothing changed. Try again.'],
+    ['no answer', httpError(), 'You\'re offline, or the site didn\'t answer. Check your connection, then try again.'],
   ])('%s', (_name, error, message) => {
     expect(erasureRefusal(error)).toBe(message)
   })
@@ -42,11 +39,11 @@ describe('your own account\'s refusals, in words', () => {
 describe('forgetting a user\'s refusals, in words', () => {
   test.each([
     ['the last super admin', lastSuperAdmin, 'They\'re the last super admin. Make someone else a super admin first.'],
-    ['not a user admin', fail(403, { reason: 'user_admin_required', detail: 'Only a user admin can forget a user.' }), 'Only a user admin can forget a user.'],
-    ['a user they can\'t manage', fail(403, { reason: 'cannot_manage_user', detail: 'You cannot manage this user.' }), 'You can\'t manage this user, so you can\'t forget them.'],
-    ['themselves', fail(403, { reason: 'use_self_delete', detail: 'Delete your own account instead.' }), 'You can\'t forget yourself. Delete your account in My profile instead.'],
-    ['an unknown user', fail(404, { detail: 'Not Found' }), 'This user wasn\'t found.'],
-    ['a cross-site request', fail(403, { reason: 'cross_site', detail: 'A cross-site request to this endpoint must send a JSON content type.' }), 'A cross-site request to this endpoint must send a JSON content type.'],
+    ['not a user admin', httpError(403, { reason: 'user_admin_required', detail: 'Only a user admin can forget a user.' }), 'Only a user admin can forget a user.'],
+    ['a user they can\'t manage', httpError(403, { reason: 'cannot_manage_user', detail: 'You cannot manage this user.' }), 'You can\'t manage this user, so you can\'t forget them.'],
+    ['themselves', httpError(403, { reason: 'use_self_delete', detail: 'Delete your own account instead.' }), 'You can\'t forget yourself. Delete your account in My profile instead.'],
+    ['an unknown user', httpError(404, { detail: 'Not Found' }), 'This user wasn\'t found.'],
+    ['a cross-site request', httpError(403, { reason: 'cross_site', detail: 'A cross-site request to this endpoint must send a JSON content type.' }), 'A cross-site request to this endpoint must send a JSON content type.'],
   ])('%s', (_name, error, message) => {
     expect(erasureRefusal(error, true)).toBe(message)
   })

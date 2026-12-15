@@ -10,6 +10,7 @@ import { useCloneMode } from '#cwa/admin/clone/clone-mode'
 import type Cwa from '#cwa/cwa'
 import { axe } from '../../../../../../test/utils/axe'
 import { CwaServices } from '#cwa/cwa-services'
+import { elementAt } from '../../../../../../../test/utils/element-at'
 
 const appContainer = vi.hoisted(() => ({ element: undefined as HTMLElement | undefined }))
 
@@ -46,13 +47,6 @@ function mockCwa() {
   }
   vi.spyOn(cwaComposable, 'useCwa').mockReturnValue(cwa as unknown as Cwa)
   return { cwa: cwa as unknown as Cwa, currentStackItem }
-}
-
-function elementAt(rect: { top: number, left: number, right: number, bottom: number }, parent: HTMLElement = document.body) {
-  const element = document.createElement('div')
-  element.getBoundingClientRect = vi.fn(() => ({ ...rect, width: rect.right - rect.left, height: rect.bottom - rect.top }) as DOMRect)
-  parent.appendChild(element)
-  return element
 }
 
 function register(cwa: Cwa, iri: string, element: HTMLElement) {

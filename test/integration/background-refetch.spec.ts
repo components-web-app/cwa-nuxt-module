@@ -12,6 +12,7 @@ import { CwaResourceApiStatuses } from '#cwa/storage/stores/resources/state'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 import FetchStatusManager from '#cwa/api/fetcher/fetch-status-manager'
 import Fetcher from '#cwa/api/fetcher/fetcher'
+import { httpError } from '../utils/http-error'
 
 vi.mock('#cwa/api/mercure/mercure')
 vi.mock('#cwa/api/api-documentation')
@@ -36,10 +37,6 @@ function seedLoadedResource() {
   resourcesStore.saveResource({ resource: loadedData })
   resourcesStore.setResourceFetchStatus({ iri: componentIri, isComplete: true, path: componentIri, headers: { path: '/' }, responseIri: draftIri })
   return JSON.parse(JSON.stringify(resourcesStore.current.byId[componentIri]))
-}
-
-function httpError(statusCode: number) {
-  return Object.assign(new Error(`HTTP ${statusCode}`), { statusCode })
 }
 
 beforeEach(() => {

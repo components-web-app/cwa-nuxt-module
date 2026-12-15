@@ -1,8 +1,8 @@
 // @vitest-environment nuxt
 import { describe, expect, test, vi, beforeEach } from 'vitest'
-import { FetchError } from 'ofetch'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { useCwaVerifyEmail } from '#cwa/composables/public/useCwaVerifyEmail'
+import { httpError } from '../../../../test/utils/http-error'
 
 // vi.hoisted runs before imports — plain object, no reactive needed for params
 const mockParams = vi.hoisted(() => ({} as Record<string, string | string[]>))
@@ -17,13 +17,6 @@ const mockAuth = vi.hoisted(() => ({
 vi.mock('#cwa/composables/public/cwa', () => ({
   useCwa: () => ({ auth: mockAuth }),
 }))
-
-function makeFetchError(status: number, data: any = {}): FetchError {
-  const err = new FetchError('error')
-  err.status = status
-  err.data = data
-  return err
-}
 
 describe('useCwaVerifyEmail', () => {
   beforeEach(() => {
@@ -77,7 +70,7 @@ describe('useCwaVerifyEmail', () => {
     test('sets error for 404 FetchError', async () => {
       mockParams.username = 'alice'
       mockParams.token = 'tok123'
-      mockAuth.verifyEmail.mockResolvedValue(makeFetchError(404))
+      mockAuth.verifyEmail.mockResolvedValue(httpError(404, {}))
       const { verifyEmail, error } = useCwaVerifyEmail()
       await verifyEmail()
       expect(error.value).toBe('Request expired or has already been used.')
@@ -86,7 +79,7 @@ describe('useCwaVerifyEmail', () => {
     test('sets error message from data for non-404 FetchError', async () => {
       mockParams.username = 'alice'
       mockParams.token = 'tok123'
-      mockAuth.verifyEmail.mockResolvedValue(makeFetchError(500, { message: 'Server down' }))
+      mockAuth.verifyEmail.mockResolvedValue(httpError(500, { message: 'Server down' }))
       const { verifyEmail, error } = useCwaVerifyEmail()
       await verifyEmail()
       expect(error.value).toBe('Server down')

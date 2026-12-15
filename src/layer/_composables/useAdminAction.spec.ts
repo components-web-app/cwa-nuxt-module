@@ -3,6 +3,7 @@ import { describe, test, expect, vi, afterEach } from 'vitest'
 import { defineComponent } from 'vue'
 import { mount } from '@vue/test-utils'
 import { useAdminAction } from './useAdminAction'
+import { deferred } from '../../../test/utils/deferred'
 
 const confirm = vi.hoisted(() => vi.fn())
 
@@ -19,14 +20,6 @@ function setup() {
     },
   }))
   return action
-}
-
-function deferred<T>() {
-  let resolve!: (value: T) => void
-  const promise = new Promise<T>((done) => {
-    resolve = done
-  })
-  return { promise, resolve }
 }
 
 const purge = { title: 'Purge the page cache?', go: 'Purge page cache' }

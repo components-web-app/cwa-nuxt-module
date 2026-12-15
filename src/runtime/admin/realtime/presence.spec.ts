@@ -13,6 +13,7 @@ import * as processComposables from '../../composables/process'
 import { deviceLabel, Presence, presenceColour, SELF_COLOUR, usePresence } from './presence'
 import type Cwa from '#cwa/cwa'
 import { CwaServices } from '#cwa/cwa-services'
+import { httpError } from '../../../../test/utils/http-error'
 
 const CLIENT_ID = '0b3c8f0e-5a7d-4d1e-9f2a-1c2b3d4e5f60'
 const PEER_ID = '7f1e2d3c-4b5a-4c6d-8e7f-9a0b1c2d3e4f'
@@ -91,10 +92,6 @@ function held() {
     settle = { resolve, reject }
   })
   return { promise, ...settle }
-}
-
-function httpError(status: number, headers: Record<string, string> = {}) {
-  return Object.assign(new Error(`HTTP ${status}`), { response: new Response(null, { status, headers }) })
 }
 
 async function settle() {
@@ -492,7 +489,7 @@ describe('Presence: when the API refuses (#429)', () => {
     { name: 'seconds', headers: { 'Retry-After': '5' } },
     { name: 'an HTTP date measured against the response\'s own Date', headers: { 'Retry-After': 'Wed, 01 Jan 2020 00:00:05 GMT', 'Date': 'Wed, 01 Jan 2020 00:00:00 GMT' } },
   ])('a 429 with Retry-After in $name sends nothing until it has passed', async ({ headers }) => {
-    const fetch = vi.fn().mockRejectedValueOnce(httpError(429, headers)).mockResolvedValue(undefined)
+    const fetch = vi.fn().mockRejectedValueOnce(httpError(429, undefined, { headers })).mockResolvedValue(undefined)
     const built = start(build({ fetch }))
     await settle()
 
@@ -511,7 +508,7 @@ describe('Presence: when the API refuses (#429)', () => {
 
     await vi.advanceTimersByTimeAsync(50)
     built.displayPageIri.value = ABOUT
-    first.reject(httpError(429, { 'Retry-After': '5' }))
+    first.reject(httpError(429, undefined, { headers: { 'Retry-After': '5' } }))
     await vi.advanceTimersByTimeAsync(4_999)
     expect(fetch).toHaveBeenCalledOnce()
     await vi.advanceTimersByTimeAsync(1)
@@ -1202,7 +1199,7 @@ describe('Presence: an app\'s own events, send and on (#429)', () => {
   })
 
   test('a 429 sends the same data again once its Retry-After has passed', async () => {
-    const fetch = vi.fn((_path: string, options: { body: { event: string } }) => options.body.event === 'cursor' && fetch.mock.calls.length === 2 ? Promise.reject(httpError(429, { 'Retry-After': '5' })) : Promise.resolve())
+    const fetch = vi.fn((_path: string, options: { body: { event: string } }) => options.body.event === 'cursor' && fetch.mock.calls.length === 2 ? Promise.reject(httpError(429, undefined, { headers: { 'Retry-After': '5' } })) : Promise.resolve())
     const built = withDraft(fetch as never)
     await afterHello()
 

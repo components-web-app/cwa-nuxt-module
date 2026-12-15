@@ -4,6 +4,7 @@ import { flushPromises } from '@vue/test-utils'
 import { useOrphanedResources } from './useOrphanedResources'
 import * as cwaComposable from '#cwa/composables/public/cwa'
 import { ResourceTypeFromIri } from '#cwa/resources/resource-utils'
+import { httpError } from '../../../test/utils/http-error'
 
 const { mockReveal } = vi.hoisted(() => ({ mockReveal: vi.fn() }))
 
@@ -32,10 +33,6 @@ function deletion(deleted: Record<string, string[]> = {}, rejected: { iri: strin
     deleted: { componentGroups: [], componentPositions: [], components: [], ...deleted },
     rejected,
   }
-}
-
-function statusError(statusCode?: number) {
-  return Object.assign(new Error('failed'), { statusCode })
 }
 
 const mockFetchReport = vi.fn()
@@ -89,14 +86,14 @@ describe('useOrphanedResources', () => {
 
   describe('the report', () => {
     test('a 404 is the no-scan state', async () => {
-      mockFetchReport.mockRejectedValue(statusError(404))
+      mockFetchReport.mockRejectedValue(httpError(404))
       const orphans = await loaded()
       expect(orphans.hasReport.value).toBe(false)
       expect(orphans.totalCount.value).toBe(0)
     })
 
     test('a failed load leaves it unknown rather than claiming no scan', async () => {
-      mockFetchReport.mockRejectedValue(statusError(500))
+      mockFetchReport.mockRejectedValue(httpError(500))
       const orphans = await loaded()
       expect(orphans.hasReport.value).toBeUndefined()
       expect(orphans.loadError.value).toBe('The report could not be loaded (500). Please try again.')
@@ -147,7 +144,7 @@ describe('useOrphanedResources', () => {
     test('a never-published draft component, which has no published version, is fetched by its own IRI (#359)', async () => {
       const orphans = await loaded()
       mockFetch
-        .mockReturnValueOnce({ response: Promise.reject(statusError(404)) })
+        .mockReturnValueOnce({ response: Promise.reject(httpError(404)) })
         .mockReturnValueOnce({ response: Promise.resolve({ _data: { '@id': COMPONENT, 'html': '<p>draft</p>' } }) })
       const row = orphans.sections[0]!.rows[0]!
       await orphans.toggleView(row)
@@ -159,7 +156,7 @@ describe('useOrphanedResources', () => {
 
     test('a component that fails for any other reason is not fetched again as a draft', async () => {
       const orphans = await loaded()
-      mockFetch.mockReturnValue({ response: Promise.reject(statusError(500)) })
+      mockFetch.mockReturnValue({ response: Promise.reject(httpError(500)) })
       const row = orphans.sections[0]!.rows[0]!
       await orphans.toggleView(row)
       expect(mockFetch).toHaveBeenCalledTimes(1)
@@ -168,7 +165,7 @@ describe('useOrphanedResources', () => {
 
     test('a position or group that 404s is not fetched again', async () => {
       const orphans = await loaded()
-      mockFetch.mockReturnValue({ response: Promise.reject(statusError(404)) })
+      mockFetch.mockReturnValue({ response: Promise.reject(httpError(404)) })
       const row = orphans.sections[1]!.rows[0]!
       await orphans.toggleView(row)
       expect(mockFetch).toHaveBeenCalledTimes(1)
@@ -189,7 +186,7 @@ describe('useOrphanedResources', () => {
 
     test('a failed fetch is shown on the row', async () => {
       const orphans = await loaded()
-      mockFetch.mockReturnValue({ response: Promise.reject(statusError(500)) })
+      mockFetch.mockReturnValue({ response: Promise.reject(httpError(500)) })
       const row = orphans.sections[2]!.rows[0]!
       await orphans.toggleView(row)
       expect(row.viewError).toBe('The resource could not be loaded (500).')
@@ -348,7 +345,7 @@ describe('useOrphanedResources', () => {
         { iri: POSITION, reason: 'not_found' },
         { iri: COMPONENT_2, reason: 'not_orphaned' },
       ]))
-      mockFetchReport.mockRejectedValue(statusError(500))
+      mockFetchReport.mockRejectedValue(httpError(500))
       await orphans.deleteAll()
       expect(orphans.sections.map(section => iris(section.rows))).toEqual([[COMPONENT_2], [], []])
       expect(orphans.deleteOutcome.value?.summary).toBe('Deleted 1 component and 1 component group, including anything they contained.')
@@ -358,14 +355,14 @@ describe('useOrphanedResources', () => {
     test('a re-read that finds no report also removes what was deleted locally', async () => {
       const orphans = await loaded()
       mockDeleteOrphans.mockResolvedValue(deletion({ componentGroups: [GROUP] }))
-      mockFetchReport.mockRejectedValue(statusError(404))
+      mockFetchReport.mockRejectedValue(httpError(404))
       await orphans.deleteSection(orphans.sections[2]!)
       expect(orphans.sections[2]!.rows).toEqual([])
       expect(orphans.hasReport.value).toBe(true)
     })
 
     test('a failed row delete keeps every row, shows the error on it and does not re-read', async () => {
-      mockDeleteOrphans.mockRejectedValue(statusError(422))
+      mockDeleteOrphans.mockRejectedValue(httpError(422))
       const orphans = await loaded()
       await orphans.deleteRow(orphans.sections[2]!.rows[0]!)
       expect(orphans.totalCount.value).toBe(4)
@@ -376,7 +373,7 @@ describe('useOrphanedResources', () => {
     })
 
     test('a failed section delete keeps its rows and shows the error on the section', async () => {
-      mockDeleteOrphans.mockRejectedValue(statusError(403))
+      mockDeleteOrphans.mockRejectedValue(httpError(403))
       const orphans = await loaded()
       await orphans.deleteSection(orphans.sections[0]!)
       expect(iris(orphans.sections[0]!.rows)).toEqual([COMPONENT, COMPONENT_2])
@@ -385,7 +382,7 @@ describe('useOrphanedResources', () => {
     })
 
     test('a failed delete everything keeps every row and shows the error', async () => {
-      mockDeleteOrphans.mockRejectedValue(statusError())
+      mockDeleteOrphans.mockRejectedValue(httpError())
       const orphans = await loaded()
       await orphans.deleteAll()
       expect(orphans.totalCount.value).toBe(4)
@@ -406,7 +403,7 @@ describe('useOrphanedResources', () => {
     })
 
     test('a new delete clears the previous outcome and errors', async () => {
-      mockDeleteOrphans.mockRejectedValueOnce(statusError(500))
+      mockDeleteOrphans.mockRejectedValueOnce(httpError(500))
       const orphans = await loaded()
       await orphans.deleteAll()
       await orphans.deleteRow(orphans.sections[1]!.rows[0]!)

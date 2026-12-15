@@ -1,13 +1,13 @@
 // @vitest-environment nuxt
 import { describe, expect, test, vi, beforeEach } from 'vitest'
 import { ref, defineComponent, h } from 'vue'
-import type { FetchError } from 'ofetch'
 import { createFetchError } from 'ofetch'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { flushPromises, mount } from '@vue/test-utils'
 import * as cwaComposable from '#cwa/composables/public/cwa'
 import { useCwaLogin } from '#cwa/composables/public/login'
 import { SSO_SIGN_IN_KEY } from '#cwa/api/auth/auth'
+import { httpError } from '../../../../test/utils/http-error'
 
 // `vi.mock('#imports')` does NOT intercept — see #265. Use mockNuxtImport.
 const mockNavigateTo = vi.hoisted(() => vi.fn())
@@ -17,18 +17,6 @@ const mockRoute = vi.hoisted(() => ({ path: '/sign-in', query: {} as Record<stri
 mockNuxtImport('useRoute', () => () => mockRoute)
 
 vi.mock('#build/cwa-login-path', () => ({ loginPath: '/sign-in' }))
-
-function makeFetchError(opts: { status?: number, message?: string, statusMessage?: string, request?: string } = {}): FetchError {
-  return createFetchError({
-    request: opts.request ?? 'https://api.example.com/login',
-    options: { method: 'POST' },
-    response: {
-      status: opts.status ?? 401,
-      statusText: opts.statusMessage ?? '',
-      _data: opts.message ? { message: opts.message } : {},
-    },
-  })
-}
 
 describe('useCwaLogin', () => {
   const mockAuth = {
@@ -104,7 +92,7 @@ describe('useCwaLogin', () => {
     const order: string[] = []
     const onSignedIn = vi.fn(() => order.push('signedIn'))
     mockNavigateTo.mockImplementation(() => order.push('navigate'))
-    mockAuth.signIn.mockResolvedValueOnce(makeFetchError({ status: 401 }))
+    mockAuth.signIn.mockResolvedValueOnce(httpError(401, {}, { request: 'https://api.example.com/login', method: 'POST' }))
     const login = useCwaLogin({ onSignedIn })
     await login.signIn()
     expect(onSignedIn).not.toHaveBeenCalled()
@@ -119,7 +107,7 @@ describe('useCwaLogin', () => {
 
   describe('sign-in failures are explained in plain words, never in the server\'s', () => {
     test('a 401 from the login request is wrong credentials, whatever the server says', async () => {
-      mockAuth.signIn.mockResolvedValue(makeFetchError({ status: 401, message: 'Bad credentials, please verify that your username/password are correctly set.' }))
+      mockAuth.signIn.mockResolvedValue(httpError(401, { message: 'Bad credentials, please verify that your username/password are correctly set.' }, { request: 'https://api.example.com/login', method: 'POST' }))
       const { signIn, error } = useCwaLogin()
       await signIn()
       expect(error.value).toBe('Invalid credentials.')
@@ -129,16 +117,16 @@ describe('useCwaLogin', () => {
       ['https://api.example.com/me'],
       ['https://api.example.com/_api/me'],
     ])('a 401 once signed in (%s) is the sign-in cookie not being kept', async (request) => {
-      mockAuth.signIn.mockResolvedValue(makeFetchError({ status: 401, message: 'JWT Token not found', request }))
+      mockAuth.signIn.mockResolvedValue(httpError(401, { message: 'JWT Token not found' }, { request, method: 'POST' }))
       const { signIn, error } = useCwaLogin()
       await signIn()
       expect(error.value).toBe('We couldn\'t keep you signed in. Your browser didn\'t store the sign-in cookie; check the site\'s cookie settings or try again.')
     })
 
     test.each([
-      [makeFetchError({ status: 500, message: 'SQLSTATE[HY000] [2002] Connection refused' })],
-      [makeFetchError({ status: 400, message: 'The key "username" must be provided.' })],
-      [makeFetchError({ status: 503, statusMessage: 'Service Unavailable' })],
+      [httpError(500, { message: 'SQLSTATE[HY000] [2002] Connection refused' }, { request: 'https://api.example.com/login', method: 'POST' })],
+      [httpError(400, { message: 'The key "username" must be provided.' }, { request: 'https://api.example.com/login', method: 'POST' })],
+      [httpError(503, {}, { statusText: 'Service Unavailable', request: 'https://api.example.com/login', method: 'POST' })],
       [createFetchError({ request: 'https://api.example.com/login', options: {}, error: new TypeError('Failed to fetch') })],
     ])('any other failure is a generic line (%#)', async (failure) => {
       mockAuth.signIn.mockResolvedValue(failure)
@@ -223,7 +211,7 @@ describe('useCwaLogin', () => {
 
     test('does not redirect at all when sign-in fails', async () => {
       mockRoute.query = { redirect: '/conference' }
-      mockAuth.signIn.mockResolvedValue(makeFetchError({ message: 'Invalid credentials' }))
+      mockAuth.signIn.mockResolvedValue(httpError(401, { message: 'Invalid credentials' }, { request: 'https://api.example.com/login', method: 'POST' }))
       const { signIn } = useCwaLogin()
       await signIn()
       expect(mockNavigateTo).not.toHaveBeenCalled()
@@ -231,7 +219,7 @@ describe('useCwaLogin', () => {
   })
 
   test('signIn clears previous error before each attempt', async () => {
-    mockAuth.signIn.mockResolvedValueOnce(makeFetchError({ message: 'First error' }))
+    mockAuth.signIn.mockResolvedValueOnce(httpError(401, { message: 'First error' }, { request: 'https://api.example.com/login', method: 'POST' }))
     mockAuth.signIn.mockResolvedValueOnce({ '@id': '/users/1' })
     const { signIn, error } = useCwaLogin()
     await signIn()
@@ -376,7 +364,7 @@ describe('useCwaLogin', () => {
     test('a session the browser does not keep after the code goes back to the password with the cookie message', async () => {
       const { verify, code, step, error } = await atCodeStep()
       code.value = '123456'
-      mockAuth.completeSignIn.mockResolvedValue(makeFetchError({ status: 401, request: 'https://api.example.com/me' }))
+      mockAuth.completeSignIn.mockResolvedValue(httpError(401, {}, { request: 'https://api.example.com/me', method: 'POST' }))
       await verify()
       expect(step.value).toBe('password')
       expect(error.value).toBe('We couldn\'t keep you signed in. Your browser didn\'t store the sign-in cookie; check the site\'s cookie settings or try again.')

@@ -5,23 +5,13 @@ import { consola as logger } from 'consola'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import * as cwaComposable from '#cwa/composables/public/cwa'
 import { useCwaForgotPassword } from '#cwa/composables/public/forgot-password'
+import { httpError } from '../../../../test/utils/http-error'
 
 vi.mock('#build/cwa-login-path', () => ({ loginPath: '/sign-in' }))
 
 // `vi.mock('#imports')` does NOT intercept — see #265. Use mockNuxtImport.
 const mockNavigateTo = vi.hoisted(() => vi.fn())
 mockNuxtImport('navigateTo', () => mockNavigateTo)
-
-function makeFetchError(status: number, message?: string, statusMessage?: string) {
-  return createFetchError({
-    options: { method: 'POST' },
-    response: {
-      status,
-      statusText: statusMessage ?? '',
-      _data: message ? { message } : {},
-    },
-  })
-}
 
 describe('useCwaForgotPassword', () => {
   const mockAuth = { forgotPassword: vi.fn() }
@@ -57,7 +47,7 @@ describe('useCwaForgotPassword', () => {
   })
 
   test('doSubmit clears error before each submission', async () => {
-    mockAuth.forgotPassword.mockResolvedValueOnce(makeFetchError(500, 'Server error'))
+    mockAuth.forgotPassword.mockResolvedValueOnce(httpError(500, { message: 'Server error' }))
     mockAuth.forgotPassword.mockResolvedValueOnce({})
     const { doSubmit, credentials, error } = useCwaForgotPassword()
     credentials.username = 'user@example.com'
@@ -68,7 +58,7 @@ describe('useCwaForgotPassword', () => {
   })
 
   test('doSubmit FetchError 404 sets username not found message', async () => {
-    mockAuth.forgotPassword.mockResolvedValue(makeFetchError(404))
+    mockAuth.forgotPassword.mockResolvedValue(httpError(404, {}))
     const { doSubmit, credentials, error } = useCwaForgotPassword()
     credentials.username = 'ghost@example.com'
     await doSubmit()
@@ -76,7 +66,7 @@ describe('useCwaForgotPassword', () => {
   })
 
   test('doSubmit FetchError with data.message uses that message', async () => {
-    mockAuth.forgotPassword.mockResolvedValue(makeFetchError(500, 'Custom API error'))
+    mockAuth.forgotPassword.mockResolvedValue(httpError(500, { message: 'Custom API error' }))
     const { doSubmit, credentials, error } = useCwaForgotPassword()
     credentials.username = 'user@example.com'
     await doSubmit()
@@ -84,7 +74,7 @@ describe('useCwaForgotPassword', () => {
   })
 
   test('doSubmit FetchError with statusMessage falls back to it', async () => {
-    mockAuth.forgotPassword.mockResolvedValue(makeFetchError(502, undefined, 'Bad Gateway'))
+    mockAuth.forgotPassword.mockResolvedValue(httpError(502, {}, { statusText: 'Bad Gateway' }))
     const { doSubmit, credentials, error } = useCwaForgotPassword()
     credentials.username = 'user@example.com'
     await doSubmit()
@@ -151,7 +141,7 @@ describe('useCwaForgotPassword', () => {
   })
 
   test('a failed send says so, rather than implying an email is on its way (#353)', async () => {
-    mockAuth.forgotPassword.mockResolvedValue(makeFetchError(503, 'Symfony mailer transport error'))
+    mockAuth.forgotPassword.mockResolvedValue(httpError(503, { message: 'Symfony mailer transport error' }))
     const { doSubmit, credentials, error, success } = useCwaForgotPassword()
     credentials.username = 'user@example.com'
 
@@ -163,7 +153,7 @@ describe('useCwaForgotPassword', () => {
 
   test('a 400 with no body asks the visitor to contact the administrator and warns once (#356)', async () => {
     const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
-    mockAuth.forgotPassword.mockResolvedValue(makeFetchError(400, undefined, 'Bad Request'))
+    mockAuth.forgotPassword.mockResolvedValue(httpError(400, {}, { statusText: 'Bad Request' }))
     const { doSubmit, credentials, error, success } = useCwaForgotPassword()
     credentials.username = 'user@example.com'
 
