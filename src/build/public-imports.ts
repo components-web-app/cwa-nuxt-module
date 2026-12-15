@@ -46,6 +46,6 @@ export function publicImports(resolve: (path: string) => string) {
       const from = resolve(`./runtime/composables/${file}`)
       return [...values.map(name => ({ name, from })), ...types.map(name => ({ name, from, type: true }))]
     }),
-    { name: 'useCwaAdminItem', from: resolve('../layer/_composables/useCwaAdminItem') },
+    { name: 'useCwaAdminItem', from: resolve('./layer/_composables/useCwaAdminItem') },
   ]
 }
