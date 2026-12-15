@@ -1,13 +1,13 @@
 import { CwaResourceTypes, getResourceTypeFromIri } from '#cwa/resources/resource-utils'
 import type { Resources } from '#cwa/resources/resources'
 import type { ComponentUi, ManagerTab } from '#cwa/types'
-import { useNuxtApp } from '#imports'
 import { consola as logger } from 'consola'
 import type { App, ComponentPublicInstance, ComputedRef, Ref, ShallowRef } from 'vue'
 import { computed, createApp, nextTick, ref, shallowRef, unref, watch } from 'vue'
 import type { AdminStore, CwaAdminStoreInterface } from '../storage/stores/admin/admin-store'
 import type { CwaResourcesStoreInterface, ResourcesStore } from '../storage/stores/resources/resources-store'
 import type { ManageableResourceOps } from './manageable-resource'
+import { appContainer } from './app-container'
 
 interface _ResourceStackItem {
   iri: string
@@ -477,7 +477,7 @@ export default class ResourceStackManager {
       return
     }
 
-    const container = useNuxtApp().vueApp._container
+    const container = appContainer(this.vueApp)
     const { default: ComponentFocus } = this.focusModule ?? await this.loadFocusComponent()
     if (generation !== this.focusGeneration) {
       return

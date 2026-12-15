@@ -31,6 +31,7 @@ import { useOneBar } from '#cwa/admin/one-bar'
 import BarTab from '#cwa/templates/components/core/admin/BarTab.vue'
 import { holdScrollPadding } from '#cwa/admin/scroll-padding'
 import { editClickPoints, replayEditClick } from '#cwa/admin/edit-on-click'
+import { decideEditClick, decidePageFieldClick } from '#cwa/admin/edit-click'
 import { componentGroupCapacity } from '#cwa/resources/component-group-capacity'
 import type { EditPoints } from '#cwa/admin/edit-on-click'
 import { barActionKey } from '#cwa/admin/action-focus'
@@ -196,14 +197,11 @@ function clickPageField(e: MouseEvent, type: 'page' | 'layout') {
     completeStack(e, undefined)
     stackManager.restorePreviousStack()
   }
-  if (ownControl || (e.detail && (selectingText || e.target !== mousedownTarget))) {
-    return true
+  const action = decidePageFieldClick({ ownControl, link: !!link, keyboard: !e.detail, selectingText, pressedElsewhere: e.target !== mousedownTarget })
+  if (action === 'link') {
+    linkTarget.value = { stack: [], type, point: clickPoint(e, link), link: link!, marked, key: ++clickedTargetKey }
   }
-  if (link) {
-    linkTarget.value = { stack: [], type, point: clickPoint(e, link), link, marked, key: ++clickedTargetKey }
-    return true
-  }
-  openPageField(marked)
+  action === 'open' && openPageField(marked)
   return true
 }
 
@@ -215,13 +213,19 @@ async function clickHandler(e: MouseEvent, type: 'page' | 'layout') {
   const anchor = clickedLink(e)
   anchor && e.preventDefault()
   const link = edit?.end ? undefined : anchor
-  // attempt to prevent selecting when dragging mouse over different resources which will not trigger a click on either
-  if (e.target !== mousedownTarget && !$cwa.admin.resourceStackManager.isPopulating.value && !(link && !e.detail)) {
+  const stackManager = $cwa.admin.resourceStackManager
+  const action = decideEditClick({
+    pressedElsewhere: e.target !== mousedownTarget,
+    populating: stackManager.isPopulating.value,
+    link: !!link,
+    keyboard: !e.detail,
+    cloning: !!cloneMode.source.value,
+  })
+  if (action === 'ignore') {
     return
   }
   completeStack(e, type)
-  const stackManager = $cwa.admin.resourceStackManager
-  if (!cloneMode.source.value && !link) {
+  if (action === 'select') {
     const selected = await stackManager.selectStackIndex(0, false)
     selected && edit && replayEditClick(stackManager, edit)
     selected && addToEmptyGroup(e)
@@ -233,14 +237,14 @@ async function clickHandler(e: MouseEvent, type: 'page' | 'layout') {
     return
   }
   const target = { stack, type, point: clickPoint(e, link), link, key: ++clickedTargetKey }
-  if (cloneMode.source.value) {
+  if (action === 'place') {
     cloneTarget.value = target
     return
   }
-  if (!link || (stack.length && !await stackManager.switchScope(type))) {
+  if (stack.length && !await stackManager.switchScope(type)) {
     return
   }
-  linkTarget.value = { ...target, link, edit }
+  linkTarget.value = { ...target, link: link!, edit }
 }
 
 function addToEmptyGroup(e: MouseEvent) {

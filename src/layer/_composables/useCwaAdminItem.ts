@@ -1,9 +1,10 @@
-import { ref } from 'vue'
+import { computed } from 'vue'
+import type { MaybeRefOrGetter, Ref } from 'vue'
 import { useCwa } from '#cwa/composables/cwa'
-import { useCwaConfirm } from '#cwa/composables/cwa-confirm'
 import type { CwaConfirmOptions } from '#cwa/types/confirm'
 import { useCwaToast } from '#cwa/composables/cwa-toast'
 import { useItemPage } from './useItemPage'
+import { useAdminAction } from './useAdminAction'
 
 export interface CwaAdminItemAction {
   endpoint: string
@@ -13,22 +14,22 @@ export interface CwaAdminItemAction {
   success?: string
 }
 
-export const useCwaAdminItem = (ops: Parameters<typeof useItemPage>[0]) => {
+export interface CwaAdminItemOptions {
+  createEndpoint: string | Ref<string>
+  emit: ((evt: 'close') => void) & ((evt: 'reload') => void)
+  resourceType?: string
+  defaultResource: MaybeRefOrGetter<Record<string, unknown>>
+  endpoint?: Ref<string | undefined>
+}
+
+export const useCwaAdminItem = (ops: CwaAdminItemOptions) => {
   const $cwa = useCwa()
-  const confirm = useCwaConfirm()
   const toast = useCwaToast()
   const itemPage = useItemPage(ops)
-  const actionRunning = ref(false)
+  const { asking, busy, run } = useAdminAction()
 
   async function runAction(action: CwaAdminItemAction): Promise<boolean> {
-    if (actionRunning.value) {
-      return false
-    }
-    actionRunning.value = true
-    try {
-      if (action.confirm && !(await confirm(action.confirm))) {
-        return false
-      }
+    const done = await run(async () => {
       await $cwa.resourcesManager.send(action.endpoint, action.method ?? 'POST', action.body)
       if ($cwa.resourcesManager.errors.some(error => error.event?.endpoint === action.endpoint)) {
         return false
@@ -39,15 +40,13 @@ export const useCwaAdminItem = (ops: Parameters<typeof useItemPage>[0]) => {
       await itemPage.loadResource()
       ops.emit('reload')
       return true
-    }
-    finally {
-      actionRunning.value = false
-    }
+    }, action.confirm)
+    return done ?? false
   }
 
   return {
     ...itemPage,
     runAction,
-    actionRunning,
+    actionRunning: computed(() => asking.value || busy.value),
   }
 }

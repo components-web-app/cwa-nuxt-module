@@ -10,7 +10,7 @@ import { useReorderUndo } from '#cwa/admin/reorder-undo'
 import { toneBehind } from '#cwa/admin/save-outline'
 import { CwaResourceTypes, getResourceTypeFromIri } from '#cwa/resources/resource-utils'
 import MoveHandle from '#cwa/templates/components/main/admin/resource-manager/MoveHandle.vue'
-import { useNuxtApp } from '#app/nuxt'
+import { useOverlayLayer } from '#cwa/admin/overlay-layer'
 
 interface Hovered {
   elements: Ref<HTMLElement[]>
@@ -20,7 +20,7 @@ interface Hovered {
 const HANDLE_GRACE_MS = 200
 
 const $cwa = useCwa()
-const teleportTarget: Element | string = useNuxtApp().vueApp._container ?? 'body'
+const { teleportTarget, redrawCount } = useOverlayLayer($cwa, { followsPage: false, captured: ['scroll'] })
 const { target: cloneTarget, source: cloneSource } = useCloneMode($cwa)
 const { offer } = useReorderUndo($cwa)
 const handle = useTemplateRef('handle')
@@ -29,7 +29,6 @@ const focused = shallowRef<Ref<HTMLElement[]>>()
 const focusKey = ref(0)
 const dragged = ref<string>()
 const hoverKey = ref(0)
-const redrawCount = ref(0)
 const pointerHovers = typeof window.matchMedia === 'function' && window.matchMedia('(hover: hover) and (pointer: fine)').matches
 
 function innermostComponentAt(node: Node): Hovered | undefined {
@@ -187,16 +186,9 @@ watch(outlined, (elements, _, onCleanup) => {
   })
 }, { immediate: true })
 
-function redraw() {
-  redrawCount.value++
-}
-
 onMounted(() => {
   document.addEventListener('focusin', onFocusIn)
   document.addEventListener('focusout', onFocusOut)
-  window.addEventListener('scroll', redraw, true)
-  window.addEventListener('resize', redraw)
-  $cwa.admin.eventBus.on('redrawFocus', redraw)
   if (!pointerHovers) {
     return
   }
@@ -210,9 +202,6 @@ onBeforeUnmount(() => {
   document.removeEventListener('focusout', onFocusOut)
   document.removeEventListener('mouseover', onMouseOver)
   document.removeEventListener('mouseout', onMouseOut)
-  window.removeEventListener('scroll', redraw, true)
-  window.removeEventListener('resize', redraw)
-  $cwa.admin.eventBus.off('redrawFocus', redraw)
 })
 </script>
 

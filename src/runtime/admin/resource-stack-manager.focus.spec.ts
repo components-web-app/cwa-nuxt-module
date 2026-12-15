@@ -15,10 +15,7 @@ vi.mock('#cwa/templates/components/main/admin/resource-manager/ComponentFocus.vu
   },
 }))
 
-const mockVueAppContainer = vi.hoisted(() => ({ value: null as null | HTMLElement }))
-vi.mock('#app/nuxt', () => ({
-  useNuxtApp: () => ({ vueApp: { _container: mockVueAppContainer.value } }),
-}))
+const mockVueAppContainer = { value: null as null | HTMLElement }
 
 function createManager() {
   const adminStore = { useStore: () => ({ state: reactive({ isEditing: true }) }) }
@@ -35,7 +32,12 @@ function createManager() {
     isDataPage: ref(false),
     isPageDataResource: () => ref(false),
   }
-  return new ResourceStackManager(adminStore as any, resourcesStore as any, resources as any)
+  const vueApp = {
+    get _container() {
+      return mockVueAppContainer.value
+    },
+  }
+  return new ResourceStackManager(adminStore as any, resourcesStore as any, resources as any, vueApp as any)
 }
 
 function selectResource(manager: ResourceStackManager, iri: string, domElements: Ref<HTMLElement[]>) {

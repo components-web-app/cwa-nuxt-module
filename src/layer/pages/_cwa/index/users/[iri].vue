@@ -319,6 +319,7 @@ import PersonalDataDownload from '#cwa/templates/components/core/admin/PersonalD
 import AccountErasure from '#cwa/templates/components/core/admin/AccountErasure.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useItemPage } from '#cwa-layer/_composables/useItemPage'
+import { useAdminAction } from '#cwa-layer/_composables/useAdminAction'
 import { useCwaResendVerifyEmail } from '#cwa/composables/useCwaResendVerifyEmail'
 import { useCwa } from '#cwa/composables/cwa'
 import { useCwaConfirm } from '#cwa/composables/cwa-confirm'
@@ -668,7 +669,7 @@ const idleInfo = computed(() => {
   const siteDefault = minutes === null ? ' The site default for them is no limit.' : typeof minutes === 'number' ? ` The site default for them is ${idleMinutesLabel(minutes)}.` : ''
   return `After this many minutes without using the admin, they're asked to sign in again. From 5 to 1440 (a day). Leave it empty for the site default.${siteDefault}`
 })
-const signingOutEverywhere = ref(false)
+const { busy: signingOutEverywhere, run: runSignOutEverywhere } = useAdminAction()
 
 async function signOutUserEverywhere() {
   const iri = resource.value?.['@id']
@@ -676,7 +677,15 @@ async function signOutUserEverywhere() {
     return
   }
   const name = username.value || 'this user'
-  const confirmed = await confirm({
+  await runSignOutEverywhere(async () => {
+    try {
+      await signUserOutEverywhere($cwa, iri)
+      toast.show({ tone: 'success', title: `${name} is signed out everywhere` })
+    }
+    catch (error) {
+      toast.show({ tone: 'error', title: `${name} wasn't signed out.`, description: signOutEverywhereRefusal(error) })
+    }
+  }, {
     title: `Sign “${name}” out everywhere?`,
     lines: [
       { text: 'This ends every session they have, on every device and browser, and they must sign in again.', emphasis: 'strong' },
@@ -687,20 +696,6 @@ async function signOutUserEverywhere() {
     go: 'Sign out everywhere',
     tone: 'danger',
   })
-  if (!confirmed) {
-    return
-  }
-  signingOutEverywhere.value = true
-  try {
-    await signUserOutEverywhere($cwa, iri)
-    toast.show({ tone: 'success', title: `${name} is signed out everywhere` })
-  }
-  catch (error) {
-    toast.show({ tone: 'error', title: `${name} wasn't signed out.`, description: signOutEverywhereRefusal(error) })
-  }
-  finally {
-    signingOutEverywhere.value = false
-  }
 }
 
 async function confirmThen<T>(options: CwaConfirmOptions, send: () => Promise<T>): Promise<StepUpOutcome<T>> {
@@ -760,22 +755,16 @@ async function resetUserTwoFactor() {
   }
 }
 
-const cancellingEmailChange = ref(false)
+const { busy: cancellingEmailChange, run: runCancelEmailChange } = useAdminAction()
 
 async function cancelEmailChange() {
   const iri = resource.value?.['@id']
   if (!iri) {
     return
   }
-  cancellingEmailChange.value = true
-  try {
-    await $cwa.resourcesManager.updateResource({
-      endpoint: iri,
-      data: { newEmailAddress: null },
-    })
-  }
-  finally {
-    cancellingEmailChange.value = false
-  }
+  await runCancelEmailChange(() => $cwa.resourcesManager.updateResource({
+    endpoint: iri,
+    data: { newEmailAddress: null },
+  }))
 }
 </script>

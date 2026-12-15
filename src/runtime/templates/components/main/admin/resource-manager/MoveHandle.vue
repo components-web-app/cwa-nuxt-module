@@ -9,6 +9,7 @@ import InfoTooltip from '#cwa/templates/components/core/ui/InfoTooltip.vue'
 import { useHoverTip } from '#cwa/templates/components/core/ui/hover-tip'
 import GripIcon from '#cwa/templates/components/ui/icon/GripIcon.vue'
 import { useNuxtApp } from '#app/nuxt'
+import { appContainer } from '#cwa/admin/app-container'
 import { publishBlocked } from '#cwa/admin/publish-permission'
 
 const { movable, element, redrawCount } = defineProps<{
@@ -74,7 +75,7 @@ const positionDrag = createPositionDrag({
   boxOf,
   ghostOf: positionIri => ({
     elements: elementsBeside($cwa, positionIri, element),
-    container: (vueApp._container as HTMLElement | null) ?? document.body,
+    container: appContainer(vueApp) ?? document.body,
   }),
   viewport: editableViewport,
   onReorder: ({ from, to }) => emit('moved', { from, to }),

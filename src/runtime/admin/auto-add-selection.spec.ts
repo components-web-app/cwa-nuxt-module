@@ -1,6 +1,7 @@
 // @vitest-environment nuxt
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
+import { useNuxtApp } from '#app/nuxt'
 import { computed, defineComponent, h, nextTick, ref, toRef } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
@@ -138,8 +139,9 @@ function build(opts: { publishable?: boolean } = {}) {
   const fetchStatusManager = new FetchStatusManager(fetcherStoreDef, mercure as never, apiDocumentation as never, resourcesStoreDef, undefined, nuxtApp as never)
   const fetcher = new Fetcher(cwaFetch as never, fetchStatusManager, router as never, resourcesStoreDef)
   const resources = new Resources(resourcesStoreDef, fetcherStoreDef)
-  const admin = new Admin(adminStoreDef, resourcesStoreDef, resources)
-  const resourcesManager = new ResourcesManager(cwaFetch as never, resourcesStoreDef, fetchStatusManager, errorStoreDef, fetcher, admin, resources)
+  const { vueApp } = useNuxtApp()
+  const admin = new Admin(adminStoreDef, resourcesStoreDef, resources, vueApp)
+  const resourcesManager = new ResourcesManager(cwaFetch as never, resourcesStoreDef, fetchStatusManager, errorStoreDef, fetcher, admin, resources, vueApp)
 
   const resourcesStore = resourcesStoreDef.useStore()
   const save = (resource: any) => {
