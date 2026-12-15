@@ -1,17 +1,18 @@
 // @vitest-environment happy-dom
 
+import { mockedInstance } from '../utils/mocked-instance'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import Mercure from '../mercure/mercure'
-import ApiDocumentation from '../api-documentation'
-import { ResourcesStore } from '../../storage/stores/resources/resources-store'
-import { FetcherStore } from '../../storage/stores/fetcher/fetcher-store'
-import { Resources } from '../../resources/resources'
-import FetchStatusManager from './fetch-status-manager'
-import Fetcher from './fetcher'
+import Mercure from '#cwa/api/mercure/mercure'
+import ApiDocumentation from '#cwa/api/api-documentation'
+import { ResourcesStore } from '#cwa/storage/stores/resources/resources-store'
+import { FetcherStore } from '#cwa/storage/stores/fetcher/fetcher-store'
+import { Resources } from '#cwa/resources/resources'
+import FetchStatusManager from '#cwa/api/fetcher/fetch-status-manager'
+import Fetcher from '#cwa/api/fetcher/fetcher'
 
-vi.mock('../mercure/mercure')
-vi.mock('../api-documentation')
+vi.mock('#cwa/api/mercure/mercure')
+vi.mock('#cwa/api/api-documentation')
 
 const positionIri = '/_/component_positions/body'
 const groupIri = '/_/component_groups/primary'
@@ -51,7 +52,7 @@ function setup() {
     const respond = () => resolve({ _data: answer(url, path), headers: { get: () => null } })
     hold.positions && url === positionIri ? held.push({ path, respond }) : respond()
   }))
-  const manager = new FetchStatusManager(fetcherStore, new Mercure(), new ApiDocumentation(), resourcesStore, undefined, { runWithContext: () => undefined } as never)
+  const manager = new FetchStatusManager(fetcherStore, mockedInstance(Mercure), mockedInstance(ApiDocumentation), resourcesStore, undefined, { runWithContext: () => undefined } as never)
   const fetcher = new Fetcher({ fetch: { raw } } as never, manager, { currentRoute: { value: { query: {} } } } as never, resourcesStore)
   const resources = new Resources(resourcesStore, fetcherStore)
   return {

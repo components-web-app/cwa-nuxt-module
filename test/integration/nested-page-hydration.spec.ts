@@ -1,19 +1,20 @@
 // @vitest-environment happy-dom
 
+import { mockedInstance } from '../utils/mocked-instance'
 import { describe, test, expect, beforeEach, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import Mercure from '../mercure/mercure'
-import ApiDocumentation from '../api-documentation'
-import { ResourcesStore } from '../../storage/stores/resources/resources-store'
-import { FetcherStore } from '../../storage/stores/fetcher/fetcher-store'
-import { FinishFetchManifestType } from '../../storage/stores/fetcher/actions'
-import type { NestedJsonStructure } from '../../storage/stores/fetcher/state'
-import type { CwaResource } from '../../resources/resource-utils'
-import FetchStatusManager from './fetch-status-manager'
-import Fetcher from './fetcher'
+import Mercure from '#cwa/api/mercure/mercure'
+import ApiDocumentation from '#cwa/api/api-documentation'
+import { ResourcesStore } from '#cwa/storage/stores/resources/resources-store'
+import { FetcherStore } from '#cwa/storage/stores/fetcher/fetcher-store'
+import { FinishFetchManifestType } from '#cwa/storage/stores/fetcher/actions'
+import type { NestedJsonStructure } from '#cwa/storage/stores/fetcher/state'
+import type { CwaResource } from '#cwa/resources/resource-utils'
+import FetchStatusManager from '#cwa/api/fetcher/fetch-status-manager'
+import Fetcher from '#cwa/api/fetcher/fetcher'
 
-vi.mock('../mercure/mercure')
-vi.mock('../api-documentation')
+vi.mock('#cwa/api/mercure/mercure')
+vi.mock('#cwa/api/api-documentation')
 
 const PARENT_PATH = '/conference'
 const CHILD_PATH = '/conference/programme'
@@ -92,7 +93,7 @@ let resourcesStore: ReturnType<ResourcesStore['useStore']>
 let fetcherStore: ReturnType<FetcherStore['useStore']>
 
 function createManager() {
-  return new FetchStatusManager(fetcherStoreDef, new Mercure(), new ApiDocumentation(), resourcesStoreDef)
+  return new FetchStatusManager(fetcherStoreDef, mockedInstance(Mercure), mockedInstance(ApiDocumentation), resourcesStoreDef, undefined, { runWithContext: () => undefined } as never)
 }
 
 function createFetcher(manager: FetchStatusManager) {

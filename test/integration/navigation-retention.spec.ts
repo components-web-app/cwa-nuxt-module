@@ -4,7 +4,7 @@ import { describe, test, expect, beforeEach, afterEach, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import * as app from 'nuxt/app'
 import { createCwaResourceError } from '#cwa/errors/cwa-resource-error'
-import { Resources } from './resources'
+import { Resources } from '#cwa/resources/resources'
 import { ResourcesStore } from '#cwa/storage/stores/resources/resources-store'
 import { FetcherStore } from '#cwa/storage/stores/fetcher/fetcher-store'
 import { FinishFetchManifestType } from '#cwa/storage/stores/fetcher/actions'
@@ -193,8 +193,8 @@ describe('#256 navigation retention', () => {
     const child2 = buildPage('child2')
     const home = buildPage('home')
 
-    const overviewNested: NestedJsonStructure[] = [parent.tree[0], overview.tree[0]]
-    const child2Nested: NestedJsonStructure[] = [parent.tree[0], child2.tree[0]]
+    const overviewNested: NestedJsonStructure[] = [parent.tree[0]!, overview.tree[0]!]
+    const child2Nested: NestedJsonStructure[] = [parent.tree[0]!, child2.tree[0]!]
 
     fullyLoadView(overview.routeIri, overviewNested, [...parent.resourcesList, ...overview.resourcesList])
     expect(resources.pageIriAtDepth(0).value).toBe(parent.pageIri)
@@ -233,7 +233,7 @@ describe('#256 navigation retention', () => {
 
     const child = buildPage('child')
     const childRouteIri = '/_/routes//parent/child'
-    const nestedTree: NestedJsonStructure[] = [p.tree[0], child.tree[0]]
+    const nestedTree: NestedJsonStructure[] = [p.tree[0]!, child.tree[0]!]
 
     const token = startPrimary(childRouteIri, `${childRouteIri}/manifest`)
     assertNeverBlank('nested: after startFetch(child) — still showing parent', p.iris, p.pageIri)
@@ -271,7 +271,7 @@ describe('#256 navigation retention', () => {
   })
 
   test('#257: the route cache is bounded by routeCacheLimit — LRU evicts oldest routes + their owned resources', async () => {
-    manager = new FetchStatusManager(fetcherStoreDef, {} as never, {} as never, resourcesStoreDef, 2)
+    manager = new FetchStatusManager(fetcherStoreDef, {} as never, {} as never, resourcesStoreDef, 2, { runWithContext: () => undefined } as never)
     const pages = [buildPage('p0'), buildPage('p1'), buildPage('p2')]
 
     for (const p of pages) {
@@ -284,11 +284,11 @@ describe('#256 navigation retention', () => {
       await manager.finishFetch({ token })
     }
 
-    expect(fetcherStore.routeCache.has(pages[0].routeIri)).toBe(false)
-    expect(fetcherStore.routeCache.has(pages[1].routeIri)).toBe(true)
-    expect(fetcherStore.routeCache.has(pages[2].routeIri)).toBe(true)
-    expect(resources.getResource(pages[0].pageIri).value?.data).toBeFalsy()
-    expect(resources.getResource(pages[2].pageIri).value?.data).toBeTruthy()
+    expect(fetcherStore.routeCache.has(pages[0]!.routeIri)).toBe(false)
+    expect(fetcherStore.routeCache.has(pages[1]!.routeIri)).toBe(true)
+    expect(fetcherStore.routeCache.has(pages[2]!.routeIri)).toBe(true)
+    expect(resources.getResource(pages[0]!.pageIri).value?.data).toBeFalsy()
+    expect(resources.getResource(pages[2]!.pageIri).value?.data).toBeTruthy()
   })
 
   test('#259: with no routeCacheLimit set, the route cache keeps 200 routes and evicts the oldest when the 201st is cached', async () => {
@@ -327,10 +327,10 @@ describe('#256 navigation retention', () => {
     const child2 = buildPage('child2')
     const c1Route = '/_/routes//s/child1'
     const c2Route = '/_/routes//s/child2'
-    const nested1: NestedJsonStructure[] = [parent.tree[0], child1.tree[0]]
-    const nested2: NestedJsonStructure[] = [parent.tree[0], child2.tree[0]]
+    const nested1: NestedJsonStructure[] = [parent.tree[0]!, child1.tree[0]!]
+    const nested2: NestedJsonStructure[] = [parent.tree[0]!, child2.tree[0]!]
 
-    manager = new FetchStatusManager(fetcherStoreDef, {} as never, {} as never, resourcesStoreDef, 1)
+    manager = new FetchStatusManager(fetcherStoreDef, {} as never, {} as never, resourcesStoreDef, 1, { runWithContext: () => undefined } as never)
 
     let token = startPrimary(c1Route, `${c1Route}/manifest`)
     deliverManifest(token, nested1)
@@ -407,7 +407,7 @@ describe('#259 route cache eviction is reference-counted', () => {
 
   function pageWithShared(id: string) {
     const page = buildPage(id)
-    const tree: NestedJsonStructure[] = [node(page.routeIri, [node(page.pageDataIri, [node(page.pageIri, [...page.tree[0].children[0].children[0].children, node(sharedIri)])])])]
+    const tree: NestedJsonStructure[] = [node(page.routeIri, [node(page.pageDataIri, [node(page.pageIri, [...page.tree[0]!.children[0]!.children[0]!.children, node(sharedIri)])])])]
     return { ...page, tree, resourcesList: [...page.resourcesList, shared] }
   }
 
@@ -501,7 +501,7 @@ describe('#287 a route that is not live yet', () => {
     fullyLoad(a)
 
     const gatedRouteIri = '/_/routes//launch'
-    const showError = vi.spyOn(app, 'showError').mockImplementation(() => {})
+    const showError = vi.spyOn(app, 'showError').mockImplementation((() => {}) as never)
 
     const token = startPrimary(gatedRouteIri, `${gatedRouteIri}/manifest`)
     beginResource(token, gatedRouteIri)
@@ -514,7 +514,7 @@ describe('#287 a route that is not live yet', () => {
     })
 
     expect(showError).toHaveBeenCalledOnce()
-    expect(showError.mock.calls[0][0]).toMatchObject({ statusCode: 404 })
+    expect(showError.mock.calls[0]![0]).toMatchObject({ statusCode: 404 })
     expect(displayFetchStatus()).toBeDefined()
     expect(resources.pageIriAtDepth(0).value).toBe(a.pageIri)
   })

@@ -1,18 +1,19 @@
 // @vitest-environment happy-dom
 
+import { mockedInstance } from '../utils/mocked-instance'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import type { Pinia } from 'pinia'
-import Mercure from '../mercure/mercure'
-import ApiDocumentation from '../api-documentation'
-import { ResourcesStore } from '../../storage/stores/resources/resources-store'
-import { FetcherStore } from '../../storage/stores/fetcher/fetcher-store'
-import { CwaResourceApiStatuses } from '../../storage/stores/resources/state'
-import FetchStatusManager from './fetch-status-manager'
-import Fetcher from './fetcher'
+import Mercure from '#cwa/api/mercure/mercure'
+import ApiDocumentation from '#cwa/api/api-documentation'
+import { ResourcesStore } from '#cwa/storage/stores/resources/resources-store'
+import { FetcherStore } from '#cwa/storage/stores/fetcher/fetcher-store'
+import { CwaResourceApiStatuses } from '#cwa/storage/stores/resources/state'
+import FetchStatusManager from '#cwa/api/fetcher/fetch-status-manager'
+import Fetcher from '#cwa/api/fetcher/fetcher'
 
-vi.mock('../mercure/mercure')
-vi.mock('../api-documentation')
+vi.mock('#cwa/api/mercure/mercure')
+vi.mock('#cwa/api/api-documentation')
 
 const collectionIri = '/component/titled_collections/1'
 const routeIri = '/_/routes//blog'
@@ -64,7 +65,7 @@ function useStores() {
 }
 
 function createFetcher(query: Query = {}, isServer = false) {
-  const manager = new FetchStatusManager(fetcherStoreDef, new Mercure(), new ApiDocumentation(), resourcesStoreDef, undefined, { runWithContext: () => undefined } as never)
+  const manager = new FetchStatusManager(fetcherStoreDef, mockedInstance(Mercure), mockedInstance(ApiDocumentation), resourcesStoreDef, undefined, { runWithContext: () => undefined } as never)
   const router = { currentRoute: { value: { path: '/blog', query } } }
   return new Fetcher({ fetch: { raw: vi.fn(respond) } } as never, manager, router as never, resourcesStoreDef, isServer)
 }

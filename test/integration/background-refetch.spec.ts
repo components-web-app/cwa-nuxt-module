@@ -1,19 +1,20 @@
 // @vitest-environment happy-dom
 
+import { mockedInstance } from '../utils/mocked-instance'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { consola } from 'consola'
-import Mercure from '../mercure/mercure'
-import ApiDocumentation from '../api-documentation'
-import { ResourcesStore } from '../../storage/stores/resources/resources-store'
-import { FetcherStore } from '../../storage/stores/fetcher/fetcher-store'
-import { CwaResourceApiStatuses } from '../../storage/stores/resources/state'
-import type { CwaResource } from '../../resources/resource-utils'
-import FetchStatusManager from './fetch-status-manager'
-import Fetcher from './fetcher'
+import Mercure from '#cwa/api/mercure/mercure'
+import ApiDocumentation from '#cwa/api/api-documentation'
+import { ResourcesStore } from '#cwa/storage/stores/resources/resources-store'
+import { FetcherStore } from '#cwa/storage/stores/fetcher/fetcher-store'
+import { CwaResourceApiStatuses } from '#cwa/storage/stores/resources/state'
+import type { CwaResource } from '#cwa/resources/resource-utils'
+import FetchStatusManager from '#cwa/api/fetcher/fetch-status-manager'
+import Fetcher from '#cwa/api/fetcher/fetcher'
 
-vi.mock('../mercure/mercure')
-vi.mock('../api-documentation')
+vi.mock('#cwa/api/mercure/mercure')
+vi.mock('#cwa/api/api-documentation')
 
 const componentIri = '/component/html_contents/hero'
 const draftIri = '/component/html_contents/hero-draft'
@@ -25,7 +26,7 @@ let resourcesStore: ReturnType<ResourcesStore['useStore']>
 let rawFetch: ReturnType<typeof vi.fn>
 
 function createFetcher() {
-  const manager = new FetchStatusManager(fetcherStoreDef, new Mercure(), new ApiDocumentation(), resourcesStoreDef)
+  const manager = new FetchStatusManager(fetcherStoreDef, mockedInstance(Mercure), mockedInstance(ApiDocumentation), resourcesStoreDef, undefined, { runWithContext: () => undefined } as never)
   const vueRouter = { currentRoute: { value: { path: '/', query: {} } } }
   return new Fetcher({ fetch: { raw: rawFetch } } as never, manager, vueRouter as never, resourcesStoreDef)
 }
@@ -64,7 +65,7 @@ describe('a failed background (noSave) re-fetch', () => {
     await createFetcher().fetchResource({ path: componentIri, noSave: true, shallowFetch: true })
 
     expect(rawFetch).toHaveBeenCalled()
-    expect(resourcesStore.current.byId[componentIri].apiState.status).toBe(CwaResourceApiStatuses.SUCCESS)
+    expect(resourcesStore.current.byId[componentIri]!.apiState.status).toBe(CwaResourceApiStatuses.SUCCESS)
     expect(JSON.parse(JSON.stringify(resourcesStore.current.byId[componentIri]))).toEqual(before)
     expect(consola.warn).toHaveBeenCalled()
   })
@@ -85,7 +86,7 @@ describe('a failed background (noSave) re-fetch', () => {
 
     await createFetcher().fetchResource({ path: componentIri, noSave: true, shallowFetch: true })
 
-    const apiState = resourcesStore.current.byId[componentIri].apiState
+    const apiState = resourcesStore.current.byId[componentIri]!.apiState
     expect(apiState.status).toBe(CwaResourceApiStatuses.ERROR)
     expect('error' in apiState && apiState.error?.statusCode).toBe(404)
   })
@@ -98,7 +99,7 @@ describe('a failed background (noSave) re-fetch', () => {
     await createFetcher().fetchResource({ path: componentIri, noSave: true, shallowFetch: true })
 
     expect(rawFetch).toHaveBeenCalled()
-    expect(resourcesStore.current.byId[componentIri].apiState.status).toBe(CwaResourceApiStatuses.ERROR)
+    expect(resourcesStore.current.byId[componentIri]!.apiState.status).toBe(CwaResourceApiStatuses.ERROR)
   })
 
   test('a failed foreground re-fetch of a loaded resource still sets ERROR', async () => {
@@ -108,6 +109,6 @@ describe('a failed background (noSave) re-fetch', () => {
     await createFetcher().fetchResource({ path: componentIri, shallowFetch: true })
 
     expect(rawFetch).toHaveBeenCalled()
-    expect(resourcesStore.current.byId[componentIri].apiState.status).toBe(CwaResourceApiStatuses.ERROR)
+    expect(resourcesStore.current.byId[componentIri]!.apiState.status).toBe(CwaResourceApiStatuses.ERROR)
   })
 })

@@ -1,18 +1,19 @@
 // @vitest-environment happy-dom
 
+import { mockedInstance } from '../utils/mocked-instance'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import Mercure from '../mercure/mercure'
-import ApiDocumentation from '../api-documentation'
-import { ResourcesStore } from '../../storage/stores/resources/resources-store'
-import { FetcherStore } from '../../storage/stores/fetcher/fetcher-store'
-import { CwaResourceApiStatuses } from '../../storage/stores/resources/state'
-import type { CwaResource } from '../../resources/resource-utils'
-import FetchStatusManager from './fetch-status-manager'
-import Fetcher from './fetcher'
+import Mercure from '#cwa/api/mercure/mercure'
+import ApiDocumentation from '#cwa/api/api-documentation'
+import { ResourcesStore } from '#cwa/storage/stores/resources/resources-store'
+import { FetcherStore } from '#cwa/storage/stores/fetcher/fetcher-store'
+import { CwaResourceApiStatuses } from '#cwa/storage/stores/resources/state'
+import type { CwaResource } from '#cwa/resources/resource-utils'
+import FetchStatusManager from '#cwa/api/fetcher/fetch-status-manager'
+import Fetcher from '#cwa/api/fetcher/fetcher'
 
-vi.mock('../mercure/mercure')
-vi.mock('../api-documentation')
+vi.mock('#cwa/api/mercure/mercure')
+vi.mock('#cwa/api/api-documentation')
 
 const componentIri = '/component/html_contents/hero'
 const loadedData = { '@id': componentIri, '@type': 'HtmlContent', '_metadata': { persisted: true }, 'html': '<p>good</p>' } as unknown as CwaResource
@@ -23,7 +24,7 @@ let resourcesStore: ReturnType<ResourcesStore['useStore']>
 let rawFetch: ReturnType<typeof vi.fn>
 
 function create(isServer = false) {
-  const manager = new FetchStatusManager(fetcherStoreDef, new Mercure(), new ApiDocumentation(), resourcesStoreDef)
+  const manager = new FetchStatusManager(fetcherStoreDef, mockedInstance(Mercure), mockedInstance(ApiDocumentation), resourcesStoreDef, undefined, { runWithContext: () => undefined } as never)
   const incompleteRender = vi.fn()
   manager.onIncompleteRender(incompleteRender)
   const vueRouter = { currentRoute: { value: { path: '/', query: {} } } }
@@ -82,7 +83,7 @@ describe('cancelling the reads still waiting, for sign-out (#706)', () => {
     const { fetcher, incompleteRender } = create()
     const waiting = fetcher.fetchResource({ path: componentIri, shallowFetch: true })
     await vi.waitFor(() => expect(rawFetch).toHaveBeenCalledOnce())
-    expect(resourcesStore.current.byId[componentIri].apiState.status).toBe(CwaResourceApiStatuses.IN_PROGRESS)
+    expect(resourcesStore.current.byId[componentIri]!.apiState.status).toBe(CwaResourceApiStatuses.IN_PROGRESS)
 
     fetcher.cancelReads()
     await waiting
