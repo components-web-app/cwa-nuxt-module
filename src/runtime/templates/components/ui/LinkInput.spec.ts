@@ -9,7 +9,7 @@ import { announceKey, managerTabKey, tabMetaOnlyKey } from '../core/ui/field-key
 const store = vi.hoisted(() => ({ entry: undefined as any }))
 const mockUpdateResource = vi.hoisted(() => vi.fn())
 
-vi.mock('#cwa/composables/cwa', () => ({
+vi.mock('#cwa/composables/public/cwa', () => ({
   useCwa: () => ({
     resources: {
       getResource: (iri: string) => computed(() => iri === '/component/links/1' ? store.entry : undefined),
@@ -25,7 +25,7 @@ vi.mock('#cwa/composables/cwa', () => ({
 }))
 vi.mock('#cwa/resources/model-editors', () => ({ registerModelEditor: vi.fn(() => () => {}), typedLocalValue: () => undefined, labelModelField: vi.fn(), modelFieldLabel: vi.fn() }))
 vi.mock('#cwa/resources/realtime-view', () => ({ realtimeView: () => ({ view: { value: undefined }, load: vi.fn().mockResolvedValue(undefined) }) }))
-vi.mock('#cwa/composables/cwa-resource-endpoint', () => ({ useCwaResourceEndpoint: () => ({ endpoint: { value: '/component/links/1' } }) }))
+vi.mock('#cwa/composables/public/cwa-resource-endpoint', () => ({ useCwaResourceEndpoint: () => ({ endpoint: { value: '/component/links/1' } }) }))
 vi.mock('#cwa/resources/field-state-writer', () => ({
   writeFieldStates: (write: (states: any) => void) => write({
     edited: () => {},

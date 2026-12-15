@@ -37,8 +37,8 @@ import { consola as logger } from 'consola'
 import { CwaResourceApiStatuses } from '../../../storage/stores/resources/state'
 import type { CwaResourceApiStateError } from '../../../storage/stores/resources/state'
 import { useCwa } from '#imports'
-import type { CwaResourceMeta } from '#cwa/composables/cwa-resource'
-import type { IriProp } from '#cwa/composables/cwa-resource.js'
+import type { CwaResourceMeta } from '#cwa/composables/public/cwa-resource'
+import type { IriProp } from '#cwa/composables/public/cwa-resource.js'
 import {
   CwaResourceTypes,
   getPublishedResourceState,

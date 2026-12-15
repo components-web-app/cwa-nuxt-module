@@ -13,7 +13,7 @@ import { dialogSubViewKey } from '../core/ui/field-keys'
 import type { DialogSubFooter, DialogSubViewContext, DialogSubViewGuard } from '../core/ui/field-keys'
 
 const { confirmMock } = vi.hoisted(() => ({ confirmMock: vi.fn() }))
-vi.mock('#cwa/composables/cwa-confirm', () => ({ useCwaConfirm: () => confirmMock }))
+vi.mock('#cwa/composables/public/cwa-confirm', () => ({ useCwaConfirm: () => confirmMock }))
 
 enableAutoUnmount(afterEach)
 

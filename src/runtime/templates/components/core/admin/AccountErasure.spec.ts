@@ -3,7 +3,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import AccountErasure from './AccountErasure.vue'
 import { axe } from '../../../../../../test/utils/axe'
-import * as cwaComposable from '#cwa/composables/cwa'
+import * as cwaComposable from '#cwa/composables/public/cwa'
 
 const { confirm, choose, show, ready, reauthenticate, download, owners } = vi.hoisted(() => ({
   confirm: vi.fn(),
@@ -14,10 +14,10 @@ const { confirm, choose, show, ready, reauthenticate, download, owners } = vi.ho
   download: vi.fn(async () => undefined),
   owners: [] as (() => unknown)[],
 }))
-vi.mock('#cwa/composables/cwa-confirm', () => ({ useCwaConfirm: () => confirm }))
+vi.mock('#cwa/composables/public/cwa-confirm', () => ({ useCwaConfirm: () => confirm }))
 vi.mock('#cwa/admin/resource-confirm', () => ({ confirmChoice: choose }))
 vi.mock('#cwa/composables/sso-step-up', () => ({ useSsoStepUp: () => ({ ready, reauthenticate, showLanding: vi.fn() }) }))
-vi.mock('#cwa/composables/cwa-toast', () => ({ useCwaToast: () => ({ show, dismiss: vi.fn() }) }))
+vi.mock('#cwa/composables/public/cwa-toast', () => ({ useCwaToast: () => ({ show, dismiss: vi.fn() }) }))
 vi.mock('#cwa/composables/personal-data-download', () => ({
   usePersonalDataDownload: (owner: () => unknown) => {
     owners.push(owner)

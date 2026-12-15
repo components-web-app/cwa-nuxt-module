@@ -5,12 +5,12 @@ import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import ConnectPage from './connect.vue'
 import { axe } from '../../../../test/utils/axe'
 import { useRouter } from '#app/composables/router'
-import * as cwaComposable from '#cwa/composables/cwa'
+import * as cwaComposable from '#cwa/composables/public/cwa'
 import { resolveRedirectTarget } from '#cwa/api/login-redirect'
 
 const { navigateTo, route, confirm, ready, reauthenticate, showLanding } = vi.hoisted(() => ({ navigateTo: vi.fn(), route: { path: '/_cwa/connect', query: {} as Record<string, unknown> }, confirm: vi.fn(), ready: vi.fn(async () => true), reauthenticate: vi.fn(async () => false), showLanding: vi.fn() }))
 mockNuxtImport('navigateTo', () => navigateTo)
-vi.mock('#cwa/composables/cwa-confirm', () => ({ useCwaConfirm: () => confirm }))
+vi.mock('#cwa/composables/public/cwa-confirm', () => ({ useCwaConfirm: () => confirm }))
 vi.mock('#cwa/composables/sso-step-up', () => ({ useSsoStepUp: () => ({ ready, reauthenticate, showLanding }) }))
 mockNuxtImport('useRoute', () => () => route)
 

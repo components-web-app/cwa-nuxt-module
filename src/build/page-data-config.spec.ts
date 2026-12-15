@@ -23,7 +23,7 @@ function load({ layers = ['site'], extensions = [], extensionTabs = [] }: { laye
     layers: layers.map(source),
     extensionRoots: extensions.map(name => join(dir, name)),
     extensionTabs,
-    imports: resolve('src/runtime/composables/define-cwa-page-data'),
+    imports: resolve('src/runtime/composables/public/define-cwa-page-data'),
     iconSvg: icon => icon === 'lucide:wine' ? '<svg wine>' : undefined,
     warn,
   })

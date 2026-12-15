@@ -89,7 +89,7 @@ import { listDate } from '#cwa/templates/components/core/admin/list-date'
 import FilterToggle from '#cwa/templates/components/core/ui/FilterToggle.vue'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import CwaUiAlert from '#cwa/templates/components/ui/Alert.vue'
-import { useCwaQueryBoundModel } from '#cwa/composables/cwa-query-bound-model'
+import { useCwaQueryBoundModel } from '#cwa/composables/public/cwa-query-bound-model'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 import { definePageMeta, useCwaResourceRoute } from '#imports'
 

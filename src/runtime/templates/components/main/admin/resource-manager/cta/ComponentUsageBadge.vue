@@ -5,7 +5,7 @@ import { infoArrow, infoPopover } from '#cwa/templates/components/core/ui/field-
 import { computed, ref, watch } from 'vue'
 import { PopoverArrow, PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { navigateTo } from '#app/composables/router'
-import { useCwa } from '#cwa/composables/cwa'
+import { useCwa } from '#cwa/composables/public/cwa'
 import { CwaResourceTypes, getResourceTypeFromIri } from '#cwa/resources/resource-utils'
 import { fetchComponentUsage } from '#cwa/admin/component-usage'
 import type { ComponentUsage, ComponentUsagePage } from '#cwa/admin/component-usage'

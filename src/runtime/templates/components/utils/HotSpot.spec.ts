@@ -9,7 +9,7 @@ import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { axe } from '../../../../../test/utils/axe'
 import HotSpot from './HotSpot.vue'
 
-vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => ({ admin: { eventBus: { emit: vi.fn() } } }) }))
+vi.mock('#cwa/composables/public/cwa', () => ({ useCwa: () => ({ admin: { eventBus: { emit: vi.fn() } } }) }))
 
 enableAutoUnmount(afterEach)
 

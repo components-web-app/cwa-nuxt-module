@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import PagePurgeCache from './PagePurgeCache.vue'
-import * as cwaComposable from '#cwa/composables/cwa'
+import * as cwaComposable from '#cwa/composables/public/cwa'
 import { ResourceTypeFromIri } from '#cwa/resources/resource-utils'
 import { drawsFocusRing } from '../../../../../../test/utils/focus-ring'
 

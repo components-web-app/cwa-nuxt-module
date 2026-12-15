@@ -13,7 +13,7 @@
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
 import PageResourceAdminModal from '#cwa/templates/components/core/admin/PageResourceAdminModal.vue'
-import { useCwa } from '#cwa/composables/cwa'
+import { useCwa } from '#cwa/composables/public/cwa'
 import { CwaResourceTypes, getResourceTypeFromIri } from '#cwa/resources/resource-utils'
 import type { PageFieldTarget } from '#cwa/admin/page-fields'
 

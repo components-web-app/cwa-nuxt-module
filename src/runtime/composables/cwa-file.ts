@@ -1,5 +1,6 @@
-import { useCwaResourceEndpoint } from '#cwa/composables/cwa-resource-endpoint'
+import { useCwaResourceEndpoint } from '#cwa/composables/public/cwa-resource-endpoint'
 import { computed, onMounted, ref, type Ref, type ShallowRef, type ComputedRef } from 'vue'
+import type { CwaFileReturnType, MediaFile } from '#cwa/composables/public/cwa-file'
 
 export type FileOpsType = {
   imagineFilterName?: string
@@ -11,24 +12,6 @@ export type FileOpsType = {
 type ImgLoadState = {
   complete?: boolean
   naturalHeight?: number
-}
-
-export type MediaFile = {
-  contentUrl: string
-  fileSize: number
-  mimeType: string
-  formattedFileSize: string
-  imagineFilter?: string
-  width?: number
-  height?: number
-}
-
-export type CwaFileReturnType = {
-  contentUrl: ComputedRef<string | undefined>
-  displayMedia: ComputedRef<MediaFile | undefined>
-  srcset: ComputedRef<string | undefined>
-  handleLoad: () => void
-  loaded: Ref<boolean>
 }
 
 export const useCwaFile = (iri: Ref<string>, ops: FileOpsType): CwaFileReturnType => {

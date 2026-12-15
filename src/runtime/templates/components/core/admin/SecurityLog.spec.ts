@@ -10,7 +10,7 @@ import Segmented from '#cwa/templates/components/ui/Segmented.vue'
 import DayRangePicker from '#cwa/templates/components/ui/DayRangePicker.vue'
 import type { AuditLogEntry } from '#cwa/api/audit-log'
 import type { MenuEntry } from '#cwa/templates/components/core/ui/menu-entries'
-import * as cwaComposable from '#cwa/composables/cwa'
+import * as cwaComposable from '#cwa/composables/public/cwa'
 
 enableAutoUnmount(afterEach)
 

@@ -1,7 +1,7 @@
 import { updateSiteConfig } from '#imports'
 import type CwaFetch from '#cwa/api/fetcher/cwa-fetch'
 import type { CwaSiteConfigStoreInterface } from '#cwa/storage/stores/site-config/site-config-store'
-import { useCwaSiteConfig } from '#cwa/composables/useCwaSiteConfig'
+import { useCwaSiteConfig } from '#cwa/composables/public/useCwaSiteConfig'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 import type { SiteConfigChanges, SiteConfigParams } from '#cwa/types'
 

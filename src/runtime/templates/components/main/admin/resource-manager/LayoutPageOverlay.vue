@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import { nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useWindowSize } from '@vueuse/core'
-import { useCwa } from '#cwa/composables/cwa'
+import { useCwa } from '#cwa/composables/public/cwa'
 import { useCloneMode } from '#cwa/admin/clone-mode'
 
 const canvas = useTemplateRef<HTMLCanvasElement | undefined>('canvas')

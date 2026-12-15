@@ -8,7 +8,7 @@ import ManagerTabs from './_parts/ManagerTabs.vue'
 import CwaAdminResourceManagerContextMenu from './_parts/CwaResourceManagerContextMenu.vue'
 import { useCwa } from '#imports'
 import { useTransitions } from '#cwa/composables/transitions'
-import type { CwaResourceManagerTabOptions } from '#cwa/composables/cwa-resource-manager-tab'
+import type { CwaResourceManagerTabOptions } from '#cwa/composables/public/cwa-resource-manager-tab'
 import type { ManagerTab } from '#cwa/types'
 import ResourceManagerCtaButton
   from '#cwa/templates/components/main/admin/resource-manager/cta/ResourceManagerCtaButton.vue'

@@ -4,7 +4,7 @@ import { computed, defineComponent, nextTick, reactive } from 'vue'
 import { mount } from '@vue/test-utils'
 import { mergeComponentGroup, useStrandedComponentGroups } from './stranded-component-groups'
 import type { ComponentGroupDeclarations } from './stranded-component-groups'
-import * as cwaComposable from '#cwa/composables/cwa'
+import * as cwaComposable from '#cwa/composables/public/cwa'
 
 const declarations = vi.hoisted(() => ({}) as ComponentGroupDeclarations)
 

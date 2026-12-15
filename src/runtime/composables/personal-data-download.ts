@@ -1,6 +1,6 @@
 import { computed } from 'vue'
-import { useCwa } from '#cwa/composables/cwa'
-import { useCwaToast } from '#cwa/composables/cwa-toast'
+import { useCwa } from '#cwa/composables/public/cwa'
+import { useCwaToast } from '#cwa/composables/public/cwa-toast'
 import { useStepUpAction } from '#cwa/composables/step-up-action'
 import { exportRefusal, requestPersonalDataExport, truncatedMessage } from '#cwa/api/personal-data-export'
 import { saveFile } from '#cwa/files/save-file'

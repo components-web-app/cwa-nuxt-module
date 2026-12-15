@@ -15,7 +15,7 @@ const retry = vi.fn()
 const dismiss = vi.fn()
 const canPublish = ref(true)
 
-vi.mock('#cwa/composables/cwa-resource-manager-tab', () => ({
+vi.mock('#cwa/composables/public/cwa-resource-manager-tab', () => ({
   useCwaResourceManagerTab: () => ({
     $cwa: {
       admin: {
@@ -38,7 +38,7 @@ vi.mock('#cwa/composables/cwa-resource-manager-tab', () => ({
   }),
 }))
 
-vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => ({ admin: { resourceStackManager: { currentIri: ref('/component/c1') } } }) }))
+vi.mock('#cwa/composables/public/cwa', () => ({ useCwa: () => ({ admin: { resourceStackManager: { currentIri: ref('/component/c1') } } }) }))
 
 enableAutoUnmount(afterEach)
 

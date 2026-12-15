@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, shallowRef, useTemplateRef } from 'vue'
-import { useCwa } from '#cwa/composables/cwa'
+import { useCwa } from '#cwa/composables/public/cwa'
 import { boxBeside, editableViewport, elementsBeside, HANDLE_GAP_PX, placeHandle } from '#cwa/admin/move-handle'
 import type { HandleSide, MovablePosition } from '#cwa/admin/move-handle'
 import { createPositionDrag } from '#cwa/admin/position-drag'

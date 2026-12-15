@@ -8,8 +8,8 @@ const { confirm, ready, reauthenticate, auth } = vi.hoisted(() => ({
   reauthenticate: vi.fn(),
   auth: { user: undefined as Record<string, unknown> | undefined },
 }))
-vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => ({ auth, cwaFetch: { fetch: vi.fn() } }) }))
-vi.mock('#cwa/composables/cwa-confirm', () => ({ useCwaConfirm: () => confirm }))
+vi.mock('#cwa/composables/public/cwa', () => ({ useCwa: () => ({ auth, cwaFetch: { fetch: vi.fn() } }) }))
+vi.mock('#cwa/composables/public/cwa-confirm', () => ({ useCwaConfirm: () => confirm }))
 vi.mock('#cwa/composables/sso-step-up', () => ({ useSsoStepUp: () => ({ ready, reauthenticate }) }))
 
 const STEP = { button: 'Turn off', hash: '#security' }

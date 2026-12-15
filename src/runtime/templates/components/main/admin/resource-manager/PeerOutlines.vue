@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, toValue, watch } from 'vue'
-import { useCwa } from '#cwa/composables/cwa'
+import { useCwa } from '#cwa/composables/public/cwa'
 import { boundsOf, instancesOf } from '#cwa/admin/manageable-instances'
 import { useOverlayLayer } from '#cwa/admin/overlay-layer'
 import { peerColour, peerName, usePresence } from '#cwa/admin/presence'

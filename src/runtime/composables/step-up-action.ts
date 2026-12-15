@@ -1,5 +1,5 @@
-import { useCwa } from '#cwa/composables/cwa'
-import { useCwaConfirm } from '#cwa/composables/cwa-confirm'
+import { useCwa } from '#cwa/composables/public/cwa'
+import { useCwaConfirm } from '#cwa/composables/public/cwa-confirm'
 import type { CwaConfirmFactor, CwaConfirmOptions, CwaConfirmRefused, CwaConfirmTwoFactor } from '#cwa/types/confirm'
 import { useSsoStepUp } from '#cwa/composables/sso-step-up'
 import type { SsoStepUp } from '#cwa/composables/sso-step-up'

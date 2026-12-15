@@ -3,16 +3,16 @@ import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest'
 import { computed, defineComponent, reactive, ref } from 'vue'
 import { mount, flushPromises } from '@vue/test-utils'
 import { useCwaAdminItem } from './useCwaAdminItem'
-import * as cwaComposable from '#cwa/composables/cwa'
+import * as cwaComposable from '#cwa/composables/public/cwa'
 
 const showToast = vi.hoisted(() => vi.fn())
 const confirm = vi.hoisted(() => vi.fn())
 
-vi.mock('#cwa/composables/cwa-toast', () => ({
+vi.mock('#cwa/composables/public/cwa-toast', () => ({
   useCwaToast: () => ({ show: showToast, dismiss: vi.fn() }),
 }))
 
-vi.mock('#cwa/composables/cwa-confirm', () => ({
+vi.mock('#cwa/composables/public/cwa-confirm', () => ({
   useCwaConfirm: () => confirm,
 }))
 

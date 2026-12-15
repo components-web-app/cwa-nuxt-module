@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import { computed, onMounted, ref } from 'vue'
-import { useCwaResourceManagerTab } from '#cwa/composables/cwa-resource-manager-tab'
+import { useCwaResourceManagerTab } from '#cwa/composables/public/cwa-resource-manager-tab'
 import { DEFAULT_TAB_ORDER } from '#cwa/admin/manager-tabs-resolver'
 import {
   useDynamicPositionSelectOptions,

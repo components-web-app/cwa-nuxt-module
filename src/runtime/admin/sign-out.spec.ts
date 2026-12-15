@@ -2,12 +2,12 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { computed, ref } from 'vue'
 import { FetchError } from 'ofetch'
-import * as cwaComposable from '#cwa/composables/cwa'
+import * as cwaComposable from '#cwa/composables/public/cwa'
 import { useSignOut } from '#cwa/admin/sign-out'
 
 const { showToast, dismissToast } = vi.hoisted(() => ({ showToast: vi.fn(), dismissToast: vi.fn() }))
 
-vi.mock('#cwa/composables/cwa-toast', () => ({
+vi.mock('#cwa/composables/public/cwa-toast', () => ({
   useCwaToast: () => ({ show: showToast, dismiss: dismissToast }),
 }))
 

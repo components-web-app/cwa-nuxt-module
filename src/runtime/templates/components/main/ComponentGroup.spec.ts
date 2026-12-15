@@ -7,7 +7,7 @@ import ComponentPosition from '../core/ComponentPosition.vue'
 import ComponentGroup from './ComponentGroup.vue'
 import { CwaResourceApiStatuses, NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
 import { ComponentGroupUtilSynchronizer } from '#cwa/templates/components/main/ComponentGroup.Util.Synchronizer'
-import * as cwaComposables from '#cwa/composables/cwa'
+import * as cwaComposables from '#cwa/composables/public/cwa'
 import * as cwaResourceManageableComposables from '#cwa/composables/cwa-resource-manageable'
 import { useComponentGroupPositions } from '#cwa/templates/components/main/ComponentGroup.Util.Positions'
 

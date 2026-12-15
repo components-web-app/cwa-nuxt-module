@@ -3,7 +3,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { computed, effectScope, reactive, ref } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import { usePageDepths } from './page-depths'
-import * as cwaComposable from '#cwa/composables/cwa'
+import * as cwaComposable from '#cwa/composables/public/cwa'
 
 function setup(stored: Record<string, Record<string, any> | null>, opts: { root?: string, confirmDiscard?: () => boolean | Promise<boolean> } = {}) {
   const store = reactive<Record<string, any>>(Object.fromEntries(Object.entries(stored).map(([iri, data]) => [iri, data ? { data } : {}])))

@@ -7,7 +7,7 @@ import { failingInk, shownFill } from '../../../../../test/utils/kit-css'
 import { announceKey } from '../core/ui/field-keys'
 
 const api = vi.hoisted(() => ({ fetch: vi.fn((_: { path: string }) => ({ response: Promise.resolve({ _data: { member: [], totalItems: 0 } }) })) }))
-vi.mock('#cwa/composables/cwa', () => ({
+vi.mock('#cwa/composables/public/cwa', () => ({
   useCwa: () => ({ resources: { getResource: () => ({ value: undefined }) }, fetch: api.fetch }),
 }))
 

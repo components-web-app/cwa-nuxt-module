@@ -1,9 +1,9 @@
 import { inject } from 'vue'
 import { routerKey } from 'vue-router'
 import type { Router } from 'vue-router'
-import { useCwa } from '#cwa/composables/cwa'
-import { useCwaConfirm } from '#cwa/composables/cwa-confirm'
-import { useCwaToast } from '#cwa/composables/cwa-toast'
+import { useCwa } from '#cwa/composables/public/cwa'
+import { useCwaConfirm } from '#cwa/composables/public/cwa-confirm'
+import { useCwaToast } from '#cwa/composables/public/cwa-toast'
 
 export interface SsoStepUp {
   button: string

@@ -16,7 +16,7 @@ import type { AuditLogEntry, AuditLogFilterName, AuditLogFilters } from '#cwa/ap
 import { actedByAssistant, AUDIT_EVENT_GROUPS, entryResult, entrySummary, eventWords, targetName as entryTargetName, targetTypeWords, userWords } from '#cwa/admin/audit-log-values'
 import { queryValue, useQueryFilteredList } from '#cwa/admin/query-filtered-list'
 import { formatDateTime } from '#cwa/resources/date-time-input'
-import { useCwa } from '#cwa/composables/cwa'
+import { useCwa } from '#cwa/composables/public/cwa'
 
 const FILTER_KEYS = ['actor', 'event', 'outcome', 'target', 'from', 'to'] as const
 const ALL = 'all'

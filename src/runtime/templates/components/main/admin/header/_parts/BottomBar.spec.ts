@@ -6,7 +6,7 @@ import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { axe } from '../../../../../../../../test/utils/axe'
 import BottomBar from './BottomBar.vue'
 import type Cwa from '#cwa/cwa'
-import * as cwaComposable from '#cwa/composables/cwa'
+import * as cwaComposable from '#cwa/composables/public/cwa'
 
 enableAutoUnmount(afterEach)
 

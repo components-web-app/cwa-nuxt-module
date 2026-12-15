@@ -6,7 +6,7 @@ import { DropdownMenuContent } from 'reka-ui'
 
 const state = vi.hoisted(() => ({ cwa: null as any, router: null as any }))
 
-vi.mock('#cwa/composables/cwa', () => ({
+vi.mock('#cwa/composables/public/cwa', () => ({
   useCwa: vi.fn(() => state.cwa),
 }))
 

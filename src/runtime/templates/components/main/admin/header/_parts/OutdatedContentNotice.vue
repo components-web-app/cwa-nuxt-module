@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useCwa } from '#cwa/composables/cwa'
+import { useCwa } from '#cwa/composables/public/cwa'
 import { buttonLooks } from '#cwa/templates/components/ui/kit-looks'
 
 const $cwa = useCwa()

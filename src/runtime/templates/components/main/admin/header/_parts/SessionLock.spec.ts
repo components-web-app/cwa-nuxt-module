@@ -11,7 +11,7 @@ import { CwaServices } from '#cwa/cwa-services'
 const { signingOut } = vi.hoisted(() => ({ signingOut: vi.fn(async () => {}) }))
 vi.mock('#cwa/admin/sign-out', () => ({ useSignOut: () => signingOut }))
 const fake = vi.hoisted(() => ({ $cwa: undefined as any, lock: undefined as any, login: undefined as any, route: { path: '/about', fullPath: '/about?tab=1' }, push: vi.fn() }))
-vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => fake.$cwa }))
+vi.mock('#cwa/composables/public/cwa', () => ({ useCwa: () => fake.$cwa }))
 vi.mock('#app/composables/router', () => ({ useRouter: () => ({ currentRoute: { value: fake.route }, push: fake.push }) }))
 vi.mock('#build/cwa-login-path', () => ({ loginPath: '/login' }))
 vi.mock('#cwa/templates/components/main/auth/TwoFactorSetupPage.vue', async () => {
@@ -27,7 +27,7 @@ vi.mock('#cwa/templates/components/main/auth/TwoFactorSetupPage.vue', async () =
   } }
 })
 vi.mock('#cwa/admin/session-lock', async importOriginal => ({ ...await importOriginal<typeof import('#cwa/admin/session-lock')>(), sessionLock: () => fake.lock }))
-vi.mock('#cwa/composables/login', () => ({ useCwaLogin: (ops: { onSignedIn: () => void }) => {
+vi.mock('#cwa/composables/public/login', () => ({ useCwaLogin: (ops: { onSignedIn: () => void }) => {
   fake.login.onSignedIn = ops.onSignedIn
   return fake.login
 } }))
@@ -36,7 +36,7 @@ vi.mock('#cwa/templates/components/core/sso/SsoSignIn.vue', async () => {
   return { __esModule: true, default: { props: { redirect: String, newTab: Boolean }, setup: (props: { redirect: string, newTab: boolean }) => () => h('div', { 'data-testid': 'sso-stub', 'data-redirect': props.redirect, 'data-new-tab': String(props.newTab) }) } }
 })
 const toast = vi.hoisted(() => ({ show: vi.fn(), dismiss: vi.fn() }))
-vi.mock('#cwa/composables/cwa-toast', () => ({ useCwaToast: () => toast }))
+vi.mock('#cwa/composables/public/cwa-toast', () => ({ useCwaToast: () => toast }))
 
 let wrapper: VueWrapper | undefined
 

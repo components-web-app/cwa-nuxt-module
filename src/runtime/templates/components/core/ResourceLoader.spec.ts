@@ -7,7 +7,7 @@ import { renderToString } from 'vue/server-renderer'
 import ResourceLoader from './ResourceLoader.vue'
 import { CwaAuthStatus } from '#cwa/api/auth'
 import { CwaResourceApiStatuses } from '#cwa/storage/stores/resources/state'
-import * as cwaComposables from '#cwa/composables/cwa'
+import * as cwaComposables from '#cwa/composables/public/cwa'
 
 const styleClasses = vi.hoisted(() => ({}) as Record<string, Record<string, string>>)
 vi.mock('#build/cwa-styles', () => ({ styleClasses }))

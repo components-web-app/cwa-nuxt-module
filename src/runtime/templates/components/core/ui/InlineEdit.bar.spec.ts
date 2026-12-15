@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { defineComponent, h, nextTick, ref } from 'vue'
 import type { Ref } from 'vue'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import { useCwaResourceModel } from '#cwa/composables/cwa-resource-model'
+import { useCwaResourceModel } from '#cwa/composables/public/cwa-resource-model'
 import InlineEdit from './InlineEdit.vue'
 import ManagerTab from '../../ui/ManagerTab.vue'
 import Input from '../../ui/Input.vue'
@@ -12,7 +12,7 @@ const store = vi.hoisted(() => ({ resources: {} as Record<string, { data: Record
 const selected = vi.hoisted(() => ({ iri: undefined as unknown as { value: string } }))
 const saves = vi.hoisted(() => [] as { endpoint: string, data: Record<string, unknown>, answer: (resource?: unknown) => void }[])
 
-vi.mock('#cwa/composables/cwa', async () => {
+vi.mock('#cwa/composables/public/cwa', async () => {
   const { computed, reactive } = await vi.importActual<typeof import('vue')>('vue')
   const { CwaServices } = await import('#cwa/cwa-services')
   const cwa = {

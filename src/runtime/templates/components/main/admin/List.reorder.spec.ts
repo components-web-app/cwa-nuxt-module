@@ -27,9 +27,9 @@ vi.mock('vue-router', async () => {
   return { ...mod, useRoute: () => mocks.route, useRouter: () => ({ push: mocks.push, replace: vi.fn() }) }
 })
 
-vi.mock('#cwa/composables/cwa-toast', () => ({ useCwaToast: () => ({ show: mocks.show, dismiss: mocks.dismiss }) }))
+vi.mock('#cwa/composables/public/cwa-toast', () => ({ useCwaToast: () => ({ show: mocks.show, dismiss: mocks.dismiss }) }))
 
-vi.mock('#cwa/composables/cwa', () => ({
+vi.mock('#cwa/composables/public/cwa', () => ({
   useCwa: () => ({
     fetch: mocks.fetch,
     resources: { getResource: (iri: string) => ref(iri === '/m/card' ? { data: { '@id': iri, 'name': 'Card', 'position': 7 } } : null) },

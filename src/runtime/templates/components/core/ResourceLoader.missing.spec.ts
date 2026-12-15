@@ -5,7 +5,7 @@ import type { App } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import ResourceLoader from './ResourceLoader.vue'
 import { CwaResourceApiStatuses } from '#cwa/storage/stores/resources/state'
-import * as cwaComposables from '#cwa/composables/cwa'
+import * as cwaComposables from '#cwa/composables/public/cwa'
 
 const styleClasses = vi.hoisted(() => ({ CwaComponentHero: { wide: 'w-full' } }))
 vi.mock('#build/cwa-styles', () => ({ styleClasses }))

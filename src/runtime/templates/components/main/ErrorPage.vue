@@ -2,7 +2,7 @@
 import type { NuxtError } from 'nuxt/app'
 import { onMounted, ref, computed } from 'vue'
 import { navigateTo, useHead, useRoute } from '#imports'
-import { useCwa } from '#cwa/composables/cwa'
+import { useCwa } from '#cwa/composables/public/cwa'
 import BackgroundParticles from '../core/ui/BackgroundParticles.vue'
 import { loginPath } from '#build/cwa-login-path'
 
