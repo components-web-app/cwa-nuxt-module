@@ -6,17 +6,21 @@ import type { CwaMercureStoreInterface, MercureStore } from '../storage/stores/m
 import type { ResourcesStore } from '../storage/stores/resources/resources-store'
 import type { FetcherStore } from '../storage/stores/fetcher/fetcher-store'
 import { lazyImport } from '../lazy-import'
+import { afterHydration } from '../after-hydration'
 import type Fetcher from './fetcher/fetcher'
+import type { MercureSink } from './mercure-client'
 import { useProcess } from '#cwa/composables/process'
 
 export default class Mercure {
   private fetcher?: Fetcher
   private requestCount?: ComputedRef<number>
+  private sink?: MercureSink
   private readonly mercureStore: CwaMercureStoreInterface
   private readonly client = lazyImport(() => import('./mercure-client').then(({ default: MercureClient }) => {
-    const client = new MercureClient(this.mercureStoreDefinition, this.resourcesStoreDefinition, this.fetcherStoreDefinition, this.nuxtApp)
+    const client = new MercureClient(this.mercureStoreDefinition, this.resourcesStoreDefinition, this.fetcherStoreDefinition)
     this.fetcher && client.setFetcher(this.fetcher)
     this.requestCount && client.setRequestCount(this.requestCount)
+    client.setSink(this.sink)
     return client
   }))
 
@@ -37,6 +41,11 @@ export default class Mercure {
   public setRequestCount(requestCount: ComputedRef<number>) {
     this.requestCount = requestCount
     this.client.loaded?.setRequestCount(requestCount)
+  }
+
+  public setSink(sink: MercureSink | undefined) {
+    this.sink = sink
+    this.client.loaded?.setSink(sink)
   }
 
   public setMercureHubFromLinkHeader(linkHeader: string) {
@@ -62,16 +71,10 @@ export default class Mercure {
       return
     }
 
-    const start = () => {
+    afterHydration(this.nuxtApp, () => {
       this.client.load()
         .then(client => client.init(forceRestart))
         .catch(error => logger.error('Could not load the Mercure client', error))
-    }
-
-    if (this.nuxtApp.isHydrating) {
-      this.nuxtApp.hooks.hookOnce('app:suspense:resolve', start)
-      return
-    }
-    start()
+    })
   }
 }

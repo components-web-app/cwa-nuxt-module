@@ -23,6 +23,7 @@ import Auth from './api/auth'
 import SiteConfig from '#cwa/api/site-config'
 import OrphanedResources from '#cwa/api/orphaned-resources'
 import { UNSET_API_URL } from '#cwa/api/api-url'
+import { watchRealtime } from './admin/realtime-start'
 import * as nuxtApp from '#app/nuxt'
 
 vi.mock('#app/composables/cookie.js', () => {
@@ -78,6 +79,8 @@ vi.mock('./api/fetcher/fetcher', function () {
     }),
   }
 })
+
+vi.mock('./admin/realtime-start', () => ({ watchRealtime: vi.fn() }))
 
 vi.mock('./api/mercure', function () {
   const MercureInstance = vi.fn(function () {
@@ -500,6 +503,31 @@ describe('Cwa delegation methods and getters', () => {
       answer()
       await flushPromises()
       expect(mercure.init).toHaveBeenCalledOnce()
+    })
+
+    test('once the page has hydrated, the admin side starts watching for real-time once, whatever the session check answers, given this Cwa, the stores and Mercure\'s message sink', async () => {
+      const { $cwa, start, hydrated, mercure } = firstLoad({ signedIn: true })
+      Object.assign(mercure, { setSink: vi.fn() })
+      start()
+      await flushPromises()
+      expect(watchRealtime).not.toHaveBeenCalled()
+
+      await hydrated()
+      await flushPromises()
+      expect(watchRealtime).toHaveBeenCalledOnce()
+
+      await $cwa.initClientSide()
+      await flushPromises()
+      await hydrated()
+      expect(watchRealtime).toHaveBeenCalledOnce()
+      const storage = vi.mocked(Storage).mock.results[0]!.value
+      const options = vi.mocked(watchRealtime).mock.calls[0]![0]
+      expect(options).toMatchObject({ $cwa, nuxtApp: requestNuxtApp })
+      expect(storage.stores.resources.useStore).toHaveBeenCalled()
+      expect(storage.stores.mercure.useStore).toHaveBeenCalled()
+      const sink = { sink: true }
+      options.setSink(sink as never)
+      expect(mercure.setSink).toHaveBeenCalledWith(sink)
     })
 
     test('with nothing hydrating the check starts at once, still without waiting', async () => {

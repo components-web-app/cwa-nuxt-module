@@ -12,6 +12,7 @@ import { FetcherStore } from '#cwa/storage/stores/fetcher/fetcher-store'
 import { AdminStore } from '#cwa/storage/stores/admin/admin-store'
 import * as processComposables from '#cwa/composables/process'
 import MercureClient from '#cwa/api/mercure-client'
+import { watchRealtime } from '#cwa/admin/realtime-start'
 import ResourceStackManager from '#cwa/admin/resource-stack-manager'
 import type Resources from '#cwa/resources/resources'
 import { installFakeEventSource } from '../../../test/utils/fake-event-source'
@@ -62,9 +63,10 @@ async function selectedLiveComponentInThisTab() {
   }
   appCwa.current = $cwa
   const $router = { currentRoute: shallowRef({ path: '/', meta: {} }) }
-  const client = new MercureClient(mercureStoreDef, resourcesStoreDef, new FetcherStore('cwa', resourcesStoreDef), { $cwa, $router } as unknown as NuxtApp)
+  const client = new MercureClient(mercureStoreDef, resourcesStoreDef, new FetcherStore('cwa', resourcesStoreDef))
   client.setRequestCount(computed(() => 0))
   client.init()
+  watchRealtime({ $cwa: $cwa as never, nuxtApp: { $cwa, $router } as unknown as NuxtApp, resourcesStore: resourcesStoreDef.useStore(), mercureStore: mercureStoreDef.useStore(), setSink: sink => client.setSink(sink) })
   await vi.waitFor(() => expect(writeHeaders['X-CWA-Client-Id']).toBeDefined())
   expect(stackManager.currentIri.value).toBe(LIVE)
   return { resourcesStore, stackManager }

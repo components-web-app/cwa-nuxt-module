@@ -27,6 +27,8 @@ import OrphanedResources from '#cwa/api/orphaned-resources'
 import { CwaServices } from '#cwa/cwa-services'
 import type { ApiUrlRuntimeConfig } from '#cwa/api/api-url'
 import { resolveApiUrl } from '#cwa/api/api-url'
+import { afterHydration } from '#cwa/after-hydration'
+import { watchRealtime } from '#cwa/admin/realtime-start'
 
 const SESSION_WAIT = 3000
 
@@ -166,6 +168,7 @@ export default class Cwa {
 
   // Added as utility to bridge primary functionality of initialising 2 CWA services - this is not required by an application though, perhaps could be moved
   public async initClientSide() {
+    this.startRealtime()
     if (this.sessionStart) {
       return
     }
@@ -181,12 +184,18 @@ export default class Cwa {
       return
     }
 
-    const hydrated = this.nuxtApp.isHydrating
-      ? new Promise<void>((resolve) => {
-          this.nuxtApp.hooks.hookOnce('app:suspense:resolve', () => resolve())
-        })
-      : Promise.resolve()
+    const hydrated = new Promise<void>(resolve => afterHydration(this.nuxtApp, resolve))
     this.sessionStart = hydrated.then(start).catch(error => console.error('Could not check the session', error))
+  }
+
+  private startRealtime() {
+    afterHydration(this.nuxtApp, () => this.services.get('realtimeWatch', () => watchRealtime({
+      $cwa: this,
+      nuxtApp: this.nuxtApp,
+      resourcesStore: this.storage.stores.resources.useStore(),
+      mercureStore: this.storage.stores.mercure.useStore(),
+      setSink: sink => this.mercure.setSink(sink),
+    })))
   }
 
   public get isStaticRender(): boolean {

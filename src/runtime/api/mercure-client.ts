@@ -1,8 +1,7 @@
 import { consola as logger } from 'consola'
 import { storeToRefs } from 'pinia'
-import { computed, watch } from 'vue'
+import { computed, shallowRef, watch } from 'vue'
 import type { ComputedRef } from 'vue'
-import type { NuxtApp } from 'nuxt/app'
 import type { CwaMercureStoreInterface, MercureStore } from '../storage/stores/mercure/mercure-store'
 import type { CwaResourcesStoreInterface, ResourcesStore } from '../storage/stores/resources/resources-store'
 import type { CwaResource } from '../resources/resource-utils'
@@ -10,9 +9,7 @@ import { CwaResourceTypes, getPublishedResourceIri, getResourceTypeFromIri } fro
 import type { CwaFetcherStoreInterface, FetcherStore } from '../storage/stores/fetcher/fetcher-store'
 import type Fetcher from './fetcher/fetcher'
 import { encodePathHeader } from './fetcher/path-header'
-import type { RemoteChanges } from '#cwa/admin/remote-changes'
-import type { Presence, RealtimeEvent } from '#cwa/admin/presence'
-import type Cwa from '#cwa/cwa'
+import type { RealtimeEvent } from '#cwa/admin/presence'
 import { useProcess } from '#cwa/composables/process'
 
 const REALTIME_EVENT_TYPE = 'CwaRealtimeEvent'
@@ -27,6 +24,14 @@ function isDelete(resource: CwaResource) {
   return Object.keys(resource).length === 1 && !!resource['@id']
 }
 
+export interface MercureSink {
+  receive: (resource: CwaResource, path: string | undefined) => unknown
+  isOwnEcho: (resource: CwaResource) => boolean
+  receiveEvent: (event: RealtimeEvent) => void
+  paused: () => void
+  resumed: () => void
+}
+
 interface MercureMessageInterface {
   event: MessageEvent
   data: CwaResource & { '@type'?: string }
@@ -39,23 +44,23 @@ export default class MercureClient {
   private reconnect?: { timer?: ReturnType<typeof setTimeout>, delay: number }
   private mercureMessageQueue: MercureMessageInterface[] = []
   private fetcher?: Fetcher
-  private requestCount?: ComputedRef<number>
+  private sink?: MercureSink
+  private readonly requestCount = shallowRef<ComputedRef<number>>()
+  private readonly requestsInProgress: ComputedRef<boolean>
   private readonly _mercureStore: CwaMercureStoreInterface
   private readonly _resourcesStore: CwaResourcesStoreInterface
   private readonly _fetcherStore: CwaFetcherStoreInterface
-  private realtime?: RemoteChanges
-  private presence?: Presence
-  private realtimeWatch?: () => void
 
   constructor(
     mercureStoreDefinition: MercureStore,
     resourcesStoreDefinition: ResourcesStore,
     fetcherStoreDefinition: FetcherStore,
-    private readonly nuxtApp?: NuxtApp,
   ) {
     this._mercureStore = mercureStoreDefinition.useStore()
     this._resourcesStore = resourcesStoreDefinition.useStore()
     this._fetcherStore = fetcherStoreDefinition.useStore()
+    const { currentResourcesApiStateIsPending } = storeToRefs(this._resourcesStore)
+    this.requestsInProgress = computed(() => (this.requestCount.value?.value ?? 0) > 0 || currentResourcesApiStateIsPending.value)
   }
 
   public setFetcher(fetcher: Fetcher) {
@@ -63,7 +68,11 @@ export default class MercureClient {
   }
 
   public setRequestCount(requestCount: ComputedRef<number>) {
-    this.requestCount = requestCount
+    this.requestCount.value = requestCount
+  }
+
+  public setSink(sink: MercureSink | undefined) {
+    this.sink = sink
   }
 
   public init(forceRestart?: boolean): void {
@@ -78,8 +87,6 @@ export default class MercureClient {
       this.closeMercure()
       return
     }
-
-    this.realtimeWatch ??= watch(() => this.realtimeAllowed(), () => this.syncRealtime(), { immediate: true })
 
     // Event is already setup and in a ready state to the correct URL
     if (!forceRestart && this.eventSource && this.eventSource.readyState === 1 && this.eventSource.url === this.hubUrl) {
@@ -103,42 +110,12 @@ export default class MercureClient {
     this.listenForOnline()
   }
 
-  private get cwa() {
-    return this.nuxtApp?.$cwa as Cwa | undefined
-  }
-
-  private realtimeAllowed() {
-    const $cwa = this.cwa
-    return !!$cwa && $cwa.realtimeConfig?.enabled !== false && $cwa.auth.canEdit.value
-  }
-
-  private async syncRealtime() {
-    const $cwa = this.cwa
-    if (!$cwa || !this.realtimeAllowed()) {
-      this.realtime?.disconnect()
-      this.realtime = undefined
-      this.presence?.stop()
-      return
-    }
-    const [{ RemoteChanges }, { Presence }, { remoteRemovalNotice }] = await Promise.all([import('#cwa/admin/remote-changes'), import('#cwa/admin/presence'), import('#cwa/admin/remote-removal-notice')])
-    if (!this.realtimeAllowed()) {
-      return
-    }
-    if (!this.realtime) {
-      this.realtime = new RemoteChanges($cwa, this.resourcesStore)
-      this.realtime.onRemoved(remoteRemovalNotice($cwa, this.nuxtApp!))
-    }
-    this.realtime.connect()
-    this.presence ??= new Presence($cwa, this.resourcesStore, this.nuxtApp!.$router, this.realtime.clientId)
-    this.presence.start(this.mercureStore.connected !== false)
-  }
-
   private save(resource: CwaResource, path: string | undefined) {
     if (isDelete(resource) && !this.resourcesStore.current.byId[resource['@id']]) {
       return
     }
-    if (this.realtime) {
-      this.realtime.receive(resource, path)
+    if (this.sink) {
+      this.sink.receive(resource, path)
       return
     }
     this.resourcesStore.saveResource({
@@ -174,7 +151,7 @@ export default class MercureClient {
       return
     }
     this.mercureStore.connected = false
-    this.presence?.paused()
+    this.sink?.paused()
     logger.warn('Mercure connection lost. Resources will be revalidated when it returns.')
   }
 
@@ -190,7 +167,7 @@ export default class MercureClient {
     if (!isReconnect) {
       return
     }
-    this.presence?.resumed()
+    this.sink?.resumed()
     logger.info('Mercure reconnected. Revalidating current resources.')
     this.revalidateCurrentResources()
   }
@@ -231,13 +208,6 @@ export default class MercureClient {
     }
   }
 
-  private get requestsInProgress() {
-    const { currentResourcesApiStateIsPending } = storeToRefs(this.resourcesStore)
-    return computed(() => {
-      return (this.requestCount && this.requestCount?.value > 0) || currentResourcesApiStateIsPending.value
-    })
-  }
-
   private handleMercureMessage(event: MessageEvent) {
     const mercureMessage: MercureMessageInterface = {
       event,
@@ -245,10 +215,10 @@ export default class MercureClient {
     }
 
     if (mercureMessage.data?.['@type'] === REALTIME_EVENT_TYPE) {
-      this.presence?.receive(mercureMessage.data as RealtimeEvent)
+      this.sink?.receiveEvent(mercureMessage.data as RealtimeEvent)
       return
     }
-    if (mercureMessage.data && this.realtime?.isOwnEcho(mercureMessage.data)) {
+    if (mercureMessage.data && this.sink?.isOwnEcho(mercureMessage.data)) {
       return
     }
     if (mercureMessage.data?._metadata?.deleted === true) {

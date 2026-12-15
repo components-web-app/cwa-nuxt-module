@@ -15,6 +15,7 @@ import { ErrorStore } from '#cwa/storage/stores/error/error-store'
 import FetchStatusManager from '#cwa/api/fetcher/fetch-status-manager'
 import Fetcher from '#cwa/api/fetcher/fetcher'
 import MercureClient from '#cwa/api/mercure-client'
+import { watchRealtime } from '#cwa/admin/realtime-start'
 import { Resources } from '#cwa/resources/resources'
 import { ResourcesManager } from '#cwa/resources/resources-manager'
 import { ResourceTypeFromIri } from '#cwa/resources/resource-utils'
@@ -181,15 +182,16 @@ async function openPage({ slot = 'static', load = 'server as an admin', admin: s
     expect(admin.resourceStackManager.currentIri.value).toBe(DRAFT)
   }
 
-  const client = new MercureClient(mercureStoreDef, resourcesStoreDef, fetcherStoreDef, { $cwa, $router, runWithContext: (fn: () => unknown) => fn() } as never)
+  const client = new MercureClient(mercureStoreDef, resourcesStoreDef, fetcherStoreDef)
   client.setFetcher(fetcher)
   client.setRequestCount(resourcesManager.requestCount)
   client.init()
+  watchRealtime({ $cwa: $cwa as never, nuxtApp: { $cwa, $router, runWithContext: (fn: () => unknown) => fn() } as never, resourcesStore: resourcesStoreDef.useStore(), mercureStore: mercureStoreDef.useStore(), setSink: sink => client.setSink(sink) })
   signedIn && realtime && await vi.waitFor(() => expect(writeHeaders['X-CWA-Client-Id']).toBeDefined(), { timeout: 10000 })
   return { api, store, wrapper, toAdmin: signedIn }
 }
 
-beforeAll(() => Promise.all([import('#cwa/admin/remote-changes'), import('#cwa/admin/presence')]))
+beforeAll(() => import('#cwa/admin/realtime-session'))
 
 beforeEach(() => {
   vi.spyOn(processComposables, 'useProcess').mockReturnValue({ isServer: false, isClient: true })

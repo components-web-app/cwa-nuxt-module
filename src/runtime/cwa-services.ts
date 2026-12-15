@@ -1,5 +1,5 @@
 import { effectScope } from 'vue'
-import type { EffectScope, Ref } from 'vue'
+import type { EffectScope, Ref, WatchHandle } from 'vue'
 import type { CloneMode } from './admin/clone-mode'
 import type { RealtimeLoader } from './resources/realtime-view'
 import type { ModelEditor } from './resources/model-editors'
@@ -32,6 +32,7 @@ export interface CwaServiceTypes {
   passwordPolicy: LoadedPasswordPolicy
   editModeStart: { started: boolean }
   inlineEditorWarm: { warmed: boolean }
+  realtimeWatch: WatchHandle
 }
 
 export class CwaServices {

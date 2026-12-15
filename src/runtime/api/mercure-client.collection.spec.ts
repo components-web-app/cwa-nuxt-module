@@ -11,6 +11,7 @@ import { ResourcesStore } from '#cwa/storage/stores/resources/resources-store'
 import { FetcherStore } from '#cwa/storage/stores/fetcher/fetcher-store'
 import * as processComposables from '#cwa/composables/process'
 import MercureClient from '#cwa/api/mercure-client'
+import { watchRealtime } from '#cwa/admin/realtime-start'
 import Mercure from '#cwa/api/mercure'
 import ApiDocumentation from '#cwa/api/api-documentation'
 import FetchStatusManager from '#cwa/api/fetcher/fetch-status-manager'
@@ -85,10 +86,11 @@ async function connect({ isAdmin = false, query = { page: '2', utm_source: 'mail
     } },
   }
   appCwa.current = $cwa
-  const client = new MercureClient(mercureStoreDef, resourcesStoreDef, fetcherStoreDef, { $cwa, $router } as unknown as NuxtApp)
+  const client = new MercureClient(mercureStoreDef, resourcesStoreDef, fetcherStoreDef)
   client.setFetcher(fetcher)
   client.setRequestCount(computed(() => 0))
   client.init()
+  watchRealtime({ $cwa: $cwa as never, nuxtApp: { $cwa, $router } as unknown as NuxtApp, resourcesStore: resourcesStoreDef.useStore(), mercureStore: mercureStoreDef.useStore(), setSink: sink => client.setSink(sink) })
   if (isAdmin) {
     await vi.waitFor(() => expect(writeHeaders['X-CWA-Client-Id']).toBeDefined())
   }
