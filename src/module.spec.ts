@@ -2440,7 +2440,7 @@ export const styleClasses: CwaStyleClasses = {
 
         expect(files.map(file => file.path)).toEqual([
           '/nuxt/pages/runtime/router.options',
-          join('./runtime/router.options'),
+          join('./runtime/router/router.options'),
         ])
       })
 
@@ -2455,7 +2455,7 @@ export const styleClasses: CwaStyleClasses = {
 
         expect(files.map(file => file.path)).toEqual([
           '/nuxt/pages/runtime/router.options',
-          join('./runtime/router.options'),
+          join('./runtime/router/router.options'),
           '/app/app/router.options.ts',
         ])
       })

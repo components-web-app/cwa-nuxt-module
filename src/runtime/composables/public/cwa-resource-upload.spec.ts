@@ -30,8 +30,8 @@ vi.mock('#cwa/composables/public/cwa', () => ({
   useCwa: () => mockCwa,
 }))
 
-vi.mock('#cwa/files/image-downscale', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('#cwa/files/image-downscale')>()
+vi.mock('#cwa/composables/image-downscale', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('#cwa/composables/image-downscale')>()
   return {
     ...actual,
     downscaleImageFile: mockDownscaleImageFile,

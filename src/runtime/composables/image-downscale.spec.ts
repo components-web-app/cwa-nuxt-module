@@ -6,8 +6,8 @@ import {
   isAnimatedWebpHeader,
   isDownscalableImageType,
   resolveImageDownscaleOptions,
-} from '#cwa/files/image-downscale'
-import type { DecodedImage, ImageDownscaleDeps } from '#cwa/files/image-downscale'
+} from '#cwa/composables/image-downscale'
+import type { DecodedImage, ImageDownscaleDeps } from '#cwa/composables/image-downscale'
 
 function webpHeader({ fourcc = 'WEBP', chunk = 'VP8 ', flags = 0x00, riff = 'RIFF' } = {}) {
   const bytes = new Uint8Array(21)

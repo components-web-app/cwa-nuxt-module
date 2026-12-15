@@ -1,5 +1,5 @@
 import type { ModelValue } from '../composables/cwa-select'
-import type { ImageDownscaleOptions } from '../files/image-downscale'
+import type { ImageDownscaleOptions } from '../composables/image-downscale'
 import type { DefineComponent, GlobalComponents } from 'vue'
 import type { CwaComponentName, CwaComponentStyles, CwaComponentUis } from '#build/cwa-component-names'
 

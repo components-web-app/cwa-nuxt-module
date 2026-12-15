@@ -3,7 +3,7 @@ import { useCwa } from '#cwa/composables/public/cwa'
 import { useCwaToast } from '#cwa/composables/public/cwa-toast'
 import { useStepUpAction } from '#cwa/composables/step-up-action'
 import { exportRefusal, requestPersonalDataExport, truncatedMessage } from '#cwa/api/auth/personal-data-export'
-import { saveFile } from '#cwa/files/save-file'
+import { saveFile } from '#cwa/utils/save-file'
 
 export interface PersonalDataOwner {
   iri: string

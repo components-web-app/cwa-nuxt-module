@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { START_LOCATION } from 'vue-router'
 import routerOptions from './router.options'
-import { SCROLL_TARGET_TIMEOUT } from './scroll/wait-for-scroll-target'
-import type { WaitForScrollTargetOps } from './scroll/wait-for-scroll-target'
+import { SCROLL_TARGET_TIMEOUT } from './wait-for-scroll-target'
+import type { WaitForScrollTargetOps } from './wait-for-scroll-target'
 
 const { hooks, routerState, waitForScrollTarget, cwaState, useNuxtApp } = vi.hoisted(() => ({
   hooks: { pageLoadingEnd: [] as (() => void)[] },
@@ -25,8 +25,8 @@ vi.mock('#app/composables/router', () => ({
   }),
 }))
 
-vi.mock('./scroll/wait-for-scroll-target', async () => {
-  const actual = await vi.importActual<typeof import('./scroll/wait-for-scroll-target')>('./scroll/wait-for-scroll-target')
+vi.mock('./wait-for-scroll-target', async () => {
+  const actual = await vi.importActual<typeof import('./wait-for-scroll-target')>('./wait-for-scroll-target')
   return {
     ...actual,
     waitForScrollTarget,

@@ -4,7 +4,7 @@ import CwaUiButton from '../../ui/Button.vue'
 import CopyGlyph from '../ui/CopyGlyph.vue'
 import { createAnnouncer } from '../ui/field-context'
 import { recoveryCodesFile } from '#cwa/api/auth/two-factor'
-import { saveFile } from '#cwa/files/save-file'
+import { saveFile } from '#cwa/utils/save-file'
 
 const { codes, site } = defineProps<{
   codes: string[]

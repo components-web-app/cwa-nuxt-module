@@ -1,7 +1,7 @@
 import { START_LOCATION } from 'vue-router'
 import type { RouteLocationNormalized, RouterOptions } from 'vue-router'
-import { SCROLL_TARGET_TIMEOUT, waitForScrollTarget } from './scroll/wait-for-scroll-target'
-import type { ScrollTarget } from './scroll/wait-for-scroll-target'
+import { SCROLL_TARGET_TIMEOUT, waitForScrollTarget } from './wait-for-scroll-target'
+import type { ScrollTarget } from './wait-for-scroll-target'
 import { useNuxtApp } from '#app/nuxt'
 import { useRouter } from '#app/composables/router'
 

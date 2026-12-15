@@ -6,8 +6,8 @@ import { useNuxtApp } from '#imports'
 import { writeFieldStates } from '#cwa/resources/field-state-writer'
 import type { CwaFieldState } from '#cwa/storage/stores/resources/state'
 import { fieldStateReporter, formatFileSize, heldUpload, holdUpload, releaseUpload, sendHeldUpload, sendUpload } from '#cwa/admin/saving/held-uploads'
-import { createBrowserImageDownscaleDeps, downscaleImageFile, resolveImageDownscaleOptions } from '#cwa/files/image-downscale'
-import type { ImageDownscaleOptions } from '#cwa/files/image-downscale'
+import { createBrowserImageDownscaleDeps, downscaleImageFile, resolveImageDownscaleOptions } from '#cwa/composables/image-downscale'
+import type { ImageDownscaleOptions } from '#cwa/composables/image-downscale'
 
 export interface CwaResourceUploadOps {
   imageDownscale?: Partial<ImageDownscaleOptions>

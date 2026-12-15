@@ -262,7 +262,7 @@ export default defineNuxtModule<CwaModuleOptions>({
     })
 
     nuxt.hook('pages:routerOptions', ({ files }) => {
-      files.splice(1, 0, { path: resolve('./runtime/router.options') })
+      files.splice(1, 0, { path: resolve('./runtime/router/router.options') })
     })
 
     const cwaVueComponentsDir = join(vueTemplatesDir, 'components')
