@@ -306,6 +306,19 @@ export const pageDataConfig: Record<string, CwaPageDataMeta> = {
         expect(['cwa-page-data.ts', 'cwa-config.ts', 'cwa-options.ts'].filter(filename => filter!({ filename } as any))).toEqual(['cwa-page-data.ts'])
       })
 
+      test('a file added or removed is logged with the templates it regenerates, a changed one is not', async () => {
+        const logger = { info: vi.fn(), warn: vi.fn(), debug: vi.fn(), error: vi.fn(), success: vi.fn() }
+        vi.spyOn(nuxtKit, 'useLogger').mockReturnValue(logger as any)
+        const { hooks } = await setupWithExtension(shop, { dir: { app: '/site/app' } })
+        const updating = () => logger.info.mock.calls.filter(([message]) => String(message).startsWith('Updating '))
+
+        await hooks['builder:watch']!('change', 'cwa/page-data/options.ts')
+        expect(updating()).toEqual([])
+
+        await hooks['builder:watch']!('add', 'cwa/page-data/options.ts')
+        expect(updating()).toEqual([[expect.stringContaining('cwa-page-data.ts')]])
+      })
+
       test('cwa.pageData left in nuxt.config.ts is not read or shipped to visitors, and one warning says where it moved', async () => {
         const logger = { info: vi.fn(), warn: vi.fn(), debug: vi.fn(), error: vi.fn(), success: vi.fn() }
         vi.spyOn(nuxtKit, 'useLogger').mockReturnValue(logger as any)

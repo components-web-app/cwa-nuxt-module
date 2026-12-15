@@ -1087,7 +1087,9 @@ export const pageCache: CwaModuleOptions['pageCache'] = ${JSON.stringify(options
         .filter(({ events, matches }) => events.includes(event) && matches(file))
         .flatMap(({ filenames }) => filenames))
       if (filenames.size) {
-        logger.info(`Updating ${[...filenames].join(', ')} for ${NAME} module...`)
+        if (event !== 'change') {
+          logger.info(`Updating ${[...filenames].join(', ')} for ${NAME} module...`)
+        }
         await updateTemplates({
           filter: template => filenames.has(template.filename),
         })
