@@ -37,7 +37,7 @@ vi.mock('#site-config/server/composables', () => ({
   updateSiteConfig: (...args: any[]) => mockUpdateSiteConfig(...args),
 }))
 
-vi.mock('#cwa/server/useFetcher', () => ({
+vi.mock('#cwa/server/site-config-lookup', () => ({
   resolveConfigEventHandler: (...args: any[]) => mockResolveConfigEventHandler(...args),
   fallbackSiteConfig: () => mockFallbackSiteConfig(),
 }))
@@ -49,7 +49,7 @@ vi.mock('#cwa/server/is-admin', async importOriginal => ({
   canEdit: (...args: any[]) => mockIsAdmin(...args),
 }))
 
-const importHandler = async () => (await import('./server-middleware')).default
+const importHandler = async () => (await import('./site-config-middleware')).default
 
 const createEvent = (overrides: Partial<{ path: string, context: any }> = {}) => ({
   path: overrides.path ?? '/',
@@ -58,7 +58,7 @@ const createEvent = (overrides: Partial<{ path: string, context: any }> = {}) =>
 
 const validAdminToken = () => ({ roles: ['ROLE_ADMIN'], exp: Math.floor(Date.now() / 1e3) + 3600 })
 
-describe('server-middleware', () => {
+describe('site-config-middleware', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockResolvedConfigToSiteConfig.mockImplementation(c => c)

@@ -1,6 +1,6 @@
 // Builds the sitemaps' Surrogate-Key and Cache-Control headers.
 import { normaliseApiPathPrefix } from '#cwa/resources/resource-utils'
-import { RENDERED_HTML_SURROGATE_KEY, SURROGATE_KEY_SEPARATOR } from './http-cache'
+import { RENDERED_HTML_SURROGATE_KEY, SURROGATE_KEY_SEPARATOR } from '../api/site/http-cache'
 import { SITEMAP_CACHE_DEFAULTS } from '#cwa/build-shared/sitemap-cache-defaults'
 
 const ROUTE_COLLECTION_IRI = '/_/routes'

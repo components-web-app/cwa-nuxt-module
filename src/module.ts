@@ -979,9 +979,9 @@ export const pageCache: CwaModuleOptions['pageCache'] = ${JSON.stringify(options
       }, { nitro: true, nuxt: true })
       nuxt.options.serverHandlers.unshift({
         middleware: true,
-        handler: resolve('./runtime/server/server-middleware'),
+        handler: resolve('./runtime/server/site-config-middleware'),
       })
-      addServerPlugin(resolve('./runtime/server/server-plugin'))
+      addServerPlugin(resolve('./runtime/server/site-config-plugin'))
       addServerPlugin(resolve('./runtime/server/assistant-connect-plugin'))
       addServerHandler({
         route: '/__sitemap__/cwa-urls',

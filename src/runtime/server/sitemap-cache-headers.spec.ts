@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, test } from 'vitest'
 import { CwaResourceTypes, ResourceTypeFromIri, getResourceTypeFromIri } from '#cwa/resources/resource-utils'
-import { RENDERED_HTML_SURROGATE_KEY, SURROGATE_KEY_SEPARATOR } from './http-cache'
+import { RENDERED_HTML_SURROGATE_KEY, SURROGATE_KEY_SEPARATOR } from '../api/site/http-cache'
 import {
   buildCustomSitemapCacheHeaders,
   buildSitemapCacheHeaders,
   resolveSitemapCacheOptions,
-} from './sitemap-cache'
+} from './sitemap-cache-headers'
 
 afterEach(() => {
   ResourceTypeFromIri.setPathPrefix(undefined)

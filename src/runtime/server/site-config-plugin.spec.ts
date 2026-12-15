@@ -21,7 +21,7 @@ vi.mock('#robots/util', () => ({
   AiBots: [],
 }))
 
-vi.mock('#cwa/server/useFetcher', () => ({
+vi.mock('#cwa/server/site-config-lookup', () => ({
   resolveConfigEventHandler: vi.fn(),
 }))
 
@@ -29,7 +29,7 @@ type Hooks = Record<string, (...args: any[]) => any>
 
 async function startPlugin(runtimeConfig: any = { public: { cwa: {} } }): Promise<Hooks> {
   mockUseRuntimeConfig.mockReturnValue(runtimeConfig)
-  const plugin = (await import('./server-plugin')).default
+  const plugin = (await import('./site-config-plugin')).default
   const hooks: Hooks = {}
   const hook = (name: string, fn: any) => {
     hooks[name] = fn

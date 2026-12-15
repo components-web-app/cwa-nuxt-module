@@ -764,7 +764,7 @@ export const pageDataConfig: Record<string, CwaPageDataMeta> = {
 }
 `)
 
-      expect(mockNuxt.options.serverHandlers).toEqual([{ middleware: true, handler: './runtime/server/server-middleware' }, robotsMiddleware])
+      expect(mockNuxt.options.serverHandlers).toEqual([{ middleware: true, handler: './runtime/server/site-config-middleware' }, robotsMiddleware])
     })
 
     /**

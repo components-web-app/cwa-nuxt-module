@@ -24,7 +24,7 @@ vi.mock('./readiness-config', () => ({
   useReadinessSettings: () => mockUseReadinessSettings(),
 }))
 
-vi.mock('./useFetcher', () => ({
+vi.mock('./site-config-lookup', () => ({
   default: () => ({ fetcher: $fetch.create({ baseURL: origin }) }),
 }))
 

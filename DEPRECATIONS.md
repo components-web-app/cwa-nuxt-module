@@ -96,7 +96,7 @@ on the template ([#345](https://github.com/components-web-app/cwa-nuxt-module/is
 
 The public key is still read, after the private one and before
 `apiUrlBrowser`, so an application that has not moved its environment variable
-keeps working. `server-plugin.ts` warns once per server process when it is the
+keeps working. `site-config-plugin.ts` warns once per server process when it is the
 key that supplied the server's URL.
 
 **Delete:**
@@ -104,8 +104,8 @@ key that supplied the server's URL.
 - the `publicApiUrl` branch of the server half of `resolveApiUrl`
   (`src/runtime/api/api-url.ts`), leaving private then browser
 - the `'public'` member of `ApiUrlSource`, if nothing else reports it
-- the `source === 'public'` warning in `src/runtime/server/server-plugin.ts`,
-  and the `the deprecated public API URL` describe in `server-plugin.spec.ts`
+- the `source === 'public'` warning in `src/runtime/server/site-config-plugin.ts`,
+  and the `the deprecated public API URL` describe in `site-config-plugin.spec.ts`
 - the `falls back to the deprecated public URL` cases in
   `src/runtime/api/api-url.spec.ts` and `src/runtime/cwa.spec.ts`
 

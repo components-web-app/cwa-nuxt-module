@@ -185,8 +185,8 @@ Only what `src/runtime/composables/public/` exports is auto-imported (`addImport
 
 Registered by `module.ts` via `addServerHandler` / `addServerPlugin`:
 
-- `server-middleware.ts` — reads auth cookies and proxies them upstream
-- `server-plugin.ts` — Nitro plugin registered via `addServerPlugin`
+- `site-config-middleware.ts` — loads each request's site config and enforces maintenance mode
+- `site-config-plugin.ts` — Nitro plugin: warns about API and site URL config, feeds site settings to the sitemap and robots.txt
 - `cwa-urls.get.ts` — sitemap URL source (`/__sitemap__/cwa-urls`)
 - `cwa-custom-sitemap.get.ts` — custom sitemap endpoint (`/__sitemap__/cwa-custom.xml`)
 - `cwa-healthcheck.get.ts` — liveness (`/_cwa/healthcheck`); `cwa-readiness.get.ts` — readiness (`/_cwa/readiness`)
@@ -319,7 +319,7 @@ On by default (`cwa.pageCache.enabled`; the `?? true` in `module.ts` and `resolv
 ## Site config in the page
 
 - **A server render sends only the site config that pages read** (`siteName`, `fallbackTitle`, `concatTitle`: `toRenderConfig`), for admins and visitors alike, because the HTML is cached and shared. `route-middleware.ts` calls `loadRenderConfig`; `loadConfig()` fetches everything and is for the browser (site settings call it when opened). Until then `siteConfig.config`'s other keys are `undefined`, never their defaults, and `serverConfig` is unset, so `saveConfig` refuses: a key missing from a trimmed copy would be POSTed over a stored one.
-- **`indexable` blocks search engines only when it is exactly `false`**, never because it is missing or the API is down (then the app's own option decides): an unset value falls back to the environment's, which can hide a live site. `server-middleware` is first in `serverHandlers`, because `@nuxtjs/robots`' middleware decides the header and meta tag from the site config and later ones are too late. Guarded by `page-cache-error-headers.mjs`.
+- **`indexable` blocks search engines only when it is exactly `false`**, never because it is missing or the API is down (then the app's own option decides): an unset value falls back to the environment's, which can hide a live site. `site-config-middleware` is first in `serverHandlers`, because `@nuxtjs/robots`' middleware decides the header and meta tag from the site config and later ones are too late. Guarded by `page-cache-error-headers.mjs`.
 
 ## Sitemap
 
