@@ -1,7 +1,7 @@
 // @vitest-environment nuxt
 import EditorWarning from '#cwa/templates/components/core/ui/EditorWarning.vue'
-import { describe, test, expect, vi, beforeEach } from 'vitest'
-import { computed, reactive } from 'vue'
+import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest'
+import { computed, nextTick, reactive } from 'vue'
 import { flushPromises, mount, renderToString } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import CwaRootLayout from './CwaRootLayout.vue'
@@ -332,5 +332,29 @@ describe('CwaRootLayout page or layout click', () => {
 
     wrapper.element.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     expect(clickHandler).toHaveBeenCalledWith(expect.any(MouseEvent), 'layout')
+  })
+})
+
+describe('CwaRootLayout scroll across edit mode', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    window.scrollTo(0, 0)
+  })
+
+  test('switching edit mode keeps the window scrolled where it was while components swap to their drafts', async () => {
+    window.scrollTo(40, 600)
+    window.dispatchEvent(new Event('scroll'))
+    setup({ isAdmin: true, isEditing: false, registeredComponents: ['CwaLayoutPrimary'] })
+    const admin = vi.mocked(cwaComposable.useCwa).mock.results[0]!.value.admin
+    await flushPromises()
+
+    admin.isEditing = true
+    await nextTick()
+    window.scrollTo(0, 0)
+    window.dispatchEvent(new Event('scroll'))
+    const scrollTo = vi.spyOn(window, 'scrollTo')
+
+    await vi.waitFor(() => expect(scrollTo).toHaveBeenCalledWith(40, 600))
+    expect(window.scrollY).toBe(600)
   })
 })

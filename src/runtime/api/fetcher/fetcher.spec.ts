@@ -13,6 +13,7 @@ import CwaFetch from './cwa-fetch'
 import FetchStatusManager from './fetch-status-manager'
 import preloadHeaders from './preload-headers'
 import { mockedInstance } from '../../../../test/utils/mocked-instance'
+import { deferred } from '../../../../test/utils/deferred'
 
 vi.mock('./cwa-fetch', () => {
   return {
@@ -542,6 +543,19 @@ describe('Fetcher -> fetchManifest', () => {
     const fetchResource = vi.spyOn(fetcher, 'fetchResource').mockResolvedValue(undefined)
     await fetcher.fetchBatch({ paths: ['/a', '/b'], token: 't', background: true })
     expect(fetchResource.mock.calls.map(([event]) => event.background)).toEqual([true, true])
+  })
+
+  test('a manifest fetch finishes only once its batch has resolved, so an older page\'s responses never land after a newer page\'s', async () => {
+    const batch = deferred()
+    fetcher.fetchBatch.mockReturnValue(batch.promise)
+    vi.spyOn(fetcher, 'fetch').mockReturnValue({ response: Promise.resolve({ _data: { resource_iris: [{ iri: '/resolve-resource', children: [] }] } }), headers: {} })
+    const manifest = fetcher.fetchManifest({ manifestPath: '/my-manifest', token: 'any' })
+    await flushPromises()
+    expect(fetcher.fetchBatch).toHaveBeenCalledTimes(1)
+    expect(FetchStatusManager.mock.instances[0].finishManifestFetch).not.toHaveBeenCalled()
+    batch.resolve()
+    await manifest
+    expect(FetchStatusManager.mock.instances[0].finishManifestFetch).toHaveBeenCalledWith({ token: 'any', type: FinishFetchManifestType.SUCCESS })
   })
 
   test('fetchBatch should be called before finishing the manifest state', async () => {

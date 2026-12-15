@@ -23,7 +23,7 @@ vi.mock('vue', async () => {
   }
 })
 
-function createWrapper(resource?: any, status?: CwaAuthStatus, component?: any, isStaticRender = false, user: any = { roles: [] }) {
+function createWrapper(resource?: any, status?: CwaAuthStatus, component?: any, isStaticRender = false, user: any = { roles: [] }, { iri = mockIri, usesPageTemplate = false } = {}) {
   // @ts-expect-error
   vi.spyOn(cwaComposables, 'useCwa').mockImplementationOnce(() => ({
     auth: {
@@ -37,6 +37,7 @@ function createWrapper(resource?: any, status?: CwaAuthStatus, component?: any, 
     fetchResource: vi.fn(),
     resources: {
       getResource: vi.fn(() => ref(resource)),
+      usesPageTemplate: ref(usesPageTemplate),
     },
     isStaticRender,
   }))
@@ -44,7 +45,7 @@ function createWrapper(resource?: any, status?: CwaAuthStatus, component?: any, 
   return mount(ResourceLoader, {
     shallow: true,
     props: {
-      iri: mockIri,
+      iri,
       componentPrefix: mockPrefix,
       uiComponent: component,
     },
@@ -285,6 +286,43 @@ describe('ResourceLoader', () => {
 
   describe('methods', () => {
     describe('fetchResource', () => {
+      describe('a server-rendered position on a page template', () => {
+        const positionIri = '/_/component_positions/abc'
+        const loaded = { apiState: { ssr: true, status: CwaResourceApiStatuses.SUCCESS }, data: { '@id': positionIri } }
+
+        test('is fetched again in the browser for a signed-in editor', async () => {
+          const wrapper = createWrapper(loaded, undefined, undefined, false, { roles: [] }, { iri: positionIri, usesPageTemplate: true })
+
+          await wrapper.vm.methods.fetchResource()
+
+          expect(wrapper.vm.$cwa.fetchResource).toHaveBeenCalledWith({ path: positionIri })
+        })
+
+        test('is not fetched again for a visitor', async () => {
+          const wrapper = createWrapper(loaded, undefined, undefined, false, null, { iri: positionIri, usesPageTemplate: true })
+
+          await wrapper.vm.methods.fetchResource()
+
+          expect(wrapper.vm.$cwa.fetchResource).not.toHaveBeenCalled()
+        })
+
+        test('is not fetched again on a page that is not a template', async () => {
+          const wrapper = createWrapper(loaded, undefined, undefined, false, { roles: [] }, { iri: positionIri })
+
+          await wrapper.vm.methods.fetchResource()
+
+          expect(wrapper.vm.$cwa.fetchResource).not.toHaveBeenCalled()
+        })
+
+        test('only a position is fetched again, never a component on that page', async () => {
+          const wrapper = createWrapper(loaded, undefined, undefined, false, { roles: [] }, { iri: '/component/abc', usesPageTemplate: true })
+
+          await wrapper.vm.methods.fetchResource()
+
+          expect(wrapper.vm.$cwa.fetchResource).not.toHaveBeenCalled()
+        })
+      })
+
       test('should NOT fetch resource IF ssr flag for api state is false', async () => {
         const resource = { apiState: { ssr: false } }
         const wrapper = createWrapper(resource)
