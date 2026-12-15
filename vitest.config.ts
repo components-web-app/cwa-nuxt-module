@@ -18,7 +18,7 @@ export default defineVitestConfig({
     onConsoleLog: (l) => {
       return !l.includes('<Suspense> is an experimental feature')
     },
-    environment: 'happy-dom', // or node or nuxt
+    environment: 'happy-dom',
     coverage: {
       reportsDirectory: './coverage',
       provider: 'v8',

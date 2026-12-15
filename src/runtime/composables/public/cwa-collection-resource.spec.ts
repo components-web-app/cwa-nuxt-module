@@ -7,7 +7,6 @@ const mockGetResource = vi.hoisted(() => vi.fn())
 const mockFetch = vi.hoisted(() => vi.fn())
 const mockGetResourceRoute = vi.hoisted(() => vi.fn())
 
-// var hoisted to module scope; assigned reactively inside vi.mock factory
 // eslint-disable-next-line no-var
 var mockRoute: { query: Record<string, any> }
 

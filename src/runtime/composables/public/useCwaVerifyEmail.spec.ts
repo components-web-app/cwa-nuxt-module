@@ -4,7 +4,6 @@ import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { useCwaVerifyEmail } from '#cwa/composables/public/useCwaVerifyEmail'
 import { httpError } from '../../../../test/utils/http-error'
 
-// vi.hoisted runs before imports — plain object, no reactive needed for params
 const mockParams = vi.hoisted(() => ({} as Record<string, string | string[]>))
 
 mockNuxtImport('useRoute', () => () => ({ params: mockParams }))

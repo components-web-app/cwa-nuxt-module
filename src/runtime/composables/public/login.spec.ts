@@ -9,7 +9,6 @@ import { useCwaLogin } from '#cwa/composables/public/login'
 import { SSO_SIGN_IN_KEY } from '#cwa/api/auth/auth'
 import { httpError } from '../../../../test/utils/http-error'
 
-// `vi.mock('#imports')` does NOT intercept — see #265. Use mockNuxtImport.
 const mockNavigateTo = vi.hoisted(() => vi.fn())
 mockNuxtImport('navigateTo', () => mockNavigateTo)
 

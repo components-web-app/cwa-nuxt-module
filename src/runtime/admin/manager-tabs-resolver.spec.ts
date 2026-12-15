@@ -5,7 +5,6 @@ import ManagerTabsResolver from '#cwa/admin/manager-tabs-resolver'
 import { CwaResourceTypes } from '#cwa/resources/resource-utils'
 import type { CwaCurrentResourceInterface } from '#cwa/storage/stores/resources/state'
 
-// vi.hoisted runs before imports — use plain objects instead of Vue refs
 const mockIsDataPage = vi.hoisted(() => ({ value: false }))
 const mockIsDynamicPage = vi.hoisted(() => ({ value: false }))
 const mockPageDataIriOf = vi.hoisted(() => ({ byIri: {} as Record<string, string | undefined> }))

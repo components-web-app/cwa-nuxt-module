@@ -9,7 +9,6 @@ import { httpError } from '../../../../test/utils/http-error'
 
 vi.mock('#build/cwa-login-path', () => ({ loginPath: '/sign-in' }))
 
-// `vi.mock('#imports')` does NOT intercept — see #265. Use mockNuxtImport.
 const mockNavigateTo = vi.hoisted(() => vi.fn())
 mockNuxtImport('navigateTo', () => mockNavigateTo)
 

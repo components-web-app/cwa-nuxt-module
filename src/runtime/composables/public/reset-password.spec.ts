@@ -6,7 +6,6 @@ import { httpError } from '../../../../test/utils/http-error'
 
 vi.mock('#build/cwa-login-path', () => ({ loginPath: '/sign-in' }))
 
-// vi.hoisted runs before imports — plain object, no reactive needed
 const mockParams = vi.hoisted(() => ({} as Record<string, string | string[]>))
 const mockNavigateTo = vi.hoisted(() => vi.fn())
 
