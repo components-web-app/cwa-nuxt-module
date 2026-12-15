@@ -1,23 +1,17 @@
 <template>
-  <ListHeading title="Layouts" />
-  <ListFilter
-    :order-options="orderOptions"
-    search-label="Search layouts"
-    :count="countText"
-    create-noun="layout"
-    @add="goToAdd"
-  />
-  <ListContent
-    ref="listContent"
+  <CwaAdminList
+    title="Layouts"
     fetch-url="/_/layouts"
     noun="layouts"
-    singular-noun="layout"
+    create-noun="layout"
     :columns="columns"
+    :order-options="orderOptions"
+    search-label="Search layouts"
     :search-fields="['reference', 'uiComponent']"
   >
-    <template #item="{ data }">
+    <template #item="{ data, link }">
       <ListRow
-        :to="computedItemLink(data['@id'])"
+        :to="link"
         actions
         :title="data.reference || 'Untitled layout'"
         :sub="`UI: ${data.uiComponent ? getDisplayLayoutUi(data.uiComponent) : 'Unknown'}`"
@@ -30,41 +24,17 @@
         </ListCell>
       </ListRow>
     </template>
-    <template #empty>
-      <CwaUiButton
-        variant="solid"
-        :icon="PlusIcon"
-        label="Layout"
-        aria-label="Create layout"
-        @click="goToAdd"
-      />
-    </template>
-  </ListContent>
-  <ResourceModalOverlay
-    :overlay="false"
-    @reload="triggerReload"
-  />
+  </CwaAdminList>
 </template>
 
 <script lang="ts" setup>
 import { layoutsConfig } from '#build/cwa-config'
-import { computed, ref } from 'vue'
-import ListHeading from '#cwa/templates/components/core/admin/ListHeading.vue'
-import ListContent from '#cwa/templates/components/core/admin/ListContent.vue'
-import ListFilter from '#cwa/templates/components/core/admin/ListFilter.vue'
+import CwaAdminList from '#cwa/templates/components/main/admin/List.vue'
 import ListRow from '#cwa/templates/components/core/admin/ListRow.vue'
 import ListCell from '#cwa/templates/components/core/admin/ListCell.vue'
 import { listDate } from '#cwa/templates/components/core/admin/list-date'
-import ResourceModalOverlay from '#cwa/templates/components/core/admin/ResourceModalOverlay.vue'
-import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
-import PlusIcon from '#cwa/templates/components/ui/icon/PlusIcon.vue'
-import { useListPage } from '#cwa-layer/_composables/useListPage'
 import type { CwaResource } from '#cwa/resources/resource-utils'
-import { definePageMeta, useHead } from '#imports'
-
-const listContent = ref<InstanceType<typeof ListContent> | null>(null)
-
-const { goToAdd, triggerReload, computedItemLink } = useListPage(listContent)
+import { definePageMeta } from '#imports'
 
 const columns = [
   { label: 'Layout' },
@@ -80,11 +50,6 @@ const orderOptions = [
   { label: 'Z to A', value: { reference: 'desc' } },
 ]
 
-const countText = computed(() => {
-  const total = listContent.value?.total
-  return typeof total === 'number' ? `${total} ${total === 1 ? 'layout' : 'layouts'}` : undefined
-})
-
 function pageCount(layout: CwaResource) {
   return Array.isArray(layout.pages) ? layout.pages.length : ''
 }
@@ -93,10 +58,6 @@ function getDisplayLayoutUi(ui: string) {
   const cleanName = ui.replace(/^CwaLayout/, '')
   return layoutsConfig[cleanName]?.name || cleanName
 }
-
-useHead({
-  title: 'Layouts',
-})
 
 definePageMeta({
   name: '_cwa-layouts',

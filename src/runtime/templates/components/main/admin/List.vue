@@ -2,7 +2,9 @@
   <ListHeading
     v-if="!inArea"
     :title="title"
-  />
+  >
+    <slot name="back" />
+  </ListHeading>
   <div
     v-else-if="$slots.back"
     class="cwa:mx-auto cwa:w-full cwa:max-w-6xl cwa:px-4 cwa:sm:px-8"
@@ -24,12 +26,16 @@
     </template>
   </ListFilter>
   <ListContent
+    v-if="fetchUrl"
     ref="listContent"
     :fetch-url="fetchUrl"
     :noun="noun"
+    :singular-noun="singular"
     :columns="columns"
+    :search-fields="searchFields"
     :reorder="reorder"
     :sorted="sorted"
+    @loaded="items => emit('loaded', items)"
   >
     <template #notice>
       <slot name="notice" />
@@ -80,14 +86,20 @@ import { areaHeadingKey } from '#cwa/templates/components/core/ui/field-keys'
 
 const props = defineProps<{
   title: string
-  fetchUrl: string
+  headTitle?: string
+  fetchUrl?: string
   noun: string
   singularNoun?: string
   createNoun?: string
   columns: ListColumn[]
   orderOptions: { label: string, value: Record<string, string | undefined> }[]
   searchLabel: string
+  searchFields?: string[]
   reorder?: CwaListReorder
+}>()
+
+const emit = defineEmits<{
+  loaded: [items: CwaResource[]]
 }>()
 
 defineSlots<{
@@ -114,13 +126,14 @@ const sorted = computed(() => {
 
 const total = computed(() => listContent.value?.total)
 
+const singular = computed(() => props.singularNoun ?? props.createNoun)
+
 const countText = computed(() => {
   const count = total.value
   if (typeof count !== 'number') {
     return undefined
   }
-  const singular = props.singularNoun ?? props.createNoun
-  return `${count} ${count === 1 && singular ? singular : props.noun}`
+  return `${count} ${count === 1 && singular.value ? singular.value : props.noun}`
 })
 
 function capitalise(text: string) {
@@ -128,7 +141,7 @@ function capitalise(text: string) {
 }
 
 useHead({
-  title: () => props.title,
+  title: () => props.headTitle ?? props.title,
 })
 
 function reload() {

@@ -1,11 +1,14 @@
 <template>
-  <ListHeading title="Pages" />
-  <ListFilter
+  <CwaAdminList
+    title="Pages"
+    fetch-url="/_/pages"
+    noun="pages"
+    create-noun="page"
+    :columns="columns"
     :order-options="orderOptions"
     search-label="Search pages"
-    :count="countText"
-    create-noun="page"
-    @add="goToAdd"
+    :search-fields="['reference', 'title', 'uiComponent']"
+    @loaded="load"
   >
     <template #filters>
       <FilterToggle
@@ -19,16 +22,6 @@
         colour="dynamic"
       />
     </template>
-  </ListFilter>
-  <ListContent
-    ref="listContent"
-    fetch-url="/_/pages"
-    noun="pages"
-    singular-noun="page"
-    :columns="columns"
-    :search-fields="['reference', 'title', 'uiComponent']"
-    @loaded="load"
-  >
     <template #notice>
       <CwaUiAlert
         v-if="routesError"
@@ -46,9 +39,9 @@
         </template>
       </CwaUiAlert>
     </template>
-    <template #item="{ data, rawData }">
+    <template #item="{ data, rawData, link }">
       <ListRow
-        :to="computedItemLink(data['@id'])"
+        :to="link"
         :view="getInternalResourceLink(data['@id'])"
         actions
         :title="data.reference"
@@ -81,46 +74,25 @@
         </ListCell>
       </ListRow>
     </template>
-    <template #empty>
-      <CwaUiButton
-        variant="solid"
-        :icon="PlusIcon"
-        label="Page"
-        aria-label="Create page"
-        @click="goToAdd"
-      />
-    </template>
-  </ListContent>
-  <ResourceModalOverlay
-    :overlay="false"
-    @reload="triggerReload"
-  />
+  </CwaAdminList>
 </template>
 
 <script lang="ts" setup>
 import { pagesConfig } from '#build/cwa-config'
-import { computed, ref } from 'vue'
-import { useListPage } from '#cwa-layer/_composables/useListPage'
+import { computed } from 'vue'
 import { useListRoutes } from '#cwa-layer/_composables/useListRoutes'
-import ListHeading from '#cwa/templates/components/core/admin/ListHeading.vue'
-import ListContent from '#cwa/templates/components/core/admin/ListContent.vue'
-import ListFilter from '#cwa/templates/components/core/admin/ListFilter.vue'
+import CwaAdminList from '#cwa/templates/components/main/admin/List.vue'
 import ListRow from '#cwa/templates/components/core/admin/ListRow.vue'
 import ListCell from '#cwa/templates/components/core/admin/ListCell.vue'
 import PageListStatus from '#cwa/templates/components/core/admin/PageListStatus.vue'
 import { listDate } from '#cwa/templates/components/core/admin/list-date'
-import ResourceModalOverlay from '#cwa/templates/components/core/admin/ResourceModalOverlay.vue'
 import FilterToggle from '#cwa/templates/components/core/ui/FilterToggle.vue'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import CwaUiAlert from '#cwa/templates/components/ui/Alert.vue'
-import PlusIcon from '#cwa/templates/components/ui/icon/PlusIcon.vue'
 import { useCwaQueryBoundModel } from '#cwa/composables/cwa-query-bound-model'
 import type { CwaResource } from '#cwa/resources/resource-utils'
-import { definePageMeta, useCwaResourceRoute, useHead } from '#imports'
+import { definePageMeta, useCwaResourceRoute } from '#imports'
 
-const listContent = ref<InstanceType<typeof ListContent> | null>(null)
-
-const { goToAdd, triggerReload, computedItemLink } = useListPage(listContent)
 const { getInternalResourceLink } = useCwaResourceRoute()
 const { routes, known, error: routesError, now, load, retry: retryRoutes } = useListRoutes('pages')
 
@@ -155,11 +127,6 @@ function typeModel(value: string) {
 const staticModel = typeModel('false')
 const dynamicModel = typeModel('true')
 
-const countText = computed(() => {
-  const total = listContent.value?.total
-  return typeof total === 'number' ? `${total} ${total === 1 ? 'page' : 'pages'}` : undefined
-})
-
 function subLine(page: CwaResource) {
   const path = routes.value[page['@id']]?.path
   if (path) {
@@ -172,10 +139,6 @@ function getDisplayPageUi(ui: string) {
   const cleanName = ui.replace(/^CwaPage/, '')
   return pagesConfig[cleanName]?.name || cleanName
 }
-
-useHead({
-  title: 'Pages',
-})
 
 definePageMeta({
   name: '_cwa-pages',
