@@ -1,16 +1,16 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
 import { computed, reactive, ref } from 'vue'
 import * as vue from 'vue'
-import { CwaResourceApiStatuses } from '../../../storage/stores/resources/state'
-import * as ResourceUtils from '../../../resources/resource-utils'
-import * as cwaComposables from '../../../composables/public/cwa'
-import { CwaResourceTypes } from '../../../resources/resource-utils'
+import { CwaResourceApiStatuses } from '../../../../storage/stores/resources/state'
+import * as ResourceUtils from '../../../../resources/resource-utils'
+import * as cwaComposables from '../../../../composables/public/cwa'
+import { CwaResourceTypes } from '../../../../resources/resource-utils'
 import { consola } from 'consola'
 import { flushPromises } from '@vue/test-utils'
-import { ComponentGroupUtilSynchronizer } from './ComponentGroup.Util.Synchronizer'
+import { ComponentGroupUtilSynchronizer } from './component-group-synchronizer'
 
-vi.mock('../../../resources/resource-utils', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../../resources/resource-utils')>()
+vi.mock('../../../../resources/resource-utils', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../../resources/resource-utils')>()
   return {
     ...actual,
     getResourceTypeFromIri: vi.fn(),
@@ -116,7 +116,7 @@ function createSyncWatcher(groupSynchronizer: ComponentGroupUtilSynchronizer, op
 
 describe('Group synchronizer', () => {
   beforeAll(async () => {
-    await import('../../../admin/pages/allowed-components')
+    await import('../../../../admin/pages/allowed-components')
   })
 
   beforeEach(() => {

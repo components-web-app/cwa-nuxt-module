@@ -2,7 +2,7 @@
 import { describe, expect, test, vi, beforeEach, afterEach } from 'vitest'
 import { reactive, ref, nextTick } from 'vue'
 import { CwaResourceApiStatuses } from '#cwa/storage/stores/resources/state'
-import { useComponentGroupEvents } from './ComponentGroup.Util.Events'
+import { useComponentGroupEvents } from './component-group-events'
 
 let store: Record<string, any>
 

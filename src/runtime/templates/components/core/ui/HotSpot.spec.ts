@@ -6,7 +6,7 @@ import { parse } from '@vue/compiler-sfc'
 import postcss from 'postcss'
 import type { AtRule, Rule } from 'postcss'
 import { enableAutoUnmount, mount } from '@vue/test-utils'
-import { axe } from '../../../../../test/utils/axe'
+import { axe } from '../../../../../../test/utils/axe'
 import HotSpot from './HotSpot.vue'
 
 vi.mock('#cwa/composables/public/cwa', () => ({ useCwa: () => ({ admin: { eventBus: { emit: vi.fn() } } }) }))

@@ -16,9 +16,15 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 - `useCwaAdminItem` takes the typed `CwaAdminItemOptions` (`createEndpoint`, `emit`, `resourceType`, `defaultResource`, `endpoint`) and no longer accepts the internal item page options; its `actionRunning` is read-only (architecture review)
 - `$cwa.auth.onSessionEnd` keeps every handler and returns a function that removes it, and `$cwa.cwaFetch.writeHeaders` and an assignable `$cwa.admin.visitPath` are gone (`cwaFetch.setWriteHeader`, `admin.allowVisit`) (architecture review)
 - `useCwaResourceModel` no longer returns `localValueWithIri`; read a field through `model` (architecture review)
+- `CwaUiSelect`, `CwaUiMultiSelect`, `CwaUiResourceSearch` and `CwaUiMenu` open 5px from their trigger, as every other popover does (architecture review)
+
+### Removed
+
+- `CwaUiKitLooks`, `CwaComponentGroupUtilEvents`, `CwaComponentGroupUtilPositions` and `CwaComponentGroupUtilSynchronizer`, TypeScript helpers that were registered as global components by mistake; only `.vue` files in the module's component folders are registered now (architecture review)
 
 ### Fixed
 
+- The development error for a kit control given `field` outside a tab names what to use instead, `CwaUiManagerTab`, `CwaUiDialog`, `:model` or `v-model`, not a `CwaUiFormGroup` that does not exist (architecture review)
 - `cwa.pagesDepth` is honoured again: it was dropped before the CWA page routes were generated, so every app got 4 (architecture review)
 - The Link field's error lists every address it accepts: a page address starting /, https://, #section, mailto: or tel: [#759](https://github.com/components-web-app/cwa-nuxt-module/pull/759)
 - Two-factor setup's Remind button is described by "You can only do this once", so someone who tabs straight to it hears it [#758](https://github.com/components-web-app/cwa-nuxt-module/pull/758)

@@ -219,7 +219,7 @@
 import AreaIcon from '#cwa/templates/components/core/admin/AreaIcon.vue'
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, useId, useTemplateRef, watch } from 'vue'
 import ResourceLoadingIndicator from '../_common/ResourceLoadingIndicator.vue'
-import SpinnerTick from '../../../utils/SpinnerTick.vue'
+import SpinnerTick from '../../../core/ui/SpinnerTick.vue'
 import PathSelector from './_parts/PathSelector.vue'
 import RequestErrors from './_parts/RequestErrors.vue'
 import Menu from './_parts/Menu.vue'

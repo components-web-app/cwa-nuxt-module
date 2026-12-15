@@ -73,14 +73,14 @@ import {
   defineAsyncComponent,
   watch,
 } from 'vue'
-import { ComponentGroupUtilSynchronizer } from '#cwa/templates/components/main/ComponentGroup.Util.Synchronizer'
+import { ComponentGroupUtilSynchronizer } from '#cwa/templates/components/main/_parts/component-group-synchronizer'
 import {
   useComponentGroupPositions,
-} from '#cwa/templates/components/main/ComponentGroup.Util.Positions'
+} from '#cwa/templates/components/main/_parts/component-group-positions'
 import {
   useComponentGroupEvents,
-} from '#cwa/templates/components/main/ComponentGroup.Util.Events'
-import type { CwaComponentGroupPair } from '#cwa/templates/components/main/ComponentGroup.Util.Events'
+} from '#cwa/templates/components/main/_parts/component-group-events'
+import type { CwaComponentGroupPair } from '#cwa/templates/components/main/_parts/component-group-events'
 import type { CwaAllowedComponent } from '#cwa/types'
 import ComponentPosition from '#cwa/templates/components/core/ComponentPosition.vue'
 import ResourceLoader from '#cwa/templates/components/core/ResourceLoader.vue'
@@ -91,7 +91,7 @@ import Spinner from '#cwa/templates/components/ui/Spinner.vue'
 
 const LazyHotSpot = defineAsyncComponent({
   suspensible: false,
-  loader: () => import('#cwa/templates/components/utils/HotSpot.vue'),
+  loader: () => import('#cwa/templates/components/core/ui/HotSpot.vue'),
 })
 
 const EditPlaceholder = defineAsyncComponent({

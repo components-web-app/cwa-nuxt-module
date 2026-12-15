@@ -55,7 +55,7 @@ export function useFieldModel<T>(props: FieldBindingProps<T>, emit: (event: 'upd
   else if (props.field) {
     if (!tab) {
       unbound = true
-      import.meta.env.DEV && consola.error(`\`field="${props.field}"\` needs a CwaUiManagerTab, CwaUiDialog or CwaUiFormGroup`)
+      import.meta.env.DEV && consola.error(`\`field="${props.field}"\` needs a CwaUiManagerTab or CwaUiDialog around it; anywhere else, bind the control with :model or v-model`)
     }
     else {
       tab.register(props.field)

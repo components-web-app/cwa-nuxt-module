@@ -4,7 +4,7 @@ import { resolve } from 'node:path'
 import { mount } from '@vue/test-utils'
 import { parse } from 'vue/compiler-sfc'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
-import { axe } from '../../../../../test/utils/axe'
+import { axe } from '../../../../../../test/utils/axe'
 import SpinnerTick from './SpinnerTick.vue'
 
 const css = parse(readFileSync(resolve(import.meta.dirname, 'SpinnerTick.vue'), 'utf8')).descriptor.styles[0]!.content

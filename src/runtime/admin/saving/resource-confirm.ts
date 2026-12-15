@@ -3,7 +3,7 @@ import type { App } from 'vue'
 import { createConfirmDialog } from './confirm-dialog'
 import type Cwa from '#cwa/cwa'
 import type { CwaConfirmOptions } from '#cwa/types/confirm'
-import type { ButtonTone } from '#cwa/templates/components/ui/kit-looks'
+import type { ButtonTone } from '#cwa/templates/components/core/ui/kit-looks'
 import { realtimeView } from '#cwa/resources/realtime-view'
 
 export interface ConfirmChoiceOptions extends CwaConfirmOptions {

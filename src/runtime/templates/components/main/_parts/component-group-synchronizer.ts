@@ -4,15 +4,15 @@ import { watch } from 'vue'
 import type { ComputedRef, WatchStopHandle } from 'vue'
 import isEqual from 'lodash-es/isEqual'
 import { consola as logger } from 'consola'
-import type { ResourcesManager } from '../../../resources/resources-manager'
-import { CwaResourceTypes, getResourceTypeFromIri } from '../../../resources/resource-utils'
-import type { Resources } from '../../../resources/resources'
-import type Auth from '../../../api/auth/auth'
-import type { CwaCurrentResourceInterface } from '../../../storage/stores/resources/state'
-import type { CwaResource } from '../../../resources/resource-utils'
-import { CwaResourceApiStatuses } from '../../../storage/stores/resources/state'
-import { useCwa } from '../../../composables/public/cwa'
-import type { AllowedComponentEntry, AllowedComponentUi, ResolvedAllowedComponents } from '../../../admin/pages/allowed-components'
+import type { ResourcesManager } from '../../../../resources/resources-manager'
+import { CwaResourceTypes, getResourceTypeFromIri } from '../../../../resources/resource-utils'
+import type { Resources } from '../../../../resources/resources'
+import type Auth from '../../../../api/auth/auth'
+import type { CwaCurrentResourceInterface } from '../../../../storage/stores/resources/state'
+import type { CwaResource } from '../../../../resources/resource-utils'
+import { CwaResourceApiStatuses } from '../../../../storage/stores/resources/state'
+import { useCwa } from '../../../../composables/public/cwa'
+import type { AllowedComponentEntry, AllowedComponentUi, ResolvedAllowedComponents } from '../../../../admin/pages/allowed-components'
 
 const resourceTypeProperty: {
   [CwaResourceTypes.PAGE]: 'pages'
@@ -221,7 +221,7 @@ export class ComponentGroupUtilSynchronizer {
 
   private async resolveAllowedComponents(allowedComponents: AllowedComponentEntry[] | null | undefined): Promise<ResolvedAllowedComponents | undefined | typeof UNRESOLVED> {
     if (allowedComponents === undefined) return undefined
-    const { resolveAllowedComponents } = await import('../../../admin/pages/allowed-components')
+    const { resolveAllowedComponents } = await import('../../../../admin/pages/allowed-components')
     return (await resolveAllowedComponents(allowedComponents, () => this.$cwa.getComponentMetadata())) ?? UNRESOLVED
   }
 

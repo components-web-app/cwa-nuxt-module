@@ -2331,13 +2331,48 @@ export const styleClasses: CwaStyleClasses = {
         expect(mockDirs).toContainEqual({
           path: join(mockResolver('./runtime/templates'), 'components', 'ui'),
           prefix: 'CwaUi',
+          extensions: ['vue'],
           ignore: ['**/*.spec.{cts,mts,ts}'],
         })
         expect(mockDirs).toContainEqual({
           path: join(mockResolver('./runtime/templates'), 'components', 'main'),
           prefix: 'Cwa',
+          extensions: ['vue'],
           ignore: ['**/_*/*', '**/*.spec.{cts,mts,ts}'],
         })
+      })
+
+      test('registers no .ts file in the module\'s own component folders as a global component', async () => {
+        vi.spyOn(nuxtKit, 'createResolver').mockReturnValue({
+          resolve: vi.fn(path => path),
+          resolvePath: vi.fn(),
+        })
+        const dirs: { path: string, extensions?: string[] }[] = []
+        await prepareMockNuxt({}, {
+          hook: vi.fn((hookName, callback) => {
+            if (hookName === 'components:dirs') {
+              callback(dirs)
+            }
+          }),
+          options: {
+            runtimeConfig: { public: { cwa: {} } },
+            alias: {},
+            css: [],
+            build: { transpile: [] },
+            dir: { app: './mock' },
+            sitemap: {},
+          },
+        })
+
+        const moduleDirs = dirs.filter(dir => dir.path.startsWith(join('./runtime/templates', 'components')))
+
+        expect(moduleDirs.map(dir => dir.path).sort()).toEqual([
+          join('./runtime/templates', 'components', 'main'),
+          join('./runtime/templates', 'components', 'ui'),
+        ])
+        for (const dir of moduleDirs) {
+          expect(dir.extensions).toEqual(['vue'])
+        }
       })
     })
 
