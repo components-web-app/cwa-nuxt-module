@@ -23,6 +23,7 @@ import { ComponentGroupReorders } from '#cwa/admin/component-group-reorder'
 import { useCwaResource } from '#cwa/composables/cwa-resource'
 import ComponentGroup from '#cwa/templates/components/main/ComponentGroup.vue'
 import { installFakeEventSource } from '../utils/fake-event-source'
+import { fakeWriteHeaders } from '../utils/fake-write-headers'
 
 const holder = vi.hoisted(() => ({ cwa: undefined as any }))
 mockNuxtImport('useCwa', () => () => holder.cwa)
@@ -136,8 +137,8 @@ async function openPage({ slot = 'static', load = 'server as an admin', admin: s
   const mercureStoreDef = new MercureStore('cwa')
   const adminStoreDef = new AdminStore('cwa')
   mercureStoreDef.useStore().hub = 'https://api.test/.well-known/mercure'
-  const writeHeaders: Record<string, string> = {}
-  const cwaFetch = { writeHeaders, fetch: Object.assign(vi.fn().mockResolvedValue(undefined), { raw: api.raw }) }
+  const { writeHeaders, setWriteHeader } = fakeWriteHeaders()
+  const cwaFetch = { setWriteHeader, fetch: Object.assign(vi.fn().mockResolvedValue(undefined), { raw: api.raw }) }
   const $router = { currentRoute: shallowRef({ path: '/', query: {}, meta: {} }) }
   const manager = new FetchStatusManager(fetcherStoreDef, {} as never, {} as never, resourcesStoreDef, undefined, { runWithContext: (fn: () => unknown) => fn() } as never)
   const fetcher = new Fetcher(cwaFetch as never, manager, $router as never, resourcesStoreDef)

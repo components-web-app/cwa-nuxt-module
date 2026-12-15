@@ -11,6 +11,7 @@ import { Presence } from './presence'
 import type { Router } from 'vue-router'
 import type { NuxtApp } from 'nuxt/app'
 import type Cwa from '#cwa/cwa'
+import { fakeWriteHeaders } from '../../../test/utils/fake-write-headers'
 
 const cloneMode = vi.hoisted(() => ({
   source: { value: undefined as undefined | { iri: string, move?: { positionIri: string } } },
@@ -33,7 +34,7 @@ function buildCwa() {
   const currentIri = computed(() => shownVersion.value ?? stack.value[0]?.iri)
   const groupWrites = new Map<string, Promise<void>>()
   const $cwa = {
-    cwaFetch: { writeHeaders: {} as Record<string, string>, fetch: vi.fn().mockResolvedValue(undefined) },
+    cwaFetch: { ...fakeWriteHeaders(), fetch: vi.fn().mockResolvedValue(undefined) },
     apiUrlBase: 'https://api.test',
     auth: { user: { '@id': '/_/users/1' } },
     resources: { displayPageIri: computed(() => '/_/pages/home') },
@@ -55,6 +56,7 @@ function buildCwa() {
       }),
       updateResource: vi.fn().mockResolvedValue({ '@id': '/component/titles/new-draft' }),
       addError: vi.fn(),
+      onPreconditionFailed: vi.fn(() => vi.fn()),
     },
   }
   return { $cwa: $cwa as unknown as Cwa, mocks: $cwa, stack, shownVersion }
@@ -122,6 +124,20 @@ describe('RemoteChanges: another admin\'s saved drafts reach a signed-in admin (
       expect(remote.clientId).toMatch(/\S{8,}/)
 
       remote.disconnect()
+      expect(cwa.mocks.cwaFetch.writeHeaders).not.toHaveProperty(CLIENT_ID_HEADER)
+    })
+
+    test('connecting again replaces its 412 handler and client id rather than adding a second', () => {
+      remote.connect()
+      const firstOff = cwa.mocks.resourcesManager.onPreconditionFailed.mock.results[0]!.value
+      remote.connect()
+
+      expect(firstOff).toHaveBeenCalledOnce()
+      expect(cwa.mocks.resourcesManager.onPreconditionFailed).toHaveBeenCalledTimes(2)
+      expect(cwa.mocks.cwaFetch.writeHeaders[CLIENT_ID_HEADER]).toBe(remote.clientId)
+
+      remote.disconnect()
+      expect(cwa.mocks.resourcesManager.onPreconditionFailed.mock.results[1]!.value).toHaveBeenCalledOnce()
       expect(cwa.mocks.cwaFetch.writeHeaders).not.toHaveProperty(CLIENT_ID_HEADER)
     })
 

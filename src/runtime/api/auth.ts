@@ -57,8 +57,9 @@ export default class Auth {
   private hasCheckedMeEndpointForInit = false
   private sessionCheck?: { done: Promise<void>, controller: AbortController }
   private userRefresh?: Promise<unknown>
-  private sessionEndHandler?: () => unknown
-  private sessionHold?: () => boolean
+  private readonly sessionEndHandlers = new Set<() => unknown>()
+  private readonly sessionHolds = new Set<() => boolean>()
+  private stopWatchingUnauthorised?: () => void
   private readonly _authStore: CwaAuthStoreInterface
   private readonly _resourcesStore: CwaResourcesStoreInterface
   private readonly _fetcherStore: CwaFetcherStoreInterface
@@ -290,7 +291,7 @@ export default class Auth {
       if (!(error instanceof FetchError)) {
         throw error
       }
-      if (!this.keepsSession(error) && (error.statusCode !== 401 || !hold || !this.sessionHold?.())) {
+      if (!this.keepsSession(error) && (error.statusCode !== 401 || !hold || ![...this.sessionHolds].some(held => held()))) {
         await this.clearSession()
       }
       return error
@@ -412,13 +413,16 @@ export default class Auth {
   }
 
   /** @internal */
-  public holdSession(hold?: () => boolean) {
-    this.sessionHold = hold
+  public holdSession(hold: () => boolean) {
+    this.sessionHolds.add(hold)
+    return () => {
+      this.sessionHolds.delete(hold)
+    }
   }
 
   public onSessionEnd(handler: () => unknown) {
-    this.sessionEndHandler = handler
-    this.cwaFetch.onUnauthorised(() => {
+    this.sessionEndHandlers.add(handler)
+    this.stopWatchingUnauthorised ??= this.cwaFetch.onUnauthorised(() => {
       if (`${this.authCookie.value}` === '1') {
         this.notifySessionEnded()
       }
@@ -427,6 +431,13 @@ export default class Auth {
       this.authStore.data.sessionEnded = false
       this.notifySessionEnded()
     }
+    return () => {
+      this.sessionEndHandlers.delete(handler)
+      if (!this.sessionEndHandlers.size) {
+        this.stopWatchingUnauthorised?.()
+        this.stopWatchingUnauthorised = undefined
+      }
+    }
   }
 
   private announce(...args: ['cwa:auth:signed-in', { user: CwaUser, method: CwaSignInMethod }] | ['cwa:auth:signed-out']) {
@@ -434,11 +445,9 @@ export default class Auth {
   }
 
   private notifySessionEnded() {
-    const handler = this.sessionEndHandler
-    if (!handler) {
-      return
-    }
-    new Promise(resolve => resolve(handler())).catch(() => undefined)
+    this.sessionEndHandlers.forEach((handler) => {
+      new Promise(resolve => resolve(handler())).catch(() => undefined)
+    })
   }
 
   private async loginRequest(credentials: Credentials) {

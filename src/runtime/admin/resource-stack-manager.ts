@@ -59,8 +59,8 @@ export default class ResourceStackManager {
   private focusProxy: ComponentPublicInstance | undefined
   private focusGeneration = 0
   private focusModule: typeof import('#cwa/templates/components/main/admin/resource-manager/ComponentFocus.vue') | undefined
-  public isModuleSelect = false
-  public isReplay = false
+  private moduleSelecting = false
+  private replaying = false
   private focusDomElements: Ref<HTMLElement[]> | undefined
   private _currentStackItem: ComputedRef<undefined | ResourceStackItem> | undefined
   private _currentIri: ComputedRef<string | undefined> | undefined
@@ -296,23 +296,31 @@ export default class ResourceStackManager {
     return this._addToStack(event, isContext, resourceOps)
   }
 
+  public get isModuleSelect() {
+    return this.moduleSelecting
+  }
+
+  public get isReplay() {
+    return this.replaying
+  }
+
   public selectFromModule(dispatchClick: () => void) {
-    this.isModuleSelect = true
+    this.moduleSelecting = true
     try {
       dispatchClick()
     }
     finally {
-      this.isModuleSelect = false
+      this.moduleSelecting = false
     }
   }
 
   public replayClick(dispatch: () => void) {
-    this.isReplay = true
+    this.replaying = true
     try {
       dispatch()
     }
     finally {
-      this.isReplay = false
+      this.replaying = false
     }
   }
 

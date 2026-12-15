@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Changed
+
+- `$cwa.auth.onSessionEnd` keeps every handler and returns a function that removes it, and `$cwa.cwaFetch.writeHeaders` and an assignable `$cwa.admin.visitPath` are gone (`cwaFetch.setWriteHeader`, `admin.allowVisit`) (architecture review)
+
 ### Fixed
 
 - Two-factor setup's Remind button is described by "You can only do this once", so someone who tabs straight to it hears it [#758](https://github.com/components-web-app/cwa-nuxt-module/pull/758)

@@ -30,7 +30,7 @@ function setup(current: string = DRAFT, fields = ['alt', 'file']) {
       getResource: (iri: string) => computed(() => entries[iri]),
       findAllPublishableIris: (iri: string) => [DRAFT, LIVE].includes(iri) ? [DRAFT, LIVE] : [iri],
     },
-    resourcesManager: {} as { writeSaved?: (event: { endpoint: string, data: unknown }) => void },
+    resourcesManager: { onWriteSaved: vi.fn((_handler: (event: { endpoint: string, data: unknown }) => void) => () => undefined) },
   }
   const show = vi.fn()
   unregister = registerBarFields($cwa as unknown as Cwa, { iri: () => current, fields: () => fields, show })
@@ -128,8 +128,17 @@ describe('a refused write of the selected resource puts its violations on the ba
     claim(refused([fileViolation]))
     await vi.waitFor(() => expect(entries[DRAFT]!.fieldStates?.file?.status).toBe('error'))
 
-    $cwa.resourcesManager.writeSaved!({ endpoint: LIVE, data: { publishedAt: 'now' } })
+    expect($cwa.resourcesManager.onWriteSaved).toHaveBeenCalledOnce()
+    $cwa.resourcesManager.onWriteSaved.mock.calls[0]![0]({ endpoint: LIVE, data: { publishedAt: 'now' } })
 
     await vi.waitFor(() => expect(entries[DRAFT]!.fieldStates?.file).toBeUndefined())
+  })
+
+  test('the clearing is registered once however many refusals are claimed', () => {
+    const { $cwa, claim } = setup()
+    claim(refused([fileViolation]))
+    claim(refused([fileViolation]))
+
+    expect($cwa.resourcesManager.onWriteSaved).toHaveBeenCalledOnce()
   })
 })

@@ -94,6 +94,7 @@ function userOf($cwa: Cwa, resource: CwaResource): RemoteUser | undefined {
 export class RemoteChanges {
   private readonly conflicts = new Map<ModelEditor, Conflict>()
   private readonly latest = new Map<string, CwaResource>()
+  private readonly offs: (() => void)[] = []
 
   constructor(private readonly $cwa: Cwa, private readonly store: CwaResourcesStoreInterface, private readonly nuxtApp: NuxtApp) {}
 
@@ -102,13 +103,15 @@ export class RemoteChanges {
   }
 
   public connect() {
-    this.writeHeaders[CLIENT_ID_HEADER] = this.clientId
-    this.$cwa.resourcesManager.preconditionFailed = (event, iri, resource) => this.refused(event, iri, resource)
+    this.disconnect()
+    this.offs.push(
+      this.$cwa.cwaFetch.setWriteHeader(CLIENT_ID_HEADER, this.clientId),
+      this.$cwa.resourcesManager.onPreconditionFailed((event, iri, resource) => this.refused(event, iri, resource)),
+    )
   }
 
   public disconnect() {
-    delete this.writeHeaders[CLIENT_ID_HEADER]
-    this.$cwa.resourcesManager.preconditionFailed = undefined
+    this.offs.splice(0).forEach(off => off())
   }
 
   public isOwnEcho(resource: CwaResource) {
@@ -128,10 +131,6 @@ export class RemoteChanges {
     }
     this.apply(resource, path)
     return Promise.resolve()
-  }
-
-  private get writeHeaders(): Record<string, string> {
-    return this.$cwa.cwaFetch.writeHeaders
   }
 
   private stored(iri: string | undefined): CwaResource | undefined {

@@ -47,6 +47,6 @@ export async function followPageLink($cwa: Cwa, router: Router, link: PageLink) 
   }
   const to = router.resolve(link.path)
   await $cwa.resourcesManager.flushPendingUpdates()
-  $cwa.admin.visitPath = to.path
+  $cwa.admin.allowVisit(to.path)
   await router.push({ path: to.path, query: { ...to.query, cwa_force: 'true' }, hash: to.hash })
 }

@@ -69,10 +69,8 @@ export class ResourcesManager {
   private _requestCount?: ComputedRef<number>
   private readonly _resourcesStore: CwaResourcesStoreInterface
   private readonly _errorStore: CwaErrorStoreInterface
-  /** @internal */
-  public preconditionFailed?: (event: ApiResourceEvent, iri: string, resource: CwaResource) => boolean
-  /** @internal */
-  public writeSaved?: (event: DataApiResourceEvent) => void
+  private readonly preconditionFailedHandlers = new Set<(event: ApiResourceEvent, iri: string, resource: CwaResource) => boolean>()
+  private readonly writeSavedHandlers = new Set<(event: DataApiResourceEvent) => void>()
 
   constructor(
     cwaFetch: CwaFetch,
@@ -407,18 +405,36 @@ export class ResourcesManager {
       if (event.saveCompleteFn) {
         await event.saveCompleteFn(resource as CwaResource | undefined)
       }
-      'data' in event && !event.onRequest && this.writeSaved?.(event)
+      if ('data' in event && !event.onRequest) {
+        this.writeSavedHandlers.forEach(handler => handler(event))
+      }
       return resource
     }
     catch (err) {
       const error = err as FetchError<any>
-      if (error?.statusCode !== 412 || !this.preconditionFailed?.(event, iri, error.data)) {
+      if (error?.statusCode !== 412 || ![...this.preconditionFailedHandlers].some(handler => handler(event, iri, error.data))) {
         this.errorStore.error(event, error)
       }
       onError?.(error)
     }
     finally {
       unset(this.requestsInProgress, [source, id])
+    }
+  }
+
+  /** @internal */
+  public onPreconditionFailed(handler: (event: ApiResourceEvent, iri: string, resource: CwaResource) => boolean) {
+    this.preconditionFailedHandlers.add(handler)
+    return () => {
+      this.preconditionFailedHandlers.delete(handler)
+    }
+  }
+
+  /** @internal */
+  public onWriteSaved(handler: (event: DataApiResourceEvent) => void) {
+    this.writeSavedHandlers.add(handler)
+    return () => {
+      this.writeSavedHandlers.delete(handler)
     }
   }
 

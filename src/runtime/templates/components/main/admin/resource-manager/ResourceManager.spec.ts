@@ -470,7 +470,7 @@ describe('ResourceManager', () => {
       })
       const cwa = makeCwa({ stackManager })
       const selected = reactive({ data: { '@id': '/component/1' } })
-      cwaState.cwa = { ...cwa, resourcesManager: {}, resources: { ...cwa.resources, getResource: () => ({ value: selected }), findAllPublishableIris: (iri: string) => [iri] } }
+      cwaState.cwa = { ...cwa, resourcesManager: { onWriteSaved: () => () => undefined }, resources: { ...cwa.resources, getResource: () => ({ value: selected }), findAllPublishableIris: (iri: string) => [iri] } }
       const wrapper = await mountManager(document.body)
       resolverState.allMeta.value = [{ name: 'Publish', fields: [] }, { name: 'Upload', fields: ['file'] }]
       await nextTick()

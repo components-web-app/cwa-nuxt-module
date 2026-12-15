@@ -90,6 +90,15 @@ describe('Admin class', () => {
     expect(admin.toggleEdit(true)).toBeUndefined()
     expect(toggleSpy).toHaveBeenCalledWith(true)
   })
+  test('a route redirect is followed for the path an editor chose to visit, and only the latest one', () => {
+    admin = createAdmin()
+    expect(admin.visitPath).toBeUndefined()
+
+    admin.allowVisit('/old')
+    expect(admin.visitPath).toBe('/old')
+    admin.allowVisit('/other')
+    expect(admin.visitPath).toBe('/other')
+  })
   test('isEditing getter', () => {
     admin = createAdmin()
     expect(admin.isEditing).toBe(AdminStore.mock.results[0].value.useStore.mock.results[0].value.state.isEditing)

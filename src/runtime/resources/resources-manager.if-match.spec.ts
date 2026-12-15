@@ -20,6 +20,7 @@ import * as processComposables from '#cwa/composables/process'
 import { useCwaResourceModel } from '#cwa/composables/cwa-resource-model'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 import { installFakeEventSource } from '../../../test/utils/fake-event-source'
+import { fakeWriteHeaders } from '../../../test/utils/fake-write-headers'
 
 const appCwa = vi.hoisted(() => ({ current: undefined as unknown }))
 vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => appCwa.current }))
@@ -66,7 +67,7 @@ function setup({ realtime = false }: { realtime?: boolean } = {}) {
     pageDataIriOf: () => computed(() => undefined),
     findAllPublishableIris: (iri: string) => store.findAllPublishableIris(iri),
   }
-  const cwaFetch = { fetch, writeHeaders: {} as Record<string, string> }
+  const cwaFetch = { fetch, ...fakeWriteHeaders() }
   const isAdmin = ref(true)
   const $cwa: Record<string, unknown> = {
     realtimeConfig: realtime ? undefined : { enabled: false },

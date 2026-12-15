@@ -34,11 +34,11 @@ export default class CwaFetch {
 
   private readonly unauthorised = new Set<() => void>()
 
-  private readonly enrolment: { required?: () => void } = {}
+  private readonly enrolmentRequired = new Set<() => void>()
 
   private readonly writes: { held?: Promise<void> } = {}
 
-  public readonly writeHeaders: Record<string, string> = {}
+  private readonly writeHeaders: Record<string, string> = {}
 
   private readonly activity = { at: 0 }
 
@@ -47,7 +47,7 @@ export default class CwaFetch {
     const requestCookie = isServer ? useRequestHeaders(['cookie']).cookie : undefined
     const cacheState = this.cacheState
     const unauthorised = this.unauthorised
-    const enrolment = this.enrolment
+    const enrolmentRequired = this.enrolmentRequired
     const writeHeaders = this.writeHeaders
     const writes = this.writes
     const activity = this.activity
@@ -98,7 +98,7 @@ export default class CwaFetch {
             unauthorised.forEach(handler => handler())
           }
           else if (ctx.response.status === 403 && ctx.response._data?.reason === 'two_factor_enrolment_required' && !isSignInPath(typeof ctx.request === 'string' ? ctx.request : ctx.request.url, new URL(baseURL))) {
-            enrolment.required?.()
+            enrolmentRequired.forEach(handler => handler())
           }
           return
         }
@@ -121,7 +121,18 @@ export default class CwaFetch {
 
   /** @internal */
   public onEnrolmentRequired(handler: () => void) {
-    this.enrolment.required = handler
+    this.enrolmentRequired.add(handler)
+    return () => {
+      this.enrolmentRequired.delete(handler)
+    }
+  }
+
+  /** @internal */
+  public setWriteHeader(name: string, value: string) {
+    this.writeHeaders[name] = value
+    return () => {
+      this.writeHeaders[name] === value && delete this.writeHeaders[name]
+    }
   }
 
   /** @internal */

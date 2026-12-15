@@ -27,7 +27,8 @@ function setup(user: Record<string, unknown> | undefined = { ...ADMIN }) {
       return () => handlers.delete(handler)
     }),
   }
-  const auth = reactive({ user, holdSession: vi.fn(), twoFactorEnrolmentRequired: false })
+  const releaseHold = vi.fn()
+  const auth = reactive({ user, holdSession: vi.fn((_hold: () => boolean) => releaseHold), releaseHold, twoFactorEnrolmentRequired: false })
   const $cwa = {
     auth,
     cwaFetch,
@@ -285,7 +286,8 @@ describe('a session that ended while the page was open (#614)', () => {
     expect(hold()).toBe(true)
     t.lock.stop()
     expect(hold()).toBe(false)
-    expect(t.$cwa.auth.holdSession).toHaveBeenLastCalledWith(undefined)
+    expect(t.$cwa.auth.holdSession).toHaveBeenCalledOnce()
+    expect(t.$cwa.auth.releaseHold).toHaveBeenCalledOnce()
     expect(t.handlers.size).toBe(0)
   })
 })

@@ -99,7 +99,7 @@ export default defineNuxtRouteMiddleware(async (to: RouteLocationNormalized, fro
   }
 
   if (from?.meta.cwa?.admin) {
-    nuxtApp.$cwa.admin.visitPath = to.path
+    nuxtApp.$cwa.admin.allowVisit(to.path)
   }
 
   const startedMiddlewareToken = middlewareToken

@@ -13,6 +13,7 @@ export interface BarFields {
 
 const bars = new WeakMap<Cwa, BarFields>()
 const claims = new WeakMap<Cwa, Map<number, CwaViolationError[]>>()
+const clearing = new WeakSet<Cwa>()
 
 export function registerBarFields($cwa: Cwa, bar: BarFields) {
   bars.set($cwa, bar)
@@ -33,13 +34,17 @@ function writesTo($cwa: Cwa, event: ApiResourceEvent, current: string) {
 }
 
 function clearOnSave($cwa: Cwa) {
-  $cwa.resourcesManager.writeSaved ??= (event) => {
+  if (clearing.has($cwa)) {
+    return
+  }
+  clearing.add($cwa)
+  $cwa.resourcesManager.onWriteSaved((event) => {
     const iri = iriOf(event)
     for (const each of new Set([iri, ...$cwa.resources.findAllPublishableIris(iri)])) {
       const entry = $cwa.resources.getResource(each).value
       entry && writeFieldStates(states => states.writeSaved(entry))
     }
-  }
+  })
 }
 
 function claim($cwa: Cwa, error: CwaErrorEvent): CwaViolationError[] {

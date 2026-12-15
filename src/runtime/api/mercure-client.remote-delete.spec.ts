@@ -15,6 +15,7 @@ import MercureClient from '#cwa/api/mercure-client'
 import ResourceStackManager from '#cwa/admin/resource-stack-manager'
 import type Resources from '#cwa/resources/resources'
 import { installFakeEventSource } from '../../../test/utils/fake-event-source'
+import { fakeWriteHeaders } from '../../../test/utils/fake-write-headers'
 
 const appCwa = vi.hoisted(() => ({ current: undefined as unknown }))
 vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => appCwa.current }))
@@ -45,12 +46,12 @@ async function pageWithSelectedComponent({ isAdmin = true }: { isAdmin?: boolean
   ;(stackManager as unknown as { currentResourceStack: Ref<unknown[]> }).currentResourceStack.value = [{ iri: IRI, domElements: ref([]), childIris: ref([]) }]
   const admin = ref(isAdmin)
   admins.push(admin)
-  const writeHeaders: Record<string, string> = {}
+  const { writeHeaders, setWriteHeader } = fakeWriteHeaders()
   const addError = vi.fn()
   const emptyStack = vi.fn()
   const $cwa = {
     apiUrlBase: 'https://api.test',
-    cwaFetch: { writeHeaders, fetch: vi.fn().mockResolvedValue(undefined) },
+    cwaFetch: { setWriteHeader, fetch: vi.fn().mockResolvedValue(undefined) },
     resources: { displayPageIri: computed(() => PAGE), pageDataIriOf: () => computed(() => undefined), findAllPublishableIris: (iri: string) => resourcesStore.findAllPublishableIris(iri) },
     admin: { resourceStackManager: stackManager, emptyStack },
     resourcesManager: { isUpdating: () => false, groupWritesSettled: () => Promise.resolve(), addError },
