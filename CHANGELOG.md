@@ -6,7 +6,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Fixed
 
-- Two-factor setup's Remind button is described by "You can only do this once", so someone who tabs straight to it hears it [#PR](https://github.com/components-web-app/cwa-nuxt-module/pull/PR)
+- Two-factor setup's Remind button is described by "You can only do this once", so someone who tabs straight to it hears it [#758](https://github.com/components-web-app/cwa-nuxt-module/pull/758)
 
 ## [2.0.0-alpha.56] - 2026-12-14
 
