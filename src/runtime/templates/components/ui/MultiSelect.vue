@@ -272,7 +272,6 @@ const inactive = computed(() => props.disabled || unbound)
         </ComboboxPortal>
       </ComboboxRoot>
       <SheetSearch
-        v-if="sheetOpen"
         v-model:open="sheetOpen"
         v-model:query="search"
         multiple

@@ -333,7 +333,6 @@ const list = computed(() => ({
         </ComboboxPortal>
       </ComboboxRoot>
       <SheetSearch
-        v-if="sheetOpen"
         v-model:open="sheetOpen"
         :query="query"
         :model-value="value ?? undefined"

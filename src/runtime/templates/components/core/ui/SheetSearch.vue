@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ref, watch } from 'vue'
 import { ComboboxInput, ComboboxRoot, ListboxContent } from 'reka-ui'
 import BottomSheet from './BottomSheet.vue'
 import SearchIcon from '../../ui/icon/SearchIcon.vue'
@@ -27,10 +28,15 @@ defineSlots<{
   chips?: () => any
   default?: () => any
 }>()
+
+const present = ref(open.value)
+
+watch(open, isOpen => isOpen && (present.value = true))
 </script>
 
 <template>
   <ComboboxRoot
+    v-if="present"
     :open="true"
     :multiple="multiple"
     :model-value="modelValue"
@@ -48,6 +54,7 @@ defineSlots<{
       :return-to="returnTo"
       :test-id="testId"
       @apply="emit('apply')"
+      @closed="present = false"
     >
       <template #header>
         <div class="cwa:shrink-0 cwa:px-4 cwa:py-3">

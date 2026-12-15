@@ -9,11 +9,14 @@ function keyframe(name: string, edge: 'from' | 'to') {
   return new RegExp(`${edge} \\{\\s*([^}]*?)\\s*\\}`).exec(keyframes ?? '')?.[1]
 }
 
-function animationRule(name: string) {
-  const at = css.indexOf(`animation: ${name} `)
+function animationRule(declaration: string) {
+  const at = css.indexOf(`animation: ${declaration};`)
   const media = css.lastIndexOf('@media', at)
-  return { declaration: css.slice(at, css.indexOf(';', at)), media: css.slice(media, css.indexOf('{', media)) }
+  return { found: at >= 0, media: css.slice(media, css.indexOf('{', media)) }
 }
+
+const SHEET = 'var(--cwa-duration-slow) cubic-bezier(0.32,0.72,0,1)'
+const SCRIM = 'var(--cwa-duration-slow) ease-out'
 
 describe('a phone bottom sheet slides in from wholly below the screen and back out (#461)', () => {
   test('it starts wholly below the screen and ends there', () => {
@@ -21,9 +24,15 @@ describe('a phone bottom sheet slides in from wholly below the screen and back o
     expect(keyframe('cwa-sheet-out', 'to')).toBe('translate: 0 100%;')
   })
 
-  test.each(['cwa-sheet-in', 'cwa-sheet-out'])('%s runs over the slow duration, only with motion allowed', (name) => {
-    const { declaration, media } = animationRule(name)
-    expect(declaration).toContain('var(--cwa-duration-slow)')
+  test.each([
+    ['the sheet slides in', `cwa-sheet-in ${SHEET}`],
+    ['the sheet slides out', `cwa-sheet-out ${SHEET}`],
+    ['the scrim fades in', `cwa-line-in ${SCRIM}`],
+    ['the scrim fades out', `cwa-fade-out ${SCRIM}`],
+  ])('%s over the slow duration, only with motion allowed, holding no last frame once it ends', (_, declaration) => {
+    const { found, media } = animationRule(declaration)
+
+    expect(found).toBe(true)
     expect(media).toContain('prefers-reduced-motion: no-preference')
   })
 })

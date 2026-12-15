@@ -81,12 +81,10 @@
     </ul>
   </nav>
   <BottomSheet
-    v-if="moreOpen"
-    :open="true"
+    v-model:open="moreOpen"
     label="More"
     :return-to="moreButton"
     test-id="admin-more-sheet"
-    @update:open="moreOpen = $event"
   >
     <ul class="cwa:py-1">
       <li

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, getCurrentInstance, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { DialogContent, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
 import CheckGlyph from './CheckGlyph.vue'
 import XMarkIcon from '../../ui/icon/XMarkIcon.vue'
@@ -21,6 +21,7 @@ const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{
   apply: []
   discard: []
+  closed: []
 }>()
 
 defineSlots<{
@@ -31,15 +32,12 @@ defineSlots<{
 const SLOP = 6
 const FLICK = 0.5
 
-const app = getCurrentInstance()?.appContext.app as { _container?: unknown } | undefined
 const content = useTemplateRef<{ $el: HTMLElement } | null>('content')
-const scrim = useTemplateRef<{ $el: HTMLElement } | null>('scrim')
 const viewport = ref<{ bottom: number, height: number, layout: number }>()
 const offset = ref<number>()
 const dragging = ref(false)
 const sliding = ref(false)
 const atTop = ref(true)
-let behind: HTMLElement | undefined
 let gesture: { id: number, startY: number, lastY: number, lastAt: number, velocity: number } | undefined
 let swallowClick = false
 let finished = false
@@ -72,76 +70,28 @@ let holding = false
 function hold() {
   holding = true
   finished = false
-  nextTick(() => {
-    const container = app?._container
-    if (holding && container instanceof HTMLElement && !container.hasAttribute('inert')) {
-      behind = container
-      container.setAttribute('inert', '')
-    }
-  })
+  offset.value = undefined
+  sliding.value = false
+  dragging.value = false
+  atTop.value = true
   measure()
   window.visualViewport?.addEventListener('resize', measure)
   window.visualViewport?.addEventListener('scroll', measure)
 }
 
 function release() {
-  window.visualViewport?.removeEventListener('resize', measure)
-  window.visualViewport?.removeEventListener('scroll', measure)
   if (!holding) {
     return
   }
   holding = false
-  behind?.removeAttribute('inert')
-  behind = undefined
+  window.visualViewport?.removeEventListener('resize', measure)
+  window.visualViewport?.removeEventListener('scroll', measure)
   const target = returnTo
   nextTick(() => target?.isConnected && target.focus({ preventScroll: true }))
 }
 
-const LEAVING = {
-  sheet: ['cwa-sheet-out', 'cwa:motion-safe:animate-[cwa-sheet-out_var(--cwa-duration-slow)_cubic-bezier(0.32,0.72,0,1)_forwards]'],
-  scrim: ['cwa-fade-out', 'cwa:motion-safe:animate-[cwa-fade-out_var(--cwa-duration-slow)_ease-out_forwards]'],
-} as const
-const LEAVE_FALLBACK = 500
-
-function leave() {
-  if (prefersReducedMotion()) {
-    return
-  }
-  for (const [part, name, [animation, look]] of [[scrim.value?.$el, `${testId}-scrim`, LEAVING.scrim], [content.value?.$el, testId, LEAVING.sheet]] as const) {
-    if (!(part instanceof HTMLElement) || !part.isConnected) {
-      continue
-    }
-    const copy = part.cloneNode(true) as HTMLElement
-    for (const element of [copy, ...copy.querySelectorAll('[id], [data-testid]')]) {
-      element.removeAttribute('id')
-      element.removeAttribute('data-testid')
-    }
-    copy.inert = true
-    copy.style.pointerEvents = 'none'
-    copy.setAttribute('aria-hidden', 'true')
-    copy.setAttribute('data-state', 'closed')
-    copy.setAttribute('data-sheet-leaving', name)
-    copy.className = `${copy.className} ${look}`
-    part === content.value?.$el && offset.value !== undefined && (copy.style.translate = `0px ${offset.value}px`)
-    const remove = () => copy.remove()
-    copy.addEventListener('animationend', event => event.animationName === animation && remove())
-    setTimeout(remove, LEAVE_FALLBACK)
-    part.ownerDocument.body.append(copy)
-  }
-}
-
-watch(open, (isOpen) => {
-  if (isOpen) {
-    hold()
-    return
-  }
-  holding && leave()
-  release()
-}, { immediate: true })
-onBeforeUnmount(() => {
-  holding && leave()
-  release()
-})
+watch(open, isOpen => isOpen ? hold() : release(), { immediate: true })
+onBeforeUnmount(release)
 
 function finish(how: 'apply' | 'discard') {
   if (finished) {
@@ -256,6 +206,10 @@ watch(() => content.value?.$el, (element, previous) => {
   element instanceof HTMLElement && element.addEventListener('click', onClickCapture, true)
 }, { flush: 'post' })
 
+const SLIDE_IN = 'cwa:motion-safe:animate-[cwa-sheet-in_var(--cwa-duration-slow)_cubic-bezier(0.32,0.72,0,1)]'
+const SLIDE_OUT = 'cwa:pointer-events-none cwa:motion-safe:animate-[cwa-sheet-out_var(--cwa-duration-slow)_cubic-bezier(0.32,0.72,0,1)]'
+const FADE_IN = 'cwa:motion-safe:animate-[cwa-line-in_var(--cwa-duration-slow)_ease-out]'
+const FADE_OUT = 'cwa:pointer-events-none cwa:motion-safe:animate-[cwa-fade-out_var(--cwa-duration-slow)_ease-out]'
 const motion = computed(() => sliding.value && !dragging.value ? 'cwa:transition-[translate] cwa:duration-(--cwa-duration-base) cwa:ease-out' : '')
 const sideButton = 'cwa:grid cwa:size-hit cwa:shrink-0 cwa:cursor-pointer cwa:place-items-center cwa:text-fg cwa:outline-1 cwa:outline-transparent cwa:hover:bg-field-hover cwa:focus-visible:outline-2 cwa:focus-visible:-outline-offset-2 cwa:focus-visible:outline-accent-fg'
 </script>
@@ -266,89 +220,105 @@ const sideButton = 'cwa:grid cwa:size-hit cwa:shrink-0 cwa:cursor-pointer cwa:pl
     @update:open="onOpenChange"
   >
     <DialogPortal>
-      <DialogOverlay
-        ref="scrim"
-        :data-testid="`${testId}-scrim`"
-        class="cwa:fixed cwa:inset-0 cwa:z-context cwa:bg-black/40 cwa:motion-safe:data-[state=open]:animate-[cwa-line-in_var(--cwa-duration-slow)_ease-out]"
-      />
-      <DialogContent
-        ref="content"
-        aria-modal="true"
-        :aria-describedby="undefined"
-        :data-testid="testId"
-        class="cwa:admin-font cwa:box-border cwa:fixed cwa:inset-x-0 cwa:bottom-0 cwa:z-context cwa:flex cwa:max-h-[70vh] cwa:flex-col cwa:bg-surface-menu cwa:pb-[env(safe-area-inset-bottom)] cwa:text-control cwa:text-fg cwa:shadow-popover cwa:outline-1 cwa:outline-transparent cwa:motion-safe:data-[state=open]:animate-[cwa-sheet-in_var(--cwa-duration-slow)_cubic-bezier(0.32,0.72,0,1)]"
-        :class="[{ 'cwa:h-[60vh]': search }, motion]"
-        :style="fit"
-        v-bind="$attrs"
-        @open-auto-focus="focusFirst"
-        @close-auto-focus.prevent
-        @pointermove="move"
-        @pointerup="end"
-        @pointercancel="end"
+      <Transition
+        appear
+        :enter-active-class="FADE_IN"
+        :leave-active-class="FADE_OUT"
       >
-        <div
-          :id="panelId"
-          class="cwa:flex cwa:min-h-0 cwa:flex-1 cwa:flex-col"
+        <DialogOverlay
+          v-if="open"
+          force-mount
+          :data-testid="`${testId}-scrim`"
+          class="cwa:fixed cwa:inset-0 cwa:z-context cwa:bg-black/40"
+        />
+      </Transition>
+      <Transition
+        appear
+        :enter-active-class="SLIDE_IN"
+        :leave-active-class="SLIDE_OUT"
+        @after-leave="emit('closed')"
+      >
+        <DialogContent
+          v-if="open"
+          ref="content"
+          force-mount
+          aria-modal="true"
+          :aria-describedby="undefined"
+          :data-testid="testId"
+          class="cwa:admin-font cwa:box-border cwa:fixed cwa:inset-x-0 cwa:bottom-0 cwa:z-context cwa:flex cwa:max-h-[70vh] cwa:flex-col cwa:bg-surface-menu cwa:pb-[env(safe-area-inset-bottom)] cwa:text-control cwa:text-fg cwa:shadow-popover cwa:outline-1 cwa:outline-transparent"
+          :class="[{ 'cwa:h-[60vh]': search }, motion]"
+          :style="fit"
+          v-bind="$attrs"
+          @open-auto-focus="focusFirst"
+          @close-auto-focus.prevent
+          @pointermove="move"
+          @pointerup="end"
+          @pointercancel="end"
         >
-          <div class="cwa:shrink-0 cwa:shadow-[inset_0_-1px_0_var(--cwa-color-line)]">
-            <div
-              :data-testid="`${testId}-grip`"
-              class="cwa:touch-none cwa:select-none"
-              @pointerdown="start($event, false)"
-            >
+          <div
+            :id="panelId"
+            class="cwa:flex cwa:min-h-0 cwa:flex-1 cwa:flex-col"
+          >
+            <div class="cwa:shrink-0 cwa:shadow-[inset_0_-1px_0_var(--cwa-color-line)]">
               <div
-                aria-hidden="true"
-                :data-testid="`${testId}-handle`"
-                class="cwa:mx-auto cwa:mt-2 cwa:h-1 cwa:w-10 cwa:bg-fg-muted"
-              />
-              <div
-                class="cwa:flex cwa:min-h-11 cwa:items-center cwa:gap-2"
-                :class="actions ? '' : 'cwa:px-4'"
+                :data-testid="`${testId}-grip`"
+                class="cwa:touch-none cwa:select-none"
+                @pointerdown="start($event, false)"
               >
-                <button
-                  v-if="actions"
-                  type="button"
-                  aria-label="Discard changes"
-                  :data-testid="`${testId}-discard`"
-                  :class="sideButton"
-                  @click="finish('discard')"
+                <div
+                  aria-hidden="true"
+                  :data-testid="`${testId}-handle`"
+                  class="cwa:mx-auto cwa:mt-2 cwa:h-1 cwa:w-10 cwa:bg-fg-muted"
+                />
+                <div
+                  class="cwa:flex cwa:min-h-11 cwa:items-center cwa:gap-2"
+                  :class="actions ? '' : 'cwa:px-4'"
                 >
-                  <XMarkIcon
-                    aria-hidden="true"
-                    class="cwa:size-5"
-                  />
-                </button>
-                <DialogTitle
-                  class="cwa:min-w-0 cwa:flex-1 cwa:truncate cwa:text-label cwa:font-semibold cwa:text-fg"
-                  :class="{ 'cwa:text-center': actions }"
-                >
-                  {{ label }}
-                </DialogTitle>
-                <button
-                  v-if="actions"
-                  type="button"
-                  aria-label="Apply"
-                  :data-testid="`${testId}-apply`"
-                  :class="sideButton"
-                  @click="finish('apply')"
-                >
-                  <CheckGlyph class="cwa:size-4" />
-                </button>
+                  <button
+                    v-if="actions"
+                    type="button"
+                    aria-label="Discard changes"
+                    :data-testid="`${testId}-discard`"
+                    :class="sideButton"
+                    @click="finish('discard')"
+                  >
+                    <XMarkIcon
+                      aria-hidden="true"
+                      class="cwa:size-5"
+                    />
+                  </button>
+                  <DialogTitle
+                    class="cwa:min-w-0 cwa:flex-1 cwa:truncate cwa:text-label cwa:font-semibold cwa:text-fg"
+                    :class="{ 'cwa:text-center': actions }"
+                  >
+                    {{ label }}
+                  </DialogTitle>
+                  <button
+                    v-if="actions"
+                    type="button"
+                    aria-label="Apply"
+                    :data-testid="`${testId}-apply`"
+                    :class="sideButton"
+                    @click="finish('apply')"
+                  >
+                    <CheckGlyph class="cwa:size-4" />
+                  </button>
+                </div>
               </div>
             </div>
+            <slot name="header" />
+            <div
+              data-sheet-body
+              class="cwa:min-h-0 cwa:flex-1 cwa:overflow-y-auto cwa:overscroll-contain"
+              :class="atTop ? 'cwa:touch-pan-down' : 'cwa:touch-pan-y'"
+              @scroll.passive="onScroll"
+              @pointerdown="start($event, true)"
+            >
+              <slot />
+            </div>
           </div>
-          <slot name="header" />
-          <div
-            data-sheet-body
-            class="cwa:min-h-0 cwa:flex-1 cwa:overflow-y-auto cwa:overscroll-contain"
-            :class="atTop ? 'cwa:touch-pan-down' : 'cwa:touch-pan-y'"
-            @scroll.passive="onScroll"
-            @pointerdown="start($event, true)"
-          >
-            <slot />
-          </div>
-        </div>
-      </DialogContent>
+        </DialogContent>
+      </Transition>
     </DialogPortal>
   </DialogRoot>
 </template>

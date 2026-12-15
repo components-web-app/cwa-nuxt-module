@@ -269,7 +269,6 @@ function chooseInSheet(next: unknown) {
         </SelectPortal>
       </SelectRoot>
       <BottomSheet
-        v-if="sheetOpen"
         v-model:open="sheetOpen"
         :label="label"
         actions
