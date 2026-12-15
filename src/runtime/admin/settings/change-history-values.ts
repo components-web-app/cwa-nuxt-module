@@ -4,7 +4,7 @@ import { formatDateTime } from '#cwa/resources/date-time-input'
 import { CwaResourceTypes, getResourceTypeFromIri } from '#cwa/resources/resource-utils'
 import { capitalise, pageDataNames } from '#cwa/admin/pages/page-data-names'
 import { resourcesConfig } from '#build/cwa-config'
-import { assistantAuthor } from '#cwa/admin/account/assistant-author'
+import { assistantAuthor } from '#cwa/admin/settings/assistant-author'
 import { humanise, isDeletedUser } from '#cwa/admin/settings/log-words'
 
 export type HistoryValue

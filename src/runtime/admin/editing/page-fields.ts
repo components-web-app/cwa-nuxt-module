@@ -1,7 +1,7 @@
 // Finds the page settings field or tab that an element marked data-cwa-page-field or data-cwa-page-tab opens.
 import type Cwa from '#cwa/cwa'
 import { instancesAt } from '#cwa/admin/editing/manageable-instances'
-import { publishBlocked } from '#cwa/admin/saving/publish-permission'
+import { publishBlocked } from '#cwa/admin/publish-permission'
 
 const MARKED = '[data-cwa-page-field], [data-cwa-page-tab]'
 const CONTROLS = 'a[href], button, input, select, textarea, summary, label, [role="button"], [role="tab"], [contenteditable]:not([contenteditable="false"])'

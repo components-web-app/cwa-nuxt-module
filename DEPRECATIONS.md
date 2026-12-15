@@ -204,7 +204,7 @@ Until then a short value is still read in places.
   tests
 - the "still stored short" test in `src/layer/pages/_cwa/index/pages.spec.ts`
 - the short-name handling in `ResourceLoader.vue` (`resourceUiComponent`) and
-  `templateName()` in `admin/pages/stranded-component-groups.ts`
+  `templateName()` in `admin/components/stranded-component-groups.ts`
 
 **Precondition:** the module requires an api-components-bundle release
 containing #431, and its upgrade notes tell sites to run the prefix command.

@@ -11,7 +11,7 @@ import { useHoverTip } from '#cwa/templates/components/core/ui/hover-tip'
 import GripIcon from '#cwa/templates/components/ui/icon/GripIcon.vue'
 import { useNuxtApp } from '#app/nuxt'
 import { appContainer } from '#cwa/admin/editing/app-container'
-import { publishBlocked } from '#cwa/admin/saving/publish-permission'
+import { publishBlocked } from '#cwa/admin/publish-permission'
 
 const { movable, element, redrawCount } = defineProps<{
   movable: MovablePosition

@@ -25,7 +25,7 @@ import { resourceStackLevels } from '#cwa/templates/components/core/ui/resource-
 import { listenForLongPress } from '#cwa/admin/editing/long-press'
 import { listenForPageFieldKeys, pageFieldAt, pageFieldControl, pageFieldTarget } from '#cwa/admin/editing/page-fields'
 import type { PageFieldTarget } from '#cwa/admin/editing/page-fields'
-import { publishBlocked } from '#cwa/admin/saving/publish-permission'
+import { publishBlocked } from '#cwa/admin/publish-permission'
 import { registerBarFields } from '#cwa/admin/saving/write-violations'
 import type { ResourceStackItem } from '#cwa/admin/resource-stack-manager'
 import { useOneBar } from '#cwa/admin/editing/one-bar'

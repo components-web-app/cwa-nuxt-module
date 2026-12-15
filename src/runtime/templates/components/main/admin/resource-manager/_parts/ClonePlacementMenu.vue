@@ -212,7 +212,7 @@ function preventFocusOutside(event: Event) {
 }
 
 async function confirmScope(scope: CloneScope) {
-  const { confirmResourceAction } = await import('#cwa/admin/saving/resource-confirm')
+  const { confirmResourceAction } = await import('#cwa/admin/dialogs/resource-confirm')
   return confirmResourceAction(vueApp, { ...confirmations[scope], keep: 'Cancel', tone: 'accent' })
 }
 

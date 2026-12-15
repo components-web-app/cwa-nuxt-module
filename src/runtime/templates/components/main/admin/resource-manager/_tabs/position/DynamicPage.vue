@@ -12,7 +12,7 @@ import CwaUiManagerRowDivider from '#cwa/templates/components/ui/ManagerRowDivid
 import CwaUiManagerTab from '#cwa/templates/components/ui/ManagerTab.vue'
 import CwaUiSelect from '#cwa/templates/components/ui/Select.vue'
 import CwaReveal from '#cwa/templates/components/core/ui/Reveal.vue'
-import { publishBlocked } from '#cwa/admin/saving/publish-permission'
+import { publishBlocked } from '#cwa/admin/publish-permission'
 
 const { exposeMeta, iri, $cwa, resource } = useCwaResourceManagerTab({
   name: 'Dynamic Component',

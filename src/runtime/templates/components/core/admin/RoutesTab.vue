@@ -617,7 +617,7 @@ function navigateFromDeleted(path: string | undefined) {
 }
 
 async function editingNoticeFor(iri: string | undefined) {
-  return iri ? import('#cwa/admin/saving/resource-confirm').then(({ editingNotice }) => editingNotice($cwa, iri)).catch(() => undefined) : undefined
+  return iri ? import('#cwa/admin/dialogs/resource-confirm').then(({ editingNotice }) => editingNotice($cwa, iri)).catch(() => undefined) : undefined
 }
 
 async function handleDeleteRoute() {

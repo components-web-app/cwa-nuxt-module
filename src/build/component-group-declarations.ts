@@ -1,5 +1,5 @@
 // Finds the component groups each CWA template renders, for the stranded group check.
-import type { ComponentGroupDeclaration, ComponentGroupDeclarations } from '../runtime/admin/pages/stranded-component-groups'
+import type { ComponentGroupDeclaration, ComponentGroupDeclarations } from '../runtime/admin/components/stranded-component-groups'
 import type { ReadSfc, SfcSource } from './sfc-source'
 
 interface RegisteredComponent {

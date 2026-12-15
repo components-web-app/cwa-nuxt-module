@@ -2,12 +2,12 @@
 type TransitionName = 'overlay' | 'slideUp' | 'menu' | 'progressBar'
 
 type Transitions = Record<TransitionName, {
-    enterActiveClass: string
-    enterFromClass: string
-    enterToClass: string
-    leaveActiveClass: string
-    leaveFromClass: string
-    leaveToClass: string
+  enterActiveClass: string
+  enterFromClass: string
+  enterToClass: string
+  leaveActiveClass: string
+  leaveFromClass: string
+  leaveToClass: string
 }>
 
 export function useTransitions(): Transitions {

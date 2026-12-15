@@ -8,7 +8,7 @@ export const useCwaConfirm = () => {
   const { vueApp } = useNuxtApp()
   return async (options: CwaConfirmOptions) => {
     const [{ createConfirmDialog }, { default: Confirm }] = await Promise.all([
-      import('../../admin/saving/confirm-dialog'),
+      import('../../admin/dialogs/confirm-dialog'),
       import('../../templates/components/core/ui/Confirm.vue'),
     ])
     const dialog = await createConfirmDialog(vueApp, Confirm)
