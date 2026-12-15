@@ -240,9 +240,7 @@ import type { CwaExtensionArea } from '#cwa/shared/extension-areas'
 // @ts-ignore
 import { extensionAreas } from '#build/cwa-extension-areas'
 // @ts-ignore
-import { topBarDefault } from '#build/cwa-admin-top-bar'
-// @ts-ignore
-import { startInEditMode as startsInEditMode } from '#build/cwa-admin-start-in-edit-mode'
+import { startInEditMode as startsInEditMode, topBarDefault } from '#build/cwa-admin-options'
 import { startInEditMode } from '#cwa/admin/start-in-edit-mode'
 import { warmInlineEditors } from '#cwa/admin/warm-inline-editors'
 import { useStrandedComponentGroups } from '#cwa/admin/stranded-component-groups'

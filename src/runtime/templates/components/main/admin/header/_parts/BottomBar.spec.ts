@@ -20,7 +20,7 @@ vi.mock('#build/cwa-extension-areas', () => ({
   get extensionAreas() { return state.areas },
 }))
 
-vi.mock('#build/cwa-admin-top-bar', () => ({
+vi.mock('#build/cwa-admin-options', () => ({
   get topBarDefault() { return state.topBarDefault },
 }))
 

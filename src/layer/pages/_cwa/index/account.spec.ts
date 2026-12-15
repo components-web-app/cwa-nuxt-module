@@ -18,7 +18,7 @@ vi.mock('#cwa/composables/cwa-toast', () => ({
 }))
 
 vi.mock('#build/cwa-extension-areas', () => ({ extensionAreas: [] }))
-vi.mock('#build/cwa-admin-top-bar', () => ({ topBarDefault: undefined }))
+vi.mock('#build/cwa-admin-options', () => ({ topBarDefault: undefined }))
 
 afterEach(() => {
   document.body.innerHTML = ''

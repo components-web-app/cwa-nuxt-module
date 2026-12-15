@@ -1,5 +1,5 @@
-import { babelParse, parse } from 'vue/compiler-sfc'
 import type { ComponentGroupDeclaration, ComponentGroupDeclarations } from './runtime/admin/stranded-component-groups'
+import type { ReadSfc, SfcSource } from './sfc-source'
 
 interface RegisteredComponent {
   pascalName: string
@@ -10,7 +10,7 @@ export interface ScanComponentGroupDeclarationsOptions {
   templates: RegisteredComponent[]
   components: RegisteredComponent[]
   componentGroupFile: string
-  readFile: (filePath: string) => string | undefined
+  readSfc: ReadSfc
   resolveImport: (source: string, importer: string) => string | undefined
   onUncheckable?: (filePath: string, reason: string) => void
 }
@@ -63,19 +63,6 @@ function normaliseExpression(expression: string) {
     .replace(/\.value$/, '')
 }
 
-function babelPlugins(lang: string | undefined): ('typescript' | 'jsx')[] {
-  if (lang === 'ts') {
-    return ['typescript']
-  }
-  if (lang === 'tsx') {
-    return ['typescript', 'jsx']
-  }
-  if (lang === 'jsx') {
-    return ['jsx']
-  }
-  return []
-}
-
 function findDynamicVueImport(node: unknown): string | undefined {
   if (!node || typeof node !== 'object') {
     return
@@ -112,16 +99,9 @@ export function scanComponentGroupDeclarations(options: ScanComponentGroupDeclar
   }
   const scans = new Map<string, FileScan>()
 
-  function localBindings(filePath: string, scripts: { content: string, lang?: string }[]): Map<string, string[]> | undefined {
+  function localBindings(filePath: string, programs: SfcSource['programs']): Map<string, string[]> {
     const bindings = new Map<string, string[]>()
-    for (const script of scripts) {
-      let program
-      try {
-        program = babelParse(script.content, { sourceType: 'module', plugins: babelPlugins(script.lang) }).program
-      }
-      catch {
-        return undefined
-      }
+    for (const program of programs) {
       for (const statement of program.body) {
         if (statement.type === 'ImportDeclaration') {
           const source = statement.source.value
@@ -219,16 +199,15 @@ export function scanComponentGroupDeclarations(options: ScanComponentGroupDeclar
       options.onUncheckable?.(filePath, reason)
     }
 
-    const source = options.readFile(filePath)
-    if (source === undefined) {
-      uncheckable('could not be read')
+    const read = options.readSfc(filePath)
+    if (typeof read === 'string') {
+      uncheckable(read)
       return result
     }
-    const { descriptor, errors } = parse(source, { filename: filePath })
-    const scripts = [descriptor.script, descriptor.scriptSetup].filter(script => !!script)
-    const bindings = errors.length ? undefined : localBindings(filePath, scripts)
+    const { descriptor, programs } = read
+    const bindings = localBindings(filePath, programs)
     const ast = descriptor.template?.ast as AstNode | undefined
-    if (!bindings || (descriptor.template && !ast)) {
+    if (descriptor.template && !ast) {
       uncheckable('could not be parsed')
       return result
     }

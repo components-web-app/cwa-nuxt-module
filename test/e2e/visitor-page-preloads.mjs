@@ -41,7 +41,7 @@ const forbidden = [
   { marker: 'assistant_authorization_requests', source: 'api/assistant-connections.ts' },
   { marker: 'Allow an assistant to use this site', source: 'layer/pages/_cwa/connect.vue' },
   { marker: 'Already in this group', source: 'resource-manager/_parts/AddComponentDialog.vue' },
-  { marker: '`pages`,`data`,`routes`,`layouts`,`users`', source: 'cwa-admin-top-bar, the playground\'s cwa.admin.topBar' },
+  { marker: '`pages`,`data`,`routes`,`layouts`,`users`', source: 'cwa-admin-options, the playground\'s cwa.admin.topBar' },
   { marker: 'Introduction Content', source: 'cwa-page-data, the playground\'s NestedPageData.ts (#455)' },
 ]
 

@@ -324,7 +324,7 @@ export const pageDataConfig: Record<string, CwaPageDataMeta> = {
 
     describe('the admin top bar default', () => {
       const withIcon = { ...shop, icon: 'lucide:shopping-cart' }
-      const template = () => (nuxtKit.addTemplate as Mock).mock.calls.map(([entry]) => entry).findLast(entry => entry.filename === 'cwa-admin-top-bar.ts')
+      const template = () => (nuxtKit.addTemplate as Mock).mock.calls.map(([entry]) => entry).findLast(entry => entry.filename === 'cwa-admin-options.ts')
       const optionsTemplate = () => (nuxtKit.addTemplate as Mock).mock.calls.map(([entry]) => entry).findLast(entry => entry.filename === 'cwa-options.ts')
       const warnings = (logger: { warn: Mock }) => logger.warn.mock.calls.map(([message]) => String(message)).filter(message => message.includes('admin.topBar'))
 
@@ -334,11 +334,11 @@ export const pageDataConfig: Record<string, CwaPageDataMeta> = {
         return logger
       }
 
-      test('is written to its own admin-only template, never to the options every visitor loads', async () => {
+      test('is written to the admin-only options template, never to the options every visitor loads', async () => {
         const logger = mockLogger()
         await setupWithExtension(withIcon, {}, { admin: { topBar: ['routes', 'ext:shop'] } })
 
-        expect(template().getContents()).toBe('export const topBarDefault: string[] | undefined = ["routes","ext:shop"]\n')
+        expect(template().getContents()).toContain('export const topBarDefault: string[] | undefined = ["routes","ext:shop"]\n')
         expect(optionsTemplate().getContents()).not.toContain('topBar')
         expect(warnings(logger)).toEqual([])
       })
@@ -346,7 +346,7 @@ export const pageDataConfig: Record<string, CwaPageDataMeta> = {
       test('is undefined when the app sets none, so the built-in default applies', async () => {
         await setupWithExtension(withIcon)
 
-        expect(template().getContents()).toBe('export const topBarDefault: string[] | undefined = undefined\n')
+        expect(template().getContents()).toContain('export const topBarDefault: string[] | undefined = undefined\n')
       })
 
       test('warns once that the ids it names are not quick links, saying what a quick link is, and keeps the list as given', async () => {
@@ -369,25 +369,25 @@ export const pageDataConfig: Record<string, CwaPageDataMeta> = {
         await setupWithExtension(withIcon, {}, { admin: { topBar: 'pages,routes' } })
 
         expect(warnings(logger)).toEqual([expect.stringContaining('admin.topBar must be a list of top bar ids')])
-        expect(template().getContents()).toBe('export const topBarDefault: string[] | undefined = undefined\n')
+        expect(template().getContents()).toContain('export const topBarDefault: string[] | undefined = undefined\n')
       })
     })
 
     describe('starting in edit mode', () => {
-      const template = () => (nuxtKit.addTemplate as Mock).mock.calls.map(([entry]) => entry).findLast(entry => entry.filename === 'cwa-admin-start-in-edit-mode.ts')
+      const template = () => (nuxtKit.addTemplate as Mock).mock.calls.map(([entry]) => entry).findLast(entry => entry.filename === 'cwa-admin-options.ts')
       const optionsTemplate = () => (nuxtKit.addTemplate as Mock).mock.calls.map(([entry]) => entry).findLast(entry => entry.filename === 'cwa-options.ts')
 
-      test('is written to its own admin-only template, never to the options every visitor loads', async () => {
+      test('is written to the admin-only options template, never to the options every visitor loads', async () => {
         await setupWithExtension(shop, {}, { admin: { startInEditMode: true } })
 
-        expect(template().getContents()).toBe('export const startInEditMode: boolean = true\n')
+        expect(template().getContents()).toContain('export const startInEditMode: boolean = true\n')
         expect(optionsTemplate().getContents()).not.toContain('startInEditMode')
       })
 
       test('is off when the app sets nothing', async () => {
         await setupWithExtension(shop)
 
-        expect(template().getContents()).toBe('export const startInEditMode: boolean = false\n')
+        expect(template().getContents()).toContain('export const startInEditMode: boolean = false\n')
       })
     })
 
@@ -1925,6 +1925,78 @@ export const styleClasses: CwaStyleClasses = {
         const contents = await template.getContents({ app: { components } })
         expect(contents).not.toContain('Rich text')
         expect(contents).not.toContain('"resources"')
+      })
+
+      describe('one template cycle', () => {
+        const CONFIG_TEMPLATES = ['cwa-config.ts', 'cwa-styles.ts', 'cwa-admin-resources.ts', 'cwa-component-names.ts']
+
+        async function prepareCycle() {
+          const hooks: Record<string, () => void> = {}
+          await prepareMockNuxt({}, {
+            hook: vi.fn((hookName, callback) => {
+              hooks[hookName] = callback
+              hookName === 'modules:done' && callback()
+            }),
+          })
+          const templates = (nuxtKit.addTemplate as Mock).mock.calls.map(([template]) => template)
+          const generate = async (app: { components: unknown[] }) => {
+            for (const filename of CONFIG_TEMPLATES) {
+              await templates.findLast(template => template.filename === filename).getContents({ app })
+            }
+          }
+          return { generate, startCycle: () => hooks['app:templates']!() }
+        }
+
+        test('resolves the SFC config once for every template that reads it', async () => {
+          vi.mocked(scanCwaConfigDeclarations).mockReturnValue(declarations)
+          const { generate } = await prepareCycle()
+          vi.mocked(scanCwaConfigDeclarations).mockClear()
+
+          await generate({ components })
+
+          expect(scanCwaConfigDeclarations).toHaveBeenCalledOnce()
+        })
+
+        test('resolves it again in the next cycle, since an edited file keeps the same components list in dev', async () => {
+          vi.mocked(scanCwaConfigDeclarations).mockReturnValue(declarations)
+          const { generate, startCycle } = await prepareCycle()
+          const app = { components }
+          await generate(app)
+          vi.mocked(scanCwaConfigDeclarations).mockClear()
+
+          startCycle()
+          await generate(app)
+
+          expect(scanCwaConfigDeclarations).toHaveBeenCalledOnce()
+        })
+
+        test('resolves it again for another components list in the same cycle', async () => {
+          vi.mocked(scanCwaConfigDeclarations).mockReturnValue(declarations)
+          const { generate } = await prepareCycle()
+          vi.mocked(scanCwaConfigDeclarations).mockClear()
+
+          await generate({ components })
+          await generate({ components: [...components] })
+
+          expect(scanCwaConfigDeclarations).toHaveBeenCalledTimes(2)
+        })
+
+        test('the config and stranded group scans read each file through one shared reader, new in each cycle', async () => {
+          const { generate, startCycle } = await prepareCycle()
+          const groupTemplate = (nuxtKit.addTemplate as Mock).mock.calls.map(([template]) => template).findLast(template => template.filename === 'cwa-component-group-declarations.ts')
+          const readers = () => [vi.mocked(scanCwaConfigDeclarations).mock.lastCall![0].readSfc, vi.mocked(scanComponentGroupDeclarations).mock.lastCall![0].readSfc]
+
+          await generate({ components })
+          await groupTemplate.getContents({ app: { components } })
+          const [configReader, groupReader] = readers()
+          startCycle()
+          await generate({ components })
+          await groupTemplate.getContents({ app: { components } })
+
+          expect(groupReader).toBe(configReader)
+          expect(readers()[0]).not.toBe(configReader)
+          expect(readers()[1]).toBe(readers()[0])
+        })
       })
 
       test('warns once per file and reason that its config is ignored, naming both', async () => {

@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, test } from 'vitest'
 import { scanCwaConfigDeclarations } from './cwa-config-declarations'
+import { createSfcReader } from './sfc-source'
 
 const APP = '/site/app'
 
@@ -11,7 +12,7 @@ const template = (pascalName: string, filePath: string): Entry => ({ pascalName,
 function scan(files: Record<string, string | undefined>, templates: Entry[], onUncheckable?: (filePath: string, reason: string) => void) {
   return scanCwaConfigDeclarations({
     templates,
-    readFile: file => files[file],
+    readSfc: createSfcReader(file => files[file]),
     onUncheckable,
   })
 }
@@ -109,7 +110,7 @@ const props = defineProps<IriProp>()`),
       const reported: [string, string[]][] = []
       const result = scanCwaConfigDeclarations({
         templates,
-        readFile: file => files[file],
+        readSfc: createSfcReader(file => files[file]),
         onIgnoredKeys: (filePath, keys) => reported.push([filePath, keys]),
       })
       return { result, reported }

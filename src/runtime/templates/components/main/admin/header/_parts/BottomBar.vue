@@ -124,7 +124,7 @@ import type { CwaExtensionArea } from '#cwa/shared/extension-areas'
 // @ts-ignore
 import { extensionAreas } from '#build/cwa-extension-areas'
 // @ts-ignore
-import { topBarDefault } from '#build/cwa-admin-top-bar'
+import { topBarDefault } from '#build/cwa-admin-options'
 
 const $cwa = useCwa()
 const route = useRoute()

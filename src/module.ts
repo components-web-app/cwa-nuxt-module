@@ -34,6 +34,8 @@ import { unknownTopBarIds } from './runtime/shared/admin-areas'
 import { scanComponentGroupDeclarations } from './component-group-declarations'
 import { scanCwaConfigDeclarations } from './cwa-config-declarations'
 import type { CwaConfigDeclarations } from './cwa-config-declarations'
+import { createSfcReader } from './sfc-source'
+import type { ReadSfc } from './sfc-source'
 import { cwaFileKind, indexCwaFiles, layerOf, layerPriority, locateCwaFile, mergeCwaConfigDeclarations, normaliseFolderName, resolveCwaLayers, resolveLayerAlias } from './cwa-layers'
 import type { CwaFile, CwaFileIndex } from './cwa-layers'
 import { adminResourcesTemplate, lucideIconSvg, lucideNamesTypeTemplate } from './admin-resources'
@@ -393,6 +395,13 @@ export default defineNuxtModule<CwaModuleOptions>({
       }
     }
 
+    let templateCycle: { readSfc: ReadSfc, cwaConfig?: { components: Component[], resolved: ReturnType<typeof resolveCwaConfig> } }
+    function startTemplateCycle() {
+      templateCycle = { readSfc: createSfcReader(readSource) }
+    }
+    startTemplateCycle()
+    nuxt.hook('app:templates', startTemplateCycle)
+
     function toResourceType(component: Component) {
       return component.pascalName.replace(/^CwaComponent/, '')
     }
@@ -422,7 +431,7 @@ export default defineNuxtModule<CwaModuleOptions>({
         return scanCwaConfigDeclarations({
           templates: files,
           isUi: file => index.kindOf(file) === 'ui',
-          readFile: readSource,
+          readSfc: templateCycle.readSfc,
           onUncheckable: (filePath, reason) => {
             warnConfigOnce(`${filePath}\0${reason}`, `${NAME}: the defineCwaConfig in ${filePath} is ignored, because it ${reason}. Pass a single object literal.`)
           },
@@ -451,6 +460,13 @@ export default defineNuxtModule<CwaModuleOptions>({
         logger.warn(`${NAME}: the defineCwaConfig in ${filePath} has no effect, because the module only reads it in ${cwa}/components/<Type>/<Type>.vue, ${cwa}/components/<Type>/ui/*.vue, ${cwa}/layouts/*.vue and ${cwa}/pages/*.vue.`)
       },
     })
+
+    function cwaConfig(components: Component[]) {
+      if (templateCycle.cwaConfig?.components !== components) {
+        templateCycle.cwaConfig = { components, resolved: resolveCwaConfig(components) }
+      }
+      return templateCycle.cwaConfig.resolved
+    }
 
     function resolveCwaConfig(components: Component[]) {
       const index = indexComponents(components)
@@ -503,7 +519,7 @@ export default defineNuxtModule<CwaModuleOptions>({
     }
 
     function resolveStyleClasses(components: Component[]): CwaStyleClasses {
-      const { resourcesConfig, uiConfig, layoutsConfig, pagesConfig } = resolveCwaConfig(components)
+      const { resourcesConfig, uiConfig, layoutsConfig, pagesConfig } = cwaConfig(components)
       const byComponent: [string, CwaStyles | undefined][] = [
         ...Object.entries(resourcesConfig).map(([type, config]): [string, CwaStyles | undefined] => [`CwaComponent${type}`, config.styles]),
         ...Object.entries(uiConfig).map(([name, config]): [string, CwaStyles | undefined] => [name, config.styles]),
@@ -551,7 +567,7 @@ export default defineNuxtModule<CwaModuleOptions>({
     }
 
     function resolveAdminResources(components: Component[]) {
-      const { index, declarationsByLayer, resourcesConfig } = resolveCwaConfig(components)
+      const { index, declarationsByLayer, resourcesConfig } = cwaConfig(components)
       const resources = Object.fromEntries(Object.entries(resourcesConfig).map(([name, meta]): [string, CwaComponentAdminConfig] => [name, Object.fromEntries(ADMIN_RESOURCE_KEYS.filter(key => meta[key]).map(key => [key, meta[key]]))]))
       const previews: Record<string, string> = {}
       const folders: Record<string, string[]> = {}
@@ -688,7 +704,7 @@ export default defineNuxtModule<CwaModuleOptions>({
         filename: 'cwa-component-names.ts',
         write: true,
         getContents: ({ app }) => {
-          const { index, resourcesConfig, uiConfig } = resolveCwaConfig(app.components)
+          const { index, resourcesConfig, uiConfig } = cwaConfig(app.components)
           const names = [...primaryComponents(index).map(toResourceType), ...Object.keys(BUILT_IN_RENDERERS)]
           const constant = JSON.stringify(Object.fromEntries(names.map(name => [name, name])), undefined, 2)
           const uiOf = (name: string) => (resourcesConfig[name]?.ui ?? []) as string[]
@@ -716,14 +732,11 @@ export type CwaComponentStyles = { [Name in CwaComponentName]: typeof CwaCompone
 `,
       })
       addTemplate({
-        filename: 'cwa-admin-top-bar.ts',
+        filename: 'cwa-admin-options.ts',
         write: true,
-        getContents: () => `export const topBarDefault: string[] | undefined = ${topBarDefault ? JSON.stringify(topBarDefault) : 'undefined'}\n`,
-      })
-      addTemplate({
-        filename: 'cwa-admin-start-in-edit-mode.ts',
-        write: true,
-        getContents: () => `export const startInEditMode: boolean = ${startInEditMode}\n`,
+        getContents: () => `export const topBarDefault: string[] | undefined = ${topBarDefault ? JSON.stringify(topBarDefault) : 'undefined'}
+export const startInEditMode: boolean = ${startInEditMode}
+`,
       })
       addTemplate({
         filename: 'cwa-extension-areas.ts',
@@ -762,7 +775,7 @@ export const extensionAdminRoles: { role: string, label: string }[] = ${JSON.str
             templates: app.components.filter(component => isTemplateKind(index.kindOf(component))),
             components: app.components,
             componentGroupFile: resolve('./runtime/templates/components/main/ComponentGroup.vue'),
-            readFile: readSource,
+            readSfc: templateCycle.readSfc,
             resolveImport: resolveComponentImport,
             onUncheckable: (filePath, reason) => {
               const key = `${filePath}\0${reason}`
@@ -811,7 +824,7 @@ export const componentGroupDeclarations: ComponentGroupDeclarations = ${JSON.str
         filename: 'cwa-config.ts',
         write: true,
         getContents: ({ app }) => {
-          const { resourcesConfig, uiConfig, layoutsConfig, pagesConfig } = resolveCwaConfig(app.components)
+          const { resourcesConfig, uiConfig, layoutsConfig, pagesConfig } = cwaConfig(app.components)
           return `import type { CwaResourcesMeta, CwaTemplateConfig, CwaUiVariantConfig } from '#cwa/types'
 export const resourcesConfig: CwaResourcesMeta = ${JSON.stringify(withoutAdminResourceKeys(resourcesConfig), undefined, 2)}
 export const uiConfig: Record<string, CwaUiVariantConfig> = ${JSON.stringify(uiConfig, undefined, 2)}
@@ -1058,30 +1071,25 @@ export const pageCache: CwaModuleOptions['pageCache'] = ${JSON.stringify(options
       dirs.push(...extensions.flatMap(({ dir }) => dir ? cwaDirs(dir, { priority: 0 }) : []))
     })
 
-    // todo: test - this will rebuild the options template when cwa files are added or deleted so that we auto-detect tabs to change in dev
+    const ANY_FILE_EVENT = ['add', 'change', 'unlink']
+    const isUnder = (dir: string, file: string) => file.startsWith(dir + '/')
+    const inCwaComponents = (file: string) => cwaRoots().some(root => isUnder(join(root, 'components'), file))
+    const templatesWatching: { events: string[], matches: (file: string) => boolean, filenames: string[] }[] = [
+      { events: ['add', 'unlink'], matches: file => inCwaComponents(file) || cwaRoots().some(root => join(root, 'components') === file), filenames: ['cwa-component-names.ts', 'cwa-admin-resources.ts'] },
+      { events: ['change'], matches: file => file.endsWith('.svg') && inCwaComponents(file), filenames: ['cwa-admin-resources.ts'] },
+      { events: ANY_FILE_EVENT, matches: file => isPageDataFile(file, cwaRoots()), filenames: ['cwa-page-data.ts'] },
+      { events: ANY_FILE_EVENT, matches: file => file.endsWith('.vue'), filenames: ['cwa-component-group-declarations.ts'] },
+      { events: ANY_FILE_EVENT, matches: file => file.endsWith('.vue') && cwaRoots().some(root => isUnder(root, file)), filenames: ['cwa-config.ts', 'cwa-styles.ts', 'cwa-admin-resources.ts', 'cwa-component-names.ts'] },
+    ]
     nuxt.hook('builder:watch', async (event, relativePath) => {
-      const filenames: string[] = []
-      const path = resolve(appDir, relativePath)
-      const cwaDirs = cwaRoots().map(root => join(root, 'components'))
-      if (['add', 'unlink'].includes(event) && cwaDirs.some(dir => dir === path || path.startsWith(dir + '/'))) {
-        logger.info(`File added or removed - updating options for ${NAME} module...`)
-        filenames.push('cwa-options.ts', 'cwa-component-names.ts', 'cwa-admin-resources.ts')
-      }
-      if (event === 'change' && relativePath.endsWith('.svg') && cwaDirs.some(dir => path.startsWith(dir + '/'))) {
-        filenames.push('cwa-admin-resources.ts')
-      }
-      if (['add', 'change', 'unlink'].includes(event) && isPageDataFile(path, cwaRoots())) {
-        filenames.push('cwa-page-data.ts')
-      }
-      if (['add', 'change', 'unlink'].includes(event) && relativePath.endsWith('.vue')) {
-        filenames.push('cwa-component-group-declarations.ts')
-        if (cwaRoots().some(root => path.startsWith(root + '/'))) {
-          filenames.push('cwa-config.ts', 'cwa-styles.ts', 'cwa-admin-resources.ts', 'cwa-component-names.ts')
-        }
-      }
-      if (filenames.length) {
+      const file = resolve(appDir, relativePath)
+      const filenames = new Set(templatesWatching
+        .filter(({ events, matches }) => events.includes(event) && matches(file))
+        .flatMap(({ filenames }) => filenames))
+      if (filenames.size) {
+        logger.info(`Updating ${[...filenames].join(', ')} for ${NAME} module...`)
         await updateTemplates({
-          filter: template => filenames.includes(template.filename),
+          filter: template => filenames.has(template.filename),
         })
       }
     })
