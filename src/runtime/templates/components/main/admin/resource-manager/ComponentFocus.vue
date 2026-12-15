@@ -4,9 +4,9 @@ import type { ComputedRef, Ref } from 'vue'
 import { useElementSize, useWindowSize } from '@vueuse/core'
 import { useCwa } from '#imports'
 import { CwaResourceTypes, getPublishedResourceState, getResourceTypeFromIri } from '#cwa/resources/resource-utils'
-import { FOCUS_CUTOUT_OFFSET, FOCUS_CUTOUT_RADIUS, focusRadiusAt, saveOutlineStyle, toneBehind, useSaveOutline } from '#cwa/admin/save-outline'
+import { FOCUS_CUTOUT_OFFSET, FOCUS_CUTOUT_RADIUS, focusRadiusAt, saveOutlineStyle, toneBehind, useSaveOutline } from '#cwa/admin/editing/save-outline'
 import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
-import { instancesOf } from '#cwa/admin/manageable-instances'
+import { instancesOf } from '#cwa/admin/editing/manageable-instances'
 
 const props = defineProps<{
   iri: Ref<string | undefined>

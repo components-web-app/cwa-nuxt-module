@@ -56,7 +56,7 @@ vi.mock('#app/nuxt', async importOriginal => ({
   useNuxtApp: () => ({ vueApp: mocks.vueApp }),
 }))
 
-vi.mock('#cwa/admin/resource-confirm', () => ({
+vi.mock('#cwa/admin/saving/resource-confirm', () => ({
   editingNotice: mocks.editingNotice,
   confirmChoice: mocks.confirmChoice,
 }))

@@ -2,7 +2,7 @@ import { computed, ref } from 'vue'
 import { useCwa } from '#cwa/composables/public/cwa'
 import { useCwaToast } from '#cwa/composables/public/cwa-toast'
 import { useCwaConfirm } from '#cwa/composables/public/cwa-confirm'
-import { writeOwnUserWithStepUp } from '#cwa/admin/own-user-step-up'
+import { writeOwnUserWithStepUp } from '#cwa/admin/account/own-user-step-up'
 import { needsSsoReauthentication } from '#cwa/api/sso'
 import { useSsoStepUp } from '#cwa/composables/sso-step-up'
 

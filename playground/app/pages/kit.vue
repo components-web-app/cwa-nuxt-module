@@ -35,7 +35,7 @@ import {
   CwaUiTree,
 } from '#components'
 import { fakeFieldModel } from '../kit/fake-field-model'
-import { listenForLongPress } from '../../../src/runtime/admin/long-press'
+import { listenForLongPress } from '../../../src/runtime/admin/editing/long-press'
 import { fakeDialogForm } from '../kit/fake-dialog-form'
 import { useCwaConfirm } from '../../../src/runtime/composables/public/cwa-confirm'
 import type { FakeStatus } from '../kit/fake-field-model'

@@ -3,8 +3,8 @@ import type { Ref } from 'vue'
 import { navigateTo } from '#imports'
 import { useCwa } from '#cwa/composables/public/cwa'
 import { useCwaConfirm } from '#cwa/composables/public/cwa-confirm'
-import { fetchTemplateCounts, pageDeleteConfirmLines, pageDeleteLines } from '#cwa/admin/page-delete'
-import type { PageDeleteFacts } from '#cwa/admin/page-delete'
+import { fetchTemplateCounts, pageDeleteConfirmLines, pageDeleteLines } from '#cwa/admin/pages/page-delete'
+import type { PageDeleteFacts } from '#cwa/admin/pages/page-delete'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 import type { DialogForm } from '#cwa/templates/components/core/ui/dialog-form'
 import type { TempCwaResource, useItemPage } from '#cwa-layer/_composables/useItemPage'
@@ -78,7 +78,7 @@ export function usePageDelete({ resource, form, isPage, isDisplayedPage, name, t
     checkingDelete.value = true
     const iri = resource.value?.['@id']
     const [notice] = await Promise.all([
-      iri ? import('#cwa/admin/resource-confirm').then(({ editingNotice }) => editingNotice($cwa, iri)).catch(() => undefined) : undefined,
+      iri ? import('#cwa/admin/saving/resource-confirm').then(({ editingNotice }) => editingNotice($cwa, iri)).catch(() => undefined) : undefined,
       refreshCounts(),
     ])
     checkingDelete.value = false

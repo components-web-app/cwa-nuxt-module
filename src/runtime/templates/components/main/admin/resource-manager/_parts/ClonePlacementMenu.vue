@@ -68,14 +68,14 @@ import CwaUiSpinner from '#cwa/templates/components/ui/Spinner.vue'
 import type { MenuEntry, MenuItem } from '#cwa/templates/components/core/ui/menu-entries'
 import { useCwa } from '#cwa/composables/public/cwa'
 import { useNuxtApp } from '#imports'
-import { excerptOf, useCloneMode } from '#cwa/admin/clone-mode'
-import { cloneComponent, moveComponent } from '#cwa/admin/clone-component'
-import { cloneAnchorIndex, cloneTargetOptions, distinctReasons } from '#cwa/admin/clone-target-options'
-import type { CloneScope, CloneTargetOption } from '#cwa/admin/clone-target-options'
+import { excerptOf, useCloneMode } from '#cwa/admin/clone/clone-mode'
+import { cloneComponent, moveComponent } from '#cwa/admin/clone/clone-component'
+import { cloneAnchorIndex, cloneTargetOptions, distinctReasons } from '#cwa/admin/clone/clone-target-options'
+import type { CloneScope, CloneTargetOption } from '#cwa/admin/clone/clone-target-options'
 import type { ApiDocumentationComponentMetadataCollection } from '#cwa/api/api-documentation'
 import { useRouter } from '#app/composables/router'
-import { followPageLink, pageLinkLabel, pageLinkOf } from '#cwa/admin/page-link'
-import { focusableOf, focusWhenReady } from '#cwa/admin/action-focus'
+import { followPageLink, pageLinkLabel, pageLinkOf } from '#cwa/admin/editing/page-link'
+import { focusableOf, focusWhenReady } from '#cwa/admin/editing/action-focus'
 
 interface CloneStackItem {
   iri: string
@@ -211,7 +211,7 @@ function preventFocusOutside(event: Event) {
 }
 
 async function confirmScope(scope: CloneScope) {
-  const { confirmResourceAction } = await import('#cwa/admin/resource-confirm')
+  const { confirmResourceAction } = await import('#cwa/admin/saving/resource-confirm')
   return confirmResourceAction(vueApp, { ...confirmations[scope], keep: 'Cancel', tone: 'accent' })
 }
 

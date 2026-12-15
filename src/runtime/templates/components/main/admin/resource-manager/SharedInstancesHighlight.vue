@@ -2,8 +2,8 @@
 import { computed, unref } from 'vue'
 import type { Ref } from 'vue'
 import { useCwa } from '#cwa/composables/public/cwa'
-import { boundsOf, instancesOf } from '#cwa/admin/manageable-instances'
-import { useOverlayLayer } from '#cwa/admin/overlay-layer'
+import { boundsOf, instancesOf } from '#cwa/admin/editing/manageable-instances'
+import { useOverlayLayer } from '#cwa/admin/editing/overlay-layer'
 
 const $cwa = useCwa()
 const { teleportTarget, redrawCount } = useOverlayLayer($cwa)

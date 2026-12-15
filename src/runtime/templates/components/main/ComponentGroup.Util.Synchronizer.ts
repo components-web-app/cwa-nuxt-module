@@ -11,7 +11,7 @@ import type { CwaCurrentResourceInterface } from '../../../storage/stores/resour
 import type { CwaResource } from '../../../resources/resource-utils'
 import { CwaResourceApiStatuses } from '../../../storage/stores/resources/state'
 import { useCwa } from '../../../composables/public/cwa'
-import type { AllowedComponentEntry, AllowedComponentUi, ResolvedAllowedComponents } from '../../../admin/allowed-components'
+import type { AllowedComponentEntry, AllowedComponentUi, ResolvedAllowedComponents } from '../../../admin/pages/allowed-components'
 
 const resourceTypeProperty: {
   [CwaResourceTypes.PAGE]: 'pages'
@@ -220,7 +220,7 @@ export class ComponentGroupUtilSynchronizer {
 
   private async resolveAllowedComponents(allowedComponents: AllowedComponentEntry[] | null | undefined): Promise<ResolvedAllowedComponents | undefined | typeof UNRESOLVED> {
     if (allowedComponents === undefined) return undefined
-    const { resolveAllowedComponents } = await import('../../../admin/allowed-components')
+    const { resolveAllowedComponents } = await import('../../../admin/pages/allowed-components')
     return (await resolveAllowedComponents(allowedComponents, () => this.$cwa.getComponentMetadata())) ?? UNRESOLVED
   }
 

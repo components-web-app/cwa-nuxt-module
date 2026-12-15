@@ -8,11 +8,11 @@ import { ResourcesStore } from '#cwa/storage/stores/resources/resources-store'
 import { FetcherStore } from '#cwa/storage/stores/fetcher/fetcher-store'
 import { ErrorStore } from '#cwa/storage/stores/error/error-store'
 import type { CwaResource } from '#cwa/resources/resource-utils'
-import { confirmResourceAction } from '#cwa/admin/resource-confirm'
+import { confirmResourceAction } from '#cwa/admin/saving/resource-confirm'
 
 vi.mock('#cwa/templates/components/core/ui/Confirm.vue', () => ({ default: {} }))
-vi.mock('#cwa/admin/resource-confirm', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('#cwa/admin/resource-confirm')>()
+vi.mock('#cwa/admin/saving/resource-confirm', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('#cwa/admin/saving/resource-confirm')>()
   return { ...actual, confirmResourceAction: vi.fn(actual.confirmResourceAction) }
 })
 vi.mock('vuejs-confirm-dialog', () => ({

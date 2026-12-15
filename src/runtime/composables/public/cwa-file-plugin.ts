@@ -6,7 +6,7 @@ import { useCwaFile } from '#cwa/composables/cwa-file'
 import { lazyImport } from '#cwa/utils/lazy-import'
 import type { CwaResourcePlugin } from './cwa-component'
 
-const heldUploads = lazyImport(() => import('#cwa/admin/held-uploads'))
+const heldUploads = lazyImport(() => import('#cwa/admin/saving/held-uploads'))
 
 export type FilePluginOps = Omit<FileOpsType, 'mediaObjects'>
 

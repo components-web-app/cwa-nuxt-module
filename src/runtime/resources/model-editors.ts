@@ -1,7 +1,7 @@
 import { shallowReactive } from 'vue'
 import type Cwa from '#cwa/cwa'
 import type { CwaResource } from '#cwa/resources/resource-utils'
-import type { FocusedPeer } from '#cwa/admin/presence'
+import type { FocusedPeer } from '#cwa/admin/realtime/presence'
 import type { CwaFieldState } from '#cwa/storage/stores/resources/state'
 
 export interface RemoteUser {

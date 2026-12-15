@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import CopyableText from './CopyableText.vue'
-import { describeHistoryValue, sizeText } from '#cwa/admin/change-history-values'
-import type { HistoryValue } from '#cwa/admin/change-history-values'
+import { describeHistoryValue, sizeText } from '#cwa/admin/settings/change-history-values'
+import type { HistoryValue } from '#cwa/admin/settings/change-history-values'
 
 const EXCERPT = 240
 const EXCERPT_LINES = 4

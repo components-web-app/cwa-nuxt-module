@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, toValue, watch } from 'vue'
 import { useCwa } from '#cwa/composables/public/cwa'
-import { boundsOf, instancesOf } from '#cwa/admin/manageable-instances'
-import { useOverlayLayer } from '#cwa/admin/overlay-layer'
-import { peerColour, peerName, usePresence } from '#cwa/admin/presence'
-import type { PresencePeer } from '#cwa/admin/presence'
-import { useFreshFlags } from '#cwa/admin/presence-flags'
-import { placeRemoteCaretLabels } from '#cwa/admin/remote-caret-labels'
+import { boundsOf, instancesOf } from '#cwa/admin/editing/manageable-instances'
+import { useOverlayLayer } from '#cwa/admin/editing/overlay-layer'
+import { peerColour, peerName, usePresence } from '#cwa/admin/realtime/presence'
+import type { PresencePeer } from '#cwa/admin/realtime/presence'
+import { useFreshFlags } from '#cwa/admin/realtime/presence-flags'
+import { placeRemoteCaretLabels } from '#cwa/admin/realtime/remote-caret-labels'
 
 const $cwa = useCwa()
 const { teleportTarget, redrawCount, redraw, redrawAfterRender } = useOverlayLayer($cwa, { captured: ['scroll'] })

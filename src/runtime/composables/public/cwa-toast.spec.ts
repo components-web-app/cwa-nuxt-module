@@ -9,7 +9,7 @@ const nuxtApp = vi.hoisted(() => ({ current: {} as { vueApp: object, ssrContext?
 vi.mock('#app/nuxt', () => ({ useNuxtApp: () => nuxtApp.current }))
 
 const toaster = vi.hoisted(() => ({ mount: vi.fn() }))
-vi.mock('#cwa/admin/toaster', () => ({ mountToaster: toaster.mount }))
+vi.mock('#cwa/admin/saving/toaster', () => ({ mountToaster: toaster.mount }))
 
 function freshApp(ssrContext?: object) {
   nuxtApp.current = { vueApp: {}, ssrContext }

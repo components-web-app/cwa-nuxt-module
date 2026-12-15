@@ -12,11 +12,11 @@ import { writeFieldStates } from '#cwa/resources/field-state-writer'
 import { latestChangeQueue } from '#cwa/resources/latest-change-queue'
 import { useFieldConflict } from '#cwa/composables/field-conflict'
 import { useFieldPresence } from '#cwa/composables/field-presence'
-import type { FailedSave } from '#cwa/admin/field-states'
+import type { FailedSave } from '#cwa/admin/saving/field-states'
 import type { CwaFieldState } from '#cwa/storage/stores/resources/state'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 
-export type { FocusedPeer } from '#cwa/admin/presence'
+export type { FocusedPeer } from '#cwa/admin/realtime/presence'
 
 interface Sent {
   endpoint: string

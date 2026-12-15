@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue'
 import { useCwa } from '#imports'
-import { useCloneMode } from '#cwa/admin/clone-mode'
-import { boundsOf, instancesOf } from '#cwa/admin/manageable-instances'
-import { useOverlayLayer } from '#cwa/admin/overlay-layer'
+import { useCloneMode } from '#cwa/admin/clone/clone-mode'
+import { boundsOf, instancesOf } from '#cwa/admin/editing/manageable-instances'
+import { useOverlayLayer } from '#cwa/admin/editing/overlay-layer'
 
 const $cwa = useCwa()
 const { teleportTarget, redrawCount, redrawAfterRender } = useOverlayLayer($cwa)

@@ -8,7 +8,7 @@ import type Cwa from '#cwa/cwa'
 import { CwaServices } from '#cwa/cwa-services'
 
 const mockUsePresence = vi.hoisted(() => vi.fn(() => ({ peers: vi.fn(() => []) })))
-vi.mock('#cwa/admin/presence', () => ({ usePresence: mockUsePresence }))
+vi.mock('#cwa/admin/realtime/presence', () => ({ usePresence: mockUsePresence }))
 
 function buildCwa({ isAdmin = false, realtime }: { isAdmin?: boolean, realtime?: { enabled?: boolean } } = {}) {
   const admin = ref(isAdmin)

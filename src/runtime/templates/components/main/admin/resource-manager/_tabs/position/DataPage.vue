@@ -5,7 +5,7 @@ import { useCwaResourceManagerTab } from '#cwa/composables/public/cwa-resource-m
 import { DEFAULT_TAB_ORDER } from '#cwa/admin/manager-tabs-resolver'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import CwaUiManagerTab from '#cwa/templates/components/ui/ManagerTab.vue'
-import { publishBlocked } from '#cwa/admin/publish-permission'
+import { publishBlocked } from '#cwa/admin/saving/publish-permission'
 
 const loadingDynamicMetadata = ref(false)
 

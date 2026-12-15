@@ -4,13 +4,13 @@ import { computed, nextTick, ref } from 'vue'
 import mitt from 'mitt'
 import { createPinia, setActivePinia } from 'pinia'
 import { useComponentGroupPositions } from './ComponentGroup.Util.Positions'
-import { ComponentGroupReorders } from '#cwa/admin/component-group-reorder'
+import { ComponentGroupReorders } from '#cwa/admin/reorder/component-group-reorder'
 import { Resources } from '#cwa/resources/resources'
 import { ResourcesStore } from '#cwa/storage/stores/resources/resources-store'
 import { FetcherStore } from '#cwa/storage/stores/fetcher/fetcher-store'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 import type { ReorderEvent } from '#cwa/admin/admin'
-import { createPositionDrag } from '#cwa/admin/position-drag'
+import { createPositionDrag } from '#cwa/admin/reorder/position-drag'
 
 const unmountHooks = vi.hoisted(() => [] as Array<() => void>)
 

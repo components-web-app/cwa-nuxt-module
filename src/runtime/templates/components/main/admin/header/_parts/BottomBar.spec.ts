@@ -25,7 +25,7 @@ vi.mock('#build/cwa-admin-options', () => ({
 }))
 
 const hasPageDataTypes = vi.hoisted(() => vi.fn())
-vi.mock('#cwa/admin/page-data-presence', () => ({ hasPageDataTypes }))
+vi.mock('#cwa/admin/pages/page-data-presence', () => ({ hasPageDataTypes }))
 
 const route = reactive({ path: '/_cwa' })
 const resolve = vi.fn((to: string | { name: string }) => ({ path: typeof to === 'string' ? to : `/_cwa/${to.name.replace(/^_cwa-/, '')}` }))

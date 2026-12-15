@@ -14,12 +14,12 @@ vi.mock('#app/composables/router', () => ({
   useRouter: () => state.router,
 }))
 
-vi.mock('#cwa/admin/page-link', async importOriginal => ({
-  ...await importOriginal<typeof import('#cwa/admin/page-link')>(),
+vi.mock('#cwa/admin/editing/page-link', async importOriginal => ({
+  ...await importOriginal<typeof import('#cwa/admin/editing/page-link')>(),
   followPageLink: vi.fn(async () => {}),
 }))
 
-vi.mock('#cwa/admin/edit-on-click', () => ({
+vi.mock('#cwa/admin/editing/edit-on-click', () => ({
   replayEditClick: vi.fn(async () => {}),
 }))
 
@@ -96,7 +96,7 @@ describe('LinkMenu', () => {
   })
 
   test('Visit follows the link without selecting anything or asking about the scope', async () => {
-    const { followPageLink } = await import('#cwa/admin/page-link')
+    const { followPageLink } = await import('#cwa/admin/editing/page-link')
     const wrapper = await mountMenu()
 
     items()[1]!.click()
@@ -129,7 +129,7 @@ describe('LinkMenu', () => {
     expect(wrapper.emitted('page-settings')).toHaveLength(1)
   })
   test('a link in text that edits on click: Edit selects and then replays the click where the link was clicked, so the caret lands there (#648)', async () => {
-    const { replayEditClick } = await import('#cwa/admin/edit-on-click')
+    const { replayEditClick } = await import('#cwa/admin/editing/edit-on-click')
     const edit = { start: { x: 120, y: 80 } }
     await mountMenu({ edit })
 
@@ -141,7 +141,7 @@ describe('LinkMenu', () => {
   })
 
   test('Edit replays nothing when the selection did not happen, or for a link in text that does not edit on click (#648)', async () => {
-    const { replayEditClick } = await import('#cwa/admin/edit-on-click')
+    const { replayEditClick } = await import('#cwa/admin/editing/edit-on-click')
     await mountMenu({ edit: { start: { x: 120, y: 80 } }, selected: false })
     items()[0]!.click()
     await flushPromises()

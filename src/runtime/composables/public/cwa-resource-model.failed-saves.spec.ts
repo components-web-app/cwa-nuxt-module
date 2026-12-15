@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { computed, nextTick, reactive, ref } from 'vue'
 import { useCwaResourceModel } from '#cwa/composables/public/cwa-resource-model'
-import { failedSaves, forgetFailedSave } from '#cwa/admin/field-states'
+import { failedSaves, forgetFailedSave } from '#cwa/admin/saving/field-states'
 import { labelModelField, modelEditors } from '#cwa/resources/model-editors'
 import { CwaServices } from '#cwa/cwa-services'
 import { fakeSetFieldState } from '../../../../test/utils/fake-field-states'

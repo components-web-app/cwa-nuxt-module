@@ -2,9 +2,9 @@ import { getCurrentScope, onScopeDispose, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 import { useCwa } from '#cwa/composables/public/cwa'
 import { useProcess } from '#cwa/composables/process'
-import type { RemoteChangeHandler } from '#cwa/admin/remote-changes'
+import type { RemoteChangeHandler } from '#cwa/admin/realtime/remote-changes'
 
-export type { RemoteChangeEvent, RemoteChangeHandler } from '#cwa/admin/remote-changes'
+export type { RemoteChangeEvent, RemoteChangeHandler } from '#cwa/admin/realtime/remote-changes'
 
 export const onRemoteChange = (iri: MaybeRefOrGetter<string | undefined>, handler: RemoteChangeHandler) => {
   const $cwa = useCwa()
@@ -17,7 +17,7 @@ export const onRemoteChange = (iri: MaybeRefOrGetter<string | undefined>, handle
         if (!canEdit || unsubscribe) {
           return
         }
-        const { subscribeToRemoteChanges } = await import('#cwa/admin/remote-changes')
+        const { subscribeToRemoteChanges } = await import('#cwa/admin/realtime/remote-changes')
         if (!stopped && !unsubscribe) {
           unsubscribe = subscribeToRemoteChanges($cwa, () => toValue(iri), handler)
         }

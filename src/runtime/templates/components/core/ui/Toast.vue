@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import Button from '../../ui/Button.vue'
 import XMarkIcon from '../../ui/icon/XMarkIcon.vue'
-import type { CwaToastTone } from '#cwa/admin/toaster'
+import type { CwaToastTone } from '#cwa/admin/saving/toaster'
 
 const { tone, title, description, actions = [] } = defineProps<{
   tone: CwaToastTone

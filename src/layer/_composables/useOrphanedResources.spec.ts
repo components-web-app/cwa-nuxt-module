@@ -68,7 +68,7 @@ function iris(rows: { iri: string }[]) {
 
 describe('useOrphanedResources', () => {
   beforeAll(async () => {
-    await import('#cwa/admin/confirm-dialog')
+    await import('#cwa/admin/saving/confirm-dialog')
     await import('#cwa/templates/components/core/ui/Confirm.vue')
   })
 

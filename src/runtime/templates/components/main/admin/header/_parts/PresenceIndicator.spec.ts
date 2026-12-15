@@ -9,7 +9,7 @@ import { drawsOpenLine, drawsOpenState, shownFill } from '../../../../../../../.
 import PresenceIndicator from './PresenceIndicator.vue'
 import { navigateTo } from '#app/composables/router'
 import * as cwaComposable from '#cwa/composables/public/cwa'
-import { Presence, presenceColour, SELF_COLOUR } from '#cwa/admin/presence'
+import { Presence, presenceColour, SELF_COLOUR } from '#cwa/admin/realtime/presence'
 import { ResourcesStore } from '#cwa/storage/stores/resources/resources-store'
 import type Cwa from '#cwa/cwa'
 import { CwaServices } from '#cwa/cwa-services'

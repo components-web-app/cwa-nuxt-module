@@ -49,10 +49,10 @@ import ListRow from '#cwa/templates/components/core/admin/ListRow.vue'
 import ListCell from '#cwa/templates/components/core/admin/ListCell.vue'
 import ChevronGlyph from '#cwa/templates/components/core/ui/ChevronGlyph.vue'
 import { useCwa } from '#cwa/composables/public/cwa'
-import { pageDataTypesWithProperty } from '#cwa/admin/extension-page-data'
-import { capitalise, pageDataNames } from '#cwa/admin/page-data-names'
+import { pageDataTypesWithProperty } from '#cwa/admin/pages/extension-page-data'
+import { capitalise, pageDataNames } from '#cwa/admin/pages/page-data-names'
 import type { CwaApiDocumentationDataInterface } from '#cwa/storage/stores/api-documentation/state'
-import type { ExtensionPageDataList } from '#cwa/admin/extension-page-data'
+import type { ExtensionPageDataList } from '#cwa/admin/pages/extension-page-data'
 // @ts-ignore
 import { extensionPageDataLists } from '#build/cwa-extension-page-data'
 

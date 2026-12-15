@@ -16,7 +16,7 @@ import {
 import type { ComponentPublicInstance, Ref, WatchStopHandle, ComputedRef } from 'vue'
 import type Cwa from '../cwa'
 import ManagerTabsResolver from './manager-tabs-resolver'
-import { registerInstance, unregisterInstance } from './manageable-instances'
+import { registerInstance, unregisterInstance } from './editing/manageable-instances'
 import type { CwaCurrentResourceInterface } from '#cwa/storage/stores/resources/state'
 
 const NATIVELY_FOCUSABLE = 'a[href], button, input, select, textarea, summary, [contenteditable]:not([contenteditable="false"])'

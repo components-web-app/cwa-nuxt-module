@@ -16,7 +16,7 @@ vi.mock('#app/composables/router', async () => {
 })
 const roles = vi.hoisted(() => ({ list: ['ROLE_ADMIN', 'ROLE_CMS_ADMIN', 'ROLE_USER'] }))
 const account = vi.hoisted(() => ({ user: undefined as any, signOut: vi.fn(), signingOut: vi.fn() }))
-vi.mock('#cwa/admin/sign-out', () => ({ useSignOut: () => account.signingOut }))
+vi.mock('#cwa/admin/account/sign-out', () => ({ useSignOut: () => account.signingOut }))
 const docs = vi.hoisted(() => ({
   withPageData: { pageDataMetadata: { member: [{ resourceClass: 'App\\Entity\\AbstractPageData' }, { resourceClass: 'App\\Entity\\BlogArticleData' }] } },
   load: vi.fn(),

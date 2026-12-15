@@ -5,15 +5,15 @@ import type { VNode } from 'vue'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { CwaUserRoles } from '#cwa/storage/stores/auth/state'
-import { useCloneMode } from '#cwa/admin/clone-mode'
+import { useCloneMode } from '#cwa/admin/clone/clone-mode'
 import type Cwa from '#cwa/cwa'
 import { announceKey } from '#cwa/templates/components/core/ui/field-keys'
-import { barActionKey } from '#cwa/admin/action-focus'
+import { barActionKey } from '#cwa/admin/editing/action-focus'
 import { ErrorType } from '#cwa/storage/stores/error/state'
 import { consola } from 'consola'
 import CwaUiManagerTab from '#cwa/templates/components/ui/ManagerTab.vue'
 import Group from './_tabs/group/Group.vue'
-import { SHORT_SCREEN_QUERY, useOneBar } from '#cwa/admin/one-bar'
+import { SHORT_SCREEN_QUERY, useOneBar } from '#cwa/admin/editing/one-bar'
 import { axe } from '../../../../../../../test/utils/axe'
 import { stubVisualViewport } from '../../../../../../../test/utils/sheet-media'
 import { fakeSetFieldState } from '../../../../../../../test/utils/fake-field-states'
@@ -37,8 +37,8 @@ vi.mock('#cwa/templates/components/main/admin/resource-manager/_parts/LinkMenu.v
   },
 }))
 
-vi.mock('#cwa/admin/edit-on-click', async importOriginal => ({
-  ...await importOriginal<typeof import('#cwa/admin/edit-on-click')>(),
+vi.mock('#cwa/admin/editing/edit-on-click', async importOriginal => ({
+  ...await importOriginal<typeof import('#cwa/admin/editing/edit-on-click')>(),
   replayEditClick: vi.fn(async () => {}),
 }))
 
@@ -64,7 +64,7 @@ vi.mock('#cwa/composables/transitions', () => ({
 
 const confirmState = vi.hoisted(() => ({ reveal: vi.fn(async () => ({ isCanceled: false })) }))
 
-vi.mock('#cwa/admin/confirm-dialog', () => ({
+vi.mock('#cwa/admin/saving/confirm-dialog', () => ({
   createConfirmDialog: vi.fn(async () => ({ reveal: confirmState.reveal })),
 }))
 
@@ -463,7 +463,7 @@ describe('ResourceManager', () => {
     })
 
     test('a refused write of the selected resource has its violations put on its tab fields, and the tab holding the first is shown without moving focus (#461)', async () => {
-      const { unclaimedViolations } = await import('#cwa/admin/write-violations')
+      const { unclaimedViolations } = await import('#cwa/admin/saving/write-violations')
       const calls: number[] = []
       selectOriginal.fn = index => calls.push(index)
       const FieldTab = { name: 'FieldTab', render: () => h('div') }
@@ -1408,7 +1408,7 @@ describe('ResourceManager', () => {
       cwaState.cwa = makeCwa({ isEditing: opts.isEditing ?? true, navigationDisabled: true, stackManager })
       opts.cloning && useCloneMode(cwaState.cwa as Cwa).start('/component/source', 'Source')
       const wrapper = await mountManager()
-      const { replayEditClick } = await import('#cwa/admin/edit-on-click')
+      const { replayEditClick } = await import('#cwa/admin/editing/edit-on-click')
       const toRoot = (event: MouseEvent) => (wrapper.vm as any).clickHandler(event, 'page')
       document.body.addEventListener('click', toRoot)
       return { wrapper, stackManager, replayEditClick: vi.mocked(replayEditClick), stop: () => document.body.removeEventListener('click', toRoot) }

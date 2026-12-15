@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useCwa } from '#cwa/composables/public/cwa'
-import { useCloneMode } from '#cwa/admin/clone-mode'
+import { useCloneMode } from '#cwa/admin/clone/clone-mode'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 
 const $cwa = useCwa()

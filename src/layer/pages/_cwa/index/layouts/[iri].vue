@@ -222,7 +222,7 @@ function saveResource() {
 
 async function handleDeleteClick() {
   const iri = resource.value?.['@id']
-  const notice = iri ? await import('#cwa/admin/resource-confirm').then(({ editingNotice }) => editingNotice($cwa, iri)).catch(() => undefined) : undefined
+  const notice = iri ? await import('#cwa/admin/saving/resource-confirm').then(({ editingNotice }) => editingNotice($cwa, iri)).catch(() => undefined) : undefined
   const confirmed = await confirm({
     title: `Delete “${layoutName.value || dialogTitle.value}”?`,
     lines: [

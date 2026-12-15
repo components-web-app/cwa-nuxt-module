@@ -46,7 +46,7 @@
 </template>
 
 <script setup lang="ts">
-import { useSignOut } from '#cwa/admin/sign-out'
+import { useSignOut } from '#cwa/admin/account/sign-out'
 import { computed, onMounted, ref, useId } from 'vue'
 import type { Component } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
@@ -59,8 +59,8 @@ import IconSignOut from '#cwa/templates/components/core/assets/IconSignOut.vue'
 import CogIcon from '#cwa/templates/components/ui/icon/CogIcon.vue'
 import { useCwa } from '#cwa/composables/public/cwa'
 import { adminAreas } from '#cwa/shared/admin-areas'
-import { hasPageDataTypes } from '#cwa/admin/page-data-presence'
-import { pageDataEntrypointKey, pageDataTypes } from '#cwa/admin/page-data-types'
+import { hasPageDataTypes } from '#cwa/admin/pages/page-data-presence'
+import { pageDataEntrypointKey, pageDataTypes } from '#cwa/admin/pages/page-data-types'
 import type { CwaExtensionArea } from '#cwa/shared/extension-areas'
 import { definePageMeta, useHead } from '#imports'
 // @ts-ignore

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, shallowRef, toValue, useId, watch } from 'vue'
 import { useCwa } from '#cwa/composables/public/cwa'
-import { allInstances, boundsOf } from '#cwa/admin/manageable-instances'
-import { useOverlayLayer } from '#cwa/admin/overlay-layer'
+import { allInstances, boundsOf } from '#cwa/admin/editing/manageable-instances'
+import { useOverlayLayer } from '#cwa/admin/editing/overlay-layer'
 import { formatDateTime } from '#cwa/resources/date-time-input'
 import { CwaResourceTypes, getPublishedResourceState, getResourceTypeFromIri } from '#cwa/resources/resource-utils'
 import InfoTooltip from '#cwa/templates/components/core/ui/InfoTooltip.vue'

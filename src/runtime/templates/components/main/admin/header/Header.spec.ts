@@ -4,12 +4,12 @@ import { ref, reactive, computed } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import Header from './Header.vue'
-import { useCloneMode } from '#cwa/admin/clone-mode'
+import { useCloneMode } from '#cwa/admin/clone/clone-mode'
 import type Cwa from '#cwa/cwa'
 import * as cwaComposable from '#cwa/composables/public/cwa'
-import { hasPageDataTypes } from '#cwa/admin/page-data-presence'
+import { hasPageDataTypes } from '#cwa/admin/pages/page-data-presence'
 import { CwaResourceApiStatuses } from '#cwa/storage/stores/resources/state'
-import { SHORT_SCREEN_QUERY, useOneBar } from '#cwa/admin/one-bar'
+import { SHORT_SCREEN_QUERY, useOneBar } from '#cwa/admin/editing/one-bar'
 import { axe } from '../../../../../../../test/utils/axe'
 import { drawsFocusRing } from '../../../../../../../test/utils/focus-ring'
 import { CwaServices } from '#cwa/cwa-services'
@@ -19,7 +19,7 @@ const strandedState = reactive({
   shown: [] as any[],
 })
 
-vi.mock('#cwa/admin/stranded-component-groups', () => ({
+vi.mock('#cwa/admin/pages/stranded-component-groups', () => ({
   useStrandedComponentGroups: () => ({
     stranded: computed(() => strandedState.stranded),
     shown: computed(() => strandedState.shown),
@@ -41,7 +41,7 @@ vi.mock('#build/cwa-admin-options', () => ({
 
 const warmState = vi.hoisted(() => ({ warm: vi.fn() }))
 
-vi.mock('#cwa/admin/warm-inline-editors', () => ({
+vi.mock('#cwa/admin/editing/warm-inline-editors', () => ({
   warmInlineEditors: (...args: unknown[]) => warmState.warm(...args),
 }))
 
@@ -56,7 +56,7 @@ vi.mock('#cwa/templates/components/core/admin/StrandedComponentGroupsModal.vue',
 
 const pageDataState = vi.hoisted(() => ({ answer: Promise.resolve(true) as Promise<boolean> }))
 
-vi.mock('#cwa/admin/page-data-presence', () => ({
+vi.mock('#cwa/admin/pages/page-data-presence', () => ({
   hasPageDataTypes: vi.fn(() => pageDataState.answer),
 }))
 

@@ -5,7 +5,7 @@ import { useCwa } from '#cwa/composables/public/cwa'
 import { useNuxtApp } from '#imports'
 import { writeFieldStates } from '#cwa/resources/field-state-writer'
 import type { CwaFieldState } from '#cwa/storage/stores/resources/state'
-import { fieldStateReporter, formatFileSize, heldUpload, holdUpload, releaseUpload, sendHeldUpload, sendUpload } from '#cwa/admin/held-uploads'
+import { fieldStateReporter, formatFileSize, heldUpload, holdUpload, releaseUpload, sendHeldUpload, sendUpload } from '#cwa/admin/saving/held-uploads'
 import { createBrowserImageDownscaleDeps, downscaleImageFile, resolveImageDownscaleOptions } from '#cwa/files/image-downscale'
 import type { ImageDownscaleOptions } from '#cwa/files/image-downscale'
 
@@ -143,7 +143,7 @@ export const useCwaResourceUpload = (iri: ComputedRef<string | undefined>, filen
   }
 
   async function confirmDelete() {
-    const { confirmResourceAction } = await import('#cwa/admin/resource-confirm')
+    const { confirmResourceAction } = await import('#cwa/admin/saving/resource-confirm')
     return confirmResourceAction(vueApp, {
       title: `Delete this ${fileDisplayType.toLowerCase()}?`,
       description: 'This can\'t be undone.',

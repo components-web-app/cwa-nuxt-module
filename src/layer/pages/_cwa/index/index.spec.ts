@@ -29,7 +29,7 @@ const { mockNavigateTo, mockCwaAdminMiddleware, mockUseHead, mockHasPageDataType
 }))
 
 vi.mock('#cwa-layer/middleware/cwa-admin', () => ({ default: mockCwaAdminMiddleware }))
-vi.mock('#cwa/admin/page-data-presence', () => ({ hasPageDataTypes: mockHasPageDataTypes }))
+vi.mock('#cwa/admin/pages/page-data-presence', () => ({ hasPageDataTypes: mockHasPageDataTypes }))
 vi.mock('#build/cwa-extension-areas', () => ({
   extensionAreas: [
     { segment: 'ecommerce', label: 'E-commerce', description: 'Orders, products and payments', icon: '<svg data-testid="cart"></svg>', pages: [
@@ -62,7 +62,7 @@ const mockRequestFileScan = vi.fn()
 const CONTENT_ADMIN = ['ROLE_ADMIN', 'ROLE_CMS_ADMIN', 'ROLE_USER_ADMIN', 'ROLE_USER']
 
 const { signingOut } = vi.hoisted(() => ({ signingOut: vi.fn(async () => {}) }))
-vi.mock('#cwa/admin/sign-out', () => ({ useSignOut: () => signingOut }))
+vi.mock('#cwa/admin/account/sign-out', () => ({ useSignOut: () => signingOut }))
 
 function stubCwa(roles: string[], navigationDisabled = false) {
   vi.spyOn(cwaComposable, 'useCwa').mockImplementation(() => ({

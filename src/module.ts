@@ -787,7 +787,7 @@ export const extensionAdminRoles: { role: string, label: string }[] = ${JSON.str
               logger.warn(`${NAME}: stranded component group warnings are off for the whole site, because ${filePath} ${reason}, so it could declare any group. Pass a literal reference, or a location the module recognises (the template's iri or publishedIri, the layout IRI, or a literal location-reference).`)
             },
           })
-          return `import type { ComponentGroupDeclarations } from '#cwa/admin/stranded-component-groups'
+          return `import type { ComponentGroupDeclarations } from '#cwa/admin/pages/stranded-component-groups'
 export const componentGroupDeclarations: ComponentGroupDeclarations = ${JSON.stringify(declarations, undefined, 2)}
 `
         },

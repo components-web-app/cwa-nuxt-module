@@ -9,7 +9,7 @@ import { CwaResourceTypes, getPublishedResourceIri, getResourceTypeFromIri } fro
 import type { CwaFetcherStoreInterface, FetcherStore } from '../storage/stores/fetcher/fetcher-store'
 import type Fetcher from './fetcher/fetcher'
 import { encodePathHeader } from './fetcher/path-header'
-import type { RealtimeEvent } from '#cwa/admin/presence'
+import type { RealtimeEvent } from '#cwa/admin/realtime/presence'
 import { useProcess } from '#cwa/composables/process'
 
 const REALTIME_EVENT_TYPE = 'CwaRealtimeEvent'

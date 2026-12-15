@@ -4,7 +4,7 @@ import { useCwa } from '#cwa/composables/public/cwa'
 import { useCwaToast } from '#cwa/composables/public/cwa-toast'
 import { ErrorType } from '#cwa/storage/stores/error/state'
 import type { CwaErrorEvent, CwaViolationError } from '#cwa/storage/stores/error/state'
-import { unclaimedViolations } from '#cwa/admin/write-violations'
+import { unclaimedViolations } from '#cwa/admin/saving/write-violations'
 
 const $cwa = useCwa()
 const toast = useCwaToast()

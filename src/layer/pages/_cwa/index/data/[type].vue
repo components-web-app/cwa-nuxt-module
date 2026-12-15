@@ -75,7 +75,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref, watchEffect } from 'vue'
-import { capitalise, pageDataNames } from '#cwa/admin/page-data-names'
+import { capitalise, pageDataNames } from '#cwa/admin/pages/page-data-names'
 import type { CwaApiDocumentationDataInterface } from '#cwa/storage/stores/api-documentation/state'
 import CwaAdminList from '#cwa/templates/components/main/admin/List.vue'
 import ListRow from '#cwa/templates/components/core/admin/ListRow.vue'

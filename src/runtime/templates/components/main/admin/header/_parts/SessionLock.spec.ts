@@ -5,11 +5,11 @@ import type { VueWrapper } from '@vue/test-utils'
 import { reactive, ref } from 'vue'
 import { axe } from '../../../../../../../../test/utils/axe'
 import SessionLock from './SessionLock.vue'
-import { forgetFailedSave, trackFailedSave } from '#cwa/admin/field-states'
+import { forgetFailedSave, trackFailedSave } from '#cwa/admin/saving/field-states'
 import { CwaServices } from '#cwa/cwa-services'
 
 const { signingOut } = vi.hoisted(() => ({ signingOut: vi.fn(async () => {}) }))
-vi.mock('#cwa/admin/sign-out', () => ({ useSignOut: () => signingOut }))
+vi.mock('#cwa/admin/account/sign-out', () => ({ useSignOut: () => signingOut }))
 const fake = vi.hoisted(() => ({ $cwa: undefined as any, lock: undefined as any, login: undefined as any, route: { path: '/about', fullPath: '/about?tab=1' }, push: vi.fn() }))
 vi.mock('#cwa/composables/public/cwa', () => ({ useCwa: () => fake.$cwa }))
 vi.mock('#app/composables/router', () => ({ useRouter: () => ({ currentRoute: { value: fake.route }, push: fake.push }) }))
@@ -26,7 +26,7 @@ vi.mock('#cwa/templates/components/main/auth/TwoFactorSetupPage.vue', async () =
     ]),
   } }
 })
-vi.mock('#cwa/admin/session-lock', async importOriginal => ({ ...await importOriginal<typeof import('#cwa/admin/session-lock')>(), sessionLock: () => fake.lock }))
+vi.mock('#cwa/admin/account/session-lock', async importOriginal => ({ ...await importOriginal<typeof import('#cwa/admin/account/session-lock')>(), sessionLock: () => fake.lock }))
 vi.mock('#cwa/composables/public/login', () => ({ useCwaLogin: (ops: { onSignedIn: () => void }) => {
   fake.login.onSignedIn = ops.onSignedIn
   return fake.login

@@ -1,16 +1,16 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, shallowRef, useTemplateRef } from 'vue'
 import { useCwa } from '#cwa/composables/public/cwa'
-import { boxBeside, editableViewport, elementsBeside, HANDLE_GAP_PX, placeHandle } from '#cwa/admin/move-handle'
-import type { HandleSide, MovablePosition } from '#cwa/admin/move-handle'
-import { createPositionDrag } from '#cwa/admin/position-drag'
-import type { PositionDragState } from '#cwa/admin/position-drag'
+import { boxBeside, editableViewport, elementsBeside, HANDLE_GAP_PX, placeHandle } from '#cwa/admin/reorder/move-handle'
+import type { HandleSide, MovablePosition } from '#cwa/admin/reorder/move-handle'
+import { createPositionDrag } from '#cwa/admin/reorder/position-drag'
+import type { PositionDragState } from '#cwa/admin/reorder/position-drag'
 import InfoTooltip from '#cwa/templates/components/core/ui/InfoTooltip.vue'
 import { useHoverTip } from '#cwa/templates/components/core/ui/hover-tip'
 import GripIcon from '#cwa/templates/components/ui/icon/GripIcon.vue'
 import { useNuxtApp } from '#app/nuxt'
-import { appContainer } from '#cwa/admin/app-container'
-import { publishBlocked } from '#cwa/admin/publish-permission'
+import { appContainer } from '#cwa/admin/editing/app-container'
+import { publishBlocked } from '#cwa/admin/saving/publish-permission'
 
 const { movable, element, redrawCount } = defineProps<{
   movable: MovablePosition

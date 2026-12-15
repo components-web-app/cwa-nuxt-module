@@ -5,10 +5,10 @@ import type { Ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import ComponentFocus from './ComponentFocus.vue'
 import * as cwaComposable from '#cwa/composables/public/cwa'
-import { registerInstance, unregisterInstance } from '#cwa/admin/manageable-instances'
+import { registerInstance, unregisterInstance } from '#cwa/admin/editing/manageable-instances'
 import type Cwa from '#cwa/cwa'
 import { ResourceTypeFromIri } from '#cwa/resources/resource-utils'
-import { FOCUS_CUTOUT_OFFSET, FOCUS_CUTOUT_RADIUS, focusRadiusAt, saveOutlineStyle } from '#cwa/admin/save-outline'
+import { FOCUS_CUTOUT_OFFSET, FOCUS_CUTOUT_RADIUS, focusRadiusAt, saveOutlineStyle } from '#cwa/admin/editing/save-outline'
 import { CwaServices } from '#cwa/cwa-services'
 
 const { elementSizeInstances, windowSizeRef } = vi.hoisted(() => ({

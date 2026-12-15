@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from 'vitest'
 import { createApp, defineComponent, h, inject, nextTick } from 'vue'
-import { createConfirmDialog } from './confirm-dialog'
+import { createConfirmDialog } from './saving/confirm-dialog'
 
 const Dialog = defineComponent({
   emits: ['confirm', 'cancel'],

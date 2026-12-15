@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useSignOut } from '#cwa/admin/sign-out'
+import { useSignOut } from '#cwa/admin/account/sign-out'
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
   AlertDialogContent,
@@ -25,8 +25,8 @@ import { useCwaLogin } from '#cwa/composables/public/login'
 import { useCwaToast } from '#cwa/composables/public/cwa-toast'
 import { formatCountdown } from '#cwa/api/retry-after'
 import { idleMinutesLabel } from '#cwa/api/sessions'
-import { expiryLeadLabel, idleLimitMs, sessionLock, warningLeadLabel } from '#cwa/admin/session-lock'
-import { failedSaves, onFailedSavesChange } from '#cwa/admin/field-states'
+import { expiryLeadLabel, idleLimitMs, sessionLock, warningLeadLabel } from '#cwa/admin/account/session-lock'
+import { failedSaves, onFailedSavesChange } from '#cwa/admin/saving/field-states'
 import { loginPath } from '#build/cwa-login-path'
 
 const TwoFactorPage = defineAsyncComponent(() => import('#cwa/templates/components/main/auth/TwoFactorPage.vue'))

@@ -6,11 +6,11 @@ import { useCwa } from '#cwa/composables/public/cwa'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import type { MenuEntry, MenuItem } from '#cwa/templates/components/core/ui/menu-entries'
 import { useCwaToast } from '#cwa/composables/public/cwa-toast'
-import { heldFields, moveHeldUploads, sendHeldUpload, whileAdding } from '#cwa/admin/held-uploads'
+import { heldFields, moveHeldUploads, sendHeldUpload, whileAdding } from '#cwa/admin/saving/held-uploads'
 import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
-import { publishBlocked } from '#cwa/admin/publish-permission'
+import { publishBlocked } from '#cwa/admin/saving/publish-permission'
 import { useAnnounce } from '#cwa/templates/components/core/ui/field-context'
-import { barActionKey, focusWhenReady, managerBar, selectWhenShown } from '#cwa/admin/action-focus'
+import { barActionKey, focusWhenReady, managerBar, selectWhenShown } from '#cwa/admin/editing/action-focus'
 
 const props = defineProps<{
   currentIri: string

@@ -15,12 +15,12 @@ import { ErrorStore } from '#cwa/storage/stores/error/error-store'
 import FetchStatusManager from '#cwa/api/fetcher/fetch-status-manager'
 import Fetcher from '#cwa/api/fetcher/fetcher'
 import MercureClient from '#cwa/api/mercure-client'
-import { watchRealtime } from '#cwa/admin/realtime-start'
+import { watchRealtime } from '#cwa/admin/realtime/realtime-start'
 import { Resources } from '#cwa/resources/resources'
 import { ResourcesManager } from '#cwa/resources/resources-manager'
 import { ResourceTypeFromIri } from '#cwa/resources/resource-utils'
 import Admin from '#cwa/admin/admin'
-import { ComponentGroupReorders } from '#cwa/admin/component-group-reorder'
+import { ComponentGroupReorders } from '#cwa/admin/reorder/component-group-reorder'
 import { useCwaResource } from '#cwa/composables/public/cwa-resource'
 import ComponentGroup from '#cwa/templates/components/main/ComponentGroup.vue'
 import { installFakeEventSource } from '../utils/fake-event-source'
@@ -191,7 +191,7 @@ async function openPage({ slot = 'static', load = 'server as an admin', admin: s
   return { api, store, wrapper, toAdmin: signedIn }
 }
 
-beforeAll(() => import('#cwa/admin/realtime-session'))
+beforeAll(() => import('#cwa/admin/realtime/realtime-session'))
 
 beforeEach(() => {
   vi.spyOn(processComposables, 'useProcess').mockReturnValue({ isServer: false, isClient: true })

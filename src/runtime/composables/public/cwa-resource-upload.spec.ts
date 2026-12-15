@@ -2,7 +2,7 @@
 import { describe, expect, test, vi, beforeEach } from 'vitest'
 import { computed, effectScope, nextTick, ref } from 'vue'
 import { useCwaResourceUpload } from '#cwa/composables/public/cwa-resource-upload'
-import { heldUpload, holdUpload } from '#cwa/admin/held-uploads'
+import { heldUpload, holdUpload } from '#cwa/admin/saving/held-uploads'
 import type Cwa from '#cwa/cwa'
 
 const mockUpdateResource = vi.hoisted(() => vi.fn().mockResolvedValue(undefined))

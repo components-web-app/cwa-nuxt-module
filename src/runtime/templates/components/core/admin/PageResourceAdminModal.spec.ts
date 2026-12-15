@@ -59,13 +59,13 @@ vi.mock('#cwa-layer/_composables/useDataType', () => ({ useDataType: mockUseData
 vi.mock('#cwa/composables/public/cwa-confirm', () => ({ useCwaConfirm: () => confirmMock }))
 vi.mock('#build/cwa-page-data', () => ({ pageDataConfig: { BlogArticleData: { name: 'Blog article', pluralName: 'Blog articles' } } }))
 const followMovedRoute = vi.hoisted(() => vi.fn())
-vi.mock('#cwa/admin/moved-route', () => ({ followMovedRoute }))
+vi.mock('#cwa/admin/pages/moved-route', () => ({ followMovedRoute }))
 const realtime = vi.hoisted(() => ({ peers: vi.fn((_iri: string): unknown[] => []) }))
 vi.mock('#cwa/resources/realtime-view', () => ({
   realtimeView: () => ({ load: async () => ({ peers: realtime.peers }) }),
 }))
-vi.mock('#cwa/admin/page-delete', async (importOriginal) => {
-  const original = await importOriginal<typeof import('#cwa/admin/page-delete')>()
+vi.mock('#cwa/admin/pages/page-delete', async (importOriginal) => {
+  const original = await importOriginal<typeof import('#cwa/admin/pages/page-delete')>()
   return { ...original, fetchTemplateCounts: countsMock }
 })
 

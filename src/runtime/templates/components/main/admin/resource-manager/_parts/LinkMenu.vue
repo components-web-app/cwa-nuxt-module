@@ -18,9 +18,9 @@ import type { MenuItem } from '#cwa/templates/components/core/ui/menu-entries'
 import { useCwa } from '#cwa/composables/public/cwa'
 import { useRouter } from '#app/composables/router'
 import type { ResourceStackItem } from '#cwa/admin/resource-stack-manager'
-import { followPageLink, pageLinkLabel, pageLinkOf } from '#cwa/admin/page-link'
-import { replayEditClick } from '#cwa/admin/edit-on-click'
-import type { EditPoints } from '#cwa/admin/edit-on-click'
+import { followPageLink, pageLinkLabel, pageLinkOf } from '#cwa/admin/editing/page-link'
+import { replayEditClick } from '#cwa/admin/editing/edit-on-click'
+import type { EditPoints } from '#cwa/admin/editing/edit-on-click'
 
 const props = defineProps<{
   stack: ResourceStackItem[]

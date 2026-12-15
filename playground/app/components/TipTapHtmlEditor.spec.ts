@@ -222,7 +222,7 @@ afterEach(() => {
 
 describe('TipTapHtmlEditor: the co-editing reference editor (#429)', () => {
   test('the bar\'s Edit on page finds it only while it is editable, and opening it focuses it with the caret at the end (#461)', async () => {
-    const { findInlineEditor, openInlineEditor } = await import('#cwa/admin/inline-editors')
+    const { findInlineEditor, openInlineEditor } = await import('#cwa/admin/editing/inline-editors')
     const disabled = await mountEditor('<p>Hello</p>', { disabled: true })
     expect(findInlineEditor(disabled.cwa as never, { iri: () => LIVE, field: 'html' })).toBeUndefined()
     disabled.wrapper.unmount()
@@ -883,7 +883,7 @@ describe('TipTapHtmlEditor: the caret when the editor is rebuilt (#435)', () => 
 
 describe('TipTapHtmlEditor: one click into the text (#648)', () => {
   async function clickedInto(points: { start: { x: number, y: number }, end?: { x: number, y: number } }, offsets: Record<number, number>) {
-    const { replayEditClick } = await import('#cwa/admin/edit-on-click')
+    const { replayEditClick } = await import('#cwa/admin/editing/edit-on-click')
     const { wrapper, editor } = await mountEditor('<p>Hello there</p>', { disabled: true })
     window.getSelection()!.removeAllRanges()
     const text = () => editor().view.dom.querySelector('p')!

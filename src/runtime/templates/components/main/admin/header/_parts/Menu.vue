@@ -102,7 +102,7 @@
 </template>
 
 <script setup lang="ts">
-import { useSignOut } from '#cwa/admin/sign-out'
+import { useSignOut } from '#cwa/admin/account/sign-out'
 import AreaIcon from '#cwa/templates/components/core/admin/AreaIcon.vue'
 import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
 import { onClickOutside } from '@vueuse/core'
@@ -112,7 +112,7 @@ import { useCwa } from '#cwa/composables/public/cwa'
 import { useRoute } from '#app/composables/router'
 import { useTransitions } from '#cwa/composables/transitions'
 import MenuLink from '#cwa/templates/components/main/admin/header/_parts/MenuLink.vue'
-import { hasPageDataTypes } from '#cwa/admin/page-data-presence'
+import { hasPageDataTypes } from '#cwa/admin/pages/page-data-presence'
 import { topBarItems } from '#cwa/shared/admin-areas'
 import type { CwaExtensionArea } from '#cwa/shared/extension-areas'
 // @ts-ignore

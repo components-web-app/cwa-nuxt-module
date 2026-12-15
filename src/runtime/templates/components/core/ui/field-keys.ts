@@ -1,6 +1,6 @@
 import type { InjectionKey, Ref } from 'vue'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
-import type { ListReorderContext } from '#cwa/admin/list-reorder'
+import type { ListReorderContext } from '#cwa/admin/reorder/list-reorder'
 
 export interface ManagerTabContext {
   iri: Ref<string | undefined>

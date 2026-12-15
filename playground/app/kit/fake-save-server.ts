@@ -1,10 +1,10 @@
 import { computed, reactive, ref, shallowReactive, shallowRef } from 'vue'
-import { edited, failed, held, started, succeeded, unqueued } from '../../../src/runtime/admin/field-states'
+import { edited, failed, held, started, succeeded, unqueued } from '../../../src/runtime/admin/saving/field-states'
 import type { CwaCurrentResourceInterface, CwaFieldState } from '../../../src/runtime/storage/stores/resources/state'
 import { withFieldState } from '../../../src/runtime/storage/stores/resources/field-state-map'
 import { CwaServices } from '../../../src/runtime/cwa-services'
 import type Cwa from '../../../src/runtime/cwa'
-import type { FocusedPeer } from '../../../src/runtime/admin/presence'
+import type { FocusedPeer } from '../../../src/runtime/admin/realtime/presence'
 import type { RemoteFieldChange, ResourceModelField } from '../../../src/runtime/resources/model-editors'
 
 export type KitFailure = '422' | '500' | 'offline' | '412'

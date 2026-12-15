@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { scrollerOf, spanOf, viewOf } from './reveal-geometry'
 import { revealDelta } from './reveal'
-import { holdScrollPadding } from '#cwa/admin/scroll-padding'
+import { holdScrollPadding } from '#cwa/admin/editing/scroll-padding'
 
 function box(el: Element, top: number, height: number) {
   vi.spyOn(el, 'getBoundingClientRect').mockReturnValue({ top, bottom: top + height, left: 0, right: 400, width: 400, height, x: 0, y: top, toJSON: () => ({}) } as DOMRect)

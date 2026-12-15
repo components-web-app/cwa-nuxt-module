@@ -11,12 +11,12 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import ComponentUsageBadge from './ComponentUsageBadge.vue'
 import { navigateTo } from '#app/composables/router'
 import * as cwaComposable from '#cwa/composables/public/cwa'
-import { fetchComponentUsage } from '#cwa/admin/component-usage'
+import { fetchComponentUsage } from '#cwa/admin/pages/component-usage'
 import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
 import NavigationGuard from '#cwa/admin/navigation-guard'
 import type { AdminStore } from '#cwa/storage/stores/admin/admin-store'
 
-vi.mock('#cwa/admin/component-usage', () => ({
+vi.mock('#cwa/admin/pages/component-usage', () => ({
   fetchComponentUsage: vi.fn(),
 }))
 

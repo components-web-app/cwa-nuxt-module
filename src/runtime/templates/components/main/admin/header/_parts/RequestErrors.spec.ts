@@ -21,7 +21,7 @@ vi.mock('#cwa/composables/public/cwa', () => ({
 }))
 
 const claims = vi.hoisted(() => ({ unclaimedViolations: vi.fn((_cwa: unknown, error: { violations?: unknown[] }) => error.violations ?? []) }))
-vi.mock('#cwa/admin/write-violations', () => claims)
+vi.mock('#cwa/admin/saving/write-violations', () => claims)
 
 const toast = vi.hoisted(() => ({ show: vi.fn(), dismiss: vi.fn() }))
 vi.mock('#cwa/composables/public/cwa-toast', () => ({ useCwaToast: () => toast }))

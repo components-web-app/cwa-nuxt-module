@@ -2,15 +2,15 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, toValue, useTemplateRef, watch } from 'vue'
 import type { Ref } from 'vue'
 import { useCwa } from '#cwa/composables/public/cwa'
-import { boundsOf, instancesAt } from '#cwa/admin/manageable-instances'
-import { useCloneMode } from '#cwa/admin/clone-mode'
-import { movablePosition, slideAfter } from '#cwa/admin/move-handle'
-import { pageFieldAt, pageFieldControl } from '#cwa/admin/page-fields'
-import { useReorderUndo } from '#cwa/admin/reorder-undo'
-import { toneBehind } from '#cwa/admin/save-outline'
+import { boundsOf, instancesAt } from '#cwa/admin/editing/manageable-instances'
+import { useCloneMode } from '#cwa/admin/clone/clone-mode'
+import { movablePosition, slideAfter } from '#cwa/admin/reorder/move-handle'
+import { pageFieldAt, pageFieldControl } from '#cwa/admin/editing/page-fields'
+import { useReorderUndo } from '#cwa/admin/reorder/reorder-undo'
+import { toneBehind } from '#cwa/admin/editing/save-outline'
 import { CwaResourceTypes, getResourceTypeFromIri } from '#cwa/resources/resource-utils'
 import MoveHandle from '#cwa/templates/components/main/admin/resource-manager/MoveHandle.vue'
-import { useOverlayLayer } from '#cwa/admin/overlay-layer'
+import { useOverlayLayer } from '#cwa/admin/editing/overlay-layer'
 
 interface Hovered {
   elements: Ref<HTMLElement[]>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, inject, onBeforeUnmount, ref, useAttrs, useTemplateRef, watch } from 'vue'
-import type { FocusedPeer } from '#cwa/admin/presence'
-import { useFreshFlags } from '#cwa/admin/presence-flags'
+import type { FocusedPeer } from '#cwa/admin/realtime/presence'
+import { useFreshFlags } from '#cwa/admin/realtime/presence-flags'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
 import { presenceLayerKey } from '../core/ui/field-keys'
 

@@ -137,7 +137,7 @@ describe('withFile with an upload held for a component not added yet', () => {
 
   test('in edit mode the page shows the held file as soon as it is held, and stops when it is removed', async () => {
     const { files, $cwa } = await setup(true)
-    const { holdUpload, releaseUpload } = await import('#cwa/admin/held-uploads')
+    const { holdUpload, releaseUpload } = await import('#cwa/admin/saving/held-uploads')
     expect(files.file!.displayMedia).toBeUndefined()
 
     holdUpload($cwa, '__new__', 'file', new File(['x'], 'cat.png', { type: 'image/png' }))

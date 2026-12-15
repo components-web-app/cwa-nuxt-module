@@ -4,9 +4,9 @@ import { useRouter } from '#app/composables/router'
 import { resourcesConfig } from '#build/cwa-config'
 import { useCwa } from '#cwa/composables/public/cwa'
 import { useCwaToast } from '#cwa/composables/public/cwa-toast'
-import { failedSaves, forgetFailedSave, onFailedSavesChange } from '#cwa/admin/field-states'
-import type { FailedSave } from '#cwa/admin/field-states'
-import { instancesOf, registeredIriOf } from '#cwa/admin/manageable-instances'
+import { failedSaves, forgetFailedSave, onFailedSavesChange } from '#cwa/admin/saving/field-states'
+import type { FailedSave } from '#cwa/admin/saving/field-states'
+import { instancesOf, registeredIriOf } from '#cwa/admin/editing/manageable-instances'
 
 interface Group {
   id: string

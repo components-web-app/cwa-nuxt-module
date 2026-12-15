@@ -5,7 +5,7 @@ import type { Ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import SharedInstancesHighlight from './SharedInstancesHighlight.vue'
 import * as cwaComposable from '#cwa/composables/public/cwa'
-import { registerInstance, unregisterInstance } from '#cwa/admin/manageable-instances'
+import { registerInstance, unregisterInstance } from '#cwa/admin/editing/manageable-instances'
 import type Cwa from '#cwa/cwa'
 import { CwaServices } from '#cwa/cwa-services'
 

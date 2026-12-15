@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
 import GripIcon from '../../ui/icon/GripIcon.vue'
-import type { ListReorderContext } from '#cwa/admin/list-reorder'
+import type { ListReorderContext } from '#cwa/admin/reorder/list-reorder'
 
 const { reorder, iri, name } = defineProps<{
   reorder: ListReorderContext

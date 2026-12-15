@@ -215,7 +215,7 @@ export class ResourcesManager {
   }
 
   private async confirm(action: 'delete' | 'discard', iri?: string) {
-    const { confirmResourceAction } = await import('../admin/resource-confirm')
+    const { confirmResourceAction } = await import('../admin/saving/resource-confirm')
     return confirmResourceAction(this.vueApp, action, iri)
   }
 

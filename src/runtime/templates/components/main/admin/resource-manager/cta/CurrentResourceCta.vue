@@ -7,15 +7,15 @@ import {
 } from '#cwa/resources/resource-utils'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 import { useCwa } from '#cwa/composables/public/cwa'
-import { excerptOf, useCloneMode } from '#cwa/admin/clone-mode'
-import type { MoveFrom } from '#cwa/admin/clone-mode'
+import { excerptOf, useCloneMode } from '#cwa/admin/clone/clone-mode'
+import type { MoveFrom } from '#cwa/admin/clone/clone-mode'
 import { componentGroupCapacity } from '#cwa/resources/component-group-capacity'
-import { usePublishState } from '#cwa/admin/publish-state'
-import { publishBlocked } from '#cwa/admin/publish-permission'
+import { usePublishState } from '#cwa/admin/saving/publish-state'
+import { publishBlocked } from '#cwa/admin/saving/publish-permission'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import type { MenuEntry, MenuItem } from '#cwa/templates/components/core/ui/menu-entries'
 import { useAnnounce } from '#cwa/templates/components/core/ui/field-context'
-import { barActionKey, focusComponent, focusWhenReady, managerBar } from '#cwa/admin/action-focus'
+import { barActionKey, focusComponent, focusWhenReady, managerBar } from '#cwa/admin/editing/action-focus'
 
 const props = defineProps<{
   currentIri: string

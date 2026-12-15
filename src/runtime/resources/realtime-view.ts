@@ -1,7 +1,7 @@
 import { shallowRef, watch } from 'vue'
 import type { ShallowRef } from 'vue'
 import type Cwa from '#cwa/cwa'
-import type { usePresence } from '#cwa/admin/presence'
+import type { usePresence } from '#cwa/admin/realtime/presence'
 import { useProcess } from '#cwa/composables/process'
 
 export type RealtimeView = ReturnType<typeof usePresence>
@@ -17,7 +17,7 @@ export function realtimeView($cwa: Cwa): RealtimeLoader {
     let loading: Promise<RealtimeView | undefined> | undefined
     const load = () => {
       if (!loading && $cwa.realtimeConfig?.enabled !== false && $cwa.auth.canEdit.value) {
-        loading = import('#cwa/admin/presence').then(({ usePresence }) => (view.value = usePresence($cwa)))
+        loading = import('#cwa/admin/realtime/presence').then(({ usePresence }) => (view.value = usePresence($cwa)))
       }
       return loading ?? Promise.resolve(undefined)
     }

@@ -1661,7 +1661,7 @@ export const pageCache: CwaModuleOptions['pageCache'] = {
         const template = await prepare()
 
         expect(template.write).toBe(true)
-        expect(await template.getContents({ app: { components } })).toEqual(`import type { ComponentGroupDeclarations } from '#cwa/admin/stranded-component-groups'
+        expect(await template.getContents({ app: { components } })).toEqual(`import type { ComponentGroupDeclarations } from '#cwa/admin/pages/stranded-component-groups'
 export const componentGroupDeclarations: ComponentGroupDeclarations = {
   "CwaLayoutPrimary": [
     {

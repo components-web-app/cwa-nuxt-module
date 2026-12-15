@@ -333,7 +333,7 @@ export function extensionPageDataTemplate(extensions: CwaExtension[]) {
     return `  ${JSON.stringify(adminRouteName(`${extensionSegment(extension.prefix)}/${trimPath(list.path)}`))}: { label: ${JSON.stringify(list.label)}, property: ${JSON.stringify(list.forTypesWithProperty)}, ${list.noun ? `noun: ${JSON.stringify({ singular: list.noun.singular, plural: list.noun.plural })}, ` : ''}columns: [${columns.join(', ')}] },\n`
   }))
   return `import { defineAsyncComponent } from 'vue'
-import type { ExtensionPageDataList, ExtensionPageDataTab } from '#cwa/admin/extension-page-data'
+import type { ExtensionPageDataList, ExtensionPageDataTab } from '#cwa/admin/pages/extension-page-data'
 export const extensionPageDataTabs: ExtensionPageDataTab[] = [
 ${tabs.join('')}]
 export const extensionPageDataLists: Record<string, ExtensionPageDataList> = {

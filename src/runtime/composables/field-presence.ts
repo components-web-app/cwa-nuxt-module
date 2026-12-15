@@ -2,7 +2,7 @@ import { computed } from 'vue'
 import type { Ref } from 'vue'
 import type Cwa from '#cwa/cwa'
 import { realtimeView } from '#cwa/resources/realtime-view'
-import type { FocusedPeer } from '#cwa/admin/presence'
+import type { FocusedPeer } from '#cwa/admin/realtime/presence'
 
 export function useFieldPresence($cwa: Cwa, iri: Ref<string | undefined>, field: () => string, owner: string) {
   const realtime = realtimeView($cwa)

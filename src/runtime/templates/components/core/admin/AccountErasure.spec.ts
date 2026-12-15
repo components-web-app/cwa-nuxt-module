@@ -15,7 +15,7 @@ const { confirm, choose, show, ready, reauthenticate, download, owners } = vi.ho
   owners: [] as (() => unknown)[],
 }))
 vi.mock('#cwa/composables/public/cwa-confirm', () => ({ useCwaConfirm: () => confirm }))
-vi.mock('#cwa/admin/resource-confirm', () => ({ confirmChoice: choose }))
+vi.mock('#cwa/admin/saving/resource-confirm', () => ({ confirmChoice: choose }))
 vi.mock('#cwa/composables/sso-step-up', () => ({ useSsoStepUp: () => ({ ready, reauthenticate, showLanding: vi.fn() }) }))
 vi.mock('#cwa/composables/public/cwa-toast', () => ({ useCwaToast: () => ({ show, dismiss: vi.fn() }) }))
 vi.mock('#cwa/composables/personal-data-download', () => ({

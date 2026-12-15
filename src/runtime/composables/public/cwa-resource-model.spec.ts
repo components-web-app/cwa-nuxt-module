@@ -82,7 +82,7 @@ function recordedSaves() {
 }
 
 beforeAll(async () => {
-  await import('#cwa/admin/field-states')
+  await import('#cwa/admin/saving/field-states')
 })
 
 describe('useCwaResourceModel', () => {
@@ -847,7 +847,7 @@ describe('useCwaResourceModel', () => {
     })
 
     test('retry() with nothing typed runs again the whole-resource write the API refused for this field (#461)', async () => {
-      const { writeRefused } = await import('#cwa/admin/field-states')
+      const { writeRefused } = await import('#cwa/admin/saving/field-states')
       const { useCwa } = await import('#cwa/composables/public/cwa')
       const resource = ref<any>({ data: { title: 'Store' } })
       mockGetResource.mockReturnValue(resource)

@@ -4,7 +4,7 @@ import { ref, nextTick } from 'vue'
 import { mount, flushPromises } from '@vue/test-utils'
 import LayoutPageOverlay from './LayoutPageOverlay.vue'
 import * as cwaComposable from '#cwa/composables/public/cwa'
-import { useCloneMode } from '#cwa/admin/clone-mode'
+import { useCloneMode } from '#cwa/admin/clone/clone-mode'
 import type Cwa from '#cwa/cwa'
 import { CwaServices } from '#cwa/cwa-services'
 

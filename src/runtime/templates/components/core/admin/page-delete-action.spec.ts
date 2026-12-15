@@ -16,9 +16,9 @@ const mocks = vi.hoisted(() => ({
 
 mockNuxtImport('navigateTo', () => mocks.navigateTo)
 vi.mock('#cwa/composables/public/cwa-confirm', () => ({ useCwaConfirm: () => mocks.confirm }))
-vi.mock('#cwa/admin/resource-confirm', () => ({ editingNotice: mocks.notice }))
-vi.mock('#cwa/admin/page-delete', async (importOriginal) => {
-  const original = await importOriginal<typeof import('#cwa/admin/page-delete')>()
+vi.mock('#cwa/admin/saving/resource-confirm', () => ({ editingNotice: mocks.notice }))
+vi.mock('#cwa/admin/pages/page-delete', async (importOriginal) => {
+  const original = await importOriginal<typeof import('#cwa/admin/pages/page-delete')>()
   return { ...original, fetchTemplateCounts: mocks.counts }
 })
 

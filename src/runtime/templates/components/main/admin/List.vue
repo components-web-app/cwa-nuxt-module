@@ -79,7 +79,7 @@ import ResourceModalOverlay from '#cwa/templates/components/core/admin/ResourceM
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import PlusIcon from '#cwa/templates/components/ui/icon/PlusIcon.vue'
 import { useListPage } from '#cwa-layer/_composables/useListPage'
-import type { CwaListReorder } from '#cwa/admin/list-reorder'
+import type { CwaListReorder } from '#cwa/admin/reorder/list-reorder'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 import { useHead } from '#imports'
 import { areaHeadingKey } from '#cwa/templates/components/core/ui/field-keys'

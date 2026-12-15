@@ -118,9 +118,9 @@ import { reactive } from 'vue'
 import CopyableText from '#cwa/templates/components/core/admin/CopyableText.vue'
 import { useCwa } from '#cwa/composables/public/cwa'
 import { useNuxtApp } from '#imports'
-import { mergeComponentGroup } from '#cwa/admin/stranded-component-groups'
+import { mergeComponentGroup } from '#cwa/admin/pages/stranded-component-groups'
 import { componentGroupCapacity } from '#cwa/resources/component-group-capacity'
-import type { ShownComponentGroup, StrandedComponentGroup } from '#cwa/admin/stranded-component-groups'
+import type { ShownComponentGroup, StrandedComponentGroup } from '#cwa/admin/pages/stranded-component-groups'
 
 const props = defineProps<{
   groups: StrandedComponentGroup[]
@@ -157,7 +157,7 @@ function mergeReason(group: StrandedComponentGroup) {
 }
 
 async function confirmMerge(group: StrandedComponentGroup, target: ShownComponentGroup | undefined) {
-  const { confirmResourceAction } = await import('#cwa/admin/resource-confirm')
+  const { confirmResourceAction } = await import('#cwa/admin/saving/resource-confirm')
   const count = group.positions.length
   return confirmResourceAction(vueApp, {
     title: 'Merge component group?',

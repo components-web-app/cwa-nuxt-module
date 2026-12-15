@@ -109,7 +109,7 @@ function rowIris(wrapper: Wrapper, section: string) {
 
 describe('Orphaned resources page', () => {
   beforeAll(async () => {
-    await import('#cwa/admin/confirm-dialog')
+    await import('#cwa/admin/saving/confirm-dialog')
     await import('#cwa/templates/components/core/ui/Confirm.vue')
   })
 

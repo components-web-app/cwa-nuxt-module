@@ -19,7 +19,7 @@ import Forms from './api/forms'
 import { useProcess } from './composables/process'
 import Admin from './admin/admin'
 import NavigationGuard from './admin/navigation-guard'
-import { ComponentGroupReorders } from './admin/component-group-reorder'
+import { ComponentGroupReorders } from './admin/reorder/component-group-reorder'
 import { ResourceTypeFromIri } from '#cwa/resources/resource-utils'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 import SiteConfig from '#cwa/api/site-config'
@@ -28,7 +28,7 @@ import { CwaServices } from '#cwa/cwa-services'
 import type { ApiUrlRuntimeConfig } from '#cwa/api/api-url'
 import { resolveApiUrl } from '#cwa/api/api-url'
 import { afterHydration } from '#cwa/utils/after-hydration'
-import { watchRealtime } from '#cwa/admin/realtime-start'
+import { watchRealtime } from '#cwa/admin/realtime/realtime-start'
 
 const SESSION_WAIT = 3000
 

@@ -71,7 +71,7 @@ function files(rows: { adapter: string, path: string }[]) {
 
 describe('useOrphanedFiles', () => {
   beforeAll(async () => {
-    await import('#cwa/admin/confirm-dialog')
+    await import('#cwa/admin/saving/confirm-dialog')
     await import('#cwa/templates/components/core/ui/Confirm.vue')
   })
 

@@ -10,8 +10,8 @@ import { navigateTo, useRouter } from '#app/composables/router'
 import { useCwa } from '#cwa/composables/public/cwa'
 import { useCwaResourceRoute } from '#cwa/composables/public/useCwaResourceRoute'
 import { getResourceTypeFromIri } from '#cwa/resources/resource-utils'
-import { peerColour, peerName, usePresence } from '#cwa/admin/presence'
-import type { PresencePeer } from '#cwa/admin/presence'
+import { peerColour, peerName, usePresence } from '#cwa/admin/realtime/presence'
+import type { PresencePeer } from '#cwa/admin/realtime/presence'
 
 interface Person {
   id: string

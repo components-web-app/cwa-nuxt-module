@@ -2,9 +2,9 @@ import { consola } from 'consola'
 import { getCurrentInstance, onMounted } from 'vue'
 import type { App } from 'vue'
 import { useNuxtApp } from '#app/nuxt'
-import type { CwaToaster, CwaToastOptions } from '#cwa/admin/toaster'
+import type { CwaToaster, CwaToastOptions } from '#cwa/admin/saving/toaster'
 
-export type { CwaToastAction, CwaToastOptions, CwaToastTone } from '#cwa/admin/toaster'
+export type { CwaToastAction, CwaToastOptions, CwaToastTone } from '#cwa/admin/saving/toaster'
 
 const toasters = new WeakMap<App, Promise<CwaToaster>>()
 
@@ -13,7 +13,7 @@ export const useCwaToast = () => {
   const load = () => {
     let toaster = toasters.get(vueApp)
     if (!toaster) {
-      toaster = import('../../admin/toaster').then(({ mountToaster }) => mountToaster(vueApp))
+      toaster = import('../../admin/saving/toaster').then(({ mountToaster }) => mountToaster(vueApp))
       toasters.set(vueApp, toaster)
       toaster.catch((error) => {
         toasters.delete(vueApp)

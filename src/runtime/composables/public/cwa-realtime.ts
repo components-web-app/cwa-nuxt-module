@@ -2,9 +2,9 @@ import { computed, getCurrentScope, onScopeDispose, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 import { useCwa } from '#cwa/composables/public/cwa'
 import { realtimeView } from '#cwa/resources/realtime-view'
-import type { RealtimeEventHandler } from '#cwa/admin/presence'
+import type { RealtimeEventHandler } from '#cwa/admin/realtime/presence'
 
-export type { RealtimePeer, RealtimeEventHandler, RealtimeMessage } from '#cwa/admin/presence'
+export type { RealtimePeer, RealtimeEventHandler, RealtimeMessage } from '#cwa/admin/realtime/presence'
 
 export type RealtimeEvents = Record<string, unknown>
 

@@ -6,7 +6,7 @@ import { enableAutoUnmount, mount } from '@vue/test-utils'
 import ManageableResource from './manageable-resource'
 import type Cwa from '../cwa'
 
-vi.mock('./manageable-instances', () => ({ registerInstance: vi.fn(), unregisterInstance: vi.fn() }))
+vi.mock('./editing/manageable-instances', () => ({ registerInstance: vi.fn(), unregisterInstance: vi.fn() }))
 vi.mock('#build/cwa-config', () => ({ resourcesConfig: { HtmlContent: { name: 'Body Text' }, Title: { name: 'Title' } } }))
 vi.mock('./manager-tabs-resolver', () => ({
   default: vi.fn(function () {

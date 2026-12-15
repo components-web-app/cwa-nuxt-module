@@ -13,7 +13,7 @@ vi.mock('#cwa/composables/public/cwa', () => ({ useCwa: () => cwa }))
 
 const mockUnsubscribe = vi.hoisted(() => vi.fn())
 const mockSubscribe = vi.hoisted(() => vi.fn((..._args: unknown[]) => mockUnsubscribe))
-vi.mock('#cwa/admin/remote-changes', () => ({ subscribeToRemoteChanges: mockSubscribe }))
+vi.mock('#cwa/admin/realtime/remote-changes', () => ({ subscribeToRemoteChanges: mockSubscribe }))
 
 describe('onRemoteChange (#429)', () => {
   beforeEach(() => {

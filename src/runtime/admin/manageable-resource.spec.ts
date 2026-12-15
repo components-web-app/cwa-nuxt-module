@@ -8,7 +8,7 @@ import Cwa from '../cwa'
 import ManageableResource from './manageable-resource'
 import * as ManagerTabsResolver from './manager-tabs-resolver'
 import { flushPromises } from '@vue/test-utils'
-import { instancesOf } from './manageable-instances'
+import { instancesOf } from './editing/manageable-instances'
 import { getResourceTypeFromIri } from '#cwa/resources/resource-utils'
 
 const Node = {

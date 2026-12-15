@@ -18,12 +18,12 @@ import { Resources } from './resources/resources'
 import * as processComposables from './composables/process'
 import Admin from './admin/admin'
 import NavigationGuard from './admin/navigation-guard'
-import { ComponentGroupReorders } from './admin/component-group-reorder'
+import { ComponentGroupReorders } from './admin/reorder/component-group-reorder'
 import Auth from './api/auth'
 import SiteConfig from '#cwa/api/site-config'
 import OrphanedResources from '#cwa/api/orphaned-resources'
 import { UNSET_API_URL } from '#cwa/api/api-url'
-import { watchRealtime } from './admin/realtime-start'
+import { watchRealtime } from './admin/realtime/realtime-start'
 import * as nuxtApp from '#app/nuxt'
 
 vi.mock('#app/composables/cookie.js', () => {
@@ -80,7 +80,7 @@ vi.mock('./api/fetcher/fetcher', function () {
   }
 })
 
-vi.mock('./admin/realtime-start', () => ({ watchRealtime: vi.fn() }))
+vi.mock('./admin/realtime/realtime-start', () => ({ watchRealtime: vi.fn() }))
 
 vi.mock('./api/mercure', function () {
   const MercureInstance = vi.fn(function () {
@@ -162,7 +162,7 @@ vi.mock('./admin/admin', function () {
     }),
   }
 })
-vi.mock('./admin/component-group-reorder')
+vi.mock('./admin/reorder/component-group-reorder')
 vi.mock('./admin/navigation-guard', function () {
   return {
     default: vi.fn(function () {

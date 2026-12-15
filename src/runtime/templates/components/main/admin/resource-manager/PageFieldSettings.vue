@@ -15,7 +15,7 @@ import { useRouter } from 'vue-router'
 import PageResourceAdminModal from '#cwa/templates/components/core/admin/PageResourceAdminModal.vue'
 import { useCwa } from '#cwa/composables/public/cwa'
 import { CwaResourceTypes, getResourceTypeFromIri } from '#cwa/resources/resource-utils'
-import type { PageFieldTarget } from '#cwa/admin/page-fields'
+import type { PageFieldTarget } from '#cwa/admin/editing/page-fields'
 
 const { target } = defineProps<{ target: PageFieldTarget }>()
 defineEmits<{ close: [] }>()

@@ -7,8 +7,8 @@ import { PopoverArrow, PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigge
 import { navigateTo } from '#app/composables/router'
 import { useCwa } from '#cwa/composables/public/cwa'
 import { CwaResourceTypes, getResourceTypeFromIri } from '#cwa/resources/resource-utils'
-import { fetchComponentUsage } from '#cwa/admin/component-usage'
-import type { ComponentUsage, ComponentUsagePage } from '#cwa/admin/component-usage'
+import { fetchComponentUsage } from '#cwa/admin/pages/component-usage'
+import type { ComponentUsage, ComponentUsagePage } from '#cwa/admin/pages/component-usage'
 import ShareGlyph from '#cwa/templates/components/core/ui/ShareGlyph.vue'
 import InfoPopoverTitle from '#cwa/templates/components/core/ui/InfoPopoverTitle.vue'
 

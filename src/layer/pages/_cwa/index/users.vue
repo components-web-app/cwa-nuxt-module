@@ -49,7 +49,7 @@ import CwaAdminList from '#cwa/templates/components/main/admin/List.vue'
 import ListRow from '#cwa/templates/components/core/admin/ListRow.vue'
 import ListCell from '#cwa/templates/components/core/admin/ListCell.vue'
 import CwaUiBadge from '#cwa/templates/components/ui/Badge.vue'
-import { userRoleLevel } from '#cwa/admin/user-roles'
+import { userRoleLevel } from '#cwa/admin/account/user-roles'
 import { definePageMeta } from '#imports'
 
 const columns = [

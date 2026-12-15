@@ -16,7 +16,7 @@ import type { DialogSubViewClaim, DialogSubViewGuard } from '../core/ui/field-ke
 import { changesText, dialogTabBadge, dialogTabWords, listText } from '../core/ui/dialog-form'
 import type { DialogForm, DialogTab } from '../core/ui/dialog-form'
 import { useCwaConfirm } from '#cwa/composables/public/cwa-confirm'
-import { warnUnknownPageMark } from '#cwa/admin/page-mark-warning'
+import { warnUnknownPageMark } from '#cwa/admin/editing/page-mark-warning'
 
 const SAVED_FOR = 1500
 const OPEN_FIELD_WAIT = 5000
