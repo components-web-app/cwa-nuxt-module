@@ -25,7 +25,7 @@ export interface RemoteRemoval {
   unsavedMoved?: Promise<boolean>
 }
 
-export type RemoteRemovalHandler = (removal: RemoteRemoval) => void | Promise<void>
+export type RemoteRemovalHandler = (removal: RemoteRemoval) => (() => Promise<void>) | undefined
 
 interface Subscription {
   iri: () => string | undefined
@@ -287,9 +287,6 @@ export class RemoteChanges {
     this.latest.delete(iri)
     this.clearConflicts(iri, true)
 
-    this.store.saveResource({ resource, path, isNew: true })
-    this.store.mergeNewResource(iri)
-
     let moved: (saved: boolean) => void = () => {}
     const removal: RemoteRemoval = {
       iri,
@@ -301,7 +298,12 @@ export class RemoteChanges {
           })
         : undefined,
     }
-    const handled = [...this.removalHandlers].map(handler => handler(removal))
+    const afterRemoval = [...this.removalHandlers].map(handler => handler(removal))
+
+    this.store.saveResource({ resource, path, isNew: true })
+    this.store.mergeNewResource(iri)
+
+    const handled = afterRemoval.map(after => after?.())
     if (unsaved.length) {
       moved(!!live && !!await this.$cwa.resourcesManager.updateResource({ endpoint: `${liveIri}?published=false`, data: patch }))
     }

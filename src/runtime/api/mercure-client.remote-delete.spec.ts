@@ -27,20 +27,22 @@ vi.mock('#cwa/templates/components/main/admin/resource-manager/ComponentFocus.vu
 }))
 
 const IRI = '/component/titles/title'
+const DRAFT = '/component/titles/draft'
 const PAGE = '/_/pages/home'
 const OTHER_TAB = { clientId: '5f0c7e2a-9b1d-4c3e-8f4a-6b7c8d9e0f1a', userId: '/_/users/2', at: '2026-12-10T10:00:00.250+00:00' }
 
 let hub: ReturnType<typeof installFakeEventSource>
 const admins: Ref<boolean>[] = []
 
-async function pageWithSelectedComponent({ isAdmin = true }: { isAdmin?: boolean } = {}) {
+async function pageWithSelectedComponent({ isAdmin = true, draft = false }: { isAdmin?: boolean, draft?: boolean } = {}) {
   setActivePinia(createPinia())
   const mercureStoreDef = new MercureStore('cwa')
   mercureStoreDef.useStore().hub = 'https://api.test/.well-known/mercure'
   const resourcesStoreDef = new ResourcesStore('cwa')
   const resourcesStore = resourcesStoreDef.useStore()
-  resourcesStore.saveResource({ resource: { '@id': IRI, '@type': 'Title', 'title': 'Hello', '_metadata': { persisted: true } } })
-  resourcesStore.resetCurrentResources([IRI])
+  resourcesStore.saveResource({ resource: { '@id': IRI, '@type': 'Title', 'title': 'Hello', '_metadata': { persisted: true, ...(draft && { publishable: { published: true, publishedAt: '2026-10-01T00:00:00.000Z' } }) } } })
+  draft && resourcesStore.saveResource({ resource: { '@id': DRAFT, '@type': 'Title', 'title': 'Hello again', 'publishedResource': IRI, '_metadata': { persisted: true, publishable: { published: false, publishedAt: null } } } })
+  resourcesStore.resetCurrentResources(draft ? [IRI, DRAFT] : [IRI])
   const adminStoreDef = new AdminStore('cwa')
   adminStoreDef.useStore().state.isEditing = true
   const stackManager = new ResourceStackManager(adminStoreDef, resourcesStoreDef, {} as Resources, {} as App)
@@ -72,7 +74,7 @@ async function pageWithSelectedComponent({ isAdmin = true }: { isAdmin?: boolean
     await vi.waitFor(() => expect(writeHeaders['X-CWA-Client-Id']).toBeDefined())
   }
   await flushPromises()
-  return { resourcesStore, writeHeaders, addError, emptyStack }
+  return { resourcesStore, writeHeaders, addError, emptyStack, stackManager }
 }
 
 const publicDelete = { '@id': IRI }
@@ -144,6 +146,18 @@ describe('MercureClient: another admin\'s delete with the writer echo (api-compo
     expect(resourcesStore.new.byId[IRI]).toBeUndefined()
     expect(emptyStack).toHaveBeenCalledOnce()
     expect(removedBySomeoneElse(addError)).toHaveLength(1)
+  })
+
+  test('the draft of the selected live component deleted by someone else empties the selection and says so', async () => {
+    const { resourcesStore, addError, emptyStack, stackManager } = await pageWithSelectedComponent({ draft: true })
+    expect(stackManager.currentIri.value).toBe(DRAFT)
+
+    hub.deliver({ '@id': DRAFT })
+    await flushPromises()
+
+    expect(resourcesStore.current.byId[DRAFT]).toBeUndefined()
+    expect(emptyStack).toHaveBeenCalledOnce()
+    expect(addError.mock.calls.map(([error]) => error.detail)).toEqual(['The draft you had selected was removed by someone else.'])
   })
 
   test('a visitor, who only gets the public delete, keeps the component until Update', async () => {

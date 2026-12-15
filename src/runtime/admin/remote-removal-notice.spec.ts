@@ -4,6 +4,7 @@ import { computed, shallowRef } from 'vue'
 import type { NuxtApp } from 'nuxt/app'
 import type Cwa from '#cwa/cwa'
 import { remoteRemovalNotice } from './remote-removal-notice'
+import type { RemoteRemoval } from './remote-changes'
 
 const cloneMode = vi.hoisted(() => ({
   source: { value: undefined as undefined | { iri: string, move?: { positionIri: string } } },
@@ -27,7 +28,7 @@ function setup(stackIris: string[] = []) {
     },
     resourcesManager: { addError: vi.fn() },
   }
-  return { $cwa: $cwa as unknown as Cwa, mocks: $cwa, notice: remoteRemovalNotice($cwa as unknown as Cwa, nuxtApp) }
+  return { $cwa: $cwa as unknown as Cwa, mocks: $cwa, notice: (removal: RemoteRemoval) => remoteRemovalNotice($cwa as unknown as Cwa, nuxtApp)(removal)?.() }
 }
 
 describe('remoteRemovalNotice: what an admin is told when another admin removes something (#429)', () => {
@@ -85,6 +86,15 @@ describe('remoteRemovalNotice: what an admin is told when another admin removes 
     await notice({ iri: DRAFT, kind: 'draft', published: true })
     expect(toast.show).toHaveBeenCalledExactlyOnceWith({ tone: 'info', title: 'Draft published by someone else', description: undefined })
     expect(mocks.resourcesManager.addError).not.toHaveBeenCalled()
+  })
+
+  test('what is selected is read when the removal is announced, before the store forgets the draft', async () => {
+    const { $cwa, mocks } = setup([DRAFT])
+    const afterRemoval = remoteRemovalNotice($cwa, nuxtApp)({ iri: DRAFT, kind: 'draft', published: false })
+    mocks.admin.resourceStackManager.resourceStack.value = [{ iri: '/component/titles/live' }]
+    await afterRemoval()
+    expect(mocks.admin.emptyStack).toHaveBeenCalledOnce()
+    expect(mocks.resourcesManager.addError).toHaveBeenCalledWith(expect.objectContaining({ detail: 'The draft you had selected was removed by someone else.' }))
   })
 
   test('something neither selected, edited nor being cloned says nothing', async () => {
