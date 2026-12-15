@@ -120,11 +120,14 @@ export default class MercureClient {
       this.presence?.stop()
       return
     }
-    const [{ RemoteChanges }, { Presence }] = await Promise.all([import('#cwa/admin/remote-changes'), import('#cwa/admin/presence')])
+    const [{ RemoteChanges }, { Presence }, { remoteRemovalNotice }] = await Promise.all([import('#cwa/admin/remote-changes'), import('#cwa/admin/presence'), import('#cwa/admin/remote-removal-notice')])
     if (!this.realtimeAllowed()) {
       return
     }
-    this.realtime ??= new RemoteChanges($cwa, this.resourcesStore, this.nuxtApp!)
+    if (!this.realtime) {
+      this.realtime = new RemoteChanges($cwa, this.resourcesStore)
+      this.realtime.onRemoved(remoteRemovalNotice($cwa, this.nuxtApp!))
+    }
     this.realtime.connect()
     this.presence ??= new Presence($cwa, this.resourcesStore, this.nuxtApp!.$router, this.realtime.clientId)
     this.presence.start(this.mercureStore.connected !== false)

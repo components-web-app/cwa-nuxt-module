@@ -1,14 +1,10 @@
-import type { NuxtApp } from 'nuxt/app'
 import type Cwa from '#cwa/cwa'
-import { useCwaToast } from '#cwa/composables/cwa-toast'
 import type { CwaResourcesStoreInterface } from '#cwa/storage/stores/resources/resources-store'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 import { CwaResourceTypes, getResourceTypeFromIri } from '#cwa/resources/resource-utils'
 import { modelEditors } from '#cwa/resources/model-editors'
 import type { ModelEditor, RemoteFieldChange, RemoteUser } from '#cwa/resources/model-editors'
-import { useCloneMode } from '#cwa/admin/clone-mode'
 import { peerName, usePresence } from '#cwa/admin/presence'
-import { ErrorType } from '#cwa/storage/stores/error/state'
 import type { ApiResourceEvent } from '#cwa/resources/resources-manager'
 
 export const CLIENT_ID_HEADER = 'X-CWA-Client-Id'
@@ -21,6 +17,15 @@ export interface RemoteChangeEvent {
 }
 
 export type RemoteChangeHandler = (event: RemoteChangeEvent) => void
+
+export interface RemoteRemoval {
+  iri: string
+  kind: 'draft' | 'component'
+  published: boolean
+  unsavedMoved?: Promise<boolean>
+}
+
+export type RemoteRemovalHandler = (removal: RemoteRemoval) => void | Promise<void>
 
 interface Subscription {
   iri: () => string | undefined
@@ -95,8 +100,9 @@ export class RemoteChanges {
   private readonly conflicts = new Map<ModelEditor, Conflict>()
   private readonly latest = new Map<string, CwaResource>()
   private readonly offs: (() => void)[] = []
+  private readonly removalHandlers = new Set<RemoteRemovalHandler>()
 
-  constructor(private readonly $cwa: Cwa, private readonly store: CwaResourcesStoreInterface, private readonly nuxtApp: NuxtApp) {}
+  constructor(private readonly $cwa: Cwa, private readonly store: CwaResourcesStoreInterface) {}
 
   public get clientId() {
     return realtimeState(this.$cwa).clientId
@@ -112,6 +118,13 @@ export class RemoteChanges {
 
   public disconnect() {
     this.offs.splice(0).forEach(off => off())
+  }
+
+  public onRemoved(handler: RemoteRemovalHandler) {
+    this.removalHandlers.add(handler)
+    return () => {
+      this.removalHandlers.delete(handler)
+    }
   }
 
   public isOwnEcho(resource: CwaResource) {
@@ -273,8 +286,6 @@ export class RemoteChanges {
     const draft = this.stored(iri)
     const liveIri = draft?.publishedResource
     const live = typeof liveIri === 'string' ? this.stored(liveIri) : undefined
-    const hasLive = !!live
-    const isPublished = hasLive && changedFieldsOf(draft, live).every(field => VERSION_FIELDS.includes(field))
     const unsaved = modelEditors(this.$cwa).filter(editor => editor.iri() === iri && editor.hasLocalChange())
     const patch = Object.fromEntries(unsaved.map(editor => [editor.field(), editor.localPatch()]))
     unsaved.forEach((editor) => {
@@ -283,45 +294,24 @@ export class RemoteChanges {
     this.latest.delete(iri)
     this.clearConflicts(iri, true)
 
-    const stackManager = this.$cwa.admin.resourceStackManager
-    const selected = stackManager.currentIri.value === iri || stackManager.resourceStack.value.some(item => item.iri === iri)
-    const cloneMode = useCloneMode(this.$cwa)
-    const cloneSource = cloneMode.source.value
-    const isCloneSource = !!cloneSource && (cloneSource.iri === iri || cloneSource.move?.positionIri === iri)
-
     this.store.saveResource({ resource, path, isNew: true })
     this.store.mergeNewResource(iri)
 
-    selected && this.$cwa.admin.emptyStack()
-    isCloneSource && cloneMode.end()
-
-    const what = hasLive ? 'draft' : 'component'
-    let detail: string | undefined
-    let outcome: string | undefined
-    let saved = true
+    let moved: (saved: boolean) => void = () => {}
+    const removal: RemoteRemoval = {
+      iri,
+      kind: live ? 'draft' : 'component',
+      published: !!live && changedFieldsOf(draft, live).every(field => VERSION_FIELDS.includes(field)),
+      unsavedMoved: unsaved.length
+        ? new Promise<boolean>((resolve) => {
+            moved = resolve
+          })
+        : undefined,
+    }
+    const handled = [...this.removalHandlers].map(handler => handler(removal))
     if (unsaved.length) {
-      saved = hasLive && !!await this.$cwa.resourcesManager.updateResource({ endpoint: `${liveIri}?published=false`, data: patch })
-      outcome = `Your unsaved changes ${saved ? 'were saved to a new draft' : 'could not be saved'}.`
+      moved(!!live && !!await this.$cwa.resourcesManager.updateResource({ endpoint: `${liveIri}?published=false`, data: patch }))
     }
-    if (isPublished && (outcome || (selected && !isCloneSource))) {
-      this.nuxtApp.runWithContext(() => useCwaToast().show({ tone: saved ? 'info' : 'error', title: 'Draft published by someone else', description: outcome }))
-      return
-    }
-    if (outcome) {
-      detail = `The ${what} you were editing was removed by someone else. ${outcome}`
-    }
-    else if (isCloneSource) {
-      detail = `The component being ${cloneSource.move ? 'moved' : 'cloned'} was removed by someone else.`
-    }
-    else if (selected) {
-      detail = `The ${what} you had selected was removed by someone else.`
-    }
-    detail && this.$cwa.resourcesManager.addError({
-      type: ErrorType.SERVER,
-      statusCode: 404,
-      detail,
-      violations: [],
-      timestamp: Date.now(),
-    })
+    await Promise.all(handled)
   }
 }
