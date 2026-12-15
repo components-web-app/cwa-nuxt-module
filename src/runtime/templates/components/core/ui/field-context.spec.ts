@@ -6,7 +6,7 @@ import { fakeFieldModel } from '../../../../../../playground/app/kit/fake-field-
 import Input from '../../ui/Input.vue'
 import { createAnnouncer } from './field-context'
 
-vi.mock('#cwa/composables/cwa-resource-model', () => ({ useCwaResourceModel: vi.fn() }))
+vi.mock('#cwa/composables/public/cwa-resource-model', () => ({ useCwaResourceModel: vi.fn() }))
 
 enableAutoUnmount(afterEach)
 

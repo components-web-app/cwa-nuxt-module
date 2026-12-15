@@ -2,8 +2,9 @@
 import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
 import CwaUiRemoteChangeConflict from '../../ui/RemoteChangeConflict.vue'
 import { useFieldModel } from './field-context'
-import { useCwa } from '#cwa/composables/cwa'
-import { focusAtEnd, useCwaInlineEditor } from '#cwa/composables/cwa-inline-editor'
+import { useCwa } from '#cwa/composables/public/cwa'
+import { useCwaInlineEditor } from '#cwa/composables/public/cwa-inline-editor'
+import { focusAtEnd } from '#cwa/composables/focus-at-end'
 import { openBarStatus } from '#cwa/admin/inline-editors'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
 

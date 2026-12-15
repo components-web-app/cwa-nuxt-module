@@ -1,6 +1,6 @@
 import { shallowReactive, watch } from 'vue'
 import type Cwa from '#cwa/cwa'
-import type { MediaFile } from '#cwa/composables/cwa-file'
+import type { MediaFile } from '#cwa/composables/public/cwa-file'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 import { writeFieldStates } from '#cwa/resources/field-state-writer'
 

@@ -31,9 +31,9 @@
 
 <script setup lang="ts">
 import { computed, toRef } from 'vue'
-import type { IriProp } from '#cwa/composables/cwa-resource'
-import { useCwaComponent } from '#cwa/composables/cwa-component'
-import { useCwaForm } from '#cwa/composables/cwa-form'
+import type { IriProp } from '#cwa/composables/public/cwa-resource'
+import { useCwaComponent } from '#cwa/composables/public/cwa-component'
+import { useCwaForm } from '#cwa/composables/public/cwa-form'
 import FormField from './_parts/FormField.vue'
 
 const props = defineProps<IriProp>()

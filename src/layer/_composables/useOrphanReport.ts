@@ -1,7 +1,7 @@
 import { computed, getCurrentScope, onScopeDispose, ref } from 'vue'
 import type { Ref } from 'vue'
 import { consola as logger } from 'consola'
-import { useCwa } from '#cwa/composables/cwa'
+import { useCwa } from '#cwa/composables/public/cwa'
 import type { OrphanedFileReport, OrphanedResourceReport } from '#cwa/api/orphaned-resources'
 
 const SCAN_POLL_ATTEMPTS = 5

@@ -18,14 +18,14 @@ import type Resources from '#cwa/resources/resources'
 import MercureClient from '#cwa/api/mercure-client'
 import { watchRealtime } from '#cwa/admin/realtime-start'
 import * as processComposables from '#cwa/composables/process'
-import { useCwaResourceModel } from '#cwa/composables/cwa-resource-model'
+import { useCwaResourceModel } from '#cwa/composables/public/cwa-resource-model'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 import { installFakeEventSource } from '../../../test/utils/fake-event-source'
 import { fakeWriteHeaders } from '../../../test/utils/fake-write-headers'
 import { CwaServices } from '#cwa/cwa-services'
 
 const appCwa = vi.hoisted(() => ({ current: undefined as unknown }))
-vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => appCwa.current }))
+vi.mock('#cwa/composables/public/cwa', () => ({ useCwa: () => appCwa.current }))
 vi.mock('#app/nuxt', () => ({ useNuxtApp: () => ({ vueApp: { _container: null } }) }))
 vi.mock('#cwa/templates/components/main/admin/resource-manager/ComponentFocus.vue', () => ({
   default: { name: 'ComponentFocus', render: () => null },

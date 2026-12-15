@@ -4,7 +4,7 @@ import { ref } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import { consola } from 'consola'
 import ManageableResource from '../admin/manageable-resource'
-import * as cwaComposable from '#cwa/composables/cwa'
+import * as cwaComposable from '#cwa/composables/public/cwa'
 import { useCwaResourceManageable } from '#cwa/composables/cwa-resource-manageable'
 
 vi.mock('../admin/manageable-resource', () => {

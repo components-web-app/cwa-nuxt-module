@@ -8,7 +8,7 @@ import SsoSignIn from './SsoSignIn.vue'
 import { SSO_SIGN_IN_KEY } from '#cwa/api/auth'
 
 const { fetch } = vi.hoisted(() => ({ fetch: vi.fn() }))
-vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => ({ cwaFetch: { fetch } }) }))
+vi.mock('#cwa/composables/public/cwa', () => ({ useCwa: () => ({ cwaFetch: { fetch } }) }))
 
 const PROVIDERS = [
   { id: 'google', name: 'Google', preset: 'google', startUrl: 'https://api.example.com/_api/sso/google/start' },

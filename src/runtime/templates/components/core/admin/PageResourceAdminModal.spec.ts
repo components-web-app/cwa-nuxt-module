@@ -14,7 +14,7 @@ import Segmented from '#cwa/templates/components/ui/Segmented.vue'
 import Button from '#cwa/templates/components/ui/Button.vue'
 import RoutesTabManage from '#cwa/templates/components/core/admin/RoutesTabManage.vue'
 import EyeGlyph from '#cwa/templates/components/ui/icon/EyeIcon.vue'
-import * as cwaComposable from '#cwa/composables/cwa'
+import * as cwaComposable from '#cwa/composables/public/cwa'
 import { componentNames } from '#components'
 import { consola } from 'consola'
 import { drawsFocusRing } from '../../../../../../test/utils/focus-ring'
@@ -56,7 +56,7 @@ vi.mock('#cwa-layer/_composables/useDynamicPageLoader', () => ({ useDynamicPageL
 vi.mock('#cwa-layer/_composables/useParentPageLoader', () => ({ useParentPageLoader: mockUseParentPageLoader }))
 vi.mock('#cwa-layer/_composables/useParentPageDataLoader', () => ({ useParentPageDataLoader: mockUseParentPageDataLoader }))
 vi.mock('#cwa-layer/_composables/useDataType', () => ({ useDataType: mockUseDataType }))
-vi.mock('#cwa/composables/cwa-confirm', () => ({ useCwaConfirm: () => confirmMock }))
+vi.mock('#cwa/composables/public/cwa-confirm', () => ({ useCwaConfirm: () => confirmMock }))
 vi.mock('#build/cwa-page-data', () => ({ pageDataConfig: { BlogArticleData: { name: 'Blog article', pluralName: 'Blog articles' } } }))
 const followMovedRoute = vi.hoisted(() => vi.fn())
 vi.mock('#cwa/admin/moved-route', () => ({ followMovedRoute }))

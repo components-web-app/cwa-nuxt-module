@@ -1,7 +1,7 @@
 // @vitest-environment nuxt
 import { describe, test, expect, vi, beforeEach } from 'vitest'
 import { useParentPageDataLoader } from './useParentPageDataLoader'
-import * as cwaComposable from '#cwa/composables/cwa'
+import * as cwaComposable from '#cwa/composables/public/cwa'
 
 const mockTypes = [
   { '@id': '/_/page_data_metadatas/1', '@type': 'PageDataMetadata', 'resourceClass': 'App\\Entity\\ConferenceData', 'properties': [] },

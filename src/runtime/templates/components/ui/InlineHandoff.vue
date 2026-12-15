@@ -4,7 +4,7 @@ import Field from '../core/ui/Field.vue'
 import { useFieldModel } from '../core/ui/field-context'
 import CwaUiButton from './Button.vue'
 import { findInlineEditor, openInlineEditor } from '#cwa/admin/inline-editors'
-import { useCwa } from '#cwa/composables/cwa'
+import { useCwa } from '#cwa/composables/public/cwa'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
 
 const CwaUiDialog = defineAsyncComponent(() => import('./Dialog.vue'))

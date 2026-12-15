@@ -1,5 +1,5 @@
 import { onMounted, ref } from 'vue'
-import { useCwa } from '#cwa/composables/cwa'
+import { useCwa } from '#cwa/composables/public/cwa'
 import type { CwaApiDocumentationDataInterface, PageDataMetadataResource } from '#cwa/storage/stores/api-documentation/state'
 import { pageDataTypes } from '#cwa/admin/page-data-types'
 import { capitalise, pageDataNames } from '#cwa/admin/page-data-names'

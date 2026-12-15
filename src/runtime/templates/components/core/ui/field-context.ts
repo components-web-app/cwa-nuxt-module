@@ -1,6 +1,6 @@
 import { computed, getCurrentInstance, inject, ref } from 'vue'
 import { consola } from 'consola'
-import { useCwaResourceModel } from '#cwa/composables/cwa-resource-model'
+import { useCwaResourceModel } from '#cwa/composables/public/cwa-resource-model'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
 import type { CwaFieldState } from '#cwa/storage/stores/resources/state'
 import { announceKey, fieldGroupKey, managerTabKey, tabMetaOnlyKey } from './field-keys'

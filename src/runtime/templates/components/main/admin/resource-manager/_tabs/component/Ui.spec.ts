@@ -39,11 +39,11 @@ const config = vi.hoisted(() => ({
 
 vi.mock('#build/cwa-config', () => config)
 
-vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => mockCwa }))
+vi.mock('#cwa/composables/public/cwa', () => ({ useCwa: () => mockCwa }))
 
 const tabOptions = vi.hoisted(() => ({ value: undefined as undefined | { name: string } }))
 
-vi.mock('#cwa/composables/cwa-resource-manager-tab', () => ({
+vi.mock('#cwa/composables/public/cwa-resource-manager-tab', () => ({
   useCwaResourceManagerTab: (options: { name: string }) => {
     tabOptions.value = options
     return {

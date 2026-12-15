@@ -47,7 +47,7 @@ import { computed, nextTick, provide, useId } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import TabIndicator from '#cwa/templates/components/core/ui/TabIndicator.vue'
 import { areaHeadingKey } from '#cwa/templates/components/core/ui/field-keys'
-import { useCwa } from '#cwa/composables/cwa'
+import { useCwa } from '#cwa/composables/public/cwa'
 import { extensionRouteName, openablePages } from '#cwa/shared/extension-areas'
 import type { CwaExtensionArea } from '#cwa/shared/extension-areas'
 // @ts-ignore

@@ -1,6 +1,6 @@
 import { ref } from 'vue'
 import { consola } from 'consola'
-import { useCwa } from '#cwa/composables/cwa'
+import { useCwa } from '#cwa/composables/public/cwa'
 import { mergeQueryIntoPath } from '#cwa/api/fetcher/query-utils'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 

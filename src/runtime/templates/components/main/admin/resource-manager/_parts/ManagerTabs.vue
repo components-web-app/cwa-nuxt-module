@@ -4,7 +4,7 @@ import ManagerTab from './ManagerTab.vue'
 import TabIndicator from '#cwa/templates/components/core/ui/TabIndicator.vue'
 import ScrollArrows from '#cwa/templates/components/core/ui/ScrollArrows.vue'
 import { useScrollOverflow } from '#cwa/templates/components/core/ui/scroll-overflow'
-import type { CwaResourceManagerTabOptions } from '#cwa/composables/cwa-resource-manager-tab'
+import type { CwaResourceManagerTabOptions } from '#cwa/composables/public/cwa-resource-manager-tab'
 import { badgeFor } from '#cwa/admin/field-badge'
 import type { CwaFieldState } from '#cwa/storage/stores/resources/state'
 

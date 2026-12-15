@@ -41,7 +41,7 @@ vi.mock('#cwa/admin/page-link', async importOriginal => ({
   followPageLink: vi.fn(async () => {}),
 }))
 
-vi.mock('#cwa/composables/cwa', () => ({
+vi.mock('#cwa/composables/public/cwa', () => ({
   useCwa: vi.fn(() => state.cwa),
 }))
 

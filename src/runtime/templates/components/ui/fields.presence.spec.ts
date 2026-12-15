@@ -17,7 +17,7 @@ import MultiSelect from './MultiSelect.vue'
 import DatePicker from './DatePicker.vue'
 import ResourceSearch from './ResourceSearch.vue'
 
-vi.mock('#cwa/composables/cwa', () => ({
+vi.mock('#cwa/composables/public/cwa', () => ({
   useCwa: () => ({ resources: { getResource: () => ({ value: undefined }) } }),
 }))
 

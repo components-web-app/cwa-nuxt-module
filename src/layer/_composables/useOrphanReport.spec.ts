@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { effectScope } from 'vue'
 import { useOrphanedFileReport, useOrphanedResourceReport } from './useOrphanReport'
-import * as cwaComposable from '#cwa/composables/cwa'
+import * as cwaComposable from '#cwa/composables/public/cwa'
 
 function resourceReport(overrides: Record<string, any> = {}) {
   return {

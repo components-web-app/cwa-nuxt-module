@@ -4,7 +4,7 @@ import { ref, shallowRef } from 'vue'
 import type { Ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import HoverOutline from './HoverOutline.vue'
-import * as cwaComposable from '#cwa/composables/cwa'
+import * as cwaComposable from '#cwa/composables/public/cwa'
 import { registerInstance, unregisterInstance } from '#cwa/admin/manageable-instances'
 import { useCloneMode } from '#cwa/admin/clone-mode'
 import type Cwa from '#cwa/cwa'
@@ -22,7 +22,7 @@ const COMPONENT = '/component/html_contents/c1'
 const INNER = '/component/html_contents/inner'
 const POSITION = '/_/component_positions/p1'
 
-vi.mock('#cwa/composables/cwa-toast', () => ({ useCwaToast: () => ({ show: vi.fn(), dismiss: vi.fn() }) }))
+vi.mock('#cwa/composables/public/cwa-toast', () => ({ useCwaToast: () => ({ show: vi.fn(), dismiss: vi.fn() }) }))
 
 const mounted: { unmount: () => void }[] = []
 const registered: Array<[Cwa, string, Ref<HTMLElement[]>]> = []

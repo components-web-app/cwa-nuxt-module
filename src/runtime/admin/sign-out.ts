@@ -1,6 +1,6 @@
 import { FetchError } from 'ofetch'
-import { useCwa } from '#cwa/composables/cwa'
-import { useCwaToast } from '#cwa/composables/cwa-toast'
+import { useCwa } from '#cwa/composables/public/cwa'
+import { useCwaToast } from '#cwa/composables/public/cwa-toast'
 
 const FAILED_TOAST = 'cwa-sign-out-failed'
 

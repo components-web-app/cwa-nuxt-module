@@ -5,7 +5,7 @@ import { flushPromises } from '@vue/test-utils'
 import { consola } from 'consola'
 import { usePageDetailsOptions } from './page-details-options'
 import { fakeDialogForm } from '../../../../../../playground/app/kit/fake-dialog-form'
-import * as cwaComposable from '#cwa/composables/cwa'
+import * as cwaComposable from '#cwa/composables/public/cwa'
 import { componentNames } from '#components'
 
 const mocks = vi.hoisted(() => ({

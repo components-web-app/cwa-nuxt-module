@@ -14,10 +14,10 @@ import type { ChangeHistoryEntry, RestorePreview, RestoreRefusal } from '#cwa/ap
 import { changedFields, entryAuthor, entryTitle, fieldLabel, humanise, isDeletedUser, KIND_WORDS } from '#cwa/admin/change-history-values'
 import { formatDateTime } from '#cwa/resources/date-time-input'
 import { CwaResourceTypes, getResourceTypeFromIri } from '#cwa/resources/resource-utils'
-import { useCwa } from '#cwa/composables/cwa'
-import { useCwaConfirm } from '#cwa/composables/cwa-confirm'
-import { useCwaToast } from '#cwa/composables/cwa-toast'
-import { useCwaResourceRoute } from '#cwa/composables/useCwaResourceRoute'
+import { useCwa } from '#cwa/composables/public/cwa'
+import { useCwaConfirm } from '#cwa/composables/public/cwa-confirm'
+import { useCwaToast } from '#cwa/composables/public/cwa-toast'
+import { useCwaResourceRoute } from '#cwa/composables/public/useCwaResourceRoute'
 
 const { entry } = defineProps<{
   entry: ChangeHistoryEntry

@@ -2,7 +2,7 @@
 import { CwaResourceTypes, getPublishedResourceState, getResourceTypeFromIri } from '#cwa/resources/resource-utils'
 import { computed, ref, watch } from 'vue'
 import { useNuxtApp } from '#app/nuxt'
-import { useCwaResourceManagerTab } from '#cwa/composables/cwa-resource-manager-tab'
+import { useCwaResourceManagerTab } from '#cwa/composables/public/cwa-resource-manager-tab'
 import { DEFAULT_TAB_ORDER } from '#cwa/admin/manager-tabs-resolver'
 import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
 import { fetchComponentUsage } from '#cwa/admin/component-usage'

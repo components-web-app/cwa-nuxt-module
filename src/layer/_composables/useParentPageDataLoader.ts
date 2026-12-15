@@ -1,5 +1,5 @@
 import { ref } from 'vue'
-import { useCwa } from '#cwa/composables/cwa'
+import { useCwa } from '#cwa/composables/public/cwa'
 import type { PageDataMetadataResource } from '#cwa/storage/stores/api-documentation/state'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 import { fetchAllMembers } from './fetchAllMembers'

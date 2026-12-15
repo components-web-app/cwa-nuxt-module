@@ -14,7 +14,7 @@ import MercureClient from '#cwa/api/mercure-client'
 import { watchRealtime } from '#cwa/admin/realtime-start'
 import { usePresence } from '#cwa/admin/presence'
 import { realtimeView } from '#cwa/resources/realtime-view'
-import { useCwaRealtime } from '#cwa/composables/cwa-realtime'
+import { useCwaRealtime } from '#cwa/composables/public/cwa-realtime'
 import type Cwa from '#cwa/cwa'
 import type Fetcher from '#cwa/api/fetcher/fetcher'
 import { installFakeEventSource } from '../../../test/utils/fake-event-source'
@@ -22,7 +22,7 @@ import { fakeWriteHeaders } from '../../../test/utils/fake-write-headers'
 import { CwaServices } from '#cwa/cwa-services'
 
 const appCwa = vi.hoisted(() => ({ current: undefined as unknown }))
-vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => appCwa.current }))
+vi.mock('#cwa/composables/public/cwa', () => ({ useCwa: () => appCwa.current }))
 
 const IRI = '/component/titles/draft'
 const PAGE = '/_/pages/home'

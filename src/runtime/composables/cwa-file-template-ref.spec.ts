@@ -4,7 +4,7 @@ import { describe, expect, test, vi, beforeEach, afterEach } from 'vitest'
 import { defineComponent, getCurrentInstance, shallowRef, useTemplateRef, h } from 'vue'
 import { mount } from '@vue/test-utils'
 
-vi.mock('#cwa/composables/cwa', () => ({
+vi.mock('#cwa/composables/public/cwa', () => ({
   useCwa: vi.fn(() => ({
     resources: {
       getResource: vi.fn(() => ({ value: undefined })),
@@ -62,7 +62,7 @@ describe('#267 duplicate template-ref registration', () => {
 
     test('useCwaFileField twice with a defaulted fileProp does not throw', async () => {
       await withProdVue(async () => {
-        const { useCwaFileField } = await import('#cwa/composables/cwa-file-field')
+        const { useCwaFileField } = await import('#cwa/composables/public/cwa-file-field')
 
         const Comp = defineComponent({
           setup() {
@@ -78,7 +78,7 @@ describe('#267 duplicate template-ref registration', () => {
 
     test('withFile twice with the same fileProp does not throw', async () => {
       await withProdVue(async () => {
-        const { withFile } = await import('#cwa/composables/cwa-file-plugin')
+        const { withFile } = await import('#cwa/composables/public/cwa-file-plugin')
         const { ref, computed } = await import('vue')
 
         const ctx = {
@@ -113,7 +113,7 @@ describe('#267 duplicate template-ref registration', () => {
 
     test('a bare <img> that was already cached auto-loads on mount', async () => {
       mockCachedImages()
-      const { useCwaFileField } = await import('#cwa/composables/cwa-file-field')
+      const { useCwaFileField } = await import('#cwa/composables/public/cwa-file-field')
 
       const Comp = defineComponent({
         setup() {
@@ -130,7 +130,7 @@ describe('#267 duplicate template-ref registration', () => {
 
     test('a component wrapping an <img> (the NuxtImg shape) auto-loads via $el', async () => {
       mockCachedImages()
-      const { useCwaFileField } = await import('#cwa/composables/cwa-file-field')
+      const { useCwaFileField } = await import('#cwa/composables/public/cwa-file-field')
 
       const ImgComponent = defineComponent({
         props: { src: { type: String, default: '' } },
@@ -153,7 +153,7 @@ describe('#267 duplicate template-ref registration', () => {
 
     test('omitting imageRef opts out of the check entirely — even for a cached <img>', async () => {
       mockCachedImages()
-      const { useCwaFileField } = await import('#cwa/composables/cwa-file-field')
+      const { useCwaFileField } = await import('#cwa/composables/public/cwa-file-field')
 
       const Comp = defineComponent({
         setup() {
@@ -173,7 +173,7 @@ describe('#267 duplicate template-ref registration', () => {
   describe('development build (real Vue — asserts the same branch never triggers)', () => {
     test('useCwaFileField twice emits no duplicate-key warning', async () => {
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-      const { useCwaFileField } = await import('#cwa/composables/cwa-file-field')
+      const { useCwaFileField } = await import('#cwa/composables/public/cwa-file-field')
 
       const Comp = defineComponent({
         setup() {
@@ -190,7 +190,7 @@ describe('#267 duplicate template-ref registration', () => {
 
     test('withFile twice emits no duplicate-key warning', async () => {
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-      const { withFile } = await import('#cwa/composables/cwa-file-plugin')
+      const { withFile } = await import('#cwa/composables/public/cwa-file-plugin')
       const { ref, computed } = await import('vue')
 
       const ctx = {

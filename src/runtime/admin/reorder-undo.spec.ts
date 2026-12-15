@@ -6,7 +6,7 @@ import type Cwa from '#cwa/cwa'
 
 const toast = vi.hoisted(() => ({ show: vi.fn(), dismiss: vi.fn() }))
 
-vi.mock('#cwa/composables/cwa-toast', () => ({
+vi.mock('#cwa/composables/public/cwa-toast', () => ({
   useCwaToast: () => toast,
 }))
 

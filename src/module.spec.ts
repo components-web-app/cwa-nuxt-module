@@ -16,6 +16,7 @@ vi.mock('@nuxt/kit', async () => {
     addPlugin: vi.fn(),
     addRouteMiddleware: vi.fn(),
     addImports: vi.fn(),
+    addImportsDir: vi.fn(),
     addComponent: vi.fn(),
     tryResolveModule: vi.fn(async (id: string) => `/node_modules/${id}`),
     addTemplate: vi.fn(),
@@ -1043,11 +1044,8 @@ declare module '#app' {
         ['CwaAdminListCell', './runtime/templates/components/core/admin/ListCell.vue'],
         ['CwaAdminResourceId', './runtime/templates/components/core/admin/ResourceIdDetail.vue'],
       ]))
-      expect(nuxtKit.addImports as Mock).toHaveBeenCalledWith(expect.arrayContaining([
-        { name: 'useCwaAdminItem', from: './layer/_composables/useCwaAdminItem' },
-        { name: 'useCwa', from: './runtime/composables/cwa' },
-        { name: 'IriProp', from: './runtime/composables/cwa-resource', type: true },
-      ]))
+      expect(nuxtKit.addImports as Mock).toHaveBeenCalledWith({ name: 'useCwaAdminItem', from: './layer/_composables/useCwaAdminItem' })
+      expect(nuxtKit.addImportsDir as Mock).toHaveBeenCalledWith('./runtime/composables/public')
     })
 
     describe('component names constant (#352)', () => {

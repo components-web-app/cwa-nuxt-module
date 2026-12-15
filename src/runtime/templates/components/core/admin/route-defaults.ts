@@ -1,6 +1,6 @@
 import { computed, ref, watch } from 'vue'
 import slugify from 'slugify'
-import { useCwa } from '#cwa/composables/cwa'
+import { useCwa } from '#cwa/composables/public/cwa'
 import { getRouteLiveState, routePublicationFromResource } from '#cwa/resources/route-publication'
 
 export function pathOfRouteIri(iri?: string | null) {

@@ -1,6 +1,6 @@
 import type { NuxtApp } from 'nuxt/app'
 import type Cwa from '#cwa/cwa'
-import { useCwaToast } from '#cwa/composables/cwa-toast'
+import { useCwaToast } from '#cwa/composables/public/cwa-toast'
 import { useCloneMode } from '#cwa/admin/clone-mode'
 import { ErrorType } from '#cwa/storage/stores/error/state'
 import type { RemoteRemoval } from '#cwa/admin/remote-changes'

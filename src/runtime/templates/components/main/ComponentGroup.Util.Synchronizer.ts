@@ -10,7 +10,7 @@ import type Auth from '../../../api/auth'
 import type { CwaCurrentResourceInterface } from '../../../storage/stores/resources/state'
 import type { CwaResource } from '../../../resources/resource-utils'
 import { CwaResourceApiStatuses } from '../../../storage/stores/resources/state'
-import { useCwa } from '../../../composables/cwa'
+import { useCwa } from '../../../composables/public/cwa'
 import type { AllowedComponentEntry, AllowedComponentUi, ResolvedAllowedComponents } from '../../../admin/allowed-components'
 
 const resourceTypeProperty: {

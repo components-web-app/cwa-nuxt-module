@@ -12,7 +12,7 @@ import { consola as logger } from 'consola'
 import type ManageableResource from '../admin/manageable-resource'
 import type { ManageableResourceOps } from '../admin/manageable-resource'
 import { lazyImport } from '../utils/lazy-import'
-import { useCwa } from './cwa'
+import { useCwa } from './public/cwa'
 
 const manageableResourceClass = lazyImport(() => import('../admin/manageable-resource').then(module => module.default))
 

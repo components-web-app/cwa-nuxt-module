@@ -3,7 +3,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vi
 import { flushPromises, mount } from '@vue/test-utils'
 import OrphanedPage from './orphaned.vue'
 import CopyableText from '#cwa/templates/components/core/admin/CopyableText.vue'
-import * as cwaComposable from '#cwa/composables/cwa'
+import * as cwaComposable from '#cwa/composables/public/cwa'
 import { useRouter } from '#app/composables/router'
 import cwaAdmin from '#cwa-layer/middleware/cwa-admin'
 import { axe } from '../../../../../test/utils/axe'

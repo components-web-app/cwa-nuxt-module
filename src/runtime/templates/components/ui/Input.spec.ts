@@ -13,7 +13,7 @@ import { CwaServices } from '#cwa/cwa-services'
 
 const { cwa } = vi.hoisted(() => ({ cwa: { current: {} as any } }))
 
-vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => cwa.current }))
+vi.mock('#cwa/composables/public/cwa', () => ({ useCwa: () => cwa.current }))
 
 enableAutoUnmount(afterEach)
 

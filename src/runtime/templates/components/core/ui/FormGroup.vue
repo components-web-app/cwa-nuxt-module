@@ -10,7 +10,7 @@ import TabStrip from './TabStrip.vue'
 import { announceKey, fieldGroupKey, formSurfaceKey, sectionHeadingKey } from './field-keys'
 import { changesText, dialogTabBadge, listText } from './dialog-form'
 import type { DialogForm, DialogTab } from './dialog-form'
-import { useCwaConfirm } from '#cwa/composables/cwa-confirm'
+import { useCwaConfirm } from '#cwa/composables/public/cwa-confirm'
 
 const SAVED_FOR = 1500
 

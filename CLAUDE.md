@@ -174,7 +174,7 @@ Each of these SFCs declares its own config with `defineCwaConfig({...})`. The mo
 
 ### Composables (`src/runtime/composables/`)
 
-Only the names listed in `src/build/public-imports.ts` are auto-imported; a new public composable starts `useCwa` and is added there. Import anything else from its file. Key ones:
+Only what `src/runtime/composables/public/` exports is auto-imported (`addImportsDir`, values and types), so each file there exports only public names, and a new public composable starts `useCwa`; internal helpers and types go in a sibling file outside it (`public-folder.spec.ts`). Trap: Nuxt reads exports with a regex, so `export const useX = <A, B>(…) =>` also registers `B`: write a generic composable as a `function`. Key ones:
 
 - `useCwa()` — returns the `$cwa` instance
 - `useCwaResource(iri, opts?)` — standard composable for CWA-managed Vue components; handles admin registration

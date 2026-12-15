@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, toDisplayString, watch } from 'vue'
-import { useCwa } from '#cwa/composables/cwa'
-import { useCwaToast } from '#cwa/composables/cwa-toast'
+import { useCwa } from '#cwa/composables/public/cwa'
+import { useCwaToast } from '#cwa/composables/public/cwa-toast'
 import { ErrorType } from '#cwa/storage/stores/error/state'
 import type { CwaErrorEvent, CwaViolationError } from '#cwa/storage/stores/error/state'
 import { unclaimedViolations } from '#cwa/admin/write-violations'

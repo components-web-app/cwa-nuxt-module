@@ -4,7 +4,7 @@ import { enableAutoUnmount, mount } from '@vue/test-utils'
 import OutdatedContentNotice from './OutdatedContentNotice.vue'
 import { axe } from '../../../../../../../../test/utils/axe'
 import { drawsFocusRing } from '../../../../../../../../test/utils/focus-ring'
-import * as cwaComposable from '#cwa/composables/cwa'
+import * as cwaComposable from '#cwa/composables/public/cwa'
 import { buttonLooks } from '#cwa/templates/components/ui/kit-looks'
 
 enableAutoUnmount(afterEach)

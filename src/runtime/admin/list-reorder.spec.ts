@@ -7,11 +7,11 @@ import type { CwaResource } from '#cwa/resources/resource-utils'
 const toast = vi.hoisted(() => ({ show: vi.fn(), dismiss: vi.fn() }))
 const resourcesManager = vi.hoisted(() => ({ errors: [] as unknown[], removeError: vi.fn() }))
 
-vi.mock('#cwa/composables/cwa-toast', () => ({
+vi.mock('#cwa/composables/public/cwa-toast', () => ({
   useCwaToast: () => toast,
 }))
 
-vi.mock('#cwa/composables/cwa', () => ({
+vi.mock('#cwa/composables/public/cwa', () => ({
   useCwa: () => ({ resourcesManager }),
 }))
 

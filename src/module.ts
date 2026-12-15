@@ -7,6 +7,7 @@ import { defu } from 'defu'
 import {
   addComponent,
   addImports,
+  addImportsDir,
   addPlugin,
   addRouteMiddleware,
   addServerHandler,
@@ -43,7 +44,6 @@ import type { LucideIconSet } from './build/admin-resources'
 import { isPageDataFile, loadPageDataConfig, pageDataClassNames } from './build/page-data-config'
 import { addExtensionAdminPages, adminShellRoles, checkExtensions, extensionAdminRoles, extensionAreas, extensionOverrides, extensionPageDataTemplate, extensionRouteRules } from './build/extensions'
 import type { CwaExtension, ExtensionNames } from './build/extensions'
-import { publicImports } from './build/public-imports'
 import { moveLoginPage, resolveLoginPath } from './build/login-path'
 import { frameAncestorRouteRules, framedPaths } from './build/frame-ancestors'
 import { cwaRuntimeOptions } from './build/runtime-options'
@@ -240,7 +240,8 @@ export default defineNuxtModule<CwaModuleOptions>({
     nuxt.options.build.transpile.push(runtimeDir)
 
     logger.info(`Configuring auto-imports for CWA composables...`)
-    addImports(publicImports(resolve))
+    addImportsDir(resolve('./runtime/composables/public'))
+    addImports({ name: 'useCwaAdminItem', from: resolve('./layer/_composables/useCwaAdminItem') })
     for (const [name, file] of [['CwaAdminListRow', 'ListRow'], ['CwaAdminListCell', 'ListCell'], ['CwaAdminResourceId', 'ResourceIdDetail']]) {
       addComponent({ name: name!, filePath: resolve(`./runtime/templates/components/core/admin/${file}.vue`) })
     }
@@ -646,7 +647,7 @@ export default defineNuxtModule<CwaModuleOptions>({
           ],
           extensionRoots: extensionRoots(),
           extensionTabs: extensions.flatMap(({ pageDataTabs }) => pageDataTabs?.map(({ key }) => key) ?? []),
-          imports: resolve('./runtime/composables/define-cwa-page-data'),
+          imports: resolve('./runtime/composables/public/define-cwa-page-data'),
           iconSvg: icon => lucideIconSvg(readLucideIcons(), icon),
           warn: message => warnConfigOnce(message, `${NAME}: ${message}`),
         })

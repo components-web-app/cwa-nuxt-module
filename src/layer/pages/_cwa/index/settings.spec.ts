@@ -8,7 +8,7 @@ import { drawsFocusRing } from '../../../../../test/utils/focus-ring'
 import SettingsPage from './settings.vue'
 import CwaUiMultiSelect from '#cwa/templates/components/ui/MultiSelect.vue'
 import CwaUiSelect from '#cwa/templates/components/ui/Select.vue'
-import * as cwaComposable from '#cwa/composables/cwa'
+import * as cwaComposable from '#cwa/composables/public/cwa'
 import { useRouter } from '#app/composables/router'
 import { PageCacheWarmInterruptedError } from '#cwa/api/page-cache-warm'
 
@@ -43,7 +43,7 @@ vi.mock('#build/cwa-options', () => ({
 
 enableAutoUnmount(afterEach)
 
-vi.mock('#cwa/composables/cwa-confirm', () => ({ useCwaConfirm: () => mockConfirm }))
+vi.mock('#cwa/composables/public/cwa-confirm', () => ({ useCwaConfirm: () => mockConfirm }))
 
 const storedConfig = ref<Record<string, any>>({})
 

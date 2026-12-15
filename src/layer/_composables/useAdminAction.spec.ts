@@ -6,7 +6,7 @@ import { useAdminAction } from './useAdminAction'
 
 const confirm = vi.hoisted(() => vi.fn())
 
-vi.mock('#cwa/composables/cwa-confirm', () => ({
+vi.mock('#cwa/composables/public/cwa-confirm', () => ({
   useCwaConfirm: () => confirm,
 }))
 

@@ -6,7 +6,7 @@ import {
   getResourceTypeFromIri,
 } from '#cwa/resources/resource-utils'
 import type { CwaResource } from '#cwa/resources/resource-utils'
-import { useCwa } from '#cwa/composables/cwa'
+import { useCwa } from '#cwa/composables/public/cwa'
 import { excerptOf, useCloneMode } from '#cwa/admin/clone-mode'
 import type { MoveFrom } from '#cwa/admin/clone-mode'
 import { componentGroupCapacity } from '#cwa/resources/component-group-capacity'

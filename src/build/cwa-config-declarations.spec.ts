@@ -29,7 +29,7 @@ ${setup}
 describe('scanCwaConfigDeclarations', () => {
   test('a <Name>/<Name>.vue with a literal defineCwaConfig gives that config, keyed by resource type', () => {
     const result = scan({
-      [`${APP}/cwa/components/Hero/Hero.vue`]: sfc(`import type { IriProp } from '#cwa/composables/cwa-resource'
+      [`${APP}/cwa/components/Hero/Hero.vue`]: sfc(`import type { IriProp } from '#cwa/composables/public/cwa-resource'
 defineCwaConfig({
   name: 'Hero',
   description: '<p>Full-width banner</p>',

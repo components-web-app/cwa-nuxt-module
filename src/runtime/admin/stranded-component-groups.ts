@@ -1,6 +1,6 @@
 import { computed } from 'vue'
 import type Cwa from '#cwa/cwa'
-import { useCwa } from '#cwa/composables/cwa'
+import { useCwa } from '#cwa/composables/public/cwa'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
 import { componentGroupDeclarations } from '#build/cwa-component-group-declarations'
