@@ -1,5 +1,6 @@
 import { shallowReactive } from 'vue'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
+import { prefersReducedMotion } from '#cwa/templates/components/core/ui/sheet-media'
 
 export interface InlineEditorKey {
   iri: () => string | undefined
@@ -56,17 +57,13 @@ export function findInlineEditor(owner: EquivalenceSource, key: InlineEditorKey 
   return undefined
 }
 
-function reducedMotion() {
-  return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-}
-
 export function openInlineEditor(editor: InlineEditor, returnTo?: HTMLElement) {
   const element = editor.element()
   if (!element) {
     return
   }
   editor.returnTo = returnTo
-  element.scrollIntoView?.({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' })
+  element.scrollIntoView?.({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
   editor.focus()
   element.animate?.([
     { outline: '1px solid var(--cwa-color-accent-fg)', outlineOffset: '2px' },

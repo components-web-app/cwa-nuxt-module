@@ -6,6 +6,7 @@ import { useCwaToast } from '#cwa/composables/cwa-toast'
 import { createPositionDrag } from '#cwa/admin/position-drag'
 import type { DragBox, DropLine } from '#cwa/admin/position-drag'
 import type { CwaResource } from '#cwa/resources/resource-utils'
+import { prefersReducedMotion } from '#cwa/templates/components/core/ui/sheet-media'
 
 export type CwaListReorder = (items: CwaResource[]) => unknown
 
@@ -85,7 +86,7 @@ export function useListReorder({ items, itemFor, shown, enabled, save, reload, a
       if (focusedRow?.contains(focused) && document.activeElement !== focused) {
         (focused as HTMLElement).focus({ preventScroll: true })
       }
-      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      if (prefersReducedMotion()) {
         return
       }
       for (const [row, top] of tops) {

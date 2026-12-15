@@ -4,6 +4,7 @@ import { instancesAt, instancesOf } from '#cwa/admin/manageable-instances'
 import { inSameRow } from '#cwa/admin/position-drag'
 import type { DragBox } from '#cwa/admin/position-drag'
 import { CwaResourceTypes, getResourceTypeFromIri } from '#cwa/resources/resource-utils'
+import { prefersReducedMotion } from '#cwa/templates/components/core/ui/sheet-media'
 
 export interface MovablePosition {
   positionIri: string
@@ -103,7 +104,7 @@ export async function slideAfter($cwa: Cwa, { positionIri, groupIri }: MovablePo
     .flatMap(iri => elementsBeside($cwa, iri, element))
     .map(each => ({ element: each, rect: each.getBoundingClientRect() }))
   change()
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (prefersReducedMotion()) {
     return
   }
   await nextTick()

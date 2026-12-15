@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, useId, useTemplateRef, watch } from 'vue'
+import { computed, useId, useTemplateRef, watch } from 'vue'
 import { consola } from 'consola'
 import {
   ListboxContent,
@@ -27,7 +27,7 @@ import OptionIcon from '../core/ui/OptionIcon.vue'
 import CheckGlyph from '../core/ui/CheckGlyph.vue'
 import { useFieldModel } from '../core/ui/field-context'
 import BottomSheet from '../core/ui/BottomSheet.vue'
-import { opensAsSheet } from '../core/ui/sheet-media'
+import { useSheetOrPopover } from '../core/ui/sheet-or-popover'
 import { fieldBox, fieldDisabled, fieldFill, groupHeading, menuPanel, optionLook, sheetGroupHeading, sheetOptionLook } from '../core/ui/field-looks'
 import { menuGroups } from '../core/ui/menu-entries'
 import type { MenuEntry, MenuItem } from '../core/ui/menu-entries'
@@ -73,7 +73,6 @@ const emit = defineEmits<{ 'update:modelValue': [value: string | null | undefine
 
 const { model, value, state, unbound } = useFieldModel<string>(props, emit)
 const id = useId()
-const open = ref(false)
 
 function isNone(item: { value?: unknown }) {
   return item.value === null || item.value === undefined
@@ -119,19 +118,12 @@ function labelOfValue(candidate: unknown) {
   return allGroups.value.flatMap(group => group.items).find(item => item.value === candidate)?.label ?? String(candidate)
 }
 const blocked = computed(() => props.disabled && !!props.disabledReason)
-const sheetOpen = ref(false)
-const sheetId = `${id}-sheet`
 const trigger = useTemplateRef<{ $el: HTMLElement }>('trigger')
 const listbox = useTemplateRef<{ highlightSelected: () => void }>('listbox')
-const isOpen = computed({
-  get: () => open.value,
-  set: (next) => {
-    if (next && !blocked.value && opensAsSheet()) {
-      sheetOpen.value = true
-      return
-    }
-    open.value = next && !blocked.value
-  },
+const { open, sheetOpen, sheetId, returnTo, setOpen, anyOpen, sheetControls } = useSheetOrPopover({
+  id,
+  fallback: () => trigger.value?.$el,
+  canOpen: () => !blocked.value,
 })
 
 function enterList(event: Event) {
@@ -163,9 +155,10 @@ function chooseInSheet(next: unknown) {
   >
     <template #default="{ describedBy, tone, busy }">
       <SelectRoot
-        v-model:open="isOpen"
+        :open="open"
         :model-value="selected"
         :disabled="inactive && !blocked"
+        @update:open="setOpen"
         @update:model-value="choose"
       >
         <SelectTrigger
@@ -181,8 +174,8 @@ function chooseInSheet(next: unknown) {
         >
           <button
             type="button"
-            :aria-expanded="open || sheetOpen ? 'true' : 'false'"
-            v-bind="sheetOpen ? { 'aria-controls': sheetId } : {}"
+            :aria-expanded="anyOpen ? 'true' : 'false'"
+            v-bind="sheetControls"
           >
             <OptionIcon
               v-if="chosen?.icon"
@@ -281,7 +274,7 @@ function chooseInSheet(next: unknown) {
         :label="label"
         actions
         :panel-id="sheetId"
-        :return-to="trigger?.$el"
+        :return-to="returnTo"
         test-id="select-sheet"
       >
         <ListboxRoot
