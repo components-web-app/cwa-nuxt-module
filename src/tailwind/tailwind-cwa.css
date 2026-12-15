@@ -165,6 +165,7 @@
   --color-black: #000;
 
   --color-red-500: #ef4444;
+  --color-danger-dark: oklch(44.4% 0.177 26.899 / 0.8);
 
   --color-dark: #1c1917;
   --color-light: #f5f5f4;

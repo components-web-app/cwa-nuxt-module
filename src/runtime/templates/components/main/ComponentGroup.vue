@@ -39,12 +39,9 @@
   <template v-else-if="hasLocation && !locationResource && !$cwa.resources.isLoading.value">
     <!--cwa-start-->
     <div>
-      <CwaUiAlert
-        tone="warning"
-        role="alert"
-      >
+      <EditorWarning>
         The location provided `{{ resolvedLocation }}` is not a current resource
-      </CwaUiAlert>
+      </EditorWarning>
     </div>
     <!--cwa-end-->
   </template>
@@ -68,6 +65,7 @@
 </template>
 
 <script setup lang="ts">
+import EditorWarning from '../core/ui/EditorWarning.vue'
 // Comments around the resource loaders is to allow component groups not to need to be wrapped in a dev and so we know when one cg ends
 import {
   computed,

@@ -15,13 +15,11 @@
         class="cwa:absolute cwa:top-0 cwa:mt-1.5 cwa:left-1/2 cwa:-translate-x-1/2 cwa:z-50"
       />
       <SessionLock v-if="showHeader || $cwa.auth.twoFactorEnrolmentRequired" />
-      <CwaUiAlert
+      <EditorWarning
         v-if="showAdmin && unresolvableWarning"
-        tone="warning"
-        role="alert"
       >
         <p>{{ unresolvableWarning }}</p>
-      </CwaUiAlert>
+      </EditorWarning>
     </ClientOnly>
     <component
       :is="resolvedComponent"
@@ -51,6 +49,7 @@
 </template>
 
 <script setup lang="ts">
+import EditorWarning from '#cwa/templates/components/core/ui/EditorWarning.vue'
 import { computed, defineAsyncComponent, ref, getCurrentInstance, watch, nextTick } from 'vue'
 import type { Component } from 'vue'
 import { consola as logger } from 'consola'

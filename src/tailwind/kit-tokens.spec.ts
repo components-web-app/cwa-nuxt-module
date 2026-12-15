@@ -191,7 +191,7 @@ describe('kit colour tokens (#456)', () => {
   })
 
   test('the colours the admin already uses keep their names', () => {
-    for (const name of ['dark', 'light', 'danger', 'magenta', 'orange', 'green']) {
+    for (const name of ['dark', 'light', 'danger', 'danger-dark', 'magenta', 'orange', 'green']) {
       expect(compiled, name).toContain(`--cwa-color-${name}:`)
     }
   })
@@ -203,6 +203,10 @@ describe('kit colour tokens (#456)', () => {
     for (const [variable, reference] of references) {
       expect(defined.has(reference), `${variable} uses ${reference}`).toBe(true)
     }
+  })
+
+  test('danger-dark is red-800 at 80%', () => {
+    expect(compiledColours.get('danger-dark')).toBe('oklch(44.4% 0.177 26.899 / 0.8)')
   })
 
   test('the manager bar\'s touch and narrow sizes are compiled, on the bar rather than the root, with one CTA inset, the tab row the control height plus the inset and the bar\'s line (the hit size on touch) and the row below the rest (#459)', () => {

@@ -17,14 +17,11 @@ exports[`ResourceLoader > snapshots > should match snapshot IF global component 
 exports[`ResourceLoader > snapshots > should match snapshot IF resource data is not resolved 1`] = `<!--v-if-->`;
 
 exports[`ResourceLoader > snapshots > should match snapshot IF resource does not exist after loading 1`] = `
-<cwauialert-stub
-  role="alert"
-  tone="warning"
->
+<cwauialertwarning-stub>
   <p>
     Resource 'testIri' has not been requested
   </p>
-</cwauialert-stub>
+</cwauialertwarning-stub>
 `;
 
 exports[`ResourceLoader > snapshots > should match snapshot IF resource is loading 1`] = `
@@ -46,12 +43,9 @@ exports[`ResourceLoader > snapshots > should match snapshot IF resource is loadi
 `;
 
 exports[`ResourceLoader > snapshots > should show error warning for non-silent (5xx) resource errors 1`] = `
-<cwauialert-stub
-  role="alert"
-  tone="warning"
->
+<cwauialertwarning-stub>
   <p>
     Error loading resource 'testIri': 500 Internal Server Error
   </p>
-</cwauialert-stub>
+</cwauialertwarning-stub>
 `;

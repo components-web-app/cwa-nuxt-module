@@ -153,6 +153,7 @@
     --cwa-color-magenta: #e30a6c;
     --cwa-color-green: #9cdd05;
     --cwa-color-yellow: #fee600;
+    --cwa-color-danger-dark: oklch(44.4% 0.177 26.899 / 0.8);
     --cwa-color-dark: #1c1917;
     --cwa-color-light: #f5f5f4;
     --cwa-animate-clone-placed: cwa-clone-placed 1.5s ease-out forwards;
@@ -1550,6 +1551,9 @@
 .cwa\:bg-current {
   background-color: currentcolor;
 }
+.cwa\:bg-danger-dark {
+  background-color: var(--cwa-color-danger-dark);
+}
 .cwa\:bg-danger-fill {
   background-color: var(--cwa-color-danger-fill);
 }
@@ -2329,6 +2333,9 @@
 }
 .cwa\:outline-blue-600 {
   outline-color: var(--cwa-color-blue-600);
+}
+.cwa\:outline-danger-dark {
+  outline-color: var(--cwa-color-danger-dark);
 }
 .cwa\:outline-green {
   outline-color: var(--cwa-color-green);

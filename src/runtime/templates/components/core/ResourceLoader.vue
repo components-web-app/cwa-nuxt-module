@@ -6,21 +6,17 @@
       class="cwa:inline-flex"
     ><Spinner /><span class="cwa:sr-only">Loading</span></span>
   </div>
-  <CwaUiAlert
+  <EditorWarning
     v-else-if="warningPlaceholder"
-    tone="warning"
-    role="alert"
   >
     <p>{{ warningPlaceholder }}</p>
-  </CwaUiAlert>
+  </EditorWarning>
   <template v-else-if="missingWarning && isMounted && $cwa.auth.canEdit.value">
-    <CwaUiAlert
-      tone="warning"
-      role="alert"
+    <EditorWarning
       @vue:mounted="$cwa.admin.eventBus.emit('componentUpdated', iri)"
     >
       <p>{{ missingWarning }}</p>
-    </CwaUiAlert>
+    </EditorWarning>
     <component
       v-bind="$attrs"
       :is="resolvedComponent"
@@ -41,6 +37,7 @@
 </template>
 
 <script setup lang="ts">
+import EditorWarning from './ui/EditorWarning.vue'
 import { computed, onMounted, watch, getCurrentInstance, ref, onBeforeMount, useTemplateRef } from 'vue'
 import { consola as logger } from 'consola'
 import { CwaResourceApiStatuses } from '../../../storage/stores/resources/state'
