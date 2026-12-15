@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { describe, expect, test, vi, beforeEach, afterEach } from 'vitest'
+import { describe, expect, test, vi, beforeAll, beforeEach, afterEach } from 'vitest'
 import { ref, nextTick, onBeforeUnmount, shallowRef } from 'vue'
 import { useCwaResourceModel } from '#cwa/composables/cwa-resource-model'
 import type { ModelEditor } from '#cwa/resources/model-editors'
@@ -80,6 +80,10 @@ function recordedSaves() {
   }))
   return answers
 }
+
+beforeAll(async () => {
+  await import('#cwa/admin/field-states')
+})
 
 describe('useCwaResourceModel', () => {
   test('carries the resource and root field it edits, following the IRI, so an in-page editor and the bar\'s handoff find each other (#461)', () => {
