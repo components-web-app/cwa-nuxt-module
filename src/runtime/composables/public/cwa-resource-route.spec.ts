@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, test } from 'vitest'
-import { useCwaResourceRoute } from '#cwa/composables/public/useCwaResourceRoute'
+import { useCwaResourceRoute } from '#cwa/composables/public/cwa-resource-route'
 
 describe('useCwaResourceRoute', () => {
   describe('getInternalResourceLink', () => {

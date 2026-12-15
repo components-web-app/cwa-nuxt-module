@@ -16,7 +16,7 @@ vi.mock('vue-router', async () => {
   return { ...mod, useRoute: () => mockRoute, useRouter: () => ({ replace: vi.fn() }) }
 })
 
-vi.mock('#cwa/composables/public/useCwaResourceRoute', () => ({
+vi.mock('#cwa/composables/public/cwa-resource-route', () => ({
   useCwaResourceRoute: vi.fn(() => ({ getResourceRoute: mockGetResourceRoute })),
 }))
 

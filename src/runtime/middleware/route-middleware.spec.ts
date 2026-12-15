@@ -3,7 +3,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vi
 import type { RouteLocationNormalizedLoaded, RouteLocationRaw } from 'vue-router'
 import { flushPromises } from '@vue/test-utils'
 import { computed } from 'vue'
-import * as processComposables from '../composables/process'
+import * as processComposables from '../utils/process'
 import routeMiddleware from './route-middleware'
 import * as nuxt from 'nuxt/app'
 import { consola } from 'consola'

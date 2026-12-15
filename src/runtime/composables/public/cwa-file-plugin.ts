@@ -2,7 +2,7 @@
 import { computed, reactive, shallowRef, watch } from 'vue'
 import type { UnwrapNestedRefs } from 'vue'
 import type { FileOpsType } from '#cwa/composables/cwa-file'
-import type { MediaFile, CwaFileReturnType } from '#cwa/composables/public/cwa-file'
+import type { MediaFile, CwaFileReturnType } from '#cwa/composables/public/cwa-file-types'
 import { useCwaFile } from '#cwa/composables/cwa-file'
 import { lazyImport } from '#cwa/utils/lazy-import'
 import type { CwaResourcePlugin } from './cwa-component'

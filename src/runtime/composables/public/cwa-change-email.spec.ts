@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { createFetchError } from 'ofetch'
 import * as cwaComposable from '#cwa/composables/public/cwa'
-import { useCwaChangeEmail } from '#cwa/composables/public/useCwaChangeEmail'
+import { useCwaChangeEmail } from '#cwa/composables/public/cwa-change-email'
 
 const { showToast, confirm } = vi.hoisted(() => ({ showToast: vi.fn(), confirm: vi.fn() }))
 

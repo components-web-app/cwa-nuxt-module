@@ -30,7 +30,7 @@ vi.mock('#cwa/composables/public/cwa-resource', () => ({
   })),
 }))
 
-vi.mock('#cwa/composables/public/useCwaResourceRoute', () => ({
+vi.mock('#cwa/composables/public/cwa-resource-route', () => ({
   useCwaResourceRoute: vi.fn(() => ({ getResourceRoute: mockGetResourceRoute })),
 }))
 

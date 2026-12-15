@@ -3,7 +3,7 @@ import type { UnwrapNestedRefs } from 'vue'
 import { useCwaComponent } from '../../src/runtime/composables/public/cwa-component'
 import { withFile } from '../../src/runtime/composables/public/cwa-file-plugin'
 import { withCollection } from '../../src/runtime/composables/public/cwa-collection-plugin'
-import type { CwaFileReturnType } from '../../src/runtime/composables/public/cwa-file'
+import type { CwaFileReturnType } from '../../src/runtime/composables/public/cwa-file-types'
 import type { CwaResource } from '../../src/runtime/resources/resource-utils'
 
 interface HeroData {

@@ -3,7 +3,7 @@ import { shallowRef, watch } from 'vue'
 import type { ShallowRef } from 'vue'
 import type Cwa from '#cwa/cwa'
 import type { usePresence } from '#cwa/admin/realtime/presence'
-import { useProcess } from '#cwa/composables/process'
+import { useProcess } from '#cwa/utils/process'
 
 export type RealtimeView = ReturnType<typeof usePresence>
 

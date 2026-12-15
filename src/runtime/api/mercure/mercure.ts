@@ -10,7 +10,7 @@ import { lazyImport } from '../../utils/lazy-import'
 import { afterHydration } from '../../utils/after-hydration'
 import type Fetcher from '../fetcher/fetcher'
 import type { MercureSink } from './mercure-client'
-import { useProcess } from '#cwa/composables/process'
+import { useProcess } from '#cwa/utils/process'
 
 export default class Mercure {
   private fetcher?: Fetcher

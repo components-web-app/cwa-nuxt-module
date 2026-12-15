@@ -2,7 +2,7 @@
 import { onBeforeUnmount, onMounted, shallowRef, toValue, watchEffect } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 import { useCwa } from '#cwa/composables/public/cwa'
-import { focusAtEnd } from '#cwa/composables/focus-at-end'
+import { focusAtEnd } from '#cwa/utils/focus-at-end'
 import { registerInlineEditor, returnFromInlineEditor } from '#cwa/admin/editing/inline-editors'
 import type { InlineEditor } from '#cwa/admin/editing/inline-editors'
 import { labelModelField } from '#cwa/resources/model-editors'

@@ -19,7 +19,7 @@ import { CwaResourceTypes, getResourceTypeFromIri } from '#cwa/resources/resourc
 import { useCwa } from '#cwa/composables/public/cwa'
 import { useCwaConfirm } from '#cwa/composables/public/cwa-confirm'
 import { useCwaToast } from '#cwa/composables/public/cwa-toast'
-import { useCwaResourceRoute } from '#cwa/composables/public/useCwaResourceRoute'
+import { useCwaResourceRoute } from '#cwa/composables/public/cwa-resource-route'
 
 const { entry } = defineProps<{
   entry: ChangeHistoryEntry

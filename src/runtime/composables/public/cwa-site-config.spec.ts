@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, test } from 'vitest'
-import { useCwaSiteConfig } from '#cwa/composables/public/useCwaSiteConfig'
+import { useCwaSiteConfig } from '#cwa/composables/public/cwa-site-config'
 import { defaultSiteConfig } from '#cwa/build-shared/site-config'
 
 describe('useCwaSiteConfig', () => {

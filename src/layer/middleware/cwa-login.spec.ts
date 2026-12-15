@@ -9,7 +9,7 @@ import { FetchError } from 'ofetch'
 import cwaLoginMiddleware from './cwa-login'
 import Auth from '#cwa/api/auth/auth'
 import cwaRouteMiddleware from '#cwa/middleware/route-middleware'
-import * as processComposables from '#cwa/composables/process'
+import * as processComposables from '#cwa/utils/process'
 import { useNuxtApp } from '#imports'
 
 function login(query: Record<string, unknown> = {}) {

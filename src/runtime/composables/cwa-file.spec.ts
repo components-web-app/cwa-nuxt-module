@@ -3,7 +3,7 @@ import { describe, expect, test, vi, beforeEach } from 'vitest'
 import { ref, computed, reactive, type Ref } from 'vue'
 import { useCwaFile } from '#cwa/composables/cwa-file'
 import type { FileOpsType } from '#cwa/composables/cwa-file'
-import type { MediaFile } from '#cwa/composables/public/cwa-file'
+import type { MediaFile } from '#cwa/composables/public/cwa-file-types'
 
 const mockQuery = vi.hoisted(() => ({ value: '' }))
 

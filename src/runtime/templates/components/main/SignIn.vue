@@ -44,7 +44,7 @@
 import { defineAsyncComponent, provide, ref, watch } from 'vue'
 import LoginPage from './auth/LoginPage.vue'
 import { signInCardKey } from './auth/_parts/sign-in-card'
-import { useCwaLogin } from '#cwa/composables/public/login'
+import { useCwaLogin } from '#cwa/composables/public/cwa-login'
 
 const TwoFactorPage = defineAsyncComponent(() => import('./auth/TwoFactorPage.vue'))
 const TwoFactorSetupPage = defineAsyncComponent(() => import('./auth/TwoFactorSetupPage.vue'))

@@ -320,7 +320,7 @@ import AccountErasure from '#cwa/templates/components/core/admin/AccountErasure.
 import { computed, onMounted, ref, watch } from 'vue'
 import { useItemPage } from '#cwa-layer/_composables/useItemPage'
 import { useAdminAction } from '#cwa-layer/_composables/useAdminAction'
-import { useCwaResendVerifyEmail } from '#cwa/composables/public/useCwaResendVerifyEmail'
+import { useCwaResendVerifyEmail } from '#cwa/composables/public/cwa-resend-verify-email'
 import { useCwa } from '#cwa/composables/public/cwa'
 import { useCwaConfirm } from '#cwa/composables/public/cwa-confirm'
 import { formatCountdown } from '#cwa/api/retry-after'

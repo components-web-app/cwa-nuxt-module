@@ -2,7 +2,7 @@
 import { getCurrentScope, onScopeDispose, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 import { useCwa } from '#cwa/composables/public/cwa'
-import { useProcess } from '#cwa/composables/process'
+import { useProcess } from '#cwa/utils/process'
 import type { RemoteChangeHandler } from '#cwa/admin/realtime/remote-changes'
 
 export type { RemoteChangeEvent, RemoteChangeHandler } from '#cwa/admin/realtime/remote-changes'

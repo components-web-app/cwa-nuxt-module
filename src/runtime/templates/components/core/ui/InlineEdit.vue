@@ -5,7 +5,7 @@ import CwaUiRemoteChangeConflict from '../../ui/RemoteChangeConflict.vue'
 import { useFieldModel } from './field-context'
 import { useCwa } from '#cwa/composables/public/cwa'
 import { useCwaInlineEditor } from '#cwa/composables/public/cwa-inline-editor'
-import { focusAtEnd } from '#cwa/composables/focus-at-end'
+import { focusAtEnd } from '#cwa/utils/focus-at-end'
 import { openBarStatus } from '#cwa/admin/editing/inline-editors'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
 
