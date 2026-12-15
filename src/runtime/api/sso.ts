@@ -1,4 +1,5 @@
 import type Cwa from '#cwa/cwa'
+import { jsonPost, proofBody } from './json-post'
 
 export type SsoPreset = 'google' | 'microsoft' | 'github' | 'oidc'
 
@@ -70,26 +71,15 @@ export interface SsoLinkProof {
 
 export async function startSsoLink($cwa: SsoApi, provider: string, redirect: string, proof: SsoLinkProof = {}) {
   const body = { redirect, ...proofBody(proof) }
-  const answer = await $cwa.cwaFetch.fetch<{ authorizationUrl?: unknown }>(`/sso/${encodeURIComponent(provider)}/link`, { method: 'POST', body, retry: 0, timeout: TIMEOUT })
+  const answer = await $cwa.cwaFetch.fetch<{ authorizationUrl?: unknown }>(`/sso/${encodeURIComponent(provider)}/link`, jsonPost(body, TIMEOUT))
   if (typeof answer?.authorizationUrl !== 'string' || !/^https:\/\//.test(answer.authorizationUrl)) {
     throw new TypeError('The API did not answer with the provider\'s address')
   }
   return answer.authorizationUrl
 }
 
-function proofBody(proof: SsoLinkProof) {
-  const body: Record<string, unknown> = {}
-  if (proof.password !== undefined) {
-    body.password = proof.password
-  }
-  if (proof.twoFactorCode !== undefined) {
-    body.twoFactorCode = proof.twoFactorCode
-  }
-  return body
-}
-
 export function unlinkSsoIdentity($cwa: SsoApi, provider: string, proof: SsoLinkProof = {}) {
-  return $cwa.cwaFetch.fetch<undefined>(`/sso/identities/${encodeURIComponent(provider)}/unlink`, { method: 'POST', body: proofBody(proof), retry: 0, timeout: TIMEOUT })
+  return $cwa.cwaFetch.fetch<undefined>(`/sso/identities/${encodeURIComponent(provider)}/unlink`, jsonPost(proofBody(proof), TIMEOUT))
 }
 
 export const SSO_REAUTHENTICATION_REQUIRED = 'sso_reauthentication_required'

@@ -1,4 +1,4 @@
-import { SSO_SIGN_IN_KEY } from './sso-sign-in-key'
+import { SSO_SIGN_IN_KEY } from './auth'
 
 export const SSO_LANDING_KEYS = ['two_factor', 'two_factor_methods', 'trusted_device_days', 'two_factor_enrolment', 'sso_error', 'sso_linked', 'sso_reauthenticated'] as const
 

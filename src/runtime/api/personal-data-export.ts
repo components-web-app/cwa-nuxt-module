@@ -1,6 +1,7 @@
 import type Cwa from '#cwa/cwa'
-import type { CwaConfirmFactor } from '#cwa/composables/cwa-confirm'
+import type { CwaConfirmFactor } from '#cwa/types/confirm'
 import { twoFactorRefusal, userIdOf } from './two-factor'
+import { jsonPost, proofBody } from './json-post'
 
 export interface PersonalDataProof {
   password: string
@@ -18,13 +19,6 @@ const TRUNCATED_LISTS: Record<string, string> = { sessions: 'sessions', auditLog
 
 function exportPath(userIri?: string) {
   return userIri ? `/users/${encodeURIComponent(userIdOf(userIri))}/export` : '/me/export'
-}
-
-export function proofBody({ password, twoFactorCode }: PersonalDataProof) {
-  return {
-    ...(password ? { password } : {}),
-    ...(twoFactorCode === undefined ? {} : { twoFactorCode }),
-  }
 }
 
 function localDate(now: Date) {
@@ -74,30 +68,13 @@ export function truncatedMessage(lists: string[]) {
 }
 
 export async function requestPersonalDataExport($cwa: Pick<Cwa, 'cwaFetch'>, proof: PersonalDataProof, userIri?: string, now = new Date()): Promise<PersonalDataExportFile> {
-  const response = await $cwa.cwaFetch.fetch.raw<unknown>(exportPath(userIri), {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: proofBody(proof),
-    retry: 0,
-    timeout: TIMEOUT,
-  })
+  const response = await $cwa.cwaFetch.fetch.raw<unknown>(exportPath(userIri), jsonPost(proofBody(proof), TIMEOUT))
   const data = response._data
   return {
     name: exportFileName(response.headers.get('content-disposition'), now),
     text: `${JSON.stringify(data, null, 2)}\n`,
     truncated: truncatedLists(data),
   }
-}
-
-export function saveFile({ name, text }: Pick<PersonalDataExportFile, 'name' | 'text'>) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'application/json;charset=utf-8' }))
-  const link = document.createElement('a')
-  link.href = url
-  link.download = name
-  document.body.appendChild(link)
-  link.click()
-  link.remove()
-  setTimeout(() => URL.revokeObjectURL(url))
 }
 
 export function exportRefusal(error: unknown) {

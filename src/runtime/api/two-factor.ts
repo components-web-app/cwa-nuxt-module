@@ -1,8 +1,9 @@
 import type { FetchError } from 'ofetch'
 import type Cwa from '#cwa/cwa'
-import type { CwaConfirmPassword, CwaConfirmRefused } from '#cwa/composables/cwa-confirm'
+import type { CwaConfirmPassword, CwaConfirmRefused } from '#cwa/types/confirm'
 import type { CwaUser } from '#cwa/storage/stores/auth/state'
 import { retryAfterSeconds } from './retry-after'
+import { jsonPost, proofBody } from './json-post'
 import { formatDateTime } from '#cwa/resources/date-time-input'
 
 export type TwoFactorMethod = 'totp' | 'passkey' | 'recovery'
@@ -188,7 +189,7 @@ export function twoFactorRefusal(caught: unknown, checked?: TwoFactorChecked): T
 }
 
 function post<T>($cwa: TwoFactorApi, path: string, body?: Record<string, unknown>) {
-  return $cwa.cwaFetch.fetch<T>(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: body ?? {}, retry: 0, timeout: TIMEOUT })
+  return $cwa.cwaFetch.fetch<T>(path, jsonPost(body, TIMEOUT))
 }
 
 function setupSkipOf(status: Record<string, unknown>): Pick<TwoFactorStatus, 'canSkipSetup' | 'setupSkipDays' | 'setupSkip' | 'setupSkipDeadlineEnforced'> {
@@ -276,10 +277,6 @@ export async function confirmAddedTotp($cwa: TwoFactorApi, code: string) {
 export interface TwoFactorProof {
   password: string
   code: TwoFactorFactor
-}
-
-function proofBody<T extends { password?: string }>({ password, ...proof }: T) {
-  return password ? { password, ...proof } : { ...proof }
 }
 
 export function disableTwoFactor($cwa: TwoFactorApi, proof: TwoFactorProof) {

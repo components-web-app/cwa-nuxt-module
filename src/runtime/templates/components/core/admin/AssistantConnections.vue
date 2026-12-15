@@ -14,7 +14,7 @@ import { createAnnouncer } from '#cwa/templates/components/core/ui/field-context
 import { announceKey } from '#cwa/templates/components/core/ui/field-keys'
 import { stepUpPassword } from '#cwa/api/two-factor'
 import type { TwoFactorChecked } from '#cwa/api/two-factor'
-import type { CwaConfirmFactor } from '#cwa/composables/cwa-confirm'
+import type { CwaConfirmFactor } from '#cwa/types/confirm'
 import { addAllowedHost, disconnectAssistant, LIVE_CHANGES_PERMISSION, liveChangesConfirm, liveChangesRefusal, readAssistantConnections, removeAllowedHost, setAssistantLiveChanges } from '#cwa/api/assistant-connections'
 import type { AssistantAllowedHost, AssistantConnection, AssistantConnections } from '#cwa/api/assistant-connections'
 import { useCwa } from '#cwa/composables/cwa'

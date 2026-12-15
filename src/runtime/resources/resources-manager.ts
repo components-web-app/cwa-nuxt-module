@@ -31,6 +31,8 @@ interface DeleteApiResourceEvent {
   requestCompleteFn?: (resource?: CwaResource) => void | Promise<void>
   saveCompleteFn?: (resource?: CwaResource) => void | Promise<void>
   refreshEndpoints?: string[]
+  /** @internal */
+  reportErrors?: false
 }
 
 interface DataApiResourceEvent extends DeleteApiResourceEvent {
@@ -412,7 +414,7 @@ export class ResourcesManager {
     }
     catch (err) {
       const error = err as FetchError<any>
-      if (error?.statusCode !== 412 || !this.preconditionFailed?.(event, iri, error.data)) {
+      if ((error?.statusCode !== 412 || !this.preconditionFailed?.(event, iri, error.data)) && event.reportErrors !== false) {
         this.errorStore.error(event, error)
       }
       onError?.(error)

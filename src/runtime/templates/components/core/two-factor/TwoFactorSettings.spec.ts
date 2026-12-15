@@ -123,7 +123,7 @@ describe('sign-in security in My profile (#657)', () => {
     })
     await wrapper.get('[data-testid="two-factor-turn-on"]').trigger('click')
     await settle()
-    expect(refusals).toEqual(['The password is not correct.', undefined])
+    expect(refusals).toEqual([{ password: 'The password is not correct.' }, undefined])
     await wrapper.get('[data-testid="two-factor-setup-form"] input').setValue('000000')
     await wrapper.get('[data-testid="two-factor-setup-form"]').trigger('submit')
     await flushPromises()
@@ -164,7 +164,7 @@ describe('sign-in security in My profile (#657)', () => {
     })
     await wrapper.get('[data-testid="two-factor-turn-on"]').trigger('click')
     await settle()
-    expect(refusals).toEqual(['Too many wrong passwords. Try again in 10 minutes.'])
+    expect(refusals).toEqual([{ password: 'Too many wrong passwords. Try again in 10 minutes.' }])
     expect(show).not.toHaveBeenCalled()
   })
 

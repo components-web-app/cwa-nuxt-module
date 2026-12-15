@@ -342,7 +342,9 @@ import CwaUiBadge from '#cwa/templates/components/ui/Badge.vue'
 import CwaUiNumber from '#cwa/templates/components/ui/Number.vue'
 import { idleMinutesLabel, signOutEverywhereRefusal, signUserOutEverywhere } from '#cwa/api/sessions'
 import { useCwaToast } from '#cwa/composables/cwa-toast'
-import type { CwaConfirmFactor, CwaConfirmRefused } from '#cwa/composables/cwa-confirm'
+import type { CwaConfirmFactor, CwaConfirmOptions, CwaConfirmRefused } from '#cwa/types/confirm'
+import { useStepUpAction } from '#cwa/composables/step-up-action'
+import type { StepUpOutcome, StepUpProof } from '#cwa/composables/step-up-action'
 import { resetTwoFactor, stepUpPassword, stepUpRefusal, TWO_FACTOR_CODE, twoFactorRefusal } from '#cwa/api/two-factor'
 import StateGlyph from '#cwa/templates/components/core/ui/StateGlyph.vue'
 import type { MenuEntry } from '#cwa/templates/components/core/ui/menu-entries'
@@ -364,6 +366,7 @@ const emit = defineEmits<{
 const $cwa = useCwa()
 const confirm = useCwaConfirm()
 const ssoStepUp = useSsoStepUp()
+const stepUpAction = useStepUpAction()
 onMounted(ssoStepUp.showLanding)
 const toast = useCwaToast()
 
@@ -700,29 +703,35 @@ async function signOutUserEverywhere() {
   }
 }
 
+async function confirmThen<T>(options: CwaConfirmOptions, send: () => Promise<T>): Promise<StepUpOutcome<T>> {
+  if (!await confirm(options)) {
+    return { kind: 'stopped' }
+  }
+  try {
+    return { kind: 'done', value: await send() }
+  }
+  catch (error) {
+    return { kind: 'failed', error }
+  }
+}
+
 async function resetUserTwoFactor() {
   const iri = resource.value?.['@id']
   if (!iri) {
     return
   }
   const step = { button: 'Reset two-factor sign-in' }
-  if ($cwa.auth.user?.twoFactorEnabled && !await ssoStepUp.ready(step)) {
-    return
-  }
   const name = username.value || 'this user'
-  let failure: unknown
-  let done = false
-  const reset = async (proof?: { password: string, twoFactorCode?: CwaConfirmFactor }) => {
+  const reset = async (proof?: StepUpProof) => {
     resettingTwoFactor.value = true
     try {
       await resetTwoFactor($cwa, iri, proof)
-      done = true
     }
     finally {
       resettingTwoFactor.value = false
     }
   }
-  const confirmed = await confirm({
+  const options: CwaConfirmOptions = {
     title: `Reset two-factor sign-in for “${name}”?`,
     lines: [
       { text: 'Their authenticator app, passkeys and recovery codes stop working, and they are signed out everywhere.', emphasis: 'strong' },
@@ -733,42 +742,19 @@ async function resetUserTwoFactor() {
     keep: 'Cancel',
     go: 'Reset two-factor sign-in',
     tone: 'danger',
-    password: $cwa.auth.user?.twoFactorEnabled
-      ? stepUpPassword($cwa, {
-          submit: async (password, code) => {
-            try {
-              await reset({ password, ...(code === undefined ? {} : { twoFactorCode: code }) })
-              return undefined
-            }
-            catch (error) {
-              const refusal = stepUpRefusal(error, code ? 'code' : 'password')
-              if (refusal) {
-                return refusal
-              }
-              failure = error
-              return undefined
-            }
-          },
-        }, $cwa.auth.user)
-      : undefined,
-  })
-  if (confirmed && !done && !failure) {
-    try {
-      await reset()
-    }
-    catch (error) {
-      failure = error
-    }
   }
-  if (failure && needsSsoReauthentication(failure)) {
+  const outcome = $cwa.auth.user?.twoFactorEnabled
+    ? await stepUpAction({ step, confirm: options, send: reset })
+    : await confirmThen(options, () => reset())
+  if (outcome.kind === 'failed' && needsSsoReauthentication(outcome.error)) {
     await ssoStepUp.reauthenticate(step)
     return
   }
-  if (failure) {
-    toast.show({ tone: 'error', title: 'Two-factor sign-in wasn\'t reset.', description: twoFactorRefusal(failure).message })
+  if (outcome.kind === 'failed') {
+    toast.show({ tone: 'error', title: 'Two-factor sign-in wasn\'t reset.', description: twoFactorRefusal(outcome.error).message })
     return
   }
-  if (done) {
+  if (outcome.kind === 'done') {
     toast.show({ tone: 'success', title: `Two-factor sign-in reset for ${name}` })
     await loadResource()
   }

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { exportFileName, exportRefusal, requestPersonalDataExport, saveFile, truncatedLists, truncatedMessage } from './personal-data-export'
+import { exportFileName, exportRefusal, requestPersonalDataExport, truncatedLists, truncatedMessage } from './personal-data-export'
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -78,27 +78,6 @@ describe('the request', () => {
     expect(raw).toHaveBeenCalledWith('/users/0b6f/export', expect.objectContaining({ method: 'POST', headers: { 'content-type': 'application/json' }, body: {} }))
     expect(file.name).toBe('cwa-data-2026-12-09.json')
   })
-})
-
-test('saving makes a JSON blob, clicks a download link named after the file, and revokes the address afterwards', () => {
-  vi.useFakeTimers()
-  const createObjectURL = vi.fn((_blob: Blob) => 'blob:export')
-  const revokeObjectURL = vi.fn()
-  vi.stubGlobal('URL', Object.assign(URL, { createObjectURL, revokeObjectURL }))
-  const clicked: [string, string | null, boolean][] = []
-  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
-    clicked.push([this.download, this.getAttribute('href'), this.isConnected])
-  })
-
-  saveFile({ name: 'personal-data-1.json', text: '{}\n' })
-
-  expect(createObjectURL.mock.calls[0]![0].type).toBe('application/json;charset=utf-8')
-  expect(clicked).toEqual([['personal-data-1.json', 'blob:export', true]])
-  expect(document.querySelector('a[download]')).toBeNull()
-  expect(revokeObjectURL).not.toHaveBeenCalled()
-  vi.runAllTimers()
-  expect(revokeObjectURL).toHaveBeenCalledWith('blob:export')
-  vi.unstubAllGlobals()
 })
 
 describe('refusals in words', () => {

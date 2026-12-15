@@ -27,10 +27,9 @@ function codeError(message: string, methods: string[]) {
 
 function mockCwa(answer: (event: any) => { resource?: any, error?: any }, user: Record<string, any> = {}) {
   const errors: any[] = []
-  const removeError = vi.fn()
   const updateResource = vi.fn(async (event: any) => {
     const { resource, error } = answer(event)
-    if (error) {
+    if (error && event.reportErrors !== false) {
       errors.push({ timestamp: 2, event })
     }
     event.onRequest?.(event.endpoint, Promise.resolve({ resource, error }))
@@ -39,9 +38,9 @@ function mockCwa(answer: (event: any) => { resource?: any, error?: any }, user: 
   // @ts-expect-error partial mock
   vi.spyOn(cwaComposable, 'useCwa').mockReturnValue({
     auth: { user: { '@id': ME, 'roles': ['ROLE_ADMIN'], ...user } },
-    resourcesManager: { updateResource, removeError, get errors() { return errors } },
+    resourcesManager: { updateResource, get errors() { return errors } },
   })
-  return { updateResource, removeError }
+  return { updateResource, errors }
 }
 
 afterEach(() => {
@@ -90,14 +89,14 @@ describe('useCwaChangeEmail', () => {
   })
 
   test.each(['newEmailAddress', 'oldPassword'])('a 422 on %s lands on that field', async (field) => {
-    const { updateResource, removeError } = mockCwa(() => ({ error: violationError(field, 'Not this one.') }))
+    const { updateResource, errors } = mockCwa(() => ({ error: violationError(field, 'Not this one.') }))
     const { newEmail, oldPassword, submit, fieldErrors } = useCwaChangeEmail()
     newEmail.value = 'taken@example.com'
     oldPassword.value = 'secret'
     expect(await submit()).toBe(false)
     expect(updateResource).toHaveBeenCalledTimes(1)
     expect(fieldErrors.value).toStrictEqual({ [field]: 'Not this one.' })
-    expect(removeError).toHaveBeenCalledWith(2)
+    expect(errors).toEqual([])
     expect(showToast).not.toHaveBeenCalled()
     expect(newEmail.value).toBe('taken@example.com')
   })

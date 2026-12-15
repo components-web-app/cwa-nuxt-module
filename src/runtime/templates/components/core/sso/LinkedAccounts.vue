@@ -11,22 +11,21 @@ import { announceKey } from '#cwa/templates/components/core/ui/field-keys'
 import { isLastWayToSignIn, isSsoProviderUnavailable, needsSsoReauthentication, readSsoIdentities, ssoReauthenticationPending, readSsoProviders, ssoLinkError, ssoNavigation, startSsoLink, unlinkSsoIdentity } from '#cwa/api/sso'
 import type { SsoIdentity, SsoProvider } from '#cwa/api/sso'
 import { recalledSsoProvider, rememberSsoProvider, SSO_LANDING_KEYS } from '#cwa/api/sso-landing'
-import { stepUpPassword, stepUpRefusal, twoFactorRefusal } from '#cwa/api/two-factor'
-import type { CwaConfirmFactor } from '#cwa/composables/cwa-confirm'
+import { twoFactorRefusal } from '#cwa/api/two-factor'
 import { useCwa } from '#cwa/composables/cwa'
-import { useCwaConfirm } from '#cwa/composables/cwa-confirm'
 import { useCwaToast } from '#cwa/composables/cwa-toast'
 import { useSsoStepUp } from '#cwa/composables/sso-step-up'
 import type { SsoStepUp } from '#cwa/composables/sso-step-up'
+import { useStepUpAction } from '#cwa/composables/step-up-action'
 import { formatDateTime } from '#cwa/resources/date-time-input'
 
 const available = defineModel<boolean>('available')
 
 const $cwa = useCwa()
-const confirm = useCwaConfirm()
 const toast = useCwaToast()
 const router = useRouter()
 const stepUp = useSsoStepUp()
+const stepUpAction = useStepUpAction()
 const { message, announce } = createAnnouncer()
 provide(announceKey, announce)
 
@@ -109,10 +108,6 @@ function linkStep(row: Row, button: string): SsoStepUp {
   return { button, beside: row.name, hash: '#security' }
 }
 
-function proofOf(password: string, code?: CwaConfirmFactor) {
-  return { password: password || undefined, twoFactorCode: code }
-}
-
 async function link(row: Row) {
   busy.value = row.id
   const step = linkStep(row, row.identity ? 'Link again' : 'Link')
@@ -124,41 +119,29 @@ async function link(row: Row) {
   const redirect = router.currentRoute.value.path
   let url: string | undefined
   let failure: unknown
-  let reauthenticate = false
   try {
     url = await startSsoLink($cwa, row.id, redirect)
   }
   catch (error) {
     const refusal = twoFactorRefusal(error)
     if (needsSsoReauthentication(error)) {
-      reauthenticate = true
+      await stepUp.reauthenticate(step)
     }
     else if (refusal.kind === 'password' || refusal.kind === 'code') {
-      await confirm({
-        title: `Link your ${row.name} account`,
-        description: `After you confirm, ${row.name} asks you to sign in and allow it, then sends you back here. You can then sign in with ${row.name}.`,
-        keep: 'Cancel',
-        go: 'Continue',
-        tone: 'accent',
-        password: stepUpPassword($cwa, {
-          ...(refusal.kind === 'code' ? { given: '', twoFactor: { methods: refusal.methods } } : {}),
-          submit: async (password: string, code?: CwaConfirmFactor) => {
-            try {
-              url = await startSsoLink($cwa, row.id, redirect, proofOf(password, code))
-              return undefined
-            }
-            catch (caught) {
-              const refused = stepUpRefusal(caught, code ? 'code' : 'password')
-              if (refused) {
-                return refused
-              }
-              reauthenticate = needsSsoReauthentication(caught)
-              failure = reauthenticate ? undefined : caught
-              return undefined
-            }
-          },
-        }, $cwa.auth.user),
+      const outcome = await stepUpAction({
+        step,
+        confirm: {
+          title: `Link your ${row.name} account`,
+          description: `After you confirm, ${row.name} asks you to sign in and allow it, then sends you back here. You can then sign in with ${row.name}.`,
+          keep: 'Cancel',
+          go: 'Continue',
+          tone: 'accent',
+        },
+        ...(refusal.kind === 'code' ? { given: '', twoFactor: { methods: refusal.methods } } : {}),
+        send: proof => startSsoLink($cwa, row.id, redirect, proof),
       })
+      url = outcome.kind === 'done' ? outcome.value : undefined
+      failure = outcome.kind === 'failed' ? outcome.error : undefined
     }
     else {
       failure = error
@@ -167,9 +150,6 @@ async function link(row: Row) {
   if (url) {
     ssoNavigation.assign(url)
     return
-  }
-  if (reauthenticate) {
-    await stepUp.reauthenticate(step)
   }
   busy.value = undefined
   if (isSsoProviderUnavailable(failure)) {
@@ -182,48 +162,24 @@ async function link(row: Row) {
 
 async function unlink(row: Row) {
   busy.value = row.id
-  const step = linkStep(row, 'Remove')
-  if (!await stepUp.ready(step)) {
-    busy.value = undefined
-    return
-  }
-  let removed = false
-  let failure: unknown
-  let reauthenticate = false
-  await confirm({
-    title: `Remove your ${row.name} account?`,
-    lines: [
-      { text: `You can't sign in with ${row.name} any more.`, emphasis: 'strong' },
-      { text: 'We email you to say it was removed.' },
-    ],
-    keep: 'Keep it',
-    go: 'Remove',
-    tone: 'danger',
-    password: stepUpPassword($cwa, {
-      submit: async (password: string, code?: CwaConfirmFactor) => {
-        try {
-          await unlinkSsoIdentity($cwa, row.id, proofOf(password, code))
-          removed = true
-          return undefined
-        }
-        catch (caught) {
-          const refused = stepUpRefusal(caught, code ? 'code' : 'password')
-          if (refused) {
-            return refused
-          }
-          reauthenticate = needsSsoReauthentication(caught)
-          failure = reauthenticate ? undefined : caught
-          return undefined
-        }
-      },
-    }, $cwa.auth.user),
+  const outcome = await stepUpAction({
+    step: linkStep(row, 'Remove'),
+    confirm: {
+      title: `Remove your ${row.name} account?`,
+      lines: [
+        { text: `You can't sign in with ${row.name} any more.`, emphasis: 'strong' },
+        { text: 'We email you to say it was removed.' },
+      ],
+      keep: 'Keep it',
+      go: 'Remove',
+      tone: 'danger',
+    },
+    send: proof => unlinkSsoIdentity($cwa, row.id, proof),
   })
-  if (removed) {
+  const failure = outcome.kind === 'failed' ? outcome.error : undefined
+  if (outcome.kind === 'done') {
     announce(`${row.name} account removed`)
     toast.show({ tone: 'success', title: `${row.name} account removed` })
-  }
-  else if (reauthenticate) {
-    await stepUp.reauthenticate(step)
   }
   else if (failure && (failure as { statusCode?: number }).statusCode !== 404) {
     toast.show({
@@ -232,7 +188,7 @@ async function unlink(row: Row) {
       description: isLastWayToSignIn(failure) ? `${row.name} is the only way left to sign in to your account. Link another account first.` : twoFactorRefusal(failure).message,
     })
   }
-  if (removed || failure) {
+  if (outcome.kind === 'done' || failure) {
     await loadIdentities()
   }
   busy.value = undefined

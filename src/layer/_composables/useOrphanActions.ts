@@ -3,7 +3,7 @@ import type { Ref } from 'vue'
 import { consola as logger } from 'consola'
 import { useCwa } from '#cwa/composables/cwa'
 import { useCwaConfirm } from '#cwa/composables/cwa-confirm'
-import type { CwaConfirmOptions } from '#cwa/composables/cwa-confirm'
+import type { CwaConfirmOptions } from '#cwa/types/confirm'
 import { orphanedResourceEndpoint } from '#cwa/api/orphaned-resources'
 import { isNotFound, statusLabel } from './useOrphanReport'
 
