@@ -1,9 +1,8 @@
 import { $fetch } from 'ofetch'
 import { consola } from 'consola'
-import { useRuntimeConfig } from '#imports'
-// @ts-expect-error this is a file built in the module
-import { options } from '#cwa/server-options.ts'
-import useCwaSiteConfig from '#cwa/composables/useCwaSiteConfig'
+import { useRuntimeConfig } from 'nitropack/runtime'
+import { options } from '#cwa-server-options'
+import { mergeSiteConfig, responseToSiteConfig } from '#cwa/shared/site-config'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 import type { ApiUrlRuntimeConfig } from '#cwa/api/api-url'
 import { resolveApiUrl } from '#cwa/api/api-url'
@@ -25,13 +24,12 @@ export const useFetcher = () => {
   }
 }
 
-export const fallbackSiteConfig = () => useCwaSiteConfig().mergeConfig(options.siteConfig)
+export const fallbackSiteConfig = () => mergeSiteConfig(options.siteConfig)
 
 export const resolveConfigEventHandler = async (e?: { context: Record<string, any> }) => {
   if (e?.context.cwaSiteConfig) {
     return e.context.cwaSiteConfig
   }
-  const { mergeConfig, responseToConfig } = useCwaSiteConfig()
   const { fetcher, options } = useFetcher()
   try {
     const data = await fetcher<CwaResource>('/_/site_config_parameters', {
@@ -39,7 +37,7 @@ export const resolveConfigEventHandler = async (e?: { context: Record<string, an
       timeout: SITE_CONFIG_TIMEOUT,
     })
 
-    const config = mergeConfig(options.siteConfig, responseToConfig(data, true))
+    const config = mergeSiteConfig(options.siteConfig, responseToSiteConfig(data, true))
 
     if (e) {
       e.context.cwaSiteConfig = config

@@ -1,24 +1,23 @@
-import { defaultContentType, defineEventHandler, setResponseHeader } from 'h3'
+import { createError, defaultContentType, defineEventHandler, setResponseHeader } from 'h3'
 import { consola } from 'consola'
 import useFetcher from '#cwa/server/useFetcher'
 import type { CwaResource } from '#cwa/resources/resource-utils'
-import useCwaSiteConfig from '#cwa/composables/useCwaSiteConfig'
-import { buildCustomSitemapCacheHeaders, resolveSitemapCacheOptions } from '#cwa/api/sitemap-cache'
-import { createError } from '#imports'
+import { mergeSiteConfig, responseToSiteConfig } from '#cwa/shared/site-config'
+import { buildCustomSitemapCacheHeaders } from '#cwa/api/sitemap-cache'
+import { useSitemapCacheSettings } from './sitemap-cache-config'
 
 // this endpoint will return a sitemap as defined by a user in the settings page
 export default defineEventHandler(async (event) => {
   const { fetcher, options } = useFetcher()
-  const { mergeConfig, responseToConfig } = useCwaSiteConfig()
   try {
     const data = await fetcher<CwaResource>('/_/site_config_parameters', {
       credentials: 'omit',
     })
-    const resolvedConfig = mergeConfig(options.siteConfig, responseToConfig(data, true))
+    const resolvedConfig = mergeSiteConfig(options.siteConfig, responseToSiteConfig(data, true))
 
     defaultContentType(event, 'application/xml')
 
-    const decision = buildCustomSitemapCacheHeaders({ options: resolveSitemapCacheOptions(options.sitemapCache) })
+    const decision = buildCustomSitemapCacheHeaders({ options: useSitemapCacheSettings().options })
     setResponseHeader(event, 'Surrogate-Key', decision.surrogateKey)
     setResponseHeader(event, 'Cache-Control', decision.cacheControl)
 

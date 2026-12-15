@@ -232,10 +232,11 @@ import PageResourceAdminModal from '#cwa/templates/components/core/admin/PageRes
 import EyeIcon from '#cwa/templates/components/ui/icon/EyeIcon.vue'
 import CwaUiMenu from '#cwa/templates/components/ui/Menu.vue'
 import type { MenuItem } from '#cwa/templates/components/core/ui/menu-entries'
-import { currentArea, fitTopBar, rememberSitePath, sitePath, topBarItems } from '#cwa/admin/top-bar'
+import { currentArea, fitTopBar, rememberSitePath, sitePath } from '#cwa/admin/top-bar'
+import { topBarItems } from '#cwa/shared/admin-areas'
 import { sitePageLoaded } from '#cwa/admin/site-page-loaded'
 import { hasPageDataTypes } from '#cwa/admin/page-data-presence'
-import type { CwaExtensionArea } from '#cwa/admin/extension-areas'
+import type { CwaExtensionArea } from '#cwa/shared/extension-areas'
 // @ts-ignore
 import { extensionAreas } from '#build/cwa-extension-areas'
 // @ts-ignore

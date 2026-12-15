@@ -1,7 +1,7 @@
 import { defineNuxtRouteMiddleware, navigateTo, useNuxtApp } from 'nuxt/app'
 import type { RouteLocationNormalized } from 'vue-router'
-import { extensionRouteName, openablePages } from './admin/extension-areas'
-import type { CwaExtensionArea } from './admin/extension-areas'
+import { extensionRouteName, openablePages } from './shared/extension-areas'
+import type { CwaExtensionArea } from './shared/extension-areas'
 // @ts-ignore
 import { extensionAreas } from '#build/cwa-extension-areas'
 

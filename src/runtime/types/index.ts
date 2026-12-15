@@ -197,3 +197,11 @@ export interface CwaModuleOptions {
   }
   layoutName?: string
 }
+
+export type CwaRuntimeOptions = Pick<CwaModuleOptions, 'storeName' | 'siteConfig' | 'routeCacheLimit' | 'realtime' | 'upload' | 'layoutName'> & {
+  staticRender: boolean
+  pageCacheEnabled: boolean
+  auth?: {
+    clearCachesOnSessionEnd: string[]
+  }
+}

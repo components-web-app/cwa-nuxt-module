@@ -1,5 +1,5 @@
 import { useRouter } from '#app/composables/router'
-import { extensionRouteName } from '../admin/extension-areas'
+import { extensionRouteName } from '../shared/extension-areas'
 
 export function cwaAdminRoute(extension: string, page: string, iri?: string) {
   const name = `${extensionRouteName(extension, page)}${iri === undefined ? '' : '-iri'}`

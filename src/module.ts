@@ -28,9 +28,9 @@ import {
   tryResolveModule,
 } from '@nuxt/kit'
 import type { Component, ComponentsDir, ModuleDependencies, Nuxt, NuxtPage, ViteConfig } from '@nuxt/schema'
-import { READINESS_DEFAULTS } from './runtime/server/readiness'
-import { defaultSiteConfig } from './runtime/composables/useCwaSiteConfig'
-import { unknownTopBarIds } from './runtime/admin/top-bar'
+import { READINESS_DEFAULTS } from './runtime/shared/readiness-defaults'
+import { defaultSiteConfig } from './runtime/shared/site-config'
+import { unknownTopBarIds } from './runtime/shared/admin-areas'
 import { scanComponentGroupDeclarations } from './component-group-declarations'
 import { scanCwaConfigDeclarations } from './cwa-config-declarations'
 import type { CwaConfigDeclarations } from './cwa-config-declarations'
@@ -44,6 +44,8 @@ import type { CwaExtension, ExtensionNames } from './extensions'
 import { publicImports } from './public-imports'
 import { moveLoginPage, resolveLoginPath } from './login-path'
 import { frameAncestorRouteRules, framedPaths } from './frame-ancestors'
+import { cwaRuntimeOptions } from './runtime-options'
+import { SITEMAP_CACHE_DEFAULTS } from './runtime/shared/sitemap-cache-defaults'
 import type { CwaComponentAdminConfig, CwaModuleOptions, CwaPageDataMeta, CwaResourcesConfig, CwaResourcesMeta, CwaStyleClasses, CwaStyles, CwaUiVariantConfig, GlobalComponentNames } from './runtime/types'
 
 export type { CwaExtension, CwaExtensionAdminPage, CwaExtensionPageDataList, CwaExtensionPageDataTab } from './extensions'
@@ -70,6 +72,10 @@ declare module 'nuxt/schema' {
       readiness: {
         path: string
         timeout: number
+      }
+      sitemapCache: {
+        sharedMaxAge: number
+        staleWhileRevalidate: number
       }
       csp?: {
         scriptSrc: string[]
@@ -509,10 +515,6 @@ export default defineNuxtModule<CwaModuleOptions>({
         .map(([name, styles]) => [name, Object.fromEntries(Object.entries(styles!).map(([key, style]) => [key, style.classes]))]))
     }
 
-    function extendCwaOptions() {
-      return { ...options, staticRender: options.staticRender ?? hasStaticRouteRules() }
-    }
-
     const ADMIN_RESOURCE_KEYS = ['description', 'icon', 'group', 'image'] as const
 
     function withoutAdminResourceKeys(resources: CwaResourcesConfig): CwaResourcesMeta {
@@ -654,28 +656,21 @@ export default defineNuxtModule<CwaModuleOptions>({
         frameAncestorRouteRules(routeRules as Record<string, Record<string, unknown>>, appRouteRules, framedPaths(loginPath))
       }
       logger.info(`Configuring template to propagate module options and adding plugin for ${NAME} module...`)
-      // clear options no longer needed and add plugin
-      delete options.pagesDepth
       const topBarDefault = resolveTopBarDefault(options.admin?.topBar)
       const startInEditMode = options.admin?.startInEditMode === true
-      delete options.admin
       const csp = options.csp
-      delete options.csp
       if ('pageData' in options) {
         logger.warn(`${NAME}: cwa.pageData in nuxt.config.ts is no longer read. Move each class to its own file, app/cwa/page-data/<Class>/<Class>.ts, with export default defineCwaPageData({ … }): https://github.com/components-web-app/cwa-nuxt-module#upgrading`)
-        delete options.pageData
       }
 
+      const staticRender = options.staticRender ?? hasStaticRouteRules()
+      const pageCacheEnabled = options.pageCache?.enabled ?? true
       const sessionEndCaches = resolveSessionEndCaches()
       if (sessionEndCaches.length) {
-        options.auth = { clearCachesOnSessionEnd: sessionEndCaches }
         addPlugin({
           src: resolve('./runtime/plugin-session-caches.client'),
           mode: 'client',
         })
-      }
-      else {
-        delete options.auth
       }
 
       addTemplate({
@@ -733,7 +728,7 @@ export type CwaComponentStyles = { [Name in CwaComponentName]: typeof CwaCompone
       addTemplate({
         filename: 'cwa-extension-areas.ts',
         write: true,
-        getContents: () => `import type { CwaExtensionArea } from '#cwa/admin/extension-areas'
+        getContents: () => `import type { CwaExtensionArea } from '#cwa/shared/extension-areas'
 export const extensionAreas: CwaExtensionArea[] = ${JSON.stringify(extensionAreas(extensions, (icon) => {
   const svg = lucideIconSvg(readLucideIcons(), icon)
   if (!svg) {
@@ -847,8 +842,8 @@ export const styleClasses: CwaStyleClasses = ${JSON.stringify(resolveStyleClasse
       addTemplate({
         filename: 'cwa-options.ts',
         getContents: () => {
-          return `import type { CwaModuleOptions } from '#cwa/types';
-export const options:CwaModuleOptions = ${JSON.stringify(extendCwaOptions(), undefined, 2)}
+          return `import type { CwaRuntimeOptions } from '#cwa/types';
+export const options:CwaRuntimeOptions = ${JSON.stringify(cwaRuntimeOptions(options, { staticRender, pageCacheEnabled, clearCachesOnSessionEnd: sessionEndCaches }), undefined, 2)}
 export const currentModulePackageInfo:{ version: string, name: string } = ${JSON.stringify({ version, name }, undefined, 2)}
 `
         },
@@ -919,6 +914,10 @@ declare module '#app' {
       nuxt.options.runtimeConfig.cwa = defu(nuxt.options.runtimeConfig.cwa, {
         apiUrl: '',
         readiness: { ...READINESS_DEFAULTS },
+        sitemapCache: {
+          sharedMaxAge: options.sitemapCache?.sharedMaxAge ?? SITEMAP_CACHE_DEFAULTS.sharedMaxAge,
+          staleWhileRevalidate: options.sitemapCache?.staleWhileRevalidate ?? SITEMAP_CACHE_DEFAULTS.staleWhileRevalidate,
+        },
       })
 
       if (!nuxt.options.dev && csp !== false) {
@@ -928,10 +927,16 @@ declare module '#app' {
         })
       }
 
-      if (options.pageCache?.enabled ?? true) {
-        if (options.staticRender ?? hasStaticRouteRules()) {
+      if (pageCacheEnabled) {
+        if (staticRender) {
           logger.warn(`${NAME}: pageCache is enabled alongside isr/swr/prerender route rules. Nitro's own cache is not purged by the API, so edits will not appear until the route rule window lapses.`)
         }
+        addTemplate({
+          filename: 'cwa-render-options.ts',
+          getContents: () => `import type { CwaModuleOptions } from '#cwa/types'
+export const pageCache: CwaModuleOptions['pageCache'] = ${JSON.stringify(options.pageCache ?? {}, undefined, 2)}
+`,
+        })
         addPlugin({
           src: resolve('./runtime/plugin-page-cache.server'),
           mode: 'server',
@@ -948,17 +953,21 @@ declare module '#app' {
       }
 
       addServerTemplate({
-        filename: '#cwa/server-options.ts',
-        getContents: () => {
-          const serverOps = {
-            siteConfig: options.siteConfig,
-            sitemapCache: options.sitemapCache,
-            loginPath,
-          }
-          return `export const options = ${JSON.stringify(serverOps, undefined, 2)}
-`
-        },
+        filename: '#cwa-server-options',
+        getContents: () => `export const options = ${JSON.stringify({ siteConfig: options.siteConfig, loginPath }, undefined, 2)}
+`,
       })
+      addTypeTemplate({
+        filename: 'types/cwa-server-options.d.ts',
+        write: true,
+        getContents: () => `declare module '#cwa-server-options' {
+  export const options: {
+    siteConfig: Partial<import('#cwa/types').SiteConfigParams>
+    loginPath: string
+  }
+}
+`,
+      }, { nitro: true, nuxt: true })
       nuxt.options.serverHandlers.unshift({
         middleware: true,
         handler: resolve('./runtime/server/server-middleware'),
@@ -1056,7 +1065,7 @@ declare module '#app' {
       const cwaDirs = cwaRoots().map(root => join(root, 'components'))
       if (['add', 'unlink'].includes(event) && cwaDirs.some(dir => dir === path || path.startsWith(dir + '/'))) {
         logger.info(`File added or removed - updating options for ${NAME} module...`)
-        filenames.push('cwa-options.ts', 'cwa-component-names.ts', 'cwa-admin-resources.ts', '#cwa/server-options.ts')
+        filenames.push('cwa-options.ts', 'cwa-component-names.ts', 'cwa-admin-resources.ts')
       }
       if (event === 'change' && relativePath.endsWith('.svg') && cwaDirs.some(dir => path.startsWith(dir + '/'))) {
         filenames.push('cwa-admin-resources.ts')

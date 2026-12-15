@@ -3,7 +3,7 @@ import { defineNuxtPlugin, useRequestEvent } from '#imports'
 import type Cwa from '#cwa/cwa'
 import { buildPageCacheHeaders, resolvePageCacheOptions } from '#cwa/api/http-cache'
 // @ts-ignore
-import { options } from '#build/cwa-options'
+import { pageCache } from '#build/cwa-render-options'
 
 export default defineNuxtPlugin({
   name: 'cwa-page-cache-plugin',
@@ -34,7 +34,7 @@ export default defineNuxtPlugin({
         ids: $cwa.resources.allIds,
         dataOf: id => $cwa.resources.getResource(id).value?.data,
         api: $cwa.apiHttpCacheState,
-        options: resolvePageCacheOptions(options.pageCache),
+        options: resolvePageCacheOptions(pageCache),
       })
     })
   },

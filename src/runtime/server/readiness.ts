@@ -1,7 +1,4 @@
-export const READINESS_DEFAULTS = {
-  path: '/_/health',
-  timeout: 2000,
-}
+import { READINESS_DEFAULTS } from '#cwa/shared/readiness-defaults'
 
 export interface ReadinessConfig {
   path?: string

@@ -1,6 +1,6 @@
 import { defineEventHandler, parseCookies, getRequestURL, getRequestHeader, createError } from 'h3'
 import { jwtDecode } from 'jwt-decode'
-import useCwaSiteConfig from '#cwa/composables/useCwaSiteConfig'
+import { resolvedConfigToSiteConfig } from '#cwa/shared/site-config'
 import { updateSiteConfig } from '#site-config/server/composables'
 import { fallbackSiteConfig, resolveConfigEventHandler } from '#cwa/server/useFetcher'
 import { ADMIN_TOKEN_ROLES, canEdit } from '#cwa/server/is-admin'
@@ -25,7 +25,6 @@ export default defineEventHandler(async (e) => {
     return false
   }
 
-  const { resolvedConfigToSiteConfig } = useCwaSiteConfig()
   const resolvedConfig = await resolveConfigEventHandler(e)
   if (!resolvedConfig) {
     e.context.cwaSiteConfigUnavailable = true

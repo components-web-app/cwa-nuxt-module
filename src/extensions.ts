@@ -1,6 +1,6 @@
 import { relative } from 'node:path'
 import type { NuxtPage } from '@nuxt/schema'
-import type { CwaExtensionArea } from './runtime/admin/extension-areas'
+import type { CwaExtensionArea } from './runtime/shared/extension-areas'
 
 export interface CwaExtensionAdminPage {
   path: string
