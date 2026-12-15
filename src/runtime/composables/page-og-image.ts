@@ -2,9 +2,9 @@ import type { MaybeRefOrGetter } from 'vue'
 import { defineOgImage } from '#imports'
 
 export interface CwaPageOgImage {
-  title: MaybeRefOrGetter<string | null | undefined>
-  description: MaybeRefOrGetter<string | null | undefined>
-  siteName: MaybeRefOrGetter<string | null | undefined>
+  title: MaybeRefOrGetter<string | undefined>
+  description: MaybeRefOrGetter<string | undefined>
+  siteName: MaybeRefOrGetter<string | undefined>
 }
 
 export function useCwaPageOgImage(page: CwaPageOgImage): void {

@@ -1,6 +1,6 @@
 // Converts a component description's inline Markdown to the small, safe HTML the add component dialog shows.
 import MarkdownIt from 'markdown-it'
-import type Token from 'markdown-it/lib/token.mjs'
+import type { Token } from 'markdown-it'
 
 const SAFE_SCHEMES = ['http', 'https', 'mailto']
 const SCHEME = /^([a-z][a-z\d+.-]*):/i
@@ -22,7 +22,7 @@ const markdown = new MarkdownIt('zero', { html: false, breaks: true })
   .enable(['escape', 'backticks', 'emphasis', 'link', 'newline'])
 markdown.validateLink = isSafeLink
 markdown.renderer.rules.link_open = (tokens, index, options, _env, self) => {
-  const href = tokens[index]!.attrGet('href') ?? ''
+  const href = String(tokens[index]!.attrGet('href') ?? '')
   if (/^(?:https?:)?\/\//i.test(href)) {
     tokens[index]!.attrSet('target', '_blank')
     tokens[index]!.attrSet('rel', 'noopener noreferrer')
