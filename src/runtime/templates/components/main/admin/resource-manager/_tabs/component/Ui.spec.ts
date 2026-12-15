@@ -7,6 +7,7 @@ import Select from '#cwa/templates/components/ui/Select.vue'
 import MultiSelect from '#cwa/templates/components/ui/MultiSelect.vue'
 import Ui from './Ui.vue'
 import { CwaServices } from '#cwa/cwa-services'
+import { fakeSetFieldState } from '../../../../../../../../../test/utils/fake-field-states'
 
 enableAutoUnmount(afterEach)
 
@@ -26,6 +27,7 @@ const mockCwa = {
     getWaitForRequestPromise: vi.fn().mockResolvedValue(undefined),
     updateResource: mockUpdateResource,
     registerPendingUpdate: vi.fn(() => () => {}),
+    setFieldState: fakeSetFieldState(at => store.byId[at]),
   },
   admin: { isEditing: true, resourceStackManager: { currentStackItem, currentIri: iri, forcePublishedVersion: ref(undefined) } },
 }

@@ -171,21 +171,20 @@ export const useCwaResourceModel = <T, S = T>(iri: Ref<string | undefined>, prop
 
   type States = Parameters<Parameters<typeof writeFieldStates>[0]>[0]
 
-  function record(at: string | undefined, write: (states: States, entry: ReturnType<typeof resourceAt>, field: string) => void) {
+  function record(at: string | undefined, write: (states: States, target: string, field: string) => void) {
     const field = rootProperty.value
-    at && writeFieldStates(states => write(states, resourceAt(at), field))
+    at && writeFieldStates(states => write(states, at, field))
   }
 
   function onRequest(sentTo: string, done: Promise<{ resource?: CwaResource, error?: any }> | undefined, sent: Sent) {
     if (!done) {
-      record(sentTo, (states, entry, field) => states.skipped(entry, field))
+      record(sentTo, (states, target, field) => states.skipped($cwa, target, field))
       return
     }
     const field = rootProperty.value
-    const sending = $cwa.resources.getResource(sentTo).value
-    writeFieldStates(states => states.started(sending, [field]))
+    writeFieldStates(states => states.started($cwa, sentTo, [field]))
     done.then(({ resource, error }) => writeFieldStates((states) => {
-      states.settled(sending, [field], resource, error, at => $cwa.resources.getResource(at).value)
+      states.settled($cwa, sentTo, [field], resource, error)
       error && states.trackFailedSave($cwa, failedSave(sentTo, sent))
     }))
   }
@@ -212,7 +211,7 @@ export const useCwaResourceModel = <T, S = T>(iri: Ref<string | undefined>, prop
       reset: () => {
         for (const at of new Set([sentTo, ...$cwa.resources.findAllPublishableIris(sentTo)])) {
           resetValue(at)
-          record(at, (states, entry, each) => states.cleared(entry, each))
+          record(at, (states, target, field) => states.cleared($cwa, target, field))
         }
       },
     }
@@ -227,7 +226,7 @@ export const useCwaResourceModel = <T, S = T>(iri: Ref<string | undefined>, prop
     queued.forEach(change => change.untrack?.())
     queued.clear()
     pendingSubmit.value = false
-    new Set(dropped).forEach(at => record(at, (states, entry, field) => states.unqueued(entry, field)))
+    new Set(dropped).forEach(at => record(at, (states, target, field) => states.unqueued($cwa, target, field)))
   }
 
   function hold(untrack?: () => void) {
@@ -244,7 +243,7 @@ export const useCwaResourceModel = <T, S = T>(iri: Ref<string | undefined>, prop
       queued.delete(change.iri)
       queued.set(change.iri, change)
       pendingSubmit.value = true
-      record(change.iri, (states, entry, field) => states.edited(entry, field))
+      record(change.iri, (states, target, field) => states.edited($cwa, target, field))
       return episode
     }
     return start(change)
@@ -310,7 +309,7 @@ export const useCwaResourceModel = <T, S = T>(iri: Ref<string | undefined>, prop
 
     if (ops?.valid && !ops.valid(newLocalValue)) {
       pendingSubmit.value = debouncing || !!queued.size
-      record(submittingIri, (states, entry, field) => states.unqueued(entry, field))
+      record(submittingIri, (states, target, field) => states.unqueued($cwa, target, field))
       return
     }
 
@@ -320,7 +319,7 @@ export const useCwaResourceModel = <T, S = T>(iri: Ref<string | undefined>, prop
     // if the resource has been deleted, this will trigger a store value update but we do not need to submit this
     if (submittingResource === undefined || (!isSubmitting.value && !hasExtra && isUnchanged(submittingResource.data ? get(submittingResource.data, property) : undefined, newLocalValue))) {
       pendingSubmit.value = debouncing || !!queued.size
-      record(submittingIri, (states, entry, field) => states.skipped(entry, field))
+      record(submittingIri, (states, target, field) => states.skipped($cwa, target, field))
       submittingIri === iri.value && !debouncing && isEqual(localValue.value, newLocalValue) && resetValue()
       return
     }
@@ -329,7 +328,7 @@ export const useCwaResourceModel = <T, S = T>(iri: Ref<string | undefined>, prop
     const submittingValue = rootValue(newLocalValue, submittingIri)
 
     pendingSubmit.value = debouncing || !!queued.size
-    record(submittingIri, (states, entry, field) => states.unqueued(entry, field))
+    record(submittingIri, (states, target, field) => states.unqueued($cwa, target, field))
     let failed = false
     let local = false
     const data = {
@@ -392,7 +391,7 @@ export const useCwaResourceModel = <T, S = T>(iri: Ref<string | undefined>, prop
     const typedIri = iri.value
     const typedEndpoint = endpoint.value
     waitingIri = typedIri
-    record(typedIri, (states, entry, field) => states.edited(entry, field))
+    record(typedIri, (states, target, field) => states.edited($cwa, target, field))
     const submit = debounce(() => {
       debouncing = false
       if (remoteChange.value) {
@@ -453,8 +452,8 @@ export const useCwaResourceModel = <T, S = T>(iri: Ref<string | undefined>, prop
     conflict: (held) => {
       const previous = heldChange.value
       heldChange.value = held as typeof heldChange.value
-      previous && record(previous.iri, (states, entry, field) => states.held(entry, field, undefined))
-      held && record(held.iri, (states, entry, field) => states.held(entry, field, {
+      previous && record(previous.iri, (states, target, field) => states.held($cwa, target, field, undefined))
+      held && record(held.iri, (states, target, field) => states.held($cwa, target, field, {
         ...(held.change.user && { user: { id: held.change.user.id, name: held.change.name } }),
         value: held.change.value,
       }))
@@ -464,7 +463,7 @@ export const useCwaResourceModel = <T, S = T>(iri: Ref<string | undefined>, prop
 
   function retry() {
     if (localValue.value === undefined) {
-      record(iri.value, (states, entry, field) => states.retryWrite(entry, field))
+      record(iri.value, (states, target, field) => states.retryWrite($cwa, target, field))
       return Promise.resolve()
     }
     const value = localValue.value
@@ -479,7 +478,7 @@ export const useCwaResourceModel = <T, S = T>(iri: Ref<string | undefined>, prop
     }
     cancelPending()
     resetValue()
-    record(iri.value, (states, entry, field) => states.cleared(entry, field))
+    record(iri.value, (states, target, field) => states.cleared($cwa, target, field))
   }
 
   onBeforeUnmount(() => {

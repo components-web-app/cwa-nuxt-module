@@ -107,12 +107,11 @@ export function moveHeldUploads($cwa: Cwa, from: string, to: string, fields: str
 
 export function fieldStateReporter($cwa: Cwa, field: string) {
   return (sentTo: string, done?: Promise<{ resource?: CwaResource, error?: any }>) => {
-    const sending = $cwa.resources.getResource(sentTo).value
     if (!done) {
       return
     }
-    writeFieldStates(states => states.started(sending, [field]))
-    done.then(({ resource: answer, error }) => writeFieldStates(states => states.settled(sending, [field], answer, error, at => $cwa.resources.getResource(at).value)))
+    writeFieldStates(states => states.started($cwa, sentTo, [field]))
+    done.then(({ resource: answer, error }) => writeFieldStates(states => states.settled($cwa, sentTo, [field], answer, error)))
   }
 }
 

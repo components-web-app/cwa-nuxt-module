@@ -33,11 +33,11 @@ vi.mock('#cwa/resources/field-state-writer', () => ({
     skipped: () => {},
     cleared: () => {},
     held: () => {},
-    started: (entry: any, fields: string[]) => fields.forEach((field) => {
-      entry.fieldStates = { ...entry.fieldStates, [field]: { status: 'saving', waiting: false, slow: false } }
+    started: (_owner: unknown, _iri: string, fields: string[]) => fields.forEach((field) => {
+      store.entry.fieldStates = { ...store.entry.fieldStates, [field]: { status: 'saving', waiting: false, slow: false } }
     }),
-    settled: (entry: any, fields: string[]) => fields.forEach((field) => {
-      entry.fieldStates = { ...entry.fieldStates, [field]: { status: 'saved', waiting: false, slow: false, savedAt: Date.now() } }
+    settled: (_owner: unknown, _iri: string, fields: string[]) => fields.forEach((field) => {
+      store.entry.fieldStates = { ...store.entry.fieldStates, [field]: { status: 'saved', waiting: false, slow: false, savedAt: Date.now() } }
     }),
   }),
 }))

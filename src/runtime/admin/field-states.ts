@@ -1,8 +1,11 @@
-import type { CwaCurrentResourceInterface, CwaFieldState } from '#cwa/storage/stores/resources/state'
+import { toRaw } from 'vue'
+import type { CwaFieldState } from '#cwa/storage/stores/resources/state'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 import type Cwa from '#cwa/cwa'
 
-type Entry = CwaCurrentResourceInterface | undefined
+type Owner = Pick<Cwa, 'services'>
+type FieldStateOwner = Pick<Cwa, 'resources' | 'resourcesManager' | 'services'>
+type Iri = string | undefined
 
 interface RequestError {
   statusCode?: number
@@ -15,50 +18,58 @@ interface Flight {
   timer?: ReturnType<typeof setTimeout>
 }
 
+interface RefusedWrite {
+  written: Map<string, CwaFieldState>
+  retry?: () => unknown
+}
+
+export interface FieldStateBookkeeping {
+  flights: Map<string, Flight>
+  refused: Map<string, RefusedWrite>
+}
+
 const SLOW_AFTER = 1000
 const PRECONDITION_FAILED = 'Someone else saved this first, so your change was not saved.'
 
-const flights = new WeakMap<object, Map<string, Flight>>()
-
-function flightOf(entry: object, field: string): Flight {
-  let fields = flights.get(entry)
-  if (!fields) {
-    fields = new Map()
-    flights.set(entry, fields)
-  }
-  let flight = fields.get(field)
-  if (!flight) {
-    flight = { count: 0 }
-    fields.set(field, flight)
-  }
-  return flight
+function bookkeepingOf(owner: FieldStateOwner): FieldStateBookkeeping {
+  return owner.services.get('fieldStates', () => ({ flights: new Map(), refused: new Map() }))
 }
 
-function stateOf(entry: CwaCurrentResourceInterface, field: string): CwaFieldState | undefined {
-  return entry.fieldStates?.[field]
+function flightKey(iri: string, field: string) {
+  return `${iri} ${field}`
 }
 
-function put(entry: CwaCurrentResourceInterface, field: string, state: CwaFieldState | undefined) {
-  if (state) {
-    entry.fieldStates = { ...entry.fieldStates, [field]: state }
-    return
-  }
-  if (entry.fieldStates && field in entry.fieldStates) {
-    const { [field]: _removed, ...rest } = entry.fieldStates
-    entry.fieldStates = rest
-  }
+function inFlight(owner: FieldStateOwner, iri: string, field: string) {
+  return bookkeepingOf(owner).flights.get(flightKey(iri, field))?.count ?? 0
+}
+
+function stored(owner: FieldStateOwner, iri: Iri): iri is string {
+  return !!iri && !!owner.resources.getResource(iri).value
+}
+
+function stateOf(owner: FieldStateOwner, iri: string, field: string): CwaFieldState | undefined {
+  return owner.resources.getResource(iri).value?.fieldStates?.[field]
+}
+
+function put(owner: FieldStateOwner, iri: string, field: string, state: CwaFieldState | undefined) {
+  owner.resourcesManager.setFieldState(iri, field, state)
 }
 
 function base(state: CwaFieldState | undefined): CwaFieldState {
   return { status: state?.status ?? 'idle', waiting: !!state?.waiting, slow: !!state?.slow }
 }
 
-function settle(entry: CwaCurrentResourceInterface, field: string) {
-  const flight = flightOf(entry, field)
+function settle(owner: FieldStateOwner, iri: string, field: string) {
+  const { flights } = bookkeepingOf(owner)
+  const key = flightKey(iri, field)
+  const flight = flights.get(key)
+  if (!flight) {
+    return 0
+  }
   flight.count = Math.max(0, flight.count - 1)
   if (!flight.count) {
     clearTimeout(flight.timer)
-    flight.timer = undefined
+    flights.delete(key)
   }
   return flight.count
 }
@@ -94,13 +105,13 @@ function errorOf(error: RequestError, field: string): NonNullable<CwaFieldState[
   return { kind: 'server', status, message: detail }
 }
 
-export function edited(entry: Entry, field: string) {
-  if (!entry) {
+export function edited(owner: FieldStateOwner, iri: Iri, field: string) {
+  if (!stored(owner, iri)) {
     return
   }
-  const state = stateOf(entry, field)
+  const state = stateOf(owner, iri, field)
   const keep = state?.status === 'saving' || state?.status === 'conflict'
-  put(entry, field, {
+  put(owner, iri, field, {
     ...base(state),
     status: keep ? state!.status : 'pending',
     waiting: true,
@@ -108,145 +119,140 @@ export function edited(entry: Entry, field: string) {
   })
 }
 
-export function unqueued(entry: Entry, field: string) {
-  const state = entry && stateOf(entry, field)
-  if (entry && state) {
-    put(entry, field, state.status === 'pending' && !flightOf(entry, field).count ? undefined : { ...state, waiting: false })
+export function unqueued(owner: FieldStateOwner, iri: Iri, field: string) {
+  const state = stored(owner, iri) ? stateOf(owner, iri, field) : undefined
+  if (iri && state) {
+    put(owner, iri, field, state.status === 'pending' && !inFlight(owner, iri, field) ? undefined : { ...state, waiting: false })
   }
 }
 
-export function skipped(entry: Entry, field: string) {
-  const state = entry && stateOf(entry, field)
-  if (!entry || !state || flightOf(entry, field).count) {
-    unqueued(entry, field)
+export function skipped(owner: FieldStateOwner, iri: Iri, field: string) {
+  const state = stored(owner, iri) ? stateOf(owner, iri, field) : undefined
+  if (!iri || !state || inFlight(owner, iri, field)) {
+    unqueued(owner, iri, field)
     return
   }
   if (state.status === 'pending') {
-    put(entry, field, undefined)
+    put(owner, iri, field, undefined)
     return
   }
-  put(entry, field, state.status === 'saving' ? { ...base(state), status: 'saved', waiting: false, savedAt: Date.now() } : { ...state, waiting: false })
+  put(owner, iri, field, state.status === 'saving' ? { ...base(state), status: 'saved', waiting: false, savedAt: Date.now() } : { ...state, waiting: false })
 }
 
-export function started(entry: Entry, fields: string[]) {
-  if (!entry) {
+export function started(owner: FieldStateOwner, iri: Iri, fields: string[]) {
+  if (!stored(owner, iri)) {
     return
   }
+  const { flights } = bookkeepingOf(owner)
   for (const field of fields) {
-    const flight = flightOf(entry, field)
+    const key = flightKey(iri, field)
+    const flight = flights.get(key) ?? { count: 0 }
+    flights.set(key, flight)
     flight.count++
     if (!flight.timer) {
       flight.timer = setTimeout(() => {
-        const state = stateOf(entry, field)
-        flight.count && state && put(entry, field, { ...state, slow: true })
+        const state = stateOf(owner, iri, field)
+        flight.count && state && put(owner, iri, field, { ...state, slow: true })
       }, SLOW_AFTER)
     }
-    put(entry, field, { ...base(stateOf(entry, field)), status: 'saving' })
+    put(owner, iri, field, { ...base(stateOf(owner, iri, field)), status: 'saving' })
   }
 }
 
-export function succeeded(entry: Entry, fields: string[], to: Entry = entry) {
-  if (!entry) {
+export function succeeded(owner: FieldStateOwner, iri: Iri, fields: string[], to: Iri = iri) {
+  if (!stored(owner, iri)) {
     return
   }
+  const target = stored(owner, to) ? to : iri
   for (const field of fields) {
-    const inFlight = settle(entry, field)
-    const state = stateOf(entry, field)
+    const flying = settle(owner, iri, field)
+    const state = stateOf(owner, iri, field)
     const next: CwaFieldState = state?.held
-      ? { ...state, slow: !!inFlight && state.slow }
+      ? { ...state, slow: !!flying && state.slow }
       : {
           ...base(state),
-          status: inFlight || state?.waiting ? 'saving' : 'saved',
-          slow: !!inFlight && !!state?.slow,
+          status: flying || state?.waiting ? 'saving' : 'saved',
+          slow: !!flying && !!state?.slow,
           savedAt: Date.now(),
         }
-    put(entry, field, undefined)
-    put(to ?? entry, field, next)
+    put(owner, iri, field, undefined)
+    put(owner, target, field, next)
   }
 }
 
-export function failed(entry: Entry, fields: string[], error: RequestError, to: Entry = entry) {
-  if (!entry) {
+export function failed(owner: FieldStateOwner, iri: Iri, fields: string[], error: RequestError, to: Iri = iri) {
+  if (!stored(owner, iri)) {
     return
   }
-  const target = to ?? entry
+  const target = stored(owner, to) ? to : iri
   for (const field of fields) {
-    const inFlight = settle(entry, field)
-    const state = stateOf(entry, field)
-    const own = target === entry ? state : stateOf(target, field)
-    const fieldError = errorOf(error, field)
+    const flying = settle(owner, iri, field)
+    const state = stateOf(owner, iri, field)
+    const own = target === iri ? state : stateOf(owner, target, field)
     const heldValue = own?.held
-    put(entry, field, undefined)
-    put(target, field, {
+    put(owner, iri, field, undefined)
+    put(owner, target, field, {
       ...base(state),
       waiting: !!state?.waiting || !!own?.waiting,
-      slow: !!inFlight && !!state?.slow,
+      slow: !!flying && !!state?.slow,
       status: heldValue ? 'conflict' : 'error',
-      error: fieldError,
+      error: errorOf(error, field),
       ...(heldValue && { held: heldValue }),
     })
   }
 }
 
-export function settled(entry: Entry, fields: string[], response: CwaResource | undefined, error: RequestError | undefined, find: (iri: string) => Entry) {
+export function settled(owner: FieldStateOwner, iri: Iri, fields: string[], response: CwaResource | undefined, error: RequestError | undefined) {
   const answered = error ? error.statusCode === 412 && error.data?.['@id'] : response?.['@id']
-  const to = typeof answered === 'string' ? find(answered) : undefined
-  error ? failed(entry, fields, error, to) : succeeded(entry, fields, to)
+  const to = typeof answered === 'string' ? answered : undefined
+  error ? failed(owner, iri, fields, error, to) : succeeded(owner, iri, fields, to)
 }
 
-export function held(entry: Entry, field: string, change: CwaFieldState['held']) {
-  if (!entry) {
+export function held(owner: FieldStateOwner, iri: Iri, field: string, change: CwaFieldState['held']) {
+  if (!stored(owner, iri)) {
     return
   }
-  const state = stateOf(entry, field)
+  const state = stateOf(owner, iri, field)
   if (change) {
-    put(entry, field, { ...base(state), status: 'conflict', held: change })
+    put(owner, iri, field, { ...base(state), status: 'conflict', held: change })
     return
   }
   if (!state) {
     return
   }
-  const status = flightOf(entry, field).count ? 'saving' : state.waiting ? 'pending' : undefined
-  put(entry, field, status ? { ...base(state), status } : undefined)
+  const status = inFlight(owner, iri, field) ? 'saving' : state.waiting ? 'pending' : undefined
+  put(owner, iri, field, status ? { ...base(state), status } : undefined)
 }
 
-export function cleared(entry: Entry, field: string) {
-  entry && put(entry, field, undefined)
+export function cleared(owner: FieldStateOwner, iri: Iri, field: string) {
+  stored(owner, iri) && put(owner, iri, field, undefined)
 }
 
-interface RefusedWrite {
-  id: number
-  fields: string[]
-  retry?: () => unknown
+function untouched(owner: FieldStateOwner, iri: string, refused: RefusedWrite, field: string) {
+  const state = stateOf(owner, iri, field)
+  return !!state && toRaw(state) === refused.written.get(field)
 }
 
-const REFUSED = Symbol('refused')
-const refusedWrites = new WeakMap<object, RefusedWrite>()
-let refusals = 0
-
-function untouched(entry: CwaCurrentResourceInterface, refused: RefusedWrite, field: string) {
-  return (stateOf(entry, field) as { [REFUSED]?: number } | undefined)?.[REFUSED] === refused.id
-}
-
-export function writeSaved(entry: Entry) {
-  const refused = entry && refusedWrites.get(entry)
-  if (!entry || !refused) {
+export function writeSaved(owner: FieldStateOwner, iri: Iri) {
+  const refusals = bookkeepingOf(owner).refused
+  const refused = iri ? refusals.get(iri) : undefined
+  if (!stored(owner, iri) || !refused) {
     return
   }
-  refusedWrites.delete(entry)
-  for (const field of refused.fields) {
-    untouched(entry, refused, field) && put(entry, field, undefined)
+  refusals.delete(iri)
+  for (const field of refused.written.keys()) {
+    untouched(owner, iri, refused, field) && put(owner, iri, field, undefined)
   }
 }
 
-export function writeRefused(entry: Entry, messages: Record<string, string>, status: number, retry?: () => unknown) {
-  if (!entry) {
+export function writeRefused(owner: FieldStateOwner, iri: Iri, messages: Record<string, string>, status: number, retry?: () => unknown) {
+  if (!stored(owner, iri)) {
     return
   }
-  writeSaved(entry)
-  const refused: RefusedWrite = { id: ++refusals, fields: Object.keys(messages), retry }
+  writeSaved(owner, iri)
+  const refused: RefusedWrite = { written: new Map(), retry }
   for (const [field, message] of Object.entries(messages)) {
-    const state = stateOf(entry, field)
+    const state = stateOf(owner, iri, field)
     const next: CwaFieldState = {
       ...base(state),
       slow: false,
@@ -254,14 +260,15 @@ export function writeRefused(entry: Entry, messages: Record<string, string>, sta
       error: { kind: 'violation', status, message },
       ...(state?.held && { held: state.held }),
     }
-    put(entry, field, Object.defineProperty(next, REFUSED, { value: refused.id }))
+    refused.written.set(field, next)
+    put(owner, iri, field, next)
   }
-  refusedWrites.set(entry, refused)
+  bookkeepingOf(owner).refused.set(iri, refused)
 }
 
-export function retryWrite(entry: Entry, field: string) {
-  const refused = entry && refusedWrites.get(entry)
-  if (!entry || !refused || !untouched(entry, refused, field)) {
+export function retryWrite(owner: FieldStateOwner, iri: Iri, field: string) {
+  const refused = iri ? bookkeepingOf(owner).refused.get(iri) : undefined
+  if (!stored(owner, iri) || !refused || !untouched(owner, iri, refused, field)) {
     return false
   }
   refused.retry?.()
@@ -280,8 +287,6 @@ export interface FailedSaves {
   saves: Map<string, FailedSave>
   listeners: Set<() => void>
 }
-
-type Owner = Pick<Cwa, 'services'>
 
 function failuresOf(owner: Owner): FailedSaves {
   return owner.services.get('failedSaves', () => ({ saves: new Map(), listeners: new Set<() => void>() }))

@@ -4,6 +4,7 @@ import { ref, nextTick, onBeforeUnmount, shallowRef } from 'vue'
 import { useCwaResourceModel } from '#cwa/composables/cwa-resource-model'
 import type { ModelEditor } from '#cwa/resources/model-editors'
 import { CwaServices } from '#cwa/cwa-services'
+import { fakeSetFieldState } from '../../../test/utils/fake-field-states'
 
 vi.mock('vue', async () => {
   const mod = await vi.importActual<typeof import('vue')>('vue')
@@ -19,14 +20,17 @@ const mockRegisterPendingUpdate = vi.hoisted(() => vi.fn((iri: string, flush: (k
   return () => pendingUpdates.delete(iri)
 }))
 
+const cwaServices = vi.hoisted(() => ({ current: undefined as CwaServices | undefined }))
+
 vi.mock('#cwa/composables/cwa', () => ({
   useCwa: () => ({
-    services: new CwaServices(),
+    services: cwaServices.current ??= new CwaServices(),
     resources: { getResource: mockGetResource },
     resourcesManager: {
       getWaitForRequestPromise: mockGetWaitForRequestPromise,
       updateResource: mockUpdateResource,
       registerPendingUpdate: mockRegisterPendingUpdate,
+      setFieldState: (...args: Parameters<ReturnType<typeof fakeSetFieldState>>) => fakeSetFieldState(iri => mockGetResource(iri)?.value)(...args),
     },
   }),
 }))
@@ -92,6 +96,7 @@ describe('useCwaResourceModel', () => {
   const iri = ref<string | undefined>('/my/resource')
 
   beforeEach(() => {
+    cwaServices.current = new CwaServices()
     iri.value = '/my/resource'
     mockEndpoint.value = '/my/resource'
     vi.clearAllMocks()
@@ -839,10 +844,11 @@ describe('useCwaResourceModel', () => {
 
     test('retry() with nothing typed runs again the whole-resource write the API refused for this field (#461)', async () => {
       const { writeRefused } = await import('#cwa/admin/field-states')
+      const { useCwa } = await import('#cwa/composables/cwa')
       const resource = ref<any>({ data: { title: 'Store' } })
       mockGetResource.mockReturnValue(resource)
       const write = vi.fn()
-      writeRefused(resource.value, { title: 'Add a title.' }, 422, write)
+      writeRefused(useCwa(), '/my/resource', { title: 'Add a title.' }, 422, write)
       const { retry } = useCwaResourceModel(iri, 'title')
 
       await retry()

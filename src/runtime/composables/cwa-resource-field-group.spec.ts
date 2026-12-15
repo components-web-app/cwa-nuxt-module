@@ -5,6 +5,7 @@ import type { Ref } from 'vue'
 import { useCwaResourceFieldGroup } from '#cwa/composables/cwa-resource-field-group'
 import type { ModelEditor } from '#cwa/resources/model-editors'
 import { CwaServices } from '#cwa/cwa-services'
+import { fakeSetFieldState } from '../../../test/utils/fake-field-states'
 
 vi.mock('vue', async () => {
   const mod = await vi.importActual<typeof import('vue')>('vue')
@@ -28,6 +29,7 @@ vi.mock('#cwa/composables/cwa', async () => {
         getWaitForRequestPromise: vi.fn().mockResolvedValue(undefined),
         updateResource: mockUpdateResource,
         registerPendingUpdate: vi.fn(() => () => {}),
+        setFieldState: (...args: Parameters<ReturnType<typeof fakeSetFieldState>>) => fakeSetFieldState(iri => store.byId[iri])(...args),
       },
     }),
   }

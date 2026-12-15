@@ -14,11 +14,13 @@ import { createError } from 'h3'
 import type { CwaResourcesGettersInterface } from './getters'
 import type {
   CwaCurrentResourceInterface,
+  CwaFieldState,
   CwaResourceApiStateGeneral,
   CwaResourceApiStateSuccess,
   CwaResourcesStateInterface,
 } from './state'
 import { CwaResourceApiStatuses, NEW_RESOURCE_IRI } from './state'
+import { withFieldState } from './field-state-map'
 import type { AddResourceEvent } from '#cwa/admin/resource-stack-manager'
 import { navigateTo, showError, useRequestHeaders, useRequestURL, useResponseHeader } from 'nuxt/app'
 import type { NuxtApp } from 'nuxt/app'
@@ -54,6 +56,8 @@ declare type SetResourceStatusEvent = SetResourceInProgressStatusEvent | SetReso
 
 export interface RestoreResourceApiStateEvent { iri: string, apiState: CwaResourceApiStateSuccess }
 
+export interface SetFieldStateEvent { iri: string, field: string, state: CwaFieldState | undefined }
+
 export interface SetResourceFetchErrorEvent { iri: string, error?: CwaResourceError, isCurrent?: boolean, showErrorPage?: boolean, nuxtApp: NuxtApp }
 
 interface InitResourceEvent {
@@ -71,6 +75,7 @@ export interface CwaResourcesActionsInterface {
   setResourceFetchStatus (event: SetResourceStatusEvent): void
   setResourceFetchError (event: SetResourceFetchErrorEvent): void
   restoreResourceApiState (event: RestoreResourceApiStateEvent): void
+  setFieldState (event: SetFieldStateEvent): void
   saveResource(event: SaveResourceEvent | SaveNewResourceEvent): void
   deleteResource(event: DeleteResourceEvent): void
   mergeNewResource(iri: string): void
@@ -625,6 +630,13 @@ export default function (resourcesState: CwaResourcesStateInterface, resourcesGe
       const resource = resourcesState.current.byId[iri]
       if (resource) {
         resource.apiState = apiState
+      }
+    },
+    setFieldState({ iri, field, state }: SetFieldStateEvent): void {
+      const resource = resourcesState.current.byId[iri]
+      const next = resource && withFieldState(resource.fieldStates, field, state)
+      if (resource && next !== resource.fieldStates) {
+        resource.fieldStates = next
       }
     },
     async setResourceFetchError({ iri, error, isCurrent, showErrorPage, nuxtApp }: SetResourceFetchErrorEvent): Promise<void> {

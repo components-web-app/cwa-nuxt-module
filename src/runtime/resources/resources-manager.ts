@@ -20,6 +20,7 @@ import {
 } from './resource-utils'
 import type { CwaResource } from './resource-utils'
 import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
+import type { CwaFieldState } from '#cwa/storage/stores/resources/state'
 import { keyedQueue } from './keyed-queue'
 import type Fetcher from '#cwa/api/fetcher/fetcher'
 import type { AddResourceEvent, ResourceStackItem } from '#cwa/admin/resource-stack-manager'
@@ -156,6 +157,11 @@ export class ResourcesManager {
   // @internal
   public async flushPendingUpdates() {
     await Promise.all([...this.pendingUpdates.values()].flatMap(flushes => [...flushes]).map(flush => flush(false)))
+  }
+
+  /** @internal */
+  public setFieldState(iri: string, field: string, state: CwaFieldState | undefined) {
+    this.resourcesStore.setFieldState({ iri, field, state })
   }
 
   /** @internal */

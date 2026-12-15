@@ -7,6 +7,7 @@ import { CwaResourceApiStatuses, NEW_RESOURCE_IRI } from '#cwa/storage/stores/re
 import type { CwaCurrentResourceInterface } from '#cwa/storage/stores/resources/state'
 import type Cwa from '#cwa/cwa'
 import { CwaServices } from '#cwa/cwa-services'
+import { fakeSetFieldState } from '../../../test/utils/fake-field-states'
 
 const DRAFT = '/component/images/draft'
 const LIVE = '/component/images/live'
@@ -32,7 +33,10 @@ function setup(current: string = DRAFT, fields = ['alt', 'file']) {
       getResource: (iri: string) => computed(() => entries[iri]),
       findAllPublishableIris: (iri: string) => [DRAFT, LIVE].includes(iri) ? [DRAFT, LIVE] : [iri],
     },
-    resourcesManager: { onWriteSaved: vi.fn((_handler: (event: { endpoint: string, data: unknown }) => void) => () => undefined) },
+    resourcesManager: {
+      onWriteSaved: vi.fn((_handler: (event: { endpoint: string, data: unknown }) => void) => () => undefined),
+      setFieldState: fakeSetFieldState(iri => entries[iri]),
+    },
   }
   const show = vi.fn()
   unregister = registerBarFields($cwa as unknown as Cwa, { iri: () => current, fields: () => fields, show })

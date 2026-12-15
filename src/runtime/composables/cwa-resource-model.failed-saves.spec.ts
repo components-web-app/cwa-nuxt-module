@@ -5,6 +5,7 @@ import { useCwaResourceModel } from '#cwa/composables/cwa-resource-model'
 import { failedSaves, forgetFailedSave } from '#cwa/admin/field-states'
 import { labelModelField } from '#cwa/resources/model-editors'
 import { CwaServices } from '#cwa/cwa-services'
+import { fakeSetFieldState } from '../../../test/utils/fake-field-states'
 
 vi.mock('vue', async () => {
   const mod = await vi.importActual<typeof import('vue')>('vue')
@@ -43,6 +44,7 @@ beforeEach(() => {
     resourcesManager: {
       getWaitForRequestPromise: vi.fn().mockResolvedValue(undefined),
       registerPendingUpdate: vi.fn(() => () => {}),
+      setFieldState: fakeSetFieldState(iri => store[iri]),
       updateResource: vi.fn((event: { endpoint: string, onRequest?: (iri: string, done: Promise<unknown>) => void }) => new Promise((resolve) => {
         let settle!: (outcome: unknown) => void
         const done = new Promise((answered) => {

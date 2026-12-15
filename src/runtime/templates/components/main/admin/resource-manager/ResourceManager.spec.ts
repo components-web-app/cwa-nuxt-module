@@ -16,6 +16,7 @@ import Group from './_tabs/group/Group.vue'
 import { SHORT_SCREEN_QUERY, useOneBar } from '#cwa/admin/one-bar'
 import { axe } from '../../../../../../../test/utils/axe'
 import { stubVisualViewport } from '../../../../../../../test/utils/sheet-media'
+import { fakeSetFieldState } from '../../../../../../../test/utils/fake-field-states'
 import { CwaServices } from '#cwa/cwa-services'
 
 vi.mock('#cwa/templates/components/main/admin/resource-manager/_parts/ClonePlacementMenu.vue', () => ({
@@ -472,7 +473,7 @@ describe('ResourceManager', () => {
       })
       const cwa = makeCwa({ stackManager })
       const selected = reactive({ data: { '@id': '/component/1' } })
-      cwaState.cwa = { ...cwa, resourcesManager: { onWriteSaved: () => () => undefined }, resources: { ...cwa.resources, getResource: () => ({ value: selected }), findAllPublishableIris: (iri: string) => [iri] } }
+      cwaState.cwa = { ...cwa, resourcesManager: { onWriteSaved: () => () => undefined, setFieldState: fakeSetFieldState(() => selected) }, resources: { ...cwa.resources, getResource: () => ({ value: selected }), findAllPublishableIris: (iri: string) => [iri] } }
       const wrapper = await mountManager(document.body)
       resolverState.allMeta.value = [{ name: 'Publish', fields: [] }, { name: 'Upload', fields: ['file'] }]
       await nextTick()

@@ -11,7 +11,7 @@ import type { HeldUploads } from './admin/held-uploads'
 import type { RealtimeState } from './admin/remote-changes'
 import type { WriteViolations } from './admin/write-violations'
 import type { InlineEditors } from './admin/inline-editors'
-import type { FailedSaves } from './admin/field-states'
+import type { FailedSaves, FieldStateBookkeeping } from './admin/field-states'
 import type { LoadedPasswordPolicy } from './api/password-policy'
 
 export interface CwaServiceTypes {
@@ -29,6 +29,7 @@ export interface CwaServiceTypes {
   sitePath: { path: string }
   inlineEditors: InlineEditors
   failedSaves: FailedSaves
+  fieldStates: FieldStateBookkeeping
   passwordPolicy: LoadedPasswordPolicy
   editModeStart: { started: boolean }
   inlineEditorWarm: { warmed: boolean }

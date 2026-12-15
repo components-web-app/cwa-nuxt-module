@@ -51,8 +51,7 @@ function clearOnSave($cwa: Cwa) {
   $cwa.resourcesManager.onWriteSaved((event) => {
     const iri = iriOf(event)
     for (const each of new Set([iri, ...$cwa.resources.findAllPublishableIris(iri)])) {
-      const entry = $cwa.resources.getResource(each).value
-      entry && writeFieldStates(states => states.writeSaved(entry))
+      writeFieldStates(states => states.writeSaved($cwa, each))
     }
   })
 }
@@ -77,12 +76,11 @@ function claim($cwa: Cwa, error: CwaErrorEvent): CwaViolationError[] {
     messages[field] ??= violation.message
   }
   const first = fields.find(field => field in messages)
-  const entry = $cwa.resources.getResource(current).value
-  if (!first || !entry) {
+  if (!first || !$cwa.resources.getResource(current).value) {
     return violations
   }
   clearOnSave($cwa)
-  writeFieldStates(states => states.writeRefused(entry, messages, 422, event.retry))
+  writeFieldStates(states => states.writeRefused($cwa, current, messages, 422, event.retry))
   bar.show(first)
   return left
 }
