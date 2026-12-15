@@ -18,7 +18,7 @@ const mocks = vi.hoisted(() => ({
 }))
 vi.mock('#cwa/composables/cwa-confirm', () => ({ useCwaConfirm: () => mocks.confirm }))
 vi.mock('#cwa/composables/cwa-toast', () => ({ useCwaToast: () => ({ show: mocks.show, dismiss: vi.fn() }) }))
-vi.mock('#cwa/api/own-user-write', () => ({ writeOwnUser: mocks.write }))
+vi.mock('#cwa/admin/own-user-write', () => ({ writeOwnUser: mocks.write }))
 vi.mock('#cwa/admin/session-lock', () => ({ sessionLock: () => ({ stop: mocks.stop }) }))
 vi.mock('#build/cwa-login-path', () => ({ loginPath: '/sign-in' }))
 vi.mock('#app/composables/router', async importOriginal => ({ ...await importOriginal<object>(), navigateTo: mocks.navigateTo }))

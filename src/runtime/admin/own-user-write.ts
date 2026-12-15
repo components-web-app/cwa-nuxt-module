@@ -1,4 +1,3 @@
-import { toRaw } from 'vue'
 import type { FetchError } from 'ofetch'
 import type Cwa from '#cwa/cwa'
 import type { CwaUser } from '#cwa/storage/stores/auth/state'
@@ -20,23 +19,18 @@ export async function writeOwnUser($cwa: Cwa, data: Record<string, unknown>, fie
     return { fieldErrors: {}, failure: 'You\'re not signed in.' }
   }
   let outcome: Promise<{ resource?: CwaResource, error?: FetchError<any> }> | undefined
-  const event = {
+  const resource = await $cwa.resourcesManager.updateResource({
     endpoint,
     data,
+    reportErrors: false,
     onRequest: (_iri: string, done?: Promise<{ resource?: CwaResource, error?: FetchError<any> }>) => {
       outcome = done
     },
-  }
-  const resource = await $cwa.resourcesManager.updateResource(event)
+  })
   if (resource) {
     return { user: resource as CwaUser, fieldErrors: {} }
   }
   const error = (await outcome)?.error
-  for (const stored of $cwa.resourcesManager.errors) {
-    if (stored.event && toRaw(stored.event) === event) {
-      $cwa.resourcesManager.removeError(stored.timestamp)
-    }
-  }
   const fieldErrors: Record<string, string> = {}
   const unclaimed: string[] = []
   const violations = error?.statusCode === 422 && Array.isArray(error.data?.violations) ? error.data.violations as (Violation & { propertyPath?: string })[] : undefined

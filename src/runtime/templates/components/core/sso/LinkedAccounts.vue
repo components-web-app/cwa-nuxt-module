@@ -17,7 +17,6 @@ import { useCwaToast } from '#cwa/composables/cwa-toast'
 import { useSsoStepUp } from '#cwa/composables/sso-step-up'
 import type { SsoStepUp } from '#cwa/composables/sso-step-up'
 import { useStepUpAction } from '#cwa/composables/step-up-action'
-import type { StepUpProof } from '#cwa/composables/step-up-action'
 import { formatDateTime } from '#cwa/resources/date-time-input'
 
 const available = defineModel<boolean>('available')
@@ -109,10 +108,6 @@ function linkStep(row: Row, button: string): SsoStepUp {
   return { button, beside: row.name, hash: '#security' }
 }
 
-function proofOf({ password, twoFactorCode }: StepUpProof) {
-  return { password: password || undefined, twoFactorCode }
-}
-
 async function link(row: Row) {
   busy.value = row.id
   const step = linkStep(row, row.identity ? 'Link again' : 'Link')
@@ -143,7 +138,7 @@ async function link(row: Row) {
           tone: 'accent',
         },
         ...(refusal.kind === 'code' ? { given: '', twoFactor: { methods: refusal.methods } } : {}),
-        send: proof => startSsoLink($cwa, row.id, redirect, proofOf(proof)),
+        send: proof => startSsoLink($cwa, row.id, redirect, proof),
       })
       url = outcome.kind === 'done' ? outcome.value : undefined
       failure = outcome.kind === 'failed' ? outcome.error : undefined
@@ -179,7 +174,7 @@ async function unlink(row: Row) {
       go: 'Remove',
       tone: 'danger',
     },
-    send: proof => unlinkSsoIdentity($cwa, row.id, proofOf(proof)),
+    send: proof => unlinkSsoIdentity($cwa, row.id, proof),
   })
   const failure = outcome.kind === 'failed' ? outcome.error : undefined
   if (outcome.kind === 'done') {

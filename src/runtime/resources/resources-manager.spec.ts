@@ -502,6 +502,34 @@ describe('Resources manager', () => {
       )
     })
 
+    test('a write whose caller words its own failure stores no error, yet hands the failure to onRequest', async () => {
+      const { resourcesManager, cwaFetch, errorStoreActions } = createResourcesManager()
+      const failure = Object.assign(new Error('Unprocessable'), { statusCode: 422, data: { violations: [] } })
+      cwaFetch.fetch.mockRejectedValue(failure)
+      let outcome: Promise<unknown> | undefined
+      const resource = await resourcesManager.updateResource({
+        endpoint: '/users/1',
+        data: { plainPassword: 'x' },
+        reportErrors: false,
+        onRequest: (_iri, done) => {
+          outcome = done
+        },
+      })
+      expect(resource).toBeUndefined()
+      expect(await outcome).toEqual({ resource: undefined, error: failure })
+      expect(errorStoreActions.error).not.toHaveBeenCalled()
+    })
+
+    test('a 412 still reaches preconditionFailed when the caller words its own failure', async () => {
+      const { resourcesManager, cwaFetch, errorStoreActions } = createResourcesManager()
+      const theirs = { '@id': '/users/1' }
+      cwaFetch.fetch.mockRejectedValue(Object.assign(new Error('Precondition Failed'), { statusCode: 412, data: theirs }))
+      resourcesManager.preconditionFailed = vi.fn(() => false)
+      await resourcesManager.updateResource({ endpoint: '/users/1', data: { plainPassword: 'x' }, reportErrors: false })
+      expect(resourcesManager.preconditionFailed).toHaveBeenCalledWith(expect.objectContaining({ endpoint: '/users/1' }), '/users/1', theirs)
+      expect(errorStoreActions.error).not.toHaveBeenCalled()
+    })
+
     test('saves locally without fetching when resource is not persisted', async () => {
       const { resourcesManager, cwaFetch, resourcesStoreActions } = createResourcesManager()
       resourcesStoreActions.getResource.mockReturnValue({

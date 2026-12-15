@@ -10,7 +10,6 @@ import type { CwaResourcesStoreInterface, ResourcesStore } from '../storage/stor
 import type { CwaFetcherStoreInterface, FetcherStore } from '../storage/stores/fetcher/fetcher-store'
 import { useProcess } from '../composables/process'
 import type CwaFetch from './fetcher/cwa-fetch'
-import { SSO_SIGN_IN_KEY } from './sso-sign-in-key'
 import type Mercure from './mercure'
 import type Fetcher from './fetcher/fetcher'
 import { useNuxtApp, useRoute, useRouter } from '#imports'
@@ -21,6 +20,8 @@ interface Credentials {
   username: string
   password: string
 }
+
+export const SSO_SIGN_IN_KEY = 'cwa_sso_sign_in'
 
 export type CwaSignInMethod = 'password' | { provider: string, name: string }
 

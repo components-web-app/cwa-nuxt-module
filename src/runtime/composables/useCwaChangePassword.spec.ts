@@ -27,10 +27,9 @@ function codeError(message: string, methods: string[]) {
 
 function mockCwa(answer: (event: any) => { resource?: any, error?: any }, user: Record<string, any> = {}) {
   const errors: any[] = []
-  const removeError = vi.fn()
   const updateResource = vi.fn(async (event: any) => {
     const { resource, error } = answer(event)
-    if (error) {
+    if (error && event.reportErrors !== false) {
       errors.push({ timestamp: 1, event })
     }
     event.onRequest?.(event.endpoint, Promise.resolve({ resource, error }))
@@ -39,9 +38,9 @@ function mockCwa(answer: (event: any) => { resource?: any, error?: any }, user: 
   // @ts-expect-error partial mock
   vi.spyOn(cwaComposable, 'useCwa').mockReturnValue({
     auth: { user: { '@id': ME, 'roles': ['ROLE_ADMIN'], ...user } },
-    resourcesManager: { updateResource, removeError, get errors() { return errors } },
+    resourcesManager: { updateResource, get errors() { return errors } },
   })
-  return { updateResource, removeError }
+  return { updateResource, errors }
 }
 
 afterEach(() => {
@@ -79,9 +78,9 @@ describe('useCwaChangePassword', () => {
     expect(updateResource).not.toHaveBeenCalled()
   })
 
-  test('a 422 on oldPassword lands in fieldErrors.oldPassword, and its stored error is dismissed without a toast', async () => {
+  test('a 422 on oldPassword lands in fieldErrors.oldPassword, and no error is stored or toasted', async () => {
     const message = 'You have not entered your current password correctly. Please try again.'
-    const { updateResource, removeError } = mockCwa(() => ({ error: violationError('oldPassword', message) }))
+    const { updateResource, errors } = mockCwa(() => ({ error: violationError('oldPassword', message) }))
     const { oldPassword, password, repeatPassword, submit, fieldErrors, saved } = useCwaChangePassword()
     oldPassword.value = 'wrong'
     password.value = 'new-secret'
@@ -89,7 +88,7 @@ describe('useCwaChangePassword', () => {
     expect(await submit()).toBe(false)
     expect(updateResource).toHaveBeenCalledTimes(1)
     expect(fieldErrors.value).toStrictEqual({ oldPassword: message })
-    expect(removeError).toHaveBeenCalledWith(1)
+    expect(errors).toEqual([])
     expect(showToast).not.toHaveBeenCalled()
     expect(saved.value).toBe(false)
     expect(oldPassword.value).toBe('wrong')

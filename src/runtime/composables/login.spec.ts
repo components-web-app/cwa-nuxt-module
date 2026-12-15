@@ -7,7 +7,7 @@ import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { flushPromises, mount } from '@vue/test-utils'
 import * as cwaComposable from '#cwa/composables/cwa'
 import { useCwaLogin } from '#cwa/composables/login'
-import { SSO_SIGN_IN_KEY } from '#cwa/api/sso-sign-in-key'
+import { SSO_SIGN_IN_KEY } from '#cwa/api/auth'
 
 // `vi.mock('#imports')` does NOT intercept — see #265. Use mockNuxtImport.
 const mockNavigateTo = vi.hoisted(() => vi.fn())

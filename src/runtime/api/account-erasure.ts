@@ -1,18 +1,12 @@
 import type Cwa from '#cwa/cwa'
-import { proofBody } from './personal-data-export'
 import type { PersonalDataProof } from './personal-data-export'
+import { jsonPost, proofBody } from './json-post'
 import { twoFactorRefusal, userIdOf } from './two-factor'
 
 const TIMEOUT = 30000
 
 function post($cwa: Pick<Cwa, 'cwaFetch'>, path: string, proof: PersonalDataProof) {
-  return $cwa.cwaFetch.fetch<undefined>(path, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: proofBody(proof),
-    retry: 0,
-    timeout: TIMEOUT,
-  })
+  return $cwa.cwaFetch.fetch<undefined>(path, jsonPost(proofBody(proof), TIMEOUT))
 }
 
 export function deleteOwnAccount($cwa: Pick<Cwa, 'cwaFetch'>, proof: PersonalDataProof) {
