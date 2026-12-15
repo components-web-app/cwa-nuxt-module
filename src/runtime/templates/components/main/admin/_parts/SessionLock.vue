@@ -30,8 +30,8 @@ import { expiryLeadLabel, idleLimitMs, sessionLock, warningLeadLabel } from '#cw
 import { failedSaves, onFailedSavesChange } from '#cwa/admin/saving/field-states'
 import { loginPath } from '#build/cwa-login-path'
 
-const TwoFactorPage = defineAsyncComponent(() => import('#cwa/templates/components/main/auth/_parts/TwoFactorPage.vue'))
-const TwoFactorSetupPage = defineAsyncComponent(() => import('#cwa/templates/components/main/auth/_parts/TwoFactorSetupPage.vue'))
+const TwoFactorPage = defineAsyncComponent(() => import('#cwa/templates/components/main/auth/TwoFactorPage.vue'))
+const TwoFactorSetupPage = defineAsyncComponent(() => import('#cwa/templates/components/main/auth/TwoFactorSetupPage.vue'))
 const SsoSignIn = defineAsyncComponent(() => import('#cwa/templates/components/core/sso/SsoSignIn.vue'))
 
 const $cwa = useCwa()

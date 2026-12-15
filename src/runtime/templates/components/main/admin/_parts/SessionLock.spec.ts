@@ -14,7 +14,7 @@ const fake = vi.hoisted(() => ({ $cwa: undefined as any, lock: undefined as any,
 vi.mock('#cwa/composables/public/cwa', () => ({ useCwa: () => fake.$cwa }))
 vi.mock('#app/composables/router', () => ({ useRouter: () => ({ currentRoute: { value: fake.route }, push: fake.push }) }))
 vi.mock('#build/cwa-login-path', () => ({ loginPath: '/login' }))
-vi.mock('#cwa/templates/components/main/auth/_parts/TwoFactorSetupPage.vue', async () => {
+vi.mock('#cwa/templates/components/main/auth/TwoFactorSetupPage.vue', async () => {
   const { h } = await import('vue')
   return { __esModule: true, default: {
     props: { confirmPassword: Boolean, restartText: String, main: { type: Boolean, default: true } },

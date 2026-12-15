@@ -21,11 +21,9 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 ### Removed
 
 - `CwaUiKitLooks`, `CwaComponentGroupUtilEvents`, `CwaComponentGroupUtilPositions` and `CwaComponentGroupUtilSynchronizer`, TypeScript helpers that were registered as global components by mistake; only `.vue` files in the module's component folders are registered now (architecture review)
-- The resource manager's internal parts and the sign-in steps are no longer global components: `CwaAdminResourceManagerCloneHighlight`, `…ComponentFocus`, `…DraftMarkers`, `…HoverOutline`, `…MoveHandle`, `…PageFieldSettings`, `…PeerOutlines`, `…SharedInstancesHighlight`, `…CtaComponentUsageBadge`, `…CtaCurrentResourceCta`, `…CtaNewResourceCta`, `…CtaButton`, `CwaAuthLoginPage`, `CwaAuthTwoFactorPage` and `CwaAuthTwoFactorSetupPage`; use `<CwaSignIn />` for a sign-in form (architecture review)
+- The resource manager's internal parts are no longer global components: `CwaAdminResourceManagerCloneHighlight`, `…ComponentFocus`, `…DraftMarkers`, `…HoverOutline`, `…MoveHandle`, `…PageFieldSettings`, `…PeerOutlines`, `…SharedInstancesHighlight`, `…CtaComponentUsageBadge`, `…CtaCurrentResourceCta`, `…CtaNewResourceCta` and `…CtaButton` (architecture review)
+- **Breaking:** `CwaAuthLoginPage` is no longer a global component. Use `<CwaSignIn />` for the whole sign-in, or your own form with `useCwaLogin`; `CwaAuthTwoFactorPage` and `CwaAuthTwoFactorSetupPage` stay public for its code and setup steps (architecture review)
 - `CwaUiAlertInfo`, `CwaUiAlertWarning` and `CwaUiIconArrowIcon`; use `<CwaUiAlert tone="info">` or `<CwaUiAlert tone="warning">` (architecture review)
-
-### Removed
-
 - A page `uiComponent` stored without the `CwaPage` prefix no longer selects its option in the page dialog: run the bundle's `bin/console silverback:api-components:prefix-page-ui-components` once to store every page's full name (architecture review)
 - `/_cwa/readiness` no longer names a 404 from the API's `/_/health` as an API without a health endpoint: it is ready like any other 4xx (architecture review)
 

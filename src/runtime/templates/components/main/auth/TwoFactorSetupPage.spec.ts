@@ -3,8 +3,8 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { h } from 'vue'
 import { createFetchError } from 'ofetch'
-import { axe } from '../../../../../../../test/utils/axe'
-import { attestationCredential, installWebAuthn, removeWebAuthn } from '../../../../../../../test/utils/webauthn'
+import { axe } from '../../../../../../test/utils/axe'
+import { attestationCredential, installWebAuthn, removeWebAuthn } from '../../../../../../test/utils/webauthn'
 import TwoFactorSetupPage from './TwoFactorSetupPage.vue'
 
 const fetch = vi.hoisted(() => vi.fn())
