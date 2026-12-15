@@ -3,7 +3,6 @@ import {
   getRouteLiveState,
   getRouteOwnLiveState,
   isRouteGatedByAncestor,
-  routeLiveStateLabel,
   routePublicationFromResource,
   routeReachableAt,
   routeStatus,
@@ -49,7 +48,6 @@ describe('when the page actually becomes reachable', () => {
   test('a live child route whose parent goes live next week is not reachable until the parent is', () => {
     const child = { liveAt: past, effectiveLiveAt: future }
     expect(getRouteLiveState(child, now)).toBe('scheduled')
-    expect(routeLiveStateLabel(child, now)).toBe('Scheduled')
     expect(routeReachableAt(child)).toBe(future)
     expect(isRouteGatedByAncestor(child, now)).toBe(true)
   })
@@ -138,15 +136,6 @@ describe('reading the effective go-live date off a route resource', () => {
   })
 })
 
-describe('display', () => {
-  test('labels each state the same way wherever a route is listed', () => {
-    expect(routeLiveStateLabel({ liveAt: past, effectiveLiveAt: past }, now)).toBe('Live')
-    expect(routeLiveStateLabel({ liveAt: future, effectiveLiveAt: future }, now)).toBe('Scheduled')
-    expect(routeLiveStateLabel({ liveAt: null }, now)).toBe('Not live')
-    expect(routeLiveStateLabel({}, now)).toBe('Not live')
-  })
-})
-
 describe('a route that stops being live (api-components-bundle#656)', () => {
   const originalTz = process.env.TZ
   const wentLive = '2026-01-01T00:00:00Z'
@@ -179,7 +168,6 @@ describe('a route that stops being live (api-components-bundle#656)', () => {
 
     test('once its end has passed visitors can no longer reach it', () => {
       expect(getRouteLiveState({ liveAt: wentLive, effectiveLiveAt: wentLive, liveUntil: ended, effectiveLiveUntil: ended }, now)).toBe('ended')
-      expect(routeLiveStateLabel({ liveAt: wentLive, effectiveLiveAt: wentLive, liveUntil: ended, effectiveLiveUntil: ended }, now)).toBe('Ended')
     })
 
     test('an end of exactly now has ended, as the API decides it', () => {

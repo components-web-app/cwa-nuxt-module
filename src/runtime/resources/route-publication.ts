@@ -100,10 +100,6 @@ export function isRouteGatedByAncestor(resource?: CwaRouteLiveAt | null, now: Da
   return effective > own && effective > now.getTime()
 }
 
-export function routeLiveStateLabel(resource?: CwaRouteLiveAt | null, now: Date = new Date()): string {
-  return stateLabels[getRouteLiveState(resource, now)]
-}
-
 export function routeStatus(resource?: CwaRouteLiveAt | null, now: Date = new Date()): RouteStatus {
   const goesLive = stateFromDate(routeReachableAt(resource), now)
   if (goesLive === 'draft') {

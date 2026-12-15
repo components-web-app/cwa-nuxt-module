@@ -1,10 +1,17 @@
 // Shared types for component config, page data config, site settings and module options.
-import type { ModelValue } from '../composables/cwa-select'
 import type { ImageDownscaleOptions } from '../composables/image-downscale'
 import type { DefineComponent, GlobalComponents } from 'vue'
 import type { CwaComponentName, CwaComponentStyles, CwaComponentUis } from '#build/cwa-component-names'
 
 export type GlobalComponentNames = keyof GlobalComponents
+
+export type ModelValue = undefined | string | number | boolean | object | null | (string | number | boolean | object)[]
+
+export interface SelectOption {
+  label: string
+  value: ModelValue
+  disabled?: boolean
+}
 
 export type CwaAllowedComponentRule = {
   [Name in CwaComponentName]: { component: Name, ui?: CwaComponentUis[Name][], styles?: CwaComponentStyles[Name][] }
