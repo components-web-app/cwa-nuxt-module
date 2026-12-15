@@ -646,43 +646,6 @@ describe('ComponentGroup', () => {
       expect(synced).toHaveBeenCalledOnce()
       expect(synced.mock.lastCall[0]).not.toHaveProperty('hideComponentSearch')
     })
-
-    // todo: intermittent issues with this test failing and I think is also causing hanging process sometimes
-    test.todo('Watcher is called with correct options', () => {
-      const resourceWatchHandler = vi.fn()
-      const resolvedResource = {
-        data: undefined,
-        apiState: {},
-      }
-      vi.spyOn(cwaResourceManageableComposables, 'useCwaResourceManageable').mockImplementation(() => {
-        return {
-          resourceWatchHandler,
-        }
-      })
-      vi.spyOn(mockCwaResources, 'getResource').mockImplementationOnce(() => {
-        return {
-          value: {
-            data: {
-              reference: 'anything',
-            },
-          },
-        }
-      })
-      vi.spyOn(mockCwaResources, 'getComponentGroupByReference').mockImplementationOnce(() => {
-        return resolvedResource
-      })
-      const wrapper = createWrapper()
-
-      const watchCall = vue.watch.mock.lastCall
-      expect(watchCall[0][0].value).toEqual(wrapper.vm.componentPositions)
-      expect(watchCall[0][1].value).toEqual(wrapper.vm.signedInAndResourceExists)
-      expect(watchCall[0][2].value).toEqual(wrapper.vm.resource)
-      expect(watchCall[1]).toEqual(wrapper.vm.managerWatchCallback)
-      expect(watchCall[2]).toEqual({
-        immediate: true,
-        flush: 'post',
-      })
-    })
   })
 
   describe('edit placeholder (#461)', () => {

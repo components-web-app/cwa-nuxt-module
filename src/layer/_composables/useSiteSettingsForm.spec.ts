@@ -93,6 +93,7 @@ describe('useSiteSettingsForm (#461)', () => {
     expect(settings.form.unsavedFields).toEqual([])
     expect(settings.form.savedAt).toEqual(expect.any(Number))
     expect(settings.form.saving).toBe(false)
+    expect(mockUpdateSiteConfig).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ name: 'Our kitchens' }))
   })
 
   test('is saving while the save is in flight', async () => {
