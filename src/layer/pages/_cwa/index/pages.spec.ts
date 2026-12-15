@@ -89,11 +89,6 @@ describe('/_cwa/pages page UI label', () => {
     expect(wrapper.findComponent(ListRow).props('sub')).toBe('UI: Primary Page')
   })
 
-  test('shows the configured page UI name for a page still stored short', () => {
-    const wrapper = setup('PrimaryPageTemplate')
-    expect(wrapper.findComponent(ListRow).props('sub')).toBe('UI: Primary Page')
-  })
-
   test('falls back to the name without CwaPage when the page UI is not configured', () => {
     const wrapper = setup('CwaPageNestedSubPageTemplate')
     expect(wrapper.findComponent(ListRow).props('sub')).toBe('UI: NestedSubPageTemplate')

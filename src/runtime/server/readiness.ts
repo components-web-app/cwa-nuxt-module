@@ -47,9 +47,6 @@ export function classifyReadiness(url: string, { status, location, error }: Read
   if (status >= 300 && status < 400) {
     return { ready: false, reason: `${url} responded ${status}${location ? `, redirecting to ${location}` : ''}` }
   }
-  if (status === 404) {
-    return { ready: true, reason: `${url} responded 404. The API is answering, but it has no health endpoint - upgrade the API to report readiness accurately.` }
-  }
   if (status >= 400) {
     return { ready: true, reason: `${url} responded ${status}. The API is answering, but the health endpoint is not public.` }
   }

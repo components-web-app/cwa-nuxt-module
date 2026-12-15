@@ -17,8 +17,14 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 - `$cwa.auth.onSessionEnd` keeps every handler and returns a function that removes it, and `$cwa.cwaFetch.writeHeaders` and an assignable `$cwa.admin.visitPath` are gone (`cwaFetch.setWriteHeader`, `admin.allowVisit`) (architecture review)
 - `useCwaResourceModel` no longer returns `localValueWithIri`; read a field through `model` (architecture review)
 
+### Removed
+
+- A page `uiComponent` stored without the `CwaPage` prefix no longer selects its option in the page dialog: run the bundle's `bin/console silverback:api-components:prefix-page-ui-components` once to store every page's full name (architecture review)
+- `/_cwa/readiness` no longer names a 404 from the API's `/_/health` as an API without a health endpoint: it is ready like any other 4xx (architecture review)
+
 ### Fixed
 
+- The security log reads a username as a deleted user only for the API's own pseudonym (`deleted-user-` and 16 hex digits, or `forgotten-user`), as the change history already did (architecture review)
 - `cwa.pagesDepth` is honoured again: it was dropped before the CWA page routes were generated, so every app got 4 (architecture review)
 - The Link field's error lists every address it accepts: a page address starting /, https://, #section, mailto: or tel: [#759](https://github.com/components-web-app/cwa-nuxt-module/pull/759)
 - Two-factor setup's Remind button is described by "You can only do this once", so someone who tabs straight to it hears it [#758](https://github.com/components-web-app/cwa-nuxt-module/pull/758)

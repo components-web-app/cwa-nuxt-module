@@ -820,14 +820,6 @@ describe('PageResourceAdminModal Page UI select stores the full CwaPage componen
     expect(field(wrapper, Select, 'Page UI').props('model').model.value).toBe('CwaPagePrimaryPageTemplate')
   })
 
-  test('a page stored short before the API prefixed it still selects its full-name option, without changing the resource', () => {
-    const { wrapper, form, handlers } = setup({ pagesConfig, local: { uiComponent: 'PrimaryPageTemplate' } })
-    expect(field(wrapper, Select, 'Page UI').props('model').model.value).toBe('CwaPagePrimaryPageTemplate')
-    expect(form.local.uiComponent).toBe('PrimaryPageTemplate')
-    expect(form.unsavedFields).toEqual([])
-    expect(handlers.saveResource).not.toHaveBeenCalled()
-  })
-
   test('choosing an option stores the full component name, marked as the uiComponent field', () => {
     const { wrapper, form } = setup({ pagesConfig, local: { uiComponent: 'CwaPagePrimaryPageTemplate' } })
     const model = field(wrapper, Select, 'Page UI').props('model')

@@ -89,14 +89,6 @@ describe('the readiness route', () => {
     expect(mockConsola.error).toHaveBeenCalledWith(expect.stringContaining('https://elsewhere.example.com/_/health'))
   })
 
-  test('is ready but warns when the API has no health endpoint', async () => {
-    respond = (_request, response) => response.writeHead(404).end('{}')
-
-    await expect(probe()).resolves.toEqual({ status: 'OK' })
-    expect(mockSetResponseStatus).not.toHaveBeenCalled()
-    expect(mockConsola.warn).toHaveBeenCalledWith(expect.stringContaining('404'))
-  })
-
   test('gives up on an API that never answers', async () => {
     respond = () => {}
 
