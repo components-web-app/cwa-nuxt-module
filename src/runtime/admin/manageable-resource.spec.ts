@@ -111,7 +111,7 @@ vi.mock('vue', async () => {
   const mod = await vi.importActual<typeof import('vue')>('vue')
   return {
     ...mod,
-    watch: vi.fn(),
+    watch: vi.fn(mod.watch),
   }
 })
 
@@ -961,29 +961,6 @@ describe('ManageableResource Class', () => {
       cwaConfig.resourcesConfig = { MyComponent: { name: 'Fancy Widget' } }
       instance.currentIri = ref('/component/1')
       expect((instance as any).displayName).toBe('Fancy Widget')
-    })
-  })
-
-  describe.todo('resourceConfig getter', () => {
-
-  })
-
-  describe.todo('displayName getter', () => {
-    test.todo('should add to stack with computed displayName', () => {
-      const { instance, $cwa } = createManageableResource()
-      const mockEvent = { target: 'mock' }
-      const mockName = 'some name'
-
-      instance.currentIri = '/mock'
-
-      instance.clickListener(mockEvent)
-
-      expect($cwa.admin.resourceStackManager.addToStack).toHaveBeenCalledWith({
-        iri: instance.currentIri,
-        domElements: instance.domElements,
-        clickTarget: mockEvent.target,
-        displayName: mockName,
-      })
     })
   })
 })
