@@ -3,7 +3,7 @@
 import { computed } from 'vue'
 import CwaUiBadge from '#cwa/templates/components/ui/Badge.vue'
 import RouteStatusBadge from '#cwa/templates/components/core/admin/RouteStatusBadge.vue'
-import { routePublicationFromResource } from '#cwa/resources/route-publication'
+import { routePublicationFromResource } from '#cwa/templates/components/core/admin/route-publication'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 
 const { resource, route, known, failed = false, now, pageDataCount } = defineProps<{

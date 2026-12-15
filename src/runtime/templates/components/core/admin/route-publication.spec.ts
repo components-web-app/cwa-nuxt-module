@@ -8,7 +8,7 @@ import {
   routeStatus,
   inheritedRouteEnd,
 } from './route-publication'
-import { formatDateTime } from './date-time-input'
+import { formatDateTime } from '../../../../resources/date-time-input'
 
 const now = new Date('2026-09-20T12:00:00.000Z')
 const future = '2999-01-01T00:00:00+00:00'

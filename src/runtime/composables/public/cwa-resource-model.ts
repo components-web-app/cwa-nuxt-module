@@ -10,7 +10,7 @@ import { useCwaResourceEndpoint } from '#cwa/composables/public/cwa-resource-end
 import { modelFieldLabel, registerModelEditor, typedLocalValue } from '#cwa/resources/model-editors'
 import type { ModelEditor } from '#cwa/resources/model-editors'
 import { writeFieldStates } from '#cwa/resources/field-state-writer'
-import { latestChangeQueue } from '#cwa/resources/latest-change-queue'
+import { latestChangeQueue } from '#cwa/composables/latest-change-queue'
 import { useFieldConflict } from '#cwa/composables/field-conflict'
 import { useFieldPresence } from '#cwa/composables/field-presence'
 import type { FailedSave } from '#cwa/admin/saving/field-states'

@@ -4,7 +4,7 @@ import { computed } from 'vue'
 import CwaUiTree from '#cwa/templates/components/ui/Tree.vue'
 import type { TreeAction, TreeNode } from '#cwa/templates/components/ui/Tree.vue'
 import RouteStatusBadge from '#cwa/templates/components/core/admin/RouteStatusBadge.vue'
-import type { CwaRouteLiveAt } from '#cwa/resources/route-publication'
+import type { CwaRouteLiveAt } from '#cwa/templates/components/core/admin/route-publication'
 
 export interface RouteHierarchyNodeData {
   route: string

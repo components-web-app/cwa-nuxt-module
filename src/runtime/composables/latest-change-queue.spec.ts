@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from 'vitest'
-import { latestChangeQueue } from '#cwa/resources/latest-change-queue'
-import type { QueuedChange } from '#cwa/resources/latest-change-queue'
+import { latestChangeQueue } from '#cwa/composables/latest-change-queue'
+import type { QueuedChange } from '#cwa/composables/latest-change-queue'
 
 interface Typed extends QueuedChange {
   value: string
