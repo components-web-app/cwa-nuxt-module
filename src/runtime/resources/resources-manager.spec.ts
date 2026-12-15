@@ -1717,6 +1717,7 @@ describe('Resources manager', () => {
         fetcher as never,
         admin as never,
         resources,
+        createApp({}),
       )
       const store = resourcesStoreDef.useStore()
       store.saveResource({ resource: { '@id': liveIri, '@type': 'HtmlContent', 'draftResource': draftIri, 'componentPositions': [positionIri], '_metadata': { persisted: true, publishable: { published: true } } } as never })

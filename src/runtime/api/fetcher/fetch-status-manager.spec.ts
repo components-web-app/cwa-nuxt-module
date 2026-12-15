@@ -23,6 +23,7 @@ import type { CwaCurrentResourceInterface } from '../../storage/stores/resources
 import { CwaResourceApiStatuses } from '../../storage/stores/resources/state'
 import FetchStatusManager from './fetch-status-manager'
 import * as app from 'nuxt/app'
+import { mockedInstance } from '../../../../test/utils/mocked-instance'
 
 vi.mock('../../storage/stores/fetcher/fetcher-store', () => {
   return {
@@ -108,16 +109,16 @@ function createFetchStatusManager(): FetchStatusManager {
     },
   }
 
-  const fetcherStore = new FetcherStore()
+  const fetcherStore = mockedInstance(FetcherStore)
   vi.spyOn(fetcherStore, 'useStore').mockImplementation(() => {
     return fetcherUseStoreResult
   })
-  const resourcesStore = new ResourcesStore()
+  const resourcesStore = mockedInstance(ResourcesStore)
   vi.spyOn(resourcesStore, 'useStore').mockImplementation(() => {
     return resourcesUseStoreResult
   })
-  const mercure = new Mercure()
-  const apiDocumentation = new ApiDocumentation()
+  const mercure = mockedInstance(Mercure)
+  const apiDocumentation = mockedInstance(ApiDocumentation)
   return new FetchStatusManager(fetcherStore, mercure, apiDocumentation, resourcesStore, undefined, capturedNuxtApp as never)
 }
 

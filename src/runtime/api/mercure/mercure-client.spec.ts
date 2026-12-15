@@ -13,6 +13,7 @@ import { FetcherStore } from '../../storage/stores/fetcher/fetcher-store'
 import * as processComposables from '../../composables/process'
 import Mercure from './mercure-client'
 import Fetcher from '../fetcher/fetcher'
+import { mockedInstance } from '../../../../test/utils/mocked-instance'
 
 vi.mock('../fetcher/fetcher')
 
@@ -40,7 +41,7 @@ let fetcherStoreDef: FetcherStore
 function createMercure(): Mercure {
   mercureStoreDef = new MercureStore('storeName')
   resourcesStoreDef = new ResourcesStore('storeName')
-  fetcherStoreDef = new FetcherStore('storeName', resourcesStoreDef)
+  fetcherStoreDef = new FetcherStore('storeName')
   return new Mercure(mercureStoreDef, resourcesStoreDef, fetcherStoreDef)
 }
 
@@ -57,7 +58,7 @@ describe('Mercure -> setFetcher', () => {
     setActivePinia(pinia)
 
     const mercure = createMercure()
-    const fetcher = new Fetcher()
+    const fetcher = mockedInstance(Fetcher)
     mercure.setFetcher(fetcher)
     expect(mercure.fetcher).toBe(fetcher)
   })
@@ -162,7 +163,7 @@ describe('Mercure -> connection loss and recovery (#286)', () => {
     resourcesStore.current = reactive({ currentIds, byId: {}, allIds: [] })
     resourcesStore.saveResource = vi.fn()
 
-    const fetcher = new Fetcher()
+    const fetcher = mockedInstance(Fetcher)
     fetcher.fetchResource = vi.fn((event: any) => Promise.resolve({ '@id': event.path, 'updated': true }))
     mercure.setFetcher(fetcher)
     mercure.setRequestCount(computed(() => 0))
@@ -903,7 +904,7 @@ describe('Mercure -> fetch', () => {
 
     vi.clearAllMocks()
     mercure = createMercure()
-    const fetcher = new Fetcher()
+    const fetcher = mockedInstance(Fetcher)
     mercure.setFetcher(fetcher)
   })
 

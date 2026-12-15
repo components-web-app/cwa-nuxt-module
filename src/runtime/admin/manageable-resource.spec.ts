@@ -10,6 +10,7 @@ import * as ManagerTabsResolver from './manager-tabs-resolver'
 import { flushPromises } from '@vue/test-utils'
 import { instancesOf } from './editing/manageable-instances'
 import { getResourceTypeFromIri } from '#cwa/resources/resource-utils'
+import { mockedInstance } from '../../../test/utils/mocked-instance'
 
 const Node = {
   ELEMENT_NODE: 1,
@@ -141,7 +142,7 @@ function createManageableResource($el?: DummyDom) {
   const component = {
     $el: $el || createDomElement(1),
   }
-  const $cwa = new Cwa()
+  const $cwa = mockedInstance(Cwa)
   return {
     instance: new ManageableResource(component, $cwa, ref({})),
     $cwa,

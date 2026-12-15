@@ -19,6 +19,7 @@ import Fetcher from '#cwa/api/fetcher/fetcher'
 import { installFakeEventSource } from '../../../../test/utils/fake-event-source'
 import { fakeWriteHeaders } from '../../../../test/utils/fake-write-headers'
 import { CwaServices } from '#cwa/cwa-services'
+import { mockedInstance } from '../../../../test/utils/mocked-instance'
 
 vi.mock('#cwa/api/mercure/mercure')
 vi.mock('#cwa/api/api-documentation')
@@ -62,7 +63,7 @@ async function connect({ isAdmin = false, query = { page: '2', utm_source: 'mail
   const resourcesStore = resourcesStoreDef.useStore()
   const fetcherStoreDef = new FetcherStore('cwa')
   const fetcherStore = fetcherStoreDef.useStore()
-  const manager = new FetchStatusManager(fetcherStoreDef, new Mercure(), new ApiDocumentation(), resourcesStoreDef, undefined, { runWithContext: () => undefined } as never)
+  const manager = new FetchStatusManager(fetcherStoreDef, mockedInstance(Mercure), mockedInstance(ApiDocumentation), resourcesStoreDef, undefined, { runWithContext: () => undefined } as never)
   const $router = { currentRoute: shallowRef({ path: '/blog', query, meta: {} }) }
   const fetcher = new Fetcher({ fetch: { raw: vi.fn(respond) } } as never, manager, $router as never, resourcesStoreDef, false)
 
