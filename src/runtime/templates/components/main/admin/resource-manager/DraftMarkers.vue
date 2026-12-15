@@ -1,20 +1,18 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, toValue, useId, watch } from 'vue'
+import { computed, onBeforeUnmount, shallowRef, toValue, useId, watch } from 'vue'
 import { useCwa } from '#cwa/composables/cwa'
-import { allInstances, boundsOf, onInstancesChange } from '#cwa/admin/manageable-instances'
+import { allInstances, boundsOf } from '#cwa/admin/manageable-instances'
+import { useOverlayLayer } from '#cwa/admin/overlay-layer'
 import { formatDateTime } from '#cwa/resources/date-time-input'
 import { CwaResourceTypes, getPublishedResourceState, getResourceTypeFromIri } from '#cwa/resources/resource-utils'
 import InfoTooltip from '#cwa/templates/components/core/ui/InfoTooltip.vue'
 import { useHoverTip } from '#cwa/templates/components/core/ui/hover-tip'
-import { useNuxtApp } from '#app/nuxt'
 
 const RADIUS_PX = 7
-const REDRAW_EVENTS = ['scroll', 'resize', 'transitionend', 'animationend']
 
 const $cwa = useCwa()
-const teleportTarget: Element | string = useNuxtApp().vueApp._container ?? 'body'
+const { teleportTarget, redrawCount, redraw } = useOverlayLayer($cwa, { captured: ['scroll', 'transitionend', 'animationend'] })
 const { open, hide, onPointerenter, onPointerleave } = useHoverTip()
-const redrawCount = ref(0)
 const hovered = shallowRef<{ id: string, dot: HTMLElement }>()
 const idPrefix = useId()
 const ids = new WeakMap<object, string>()
@@ -121,25 +119,6 @@ function describe(wanted: Map<HTMLElement, string>) {
 
 watch(dots, () => describe(new Map(dots.value.flatMap(dot => dot.elements.map(element => [element, dot.id] as const)))), { immediate: true, flush: 'post' })
 
-function redraw() {
-  redrawCount.value++
-}
-
-let frame: number | undefined
-
-function redrawAfterRender() {
-  redraw()
-  void nextTick(() => {
-    frame !== undefined && cancelAnimationFrame(frame)
-    frame = requestAnimationFrame(() => {
-      frame = undefined
-      redraw()
-    })
-  })
-}
-
-const stopInstances = onInstancesChange($cwa, redrawAfterRender)
-
 const resizes = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(redraw)
 let observed: HTMLElement[] = []
 watch(() => drafts.value.flatMap(draft => draft.elements), (elements) => {
@@ -151,21 +130,10 @@ watch(() => drafts.value.flatMap(draft => draft.elements), (elements) => {
   observed.forEach(element => resizes.observe(element))
 }, { immediate: true })
 
-watch(() => [$cwa.resources.displayPageIri.value, $cwa.resources.isLoading.value], redrawAfterRender)
-
-onMounted(() => {
-  $cwa.admin.eventBus.on('redrawFocus', redraw)
-  REDRAW_EVENTS.forEach(event => window.addEventListener(event, redraw, true))
-})
-
 onBeforeUnmount(() => {
-  frame !== undefined && cancelAnimationFrame(frame)
   resizes?.disconnect()
-  stopInstances()
   hide()
   describe(new Map())
-  $cwa.admin.eventBus.off('redrawFocus', redraw)
-  REDRAW_EVENTS.forEach(event => window.removeEventListener(event, redraw, true))
 })
 </script>
 

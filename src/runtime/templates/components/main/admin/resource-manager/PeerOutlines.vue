@@ -1,17 +1,16 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, toValue, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, toValue, watch } from 'vue'
 import { useCwa } from '#cwa/composables/cwa'
-import { boundsOf, instancesOf, onInstancesChange } from '#cwa/admin/manageable-instances'
+import { boundsOf, instancesOf } from '#cwa/admin/manageable-instances'
+import { useOverlayLayer } from '#cwa/admin/overlay-layer'
 import { peerColour, peerName, usePresence } from '#cwa/admin/presence'
 import type { PresencePeer } from '#cwa/admin/presence'
 import { useFreshFlags } from '#cwa/admin/presence-flags'
 import { placeRemoteCaretLabels } from '#cwa/admin/remote-caret-labels'
-import { useNuxtApp } from '#app/nuxt'
 
 const $cwa = useCwa()
-const teleportTarget: Element | string = useNuxtApp().vueApp._container ?? 'body'
+const { teleportTarget, redrawCount, redraw, redrawAfterRender } = useOverlayLayer($cwa, { captured: ['scroll'] })
 const { onThisPage, elsewhere } = usePresence($cwa)
-const redrawCount = ref(0)
 const hovered = ref<string[]>([])
 const textAnchor = shallowRef<Node | null>()
 const HEADER_PX = 72
@@ -183,25 +182,6 @@ function onMouseOver(event: MouseEvent) {
   }
 }
 
-function redraw() {
-  redrawCount.value++
-}
-
-let frame: number | undefined
-
-function redrawAfterRender() {
-  redraw()
-  void nextTick(() => {
-    frame !== undefined && cancelAnimationFrame(frame)
-    frame = requestAnimationFrame(() => {
-      frame = undefined
-      redraw()
-    })
-  })
-}
-
-const stopInstances = onInstancesChange($cwa, redrawAfterRender)
-
 const resizes = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(redraw)
 let observed: HTMLElement[] = []
 watch(() => {
@@ -216,24 +196,16 @@ watch(() => {
   ;[document.body, ...elements].forEach(element => element.nodeType === 1 && resizes.observe(element))
 }, { immediate: true })
 
-watch(() => [$cwa.resources.displayPageIri.value, $cwa.resources.isLoading.value, peersByIri.value, selectedElements.value], redrawAfterRender)
+watch(() => [peersByIri.value, selectedElements.value], redrawAfterRender)
 
 onMounted(() => {
-  $cwa.admin.eventBus.on('redrawFocus', redraw)
-  window.addEventListener('resize', redraw)
-  window.addEventListener('scroll', redraw, true)
   document.addEventListener('mouseover', onMouseOver)
   document.addEventListener('selectionchange', onSelectionChange)
   document.fonts?.addEventListener('loadingdone', redraw)
 })
 
 onBeforeUnmount(() => {
-  frame !== undefined && cancelAnimationFrame(frame)
   resizes?.disconnect()
-  stopInstances()
-  $cwa.admin.eventBus.off('redrawFocus', redraw)
-  window.removeEventListener('resize', redraw)
-  window.removeEventListener('scroll', redraw, true)
   document.removeEventListener('mouseover', onMouseOver)
   document.removeEventListener('selectionchange', onSelectionChange)
   document.fonts?.removeEventListener('loadingdone', redraw)

@@ -1,14 +1,13 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, unref, watch } from 'vue'
+import { computed, unref } from 'vue'
 import type { Ref } from 'vue'
 import { useCwa } from '#cwa/composables/cwa'
-import { boundsOf, instancesOf, onInstancesChange } from '#cwa/admin/manageable-instances'
-import { useNuxtApp } from '#app/nuxt'
+import { boundsOf, instancesOf } from '#cwa/admin/manageable-instances'
+import { useOverlayLayer } from '#cwa/admin/overlay-layer'
 
 const $cwa = useCwa()
-const teleportTarget: Element | string = useNuxtApp().vueApp._container ?? 'body'
+const { teleportTarget, redrawCount } = useOverlayLayer($cwa)
 const selected = $cwa.admin.resourceStackManager.currentStackItem
-const redrawCount = ref(0)
 
 const otherInstances = computed(() => {
   void redrawCount.value
@@ -21,39 +20,6 @@ const otherInstances = computed(() => {
 })
 
 const outlines = computed(() => otherInstances.value.map(instance => boundsOf(instance.value)).filter(style => !!style))
-
-function redraw() {
-  redrawCount.value++
-}
-
-let frame: number | undefined
-
-function redrawAfterRender() {
-  redraw()
-  void nextTick(() => {
-    frame !== undefined && cancelAnimationFrame(frame)
-    frame = requestAnimationFrame(() => {
-      frame = undefined
-      redraw()
-    })
-  })
-}
-
-const stopInstances = onInstancesChange($cwa, redrawAfterRender)
-
-watch(() => [$cwa.resources.displayPageIri.value, $cwa.resources.isLoading.value], redrawAfterRender)
-
-onMounted(() => {
-  $cwa.admin.eventBus.on('redrawFocus', redraw)
-  window.addEventListener('resize', redraw)
-})
-
-onBeforeUnmount(() => {
-  frame !== undefined && cancelAnimationFrame(frame)
-  stopInstances()
-  $cwa.admin.eventBus.off('redrawFocus', redraw)
-  window.removeEventListener('resize', redraw)
-})
 </script>
 
 <template>
