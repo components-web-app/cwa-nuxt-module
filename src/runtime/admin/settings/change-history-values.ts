@@ -5,6 +5,7 @@ import { CwaResourceTypes, getResourceTypeFromIri } from '#cwa/resources/resourc
 import { capitalise, pageDataNames } from '#cwa/admin/pages/page-data-names'
 import { resourcesConfig } from '#build/cwa-config'
 import { assistantAuthor } from '#cwa/admin/account/assistant-author'
+import { humanise, isDeletedUser } from '#cwa/admin/settings/log-words'
 
 export type HistoryValue
   = | { kind: 'empty' }
@@ -75,11 +76,6 @@ export function describeHistoryValue(value: unknown): HistoryValue {
   return { kind: 'json', text: JSON.stringify(value, null, 2) }
 }
 
-export function humanise(name: string): string {
-  const words = name.replace(/([a-z\d])([A-Z])/g, '$1 $2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2').replace(/[_-]+/g, ' ').trim().toLowerCase()
-  return words.charAt(0).toUpperCase() + words.slice(1)
-}
-
 export function fieldLabel(field: string): string {
   return field === 'componentPositions' ? 'Order' : humanise(field)
 }
@@ -107,14 +103,8 @@ export function entryTitle(entry: Pick<ChangeHistoryEntry, 'label' | 'resourceTy
   }
 }
 
-const DELETED_USER = /^(?:deleted-user-[0-9a-f]{16}|forgotten-user)$/
-
-export function isDeletedUser(entry: Pick<ChangeHistoryEntry, 'user'>) {
-  return DELETED_USER.test(entry.user?.username ?? '')
-}
-
 export function entryAuthor(entry: Pick<ChangeHistoryEntry, 'user' | 'agent'>): string | undefined {
-  const username = isDeletedUser(entry) ? 'a deleted user' : entry.user?.username || undefined
+  const username = isDeletedUser(entry.user?.username) ? 'a deleted user' : entry.user?.username || undefined
   return entry.agent ? assistantAuthor(entry.agent.name, username) : username
 }
 

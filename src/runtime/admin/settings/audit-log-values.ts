@@ -1,7 +1,7 @@
 // Words for the security log: event groups, actors, targets, reasons and results.
 import type { AuditEvent, AuditLogEntry } from '#cwa/api/reports/audit-log'
 import { assistantAuthor } from '#cwa/admin/account/assistant-author'
-import { humanise } from '#cwa/admin/settings/change-history-values'
+import { humanise, isDeletedUser } from '#cwa/admin/settings/log-words'
 
 export const AUDIT_EVENT_GROUPS: { group: string, events: AuditEvent[] }[] = [
   { group: 'Signing in', events: ['sign_in', 'sign_out', 'sign_out_everywhere', 'session_refresh'] },
@@ -61,9 +61,6 @@ const NEUTRAL_FAILURE_EVENTS = new Set(['session_refresh'])
 
 const IMPERSONATION_EVENTS = new Set(['impersonation_started', 'impersonation_ended'])
 
-const DELETED_USER = /^deleted-user-[\da-f]+$/
-const FORGOTTEN_USER = 'forgotten-user'
-
 const REASON_WORDS: Record<string, string> = {
   idle_timeout: 'Session ended after inactivity',
   session_revoked: 'Session ended',
@@ -117,10 +114,6 @@ const SHORT_AGENT = 40
 
 export function isAssistantEvent(event: string) {
   return event.startsWith('assistant_')
-}
-
-export function isDeletedUser(name: string | null | undefined): boolean {
-  return !!name && (DELETED_USER.test(name) || name === FORGOTTEN_USER)
 }
 
 export function userWords(name: string): string {
