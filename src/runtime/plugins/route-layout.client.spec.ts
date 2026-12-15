@@ -12,7 +12,7 @@ mockNuxtImport('getRouteRules', () => getRouteRules)
 
 vi.mock('#build/layouts', () => ({ default: layouts }))
 
-const importPlugin = async () => (await import('./plugin-route-layout.client')).default
+const importPlugin = async () => (await import('./route-layout.client')).default
 
 type Guard = (to: RouteLocationNormalized) => unknown
 

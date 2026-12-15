@@ -8,7 +8,7 @@ import { flushPromises } from '@vue/test-utils'
 import { FetchError } from 'ofetch'
 import cwaLoginMiddleware from './cwa-login'
 import Auth from '#cwa/api/auth'
-import cwaRouteMiddleware from '#cwa/route-middleware'
+import cwaRouteMiddleware from '#cwa/middleware/route-middleware'
 import * as processComposables from '#cwa/composables/process'
 import { useNuxtApp } from '#imports'
 

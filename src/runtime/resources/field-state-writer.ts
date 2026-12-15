@@ -1,4 +1,4 @@
-import { lazyImport } from '#cwa/lazy-import'
+import { lazyImport } from '#cwa/utils/lazy-import'
 
 type FieldStates = typeof import('#cwa/admin/field-states')
 

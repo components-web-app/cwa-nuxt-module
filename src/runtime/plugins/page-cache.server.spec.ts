@@ -12,7 +12,7 @@ vi.mock('#build/cwa-render-options', () => ({
   pageCache: { enabled: true, sharedMaxAge: 300, staleWhileRevalidate: 0 },
 }))
 
-const importPlugin = async () => (await import('./plugin-page-cache.server')).default
+const importPlugin = async () => (await import('./page-cache.server')).default
 
 function createNuxtApp(cwa: Record<string, unknown>, ssrContext: Record<string, unknown> = {}) {
   const hooks: Record<string, () => void> = {}

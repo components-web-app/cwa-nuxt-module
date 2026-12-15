@@ -255,7 +255,7 @@ export default defineNuxtModule<CwaModuleOptions>({
     })
 
     const extensions: CwaExtension[] = []
-    addRouteMiddleware({ name: 'cwa-extension-area', path: resolve('./runtime/extension-area-middleware') })
+    addRouteMiddleware({ name: 'cwa-extension-area', path: resolve('./runtime/middleware/extension-area-middleware') })
     extendPages((pages: NuxtPage[]) => {
       addExtensionAdminPages(pages, extensions, resolve(vueTemplatesDir, 'extension-area.vue'), { types: resolve(vueTemplatesDir, 'extension-page-data-types.vue'), list: resolve(vueTemplatesDir, 'extension-page-data-list.vue'), item: resolve(vueTemplatesDir, 'extension-page-data-item.vue') })
     })
@@ -684,7 +684,7 @@ export default defineNuxtModule<CwaModuleOptions>({
       const sessionEndCaches = resolveSessionEndCaches()
       if (sessionEndCaches.length) {
         addPlugin({
-          src: resolve('./runtime/plugin-session-caches.client'),
+          src: resolve('./runtime/plugins/session-caches.client'),
           mode: 'client',
         })
       }
@@ -862,7 +862,9 @@ export const currentModulePackageInfo:{ version: string, name: string } = ${JSON
         },
       })
 
-      if (hasNuxtModule('nuxt-og-image', nuxt)) {
+      const ogImageInstalled = hasNuxtModule('nuxt-og-image', nuxt)
+      nuxt.options.alias['#cwa-page-og-image'] = resolve(ogImageInstalled ? './runtime/composables/page-og-image' : './runtime/stubs/page-og-image')
+      if (ogImageInstalled) {
         addTypeTemplate({
           filename: 'types/cwa-og-image.d.ts',
           write: true,
@@ -874,13 +876,6 @@ declare module '#og-image/components' {
     CwaDefaultSatori: typeof CwaDefaultSatori
   }
 }`,
-        })
-      }
-      else {
-        addImports({
-          name: 'defineOgImage',
-          as: 'defineOgImage',
-          from: resolve('./runtime/og-image-fallback'),
         })
       }
 
@@ -911,16 +906,16 @@ declare module '#app' {
       })
 
       addPlugin({
-        src: resolve('./runtime/plugin'),
+        src: resolve('./runtime/plugins/cwa'),
       })
 
       addPlugin({
-        src: resolve('./runtime/plugin-page-loading.client'),
+        src: resolve('./runtime/plugins/page-loading.client'),
         mode: 'client',
       })
 
       addPlugin({
-        src: resolve('./runtime/plugin-route-layout.client'),
+        src: resolve('./runtime/plugins/route-layout.client'),
         mode: 'client',
       })
 
@@ -951,7 +946,7 @@ export const pageCache: CwaModuleOptions['pageCache'] = ${JSON.stringify(options
 `,
         })
         addPlugin({
-          src: resolve('./runtime/plugin-page-cache.server'),
+          src: resolve('./runtime/plugins/page-cache.server'),
           mode: 'server',
         })
         addServerPlugin(resolve('./runtime/server/page-cache-plugin'))

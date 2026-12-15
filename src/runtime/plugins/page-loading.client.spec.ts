@@ -1,7 +1,7 @@
 import { describe, expect, test, vi } from 'vitest'
 import { computed, nextTick, reactive, ref } from 'vue'
 import { createHooks } from 'hookable'
-import plugin from './plugin-page-loading.client'
+import plugin from './page-loading.client'
 
 function setupApp(meta: Record<string, any> = { cwa: { fetch: true } }) {
   const hooks = createHooks<Record<string, () => any>>()

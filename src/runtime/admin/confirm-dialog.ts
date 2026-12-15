@@ -1,5 +1,5 @@
 import type { App, Component } from 'vue'
-import { lazyImport } from '../lazy-import'
+import { lazyImport } from '../utils/lazy-import'
 
 const library = lazyImport(() => import('vuejs-confirm-dialog'))
 const installedApps = new WeakSet<App>()

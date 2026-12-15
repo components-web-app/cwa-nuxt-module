@@ -27,7 +27,7 @@ import OrphanedResources from '#cwa/api/orphaned-resources'
 import { CwaServices } from '#cwa/cwa-services'
 import type { ApiUrlRuntimeConfig } from '#cwa/api/api-url'
 import { resolveApiUrl } from '#cwa/api/api-url'
-import { afterHydration } from '#cwa/after-hydration'
+import { afterHydration } from '#cwa/utils/after-hydration'
 import { watchRealtime } from '#cwa/admin/realtime-start'
 
 const SESSION_WAIT = 3000

@@ -199,7 +199,7 @@ describe('CWA module', () => {
     test('registers the middleware that opens an area on its first openable page as a named middleware, so it is loaded only with the admin', async () => {
       await setupWithExtension()
 
-      expect(nuxtKit.addRouteMiddleware).toHaveBeenCalledWith({ name: 'cwa-extension-area', path: expect.stringMatching(/runtime\/extension-area-middleware$/) })
+      expect(nuxtKit.addRouteMiddleware).toHaveBeenCalledWith({ name: 'cwa-extension-area', path: expect.stringMatching(/runtime\/middleware\/extension-area-middleware$/) })
     })
 
     test('sends someone signed in on from /login through a route rule, so an app\'s own login page needs nothing and keeps the middleware it declares (#539)', async () => {
@@ -821,7 +821,7 @@ export const pageDataConfig: Record<string, CwaPageDataMeta> = {
     })
 
     describe('session end cache clearing', () => {
-      const pluginSrc = join('./runtime/plugin-session-caches.client')
+      const pluginSrc = join('./runtime/plugins/session-caches.client')
 
       async function prepare(nuxtOptions: any, moduleOptions: any = {}, pwaInstalled = true) {
         ;(nuxtKit.hasNuxtModule as Mock).mockReturnValue(pwaInstalled)
@@ -908,8 +908,8 @@ export const pageDataConfig: Record<string, CwaPageDataMeta> = {
         },
       })
       const sources = (nuxtKit.addPlugin as Mock).mock.calls.map(([plugin]) => plugin.src)
-      expect(nuxtKit.addPlugin as Mock).toHaveBeenCalledWith({ src: join('./runtime/plugin-page-loading.client'), mode: 'client' })
-      expect(sources.indexOf(join('./runtime/plugin-page-loading.client'))).toBeGreaterThan(sources.indexOf(join('./runtime/plugin')))
+      expect(nuxtKit.addPlugin as Mock).toHaveBeenCalledWith({ src: join('./runtime/plugins/page-loading.client'), mode: 'client' })
+      expect(sources.indexOf(join('./runtime/plugins/page-loading.client'))).toBeGreaterThan(sources.indexOf(join('./runtime/plugins/cwa')))
     })
 
     test('loads the layout the route rules give a page before showing it, from a plugin that runs in the browser only', async () => {
@@ -929,7 +929,7 @@ export const pageDataConfig: Record<string, CwaPageDataMeta> = {
           sitemap: {},
         },
       })
-      expect(nuxtKit.addPlugin as Mock).toHaveBeenCalledWith({ src: join('./runtime/plugin-route-layout.client'), mode: 'client' })
+      expect(nuxtKit.addPlugin as Mock).toHaveBeenCalledWith({ src: join('./runtime/plugins/route-layout.client'), mode: 'client' })
     })
 
     test('should add template with only the options the app reads at runtime, never server, build or admin settings', async () => {
@@ -2283,7 +2283,7 @@ export const styleClasses: CwaStyleClasses = {
 
         expect(hookCall).toBeDefined()
 
-        expect(nuxtKit.addPlugin as Mock).toHaveBeenCalledWith({ src: './runtime/plugin' })
+        expect(nuxtKit.addPlugin as Mock).toHaveBeenCalledWith({ src: './runtime/plugins/cwa' })
       })
 
       test('should add paths for component dirs and page dirs', async () => {
@@ -2643,20 +2643,24 @@ export const styleClasses: CwaStyleClasses = {
       const filenames = (nuxtKit.addTypeTemplate as Mock).mock.calls.map(([{ filename }]) => filename)
 
       expect(filenames).toContain('types/cwa-og-image.d.ts')
+    })
+
+    test.each([
+      [true, 'runtime/composables/page-og-image'],
+      [false, 'runtime/stubs/page-og-image'],
+    ])('with nuxt-og-image installed: %s, cwa-page\'s og image comes from %s and no defineOgImage reaches the app', async (installed, from) => {
+      const nuxt = await prepareWithModulesDone(installed)
+
+      expect(nuxt.options.alias['#cwa-page-og-image']).toBe(from)
       expect(nuxtKit.addImports).not.toHaveBeenCalledWith(expect.objectContaining({ name: 'defineOgImage' }))
     })
 
-    test('registers a no-op defineOgImage when nuxt-og-image is absent, so cwa-page still builds', async () => {
+    test('declares no og image component types without nuxt-og-image', async () => {
       await prepareWithModulesDone(false)
 
       const filenames = (nuxtKit.addTypeTemplate as Mock).mock.calls.map(([{ filename }]) => filename)
 
       expect(filenames).not.toContain('types/cwa-og-image.d.ts')
-      expect(nuxtKit.addImports).toHaveBeenCalledWith({
-        name: 'defineOgImage',
-        as: 'defineOgImage',
-        from: 'runtime/og-image-fallback',
-      })
     })
   })
 })

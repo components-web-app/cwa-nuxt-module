@@ -1,8 +1,8 @@
 import { v4 as uuidv4 } from 'uuid'
 import { consola as logger } from 'consola'
 import type { RouteLocationNormalized } from 'vue-router'
-import { isCwaRoute } from './resources/cwa-route'
-import type { CwaResource } from './resources/resource-utils'
+import { isCwaRoute } from '../resources/cwa-route'
+import type { CwaResource } from '../resources/resource-utils'
 import {
   abortNavigation,
   defineNuxtRouteMiddleware,

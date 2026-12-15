@@ -8,7 +8,7 @@ import { buildHarness } from './harness'
 import { flush } from './replay-cwa-fetch'
 import { CHAPTER_ONE_PAGE, settle } from './nav-helpers'
 import type { Harness } from './nav-helpers'
-import routeMiddleware from '#cwa/route-middleware'
+import routeMiddleware from '#cwa/middleware/route-middleware'
 import * as processComposables from '#cwa/composables/process'
 
 const REDIRECT_ROUTE = '/topic-1'

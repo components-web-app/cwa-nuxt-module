@@ -20,7 +20,7 @@ typed or autofilled in between is lost. Nuxt's prefetch plugin loads the layout 
 only when page meta names it, and the module's default layout is the `appLayout` route
 rule, so `plugin-route-layout.client.ts` loads that layout in a `beforeEach`.
 
-**Delete:** `src/runtime/plugin-route-layout.client.ts`, its spec, its `addPlugin` in
+**Delete:** `src/runtime/plugins/route-layout.client.ts`, its spec, its `addPlugin` in
 `module.ts` and the test in `module.spec.ts`.
 
 **First:** a Nuxt release that keeps the old page on screen until a new layout's code

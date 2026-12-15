@@ -13,7 +13,8 @@ import { computed, provide, useTemplateRef, watch } from 'vue'
 import { withoutTrailingSlash } from 'ufo'
 import { titleCase } from 'scule'
 import CwaPage from './components/main/CwaPage.vue'
-import { defineOgImage, useCwa, useError, useHead, useNuxtApp, useRoute } from '#imports'
+import { useCwa, useError, useHead, useNuxtApp, useRoute } from '#imports'
+import { useCwaPageOgImage } from '#cwa-page-og-image'
 
 // to prevent errors navigating between pages, a page should have a single root element
 // resource loader will be 1 at a time but can switch between 3 states
@@ -102,10 +103,10 @@ useHead({
 }, minimalPriority)
 
 if (import.meta.server || !useNuxtApp().isHydrating) {
-  defineOgImage('CwaDefault', {
+  useCwaPageOgImage({
     title: pageTitle,
     description: metaDescription,
     siteName: computed(() => $cwa.siteConfig.config.siteName),
-  }, { height: 630 })
+  })
 }
 </script>

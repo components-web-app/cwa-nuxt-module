@@ -2,7 +2,7 @@ import { computed, reactive, shallowRef, watch } from 'vue'
 import type { UnwrapNestedRefs } from 'vue'
 import type { FileOpsType, MediaFile, CwaFileReturnType } from '#cwa/composables/cwa-file'
 import { useCwaFile } from '#cwa/composables/cwa-file'
-import { lazyImport } from '#cwa/lazy-import'
+import { lazyImport } from '#cwa/utils/lazy-import'
 import type { CwaResourcePlugin } from './cwa-component'
 
 const heldUploads = lazyImport(() => import('#cwa/admin/held-uploads'))

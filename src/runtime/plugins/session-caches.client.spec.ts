@@ -7,7 +7,7 @@ vi.mock('#build/cwa-options', () => ({
   currentModulePackageInfo: { name: '@cwa/nuxt', version: '0.0.0' },
 }))
 
-const importPlugin = async () => (await import('./plugin-session-caches.client')).default
+const importPlugin = async () => (await import('./session-caches.client')).default
 
 describe('cwa session caches plugin', () => {
   afterEach(() => {

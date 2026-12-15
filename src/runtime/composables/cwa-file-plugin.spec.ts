@@ -24,8 +24,8 @@ vi.mock('#cwa/composables/cwa-file', () => ({
 
 const loads = vi.hoisted(() => ({ count: 0 }))
 
-vi.mock('#cwa/lazy-import', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('#cwa/lazy-import')>()
+vi.mock('#cwa/utils/lazy-import', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('#cwa/utils/lazy-import')>()
   return {
     lazyImport: <T>(importer: () => Promise<T>) => {
       const real = actual.lazyImport(importer)

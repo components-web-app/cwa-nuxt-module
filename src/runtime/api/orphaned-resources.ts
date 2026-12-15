@@ -1,5 +1,5 @@
 import type CwaFetch from '#cwa/api/fetcher/cwa-fetch'
-import { lazyImport } from '#cwa/lazy-import'
+import { lazyImport } from '#cwa/utils/lazy-import'
 import { CwaResourceTypes, getResourceTypeFromIri } from '#cwa/resources/resource-utils'
 
 export interface OrphanedResourceReport {

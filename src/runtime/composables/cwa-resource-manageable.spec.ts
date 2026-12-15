@@ -27,7 +27,7 @@ const lazy = vi.hoisted(() => ({
   importers: [] as (() => Promise<unknown>)[],
 }))
 
-vi.mock('../lazy-import', () => ({
+vi.mock('../utils/lazy-import', () => ({
   lazyImport: (importer: () => Promise<unknown>) => {
     lazy.importers.push(importer)
     return {
