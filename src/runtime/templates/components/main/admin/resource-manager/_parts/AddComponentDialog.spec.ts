@@ -1,5 +1,5 @@
 // @vitest-environment nuxt
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
 import { fieldExplanation } from '../../../../../../../../test/utils/field-info'
 import { reactive, ref } from 'vue'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
@@ -185,6 +185,10 @@ async function pick(testId: string, label: string) {
 }
 
 describe('the add component dialog (#461)', () => {
+  beforeAll(async () => {
+    await import('./AddComponentDialog.vue')
+  }, 30_000)
+
   beforeEach(() => {
     vi.clearAllMocks()
     cwaState.cwa = makeCwa()
