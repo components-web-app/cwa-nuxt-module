@@ -3,9 +3,11 @@ import { computed, ref } from 'vue'
 import { pageFieldAt, pageFieldTarget } from './page-fields'
 import { registerInstance } from './manageable-instances'
 import type Cwa from '#cwa/cwa'
+import { CwaServices } from '#cwa/cwa-services'
 
 function buildCwa({ canPublish = true, displayPageIri = '/_/pages/shown' }: { canPublish?: boolean, displayPageIri?: string } = {}) {
   return {
+    services: new CwaServices(),
     auth: { canPublish: computed(() => canPublish) },
     resources: {
       displayPageIri: computed(() => displayPageIri),
