@@ -2,7 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useCwa } from '#imports'
 import { useCloneMode } from '#cwa/admin/clone-mode'
-import { boundsOf, instancesOf, onInstancesChange } from '#cwa/admin/manageable-instances'
+import { allInstances, boundsOf, instancesOf } from '#cwa/admin/manageable-instances'
 import { useNuxtApp } from '#app/nuxt'
 
 const $cwa = useCwa()
@@ -58,7 +58,7 @@ function redrawAfterRender() {
   })
 }
 
-const stopInstances = onInstancesChange($cwa, redrawAfterRender)
+watch(() => allInstances($cwa), redrawAfterRender)
 
 watch(() => [$cwa.resources.displayPageIri.value, $cwa.resources.isLoading.value, placed.value], redrawAfterRender)
 
@@ -69,7 +69,6 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   frame !== undefined && cancelAnimationFrame(frame)
-  stopInstances()
   $cwa.admin.eventBus.off('redrawFocus', redraw)
   window.removeEventListener('resize', redraw)
 })

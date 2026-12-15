@@ -17,19 +17,6 @@ vi.mock('#app/nuxt', async importOriginal => ({
 }))
 
 const SOURCE_IRI = '/component/html_contents/source'
-const { instanceListenerStops } = vi.hoisted(() => ({ instanceListenerStops: [] as Array<ReturnType<typeof vi.fn>> }))
-
-vi.mock('#cwa/admin/manageable-instances', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('#cwa/admin/manageable-instances')>()
-  return {
-    ...actual,
-    onInstancesChange: vi.fn((...args: Parameters<typeof actual.onInstancesChange>) => {
-      const stop = vi.fn(actual.onInstancesChange(...args))
-      instanceListenerStops.push(stop)
-      return stop
-    }),
-  }
-})
 const cwas: Cwa[] = []
 
 function mockCwa() {
@@ -361,18 +348,20 @@ describe('CloneHighlight', () => {
     expect(wrapper.findAll('[data-testid="clone-highlight"]')).toHaveLength(1)
   })
 
-  test('stops redrawing once unmounted', () => {
-    instanceListenerStops.length = 0
+  test('stops redrawing once unmounted', async () => {
     const { cwa } = mockCwa()
+    useCloneMode(cwa).start(SOURCE_IRI, 'Html Content')
     const removeSpy = vi.spyOn(window, 'removeEventListener')
     const wrapper = mountHighlight()
     const [[, redrawHandler]] = vi.mocked(cwa.admin.eventBus.on).mock.calls
 
     wrapper.unmount()
+    const frames = vi.spyOn(window, 'requestAnimationFrame')
+    registerInstance(cwa, SOURCE_IRI, ref([elementAt({ top: 10, left: 20, right: 120, bottom: 60 })]))
+    await flushPromises()
 
     expect(cwa.admin.eventBus.off).toHaveBeenCalledWith('redrawFocus', redrawHandler)
     expect(removeSpy).toHaveBeenCalledWith('resize', redrawHandler)
-    expect(instanceListenerStops).toHaveLength(1)
-    expect(instanceListenerStops[0]).toHaveBeenCalled()
+    expect(frames).not.toHaveBeenCalled()
   })
 })

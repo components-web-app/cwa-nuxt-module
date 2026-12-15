@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, toValue, watch } from 'vue'
 import { useCwa } from '#cwa/composables/cwa'
-import { boundsOf, instancesOf, onInstancesChange } from '#cwa/admin/manageable-instances'
+import { allInstances, boundsOf, instancesOf } from '#cwa/admin/manageable-instances'
 import { peerColour, peerName, usePresence } from '#cwa/admin/presence'
 import type { PresencePeer } from '#cwa/admin/presence'
 import { useFreshFlags } from '#cwa/admin/presence-flags'
@@ -200,7 +200,7 @@ function redrawAfterRender() {
   })
 }
 
-const stopInstances = onInstancesChange($cwa, redrawAfterRender)
+watch(() => allInstances($cwa), redrawAfterRender)
 
 const resizes = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(redraw)
 let observed: HTMLElement[] = []
@@ -230,7 +230,6 @@ onMounted(() => {
 onBeforeUnmount(() => {
   frame !== undefined && cancelAnimationFrame(frame)
   resizes?.disconnect()
-  stopInstances()
   $cwa.admin.eventBus.off('redrawFocus', redraw)
   window.removeEventListener('resize', redraw)
   window.removeEventListener('scroll', redraw, true)

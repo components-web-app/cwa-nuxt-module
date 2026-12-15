@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, toValue, useId, watch } from 'vue'
 import { useCwa } from '#cwa/composables/cwa'
-import { allInstances, boundsOf, onInstancesChange } from '#cwa/admin/manageable-instances'
+import { allInstances, boundsOf } from '#cwa/admin/manageable-instances'
 import { formatDateTime } from '#cwa/resources/date-time-input'
 import { CwaResourceTypes, getPublishedResourceState, getResourceTypeFromIri } from '#cwa/resources/resource-utils'
 import InfoTooltip from '#cwa/templates/components/core/ui/InfoTooltip.vue'
@@ -138,7 +138,7 @@ function redrawAfterRender() {
   })
 }
 
-const stopInstances = onInstancesChange($cwa, redrawAfterRender)
+watch(() => allInstances($cwa), redrawAfterRender)
 
 const resizes = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(redraw)
 let observed: HTMLElement[] = []
@@ -161,7 +161,6 @@ onMounted(() => {
 onBeforeUnmount(() => {
   frame !== undefined && cancelAnimationFrame(frame)
   resizes?.disconnect()
-  stopInstances()
   hide()
   describe(new Map())
   $cwa.admin.eventBus.off('redrawFocus', redraw)

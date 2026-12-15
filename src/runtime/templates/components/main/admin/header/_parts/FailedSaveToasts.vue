@@ -6,7 +6,7 @@ import { useCwa } from '#cwa/composables/cwa'
 import { useCwaToast } from '#cwa/composables/cwa-toast'
 import { failedSaves, forgetFailedSave, onFailedSavesChange } from '#cwa/admin/field-states'
 import type { FailedSave } from '#cwa/admin/field-states'
-import { instancesOf, onInstancesChange, registeredIriOf } from '#cwa/admin/manageable-instances'
+import { instancesOf, registeredIriOf } from '#cwa/admin/manageable-instances'
 
 interface Group {
   id: string
@@ -29,7 +29,7 @@ let stopWaiting: (() => void) | undefined
 const count = () => {
   changes.value++
 }
-const stopListening = [onInstancesChange($cwa, count), onFailedSavesChange($cwa, count)]
+const stopListening = onFailedSavesChange($cwa, count)
 
 watch(currentIri, (iri) => {
   iri && pages.set(iri, router.currentRoute.value.fullPath)
@@ -139,8 +139,8 @@ function showMe(iri: string) {
   if (!path) {
     return
   }
-  stopWaiting = onInstancesChange($cwa, () => {
-    if (registeredIriOf($cwa, iri)) {
+  stopWaiting = watch(() => registeredIriOf($cwa, iri), (registered) => {
+    if (registered) {
       stopWaitingToSelect()
       nextTick(() => select(iri))
     }
@@ -172,7 +172,7 @@ watch(pending, ({ resolved, groups }) => {
 }, { immediate: true })
 
 onBeforeUnmount(() => {
-  stopListening.forEach(stop => stop())
+  stopListening()
   stopWaitingToSelect()
   ;[...shown].forEach(hide)
 })

@@ -11,20 +11,6 @@ import { ResourceTypeFromIri } from '#cwa/resources/resource-utils'
 import { FOCUS_CUTOUT_OFFSET, FOCUS_CUTOUT_RADIUS, focusRadiusAt, saveOutlineStyle } from '#cwa/admin/save-outline'
 import { CwaServices } from '#cwa/cwa-services'
 
-const { instanceListenerStops } = vi.hoisted(() => ({ instanceListenerStops: [] as Array<ReturnType<typeof vi.fn>> }))
-
-vi.mock('#cwa/admin/manageable-instances', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('#cwa/admin/manageable-instances')>()
-  return {
-    ...actual,
-    onInstancesChange: vi.fn((...args: Parameters<typeof actual.onInstancesChange>) => {
-      const stop = vi.fn(actual.onInstancesChange(...args))
-      instanceListenerStops.push(stop)
-      return stop
-    }),
-  }
-})
-
 const { elementSizeInstances, windowSizeRef } = vi.hoisted(() => ({
   elementSizeInstances: [] as Array<{ width: any, height: any, stop: any }>,
   windowSizeRef: { width: null as any, height: null as any },
@@ -120,7 +106,6 @@ beforeAll(async () => {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  instanceListenerStops.length = 0
   elementSizeInstances.length = 0
   for (const k of Object.keys(eventHandlers)) delete eventHandlers[k]
   if (windowSizeRef.width) windowSizeRef.width.value = 1024
@@ -217,24 +202,16 @@ describe('ComponentFocus', () => {
     })
 
     test('stops following the instances once unmounted', async () => {
-      mockCwa()
+      const cwa = mockCwa()
       const { wrapper } = mountFocus()
       await flushPromises()
-      expect(instanceListenerStops).toHaveLength(1)
-
       wrapper.unmount()
+      const measuredBefore = elementSizeInstances.length
 
-      expect(instanceListenerStops[0]).toHaveBeenCalled()
-    })
-
-    test('does not follow the instances when unmounted before they load', async () => {
-      mockCwa()
-      const { wrapper } = mountFocus()
-      wrapper.unmount()
-
+      registerInstance(cwa, '/component/foo', ref([makeEl({ top: 300, left: 40, right: 240, bottom: 380 })]))
       await flushPromises()
 
-      expect(instanceListenerStops).toHaveLength(0)
+      expect(elementSizeInstances).toHaveLength(measuredBefore)
     })
 
     test('cuts every instance out of the canvas', async () => {

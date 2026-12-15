@@ -459,24 +459,16 @@ describe('ManageableResource Class', () => {
       expect(newInstances.value[0]).toBe(instance.elements)
     })
 
-    test.each([
-      { clearBeforeLoad: false, registered: 1 },
-      { clearBeforeLoad: true, registered: 0 },
-    ])('registers once the registry has loaded unless it was cleared first ($clearBeforeLoad)', async ({ clearBeforeLoad, registered }) => {
-      vi.resetModules()
-      const { default: FreshManageableResource } = await import('./manageable-resource')
-      const $cwa = new Cwa()
-      const instance = new FreshManageableResource({ $el: createDomElement(1) }, $cwa, ref({})) as any
+    test('registers as its IRI is set, and a clear unregisters it', () => {
+      const { instance, $cwa } = createManageableResource()
+      const instances = instanceElements($cwa, '/component/a')
       instance.currentIri = ref('/component/a')
       instance._initNewIri('/component/a')
-      if (clearBeforeLoad) {
-        instance.clear()
-      }
-      const fresh = await import('./manageable-instances')
+      expect(instances.value).toHaveLength(1)
 
-      await flushPromises()
+      instance.clear()
 
-      expect(fresh.instancesOf($cwa, '/component/a')).toHaveLength(registered)
+      expect(instances.value).toEqual([])
     })
 
     test('stays registered once while its elements are refreshed', () => {

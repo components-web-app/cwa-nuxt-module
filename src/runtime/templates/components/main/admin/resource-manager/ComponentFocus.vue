@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, toRef, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, toRef, useTemplateRef, watch } from 'vue'
 import type { ComputedRef, Ref } from 'vue'
 import { useElementSize, useWindowSize } from '@vueuse/core'
 import { useCwa } from '#imports'
 import { CwaResourceTypes, getPublishedResourceState, getResourceTypeFromIri } from '#cwa/resources/resource-utils'
 import { FOCUS_CUTOUT_OFFSET, FOCUS_CUTOUT_RADIUS, focusRadiusAt, saveOutlineStyle, toneBehind, useSaveOutline } from '#cwa/admin/save-outline'
 import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
+import { instancesOf } from '#cwa/admin/manageable-instances'
 
 const props = defineProps<{
   iri: Ref<string | undefined>
@@ -19,23 +20,7 @@ const canvas = useTemplateRef<HTMLCanvasElement | undefined>('canvas')
 const windowSize = useWindowSize()
 const elementSizeInstances = ref<ReturnType<typeof useElementSize>[]>([])
 const measured = ref(0)
-const manageableInstances = shallowRef<typeof import('#cwa/admin/manageable-instances')>()
-const instancesVersion = ref(0)
-let isUnmounted = false
-let stopInstances: (() => void) | undefined
-import('#cwa/admin/manageable-instances').then((module) => {
-  if (isUnmounted) {
-    return
-  }
-  manageableInstances.value = module
-  stopInstances = module.onInstancesChange($cwa, () => {
-    instancesVersion.value++
-  })
-})
-const instances = computed(() => {
-  void instancesVersion.value
-  return manageableInstances.value?.instancesOf($cwa, iri.value) ?? []
-})
+const instances = computed(() => instancesOf($cwa, iri.value))
 const otherInstances = computed(() => instances.value.filter(instance => instance !== props.domElements))
 
 watch(() => [...domElements.value, ...otherInstances.value.flatMap(instance => instance.value)], (newDomElements) => {
@@ -224,8 +209,6 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
-  isUnmounted = true
-  stopInstances?.()
   $cwa.admin.eventBus.off('redrawFocus', redraw)
   $cwa.admin.eventBus.off('reorder', remeasure)
   window.removeEventListener('focus', remeasure)
