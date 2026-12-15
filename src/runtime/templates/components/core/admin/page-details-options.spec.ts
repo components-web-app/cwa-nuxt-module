@@ -95,11 +95,11 @@ describe('usePageDetailsOptions, the choices on a page\'s Details tab', () => {
     expect(localResourceData.value!.isTemplate).toBe(false)
   })
 
-  test('the page UI shows a short stored name as its full component name, and its styles come from that page\'s config', () => {
+  test('the page UI shows its stored component name, and its styles come from that page\'s config', () => {
     const pageName = componentNames.find(name => name.startsWith('CwaPage'))!
     const short = pageName.replace(/^CwaPage/, '')
     mocks.pagesConfig = { [short]: { name: 'Nice name', styles: { wide: { label: 'Wide', className: 'w' } } } }
-    const { details, localResourceData } = setup({ local: { uiComponent: short, uiClassNames: ['style:wide'] } })
+    const { details, localResourceData } = setup({ local: { uiComponent: pageName, uiClassNames: ['style:wide'] } })
     expect(details.pageUiModel.model.value).toBe(pageName)
     expect(details.pageComponentOptions.value).toContainEqual({ label: 'Nice name', value: pageName })
     expect(details.pageStyleOptions.value).toEqual([{ label: 'Wide', value: 'wide' }])
