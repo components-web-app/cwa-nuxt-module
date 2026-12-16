@@ -16,6 +16,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Fixed
 
+- A Link URL that fails its check shows as an error on its field, bar status, tab and outline after blur or Enter, and Publish is disabled until it is fixed, a press going to the field [#765](https://github.com/components-web-app/cwa-nuxt-module/pull/765)
 - In edit mode, links on an app page with no CWA page or layout work as on an admin page, instead of opening the link menu [#766](https://github.com/components-web-app/cwa-nuxt-module/pull/766), [#537](https://github.com/components-web-app/cwa-nuxt-module/issues/537)
 - The Link field's error lists every address it accepts: a page address starting /, https://, #section, mailto: or tel: [#759](https://github.com/components-web-app/cwa-nuxt-module/pull/759)
 - Two-factor setup's Remind button is described by "You can only do this once", so someone who tabs straight to it hears it [#758](https://github.com/components-web-app/cwa-nuxt-module/pull/758)

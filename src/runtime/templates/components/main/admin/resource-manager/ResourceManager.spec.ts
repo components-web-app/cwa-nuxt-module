@@ -459,6 +459,28 @@ describe('ResourceManager', () => {
       wrapper.unmount()
     })
 
+    test('a disabled Publish going to a field selects the tab that holds it and focuses its control, as the status does', async () => {
+      const { focusFirstField } = await import('#cwa/admin/write-violations')
+      const calls: number[] = []
+      selectOriginal.fn = index => calls.push(index)
+      const FieldTab = { name: 'FieldTab', render: () => h('div', { 'data-cwa-field': 'rawPath' }, [h('input', { 'data-testid': 'url-input' })]) }
+      const stackManager = makeStackManager({
+        showManager: ref(true),
+        currentStackItem: ref({ iri: '/component/1', managerTabs: [FieldTab, FieldTab] }),
+      })
+      cwaState.cwa = makeCwa({ stackManager })
+      const wrapper = await mountManager(document.body)
+      resolverState.allMeta.value = [{ name: 'Publish', fields: [] }, { name: 'Link', fields: ['rawPath'] }]
+      await nextTick()
+
+      focusFirstField(cwaState.cwa, ['rawPath'])
+      await flushPromises()
+
+      expect(calls).toEqual([1])
+      expect(document.activeElement).toBe(wrapper.get('[data-testid="url-input"]').element)
+      wrapper.unmount()
+    })
+
     test('a refused write of the selected resource has its violations put on its tab fields, and the tab holding the first is shown without moving focus (#461)', async () => {
       const { unclaimedViolations } = await import('#cwa/admin/write-violations')
       const calls: number[] = []
