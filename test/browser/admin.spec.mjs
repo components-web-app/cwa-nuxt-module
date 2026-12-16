@@ -1451,6 +1451,7 @@ test.describe('in-page editing', () => {
     const { page } = t
     await page.setViewportSize({ width: 390, height: 844 })
     await openEditMode(t)
+    await page.locator('.ProseMirror').filter({ hasText: texts.source }).first().waitFor()
     const component = page.getByText(texts.source, { exact: true }).first()
     await component.waitFor()
     await page.locator('[tabindex="0"]', { has: component }).first().waitFor()
