@@ -1,5 +1,6 @@
 <!-- The right-click menu that opens the resource stack to choose a level. -->
 <script lang="ts" setup>
+import LiveRegion from '#cwa/templates/components/core/ui/LiveRegion.vue'
 import { defineAsyncComponent, provide, shallowRef, watch } from 'vue'
 import { useRouter } from '#app/composables/router'
 import { resourceStackLevels } from '#cwa/templates/components/core/ui/resource-stack'
@@ -67,10 +68,8 @@ function close() {
     :select="select"
     @close="close"
   />
-  <span
-    role="status"
-    aria-live="polite"
-    class="cwa:sr-only"
+  <LiveRegion
     data-testid="resource-stack-announcer"
-  >{{ announcer.message.value }}</span>
+    :message="announcer.message.value"
+  />
 </template>

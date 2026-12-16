@@ -1,5 +1,6 @@
 <!-- The kit dialog, centred or a right slide-over, with tabs, sub-views and a form's Save and Cancel. -->
 <script setup lang="ts">
+import { tabKeyTarget } from '../core/ui/tab-keys'
 import { focusRingInset } from '#cwa/templates/components/core/ui/focus-ring'
 import { capitalise } from '#cwa/utils/text'
 import { computed, nextTick, onBeforeUnmount, provide, reactive, ref, shallowRef, useId, useTemplateRef, watch } from 'vue'
@@ -478,12 +479,10 @@ async function selectTab(key: string) {
 
 function onTabKey(event: KeyboardEvent, index: number) {
   const tabs = props.tabs ?? []
-  const moves: Record<string, number> = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: tabs.length - 1 }
-  if (!(event.key in moves) || event.altKey || event.metaKey || event.ctrlKey) {
+  const next = tabKeyTarget(event, index, tabs.length)
+  if (next === undefined) {
     return
   }
-  event.preventDefault()
-  const next = (moves[event.key]! + tabs.length) % tabs.length
   const key = tabs[next]!.key
   selectTab(key).then(() => nextTick(() => document.getElementById(`${tabsId}-${currentTab.value}`)?.focus()))
 }

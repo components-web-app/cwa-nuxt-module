@@ -39,16 +39,15 @@
       :select="select"
       @close="isOpen = false"
     />
-    <span
-      role="status"
-      aria-live="polite"
-      class="cwa:sr-only"
+    <LiveRegion
       data-testid="path-selector-announcer"
-    >{{ announcer.message.value }}</span>
+      :message="announcer.message.value"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
+import LiveRegion from '#cwa/templates/components/core/ui/LiveRegion.vue'
 import { focusRing } from '#cwa/templates/components/core/ui/focus-ring'
 import { computed, defineAsyncComponent, provide, ref, useTemplateRef, watch } from 'vue'
 import { useRouter } from '#app/composables/router'

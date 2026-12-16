@@ -1,5 +1,6 @@
 <!-- Shows two-factor recovery codes once, with Copy and Download. -->
 <script setup lang="ts">
+import LiveRegion from '#cwa/templates/components/core/ui/LiveRegion.vue'
 import { computed } from 'vue'
 import CwaUiButton from '../../ui/Button.vue'
 import CopyGlyph from '../ui/CopyGlyph.vue'
@@ -65,13 +66,9 @@ function download() {
         @click="download"
       />
     </div>
-    <p
-      role="status"
-      aria-live="polite"
-      class="cwa:sr-only"
+    <LiveRegion
       data-testid="recovery-codes-announcer"
-    >
-      {{ message }}
-    </p>
+      :message="message"
+    />
   </div>
 </template>

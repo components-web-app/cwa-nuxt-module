@@ -1,5 +1,6 @@
 <!-- The resource manager: the manager bar with its tabs and CTA, and the edit mode click handling. -->
 <script lang="ts" setup>
+import LiveRegion from '#cwa/templates/components/core/ui/LiveRegion.vue'
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, toRaw, toValue, useId, useTemplateRef, watch } from 'vue'
 import type { ComponentPublicInstance } from 'vue'
 import { consola } from 'consola'
@@ -518,11 +519,10 @@ defineExpose({
       </div>
     </div>
   </Transition>
-  <span
-    class="cwa:sr-only"
-    aria-live="polite"
+  <LiveRegion
     data-testid="bar-live-region"
-  >{{ announcer.message.value }}</span>
+    :message="announcer.message.value"
+  />
   <ResourceManagerContextMenu
     v-if="showAdmin"
     v-model="isOpen"

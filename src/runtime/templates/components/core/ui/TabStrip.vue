@@ -1,5 +1,6 @@
 <!-- A tab row for forms and pages, with error and conflict badges and arrow-key selection. -->
 <script setup lang="ts">
+import { tabKeyTarget } from './tab-keys'
 import { focusRingInset } from '#cwa/templates/components/core/ui/focus-ring'
 import { nextTick } from 'vue'
 import StateGlyph from './StateGlyph.vue'
@@ -21,12 +22,11 @@ function glyphOf(key: string) {
 }
 
 function onTabKey(event: KeyboardEvent, index: number) {
-  const moves: Record<string, number> = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: tabs.length - 1 }
-  if (!(event.key in moves) || event.altKey || event.metaKey || event.ctrlKey) {
+  const next = tabKeyTarget(event, index, tabs.length)
+  if (next === undefined) {
     return
   }
-  event.preventDefault()
-  current.value = tabs[(moves[event.key]! + tabs.length) % tabs.length]!.key
+  current.value = tabs[next]!.key
   nextTick(() => document.getElementById(`${id}-${current.value}`)?.focus())
 }
 </script>

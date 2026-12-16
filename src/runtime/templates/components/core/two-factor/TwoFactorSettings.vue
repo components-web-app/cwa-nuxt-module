@@ -1,5 +1,6 @@
 <!-- My profile's two-factor sign-in settings: turn on or off, passkeys, authenticator app and recovery codes. -->
 <script setup lang="ts">
+import LiveRegion from '#cwa/templates/components/core/ui/LiveRegion.vue'
 import { computed, nextTick, onMounted, provide, ref, shallowRef, useTemplateRef } from 'vue'
 import type { Component } from 'vue'
 import CwaUiAlert from '#cwa/templates/components/ui/Alert.vue'
@@ -628,13 +629,9 @@ async function removePasskey(passkey: TwoFactorPasskey) {
         </form>
       </CwaUiFormSection>
     </template>
-    <p
-      role="status"
-      aria-live="polite"
-      class="cwa:sr-only"
+    <LiveRegion
       data-testid="two-factor-announcer"
-    >
-      {{ message }}
-    </p>
+      :message="message"
+    />
   </div>
 </template>

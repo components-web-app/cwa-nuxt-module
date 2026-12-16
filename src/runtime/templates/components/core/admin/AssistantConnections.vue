@@ -1,5 +1,6 @@
 <!-- My profile's list of connected assistants: add a host, remove one, switch live changes. -->
 <script setup lang="ts">
+import LiveRegion from '#cwa/templates/components/core/ui/LiveRegion.vue'
 import { computed, nextTick, onMounted, provide, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import type { FetchError } from 'ofetch'
 import CwaUiAlert from '#cwa/templates/components/ui/Alert.vue'
@@ -393,11 +394,6 @@ onMounted(load)
         </form>
       </CwaUiFormSection>
     </template>
-    <p
-      role="status"
-      class="cwa:sr-only"
-    >
-      {{ message }}
-    </p>
+    <LiveRegion :message="message" />
   </div>
 </template>

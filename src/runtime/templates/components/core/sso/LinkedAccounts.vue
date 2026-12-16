@@ -1,5 +1,6 @@
 <!-- My profile's linked accounts: lists single sign-on providers and links or unlinks your accounts with them. -->
 <script setup lang="ts">
+import LiveRegion from '#cwa/templates/components/core/ui/LiveRegion.vue'
 import { computed, onMounted, provide, ref, shallowRef } from 'vue'
 import { useRouter } from 'vue-router'
 import CwaUiAlert from '#cwa/templates/components/ui/Alert.vue'
@@ -271,12 +272,6 @@ async function unlink(row: Row) {
         </template>
       </OrphanRow>
     </ul>
-    <p
-      role="status"
-      aria-live="polite"
-      class="cwa:sr-only"
-    >
-      {{ message }}
-    </p>
+    <LiveRegion :message="message" />
   </CwaUiFormSection>
 </template>

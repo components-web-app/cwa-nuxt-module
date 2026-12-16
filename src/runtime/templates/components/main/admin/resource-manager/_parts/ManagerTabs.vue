@@ -1,5 +1,6 @@
 <!-- The manager bar's tab row: ordered tabs, arrow keys, badges and the sliding indicator. -->
 <script lang="ts" setup>
+import { tabKeyTarget } from '#cwa/templates/components/core/ui/tab-keys'
 import { computed, nextTick, ref, toRef, useTemplateRef, watch, watchEffect } from 'vue'
 import ManagerTabButton from './ManagerTabButton.vue'
 import TabIndicator from '#cwa/templates/components/core/ui/TabIndicator.vue'
@@ -44,13 +45,10 @@ function tabId(originalIndex: number) {
 }
 
 function onKeydown(event: KeyboardEvent, index: number) {
-  const count = orderedTabs.value.length
-  const moves: Record<string, number> = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: count - 1 }
-  if (!(event.key in moves) || event.altKey || event.metaKey || event.ctrlKey || !count) {
+  const next = tabKeyTarget(event, index, orderedTabs.value.length)
+  if (next === undefined) {
     return
   }
-  event.preventDefault()
-  const next = (moves[event.key]! + count) % count
   selectIndex(next)
   const originalIndex = orderedTabs.value[next]!._originalIndex
   nextTick(() => document.getElementById(tabId(originalIndex))?.focus())

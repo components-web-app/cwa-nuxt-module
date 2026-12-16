@@ -44,6 +44,7 @@
 </template>
 
 <script setup lang="ts">
+import { tabKeyTarget } from '#cwa/templates/components/core/ui/tab-keys'
 import { focusRingInset } from '#cwa/templates/components/core/ui/focus-ring'
 import { computed, nextTick, provide, useId } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -78,12 +79,11 @@ const tabs = computed(() => {
 const selectedTab = computed(() => tabs.value.find(tab => tab.selected))
 
 function onTabKey(event: KeyboardEvent, index: number) {
-  const moves: Record<string, number> = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: tabs.value.length - 1 }
-  if (!(event.key in moves) || event.altKey || event.metaKey || event.ctrlKey) {
+  const target = tabKeyTarget(event, index, tabs.value.length)
+  if (target === undefined) {
     return
   }
-  event.preventDefault()
-  const next = tabs.value[(moves[event.key]! + tabs.value.length) % tabs.value.length]!
+  const next = tabs.value[target]!
   router.push({ name: next.name })
   nextTick(() => document.getElementById(`${tabsId}-${next.path}`)?.focus())
 }
