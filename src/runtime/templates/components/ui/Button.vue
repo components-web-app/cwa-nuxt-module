@@ -25,6 +25,7 @@ const {
   ariaLabel,
   stretch = false,
   truncate = false,
+  onBlocked,
 } = defineProps<{
   label?: string
   shortLabel?: string
@@ -44,6 +45,7 @@ const {
   ariaLabel?: string
   stretch?: boolean
   truncate?: boolean
+  onBlocked?: () => void
 }>()
 
 const ReasonPopover = defineAsyncComponent(() => import('../core/ui/ReasonPopover.vue'))
@@ -99,6 +101,10 @@ const classes = computed(() => {
 function onClick(event: MouseEvent) {
   if (inactive.value) {
     event.preventDefault()
+    if (disabled && !loading && onBlocked) {
+      onBlocked()
+      return
+    }
     reasonShown.value = !!reason.value
     return
   }
@@ -125,6 +131,7 @@ function onClick(event: MouseEvent) {
       :loading="loading"
       :disabled="disabled"
       :disabled-reason="disabledReason"
+      :on-blocked="onBlocked"
       :type="type"
       :aria-label="ariaLabel"
       :stretch="stretch"

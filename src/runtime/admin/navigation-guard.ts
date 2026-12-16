@@ -1,5 +1,6 @@
 import type { RouteLocationNormalized, Router } from 'vue-router'
 import type { AdminStore, CwaAdminStoreInterface } from '../storage/stores/admin/admin-store'
+import { isCwaRoute } from '../resources/cwa-route'
 
 export default class NavigationGuard {
   private programmatic = false
@@ -33,7 +34,8 @@ export default class NavigationGuard {
   }
 
   public get navigationDisabled() {
-    return this.adminStore.state.isEditing && !this.payload?.error && !this.router.currentRoute.value.meta.cwa?.admin
+    const route = this.router.currentRoute.value
+    return this.adminStore.state.isEditing && !this.payload?.error && !route.meta.cwa?.admin && (isCwaRoute(route) || !!route.meta.cwa?.layout)
   }
 
   public get adminNavigationGuardFn() {

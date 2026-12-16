@@ -11,11 +11,16 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Changed
 
+- Schedule closes the manager bar and puts focus on the component, as Publish now does [#767](https://github.com/components-web-app/cwa-nuxt-module/pull/767)
+- In edit mode a scheduled draft's dot is blue, like the clock icon, where an unscheduled draft's stays orange [#768](https://github.com/components-web-app/cwa-nuxt-module/pull/768)
 - Dependencies move to their latest versions, including `nuxt-og-image` `^7.4.1` (needed with satori 0.65) and the newer Nuxt SEO modules, and `semver` 6 is raised to 6.3.2 for GHSA-rfgr-cjwv-66j6; reka-ui stays `~2.11.0` [#761](https://github.com/components-web-app/cwa-nuxt-module/pull/761)
 - reka-ui moves to `^2.12.0`, which loads popover, tooltip and hover-card content on first open; the resource stack's opening fade stays on its panel [#762](https://github.com/components-web-app/cwa-nuxt-module/pull/762)
 
 ### Fixed
 
+- A Link URL that fails its check shows as an error on its field, bar status, tab and outline after blur or Enter, and Publish is disabled until it is fixed, a press going to the field [#765](https://github.com/components-web-app/cwa-nuxt-module/pull/765)
+- In edit mode, links on an app page with no CWA page or layout work as on an admin page, instead of opening the link menu [#766](https://github.com/components-web-app/cwa-nuxt-module/pull/766), [#537](https://github.com/components-web-app/cwa-nuxt-module/issues/537)
+- The date picker's calendar button is a full hit target on a touch screen [#769](https://github.com/components-web-app/cwa-nuxt-module/pull/769)
 - The manager bar's ⋮ is a full tap target on a touch screen, reaching the bar's edges [#771](https://github.com/components-web-app/cwa-nuxt-module/pull/771)
 - The Link field's error lists every address it accepts: a page address starting /, https://, #section, mailto: or tel: [#759](https://github.com/components-web-app/cwa-nuxt-module/pull/759)
 - Two-factor setup's Remind button is described by "You can only do this once", so someone who tabs straight to it hears it [#758](https://github.com/components-web-app/cwa-nuxt-module/pull/758)

@@ -9,10 +9,13 @@ import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
 import { announceKey } from '#cwa/templates/components/core/ui/field-keys'
 import { barActionKey } from '#cwa/admin/action-focus'
 import { registerInstance } from '#cwa/admin/manageable-instances'
+import { focusFirstField } from '#cwa/admin/write-violations'
+
+vi.mock('#cwa/admin/write-violations', () => ({ focusFirstField: vi.fn() }))
 
 const ButtonStub = {
   name: 'CwaUiButton',
-  props: ['label', 'shortLabel', 'disabled', 'disabledReason', 'options', 'loading', 'largeIcon'],
+  props: ['label', 'shortLabel', 'disabled', 'disabledReason', 'options', 'loading', 'largeIcon', 'onBlocked'],
   emits: ['click', 'select'],
   template: '<button type="button" :disabled="disabled" @click="$emit(\'click\')">{{ label }}</button>',
 }
@@ -33,11 +36,14 @@ function stackState() {
   }
 }
 
-function mountCta() {
+function mountCta(fieldStates?: Record<string, unknown>) {
   const updateResource = vi.fn().mockResolvedValue(undefined)
   const $cwa = {
     resourcesManager: { updateResource },
-    resources: { getResource: vi.fn(() => ({ value: undefined })) },
+    resources: {
+      getResource: vi.fn((iri: string) => ({ value: fieldStates && iri === '/component/live' ? { fieldStates } : undefined })),
+      findAllPublishableIris: vi.fn((iri: string) => [iri, '/component/live']),
+    },
     admin: { resourceStackManager: { resourceStack: { value: [] }, ...stackState() } },
   }
   vi.spyOn(cwaComposable, 'useCwa').mockReturnValue($cwa as any)
@@ -69,6 +75,25 @@ describe('CurrentResourceCta', () => {
 
     expect(wrapper.findComponent(ButtonStub).props('label')).toBe('Publish now')
     expect(wrapper.findComponent(ButtonStub).props('disabled')).toBe(false)
+  })
+
+  test('a field holding a value it refuses to send disables Publish now, and pressing it goes to that field instead of publishing', async () => {
+    const { wrapper, updateResource } = mountCta({ title: { status: 'saved', waiting: false, slow: false }, rawPath: { status: 'error', waiting: false, slow: false, error: { kind: 'invalid', message: 'Use a full address' } } })
+    const button = wrapper.findComponent(ButtonStub)
+
+    expect(button.props('disabled')).toBe(true)
+    expect(button.props('disabledReason')).toBe('Fix the field that can’t be saved first')
+    button.props('onBlocked')()
+
+    expect(focusFirstField).toHaveBeenCalledWith(expect.anything(), ['rawPath'])
+    expect(updateResource).not.toHaveBeenCalled()
+  })
+
+  test('a failed save does not disable Publish now, which sends waiting saves first', () => {
+    const { wrapper } = mountCta({ rawPath: { status: 'error', waiting: false, slow: false, error: { kind: 'server', status: 500, message: 'Down' } } })
+
+    expect(wrapper.findComponent(ButtonStub).props('disabled')).toBe(false)
+    expect(wrapper.findComponent(ButtonStub).props('onBlocked')).toBeUndefined()
   })
 
   test('below sm Publish now reads Publish, so the tab strip keeps its room on a phone (#460)', () => {
@@ -109,7 +134,7 @@ describe('CurrentResourceCta', () => {
       const stack = { resourceStack: { value: [] }, ...stackState() }
       const $cwa = {
         resourcesManager: { updateResource },
-        resources: { getResource: vi.fn(() => ({ value: undefined })) },
+        resources: { getResource: vi.fn(() => ({ value: undefined })), findAllPublishableIris: vi.fn((iri: string) => [iri]) },
         admin: { resourceStackManager: stack },
       }
       vi.spyOn(cwaComposable, 'useCwa').mockReturnValue($cwa as any)
@@ -562,6 +587,37 @@ describe('CurrentResourceCta: focus and what is said after an action (#656)', ()
 
     expect(announce).not.toHaveBeenCalled()
     expect(document.activeElement).not.toBe(more)
+  })
+
+  test('Schedule closes the bar as Publish now does: it says Scheduled, empties the selection and puts focus on the component', async () => {
+    const component = append(document.createElement('div'))
+    component.setAttribute('tabindex', '0')
+    const { $cwa, wrapper, announce } = mountPublishing({ '@id': DRAFT, 'publishedAt': '2099-01-01T00:00:00Z', '_metadata': { publishable: { published: false } } }, { attachTo: barWith() })
+    registerInstance($cwa as any, DRAFT, ref([component]))
+    $cwa.admin.resourceStackManager.setState('publishScheduling', true)
+    $cwa.admin.resourceStackManager.setState('publishScheduleValue', '2099-01-01T00:00:00.000Z')
+    await nextTick()
+    ;(wrapper.find('button').element as HTMLElement).focus()
+
+    await wrapper.find('button').trigger('click')
+    await flushPromises()
+
+    expect(announce).toHaveBeenCalledWith('Scheduled')
+    expect($cwa.admin.emptyStack).toHaveBeenCalledTimes(1)
+    await vi.waitFor(() => expect(document.activeElement).toBe(component))
+  })
+
+  test('a Schedule the API refused keeps the bar open and says nothing', async () => {
+    const { $cwa, wrapper, announce } = mountPublishing(undefined)
+    $cwa.admin.resourceStackManager.setState('publishScheduling', true)
+    $cwa.admin.resourceStackManager.setState('publishScheduleValue', '2099-01-01T00:00:00.000Z')
+    await nextTick()
+
+    await wrapper.find('button').trigger('click')
+    await flushPromises()
+
+    expect(announce).not.toHaveBeenCalled()
+    expect($cwa.admin.emptyStack).not.toHaveBeenCalled()
   })
 
   test('a scheduled publication is not announced as Published', async () => {
