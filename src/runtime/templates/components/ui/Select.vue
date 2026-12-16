@@ -29,7 +29,7 @@ import OptionIcon from '../core/ui/OptionIcon.vue'
 import CheckGlyph from '../core/ui/CheckGlyph.vue'
 import { useFieldModel, useFieldProps } from '../core/ui/field-context'
 import BottomSheet from '../core/ui/BottomSheet.vue'
-import { useSheetOrPopover } from '../core/ui/sheet-or-popover'
+import { useFieldPicker } from '../core/ui/field-picker'
 import { fieldBox, fieldDisabled, fieldFill, groupHeading, menuPanel, optionLook, sheetGroupHeading, sheetOptionLook } from '../core/ui/field-looks'
 import { focusRing } from '../core/ui/focus-ring'
 import { menuGroups } from '../core/ui/menu-entries'
@@ -124,7 +124,7 @@ function labelOfValue(candidate: unknown) {
 const blocked = computed(() => props.disabled && !!props.disabledReason)
 const trigger = useTemplateRef<{ $el: HTMLElement }>('trigger')
 const listbox = useTemplateRef<{ highlightSelected: () => void }>('listbox')
-const { open, sheetOpen, sheetId, returnTo, setOpen, anyOpen, sheetControls } = useSheetOrPopover({
+const { open, sheetOpen, sheetId, returnTo, setOpen, anyOpen, sheetControls } = useFieldPicker({
   id,
   fallback: () => trigger.value?.$el,
   canOpen: () => !blocked.value,

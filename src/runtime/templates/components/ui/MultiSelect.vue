@@ -22,7 +22,7 @@ import OptionIcon from '../core/ui/OptionIcon.vue'
 import CheckGlyph from '../core/ui/CheckGlyph.vue'
 import XMarkIcon from './icon/XMarkIcon.vue'
 import SheetSearch from '../core/ui/SheetSearch.vue'
-import { useSheetOrPopover } from '../core/ui/sheet-or-popover'
+import { useFieldPicker } from '../core/ui/field-picker'
 import { useAnnounce, useFieldModel, useFieldProps } from '../core/ui/field-context'
 import { fieldBox, fieldDisabled, fieldFill, menuPanel, optionLook, placeholderLook, sheetOptionLook } from '../core/ui/field-looks'
 import type { MenuItem } from '../core/ui/menu-entries'
@@ -66,7 +66,7 @@ const search = ref('')
 const armed = ref(false)
 const anchor = useTemplateRef<{ $el: HTMLElement }>('anchor')
 const toggle = useTemplateRef<{ $el: HTMLElement }>('toggle')
-const { open, sheetOpen, sheetId, returnTo, setOpen, anyOpen, sheetControls, onAnchorMousedown } = useSheetOrPopover({
+const { open, sheetOpen, sheetId, returnTo, setOpen, anyOpen, sheetControls, onAnchorMousedown } = useFieldPicker({
   id,
   anchor: () => anchor.value?.$el,
   fallback: () => toggle.value?.$el,

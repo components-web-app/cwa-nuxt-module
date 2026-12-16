@@ -1,17 +1,17 @@
-// Opens a control's picker as a bottom sheet on a phone, else as a popover, and returns focus.
+// How a field's picker opens: as a bottom sheet on a phone, else as a popover, with focus return and the trigger's aria state.
 import { computed, ref } from 'vue'
 import { opensAsSheet } from './sheet-media'
 
 type ElementGetter = () => HTMLElement | null | undefined
 
-export interface SheetOrPopoverOptions {
+export interface FieldPickerOptions {
   id: string
   fallback: ElementGetter
   anchor?: ElementGetter
   canOpen?: () => boolean
 }
 
-export function useSheetOrPopover({ id, fallback, anchor, canOpen = () => true }: SheetOrPopoverOptions) {
+export function useFieldPicker({ id, fallback, anchor, canOpen = () => true }: FieldPickerOptions) {
   const open = ref(false)
   const sheetOpen = ref(false)
   const sheetId = `${id}-sheet`

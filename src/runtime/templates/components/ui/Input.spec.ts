@@ -10,6 +10,7 @@ import { shownColour } from '../../../../../test/utils/kit-css'
 import { fieldGroupKey, formSurfaceKey } from '../core/ui/field-keys'
 import Input from './Input.vue'
 import { CwaServices } from '#cwa/cwa-services'
+import { fieldDisabled, placeholderLook } from '../core/ui/field-looks'
 
 const { cwa } = vi.hoisted(() => ({ cwa: { current: {} as any } }))
 
@@ -398,5 +399,19 @@ describe('CwaUiInput (#459)', () => {
       described.forEach(id => expect(document.getElementById(id)).not.toBeNull())
       expect(await axe(document.body)).toHaveNoViolations()
     })
+  })
+
+  test('disabled, it takes the shared disabled look', () => {
+    const look = (disabled: boolean) => {
+      const input = mount(Input, { props: { label: 'Website', modelValue: '', placeholder: 'https://your-site-domain.com', disabled } }).get('input').element
+      return { box: [...input.parentElement!.classList], input: [...input.classList] }
+    }
+    const disabled = look(true)
+    const enabled = look(false)
+
+    expect(disabled.box).toEqual(expect.arrayContaining(fieldDisabled.split(' ')))
+    expect(disabled.input).toContain(placeholderLook(true))
+    expect(enabled.box.filter(name => fieldDisabled.split(' ').includes(name))).toEqual([])
+    expect(enabled.input).toContain(placeholderLook(false))
   })
 })

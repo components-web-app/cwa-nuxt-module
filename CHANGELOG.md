@@ -10,6 +10,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Changed
 
+- **Breaking:** `useCwaResourceUpload(iri, { field, label, imageDownscale })` takes an options object in place of its positional filename and label (architecture review)
 - Without nuxt-og-image, apps no longer get an empty `defineOgImage` auto-import; the module's page uses its own private stand-in (architecture review)
 - Component descriptions' Markdown is read with `markdown-it`, a new dependency, at build time only; nothing reaches the browser (architecture review)
 - Every admin control's keyboard focus ring comes from one shared look (`core/ui/focus-ring.ts`); the error page, presence, usage badge and menu button rings now match the kit, and a ring with no offset now sits inside its control (architecture review)

@@ -9,6 +9,7 @@ import { fakeFieldModel } from '../../../../../playground/app/kit/fake-field-mod
 import Select from './Select.vue'
 import { failingInk, shownFill } from '../../../../../test/utils/kit-css'
 import Field from '../core/ui/Field.vue'
+import { fieldDisabled } from '../core/ui/field-looks'
 
 enableAutoUnmount(afterEach)
 
@@ -219,5 +220,12 @@ describe('text on a highlighted option (#660)', () => {
     for (const label of ['Default', 'Wide', 'Full bleed']) {
       expect(highlight(option(menu, label)), label).toEqual([])
     }
+  })
+
+  test('disabled, it takes the shared disabled look', () => {
+    const look = (disabled: boolean) => mountSelect({ disabled }).get('[data-testid="select-trigger"]').classes()
+
+    expect(look(true)).toEqual(expect.arrayContaining(fieldDisabled.split(' ')))
+    expect(look(false).filter(name => fieldDisabled.split(' ').includes(name))).toEqual([])
   })
 })
