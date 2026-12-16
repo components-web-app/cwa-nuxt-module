@@ -40,13 +40,6 @@ describe('PopoverSurface (#461)', () => {
     expect(await classesOf({ look: 'info' })).toEqual(expect.arrayContaining(infoPopover.split(' ')))
   })
 
-  test('its own look keeps only the admin font, its place above the page and the motion, beside the classes it is given', async () => {
-    const classes = await classesOf({ look: 'own', class: 'cwa:bg-surface' })
-
-    expect(classes).toEqual(expect.arrayContaining(['cwa:admin-font', 'cwa:z-context', ...popoverOpen.split(' '), 'cwa:bg-surface']))
-    expect(classes).not.toContain('cwa:bg-surface-menu')
-  })
-
   test('stays open when focus lands on the area around its open trigger, and still tells the component using it', async () => {
     const own = vi.fn()
     const content = await open({ onFocusOutside: own })

@@ -163,8 +163,7 @@ function keepForAnchor(event: CustomEvent<{ originalEvent: Event }>) {
         role="dialog"
         aria-label="Language"
         data-testid="language-popover"
-        look="own"
-        class="cwa:flex cwa:max-h-[min(32rem,calc(100vh-1rem))] cwa:w-[min(22rem,calc(100vw-1rem))] cwa:flex-col cwa:bg-surface cwa:text-fg cwa:shadow-popover cwa:outline-1 cwa:outline-transparent"
+        class="cwa:flex cwa:max-h-[min(32rem,calc(100vh-1rem))] cwa:w-[min(22rem,calc(100vw-1rem))] cwa:flex-col"
         @open-auto-focus="onOpenAutoFocus"
         @focus-outside.prevent
         @pointer-down-outside="keepForAnchor"

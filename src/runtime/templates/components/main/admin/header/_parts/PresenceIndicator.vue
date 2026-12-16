@@ -183,8 +183,7 @@ async function goTo(event: MouseEvent, page: string) {
         side="bottom"
         align="start"
         data-testid="presence-list"
-        look="own"
-        class="cwa:min-w-[220px] cwa:max-w-sm cwa:max-h-[50vh] cwa:overflow-y-auto cwa:p-3 cwa:rounded-lg cwa:bg-surface-menu cwa:border cwa:border-line cwa:shadow-lg cwa:text-sm cwa:text-light"
+        class="cwa:min-w-[220px] cwa:max-w-sm cwa:max-h-[50vh] cwa:overflow-y-auto cwa:p-3 cwa:text-control"
       >
         <ul class="cwa:flex cwa:flex-col cwa:gap-y-2">
           <li

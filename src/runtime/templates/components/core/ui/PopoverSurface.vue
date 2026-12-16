@@ -18,15 +18,13 @@ import { popoverOpen } from './open-motion'
 import { popperPlacement } from './popover-gap'
 
 const { look = 'panel', sideOffset = popperPlacement.sideOffset, collisionPadding = popperPlacement.collisionPadding } = defineProps<{
-  look?: 'panel' | 'info' | 'own'
+  look?: 'panel' | 'info'
   sideOffset?: number
   collisionPadding?: number
 }>()
 
-const base = `cwa:admin-font cwa:z-context ${popoverOpen}`
 const lookClasses = {
-  panel: `${base} cwa:bg-surface-menu cwa:text-fg cwa:shadow-popover cwa:outline-1 cwa:outline-transparent`,
+  panel: `cwa:admin-font cwa:z-context ${popoverOpen} cwa:bg-surface-menu cwa:text-fg cwa:shadow-popover cwa:outline-1 cwa:outline-transparent`,
   info: infoPopover,
-  own: base,
 }
 </script>
