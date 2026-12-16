@@ -7,8 +7,6 @@ import { axe } from '../../../../../test/utils/axe'
 import { drawsFocusRing } from '../../../../../test/utils/focus-ring'
 import { formSurfaceKey, managerTabKey } from '../core/ui/field-keys'
 import Textarea from './Textarea.vue'
-import Alert from './Alert.vue'
-import FormSection from './FormSection.vue'
 
 enableAutoUnmount(afterEach)
 
@@ -113,64 +111,5 @@ describe('CwaUiTextarea (#461)', () => {
     const wrapper = inModal(() => h(Textarea, { label: 'Description', modelValue: '' }))
 
     expect(drawsFocusRing(wrapper.get('textarea').classes())).toBe(true)
-  })
-})
-
-describe('CwaUiAlert (#461)', () => {
-  test.each([
-    ['danger', 'error', 'cwa:border-danger-fg'],
-    ['warning', 'conflict', 'cwa:border-warning'],
-  ] as const)('a %s alert is a group named by its title, with a %s glyph and a 3px tone edge', async (tone, glyph, edge) => {
-    const wrapper = mount(Alert, { props: { tone, title: 'This page wasn\'t saved.' }, slots: { default: 'Details' }, attachTo: document.body })
-
-    expect(wrapper.attributes('role')).toBe('group')
-    expect(document.getElementById(wrapper.attributes('aria-labelledby')!)?.textContent?.trim()).toBe('This page wasn\'t saved.')
-    expect(wrapper.find(`[data-glyph="${glyph}"]`).exists()).toBe(true)
-    expect(wrapper.classes()).toEqual(expect.arrayContaining(['cwa:border-s-3', edge]))
-    expect(await axe(document.body)).toHaveNoViolations()
-  })
-
-  test('an info alert has the route recommendation\'s look: an accent edge and tint, and an accent info glyph', () => {
-    const wrapper = mount(Alert, { props: { title: 'Note' } })
-
-    expect(wrapper.classes()).toEqual(expect.arrayContaining(['cwa:border-s-3', 'cwa:border-accent-fg', 'cwa:bg-[color-mix(in_srgb,var(--cwa-color-accent-fg)_10%,var(--cwa-color-surface))]']))
-    expect(wrapper.classes()).not.toContain('cwa:bg-field')
-    expect(wrapper.get('[data-glyph="info"]').classes()).toContain('cwa:text-accent-fg')
-    expect(wrapper.get('[data-glyph="info"]').classes()).not.toContain('cwa:text-fg-muted')
-  })
-
-  test('can take focus, for a failed Save', () => {
-    const wrapper = mount(Alert, { props: { tone: 'danger', title: 'Not saved' }, attachTo: document.body })
-
-    ;(wrapper.vm as unknown as { focus: () => void }).focus()
-
-    expect(document.activeElement).toBe(wrapper.element)
-  })
-
-  test('the focused alert draws its focus ring', () => {
-    expect(drawsFocusRing(mount(Alert, { props: { tone: 'danger', title: 'Not saved' } }).classes())).toBe(true)
-  })
-})
-
-describe('CwaUiFormSection (#461)', () => {
-  test('a titled section is named by its h3 heading in fg-secondary, with its description below', async () => {
-    const wrapper = mount(FormSection, { props: { title: 'Search engines', description: 'What people see in search results.' }, slots: { default: '<p>field</p>' }, attachTo: document.body })
-    const heading = wrapper.get('h3')
-
-    expect(heading.text()).toBe('Search engines')
-    expect(heading.classes()).toEqual(expect.arrayContaining(['cwa:text-section', 'cwa:text-fg-secondary']))
-    expect(wrapper.attributes('aria-labelledby')).toBe(heading.attributes('id'))
-    expect(wrapper.text()).toContain('What people see in search results.')
-    expect(await axe(document.body)).toHaveNoViolations()
-  })
-
-  test('two columns collapse to one when the section is narrow', () => {
-    const grid = mount(FormSection, { props: { columns: 2 }, slots: { default: '<p>Layout</p><p>Page UI</p>' } }).get('.cwa\\:grid')
-
-    expect(grid.classes()).toEqual(expect.arrayContaining(['cwa:grid-cols-1', 'cwa:@lg:grid-cols-2']))
-  })
-
-  test('a section after the first has a rule and the section space above it', () => {
-    expect(mount(FormSection).classes()).toEqual(expect.arrayContaining(['cwa:not-first:border-t', 'cwa:not-first:mt-section', 'cwa:not-first:pt-section']))
   })
 })

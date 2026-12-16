@@ -17,7 +17,7 @@ describe('a field\'s saved line in the compiled cwa.css (#461)', () => {
     expect(compiled).toMatch(/@keyframes cwa-line-saved \{.*?100% \{ clip-path: inset\(0\); opacity: 0; \} \}/)
   })
 
-  test('plays its clip-path sweep once and keeps no finished animation filling it, which crashed Chromium 156 when a modal\'s scroll lock was released', () => {
+  test('plays its clip-path sweep once and keeps no finished animation filling it', () => {
     const animation = declarations('.cwa\\:status-line[data-line=\'saved\']::before').match(/animation: ([^;]+);/)?.[1]
     expect(animation).toBe('cwa-line-saved 1.18s ease-out')
   })
