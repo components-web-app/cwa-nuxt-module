@@ -74,15 +74,7 @@ export default class SiteConfig {
     })
   }
 
-  public async flushHttpCache(): Promise<void> {
-    const { method, headers } = this.cwaFetch.getRequestOptions('POST')
-    await this.cwaFetch.fetch('/_/http_cache/flush', {
-      method,
-      headers: headers as Record<string, string>,
-    })
-  }
-
-  public async purgeHttpCache(body: { paths?: string[], tags?: string[] }): Promise<void> {
+  public async purgeHttpCache(body: { all: true, paths?: never, tags?: never } | { all?: never, paths?: string[], tags?: string[] }): Promise<void> {
     const { method, headers } = this.cwaFetch.getRequestOptions('POST')
     await this.cwaFetch.fetch('/_/http_cache/purge', {
       method,

@@ -356,20 +356,20 @@ describe('SiteConfig', () => {
     })
   })
 
-  describe('flushHttpCache', () => {
-    test('flushHttpCache posts to /_/http_cache/flush with no body', async () => {
+  describe('purgeHttpCache', () => {
+    test('purgeHttpCache posts { all: true } to /_/http_cache/purge', async () => {
       const { siteConfig, mockFetch, mockGetRequestOptions } = buildSiteConfig()
-      await siteConfig.flushHttpCache()
+      await siteConfig.purgeHttpCache({ all: true })
       expect(mockGetRequestOptions).toHaveBeenCalledWith('POST')
       expect(mockFetch).toHaveBeenCalledTimes(1)
-      expect(mockFetch).toHaveBeenCalledWith('/_/http_cache/flush', { method: 'POST', headers: {} })
+      expect(mockFetch).toHaveBeenCalledWith('/_/http_cache/purge', { method: 'POST', headers: {}, body: { all: true } })
     })
 
     test('rejects with the fetch error', async () => {
       const { siteConfig, mockFetch } = buildSiteConfig()
       const error = Object.assign(new Error('Not Implemented'), { statusCode: 501 })
       mockFetch.mockRejectedValueOnce(error)
-      await expect(siteConfig.flushHttpCache()).rejects.toBe(error)
+      await expect(siteConfig.purgeHttpCache({ all: true })).rejects.toBe(error)
     })
   })
 
