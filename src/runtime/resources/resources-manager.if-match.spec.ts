@@ -76,7 +76,7 @@ function setup({ realtime = false }: { realtime?: boolean } = {}) {
     resources,
     auth: { user: { '@id': '/_/users/1' }, canEdit: computed(() => isAdmin.value) },
   }
-  const resourcesManager = new ResourcesManager(cwaFetch as never, resourcesStoreDef, { primaryFetchPath: undefined } as never, new ErrorStore('cwa'), { fetchBatch: vi.fn() } as never, admin as never, resources as never, createApp({}))
+  const resourcesManager = new ResourcesManager(cwaFetch as never, resourcesStoreDef, { primaryFetchPath: undefined, liveFor: vi.fn() } as never, new ErrorStore('cwa'), { fetchBatch: vi.fn() } as never, admin as never, resources as never, createApp({}))
   $cwa.resourcesManager = resourcesManager
   appCwa.current = $cwa
 

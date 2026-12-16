@@ -259,7 +259,7 @@ export class ResourcesManager {
     return this.resourcesStore.deleteResource(event)
   }
 
-  public async updateResource(event: DataApiResourceEvent) {
+  public async updateResource(event: DataApiResourceEvent): ReturnType<ResourcesManager['sendUpdate']> {
     // we can add an iri in the event optionally - this is because for files we could be adding
     // more postfixes for upload/download, so instead of endless complicated normalization, if the endpoint is getting complete we just provide the IRI so we can do comparisons on returned IRI and other features
     const iri = (event.iri || event.endpoint).split('?')[0] as string

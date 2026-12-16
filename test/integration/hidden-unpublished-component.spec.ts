@@ -84,7 +84,7 @@ function buildClientApp() {
   const resourcesStoreDefinition = new ResourcesStore('cwa')
   const fetcherStoreDefinition = new FetcherStore('cwa')
   const cwaFetch = new CwaFetch(apiUrl)
-  const mercure = { setMercureHubFromLinkHeader() {}, setDocsPathFromLinkHeader() {}, init() {} }
+  const mercure = { setMercureHubFromLinkHeader() {}, setDocsPathFromLinkHeader() {}, init() {}, observeExpiry() {}, liveFor() {} }
   const apiDocumentation = { setDocsPathFromLinkHeader() {} }
   const nuxtApp = { runWithContext: (fn: () => unknown) => fn() }
   const manager = new FetchStatusManager(fetcherStoreDefinition, mercure as never, apiDocumentation as never, resourcesStoreDefinition, undefined, nuxtApp as never)

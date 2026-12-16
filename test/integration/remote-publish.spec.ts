@@ -139,7 +139,7 @@ async function openPage({ slot = 'static', load = 'server as an admin', admin: s
   const writeHeaders: Record<string, string> = {}
   const cwaFetch = { writeHeaders, fetch: Object.assign(vi.fn().mockResolvedValue(undefined), { raw: api.raw }) }
   const $router = { currentRoute: shallowRef({ path: '/', query: {}, meta: {} }) }
-  const manager = new FetchStatusManager(fetcherStoreDef, {} as never, {} as never, resourcesStoreDef, undefined, { runWithContext: (fn: () => unknown) => fn() } as never)
+  const manager = new FetchStatusManager(fetcherStoreDef, { observeExpiry() {}, liveFor() {} } as never, {} as never, resourcesStoreDef, undefined, { runWithContext: (fn: () => unknown) => fn() } as never)
   const fetcher = new Fetcher(cwaFetch as never, manager, $router as never, resourcesStoreDef)
   const resources = new Resources(resourcesStoreDef, fetcherStoreDef)
   const admin = new Admin(adminStoreDef, resourcesStoreDef, resources, {} as never)
