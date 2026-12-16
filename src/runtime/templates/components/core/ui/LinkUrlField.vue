@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, inject, ref, watch } from 'vue'
+import { computed, inject, onBeforeUnmount, ref, watch } from 'vue'
 import CwaUiInput from '../../ui/Input.vue'
 import { fieldGroupKey } from './field-keys'
 import { useAnnounce } from './field-context'
@@ -18,6 +18,11 @@ const announce = useAnnounce()
 
 watch(invalid, (message, previous) => {
   message && !previous && announce(`${label}: ${message}`)
+  message !== previous && group?.model(field)?.invalid?.(message)
+})
+
+onBeforeUnmount(() => {
+  invalid.value && group?.model(field)?.invalid?.(undefined)
 })
 
 function onKeydown(event: KeyboardEvent) {
@@ -35,7 +40,6 @@ function onKeydown(event: KeyboardEvent) {
     type="url"
     nullable
     placeholder="https://…"
-    :invalid="invalid"
     @focusin="touched = false"
     @focusout="touched = true"
     @keydown="onKeydown"
