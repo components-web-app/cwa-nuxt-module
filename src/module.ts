@@ -1,5 +1,4 @@
 import { join } from 'path'
-import path from 'node:path'
 import { statSync, readFileSync, readdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
@@ -28,7 +27,7 @@ import {
   hasNuxtModule,
   tryResolveModule,
 } from '@nuxt/kit'
-import type { Component, ComponentsDir, ModuleDependencies, Nuxt, NuxtPage, ViteConfig } from '@nuxt/schema'
+import type { Component, ComponentsDir, ModuleDependencies, Nuxt, NuxtPage } from '@nuxt/schema'
 import { READINESS_DEFAULTS } from './runtime/build-shared/readiness-defaults'
 import { defaultSiteConfig } from './runtime/build-shared/site-config'
 import { resolveCwaLayers, layerPriority } from './build/cwa-layers'
@@ -45,6 +44,11 @@ import { adminOptionsTemplate, builtInRenderers, componentGroupDeclarationsTempl
 import type { CwaBuild, CwaBuildReaders } from './build/cwa-build'
 import { SITEMAP_CACHE_DEFAULTS } from './runtime/build-shared/sitemap-cache-defaults'
 import type { CwaModuleOptions, CwaPageDataMeta } from './runtime/types'
+import { filterAdminPrefetches, optimizeCwaDeps } from './build/bundle'
+import { NAME } from './build/module-context'
+import type { CwaModuleContext } from './build/module-context'
+
+export { NAME } from './build/module-context'
 
 export type { CwaExtension, CwaExtensionAdminPage, CwaExtensionPageDataList, CwaExtensionPageDataTab } from './build/extensions'
 export type { CwaFieldDescriptor } from './runtime/templates/components/core/ui/field-descriptors'
@@ -111,8 +115,6 @@ function createDefaultCwaPages(
     })
   }
 }
-
-export const NAME = '@cwa/nuxt' as const
 
 const OG_IMAGE_RENDERER_PACKAGES = ['satori', '@resvg/resvg-js'] as const
 
@@ -202,11 +204,23 @@ export default defineNuxtModule<CwaModuleOptions>({
     nuxt.options.alias['#cwa'] = resolve('./runtime')
     nuxt.options.alias['#cwa-layer'] = resolve('./layer')
     const appDir = resolve(`${nuxt.options.dir.app}`)
+    const cwaAppDir = join(appDir, 'cwa')
 
-    const loginPath = resolveLoginPath(options.auth?.loginPath)
+    const context: CwaModuleContext = {
+      nuxt,
+      options,
+      logger,
+      resolve,
+      loginPath: resolveLoginPath(options.auth?.loginPath),
+      rootLayoutName: options.layoutName || 'cwa-root-layout',
+      appDir,
+      cwaAppDir,
+      vueTemplatesDir: resolve('./runtime/templates'),
+      extensions: [],
+    }
+    const { loginPath, rootLayoutName, vueTemplatesDir, extensions } = context
 
     extendRouteRules('/_cwa/**', { ssr: false, robots: false })
-    const rootLayoutName = options.layoutName || 'cwa-root-layout'
     extendRouteRules('/**', { appLayout: rootLayoutName })
     extendRouteRules(loginPath, { appMiddleware: { 'cwa-login': true } })
 
@@ -221,7 +235,6 @@ export default defineNuxtModule<CwaModuleOptions>({
     }
 
     logger.info(`Configuring CWA default pages and components...`)
-    const vueTemplatesDir = resolve('./runtime/templates')
 
     extendPages((pages: NuxtPage[]) => {
       moveLoginPage(pages, loginPath, resolve('./layer/pages/login.vue'))
@@ -229,7 +242,6 @@ export default defineNuxtModule<CwaModuleOptions>({
       createDefaultCwaPages(pages, pageComponent, options.pagesDepth || 4, rootLayoutName)
     })
 
-    const extensions: CwaExtension[] = []
     addRouteMiddleware({ name: 'cwa-extension-area', path: resolve('./runtime/middleware/extension-area-middleware') })
     extendPages((pages: NuxtPage[]) => {
       addExtensionAdminPages(pages, extensions, resolve(vueTemplatesDir, 'extension-area.vue'), { types: resolve(vueTemplatesDir, 'extension-page-data-types.vue'), list: resolve(vueTemplatesDir, 'extension-page-data-list.vue'), item: resolve(vueTemplatesDir, 'extension-page-data-item.vue') })
@@ -241,22 +253,9 @@ export default defineNuxtModule<CwaModuleOptions>({
 
     const cwaVueComponentsDir = join(vueTemplatesDir, 'components')
 
-    const adminSourceDirs = [
-      join(cwaVueComponentsDir, 'main', 'admin'),
-      join(cwaVueComponentsDir, 'core', 'admin'),
-    ].map(dir => `${path.relative(nuxt.options.srcDir, dir)}/`)
-    const isAdminSource = (id: string) => adminSourceDirs.some(dir => id.startsWith(dir))
-    nuxt.hook('build:manifest', (manifest) => {
-      for (const chunk of Object.values(manifest)) {
-        if (chunk.src && isAdminSource(chunk.src)) {
-          continue
-        }
-        chunk.dynamicImports = chunk.dynamicImports?.filter(id => !isAdminSource(id))
-      }
-    })
+    filterAdminPrefetches(context)
 
     logger.info(`Registering user components for CWA...`)
-    const cwaAppDir = join(appDir, 'cwa')
     const userComponentsPath = join(cwaAppDir, 'components')
     nuxt.options.alias['#cwaComponents'] = userComponentsPath
 
@@ -722,26 +721,7 @@ declare module '#app' {
       }
     })
 
-    nuxt.hook('vite:extendConfig', (config: Readonly<ViteConfig>) => {
-      logger.info(`Extending Vite optimizeDeps config for ${NAME} module dependencies...`)
-      // @ts-expect-error optimizeDeps is readonly but it can also be undefined. The config reading in is Readonly which is why... not sure how else to extend
-      config.optimizeDeps = config.optimizeDeps || {}
-      config.optimizeDeps.include = config.optimizeDeps.include || []
-      config.optimizeDeps.exclude = config.optimizeDeps.exclude || []
-
-      const optimizeDepPackages = ['slugify', 'dayjs', 'cookie', 'set-cookie-parser']
-
-      for (const opPkg of optimizeDepPackages) {
-        const pkgIndex = config.optimizeDeps.exclude.indexOf(opPkg)
-        if (pkgIndex > -1) {
-          config.optimizeDeps.exclude.splice(pkgIndex, 1)
-        }
-
-        if (!config.optimizeDeps.include.includes(opPkg)) {
-          config.optimizeDeps.include.push(opPkg)
-        }
-      }
-    })
+    optimizeCwaDeps(context)
 
     logger.success(`Added ${NAME} module successfully.`)
   },
