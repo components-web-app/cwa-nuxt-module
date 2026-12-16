@@ -46,6 +46,7 @@ const drafts = computed(() => {
     return [{
       id: idOf(instance),
       elements,
+      scheduled: !!scheduledFor,
       text: scheduledFor ? `Draft, scheduled to go live on ${scheduledFor}.` : 'Draft. Visitors don\'t see this version.',
     }]
   })
@@ -181,7 +182,9 @@ onBeforeUnmount(() => {
       aria-hidden="true"
       data-cwa-draft-marker
       data-testid="draft-marker"
-      class="cwa:absolute cwa:z-peer-outline cwa:size-2.5 cwa:-translate-1/2 cwa:cursor-pointer cwa:rounded-full cwa:bg-warning cwa:ring-2 cwa:ring-surface cwa:select-none"
+      :data-scheduled="dot.scheduled || undefined"
+      class="cwa:absolute cwa:z-peer-outline cwa:size-2.5 cwa:-translate-1/2 cwa:cursor-pointer cwa:rounded-full cwa:ring-2 cwa:ring-surface cwa:select-none"
+      :class="dot.scheduled ? 'cwa:bg-accent-fg' : 'cwa:bg-warning'"
       @pointerenter="enter($event, dot.id, dot.target)"
       @pointerleave="onPointerleave"
       @click.stop="select(dot.target)"
