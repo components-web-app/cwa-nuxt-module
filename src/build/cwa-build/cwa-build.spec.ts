@@ -172,7 +172,7 @@ export type CwaComponentStyles = { [Name in CwaComponentName]: typeof CwaCompone
 `)
   })
 
-  test('a ui/Default.vue is left out and warned about once, however often the config is resolved', () => {
+  test('a ui/Default.vue is left out and warned about once for the same components, and again when they change', () => {
     const cwaBuild = build()
     const components = registeredComponents()
 
