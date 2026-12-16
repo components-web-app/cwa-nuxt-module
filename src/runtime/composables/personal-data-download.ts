@@ -1,8 +1,10 @@
+// Downloads your own or another user's personal data after the step-up and saves it as a JSON file.
 import { computed } from 'vue'
-import { useCwa } from '#cwa/composables/cwa'
-import { useCwaToast } from '#cwa/composables/cwa-toast'
+import { useCwa } from '#cwa/composables/public/cwa'
+import { useCwaToast } from '#cwa/composables/public/cwa-toast'
 import { useStepUpAction } from '#cwa/composables/step-up-action'
-import { exportRefusal, requestPersonalDataExport, saveFile, truncatedMessage } from '#cwa/api/personal-data-export'
+import { exportRefusal, requestPersonalDataExport, truncatedMessage } from '#cwa/api/auth/personal-data-export'
+import { saveFile } from '#cwa/utils/save-file'
 
 export interface PersonalDataOwner {
   iri: string
@@ -47,7 +49,7 @@ export function usePersonalDataDownload(owner: () => { user?: PersonalDataOwner,
     if (outcome.kind !== 'done') {
       return
     }
-    saveFile(outcome.value)
+    saveFile({ name: outcome.value.name, text: outcome.value.text, type: 'application/json;charset=utf-8' })
     if (outcome.value.truncated.length) {
       toast.show({ tone: 'warning', title: 'Some lists were cut short', description: truncatedMessage(outcome.value.truncated) })
     }

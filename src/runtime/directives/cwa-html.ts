@@ -1,3 +1,4 @@
+// The v-cwa-html directive: renders sanitised HTML without Vue re-parsing it while hydrating.
 import type { ObjectDirective } from 'vue'
 import { sanitiseHtml } from './sanitise-html'
 

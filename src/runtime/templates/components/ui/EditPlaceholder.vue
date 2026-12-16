@@ -1,3 +1,4 @@
+<!-- An edit-mode placeholder box holding an add cue, with its label and info read out or shown on hover. -->
 <script setup lang="ts">
 import { useId, useTemplateRef } from 'vue'
 import InfoTooltip from '../core/ui/InfoTooltip.vue'

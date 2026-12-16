@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, nextTick, reactive, ref, watch, shallowRef } from 'vue'
+import { flushPromises } from '@vue/test-utils'
 import { consola as logger } from 'consola'
 import { createConfirmDialog } from 'vuejs-confirm-dialog'
 import { CwaResourceTypes } from '#cwa/resources/resource-utils'
@@ -9,7 +10,7 @@ vi.mock('vue', async () => {
   const mod = await vi.importActual<typeof import('vue')>('vue')
   return {
     ...mod,
-    watch: vi.fn(() => {}), // mod.watch(...args)
+    watch: vi.fn(mod.watch),
   }
 })
 
@@ -17,7 +18,7 @@ vi.mock('vuejs-confirm-dialog', () => ({ install: vi.fn(), createConfirmDialog: 
 vi.mock('#cwa/templates/components/core/ui/Confirm.vue', () => ({ default: {} }))
 const mockComponentFocusRedraw = vi.hoisted(() => vi.fn())
 const mockComponentFocusProps = vi.hoisted(() => [] as Array<{ iri: { value: string | undefined } }>)
-vi.mock('#cwa/templates/components/main/admin/resource-manager/ComponentFocus.vue', () => ({
+vi.mock('#cwa/templates/components/main/admin/resource-manager/_parts/ComponentFocus.vue', () => ({
   default: {
     name: 'ComponentFocus',
     props: ['iri', 'domElements'],
@@ -29,12 +30,15 @@ vi.mock('#cwa/templates/components/main/admin/resource-manager/ComponentFocus.vu
   },
 }))
 
-const mockVueAppContainer = vi.hoisted(() => ({ value: null as null | HTMLElement }))
-vi.mock('#app/nuxt', () => ({
-  useNuxtApp: () => ({ vueApp: { _container: mockVueAppContainer.value } }),
-}))
+const mockVueAppContainer = { value: null as null | HTMLElement }
 
-const fakeVueApp = () => ({ config: {}, _context: {} }) as any
+const fakeVueApp = () => ({
+  config: {},
+  _context: {},
+  get _container() {
+    return mockVueAppContainer.value
+  },
+}) as any
 
 function createResourceManager(mockStore?: any) {
   const mockAdminStore = {
@@ -46,8 +50,8 @@ function createResourceManager(mockStore?: any) {
   }
 
   const mockResourcesStore = {
-    useStore: () => mockStore || ({
-      state: reactive({}),
+    useStore: () => Object.assign(mockStore || { state: reactive({}) }, {
+      findDraftComponentIri: mockStore?.findDraftComponentIri ?? ((iri: string) => iri),
     }),
   }
 
@@ -59,16 +63,6 @@ function createResourceManager(mockStore?: any) {
 }
 
 describe('Resource Manager', () => {
-  test.todo('Constructor should initialise a watcher', () => {
-    // todo: mock properly and ensure watcher is initialised with the correct function handlers
-    vi.spyOn(ResourceStackManager.prototype, 'listenEditModeChange').mockImplementationOnce(() => {})
-    vi.spyOn(ResourceStackManager.prototype, 'listenCurrentIri').mockImplementationOnce(() => {})
-    const mockStore = { state: { isEditing: true } }
-    const { manager } = createResourceManager(mockStore)
-    expect(manager.listenEditModeChange).toHaveBeenCalledOnce()
-    expect(manager.listenCurrentIri).toHaveBeenCalledOnce()
-  })
-
   describe('adminStore getter', () => {
     test('should return reference to store', () => {
       const mockStore = { state: { isEditing: true } }
@@ -106,21 +100,22 @@ describe('Resource Manager', () => {
   })
 
   describe('currentStackItem getter', () => {
+    const stackItem = { iri: '/test', domElements: ref([]), childIris: ref([]) }
     test.each([
       {
-        stack: [{ test: true }, null, null],
+        stack: [stackItem, null, null],
         showManager: true,
         currentClickTarget: undefined,
-        toEqual: { test: true },
+        toEqual: stackItem,
       },
       {
-        stack: [{ test: true }, null, null],
+        stack: [stackItem, null, null],
         showManager: false,
         currentClickTarget: undefined,
         toEqual: undefined,
       },
       {
-        stack: [{ test: true }, null, null],
+        stack: [stackItem, null, null],
         showManager: true,
         currentClickTarget: {},
         toEqual: undefined,
@@ -136,7 +131,7 @@ describe('Resource Manager', () => {
 
       manager.showManager.value = showManager
       manager.currentClickTarget.value = currentClickTarget
-      manager.currentResourceStack = ref(stack)
+      manager.currentResourceStack = shallowRef(stack)
 
       expect(manager.currentStackItem.value).toEqual(toEqual)
     })
@@ -227,7 +222,7 @@ describe('Resource Manager', () => {
         const mockTarget = { value: {} }
 
         manager.currentClickTarget = mockTarget
-        manager.currentResourceStack.value = [{ iri: mockIri }]
+        manager.currentResourceStack.value = [{ iri: mockIri, domElements: ref([]), childIris: ref([]) }]
 
         manager.addToStack({ iri: mockIri })
 
@@ -344,10 +339,8 @@ describe('Resource Manager', () => {
         manager.showManager.value = true
         vi.clearAllMocks()
 
-        // const resetStackSpy = vi.spyOn(manager, 'resetStack')
         manager.listenEditModeChange(newEditingState)
         expect(manager.showManager.value).toEqual(showManager)
-        // expect(resetStackSpy).toHaveBeenCalledTimes(timesToCall)
       })
 
       test('resets _isEditingLayout to false and calls resetStack(true) when isEditing becomes false', () => {
@@ -510,6 +503,7 @@ describe('Resource Manager', () => {
       const mockResourcesStore = {
         useStore: () => ({
           state: reactive({}),
+          findDraftComponentIri: (iri: string) => iri,
           isIriPublishableEquivalent: isEquivalentFn || vi.fn().mockReturnValue(false),
         }),
       }
@@ -547,6 +541,7 @@ describe('Resource Manager', () => {
       const mockResourcesStore = {
         useStore: () => ({
           state: reactive({}),
+          findDraftComponentIri: (iri: string) => iri,
           isIriPublishableEquivalent: vi.fn().mockReturnValue(false),
         }),
       }
@@ -613,6 +608,7 @@ describe('Resource Manager', () => {
       const mockResourcesStore = {
         useStore: () => ({
           state: reactive({}),
+          findDraftComponentIri: (iri: string) => iri,
           isIriPublishableEquivalent: vi.fn().mockReturnValue(false),
         }),
       }
@@ -717,6 +713,7 @@ describe('Resource Manager', () => {
       const mockResourcesStore = {
         useStore: () => ({
           state: reactive({}),
+          findDraftComponentIri: (iri: string) => iri,
           isIriPublishableEquivalent: vi.fn().mockReturnValue(false),
         }),
       }
@@ -726,7 +723,7 @@ describe('Resource Manager', () => {
     test('returns early when not editing', async () => {
       const mockAdminStore = { useStore: () => ({ state: reactive({ isEditing: false }) }) }
       const mockResourcesStore = {
-        useStore: () => ({ state: reactive({}), isIriPublishableEquivalent: vi.fn().mockReturnValue(false) }),
+        useStore: () => ({ state: reactive({}), findDraftComponentIri: (iri: string) => iri, isIriPublishableEquivalent: vi.fn().mockReturnValue(false) }),
       }
       const manager = new ResourceStackManager(mockAdminStore as any, mockResourcesStore as any, {} as any, fakeVueApp())
       const item = { iri: '/test', domElements: ref([]), childIris: ref([]) }
@@ -819,7 +816,7 @@ describe('Resource Manager', () => {
   describe('answering whether it selected, for a click replayed into on-page text (#648)', () => {
     function editingManager() {
       const mockAdminStore = { useStore: () => ({ state: reactive({ isEditing: true }) }) }
-      const mockResourcesStore = { useStore: () => ({ state: reactive({}), isIriPublishableEquivalent: vi.fn().mockReturnValue(false), findAllPublishableIris: (iri: string) => [iri] }) }
+      const mockResourcesStore = { useStore: () => ({ state: reactive({}), findDraftComponentIri: (iri: string) => iri, isIriPublishableEquivalent: vi.fn().mockReturnValue(false), findAllPublishableIris: (iri: string) => [iri] }) }
       return new ResourceStackManager(mockAdminStore as any, mockResourcesStore as any, {} as any, fakeVueApp())
     }
 
@@ -864,6 +861,25 @@ describe('Resource Manager', () => {
     })
   })
 
+  describe('the click being dispatched, read by the resource manager\'s click handlers', () => {
+    test.each([
+      ['selectFromModule', 'isModuleSelect'],
+      ['replayClick', 'isReplay'],
+    ] as const)('%s marks %s only while its dispatch runs, even when it throws', (method, flag) => {
+      const manager = new ResourceStackManager({ useStore: () => ({ state: reactive({ isEditing: true }) }) } as any, { useStore: () => ({ state: reactive({}), findDraftComponentIri: (iri: string) => iri }) } as any, {} as any, fakeVueApp())
+      const seen: boolean[] = []
+
+      manager[method](() => seen.push(manager[flag]))
+      expect(() => manager[method](() => {
+        seen.push(manager[flag])
+        throw new Error('handler')
+      })).toThrow('handler')
+
+      expect(seen).toEqual([true, true])
+      expect(manager[flag]).toBe(false)
+    })
+  })
+
   describe('insertResourceStackItem', () => {
     function createManagerWithFindAll() {
       const mockAdminStore = {
@@ -872,6 +888,7 @@ describe('Resource Manager', () => {
       const mockResourcesStore = {
         useStore: () => ({
           state: reactive({}),
+          findDraftComponentIri: (iri: string) => iri,
           isIriPublishableEquivalent: vi.fn().mockReturnValue(false),
           findAllPublishableIris: vi.fn((iri: string) => [iri]),
         }),
@@ -1021,6 +1038,7 @@ describe('Resource Manager', () => {
       const mockResourcesStore = {
         useStore: () => ({
           state: reactive({}),
+          findDraftComponentIri: (iri: string) => iri,
           isIriPublishableEquivalent: vi.fn().mockReturnValue(false),
           findAllPublishableIris: vi.fn((iri: string) => [iri]),
         }),
@@ -1114,14 +1132,16 @@ describe('Resource Manager', () => {
       ;(manager as any).removeFocusComponent()
     })
 
-    test('mounts nothing when the focus is removed while the component is still loading', async () => {
+    test('mounts nothing when the selection is emptied while the focus is still loading', async () => {
       const manager = createManagerForFocus()
       manager.showManager.value = true
       ;(manager as any).currentResourceStack.value = [{ iri: '/component/1', domElements: ref([]), childIris: ref([]) }]
+      await nextTick()
 
       const pending = (manager as any).createFocusComponent()
-      ;(manager as any).removeFocusComponent()
+      ;(manager as any).currentResourceStack.value = []
       await pending
+      await flushPromises()
 
       expect((manager as any).focusComponent).toBeUndefined()
       expect((manager as any).focusWrapper).toBeUndefined()
@@ -1175,6 +1195,7 @@ describe('Resource Manager', () => {
       const mockResourcesStore = {
         useStore: () => ({
           state: reactive({}),
+          findDraftComponentIri: (iri: string) => iri,
           isIriPublishableEquivalent: vi.fn().mockReturnValue(false),
         }),
       }
@@ -1250,7 +1271,7 @@ describe('Resource Manager', () => {
     function createBareManager() {
       const mockAdminStore = { useStore: () => ({ state: reactive({ isEditing: false }) }) }
       const mockResourcesStore = {
-        useStore: () => ({ state: reactive({}), isIriPublishableEquivalent: vi.fn().mockReturnValue(false) }),
+        useStore: () => ({ state: reactive({}), findDraftComponentIri: (iri: string) => iri, isIriPublishableEquivalent: vi.fn().mockReturnValue(false) }),
       }
       return new ResourceStackManager(mockAdminStore as any, mockResourcesStore as any, {} as any, fakeVueApp())
     }
@@ -1331,7 +1352,7 @@ describe('Resource Manager', () => {
     function createEditingManager() {
       const mockAdminStore = { useStore: () => ({ state: reactive({ isEditing: true }) }) }
       const mockResourcesStore = {
-        useStore: () => ({ state: reactive({}), isIriPublishableEquivalent: vi.fn().mockReturnValue(false) }),
+        useStore: () => ({ state: reactive({}), findDraftComponentIri: (iri: string) => iri, isIriPublishableEquivalent: vi.fn().mockReturnValue(false) }),
       }
       return new ResourceStackManager(mockAdminStore as any, mockResourcesStore as any, {} as any, fakeVueApp())
     }
@@ -1370,14 +1391,14 @@ describe('Resource Manager', () => {
     function createEditingManager() {
       const mockAdminStore = { useStore: () => ({ state: reactive({ isEditing: true }) }) }
       const mockResourcesStore = {
-        useStore: () => ({ state: reactive({}), isIriPublishableEquivalent: vi.fn().mockReturnValue(false) }),
+        useStore: () => ({ state: reactive({}), findDraftComponentIri: (iri: string) => iri, isIriPublishableEquivalent: vi.fn().mockReturnValue(false) }),
       }
       return new ResourceStackManager(mockAdminStore as any, mockResourcesStore as any, {} as any, fakeVueApp())
     }
 
     test('someone who cannot publish still switches scope, since typing in a layout component goes to its draft (#634)', async () => {
       const vueApp = { _context: {}, config: { globalProperties: { $cwa: { auth: { canPublish: computed(() => false) } } } } }
-      const manager = new ResourceStackManager({ useStore: () => ({ state: reactive({ isEditing: true }) }) } as any, { useStore: () => ({ state: reactive({}), isIriPublishableEquivalent: vi.fn().mockReturnValue(false) }) } as any, {} as any, vueApp as any)
+      const manager = new ResourceStackManager({ useStore: () => ({ state: reactive({ isEditing: true }) }) } as any, { useStore: () => ({ state: reactive({}), findDraftComponentIri: (iri: string) => iri, isIriPublishableEquivalent: vi.fn().mockReturnValue(false) }) } as any, {} as any, vueApp as any)
       const reveal = vi.fn().mockResolvedValue({ isCanceled: false })
       vi.mocked(createConfirmDialog).mockReturnValue({ reveal } as any)
 

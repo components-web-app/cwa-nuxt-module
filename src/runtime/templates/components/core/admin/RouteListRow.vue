@@ -1,3 +1,4 @@
+<!-- One route in the Routes list: path, status badge, related page and Delete. -->
 <template>
   <ListRow
     :to="linkTo"
@@ -43,7 +44,7 @@ import RouteStatusBadge from '#cwa/templates/components/core/admin/RouteStatusBa
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import BinIcon from '#cwa/templates/components/ui/icon/BinIcon.vue'
 import type { CwaResource } from '#cwa/resources/resource-utils'
-import { routePublicationFromResource } from '#cwa/resources/route-publication'
+import { routePublicationFromResource } from '#cwa/templates/components/core/admin/route-publication'
 
 const props = defineProps<{
   data: CwaResource

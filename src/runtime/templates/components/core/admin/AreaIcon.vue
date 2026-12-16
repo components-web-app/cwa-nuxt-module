@@ -1,3 +1,4 @@
+<!-- An admin area's icon, built in or an extension's SVG, scaled to fit its box. -->
 <template>
   <span
     aria-hidden="true"

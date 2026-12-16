@@ -1,3 +1,4 @@
+// Reads, resolves and rewrites the style keys stored in a resource's uiClassNames.
 import type { CwaStyleClasses, CwaStyles } from '#cwa/types'
 
 const STYLE_PREFIX = 'style:'

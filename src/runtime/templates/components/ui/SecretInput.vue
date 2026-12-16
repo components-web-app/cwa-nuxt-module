@@ -1,3 +1,4 @@
+<!-- A field for a write-only secret that shows only whether it is set, with Replace and Remove. -->
 <script setup lang="ts">
 import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
 import Field from '../core/ui/Field.vue'

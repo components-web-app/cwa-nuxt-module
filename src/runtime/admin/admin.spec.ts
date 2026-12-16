@@ -7,6 +7,7 @@ import { ResourcesStore } from '../storage/stores/resources/resources-store'
 import { Resources } from '../resources/resources'
 import Admin from './admin'
 import ResourceStackManager from './resource-stack-manager'
+import { mockedInstance } from '../../../test/utils/mocked-instance'
 
 vi.mock('./resource-manager', () => {
   return {
@@ -64,7 +65,7 @@ vi.mock('mitt', () => {
 const vueApp = { name: 'VUE_APP' } as unknown as App
 
 function createAdmin() {
-  return new Admin(new AdminStore('storeName'), new ResourcesStore('storeName'), new Resources(), vueApp)
+  return new Admin(new AdminStore('storeName'), new ResourcesStore('storeName'), mockedInstance(Resources), vueApp)
 }
 
 describe('Admin class', () => {
@@ -89,6 +90,15 @@ describe('Admin class', () => {
 
     expect(admin.toggleEdit(true)).toBeUndefined()
     expect(toggleSpy).toHaveBeenCalledWith(true)
+  })
+  test('a route redirect is followed for the path an editor chose to visit, and only the latest one', () => {
+    admin = createAdmin()
+    expect(admin.visitPath).toBeUndefined()
+
+    admin.allowVisit('/old')
+    expect(admin.visitPath).toBe('/old')
+    admin.allowVisit('/other')
+    expect(admin.visitPath).toBe('/other')
   })
   test('isEditing getter', () => {
     admin = createAdmin()

@@ -1,3 +1,4 @@
+<!-- One row of an orphan report: its text, actions and an optional detail below. -->
 <script setup lang="ts">
 defineSlots<{
   default: () => any

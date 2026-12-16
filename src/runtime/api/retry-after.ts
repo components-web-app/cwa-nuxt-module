@@ -1,3 +1,4 @@
+// Reads a response's Retry-After as seconds and formats waits and countdowns.
 import type { FetchError } from 'ofetch'
 
 export function retryAfterSeconds(error: FetchError): number | undefined {

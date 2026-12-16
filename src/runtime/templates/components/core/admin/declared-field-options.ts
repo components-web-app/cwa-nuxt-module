@@ -1,3 +1,4 @@
+// Keys a declared page data field's options by their JSON, so kit choices can hold any value.
 import { computed } from 'vue'
 import isEqual from 'lodash-es/isEqual'
 import type { CwaPageDataFieldMeta } from '#cwa/types'

@@ -1,4 +1,8 @@
+<!-- The kit dialog, centred or a right slide-over, with tabs, sub-views and a form's Save and Cancel. -->
 <script setup lang="ts">
+import { tabKeyTarget } from '../core/ui/tab-keys'
+import { focusRingInset } from '#cwa/templates/components/core/ui/focus-ring'
+import { capitalise } from '#cwa/utils/text'
 import { computed, nextTick, onBeforeUnmount, provide, reactive, ref, shallowRef, useId, useTemplateRef, watch } from 'vue'
 import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
 import CwaUiButton from './Button.vue'
@@ -10,12 +14,13 @@ import CheckGlyph from '../core/ui/CheckGlyph.vue'
 import DialogPanel from '../core/ui/DialogPanel.vue'
 import TabIndicator from '../core/ui/TabIndicator.vue'
 import { overlayOpen } from '../core/ui/open-motion'
+import { prefersReducedMotion } from '../core/ui/sheet-media'
 import { announceKey, dialogSubViewKey, fieldGroupKey, formSurfaceKey, presenceLayerKey } from '../core/ui/field-keys'
 import type { DialogSubViewClaim, DialogSubViewGuard } from '../core/ui/field-keys'
 import { changesText, dialogTabBadge, dialogTabWords, listText } from '../core/ui/dialog-form'
 import type { DialogForm, DialogTab } from '../core/ui/dialog-form'
-import { useCwaConfirm } from '#cwa/composables/cwa-confirm'
-import { warnUnknownPageMark } from '#cwa/admin/page-mark-warning'
+import { useCwaConfirm } from '#cwa/composables/public/cwa-confirm'
+import { warnUnknownPageMark } from '#cwa/admin/editing/page-mark-warning'
 
 const SAVED_FOR = 1500
 const OPEN_FIELD_WAIT = 5000
@@ -324,7 +329,7 @@ const hasIssue = computed(() => !!(conflictFields.value.length || errorFields.va
 
 const loadFailedText = computed(() => `This ${props.noun} couldn't be loaded.`)
 
-const reducedMotion = !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+const reducedMotion = prefersReducedMotion()
 const arrived = ref(false)
 const edge = computed(() => reducedMotion ? undefined : props.loading ? 'loading' : arrived.value ? 'arrived' : undefined)
 const headerEdge = computed(() => props.loadFailed ? 'cwa:border-danger' : props.kind ? kindEdges[props.kind.tone] : 'cwa:border-line')
@@ -338,8 +343,6 @@ watch(() => props.loading, (loading, was) => {
     announce(`${props.title} loaded.`)
   }
 }, { immediate: true })
-
-const capitalise = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`
 
 watch(() => props.form?.savedAt, (savedAt, previous) => {
   savedAt && savedAt !== previous && announce(`${capitalise(props.noun)} saved.`)
@@ -418,8 +421,7 @@ const closing = ref(false)
 let finishClosing: (() => void) | undefined
 
 function slidesOut() {
-  const media = (query: string) => !!globalThis.matchMedia?.(query).matches
-  return props.placement === 'right' && media('(min-width: 40rem)') && !media('(prefers-reduced-motion: reduce)')
+  return props.placement === 'right' && !!globalThis.matchMedia?.('(min-width: 40rem)').matches && !prefersReducedMotion()
 }
 
 function closed() {
@@ -477,12 +479,10 @@ async function selectTab(key: string) {
 
 function onTabKey(event: KeyboardEvent, index: number) {
   const tabs = props.tabs ?? []
-  const moves: Record<string, number> = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: tabs.length - 1 }
-  if (!(event.key in moves) || event.altKey || event.metaKey || event.ctrlKey) {
+  const next = tabKeyTarget(event, index, tabs.length)
+  if (next === undefined) {
     return
   }
-  event.preventDefault()
-  const next = (moves[event.key]! + tabs.length) % tabs.length
   const key = tabs[next]!.key
   selectTab(key).then(() => nextTick(() => document.getElementById(`${tabsId}-${currentTab.value}`)?.focus()))
 }
@@ -557,7 +557,7 @@ defineExpose({ requestClose, confirmDiscard, showField, announce })
             type="button"
             aria-label="Close"
             data-testid="dialog-close"
-            class="cwa:grid cwa:size-hit cwa:shrink-0 cwa:cursor-pointer cwa:place-items-center cwa:text-fg cwa:outline-1 cwa:outline-transparent cwa:transition-colors cwa:duration-(--cwa-duration-fast) cwa:hover:bg-button cwa:focus-visible:outline-2 cwa:focus-visible:-outline-offset-2 cwa:focus-visible:outline-accent-fg"
+            :class="[focusRingInset, 'cwa:grid cwa:size-hit cwa:shrink-0 cwa:cursor-pointer cwa:place-items-center cwa:text-fg cwa:transition-colors cwa:duration-(--cwa-duration-fast) cwa:hover:bg-button']"
             @click="requestClose"
           >
             <XMarkIcon class="cwa:size-6" />
@@ -584,8 +584,8 @@ defineExpose({ requestClose, confirmDiscard, showField, announce })
             :tabindex="currentTab === item.key ? 0 : -1"
             :data-badge="badges[item.key]?.kind"
             data-testid="dialog-tab"
-            class="cwa:relative cwa:inline-flex cwa:shrink-0 cwa:cursor-pointer cwa:items-center cwa:gap-2 cwa:whitespace-nowrap cwa:px-4 cwa:text-label cwa:outline-1 cwa:outline-transparent cwa:transition-colors cwa:duration-(--cwa-duration-fast) cwa:focus-visible:outline-2 cwa:focus-visible:-outline-offset-2 cwa:focus-visible:outline-accent-fg"
-            :class="[currentTab === item.key ? 'cwa:text-fg' : 'cwa:text-fg-muted cwa:hover:text-fg', { 'cwa:opacity-60': item.disabled }]"
+            class="cwa:relative cwa:inline-flex cwa:shrink-0 cwa:cursor-pointer cwa:items-center cwa:gap-2 cwa:whitespace-nowrap cwa:px-4 cwa:text-label cwa:transition-colors cwa:duration-(--cwa-duration-fast)"
+            :class="[focusRingInset, currentTab === item.key ? 'cwa:text-fg' : 'cwa:text-fg-muted cwa:hover:text-fg', { 'cwa:opacity-60': item.disabled }]"
             @click="selectTab(item.key)"
             @keydown="onTabKey($event, index)"
           >
@@ -664,7 +664,7 @@ defineExpose({ requestClose, confirmDiscard, showField, announce })
                   <button
                     type="button"
                     data-testid="dialog-alert-field"
-                    class="cwa:cursor-pointer cwa:font-semibold cwa:text-fg cwa:underline cwa:underline-offset-2 cwa:outline-1 cwa:outline-transparent cwa:focus-visible:outline-2 cwa:focus-visible:outline-accent-fg"
+                    :class="[focusRingInset, 'cwa:cursor-pointer cwa:font-semibold cwa:text-fg cwa:underline cwa:underline-offset-2']"
                     @click="showField(field)"
                   >
                     {{ labelOf(field) }}

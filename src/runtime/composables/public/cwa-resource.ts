@@ -1,0 +1,80 @@
+// useCwaResource: a component's stored resource, expose meta and style keys, telling the admin when it mounts or updates.
+import { computed, getCurrentInstance, onMounted, onUpdated } from 'vue'
+import type { ComputedRef, Ref } from 'vue'
+import { useCwa } from './cwa'
+import { storedStyleKeys } from '../cwa-styles'
+
+export type IriProp = {
+  iri: string
+}
+
+export interface CwaResourceUtilsOps {
+  name?: string
+  manager?: {
+    disabled?: boolean
+  }
+}
+
+interface CwaResourceUiClassNames {
+  uiClassNames: ComputedRef<string[] | undefined>
+}
+
+export interface CwaResourceMeta {
+  cwaResource: {
+    name?: string
+  }
+  disableManager: boolean
+}
+
+export const useCwaResource = (iri: Ref<string>, ops?: CwaResourceUtilsOps) => {
+  const $cwa = useCwa()
+  const instance = getCurrentInstance()
+
+  const disableManager = !!ops?.manager?.disabled
+
+  const isDetached = () => {
+    const el = instance?.proxy?.$el
+    return !!el && !el.isConnected
+  }
+
+  onMounted(() => {
+    // todo: !! But needs to be done here, or when this component is mounted and not the parent component position resource
+    // we need to emit this after we have already init manageable component so the first click event is this resource to clear the stack
+    if (isDetached()) {
+      return
+    }
+    $cwa.admin.eventBus.emit(disableManager ? 'componentMounted' : 'manageableComponentMounted', iri.value)
+  })
+
+  onUpdated(() => {
+    if (!$cwa.auth.canEdit.value || isDetached()) {
+      return
+    }
+    $cwa.admin.eventBus.emit('componentUpdated', iri.value)
+  })
+
+  const exposeMeta: CwaResourceMeta = {
+    cwaResource: {
+      name: ops?.name,
+    },
+    disableManager,
+  }
+
+  const getResource = () => {
+    return computed(() => $cwa.resources.getResource(iri.value).value)
+  }
+
+  const uiClassNames = computed<string[] | undefined>(() => {
+    return $cwa.resources.getResource(iri.value)?.value?.data?.uiClassNames
+  })
+
+  const styleKeys = computed<string[]>(() => storedStyleKeys(uiClassNames.value))
+
+  return {
+    $cwa,
+    getResource,
+    exposeMeta,
+    styleKeys,
+    uiClassNames,
+  }
+}

@@ -1,3 +1,4 @@
+<!-- The line under a tab strip's selected tab, sliding when the selection moves. -->
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
 

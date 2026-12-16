@@ -1,3 +1,4 @@
+<!-- A tick icon in the current text colour. -->
 <template>
   <svg
     viewBox="0 0 19 14"

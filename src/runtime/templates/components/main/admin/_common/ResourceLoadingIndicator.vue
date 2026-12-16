@@ -1,3 +1,4 @@
+<!-- The saving line that runs along the admin header and bar while requests are in flight. -->
 <script lang="ts" setup>
 import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useCwa } from '#imports'

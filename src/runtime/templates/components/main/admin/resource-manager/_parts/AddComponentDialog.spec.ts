@@ -1,5 +1,5 @@
 // @vitest-environment nuxt
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
 import { fieldExplanation } from '../../../../../../../../test/utils/field-info'
 import { reactive, ref } from 'vue'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
@@ -8,10 +8,11 @@ import { axe } from '../../../../../../../../test/utils/axe'
 import { drawsFocusRing } from '../../../../../../../../test/utils/focus-ring'
 import { shownColour, shownFill } from '../../../../../../../../test/utils/kit-css'
 import { contrastRatio, resolveKitColour } from '../../../../../../../../src/tailwind/kit-tokens'
-import { registerInstance } from '#cwa/admin/manageable-instances'
+import { registerInstance } from '#cwa/admin/editing/manageable-instances'
 import { announceKey } from '#cwa/templates/components/core/ui/field-keys'
 import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
 import type { KitColour } from '../../../../../../../../src/tailwind/kit-tokens'
+import { CwaServices } from '#cwa/cwa-services'
 
 const { dynamicOptions, cwaState, cwaConfig } = vi.hoisted(() => ({
   dynamicOptions: {
@@ -27,7 +28,7 @@ const { dynamicOptions, cwaState, cwaConfig } = vi.hoisted(() => ({
 
 vi.mock('#build/cwa-config', () => cwaConfig)
 
-vi.mock('#cwa/templates/components/main/admin/_common/useDynamicPositionSelectOptions', () => ({
+vi.mock('#cwa/templates/components/main/admin/resource-manager/_parts/dynamic-position-select-options', () => ({
   useDynamicPositionSelectOptions: () => dynamicOptions,
 }))
 
@@ -93,6 +94,7 @@ function makeCwa() {
   const addResourceEvent = ref<any>(undefined)
   const newResource = ref<any>(undefined)
   return {
+    services: new CwaServices(),
     store,
     getComponentMetadata: vi.fn(async () => componentMetadata),
     getApiDocumentation: vi.fn(async () => undefined),
@@ -183,6 +185,10 @@ async function pick(testId: string, label: string) {
 }
 
 describe('the add component dialog (#461)', () => {
+  beforeAll(async () => {
+    await import('./AddComponentDialog.vue')
+  }, 30_000)
+
   beforeEach(() => {
     vi.clearAllMocks()
     cwaState.cwa = makeCwa()

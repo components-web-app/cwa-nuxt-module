@@ -1,3 +1,4 @@
+// Resolves the API URL from runtime config, separately for the server and the browser.
 export const UNSET_API_URL = 'https://api-url-not-set.invalid'
 
 export type ApiUrlSource = 'private' | 'public' | 'browser' | 'unset'

@@ -1,3 +1,4 @@
+// Builds a script-src policy that hashes a page's inline scripts.
 import { createHash } from 'node:crypto'
 import { SAXParser } from 'parse5-sax-parser'
 

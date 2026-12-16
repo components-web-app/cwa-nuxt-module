@@ -10,7 +10,7 @@ import RoutesTabForwardTo from './RoutesTabForwardTo.vue'
 import RoutesTabRedirects from './RoutesTabRedirects.vue'
 import RoutesTabChildRoutes from './RoutesTabChildRoutes.vue'
 import CwaUiDialog from '#cwa/templates/components/ui/Dialog.vue'
-import * as cwaComposable from '#cwa/composables/cwa'
+import * as cwaComposable from '#cwa/composables/public/cwa'
 import { CwaResourceApiStatuses } from '#cwa/storage/stores/resources/state'
 import { axe } from '../../../../../../test/utils/axe'
 import { fakeDialogForm } from '../../../../../../playground/app/kit/fake-dialog-form'
@@ -24,7 +24,7 @@ const { mockUseItemPage, confirmMock, mockNavigateTo } = vi.hoisted(() => ({
 mockNuxtImport('navigateTo', () => mockNavigateTo)
 
 vi.mock('#cwa-layer/_composables/useItemPage', () => ({ useItemPage: mockUseItemPage }))
-vi.mock('#cwa/composables/cwa-confirm', () => ({ useCwaConfirm: () => confirmMock }))
+vi.mock('#cwa/composables/public/cwa-confirm', () => ({ useCwaConfirm: () => confirmMock }))
 const realtime = vi.hoisted(() => ({ peers: vi.fn((_iri: string): unknown[] => []) }))
 vi.mock('#cwa/resources/realtime-view', () => ({
   realtimeView: () => ({ load: async () => ({ peers: realtime.peers }) }),

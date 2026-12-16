@@ -1,3 +1,4 @@
+<!-- The page that asks for a password reset email. -->
 <template>
   <CwaAuthForgotPasswordPage
     v-model="credentials"

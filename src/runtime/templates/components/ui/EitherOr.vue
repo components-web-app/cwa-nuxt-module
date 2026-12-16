@@ -1,11 +1,12 @@
+<!-- Groups fields where only one option may be set, switched with a segmented control. -->
 <script setup lang="ts">
 import { computed, inject, provide, reactive } from 'vue'
 import CwaUiBadge from './Badge.vue'
 import CwaUiSegmented from './Segmented.vue'
 import { eitherOrKey, fieldGroupKey, managerTabKey, tabMetaOnlyKey } from '../core/ui/field-keys'
 import type { FieldUndo } from '../core/ui/field-keys'
-import { useCwaResourceFieldGroup } from '#cwa/composables/cwa-resource-field-group'
-import type { CwaResourceFieldGroupOps } from '#cwa/composables/cwa-resource-field-group'
+import { useCwaResourceFieldGroup } from '#cwa/composables/public/cwa-resource-field-group'
+import type { CwaResourceFieldGroupOps } from '#cwa/composables/public/cwa-resource-field-group'
 
 const { label, info, ops } = defineProps<{
   label: string

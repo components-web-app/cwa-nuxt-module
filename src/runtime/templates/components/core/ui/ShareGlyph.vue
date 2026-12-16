@@ -1,3 +1,4 @@
+<!-- A glyph of two overlapping squares for the shared component usage badge. -->
 <template>
   <svg
     viewBox="0 0 12 12"

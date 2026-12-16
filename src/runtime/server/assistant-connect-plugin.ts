@@ -1,3 +1,4 @@
+// Nitro plugin that sets the assistant connect page's framing, caching and referrer headers.
 import type { H3Event } from 'h3'
 import { appendResponseHeader, removeResponseHeader, setResponseHeader } from 'h3'
 import { defineNitroPlugin } from 'nitropack/runtime'

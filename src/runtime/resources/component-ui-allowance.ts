@@ -1,3 +1,4 @@
+// Works out which UIs and styles a component may use across the groups it is in.
 export interface ComponentUiAllowance {
   ui?: (string | null)[]
   styles?: string[]

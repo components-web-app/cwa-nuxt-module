@@ -9,7 +9,7 @@ import { fakeDialogForm } from './fake-dialog-form'
 import type { FakeDialogForm } from './fake-dialog-form'
 import { kitMia } from './fake-save-server'
 import { kitPageTypeOptions } from './kit-data'
-import { useCwaConfirm } from '../../../src/runtime/composables/cwa-confirm'
+import { useCwaConfirm } from '../../../src/runtime/composables/public/cwa-confirm'
 
 type Kind = 'static' | 'dynamic' | 'data' | 'nested'
 type NextSave = 'ok' | 'errors' | 'server' | 'offline' | 'conflict'

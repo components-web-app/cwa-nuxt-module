@@ -1,3 +1,4 @@
+<!-- The page dialog over the pages list. -->
 <template>
   <PageResourceAdminModal
     resource-type="Page"

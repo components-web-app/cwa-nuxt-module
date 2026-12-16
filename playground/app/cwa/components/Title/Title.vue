@@ -17,7 +17,7 @@
 
 <script setup lang="ts">
 import { toRef } from 'vue'
-import type { IriProp } from '#cwa/composables/cwa-resource'
+import type { IriProp } from '#cwa/composables/public/cwa-resource'
 import { useCwaComponent, useCwaResourceModel, defineCwaConfig } from '#imports'
 
 defineCwaConfig({

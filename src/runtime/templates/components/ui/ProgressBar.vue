@@ -1,3 +1,4 @@
+<!-- A thin progress bar that fills to a percentage and fades in and out. -->
 <template>
   <Transition v-bind="progressBar">
     <div

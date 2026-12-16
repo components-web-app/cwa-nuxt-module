@@ -1,6 +1,8 @@
+<!-- An admin list's loading skeleton or empty message. -->
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import Spinner from '../../ui/Spinner.vue'
+import { prefersReducedMotion } from './sheet-media'
 
 const STILL_LOADING_AFTER = 5000
 
@@ -17,7 +19,7 @@ const reduced = ref(false)
 let timer: ReturnType<typeof setTimeout> | undefined
 
 onMounted(() => {
-  reduced.value = !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  reduced.value = prefersReducedMotion()
   timer = setTimeout(() => {
     still.value = true
   }, STILL_LOADING_AFTER)

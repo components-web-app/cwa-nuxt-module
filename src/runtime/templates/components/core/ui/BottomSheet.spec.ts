@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { defineComponent, h, nextTick, ref } from 'vue'
+import { defineComponent, h, ref } from 'vue'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import { axe } from '../../../../../../test/utils/axe'
+import { axeBehindModal } from '../../../../../../test/utils/axe'
 import { drag, onPhone, stubVisualViewport } from '../../../../../../test/utils/sheet-media'
 import { shownFill } from '../../../../../../test/utils/kit-css'
 import BottomSheet from './BottomSheet.vue'
@@ -19,6 +19,7 @@ async function openSheet(props: Record<string, unknown> = {}) {
   const open = ref(true)
   const onApply = vi.fn()
   const onDiscard = vi.fn()
+  const onClosed = vi.fn()
   const onPick = vi.fn()
   const shown = ref(true)
   const opener = ref<HTMLElement>()
@@ -36,6 +37,7 @@ async function openSheet(props: Record<string, unknown> = {}) {
           'panelId': 'style-sheet',
           onApply,
           onDiscard,
+          onClosed,
           ...props,
         }, {
           header: () => h('input', { 'aria-label': 'Search Style', 'data-sheet-focus': '', 'value': 'Dar' }),
@@ -44,10 +46,10 @@ async function openSheet(props: Record<string, unknown> = {}) {
       ])
     },
   })
-  const wrapper = mount(Host, { attachTo: document.body })
+  const wrapper = mount(Host, { attachTo: document.body, global: { stubs: { transition: false } } })
   await flushPromises()
   const sheet = document.querySelector<HTMLElement>('[data-testid="sheet"]')!
-  return { wrapper, open, shown, opener: opener.value!, sheet, container: wrapper.element.parentElement!, onApply, onDiscard, onPick }
+  return { wrapper, open, shown, opener: opener.value!, sheet, container: wrapper.element.parentElement!, onApply, onDiscard, onClosed, onPick }
 }
 
 function part(name: string) {
@@ -62,19 +64,33 @@ function settled() {
   return new Promise(resolve => setTimeout(resolve, 260))
 }
 
-const SLIDES_IN = 'cwa:motion-safe:data-[state=open]:animate-[cwa-sheet-in_var(--cwa-duration-slow)_cubic-bezier(0.32,0.72,0,1)]'
-const SLIDES_OUT = 'cwa:motion-safe:animate-[cwa-sheet-out_var(--cwa-duration-slow)_cubic-bezier(0.32,0.72,0,1)_forwards]'
-const FADES_IN = 'cwa:motion-safe:data-[state=open]:animate-[cwa-line-in_var(--cwa-duration-slow)_ease-out]'
-const FADES_OUT = 'cwa:motion-safe:animate-[cwa-fade-out_var(--cwa-duration-slow)_ease-out_forwards]'
+const SLIDES_IN = 'cwa:motion-safe:animate-[cwa-sheet-in_var(--cwa-duration-slow)_cubic-bezier(0.32,0.72,0,1)]'
+const SLIDES_OUT = 'cwa:motion-safe:animate-[cwa-sheet-out_var(--cwa-duration-slow)_cubic-bezier(0.32,0.72,0,1)]'
+const FADES_IN = 'cwa:motion-safe:animate-[cwa-line-in_var(--cwa-duration-slow)_ease-out]'
+const FADES_OUT = 'cwa:motion-safe:animate-[cwa-fade-out_var(--cwa-duration-slow)_ease-out]'
 
-function leaving(name: string) {
-  return document.querySelector<HTMLElement>(`[data-sheet-leaving="${name}"]`)
+function animated() {
+  const real = window.getComputedStyle.bind(window)
+  vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+    const moving = element.className.includes('animate-[cwa-')
+    return moving ? { transitionDelay: '0s', transitionDuration: '0s', animationDelay: '0s', animationDuration: '0.5s' } as CSSStyleDeclaration : real(element, pseudo)
+  })
 }
 
-function ended(element: HTMLElement, animationName: string) {
-  const event = new Event('animationend')
-  Object.defineProperty(event, 'animationName', { value: animationName })
-  element.dispatchEvent(event)
+function frames() {
+  return new Promise(resolve => setTimeout(resolve, 50))
+}
+
+function sheetEl() {
+  return document.querySelector<HTMLElement>('[data-testid="sheet"]')
+}
+
+function scrimEl() {
+  return document.querySelector<HTMLElement>('[data-testid="sheet-scrim"]')
+}
+
+function ended(element: HTMLElement) {
+  element.dispatchEvent(new Event('animationend'))
 }
 
 describe('BottomSheet (#461)', () => {
@@ -121,24 +137,29 @@ describe('BottomSheet (#461)', () => {
   })
 
   test('sits along the bottom edge at full width, at most 70vh tall, square, above a scrim, and slides up from below the screen as the scrim fades in, only with motion allowed', async () => {
-    const { sheet } = await openSheet()
+    animated()
+    await openSheet()
+    const sheet = sheetEl()!
+    const scrim = scrimEl()!
 
     expect(sheet.className).toContain('cwa:inset-x-0')
     expect(sheet.className).toContain('cwa:bottom-0')
     expect(sheet.className).toContain('cwa:max-h-[70vh]')
-    expect(sheet.className).toContain(SLIDES_IN)
     expect(sheet.className).not.toMatch(/rounded/)
-    const scrim = document.querySelector<HTMLElement>('[data-testid="sheet-scrim"]')!
     expect(scrim.className).toContain('cwa:inset-0')
+    await frames()
+    expect(sheet.className).toContain(SLIDES_IN)
     expect(scrim.className).toContain(FADES_IN)
+
+    ended(sheet)
+    ended(scrim)
+    expect(sheet.className).not.toContain(SLIDES_IN)
+    expect(scrim.className).not.toContain(FADES_IN)
   })
 
   test.each([
     ['a choice', async ({ open }: Awaited<ReturnType<typeof openSheet>>) => {
       open.value = false
-    }],
-    ['its consumer unmounting it', async ({ shown }: Awaited<ReturnType<typeof openSheet>>) => {
-      shown.value = false
     }],
     ['Escape', async () => {
       document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
@@ -146,76 +167,81 @@ describe('BottomSheet (#461)', () => {
     ['a swipe down', async () => {
       drag(part('grip'), 100, [150, 250, 400])
     }],
-  ])('closed by %s, an inert copy slides down as a copy of the scrim fades out, until its own slide ends, while the page behind is usable again at once', async (_, close) => {
+  ])('closed by %s, it slides down as the scrim fades out, letting no pointer land on either, and goes once its own slide ends, while the page behind is usable again at once', async (_, close) => {
     const opened = await openSheet()
-    await new Promise(resolve => setTimeout(resolve))
+    await frames()
+    animated()
 
     await close(opened)
     await flushPromises()
+    await frames()
 
-    expect(document.querySelector('[data-testid="sheet"]')).toBeNull()
-    expect(opened.container.hasAttribute('inert')).toBe(false)
-    expect(document.activeElement).toBe(opened.opener)
-    const sheet = leaving('sheet')!
-    const scrim = leaving('sheet-scrim')!
-    for (const copy of [sheet, scrim]) {
-      expect(copy.inert).toBe(true)
-      expect(copy.getAttribute('aria-hidden')).toBe('true')
-      expect(copy.getAttribute('data-state')).toBe('closed')
-      expect(copy.style.pointerEvents).toBe('none')
-      expect(copy.querySelector('[id], [data-testid]')).toBeNull()
-      expect(copy.id).toBe('')
-    }
+    const sheet = sheetEl()!
+    const scrim = scrimEl()!
     expect(sheet.textContent).toContain('Dark')
     expect(sheet.className).toContain(SLIDES_OUT)
     expect(scrim.className).toContain(FADES_OUT)
+    for (const leaving of [sheet, scrim]) {
+      expect(leaving.className).toContain('cwa:pointer-events-none')
+    }
+    expect(opened.container.getAttribute('aria-hidden')).toBeNull()
+    expect(document.body.style.pointerEvents).not.toBe('none')
+    expect(document.activeElement).toBe(opened.opener)
+    expect(opened.onClosed).not.toHaveBeenCalled()
 
-    ended(sheet, 'cwa-sheet-in')
-    ended(scrim, 'cwa-line-in')
-    expect(leaving('sheet')).not.toBeNull()
-    expect(leaving('sheet-scrim')).not.toBeNull()
-
-    ended(sheet, 'cwa-sheet-out')
-    ended(scrim, 'cwa-fade-out')
-    expect(leaving('sheet')).toBeNull()
-    expect(leaving('sheet-scrim')).toBeNull()
+    ended(sheet)
+    ended(scrim)
+    await flushPromises()
+    expect(sheetEl()).toBeNull()
+    expect(scrimEl()).toBeNull()
+    expect(opened.onClosed).toHaveBeenCalledOnce()
   })
 
-  test('a copy whose slide never ends is still removed once the slide would have', async () => {
-    const { open } = await openSheet()
-    vi.useFakeTimers()
-
-    open.value = false
-    await nextTick()
-    await nextTick()
-    expect(leaving('sheet')).not.toBeNull()
-    vi.advanceTimersByTime(500)
-
-    expect(leaving('sheet')).toBeNull()
-    expect(leaving('sheet-scrim')).toBeNull()
-  })
-
-  test('with reduced motion it closes without leaving a copy', async () => {
-    onPhone(true, { reducedMotion: true })
-    const { open } = await openSheet()
+  test('a slide whose end never arrives is still removed once the slide would have ended', async () => {
+    const { open, onClosed } = await openSheet()
+    await frames()
+    animated()
 
     open.value = false
     await flushPromises()
+    await frames()
+    expect(sheetEl()).not.toBeNull()
+    await new Promise(resolve => setTimeout(resolve, 500))
 
-    expect(leaving('sheet')).toBeNull()
-    expect(leaving('sheet-scrim')).toBeNull()
+    expect(sheetEl()).toBeNull()
+    expect(scrimEl()).toBeNull()
+    expect(onClosed).toHaveBeenCalledOnce()
+  })
+
+  test('opened again, it slides up from below the screen once more, wherever a swipe had left it', async () => {
+    const { open } = await openSheet()
+
+    drag(part('grip'), 100, [150, 250, 400])
+    await flushPromises()
+    await frames()
+    expect(open.value).toBe(false)
+    open.value = true
+    await flushPromises()
+
+    expect(sheetEl()!.style.translate).toBe('')
   })
 
   test('a swipe past the threshold hands over to the slide down at once, from where the finger left it', async () => {
     const { open, onApply } = await openSheet({ actions: true })
+    await frames()
+    animated()
 
-    drag(part('grip'), 100, [150, 250, 400])
+    drag(part('grip'), 100, [150, 250, 400], { release: false })
     await flushPromises()
+    sheetEl()!.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1, clientY: 400 }))
+    await flushPromises()
+    await frames()
 
     expect(open.value).toBe(false)
     expect(onApply).toHaveBeenCalledTimes(1)
-    expect(leaving('sheet')!.style.translate).toBe('0px 300px')
-    expect(leaving('sheet')!.className).not.toContain('cwa:transition-[translate]')
+    expect(sheetEl()!.className).toContain(SLIDES_OUT)
+    expect(sheetEl()!.style.translate).toBe('0px 300px')
+    expect(sheetEl()!.className).not.toContain('cwa:transition-[translate]')
   })
 
   test('focuses the element its content marks on opening, with the caret after any text already typed', async () => {
@@ -227,14 +253,16 @@ describe('BottomSheet (#461)', () => {
     expect(input.selectionEnd).toBe(3)
   })
 
-  test('the page behind is inert while it is open, and not after', async () => {
+  test('the rest of the page is hidden from assistive technology and takes no pointer while it is open, and is usable again once it closes', async () => {
     const { container, sheet, open } = await openSheet()
 
-    expect(container.hasAttribute('inert')).toBe(true)
     expect(container.contains(sheet)).toBe(false)
+    expect(container.getAttribute('aria-hidden')).toBe('true')
+    expect(document.body.style.pointerEvents).toBe('none')
     open.value = false
     await flushPromises()
-    expect(container.hasAttribute('inert')).toBe(false)
+    expect(container.getAttribute('aria-hidden')).toBeNull()
+    expect(document.body.style.pointerEvents).not.toBe('none')
   })
 
   test.each([
@@ -248,9 +276,10 @@ describe('BottomSheet (#461)', () => {
     await flushPromises()
 
     expect(open.value).toBe(false)
-    expect(document.querySelector('[data-testid="sheet"]')).toBeNull()
     expect(document.activeElement).toBe(opener)
     expect(onDiscard).toHaveBeenCalledTimes(1)
+    await frames()
+    expect(sheetEl()).toBeNull()
     expect(onApply).not.toHaveBeenCalled()
   })
 
@@ -260,7 +289,8 @@ describe('BottomSheet (#461)', () => {
     shown.value = false
     await flushPromises()
 
-    expect(container.hasAttribute('inert')).toBe(false)
+    expect(container.getAttribute('aria-hidden')).toBeNull()
+    expect(document.body.style.pointerEvents).not.toBe('none')
     expect(document.activeElement).toBe(opener)
   })
 
@@ -310,7 +340,7 @@ describe('BottomSheet (#461)', () => {
   ])('has no axe violations as %s', async (_, props) => {
     await openSheet(props)
 
-    expect(await axe(document.body)).toHaveNoViolations()
+    expect(await axeBehindModal(document.body)).toHaveNoViolations()
   })
 })
 

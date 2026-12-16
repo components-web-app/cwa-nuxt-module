@@ -1,9 +1,11 @@
+<!-- The kit on and off switch field. -->
 <script setup lang="ts">
+import { focusRing } from '#cwa/templates/components/core/ui/focus-ring'
 import { useId } from 'vue'
 import { SwitchRoot, SwitchThumb } from 'reka-ui'
 import Field from '../core/ui/Field.vue'
 import InfoPopover from '../core/ui/InfoPopover.vue'
-import { useFieldModel } from '../core/ui/field-context'
+import { useFieldModel, useFieldProps } from '../core/ui/field-context'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
 
 const props = withDefaults(defineProps<{
@@ -31,6 +33,7 @@ const emit = defineEmits<{ 'update:modelValue': [value: boolean | null | undefin
 
 const { model, value, state, unbound } = useFieldModel<boolean>(props, emit)
 const id = useId()
+const fieldProps = useFieldProps(props, { state, model, controlId: id, inactive: () => unbound })
 
 function onChecked(checked: boolean) {
   value.value = checked
@@ -39,15 +42,7 @@ function onChecked(checked: boolean) {
 
 <template>
   <Field
-    :disabled-reason="disabled ? disabledReason : undefined"
-    :label="label"
-    :info="info"
-    :description="description"
-    :state="state"
-    :model="model"
-    :control-id="id"
-    :inactive="disabled || unbound"
-    :name="field"
+    v-bind="fieldProps"
     :format="value => value ? 'On' : 'Off'"
     own-label
   >
@@ -95,7 +90,7 @@ function onChecked(checked: boolean) {
           :disabled="disabled || unbound"
           :aria-describedby="describedBy"
           :aria-busy="busy ? 'true' : undefined"
-          class="cwa:relative cwa:inline-flex cwa:h-5 cwa:w-9 cwa:shrink-0 cwa:items-center cwa:rounded-toggle cwa:bg-toggle-off cwa:p-0.5 cwa:transition-colors cwa:duration-(--cwa-duration-fast) cwa:motion-reduce:transition-none cwa:outline-1 cwa:outline-transparent cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-accent-fg cwa:data-[state=checked]:bg-accent cwa:disabled:cursor-not-allowed cwa:cursor-pointer"
+          :class="[focusRing, 'cwa:relative cwa:inline-flex cwa:h-5 cwa:w-9 cwa:shrink-0 cwa:items-center cwa:rounded-toggle cwa:bg-toggle-off cwa:p-0.5 cwa:transition-colors cwa:duration-(--cwa-duration-fast) cwa:motion-reduce:transition-none cwa:data-[state=checked]:bg-accent cwa:disabled:cursor-not-allowed cwa:cursor-pointer']"
           @update:model-value="onChecked"
         >
           <SwitchThumb class="cwa:block cwa:size-4 cwa:rounded-toggle cwa:bg-white cwa:transition-transform cwa:duration-(--cwa-duration-fast) cwa:motion-reduce:transition-none cwa:data-[state=checked]:translate-x-4" />

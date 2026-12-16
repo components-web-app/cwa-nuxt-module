@@ -1,3 +1,4 @@
+// The $cwa.admin service: edit mode, the admin event bus and the resource stack manager.
 import mitt from 'mitt'
 import type { Emitter } from 'mitt'
 import { watch } from 'vue'
@@ -57,7 +58,15 @@ export default class Admin {
     this.adminStore.toggleEdit(editing)
   }
 
-  public visitPath: string | undefined
+  private visitAllowed: string | undefined
+
+  public get visitPath() {
+    return this.visitAllowed
+  }
+
+  public allowVisit(path: string) {
+    this.visitAllowed = path
+  }
 
   public get isEditing() {
     return this.adminStore.state.isEditing

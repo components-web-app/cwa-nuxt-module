@@ -1,3 +1,4 @@
+// Actions of the error store: turning a failed request into a worded error, and clearing errors.
 import type { FetchError } from 'ofetch'
 import type { ApiResourceEvent } from '../../../resources/resources-manager'
 import type { CwaErrorEvent, CwaErrorStateInterface } from './state'
@@ -44,7 +45,6 @@ function publishRefusal(reason: unknown) {
 
 export default function (errorState: CwaErrorStateInterface): CwaErrorActionsInterface {
   return {
-    // use endpoint to make error be replace
     error(event: ApiResourceEvent, error: FetchError) {
       const id = new Date().getTime()
       const err: Partial<CwaErrorEvent> = { event, timestamp: id }

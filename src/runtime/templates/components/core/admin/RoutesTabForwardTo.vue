@@ -1,3 +1,4 @@
+<!-- The Routes tab's forwarding sub-view: send this page's address to another route. -->
 <script setup lang="ts">
 import { computed } from 'vue'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'

@@ -1,7 +1,10 @@
-import { computed, reactive, ref, shallowRef } from 'vue'
-import { edited, failed, held, started, succeeded, unqueued } from '../../../src/runtime/admin/field-states'
+import { computed, reactive, ref, shallowReactive, shallowRef } from 'vue'
+import { edited, failed, held, started, succeeded, unqueued } from '../../../src/runtime/admin/saving/field-states'
 import type { CwaCurrentResourceInterface, CwaFieldState } from '../../../src/runtime/storage/stores/resources/state'
-import type { FocusedPeer } from '../../../src/runtime/admin/presence'
+import { withFieldState } from '../../../src/runtime/storage/stores/resources/field-state-map'
+import { CwaServices } from '../../../src/runtime/cwa-services'
+import type Cwa from '../../../src/runtime/cwa'
+import type { FocusedPeer } from '../../../src/runtime/admin/realtime/presence'
 import type { RemoteFieldChange, ResourceModelField } from '../../../src/runtime/resources/model-editors'
 
 export type KitFailure = '422' | '500' | 'offline' | '412'
@@ -97,7 +100,27 @@ export interface LiveFieldModel<T> extends ResourceModelField<T> {
 }
 
 export function liveFieldModel<T>(server: FakeSaveServer, field: string, initial: T, schedule: { set: (run: () => void, ms: number) => ReturnType<typeof setTimeout>, clear: (timer: ReturnType<typeof setTimeout> | undefined) => void } = { set: (run, ms) => setTimeout(run, ms), clear: timer => clearTimeout(timer) }): LiveFieldModel<T> {
-  const fresh = () => reactive({ fieldStates: {} }) as unknown as CwaCurrentResourceInterface
+  const entries = shallowReactive(new Map<string, CwaCurrentResourceInterface>())
+  const owner = {
+    services: new CwaServices(),
+    resources: { getResource: (iri: string) => computed(() => entries.get(iri)) },
+    resourcesManager: {
+      setFieldState: (iri: string, name: string, fieldState: CwaFieldState | undefined) => {
+        const entry = entries.get(iri)
+        const next = entry && withFieldState(entry.fieldStates, name, fieldState)
+        if (entry && next !== entry.fieldStates) {
+          entry.fieldStates = next
+        }
+      },
+    },
+  } as unknown as Cwa
+  let generation = 0
+  const fresh = () => {
+    const iri = `/kit/${field}/${++generation}`
+    entries.clear()
+    entries.set(iri, reactive({ apiState: { status: undefined } }) as CwaCurrentResourceInterface)
+    return iri
+  }
   const current = shallowRef(fresh())
   const local = shallowRef<T | null | undefined>(initial)
   const saved = shallowRef<T | null | undefined>(initial)
@@ -105,7 +128,7 @@ export function liveFieldModel<T>(server: FakeSaveServer, field: string, initial
   let timer: ReturnType<typeof setTimeout> | undefined
   let armed: { value: T, peer: FocusedPeer } | undefined
 
-  const state = computed<CwaFieldState>(() => current.value.fieldStates?.[field] ?? IDLE)
+  const state = computed<CwaFieldState>(() => entries.get(current.value)?.fieldStates?.[field] ?? IDLE)
 
   function clearState() {
     current.value = fresh()
@@ -114,32 +137,32 @@ export function liveFieldModel<T>(server: FakeSaveServer, field: string, initial
   async function send() {
     schedule.clear(timer)
     timer = undefined
-    const entry = current.value
-    unqueued(entry, field)
+    const at = current.value
+    unqueued(owner, at, field)
     const value = local.value
-    started(entry, [field])
+    started(owner, at, [field])
     try {
       await server.save({ [field]: value })
       saved.value = value
-      succeeded(entry, [field])
+      succeeded(owner, at, [field])
     }
     catch (error) {
       const requestError = error as KitRequestError
       if (requestError.statusCode === 412) {
         const theirs = requestError.data?.[field] as T
         saved.value = theirs
-        held(entry, field, { user: { id: kitMia.user.id, name: kitMia.name }, value: theirs })
+        held(owner, at, field, { user: { id: kitMia.user.id, name: kitMia.name }, value: theirs })
       }
-      failed(entry, [field], requestError)
+      failed(owner, at, [field], requestError)
     }
   }
 
   function hold(value: T, peer: FocusedPeer) {
     schedule.clear(timer)
     timer = undefined
-    unqueued(current.value, field)
+    unqueued(owner, current.value, field)
     saved.value = value
-    held(current.value, field, { user: { id: peer.user.id, name: peer.name }, value })
+    held(owner, current.value, field, { user: { id: peer.user.id, name: peer.name }, value })
   }
 
   const remoteChange = computed<RemoteFieldChange<T> | undefined>(() => {
@@ -156,7 +179,7 @@ export function liveFieldModel<T>(server: FakeSaveServer, field: string, initial
         clearState()
       },
       keep: async () => {
-        held(current.value, field, undefined)
+        held(owner, current.value, field, undefined)
         await send()
       },
     }
@@ -174,7 +197,7 @@ export function liveFieldModel<T>(server: FakeSaveServer, field: string, initial
           hold(theirs, peer)
           return
         }
-        edited(current.value, field)
+        edited(owner, current.value, field)
         if (state.value.status === 'conflict') {
           return
         }
@@ -213,21 +236,21 @@ export function liveFieldModel<T>(server: FakeSaveServer, field: string, initial
       if (status === 'idle' || status === 'disabled') {
         return
       }
-      const entry = current.value
+      const at = current.value
       if (status === 'pending') {
-        edited(entry, field)
+        edited(owner, at, field)
         return
       }
       if (status === 'conflict') {
         hold(theirs as T, kitMia)
         return
       }
-      started(entry, [field])
+      started(owner, at, [field])
       if (status === 'saved') {
-        succeeded(entry, [field])
+        succeeded(owner, at, [field])
       }
       if (status === 'error') {
-        failed(entry, [field], { message: 'The connection dropped.' })
+        failed(owner, at, [field], { message: 'The connection dropped.' })
       }
     },
   }

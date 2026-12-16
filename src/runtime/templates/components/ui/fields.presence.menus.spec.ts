@@ -9,12 +9,12 @@ import DatePicker from './DatePicker.vue'
 import Input from './Input.vue'
 import Select from './Select.vue'
 import { onPhone } from '../../../../../test/utils/sheet-media'
-import { useCwaResourceModel } from '#cwa/composables/cwa-resource-model'
+import { useCwaResourceModel } from '#cwa/composables/public/cwa-resource-model'
 
 const store = vi.hoisted(() => ({ entry: undefined as any }))
 const view = vi.hoisted(() => ({ focus: vi.fn(), blur: vi.fn(), peers: [] as unknown[] }))
 
-vi.mock('#cwa/composables/cwa', async () => {
+vi.mock('#cwa/composables/public/cwa', async () => {
   const { computed } = await vi.importActual<typeof import('vue')>('vue')
   return {
     useCwa: () => ({
@@ -34,7 +34,7 @@ vi.mock('#cwa/resources/realtime-view', () => ({
     load: () => Promise.resolve(view),
   }),
 }))
-vi.mock('#cwa/composables/cwa-resource-endpoint', () => ({ useCwaResourceEndpoint: () => ({ endpoint: computed(() => '/component/1') }) }))
+vi.mock('#cwa/composables/public/cwa-resource-endpoint', () => ({ useCwaResourceEndpoint: () => ({ endpoint: computed(() => '/component/1') }) }))
 
 enableAutoUnmount(afterEach)
 

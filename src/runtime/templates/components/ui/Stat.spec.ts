@@ -4,7 +4,7 @@ import { mount, RouterLinkStub } from '@vue/test-utils'
 import { axe } from '../../../../../test/utils/axe'
 import { drawsFocusRing } from '../../../../../test/utils/focus-ring'
 import Stat from './Stat.vue'
-import { statLook, statTones } from './kit-looks'
+import { statLook, statTones } from '../core/ui/kit-looks'
 
 type Props = InstanceType<typeof Stat>['$props']
 

@@ -4,9 +4,9 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createConfirmDialog } from 'vuejs-confirm-dialog'
 import StrandedComponentGroupsModal from './StrandedComponentGroupsModal.vue'
 import CopyableText from './CopyableText.vue'
-import * as cwaComposable from '#cwa/composables/cwa'
-import { mergeComponentGroup } from '#cwa/admin/stranded-component-groups'
-import type { ShownComponentGroup, StrandedComponentGroup } from '#cwa/admin/stranded-component-groups'
+import * as cwaComposable from '#cwa/composables/public/cwa'
+import { mergeComponentGroup } from '#cwa/admin/components/stranded-component-groups'
+import type { ShownComponentGroup, StrandedComponentGroup } from '#cwa/admin/components/stranded-component-groups'
 
 vi.mock('#app/nuxt', async importOriginal => ({
   ...await importOriginal<typeof import('#app/nuxt')>(),
@@ -17,7 +17,7 @@ vi.mock('vuejs-confirm-dialog', () => ({
   install: vi.fn(),
   createConfirmDialog: vi.fn(),
 }))
-vi.mock('#cwa/admin/stranded-component-groups', () => ({
+vi.mock('#cwa/admin/components/stranded-component-groups', () => ({
   mergeComponentGroup: vi.fn(),
 }))
 

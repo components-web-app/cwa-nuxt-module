@@ -1,3 +1,4 @@
+<!-- A struck-through eye icon for hiding, in the current text colour. -->
 <template>
   <svg
     viewBox="0 0 24 24"

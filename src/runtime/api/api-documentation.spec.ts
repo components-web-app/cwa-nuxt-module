@@ -122,7 +122,6 @@ describe('API Documentation getApiDocumentation functionality', () => {
   })
 
   test('We proceed with fetching when set', async () => {
-    // will proceed with fetching when set
     apiDocumentation.setDocsPathFromLinkHeader(validLinkHeader)
     vi.clearAllMocks()
     await flushPromises()

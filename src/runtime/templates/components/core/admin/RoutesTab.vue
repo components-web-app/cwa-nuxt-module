@@ -1,3 +1,4 @@
+<!-- The page dialog's Routes tab, with its sub-views for the route, forwarding, redirects and children. -->
 <template>
   <CwaUiSubView
     :open="!!sub"
@@ -154,8 +155,8 @@
 import { computed, inject, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 import { useItemPage } from '#cwa-layer/_composables/useItemPage'
-import { normaliseRoutePath, routePathProblem } from '#cwa/resources/route-path'
-import { routePublicationFromResource } from '#cwa/resources/route-publication'
+import { normaliseRoutePath, routePathProblem } from '#cwa/templates/components/core/admin/route-path'
+import { routePublicationFromResource } from '#cwa/templates/components/core/admin/route-publication'
 import { useCwa, navigateTo, useRoute } from '#imports'
 import CwaUiSubView from '#cwa/templates/components/ui/SubView.vue'
 import CwaUiAlert from '#cwa/templates/components/ui/Alert.vue'
@@ -169,8 +170,8 @@ import RoutesTabChildRoutes from '#cwa/templates/components/core/admin/RoutesTab
 import type { ChildRouteDetail, RouteHierarchyNodeData } from '#cwa/templates/components/core/admin/RoutesTabChildRoutes.vue'
 import { dialogSubViewKey } from '#cwa/templates/components/core/ui/field-keys'
 import type { DialogSubFooter } from '#cwa/templates/components/core/ui/field-keys'
-import { useCwaConfirm } from '#cwa/composables/cwa-confirm'
-import { useCwaResourceRoute } from '#cwa/composables/useCwaResourceRoute'
+import { useCwaConfirm } from '#cwa/composables/public/cwa-confirm'
+import { useCwaResourceRoute } from '#cwa/composables/public/cwa-resource-route'
 import { pathOfRouteIri, useHeldBackByParent, useRouteDefaults } from '#cwa/templates/components/core/admin/route-defaults'
 import { CwaResourceApiStatuses } from '#cwa/storage/stores/resources/state'
 
@@ -616,7 +617,7 @@ function navigateFromDeleted(path: string | undefined) {
 }
 
 async function editingNoticeFor(iri: string | undefined) {
-  return iri ? import('#cwa/admin/resource-confirm').then(({ editingNotice }) => editingNotice($cwa, iri)).catch(() => undefined) : undefined
+  return iri ? import('#cwa/admin/dialogs/resource-confirm').then(({ editingNotice }) => editingNotice($cwa, iri)).catch(() => undefined) : undefined
 }
 
 async function handleDeleteRoute() {

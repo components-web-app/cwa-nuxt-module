@@ -4,7 +4,7 @@ import { computed, reactive, ref } from 'vue'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import PageResourceAdminModal from './PageResourceAdminModal.vue'
 import CwaUiDialog from '#cwa/templates/components/ui/Dialog.vue'
-import * as cwaComposable from '#cwa/composables/cwa'
+import * as cwaComposable from '#cwa/composables/public/cwa'
 
 const routeState = vi.hoisted(() => ({ route: undefined as unknown as { name: string, params: Record<string, string>, query: Record<string, string>, hash: string } }))
 const replace = vi.hoisted(() => vi.fn())
@@ -16,7 +16,7 @@ vi.mock('vue-router', async (importOriginal) => {
   routeState.route = reactive({ name: '_cwa-pages-iri', params: { iri: 'add' }, query: {}, hash: '' })
   return { ...mod, useRoute: () => routeState.route, useRouter: () => ({ replace }) }
 })
-vi.mock('#cwa/composables/cwa-confirm', () => ({ useCwaConfirm: () => confirm }))
+vi.mock('#cwa/composables/public/cwa-confirm', () => ({ useCwaConfirm: () => confirm }))
 vi.mock('#cwa/resources/realtime-view', () => ({
   realtimeView: () => ({ load: async () => ({ peers: () => [] }) }),
 }))

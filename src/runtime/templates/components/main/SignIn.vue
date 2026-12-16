@@ -1,3 +1,4 @@
+<!-- CwaSignIn: the sign-in form with its code, setup and provider steps. -->
 <template>
   <TwoFactorPage
     v-if="step === 'code'"
@@ -41,9 +42,9 @@
 
 <script setup lang="ts">
 import { defineAsyncComponent, provide, ref, watch } from 'vue'
-import LoginPage from './auth/LoginPage.vue'
+import LoginPage from './auth/_parts/LoginPage.vue'
 import { signInCardKey } from './auth/_parts/sign-in-card'
-import { useCwaLogin } from '#cwa/composables/login'
+import { useCwaLogin } from '#cwa/composables/public/cwa-login'
 
 const TwoFactorPage = defineAsyncComponent(() => import('./auth/TwoFactorPage.vue'))
 const TwoFactorSetupPage = defineAsyncComponent(() => import('./auth/TwoFactorSetupPage.vue'))

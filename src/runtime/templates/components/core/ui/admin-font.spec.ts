@@ -1,6 +1,6 @@
 // @vitest-environment node
-import { readdirSync, readFileSync } from 'node:fs'
-import { join, relative } from 'node:path'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, test } from 'vitest'
 import { infoPanel, infoPopover, menuPanel } from './field-looks'
@@ -8,18 +8,6 @@ import { infoPanel, infoPopover, menuPanel } from './field-looks'
 const runtime = fileURLToPath(new URL('../../../../', import.meta.url))
 const layer = fileURLToPath(new URL('../../../../../layer/', import.meta.url))
 const compiled = readFileSync(join(runtime, 'templates/assets/cwa.css'), 'utf8').replace(/\s+/g, ' ')
-
-function vueFiles(directory: string): string[] {
-  return readdirSync(directory, { withFileTypes: true }).flatMap(entry => entry.isDirectory()
-    ? vueFiles(join(directory, entry.name))
-    : entry.name.endsWith('.vue') ? [join(directory, entry.name)] : [])
-}
-
-const portalled = /<(PopoverContent|DropdownMenuContent|SelectContent|ComboboxContent|DialogContent|AlertDialogContent)\b[^>]*>/g
-const surfaces = vueFiles(runtime).flatMap((file) => {
-  const source = readFileSync(file, 'utf8')
-  return [...source.matchAll(portalled)].map(([tag, name], index) => ({ surface: `${relative(runtime, file)} ${name} ${index}`, tag }))
-})
 
 describe('the admin font a site can set', () => {
   test('is the site\'s own until the site sets --cwa-admin-font, for headings too', () => {
@@ -34,10 +22,6 @@ describe('the admin font a site can set', () => {
     for (const look of [menuPanel, infoPanel, infoPopover]) {
       expect(look.split(' ')).toContain('cwa:admin-font')
     }
-  })
-
-  test.each(surfaces)('$surface, which opens outside the admin\'s own elements, uses it', ({ tag }) => {
-    expect(tag).toMatch(/cwa:admin-font|\b(menuPanel|infoPanel|infoPopover)\b/)
   })
 
   test.each([

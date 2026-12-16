@@ -1,13 +1,14 @@
+// Holds the selected resource stack, the manager bar's visibility and the layout or page scope.
 import { CwaResourceTypes, getResourceTypeFromIri } from '#cwa/resources/resource-utils'
 import type { Resources } from '#cwa/resources/resources'
 import type { ComponentUi, ManagerTab } from '#cwa/types'
-import { useNuxtApp } from '#imports'
 import { consola as logger } from 'consola'
 import type { App, ComponentPublicInstance, ComputedRef, Ref, ShallowRef } from 'vue'
 import { computed, createApp, nextTick, ref, shallowRef, unref, watch } from 'vue'
 import type { AdminStore, CwaAdminStoreInterface } from '../storage/stores/admin/admin-store'
 import type { CwaResourcesStoreInterface, ResourcesStore } from '../storage/stores/resources/resources-store'
 import type { ManageableResourceOps } from './manageable-resource'
+import { appContainer } from './editing/app-container'
 
 interface _ResourceStackItem {
   iri: string
@@ -19,7 +20,6 @@ interface _ResourceStackItem {
   resourceOps?: ManageableResourceOps
 }
 
-// can be used to have additional properties not sent by the initial addToStack event
 export type ResourceStackItem = _ResourceStackItem
 
 interface AddToStackWindowEvent {
@@ -58,9 +58,9 @@ export default class ResourceStackManager {
   private focusWrapper: HTMLElement | undefined
   private focusProxy: ComponentPublicInstance | undefined
   private focusGeneration = 0
-  private focusModule: typeof import('#cwa/templates/components/main/admin/resource-manager/ComponentFocus.vue') | undefined
-  public isModuleSelect = false
-  public isReplay = false
+  private focusModule: typeof import('#cwa/templates/components/main/admin/resource-manager/_parts/ComponentFocus.vue') | undefined
+  private moduleSelecting = false
+  private replaying = false
   private focusDomElements: Ref<HTMLElement[]> | undefined
   private _currentStackItem: ComputedRef<undefined | ResourceStackItem> | undefined
   private _currentIri: ComputedRef<string | undefined> | undefined
@@ -131,12 +131,9 @@ export default class ResourceStackManager {
         if (!this.showManager.value) {
           return
         }
-        // processing new stack, keep returning previous
         if (this.currentClickTarget.value) {
           return this.cachedCurrentStackItem.value
         }
-        // currentResourceStack is a shallowRef and an array, unless the length changes, it basically doesn't trigger for
-        // this computed variable to update. this is an issue when replacing the stack item
         return this.currentResourceStack.value[0]
       })
     }
@@ -206,7 +203,6 @@ export default class ResourceStackManager {
 
     if (!await this.confirmScope(toLayout)) {
       if (fromContext) {
-        // can prevent the context stack from becoming the currentResourceStack easily here
         this.resetStack(true)
       }
       return false
@@ -219,7 +215,7 @@ export default class ResourceStackManager {
   }
 
   private async confirmScope(toLayout: boolean) {
-    const { confirmResourceAction } = await import('./resource-confirm')
+    const { confirmResourceAction } = await import('./dialogs/resource-confirm')
     return confirmResourceAction(this.vueApp, toLayout
       ? { title: 'Edit the shared layout?', description: 'Changes appear on every page that uses this layout.', keep: 'Cancel', go: 'Edit layout', tone: 'accent' }
       : { title: 'Edit the page?', description: 'Changes appear on this page only, not on other pages using the layout.', keep: 'Cancel', go: 'Edit page', tone: 'accent' })
@@ -302,23 +298,31 @@ export default class ResourceStackManager {
     return this._addToStack(event, isContext, resourceOps)
   }
 
+  public get isModuleSelect() {
+    return this.moduleSelecting
+  }
+
+  public get isReplay() {
+    return this.replaying
+  }
+
   public selectFromModule(dispatchClick: () => void) {
-    this.isModuleSelect = true
+    this.moduleSelecting = true
     try {
       dispatchClick()
     }
     finally {
-      this.isModuleSelect = false
+      this.moduleSelecting = false
     }
   }
 
   public replayClick(dispatch: () => void) {
-    this.isReplay = true
+    this.replaying = true
     try {
       dispatch()
     }
     finally {
-      this.isReplay = false
+      this.replaying = false
     }
   }
 
@@ -332,10 +336,8 @@ export default class ResourceStackManager {
     const { clickTarget, ...resourceStackItem } = event
     const isResourceClick = ('iri' in resourceStackItem)
 
-    // we are starting a new stack - last click before was a window or has been reset
     if (!currentTarget.value) {
       this.resetStack(isContext)
-      // clear the context menu on click
       if (!isContext) {
         this.resetStack(true)
       }
@@ -349,8 +351,6 @@ export default class ResourceStackManager {
       return
     }
 
-    // COMPLETE STACK
-    // the last click target is not a resource and finished the chain
     if (!isResourceClick) {
       this.finishStack(!!isContext)
       return
@@ -373,11 +373,9 @@ export default class ResourceStackManager {
     }
     if (this.resources.isDataPage.value) {
       if (this.isLayoutStack.value) {
-        // do not disable if we are modifying the layout
         return false
       }
 
-      // when we are clicking it won't have a location until the stack is complete
       if (!location) {
         return true
       }
@@ -408,7 +406,6 @@ export default class ResourceStackManager {
           }
 
           const location = stack[i + 1]?.iri
-          // if no location, it may be in the layout or the page... but top level
 
           groupDisabledCache[item.iri] = {
             iri: item.iri,
@@ -424,7 +421,6 @@ export default class ResourceStackManager {
       const resourceType = getResourceTypeFromIri(item.iri)
       if (resourceType && [CwaResourceTypes.COMPONENT_GROUP, CwaResourceTypes.COMPONENT].includes(resourceType)) {
         const nextGroup = findNextComponentGroup(index)
-        // this.resources.isDataPage.value && !this.resources.isPageDataResource(item.iri).value
         if (!this.resources.isPageDataResource(item.iri).value && nextGroup?.isDisabled) {
           continue
         }
@@ -439,7 +435,6 @@ export default class ResourceStackManager {
   }
 
   private insertResourceStackItem(resourceStackItem: ResourceStackItem, isContext?: boolean) {
-    // the deepest nested resource should be earliest index e.g. 0 = component (child of 1 = position (child of 2 = group))
     const stack = this.getCurrentStack(!!isContext)
     const iris = this.resourcesStore.findAllPublishableIris(resourceStackItem.iri)
 
@@ -483,7 +478,7 @@ export default class ResourceStackManager {
       return
     }
 
-    const container = useNuxtApp().vueApp._container
+    const container = appContainer(this.vueApp)
     const { default: ComponentFocus } = this.focusModule ?? await this.loadFocusComponent()
     if (generation !== this.focusGeneration) {
       return
@@ -574,7 +569,7 @@ export default class ResourceStackManager {
   }
 
   private async loadFocusComponent() {
-    this.focusModule ??= await import('#cwa/templates/components/main/admin/resource-manager/ComponentFocus.vue')
+    this.focusModule ??= await import('#cwa/templates/components/main/admin/resource-manager/_parts/ComponentFocus.vue')
     return this.focusModule
   }
 
@@ -583,11 +578,8 @@ export default class ResourceStackManager {
       this.loadFocusComponent()
     }
     if (!isEditing) {
-      // if we reset the stack then the resource manager disappears and no item/tabs selected immediately
       this.showManager.value = false
-      // can clear the context menu stack though
       this.resetStack(true)
-      // reset to edit page again next time
       this._isEditingLayout.value = false
     }
   }

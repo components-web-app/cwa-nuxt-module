@@ -1,3 +1,4 @@
+// Lets only the newest field or bar status popover show at a time, per app.
 import { computed, getCurrentInstance, onBeforeUnmount, shallowRef } from 'vue'
 import type { ShallowRef } from 'vue'
 

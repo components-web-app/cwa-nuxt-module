@@ -1,3 +1,4 @@
+<!-- A pen icon for edit actions, in the current text colour. -->
 <template>
   <svg
     height="24"

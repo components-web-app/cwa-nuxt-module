@@ -1,3 +1,4 @@
+<!-- The form that sets a new password from a reset link. -->
 <template>
   <AuthTemplate
     title="Choose a new password"

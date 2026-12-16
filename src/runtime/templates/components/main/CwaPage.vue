@@ -1,3 +1,4 @@
+<!-- CwaPage: renders the page at its depth and adds a child page when a template leaves it out. -->
 <template>
   <KeepAlive>
     <ResourceLoader

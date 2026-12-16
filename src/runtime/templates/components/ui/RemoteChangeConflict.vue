@@ -1,3 +1,4 @@
+<!-- Says another admin changed a field and offers Use theirs or Keep mine. -->
 <script setup lang="ts">
 import type { RemoteFieldChange } from '#cwa/resources/model-editors'
 

@@ -1,3 +1,4 @@
+<!-- Purges the cache of the page on screen and says how it went. -->
 <template>
   <div
     v-if="body"
@@ -20,7 +21,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useCwa, useNuxtApp } from '#imports'
-import { pageCachePurgeBody } from '#cwa/admin/page-cache-purge'
+import { pageCachePurgeBody } from '#cwa/admin/pages/page-cache-purge'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 
 const $cwa = useCwa()
@@ -48,7 +49,7 @@ async function purge() {
   if (purging.value) {
     return
   }
-  const { confirmResourceAction } = await import('#cwa/admin/resource-confirm')
+  const { confirmResourceAction } = await import('#cwa/admin/dialogs/resource-confirm')
   const confirmed = await confirmResourceAction(vueApp, {
     title: 'Purge this page\'s cache?',
     description: 'This page\'s cached copy and the API data it is built from will be dropped and rebuilt on its next visit. Pages sharing its layout or components are rebuilt too. No content will be lost.',

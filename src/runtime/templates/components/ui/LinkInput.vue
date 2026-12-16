@@ -1,10 +1,11 @@
+<!-- A link field that is either a chosen page's route or a typed URL. -->
 <script setup lang="ts">
 import { computed } from 'vue'
 import CwaUiEitherOr from './EitherOr.vue'
 import CwaUiEitherOrOption from './EitherOrOption.vue'
 import CwaUiResourceSearch from './ResourceSearch.vue'
 import LinkUrlField from '../core/ui/LinkUrlField.vue'
-import { isLinkUrl } from '#cwa/resources/link-url'
+import { isLinkUrl } from '#cwa/templates/components/core/ui/link-url'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 
 const { label = 'Link', info, route = 'route', rawPath = 'rawPath' } = defineProps<{

@@ -1,3 +1,4 @@
+<!-- CwaComponentGroup: renders a group's positions, with the loading, empty and add states. -->
 <template>
   <div
     v-if="showLoader"
@@ -38,9 +39,9 @@
   <template v-else-if="hasLocation && !locationResource && !$cwa.resources.isLoading.value">
     <!--cwa-start-->
     <div>
-      <CwaUiAlertWarning>
+      <EditorWarning>
         The location provided `{{ resolvedLocation }}` is not a current resource
-      </CwaUiAlertWarning>
+      </EditorWarning>
     </div>
     <!--cwa-end-->
   </template>
@@ -64,7 +65,7 @@
 </template>
 
 <script setup lang="ts">
-// Comments around the resource loaders is to allow component groups not to need to be wrapped in a dev and so we know when one cg ends
+import EditorWarning from '../core/ui/EditorWarning.vue'
 import {
   computed,
   onMounted,
@@ -72,25 +73,25 @@ import {
   defineAsyncComponent,
   watch,
 } from 'vue'
-import { ComponentGroupUtilSynchronizer } from '#cwa/templates/components/main/ComponentGroup.Util.Synchronizer'
+import { ComponentGroupUtilSynchronizer } from '#cwa/templates/components/main/_parts/component-group-synchronizer'
 import {
   useComponentGroupPositions,
-} from '#cwa/templates/components/main/ComponentGroup.Util.Positions'
+} from '#cwa/templates/components/main/_parts/component-group-positions'
 import {
   useComponentGroupEvents,
-} from '#cwa/templates/components/main/ComponentGroup.Util.Events'
-import type { CwaComponentGroupPair } from '#cwa/templates/components/main/ComponentGroup.Util.Events'
+} from '#cwa/templates/components/main/_parts/component-group-events'
+import type { CwaComponentGroupPair } from '#cwa/templates/components/main/_parts/component-group-events'
 import type { CwaAllowedComponent } from '#cwa/types'
 import ComponentPosition from '#cwa/templates/components/core/ComponentPosition.vue'
 import ResourceLoader from '#cwa/templates/components/core/ResourceLoader.vue'
 import { CwaResourceApiStatuses, NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
-import { useCwa } from '#cwa/composables/cwa'
+import { useCwa } from '#cwa/composables/public/cwa'
 import { useCwaResourceManageable } from '#cwa/composables/cwa-resource-manageable'
 import Spinner from '#cwa/templates/components/ui/Spinner.vue'
 
 const LazyHotSpot = defineAsyncComponent({
   suspensible: false,
-  loader: () => import('#cwa/templates/components/utils/HotSpot.vue'),
+  loader: () => import('#cwa/templates/components/core/ui/HotSpot.vue'),
 })
 
 const EditPlaceholder = defineAsyncComponent({
@@ -128,8 +129,6 @@ const locationResource = computed(() => {
 })
 
 const fullReference = computed(() => {
-  // do not use reference as configured by the user as this can change, so use IRI as reference here
-  // const locationResourceReference = locationResource.value.data?.reference
   return `${props.reference}_${props.locationReference || resolvedLocation.value}`
 })
 
@@ -147,15 +146,12 @@ const showLoader = computed(() => {
   if (!hasLocation.value) {
     return false
   }
-  // is the whole resource chain loading is not loading, do not show the group as loading
   if (!$cwa.resources.isLoading.value) {
     return false
   }
-  // if the resource has not been initialised yet, show the loader
   if (!resource.value) {
     return true
   }
-  // if we do not have data yet (nothing cached either) and the api fetch status is in progress
   return !resource.value?.data && resource.value?.apiState?.status === CwaResourceApiStatuses.IN_PROGRESS
 })
 

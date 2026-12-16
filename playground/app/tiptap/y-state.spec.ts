@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { createCollaborationState, htmlHash } from './y-state'
 import type { CollaborationStateFetch } from './y-state'
+import { httpError } from '../../../test/utils/http-error'
+import { deferred } from '../../../test/utils/deferred'
 
 const COMPONENT = '/component/html_contents/1'
 const PAGE_DATA = '/page_data/blog_articles/1'
@@ -8,18 +10,6 @@ const STATE_IRI = '/_/collaboration_states/abc'
 
 function item(version: number, overrides: Record<string, unknown> = {}) {
   return { '@id': STATE_IRI, 'component': COMPONENT, 'field': 'html', 'state': 'AAA=', 'htmlHash': htmlHash('<p>Stored</p>'), '_metadata': { version }, ...overrides }
-}
-
-function httpError(status: number, data?: unknown) {
-  return Object.assign(new Error(`HTTP ${status}`), { response: { status }, data })
-}
-
-function deferred<T>() {
-  let resolve: (value: T) => void = () => {}
-  const promise = new Promise<T>((done) => {
-    resolve = done
-  })
-  return { promise, resolve }
 }
 
 function client(fetch: ReturnType<typeof vi.fn>, iri = COMPONENT) {

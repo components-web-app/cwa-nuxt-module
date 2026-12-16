@@ -1,3 +1,4 @@
+<!-- The UI and style choices for a component in the add component dialog's detail. -->
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { resourcesConfig, uiConfig } from '#build/cwa-config'

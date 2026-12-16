@@ -1,3 +1,4 @@
+<!-- The kit single-line text input, bound to a resource field, a model or v-model. -->
 <script setup lang="ts">
 import { computed, defineAsyncComponent, inject, ref, useId, useTemplateRef, watch } from 'vue'
 import type { Directive } from 'vue'
@@ -5,7 +6,7 @@ import StateGlyph from '../core/ui/StateGlyph.vue'
 import RevealButton from '../core/ui/RevealButton.vue'
 import Field from '../core/ui/Field.vue'
 import type { FieldWidth } from '../core/ui/Field.vue'
-import { useFieldModel } from '../core/ui/field-context'
+import { useFieldModel, useFieldProps } from '../core/ui/field-context'
 import { fieldBox, fieldDisabled, fieldFill, placeholderLook } from '../core/ui/field-looks'
 import type { FieldTone } from '../core/ui/field-looks'
 import { formSurfaceKey } from '../core/ui/field-keys'
@@ -66,6 +67,7 @@ const emit = defineEmits<{ 'update:modelValue': [value: string | null | undefine
 
 const { model, value, state, unbound } = useFieldModel<string>(props, emit)
 const id = useId()
+const fieldProps = useFieldProps(props, { state, model, controlId: id, inactive: () => unbound || props.readonly })
 const invalidId = useId()
 const prefixId = useId()
 const suffixId = useId()
@@ -106,18 +108,7 @@ function onInput(event: Event) {
 
 <template>
   <Field
-    :disabled-reason="disabled ? disabledReason : undefined"
-    :label="label"
-    :label-hidden="labelHidden"
-    :info="info"
-    :description="description"
-    :optional="optional"
-    :width="width"
-    :state="state"
-    :model="model"
-    :control-id="id"
-    :inactive="disabled || unbound || readonly"
-    :name="field"
+    v-bind="fieldProps"
     :invalid="invalid"
   >
     <template #default="{ describedBy, tone, busy, labelId }">

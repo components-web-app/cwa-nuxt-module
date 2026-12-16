@@ -1,3 +1,4 @@
+<!-- The page and page data dialog: Details, Routes, Info and extension tabs, for adding and editing. -->
 <template>
   <CwaUiDialog
     v-if="localResourceData || isLoading || loadFailed"
@@ -73,115 +74,27 @@
         </template>
       </CwaUiAlert>
       <template v-else>
-        <CwaUiFormSection>
-          <CwaUiInput
-            v-if="isDisplayingPage"
-            field="reference"
-            label="Reference"
-            info="Only admins see this. It names the page in lists."
-          />
-          <CwaUiInput
-            v-else
-            field="title"
-            label="Title"
-          />
-        </CwaUiFormSection>
-        <CwaUiFormSection
+        <PageDetailsFields
           v-if="isDisplayingPage"
-          title="Appearance"
-          :columns="2"
-        >
-          <CwaUiSelect
-            field="layout"
-            label="Layout"
-            :options="layoutOptions"
-          />
-          <CwaUiSelect
-            :model="pageUiModel"
-            label="Page UI"
-            :options="pageComponentOptions"
-          />
-          <CwaUiSelect
-            v-if="pageStyleOptions.length"
-            :model="pageStyleModel"
-            label="Style"
-            :options="pageStyleOptions"
-            nullable
-            none-label="Default"
-          />
-        </CwaUiFormSection>
-        <CwaUiFormSection
-          title="Search engines"
-          description="What people see in search results."
-        >
-          <CwaUiInput
-            v-if="isDisplayingPage"
-            field="title"
-            label="SEO page title"
-            optional
-          />
-          <CwaUiTextarea
-            field="metaDescription"
-            label="SEO meta description"
-            optional
-            counter
-          />
-        </CwaUiFormSection>
-        <CwaUiFormSection
-          v-if="!isDisplayingPage"
-          title="Template"
-        >
-          <CwaUiSelect
-            field="page"
-            label="Dynamic page"
-            :options="pageOptions"
-          />
-          <div v-if="localResourceData?.page">
-            <CwaUiButton
-              label="Go to dynamic template"
-              :icon="EyeGlyph"
-              data-testid="go-to-template"
-              @click="goToTemplate"
-            />
-          </div>
-          <p
-            v-else
-            class="cwa:m-0 cwa:text-helper cwa:text-fg-muted"
-            data-testid="no-template"
-          >
-            No template selected
-          </p>
-        </CwaUiFormSection>
-        <CwaUiFormSection title="Nesting">
-          <CwaUiSegmented
-            v-model="parentTypeModel"
-            label="Nested under"
-            :options="parentTypeOptions"
-          />
-          <CwaReveal :when="parentType === 'page'">
-            <CwaUiSelect
-              field="parentPage"
-              label="Parent page"
-              :options="parentPageOptions"
-              nullable
-            />
-          </CwaReveal>
-          <CwaReveal :when="parentType === 'data'">
-            <CwaUiSelect
-              v-model="selectedParentDataType"
-              label="Parent data type"
-              :options="dataTypeOptions"
-            />
-            <CwaReveal :when="!!selectedParentDataType">
-              <CwaUiSelect
-                field="parentPageData"
-                label="Parent data"
-                :options="dataInstanceOptions"
-                nullable
-              />
-            </CwaReveal>
-          </CwaReveal>
-        </CwaUiFormSection>
+          :layout-options="layoutOptions"
+          :ui-model="pageUiModel"
+          :ui-options="pageComponentOptions"
+          :style-model="pageStyleModel"
+          :style-options="pageStyleOptions"
+        />
+        <PageDataDetailsFields
+          v-else
+          :page-options="pageOptions"
+          :has-template="!!localResourceData?.page"
+          @go-to-template="goToTemplate"
+        />
+        <PageNestingFields
+          v-model:parent-type="parentTypeModel"
+          v-model:data-type="selectedParentDataType"
+          :parent-page-options="parentPageOptions"
+          :data-type-options="dataTypeOptions"
+          :data-instance-options="dataInstanceOptions"
+        />
       </template>
     </template>
     <template
@@ -237,104 +150,57 @@
       />
     </template>
     <template #info>
-      <CwaUiFormSection>
-        <ResourceIdDetail
-          :iri="localResourceData?.['@id']"
-          data-testid="page-id"
-        />
-      </CwaUiFormSection>
-      <CwaUiFormSection
-        title="History"
-        :columns="2"
-      >
-        <dl
-          v-for="entry in history"
-          :key="entry.label"
-          class="cwa:m-0"
-        >
-          <dt class="cwa:text-label cwa:text-fg">
-            {{ entry.label }}
-          </dt>
-          <dd class="cwa:m-0 cwa:mt-1.5 cwa:text-control cwa:text-fg-secondary">
-            {{ entry.value }}
-          </dd>
-        </dl>
-      </CwaUiFormSection>
-      <CwaUiFormSection
-        v-if="isDisplayedPage"
-        title="Cache"
-        description="Visitors may see a cached copy for a while after a change."
-      >
-        <PagePurgeCache />
-      </CwaUiFormSection>
-      <CwaUiFormSection
-        title="Delete this page"
-        :description="deleteSentence"
-        data-testid="page-delete-section"
-      >
-        <div>
-          <CwaUiButton
-            tone="danger"
-            :label="checkingDelete ? 'Checking' : 'Delete page'"
-            :loading="checkingDelete || isUpdating"
-            data-testid="page-delete"
-            @click="handleDeleteClick"
-          />
-        </div>
-      </CwaUiFormSection>
+      <PageInfoTab
+        :iri="localResourceData?.['@id']"
+        :history="history"
+        :is-displayed-page="isDisplayedPage"
+        :delete-sentence="deleteSentence"
+        :checking-delete="checkingDelete"
+        :deleting="isUpdating"
+        @delete="deletePage"
+      />
     </template>
   </CwaUiDialog>
 </template>
 
 <script setup lang="ts">
-import { pagesConfig } from '#build/cwa-config'
-import ResourceIdDetail from '#cwa/templates/components/core/admin/ResourceIdDetail.vue'
-import { capitalise, pageDataNames } from '#cwa/admin/page-data-names'
 import { computed, onMounted, ref, useTemplateRef, watch, watchEffect } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
-import { consola } from 'consola'
 import { useRoute, useRouter } from 'vue-router'
-import { followMovedRoute } from '#cwa/admin/moved-route'
+import { pageDataNames } from '#cwa/admin/pages/page-data-names'
+import { capitalise } from '#cwa/utils/text'
+import { followMovedRoute } from '#cwa/admin/pages/moved-route'
 import { navigateTo, useCwa } from '#imports'
-import { componentNames } from '#components'
 import CwaUiDialog from '#cwa/templates/components/ui/Dialog.vue'
 import CwaUiFormSection from '#cwa/templates/components/ui/FormSection.vue'
-import CwaUiInput from '#cwa/templates/components/ui/Input.vue'
-import CwaUiTextarea from '#cwa/templates/components/ui/Textarea.vue'
 import CwaUiSelect from '#cwa/templates/components/ui/Select.vue'
 import CwaUiSegmented from '#cwa/templates/components/ui/Segmented.vue'
-import CwaReveal from '#cwa/templates/components/core/ui/Reveal.vue'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import CwaUiAlert from '#cwa/templates/components/ui/Alert.vue'
 import EyeGlyph from '#cwa/templates/components/ui/icon/EyeIcon.vue'
 import RoutesTab from '#cwa/templates/components/core/admin/RoutesTab.vue'
 import RoutesTabManage from '#cwa/templates/components/core/admin/RoutesTabManage.vue'
 import { useRouteDefaults } from '#cwa/templates/components/core/admin/route-defaults'
-import PagePurgeCache from '#cwa/templates/components/core/admin/PagePurgeCache.vue'
 import DeclaredField from '#cwa/templates/components/core/admin/DeclaredField.vue'
 import ExtensionTabSurface from '#cwa/templates/components/core/admin/ExtensionTabSurface.vue'
-import { warnUnknownPageMark } from '#cwa/admin/page-mark-warning'
-import { pageDataTabsFor } from '#cwa/admin/extension-page-data'
-import type { ExtensionPageDataTab } from '#cwa/admin/extension-page-data'
+import PageDetailsFields from '#cwa/templates/components/core/admin/PageDetailsFields.vue'
+import PageDataDetailsFields from '#cwa/templates/components/core/admin/PageDataDetailsFields.vue'
+import PageNestingFields from '#cwa/templates/components/core/admin/PageNestingFields.vue'
+import PageInfoTab from '#cwa/templates/components/core/admin/PageInfoTab.vue'
+import { usePageDepths } from '#cwa/templates/components/core/admin/page-depths'
+import { logLoadFailure, pageTypeOptions, usePageDetailsOptions } from '#cwa/templates/components/core/admin/page-details-options'
+import { usePageDelete } from '#cwa/templates/components/core/admin/page-delete-action'
+import { warnUnknownPageMark } from '#cwa/admin/editing/page-mark-warning'
+import { pageDataTabsFor } from '#cwa/admin/pages/extension-page-data'
+import type { ExtensionPageDataTab } from '#cwa/admin/pages/extension-page-data'
 import type { CwaApiDocumentationDataInterface } from '#cwa/storage/stores/api-documentation/state'
 // @ts-ignore
 import { extensionPageDataTabs } from '#build/cwa-extension-page-data'
-import type { MenuEntry } from '#cwa/templates/components/core/ui/menu-entries'
 import type { DialogTab } from '#cwa/templates/components/core/ui/dialog-form'
-import type { SelectOption } from '#cwa/composables/cwa-select'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 import { CwaResourceTypes, getResourceTypeFromIri } from '#cwa/resources/resource-utils'
-import { useCwaConfirm } from '#cwa/composables/cwa-confirm'
-import { selectedStyleKeys } from '#cwa/composables/cwa-styles'
-import type { CwaStyles } from '#cwa/types'
-import { fetchTemplateCounts, pageDeleteConfirmLines, pageDeleteLines } from '#cwa/admin/page-delete'
-import type { PageDeleteFacts } from '#cwa/admin/page-delete'
 import { useItemPage } from '#cwa-layer/_composables/useItemPage'
-import { useParentPageLoader } from '#cwa-layer/_composables/useParentPageLoader'
-import { useParentPageDataLoader } from '#cwa-layer/_composables/useParentPageDataLoader'
-import { useDynamicPageLoader } from '#cwa-layer/_composables/useDynamicPageLoader'
 import { useDataType } from '#cwa-layer/_composables/useDataType'
-import { fetchAllMembers } from '#cwa-layer/_composables/fetchAllMembers'
 
 const emit = defineEmits<{
   close: []
@@ -343,11 +209,7 @@ const emit = defineEmits<{
 const props = defineProps<{ iri?: string, hideViewLink?: boolean, resourceType?: string, openTab?: string, openField?: string }>()
 
 const $cwa = useCwa()
-const confirm = useCwaConfirm()
 const dialog = useTemplateRef<InstanceType<typeof CwaUiDialog>>('dialog')
-const { parentPages, loadParentPageOptions } = useParentPageLoader()
-const { dataTypes, dataInstances, loadDataTypes, loadDataInstances, fqcnToEntrypointKey } = useParentPageDataLoader()
-const { dynamicPages, loadDynamicPageOptions } = useDynamicPageLoader()
 
 const route = useRoute()
 const router = useRouter()
@@ -355,118 +217,15 @@ const rootIri = computed(() => {
   const param = route.params.iri
   return props.iri ?? ((Array.isArray(param) ? param[0] : param) || undefined)
 })
-const displayIri = ref(rootIri.value)
 
-watch(rootIri, (iri) => {
-  displayIri.value = iri
+const { displayIri, depthChain, depthOptions, displayIriModel, isDepth } = usePageDepths({
+  rootIri,
+  confirmDiscard: () => dialog.value ? dialog.value.confirmDiscard() : true,
 })
 
 const isDisplayingPage = computed(() => displayIri.value === 'add' ? props.resourceType === 'Page' : getResourceTypeFromIri(displayIri.value ?? '') === CwaResourceTypes.PAGE)
 
-function getResourceData(iri: string) {
-  return $cwa.resources.getResource(iri).value
-}
-
-const depthChain = computed(() => {
-  const chain: SelectOption[] = []
-  let iri: string | null | undefined = rootIri.value
-  while (iri) {
-    const res = getResourceData(iri)
-    chain.unshift({
-      label: res?.data?.reference || res?.data?.title || iri,
-      value: iri,
-    })
-    iri = res?.data?.parentPage || res?.data?.parentPageData || null
-  }
-  return chain
-})
-
-const requestedDepths = new Set<string>()
-watch(depthChain, (chain) => {
-  chain.forEach(({ value }) => {
-    const iri = String(value)
-    if (iri === 'add' || iri === displayIri.value || getResourceData(iri) || requestedDepths.has(iri)) {
-      return
-    }
-    requestedDepths.add(iri)
-    $cwa.fetchResource({ path: iri, shallowFetch: true }).catch(() => undefined)
-  })
-}, { immediate: true })
-
-const depthOptions = computed(() => depthChain.value.map(option => ({ label: option.label, value: String(option.value) })))
-
-const displayIriModel = computed({
-  get: () => displayIri.value,
-  set: async (iri: string | null | undefined) => {
-    if (!iri || iri === displayIri.value || (dialog.value && !await dialog.value.confirmDiscard())) {
-      return
-    }
-    displayIri.value = iri
-  },
-})
-
-const parentTypeOptions = [
-  { label: 'Nothing', value: 'none' },
-  { label: 'A page', value: 'page' },
-  { label: 'A data page', value: 'data' },
-]
-
-const selectedParentDataType = ref<string | null>(null)
-const parentType = ref<string | null>(null)
-
-const parentTypeModel = computed({
-  get: () => parentType.value ?? 'none',
-  set: (type: string | null | undefined) => {
-    parentType.value = type === 'none' || !type ? null : type
-    if (!localResourceData.value) {
-      return
-    }
-    if (parentType.value !== 'page' && localResourceData.value.parentPage) {
-      localResourceData.value.parentPage = null
-    }
-    if (parentType.value !== 'data' && localResourceData.value.parentPageData) {
-      localResourceData.value.parentPageData = null
-    }
-  },
-})
-
-function isDescendantOfCurrentPage(candidateIri: string): boolean {
-  const allPages = parentPages.value ?? []
-  const byId = Object.fromEntries(allPages.map(p => [p['@id'], p]))
-  const visited = new Set<string>()
-  let current: string | null | undefined = byId[candidateIri]?.parentPage
-  while (current) {
-    if (visited.has(current)) break
-    visited.add(current)
-    if (current === rootIri.value) return true
-    current = byId[current]?.parentPage
-  }
-  return false
-}
-
-const parentPageOptions = computed<MenuEntry[]>(() => {
-  const options: MenuEntry[] = []
-  for (const page of parentPages.value ?? []) {
-    if (page['@id'] !== rootIri.value && !isDescendantOfCurrentPage(page['@id'])) {
-      options.push({ label: page.reference, value: page['@id'] })
-    }
-  }
-  return options
-})
-
-const dataTypeOptions = computed<MenuEntry[]>(() => {
-  const options: MenuEntry[] = []
-  for (const type of dataTypes.value ?? []) {
-    const key = fqcnToEntrypointKey(type.resourceClass)
-    if (key) {
-      options.push({ label: capitalise(pageDataNames(type.resourceClass, apiDocs.value).singular), value: key })
-    }
-  }
-  return options
-})
-
-const dataInstanceOptions = computed<MenuEntry[]>(() => (dataInstances.value ?? []).map(instance => ({ label: instance.title || instance['@id'], value: instance['@id'] })))
-
+const apiDocs = ref<CwaApiDocumentationDataInterface>()
 const createEndpoint = ref(props.resourceType === 'Page' ? '/_/pages' : '')
 
 const linkDefaults = Object.fromEntries(
@@ -496,6 +255,28 @@ const { isAdding, isLoading, loadFailed, isUpdating, localResourceData, resource
   }),
   savedTitle: () => `${capitalise(createNoun.value)} saved`,
 })
+
+const {
+  load: loadDetailsOptions,
+  layouts,
+  dynamicPages,
+  parentPages,
+  dataTypes,
+  fqcnToEntrypointKey,
+  pageComponentNames,
+  pageTypeModel,
+  layoutOptions,
+  pageComponentOptions,
+  pageUiModel,
+  pageStyleOptions,
+  pageStyleModel,
+  pageOptions,
+  parentTypeModel,
+  selectedParentDataType,
+  parentPageOptions,
+  dataTypeOptions,
+  dataInstanceOptions,
+} = usePageDetailsOptions({ rootIri, localResourceData, form, apiDocs })
 
 const newRouteDefaults = useRouteDefaults(() => localResourceData.value, () => props.resourceType)
 
@@ -535,21 +316,6 @@ const dialogTitle = computed(() => {
 
 const pageName = computed(() => (isDisplayingPage.value ? resource.value?.reference : resource.value?.title) || '')
 
-const pageTypeOptions: MenuEntry[] = [
-  { label: 'Static', value: 'static', dot: 'cwa:bg-type-static' },
-  { label: 'Dynamic', value: 'template', dot: 'cwa:bg-type-dynamic' },
-]
-
-const pageTypeModel = {
-  ...form.model<boolean>('isTemplate'),
-  model: computed({
-    get: () => localResourceData.value?.isTemplate ? 'template' : 'static',
-    set: (type: string | null | undefined) => {
-      localResourceData.value && (localResourceData.value.isTemplate = type === 'template')
-    },
-  }),
-} as ReturnType<typeof form.model<string>>
-
 const kind = computed(() => {
   if (!localResourceData.value) {
     return undefined
@@ -571,79 +337,18 @@ async function saveResource(close = false) {
 
 const isDisplayedPage = computed(() => !!rootIri.value && rootIri.value === $cwa.resources.displayPageIri.value)
 
-const adminListingLink = computed(() => {
-  if (isDisplayingPage.value) {
-    return { name: '_cwa-pages', query: { cwa_force: 'true' } }
-  }
-  const key = resource.value?.['@type'] ? fqcnToEntrypointKey(resource.value['@type']) : undefined
-  return key
-    ? { name: '_cwa-data-type', params: { type: key }, query: { cwa_force: 'true' } }
-    : { name: '_cwa-data', query: { cwa_force: 'true' } }
+const { checkingDelete, deleteSentence, refreshCounts, deletePage } = usePageDelete({
+  resource,
+  form,
+  isPage: isDisplayingPage,
+  isDisplayedPage,
+  name: pageName,
+  title: dialogTitle,
+  parentPages,
+  dataTypes,
+  fqcnToEntrypointKey,
+  deleteResource,
 })
-
-const counts = ref<Pick<PageDeleteFacts, 'templatePages' | 'addresses'>>({})
-const checkingDelete = ref(false)
-
-const deleteFacts = computed<PageDeleteFacts>(() => {
-  const route = resource.value?.route as string | undefined
-  return {
-    template: !!resource.value?.isTemplate,
-    ...counts.value,
-    hasRoute: !!route,
-    routePath: route ? $cwa.resources.getResource(route).value?.data?.path : undefined,
-    nested: (parentPages.value ?? []).filter(page => page.parentPage === resource.value?.['@id']).length,
-  }
-})
-
-const deleteSentence = computed(() => pageDeleteLines(deleteFacts.value).map(line => line.text).join(' ') || undefined)
-
-async function dataEndpoints() {
-  const docs = await $cwa.getApiDocumentation()
-  return (dataTypes.value ?? [])
-    .map(type => fqcnToEntrypointKey(type.resourceClass))
-    .map(key => key ? docs?.entrypoint?.[key] : undefined)
-    .filter((endpoint): endpoint is string => !!endpoint)
-}
-
-async function refreshCounts() {
-  const iri = resource.value?.['@id']
-  if (!iri || !resource.value?.isTemplate) {
-    counts.value = {}
-    return
-  }
-  counts.value = await fetchTemplateCounts($cwa, iri, dataEndpoints())
-}
-
-async function handleDeleteClick() {
-  if (checkingDelete.value) {
-    return
-  }
-  checkingDelete.value = true
-  const iri = resource.value?.['@id']
-  const [notice] = await Promise.all([
-    iri ? import('#cwa/admin/resource-confirm').then(({ editingNotice }) => editingNotice($cwa, iri)).catch(() => undefined) : undefined,
-    refreshCounts(),
-  ])
-  checkingDelete.value = false
-  const confirmed = await confirm({
-    title: `Delete “${pageName.value || dialogTitle.value}”?`,
-    lines: [...(notice ? [{ text: notice }] : []), ...pageDeleteConfirmLines(deleteFacts.value, form.unsavedFields.length)],
-    keep: 'Don\'t delete',
-    go: 'Delete page',
-    typed: pageName.value.trim() ? { noun: 'page name', value: pageName.value } : undefined,
-  })
-  if (!confirmed) {
-    return
-  }
-  const destination = adminListingLink.value
-  const onDeleted = isDisplayedPage.value
-    ? async () => {
-      form.discard()
-      await navigateTo(destination)
-    }
-    : () => form.discard()
-  return deleteResource(undefined, onDeleted, true)
-}
 
 let leaving = false
 
@@ -672,7 +377,7 @@ async function viewOnSite() {
 }
 
 async function openPage(iri: string) {
-  if (depthChain.value.some(option => option.value === iri)) {
+  if (isDepth(iri)) {
     displayIriModel.value = iri
     return
   }
@@ -695,12 +400,6 @@ const history = computed(() => [
   { label: 'Updated', value: (localResourceData.value?.modifiedAt || localResourceData.value?.updatedAt) ? formatDate(localResourceData.value.modifiedAt || localResourceData.value.updatedAt) : '—' },
 ])
 
-const layouts = ref<CwaResource[]>()
-
-async function loadLayoutOptions() {
-  layouts.value = await fetchAllMembers($cwa, '/_/layouts')
-}
-
 const missing = computed<{ title: string, text: string, action: string, to: RouteLocationRaw } | undefined>(() => {
   if (!isAdding.value) {
     return undefined
@@ -714,64 +413,6 @@ const missing = computed<{ title: string, text: string, action: string, to: Rout
     ? { title: 'Create a template page first', text: `A ${createNoun.value} is built from a template page, and there are none yet.`, action: 'Create a template page', to: { name: '_cwa-pages-iri', params: { iri: 'add' }, query: { cwa_force: 'true' } } }
     : undefined
 })
-
-const layoutOptions = computed<MenuEntry[]>(() => (layouts.value ?? []).map(layout => ({
-  label: layout.reference,
-  value: layout['@id'],
-})))
-
-const pageComponentNames = computed(() => componentNames.filter(n => n.startsWith('CwaPage')))
-
-function cleanUiName(componentName: string) {
-  return componentName.replace(/^CwaPage/, '')
-}
-
-function fullPageUiName(uiComponent: string | null | undefined) {
-  return uiComponent ? 'CwaPage' + cleanUiName(uiComponent) : uiComponent
-}
-
-const pageComponentOptions = computed<MenuEntry[]>(() => pageComponentNames.value.map((componentName) => {
-  const cleanName = cleanUiName(componentName)
-  return {
-    label: pagesConfig[cleanName]?.name || cleanName,
-    value: componentName,
-  }
-}))
-
-const pageUiModel = {
-  ...form.model<string>('uiComponent'),
-  model: computed({
-    get: () => fullPageUiName(localResourceData.value?.uiComponent),
-    set: (value: string | null | undefined) => {
-      localResourceData.value && (localResourceData.value.uiComponent = value)
-    },
-  }),
-} as ReturnType<typeof form.model<string>>
-
-const pageStyles = computed<CwaStyles | undefined>(() => {
-  const uiComponent = localResourceData.value?.uiComponent
-  return uiComponent ? pagesConfig[cleanUiName(uiComponent)]?.styles : undefined
-})
-
-const pageStyleOptions = computed<MenuEntry[]>(() => Object.entries(pageStyles.value ?? {}).map(([key, style]) => ({ label: style.label, value: key })))
-
-const pageStyleModel = {
-  ...form.model<string[] | null>('uiClassNames'),
-  model: computed({
-    get: () => selectedStyleKeys(localResourceData.value?.uiClassNames, pageStyles.value)[0] ?? null,
-    set: (key: string | null | undefined) => {
-      if (!localResourceData.value) {
-        return
-      }
-      localResourceData.value.uiClassNames = key ? [`style:${key}`] : null
-    },
-  }),
-} as unknown as ReturnType<typeof form.model<string>>
-
-const pageOptions = computed<MenuEntry[]>(() => (dynamicPages.value ?? []).map(page => ({
-  label: page.reference,
-  value: page['@id'],
-})))
 
 const { pageDataConfig } = useDataType(computed(() => resource.value?.['@type']))
 
@@ -793,8 +434,6 @@ function missingOnCreate() {
 const pageFields: Record<string, string> = { reference: 'Reference', layout: 'Layout', uiComponent: 'Page UI', uiClassNames: 'Style', title: 'SEO page title', metaDescription: 'SEO meta description', parentPage: 'Parent page', parentPageData: 'Parent data' }
 const pageDataFields: Record<string, string> = { title: 'Title', metaDescription: 'SEO meta description', page: 'Dynamic page', parentPage: 'Parent page', parentPageData: 'Parent data' }
 const detailsFields = computed(() => isDisplayingPage.value ? pageFields : pageDataFields)
-
-const apiDocs = ref<CwaApiDocumentationDataInterface>()
 
 const extensionTabs = computed(() => isDisplayingPage.value
   ? []
@@ -861,26 +500,6 @@ watch(() => tabs.value.map(item => item.key).join(), () => {
 
 watch(tab, key => key === 'info' && refreshCounts())
 
-watch(selectedParentDataType, (key, oldKey) => {
-  if (oldKey && localResourceData.value) localResourceData.value.parentPageData = null
-  if (key) loadDataInstances(key)
-})
-
-watch(localResourceData, (data, oldData) => {
-  if (data?.parentPage) parentType.value = 'page'
-  else if (data?.parentPageData) parentType.value = 'data'
-  else parentType.value = null
-
-  if (data && !oldData && data.parentPageData) {
-    const pdResource = $cwa.resources.getResource(data.parentPageData).value
-    const pdType = pdResource?.data?.['@type']
-    if (pdType) {
-      const key = fqcnToEntrypointKey(pdType)
-      if (key) selectedParentDataType.value = key
-    }
-  }
-}, { immediate: true })
-
 watchEffect(async () => {
   if (!props.resourceType || props.resourceType === 'Page') {
     return
@@ -889,21 +508,12 @@ watchEffect(async () => {
   createEndpoint.value = docs?.entrypoint?.[fqcnToEntrypointKey(props.resourceType) || ''] || ''
 })
 
-function logFailure(what: string) {
-  return (error: unknown) => {
-    consola.error(`[CWA] Could not load the ${what}`, error)
-  }
-}
-
 onMounted(async () => {
   await Promise.all([
-    loadLayoutOptions().catch(logFailure('layouts')),
-    loadDynamicPageOptions().catch(logFailure('template pages')),
-    loadParentPageOptions().catch(logFailure('parent pages')),
-    loadDataTypes().catch(logFailure('page data types')),
+    loadDetailsOptions(),
     $cwa.getApiDocumentation().then((docs) => {
       apiDocs.value = docs
-    }).catch(logFailure('API documentation')).finally(() => {
+    }).catch(logLoadFailure('API documentation')).finally(() => {
       docsSettled.value = true
     }),
   ])

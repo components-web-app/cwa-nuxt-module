@@ -6,6 +6,8 @@ import { axe } from '../../../../../../../../../test/utils/axe'
 import Select from '#cwa/templates/components/ui/Select.vue'
 import MultiSelect from '#cwa/templates/components/ui/MultiSelect.vue'
 import Ui from './Ui.vue'
+import { CwaServices } from '#cwa/cwa-services'
+import { fakeSetFieldState } from '../../../../../../../../../test/utils/fake-field-states'
 
 enableAutoUnmount(afterEach)
 
@@ -16,6 +18,7 @@ const exposeMeta = { disabled: ref(false), fields: [] as string[] }
 const mockUpdateResource = vi.fn()
 
 const mockCwa = {
+  services: new CwaServices(),
   resources: {
     getResource: (at: string) => computed(() => store.byId[at]),
     findPublishedComponentIri: (at: string) => computed(() => store.published[at] ?? at),
@@ -24,6 +27,7 @@ const mockCwa = {
     getWaitForRequestPromise: vi.fn().mockResolvedValue(undefined),
     updateResource: mockUpdateResource,
     registerPendingUpdate: vi.fn(() => () => {}),
+    setFieldState: fakeSetFieldState(at => store.byId[at]),
   },
   admin: { isEditing: true, resourceStackManager: { currentStackItem, currentIri: iri, forcePublishedVersion: ref(undefined) } },
 }
@@ -35,11 +39,11 @@ const config = vi.hoisted(() => ({
 
 vi.mock('#build/cwa-config', () => config)
 
-vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => mockCwa }))
+vi.mock('#cwa/composables/public/cwa', () => ({ useCwa: () => mockCwa }))
 
 const tabOptions = vi.hoisted(() => ({ value: undefined as undefined | { name: string } }))
 
-vi.mock('#cwa/composables/cwa-resource-manager-tab', () => ({
+vi.mock('#cwa/composables/public/cwa-resource-manager-tab', () => ({
   useCwaResourceManagerTab: (options: { name: string }) => {
     tabOptions.value = options
     return {

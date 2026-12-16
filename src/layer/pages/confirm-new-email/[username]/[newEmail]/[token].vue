@@ -1,3 +1,4 @@
+<!-- Confirms a new email address from the link sent to it. -->
 <script setup lang="ts">
 import { onMounted } from 'vue'
 import AuthTemplate from '#cwa/templates/components/main/auth/_parts/AuthTemplate.vue'

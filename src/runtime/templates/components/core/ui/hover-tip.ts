@@ -1,3 +1,4 @@
+// Open state for a tooltip that shows on mouse hover and hides after a short delay.
 import { ref } from 'vue'
 
 const HIDE_DELAY_MS = 150

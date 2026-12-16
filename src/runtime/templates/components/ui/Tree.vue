@@ -1,4 +1,6 @@
+<!-- A tree of nested items with keyboard navigation and actions on each row. -->
 <script setup lang="ts">
+import { focusRingInset } from '#cwa/templates/components/core/ui/focus-ring'
 import { computed, nextTick, reactive, ref, useTemplateRef, watch } from 'vue'
 import type { Component } from 'vue'
 import Menu from './Menu.vue'
@@ -176,7 +178,7 @@ function elbowStyle(level: number) {
   return { insetInlineStart: `${(level - 2) * INDENT + INDENT / 2}rem`, width: `${INDENT}rem` }
 }
 
-const actionClasses = 'cwa:grid cwa:size-10 cwa:shrink-0 cwa:cursor-pointer cwa:place-items-center cwa:text-fg-muted cwa:outline-1 cwa:outline-transparent cwa:transition-colors cwa:duration-(--cwa-duration-fast) cwa:hover:bg-step-hover cwa:focus-visible:bg-step-hover cwa:focus-visible:outline-2 cwa:focus-visible:-outline-offset-2 cwa:focus-visible:outline-accent-fg cwa:pointer-coarse:size-hit'
+const actionClasses = `${focusRingInset} cwa:grid cwa:size-10 cwa:shrink-0 cwa:cursor-pointer cwa:place-items-center cwa:text-fg-muted cwa:transition-colors cwa:duration-(--cwa-duration-fast) cwa:hover:bg-step-hover cwa:focus-visible:bg-step-hover cwa:pointer-coarse:size-hit`
 </script>
 
 <template>
@@ -205,7 +207,7 @@ const actionClasses = 'cwa:grid cwa:size-10 cwa:shrink-0 cwa:cursor-pointer cwa:
       :aria-expanded="hasChildren(row) ? !collapsed.has(row.node.key) : undefined"
       :tabindex="tabStop === row.node.key ? 0 : -1"
       :data-tree-key="row.node.key"
-      class="cwa:relative cwa:flex cwa:min-h-hit cwa:items-center cwa:border-b cwa:border-line cwa:text-control cwa:text-fg cwa:outline-1 cwa:outline-transparent cwa:focus-visible:outline-2 cwa:focus-visible:-outline-offset-2 cwa:focus-visible:outline-accent-fg cwa:pointer-coarse:min-h-12"
+      :class="[focusRingInset, 'cwa:relative cwa:flex cwa:min-h-hit cwa:items-center cwa:border-b cwa:border-line cwa:text-control cwa:text-fg cwa:pointer-coarse:min-h-12']"
       @keydown="onRowKeydown($event, row)"
       @click="activeKey = row.node.key"
     >

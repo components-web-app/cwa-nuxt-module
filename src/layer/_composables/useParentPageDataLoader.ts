@@ -1,8 +1,9 @@
+// Loads the page data types and instances offered as a page's parent.
 import { ref } from 'vue'
-import { useCwa } from '#cwa/composables/cwa'
+import { useCwa } from '#cwa/composables/public/cwa'
 import type { PageDataMetadataResource } from '#cwa/storage/stores/api-documentation/state'
 import type { CwaResource } from '#cwa/resources/resource-utils'
-import { fetchAllMembers } from './fetchAllMembers'
+import { fetchAllMembers } from '#cwa/api/fetcher/fetch-all-members'
 
 export const useParentPageDataLoader = () => {
   const $cwa = useCwa()

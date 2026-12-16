@@ -1,3 +1,4 @@
+<!-- Site settings' History tab: the filtered list of changes and the entry they open. -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import type { FetchError } from 'ofetch'
@@ -11,12 +12,12 @@ import SearchField from '#cwa/templates/components/core/ui/SearchField.vue'
 import Pagination from '#cwa/templates/components/core/ui/Pagination.vue'
 import XMarkIcon from '#cwa/templates/components/ui/icon/XMarkIcon.vue'
 import ChangeHistoryEntryDialog from './ChangeHistoryEntry.vue'
-import { CHANGE_KINDS, isChangeKind, readChangeHistory } from '#cwa/api/change-history'
-import type { ChangeHistoryEntry, ChangeHistoryFilters } from '#cwa/api/change-history'
-import { queryValue, useQueryFilteredList } from '#cwa/admin/query-filtered-list'
-import { entryByline, entryTitle, KIND_WORDS } from '#cwa/admin/change-history-values'
+import { CHANGE_KINDS, isChangeKind, readChangeHistory } from '#cwa/api/reports/change-history'
+import type { ChangeHistoryEntry, ChangeHistoryFilters } from '#cwa/api/reports/change-history'
+import { queryValue, useQueryFilteredList } from '#cwa/admin/settings/query-filtered-list'
+import { entryByline, entryTitle, KIND_WORDS } from '#cwa/admin/settings/change-history-values'
 import { formatDateTime } from '#cwa/resources/date-time-input'
-import { useCwa } from '#cwa/composables/cwa'
+import { useCwa } from '#cwa/composables/public/cwa'
 
 const FILTER_KEYS = ['q', 'kind', 'from', 'to', 'user', 'resource'] as const
 const SEARCH_DELAY = 250

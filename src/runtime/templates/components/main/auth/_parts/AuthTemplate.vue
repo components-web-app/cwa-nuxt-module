@@ -1,3 +1,4 @@
+<!-- The auth card: title, alerts, form surface and submit button, shared by every auth step. -->
 <template>
   <AuthFrame
     :framed="!signInCard"

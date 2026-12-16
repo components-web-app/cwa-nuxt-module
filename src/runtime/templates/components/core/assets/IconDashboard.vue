@@ -1,3 +1,4 @@
+<!-- Dashboard icon for the admin area links. -->
 <template>
   <svg
     viewBox="0 0 20 20"

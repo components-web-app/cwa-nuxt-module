@@ -9,7 +9,7 @@ import { announceKey } from '../ui/field-keys'
 import BarSummary from './BarSummary.vue'
 import Input from '../../ui/Input.vue'
 import { fakeFieldModel } from '../../../../../../playground/app/kit/fake-field-model'
-import { openBarStatus, registerInlineEditor } from '#cwa/admin/inline-editors'
+import { openBarStatus, registerInlineEditor } from '#cwa/admin/editing/inline-editors'
 import { formatDateTime } from '#cwa/resources/date-time-input'
 import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
 import type { CwaFieldState } from '#cwa/storage/stores/resources/state'
@@ -21,8 +21,8 @@ const fieldStates = reactive<Record<string, CwaFieldState>>({})
 const stackState = reactive<Record<string, any>>({})
 const updateResource = vi.fn()
 
-const cwa = vi.hoisted(() => ({}))
-vi.mock('#cwa/composables/cwa', () => ({
+const cwa = await vi.hoisted(async () => ({ services: new (await import('#cwa/cwa-services')).CwaServices() }))
+vi.mock('#cwa/composables/public/cwa', () => ({
   useCwa: () => Object.assign(cwa, {
     admin: {
       resourceStackManager: {

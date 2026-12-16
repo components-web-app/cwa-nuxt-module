@@ -8,11 +8,11 @@ import { ResourcesStore } from '#cwa/storage/stores/resources/resources-store'
 import { FetcherStore } from '#cwa/storage/stores/fetcher/fetcher-store'
 import { ErrorStore } from '#cwa/storage/stores/error/error-store'
 import type { CwaResource } from '#cwa/resources/resource-utils'
-import { confirmResourceAction } from '#cwa/admin/resource-confirm'
+import { confirmResourceAction } from '#cwa/admin/dialogs/resource-confirm'
 
 vi.mock('#cwa/templates/components/core/ui/Confirm.vue', () => ({ default: {} }))
-vi.mock('#cwa/admin/resource-confirm', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('#cwa/admin/resource-confirm')>()
+vi.mock('#cwa/admin/dialogs/resource-confirm', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('#cwa/admin/dialogs/resource-confirm')>()
   return { ...actual, confirmResourceAction: vi.fn(actual.confirmResourceAction) }
 })
 vi.mock('vuejs-confirm-dialog', () => ({
@@ -503,6 +503,35 @@ describe('Resources manager', () => {
       )
     })
 
+    test('a write whose caller words its own failure stores no error, yet hands the failure to onRequest', async () => {
+      const { resourcesManager, cwaFetch, errorStoreActions } = createResourcesManager()
+      const failure = Object.assign(new Error('Unprocessable'), { statusCode: 422, data: { violations: [] } })
+      cwaFetch.fetch.mockRejectedValue(failure)
+      let outcome: Promise<unknown> | undefined
+      const resource = await resourcesManager.updateResource({
+        endpoint: '/users/1',
+        data: { plainPassword: 'x' },
+        reportErrors: false,
+        onRequest: (_iri, done) => {
+          outcome = done
+        },
+      })
+      expect(resource).toBeUndefined()
+      expect(await outcome).toEqual({ resource: undefined, error: failure })
+      expect(errorStoreActions.error).not.toHaveBeenCalled()
+    })
+
+    test('a 412 still reaches the precondition handlers when the caller words its own failure', async () => {
+      const { resourcesManager, cwaFetch, errorStoreActions } = createResourcesManager()
+      const theirs = { '@id': '/users/1' }
+      cwaFetch.fetch.mockRejectedValue(Object.assign(new Error('Precondition Failed'), { statusCode: 412, data: theirs }))
+      const preconditionFailed = vi.fn(() => false)
+      resourcesManager.onPreconditionFailed(preconditionFailed)
+      await resourcesManager.updateResource({ endpoint: '/users/1', data: { plainPassword: 'x' }, reportErrors: false })
+      expect(preconditionFailed).toHaveBeenCalledWith(expect.objectContaining({ endpoint: '/users/1' }), '/users/1', theirs)
+      expect(errorStoreActions.error).not.toHaveBeenCalled()
+    })
+
     test('saves locally without fetching when resource is not persisted', async () => {
       const { resourcesManager, cwaFetch, resourcesStoreActions } = createResourcesManager()
       resourcesStoreActions.getResource.mockReturnValue({
@@ -652,6 +681,29 @@ describe('Resources manager', () => {
       resolveSave(stillDraftResponse)
       await Promise.all([saving, publishing])
       expect(cwaFetch.fetch.mock.calls.map(call => call[1].body)).toEqual([{ html: 'last keystroke' }, { publishedAt: 'now' }])
+    })
+
+    test('publishing waits for every save of the same resource in flight, including one started while it waited (#394)', async () => {
+      const { resourcesManager, cwaFetch, resourcesStoreActions } = createResourcesManager({ includeAdmin: true })
+      resourcesStoreActions.getResource.mockImplementation(publishableThings())
+      const answers: ((value: unknown) => void)[] = []
+      cwaFetch.fetch
+        .mockImplementationOnce(() => new Promise((resolve) => { answers.push(resolve) }))
+        .mockImplementationOnce(() => new Promise((resolve) => { answers.push(resolve) }))
+        .mockResolvedValue(stillDraftResponse)
+      vi.spyOn(resourcesManager, 'storeResource').mockImplementation(() => {})
+      const first = resourcesManager.updateResource({ endpoint: '/things/draft?published=false', data: { html: 'one' }, source: 'input_1' })
+      const publishing = resourcesManager.updateResource({ endpoint: '/things/draft', data: { publishedAt: 'now' } })
+      await new Promise(resolve => setTimeout(resolve, 0))
+      const second = resourcesManager.updateResource({ endpoint: '/things/draft?published=false', data: { html: 'two' }, source: 'input_2' })
+      await new Promise(resolve => setTimeout(resolve, 0))
+      answers[0]!(stillDraftResponse)
+      await first
+      await new Promise(resolve => setTimeout(resolve, 0))
+      expect(cwaFetch.fetch).toHaveBeenCalledTimes(2)
+      answers[1]!(stillDraftResponse)
+      await Promise.all([second, publishing])
+      expect(cwaFetch.fetch.mock.calls.map(call => call[1].body)).toEqual([{ html: 'one' }, { html: 'two' }, { publishedAt: 'now' }])
     })
 
     test('flushPendingUpdates, used by the presence links, sends every waiting save without resolving held conflicts, and settles once they are sent, so leaving the page never loses an edit (#429)', async () => {
@@ -1667,6 +1719,7 @@ describe('Resources manager', () => {
         fetcher as never,
         admin as never,
         resources,
+        createApp({}),
       )
       const store = resourcesStoreDef.useStore()
       store.saveResource({ resource: { '@id': liveIri, '@type': 'HtmlContent', 'draftResource': draftIri, 'componentPositions': [positionIri], '_metadata': { persisted: true, publishable: { published: true } } } as never })
@@ -1732,7 +1785,7 @@ describe('Resources manager', () => {
       const { resourcesManager, cwaFetch, resourcesStoreActions, errorStoreActions } = createResourcesManager()
       const move = { '@type': 'ComponentMove', ...body, 'componentPosition': '/_/component_positions/from' }
       cwaFetch.fetch.mockResolvedValue(move)
-      expect(await resourcesManager.send(`${componentIri}/move`, 'POST', body)).toEqual(move)
+      expect(await resourcesManager.send(`${componentIri}/move`, 'POST', body)).toEqual({ ok: true, body: move })
       expect(cwaFetch.fetch).toHaveBeenCalledTimes(1)
       expect(cwaFetch.fetch).toHaveBeenCalledWith(`${componentIri}/move`, {
         method: 'POST',
@@ -1743,12 +1796,33 @@ describe('Resources manager', () => {
       expect(resourcesStoreActions.saveResource).not.toHaveBeenCalled()
     })
 
-    test('a refused move is reported against the move endpoint and returns nothing', async () => {
+    test('a refused move is reported against the move endpoint and returns the failure', async () => {
       const { resourcesManager, cwaFetch, errorStoreActions } = createResourcesManager()
       const err = new Error('422')
       cwaFetch.fetch.mockRejectedValue(err)
-      expect(await resourcesManager.send(`${componentIri}/move`, 'POST', body)).toBeUndefined()
+      expect(await resourcesManager.send(`${componentIri}/move`, 'POST', body)).toEqual({ ok: false, error: err })
       expect(errorStoreActions.error).toHaveBeenCalledWith(expect.objectContaining({ endpoint: `${componentIri}/move` }), err)
+    })
+
+    test('a move answered with no body is still a success', async () => {
+      const { resourcesManager, cwaFetch, errorStoreActions } = createResourcesManager()
+      cwaFetch.fetch.mockResolvedValue(undefined)
+      expect(await resourcesManager.send(`${componentIri}/move`, 'POST', body)).toEqual({ ok: true, body: undefined })
+      expect(errorStoreActions.error).not.toHaveBeenCalled()
+    })
+
+    test('a move in flight makes its endpoint updating until it is answered', async () => {
+      const { resourcesManager, cwaFetch } = createResourcesManager()
+      let respond!: (value: any) => void
+      cwaFetch.fetch.mockReturnValue(new Promise((resolve) => {
+        respond = resolve
+      }))
+      const updating = computed(() => resourcesManager.isUpdating(`${componentIri}/move`))
+      const moving = resourcesManager.send(`${componentIri}/move?x=1`, 'POST', body)
+      expect(updating.value).toBe(true)
+      respond({ componentPosition: null })
+      await moving
+      expect(updating.value).toBe(false)
     })
 
     test('a move counts as a request in progress', async () => {

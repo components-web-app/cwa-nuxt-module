@@ -4,16 +4,16 @@ import { computed, defineComponent, h, ref } from 'vue'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { axe } from '../../../../../test/utils/axe'
 import { drawsFocusRing } from '../../../../../test/utils/focus-ring'
-import { registerInlineEditor } from '#cwa/admin/inline-editors'
-import type { InlineEditor } from '#cwa/admin/inline-editors'
+import { registerInlineEditor } from '#cwa/admin/editing/inline-editors'
+import type { InlineEditor } from '#cwa/admin/editing/inline-editors'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
 import { consola } from 'consola'
 import InlineHandoff from './InlineHandoff.vue'
 import ManagerTab from './ManagerTab.vue'
 
-const cwa = vi.hoisted(() => ({ resources: { isIriPublishableEquivalent: () => false }, admin: { resourceStackManager: { currentIri: { value: '/component/html' } } } }))
-vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => cwa }))
-vi.mock('#cwa/composables/cwa-confirm', () => ({ useCwaConfirm: () => vi.fn(async () => true) }))
+const cwa = await vi.hoisted(async () => ({ services: new (await import('#cwa/cwa-services')).CwaServices(), resources: { isIriPublishableEquivalent: () => false }, admin: { resourceStackManager: { currentIri: { value: '/component/html' } } } }))
+vi.mock('#cwa/composables/public/cwa', () => ({ useCwa: () => cwa }))
+vi.mock('#cwa/composables/public/cwa-confirm', () => ({ useCwaConfirm: () => vi.fn(async () => true) }))
 
 enableAutoUnmount(afterEach)
 

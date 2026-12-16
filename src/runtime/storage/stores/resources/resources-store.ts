@@ -1,3 +1,4 @@
+// The resources Pinia store, combining its state, getters and actions.
 import {
   defineStore,
 } from 'pinia'
@@ -13,16 +14,10 @@ import CwaResourcesState from './state'
 import CwaResourcesGetters from './getters'
 import CwaResourcesActions from './actions'
 
-/**
- * Interface Definitions
- */
 export interface CwaResourcesInterface extends CwaResourcesStateInterface, CwaResourcesGettersInterface, CwaResourcesActionsInterface {}
 export type CwaResourcesStoreDefinitionInterface = CwaPiniaStoreDefinitionInterface<`${string}.resources`, CwaResourcesInterface>
 export type CwaResourcesStoreInterface = CwaPiniaStoreInterface<`${string}.resources`, CwaResourcesInterface>
 
-/**
- * Main Store Class
- */
 export class ResourcesStore implements CwaStore {
   private readonly storeDefinition: CwaResourcesStoreDefinitionInterface
 

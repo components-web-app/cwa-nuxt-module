@@ -1,3 +1,4 @@
+<!-- Pointer-only arrows that scroll a row sideways when more is hidden that way. -->
 <script setup lang="ts">
 import ChevronDownIcon from '../../ui/icon/ChevronDownIcon.vue'
 import type { ScrollDirection } from './scroll-overflow'

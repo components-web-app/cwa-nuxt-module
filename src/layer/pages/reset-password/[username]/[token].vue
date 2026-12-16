@@ -1,3 +1,4 @@
+<!-- The page that sets a new password from a reset link. -->
 <template>
   <CwaAuthResetPasswordPage
     v-model="passwords"

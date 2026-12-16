@@ -1,3 +1,4 @@
+// Resource types, the CwaResource shape and helpers to read a resource's type and published state from its IRI.
 import type { CwaCurrentResourceInterface } from '#cwa/storage/stores/resources/state'
 
 export enum CwaResourceTypes {
@@ -27,9 +28,8 @@ export interface CwaResource {
     persisted: boolean
     publishable?: {
       published: boolean
-      publishedAt: string
+      publishedAt?: string | null
     }
-    // added and used locally for new/temp position resources to mix in with persisted sort values calculated from resource data
     sortDisplayNumber?: number
     [key: string]: any
   }
@@ -92,7 +92,6 @@ export function getPublishedResourceState(resource: Pick<CwaCurrentResourceInter
 export function getPublishedResourceIri(resourceData: CwaResource): string | null {
   const publishableMetadata = resourceData._metadata?.publishable
   const resourceIri = resourceData['@id']
-  // not a publishable resource
   if (!publishableMetadata) {
     return resourceIri
   }
@@ -116,14 +115,10 @@ export function isCwaResourceSame(resource1: CwaResource, resource2: CwaResource
     delete newObj.draftResource
     delete newObj.modifiedAt
     delete newObj['@context']
-    // remove metadata, can include things specific to the resource such as published timestamps
     delete newObj._metadata
     if (getResourceTypeFromIri(newObj['@id']) === CwaResourceTypes.COMPONENT) {
-      // remove componentPositions back-reference. If deleting a live resource when a draft is available, we'll receive an
-      // update and the draft will now have a component position it didn't have before but is not necessary to know
       delete newObj.componentPositions
     }
-    // remove null values
     Object.keys(newObj).forEach(k => newObj[k] === null && delete newObj[k])
     return JSON.stringify(newObj)
   }
@@ -139,6 +134,5 @@ export const resourceTypeToAssociatedResourceProperties: TypeToAssociatedPropert
   [CwaResourceTypes.LAYOUT]: ['componentGroups'],
   [CwaResourceTypes.COMPONENT_GROUP]: ['componentPositions'],
   [CwaResourceTypes.COMPONENT_POSITION]: ['component'],
-  // draft will always be fetched by default if exists and auth to do, so we just need to fetch the associated published resource - will only be returned if we have auth
   [CwaResourceTypes.COMPONENT]: ['componentGroups', 'publishedResource'],
 }

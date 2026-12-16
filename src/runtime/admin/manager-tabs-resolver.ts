@@ -1,3 +1,4 @@
+// Works out the manager bar's tabs for a selected component, position or group.
 import { defineAsyncComponent } from 'vue'
 import type { CwaResourceMeta, ManagerTab } from '#cwa/types'
 import type { CwaCurrentResourceInterface } from '#cwa/storage/stores/resources/state'
@@ -7,7 +8,7 @@ import type Cwa from '#cwa/cwa'
 
 export const DEFAULT_TAB_ORDER = 50
 
-const InfoTab = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/_tabs/ResourceInfoTab.vue'))
+const InfoTab = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/_tabs/Info.vue'))
 const GroupTab = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/_tabs/group/Group.vue'))
 const DataPageTab = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/_tabs/position/DataPage.vue'))
 const DynamicPageTab = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/_tabs/position/DynamicPage.vue'))

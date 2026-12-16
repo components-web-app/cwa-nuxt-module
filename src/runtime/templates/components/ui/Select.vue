@@ -1,5 +1,6 @@
+<!-- The kit select field, opening as a bottom sheet on a phone. -->
 <script setup lang="ts">
-import { computed, ref, useId, useTemplateRef, watch } from 'vue'
+import { computed, useId, useTemplateRef, watch } from 'vue'
 import { consola } from 'consola'
 import {
   ListboxContent,
@@ -22,13 +23,15 @@ import {
 } from 'reka-ui'
 import Field from '../core/ui/Field.vue'
 import type { FieldWidth } from '../core/ui/Field.vue'
+import { popperPlacement } from '../core/ui/popover-gap'
 import ChevronGlyph from '../core/ui/ChevronGlyph.vue'
 import OptionIcon from '../core/ui/OptionIcon.vue'
 import CheckGlyph from '../core/ui/CheckGlyph.vue'
-import { useFieldModel } from '../core/ui/field-context'
+import { useFieldModel, useFieldProps } from '../core/ui/field-context'
 import BottomSheet from '../core/ui/BottomSheet.vue'
-import { opensAsSheet } from '../core/ui/sheet-media'
+import { useFieldPicker } from '../core/ui/field-picker'
 import { fieldBox, fieldDisabled, fieldFill, groupHeading, menuPanel, optionLook, sheetGroupHeading, sheetOptionLook } from '../core/ui/field-looks'
+import { focusRing } from '../core/ui/focus-ring'
 import { menuGroups } from '../core/ui/menu-entries'
 import type { MenuEntry, MenuItem } from '../core/ui/menu-entries'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
@@ -73,7 +76,7 @@ const emit = defineEmits<{ 'update:modelValue': [value: string | null | undefine
 
 const { model, value, state, unbound } = useFieldModel<string>(props, emit)
 const id = useId()
-const open = ref(false)
+const fieldProps = useFieldProps(props, { state, model, controlId: id, inactive: () => unbound })
 
 function isNone(item: { value?: unknown }) {
   return item.value === null || item.value === undefined
@@ -119,19 +122,12 @@ function labelOfValue(candidate: unknown) {
   return allGroups.value.flatMap(group => group.items).find(item => item.value === candidate)?.label ?? String(candidate)
 }
 const blocked = computed(() => props.disabled && !!props.disabledReason)
-const sheetOpen = ref(false)
-const sheetId = `${id}-sheet`
 const trigger = useTemplateRef<{ $el: HTMLElement }>('trigger')
 const listbox = useTemplateRef<{ highlightSelected: () => void }>('listbox')
-const isOpen = computed({
-  get: () => open.value,
-  set: (next) => {
-    if (next && !blocked.value && opensAsSheet()) {
-      sheetOpen.value = true
-      return
-    }
-    open.value = next && !blocked.value
-  },
+const { open, sheetOpen, sheetId, returnTo, setOpen, anyOpen, sheetControls } = useFieldPicker({
+  id,
+  fallback: () => trigger.value?.$el,
+  canOpen: () => !blocked.value,
 })
 
 function enterList(event: Event) {
@@ -147,25 +143,15 @@ function chooseInSheet(next: unknown) {
 
 <template>
   <Field
-    :disabled-reason="blocked ? disabledReason : undefined"
-    :label="label"
-    :label-hidden="labelHidden"
-    :info="info"
-    :description="description"
-    :optional="optional"
-    :width="width"
-    :state="state"
-    :model="model"
-    :control-id="id"
-    :inactive="inactive"
-    :name="field"
+    v-bind="fieldProps"
     :format="labelOfValue"
   >
     <template #default="{ describedBy, tone, busy }">
       <SelectRoot
-        v-model:open="isOpen"
+        :open="open"
         :model-value="selected"
         :disabled="inactive && !blocked"
+        @update:open="setOpen"
         @update:model-value="choose"
       >
         <SelectTrigger
@@ -177,12 +163,12 @@ function chooseInSheet(next: unknown) {
           :aria-busy="busy ? 'true' : undefined"
           :aria-disabled="blocked ? 'true' : undefined"
           data-testid="select-trigger"
-          :class="[fieldBox, fieldFill(tone, inactive), blocked ? 'cwa:cursor-not-allowed' : 'cwa:cursor-pointer', 'cwa:gap-2 cwa:px-3 cwa:text-left cwa:outline-1 cwa:outline-transparent cwa:data-[state=open]:outline-2 cwa:data-[state=open]:outline-offset-2 cwa:data-[state=open]:outline-accent-fg cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-accent-fg cwa:disabled:cursor-not-allowed', { [fieldDisabled]: inactive }]"
+          :class="[focusRing, fieldBox, fieldFill(tone, inactive), blocked ? 'cwa:cursor-not-allowed' : 'cwa:cursor-pointer', 'cwa:gap-2 cwa:px-3 cwa:text-left cwa:data-[state=open]:outline-2 cwa:data-[state=open]:outline-offset-2 cwa:data-[state=open]:outline-accent-fg cwa:disabled:cursor-not-allowed', { [fieldDisabled]: inactive }]"
         >
           <button
             type="button"
-            :aria-expanded="open || sheetOpen ? 'true' : 'false'"
-            v-bind="sheetOpen ? { 'aria-controls': sheetId } : {}"
+            :aria-expanded="anyOpen ? 'true' : 'false'"
+            v-bind="sheetControls"
           >
             <OptionIcon
               v-if="chosen?.icon"
@@ -207,8 +193,7 @@ function chooseInSheet(next: unknown) {
             position="popper"
             side="bottom"
             align="start"
-            :side-offset="4"
-            :collision-padding="8"
+            v-bind="popperPlacement"
             :class="[menuPanel, 'cwa:min-w-(--reka-select-trigger-width)']"
             data-testid="select-menu"
           >
@@ -276,12 +261,11 @@ function chooseInSheet(next: unknown) {
         </SelectPortal>
       </SelectRoot>
       <BottomSheet
-        v-if="sheetOpen"
         v-model:open="sheetOpen"
         :label="label"
         actions
         :panel-id="sheetId"
-        :return-to="trigger?.$el"
+        :return-to="returnTo"
         test-id="select-sheet"
       >
         <ListboxRoot

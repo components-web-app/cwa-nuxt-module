@@ -1,3 +1,4 @@
+<!-- Account icon (a person) for the Dashboard's My profile link. -->
 <template>
   <svg
     viewBox="0 0 24 24"

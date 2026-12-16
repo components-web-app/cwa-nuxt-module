@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { h } from 'vue'
-import { axe } from '../../../../../test/utils/axe'
+import { axe, axeBehindModal } from '../../../../../test/utils/axe'
 import { drag, onPhone } from '../../../../../test/utils/sheet-media'
 import Menu from './Menu.vue'
 import { failingInk, shownFill } from '../../../../../test/utils/kit-css'
@@ -230,10 +230,10 @@ describe('CwaUiMenu on a phone (#461)', () => {
 
   test('has no axe violations open, and with focus moved', async () => {
     await tapOpen()
-    expect(await axe(document.body)).toHaveNoViolations()
+    expect(await axeBehindModal(document.body)).toHaveNoViolations()
 
     await key(document.activeElement!, 'ArrowDown')
-    expect(await axe(document.body)).toHaveNoViolations()
+    expect(await axeBehindModal(document.body)).toHaveNoViolations()
   })
 })
 

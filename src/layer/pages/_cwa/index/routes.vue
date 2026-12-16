@@ -1,3 +1,4 @@
+<!-- The list of routes. -->
 <template>
   <ListHeading title="Routes" />
   <ListFilter

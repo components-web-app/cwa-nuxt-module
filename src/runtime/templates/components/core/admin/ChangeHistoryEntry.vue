@@ -1,4 +1,6 @@
+<!-- One change history entry's detail, with its changed fields and Restore. -->
 <script setup lang="ts">
+import { focusRing } from '#cwa/templates/components/core/ui/focus-ring'
 import { computed, ref, shallowRef } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 import CwaUiDialog from '#cwa/templates/components/ui/Dialog.vue'
@@ -9,15 +11,16 @@ import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import Spinner from '#cwa/templates/components/ui/Spinner.vue'
 import CopyableText from './CopyableText.vue'
 import ChangeHistoryValue from './ChangeHistoryValue.vue'
-import { previewRestore, restoreRefusal, restoreVersion } from '#cwa/api/change-history'
-import type { ChangeHistoryEntry, RestorePreview, RestoreRefusal } from '#cwa/api/change-history'
-import { changedFields, entryAuthor, entryTitle, fieldLabel, humanise, isDeletedUser, KIND_WORDS } from '#cwa/admin/change-history-values'
+import { previewRestore, restoreRefusal, restoreVersion } from '#cwa/api/reports/change-history'
+import type { ChangeHistoryEntry, RestorePreview, RestoreRefusal } from '#cwa/api/reports/change-history'
+import { changedFields, entryAuthor, entryTitle, fieldLabel, KIND_WORDS } from '#cwa/admin/settings/change-history-values'
+import { humanise, isDeletedUser } from '#cwa/admin/settings/log-words'
 import { formatDateTime } from '#cwa/resources/date-time-input'
 import { CwaResourceTypes, getResourceTypeFromIri } from '#cwa/resources/resource-utils'
-import { useCwa } from '#cwa/composables/cwa'
-import { useCwaConfirm } from '#cwa/composables/cwa-confirm'
-import { useCwaToast } from '#cwa/composables/cwa-toast'
-import { useCwaResourceRoute } from '#cwa/composables/useCwaResourceRoute'
+import { useCwa } from '#cwa/composables/public/cwa'
+import { useCwaConfirm } from '#cwa/composables/public/cwa-confirm'
+import { useCwaToast } from '#cwa/composables/public/cwa-toast'
+import { useCwaResourceRoute } from '#cwa/composables/public/cwa-resource-route'
 
 const { entry } = defineProps<{
   entry: ChangeHistoryEntry
@@ -226,7 +229,7 @@ const details = computed(() => [
             class="cwa:m-0 cwa:flex cwa:flex-wrap cwa:items-center cwa:gap-2 cwa:text-fg-secondary"
             data-testid="history-entry-author"
           >
-            <bdi class="cwa:wrap-anywhere">{{ isDeletedUser(entry) && !entry.agent ? 'Deleted user' : author ?? 'Not recorded' }}</bdi>
+            <bdi class="cwa:wrap-anywhere">{{ isDeletedUser(entry.user?.username) && !entry.agent ? 'Deleted user' : author ?? 'Not recorded' }}</bdi>
             <CwaUiBadge
               v-if="entry.agent"
               tone="warning"
@@ -258,7 +261,7 @@ const details = computed(() => [
               <NuxtLink
                 v-if="viewLink"
                 :to="viewLink"
-                class="cwa:text-label cwa:text-accent-fg cwa:underline cwa:underline-offset-2 cwa:outline-1 cwa:outline-transparent cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-accent-fg"
+                :class="[focusRing, 'cwa:text-label cwa:text-accent-fg cwa:underline cwa:underline-offset-2']"
                 data-testid="history-entry-view"
               >View {{ title }}</NuxtLink>
               <CwaUiButton

@@ -19,7 +19,7 @@ const mockCanPublish = vi.hoisted(() => ({ value: true }))
 const mockGetTypeOptions = vi.hoisted(() => vi.fn())
 const mockGetPropertyOptions = vi.hoisted(() => vi.fn())
 
-vi.mock('#cwa/composables/cwa', () => ({
+vi.mock('#cwa/composables/public/cwa', () => ({
   useCwa: () => ({
     admin: {
       resourceStackManager: {
@@ -37,7 +37,7 @@ vi.mock('#cwa/composables/cwa', () => ({
   }),
 }))
 
-vi.mock('#cwa/templates/components/main/admin/_common/useDynamicPositionSelectOptions', () => ({
+vi.mock('#cwa/templates/components/main/admin/resource-manager/_parts/dynamic-position-select-options', () => ({
   useDynamicPositionSelectOptions: () => ({
     getTypeOptions: mockGetTypeOptions,
     getPropertyOptions: mockGetPropertyOptions,
@@ -159,6 +159,7 @@ describe('DynamicPage', () => {
       })
       mountComponent()
       await flushPromises()
+      expect(mockGetResource).toHaveBeenCalledWith('/_/component_groups/cg-1')
       expect(mockGetPropertyOptions).toHaveBeenCalledWith('App\\Entity\\EventData', ['/_api/component/images'])
     })
 
