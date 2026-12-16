@@ -673,7 +673,7 @@ const purgeHttpCacheResult = ref<{ success: true } | { success: false, message: 
 function purgeHttpCacheFailureMessage(error: unknown) {
   const statusCode = statusOf(error)
   if (statusCode === 501) {
-    return 'Nothing was purged. This deployment\'s cache cannot be flushed.'
+    return 'Nothing was purged. This deployment cannot purge its whole cache.'
   }
   if (statusCode === 401 || statusCode === 403) {
     return 'The cache could not be purged: your account does not have permission to do this.'
