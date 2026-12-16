@@ -4,6 +4,7 @@ import { focusRingInset } from '#cwa/templates/components/core/ui/focus-ring'
 import { useId } from 'vue'
 import { ToggleGroupItem, ToggleGroupRoot } from 'reka-ui'
 import Field from '../core/ui/Field.vue'
+import { segmentDisabled } from '../core/ui/field-looks'
 import OptionIcon from '../core/ui/OptionIcon.vue'
 import { useFieldModel, useFieldProps } from '../core/ui/field-context'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
@@ -76,7 +77,7 @@ function choose(next: unknown) {
           v-for="option in options"
           :key="option.value"
           :value="option.value"
-          :class="[focusRingInset, { 'cwa:text-fg-disabled!': disabled || unbound }]"
+          :class="[focusRingInset, { [segmentDisabled]: disabled || unbound }]"
           class="cwa:h-full cwa:cursor-pointer cwa:whitespace-nowrap cwa:px-4 cwa:text-control cwa:text-fg-secondary cwa:transition-colors cwa:duration-(--cwa-duration-fast) cwa:enabled:hover:bg-field-hover cwa:focus-visible:z-1 cwa:disabled:cursor-not-allowed cwa:data-[state=on]:bg-surface cwa:data-[state=on]:text-fg cwa:data-[state=on]:shadow-[inset_0_0_0_3px_var(--cwa-color-field)] cwa:motion-reduce:transition-none"
         >
           <OptionIcon

@@ -5,6 +5,7 @@ import { axe } from '../../../../../test/utils/axe'
 import { drawsFocusRing } from '../../../../../test/utils/focus-ring'
 import { announceKey } from '../core/ui/field-keys'
 import Num from './Number.vue'
+import { fieldDisabled } from '../core/ui/field-looks'
 
 enableAutoUnmount(afterEach)
 
@@ -163,5 +164,12 @@ describe('CwaUiNumber when optional (#494)', () => {
 
     expect(wrapper.emitted('update:modelValue')).toBeUndefined()
     expect((input.element as HTMLInputElement).value).toBe('3')
+  })
+
+  test('disabled, it takes the shared disabled look', () => {
+    const look = (disabled: boolean) => [...mountNumber({ disabled }).input.element.parentElement!.classList]
+
+    expect(look(true)).toEqual(expect.arrayContaining(fieldDisabled.split(' ')))
+    expect(look(false).filter(name => fieldDisabled.split(' ').includes(name))).toEqual([])
   })
 })

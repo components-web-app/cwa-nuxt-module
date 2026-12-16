@@ -7,6 +7,8 @@ export const fieldBox = 'cwa:flex cwa:h-control cwa:w-full cwa:min-w-0 cwa:items
 
 export const fieldDisabled = 'cwa:cursor-not-allowed cwa:text-fg-disabled'
 
+export const segmentDisabled = 'cwa:text-fg-disabled!'
+
 export const placeholderLook = (inactive: boolean) => inactive ? 'cwa:placeholder:text-fg-disabled' : 'cwa:placeholder:text-muted-on-field'
 
 export function fieldFill(tone: FieldTone, inactive: boolean) {

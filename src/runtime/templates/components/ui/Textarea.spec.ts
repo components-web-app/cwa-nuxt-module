@@ -7,6 +7,7 @@ import { axe } from '../../../../../test/utils/axe'
 import { drawsFocusRing } from '../../../../../test/utils/focus-ring'
 import { formSurfaceKey, managerTabKey } from '../core/ui/field-keys'
 import Textarea from './Textarea.vue'
+import { fieldDisabled, placeholderLook } from '../core/ui/field-looks'
 
 enableAutoUnmount(afterEach)
 
@@ -111,5 +112,15 @@ describe('CwaUiTextarea (#461)', () => {
     const wrapper = inModal(() => h(Textarea, { label: 'Description', modelValue: '' }))
 
     expect(drawsFocusRing(wrapper.get('textarea').classes())).toBe(true)
+  })
+
+  test('disabled, it takes the shared disabled look', () => {
+    const look = (disabled: boolean) => inModal(() => h(Textarea, { label: 'Intro', modelValue: '', placeholder: 'Intro', disabled })).get('textarea').classes()
+    const disabled = look(true)
+    const enabled = look(false)
+
+    expect(disabled).toEqual(expect.arrayContaining([...fieldDisabled.split(' '), placeholderLook(true)]))
+    expect(enabled.filter(name => fieldDisabled.split(' ').includes(name))).toEqual([])
+    expect(enabled).toContain(placeholderLook(false))
   })
 })
