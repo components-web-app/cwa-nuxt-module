@@ -1,7 +1,5 @@
 import { join } from 'path'
 import { statSync, readFileSync, readdirSync } from 'node:fs'
-import { createRequire } from 'node:module'
-import { pathToFileURL } from 'node:url'
 import { defu } from 'defu'
 import {
   addComponent,
@@ -13,13 +11,9 @@ import {
   addServerTemplate,
   addTemplate,
   addTypeTemplate,
-  addVitePlugin,
   createResolver,
   defineNuxtModule,
   extendPages,
-  getLayerDirectories,
-  resolveAlias,
-  resolveModule,
   updateTemplates,
   useLogger,
   extendRouteRules,
@@ -27,24 +21,22 @@ import {
   hasNuxtModule,
   tryResolveModule,
 } from '@nuxt/kit'
-import type { Component, ComponentsDir, ModuleDependencies, Nuxt, NuxtPage } from '@nuxt/schema'
+import type { ComponentsDir, ModuleDependencies, Nuxt, NuxtPage } from '@nuxt/schema'
 import { READINESS_DEFAULTS } from './runtime/build-shared/readiness-defaults'
 import { defaultSiteConfig } from './runtime/build-shared/site-config'
-import { resolveCwaLayers, layerPriority } from './build/cwa-layers'
-import type { CwaFile } from './build/cwa-layers'
+import { layerPriority } from './build/cwa-layers'
 import { lucideNamesTypeTemplate } from './build/admin-resources'
-import type { LucideIconSet } from './build/admin-resources'
 import { isPageDataFile } from './build/page-data-config'
 import { addExtensionAdminPages, extensionPageDataTemplate, extensionRouteRules } from './build/extensions'
 import type { CwaExtension } from './build/extensions'
 import { moveLoginPage, resolveLoginPath } from './build/login-path'
 import { frameAncestorRouteRules, framedPaths } from './build/frame-ancestors'
 import { cwaRuntimeOptions } from './build/runtime-options'
-import { adminOptionsTemplate, builtInRenderers, componentGroupDeclarationsTemplate, componentNames, componentNamesTemplate, createCwaBuild, cwaConfigTemplate, extensionAreasTemplate, extensionMenuTemplate, loginPathTemplate, optionsTemplate, pageDataTemplate, renderOptionsTemplate, serverOptionsTemplate, styleClasses, stylesTemplate, themeTemplate } from './build/cwa-build'
-import type { CwaBuild, CwaBuildReaders } from './build/cwa-build'
+import { adminOptionsTemplate, builtInRenderers, componentGroupDeclarationsTemplate, componentNames, componentNamesTemplate, cwaConfigTemplate, extensionAreasTemplate, extensionMenuTemplate, loginPathTemplate, optionsTemplate, pageDataTemplate, renderOptionsTemplate, serverOptionsTemplate, styleClasses, stylesTemplate, themeTemplate } from './build/cwa-build'
 import { SITEMAP_CACHE_DEFAULTS } from './runtime/build-shared/sitemap-cache-defaults'
 import type { CwaModuleOptions, CwaPageDataMeta } from './runtime/types'
 import { filterAdminPrefetches, optimizeCwaDeps } from './build/bundle'
+import { createModuleBuild } from './build/module-build'
 import { NAME } from './build/module-context'
 import type { CwaModuleContext } from './build/module-context'
 
@@ -259,18 +251,6 @@ export default defineNuxtModule<CwaModuleOptions>({
     const userComponentsPath = join(cwaAppDir, 'components')
     nuxt.options.alias['#cwaComponents'] = userComponentsPath
 
-    const layers = resolveCwaLayers(getLayerDirectories(nuxt), resolve('./layer'))
-    const layerFiles = new Map<string, CwaFile>()
-
-    function isFile(filePath: string) {
-      try {
-        return statSync(filePath).isFile()
-      }
-      catch {
-        return false
-      }
-    }
-
     function isDirectory(dirPath: string) {
       try {
         return statSync(dirPath).isDirectory()
@@ -280,71 +260,8 @@ export default defineNuxtModule<CwaModuleOptions>({
       }
     }
 
-    const warn = (message: string) => logger.warn(`${NAME}: ${message}`)
-    const reportedWarnings = new Set<string>()
-    const warnOnce = (message: string) => {
-      if (!reportedWarnings.has(message)) {
-        reportedWarnings.add(message)
-        warn(message)
-      }
-    }
-
-    let lucideIcons: LucideIconSet | undefined
-    const readers: CwaBuildReaders = {
-      readFile: (filePath) => {
-        try {
-          return readFileSync(filePath, 'utf8')
-        }
-        catch {
-          return undefined
-        }
-      },
-      isFile,
-      readDirectory: (dirPath) => {
-        try {
-          return readdirSync(dirPath, { withFileTypes: true })
-        }
-        catch {
-          return []
-        }
-      },
-      lucideIcons: () => lucideIcons ??= JSON.parse(readFileSync(createRequire(import.meta.url).resolve('@iconify-json/lucide/icons.json'), 'utf8')) as LucideIconSet,
-      layerFiles: () => [...layerFiles.values()],
-      resolveAlias: source => resolveAlias(source, nuxt.options.alias),
-      resolvePackage: (source, importer) => {
-        try {
-          return resolveModule(source, { url: pathToFileURL(importer) })
-        }
-        catch {
-          return undefined
-        }
-      },
-    }
-
-    let templateCycle: CwaBuild | undefined
-    const cwaBuild = () => templateCycle ??= createCwaBuild({
-      readers,
-      appCwaDir: cwaAppDir,
-      srcDir: nuxt.options.srcDir,
-      rootDir: nuxt.options.rootDir,
-      layers,
-      themeRoots: getLayerDirectories(nuxt).map(({ root }) => root),
-      extensions,
-      componentGroupFile: resolve('./runtime/templates/components/main/ComponentGroup.vue'),
-      pageDataImports: resolve('./runtime/composables/public/define-cwa-page-data'),
-      warn,
-      warnOnce,
-    })
-    nuxt.hook('app:templates', () => {
-      templateCycle = undefined
-    })
-
-    const layerTemplatePaths = new Set<string>()
-    function resolvedConfig(components: Component[]) {
-      const config = cwaBuild().config(components)
-      config.layerTemplatePaths.forEach(filePath => layerTemplatePaths.add(filePath))
-      return config
-    }
+    const build = createModuleBuild(context)
+    const { layers, layerFiles, readers, cwaBuild, resolvedConfig } = build
 
     function builtInAdminPaths() {
       return ['connect', ...new Set(readdirSync(resolve('./layer/pages/_cwa/index')).filter(name => !name.includes('.spec.')).map(name => name.replace(/\.vue$/, '')))]
@@ -357,26 +274,6 @@ export default defineNuxtModule<CwaModuleOptions>({
       cwaBuild().checkExtensions(builtInAdminPaths())
       extensionRouteRules((nuxt.options.routeRules ??= {}) as Record<string, Record<string, unknown>>, extensions)
     }
-
-    const reportedConfigCallSites = new Set<string>()
-    addVitePlugin({
-      name: 'cwa:define-cwa-config-call-sites',
-      enforce: 'pre',
-      transform(code: string, id: string) {
-        const filePath = id.split('?')[0]!
-        if (id.startsWith('\0') || filePath.includes('/node_modules/') || !/\bdefineCwaConfig\s*\(/.test(code)) {
-          return
-        }
-        if (layerTemplatePaths.has(filePath) || reportedConfigCallSites.has(filePath)) {
-          return
-        }
-        const message = cwaBuild().configCallSiteWarning(filePath)
-        if (message) {
-          reportedConfigCallSites.add(filePath)
-          warn(message)
-        }
-      },
-    })
 
     function resolveSessionEndCaches(): string[] {
       if (!hasNuxtModule('@vite-pwa/nuxt', nuxt)) {
