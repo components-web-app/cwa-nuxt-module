@@ -1,3 +1,4 @@
+<!-- An admin list's table: column headings, rows, the load error with Retry, and paging. -->
 <template>
   <div
     class="cwa:mx-auto cwa:w-full cwa:max-w-6xl cwa:px-4 cwa:pb-12 cwa:sm:px-8"
@@ -119,6 +120,7 @@
 </template>
 
 <script setup lang="ts">
+import { capitalise } from '#cwa/utils/text'
 import { computed, onMounted, provide, ref, watch } from 'vue'
 import { consola as logger } from 'consola'
 import { useRoute, useRouter } from 'vue-router'
@@ -128,12 +130,13 @@ import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import ListItem from '#cwa/templates/components/core/admin/ListItem.vue'
 import ListState from '#cwa/templates/components/core/ui/ListState.vue'
 import Pagination from '#cwa/templates/components/core/ui/Pagination.vue'
-import { useCwa } from '#cwa/composables/cwa'
-import { useCwaQueryBoundModel } from '#cwa/composables/cwa-query-bound-model'
+import { useCwa } from '#cwa/composables/public/cwa'
+import { useCwaQueryBoundModel } from '#cwa/composables/public/cwa-query-bound-model'
 import { mergeQueryIntoPath } from '#cwa/api/fetcher/query-utils'
-import { useListReorder } from '#cwa/admin/list-reorder'
-import type { CwaListReorder } from '#cwa/admin/list-reorder'
+import { useListReorder } from '#cwa/admin/reorder/list-reorder'
+import type { CwaListReorder } from '#cwa/admin/reorder/list-reorder'
 import { listReorderKey } from '#cwa/templates/components/core/ui/field-keys'
+import { prefersReducedMotion } from '#cwa/templates/components/core/ui/sheet-media'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 
 export interface ListColumn {
@@ -153,7 +156,7 @@ const { model: perPageModel } = useCwaQueryBoundModel('perPage', { defaultValue:
 const { model: pageModel } = useCwaQueryBoundModel('page', { defaultValue: 1, asNumber: true })
 
 watch(pageModel, () => {
-  window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+  window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
 })
 
 watch(perPageModel, (newValue) => {
@@ -231,10 +234,6 @@ reorder && provide(listReorderKey, reorder.context)
 
 function clearFilters() {
   router.replace({ query: Object.fromEntries(Object.entries(route.query).filter(([key]) => key !== 'page' && NOT_A_FILTER.test(key))) })
-}
-
-function capitalise(text: string) {
-  return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
 function loadFailureMessage(error: unknown) {

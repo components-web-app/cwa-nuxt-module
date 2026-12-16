@@ -1,3 +1,4 @@
+<!-- A copy glyph for Copy buttons. -->
 <template>
   <svg
     viewBox="0 0 16 16"

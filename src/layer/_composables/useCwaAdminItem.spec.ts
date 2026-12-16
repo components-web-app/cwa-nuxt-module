@@ -3,16 +3,16 @@ import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest'
 import { computed, defineComponent, reactive, ref } from 'vue'
 import { mount, flushPromises } from '@vue/test-utils'
 import { useCwaAdminItem } from './useCwaAdminItem'
-import * as cwaComposable from '#cwa/composables/cwa'
+import * as cwaComposable from '#cwa/composables/public/cwa'
 
 const showToast = vi.hoisted(() => vi.fn())
 const confirm = vi.hoisted(() => vi.fn())
 
-vi.mock('#cwa/composables/cwa-toast', () => ({
+vi.mock('#cwa/composables/public/cwa-toast', () => ({
   useCwaToast: () => ({ show: showToast, dismiss: vi.fn() }),
 }))
 
-vi.mock('#cwa/composables/cwa-confirm', () => ({
+vi.mock('#cwa/composables/public/cwa-confirm', () => ({
   useCwaConfirm: () => confirm,
 }))
 
@@ -37,15 +37,9 @@ function setup() {
   })
   const errors = reactive<any[]>([])
   const outcomes: Outcome[] = []
-  const send = vi.fn(async (endpoint: string, _method: string, _body: unknown) => {
-    const index = errors.findIndex(error => error.event.endpoint === endpoint)
-    index > -1 && errors.splice(index, 1)
+  const send = vi.fn(async (_endpoint: string, _method: string, _body: unknown) => {
     const outcome = outcomes.shift() ?? { ok: true }
-    if (!outcome.ok) {
-      errors.push({ timestamp: 1, event: { endpoint }, detail: 'failed' })
-      return undefined
-    }
-    return outcome.body
+    return outcome.ok ? { ok: true, body: outcome.body } : { ok: false, error: new Error('failed') }
   })
   const fetchResource = vi.fn()
   // @ts-expect-error

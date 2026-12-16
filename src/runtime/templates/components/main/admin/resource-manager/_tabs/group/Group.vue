@@ -1,6 +1,7 @@
+<!-- The manager bar's Group tab: add a component to the start or end of the group. -->
 <script lang="ts" setup>
 import { computed } from 'vue'
-import { useCwaResourceManagerTab } from '#cwa/composables/cwa-resource-manager-tab'
+import { useCwaResourceManagerTab } from '#cwa/composables/public/cwa-resource-manager-tab'
 import { DEFAULT_TAB_ORDER } from '#cwa/admin/manager-tabs-resolver'
 import { componentGroupCapacity } from '#cwa/resources/component-group-capacity'
 import CwaUiBadge from '#cwa/templates/components/ui/Badge.vue'

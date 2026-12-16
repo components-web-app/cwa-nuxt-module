@@ -1,8 +1,10 @@
+<!-- A tile showing one figure with its label, change and caption, optionally as a link. -->
 <script setup lang="ts">
+import { focusRing } from '#cwa/templates/components/core/ui/focus-ring'
 import type { RouteLocationRaw } from 'vue-router'
 import { NuxtLink } from '#components'
-import { statLook, statTones } from './kit-looks'
-import type { StatDirection, StatTone } from './kit-looks'
+import { statLook, statTones } from '../core/ui/kit-looks'
+import type { StatDirection, StatTone } from '../core/ui/kit-looks'
 
 export interface StatChange {
   text: string
@@ -32,7 +34,7 @@ const arrows: Record<StatDirection, string> = {
 }
 
 const tileClass = 'cwa:flex cwa:min-w-0 cwa:flex-col cwa:p-4'
-const linkClass = `cwa:group cwa:block cwa:no-underline ${statLook.tileHover} cwa:outline-1 cwa:outline-transparent cwa:transition-colors cwa:duration-(--cwa-duration-fast) cwa:ease-out cwa:motion-reduce:transition-none cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-accent-fg`
+const linkClass = `${focusRing} cwa:group cwa:block cwa:no-underline ${statLook.tileHover} cwa:transition-colors cwa:duration-(--cwa-duration-fast) cwa:ease-out cwa:motion-reduce:transition-none`
 const changeClass = 'cwa:m-0 cwa:mt-1 cwa:flex cwa:items-center cwa:gap-1 cwa:text-helper cwa:font-medium cwa:tabular-nums'
 </script>
 

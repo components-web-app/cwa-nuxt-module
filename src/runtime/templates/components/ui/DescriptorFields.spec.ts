@@ -7,11 +7,11 @@ import { axe } from '../../../../../test/utils/axe'
 import FormGroup from '../core/ui/FormGroup.vue'
 import type { CwaFieldDescriptor } from '../core/ui/field-descriptors'
 import { useItemPage } from '../../../../layer/_composables/useItemPage'
-import * as cwaComposable from '#cwa/composables/cwa'
+import * as cwaComposable from '#cwa/composables/public/cwa'
 import DescriptorFields from './DescriptorFields.vue'
 
-vi.mock('#cwa/composables/cwa-confirm', () => ({ useCwaConfirm: () => vi.fn() }))
-vi.mock('#cwa/composables/cwa-toast', () => ({ useCwaToast: () => ({ show: vi.fn(), dismiss: vi.fn() }) }))
+vi.mock('#cwa/composables/public/cwa-confirm', () => ({ useCwaConfirm: () => vi.fn() }))
+vi.mock('#cwa/composables/public/cwa-toast', () => ({ useCwaToast: () => ({ show: vi.fn(), dismiss: vi.fn() }) }))
 
 enableAutoUnmount(afterEach)
 

@@ -1,8 +1,9 @@
+<!-- Dims and blurs the layout or the page, whichever is not being edited. -->
 <script lang="ts" setup>
 import { nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useWindowSize } from '@vueuse/core'
-import { useCwa } from '#cwa/composables/cwa'
-import { useCloneMode } from '#cwa/admin/clone-mode'
+import { useCwa } from '#cwa/composables/public/cwa'
+import { useCloneMode } from '#cwa/admin/clone/clone-mode'
 
 const canvas = useTemplateRef<HTMLCanvasElement | undefined>('canvas')
 const windowSize = useWindowSize()
@@ -91,16 +92,15 @@ function drawPageFocus(ctx: CanvasRenderingContext2D) {
 
   const coordsThree = { x: layoutRect.width, y: bottomPage }
   const pageFocusCoords: { x: number, y: number }[] = [
-    { x: layoutRect.width, y: 0 }, // 2
-    coordsThree, // 3
-    { x: rightPage, y: bottomPage }, // 4
-    { x: rightPage, y: pageCoords.top }, // 5
-    { x: pageCoords.left, y: pageCoords.top }, // 6
-    { x: pageCoords.left, y: bottomPage }, // 7
-    coordsThree, // 8
-    { x: layoutRect.width, y: layoutRect.height }, // 9
-    { x: 0, y: layoutRect.height }, // 10
-    // it will return to start automatically when finished 0:0
+    { x: layoutRect.width, y: 0 },
+    coordsThree,
+    { x: rightPage, y: bottomPage },
+    { x: rightPage, y: pageCoords.top },
+    { x: pageCoords.left, y: pageCoords.top },
+    { x: pageCoords.left, y: bottomPage },
+    coordsThree,
+    { x: layoutRect.width, y: layoutRect.height },
+    { x: 0, y: layoutRect.height },
   ]
 
   ctx.moveTo(0, 0)

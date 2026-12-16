@@ -1,8 +1,9 @@
+<!-- CwaLoadingIndicator: Nuxt's loading bar driven by the CWA page load's progress. -->
 <script setup lang="ts">
 import { onBeforeUnmount } from 'vue'
 import { useNuxtApp } from '#app/nuxt'
 import { useRouter } from '#app/composables/router'
-import { useCwa } from '#cwa/composables/cwa'
+import { useCwa } from '#cwa/composables/public/cwa'
 import { cwaPageLoadPercent } from '#cwa/resources/page-load-percent'
 
 const $cwa = useCwa()

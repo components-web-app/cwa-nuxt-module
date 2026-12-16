@@ -1,9 +1,12 @@
+<!-- Shows two-factor recovery codes once, with Copy and Download. -->
 <script setup lang="ts">
+import LiveRegion from '#cwa/templates/components/core/ui/LiveRegion.vue'
 import { computed } from 'vue'
 import CwaUiButton from '../../ui/Button.vue'
 import CopyGlyph from '../ui/CopyGlyph.vue'
 import { createAnnouncer } from '../ui/field-context'
-import { recoveryCodesFile } from '#cwa/api/two-factor'
+import { recoveryCodesFile } from '#cwa/api/auth/two-factor'
+import { saveFile } from '#cwa/utils/save-file'
 
 const { codes, site } = defineProps<{
   codes: string[]
@@ -25,14 +28,7 @@ async function copy() {
 }
 
 function download() {
-  const url = URL.createObjectURL(new Blob([file.value], { type: 'text/plain;charset=utf-8' }))
-  const link = document.createElement('a')
-  link.href = url
-  link.download = `recovery-codes-${site.replace(/[^\w.-]+/g, '-')}.txt`
-  document.body.appendChild(link)
-  link.click()
-  link.remove()
-  setTimeout(() => URL.revokeObjectURL(url))
+  saveFile({ name: `recovery-codes-${site.replace(/[^\w.-]+/g, '-')}.txt`, text: file.value, type: 'text/plain;charset=utf-8' })
   announce('Recovery codes downloaded')
 }
 </script>
@@ -70,13 +66,9 @@ function download() {
         @click="download"
       />
     </div>
-    <p
-      role="status"
-      aria-live="polite"
-      class="cwa:sr-only"
+    <LiveRegion
       data-testid="recovery-codes-announcer"
-    >
-      {{ message }}
-    </p>
+      :message="message"
+    />
   </div>
 </template>

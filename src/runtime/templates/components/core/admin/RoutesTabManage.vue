@@ -1,4 +1,6 @@
+<!-- Edits a route's path after its locked prefix, its go-live and end dates, and deletes it. -->
 <script setup lang="ts">
+import { focusRing } from '#cwa/templates/components/core/ui/focus-ring'
 import { computed, ref, useId, watch } from 'vue'
 import CwaUiInput from '#cwa/templates/components/ui/Input.vue'
 import CwaUiSegmented from '#cwa/templates/components/ui/Segmented.vue'
@@ -9,10 +11,10 @@ import CwaUiToggle from '#cwa/templates/components/ui/Toggle.vue'
 import CwaUiFormSection from '#cwa/templates/components/ui/FormSection.vue'
 import StateGlyph from '#cwa/templates/components/core/ui/StateGlyph.vue'
 import RouteRecommendation from '#cwa/templates/components/core/admin/RouteRecommendation.vue'
-import type { CwaRouteLiveAt, RouteLiveState } from '#cwa/resources/route-publication'
-import { getRouteOwnLiveState, inheritedRouteEnd, isRouteGatedByAncestor, routeReachableAt } from '#cwa/resources/route-publication'
+import type { CwaRouteLiveAt, RouteLiveState } from '#cwa/templates/components/core/admin/route-publication'
+import { getRouteOwnLiveState, inheritedRouteEnd, isRouteGatedByAncestor, routeReachableAt } from '#cwa/templates/components/core/admin/route-publication'
 import { earliestSelectable, formatDateTime } from '#cwa/resources/date-time-input'
-import { normaliseRoutePath, routePathProblem } from '#cwa/resources/route-path'
+import { normaliseRoutePath, routePathProblem } from '#cwa/templates/components/core/admin/route-path'
 
 const { currentPath, lockedPrefix, routePublication, recommendedPath, recommendedFrom, childPaths = [], redirectCount = 0, pathError, liveUntilError, noun = 'page', deleting = false, optional = false } = defineProps<{
   currentPath: string
@@ -321,7 +323,7 @@ const deleteDescription = computed(() => {
             v-model="cascadeModel"
             type="checkbox"
             data-testid="route-cascade"
-            class="cwa:mt-0.5 cwa:size-4 cwa:shrink-0 cwa:cursor-pointer cwa:rounded-none cwa:border-0 cwa:bg-field cwa:text-accent cwa:outline-1 cwa:outline-transparent cwa:focus:ring-0 cwa:focus:ring-offset-0 cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-accent-fg"
+            :class="[focusRing, 'cwa:mt-0.5 cwa:size-4 cwa:shrink-0 cwa:cursor-pointer cwa:rounded-none cwa:border-0 cwa:bg-field cwa:text-accent cwa:focus:ring-0 cwa:focus:ring-offset-0']"
           >
           <span>Also change the {{ childrenUnder }} child {{ childrenUnder === 1 ? 'route that starts' : 'routes that start' }} with <span class="cwa:font-mono">{{ currentPath }}/</span></span>
         </label>

@@ -1,9 +1,11 @@
+<!-- One admin list row: its title link, type colour, sub line, cells and actions. -->
 <script setup lang="ts">
+import { focusRing } from '#cwa/templates/components/core/ui/focus-ring'
 import { inject } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 import PenIcon from '../../ui/icon/PenIcon.vue'
 import EyeIcon from '../../ui/icon/EyeIcon.vue'
-import { buttonLooks } from '../../ui/kit-looks'
+import { buttonLooks } from '../ui/kit-looks'
 import { listItemKey, listReorderKey } from '../ui/field-keys'
 import ListReorderHandle from './ListReorderHandle.vue'
 
@@ -32,7 +34,7 @@ defineSlots<{
 const reorder = inject(listReorderKey, undefined)
 const itemIri = inject(listItemKey, undefined)
 
-const actionClass = `cwa:grid cwa:size-8 cwa:shrink-0 cwa:place-items-center cwa:pointer-coarse:size-hit cwa:outline-1 cwa:outline-transparent cwa:transition-colors cwa:duration-(--cwa-duration-fast) cwa:ease-out cwa:motion-reduce:transition-none cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-accent-fg ${buttonLooks.ghost.accent.rest} ${buttonLooks.ghost.accent.hover}`
+const actionClass = `${focusRing} cwa:grid cwa:size-8 cwa:shrink-0 cwa:place-items-center cwa:pointer-coarse:size-hit cwa:transition-colors cwa:duration-(--cwa-duration-fast) cwa:ease-out cwa:motion-reduce:transition-none ${buttonLooks.ghost.accent.rest} ${buttonLooks.ghost.accent.hover}`
 
 const typeLooks: Record<ListRowType['colour'], string> = {
   static: 'cwa:bg-type-static cwa:outline-type-static',
@@ -63,8 +65,8 @@ const typeLooks: Record<ListRowType['colour'], string> = {
           :to="to"
           :tabindex="actions ? -1 : undefined"
           data-testid="list-row-link"
-          class="cwa:truncate cwa:text-control cwa:font-medium cwa:text-fg cwa:outline-1 cwa:outline-transparent cwa:after:absolute cwa:after:inset-0 cwa:after:content-[''] cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-accent-fg"
-          :class="{ 'cwa:text-fg-muted': dim }"
+          class="cwa:truncate cwa:text-control cwa:font-medium cwa:text-fg cwa:after:absolute cwa:after:inset-0 cwa:after:content-['']"
+          :class="[focusRing, { 'cwa:text-fg-muted': dim }]"
         >{{ title }}</NuxtLink>
         <span
           v-else

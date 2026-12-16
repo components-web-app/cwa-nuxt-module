@@ -1,9 +1,12 @@
+<!-- A segmented control for choosing one of a few options. -->
 <script setup lang="ts">
+import { focusRingInset } from '#cwa/templates/components/core/ui/focus-ring'
 import { useId } from 'vue'
 import { ToggleGroupItem, ToggleGroupRoot } from 'reka-ui'
 import Field from '../core/ui/Field.vue'
+import { segmentDisabled } from '../core/ui/field-looks'
 import OptionIcon from '../core/ui/OptionIcon.vue'
-import { useFieldModel } from '../core/ui/field-context'
+import { useFieldModel, useFieldProps } from '../core/ui/field-context'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
 
 export interface SegmentedOption {
@@ -41,6 +44,7 @@ const emit = defineEmits<{ 'update:modelValue': [value: string | null | undefine
 
 const { model, value, state, unbound } = useFieldModel<string>(props, emit)
 const id = useId()
+const fieldProps = useFieldProps(props, { state, model, controlId: id, inactive: () => unbound })
 
 function choose(next: unknown) {
   if (typeof next === 'string' && next !== value.value) {
@@ -51,17 +55,7 @@ function choose(next: unknown) {
 
 <template>
   <Field
-    :disabled-reason="disabled ? disabledReason : undefined"
-    :label="label"
-    :label-hidden="labelHidden"
-    :info="info"
-    :description="description"
-    :optional="optional"
-    :state="state"
-    :model="model"
-    :control-id="id"
-    :inactive="disabled || unbound"
-    :name="field"
+    v-bind="fieldProps"
     :format="candidate => options.find(option => option.value === candidate)?.label ?? String(candidate)"
     hug
   >
@@ -83,8 +77,8 @@ function choose(next: unknown) {
           v-for="option in options"
           :key="option.value"
           :value="option.value"
-          :class="{ 'cwa:text-fg-disabled!': disabled || unbound }"
-          class="cwa:h-full cwa:cursor-pointer cwa:whitespace-nowrap cwa:px-4 cwa:text-control cwa:text-fg-secondary cwa:outline-1 cwa:outline-transparent cwa:transition-colors cwa:duration-(--cwa-duration-fast) cwa:enabled:hover:bg-field-hover cwa:focus-visible:z-1 cwa:focus-visible:outline-2 cwa:focus-visible:-outline-offset-2 cwa:focus-visible:outline-accent-fg cwa:disabled:cursor-not-allowed cwa:data-[state=on]:bg-surface cwa:data-[state=on]:text-fg cwa:data-[state=on]:shadow-[inset_0_0_0_3px_var(--cwa-color-field)] cwa:motion-reduce:transition-none"
+          :class="[focusRingInset, { [segmentDisabled]: disabled || unbound }]"
+          class="cwa:h-full cwa:cursor-pointer cwa:whitespace-nowrap cwa:px-4 cwa:text-control cwa:text-fg-secondary cwa:transition-colors cwa:duration-(--cwa-duration-fast) cwa:enabled:hover:bg-field-hover cwa:focus-visible:z-1 cwa:disabled:cursor-not-allowed cwa:data-[state=on]:bg-surface cwa:data-[state=on]:text-fg cwa:data-[state=on]:shadow-[inset_0_0_0_3px_var(--cwa-color-field)] cwa:motion-reduce:transition-none"
         >
           <OptionIcon
             v-if="option.icon"

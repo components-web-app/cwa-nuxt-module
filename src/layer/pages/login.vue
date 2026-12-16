@@ -1,3 +1,4 @@
+<!-- The login page: CwaSignIn in the auth frame. -->
 <template>
   <AuthFrame>
     <CwaSignIn />

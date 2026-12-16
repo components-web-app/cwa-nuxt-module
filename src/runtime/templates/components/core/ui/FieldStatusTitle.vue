@@ -1,3 +1,4 @@
+<!-- The title row of a field status popover: glyph, title and Close. -->
 <script setup lang="ts">
 import XMarkIcon from '../../ui/icon/XMarkIcon.vue'
 import StateGlyph from './StateGlyph.vue'

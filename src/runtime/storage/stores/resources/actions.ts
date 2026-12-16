@@ -1,3 +1,4 @@
+// Actions of the resources store: saving, deleting and evicting resources, fetch statuses and new resources.
 import { consola } from 'consola'
 import { toRaw } from 'vue'
 import type { CwaFetchRequestHeaders } from '#cwa/api/fetcher/fetcher'
@@ -14,18 +15,20 @@ import { createError } from 'h3'
 import type { CwaResourcesGettersInterface } from './getters'
 import type {
   CwaCurrentResourceInterface,
+  CwaFieldState,
   CwaResourceApiStateGeneral,
   CwaResourceApiStateSuccess,
   CwaResourcesStateInterface,
 } from './state'
 import { CwaResourceApiStatuses, NEW_RESOURCE_IRI } from './state'
+import { withFieldState } from './field-state-map'
 import type { AddResourceEvent } from '#cwa/admin/resource-stack-manager'
 import { navigateTo, showError, useRequestHeaders, useRequestURL, useResponseHeader } from 'nuxt/app'
 import type { NuxtApp } from 'nuxt/app'
 import { parse as parseCookie } from 'set-cookie-parser'
 import { type SetCookie, stringifySetCookie } from 'cookie'
-import { useProcess } from '#cwa/composables/process'
-import { clearsSentCookie } from '#cwa/api/cleared-cookies'
+import { useProcess } from '#cwa/utils/process'
+import { clearsSentCookie } from '#cwa/api/auth/cleared-cookies'
 
 export interface SaveResourceEvent { resource: CwaResource, isNew?: undefined | false }
 export interface SaveNewResourceEvent { resource: CwaResource, isNew: true, path: string | undefined }
@@ -54,6 +57,8 @@ declare type SetResourceStatusEvent = SetResourceInProgressStatusEvent | SetReso
 
 export interface RestoreResourceApiStateEvent { iri: string, apiState: CwaResourceApiStateSuccess }
 
+export interface SetFieldStateEvent { iri: string, field: string, state: CwaFieldState | undefined }
+
 export interface SetResourceFetchErrorEvent { iri: string, error?: CwaResourceError, isCurrent?: boolean, showErrorPage?: boolean, nuxtApp: NuxtApp }
 
 interface InitResourceEvent {
@@ -71,6 +76,7 @@ export interface CwaResourcesActionsInterface {
   setResourceFetchStatus (event: SetResourceStatusEvent): void
   setResourceFetchError (event: SetResourceFetchErrorEvent): void
   restoreResourceApiState (event: RestoreResourceApiStateEvent): void
+  setFieldState (event: SetFieldStateEvent): void
   saveResource(event: SaveResourceEvent | SaveNewResourceEvent): void
   deleteResource(event: DeleteResourceEvent): void
   mergeNewResource(iri: string): void
@@ -190,7 +196,6 @@ export default function (resourcesState: CwaResourcesStateInterface, resourcesGe
         const hasAlternativeVersion = alternativeVersions.length > 1
         const mappedPositions = [...(resource.data.componentPositions || []), ...(resourcesState.current.positionsByComponent[event.resource] || [])]
         if (hasAlternativeVersion) {
-          // nice to do even if we are refreshing the resource from the API to prevent possible delay and flickers?
           const otherVersions = alternativeVersions.filter(altIri => altIri !== (event.resource))
           if (otherVersions.length) {
             const newPositionIri = otherVersions[0]
@@ -210,8 +215,6 @@ export default function (resourcesState: CwaResourcesStateInterface, resourcesGe
               continue
             }
             if (!positionResource.data._metadata?.isDynamicPosition) {
-              // if we are deleting a component because it has been replaced by a live, we should not be deleting the
-              // position, it will be being refreshed
               deleteResource({
                 resource: positionIri,
               })
@@ -448,7 +451,6 @@ export default function (resourcesState: CwaResourcesStateInterface, resourcesGe
         },
       }
 
-      // also add a position resource as a temporary resource if we are not adding a dynamnic position
       let position: string | undefined
       let positionResource: CwaResource | undefined
 
@@ -458,7 +460,6 @@ export default function (resourcesState: CwaResourcesStateInterface, resourcesGe
       else if (addResourceEvent.addAfter !== null) {
         position = `/_/component_positions/${NEW_RESOURCE_IRI}`
 
-        // update the resource to reference that it is in this position
         newResource.componentPositions = [position]
 
         positionResource = {
@@ -488,12 +489,10 @@ export default function (resourcesState: CwaResourcesStateInterface, resourcesGe
         }
       }
 
-      // finish saving the new resource with any modifications arising from if we need a position as well
       saveResource({
         resource: newResource,
       })
 
-      // set IRI references to these new resource
       resourcesState.adding.value = {
         resource: NEW_RESOURCE_IRI,
         position,
@@ -504,7 +503,6 @@ export default function (resourcesState: CwaResourcesStateInterface, resourcesGe
         if (groupResource?.data) {
           const existingPositionIris = groupResource.data.componentPositions
 
-          // add to start or end of component group
           if (addingToGroup && existingPositionIris) {
             newPosition._metadata.sortDisplayNumber = addResourceEvent?.addAfter ? existingPositionIris.length + 1 : 1
           }
@@ -534,7 +532,6 @@ export default function (resourcesState: CwaResourcesStateInterface, resourcesGe
           }
           const currentState = resourcesState.current.byId[currentId].apiState
 
-          // not an error and has been successful in the past
           if (currentState.status !== CwaResourceApiStatuses.ERROR && currentState.headers) {
             resourcesState.current.byId[currentId].apiState = {
               status: currentState.path === currentId ? CwaResourceApiStatuses.SUCCESS : currentState.status,
@@ -551,8 +548,6 @@ export default function (resourcesState: CwaResourcesStateInterface, resourcesGe
       resourcesState.new.byId = {}
       resourcesState.new.allIds = []
       resourcesState.current.currentIds = currentIds || []
-      // do not clear mapping relating to 'current' as this will clear too early loading new pages
-      // other methods keep publishable mapping in sync with the resources we have
     },
     clearResources(): void {
       resourcesState.current.byId = {}
@@ -611,7 +606,6 @@ export default function (resourcesState: CwaResourcesStateInterface, resourcesGe
       if ('headers' in event) {
         newApiState.headers = event.headers
       }
-      // if in progress, retain headers and final url from last success state
       if (data.apiState.status === CwaResourceApiStatuses.SUCCESS) {
         newApiState.headers = data.apiState.headers
         newApiState.ssr = data.apiState.ssr
@@ -625,6 +619,13 @@ export default function (resourcesState: CwaResourcesStateInterface, resourcesGe
       const resource = resourcesState.current.byId[iri]
       if (resource) {
         resource.apiState = apiState
+      }
+    },
+    setFieldState({ iri, field, state }: SetFieldStateEvent): void {
+      const resource = resourcesState.current.byId[iri]
+      const next = resource && withFieldState(resource.fieldStates, field, state)
+      if (resource && next !== resource.fieldStates) {
+        resource.fieldStates = next
       }
     },
     async setResourceFetchError({ iri, error, isCurrent, showErrorPage, nuxtApp }: SetResourceFetchErrorEvent): Promise<void> {
@@ -668,8 +669,6 @@ export default function (resourcesState: CwaResourcesStateInterface, resourcesGe
             data: apiUnreachable ? { apiUnreachable: true } : undefined,
           })
           consola.info(h3Error)
-          // , message: error.message - when the error related to a primary fetch of a resource - it's a bit verbose for
-          // users to see this on the error page - especially for the 404 endpoint
           showError(h3Error)
         })
       }

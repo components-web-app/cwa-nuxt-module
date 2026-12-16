@@ -1,3 +1,4 @@
+<!-- An extension's list of one page data type, with its columns. -->
 <template>
   <CwaAdminList
     v-if="list && endpoint"
@@ -16,7 +17,7 @@
       <NuxtLink
         :to="{ name: listName }"
         data-testid="list-back"
-        class="cwa:mb-2 cwa:inline-flex cwa:min-h-6 cwa:items-center cwa:gap-1 cwa:text-label cwa:text-fg-muted cwa:outline-1 cwa:outline-transparent cwa:hover:text-fg cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-accent-fg"
+        :class="[focusRing, 'cwa:mb-2 cwa:inline-flex cwa:min-h-6 cwa:items-center cwa:gap-1 cwa:text-label cwa:text-fg-muted cwa:hover:text-fg']"
       >
         <ChevronGlyph class="cwa:size-2.5 cwa:rotate-90" />
         {{ list.label }}
@@ -42,17 +43,19 @@
 </template>
 
 <script setup lang="ts">
+import { focusRing } from '#cwa/templates/components/core/ui/focus-ring'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import CwaAdminList from '#cwa/templates/components/main/admin/List.vue'
 import ListRow from '#cwa/templates/components/core/admin/ListRow.vue'
 import ListCell from '#cwa/templates/components/core/admin/ListCell.vue'
 import ChevronGlyph from '#cwa/templates/components/core/ui/ChevronGlyph.vue'
-import { useCwa } from '#cwa/composables/cwa'
-import { pageDataTypesWithProperty } from '#cwa/admin/extension-page-data'
-import { capitalise, pageDataNames } from '#cwa/admin/page-data-names'
+import { useCwa } from '#cwa/composables/public/cwa'
+import { pageDataTypesWithProperty } from '#cwa/admin/pages/extension-page-data'
+import { pageDataNames } from '#cwa/admin/pages/page-data-names'
+import { capitalise } from '#cwa/utils/text'
 import type { CwaApiDocumentationDataInterface } from '#cwa/storage/stores/api-documentation/state'
-import type { ExtensionPageDataList } from '#cwa/admin/extension-page-data'
+import type { ExtensionPageDataList } from '#cwa/admin/pages/extension-page-data'
 // @ts-ignore
 import { extensionPageDataLists } from '#build/cwa-extension-page-data'
 

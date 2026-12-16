@@ -19,10 +19,11 @@ const { typesModel, listRoutes } = vi.hoisted(() => ({
 }))
 vi.mock('#build/cwa-config', () => cwaConfig)
 
+vi.mock('vue-router', async () => ({ ...await vi.importActual<typeof import('vue-router')>('vue-router'), useRoute: () => ({ query: {} }) }))
 vi.mock('#cwa-layer/_composables/useListPage', () => ({
   useListPage: () => ({ goToAdd: vi.fn(), triggerReload: vi.fn(), computedItemLink: vi.fn(() => '/_cwa/pages/x') }),
 }))
-vi.mock('#cwa/composables/cwa-query-bound-model', () => ({
+vi.mock('#cwa/composables/public/cwa-query-bound-model', () => ({
   useCwaQueryBoundModel: (param: string) => {
     expect(param).toBe('isTemplate[]')
     const model = ref(typesModel.value)
@@ -56,6 +57,7 @@ function setup(uiComponent: string, stored: Record<string, any> = {}, listed: Re
     shallow: true,
     global: {
       stubs: {
+        CwaAdminList: false,
         CwaUiAlert: false,
         CwaUiButton: false,
         ListContent: {
@@ -84,11 +86,6 @@ describe('/_cwa/pages page UI label', () => {
 
   test('shows the configured page UI name for a page stored with the full CwaPage name', () => {
     const wrapper = setup('CwaPagePrimaryPageTemplate')
-    expect(wrapper.findComponent(ListRow).props('sub')).toBe('UI: Primary Page')
-  })
-
-  test('shows the configured page UI name for a page still stored short', () => {
-    const wrapper = setup('PrimaryPageTemplate')
     expect(wrapper.findComponent(ListRow).props('sub')).toBe('UI: Primary Page')
   })
 
@@ -167,6 +164,10 @@ describe('/_cwa/pages list (#461)', () => {
     const wrapper = setup('CwaPagePrimaryPageTemplate')
     wrapper.findAllComponents(FilterToggle)[0]!.vm.$emit('update:modelValue', false)
     expect(typesModel.value).toEqual(['true'])
+  })
+
+  test('a search matches a page\'s reference, title or UI', () => {
+    expect(setup('CwaPagePrimaryPageTemplate').findComponent({ name: 'ListContent' }).props('searchFields')).toEqual(['reference', 'title', 'uiComponent'])
   })
 
   test('a page row is marked Static page', () => {

@@ -8,6 +8,7 @@ import { drawsFocusRing } from '../../../../../test/utils/focus-ring'
 import { fakeFieldModel } from '../../../../../playground/app/kit/fake-field-model'
 import Segmented from './Segmented.vue'
 import { formSurfaceKey } from '../core/ui/field-keys'
+import { segmentDisabled } from '../core/ui/field-looks'
 
 enableAutoUnmount(afterEach)
 
@@ -85,5 +86,12 @@ describe('CwaUiSegmented (#460)', () => {
     })
     expect(stateRules.length).toBeGreaterThan(0)
     expect(stateRules.filter(rule => sizing.test(rule.body)).map(rule => rule.name)).toEqual([])
+  })
+
+  test('disabled, it takes the shared disabled look', () => {
+    const look = (disabled: boolean) => mount(Segmented, { props: { label: 'Link', options, modelValue: 'page', disabled } }).findAll('button').map(segment => segment.classes())
+
+    expect(look(true).map(classes => classes.includes(segmentDisabled))).toEqual([true, true])
+    expect(look(false).map(classes => classes.includes(segmentDisabled))).toEqual([false, false])
   })
 })

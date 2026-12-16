@@ -1,3 +1,4 @@
+<!-- A read-only list of labels and values, in two columns when there is room. -->
 <script setup lang="ts">
 export interface DetailItem {
   label: string

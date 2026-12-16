@@ -4,6 +4,7 @@
     "../src/**",
     "../dist/**",
     "../.nuxt/**",
-    "../test/fixtures/layers/**"
+    "../test/fixtures/layers/**",
+    "../test/fixtures/cwa-build/**"
   ]
 }

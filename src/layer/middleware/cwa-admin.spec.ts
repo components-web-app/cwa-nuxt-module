@@ -4,7 +4,7 @@ import type { RouteLocationNormalizedLoaded } from 'vue-router'
 import { computed } from 'vue'
 import cwaAdminMiddleware from './cwa-admin'
 import * as nuxt from 'nuxt/app'
-import * as processComposables from '#cwa/composables/process'
+import * as processComposables from '#cwa/utils/process'
 
 vi.mock('#build/cwa-login-path', () => ({ loginPath: '/sign-in' }))
 

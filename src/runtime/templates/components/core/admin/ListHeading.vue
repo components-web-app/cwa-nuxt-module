@@ -1,3 +1,4 @@
+<!-- An admin list page's heading. -->
 <template>
   <div
     class="cwa:mx-auto cwa:w-full cwa:max-w-6xl cwa:px-4 cwa:pt-10 cwa:pb-4 cwa:sm:px-8"

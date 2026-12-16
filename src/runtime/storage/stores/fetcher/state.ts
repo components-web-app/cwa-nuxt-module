@@ -1,3 +1,4 @@
+// State of the fetcher store: fetch tokens and statuses, manifests, the route cache and depth tracking.
 import { markRaw, reactive } from 'vue'
 import type { CwaResourceErrorObject } from '../../../errors/cwa-resource-error'
 

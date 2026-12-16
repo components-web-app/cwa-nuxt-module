@@ -1,4 +1,6 @@
+<!-- The Save form for an admin page: tabs, unsaved count, Cancel and Save, and the leave guard. -->
 <script setup lang="ts">
+import { focusRingInset } from '#cwa/templates/components/core/ui/focus-ring'
 import { computed, nextTick, onBeforeUnmount, provide, reactive, ref, useId, useTemplateRef, watch } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import type { RouteLocationNormalized } from 'vue-router'
@@ -10,7 +12,7 @@ import TabStrip from './TabStrip.vue'
 import { announceKey, fieldGroupKey, formSurfaceKey, sectionHeadingKey } from './field-keys'
 import { changesText, dialogTabBadge, listText } from './dialog-form'
 import type { DialogForm, DialogTab } from './dialog-form'
-import { useCwaConfirm } from '#cwa/composables/cwa-confirm'
+import { useCwaConfirm } from '#cwa/composables/public/cwa-confirm'
 
 const SAVED_FOR = 1500
 
@@ -337,7 +339,7 @@ defineExpose({ showField, announce })
           <button
             type="button"
             data-testid="form-group-alert-field"
-            class="cwa:cursor-pointer cwa:font-semibold cwa:text-fg cwa:underline cwa:underline-offset-2 cwa:outline-1 cwa:outline-transparent cwa:focus-visible:outline-2 cwa:focus-visible:outline-accent-fg"
+            :class="[focusRingInset, 'cwa:cursor-pointer cwa:font-semibold cwa:text-fg cwa:underline cwa:underline-offset-2']"
             @click="showField(field)"
           >
             {{ labelOf(field) }}

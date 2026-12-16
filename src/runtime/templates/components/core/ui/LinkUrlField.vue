@@ -1,9 +1,10 @@
+<!-- The URL input of a link field, checking the address on blur or Enter. -->
 <script setup lang="ts">
 import { computed, inject, onBeforeUnmount, ref, watch } from 'vue'
 import CwaUiInput from '../../ui/Input.vue'
 import { fieldGroupKey } from './field-keys'
 import { useAnnounce } from './field-context'
-import { isLinkUrl, isOffSiteUrl } from '#cwa/resources/link-url'
+import { isLinkUrl, isOffSiteUrl } from '#cwa/templates/components/core/ui/link-url'
 
 const { field, label } = defineProps<{
   field: string

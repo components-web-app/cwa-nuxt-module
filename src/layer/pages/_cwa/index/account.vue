@@ -1,3 +1,4 @@
+<!-- My profile: quick links and account settings. -->
 <template>
   <ListHeading title="My profile" />
   <div
@@ -267,14 +268,14 @@ import TabStrip from '#cwa/templates/components/core/ui/TabStrip.vue'
 import Spinner from '#cwa/templates/components/ui/Spinner.vue'
 import StateGlyph from '#cwa/templates/components/core/ui/StateGlyph.vue'
 import { formSurfaceKey, sectionHeadingKey } from '#cwa/templates/components/core/ui/field-keys'
-import { useCwaAccount } from '#cwa/composables/useCwaAccount'
-import { useCwaChangeEmail } from '#cwa/composables/useCwaChangeEmail'
-import { useCwaChangePassword } from '#cwa/composables/useCwaChangePassword'
-import { useCwaResendVerifyEmail } from '#cwa/composables/useCwaResendVerifyEmail'
+import { useCwaAccount } from '#cwa/composables/public/cwa-account'
+import { useCwaChangeEmail } from '#cwa/composables/public/cwa-change-email'
+import { useCwaChangePassword } from '#cwa/composables/public/cwa-change-password'
+import { useCwaResendVerifyEmail } from '#cwa/composables/public/cwa-resend-verify-email'
 import { formatCountdown } from '#cwa/api/retry-after'
-import { writeOwnUser } from '#cwa/api/own-user-write'
-import { useCwa } from '#cwa/composables/cwa'
-import { useCwaToast } from '#cwa/composables/cwa-toast'
+import { writeOwnUser } from '#cwa/admin/account/own-user-write'
+import { useCwa } from '#cwa/composables/public/cwa'
+import { useCwaToast } from '#cwa/composables/public/cwa-toast'
 import AssistantConnections from '#cwa/templates/components/core/admin/AssistantConnections.vue'
 import SessionSettings from '#cwa/templates/components/core/admin/SessionSettings.vue'
 import PersonalDataDownload from '#cwa/templates/components/core/admin/PersonalDataDownload.vue'

@@ -1,3 +1,4 @@
+<!-- Authenticator app setup step: QR code, key to type in and the code to confirm it. -->
 <script setup lang="ts">
 import { computed } from 'vue'
 import CwaUiInput from '../../ui/Input.vue'

@@ -1,3 +1,4 @@
+// Works out the IRI a route's primary fetch asks for: a named page or page data, or the route itself.
 import type { RouteLocationNormalizedLoaded } from 'vue-router'
 import { CwaResourceTypes, getResourceTypeFromIri, ResourceTypeFromIri } from './resource-utils'
 

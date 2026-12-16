@@ -1,3 +1,4 @@
+<!-- A cog icon for settings, in the current text colour. -->
 <template>
   <svg
     viewBox="0 0 21 21"

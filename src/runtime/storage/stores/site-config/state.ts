@@ -1,3 +1,4 @@
+// State of the site config store: the loaded settings and what the API stores.
 import { ref } from 'vue'
 import type { Ref } from 'vue'
 import type { CwaResource } from '../../../resources/resource-utils'

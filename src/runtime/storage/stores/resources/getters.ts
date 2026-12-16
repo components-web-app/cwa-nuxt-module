@@ -1,3 +1,4 @@
+// Getters of the resources store: ordered positions, draft and published IRIs, and page load progress.
 import type { ComputedRef } from 'vue'
 import { computed } from 'vue'
 import {
@@ -85,7 +86,6 @@ export default function (resourcesState: CwaResourcesStateInterface): CwaResourc
       if (!positions) {
         return
       }
-      // remove the temporary resource
       const positionResources = positions
         .filter((iri: string) => !iri.endsWith(NEW_RESOURCE_IRI))
         .map((iri: string) => resourcesState.current.byId[iri]?.data)
@@ -119,27 +119,21 @@ export default function (resourcesState: CwaResourcesStateInterface): CwaResourc
   const getChildIris = computed(() => {
     return (iri: string, addResourceEvent: undefined | AddResourceEvent) => {
       const childIris: string[] = []
-      // New resources will not have any children mounting inside it
       if (iri === NEW_RESOURCE_IRI) {
         return childIris
       }
 
-      // No resource, no children
       const resource = resourcesState.current.byId[iri]
 
       if (!resource) {
-        // resource may not be found if just deleted...
-        // consola.warn(`Could not get children for '${iri}' - Resource not found`)
         return childIris
       }
 
-      // No resource type, we cannot calculate the properties which will count as children
       const resourceType = getResourceTypeFromIri(iri)
       if (!resourceType) {
         return childIris
       }
 
-      // There can be a placeholder in the positions and groups which should count as children
       if (
         resourceType === CwaResourceTypes.COMPONENT_POSITION
         || resourceType === CwaResourceTypes.COMPONENT_GROUP
@@ -147,7 +141,6 @@ export default function (resourcesState: CwaResourcesStateInterface): CwaResourc
         childIris.push(`${iri}_placeholder`)
       }
 
-      // is this is a component position and there is a new resource being added within it, then the new resource is a child
       if (addResourceEvent) {
         if (
           resourceType === CwaResourceTypes.COMPONENT_POSITION
@@ -168,7 +161,6 @@ export default function (resourcesState: CwaResourcesStateInterface): CwaResourc
         }
       }
 
-      // get the known properties for the resource type to hold children in the known structure
       const propertiesWithChildIris = resourceTypeToAssociatedResourceProperties[resourceType]
       for (const propWithChildIri of propertiesWithChildIris) {
         if (parentResourceProperties.includes(propWithChildIri)) {
@@ -179,7 +171,6 @@ export default function (resourcesState: CwaResourcesStateInterface): CwaResourc
           continue
         }
 
-        // detach the array from any object it is within
         const childrenAsArray = Array.isArray(children) ? [...children] : [children]
 
         for (const child of childrenAsArray) {
@@ -270,9 +261,7 @@ export default function (resourcesState: CwaResourcesStateInterface): CwaResourc
     }),
     isFetchStatusResourcesResolved: computed(() => {
       return (fetchStatus: FetchStatus) => {
-        // can check to ensure the main fetch path is successful
         const resourceData = resourcesState.current.byId[fetchStatus.path]
-        // Any errors for the primary resource should result in a re-fetch. In progress handled below
         if (!resourceData || resourceData.apiState.status === CwaResourceApiStatuses.ERROR) {
           return false
         }
@@ -280,12 +269,9 @@ export default function (resourcesState: CwaResourcesStateInterface): CwaResourc
         for (const resource of fetchStatus.resources) {
           const resourceData = resourcesState.current.byId[resource]
           if (!resourceData) {
-            // the resource that was fetched previously may have now been deleted and removed from the store.
             continue
-            // throw new Error(`The resource '${resource}' does not exist.`)
           }
 
-          // Some errored results still class as successful. In fact, only server errors are really unsuccessful and would warrant a re-fetch
           if (resourceData.apiState.status === CwaResourceApiStatuses.ERROR) {
             const lastStatusCode = resourceData.apiState.error?.statusCode
             if ((!lastStatusCode || lastStatusCode >= 500)) {
@@ -294,12 +280,10 @@ export default function (resourcesState: CwaResourcesStateInterface): CwaResourc
             continue
           }
 
-          // in progress and never been successful
           if (resourceData.apiState.status === CwaResourceApiStatuses.IN_PROGRESS && !resourceData.data) {
             return false
           }
 
-          // component positions can be dynamic and different depending on the path
           if (resourceData.data?.['@type'] === CwaResourceTypes.COMPONENT_POSITION && resourceData.apiState.headers?.path !== fetchStatus.path) {
             return false
           }

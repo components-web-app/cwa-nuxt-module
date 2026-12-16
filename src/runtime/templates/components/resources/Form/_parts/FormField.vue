@@ -1,3 +1,4 @@
+<!-- One text, email or multi-line field of the built-in Form component. -->
 <template>
   <div>
     <label :for="field.vars.value?.id">{{ field.vars.value?.label }}</label>
@@ -29,7 +30,7 @@
 
 <script setup lang="ts">
 import { toRef } from 'vue'
-import { useCwaFormInput } from '#cwa/composables/cwa-form-input'
+import { useCwaFormInput } from '#cwa/composables/public/cwa-form-input'
 
 const { iri, fullName, multiline, email } = defineProps<{ iri: string, fullName: string, multiline: boolean, email: boolean }>()
 

@@ -1,3 +1,4 @@
+<!-- A centred, narrow column for the orphaned resources page's content. -->
 <script lang="ts" setup>
 defineSlots<{
   default(): any

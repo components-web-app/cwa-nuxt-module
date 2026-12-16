@@ -1,3 +1,4 @@
+<!-- The catch-all CWA page: renders the page tree from depth 0 and sets its head and og image. -->
 <template>
   <div
     ref="cwaPage"
@@ -13,10 +14,8 @@ import { computed, provide, useTemplateRef, watch } from 'vue'
 import { withoutTrailingSlash } from 'ufo'
 import { titleCase } from 'scule'
 import CwaPage from './components/main/CwaPage.vue'
-import { defineOgImage, useCwa, useError, useHead, useNuxtApp, useRoute } from '#imports'
-
-// to prevent errors navigating between pages, a page should have a single root element
-// resource loader will be 1 at a time but can switch between 3 states
+import { useCwa, useError, useHead, useNuxtApp, useRoute } from '#imports'
+import { useCwaPageOgImage } from '#cwa-page-og-image'
 
 const $cwa = useCwa()
 provide('cwa-page-depth', 0)
@@ -29,13 +28,10 @@ watch([width, height], () => {
 })
 
 const minimalPriority = {
-  // give nuxt.config values higher priority
   tagPriority: 101,
 }
 
-// from Nuxt-SEO-Utils as the plugin is not extensible and we need to overwrite the title
-// https://github.com/harlan-zw/nuxt-seo-utils/blob/main/src/runtime/app/plugins/titles.ts
-// composable requested - https://github.com/harlan-zw/nuxt-seo-utils/issues/65
+// Adapted from nuxt-seo-utils: https://github.com/harlan-zw/nuxt-seo-utils/blob/main/src/runtime/app/plugins/titles.ts
 const route = useRoute()
 const err = useError()
 
@@ -47,7 +43,6 @@ const fallbackTitle = computed(() => {
     return route.meta?.title
   if (route.name === '_cwa-resource-page')
     return resourceName()
-  // if no title has been set then we should use the last segment of the URL path and title case it
   const path = withoutTrailingSlash(route.path || '/')
   const lastSegment = path.split('/').pop()
   return lastSegment ? titleCase(lastSegment) : null
@@ -102,10 +97,10 @@ useHead({
 }, minimalPriority)
 
 if (import.meta.server || !useNuxtApp().isHydrating) {
-  defineOgImage('CwaDefault', {
+  useCwaPageOgImage({
     title: pageTitle,
     description: metaDescription,
     siteName: computed(() => $cwa.siteConfig.config.siteName),
-  }, { height: 630 })
+  })
 }
 </script>

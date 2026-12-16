@@ -1,3 +1,4 @@
+// The layer apps extend: it installs the module.
 import { defineNuxtConfig } from 'nuxt/config'
 import { fileURLToPath } from 'node:url'
 

@@ -1,3 +1,4 @@
+// Actions of the admin store: turning edit mode on and off.
 import type { CwaAdminStateInterface } from './state'
 
 export interface CwaAdminActionsInterface {

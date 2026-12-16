@@ -1,6 +1,7 @@
+// The orphaned files report: its rows, deletes and views.
 import { computed, reactive } from 'vue'
-import type { InvalidFile, MissingFile, OrphanedFile, OrphanedFileDeletionRequest, OrphanedFileDeletionResult, OrphanedFileRejection } from '#cwa/api/orphaned-resources'
-import { useCwa } from '#cwa/composables/cwa'
+import type { InvalidFile, MissingFile, OrphanedFile, OrphanedFileDeletionRequest, OrphanedFileDeletionResult, OrphanedFileRejection } from '#cwa/api/reports/orphaned-resources'
+import { useCwa } from '#cwa/composables/public/cwa'
 import { useOrphanedFileReport } from './useOrphanReport'
 import { deletionConfirm, useOrphanDeletion, useOrphanView } from './useOrphanActions'
 import type { DeletableRow, OrphanDeleteOutcome, ViewableRow } from './useOrphanActions'

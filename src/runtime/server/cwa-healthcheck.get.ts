@@ -1,3 +1,4 @@
+// The liveness endpoint.
 import { defineEventHandler, setResponseHeaders } from 'h3'
 
 export default defineEventHandler((event) => {

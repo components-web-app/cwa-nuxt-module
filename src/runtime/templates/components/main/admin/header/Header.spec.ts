@@ -4,21 +4,22 @@ import { ref, reactive, computed } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import Header from './Header.vue'
-import { useCloneMode } from '#cwa/admin/clone-mode'
+import { useCloneMode } from '#cwa/admin/clone/clone-mode'
 import type Cwa from '#cwa/cwa'
-import * as cwaComposable from '#cwa/composables/cwa'
-import { hasPageDataTypes } from '#cwa/admin/page-data-presence'
+import * as cwaComposable from '#cwa/composables/public/cwa'
+import { hasPageDataTypes } from '#cwa/admin/pages/page-data-presence'
 import { CwaResourceApiStatuses } from '#cwa/storage/stores/resources/state'
-import { SHORT_SCREEN_QUERY, useOneBar } from '#cwa/admin/one-bar'
+import { SHORT_SCREEN_QUERY, useOneBar } from '#cwa/admin/editing/one-bar'
 import { axe } from '../../../../../../../test/utils/axe'
 import { drawsFocusRing } from '../../../../../../../test/utils/focus-ring'
+import { CwaServices } from '#cwa/cwa-services'
 
 const strandedState = reactive({
   stranded: [] as any[],
   shown: [] as any[],
 })
 
-vi.mock('#cwa/admin/stranded-component-groups', () => ({
+vi.mock('#cwa/admin/components/stranded-component-groups', () => ({
   useStrandedComponentGroups: () => ({
     stranded: computed(() => strandedState.stranded),
     shown: computed(() => strandedState.shown),
@@ -31,19 +32,16 @@ vi.mock('#build/cwa-extension-areas', () => ({
   get extensionAreas() { return extensionState.areas },
 }))
 
-vi.mock('#build/cwa-admin-top-bar', () => ({
-  get topBarDefault() { return extensionState.topBarDefault },
-}))
-
 const editModeOption = vi.hoisted(() => ({ startInEditMode: false }))
 
-vi.mock('#build/cwa-admin-start-in-edit-mode', () => ({
+vi.mock('#build/cwa-admin-options', () => ({
+  get topBarDefault() { return extensionState.topBarDefault },
   get startInEditMode() { return editModeOption.startInEditMode },
 }))
 
 const warmState = vi.hoisted(() => ({ warm: vi.fn() }))
 
-vi.mock('#cwa/admin/warm-inline-editors', () => ({
+vi.mock('#cwa/admin/editing/warm-inline-editors', () => ({
   warmInlineEditors: (...args: unknown[]) => warmState.warm(...args),
 }))
 
@@ -58,7 +56,7 @@ vi.mock('#cwa/templates/components/core/admin/StrandedComponentGroupsModal.vue',
 
 const pageDataState = vi.hoisted(() => ({ answer: Promise.resolve(true) as Promise<boolean> }))
 
-vi.mock('#cwa/admin/page-data-presence', () => ({
+vi.mock('#cwa/admin/pages/page-data-presence', () => ({
   hasPageDataTypes: vi.fn(() => pageDataState.answer),
 }))
 
@@ -158,6 +156,7 @@ function mockCwa({
   const res = resources ?? buildResources()
   const adm = admin ?? buildAdmin()
   const cwa = {
+    services: new CwaServices(),
     resources: res,
     admin: adm,
     auth: { user: reactive(user), isAdmin: computed(() => roles.includes('ROLE_CMS_ADMIN')), canEdit: computed(() => roles.includes('ROLE_CMS_ADMIN') || roles.includes('ROLE_CMS_EDITOR')), hasRole: (role: string) => roles.includes(role) },

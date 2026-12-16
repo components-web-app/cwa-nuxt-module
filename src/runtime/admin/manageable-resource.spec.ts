@@ -8,38 +8,27 @@ import Cwa from '../cwa'
 import ManageableResource from './manageable-resource'
 import * as ManagerTabsResolver from './manager-tabs-resolver'
 import { flushPromises } from '@vue/test-utils'
-import { instancesOf } from './manageable-instances'
+import { instancesOf } from './editing/manageable-instances'
 import { getResourceTypeFromIri } from '#cwa/resources/resource-utils'
+import { mockedInstance } from '../../../test/utils/mocked-instance'
 
 const Node = {
   ELEMENT_NODE: 1,
   ATTRIBUTE_NODE: 2,
-  /** node is a Text node. */
   TEXT_NODE: 3,
-  /** node is a CDATASection node. */
   CDATA_SECTION_NODE: 4,
   ENTITY_REFERENCE_NODE: 5,
   ENTITY_NODE: 6,
-  /** node is a ProcessingInstruction node. */
   PROCESSING_INSTRUCTION_NODE: 7,
-  /** node is a Comment node. */
   COMMENT_NODE: 8,
-  /** node is a document. */
   DOCUMENT_NODE: 9,
-  /** node is a doctype. */
   DOCUMENT_TYPE_NODE: 10,
-  /** node is a DocumentFragment node. */
   DOCUMENT_FRAGMENT_NODE: 11,
   NOTATION_NODE: 12,
-  /** Set when node and other are not in the same tree. */
   DOCUMENT_POSITION_DISCONNECTED: 0x01,
-  /** Set when other is preceding node. */
   DOCUMENT_POSITION_PRECEDING: 0x02,
-  /** Set when other is following node. */
   DOCUMENT_POSITION_FOLLOWING: 0x04,
-  /** Set when other is an ancestor of node. */
   DOCUMENT_POSITION_CONTAINS: 0x08,
-  /** Set when other is a descendant of node. */
   DOCUMENT_POSITION_CONTAINED_BY: 0x10,
   DOCUMENT_POSITION_IMPLEMENTATION_SPECIFIC: 0x20,
 }
@@ -63,10 +52,12 @@ vi.mock('#cwa/storage/stores/resources/state', () => {
   }
 })
 
-vi.mock('../cwa', () => {
+vi.mock('../cwa', async () => {
+  const { CwaServices } = await import('#cwa/cwa-services')
   return {
     default: vi.fn(function () {
       return {
+        services: new CwaServices(),
         admin: {
           eventBus: {
             on: vi.fn(),
@@ -108,7 +99,7 @@ vi.mock('vue', async () => {
   const mod = await vi.importActual<typeof import('vue')>('vue')
   return {
     ...mod,
-    watch: vi.fn(),
+    watch: vi.fn(mod.watch),
   }
 })
 
@@ -139,7 +130,7 @@ function createManageableResource($el?: DummyDom) {
   const component = {
     $el: $el || createDomElement(1),
   }
-  const $cwa = new Cwa()
+  const $cwa = mockedInstance(Cwa)
   return {
     instance: new ManageableResource(component, $cwa, ref({})),
     $cwa,
@@ -250,7 +241,6 @@ describe('ManageableResource Class', () => {
       instance.domElements = [createDomElement(1)]
       instance.unwatchCurrentIri = unwatchCurrentIri
 
-      // RUN FUNCTION
       instance.clear(soft)
 
       expect(instance.removeClickEventListeners).toHaveBeenCalled()
@@ -457,24 +447,16 @@ describe('ManageableResource Class', () => {
       expect(newInstances.value[0]).toBe(instance.elements)
     })
 
-    test.each([
-      { clearBeforeLoad: false, registered: 1 },
-      { clearBeforeLoad: true, registered: 0 },
-    ])('registers once the registry has loaded unless it was cleared first ($clearBeforeLoad)', async ({ clearBeforeLoad, registered }) => {
-      vi.resetModules()
-      const { default: FreshManageableResource } = await import('./manageable-resource')
-      const $cwa = new Cwa()
-      const instance = new FreshManageableResource({ $el: createDomElement(1) }, $cwa, ref({})) as any
+    test('registers as its IRI is set, and a clear unregisters it', () => {
+      const { instance, $cwa } = createManageableResource()
+      const instances = instanceElements($cwa, '/component/a')
       instance.currentIri = ref('/component/a')
       instance._initNewIri('/component/a')
-      if (clearBeforeLoad) {
-        instance.clear()
-      }
-      const fresh = await import('./manageable-instances')
+      expect(instances.value).toHaveLength(1)
 
-      await flushPromises()
+      instance.clear()
 
-      expect(fresh.instancesOf($cwa, '/component/a')).toHaveLength(registered)
+      expect(instances.value).toEqual([])
     })
 
     test('stays registered once while its elements are refreshed', () => {
@@ -966,29 +948,6 @@ describe('ManageableResource Class', () => {
       cwaConfig.resourcesConfig = { MyComponent: { name: 'Fancy Widget' } }
       instance.currentIri = ref('/component/1')
       expect((instance as any).displayName).toBe('Fancy Widget')
-    })
-  })
-
-  describe.todo('resourceConfig getter', () => {
-
-  })
-
-  describe.todo('displayName getter', () => {
-    test.todo('should add to stack with computed displayName', () => {
-      const { instance, $cwa } = createManageableResource()
-      const mockEvent = { target: 'mock' }
-      const mockName = 'some name'
-
-      instance.currentIri = '/mock'
-
-      instance.clickListener(mockEvent)
-
-      expect($cwa.admin.resourceStackManager.addToStack).toHaveBeenCalledWith({
-        iri: instance.currentIri,
-        domElements: instance.domElements,
-        clickTarget: mockEvent.target,
-        displayName: mockName,
-      })
     })
   })
 })

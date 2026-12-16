@@ -2,8 +2,8 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, test } from 'vitest'
-import { badgeLookColours, badgeTintPercent, badgeTones, buttonLookColours, buttonLooks, statLookColours, statTones } from '../runtime/templates/components/ui/kit-looks'
-import type { KitLookColour } from '../runtime/templates/components/ui/kit-looks'
+import { badgeLookColours, badgeTintPercent, badgeTones, buttonLookColours, buttonLooks, statLookColours, statTones } from '../runtime/templates/components/core/ui/kit-looks'
+import type { KitLookColour } from '../runtime/templates/components/core/ui/kit-looks'
 import { contrastRatio, kitColourLabel, kitColourTokens, kitContrastPairs, kitThemeStyle, kitTokenCss, measureKitPair, parseColour, resolveKitColour } from './kit-tokens'
 import type { KitColourToken } from './kit-tokens'
 

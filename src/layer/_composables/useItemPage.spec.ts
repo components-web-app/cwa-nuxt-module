@@ -3,12 +3,12 @@ import { describe, test, expect, vi, beforeEach } from 'vitest'
 import { computed, defineComponent, reactive, ref } from 'vue'
 import { mount, flushPromises } from '@vue/test-utils'
 import { useItemPage } from './useItemPage'
-import * as cwaComposable from '#cwa/composables/cwa'
+import * as cwaComposable from '#cwa/composables/public/cwa'
 
 const replace = vi.hoisted(() => vi.fn())
 const showToast = vi.hoisted(() => vi.fn())
 
-vi.mock('#cwa/composables/cwa-toast', () => ({
+vi.mock('#cwa/composables/public/cwa-toast', () => ({
   useCwaToast: () => ({ show: showToast, dismiss: vi.fn() }),
 }))
 

@@ -1,3 +1,4 @@
+// Blocks programmatic navigation away from a site page while editing, unless it carries cwa_force.
 import type { RouteLocationNormalized, Router } from 'vue-router'
 import type { AdminStore, CwaAdminStoreInterface } from '../storage/stores/admin/admin-store'
 import { isCwaRoute } from '../resources/cwa-route'

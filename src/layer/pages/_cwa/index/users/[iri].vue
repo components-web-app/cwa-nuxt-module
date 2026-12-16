@@ -1,3 +1,4 @@
+<!-- The user dialog, for adding and editing a user. -->
 <template>
   <CwaUiDialog
     v-if="localResourceData || isLoading || loadFailed"
@@ -314,22 +315,24 @@
 </template>
 
 <script setup lang="ts">
+import { focusRing } from '#cwa/templates/components/core/ui/focus-ring'
 import ResourceIdDetail from '#cwa/templates/components/core/admin/ResourceIdDetail.vue'
 import PersonalDataDownload from '#cwa/templates/components/core/admin/PersonalDataDownload.vue'
 import AccountErasure from '#cwa/templates/components/core/admin/AccountErasure.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useItemPage } from '#cwa-layer/_composables/useItemPage'
-import { useCwaResendVerifyEmail } from '#cwa/composables/useCwaResendVerifyEmail'
-import { useCwa } from '#cwa/composables/cwa'
-import { useCwaConfirm } from '#cwa/composables/cwa-confirm'
+import { useAdminAction } from '#cwa-layer/_composables/useAdminAction'
+import { useCwaResendVerifyEmail } from '#cwa/composables/public/cwa-resend-verify-email'
+import { useCwa } from '#cwa/composables/public/cwa'
+import { useCwaConfirm } from '#cwa/composables/public/cwa-confirm'
 import { formatCountdown } from '#cwa/api/retry-after'
 import { useSsoStepUp } from '#cwa/composables/sso-step-up'
-import { needsSsoReauthentication, readSsoProviders } from '#cwa/api/sso'
+import { needsSsoReauthentication, readSsoProviders } from '#cwa/api/auth/sso'
 import { definePageMeta } from '#imports'
 // @ts-ignore
 import { extensionAdminRoles as builtExtensionAdminRoles } from '#build/cwa-extension-areas'
-import { rolesForLevel, userRoleLevel, userRoleLevels } from '#cwa/admin/user-roles'
-import type { UserRoleLevel } from '#cwa/admin/user-roles'
+import { rolesForLevel, userRoleLevel, userRoleLevels } from '#cwa/admin/account/user-roles'
+import type { UserRoleLevel } from '#cwa/admin/account/user-roles'
 import CwaUiDialog from '#cwa/templates/components/ui/Dialog.vue'
 import CwaUiFormSection from '#cwa/templates/components/ui/FormSection.vue'
 import CwaUiInput from '#cwa/templates/components/ui/Input.vue'
@@ -340,14 +343,16 @@ import CwaUiAlert from '#cwa/templates/components/ui/Alert.vue'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import CwaUiBadge from '#cwa/templates/components/ui/Badge.vue'
 import CwaUiNumber from '#cwa/templates/components/ui/Number.vue'
-import { idleMinutesLabel, signOutEverywhereRefusal, signUserOutEverywhere } from '#cwa/api/sessions'
-import { useCwaToast } from '#cwa/composables/cwa-toast'
-import type { CwaConfirmFactor, CwaConfirmRefused } from '#cwa/composables/cwa-confirm'
-import { resetTwoFactor, stepUpPassword, stepUpRefusal, TWO_FACTOR_CODE, twoFactorRefusal } from '#cwa/api/two-factor'
+import { idleMinutesLabel, signOutEverywhereRefusal, signUserOutEverywhere } from '#cwa/api/auth/sessions'
+import { useCwaToast } from '#cwa/composables/public/cwa-toast'
+import type { CwaConfirmFactor, CwaConfirmOptions, CwaConfirmRefused } from '#cwa/types/confirm'
+import { useStepUpAction } from '#cwa/composables/step-up-action'
+import type { StepUpOutcome, StepUpProof } from '#cwa/composables/step-up-action'
+import { resetTwoFactor, stepUpPassword, stepUpRefusal, TWO_FACTOR_CODE, twoFactorRefusal } from '#cwa/api/auth/two-factor'
 import StateGlyph from '#cwa/templates/components/core/ui/StateGlyph.vue'
 import type { MenuEntry } from '#cwa/templates/components/core/ui/menu-entries'
 import type { DialogTab } from '#cwa/templates/components/core/ui/dialog-form'
-import { buttonLooks } from '#cwa/templates/components/ui/kit-looks'
+import { buttonLooks } from '#cwa/templates/components/core/ui/kit-looks'
 import type { RouteLocationRaw } from 'vue-router'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
 import type { CwaFieldState } from '#cwa/storage/stores/resources/state'
@@ -364,6 +369,7 @@ const emit = defineEmits<{
 const $cwa = useCwa()
 const confirm = useCwaConfirm()
 const ssoStepUp = useSsoStepUp()
+const stepUpAction = useStepUpAction()
 onMounted(ssoStepUp.showLanding)
 const toast = useCwaToast()
 
@@ -603,7 +609,7 @@ const tabs = computed<DialogTab[]>(() => isAdding.value
   ? [{ label: 'Details', key: 'details' }]
   : [{ label: 'Details', key: 'details' }, { label: 'Password', key: 'password' }, { label: 'Info', key: 'info' }])
 
-const linkButton = `cwa:inline-flex cwa:h-control cwa:items-center cwa:px-4 cwa:text-label cwa:no-underline cwa:transition-colors cwa:duration-(--cwa-duration-fast) ${buttonLooks.soft.accent.rest} ${buttonLooks.soft.accent.hover} cwa:outline-1 cwa:outline-transparent cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-accent-fg`
+const linkButton = `${focusRing} cwa:inline-flex cwa:h-control cwa:items-center cwa:px-4 cwa:text-label cwa:no-underline cwa:transition-colors cwa:duration-(--cwa-duration-fast) ${buttonLooks.soft.accent.rest} ${buttonLooks.soft.accent.hover}`
 
 const securityLogLink = computed<RouteLocationRaw | undefined>(() => {
   const iri = resource.value?.['@id'] as string | undefined
@@ -665,7 +671,7 @@ const idleInfo = computed(() => {
   const siteDefault = minutes === null ? ' The site default for them is no limit.' : typeof minutes === 'number' ? ` The site default for them is ${idleMinutesLabel(minutes)}.` : ''
   return `After this many minutes without using the admin, they're asked to sign in again. From 5 to 1440 (a day). Leave it empty for the site default.${siteDefault}`
 })
-const signingOutEverywhere = ref(false)
+const { busy: signingOutEverywhere, run: runSignOutEverywhere } = useAdminAction()
 
 async function signOutUserEverywhere() {
   const iri = resource.value?.['@id']
@@ -673,7 +679,15 @@ async function signOutUserEverywhere() {
     return
   }
   const name = username.value || 'this user'
-  const confirmed = await confirm({
+  await runSignOutEverywhere(async () => {
+    try {
+      await signUserOutEverywhere($cwa, iri)
+      toast.show({ tone: 'success', title: `${name} is signed out everywhere` })
+    }
+    catch (error) {
+      toast.show({ tone: 'error', title: `${name} wasn't signed out.`, description: signOutEverywhereRefusal(error) })
+    }
+  }, {
     title: `Sign “${name}” out everywhere?`,
     lines: [
       { text: 'This ends every session they have, on every device and browser, and they must sign in again.', emphasis: 'strong' },
@@ -684,19 +698,17 @@ async function signOutUserEverywhere() {
     go: 'Sign out everywhere',
     tone: 'danger',
   })
-  if (!confirmed) {
-    return
+}
+
+async function confirmThen<T>(options: CwaConfirmOptions, send: () => Promise<T>): Promise<StepUpOutcome<T>> {
+  if (!await confirm(options)) {
+    return { kind: 'stopped' }
   }
-  signingOutEverywhere.value = true
   try {
-    await signUserOutEverywhere($cwa, iri)
-    toast.show({ tone: 'success', title: `${name} is signed out everywhere` })
+    return { kind: 'done', value: await send() }
   }
   catch (error) {
-    toast.show({ tone: 'error', title: `${name} wasn't signed out.`, description: signOutEverywhereRefusal(error) })
-  }
-  finally {
-    signingOutEverywhere.value = false
+    return { kind: 'failed', error }
   }
 }
 
@@ -706,23 +718,17 @@ async function resetUserTwoFactor() {
     return
   }
   const step = { button: 'Reset two-factor sign-in' }
-  if ($cwa.auth.user?.twoFactorEnabled && !await ssoStepUp.ready(step)) {
-    return
-  }
   const name = username.value || 'this user'
-  let failure: unknown
-  let done = false
-  const reset = async (proof?: { password: string, twoFactorCode?: CwaConfirmFactor }) => {
+  const reset = async (proof?: StepUpProof) => {
     resettingTwoFactor.value = true
     try {
       await resetTwoFactor($cwa, iri, proof)
-      done = true
     }
     finally {
       resettingTwoFactor.value = false
     }
   }
-  const confirmed = await confirm({
+  const options: CwaConfirmOptions = {
     title: `Reset two-factor sign-in for “${name}”?`,
     lines: [
       { text: 'Their authenticator app, passkeys and recovery codes stop working, and they are signed out everywhere.', emphasis: 'strong' },
@@ -733,63 +739,34 @@ async function resetUserTwoFactor() {
     keep: 'Cancel',
     go: 'Reset two-factor sign-in',
     tone: 'danger',
-    password: $cwa.auth.user?.twoFactorEnabled
-      ? stepUpPassword($cwa, {
-          submit: async (password, code) => {
-            try {
-              await reset({ password, ...(code === undefined ? {} : { twoFactorCode: code }) })
-              return undefined
-            }
-            catch (error) {
-              const refusal = stepUpRefusal(error, code ? 'code' : 'password')
-              if (refusal) {
-                return refusal
-              }
-              failure = error
-              return undefined
-            }
-          },
-        }, $cwa.auth.user)
-      : undefined,
-  })
-  if (confirmed && !done && !failure) {
-    try {
-      await reset()
-    }
-    catch (error) {
-      failure = error
-    }
   }
-  if (failure && needsSsoReauthentication(failure)) {
+  const outcome = $cwa.auth.user?.twoFactorEnabled
+    ? await stepUpAction({ step, confirm: options, send: reset })
+    : await confirmThen(options, () => reset())
+  if (outcome.kind === 'failed' && needsSsoReauthentication(outcome.error)) {
     await ssoStepUp.reauthenticate(step)
     return
   }
-  if (failure) {
-    toast.show({ tone: 'error', title: 'Two-factor sign-in wasn\'t reset.', description: twoFactorRefusal(failure).message })
+  if (outcome.kind === 'failed') {
+    toast.show({ tone: 'error', title: 'Two-factor sign-in wasn\'t reset.', description: twoFactorRefusal(outcome.error).message })
     return
   }
-  if (done) {
+  if (outcome.kind === 'done') {
     toast.show({ tone: 'success', title: `Two-factor sign-in reset for ${name}` })
     await loadResource()
   }
 }
 
-const cancellingEmailChange = ref(false)
+const { busy: cancellingEmailChange, run: runCancelEmailChange } = useAdminAction()
 
 async function cancelEmailChange() {
   const iri = resource.value?.['@id']
   if (!iri) {
     return
   }
-  cancellingEmailChange.value = true
-  try {
-    await $cwa.resourcesManager.updateResource({
-      endpoint: iri,
-      data: { newEmailAddress: null },
-    })
-  }
-  finally {
-    cancellingEmailChange.value = false
-  }
+  await runCancelEmailChange(() => $cwa.resourcesManager.updateResource({
+    endpoint: iri,
+    data: { newEmailAddress: null },
+  }))
 }
 </script>

@@ -1,31 +1,27 @@
+<!-- The list of one page data type. -->
 <template>
-  <ListHeading :title="capitalise(names.plural)">
-    <NuxtLink
-      :to="{ name: '_cwa-data' }"
-      data-testid="list-back"
-      class="cwa:mb-2 cwa:inline-flex cwa:min-h-6 cwa:items-center cwa:gap-1 cwa:text-label cwa:text-fg-muted cwa:outline-1 cwa:outline-transparent cwa:hover:text-fg cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-accent-fg"
-    >
-      <ChevronGlyph class="cwa:size-2.5 cwa:rotate-90" />
-      Page data
-    </NuxtLink>
-  </ListHeading>
-  <ListFilter
-    :order-options="orderOptions"
-    :search-label="`Search ${names.plural}`"
-    :count="countText"
-    :create-noun="names.singular"
-    @add="goToAdd"
-  />
-  <ListContent
-    v-if="endpoint"
-    ref="listContent"
+  <CwaAdminList
+    :title="capitalise(names.plural)"
+    :head-title="`${capitalise(names.plural)} - Page Data`"
     :fetch-url="endpoint"
     :noun="names.plural"
-    :singular-noun="names.singular"
+    :create-noun="names.singular"
     :columns="columns"
+    :order-options="orderOptions"
+    :search-label="`Search ${names.plural}`"
     :search-fields="['title']"
     @loaded="load"
   >
+    <template #back>
+      <NuxtLink
+        :to="{ name: '_cwa-data' }"
+        data-testid="list-back"
+        :class="[focusRing, 'cwa:mb-2 cwa:inline-flex cwa:min-h-6 cwa:items-center cwa:gap-1 cwa:text-label cwa:text-fg-muted cwa:hover:text-fg']"
+      >
+        <ChevronGlyph class="cwa:size-2.5 cwa:rotate-90" />
+        Page data
+      </NuxtLink>
+    </template>
     <template #notice>
       <CwaUiAlert
         v-if="routesError"
@@ -43,9 +39,9 @@
         </template>
       </CwaUiAlert>
     </template>
-    <template #item="{ data }">
+    <template #item="{ data, link }">
       <ListRow
-        :to="computedItemLink(data['@id'])"
+        :to="link"
         :view="getInternalResourceLink(data['@id'])"
         actions
         :title="data.title || 'Untitled'"
@@ -75,52 +71,33 @@
         </ListCell>
       </ListRow>
     </template>
-    <template #empty>
-      <CwaUiButton
-        variant="solid"
-        :icon="PlusIcon"
-        :label="capitalise(names.singular)"
-        :aria-label="`Create ${names.singular}`"
-        @click="goToAdd"
-      />
-    </template>
-  </ListContent>
-  <ResourceModalOverlay
-    :overlay="false"
-    @reload="triggerReload"
-  />
+  </CwaAdminList>
 </template>
 
 <script setup lang="ts">
+import { focusRing } from '#cwa/templates/components/core/ui/focus-ring'
 import { computed, onMounted, ref, watchEffect } from 'vue'
-import { capitalise, pageDataNames } from '#cwa/admin/page-data-names'
+import { pageDataNames } from '#cwa/admin/pages/page-data-names'
+import { capitalise } from '#cwa/utils/text'
 import type { CwaApiDocumentationDataInterface } from '#cwa/storage/stores/api-documentation/state'
-import ListHeading from '#cwa/templates/components/core/admin/ListHeading.vue'
-import ListFilter from '#cwa/templates/components/core/admin/ListFilter.vue'
-import ListContent from '#cwa/templates/components/core/admin/ListContent.vue'
+import CwaAdminList from '#cwa/templates/components/main/admin/List.vue'
 import ListRow from '#cwa/templates/components/core/admin/ListRow.vue'
 import ListCell from '#cwa/templates/components/core/admin/ListCell.vue'
 import PageListStatus from '#cwa/templates/components/core/admin/PageListStatus.vue'
 import { listDate } from '#cwa/templates/components/core/admin/list-date'
-import ResourceModalOverlay from '#cwa/templates/components/core/admin/ResourceModalOverlay.vue'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import CwaUiAlert from '#cwa/templates/components/ui/Alert.vue'
-import PlusIcon from '#cwa/templates/components/ui/icon/PlusIcon.vue'
 import ChevronGlyph from '#cwa/templates/components/core/ui/ChevronGlyph.vue'
 import { useDataList } from '#cwa-layer/_composables/useDataList'
-import { useListPage } from '#cwa-layer/_composables/useListPage'
 import { useListRoutes } from '#cwa-layer/_composables/useListRoutes'
 import { useDataType } from '#cwa-layer/_composables/useDataType'
 import { useDynamicPageLoader } from '#cwa-layer/_composables/useDynamicPageLoader'
 import type { CwaResource } from '#cwa/resources/resource-utils'
-import { definePageMeta, useCwa, useCwaResourceRoute, useHead } from '#imports'
-
-const listContent = ref<InstanceType<typeof ListContent> | null>(null)
+import { definePageMeta, useCwa, useCwaResourceRoute } from '#imports'
 
 const $cwa = useCwa()
 const { dataType, dataTypeClassName } = useDataType()
 
-const { goToAdd, triggerReload, computedItemLink } = useListPage(listContent)
 const { getInternalResourceLink } = useCwaResourceRoute()
 const { loadDynamicPageOptions, dynamicPages } = useDynamicPageLoader()
 const { routes, known, error: routesError, now, load, retry: retryRoutes } = useListRoutes('pageData')
@@ -144,11 +121,6 @@ const orderOptions = [
 const docs = ref<CwaApiDocumentationDataInterface>()
 const names = computed(() => pageDataNames(dataTypeClassName.value, docs.value))
 
-const countText = computed(() => {
-  const total = listContent.value?.total
-  return typeof total === 'number' ? `${total} ${total === 1 ? names.value.singular : names.value.plural}` : undefined
-})
-
 useDataList()
 
 onMounted(async () => {
@@ -168,12 +140,6 @@ watchEffect(async () => {
   if (dataType.value) {
     endpoint.value = docs.value?.entrypoint?.[dataType.value]
   }
-})
-
-useHead({
-  title: () => {
-    return `${capitalise(names.value.plural)} - Page Data`
-  },
 })
 
 definePageMeta({

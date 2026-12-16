@@ -1,3 +1,4 @@
+<!-- The root layout: the CWA layout for the page, with the admin header and manager for editors. -->
 <template>
   <div
     id="cwa-root-layout"
@@ -15,9 +16,11 @@
         class="cwa:absolute cwa:top-0 cwa:mt-1.5 cwa:left-1/2 cwa:-translate-x-1/2 cwa:z-50"
       />
       <SessionLock v-if="showHeader || $cwa.auth.twoFactorEnrolmentRequired" />
-      <CwaUiAlertWarning v-if="showAdmin && unresolvableWarning">
+      <EditorWarning
+        v-if="showAdmin && unresolvableWarning"
+      >
         <p>{{ unresolvableWarning }}</p>
-      </CwaUiAlertWarning>
+      </EditorWarning>
     </ClientOnly>
     <component
       :is="resolvedComponent"
@@ -47,6 +50,7 @@
 </template>
 
 <script setup lang="ts">
+import EditorWarning from '#cwa/templates/components/core/ui/EditorWarning.vue'
 import { computed, defineAsyncComponent, ref, getCurrentInstance, watch, nextTick } from 'vue'
 import type { Component } from 'vue'
 import { consola as logger } from 'consola'
@@ -60,7 +64,7 @@ import { styleClasses } from '#build/cwa-styles'
 // @ts-ignore
 import { adminShellRoles } from '#build/cwa-extension-menu'
 
-const SessionLock = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/header/_parts/session-lock-loader').then(module => module.default))
+const SessionLock = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/_parts/session-lock-loader').then(module => module.default))
 
 const $cwa = useCwa()
 const resourceManager = ref<null | InstanceType<typeof LazyCwaAdminResourceManager>>(null)
@@ -165,7 +169,6 @@ watch(() => $cwa.admin.isEditing, () => {
 })
 
 watch(() => $cwa.admin.isEditing, async () => {
-  // when lots of elements on the page are replaced with drafts, it can cause the scroll to revert to the top of the page. Prevent this.
   // we may need to wait for other components to have loaded in from drafts... todo: have a think about draft component loading and taking some time.
   await nextTick()
   setTimeout(() => {

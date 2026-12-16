@@ -8,10 +8,11 @@ import { axe } from '../../../../../../../../test/utils/axe'
 import { drawsOpenLine, drawsOpenState, shownFill } from '../../../../../../../../test/utils/kit-css'
 import PresenceIndicator from './PresenceIndicator.vue'
 import { navigateTo } from '#app/composables/router'
-import * as cwaComposable from '#cwa/composables/cwa'
-import { Presence, presenceColour, SELF_COLOUR } from '#cwa/admin/presence'
+import * as cwaComposable from '#cwa/composables/public/cwa'
+import { Presence, presenceColour, SELF_COLOUR } from '#cwa/admin/realtime/presence'
 import { ResourcesStore } from '#cwa/storage/stores/resources/resources-store'
 import type Cwa from '#cwa/cwa'
+import { CwaServices } from '#cwa/cwa-services'
 
 const cwaConfig = vi.hoisted(() => ({
   resourcesConfig: { HtmlContent: { name: 'Rich text' } } as Record<string, any>,
@@ -50,6 +51,7 @@ const flush = vi.fn(async () => {
 function mockCwa(byId: Record<string, Record<string, unknown>> = {}) {
   const state = reactive({ byId })
   const cwa = {
+    services: new CwaServices(),
     apiUrlBase: 'https://api.test',
     auth: { user: { '@id': ME.id } },
     cwaFetch: { fetch: vi.fn().mockResolvedValue(undefined) },

@@ -6,7 +6,7 @@ import { Headers } from 'ofetch'
 import { storeToRefs } from 'pinia'
 import { computed, reactive } from 'vue'
 import { consola as logger } from 'consola'
-import Mercure from '../mercure'
+import Mercure from '../mercure/mercure'
 import ApiDocumentation from '../api-documentation'
 import { FetcherStore } from '../../storage/stores/fetcher/fetcher-store'
 import { ResourcesStore } from '../../storage/stores/resources/resources-store'
@@ -23,6 +23,7 @@ import type { CwaCurrentResourceInterface } from '../../storage/stores/resources
 import { CwaResourceApiStatuses } from '../../storage/stores/resources/state'
 import FetchStatusManager from './fetch-status-manager'
 import * as app from 'nuxt/app'
+import { mockedInstance } from '../../../../test/utils/mocked-instance'
 
 vi.mock('../../storage/stores/fetcher/fetcher-store', () => {
   return {
@@ -44,7 +45,7 @@ vi.mock('../../storage/stores/resources/resources-store', () => {
     }),
   }
 })
-vi.mock('../mercure')
+vi.mock('../mercure/mercure')
 vi.mock('../api-documentation')
 vi.mock('vue', async () => {
   const actual = await vi.importActual<{ watch: typeof vue.watch, watchEffect: typeof vue.watchEffect, computed: typeof vue.computed }>('vue')
@@ -108,16 +109,16 @@ function createFetchStatusManager(): FetchStatusManager {
     },
   }
 
-  const fetcherStore = new FetcherStore()
+  const fetcherStore = mockedInstance(FetcherStore)
   vi.spyOn(fetcherStore, 'useStore').mockImplementation(() => {
     return fetcherUseStoreResult
   })
-  const resourcesStore = new ResourcesStore()
+  const resourcesStore = mockedInstance(ResourcesStore)
   vi.spyOn(resourcesStore, 'useStore').mockImplementation(() => {
     return resourcesUseStoreResult
   })
-  const mercure = new Mercure()
-  const apiDocumentation = new ApiDocumentation()
+  const mercure = mockedInstance(Mercure)
+  const apiDocumentation = mockedInstance(ApiDocumentation)
   return new FetchStatusManager(fetcherStore, mercure, apiDocumentation, resourcesStore, undefined, capturedNuxtApp as never)
 }
 
@@ -700,9 +701,6 @@ describe('FetchStatusManager -> finishFetch (finish a fetch chain)', () => {
     const result = await fetchStatusManager.finishFetch({
       token: 'a-token',
     })
-
-    // expect(vue.computed).toHaveBeenCalledTimes(1)
-    // expect(vue.computed.mock.calls[0][0]).toBeTypeOf('function')
 
     expect(vue.watch.mock.calls[0][0]).toBe(fetchStatusManager.computedFetchChainComplete.mock.results[0].value)
     expect(vue.watch.mock.calls[0][1]).toBeTypeOf('function')

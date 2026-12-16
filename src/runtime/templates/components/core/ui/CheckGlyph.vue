@@ -1,3 +1,4 @@
+<!-- A tick glyph for chosen options, pressed toggles and saved states. -->
 <template>
   <svg
     viewBox="0 0 16 16"

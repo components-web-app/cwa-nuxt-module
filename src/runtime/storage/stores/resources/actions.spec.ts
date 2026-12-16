@@ -14,7 +14,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import * as app from 'nuxt/app'
 import { createError } from 'h3'
 import { toRaw } from 'vue'
-import * as processComposables from '../../../composables/process'
+import * as processComposables from '../../../utils/process'
 
 vi.mock('../../../resources/resource-utils', async (importOriginal) => {
   const actual = await importOriginal<typeof ResourceUtils>()
@@ -1393,7 +1393,6 @@ describe('resources action -> resetNewResource', () => {
         '@id': resourceIri,
         '@type': 'ComponentPosition',
         '_metadata': { persisted: false },
-        // no componentGroup
       },
     }
     resourcesState.current.allIds.push(resourceIri)
@@ -1410,7 +1409,7 @@ describe('resources action -> resetNewResource', () => {
 
     const groupIri = '/_/component_groups/group-1'
     const resourceIri = '__new__'
-    resourcesState.current.byId[groupIri] = { apiState: { status: undefined } } // no data
+    resourcesState.current.byId[groupIri] = { apiState: { status: undefined } }
     resourcesState.current.byId[resourceIri] = {
       apiState: { status: undefined },
       data: {
@@ -1828,5 +1827,45 @@ describe('resources action -> mergeNewResource applies one held resource for a c
     resourcesActions.mergeNewResource('/component/a')
 
     expect(resourcesState.current.byId['/component/a']?.data?.title).toBe('old')
+  })
+})
+
+describe('resources action -> setFieldState (#458)', () => {
+  function setup() {
+    const resourcesState = state()
+    const resourcesActions = actions(resourcesState, getters(resourcesState))
+    resourcesState.current.byId['/component/a'] = { apiState: { status: undefined }, data: { '@id': '/component/a', '@type': 'A' } }
+    return { resourcesState, resourcesActions }
+  }
+  const saving = { status: 'saving', waiting: false, slow: false } as const
+
+  test('writes a field\'s state as a new object, so a watcher of the resource\'s states hears it, and keeps the other fields', () => {
+    const { resourcesState, resourcesActions } = setup()
+    resourcesActions.setFieldState({ iri: '/component/a', field: 'title', state: saving })
+    const before = resourcesState.current.byId['/component/a']!.fieldStates
+
+    resourcesActions.setFieldState({ iri: '/component/a', field: 'subtitle', state: saving })
+
+    expect(resourcesState.current.byId['/component/a']!.fieldStates).not.toBe(before)
+    expect(resourcesState.current.byId['/component/a']!.fieldStates).toStrictEqual({ title: saving, subtitle: saving })
+  })
+
+  test('no state removes the field, and leaves a resource that never had one without the key', () => {
+    const { resourcesState, resourcesActions } = setup()
+    resourcesActions.setFieldState({ iri: '/component/a', field: 'title', state: undefined })
+    expect(resourcesState.current.byId['/component/a']).not.toHaveProperty('fieldStates')
+
+    resourcesActions.setFieldState({ iri: '/component/a', field: 'title', state: saving })
+    resourcesActions.setFieldState({ iri: '/component/a', field: 'title', state: undefined })
+
+    expect(resourcesState.current.byId['/component/a']!.fieldStates).toStrictEqual({})
+  })
+
+  test('a resource not in the store is left out, never created', () => {
+    const { resourcesState, resourcesActions } = setup()
+
+    resourcesActions.setFieldState({ iri: '/component/gone', field: 'title', state: saving })
+
+    expect(resourcesState.current.byId['/component/gone']).toBeUndefined()
   })
 })

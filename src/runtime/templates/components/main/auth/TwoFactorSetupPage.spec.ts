@@ -9,7 +9,7 @@ import TwoFactorSetupPage from './TwoFactorSetupPage.vue'
 
 const fetch = vi.hoisted(() => vi.fn())
 const site = vi.hoisted(() => ({ name: 'Example Site' as string | undefined }))
-vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => ({ cwaFetch: { fetch }, siteConfig: { config: { siteName: site.name } } }) }))
+vi.mock('#cwa/composables/public/cwa', () => ({ useCwa: () => ({ cwaFetch: { fetch }, siteConfig: { config: { siteName: site.name } } }) }))
 
 const URI = 'otpauth://totp/Example:admin?secret=JBSWY3DPEHPK3PXP&issuer=Example'
 const TOTP_ONLY = { enabled: false, methods: [], enrolMethods: ['totp'], required: true, recoveryCodesRemaining: 0, passkeysAvailable: false, passkeys: [], trustedDeviceDays: 30 }

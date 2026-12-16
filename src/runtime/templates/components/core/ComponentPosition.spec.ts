@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { flushPromises, mount, shallowMount } from '@vue/test-utils'
-import { computed, defineComponent, h, ref } from 'vue'
+import { computed, createApp, defineComponent, h, ref } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
-import * as cwaComposable from '../../../composables/cwa'
-import * as cwaResourceComposables from '../../../composables/cwa-resource'
+import * as cwaComposable from '../../../composables/public/cwa'
+import * as cwaResourceComposables from '../../../composables/public/cwa-resource'
 import * as cwaResourceManageableComposable from '../../../composables/cwa-resource-manageable'
 import ComponentPosition from './ComponentPosition.vue'
 import ResourceLoader from './ResourceLoader.vue'
@@ -243,6 +243,7 @@ describe('ComponentPosition', () => {
         { fetchBatch: vi.fn().mockResolvedValue(undefined) } as never,
         { emptyStack: vi.fn(), resourceStackManager: { forcePublishedVersion: { value: undefined } } } as never,
         resources,
+        createApp({}),
       )
       const store = resourcesStoreDef.useStore()
       store.saveResource({ resource: { '@id': liveIri, '@type': 'HtmlContent', 'draftResource': draftIri, 'componentPositions': [positionIri], '_metadata': { persisted: true, publishable: { published: true } } } as never })
@@ -281,7 +282,7 @@ describe('ComponentPosition', () => {
         global: {
           stubs: {
             ComponentPlaceholder: true,
-            CwaUiAlertWarning: { template: '<div class="warning"><slot /></div>' },
+            CwaUiAlert: { template: '<div class="warning"><slot /></div>' },
           },
           components: {
             CwaComponentHtmlContent: { name: 'CwaComponentHtmlContent', props: ['iri'], template: '<div class="html-content">{{ iri }}</div>' },

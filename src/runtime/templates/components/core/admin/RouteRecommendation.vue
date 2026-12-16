@@ -1,3 +1,4 @@
+<!-- Suggests a route path, from the page title, with a button to use it. -->
 <script setup lang="ts">
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import StateGlyph from '#cwa/templates/components/core/ui/StateGlyph.vue'

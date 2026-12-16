@@ -63,7 +63,7 @@ const { localResourceData, isLoading, loadFailed, loadResource, runAction, actio
   defaultResource: () => ({}),
 })
 
-const invoice = useCwaResourceUpload(computed(() => localResourceData.value?.['@id']), 'invoice', 'Invoice')
+const invoice = useCwaResourceUpload(computed(() => localResourceData.value?.['@id']), { field: 'invoice', label: 'Invoice' })
 
 const tabs = [{ key: 'details', label: 'Details' }, { key: 'info', label: 'Info' }]
 const lineColumns = [

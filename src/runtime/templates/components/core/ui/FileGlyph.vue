@@ -1,3 +1,4 @@
+<!-- A file glyph for file uploads that are not images. -->
 <template>
   <svg
     viewBox="0 0 16 16"

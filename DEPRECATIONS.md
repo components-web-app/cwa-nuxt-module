@@ -18,9 +18,9 @@ route as its own. Navigating from one (`/_cwa/connect`) to a page whose layout h
 loaded mounts that page with no layout, then again inside the layout, and anything
 typed or autofilled in between is lost. Nuxt's prefetch plugin loads the layout first
 only when page meta names it, and the module's default layout is the `appLayout` route
-rule, so `plugin-route-layout.client.ts` loads that layout in a `beforeEach`.
+rule, so `plugins/route-layout.client.ts` loads that layout in a `beforeEach`.
 
-**Delete:** `src/runtime/plugin-route-layout.client.ts`, its spec, its `addPlugin` in
+**Delete:** `src/runtime/plugins/route-layout.client.ts`, its spec, its `addPlugin` in
 `module.ts` and the test in `module.spec.ts`.
 
 **First:** a Nuxt release that keeps the old page on screen until a new layout's code
@@ -29,20 +29,22 @@ page meta's (check that scenario 126 still passes with the plugin removed).
 
 ---
 
-## Remove when the bundle defaults a page's title to `null`
+## Remove when the bundle clears stored `'Unnamed Page'` titles
 
 ### Skipping the `'Unnamed Page'` title
 
-`AbstractPage::$title` defaults to `'Unnamed Page'`, so a page or page data with
-no title stores that string. `cwa-page.vue` treats it as no title when it builds
-`<title>`, so it is not joined into nested titles and page data falls back to its
+`AbstractPage::$title` used to default to `'Unnamed Page'`, so a page or page
+data made before it defaulted to `null` may still store that string.
+`cwa-page.vue` treats it as no title when it builds `<title>`, so it is not joined into nested titles and page data falls back to its
 page's title ([#388](https://github.com/components-web-app/cwa-nuxt-module/issues/388)).
 
 **Delete:** `API_DEFAULT_PAGE_TITLE` and `ownTitle` in `cwa-page.vue`, and the
 three `API default title` tests in `cwa-page.spec.ts`.
 
-**First:** an api-components-bundle release with a `null` default and a migration
-clearing stored `'Unnamed Page'` titles ([api-components-bundle#439](https://github.com/components-web-app/api-components-bundle/issues/439)).
+**First:** an api-components-bundle migration clearing stored `'Unnamed Page'`
+titles ([api-components-bundle#439](https://github.com/components-web-app/api-components-bundle/issues/439)).
+The bundle already defaults a new page's title to `null`; only that migration is
+outstanding.
 
 ---
 
@@ -57,16 +59,17 @@ merged `ab76fc8b`), where search is a **single `search` parameter** ORed across
 whichever fields each resource declares.
 
 The admin's search box binds to `search` alone, but `ListContent` still adds the
-old per-field names to the request so a list keeps working against an API that
-has not migrated ([#328](https://github.com/components-web-app/cwa-nuxt-module/issues/328)).
+old per-field names, passed in through `CwaAdminList`'s `searchFields` prop, to
+the request so a list keeps working against an API that has not migrated ([#328](https://github.com/components-web-app/cwa-nuxt-module/issues/328)).
 
 **Delete:**
 
 - `searchFields` from `ListContent.vue`, and the `buildRequestQuery` branch that
   expands `search` into those names
+- the `searchFields` prop of `CwaAdminList` (`src/runtime/templates/components/main/admin/List.vue`)
+  and its pass-through to `ListContent`
 - `:search-fields` from the five list pages — `layouts.vue`, `pages.vue`,
   `routes.vue`, `users.vue`, `data/[type].vue`
-- the per-property names in `SearchResource.vue`, keeping only `search`
 - the transition notes in the CLAUDE.md section for #328
 
 **Precondition:** every application entity an admin list shows declares a
@@ -96,7 +99,7 @@ on the template ([#345](https://github.com/components-web-app/cwa-nuxt-module/is
 
 The public key is still read, after the private one and before
 `apiUrlBrowser`, so an application that has not moved its environment variable
-keeps working. `server-plugin.ts` warns once per server process when it is the
+keeps working. `site-config-plugin.ts` warns once per server process when it is the
 key that supplied the server's URL.
 
 **Delete:**
@@ -104,8 +107,8 @@ key that supplied the server's URL.
 - the `publicApiUrl` branch of the server half of `resolveApiUrl`
   (`src/runtime/api/api-url.ts`), leaving private then browser
 - the `'public'` member of `ApiUrlSource`, if nothing else reports it
-- the `source === 'public'` warning in `src/runtime/server/server-plugin.ts`,
-  and the `the deprecated public API URL` describe in `server-plugin.spec.ts`
+- the `source === 'public'` warning in `src/runtime/server/site-config-plugin.ts`,
+  and the `the deprecated public API URL` describe in `site-config-plugin.spec.ts`
 - the `falls back to the deprecated public URL` cases in
   `src/runtime/api/api-url.spec.ts` and `src/runtime/cwa.spec.ts`
 
@@ -118,40 +121,6 @@ sets only the public key would fall back to `apiUrlBrowser`, which is usually th
 public URL of the same API — so the server would start routing its own requests
 back out through the edge instead of reaching the API directly, and only the
 latency and the cache behaviour would say so.
-
----
-
-## Remove when every API exposes a health endpoint
-
-### A 404 from the readiness probe counts as ready
-
-`/_cwa/readiness` requests the API's `/_/health`
-([api-components-bundle#312](https://github.com/components-web-app/api-components-bundle/issues/312))
-and reports 503 for anything that says the API is not answering. A **404** is
-deliberately treated as **ready**, with a warning naming the URL tried.
-
-That endpoint does not exist on any released bundle. A hard 503 would leave
-every current site permanently un-ready, so the pod would never enter service
-and the deploy would never come up — a diagnostic that can brick a rollout is
-worse than one that occasionally over-reports. A 404 also proves the request was
-routed: TCP connected, TLS validated, PHP answered and Symfony matched nothing.
-
-The cost is narrow and stated rather than defended: an `apiUrl` pointing at the
-Nuxt app itself would also 404 and read as ready. The warning names the URL.
-
-**Delete:**
-
-- the `status === 404` branch in `classifyReadiness` (`src/runtime/server/readiness.ts`),
-  so a 404 falls through to the `status >= 400` branch — or make it not ready,
-  whichever is right at the time
-- `a 404 is ready but reported, because the API may predate the health endpoint`
-  in `src/runtime/server/readiness.spec.ts`, and
-  `is ready but warns when the API has no health endpoint` in
-  `cwa-readiness.get.spec.ts`
-- this entry, and the paragraph in the CLAUDE.md readiness section
-
-**Precondition:** every supported application runs a bundle exposing `/_/health`.
-Until then a 404 is the normal answer, not a fault.
 
 ---
 
@@ -183,28 +152,3 @@ with the override.
 **Delete:** the override, once `@tailwindcss/typography` depends on
 postcss-selector-parser ≥ 7.1.6; check with `pnpm audit` after removing it.
 
----
-
-## Remove when the module requires an API that stores page UI names in full
-
-### A page `uiComponent` stored without the `CwaPage` prefix
-
-Admin-made pages used to store `uiComponent` short (`PrimaryPageTemplate`). The
-admin now saves the full component name (`CwaPagePrimaryPageTemplate`), and
-api-components-bundle#431 prefixes a short value on every page write, with
-`silverback:api-components:prefix-page-ui-components` to fix stored rows
-([#384](https://github.com/components-web-app/cwa-nuxt-module/issues/384)).
-Until then a short value is still read in places.
-
-**Delete:**
-
-- `fullPageUiName` and the `pageUiComponentModel` computed in
-  `PageResourceAdminModal.vue`, binding the Page UI
-  select straight to `localResourceData.uiComponent`, and their "stored short"
-  tests
-- the "still stored short" test in `src/layer/pages/_cwa/index/pages.spec.ts`
-- the short-name handling in `ResourceLoader.vue` (`resourceUiComponent`) and
-  `templateName()` in `admin/stranded-component-groups.ts`
-
-**Precondition:** the module requires an api-components-bundle release
-containing #431, and its upgrade notes tell sites to run the prefix command.

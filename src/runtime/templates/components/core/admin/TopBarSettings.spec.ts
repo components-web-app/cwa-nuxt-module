@@ -15,7 +15,7 @@ const { areas } = vi.hoisted(() => ({
 const developer = vi.hoisted(() => ({ topBar: undefined as string[] | undefined }))
 
 vi.mock('#build/cwa-extension-areas', () => ({ extensionAreas: areas }))
-vi.mock('#build/cwa-admin-top-bar', () => ({
+vi.mock('#build/cwa-admin-options', () => ({
   get topBarDefault() {
     return developer.topBar
   },

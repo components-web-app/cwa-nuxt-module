@@ -13,7 +13,7 @@ import CwaUiSelect from '#cwa/templates/components/ui/Select.vue'
 import CwaUiTextarea from '#cwa/templates/components/ui/Textarea.vue'
 import CwaUiToggle from '#cwa/templates/components/ui/Toggle.vue'
 import type { CwaPageDataMeta } from '#cwa/types'
-import * as cwaComposable from '#cwa/composables/cwa'
+import * as cwaComposable from '#cwa/composables/public/cwa'
 import { axe } from '../../../../../../test/utils/axe'
 
 const mocks = vi.hoisted(() => ({

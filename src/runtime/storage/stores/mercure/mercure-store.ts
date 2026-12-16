@@ -1,3 +1,4 @@
+// The Mercure Pinia store, defined per Cwa store name.
 import {
   defineStore,
 } from 'pinia'
@@ -9,16 +10,10 @@ import type {
 import type { CwaMercureStateInterface } from './state'
 import CwaMercureState from './state'
 
-/**
- * Interface Definitions
- */
 export type CwaMercureInterface = CwaMercureStateInterface
 export type CwaMercureStoreDefinitionInterface = CwaPiniaStoreDefinitionInterface<`${string}.mercure`, CwaMercureInterface>
 export type CwaMercureStoreInterface = CwaPiniaStoreInterface<`${string}.mercure`, CwaMercureInterface>
 
-/**
- * Main Store Class
- */
 export class MercureStore implements CwaStore {
   private readonly storeDefinition: CwaMercureStoreDefinitionInterface
 

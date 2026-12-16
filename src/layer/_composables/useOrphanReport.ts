@@ -1,8 +1,9 @@
+// Loads an orphan report, requests a scan and polls until it changes.
 import { computed, getCurrentScope, onScopeDispose, ref } from 'vue'
 import type { Ref } from 'vue'
 import { consola as logger } from 'consola'
-import { useCwa } from '#cwa/composables/cwa'
-import type { OrphanedFileReport, OrphanedResourceReport } from '#cwa/api/orphaned-resources'
+import { useCwa } from '#cwa/composables/public/cwa'
+import type { OrphanedFileReport, OrphanedResourceReport } from '#cwa/api/reports/orphaned-resources'
 
 const SCAN_POLL_ATTEMPTS = 5
 const SCAN_POLL_INTERVAL = 2000

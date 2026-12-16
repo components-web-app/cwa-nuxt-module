@@ -5,7 +5,7 @@ import { createApp, createElementVNode, createSSRApp, defineComponent, h, nextTi
 import type { DirectiveBinding, Ref } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import { vCwaHtml } from '#cwa/directives/cwa-html'
-import { useCwaHtmlContent } from '#cwa/composables/component/html-content'
+import { useCwaHtmlContent } from '#cwa/composables/public/cwa-html-content'
 
 vi.mock('vue-router', () => ({
   useRouter: () => ({}),

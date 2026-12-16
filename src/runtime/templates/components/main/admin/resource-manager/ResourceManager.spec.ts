@@ -5,17 +5,19 @@ import type { VNode } from 'vue'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { CwaUserRoles } from '#cwa/storage/stores/auth/state'
-import { useCloneMode } from '#cwa/admin/clone-mode'
+import { useCloneMode } from '#cwa/admin/clone/clone-mode'
 import type Cwa from '#cwa/cwa'
 import { announceKey } from '#cwa/templates/components/core/ui/field-keys'
-import { barActionKey } from '#cwa/admin/action-focus'
+import { barActionKey } from '#cwa/admin/editing/action-focus'
 import { ErrorType } from '#cwa/storage/stores/error/state'
 import { consola } from 'consola'
 import CwaUiManagerTab from '#cwa/templates/components/ui/ManagerTab.vue'
 import Group from './_tabs/group/Group.vue'
-import { SHORT_SCREEN_QUERY, useOneBar } from '#cwa/admin/one-bar'
+import { SHORT_SCREEN_QUERY, useOneBar } from '#cwa/admin/editing/one-bar'
 import { axe } from '../../../../../../../test/utils/axe'
 import { stubVisualViewport } from '../../../../../../../test/utils/sheet-media'
+import { fakeSetFieldState } from '../../../../../../../test/utils/fake-field-states'
+import { CwaServices } from '#cwa/cwa-services'
 
 vi.mock('#cwa/templates/components/main/admin/resource-manager/_parts/ClonePlacementMenu.vue', () => ({
   __esModule: true,
@@ -35,8 +37,8 @@ vi.mock('#cwa/templates/components/main/admin/resource-manager/_parts/LinkMenu.v
   },
 }))
 
-vi.mock('#cwa/admin/edit-on-click', async importOriginal => ({
-  ...await importOriginal<typeof import('#cwa/admin/edit-on-click')>(),
+vi.mock('#cwa/admin/editing/edit-on-click', async importOriginal => ({
+  ...await importOriginal<typeof import('#cwa/admin/editing/edit-on-click')>(),
   replayEditClick: vi.fn(async () => {}),
 }))
 
@@ -49,7 +51,7 @@ const resolverState = vi.hoisted(() => ({
   ops: null as any,
 }))
 
-vi.mock('#cwa/templates/components/core/useDataResolver', () => ({
+vi.mock('#cwa/templates/components/main/admin/resource-manager/_parts/data-resolver', () => ({
   useDataResolver: vi.fn((allMeta: any, ops: any) => {
     resolverState.allMeta = allMeta
     resolverState.ops = ops
@@ -62,7 +64,7 @@ vi.mock('#cwa/composables/transitions', () => ({
 
 const confirmState = vi.hoisted(() => ({ reveal: vi.fn(async () => ({ isCanceled: false })) }))
 
-vi.mock('#cwa/admin/confirm-dialog', () => ({
+vi.mock('#cwa/admin/dialogs/confirm-dialog', () => ({
   createConfirmDialog: vi.fn(async () => ({ reveal: confirmState.reveal })),
 }))
 
@@ -81,7 +83,7 @@ const { useCwa } = vi.hoisted(() => ({
 }))
 
 mockNuxtImport('useCwa', () => useCwa)
-vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => cwaState.cwa }))
+vi.mock('#cwa/composables/public/cwa', () => ({ useCwa: () => cwaState.cwa }))
 
 function makeStackManager(overrides: Record<string, any> = {}) {
   return {
@@ -115,6 +117,7 @@ function makeCwa(opts: {
 } = {}) {
   const stackManager = opts.stackManager ?? makeStackManager()
   return {
+    services: new CwaServices(),
     navigationDisabled: opts.navigationDisabled ?? opts.isEditing ?? false,
     admin: {
       isEditing: opts.isEditing ?? false,
@@ -157,8 +160,8 @@ async function mountManager(attachTo?: HTMLElement) {
           } },
           template: '<div class="manager-tabs-stub" @click="$emit(\'click\', 1)"><button v-for="(tab, index) of tabs" :id="`${idPrefix}-tab-${index}`" type="button">{{ tab?.name }}</button></div>',
         },
-        CwaAdminResourceManagerContextMenu: {
-          name: 'CwaAdminResourceManagerContextMenu',
+        ResourceManagerContextMenu: {
+          name: 'ResourceManagerContextMenu',
           props: ['modelValue', 'point'],
           template: '<div class="context-menu-stub" />',
         },
@@ -460,7 +463,7 @@ describe('ResourceManager', () => {
     })
 
     test('a disabled Publish going to a field selects the tab that holds it and focuses its control, as the status does', async () => {
-      const { focusFirstField } = await import('#cwa/admin/write-violations')
+      const { focusFirstField } = await import('#cwa/admin/saving/write-violations')
       const calls: number[] = []
       selectOriginal.fn = index => calls.push(index)
       const FieldTab = { name: 'FieldTab', render: () => h('div', { 'data-cwa-field': 'rawPath' }, [h('input', { 'data-testid': 'url-input' })]) }
@@ -482,7 +485,7 @@ describe('ResourceManager', () => {
     })
 
     test('a refused write of the selected resource has its violations put on its tab fields, and the tab holding the first is shown without moving focus (#461)', async () => {
-      const { unclaimedViolations } = await import('#cwa/admin/write-violations')
+      const { unclaimedViolations } = await import('#cwa/admin/saving/write-violations')
       const calls: number[] = []
       selectOriginal.fn = index => calls.push(index)
       const FieldTab = { name: 'FieldTab', render: () => h('div') }
@@ -492,7 +495,7 @@ describe('ResourceManager', () => {
       })
       const cwa = makeCwa({ stackManager })
       const selected = reactive({ data: { '@id': '/component/1' } })
-      cwaState.cwa = { ...cwa, resourcesManager: {}, resources: { ...cwa.resources, getResource: () => ({ value: selected }), findAllPublishableIris: (iri: string) => [iri] } }
+      cwaState.cwa = { ...cwa, resourcesManager: { onWriteSaved: () => () => undefined, setFieldState: fakeSetFieldState(() => selected) }, resources: { ...cwa.resources, getResource: () => ({ value: selected }), findAllPublishableIris: (iri: string) => [iri] } }
       const wrapper = await mountManager(document.body)
       resolverState.allMeta.value = [{ name: 'Publish', fields: [] }, { name: 'Upload', fields: ['file'] }]
       await nextTick()
@@ -872,19 +875,19 @@ describe('ResourceManager', () => {
     test('renders the context menu for a content admin (bundle #611)', async () => {
       cwaState.cwa = makeCwa({ hasRole: true })
       const wrapper = await mountManager()
-      expect(wrapper.findComponent({ name: 'CwaAdminResourceManagerContextMenu' }).exists()).toBe(true)
+      expect(wrapper.findComponent({ name: 'ResourceManagerContextMenu' }).exists()).toBe(true)
     })
 
     test('renders the context menu for a content editor, who edits drafts (#634)', async () => {
       cwaState.cwa = makeCwa({ canEdit: true })
       const wrapper = await mountManager()
-      expect(wrapper.findComponent({ name: 'CwaAdminResourceManagerContextMenu' }).exists()).toBe(true)
+      expect(wrapper.findComponent({ name: 'ResourceManagerContextMenu' }).exists()).toBe(true)
     })
 
     test('hides the context menu from a user who is not a content admin', async () => {
       cwaState.cwa = makeCwa({ hasRole: false })
       const wrapper = await mountManager()
-      expect(wrapper.findComponent({ name: 'CwaAdminResourceManagerContextMenu' }).exists()).toBe(false)
+      expect(wrapper.findComponent({ name: 'ResourceManagerContextMenu' }).exists()).toBe(false)
     })
   })
 
@@ -1427,7 +1430,7 @@ describe('ResourceManager', () => {
       cwaState.cwa = makeCwa({ isEditing: opts.isEditing ?? true, navigationDisabled: true, stackManager })
       opts.cloning && useCloneMode(cwaState.cwa as Cwa).start('/component/source', 'Source')
       const wrapper = await mountManager()
-      const { replayEditClick } = await import('#cwa/admin/edit-on-click')
+      const { replayEditClick } = await import('#cwa/admin/editing/edit-on-click')
       const toRoot = (event: MouseEvent) => (wrapper.vm as any).clickHandler(event, 'page')
       document.body.addEventListener('click', toRoot)
       return { wrapper, stackManager, replayEditClick: vi.mocked(replayEditClick), stop: () => document.body.removeEventListener('click', toRoot) }
@@ -1631,15 +1634,15 @@ describe('ResourceManager', () => {
       await nextTick()
       expect(preventDefault).toHaveBeenCalled()
       expect(stackManager.completeStack).toHaveBeenCalledWith({ clickTarget: evt.target }, true, 'page')
-      expect(wrapper.findComponent({ name: 'CwaAdminResourceManagerContextMenu' }).props('modelValue')).toBe(true)
-      expect(wrapper.findComponent({ name: 'CwaAdminResourceManagerContextMenu' }).props('point')).toEqual({ x: 20, y: 30, key: expect.any(Number) })
+      expect(wrapper.findComponent({ name: 'ResourceManagerContextMenu' }).props('modelValue')).toBe(true)
+      expect(wrapper.findComponent({ name: 'ResourceManagerContextMenu' }).props('point')).toEqual({ x: 20, y: 30, key: expect.any(Number) })
     })
 
     test('a right-click elsewhere while open reopens the menu at the new point, as a new menu (#461)', async () => {
       const stackManager = makeStackManager({ isContextPopulating: ref(true) })
       cwaState.cwa = makeCwa({ isEditing: true, hasRole: true, stackManager })
       const wrapper = await mountManager()
-      const menu = () => wrapper.findComponent({ name: 'CwaAdminResourceManagerContextMenu' })
+      const menu = () => wrapper.findComponent({ name: 'ResourceManagerContextMenu' })
 
       ;(wrapper.vm as any).contextMenuHandler({ clientX: 20, clientY: 30, preventDefault: vi.fn(), target: document.createElement('div') }, 'page')
       await nextTick()
@@ -1660,7 +1663,7 @@ describe('ResourceManager', () => {
       })
       cwaState.cwa = makeCwa({ isEditing: true, hasRole: true, stackManager })
       const wrapper = await mountManager()
-      const menu = () => wrapper.findComponent({ name: 'CwaAdminResourceManagerContextMenu' })
+      const menu = () => wrapper.findComponent({ name: 'ResourceManagerContextMenu' })
       ;(wrapper.vm as any).contextMenuHandler({ clientX: 20, clientY: 30, preventDefault: vi.fn(), target: document.createElement('div') }, type)
       await nextTick()
       expect(menu().props('modelValue')).toBe(true)
@@ -1682,12 +1685,12 @@ describe('ResourceManager', () => {
       const evt = { clientX: 20, clientY: 30, preventDefault: vi.fn(), target: document.createElement('div') } as unknown as MouseEvent
       ;(wrapper.vm as any).contextMenuHandler(evt, 'page')
       await nextTick()
-      expect(wrapper.findComponent({ name: 'CwaAdminResourceManagerContextMenu' }).props('modelValue')).toBe(true)
+      expect(wrapper.findComponent({ name: 'ResourceManagerContextMenu' }).props('modelValue')).toBe(true)
 
       const evt2 = { clientX: 22, clientY: 31, preventDefault: vi.fn(), target: document.createElement('div') } as unknown as MouseEvent
       ;(wrapper.vm as any).contextMenuHandler(evt2, 'page')
       await nextTick()
-      expect(wrapper.findComponent({ name: 'CwaAdminResourceManagerContextMenu' }).props('modelValue')).toBe(false)
+      expect(wrapper.findComponent({ name: 'ResourceManagerContextMenu' }).props('modelValue')).toBe(false)
     })
   })
 
@@ -1707,7 +1710,7 @@ describe('ResourceManager', () => {
       expect(stackManager.completeStack).not.toHaveBeenCalled()
       expect(stackManager.resetStack).toHaveBeenCalledWith(true)
       expect(stackManager.selectStackIndex).not.toHaveBeenCalled()
-      expect(wrapper.findComponent({ name: 'CwaAdminResourceManagerContextMenu' }).props('modelValue')).toBe(false)
+      expect(wrapper.findComponent({ name: 'ResourceManagerContextMenu' }).props('modelValue')).toBe(false)
     })
   })
 

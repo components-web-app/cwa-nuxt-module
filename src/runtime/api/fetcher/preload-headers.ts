@@ -1,3 +1,4 @@
+// The Preload header paths sent for each resource type.
 import { CwaResourceTypes } from '../../resources/resource-utils'
 
 type PreloadMap = {

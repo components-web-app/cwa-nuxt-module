@@ -1,4 +1,6 @@
+<!-- A kit alert box in an info, success, warning or danger tone, with a title, text and actions. -->
 <script setup lang="ts">
+import { focusRing } from '#cwa/templates/components/core/ui/focus-ring'
 import { computed, useId, useTemplateRef } from 'vue'
 import StateGlyph from '../core/ui/StateGlyph.vue'
 import type { GlyphKind } from '../core/ui/StateGlyph.vue'
@@ -33,8 +35,8 @@ defineExpose({ focus: () => root.value?.focus() })
     :aria-labelledby="title ? titleId : undefined"
     :data-tone="tone"
     data-testid="alert"
-    class="cwa:flex cwa:gap-3 cwa:p-4 cwa:text-control cwa:text-fg cwa:outline-1 cwa:outline-transparent cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-accent-fg"
-    :class="look.box"
+    class="cwa:flex cwa:gap-3 cwa:p-4 cwa:text-control cwa:text-fg"
+    :class="[focusRing, look.box]"
   >
     <StateGlyph
       :kind="look.glyph"

@@ -1,10 +1,11 @@
+<!-- A bar field that hands multi-line text to its on-page editor, or edits it in a dialog when there is none. -->
 <script setup lang="ts">
 import { computed, defineAsyncComponent, ref, useId, useTemplateRef } from 'vue'
 import Field from '../core/ui/Field.vue'
 import { useFieldModel } from '../core/ui/field-context'
 import CwaUiButton from './Button.vue'
-import { findInlineEditor, openInlineEditor } from '#cwa/admin/inline-editors'
-import { useCwa } from '#cwa/composables/cwa'
+import { findInlineEditor, openInlineEditor } from '#cwa/admin/editing/inline-editors'
+import { useCwa } from '#cwa/composables/public/cwa'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
 
 const CwaUiDialog = defineAsyncComponent(() => import('./Dialog.vue'))

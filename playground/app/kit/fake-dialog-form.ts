@@ -1,7 +1,7 @@
 import { computed, reactive, ref } from 'vue'
 import isEqual from 'lodash-es/isEqual'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
-import type { FocusedPeer } from '#cwa/admin/presence'
+import type { FocusedPeer } from '#cwa/admin/realtime/presence'
 import type { CwaFieldState } from '#cwa/storage/stores/resources/state'
 import type { DialogFieldConflict, DialogForm } from '#cwa/templates/components/core/ui/dialog-form'
 

@@ -5,13 +5,13 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import type { DOMWrapper } from '@vue/test-utils'
 import { axe } from '../../../../../../test/utils/axe'
 import { drawsFocusRing } from '../../../../../../test/utils/focus-ring'
-import { findInlineEditor, openInlineEditor, registerBarStatus } from '#cwa/admin/inline-editors'
+import { findInlineEditor, openInlineEditor, registerBarStatus } from '#cwa/admin/editing/inline-editors'
 import type { CwaFieldState } from '#cwa/storage/stores/resources/state'
 import type { RemoteFieldChange, ResourceModelField } from '#cwa/resources/model-editors'
 import InlineEdit from './InlineEdit.vue'
 
-const cwa = vi.hoisted(() => ({ resources: { isIriPublishableEquivalent: () => false } }))
-vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => cwa }))
+const cwa = await vi.hoisted(async () => ({ services: new (await import('#cwa/cwa-services')).CwaServices(), resources: { isIriPublishableEquivalent: () => false } }))
+vi.mock('#cwa/composables/public/cwa', () => ({ useCwa: () => cwa }))
 
 const EDITOR = '[data-testid="inline-edit-editor"]'
 

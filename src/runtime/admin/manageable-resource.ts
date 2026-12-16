@@ -1,3 +1,4 @@
+// Makes one rendered resource selectable in edit mode: its elements, clicks, keyboard access and stack item.
 import { resourcesConfig } from '#build/cwa-config'
 import { CwaResourceTypes, getResourceTypeFromIri } from '#cwa/resources/resource-utils'
 import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
@@ -15,11 +16,9 @@ import {
 } from 'vue'
 import type { ComponentPublicInstance, Ref, WatchStopHandle, ComputedRef } from 'vue'
 import type Cwa from '../cwa'
-import { lazyImport } from '../lazy-import'
 import ManagerTabsResolver from './manager-tabs-resolver'
+import { registerInstance, unregisterInstance } from './editing/manageable-instances'
 import type { CwaCurrentResourceInterface } from '#cwa/storage/stores/resources/state'
-
-const manageableInstances = lazyImport(() => import('./manageable-instances'))
 
 const NATIVELY_FOCUSABLE = 'a[href], button, input, select, textarea, summary, [contenteditable]:not([contenteditable="false"])'
 
@@ -53,10 +52,7 @@ export default class ManageableResource {
     this.keydownListener = this.keydownListener.bind(this)
   }
 
-  // PUBLIC
   public init(iri: Ref<string | undefined>) {
-    // because we need to be able to call this once resolving an IRI in some cases, if this is called again with a new
-    // IRI, we should destroy what we need to for the old iri which is no longer relevant for this component instance
     this.clear(false)
     this.currentIri = iri
     this.$cwa.admin.eventBus.on('componentMounted', this.componentMountedListener)
@@ -157,7 +153,6 @@ export default class ManageableResource {
         this.unwatchCurrentIri = undefined
       }
       if (this.currentIri) {
-        // must set to undefined and not just update the reactive variable as the reactive is probably a readonly prop
         this.currentIri = undefined
       }
     }
@@ -165,7 +160,6 @@ export default class ManageableResource {
     this.isIriInit = false
   }
 
-  // REFRESHING INITIALISATION
   private componentMountedListener(iri: string) {
     // to avoid firing the initialisation in the wrong order, where the component needs to be the first click event fired in the stack, we skip here and let the manageable composable call the initialisation of the click handler before emitting the componentMounted event
     const currentIri = this.currentIri?.value
@@ -230,7 +224,6 @@ export default class ManageableResource {
     })
   }
 
-  // GET DOM ELEMENTS TO ADD CLICK EVENTS TO
   private getAllEls(): any[] {
     const allSiblings: any[] = []
     const subTree = this.component.$?.subTree
@@ -269,7 +262,7 @@ export default class ManageableResource {
     if (this.registeredIri === undefined) {
       return
     }
-    manageableInstances.loaded?.unregisterInstance(this.$cwa, this.registeredIri, this.domElements)
+    unregisterInstance(this.$cwa, this.registeredIri, this.domElements)
     this.registeredIri = undefined
   }
 
@@ -280,16 +273,7 @@ export default class ManageableResource {
       return
     }
     this.registeredIri = iri
-    const loaded = manageableInstances.loaded
-    if (loaded) {
-      loaded.registerInstance(this.$cwa, iri, this.domElements)
-      return
-    }
-    void manageableInstances.load().then((module) => {
-      if (this.registeredIri === iri) {
-        module.registerInstance(this.$cwa, iri, this.domElements)
-      }
-    })
+    registerInstance(this.$cwa, iri, this.domElements)
   }
 
   private addClickEventListeners() {
@@ -335,8 +319,6 @@ export default class ManageableResource {
     }
   }
 
-  // This will be called by the click event listener in context of this, and can be removed as well.
-  // if we define with a name and call that, the `this` context will be the clicked dom element
   private clickListener(evt: MouseEvent) {
     if (!this.currentIri?.value || !this.currentResource || this.ops.value.disabled === true) {
       return

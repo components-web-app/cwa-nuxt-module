@@ -1,3 +1,4 @@
+// Media queries for when pickers open as a bottom sheet and when motion is reduced.
 export const SHEET_QUERY = '(max-width: 639.98px)'
 
 export const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'

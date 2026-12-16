@@ -1,10 +1,10 @@
+<!-- The manager bar's save status, with its badge and the popover listing the fields to fix. -->
 <script setup lang="ts">
-import { POPOVER_GAP } from '../ui/popover-gap'
-import { keepForTriggerArea } from '../ui/keep-for-trigger-area'
-import { popoverOpen } from '../ui/open-motion'
+import PopoverSurface from '#cwa/templates/components/core/ui/PopoverSurface.vue'
 import { computed, onBeforeUnmount, onMounted, ref, useId, useTemplateRef, watch } from 'vue'
-import { PopoverAnchor, PopoverArrow, PopoverClose, PopoverContent, PopoverPortal, PopoverRoot } from 'reka-ui'
-import { infoArrow, infoClose, infoPopover } from '../ui/field-looks'
+import { PopoverAnchor, PopoverArrow, PopoverClose, PopoverPortal, PopoverRoot } from 'reka-ui'
+import { infoArrow, infoClose } from '../ui/field-looks'
+import { focusRingInset } from '../ui/focus-ring'
 import XMarkIcon from '../../ui/icon/XMarkIcon.vue'
 import Spinner from '../../ui/Spinner.vue'
 import StateGlyph from '../ui/StateGlyph.vue'
@@ -13,10 +13,10 @@ import FieldStatusError from '../ui/FieldStatusError.vue'
 import type { GlyphKind } from '../ui/StateGlyph.vue'
 import { useAnnounce } from '../ui/field-context'
 import { useStatusPopover } from '../ui/status-popovers'
-import { useCwa } from '#cwa/composables/cwa'
-import { findInlineEditor, registerBarStatus } from '#cwa/admin/inline-editors'
-import { badgeFor, issueShort, issueText } from '#cwa/admin/field-badge'
-import { usePublishState } from '#cwa/admin/publish-state'
+import { useCwa } from '#cwa/composables/public/cwa'
+import { findInlineEditor, registerBarStatus } from '#cwa/admin/editing/inline-editors'
+import { badgeFor, issueShort, issueText } from '#cwa/admin/saving/field-badge'
+import { usePublishState } from '#cwa/admin/saving/publish-state'
 import { CwaResourceTypes, getResourceTypeFromIri } from '#cwa/resources/resource-utils'
 import { formatDateTime } from '#cwa/resources/date-time-input'
 import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
@@ -280,8 +280,8 @@ function reset() {
         :aria-expanded="actionable && !opensError ? undefined : (shownError || open) ? 'true' : 'false'"
         :data-state="status.state"
         data-testid="bar-summary"
-        class="cwa:inline-flex cwa:h-full cwa:shrink-0 cwa:cursor-pointer cwa:items-center cwa:gap-1 cwa:whitespace-nowrap cwa:px-2 cwa:text-label cwa:text-fg-muted cwa:outline-1 cwa:outline-transparent cwa:hover:bg-button cwa:aria-expanded:bg-button cwa:aria-expanded:text-fg cwa:aria-expanded:shadow-[inset_0_-2px_0_currentColor] cwa:focus-visible:outline-2 cwa:focus-visible:-outline-offset-2 cwa:focus-visible:outline-accent-fg cwa:@max-[40rem]:aspect-square cwa:@max-[40rem]:justify-center cwa:@max-[40rem]:px-0"
-        :class="actionable ? 'cwa:font-semibold cwa:text-fg' : ''"
+        class="cwa:inline-flex cwa:h-full cwa:shrink-0 cwa:cursor-pointer cwa:items-center cwa:gap-1 cwa:whitespace-nowrap cwa:px-2 cwa:text-label cwa:text-fg-muted cwa:hover:bg-button cwa:aria-expanded:bg-button cwa:aria-expanded:text-fg cwa:aria-expanded:shadow-[inset_0_-2px_0_currentColor] cwa:@max-[40rem]:aspect-square cwa:@max-[40rem]:justify-center cwa:@max-[40rem]:px-0"
+        :class="[focusRingInset, actionable ? 'cwa:font-semibold cwa:text-fg' : '']"
         @click="act"
       >
         <Spinner
@@ -305,16 +305,13 @@ function reset() {
       </button>
     </PopoverAnchor>
     <PopoverPortal>
-      <PopoverContent
+      <PopoverSurface
         v-if="shownError"
         side="top"
         align="end"
-        :side-offset="POPOVER_GAP"
-        :collision-padding="8"
         :aria-label="`${shownError.editor.label ?? shownError.field}: not saved`"
         data-testid="bar-summary-popover"
-        :class="['cwa:admin-font cwa:z-context cwa:w-max cwa:max-w-[min(20rem,calc(100vw-1rem))] cwa:bg-surface-menu cwa:p-popover cwa:text-control cwa:text-fg cwa:shadow-popover cwa:outline-none', popoverOpen]"
-        @focus-outside="keepForTriggerArea"
+        class="cwa:w-max cwa:max-w-[min(20rem,calc(100vw-1rem))] cwa:p-popover cwa:text-control"
         @interact-outside="keepForOwnButton"
         @open-auto-focus="onOpenAutoFocus"
         @close-auto-focus="onCloseAutoFocus"
@@ -336,18 +333,15 @@ function reset() {
           :height="6"
           class="cwa:fill-surface-menu"
         />
-      </PopoverContent>
-      <PopoverContent
+      </PopoverSurface>
+      <PopoverSurface
         v-else
         side="top"
         align="end"
-        :side-offset="POPOVER_GAP"
-        :collision-padding="8"
         :aria-label="status.short"
         :aria-describedby="status.about ? aboutId : undefined"
         data-testid="bar-summary-popover"
-        :class="infoPopover"
-        @focus-outside="keepForTriggerArea"
+        look="info"
         @interact-outside="keepForOwnButton"
         @close-auto-focus="onCloseAutoFocus"
       >
@@ -385,7 +379,7 @@ function reset() {
             vector-effect="non-scaling-stroke"
           />
         </PopoverArrow>
-      </PopoverContent>
+      </PopoverSurface>
     </PopoverPortal>
   </PopoverRoot>
 </template>

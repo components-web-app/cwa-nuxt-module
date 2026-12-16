@@ -1,3 +1,4 @@
+// Tells whether a resource error means the API could not be reached.
 import type { CwaResourceError } from './cwa-resource-error'
 
 const API_DOWN_STATUS_CODES = [502, 503, 504]

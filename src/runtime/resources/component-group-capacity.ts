@@ -1,3 +1,4 @@
+// Works out how many components a group holds against its maximum, and whether it is full or over.
 export interface ComponentGroupCapacity {
   max: number | null
   count: number

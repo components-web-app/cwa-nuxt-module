@@ -1,3 +1,4 @@
+// Helpers for the fetcher getters that look up a fetch by token and tell whether it is still resolving.
 import type { CwaFetcherStateInterface, FetchStatus } from './state'
 
 export class FetcherGetterUtils {

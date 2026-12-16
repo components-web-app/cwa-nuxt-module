@@ -5,9 +5,10 @@ import { axe } from '../../../../../test/utils/axe'
 import ResourceSearch from './ResourceSearch.vue'
 import { failingInk, shownFill } from '../../../../../test/utils/kit-css'
 import { announceKey } from '../core/ui/field-keys'
+import { fieldDisabled, placeholderLook } from '../core/ui/field-looks'
 
 const api = vi.hoisted(() => ({ fetch: vi.fn((_: { path: string }) => ({ response: Promise.resolve({ _data: { member: [], totalItems: 0 } }) })) }))
-vi.mock('#cwa/composables/cwa', () => ({
+vi.mock('#cwa/composables/public/cwa', () => ({
   useCwa: () => ({ resources: { getResource: () => ({ value: undefined }) }, fetch: api.fetch }),
 }))
 
@@ -191,5 +192,19 @@ describe('text on a highlighted result (#660)', () => {
 
     expect(shownFill(row)).toBe('menu-highlight')
     expect(failingInk(row)).toEqual([])
+  })
+
+  test('disabled, it takes the shared disabled look', () => {
+    const look = (disabled: boolean) => {
+      const input = mountSearch({ placeholder: 'Search', disabled }).get('[data-testid="search-input"]').element
+      return { box: [...input.parentElement!.classList], input: [...input.classList] }
+    }
+    const disabled = look(true)
+    const enabled = look(false)
+
+    expect(disabled.box).toEqual(expect.arrayContaining(fieldDisabled.split(' ')))
+    expect(disabled.input).toContain(placeholderLook(true))
+    expect(enabled.box.filter(name => fieldDisabled.split(' ').includes(name))).toEqual([])
+    expect(enabled.input).toContain(placeholderLook(false))
   })
 })

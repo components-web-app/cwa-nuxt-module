@@ -1,3 +1,4 @@
+<!-- My profile's choice of how long the admin waits idle before asking you to sign in again. -->
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import CwaUiFormSection from '#cwa/templates/components/ui/FormSection.vue'
@@ -7,12 +8,12 @@ import type { MenuEntry } from '#cwa/templates/components/core/ui/menu-entries'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
 import type { CwaFieldState } from '#cwa/storage/stores/resources/state'
 import type { CwaUser } from '#cwa/storage/stores/auth/state'
-import { useCwa } from '#cwa/composables/cwa'
-import { useCwaConfirm } from '#cwa/composables/cwa-confirm'
-import { useCwaToast } from '#cwa/composables/cwa-toast'
-import { writeOwnUser } from '#cwa/api/own-user-write'
-import { IDLE_TIMEOUT_CHOICES, idleMinutesLabel, signOutEverywhere, signOutEverywhereRefusal } from '#cwa/api/sessions'
-import { sessionLock } from '#cwa/admin/session-lock'
+import { useCwa } from '#cwa/composables/public/cwa'
+import { useCwaConfirm } from '#cwa/composables/public/cwa-confirm'
+import { useCwaToast } from '#cwa/composables/public/cwa-toast'
+import { writeOwnUser } from '#cwa/admin/account/own-user-write'
+import { IDLE_TIMEOUT_CHOICES, idleMinutesLabel, signOutEverywhere, signOutEverywhereRefusal } from '#cwa/api/auth/sessions'
+import { sessionLock } from '#cwa/admin/account/session-lock'
 import { loginPath } from '#build/cwa-login-path'
 import { navigateTo } from '#app/composables/router'
 

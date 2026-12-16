@@ -1,8 +1,10 @@
+<!-- A search input with its icon and a Clear button, for admin list filters. -->
 <script setup lang="ts">
 import { useTemplateRef } from 'vue'
 import SearchIcon from '../../ui/icon/SearchIcon.vue'
 import XMarkIcon from '../../ui/icon/XMarkIcon.vue'
 import { fieldBox, fieldFill } from './field-looks'
+import { focusRingInset } from './focus-ring'
 
 const { label, placeholder } = defineProps<{
   label: string
@@ -44,7 +46,7 @@ function clear() {
       type="button"
       aria-label="Clear search"
       data-testid="search-field-clear"
-      class="cwa:grid cwa:size-control cwa:shrink-0 cwa:cursor-pointer cwa:place-items-center cwa:text-muted-on-field cwa:outline-1 cwa:outline-transparent cwa:hover:text-fg cwa:focus-visible:outline-2 cwa:focus-visible:-outline-offset-2 cwa:focus-visible:outline-accent-fg cwa:pointer-coarse:size-hit"
+      :class="[focusRingInset, 'cwa:grid cwa:size-control cwa:shrink-0 cwa:cursor-pointer cwa:place-items-center cwa:text-muted-on-field cwa:hover:text-fg cwa:pointer-coarse:size-hit']"
       @click="clear"
     >
       <XMarkIcon

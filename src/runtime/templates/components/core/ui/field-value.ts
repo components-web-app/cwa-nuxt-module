@@ -1,3 +1,4 @@
+// Turns a field value into the text that status and conflict popovers show.
 export type FieldValueFormat = (value: unknown) => string
 
 export function shownValue(value: unknown, format?: FieldValueFormat): string {

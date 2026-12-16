@@ -1,9 +1,10 @@
+<!-- A popover anchored to a disabled button that says why it is unavailable. -->
 <script setup lang="ts">
-import { POPOVER_GAP } from './popover-gap'
+import PopoverSurface from '#cwa/templates/components/core/ui/PopoverSurface.vue'
 import { onMounted } from 'vue'
-import { PopoverAnchor, PopoverArrow, PopoverContent, PopoverPortal, PopoverRoot } from 'reka-ui'
+import { PopoverAnchor, PopoverArrow, PopoverPortal, PopoverRoot } from 'reka-ui'
 import { useAnnounce } from './field-context'
-import { infoArrow, infoPopover } from './field-looks'
+import { infoArrow } from './field-looks'
 
 const { anchor, label, text } = defineProps<{
   anchor: HTMLElement
@@ -24,13 +25,11 @@ onMounted(() => announce(text))
   >
     <PopoverAnchor :reference="anchor" />
     <PopoverPortal>
-      <PopoverContent
+      <PopoverSurface
         side="top"
-        :side-offset="POPOVER_GAP"
-        :collision-padding="8"
         :aria-label="label"
         data-testid="button-reason"
-        :class="infoPopover"
+        look="info"
         @open-auto-focus.prevent
         @close-auto-focus.prevent
       >
@@ -47,7 +46,7 @@ onMounted(() => announce(text))
             vector-effect="non-scaling-stroke"
           />
         </PopoverArrow>
-      </PopoverContent>
+      </PopoverSurface>
     </PopoverPortal>
   </PopoverRoot>
 </template>

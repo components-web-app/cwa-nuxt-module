@@ -1,10 +1,13 @@
+<!-- Edits a single line of text where it sits on the page, saving through its field model as you type. -->
 <script setup lang="ts">
+import { focusRing } from '#cwa/templates/components/core/ui/focus-ring'
 import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
 import CwaUiRemoteChangeConflict from '../../ui/RemoteChangeConflict.vue'
 import { useFieldModel } from './field-context'
-import { useCwa } from '#cwa/composables/cwa'
-import { focusAtEnd, useCwaInlineEditor } from '#cwa/composables/cwa-inline-editor'
-import { openBarStatus } from '#cwa/admin/inline-editors'
+import { useCwa } from '#cwa/composables/public/cwa'
+import { useCwaInlineEditor } from '#cwa/composables/public/cwa-inline-editor'
+import { focusAtEnd } from '#cwa/utils/focus-at-end'
+import { openBarStatus } from '#cwa/admin/editing/inline-editors'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
 
 const props = withDefaults(defineProps<{
@@ -214,8 +217,8 @@ useCwaInlineEditor(props.model, root, { focus: start, label: props.label })
       data-cwa-edit-on-click
       v-bind="invalid"
       :aria-label="`Edit ${label}: ${text || placeholder || 'empty'}`"
-      class="cwa:cursor-text cwa:outline-1 cwa:outline-transparent cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-accent-fg"
-      :class="{ 'cwa:opacity-60': !text }"
+      class="cwa:cursor-text"
+      :class="[focusRing, { 'cwa:opacity-60': !text }]"
       @click="start"
       @keydown.enter.prevent="start"
       @keydown.space.prevent="start"

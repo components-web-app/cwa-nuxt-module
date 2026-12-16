@@ -1,3 +1,4 @@
+// Getters of the error store: whether there are errors, and the list of them.
 import { computed } from 'vue'
 import type { ComputedRef } from 'vue'
 import type { CwaErrorEvent, CwaErrorStateInterface } from './state'

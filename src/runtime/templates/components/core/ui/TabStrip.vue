@@ -1,4 +1,7 @@
+<!-- A tab row for forms and pages, with error and conflict badges and arrow-key selection. -->
 <script setup lang="ts">
+import { tabKeyTarget } from './tab-keys'
+import { focusRingInset } from '#cwa/templates/components/core/ui/focus-ring'
 import { nextTick } from 'vue'
 import StateGlyph from './StateGlyph.vue'
 import TabIndicator from './TabIndicator.vue'
@@ -19,12 +22,11 @@ function glyphOf(key: string) {
 }
 
 function onTabKey(event: KeyboardEvent, index: number) {
-  const moves: Record<string, number> = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: tabs.length - 1 }
-  if (!(event.key in moves) || event.altKey || event.metaKey || event.ctrlKey) {
+  const next = tabKeyTarget(event, index, tabs.length)
+  if (next === undefined) {
     return
   }
-  event.preventDefault()
-  current.value = tabs[(moves[event.key]! + tabs.length) % tabs.length]!.key
+  current.value = tabs[next]!.key
   nextTick(() => document.getElementById(`${id}-${current.value}`)?.focus())
 }
 </script>
@@ -49,8 +51,8 @@ function onTabKey(event: KeyboardEvent, index: number) {
       :data-badge="badges[item.key]?.kind"
       :data-tab="item.key"
       data-testid="form-group-tab"
-      class="cwa:relative cwa:inline-flex cwa:shrink-0 cwa:cursor-pointer cwa:items-center cwa:gap-2 cwa:whitespace-nowrap cwa:px-4 cwa:text-label cwa:outline-1 cwa:outline-transparent cwa:transition-colors cwa:duration-(--cwa-duration-fast) cwa:focus-visible:outline-2 cwa:focus-visible:-outline-offset-2 cwa:focus-visible:outline-accent-fg"
-      :class="current === item.key ? 'cwa:text-fg' : 'cwa:text-fg-muted cwa:hover:text-fg'"
+      class="cwa:relative cwa:inline-flex cwa:shrink-0 cwa:cursor-pointer cwa:items-center cwa:gap-2 cwa:whitespace-nowrap cwa:px-4 cwa:text-label cwa:transition-colors cwa:duration-(--cwa-duration-fast)"
+      :class="[focusRingInset, current === item.key ? 'cwa:text-fg' : 'cwa:text-fg-muted cwa:hover:text-fg']"
       @click="current = item.key"
       @keydown="onTabKey($event, index)"
     >

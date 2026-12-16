@@ -1,4 +1,6 @@
+<!-- The add component dialog: search, list, detail and Add. -->
 <script setup lang="ts">
+import { focusRing } from '#cwa/templates/components/core/ui/focus-ring'
 import { resourcesConfig } from '#build/cwa-config'
 import { computed, nextTick, ref, unref, useTemplateRef, watch } from 'vue'
 import { consola as logger } from 'consola'
@@ -8,14 +10,14 @@ import type { AddResourceEvent } from '#cwa/admin/resource-stack-manager'
 import type { ApiDocumentationComponentMetadata } from '#cwa/api/api-documentation'
 import type { CwaResourceMeta } from '#cwa/types'
 import { CwaResourceTypes, getResourceTypeFromIri, ResourceTypeFromIri } from '#cwa/resources/resource-utils'
-import { useDynamicPositionSelectOptions } from '#cwa/templates/components/main/admin/_common/useDynamicPositionSelectOptions'
-import { isComponentAllowedInGroup } from '#cwa/templates/components/main/admin/resource-manager/_parts/available-components'
-import { instancesOf } from '#cwa/admin/manageable-instances'
-import { excerptOf } from '#cwa/admin/clone-mode'
-import { focusComponent, managerBar } from '#cwa/admin/action-focus'
+import { useDynamicPositionSelectOptions } from '#cwa/templates/components/main/admin/resource-manager/_parts/dynamic-position-select-options'
+import { isComponentAllowedInGroup } from '#cwa/resources/component-allowed-in-group'
+import { instancesOf } from '#cwa/admin/editing/manageable-instances'
+import { excerptOf } from '#cwa/admin/clone/clone-mode'
+import { focusComponent, managerBar } from '#cwa/admin/editing/action-focus'
 import { useAnnounce } from '#cwa/templates/components/core/ui/field-context'
 import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
-import { pageDataNames } from '#cwa/admin/page-data-names'
+import { pageDataNames } from '#cwa/admin/pages/page-data-names'
 import { componentUiAllowance } from '#cwa/resources/component-ui-allowance'
 import { canInsertSelection } from '#cwa/templates/components/main/admin/resource-manager/_parts/add-component-selection'
 import {
@@ -486,7 +488,7 @@ watch(open, async (isOpen: boolean) => {
                   :tabindex="index === activeChip ? 0 : -1"
                   data-testid="add-component-chip"
                   :data-value="chip.name"
-                  class="cwa:inline-flex cwa:h-control cwa:cursor-pointer cwa:items-center cwa:gap-2 cwa:bg-button cwa:ps-3 cwa:pe-3.5 cwa:text-label cwa:text-fg cwa:outline-1 cwa:outline-transparent cwa:transition-colors cwa:duration-(--cwa-duration-fast) cwa:hover:bg-field-hover cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-accent-fg cwa:pointer-coarse:h-hit"
+                  :class="[focusRing, 'cwa:inline-flex cwa:h-control cwa:cursor-pointer cwa:items-center cwa:gap-2 cwa:bg-button cwa:ps-3 cwa:pe-3.5 cwa:text-label cwa:text-fg cwa:transition-colors cwa:duration-(--cwa-duration-fast) cwa:hover:bg-field-hover cwa:pointer-coarse:h-hit']"
                   @click="openDetail(chip.name, $event.currentTarget as HTMLElement)"
                   @focus="activeChip = index"
                   @keydown="onChipKeydown($event, index)"

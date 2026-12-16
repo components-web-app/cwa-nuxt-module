@@ -3,9 +3,10 @@ import { describe, test, expect, vi, beforeEach } from 'vitest'
 import { ref, nextTick } from 'vue'
 import { mount, flushPromises } from '@vue/test-utils'
 import LayoutPageOverlay from './LayoutPageOverlay.vue'
-import * as cwaComposable from '#cwa/composables/cwa'
-import { useCloneMode } from '#cwa/admin/clone-mode'
+import * as cwaComposable from '#cwa/composables/public/cwa'
+import { useCloneMode } from '#cwa/admin/clone/clone-mode'
 import type Cwa from '#cwa/cwa'
+import { CwaServices } from '#cwa/cwa-services'
 
 const windowSize = vi.hoisted(() => ({ width: { value: 1000 }, height: { value: 800 } }))
 vi.mock('@vueuse/core', () => ({
@@ -67,6 +68,7 @@ function mockCwa(isEditingLayout = false) {
   eventBus.on.mockClear()
   eventBus.off.mockClear()
   mockedCwa = {
+    services: new CwaServices(),
     admin: {
       eventBus,
       isEditing: true,

@@ -1,3 +1,4 @@
+<!-- Sign out icon for the Dashboard's Sign out link. -->
 <template>
   <svg
     viewBox="0 0 24 24"

@@ -1,3 +1,4 @@
+<!-- An extension's admin area: its heading and a tab for each page the user can open. -->
 <template>
   <div
     v-if="area"
@@ -22,8 +23,8 @@
           :aria-controls="panelId"
           :tabindex="tab.selected ? 0 : -1"
           data-testid="extension-area-tab"
-          class="cwa:relative cwa:inline-flex cwa:shrink-0 cwa:items-center cwa:whitespace-nowrap cwa:px-4 cwa:text-label cwa:outline-1 cwa:outline-transparent cwa:transition-colors cwa:duration-(--cwa-duration-fast) cwa:focus-visible:outline-2 cwa:focus-visible:-outline-offset-2 cwa:focus-visible:outline-accent-fg"
-          :class="tab.selected ? 'cwa:text-fg' : 'cwa:text-fg-muted cwa:hover:text-fg'"
+          class="cwa:relative cwa:inline-flex cwa:shrink-0 cwa:items-center cwa:whitespace-nowrap cwa:px-4 cwa:text-label cwa:transition-colors cwa:duration-(--cwa-duration-fast)"
+          :class="[focusRingInset, tab.selected ? 'cwa:text-fg' : 'cwa:text-fg-muted cwa:hover:text-fg']"
           @keydown="onTabKey($event, index)"
         >
           {{ tab.label }}
@@ -43,13 +44,15 @@
 </template>
 
 <script setup lang="ts">
+import { tabKeyTarget } from '#cwa/templates/components/core/ui/tab-keys'
+import { focusRingInset } from '#cwa/templates/components/core/ui/focus-ring'
 import { computed, nextTick, provide, useId } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import TabIndicator from '#cwa/templates/components/core/ui/TabIndicator.vue'
 import { areaHeadingKey } from '#cwa/templates/components/core/ui/field-keys'
-import { useCwa } from '#cwa/composables/cwa'
-import { extensionRouteName, openablePages } from '#cwa/admin/extension-areas'
-import type { CwaExtensionArea } from '#cwa/admin/extension-areas'
+import { useCwa } from '#cwa/composables/public/cwa'
+import { extensionRouteName, openablePages } from '#cwa/build-shared/extension-areas'
+import type { CwaExtensionArea } from '#cwa/build-shared/extension-areas'
 // @ts-ignore
 import { extensionAreas } from '#build/cwa-extension-areas'
 
@@ -76,12 +79,11 @@ const tabs = computed(() => {
 const selectedTab = computed(() => tabs.value.find(tab => tab.selected))
 
 function onTabKey(event: KeyboardEvent, index: number) {
-  const moves: Record<string, number> = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: tabs.value.length - 1 }
-  if (!(event.key in moves) || event.altKey || event.metaKey || event.ctrlKey) {
+  const target = tabKeyTarget(event, index, tabs.value.length)
+  if (target === undefined) {
     return
   }
-  event.preventDefault()
-  const next = tabs.value[(moves[event.key]! + tabs.value.length) % tabs.value.length]!
+  const next = tabs.value[target]!
   router.push({ name: next.name })
   nextTick(() => document.getElementById(`${tabsId}-${next.path}`)?.focus())
 }

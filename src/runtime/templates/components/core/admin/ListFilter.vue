@@ -1,3 +1,4 @@
+<!-- An admin list's toolbar: search, filters, sort, the count and the Create button. -->
 <template>
   <div
     class="cwa:mx-auto cwa:w-full cwa:max-w-6xl cwa:px-4 cwa:pb-4 cwa:sm:px-8"
@@ -44,13 +45,14 @@
 </template>
 
 <script setup lang="ts">
+import { capitalise } from '#cwa/utils/text'
 import { computed } from 'vue'
 import isEqual from 'lodash-es/isEqual'
 import SearchField from '#cwa/templates/components/core/ui/SearchField.vue'
 import CwaUiSelect from '#cwa/templates/components/ui/Select.vue'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import PlusIcon from '#cwa/templates/components/ui/icon/PlusIcon.vue'
-import { useCwaQueryBoundModel } from '#cwa/composables/cwa-query-bound-model'
+import { useCwaQueryBoundModel } from '#cwa/composables/public/cwa-query-bound-model'
 
 const props = defineProps<{
   orderOptions: { label: string, value: Record<string, string | undefined> }[]
@@ -87,8 +89,4 @@ const sortModel = computed({
     option && (orderModel.value = option.value)
   },
 })
-
-function capitalise(text: string) {
-  return text.charAt(0).toUpperCase() + text.slice(1)
-}
 </script>

@@ -1,21 +1,21 @@
+<!-- The admin's date and time field: typed segments plus a calendar, saving a UTC ISO string or null. -->
 <script setup lang="ts">
-import { POPOVER_GAP } from '../core/ui/popover-gap'
-import { keepForTriggerArea } from '../core/ui/keep-for-trigger-area'
-import { popoverOpen } from '../core/ui/open-motion'
+import PopoverSurface from '#cwa/templates/components/core/ui/PopoverSurface.vue'
 import { computed, inject, ref, shallowRef, useId, watch } from 'vue'
 import { consola as logger } from 'consola'
 import type { DateValue } from '@internationalized/date'
 import { CalendarDateTime, toCalendarDate } from '@internationalized/date'
-import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
+import { PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { isZonedDateTime } from 'reka-ui/date'
 import { dateTimeZoneLabel, earliestSelectable, formatDateTime, fromLocalDateTime, toLocalDateTime } from '#cwa/resources/date-time-input'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
 import Field from '../core/ui/Field.vue'
 import type { FieldWidth } from '../core/ui/Field.vue'
-import { useFieldModel } from '../core/ui/field-context'
+import { useFieldModel, useFieldProps } from '../core/ui/field-context'
 import { formSurfaceKey } from '../core/ui/field-keys'
 import StateGlyph from '../core/ui/StateGlyph.vue'
 import { fieldBox, fieldFill } from '../core/ui/field-looks'
+import { focusRingInset } from '../core/ui/focus-ring'
 import Calendar from './Calendar.vue'
 import InputDate from './InputDate.vue'
 
@@ -56,6 +56,7 @@ const emit = defineEmits<{
 
 const { model, value, state, unbound } = useFieldModel<string>(props, emit)
 const id = useId()
+const fieldProps = useFieldProps(props, { state, model, controlId: id, inactive: () => unbound })
 const invalidId = useId()
 const onSurface = !!inject(formSurfaceKey, undefined)
 const inactive = computed(() => props.disabled || unbound)
@@ -133,17 +134,7 @@ function onCalendarUpdate(date?: DateValue) {
 
 <template>
   <Field
-    :disabled-reason="disabled ? disabledReason : undefined"
-    :label="label"
-    :label-hidden="labelHidden"
-    :info="info"
-    :description="description"
-    :width="width"
-    :state="state"
-    :model="model"
-    :control-id="id"
-    :inactive="inactive"
-    :name="field"
+    v-bind="fieldProps"
     :invalid="shownInvalid"
     :format="value => typeof value === 'string' ? formatDateTime(value) : ''"
   >
@@ -171,7 +162,7 @@ function onCalendarUpdate(date?: DateValue) {
             aria-label="Choose a date"
             :title="`Times are in ${timeZone}`"
             :disabled="inactive"
-            class="cwa:flex cwa:h-control cwa:w-control cwa:shrink-0 cwa:cursor-pointer cwa:items-center cwa:justify-center cwa:text-fg-muted cwa:hover:text-fg cwa:aria-expanded:text-accent-fg cwa:focus-visible:outline-2 cwa:focus-visible:-outline-offset-2 cwa:focus-visible:outline-accent-fg cwa:disabled:cursor-not-allowed cwa:pointer-coarse:size-hit"
+            :class="[focusRingInset, 'cwa:flex cwa:h-control cwa:w-control cwa:shrink-0 cwa:cursor-pointer cwa:items-center cwa:justify-center cwa:text-fg-muted cwa:hover:text-fg cwa:aria-expanded:text-accent-fg cwa:disabled:cursor-not-allowed cwa:pointer-coarse:size-hit']"
           >
             <svg
               class="cwa:size-4"
@@ -196,14 +187,11 @@ function onCalendarUpdate(date?: DateValue) {
             </svg>
           </PopoverTrigger>
           <PopoverPortal>
-            <PopoverContent
+            <PopoverSurface
               align="end"
-              :side-offset="POPOVER_GAP"
-              :collision-padding="8"
               role="dialog"
               :aria-label="`${label}: choose a date`"
-              :class="['cwa:admin-font cwa:z-context cwa:bg-surface-menu cwa:p-3 cwa:text-fg cwa:shadow-popover cwa:outline-none', popoverOpen]"
-              @focus-outside="keepForTriggerArea"
+              class="cwa:p-3"
             >
               <Calendar
                 :model-value="calendarValue"
@@ -213,7 +201,7 @@ function onCalendarUpdate(date?: DateValue) {
                 initial-focus
                 @update:model-value="onCalendarUpdate"
               />
-            </PopoverContent>
+            </PopoverSurface>
           </PopoverPortal>
         </PopoverRoot>
       </InputDate>

@@ -1,3 +1,4 @@
+// Attaches the admin manager to a resource's component while the user can edit, and detaches it when they can't.
 import {
   getCurrentInstance,
   inject,
@@ -11,14 +12,13 @@ import type { ComponentPublicInstance, Ref, WatchStopHandle } from 'vue'
 import { consola as logger } from 'consola'
 import type ManageableResource from '../admin/manageable-resource'
 import type { ManageableResourceOps } from '../admin/manageable-resource'
-import { lazyImport } from '../lazy-import'
-import { useCwa } from './cwa'
+import { lazyImport } from '../utils/lazy-import'
+import { useCwa } from './public/cwa'
 
 const manageableResourceClass = lazyImport(() => import('../admin/manageable-resource').then(module => module.default))
 
 /**
  * @internal
- * @description Advanced usage - usually this composable will be initialised from useCwaResource where disableManager does not equal true. Primarily separated for the ComponentGroup component
  */
 export const useCwaResourceManageable = (iri: Ref<string | undefined>, ops?: ManageableResourceOps, proxy?: ComponentPublicInstance) => {
   const useProxy = proxy || getCurrentInstance()?.proxy

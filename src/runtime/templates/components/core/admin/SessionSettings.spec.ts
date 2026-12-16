@@ -6,7 +6,7 @@ import SessionSettings from './SessionSettings.vue'
 import { axe } from '../../../../../../test/utils/axe'
 import CwaUiSelect from '#cwa/templates/components/ui/Select.vue'
 import { formSurfaceKey } from '#cwa/templates/components/core/ui/field-keys'
-import * as cwaComposable from '#cwa/composables/cwa'
+import * as cwaComposable from '#cwa/composables/public/cwa'
 import type { CwaUser } from '#cwa/storage/stores/auth/state'
 
 const mocks = vi.hoisted(() => ({
@@ -16,10 +16,10 @@ const mocks = vi.hoisted(() => ({
   navigateTo: vi.fn(),
   stop: vi.fn(),
 }))
-vi.mock('#cwa/composables/cwa-confirm', () => ({ useCwaConfirm: () => mocks.confirm }))
-vi.mock('#cwa/composables/cwa-toast', () => ({ useCwaToast: () => ({ show: mocks.show, dismiss: vi.fn() }) }))
-vi.mock('#cwa/api/own-user-write', () => ({ writeOwnUser: mocks.write }))
-vi.mock('#cwa/admin/session-lock', () => ({ sessionLock: () => ({ stop: mocks.stop }) }))
+vi.mock('#cwa/composables/public/cwa-confirm', () => ({ useCwaConfirm: () => mocks.confirm }))
+vi.mock('#cwa/composables/public/cwa-toast', () => ({ useCwaToast: () => ({ show: mocks.show, dismiss: vi.fn() }) }))
+vi.mock('#cwa/admin/account/own-user-write', () => ({ writeOwnUser: mocks.write }))
+vi.mock('#cwa/admin/account/session-lock', () => ({ sessionLock: () => ({ stop: mocks.stop }) }))
 vi.mock('#build/cwa-login-path', () => ({ loginPath: '/sign-in' }))
 vi.mock('#app/composables/router', async importOriginal => ({ ...await importOriginal<object>(), navigateTo: mocks.navigateTo }))
 

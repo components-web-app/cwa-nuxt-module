@@ -1,8 +1,9 @@
+<!-- The admin header: menu, quick links, edit toggle, path selector, status and notices. -->
 <template>
   <div class="cwa:admin-font">
     <a
       :href="pageIsAdmin ? '#cwa-admin-main' : '#'"
-      class="cwa:sr-only cwa:focus-visible:not-sr-only cwa:focus-visible:fixed cwa:focus-visible:start-2 cwa:focus-visible:top-2 cwa:focus-visible:z-notifications cwa:focus-visible:rounded cwa:focus-visible:bg-surface-menu cwa:focus-visible:px-3 cwa:focus-visible:py-2 cwa:focus-visible:text-control cwa:focus-visible:text-fg cwa:focus-visible:outline-2 cwa:focus-visible:outline-accent-fg"
+      :class="[focusRingInset, 'cwa:sr-only cwa:focus-visible:not-sr-only cwa:focus-visible:fixed cwa:focus-visible:start-2 cwa:focus-visible:top-2 cwa:focus-visible:z-notifications cwa:focus-visible:rounded cwa:focus-visible:bg-surface-menu cwa:focus-visible:px-3 cwa:focus-visible:py-2 cwa:focus-visible:text-control cwa:focus-visible:text-fg']"
       @click.prevent.stop="skipToContent"
     >Skip to content</a>
     <div
@@ -45,7 +46,7 @@
               v-if="strandedGroups.length"
               type="button"
               data-testid="stranded-groups-warning"
-              class="cwa:flex cwa:min-h-hit cwa:items-center cwa:gap-x-1 cwa:px-2 cwa:text-label cwa:text-warning cwa:cursor-pointer cwa:outline-1 cwa:outline-transparent cwa:transition-colors cwa:duration-(--cwa-duration-fast) cwa:hover:bg-button cwa:focus-visible:outline-2 cwa:focus-visible:-outline-offset-2 cwa:focus-visible:outline-accent-fg"
+              :class="[focusRingInset, 'cwa:flex cwa:min-h-hit cwa:items-center cwa:gap-x-1 cwa:px-2 cwa:text-label cwa:text-warning cwa:cursor-pointer cwa:transition-colors cwa:duration-(--cwa-duration-fast) cwa:hover:bg-button']"
               title="Component groups attached to this page are not shown on it"
               :aria-label="`${strandedGroups.length} component groups attached to this page are not shown on it`"
               @click="showStrandedModal = true"
@@ -215,10 +216,11 @@
 </template>
 
 <script setup lang="ts">
+import { focusRing, focusRingInset } from '#cwa/templates/components/core/ui/focus-ring'
 import AreaIcon from '#cwa/templates/components/core/admin/AreaIcon.vue'
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, useId, useTemplateRef, watch } from 'vue'
 import ResourceLoadingIndicator from '../_common/ResourceLoadingIndicator.vue'
-import SpinnerTick from '../../../utils/SpinnerTick.vue'
+import SpinnerTick from '../../../core/ui/SpinnerTick.vue'
 import PathSelector from './_parts/PathSelector.vue'
 import RequestErrors from './_parts/RequestErrors.vue'
 import Menu from './_parts/Menu.vue'
@@ -232,26 +234,25 @@ import PageResourceAdminModal from '#cwa/templates/components/core/admin/PageRes
 import EyeIcon from '#cwa/templates/components/ui/icon/EyeIcon.vue'
 import CwaUiMenu from '#cwa/templates/components/ui/Menu.vue'
 import type { MenuItem } from '#cwa/templates/components/core/ui/menu-entries'
-import { currentArea, fitTopBar, rememberSitePath, sitePath, topBarItems } from '#cwa/admin/top-bar'
-import { sitePageLoaded } from '#cwa/admin/site-page-loaded'
-import { hasPageDataTypes } from '#cwa/admin/page-data-presence'
-import type { CwaExtensionArea } from '#cwa/admin/extension-areas'
+import { currentArea, fitTopBar, rememberSitePath, sitePath } from '#cwa/admin/header/top-bar'
+import { topBarItems } from '#cwa/build-shared/admin-areas'
+import { sitePageLoaded } from '#cwa/admin/header/site-page-loaded'
+import { hasPageDataTypes } from '#cwa/admin/pages/page-data-presence'
+import type { CwaExtensionArea } from '#cwa/build-shared/extension-areas'
 // @ts-ignore
 import { extensionAreas } from '#build/cwa-extension-areas'
 // @ts-ignore
-import { topBarDefault } from '#build/cwa-admin-top-bar'
-// @ts-ignore
-import { startInEditMode as startsInEditMode } from '#build/cwa-admin-start-in-edit-mode'
-import { startInEditMode } from '#cwa/admin/start-in-edit-mode'
-import { warmInlineEditors } from '#cwa/admin/warm-inline-editors'
-import { useStrandedComponentGroups } from '#cwa/admin/stranded-component-groups'
-import { useCloneMode } from '#cwa/admin/clone-mode'
-import { useOneBar } from '#cwa/admin/one-bar'
+import { startInEditMode as startsInEditMode, topBarDefault } from '#build/cwa-admin-options'
+import { startInEditMode } from '#cwa/admin/editing/start-in-edit-mode'
+import { warmInlineEditors } from '#cwa/admin/editing/warm-inline-editors'
+import { useStrandedComponentGroups } from '#cwa/admin/components/stranded-component-groups'
+import { useCloneMode } from '#cwa/admin/clone/clone-mode'
+import { useOneBar } from '#cwa/admin/editing/one-bar'
 import BarTab from '#cwa/templates/components/core/admin/BarTab.vue'
-import { holdScrollPadding } from '#cwa/admin/scroll-padding'
+import { holdScrollPadding } from '#cwa/admin/editing/scroll-padding'
 import { moveFocus } from '#cwa/templates/components/core/ui/move-focus'
 
-const CloneHighlight = defineAsyncComponent(() => import('../resource-manager/CloneHighlight.vue').then(module => module.default))
+const CloneHighlight = defineAsyncComponent(() => import('../resource-manager/_parts/CloneHighlight.vue').then(module => module.default))
 const FailedSaveToasts = defineAsyncComponent(() => import('./_parts/FailedSaveToasts.vue').then(module => module.default))
 const PresenceIndicator = defineAsyncComponent(() => import('./_parts/PresenceIndicator.vue').then(module => module.default))
 const StrandedComponentGroupsModal = defineAsyncComponent(() => import('#cwa/templates/components/core/admin/StrandedComponentGroupsModal.vue').then(module => module.default))
@@ -305,7 +306,7 @@ const activeId = computed(() => currentArea(topBar.value.map(item => ({ id: item
 
 const onDashboard = computed(() => route.path === '/_cwa')
 
-const linkClass = 'cwa:flex cwa:items-center cwa:justify-center cwa:pointer-coarse:min-h-hit cwa:pointer-coarse:min-w-hit cwa:hover:text-white cwa:aria-[current=page]:text-white cwa:transition-colors cwa:duration-(--cwa-duration-fast) cwa:motion-reduce:transition-none cwa:outline-1 cwa:outline-transparent cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-accent-fg'
+const linkClass = `${focusRing} cwa:flex cwa:items-center cwa:justify-center cwa:pointer-coarse:min-h-hit cwa:pointer-coarse:min-w-hit cwa:hover:text-white cwa:aria-[current=page]:text-white cwa:transition-colors cwa:duration-(--cwa-duration-fast) cwa:motion-reduce:transition-none`
 
 const centreClass = computed(() => {
   if (!adminChrome.value) {

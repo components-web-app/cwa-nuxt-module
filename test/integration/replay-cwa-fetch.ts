@@ -23,7 +23,6 @@ function replayHeaders(headers: Record<string, string>) {
 }
 
 function makeFetchError(status: number, message: string, headers: Record<string, string>) {
-  // shape mirrors ofetch's FetchError as read by createCwaResourceError
   const error = new Error(message) as Error & { statusCode: number, statusMessage: string, response: unknown }
   error.statusCode = status
   error.statusMessage = message
@@ -42,9 +41,7 @@ export class ReplayCwaFetch {
   private readonly manual: boolean
   private queue: Pending[] = []
 
-  /** every request path issued to the fetch, in order — useful for assertions ("was /_/routes// requested?") */
   public readonly requestLog: string[] = []
-  /** callable + `.raw`, matching the shape of CwaFetch.fetch that the pipeline uses */
   public readonly fetch: ((url: string) => Promise<unknown>) & { raw: (url: string) => Promise<unknown> }
 
   constructor(cassette: Cassette, opts: { manual?: boolean } = {}) {
@@ -64,7 +61,6 @@ export class ReplayCwaFetch {
     if (!arr) {
       return undefined
     }
-    // recordings are deduped (one entry per path); repeated GETs return the same entry
     const index = Math.min(this.cursor.get(path) ?? 0, arr.length - 1)
     this.cursor.set(path, index + 1)
     return arr[index]
@@ -101,14 +97,10 @@ export class ReplayCwaFetch {
     })
   }
 
-  // ---- timing control (manual mode) --------------------------------------
-
-  /** paths currently awaiting release */
   public pending(): string[] {
     return this.queue.map(q => q.path)
   }
 
-  /** release (resolve) every pending request whose path matches; returns how many were released */
   public release(match: string | ((path: string) => boolean)): number {
     const predicate = typeof match === 'function' ? match : (path: string) => path === match
     const releasing = this.queue.filter(q => predicate(q.path))
@@ -128,7 +120,6 @@ export class ReplayCwaFetch {
     return true
   }
 
-  /** release everything currently pending (requests queued during release go to the next batch) */
   public releaseAll(): number {
     const releasing = this.queue
     this.queue = []
@@ -141,7 +132,6 @@ export class ReplayCwaFetch {
   }
 }
 
-/** let queued microtasks (promise chains in the pipeline) run to completion */
 export async function flush(times = 5): Promise<void> {
   for (let i = 0; i < times; i++) {
     await Promise.resolve()

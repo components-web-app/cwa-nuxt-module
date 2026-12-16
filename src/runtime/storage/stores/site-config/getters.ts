@@ -1,3 +1,4 @@
+// Getters of the site config store: the merged config, or only what a page render needs.
 import { computed } from 'vue'
 import type { ComputedRef } from 'vue'
 import type { CwaSiteConfigStateInterface } from './state'

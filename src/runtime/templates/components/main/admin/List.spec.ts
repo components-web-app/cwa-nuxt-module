@@ -23,7 +23,7 @@ vi.mock('vue-router', async () => {
   return { ...mod, useRoute: () => mocks.route, useRouter: () => ({ push: mocks.push, replace: mocks.replace }) }
 })
 
-vi.mock('#cwa/composables/cwa', () => ({
+vi.mock('#cwa/composables/public/cwa', () => ({
   useCwa: () => ({
     fetch: mocks.fetch,
     resources: { getResource: () => ref(null) },
@@ -152,6 +152,50 @@ describe('CwaAdminList', () => {
     mountList()
     expect(mocks.head).toHaveBeenCalledTimes(1)
     expect(mocks.head.mock.calls[0]![0].title()).toBe('Orders')
+  })
+
+  test('a search is sent under each of searchFields too, for APIs not yet reading search alone (#328)', async () => {
+    mocks.route.query = { search: 'ORD' }
+    mountList({ searchFields: ['number', 'email'] })
+    await flushPromises()
+    expect(mocks.fetch).toHaveBeenCalledWith({ path: '/_ecommerce/orders?search=ORD&number=ORD&email=ORD', noQuery: true })
+  })
+
+  test('the list announces one loaded item in the singular, as its count does', async () => {
+    respondWith(orders.slice(0, 1))
+    const wrapper = mountList({ singularNoun: 'order' })
+    await flushPromises()
+    expect(wrapper.get('[data-testid="list-content"]').text()).toContain('1 order')
+    expect(wrapper.get('[data-testid="list-content"]').text()).not.toContain('1 orders')
+  })
+
+  test('the loaded items are handed to the page, which reads what the list needs beside them', async () => {
+    const wrapper = mountList()
+    await flushPromises()
+    expect(wrapper.emitted('loaded')).toEqual([[orders]])
+  })
+
+  test('with no collection yet the list waits, keeping its heading and toolbar, and loads once it is given one', async () => {
+    const wrapper = mountList({ fetchUrl: undefined })
+    await flushPromises()
+    expect(mocks.fetch).not.toHaveBeenCalled()
+    expect(wrapper.find('[data-testid="list-heading"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="list-toolbar"]').exists()).toBe(true)
+
+    await wrapper.setProps({ fetchUrl: '/_ecommerce/orders' })
+    await flushPromises()
+    expect(mocks.fetch).toHaveBeenCalledWith({ path: '/_ecommerce/orders', noQuery: true })
+  })
+
+  test('outside an area the back link sits above the list\'s own heading', async () => {
+    const wrapper = mountList({}, { back: '<a href="/back" data-testid="own-back">Back</a>' })
+    await flushPromises()
+    expect(wrapper.get('[data-testid="list-heading"]').find('[data-testid="own-back"]').exists()).toBe(true)
+  })
+
+  test('the page title can differ from the heading', () => {
+    mountList({ headTitle: 'Orders - Shop' })
+    expect(mocks.head.mock.calls[0]![0].title()).toBe('Orders - Shop')
   })
 
   test('has no axe violations with rows and with an empty list', async () => {

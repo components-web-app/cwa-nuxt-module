@@ -1,3 +1,4 @@
+<!-- An extension's page data list of types, going straight to the list when there is only one. -->
 <template>
   <NuxtPage v-if="route.params.type" />
   <div
@@ -52,11 +53,12 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import ListRow from '#cwa/templates/components/core/admin/ListRow.vue'
 import ListState from '#cwa/templates/components/core/ui/ListState.vue'
-import { useCwa } from '#cwa/composables/cwa'
-import { pageDataTypesWithProperty } from '#cwa/admin/extension-page-data'
-import { capitalise, pageDataNames } from '#cwa/admin/page-data-names'
+import { useCwa } from '#cwa/composables/public/cwa'
+import { pageDataTypesWithProperty } from '#cwa/admin/pages/extension-page-data'
+import { pageDataNames } from '#cwa/admin/pages/page-data-names'
+import { capitalise } from '#cwa/utils/text'
 import type { CwaApiDocumentationDataInterface } from '#cwa/storage/stores/api-documentation/state'
-import type { ExtensionPageDataList } from '#cwa/admin/extension-page-data'
+import type { ExtensionPageDataList } from '#cwa/admin/pages/extension-page-data'
 // @ts-ignore
 import { extensionPageDataLists } from '#build/cwa-extension-page-data'
 

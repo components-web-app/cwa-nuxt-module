@@ -1,3 +1,4 @@
+<!-- Users icon for the admin area links. -->
 <template>
   <svg
     height="23"

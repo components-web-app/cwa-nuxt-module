@@ -1,10 +1,11 @@
+<!-- Lists the API's password rules under a password field and ticks each one the password meets. -->
 <script setup lang="ts">
 import { computed, onMounted, shallowRef } from 'vue'
 import type { ShallowRef } from 'vue'
 import StateGlyph from '../core/ui/StateGlyph.vue'
-import { useCwa } from '#cwa/composables/cwa'
-import { passwordPolicy } from '#cwa/api/password-policy'
-import type { PasswordPolicy } from '#cwa/api/password-policy'
+import { useCwa } from '#cwa/composables/public/cwa'
+import { passwordPolicy } from '#cwa/api/auth/password-policy'
+import type { PasswordPolicy } from '#cwa/api/auth/password-policy'
 
 const { password } = defineProps<{
   password?: string | null
