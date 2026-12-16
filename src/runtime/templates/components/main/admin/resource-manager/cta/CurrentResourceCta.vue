@@ -123,6 +123,12 @@ async function handleManagerCtaClick() {
   const publishing = publish.action.value === 'Publish now'
   const bar = managerBar()
   const saved = await publish.run()
+  if (!publishing && saved) {
+    announce('Scheduled')
+    $cwa.admin.emptyStack()
+    focusComponent($cwa, saved['@id'], [bar])
+    return
+  }
   if (!publishing || !saved || getPublishedResourceState({ data: saved }) !== true) {
     return
   }
