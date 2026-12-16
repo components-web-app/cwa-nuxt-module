@@ -209,6 +209,18 @@ export function held(entry: Entry, field: string, change: CwaFieldState['held'])
   put(entry, field, status ? { ...base(state), status } : undefined)
 }
 
+export function invalid(entry: Entry, field: string, message: string | undefined) {
+  if (!entry) {
+    return
+  }
+  const state = stateOf(entry, field)
+  if (message) {
+    put(entry, field, { ...base(state), status: 'error', waiting: false, error: { kind: 'invalid', message } })
+    return
+  }
+  state?.error?.kind === 'invalid' && put(entry, field, undefined)
+}
+
 export function cleared(entry: Entry, field: string) {
   entry && put(entry, field, undefined)
 }
