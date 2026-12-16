@@ -27,9 +27,9 @@ exports[`ComponentGroup > snapshots > should match snapshot IF resource is not f
   
   <!--cwa-start-->
   <div>
-    <cwauialertwarning-stub>
+    <editorwarning-stub>
        The location provided \`mockLocation\` is not a current resource 
-    </cwauialertwarning-stub>
+    </editorwarning-stub>
   </div>
   <!--cwa-end-->
   
@@ -71,9 +71,9 @@ exports[`ComponentGroup > snapshots > should match snapshot IF there are no comp
   
   <!--cwa-start-->
   <div>
-    <cwauialertwarning-stub>
+    <editorwarning-stub>
        The location provided \`mockLocation\` is not a current resource 
-    </cwauialertwarning-stub>
+    </editorwarning-stub>
   </div>
   <!--cwa-end-->
   

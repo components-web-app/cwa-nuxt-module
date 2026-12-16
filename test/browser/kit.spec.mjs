@@ -809,7 +809,7 @@ const sheetOpeners = [
 async function settledSheet(page, testId) {
   const sheet = page.getByTestId(testId)
   await sheet.waitFor()
-  await sheet.evaluate(element => Promise.all(element.getAnimations().map(animation => animation.finished)))
+  await sheet.evaluate(element => Promise.all(element.getAnimations().map(animation => animation.finished.catch(() => undefined))))
   return sheet
 }
 
@@ -928,7 +928,7 @@ function trackSheet(page, testId) {
     window.__sheetTracked = false
     const started = performance.now()
     const frame = () => {
-      const sheet = document.querySelector(`[data-testid="${testId}"], [data-sheet-leaving="${testId}"]`)
+      const sheet = document.querySelector(`[data-testid="${testId}"]`)
       window.__sheetTops.push(sheet ? Math.round(sheet.getBoundingClientRect().top) : null)
       if (performance.now() - started < 700) {
         requestAnimationFrame(frame)

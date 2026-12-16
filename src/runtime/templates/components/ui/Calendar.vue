@@ -2,7 +2,9 @@
   Ported from Nuxt UI's Calendar component (https://github.com/nuxt/ui), MIT License,
   Copyright (c) 2023 NuxtLabs. Restyled with cwa: utilities, without its theme variants.
 -->
+<!-- A calendar for picking a date, several dates or a range, switchable between day, month and year views. -->
 <script setup lang="ts">
+import { focusRingInset } from '#cwa/templates/components/core/ui/focus-ring'
 import { computed, ref, shallowRef, watch } from 'vue'
 import type { Component } from 'vue'
 import type { DateValue } from '@internationalized/date'
@@ -144,7 +146,7 @@ function cellProps(cellDate: DateValue, monthValue: DateValue) {
   return { day: cellDate, month: monthValue }
 }
 
-const navButtonClass = 'cwa:flex cwa:items-center cwa:justify-center cwa:size-8 cwa:rounded-md cwa:text-fg-secondary cwa:hover:bg-button cwa:hover:text-fg cwa:focus-visible:outline-2 cwa:focus-visible:outline-accent-fg cwa:disabled:opacity-40 cwa:disabled:pointer-events-none cwa:cursor-pointer'
+const navButtonClass = `${focusRingInset} cwa:flex cwa:items-center cwa:justify-center cwa:size-8 cwa:rounded-md cwa:text-fg-secondary cwa:hover:bg-button cwa:hover:text-fg cwa:disabled:opacity-40 cwa:disabled:pointer-events-none cwa:cursor-pointer`
 </script>
 
 <template>
@@ -212,7 +214,7 @@ const navButtonClass = 'cwa:flex cwa:items-center cwa:justify-center cwa:size-8 
           v-if="switchable && viewControl"
           type="button"
           data-month-label
-          class="cwa:w-full cwa:truncate cwa:rounded-md cwa:px-2 cwa:py-1.5 cwa:hover:bg-button cwa:focus-visible:outline-2 cwa:focus-visible:outline-accent-fg cwa:cursor-pointer"
+          :class="[focusRingInset, 'cwa:w-full cwa:truncate cwa:rounded-md cwa:px-2 cwa:py-1.5 cwa:hover:bg-button cwa:cursor-pointer']"
           @click="cycleView"
         >
           {{ headingValue }}
@@ -313,8 +315,8 @@ const navButtonClass = 'cwa:flex cwa:items-center cwa:justify-center cwa:size-8 
                 v-slot="cell"
                 v-bind="cellProps(cellDate, month.value)"
                 :data-date="cellDate.toString()"
-                class="cwa:m-0.5 cwa:flex cwa:items-center cwa:justify-center cwa:whitespace-nowrap cwa:rounded-md cwa:cursor-pointer cwa:transition cwa:hover:bg-button cwa:outline-1 cwa:outline-transparent cwa:focus-visible:outline-2 cwa:focus-visible:outline-accent-fg cwa:data-today:font-semibold cwa:data-today:underline cwa:data-today:underline-offset-4 cwa:data-outside-view:text-fg-muted cwa:data-outside-view:hover:text-fg-secondary cwa:data-disabled:text-fg-disabled cwa:data-disabled:pointer-events-none cwa:data-unavailable:line-through cwa:data-unavailable:text-fg-disabled cwa:data-unavailable:pointer-events-none cwa:data-selected:bg-fg cwa:data-selected:text-surface cwa:data-selected:hover:bg-fg"
-                :class="view === 'day' ? 'cwa:size-8' : 'cwa:h-8 cwa:px-3'"
+                class="cwa:m-0.5 cwa:flex cwa:items-center cwa:justify-center cwa:whitespace-nowrap cwa:rounded-md cwa:cursor-pointer cwa:transition cwa:hover:bg-button cwa:data-today:font-semibold cwa:data-today:underline cwa:data-today:underline-offset-4 cwa:data-outside-view:text-fg-muted cwa:data-outside-view:hover:text-fg-secondary cwa:data-disabled:text-fg-disabled cwa:data-disabled:pointer-events-none cwa:data-unavailable:line-through cwa:data-unavailable:text-fg-disabled cwa:data-unavailable:pointer-events-none cwa:data-selected:bg-fg cwa:data-selected:text-surface cwa:data-selected:hover:bg-fg"
+                :class="[focusRingInset, view === 'day' ? 'cwa:size-8' : 'cwa:h-8 cwa:px-3']"
               >
                 <template v-if="view === 'day'">
                   {{ cellDate.day }}

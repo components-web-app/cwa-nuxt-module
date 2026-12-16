@@ -2,7 +2,8 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { useOrphanedFiles } from './useOrphanedFiles'
-import * as cwaComposable from '#cwa/composables/cwa'
+import * as cwaComposable from '#cwa/composables/public/cwa'
+import { httpError } from '../../../test/utils/http-error'
 
 const { mockReveal } = vi.hoisted(() => ({ mockReveal: vi.fn() }))
 
@@ -33,10 +34,6 @@ function report(overrides: Record<string, any> = {}) {
 
 function deletion(deleted: { adapter: string, path: string }[] = [], rejected: { path: string, reason: string }[] = []) {
   return { deleted, rejected }
-}
-
-function statusError(statusCode?: number) {
-  return Object.assign(new Error('failed'), { statusCode })
 }
 
 const mockFetchFileReport = vi.fn()
@@ -71,7 +68,7 @@ function files(rows: { adapter: string, path: string }[]) {
 
 describe('useOrphanedFiles', () => {
   beforeAll(async () => {
-    await import('#cwa/admin/confirm-dialog')
+    await import('#cwa/admin/dialogs/confirm-dialog')
     await import('#cwa/templates/components/core/ui/Confirm.vue')
   })
 
@@ -91,7 +88,7 @@ describe('useOrphanedFiles', () => {
 
   describe('the report', () => {
     test('a 404 is the no-scan state', async () => {
-      mockFetchFileReport.mockRejectedValue(statusError(404))
+      mockFetchFileReport.mockRejectedValue(httpError(404))
       const orphans = await loaded()
       expect(orphans.hasReport.value).toBe(false)
       expect(orphans.totalCount.value).toBe(0)
@@ -99,7 +96,7 @@ describe('useOrphanedFiles', () => {
     })
 
     test('a failed load leaves it unknown rather than claiming no scan', async () => {
-      mockFetchFileReport.mockRejectedValue(statusError(500))
+      mockFetchFileReport.mockRejectedValue(httpError(500))
       const orphans = await loaded()
       expect(orphans.hasReport.value).toBeUndefined()
       expect(orphans.loadError.value).toBe('The report could not be loaded (500). Please try again.')
@@ -179,7 +176,7 @@ describe('useOrphanedFiles', () => {
     test('a never-published draft component is fetched by its own IRI (#359)', async () => {
       const orphans = await loaded()
       mockFetch
-        .mockReturnValueOnce({ response: Promise.reject(statusError(404)) })
+        .mockReturnValueOnce({ response: Promise.reject(httpError(404)) })
         .mockReturnValueOnce({ response: Promise.resolve({ _data: { '@id': MISSING.resource } }) })
       const row = orphans.missingFiles.rows[0]!
       await orphans.toggleView(row)
@@ -189,7 +186,7 @@ describe('useOrphanedFiles', () => {
 
     test('a resource that is not a component is fetched as it is, and a failure shows on the row', async () => {
       const orphans = await loaded()
-      mockFetch.mockReturnValue({ response: Promise.reject(statusError(404)) })
+      mockFetch.mockReturnValue({ response: Promise.reject(httpError(404)) })
       const row = orphans.missingFiles.rows[1]!
       await orphans.toggleView(row)
       expect(mockFetch).toHaveBeenCalledTimes(1)
@@ -360,7 +357,7 @@ describe('useOrphanedFiles', () => {
         { path: A.path, reason: 'not_found' },
         { path: B_LOCAL.path, reason: 'delete_failed' },
       ]))
-      mockFetchFileReport.mockRejectedValue(statusError(500))
+      mockFetchFileReport.mockRejectedValue(httpError(500))
       await orphans.deleteAll()
       expect(files(orphans.orphanedFiles.rows)).toEqual([B_LOCAL])
       expect(orphans.missingFiles.rows).toHaveLength(2)
@@ -368,7 +365,7 @@ describe('useOrphanedFiles', () => {
     })
 
     test('a failed row delete keeps every row, shows the error on it and does not re-read', async () => {
-      mockDeleteOrphanedFiles.mockRejectedValue(statusError(422))
+      mockDeleteOrphanedFiles.mockRejectedValue(httpError(422))
       const orphans = await loaded()
       await orphans.deleteRow(orphans.orphanedFiles.rows[0]!)
       expect(orphans.totalCount.value).toBe(3)
@@ -378,7 +375,7 @@ describe('useOrphanedFiles', () => {
     })
 
     test('a failed delete all shows the error on the list', async () => {
-      mockDeleteOrphanedFiles.mockRejectedValue(statusError(403))
+      mockDeleteOrphanedFiles.mockRejectedValue(httpError(403))
       const orphans = await loaded()
       await orphans.deleteSection()
       expect(orphans.orphanedFiles.error).toBe('They could not be deleted (403).')
@@ -386,7 +383,7 @@ describe('useOrphanedFiles', () => {
     })
 
     test('a failed delete everything shows the error', async () => {
-      mockDeleteOrphanedFiles.mockRejectedValue(statusError())
+      mockDeleteOrphanedFiles.mockRejectedValue(httpError())
       const orphans = await loaded()
       await orphans.deleteAll()
       expect(orphans.deleteError.value).toBe('The orphaned files could not be deleted (network error). Please try again.')

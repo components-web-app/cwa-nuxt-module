@@ -1,9 +1,11 @@
+<!-- The kit multi-line text field for forms and dialogs, which grows with its content. -->
 <script setup lang="ts">
 import { computed, getCurrentInstance, inject, nextTick, onMounted, useId, useTemplateRef, watch } from 'vue'
 import { consola } from 'consola'
 import Field from '../core/ui/Field.vue'
-import { useFieldModel } from '../core/ui/field-context'
+import { useFieldModel, useFieldProps } from '../core/ui/field-context'
 import { fieldDisabled, fieldFill, placeholderLook } from '../core/ui/field-looks'
+import { focusRing } from '../core/ui/focus-ring'
 import { formSurfaceKey, managerTabKey } from '../core/ui/field-keys'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
 
@@ -54,6 +56,7 @@ if (inBar && import.meta.env.DEV && app && !warnedApps.has(app)) {
 
 const { model, value, state, unbound } = useFieldModel<string>(props, emit)
 const id = useId()
+const fieldProps = useFieldProps(props, { state, model, controlId: id, inactive: () => unbound || props.readonly })
 const counterId = useId()
 const textarea = useTemplateRef<HTMLTextAreaElement>('textarea')
 
@@ -90,19 +93,9 @@ const warnedApps = new WeakSet<object>()
 <template>
   <Field
     v-if="!inBar"
-    :disabled-reason="disabled ? disabledReason : undefined"
-    :label="label"
-    :label-hidden="labelHidden"
-    :info="info"
-    :description="description"
-    :optional="optional"
+    v-bind="fieldProps"
     width="full"
     multiline
-    :state="state"
-    :model="model"
-    :control-id="id"
-    :inactive="disabled || unbound || readonly"
-    :name="field"
   >
     <template #default="{ describedBy, tone }">
       <textarea
@@ -117,8 +110,8 @@ const warnedApps = new WeakSet<object>()
         :aria-describedby="[describedBy, counter ? counterId : undefined].filter(Boolean).join(' ') || undefined"
         :aria-invalid="tone === 'danger' ? 'true' : undefined"
         data-testid="textarea"
-        class="cwa:block cwa:w-full cwa:resize-none cwa:appearance-none cwa:border-0 cwa:px-3 cwa:py-2.5 cwa:text-control cwa:leading-5 cwa:outline-1 cwa:outline-transparent cwa:[field-sizing:content] cwa:focus:ring-0 cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-accent-fg cwa:pointer-coarse:text-base"
-        :class="[readonly ? 'cwa:bg-transparent' : fieldFill(tone, disabled || unbound), disabled || unbound ? fieldDisabled : 'cwa:text-fg', placeholderLook(disabled || unbound)]"
+        class="cwa:block cwa:w-full cwa:resize-none cwa:appearance-none cwa:border-0 cwa:px-3 cwa:py-2.5 cwa:text-control cwa:leading-5 cwa:[field-sizing:content] cwa:focus:ring-0 cwa:pointer-coarse:text-base"
+        :class="[focusRing, readonly ? 'cwa:bg-transparent' : fieldFill(tone, disabled || unbound), disabled || unbound ? fieldDisabled : 'cwa:text-fg', placeholderLook(disabled || unbound)]"
         :style="{ minHeight, maxHeight }"
         @input="onInput"
       />

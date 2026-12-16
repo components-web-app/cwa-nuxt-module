@@ -6,8 +6,8 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import RoutesTab from './RoutesTab.vue'
 import RoutesTabView from './RoutesTabView.vue'
 import RoutesTabManage from './RoutesTabManage.vue'
-import * as cwaComposable from '#cwa/composables/cwa'
-import Mercure from '#cwa/api/mercure'
+import * as cwaComposable from '#cwa/composables/public/cwa'
+import Mercure from '#cwa/api/mercure/mercure'
 import ApiDocumentation from '#cwa/api/api-documentation'
 import Fetcher from '#cwa/api/fetcher/fetcher'
 import FetchStatusManager from '#cwa/api/fetcher/fetch-status-manager'
@@ -16,8 +16,9 @@ import { FetcherStore } from '#cwa/storage/stores/fetcher/fetcher-store'
 import { CwaResourceApiStatuses } from '#cwa/storage/stores/resources/state'
 import { ResourceTypeFromIri } from '#cwa/resources/resource-utils'
 import type { CwaResource } from '#cwa/resources/resource-utils'
+import { mockedInstance } from '../../../../../../test/utils/mocked-instance'
 
-vi.mock('#cwa/api/mercure')
+vi.mock('#cwa/api/mercure/mercure')
 vi.mock('#cwa/api/api-documentation')
 
 enableAutoUnmount(afterEach)
@@ -62,7 +63,7 @@ describe.each([
       }
       return { _data: answers[url](), headers: new Headers() }
     })
-    const manager = new FetchStatusManager(fetcherStore, new Mercure(), new ApiDocumentation(), resourcesStore)
+    const manager = new FetchStatusManager(fetcherStore, mockedInstance(Mercure), mockedInstance(ApiDocumentation), resourcesStore, undefined, { runWithContext: (fn: () => unknown) => fn() } as never)
     fetcher = new Fetcher({ fetch: { raw: send } } as never, manager, { currentRoute: { value: { path: '/', query: {} } } } as never, resourcesStore)
     updateResource = vi.fn(async ({ data }: { data: object }) => {
       const resource = { ...plainRoute, ...data } as CwaResource

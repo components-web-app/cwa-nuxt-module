@@ -1,5 +1,7 @@
+// Mounts the Toaster in its own Vue app and exposes show and dismiss.
 import { createApp } from 'vue'
 import type { App } from 'vue'
+import { appContainer } from '#cwa/admin/editing/app-container'
 import Toaster from '#cwa/templates/components/core/ui/Toaster.vue'
 
 export type CwaToastTone = 'success' | 'info' | 'warning' | 'error'
@@ -27,7 +29,7 @@ export interface CwaToaster {
 
 export function mountToaster(app: App): CwaToaster {
   const host = document.createElement('div')
-  ;(app._container as Element | null ?? document.body).appendChild(host)
+  ;(appContainer(app) ?? document.body).appendChild(host)
   const toaster = createApp(Toaster)
   toaster.config.idPrefix = 'cwa-toast'
   return toaster.mount(host) as unknown as CwaToaster

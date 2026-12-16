@@ -1,3 +1,4 @@
+<!-- One option of CwaUiEitherOr, showing its fields only while it is the chosen option. -->
 <script setup lang="ts">
 import { computed, inject } from 'vue'
 import { eitherOrKey, tabMetaOnlyKey } from '../core/ui/field-keys'

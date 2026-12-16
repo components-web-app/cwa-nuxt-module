@@ -1,3 +1,4 @@
+<!-- A clock glyph for scheduled route badges. -->
 <template>
   <svg
     viewBox="0 0 16 16"

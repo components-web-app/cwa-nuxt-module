@@ -1,3 +1,4 @@
+// State of the Mercure store: the hub URL and whether the event stream is connected.
 import { ref } from 'vue'
 import type { Ref } from 'vue'
 

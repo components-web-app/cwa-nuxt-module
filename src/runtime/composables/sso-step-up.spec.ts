@@ -6,9 +6,9 @@ import { createMemoryHistory, createRouter, routerKey } from 'vue-router'
 import { useSsoStepUp } from './sso-step-up'
 
 const { show, fetch, confirm, assign } = vi.hoisted(() => ({ show: vi.fn(), fetch: vi.fn(), confirm: vi.fn(), assign: vi.fn() }))
-vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => ({ cwaFetch: { fetch }, auth: { user: { '@id': '/_/users/1', 'ssoOnly': true } } }) }))
-vi.mock('#cwa/composables/cwa-confirm', () => ({ useCwaConfirm: () => confirm }))
-vi.mock('#cwa/composables/cwa-toast', () => ({ useCwaToast: () => ({ show, dismiss: vi.fn() }) }))
+vi.mock('#cwa/composables/public/cwa', () => ({ useCwa: () => ({ cwaFetch: { fetch }, auth: { user: { '@id': '/_/users/1', 'ssoOnly': true } } }) }))
+vi.mock('#cwa/composables/public/cwa-confirm', () => ({ useCwaConfirm: () => confirm }))
+vi.mock('#cwa/composables/public/cwa-toast', () => ({ useCwaToast: () => ({ show, dismiss: vi.fn() }) }))
 
 async function land(path: string) {
   const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:any(.*)', component: { render: () => null } }] })
@@ -31,7 +31,7 @@ beforeEach(async () => {
   confirm.mockReset()
   assign.mockReset()
   sessionStorage.clear()
-  const { ssoNavigation } = await import('#cwa/api/sso')
+  const { ssoNavigation } = await import('#cwa/api/auth/sso')
   ssoNavigation.assign = assign
 })
 

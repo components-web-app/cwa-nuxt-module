@@ -17,6 +17,7 @@ vi.mock('#cwa-layer/_composables/useDataType', async () => {
   const { computed } = await import('vue')
   return { useDataType: () => ({ dataTypeClassName: computed(() => listed.className), dataType: computed(() => listed.className.charAt(0).toLowerCase() + listed.className.slice(1)) }) }
 })
+vi.mock('vue-router', async () => ({ ...await vi.importActual<typeof import('vue-router')>('vue-router'), useRoute: () => ({ query: {} }) }))
 vi.mock('#cwa-layer/_composables/useListPage', () => ({
   useListPage: () => ({ goToAdd: vi.fn(), triggerReload: vi.fn(), computedItemLink: vi.fn(() => '/_cwa/data/event_data/x') }),
 }))
@@ -35,6 +36,7 @@ async function setup(item: Record<string, any>) {
     shallow: true,
     global: {
       stubs: {
+        CwaAdminList: false,
         ListContent: {
           name: 'ListContent',
           props: ['fetchUrl', 'searchFields', 'columns', 'noun'],
@@ -112,6 +114,11 @@ describe('/_cwa/data/[type]', () => {
     expect(wrapper.findComponent({ name: 'ListContent' }).props('noun')).toBe('events')
     expect(wrapper.findComponent(ListFilter).props('count')).toBe('1 event')
     expect(mockHead.mock.calls[0]![0].title()).toBe('Events - Page Data')
+  })
+
+  test('a search matches a page data\'s title, in the type\'s own collection', async () => {
+    const wrapper = await setup({ '@id': '/event_data/1', 'title': 'Private', 'route': null })
+    expect(wrapper.findComponent({ name: 'ListContent' }).props()).toMatchObject({ fetchUrl: '/event_data', searchFields: ['title'] })
   })
 
   test('with several items, the count is in the plural', async () => {

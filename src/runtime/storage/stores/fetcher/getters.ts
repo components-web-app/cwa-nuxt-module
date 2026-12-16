@@ -1,3 +1,4 @@
+// Getters of the fetcher store: the displayed and resolved primary fetch, its path, and resolving checks.
 import { computed } from 'vue'
 import type { ComputedRef } from 'vue'
 import type { CwaFetcherStateInterface, FetchStatus } from './state'

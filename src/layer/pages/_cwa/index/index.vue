@@ -1,3 +1,4 @@
+<!-- The Dashboard: every area the user can open and what needs attention. -->
 <template>
   <ListHeading title="Dashboard" />
   <div class="cwa:mx-auto cwa:flex cwa:w-full cwa:max-w-6xl cwa:flex-col cwa:gap-section cwa:px-4 cwa:pb-12 cwa:sm:px-8">
@@ -46,7 +47,7 @@
 </template>
 
 <script setup lang="ts">
-import { useSignOut } from '#cwa/admin/sign-out'
+import { useSignOut } from '#cwa/admin/account/sign-out'
 import { computed, onMounted, ref, useId } from 'vue'
 import type { Component } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
@@ -57,11 +58,11 @@ import AreaIcon from '#cwa/templates/components/core/admin/AreaIcon.vue'
 import IconAccount from '#cwa/templates/components/core/assets/IconAccount.vue'
 import IconSignOut from '#cwa/templates/components/core/assets/IconSignOut.vue'
 import CogIcon from '#cwa/templates/components/ui/icon/CogIcon.vue'
-import { useCwa } from '#cwa/composables/cwa'
-import { adminAreas } from '#cwa/admin/top-bar'
-import { hasPageDataTypes } from '#cwa/admin/page-data-presence'
-import { pageDataEntrypointKey, pageDataTypes } from '#cwa/admin/page-data-types'
-import type { CwaExtensionArea } from '#cwa/admin/extension-areas'
+import { useCwa } from '#cwa/composables/public/cwa'
+import { adminAreas } from '#cwa/build-shared/admin-areas'
+import { hasPageDataTypes } from '#cwa/admin/pages/page-data-presence'
+import { pageDataEntrypointKey, pageDataTypes } from '#cwa/admin/pages/page-data-types'
+import type { CwaExtensionArea } from '#cwa/build-shared/extension-areas'
 import { definePageMeta, useHead } from '#imports'
 // @ts-ignore
 import { extensionAreas } from '#build/cwa-extension-areas'

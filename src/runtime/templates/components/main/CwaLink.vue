@@ -1,3 +1,4 @@
+<!-- CwaLink: a NuxtLink that picks its target and does nothing while navigation is disabled. -->
 <script lang="ts" setup>
 import type { NuxtLinkProps } from 'nuxt/app'
 import { computed, useAttrs } from 'vue'

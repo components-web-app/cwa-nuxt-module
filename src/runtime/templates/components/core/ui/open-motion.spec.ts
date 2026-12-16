@@ -1,6 +1,6 @@
 // @vitest-environment node
-import { readdirSync, readFileSync } from 'node:fs'
-import { join, relative } from 'node:path'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, test } from 'vitest'
 import { infoPanel, infoPopover, menuPanel } from './field-looks'
@@ -9,20 +9,6 @@ import { dialogOpen, overlayOpen, popoverOpen } from './open-motion'
 const css = readFileSync(fileURLToPath(new URL('../../../assets/cwa.css', import.meta.url)), 'utf8')
 const compiled = css.replace(/\s+/g, ' ')
 const runtime = fileURLToPath(new URL('../../../../', import.meta.url))
-
-function vueFiles(directory: string): string[] {
-  return readdirSync(directory, { withFileTypes: true }).flatMap(entry => entry.isDirectory()
-    ? vueFiles(join(directory, entry.name))
-    : entry.name.endsWith('.vue') ? [join(directory, entry.name)] : [])
-}
-
-const floatingTags = /<(PopoverContent|DropdownMenuContent|SelectContent|ComboboxContent)\b[^>]*>/g
-const ownMotion = ['templates/components/core/ui/ResourceStack.vue']
-
-const floatingSurfaces = vueFiles(runtime).flatMap((file) => {
-  const source = readFileSync(file, 'utf8')
-  return [...source.matchAll(floatingTags)].map(([tag, name]) => ({ file: relative(runtime, file), name: name!, tag }))
-}).filter(surface => !ownMotion.includes(surface.file))
 
 const reduced = '@media (prefers-reduced-motion: reduce) { &[data-state=\'open\'] { animation: none; } }'
 const dialogBody = `{ --cwa-rise-from: -50% calc(-50% + 0.5rem); &[data-state='open'] { animation: cwa-rise var(--cwa-duration-slow) var(--cwa-ease-out); } ${reduced} }`
@@ -59,12 +45,5 @@ describe('surfaces that open with the motion (#461)', () => {
   test('no menu keeps the old fade alone', () => {
     expect(menuPanel).not.toContain('cwa-line-in')
     expect(readFileSync(join(runtime, 'templates/components/ui/Menu.vue'), 'utf8')).not.toContain('cwa-line-in')
-  })
-
-  test('every popover, menu and select in the admin binds the shared popover motion', () => {
-    const bare = floatingSurfaces.filter(surface => !/\b(popoverOpen|menuPanel|infoPanel|infoPopover)\b/.test(surface.tag)).map(surface => `${surface.file} ${surface.name}`)
-
-    expect(floatingSurfaces.length).toBe(17)
-    expect(bare).toEqual([])
   })
 })

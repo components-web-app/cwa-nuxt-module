@@ -4,9 +4,6 @@ import { describe, vi, afterEach, test, expect, beforeEach } from 'vitest'
 import { FetchError } from 'ofetch'
 import { flushPromises } from '@vue/test-utils'
 import { FinishFetchManifestType } from '../../storage/stores/fetcher/actions'
-import { FetcherStore } from '../../storage/stores/fetcher/fetcher-store'
-import Mercure from '../mercure'
-import ApiDocumentation from '../api-documentation'
 import { ResourcesStore } from '../../storage/stores/resources/resources-store'
 import { CwaResourceTypes, ResourceTypeFromIri } from '../../resources/resource-utils'
 import type { CwaResource } from '../../resources/resource-utils'
@@ -15,6 +12,8 @@ import Fetcher from './fetcher'
 import CwaFetch from './cwa-fetch'
 import FetchStatusManager from './fetch-status-manager'
 import preloadHeaders from './preload-headers'
+import { mockedInstance } from '../../../../test/utils/mocked-instance'
+import { deferred } from '../../../../test/utils/deferred'
 
 vi.mock('./cwa-fetch', () => {
   return {
@@ -27,7 +26,6 @@ vi.mock('./cwa-fetch', () => {
     }),
   }
 })
-vi.mock('../../storage/stores/fetcher/fetcher-store')
 vi.mock('../../storage/stores/resources/resources-store', () => {
   return {
     ResourcesStore: vi.fn(function () {
@@ -39,8 +37,6 @@ vi.mock('../../storage/stores/resources/resources-store', () => {
   }
 })
 vi.mock('./fetch-status-manager')
-vi.mock('../mercure')
-vi.mock('../api-documentation')
 
 function delay(time: number, returnValue: any = undefined) {
   return new Promise((resolve) => {
@@ -52,8 +48,8 @@ function delay(time: number, returnValue: any = undefined) {
 
 function createFetcher(query?: Record<string, string | null | (string | null)[]>, isServer?: boolean, followsRedirects?: (route: CwaResource) => boolean): Fetcher {
   const cwaFetch = new CwaFetch('https://api-url')
-  const resourcesStore = new ResourcesStore()
-  const statusManager = new FetchStatusManager(new FetcherStore(), new Mercure(), new ApiDocumentation(), resourcesStore)
+  const resourcesStore = mockedInstance(ResourcesStore)
+  const statusManager = mockedInstance(FetchStatusManager)
 
   const vueRouter = {
     currentRoute: {
@@ -549,6 +545,19 @@ describe('Fetcher -> fetchManifest', () => {
     expect(fetchResource.mock.calls.map(([event]) => event.background)).toEqual([true, true])
   })
 
+  test('a manifest fetch finishes only once its batch has resolved, so an older page\'s responses never land after a newer page\'s', async () => {
+    const batch = deferred()
+    fetcher.fetchBatch.mockReturnValue(batch.promise)
+    vi.spyOn(fetcher, 'fetch').mockReturnValue({ response: Promise.resolve({ _data: { resource_iris: [{ iri: '/resolve-resource', children: [] }] } }), headers: {} })
+    const manifest = fetcher.fetchManifest({ manifestPath: '/my-manifest', token: 'any' })
+    await flushPromises()
+    expect(fetcher.fetchBatch).toHaveBeenCalledTimes(1)
+    expect(FetchStatusManager.mock.instances[0].finishManifestFetch).not.toHaveBeenCalled()
+    batch.resolve()
+    await manifest
+    expect(FetchStatusManager.mock.instances[0].finishManifestFetch).toHaveBeenCalledWith({ token: 'any', type: FinishFetchManifestType.SUCCESS })
+  })
+
   test('fetchBatch should be called before finishing the manifest state', async () => {
     vi.spyOn(fetcher, 'fetch').mockImplementation((event) => {
       if (event.path !== '/my-manifest') {
@@ -950,7 +959,6 @@ describe('Fetcher -> createRequestHeaders', () => {
   })
 
   afterEach(() => {
-    // module-level singleton — must not leak the prefix into other tests or spec files
     ResourceTypeFromIri.setPathPrefix(undefined)
     vi.clearAllMocks()
   })
@@ -965,7 +973,6 @@ describe('Fetcher -> createRequestHeaders', () => {
       path,
       headers,
     }) => {
-      // FetchStatusManager.mock.results[0].value.primaryFetchPath.mockImplementation(() => 'anything')
       const fetchResourceEvent = {
         path,
         preload,
@@ -1096,7 +1103,6 @@ describe('Fetcher -> fetchAssociatedResources', () => {
         persisted: true,
       },
       'layout': '/_/layouts/layout-resource',
-      // componentGroups has been removed here for the test
     }
     FetchStatusManager.mock.instances[0].finishFetchResource.mockImplementationOnce(() => (mockResource))
     const fetchResourceEvent = {

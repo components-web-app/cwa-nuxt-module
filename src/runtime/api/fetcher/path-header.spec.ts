@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import Mercure from '../mercure'
+import Mercure from '../mercure/mercure'
 import ApiDocumentation from '../api-documentation'
 import { ResourcesStore } from '../../storage/stores/resources/resources-store'
 import { FetcherStore } from '../../storage/stores/fetcher/fetcher-store'
@@ -9,8 +9,9 @@ import { CwaResourceApiStatuses } from '../../storage/stores/resources/state'
 import FetchStatusManager from './fetch-status-manager'
 import Fetcher from './fetcher'
 import { encodePathHeader } from './path-header'
+import { mockedInstance } from '../../../../test/utils/mocked-instance'
 
-vi.mock('../mercure')
+vi.mock('../mercure/mercure')
 vi.mock('../api-documentation')
 
 function decodedByTheApi(header: string) {
@@ -68,7 +69,7 @@ describe.each([
       }
       return { _data: { '@id': decodeURI(url), '@type': 'Any', '_metadata': { persisted: true } }, headers: new Headers() }
     })
-    const manager = new FetchStatusManager(fetcherStore, new Mercure(), new ApiDocumentation(), resourcesStore, undefined, { runWithContext: vi.fn() } as never)
+    const manager = new FetchStatusManager(fetcherStore, mockedInstance(Mercure), mockedInstance(ApiDocumentation), resourcesStore, undefined, { runWithContext: vi.fn() } as never)
     fetcher = new Fetcher({ fetch: { raw: send } } as never, manager, { currentRoute: { value: { path: routePath, query: {} } } } as never, resourcesStore)
   })
 

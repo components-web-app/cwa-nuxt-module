@@ -16,15 +16,17 @@ vi.mock('#app/composables/router', async () => {
 })
 const roles = vi.hoisted(() => ({ list: ['ROLE_ADMIN', 'ROLE_CMS_ADMIN', 'ROLE_USER'] }))
 const account = vi.hoisted(() => ({ user: undefined as any, signOut: vi.fn(), signingOut: vi.fn() }))
-vi.mock('#cwa/admin/sign-out', () => ({ useSignOut: () => account.signingOut }))
+vi.mock('#cwa/admin/account/sign-out', () => ({ useSignOut: () => account.signingOut }))
 const docs = vi.hoisted(() => ({
   withPageData: { pageDataMetadata: { member: [{ resourceClass: 'App\\Entity\\AbstractPageData' }, { resourceClass: 'App\\Entity\\BlogArticleData' }] } },
   load: vi.fn(),
 }))
-vi.mock('#cwa/composables/cwa', async () => {
+vi.mock('#cwa/composables/public/cwa', async () => {
   const { computed } = await import('vue')
+  const { CwaServices } = await import('#cwa/cwa-services')
   return {
     useCwa: () => ({
+      services: new CwaServices(),
       config: { siteName: 'Site' },
       auth: { get user() { return account.user }, signOut: account.signOut, isAdmin: computed(() => roles.list.includes('ROLE_CMS_ADMIN')), hasRole: (role: string) => roles.list.includes(role) },
       getApiDocumentation: docs.load,
@@ -36,7 +38,7 @@ const extensions = vi.hoisted(() => ({ areas: [] as any[], topBarDefault: undefi
 vi.mock('#build/cwa-extension-areas', () => ({
   get extensionAreas() { return extensions.areas },
 }))
-vi.mock('#build/cwa-admin-top-bar', () => ({
+vi.mock('#build/cwa-admin-options', () => ({
   get topBarDefault() { return extensions.topBarDefault },
 }))
 

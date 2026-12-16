@@ -1,3 +1,4 @@
+<!-- The admin header's hamburger menu: Dashboard, quick links, settings, profile and sign out. -->
 <template>
   <div
     class="cwa:flex cwa:relative cwa:h-full cwa:items-center cwa:z-dialog"
@@ -102,23 +103,23 @@
 </template>
 
 <script setup lang="ts">
-import { useSignOut } from '#cwa/admin/sign-out'
+import { useSignOut } from '#cwa/admin/account/sign-out'
 import AreaIcon from '#cwa/templates/components/core/admin/AreaIcon.vue'
 import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
 import { onClickOutside } from '@vueuse/core'
 import MenuPrimaryLink from './MenuPrimaryLink.vue'
-import CwaLogo from '#cwa/templates/components/core/assets/CwaLogo.vue'
-import { useCwa } from '#cwa/composables/cwa'
+import CwaLogo from '#cwa/templates/components/main/Logo.vue'
+import { useCwa } from '#cwa/composables/public/cwa'
 import { useRoute } from '#app/composables/router'
 import { useTransitions } from '#cwa/composables/transitions'
 import MenuLink from '#cwa/templates/components/main/admin/header/_parts/MenuLink.vue'
-import { hasPageDataTypes } from '#cwa/admin/page-data-presence'
-import { topBarItems } from '#cwa/admin/top-bar'
-import type { CwaExtensionArea } from '#cwa/admin/extension-areas'
+import { hasPageDataTypes } from '#cwa/admin/pages/page-data-presence'
+import { topBarItems } from '#cwa/build-shared/admin-areas'
+import type { CwaExtensionArea } from '#cwa/build-shared/extension-areas'
 // @ts-ignore
 import { extensionAreas } from '#build/cwa-extension-areas'
 // @ts-ignore
-import { topBarDefault } from '#build/cwa-admin-top-bar'
+import { topBarDefault } from '#build/cwa-admin-options'
 
 const $cwa = useCwa()
 const { menu: menuTransition } = useTransitions()

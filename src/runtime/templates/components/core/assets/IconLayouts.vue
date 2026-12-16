@@ -1,3 +1,4 @@
+<!-- Layouts icon for the admin area links. -->
 <template>
   <svg
     height="20"

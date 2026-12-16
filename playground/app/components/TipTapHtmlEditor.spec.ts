@@ -8,8 +8,8 @@ import type { Editor } from '@tiptap/core'
 import { getSchema } from '@tiptap/core'
 import { StarterKit } from '@tiptap/starter-kit'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
-import type { FocusedPeer } from '#cwa/composables/cwa-resource-model'
-import type { RealtimeEventHandler, RealtimePeer } from '#cwa/composables/cwa-realtime'
+import type { FocusedPeer } from '#cwa/composables/public/cwa-resource-model'
+import type { RealtimeEventHandler, RealtimePeer } from '#cwa/composables/public/cwa-realtime'
 import { BubbleMenu, FloatingMenu } from '@tiptap/vue-3/menus'
 import { encodeUpdate } from '~/tiptap/y-sync'
 import { FIELD, seedUpdate } from '~/tiptap/y-seed'
@@ -18,6 +18,7 @@ import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
 import { useCustomHtmlComponent } from '~/composables/useCustomHtmlComponent'
 import TipTapHtmlEditor from './TipTapHtmlEditor.vue'
 import { axe } from '../../../test/utils/axe'
+import { CwaServices } from '#cwa/cwa-services'
 
 const LIVE = '/component/html_contents/1'
 const DRAFT = '/component/html_contents/1-draft'
@@ -153,6 +154,7 @@ function tab(name: string, colour = '#c084fc') {
 
 function cwaFor(model: ReturnType<typeof resourceModel>, drafts: Record<string, string> = {}) {
   return {
+    services: new CwaServices(),
     cwaFetch: { fetch: api.fetch },
     resources: {
       getResource: (iri: string) => computed(() => ({ data: { '@id': iri, 'html': model.stored.value, '_metadata': { lastWrite: model.lastWrite.value ? { clientId: model.lastWrite.value } : undefined } } })),
@@ -220,7 +222,7 @@ afterEach(() => {
 
 describe('TipTapHtmlEditor: the co-editing reference editor (#429)', () => {
   test('the bar\'s Edit on page finds it only while it is editable, and opening it focuses it with the caret at the end (#461)', async () => {
-    const { findInlineEditor, openInlineEditor } = await import('#cwa/admin/inline-editors')
+    const { findInlineEditor, openInlineEditor } = await import('#cwa/admin/editing/inline-editors')
     const disabled = await mountEditor('<p>Hello</p>', { disabled: true })
     expect(findInlineEditor(disabled.cwa as never, { iri: () => LIVE, field: 'html' })).toBeUndefined()
     disabled.wrapper.unmount()
@@ -881,7 +883,7 @@ describe('TipTapHtmlEditor: the caret when the editor is rebuilt (#435)', () => 
 
 describe('TipTapHtmlEditor: one click into the text (#648)', () => {
   async function clickedInto(points: { start: { x: number, y: number }, end?: { x: number, y: number } }, offsets: Record<number, number>) {
-    const { replayEditClick } = await import('#cwa/admin/edit-on-click')
+    const { replayEditClick } = await import('#cwa/admin/editing/edit-on-click')
     const { wrapper, editor } = await mountEditor('<p>Hello there</p>', { disabled: true })
     window.getSelection()!.removeAllRanges()
     const text = () => editor().view.dom.querySelector('p')!
@@ -990,6 +992,7 @@ async function mountVersions({ live, draft, selected }: { live: string, draft?: 
   } })
   const on = tab('me')
   realtime.current = { tab: on, cwa: {
+    services: new CwaServices(),
     cwaFetch: { fetch: api.fetch },
     resources: {
       getResource: (at: string) => computed(() => at in stored ? { data: { '@id': at, 'html': stored[at], '_metadata': {} } } : undefined),

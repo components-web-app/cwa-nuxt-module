@@ -1,8 +1,9 @@
+<!-- A small kit badge in a tone, with an optional icon or dot before its text. -->
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { Component } from 'vue'
-import { badgeText, badgeTintPercent, badgeTones } from './kit-looks'
-import type { BadgeTone } from './kit-looks'
+import { badgeText, badgeTintPercent, badgeTones } from '../core/ui/kit-looks'
+import type { BadgeTone } from '../core/ui/kit-looks'
 
 const { tone = 'neutral', icon, dot = false } = defineProps<{
   tone?: BadgeTone

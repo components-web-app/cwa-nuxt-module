@@ -1,3 +1,4 @@
+// State of the API documentation store: the docs path, entrypoint, docs and page data metadata.
 import { ref } from 'vue'
 import type { Ref } from 'vue'
 import type { CwaResource } from '#cwa/resources/resource-utils'

@@ -1,3 +1,4 @@
+<!-- A resource's ID with Copy ID, for an Info tab. -->
 <script setup lang="ts">
 import CopyButton from '#cwa/templates/components/core/ui/CopyButton.vue'
 

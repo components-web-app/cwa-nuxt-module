@@ -1,48 +1,51 @@
+<!-- The resource manager: the manager bar with its tabs and CTA, and the edit mode click handling. -->
 <script lang="ts" setup>
+import LiveRegion from '#cwa/templates/components/core/ui/LiveRegion.vue'
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, toRaw, toValue, useId, useTemplateRef, watch } from 'vue'
 import type { ComponentPublicInstance } from 'vue'
 import { consola } from 'consola'
 import ResourceLoadingIndicator
   from '../_common/ResourceLoadingIndicator.vue'
 import ManagerTabs from './_parts/ManagerTabs.vue'
-import CwaAdminResourceManagerContextMenu from './_parts/CwaResourceManagerContextMenu.vue'
+import ResourceManagerContextMenu from './_parts/ResourceManagerContextMenu.vue'
 import { useCwa } from '#imports'
 import { useTransitions } from '#cwa/composables/transitions'
-import type { CwaResourceManagerTabOptions } from '#cwa/composables/cwa-resource-manager-tab'
+import type { CwaResourceManagerTabOptions } from '#cwa/composables/public/cwa-resource-manager-tab'
 import type { ManagerTab } from '#cwa/types'
 import ResourceManagerCtaButton
-  from '#cwa/templates/components/main/admin/resource-manager/cta/ResourceManagerCtaButton.vue'
+  from '#cwa/templates/components/main/admin/resource-manager/_cta/ResourceManagerCtaButton.vue'
 import AddComponentDialog
   from '#cwa/templates/components/main/admin/resource-manager/_parts/AddComponentDialog.vue'
-import { useDataResolver } from '#cwa/templates/components/core/useDataResolver'
-import { useCloneMode } from '#cwa/admin/clone-mode'
+import { useDataResolver } from '#cwa/templates/components/main/admin/resource-manager/_parts/data-resolver'
+import { useCloneMode } from '#cwa/admin/clone/clone-mode'
 import { CwaResourceTypes, getResourceTypeFromIri } from '#cwa/resources/resource-utils'
 import BarSummary from '#cwa/templates/components/core/admin/BarSummary.vue'
 import { createAnnouncer } from '#cwa/templates/components/core/ui/field-context'
 import { announceKey, managerTabMountedKey } from '#cwa/templates/components/core/ui/field-keys'
 import { resourceStackLevels } from '#cwa/templates/components/core/ui/resource-stack'
-import { listenForLongPress } from '#cwa/admin/long-press'
-import { listenForPageFieldKeys, pageFieldAt, pageFieldControl, pageFieldTarget } from '#cwa/admin/page-fields'
-import type { PageFieldTarget } from '#cwa/admin/page-fields'
+import { listenForLongPress } from '#cwa/admin/editing/long-press'
+import { listenForPageFieldKeys, pageFieldAt, pageFieldControl, pageFieldTarget } from '#cwa/admin/editing/page-fields'
+import type { PageFieldTarget } from '#cwa/admin/editing/page-fields'
 import { publishBlocked } from '#cwa/admin/publish-permission'
-import { registerBarFields } from '#cwa/admin/write-violations'
+import { registerBarFields } from '#cwa/admin/saving/write-violations'
 import type { ResourceStackItem } from '#cwa/admin/resource-stack-manager'
-import { useOneBar } from '#cwa/admin/one-bar'
+import { useOneBar } from '#cwa/admin/editing/one-bar'
 import BarTab from '#cwa/templates/components/core/admin/BarTab.vue'
-import { holdScrollPadding } from '#cwa/admin/scroll-padding'
-import { editClickPoints, replayEditClick } from '#cwa/admin/edit-on-click'
+import { holdScrollPadding } from '#cwa/admin/editing/scroll-padding'
+import { editClickPoints, replayEditClick } from '#cwa/admin/editing/edit-on-click'
+import { decideEditClick, decidePageFieldClick } from '#cwa/admin/editing/edit-click'
 import { componentGroupCapacity } from '#cwa/resources/component-group-capacity'
-import type { EditPoints } from '#cwa/admin/edit-on-click'
-import { barActionKey } from '#cwa/admin/action-focus'
-import { useKeyboardInsetWhileFocused, useTypingClearOfKeyboard } from '#cwa/admin/keyboard-inset'
+import type { EditPoints } from '#cwa/admin/editing/edit-on-click'
+import { barActionKey } from '#cwa/admin/editing/action-focus'
+import { useKeyboardInsetWhileFocused, useTypingClearOfKeyboard } from '#cwa/admin/editing/keyboard-inset'
 
-const ComponentUsageBadge = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/cta/ComponentUsageBadge.vue'))
-const SharedInstancesHighlight = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/SharedInstancesHighlight.vue'))
-const PeerOutlines = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/PeerOutlines.vue'))
+const ComponentUsageBadge = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/_cta/ComponentUsageBadge.vue'))
+const SharedInstancesHighlight = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/_parts/SharedInstancesHighlight.vue'))
+const PeerOutlines = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/_parts/PeerOutlines.vue'))
 const ClonePlacementMenu = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/_parts/ClonePlacementMenu.vue'))
-const HoverOutline = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/HoverOutline.vue'))
-const PageFieldSettings = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/PageFieldSettings.vue'))
-const DraftMarkers = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/DraftMarkers.vue'))
+const HoverOutline = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/_parts/HoverOutline.vue'))
+const PageFieldSettings = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/_parts/PageFieldSettings.vue'))
+const DraftMarkers = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/_parts/DraftMarkers.vue'))
 const LinkMenu = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/_parts/LinkMenu.vue'))
 
 const $cwa = useCwa()
@@ -196,14 +199,11 @@ function clickPageField(e: MouseEvent, type: 'page' | 'layout') {
     completeStack(e, undefined)
     stackManager.restorePreviousStack()
   }
-  if (ownControl || (e.detail && (selectingText || e.target !== mousedownTarget))) {
-    return true
+  const action = decidePageFieldClick({ ownControl, link: !!link, keyboard: !e.detail, selectingText, pressedElsewhere: e.target !== mousedownTarget })
+  if (action === 'link') {
+    linkTarget.value = { stack: [], type, point: clickPoint(e, link), link: link!, marked, key: ++clickedTargetKey }
   }
-  if (link) {
-    linkTarget.value = { stack: [], type, point: clickPoint(e, link), link, marked, key: ++clickedTargetKey }
-    return true
-  }
-  openPageField(marked)
+  action === 'open' && openPageField(marked)
   return true
 }
 
@@ -215,13 +215,19 @@ async function clickHandler(e: MouseEvent, type: 'page' | 'layout') {
   const anchor = clickedLink(e)
   anchor && e.preventDefault()
   const link = edit?.end ? undefined : anchor
-  // attempt to prevent selecting when dragging mouse over different resources which will not trigger a click on either
-  if (e.target !== mousedownTarget && !$cwa.admin.resourceStackManager.isPopulating.value && !(link && !e.detail)) {
+  const stackManager = $cwa.admin.resourceStackManager
+  const action = decideEditClick({
+    pressedElsewhere: e.target !== mousedownTarget,
+    populating: stackManager.isPopulating.value,
+    link: !!link,
+    keyboard: !e.detail,
+    cloning: !!cloneMode.source.value,
+  })
+  if (action === 'ignore') {
     return
   }
   completeStack(e, type)
-  const stackManager = $cwa.admin.resourceStackManager
-  if (!cloneMode.source.value && !link) {
+  if (action === 'select') {
     const selected = await stackManager.selectStackIndex(0, false)
     selected && edit && replayEditClick(stackManager, edit)
     selected && addToEmptyGroup(e)
@@ -233,14 +239,14 @@ async function clickHandler(e: MouseEvent, type: 'page' | 'layout') {
     return
   }
   const target = { stack, type, point: clickPoint(e, link), link, key: ++clickedTargetKey }
-  if (cloneMode.source.value) {
+  if (action === 'place') {
     cloneTarget.value = target
     return
   }
-  if (!link || (stack.length && !await stackManager.switchScope(type))) {
+  if (stack.length && !await stackManager.switchScope(type)) {
     return
   }
-  linkTarget.value = { ...target, link, edit }
+  linkTarget.value = { ...target, link: link!, edit }
 }
 
 function addToEmptyGroup(e: MouseEvent) {
@@ -514,12 +520,11 @@ defineExpose({
       </div>
     </div>
   </Transition>
-  <span
-    class="cwa:sr-only"
-    aria-live="polite"
+  <LiveRegion
     data-testid="bar-live-region"
-  >{{ announcer.message.value }}</span>
-  <CwaAdminResourceManagerContextMenu
+    :message="announcer.message.value"
+  />
+  <ResourceManagerContextMenu
     v-if="showAdmin"
     v-model="isOpen"
     :point="contextPoint"

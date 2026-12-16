@@ -1,3 +1,4 @@
+<!-- The Routes tab's redirects sub-view: the tree of old addresses, adding and deleting them. -->
 <script setup lang="ts">
 import { computed } from 'vue'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
@@ -8,7 +9,7 @@ import CwaUiPlusIcon from '#cwa/templates/components/ui/icon/PlusIcon.vue'
 import BinIcon from '#cwa/templates/components/ui/icon/BinIcon.vue'
 import RouteSubStatus from '#cwa/templates/components/core/admin/RouteSubStatus.vue'
 import type { CwaResource } from '#cwa/resources/resource-utils'
-import { normaliseRoutePath, routePathProblem } from '#cwa/resources/route-path'
+import { normaliseRoutePath, routePathProblem } from '#cwa/templates/components/core/admin/route-path'
 
 const { redirects = [], path, form = false, error, status, busy = false, addDisabledReason } = defineProps<{
   redirects?: CwaResource[]

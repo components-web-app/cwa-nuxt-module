@@ -1,3 +1,4 @@
+// Merges a query into a path without overriding the keys the path already has.
 type QueryValue = string | number | null | undefined
 export type MergeableQuery = Record<string, QueryValue | QueryValue[]>
 

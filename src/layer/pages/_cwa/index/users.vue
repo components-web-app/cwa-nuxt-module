@@ -1,24 +1,19 @@
+<!-- The list of users. -->
 <template>
   <div>
-    <ListHeading title="Users" />
-    <ListFilter
-      :order-options="orderOptions"
-      search-label="Search users"
-      :count="countText"
-      create-noun="user"
-      @add="goToAdd"
-    />
-    <ListContent
-      ref="listContent"
+    <CwaAdminList
+      title="Users"
       fetch-url="/users"
       noun="users"
-      singular-noun="user"
+      create-noun="user"
       :columns="columns"
+      :order-options="orderOptions"
+      search-label="Search users"
       :search-fields="['emailAddress', 'username']"
     >
-      <template #item="{ data }">
+      <template #item="{ data, link }">
         <ListRow
-          :to="computedItemLink(data['@id'])"
+          :to="link"
           actions
           :title="data.username"
           :sub="data.emailAddress"
@@ -46,41 +41,17 @@
           </ListCell>
         </ListRow>
       </template>
-      <template #empty>
-        <CwaUiButton
-          variant="solid"
-          :icon="PlusIcon"
-          label="User"
-          aria-label="Create user"
-          @click="goToAdd"
-        />
-      </template>
-    </ListContent>
-    <ResourceModalOverlay
-      :overlay="false"
-      @reload="triggerReload"
-    />
+    </CwaAdminList>
   </div>
 </template>
 
 <script lang="ts" setup>
-import { computed, ref } from 'vue'
-import ListHeading from '#cwa/templates/components/core/admin/ListHeading.vue'
-import ListContent from '#cwa/templates/components/core/admin/ListContent.vue'
-import ListFilter from '#cwa/templates/components/core/admin/ListFilter.vue'
+import CwaAdminList from '#cwa/templates/components/main/admin/List.vue'
 import ListRow from '#cwa/templates/components/core/admin/ListRow.vue'
 import ListCell from '#cwa/templates/components/core/admin/ListCell.vue'
-import ResourceModalOverlay from '#cwa/templates/components/core/admin/ResourceModalOverlay.vue'
 import CwaUiBadge from '#cwa/templates/components/ui/Badge.vue'
-import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
-import PlusIcon from '#cwa/templates/components/ui/icon/PlusIcon.vue'
-import { userRoleLevel } from '#cwa/admin/user-roles'
-import { useListPage } from '#cwa-layer/_composables/useListPage'
-import { definePageMeta, useHead } from '#imports'
-
-const listContent = ref<InstanceType<typeof ListContent> | null>(null)
-
-const { goToAdd, triggerReload, computedItemLink } = useListPage(listContent)
+import { userRoleLevel } from '#cwa/admin/account/user-roles'
+import { definePageMeta } from '#imports'
 
 const columns = [
   { label: 'User' },
@@ -96,17 +67,8 @@ const orderOptions = [
   { label: 'Z to A', value: { username: 'desc' } },
 ]
 
-const countText = computed(() => {
-  const total = listContent.value?.total
-  return typeof total === 'number' ? `${total} ${total === 1 ? 'user' : 'users'}` : undefined
-})
-
 definePageMeta({
   name: '_cwa-users-user',
   cwaAdminRole: 'ROLE_USER_ADMIN',
-})
-
-useHead({
-  title: 'Users',
 })
 </script>

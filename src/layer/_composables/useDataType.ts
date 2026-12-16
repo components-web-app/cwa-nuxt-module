@@ -1,3 +1,4 @@
+// The page data type in the route, its class name and its page data config.
 import { computed, type MaybeRef, toValue } from 'vue'
 import { useRoute } from 'vue-router'
 import { pageDataConfig as pageDataConfigs } from '#build/cwa-page-data'

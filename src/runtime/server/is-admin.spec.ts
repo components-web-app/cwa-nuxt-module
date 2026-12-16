@@ -4,7 +4,7 @@ import { describe, expect, test, vi, beforeEach } from 'vitest'
 
 const mockFetcher = vi.fn()
 
-vi.mock('./useFetcher', () => ({
+vi.mock('./site-config-lookup', () => ({
   default: () => ({ fetcher: mockFetcher }),
 }))
 

@@ -1,3 +1,4 @@
+<!-- Renders a kit field for each field descriptor: secret, toggle, number, textarea or text input. -->
 <script setup lang="ts">
 import { controlFor } from '../core/ui/field-descriptors'
 import type { CwaFieldDescriptor } from '../core/ui/field-descriptors'

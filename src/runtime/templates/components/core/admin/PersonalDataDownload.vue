@@ -1,3 +1,4 @@
+<!-- Download my data, or a user admin's download of another user's data, as JSON. -->
 <template>
   <CwaUiFormSection
     :title="user ? 'Their data' : 'Your data'"

@@ -1,3 +1,4 @@
+<!-- Site settings' Security log: the filtered audit log and the entry it opens. -->
 <script setup lang="ts">
 import { computed, shallowRef, useTemplateRef } from 'vue'
 import CwaUiAlert from '#cwa/templates/components/ui/Alert.vue'
@@ -11,12 +12,12 @@ import Pagination from '#cwa/templates/components/core/ui/Pagination.vue'
 import XMarkIcon from '#cwa/templates/components/ui/icon/XMarkIcon.vue'
 import type { MenuEntry } from '#cwa/templates/components/core/ui/menu-entries'
 import SecurityLogEntryDialog from './SecurityLogEntry.vue'
-import { auditLogRefusal, isAuditEvent, isAuditOutcome, readAuditLog } from '#cwa/api/audit-log'
-import type { AuditLogEntry, AuditLogFilterName, AuditLogFilters } from '#cwa/api/audit-log'
-import { actedByAssistant, AUDIT_EVENT_GROUPS, entryResult, entrySummary, eventWords, targetName as entryTargetName, targetTypeWords, userWords } from '#cwa/admin/audit-log-values'
-import { queryValue, useQueryFilteredList } from '#cwa/admin/query-filtered-list'
+import { auditLogRefusal, isAuditEvent, isAuditOutcome, readAuditLog } from '#cwa/api/reports/audit-log'
+import type { AuditLogEntry, AuditLogFilterName, AuditLogFilters } from '#cwa/api/reports/audit-log'
+import { actedByAssistant, AUDIT_EVENT_GROUPS, entryResult, entrySummary, eventWords, targetName as entryTargetName, targetTypeWords, userWords } from '#cwa/admin/settings/audit-log-values'
+import { queryValue, useQueryFilteredList } from '#cwa/admin/settings/query-filtered-list'
 import { formatDateTime } from '#cwa/resources/date-time-input'
-import { useCwa } from '#cwa/composables/cwa'
+import { useCwa } from '#cwa/composables/public/cwa'
 
 const FILTER_KEYS = ['actor', 'event', 'outcome', 'target', 'from', 'to'] as const
 const ALL = 'all'

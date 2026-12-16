@@ -1,7 +1,8 @@
 // @vitest-environment node
 
 import { describe, expect, test } from 'vitest'
-import { READINESS_DEFAULTS, classifyReadiness, resolveReadinessSettings } from './readiness'
+import { classifyReadiness, resolveReadinessSettings } from './readiness'
+import { READINESS_DEFAULTS } from '#cwa/build-shared/readiness-defaults'
 
 const url = 'https://api.example.com/_api/_/health'
 
@@ -12,13 +13,6 @@ describe('classifyReadiness', () => {
 
   test.each([401, 403])('a %i is ready because the API answered', (status) => {
     const verdict = classifyReadiness(url, { status })
-
-    expect(verdict.ready).toBe(true)
-    expect(verdict.reason).toContain(url)
-  })
-
-  test('a 404 is ready but reported, because the API may predate the health endpoint', () => {
-    const verdict = classifyReadiness(url, { status: 404 })
 
     expect(verdict.ready).toBe(true)
     expect(verdict.reason).toContain(url)

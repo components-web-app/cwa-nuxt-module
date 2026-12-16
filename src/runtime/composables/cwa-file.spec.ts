@@ -2,11 +2,12 @@
 import { describe, expect, test, vi, beforeEach } from 'vitest'
 import { ref, computed, reactive, type Ref } from 'vue'
 import { useCwaFile } from '#cwa/composables/cwa-file'
-import type { FileOpsType, MediaFile } from '#cwa/composables/cwa-file'
+import type { FileOpsType } from '#cwa/composables/cwa-file'
+import type { MediaFile } from '#cwa/composables/public/cwa-file-types'
 
 const mockQuery = vi.hoisted(() => ({ value: '' }))
 
-vi.mock('#cwa/composables/cwa-resource-endpoint', () => ({
+vi.mock('#cwa/composables/public/cwa-resource-endpoint', () => ({
   useCwaResourceEndpoint: vi.fn(() => ({
     endpoint: ref('/my/resource'),
     query: ref(mockQuery.value),
@@ -97,7 +98,7 @@ describe('useCwaFile', () => {
 
     test('returns contentUrl without query when query is empty', async () => {
       const media = { contentUrl: '/image.jpg', fileSize: 100, mimeType: 'image/jpeg', formattedFileSize: '100B' }
-      const { useCwaResourceEndpoint } = await import('#cwa/composables/cwa-resource-endpoint')
+      const { useCwaResourceEndpoint } = await import('#cwa/composables/public/cwa-resource-endpoint')
       vi.mocked(useCwaResourceEndpoint).mockReturnValueOnce({ endpoint: ref('/my/resource'), query: ref('') } as any)
       const ops = makeOps({ mediaObjects: computed(() => ({ file: [media] })) })
       const { contentUrl } = useCwaFile(iri, ops)
@@ -107,7 +108,7 @@ describe('useCwaFile', () => {
     test('appends query string to contentUrl', async () => {
       const media = { contentUrl: '/image.jpg', fileSize: 100, mimeType: 'image/jpeg', formattedFileSize: '100B' }
       const queryRef = ref('?size=large')
-      const { useCwaResourceEndpoint } = await import('#cwa/composables/cwa-resource-endpoint')
+      const { useCwaResourceEndpoint } = await import('#cwa/composables/public/cwa-resource-endpoint')
       vi.mocked(useCwaResourceEndpoint).mockReturnValueOnce({ endpoint: ref('/my/resource'), query: queryRef } as any)
       const ops = makeOps({ mediaObjects: computed(() => ({ file: [media] })) })
       const { contentUrl } = useCwaFile(iri, ops)
@@ -117,7 +118,7 @@ describe('useCwaFile', () => {
 
   describe('srcset', () => {
     async function useWithQuery(query: Ref<string>, file: MediaFile[]) {
-      const { useCwaResourceEndpoint } = await import('#cwa/composables/cwa-resource-endpoint')
+      const { useCwaResourceEndpoint } = await import('#cwa/composables/public/cwa-resource-endpoint')
       vi.mocked(useCwaResourceEndpoint).mockReturnValueOnce({ endpoint: ref('/my/resource'), query } as any)
       const media = reactive<Record<string, MediaFile[]>>({ file })
       return useCwaFile(iri, makeOps({ mediaObjects: computed(() => media) }))

@@ -1,3 +1,4 @@
+<!-- A magnifying glass icon for search fields, in the current text colour. -->
 <template>
   <svg
     viewBox="0 0 15 15"

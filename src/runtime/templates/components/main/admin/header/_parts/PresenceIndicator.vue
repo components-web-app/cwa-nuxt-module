@@ -1,17 +1,17 @@
+<!-- Shows who else is editing, on this page or elsewhere, and when co-editing is unavailable. -->
 <script lang="ts" setup>
+import PopoverSurface from '#cwa/templates/components/core/ui/PopoverSurface.vue'
+import { focusRingInset } from '#cwa/templates/components/core/ui/focus-ring'
 import { resourcesConfig } from '#build/cwa-config'
-import { POPOVER_GAP } from '#cwa/templates/components/core/ui/popover-gap'
-import { keepForTriggerArea } from '#cwa/templates/components/core/ui/keep-for-trigger-area'
-import { popoverOpen } from '#cwa/templates/components/core/ui/open-motion'
 import InfoPopover from '#cwa/templates/components/core/ui/InfoPopover.vue'
 import { computed, ref } from 'vue'
-import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
+import { PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { navigateTo, useRouter } from '#app/composables/router'
-import { useCwa } from '#cwa/composables/cwa'
-import { useCwaResourceRoute } from '#cwa/composables/useCwaResourceRoute'
+import { useCwa } from '#cwa/composables/public/cwa'
+import { useCwaResourceRoute } from '#cwa/composables/public/cwa-resource-route'
 import { getResourceTypeFromIri } from '#cwa/resources/resource-utils'
-import { peerColour, peerName, usePresence } from '#cwa/admin/presence'
-import type { PresencePeer } from '#cwa/admin/presence'
+import { peerColour, peerName, usePresence } from '#cwa/admin/realtime/presence'
+import type { PresencePeer } from '#cwa/admin/realtime/presence'
 
 interface Person {
   id: string
@@ -152,7 +152,7 @@ async function goTo(event: MouseEvent, page: string) {
     <PopoverTrigger
       data-testid="presence-indicator"
       :aria-label="label"
-      class="cwa:flex cwa:items-center cwa:gap-x-2 cwa:cursor-pointer cwa:rounded-full cwa:text-fg cwa:hover:bg-button cwa:aria-expanded:bg-accent-tint cwa:focus-visible:outline-2 cwa:focus-visible:outline-stone-400"
+      :class="[focusRingInset, 'cwa:flex cwa:items-center cwa:gap-x-2 cwa:cursor-pointer cwa:rounded-full cwa:text-fg cwa:hover:bg-button cwa:aria-expanded:bg-accent-tint']"
     >
       <span
         v-if="here.length"
@@ -179,13 +179,11 @@ async function goTo(event: MouseEvent, page: string) {
       >+{{ elsewhereCount }} elsewhere</span>
     </PopoverTrigger>
     <PopoverPortal>
-      <PopoverContent
+      <PopoverSurface
         side="bottom"
         align="start"
-        :side-offset="POPOVER_GAP"
         data-testid="presence-list"
-        :class="['cwa:admin-font cwa:z-context cwa:min-w-[220px] cwa:max-w-sm cwa:max-h-[50vh] cwa:overflow-y-auto cwa:p-3 cwa:rounded-lg cwa:bg-surface-menu cwa:border cwa:border-line cwa:shadow-lg cwa:text-sm cwa:text-light', popoverOpen]"
-        @focus-outside="keepForTriggerArea"
+        class="cwa:min-w-[220px] cwa:max-w-sm cwa:max-h-[50vh] cwa:overflow-y-auto cwa:p-3 cwa:text-control"
       >
         <ul class="cwa:flex cwa:flex-col cwa:gap-y-2">
           <li
@@ -219,7 +217,7 @@ async function goTo(event: MouseEvent, page: string) {
             <span class="cwa:text-stone-400">{{ activity(peer) }}</span>
           </li>
         </ul>
-      </PopoverContent>
+      </PopoverSurface>
     </PopoverPortal>
   </PopoverRoot>
 </template>

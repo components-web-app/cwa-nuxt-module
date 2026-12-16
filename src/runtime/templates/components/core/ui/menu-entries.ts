@@ -1,3 +1,4 @@
+// Menu item and group types, with grouping and the wording for a disabled option's alert.
 export interface MenuItem {
   label: string
   value?: string

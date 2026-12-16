@@ -5,12 +5,13 @@ import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import ConnectPage from './connect.vue'
 import { axe } from '../../../../test/utils/axe'
 import { useRouter } from '#app/composables/router'
-import * as cwaComposable from '#cwa/composables/cwa'
-import { resolveRedirectTarget } from '#cwa/api/login-redirect'
+import * as cwaComposable from '#cwa/composables/public/cwa'
+import { resolveRedirectTarget } from '#cwa/api/auth/login-redirect'
+import { httpError } from '../../../../test/utils/http-error'
 
 const { navigateTo, route, confirm, ready, reauthenticate, showLanding } = vi.hoisted(() => ({ navigateTo: vi.fn(), route: { path: '/_cwa/connect', query: {} as Record<string, unknown> }, confirm: vi.fn(), ready: vi.fn(async () => true), reauthenticate: vi.fn(async () => false), showLanding: vi.fn() }))
 mockNuxtImport('navigateTo', () => navigateTo)
-vi.mock('#cwa/composables/cwa-confirm', () => ({ useCwaConfirm: () => confirm }))
+vi.mock('#cwa/composables/public/cwa-confirm', () => ({ useCwaConfirm: () => confirm }))
 vi.mock('#cwa/composables/sso-step-up', () => ({ useSsoStepUp: () => ({ ready, reauthenticate, showLanding }) }))
 mockNuxtImport('useRoute', () => () => route)
 
@@ -35,10 +36,6 @@ const REDIRECT = 'https://callback.example/done?code=1'
 let replace: ReturnType<typeof vi.spyOn>
 let reload: ReturnType<typeof vi.spyOn>
 let now = 0
-
-function fail(statusCode?: number, data?: unknown) {
-  return Object.assign(new Error(`${statusCode}`), { statusCode, data })
-}
 
 type Answer = unknown | (() => unknown)
 
@@ -179,7 +176,7 @@ describe('answering', () => {
   })
 
   test.each([undefined, 415, 422, 500])('a failed answer (%s) is kept for Retry, which sends it once more', async (status) => {
-    const { wrapper, press, decisions } = await setup({ decision: [fail(status), { redirectUrl: REDIRECT }] })
+    const { wrapper, press, decisions } = await setup({ decision: [httpError(status), { redirectUrl: REDIRECT }] })
     await press('cancel')
     expect(wrapper.get('[data-testid="assistant-failed"]').text()).toContain('Your answer couldn\'t be sent.')
     expect(await axe(document.body.innerHTML)).toHaveNoViolations()
@@ -203,7 +200,7 @@ describe('answering', () => {
   })
 
   test('an answer refused for its token (403 csrf) reads the request again and asks again, sending nothing by itself', async () => {
-    const { press, decisions, reads, state } = await setup({ decision: [fail(403, { status: 403, reason: 'csrf' })] })
+    const { press, decisions, reads, state } = await setup({ decision: [httpError(403, { status: 403, reason: 'csrf' })] })
     await press('allow')
     expect(decisions()).toHaveLength(1)
     expect(reads()).toBe(2)
@@ -211,13 +208,13 @@ describe('answering', () => {
   })
 
   test('a request answered elsewhere meanwhile cannot be used', async () => {
-    const { press, state } = await setup({ decision: [fail(404)] })
+    const { press, state } = await setup({ decision: [httpError(404)] })
     await press('allow')
     expect(state()).toBe('expired')
   })
 
   test('a session that ended before the press goes to the login page with nothing sent', async () => {
-    const { press, decisions } = await setup({ me: [ME, fail(401)] })
+    const { press, decisions } = await setup({ me: [ME, httpError(401)] })
     await press('allow')
     expect(decisions()).toEqual([])
     expect(navigateTo).toHaveBeenCalledTimes(1)
@@ -227,7 +224,7 @@ describe('answering', () => {
 describe('live changes', () => {
   const offered = { ...request, liveChangesOffered: true }
   const LIVE = 'Make live changes: publish, schedule, make hidden pages live, move, reorder and add components on live pages, and edit components that have no draft'
-  const wrongPassword = fail(422, { violations: [{ propertyPath: 'password', message: 'The password is not correct.' }] })
+  const wrongPassword = httpError(422, { violations: [{ propertyPath: 'password', message: 'The password is not correct.' }] })
 
   function confirmWith(...passwords: string[]) {
     confirm.mockImplementation(async ({ password }) => {
@@ -296,7 +293,7 @@ describe('live changes', () => {
 
     test('a sign-in again that ran out before Allow sends them to sign in again, with live changes off and nothing else asked', async () => {
       confirmWith('')
-      const { wrapper, press } = await setup({ me: [SSO_ONLY], read: [offered], decision: [fail(403, { reason: 'sso_reauthentication_required' })] })
+      const { wrapper, press } = await setup({ me: [SSO_ONLY], read: [offered], decision: [httpError(403, { reason: 'sso_reauthentication_required' })] })
       await switchLive(wrapper)
       await press('allow')
       expect(reauthenticate).toHaveBeenCalledExactlyOnceWith({ button: 'Live changes' })
@@ -374,7 +371,7 @@ describe('live changes', () => {
   })
 
   test('a code the API refuses opens the dialog again on the code, and the next code is sent with the password (#657)', async () => {
-    const codeRefused = fail(422, { violations: [{ propertyPath: 'twoFactorCode', code: '3c9a6a40-5f7e-4f4b-9d1e-2f6c1d0b8a17', hint: 'totp', payload: { methods: ['totp'] }, message: 'That code is not valid. Confirm with a code from your authenticator app.' }] })
+    const codeRefused = httpError(422, { violations: [{ propertyPath: 'twoFactorCode', code: '3c9a6a40-5f7e-4f4b-9d1e-2f6c1d0b8a17', hint: 'totp', payload: { methods: ['totp'] }, message: 'That code is not valid. Confirm with a code from your authenticator app.' }] })
     confirmWith('secret')
     const { wrapper, press, decisions } = await setup({ read: [offered], decision: [codeRefused, { redirectUrl: REDIRECT }] })
     await switchLive(wrapper)
@@ -389,8 +386,8 @@ describe('live changes', () => {
   })
 
   test('too many wrong codes, once a code was sent, is said on the code (#657)', async () => {
-    const asked = fail(422, { violations: [{ propertyPath: 'twoFactorCode', code: '3c9a6a40-5f7e-4f4b-9d1e-2f6c1d0b8a17', hint: 'totp', payload: { methods: ['totp'] }, message: 'Confirm with a code from your authenticator app.' }] })
-    const limited = fail(429, { title: 'An error occurred', status: 429, detail: 'Too many two-factor attempts. Try again later.', reason: 'too_many_attempts' })
+    const asked = httpError(422, { violations: [{ propertyPath: 'twoFactorCode', code: '3c9a6a40-5f7e-4f4b-9d1e-2f6c1d0b8a17', hint: 'totp', payload: { methods: ['totp'] }, message: 'Confirm with a code from your authenticator app.' }] })
+    const limited = httpError(429, { title: 'An error occurred', status: 429, detail: 'Too many two-factor attempts. Try again later.', reason: 'too_many_attempts' })
     confirmWith('secret')
     const { wrapper, press } = await setup({ read: [offered], decision: [asked, limited] })
     await switchLive(wrapper)
@@ -405,7 +402,7 @@ describe('live changes', () => {
 
   test('the dialog shows a password refused again, and closing it turns live changes off and leaves Allow to press again', async () => {
     confirmWith('wrong')
-    const { wrapper, press, decisions } = await setup({ read: [offered], decision: [wrongPassword, wrongPassword, fail(429, { title: 'An error occurred', status: 429, detail: 'Too many password attempts. Try again later.', reason: 'too_many_attempts' }), { redirectUrl: REDIRECT }] })
+    const { wrapper, press, decisions } = await setup({ read: [offered], decision: [wrongPassword, wrongPassword, httpError(429, { title: 'An error occurred', status: 429, detail: 'Too many password attempts. Try again later.', reason: 'too_many_attempts' }), { redirectUrl: REDIRECT }] })
     await switchLive(wrapper)
     const refusals: (string | undefined)[] = []
     confirm.mockImplementation(async ({ password }) => {
@@ -425,7 +422,7 @@ describe('live changes', () => {
 
   test('when the site has live changes switched off, the switch goes and Allow is left to press again without them', async () => {
     confirmWith('secret')
-    const { wrapper, press, decisions } = await setup({ read: [offered], decision: [fail(422, { violations: [{ propertyPath: 'liveChanges', message: 'Live changes by assistants are switched off for this site.' }] }), { redirectUrl: REDIRECT }] })
+    const { wrapper, press, decisions } = await setup({ read: [offered], decision: [httpError(422, { violations: [{ propertyPath: 'liveChanges', message: 'Live changes by assistants are switched off for this site.' }] }), { redirectUrl: REDIRECT }] })
     await switchLive(wrapper)
     await press('allow')
     expect(wrapper.find('[role="switch"]').exists()).toBe(false)
@@ -439,7 +436,7 @@ describe('live changes', () => {
 
   test('an answer with live changes refused for its token (403 csrf) reads the request again, with live changes off', async () => {
     confirmWith('secret')
-    const { wrapper, press, reads, decisions } = await setup({ read: [offered], decision: [fail(403, { status: 403, reason: 'csrf' }), { redirectUrl: REDIRECT }] })
+    const { wrapper, press, reads, decisions } = await setup({ read: [offered], decision: [httpError(403, { status: 403, reason: 'csrf' }), { redirectUrl: REDIRECT }] })
     await switchLive(wrapper)
     await press('allow')
     expect(reads()).toBe(2)
@@ -451,7 +448,7 @@ describe('live changes', () => {
 
   test('an admin who can\'t publish (403 cannot_publish) is told why, the switch goes, and Allow is left to press again without it', async () => {
     confirmWith('secret')
-    const { wrapper, press, reads, decisions } = await setup({ read: [offered], decision: [fail(403, { status: 403, reason: 'cannot_publish' }), { redirectUrl: REDIRECT }] })
+    const { wrapper, press, reads, decisions } = await setup({ read: [offered], decision: [httpError(403, { status: 403, reason: 'cannot_publish' }), { redirectUrl: REDIRECT }] })
     await switchLive(wrapper)
     await press('allow')
     expect(reads()).toBe(1)
@@ -468,7 +465,7 @@ describe('live changes', () => {
 
   test('a password resent from the dialog and refused because the admin can\'t publish closes it with the switch gone', async () => {
     confirmWith('wrong')
-    const { wrapper, press } = await setup({ read: [offered], decision: [wrongPassword, fail(403, { status: 403, reason: 'cannot_publish' })] })
+    const { wrapper, press } = await setup({ read: [offered], decision: [wrongPassword, httpError(403, { status: 403, reason: 'cannot_publish' })] })
     await switchLive(wrapper)
     let refusal: string | undefined = 'not asked'
     confirm.mockImplementation(async ({ password }) => {
@@ -484,7 +481,7 @@ describe('live changes', () => {
 
   test('a failed Cancel leaves live changes on, so a later Allow still carries them', async () => {
     confirmWith('secret')
-    const { wrapper, press, decisions } = await setup({ read: [offered], decision: [fail(500), { redirectUrl: REDIRECT }] })
+    const { wrapper, press, decisions } = await setup({ read: [offered], decision: [httpError(500), { redirectUrl: REDIRECT }] })
     await switchLive(wrapper)
     await press('cancel')
     expect(isOn(wrapper)).toBe(true)
@@ -497,7 +494,7 @@ describe('live changes', () => {
 
   test('a failed answer keeps live changes for Retry', async () => {
     confirmWith('secret')
-    const { wrapper, press, decisions } = await setup({ read: [offered], decision: [fail(500), { redirectUrl: REDIRECT }] })
+    const { wrapper, press, decisions } = await setup({ read: [offered], decision: [httpError(500), { redirectUrl: REDIRECT }] })
     await switchLive(wrapper)
     await press('allow')
     await press('retry')
@@ -513,8 +510,8 @@ describe('a host that is not on your list', () => {
 
   test.each([
     ['on load', undefined, { read: [refused] }],
-    ['after Allow', 'allow', { decision: [fail(409, refused)] }],
-    ['after Cancel', 'cancel', { decision: [fail(409, refused)] }],
+    ['after Allow', 'allow', { decision: [httpError(409, refused)] }],
+    ['after Cancel', 'cancel', { decision: [httpError(409, refused)] }],
   ])('is named and refused %s, with no way on from the page and nothing that passes the host along', async (_when, button, options) => {
     const stored = vi.spyOn(Storage.prototype, 'setItem')
     const { wrapper, press, state, reads } = await setup(options)
@@ -535,7 +532,7 @@ describe('a host that is not on your list', () => {
 
 describe('when there is nothing to answer', () => {
   test('someone signed out goes to the login page and comes back with the request', async () => {
-    const { fetch } = await setup({ me: [fail(401)] })
+    const { fetch } = await setup({ me: [httpError(401)] })
     expect(fetch.mock.calls.map(([path]) => path)).toEqual(['/me'])
     const [target, options] = navigateTo.mock.calls[0]!
     expect(target).toEqual({ path: '/login', query: { redirect: '/_cwa/connect?request=abc-1' } })
@@ -544,13 +541,13 @@ describe('when there is nothing to answer', () => {
   })
 
   test.each([
-    ['expired', { read: [fail(404)] }, 'was started in another browser'],
-    ['no-role', { read: [fail(403)] }, 'You\'re signed in as editor.'],
-    ['unreachable', { read: [fail()] }, 'Check your connection'],
-    ['unreachable', { read: [fail(401)] }, 'Check your connection'],
+    ['expired', { read: [httpError(404)] }, 'was started in another browser'],
+    ['no-role', { read: [httpError(403)] }, 'You\'re signed in as editor.'],
+    ['unreachable', { read: [httpError()] }, 'Check your connection'],
+    ['unreachable', { read: [httpError(401)] }, 'Check your connection'],
     ['unreachable', { read: ['<html>'] }, 'Check your connection'],
-    ['unreachable', { me: [fail()] }, 'Check your connection'],
-    ['unreachable', { me: [fail(404)] }, 'Check your connection'],
+    ['unreachable', { me: [httpError()] }, 'Check your connection'],
+    ['unreachable', { me: [httpError(404)] }, 'Check your connection'],
     ['missing', { query: {} }, 'connect again'],
     ['missing', { query: { request: '../me' } }, 'connect again'],
   ])('%s: %j', async (expected, options, text) => {
@@ -563,7 +560,7 @@ describe('when there is nothing to answer', () => {
   })
 
   test('Try again loads it again', async () => {
-    const { press, state } = await setup({ read: [fail(), request] })
+    const { press, state } = await setup({ read: [httpError(), request] })
     await press('reload')
     expect(state()).toBe('ready')
   })

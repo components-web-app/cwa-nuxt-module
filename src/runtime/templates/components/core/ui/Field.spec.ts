@@ -1,12 +1,14 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import { nextTick } from 'vue'
+import { computed, nextTick } from 'vue'
 import { axe } from '../../../../../../test/utils/axe'
 import { fakeFieldModel } from '../../../../../../playground/app/kit/fake-field-model'
 import type { FakeStatus } from '../../../../../../playground/app/kit/fake-field-model'
 import Input from '../../ui/Input.vue'
 import { modelFieldLabel } from '#cwa/resources/model-editors'
+import type { FocusedPeer } from '#cwa/admin/realtime/presence'
+import { formSurfaceKey } from './field-keys'
 
 enableAutoUnmount(afterEach)
 
@@ -190,5 +192,91 @@ describe('Field and its status (#459)', () => {
     await focusField(wrapper)
 
     expect(await axe(document.body)).toHaveNoViolations()
+  })
+})
+
+describe('Field\'s disabled reason (#461)', () => {
+  test.each([
+    ['a manager row', {}],
+    ['a dialog', { [formSurfaceKey as symbol]: { unsaved: () => false, register: () => () => {} } }],
+  ])('in %s, a disabled reason is said behind the ⓘ, which stays reachable', async (_place, provide) => {
+    const wrapper = mount(Input, { props: { label: 'Layout', modelValue: 'Kitchens', disabled: true, disabledReason: 'Choose a layout first.' }, global: { provide }, attachTo: document.body })
+    await flushPromises()
+
+    expect(wrapper.findAll('.cwa\\:sr-only').map(element => element.text()).join(' ')).toContain('Choose a layout first.')
+    expect(wrapper.find('[data-testid="field-info"]').exists()).toBe(true)
+  })
+})
+
+describe('Field\'s co-editing presence (#461)', () => {
+  const MIA = { user: { id: '/_/users/mia', name: 'Mia' }, name: 'Mia', colour: '#d946ef', isSelf: false, clientIds: ['tab-mia'] } as FocusedPeer
+
+  function presenceModel(peers: FocusedPeer[] = []) {
+    return {
+      ...fakeFieldModel('Summer menu'),
+      focusedBy: computed(() => peers),
+      focusListeners: { onFocusin: vi.fn(), onFocusout: vi.fn(), onPointerdown: vi.fn() },
+      blur: vi.fn(),
+    }
+  }
+
+  function mountWith(model: ReturnType<typeof presenceModel>, props: Record<string, unknown> = {}, provide: Record<symbol, unknown> = {}) {
+    return mount(Input, { props: { label: 'Field', model, ...props }, global: { provide }, attachTo: document.body })
+  }
+
+  function press(wrapper: ReturnType<typeof mountWith>) {
+    const control = wrapper.get('input').element
+    control.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
+    control.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+    control.dispatchEvent(new FocusEvent('focusout', { bubbles: true }))
+  }
+
+  test.each([
+    ['a manager row', {}],
+    ['a dialog', { [formSurfaceKey as symbol]: { unsaved: () => false, register: () => () => {} } }],
+  ])('in %s, another editor in the field outlines the control, never its visible label, and names them on its flag', async (_place, provide) => {
+    const wrapper = mountWith(presenceModel([MIA]), {}, provide)
+    await flushPromises()
+
+    const outline = wrapper.get('[data-testid="field-presence"]')
+    expect(outline.attributes('style')).toContain('box-shadow: inset 0 0 0 2px #d946ef')
+    expect(wrapper.get('[data-testid="field-presence-flag"]').text()).toBe('Mia')
+    expect(outline.element.parentElement!.contains(wrapper.get('input').element)).toBe(true)
+    const labels = [...wrapper.element.parentElement!.querySelectorAll('label')].filter(label => label.textContent?.trim() === 'Field' && !label.closest('.cwa\\:sr-only') && !label.classList.contains('cwa:sr-only'))
+    expect(labels).toHaveLength(1)
+    expect(outline.element.parentElement!.contains(labels[0]!)).toBe(false)
+    expect(await axe(wrapper.element as HTMLElement)).toHaveNoViolations()
+  })
+
+  test('focusing the control and pressing on it report this editor in the field', () => {
+    const model = presenceModel()
+    press(mountWith(model))
+
+    expect(model.focusListeners.onFocusin).toHaveBeenCalledOnce()
+    expect(model.focusListeners.onPointerdown).toHaveBeenCalledOnce()
+    expect(model.focusListeners.onFocusout).toHaveBeenCalledOnce()
+  })
+
+  test('a focused field that becomes inactive reports leaving it (#476 review 3)', async () => {
+    const model = presenceModel()
+    const wrapper = mountWith(model)
+    await wrapper.get('input').trigger('focusin')
+    expect(model.blur).not.toHaveBeenCalled()
+
+    await wrapper.setProps({ disabled: true })
+
+    expect(model.blur).toHaveBeenCalledOnce()
+  })
+
+  test('an inactive field reports nothing, and still shows who is in it', async () => {
+    const model = presenceModel([MIA])
+    const wrapper = mountWith(model, { disabled: true })
+    await flushPromises()
+    press(wrapper)
+
+    expect(model.focusListeners.onFocusin).not.toHaveBeenCalled()
+    expect(model.focusListeners.onPointerdown).not.toHaveBeenCalled()
+    expect(model.focusListeners.onFocusout).not.toHaveBeenCalled()
+    expect(wrapper.get('[data-testid="field-presence-flag"]').text()).toBe('Mia')
   })
 })

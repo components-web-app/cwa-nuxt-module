@@ -1,3 +1,4 @@
+<!-- A link, or a button without a target, styled for the admin menu. -->
 <template>
   <CwaLink
     v-if="to"
@@ -16,6 +17,7 @@
 </template>
 
 <script setup lang="ts">
+import { focusRing } from '#cwa/templates/components/core/ui/focus-ring'
 import type { RouteLocationRaw } from 'vue-router'
 
 defineProps<{
@@ -26,5 +28,5 @@ defineSlots<{
   default(): any
 }>()
 
-const linkClass = 'cwa:inline-flex cwa:items-center cwa:min-h-target cwa:pointer-coarse:min-h-hit cwa:transition cwa:font-medium cwa:text-neutral-400 cwa:hover:text-white cwa:outline-1 cwa:outline-transparent cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-accent-fg'
+const linkClass = `${focusRing} cwa:inline-flex cwa:items-center cwa:min-h-target cwa:pointer-coarse:min-h-hit cwa:transition cwa:font-medium cwa:text-neutral-400 cwa:hover:text-white`
 </script>

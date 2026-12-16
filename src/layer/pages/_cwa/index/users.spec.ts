@@ -4,13 +4,14 @@ import { mount } from '@vue/test-utils'
 import UsersListPage from './users.vue'
 import ListRow from '#cwa/templates/components/core/admin/ListRow.vue'
 
+vi.mock('vue-router', async () => ({ ...await vi.importActual<typeof import('vue-router')>('vue-router'), useRoute: () => ({ query: {} }) }))
 vi.mock('#cwa-layer/_composables/useListPage', () => ({
   useListPage: () => ({ goToAdd: vi.fn(), triggerReload: vi.fn(), computedItemLink: vi.fn(() => '/_cwa/users/x') }),
 }))
 
 describe('/_cwa/users', () => {
   test('opens a user in the kit dialog without the old overlay around it', () => {
-    const wrapper = mount(UsersListPage, { shallow: true })
+    const wrapper = mount(UsersListPage, { shallow: true, global: { stubs: { CwaAdminList: false } } })
 
     expect(wrapper.findComponent({ name: 'ResourceModalOverlay' }).props('overlay')).toBe(false)
   })
@@ -21,6 +22,7 @@ describe('/_cwa/users', () => {
       shallow: true,
       global: {
         stubs: {
+          CwaAdminList: false,
           ListContent: {
             name: 'ListContent',
             props: ['fetchUrl', 'searchFields', 'columns'],
@@ -32,6 +34,7 @@ describe('/_cwa/users', () => {
     })
 
     expect(wrapper.findComponent(ListRow).props()).toMatchObject({ actions: true, to: '/_cwa/users/x', view: undefined })
+    expect(wrapper.findComponent({ name: 'ListContent' }).props()).toMatchObject({ fetchUrl: '/users', searchFields: ['emailAddress', 'username'] })
     expect(wrapper.findComponent({ name: 'ListContent' }).props('columns').at(-1)).toMatchObject({ label: 'Actions', labelHidden: true })
   })
 
@@ -47,6 +50,7 @@ describe('/_cwa/users', () => {
       shallow: true,
       global: {
         stubs: {
+          CwaAdminList: false,
           ListContent: { name: 'ListContent', props: ['fetchUrl', 'searchFields', 'columns'], setup: () => ({ item }), template: '<div><slot name="item" :data="item" /></div>' },
           ListRow: { name: 'ListRow', template: '<div><slot /></div>' },
           ListCell: { name: 'ListCell', template: '<span class="cell"><slot /></span>' },

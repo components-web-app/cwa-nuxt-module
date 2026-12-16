@@ -1,3 +1,4 @@
+<!-- The body of a failed save's popover: the reason, with Retry and Reset. -->
 <script setup lang="ts">
 import { useTemplateRef } from 'vue'
 import CwaUiButton from '../../ui/Button.vue'

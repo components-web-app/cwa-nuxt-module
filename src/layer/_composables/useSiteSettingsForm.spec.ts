@@ -5,8 +5,8 @@ import { createPinia, setActivePinia } from 'pinia'
 import { flushPromises } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { useSiteSettingsForm } from './useSiteSettingsForm'
-import * as cwaComposable from '#cwa/composables/cwa'
-import SiteConfig from '#cwa/api/site-config'
+import * as cwaComposable from '#cwa/composables/public/cwa'
+import SiteConfig from '#cwa/api/site/site-config'
 import { SiteConfigStore } from '#cwa/storage/stores/site-config/site-config-store'
 
 const mockUpdateSiteConfig = vi.hoisted(() => vi.fn())
@@ -93,6 +93,7 @@ describe('useSiteSettingsForm (#461)', () => {
     expect(settings.form.unsavedFields).toEqual([])
     expect(settings.form.savedAt).toEqual(expect.any(Number))
     expect(settings.form.saving).toBe(false)
+    expect(mockUpdateSiteConfig).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ name: 'Our kitchens' }))
   })
 
   test('is saving while the save is in flight', async () => {

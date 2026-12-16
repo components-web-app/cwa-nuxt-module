@@ -2,7 +2,7 @@
 import { describe, test, expect } from 'vitest'
 import { buildHarness } from './harness'
 import { flush } from './replay-cwa-fetch'
-import cassette from '../cassettes/topic-1-nested.json'
+import cassette from './cassettes/topic-1-nested.json'
 
 // depth-0 = "Topic 1" parent page; depth-1 = chapter-one page (from the recorded manifest)
 const TOPIC1_PAGE = '/_api/_/pages/a80262b4-4f1f-4358-ad64-b282dc1897ad'

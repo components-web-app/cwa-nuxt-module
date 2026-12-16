@@ -1,7 +1,8 @@
+// The site settings form: loads the site config and saves the keys that changed.
 import { computed, reactive, ref, watch } from 'vue'
 import isEqual from 'lodash-es/isEqual'
 import { asArray, parseRobotsTxt, validateRobots } from '#robots/util'
-import { useCwa } from '#cwa/composables/cwa'
+import { useCwa } from '#cwa/composables/public/cwa'
 import type { SiteConfigChanges, SiteConfigParams } from '#cwa/types'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
 import type { CwaFieldState } from '#cwa/storage/stores/resources/state'

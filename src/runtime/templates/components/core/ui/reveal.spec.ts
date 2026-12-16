@@ -17,8 +17,11 @@ vi.mock('./reveal-geometry', () => ({
   spanOf: vi.fn((el: Element, axis: string) => axis === 'y' ? geometry.spans.get((el as HTMLElement).dataset.geometry ?? (el.firstElementChild as HTMLElement | null)?.dataset.geometry ?? '') : undefined),
   scrollerOf: vi.fn(() => geometry.scroller),
   viewOf: vi.fn(() => geometry.view),
-  prefersReducedMotion: vi.fn(() => geometry.reduced),
   scrollBy: vi.fn(),
+}))
+
+vi.mock('./sheet-media', () => ({
+  prefersReducedMotion: vi.fn(() => geometry.reduced),
 }))
 
 const { scrollBy, viewOf } = await import('./reveal-geometry')

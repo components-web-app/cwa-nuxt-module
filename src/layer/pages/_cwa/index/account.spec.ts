@@ -5,20 +5,21 @@ import { createMemoryHistory, createRouter, routerKey } from 'vue-router'
 import AccountPage from './account.vue'
 import { axe } from '../../../../../test/utils/axe'
 import { useRouter } from '#app/composables/router'
-import * as cwaComposable from '#cwa/composables/cwa'
+import * as cwaComposable from '#cwa/composables/public/cwa'
 import Select from '#cwa/templates/components/ui/Select.vue'
 import Toggle from '#cwa/templates/components/ui/Toggle.vue'
 import PersonalDataDownload from '#cwa/templates/components/core/admin/PersonalDataDownload.vue'
 import AccountErasure from '#cwa/templates/components/core/admin/AccountErasure.vue'
+import { CwaServices } from '#cwa/cwa-services'
 
 const { showToast } = vi.hoisted(() => ({ showToast: vi.fn() }))
 
-vi.mock('#cwa/composables/cwa-toast', () => ({
+vi.mock('#cwa/composables/public/cwa-toast', () => ({
   useCwaToast: () => ({ show: showToast, dismiss: vi.fn() }),
 }))
 
 vi.mock('#build/cwa-extension-areas', () => ({ extensionAreas: [] }))
-vi.mock('#build/cwa-admin-top-bar', () => ({ topBarDefault: undefined }))
+vi.mock('#build/cwa-admin-options', () => ({ topBarDefault: undefined }))
 
 afterEach(() => {
   document.body.innerHTML = ''
@@ -53,6 +54,7 @@ async function setup(user: Record<string, any> = me, opts: { loadFails?: boolean
   const refreshUser = vi.fn(async () => ({ ...user }))
   // @ts-expect-error partial mock
   vi.spyOn(cwaComposable, 'useCwa').mockImplementation(() => ({
+    services: new CwaServices(),
     cwaFetch: { fetch: opts.fetched ?? fetch },
     auth: { user: { ...user }, hasRole: (role: string) => user.roles.includes(role), resendVerifyNewEmail, resendVerifyEmail: vi.fn(), refreshUser },
     resourcesManager: { updateResource, removeError: vi.fn(), get errors() { return errors } },

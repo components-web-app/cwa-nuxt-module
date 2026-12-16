@@ -1,3 +1,4 @@
+// Sanitises HTML against the allow-list, without a DOM, so server and browser give the same result.
 export const CWA_HTML_ALLOWLIST = {
   elements: {
     p: [], br: [], strong: [], b: [], em: [], i: [], u: [], s: [],

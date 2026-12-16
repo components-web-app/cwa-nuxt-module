@@ -537,7 +537,6 @@ describe('Fetcher store action -> addFetchResource', () => {
   })
 
   test('If the token is for a fetch chain that is not primary, even if there is a primary fetch in progress, continue and add', () => {
-    // mock is fetch chain complete as true so that we can spy on the method being called. Functionality is tested in getters anyway
     const isCurrentFetchingToken = vi.fn(() => {
       return true
     })

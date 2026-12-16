@@ -1,11 +1,13 @@
+<!-- A file field that uploads, replaces or removes a resource's file, with a preview and save state. -->
 <script setup lang="ts">
+import { focusRingInset } from '#cwa/templates/components/core/ui/focus-ring'
 import { computed, inject, ref, useId, useTemplateRef, watch } from 'vue'
 import Field from '../core/ui/Field.vue'
 import FileGlyph from '../core/ui/FileGlyph.vue'
 import CwaUiButton from './Button.vue'
-import { IDLE_STATE, useAnnounce } from '../core/ui/field-context'
+import { IDLE_STATE, useAnnounce, useFieldProps } from '../core/ui/field-context'
 import { formSurfaceKey, managerTabKey, tabMetaOnlyKey } from '../core/ui/field-keys'
-import { useCwaResourceUpload } from '#cwa/composables/cwa-resource-upload'
+import { useCwaResourceUpload } from '#cwa/composables/public/cwa-resource-upload'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
 import type { CwaFieldState } from '#cwa/storage/stores/resources/state'
 
@@ -44,7 +46,7 @@ const tab = inject(managerTabKey, undefined)
 const metaOnly = inject(tabMetaOnlyKey, false)
 props.field && tab?.register(props.field)
 const tabIri = computed(() => tab?.iri.value)
-const own = props.field && tab && !metaOnly && !props.upload ? useCwaResourceUpload(tabIri, props.field, props.label) : undefined
+const own = props.field && tab && !metaOnly && !props.upload ? useCwaResourceUpload(tabIri, { field: props.field, label: props.label }) : undefined
 const bound = computed<CwaUploadField | undefined>(() => props.upload ?? own)
 
 const id = useId()
@@ -75,6 +77,7 @@ const statusModel = computed<ResourceModelField<string>>(() => ({
   retry: () => bound.value?.retry() ?? Promise.resolve(),
   reset: () => bound.value?.reset() ?? Promise.resolve(),
 }))
+const fieldProps = useFieldProps(props, { state, model: statusModel, controlId: id, inactive: () => !bound.value || !!bound.value.updating.value })
 
 function choose() {
   picker.value?.click()
@@ -104,15 +107,7 @@ function remove() {
 
 <template>
   <Field
-    :disabled-reason="disabled ? disabledReason : undefined"
-    :label="label"
-    :label-hidden="labelHidden"
-    :info="info"
-    :description="description"
-    :state="state"
-    :model="statusModel"
-    :control-id="id"
-    :name="field"
+    v-bind="fieldProps"
   >
     <template #default="{ describedBy, busy, labelId }">
       <div
@@ -168,7 +163,7 @@ function remove() {
           target="_blank"
           rel="noopener"
           data-testid="file-name"
-          class="cwa:flex cwa:h-full cwa:min-w-0 cwa:max-w-[6rem] cwa:items-center cwa:text-control cwa:text-fg cwa:underline cwa:underline-offset-2 cwa:outline-1 cwa:outline-transparent cwa:hover:text-accent-fg cwa:focus-visible:outline-2 cwa:focus-visible:outline-accent-fg cwa:sm:max-w-[12rem]"
+          :class="[focusRingInset, 'cwa:flex cwa:h-full cwa:min-w-0 cwa:max-w-[6rem] cwa:items-center cwa:text-control cwa:text-fg cwa:underline cwa:underline-offset-2 cwa:hover:text-accent-fg cwa:sm:max-w-[12rem]']"
         ><span class="cwa:truncate"><span class="cwa:sr-only">Download </span>{{ `${file.name} · ${file.size}` }}</span></a>
         <span
           v-else

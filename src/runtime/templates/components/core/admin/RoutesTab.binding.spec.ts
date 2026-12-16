@@ -5,7 +5,7 @@ import { mount, flushPromises } from '@vue/test-utils'
 import RoutesTab from './RoutesTab.vue'
 import RoutesTabView from './RoutesTabView.vue'
 import RoutesTabManage from './RoutesTabManage.vue'
-import * as cwaComposable from '#cwa/composables/cwa'
+import * as cwaComposable from '#cwa/composables/public/cwa'
 
 const { mockPush } = vi.hoisted(() => ({ mockPush: vi.fn() }))
 

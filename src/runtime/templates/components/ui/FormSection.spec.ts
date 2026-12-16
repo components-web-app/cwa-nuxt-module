@@ -1,8 +1,11 @@
 // @vitest-environment nuxt
-import { describe, expect, test } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { afterEach, describe, expect, test } from 'vitest'
+import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { h } from 'vue'
+import { axe } from '../../../../../test/utils/axe'
 import FormSection from './FormSection.vue'
+
+enableAutoUnmount(afterEach)
 
 function grid(count: number, columns: 1 | 2 = 2, hidden = 0) {
   const wrapper = mount(FormSection, {
@@ -43,5 +46,22 @@ describe('CwaUiFormSection grid (#461)', () => {
 
   test('a one-column section always stacks', () => {
     expect(grid(3, 1).some(name => /grid-cols-2|col-span/.test(name))).toBe(false)
+  })
+})
+
+describe('CwaUiFormSection (#461)', () => {
+  test('a titled section is named by its h3 heading in fg-secondary, with its description below', async () => {
+    const wrapper = mount(FormSection, { props: { title: 'Search engines', description: 'What people see in search results.' }, slots: { default: '<p>field</p>' }, attachTo: document.body })
+    const heading = wrapper.get('h3')
+
+    expect(heading.text()).toBe('Search engines')
+    expect(heading.classes()).toEqual(expect.arrayContaining(['cwa:text-section', 'cwa:text-fg-secondary']))
+    expect(wrapper.attributes('aria-labelledby')).toBe(heading.attributes('id'))
+    expect(wrapper.text()).toContain('What people see in search results.')
+    expect(await axe(document.body)).toHaveNoViolations()
+  })
+
+  test('a section after the first has a rule and the section space above it', () => {
+    expect(mount(FormSection).classes()).toEqual(expect.arrayContaining(['cwa:not-first:border-t', 'cwa:not-first:mt-section', 'cwa:not-first:pt-section']))
   })
 })

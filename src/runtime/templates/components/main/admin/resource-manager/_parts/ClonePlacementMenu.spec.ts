@@ -3,9 +3,10 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { computed, ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { DropdownMenuContent } from 'reka-ui'
-import { useCloneMode } from '#cwa/admin/clone-mode'
+import { useCloneMode } from '#cwa/admin/clone/clone-mode'
 import type Cwa from '#cwa/cwa'
 import { onPhone } from '../../../../../../../../test/utils/sheet-media'
+import { CwaServices } from '#cwa/cwa-services'
 
 const cwaConfig = vi.hoisted(() => ({
   resourcesConfig: { HtmlContent: { name: 'Body Text' } } as Record<string, any>,
@@ -22,7 +23,7 @@ vi.mock('#app/nuxt', async importOriginal => ({
   useNuxtApp: () => ({ vueApp: { name: 'vue-app' } }),
 }))
 
-vi.mock('#cwa/admin/resource-confirm', () => ({
+vi.mock('#cwa/admin/dialogs/resource-confirm', () => ({
   confirmResourceAction: vi.fn(async (_app: unknown, options: unknown) => {
     state.confirm.asked.push(options)
     return state.confirm.answer
@@ -35,16 +36,16 @@ vi.mock('#app/composables/router', () => ({
   useRouter: () => routerState.router,
 }))
 
-vi.mock('#cwa/admin/page-link', async importOriginal => ({
-  ...await importOriginal<typeof import('#cwa/admin/page-link')>(),
+vi.mock('#cwa/admin/editing/page-link', async importOriginal => ({
+  ...await importOriginal<typeof import('#cwa/admin/editing/page-link')>(),
   followPageLink: vi.fn(async () => {}),
 }))
 
-vi.mock('#cwa/composables/cwa', () => ({
+vi.mock('#cwa/composables/public/cwa', () => ({
   useCwa: vi.fn(() => state.cwa),
 }))
 
-vi.mock('#cwa/admin/clone-component', () => ({
+vi.mock('#cwa/admin/clone/clone-component', () => ({
   cloneComponent: vi.fn(async () => {
     state.editingLayoutWhenCloned = state.cwa.admin.resourceStackManager.isEditingLayout.value
     return 'added'
@@ -88,6 +89,7 @@ function textElement(text: string) {
 
 function makeCwa() {
   return {
+    services: new CwaServices(),
     admin: {
       isEditing: true,
       resourceStackManager: { isEditingLayout: ref(false) },
@@ -211,8 +213,8 @@ describe('ClonePlacementMenu', () => {
   test('Visit follows the link, places nothing and keeps clone mode on', async () => {
     const cloneMode = startCloning()
     editingLayout()
-    const { followPageLink } = await import('#cwa/admin/page-link')
-    const { cloneComponent } = await import('#cwa/admin/clone-component')
+    const { followPageLink } = await import('#cwa/admin/editing/page-link')
+    const { cloneComponent } = await import('#cwa/admin/clone/clone-component')
     const link = document.createElement('a')
     link.setAttribute('href', '/blog/post')
     const wrapper = await mountMenu('layout', LAYOUT_STACK, link)
@@ -266,7 +268,7 @@ describe('ClonePlacementMenu', () => {
   test('a disabled option is only greyed out, and choosing it sends nothing: an alert titled for it gives its reasons and OK puts focus back on it, the menu still open', async () => {
     startCloning(MOVE_FIRST)
     editingLayout()
-    const { moveComponent } = await import('#cwa/admin/clone-component')
+    const { moveComponent } = await import('#cwa/admin/clone/clone-component')
     const wrapper = await mountMenu('layout', [{ iri: GROUP }, { iri: LAYOUT }])
     const toStart = option('Add to Start')!
     const toEnd = option('Add to End')!
@@ -500,7 +502,7 @@ describe('ClonePlacementMenu', () => {
     test('an option in the scope being edited places at once, then closes', async () => {
       startCloning()
       editingLayout()
-      const { cloneComponent } = await import('#cwa/admin/clone-component')
+      const { cloneComponent } = await import('#cwa/admin/clone/clone-component')
       const wrapper = await mountMenu()
 
       option('Add after')!.click()
@@ -518,7 +520,7 @@ describe('ClonePlacementMenu', () => {
     test('a move sends the source and where Move started instead of cloning', async () => {
       startCloning(MOVE)
       editingLayout()
-      const { cloneComponent, moveComponent } = await import('#cwa/admin/clone-component')
+      const { cloneComponent, moveComponent } = await import('#cwa/admin/clone/clone-component')
       await mountMenu()
 
       option('Add after')!.click()
@@ -536,11 +538,11 @@ describe('ClonePlacementMenu', () => {
   describe('switching scope', () => {
     test('an option in the layout while editing the page asks "Edit the shared layout?" first, then places in the layout', async () => {
       startCloning()
-      const { cloneComponent } = await import('#cwa/admin/clone-component')
+      const { cloneComponent } = await import('#cwa/admin/clone/clone-component')
       const wrapper = await mountMenu()
 
       let editingLayoutWhenAsked: boolean | undefined
-      const { confirmResourceAction } = await import('#cwa/admin/resource-confirm')
+      const { confirmResourceAction } = await import('#cwa/admin/dialogs/resource-confirm')
       vi.mocked(confirmResourceAction).mockImplementationOnce(async (_app, options) => {
         state.confirm.asked.push(options)
         editingLayoutWhenAsked = state.cwa.admin.resourceStackManager.isEditingLayout.value
@@ -565,7 +567,7 @@ describe('ClonePlacementMenu', () => {
 
     test('Cancel on the scope question closes, sends nothing, leaves the scope and keeps clone mode on', async () => {
       const cloneMode = startCloning()
-      const { cloneComponent } = await import('#cwa/admin/clone-component')
+      const { cloneComponent } = await import('#cwa/admin/clone/clone-component')
       const wrapper = await mountMenu()
       state.confirm.answer = false
       option('Add after')!.click()
@@ -626,7 +628,7 @@ describe('ClonePlacementMenu', () => {
 
       expect(cloneMode.target.value).toEqual(elements.value)
       let targetWhenAsked: unknown
-      const { confirmResourceAction } = await import('#cwa/admin/resource-confirm')
+      const { confirmResourceAction } = await import('#cwa/admin/dialogs/resource-confirm')
       vi.mocked(confirmResourceAction).mockImplementationOnce(async () => {
         targetWhenAsked = cloneMode.target.value
         return false
@@ -666,7 +668,7 @@ describe('ClonePlacementMenu', () => {
       onPhone()
       startCloning()
       editingLayout()
-      const { cloneComponent } = await import('#cwa/admin/clone-component')
+      const { cloneComponent } = await import('#cwa/admin/clone/clone-component')
       const elements = { value: [textElement('Third page component')] }
       const wrapper = await mountMenu('layout', [{ iri: COMPONENT, displayName: 'Body Text', domElements: elements }, { iri: POSITION, domElements: elements }, { iri: GROUP }, { iri: LAYOUT }])
 

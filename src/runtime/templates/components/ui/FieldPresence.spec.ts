@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { computed, defineComponent, h, nextTick, provide, ref } from 'vue'
-import type { FocusedPeer } from '#cwa/admin/presence'
+import type { FocusedPeer } from '#cwa/admin/realtime/presence'
 import { presenceLayerKey } from '../core/ui/field-keys'
 import FieldPresence from './FieldPresence.vue'
 

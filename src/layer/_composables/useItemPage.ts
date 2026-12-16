@@ -1,13 +1,14 @@
+// Loads, edits and saves one resource for an admin dialog or page: changed fields, violations and leaving.
 import { computed, isRef, onMounted, reactive, ref, shallowRef, toRaw, toValue, watch } from 'vue'
 import type { ComputedRef, MaybeRefOrGetter, Ref } from 'vue'
 import type { FetchError } from 'ofetch'
 import { useRoute, useRouter } from 'vue-router'
 import dayjs from 'dayjs'
 import isEqual from 'lodash-es/isEqual'
-import { useCwaResourceRoute } from '#cwa/composables/useCwaResourceRoute'
+import { useCwaResourceRoute } from '#cwa/composables/public/cwa-resource-route'
 import type { CwaResource } from '#cwa/resources/resource-utils'
-import { useCwa } from '#cwa/composables/cwa'
-import { useCwaToast } from '#cwa/composables/cwa-toast'
+import { useCwa } from '#cwa/composables/public/cwa'
+import { useCwaToast } from '#cwa/composables/public/cwa-toast'
 import type { ApiResourceEvent } from '#cwa/resources/resources-manager'
 import type { ResourceModelField, RemoteFieldChange } from '#cwa/resources/model-editors'
 import type { CwaFieldState } from '#cwa/storage/stores/resources/state'
@@ -165,7 +166,6 @@ export const useItemPage = ({ emit, resourceType, defaultResource, createEndpoin
       requestCompleteFn,
       saveCompleteFn: () => {
         deleted = true
-        // if in cwa view
         emit('reload')
         emit('close')
       },

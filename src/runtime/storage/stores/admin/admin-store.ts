@@ -1,3 +1,4 @@
+// The admin Pinia store, combining its state and actions.
 import {
   defineStore,
 } from 'pinia'
@@ -11,16 +12,10 @@ import CwaAdminState from './state'
 import type { CwaAdminActionsInterface } from './actions'
 import CwaAdminActions from './actions'
 
-/**
- * Interface Definitions
- */
 export interface CwaAdminInterface extends CwaAdminStateInterface, CwaAdminActionsInterface {}
 export type CwaAdminStoreDefinitionInterface = CwaPiniaStoreDefinitionInterface<`${string}.admin`, CwaAdminInterface>
 export type CwaAdminStoreInterface = CwaPiniaStoreInterface<`${string}.admin`, CwaAdminInterface>
 
-/**
- * Main Store Class
- */
 export class AdminStore implements CwaStore {
   private readonly storeDefinition: CwaAdminStoreDefinitionInterface
 

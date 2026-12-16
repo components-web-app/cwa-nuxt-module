@@ -1,3 +1,4 @@
+// Picks the kit control for an API field descriptor by its type.
 import { consola } from 'consola'
 
 export interface CwaFieldDescriptor {

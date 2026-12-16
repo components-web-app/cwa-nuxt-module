@@ -9,7 +9,7 @@ import { announceKey, managerTabKey, tabMetaOnlyKey } from '../core/ui/field-key
 const store = vi.hoisted(() => ({ entry: undefined as any }))
 const mockUpdateResource = vi.hoisted(() => vi.fn())
 
-vi.mock('#cwa/composables/cwa', () => ({
+vi.mock('#cwa/composables/public/cwa', () => ({
   useCwa: () => ({
     resources: {
       getResource: (iri: string) => computed(() => iri === '/component/links/1' ? store.entry : undefined),
@@ -25,21 +25,27 @@ vi.mock('#cwa/composables/cwa', () => ({
 }))
 vi.mock('#cwa/resources/model-editors', () => ({ registerModelEditor: vi.fn(() => () => {}), typedLocalValue: () => undefined, labelModelField: vi.fn(), modelFieldLabel: vi.fn() }))
 vi.mock('#cwa/resources/realtime-view', () => ({ realtimeView: () => ({ view: { value: undefined }, load: vi.fn().mockResolvedValue(undefined) }) }))
-vi.mock('#cwa/composables/cwa-resource-endpoint', () => ({ useCwaResourceEndpoint: () => ({ endpoint: { value: '/component/links/1' } }) }))
+vi.mock('#cwa/composables/public/cwa-resource-endpoint', () => ({ useCwaResourceEndpoint: () => ({ endpoint: { value: '/component/links/1' } }) }))
 vi.mock('#cwa/resources/field-state-writer', async () => {
-  const { invalid } = await vi.importActual<typeof import('#cwa/admin/field-states')>('#cwa/admin/field-states')
+  const { invalid } = await vi.importActual<typeof import('#cwa/admin/saving/field-states')>('#cwa/admin/saving/field-states')
+  const owner = {
+    resources: { getResource: () => ({ value: store.entry }) },
+    resourcesManager: { setFieldState: (_iri: string, field: string, state: unknown) => {
+      store.entry.fieldStates = { ...store.entry.fieldStates, [field]: state }
+    } },
+  }
   return { writeFieldStates: (write: (states: any) => void) => write({
-    invalid,
+    invalid: (_owner: unknown, iri: string, field: string, message: string | undefined) => invalid(owner as never, iri, field, message),
     edited: () => {},
     unqueued: () => {},
     skipped: () => {},
     cleared: () => {},
     held: () => {},
-    started: (entry: any, fields: string[]) => fields.forEach((field) => {
-      entry.fieldStates = { ...entry.fieldStates, [field]: { status: 'saving', waiting: false, slow: false } }
+    started: (_owner: unknown, _iri: string, fields: string[]) => fields.forEach((field) => {
+      store.entry.fieldStates = { ...store.entry.fieldStates, [field]: { status: 'saving', waiting: false, slow: false } }
     }),
-    settled: (entry: any, fields: string[]) => fields.forEach((field) => {
-      entry.fieldStates = { ...entry.fieldStates, [field]: { status: 'saved', waiting: false, slow: false, savedAt: Date.now() } }
+    settled: (_owner: unknown, _iri: string, fields: string[]) => fields.forEach((field) => {
+      store.entry.fieldStates = { ...store.entry.fieldStates, [field]: { status: 'saved', waiting: false, slow: false, savedAt: Date.now() } }
     }),
   }) }
 })

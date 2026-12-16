@@ -1,3 +1,4 @@
+<!-- The error page's animated WebGL particle background. -->
 <template>
   <div
     id="particles-container"
@@ -293,7 +294,6 @@ type DoubleFBOType = {
 
 class ParticleProgram {
   private config: ParticleEffectConfig
-  // pointers are for the mouse cursor, or on touch for each touch point
   private pointers: PointerPrototype[] = [new PointerPrototype()]
   private glMeta: ParticleWebGLWithMeta
   private shaders: ParticleShaders
@@ -1179,7 +1179,6 @@ class ParticleProgram {
     layout.removeEventListener('touchmove', this.touchmove)
     layout.removeEventListener('touchstart', this.touchstart)
     layout.removeEventListener('touchend', this.touchend)
-    // layout.removeEventListener('mousedown', this.click)
     window.removeEventListener('mouseleave', this.mouseleave)
     gl.clear(gl.COLOR_BUFFER_BIT)
   }
@@ -1195,7 +1194,6 @@ class ParticleProgram {
     layout.addEventListener('touchmove', this.touchmove, { passive: true })
     layout.addEventListener('touchstart', this.touchstart, { passive: true })
     layout.addEventListener('touchend', this.touchend)
-    // layout.addEventListener('mousedown', this.click)
     window.addEventListener('mouseleave', this.mouseleave)
 
     this.multipleSplats(Math.round(Math.random() * 20) + 5)

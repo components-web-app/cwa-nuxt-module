@@ -1,3 +1,4 @@
+// The fetcher Pinia store, combining its state, getters and actions.
 import {
   defineStore,
 } from 'pinia'
@@ -13,16 +14,10 @@ import CwaFetcherActions from './actions'
 import CwaFetcherState from './state'
 import CwaFetcherGetters from './getters'
 
-/**
- * Interface Definitions
- */
 export interface CwaFetcherInterface extends CwaFetcherStateInterface, CwaFetcherActionsInterface, CwaFetcherGettersInterface {}
 export type CwaFetcherStoreDefinitionInterface = CwaPiniaStoreDefinitionInterface<`${string}.fetcher`, CwaFetcherInterface>
 export type CwaFetcherStoreInterface = CwaPiniaStoreInterface<`${string}.fetcher`, CwaFetcherInterface>
 
-/**
- * Main Store Class
- */
 export class FetcherStore implements CwaStore {
   private readonly storeDefinition: CwaFetcherStoreDefinitionInterface
 

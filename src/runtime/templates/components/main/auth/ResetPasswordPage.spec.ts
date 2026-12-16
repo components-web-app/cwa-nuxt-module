@@ -4,11 +4,12 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { h, nextTick } from 'vue'
 import { axe } from '../../../../../../test/utils/axe'
 import ResetPasswordPage from './ResetPasswordPage.vue'
+import { CwaServices } from '#cwa/cwa-services'
 
 const { fetch } = vi.hoisted(() => ({ fetch: { current: (() => {}) as any } }))
 
-vi.mock('#cwa/composables/cwa', () => ({
-  useCwa: () => ({ cwaFetch: { fetch: (path: string) => fetch.current(path) } }),
+vi.mock('#cwa/composables/public/cwa', () => ({
+  useCwa: () => ({ services: new CwaServices(), cwaFetch: { fetch: (path: string) => fetch.current(path) } }),
 }))
 
 enableAutoUnmount(afterEach)

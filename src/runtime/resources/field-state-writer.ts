@@ -1,21 +1,10 @@
-import { lazyImport } from '#cwa/lazy-import'
+// Writes field save states through the admin field-states module, loading it on first use.
+import { lazyImport } from '#cwa/utils/lazy-import'
 
-type FieldStates = typeof import('#cwa/admin/field-states')
+type FieldStates = typeof import('#cwa/admin/saving/field-states')
 
-const fieldStates = lazyImport(() => import('#cwa/admin/field-states'))
-let waiting = 0
+const fieldStates = lazyImport(() => import('#cwa/admin/saving/field-states'))
 
 export function writeFieldStates(write: (states: FieldStates) => void) {
-  const loaded = fieldStates.loaded
-  if (loaded && !waiting) {
-    write(loaded)
-    return
-  }
-  waiting++
-  fieldStates.load().then((states) => {
-    waiting--
-    write(states)
-  }, () => {
-    waiting--
-  })
+  fieldStates.use(write)
 }

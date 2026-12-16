@@ -1,8 +1,9 @@
+<!-- The manager bar's Publish tab: the published or draft version and scheduling. -->
 <script lang="ts" setup>
 import { computed, ref, watch } from 'vue'
-import { useCwaResourceManagerTab } from '#cwa/composables/cwa-resource-manager-tab'
+import { useCwaResourceManagerTab } from '#cwa/composables/public/cwa-resource-manager-tab'
 import { DEFAULT_TAB_ORDER } from '#cwa/admin/manager-tabs-resolver'
-import { usePublishState } from '#cwa/admin/publish-state'
+import { usePublishState } from '#cwa/admin/saving/publish-state'
 import { publishBlocked } from '#cwa/admin/publish-permission'
 import DatePicker from '#cwa/templates/components/ui/DatePicker.vue'
 import CwaUiManagerTab from '#cwa/templates/components/ui/ManagerTab.vue'

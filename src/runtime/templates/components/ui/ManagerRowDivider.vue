@@ -1,3 +1,4 @@
+<!-- A thin vertical divider between groups of controls in a manager tab row. -->
 <template>
   <span
     aria-hidden="true"

@@ -1,11 +1,13 @@
+<!-- The kit button: soft, solid or ghost, with icon, loading state, disabled reason and a split options menu. -->
 <script setup lang="ts">
+import { focusRing } from '#cwa/templates/components/core/ui/focus-ring'
 import { computed, defineAsyncComponent, ref, useId, useTemplateRef, watch } from 'vue'
 import type { Component } from 'vue'
 import Spinner from './Spinner.vue'
 import Menu from './Menu.vue'
 import type { MenuEntry, MenuItem } from '../core/ui/menu-entries'
-import { buttonLooks, openTriggerMark } from './kit-looks'
-import type { ButtonTone, ButtonVariant } from './kit-looks'
+import { buttonLooks, openTriggerMark } from '../core/ui/kit-looks'
+import type { ButtonTone, ButtonVariant } from '../core/ui/kit-looks'
 
 const {
   label,
@@ -146,8 +148,8 @@ function onClick(event: MouseEvent) {
         data-testid="button-options"
         :aria-label="optionsLabel"
         :disabled="loading"
-        class="cwa:inline-flex cwa:shrink-0 cwa:items-center cwa:justify-center cwa:outline-1 cwa:outline-transparent cwa:transition-colors cwa:duration-(--cwa-duration-fast) cwa:ease-out cwa:motion-reduce:transition-none cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-accent-fg cwa:disabled:cursor-progress cwa:disabled:opacity-50"
-        :class="[moreClasses, loading ? '' : [buttonLooks[moreVariant][tone].hover, buttonLooks[moreVariant][tone].open]]"
+        class="cwa:inline-flex cwa:shrink-0 cwa:items-center cwa:justify-center cwa:transition-colors cwa:duration-(--cwa-duration-fast) cwa:ease-out cwa:motion-reduce:transition-none cwa:disabled:cursor-progress cwa:disabled:opacity-50"
+        :class="[focusRing, moreClasses, loading ? '' : [buttonLooks[moreVariant][tone].hover, buttonLooks[moreVariant][tone].open]]"
       >
         <svg
           viewBox="0 0 16 16"
@@ -179,8 +181,8 @@ function onClick(event: MouseEvent) {
     :aria-busy="loading ? 'true' : undefined"
     :aria-describedby="reason ? reasonId : undefined"
     :title="reason"
-    class="cwa:inline-flex cwa:items-center cwa:justify-center cwa:gap-2 cwa:whitespace-nowrap cwa:font-semibold cwa:leading-5 cwa:transition-colors cwa:duration-(--cwa-duration-fast) cwa:ease-out cwa:motion-reduce:transition-none cwa:outline-1 cwa:outline-transparent cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-accent-fg"
-    :class="classes"
+    class="cwa:inline-flex cwa:items-center cwa:justify-center cwa:gap-2 cwa:whitespace-nowrap cwa:font-semibold cwa:leading-5 cwa:transition-colors cwa:duration-(--cwa-duration-fast) cwa:ease-out cwa:motion-reduce:transition-none"
+    :class="[focusRing, classes]"
     @click="onClick"
   >
     <Spinner

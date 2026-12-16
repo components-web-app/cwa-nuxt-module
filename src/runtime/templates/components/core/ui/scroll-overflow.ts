@@ -1,3 +1,4 @@
+// Tracks whether a row can scroll sideways either way, and scrolls it a step.
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import type { Ref } from 'vue'
 import { prefersReducedMotion } from './sheet-media'
