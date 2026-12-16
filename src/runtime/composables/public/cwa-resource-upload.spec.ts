@@ -118,12 +118,21 @@ describe('useCwaResourceUpload', () => {
   describe('downloading the stored file', () => {
     const stored = (contentUrl: string, field = 'file') => mockGetResource.mockReturnValue(ref({ data: { _metadata: { mediaObjects: { [field]: [{ contentUrl, formattedFileSize: '2 MB' }] } } } }))
 
-    test('a private file served by the API is named by its label, since its URL ends in the field, and is asked for as a download', () => {
+    test('uploads to the field and labels it from the options, defaulting to `file` and File', async () => {
+      const picked = new File(['x'], 'book.epub')
+
       stored('https://api.test/product_files/1/download/file')
-      expect(useCwaResourceUpload(iri, 'file', 'Ebook').file.value).toMatchObject({ name: 'Ebook', downloadUrl: 'https://api.test/product_files/1/download/file?download=true' })
+      const byDefault = useCwaResourceUpload(iri)
+      expect(byDefault.file.value).toMatchObject({ name: 'File', downloadUrl: 'https://api.test/product_files/1/download/file?download=true' })
+      await byDefault.handleInputChangeFile(picked)
+      expect((mockUpdateResource.mock.calls[0]![0].data as FormData).get('file')).toBe(picked)
 
       stored('https://api.test/product_files/1/download/sample_file', 'sampleFile')
-      expect(useCwaResourceUpload(iri, 'sampleFile', 'Sample').file.value).toMatchObject({ name: 'Sample', downloadUrl: 'https://api.test/product_files/1/download/sample_file?download=true' })
+      const sample = useCwaResourceUpload(iri, { field: 'sampleFile', label: 'Sample' })
+      expect(sample.file.value).toMatchObject({ name: 'Sample', downloadUrl: 'https://api.test/product_files/1/download/sample_file?download=true' })
+      await sample.handleInputChangeFile(picked)
+      const sent = mockUpdateResource.mock.calls[1]![0].data as FormData
+      expect([sent.get('sampleFile'), sent.has('file')]).toEqual([picked, false])
     })
 
     test('it downloads the version being edited, live or draft', () => {
@@ -155,7 +164,7 @@ describe('useCwaResourceUpload', () => {
     const book = () => new File(['book'], 'book.epub', { type: 'application/epub+zip' })
 
     test('keeps the chosen file without sending it, and Remove drops it without asking', async () => {
-      const upload = useCwaResourceUpload(computed(() => undefined), 'file')
+      const upload = useCwaResourceUpload(computed(() => undefined), { field: 'file' })
       await upload.handleInputChangeFile(book())
 
       expect(mockUpdateResource).not.toHaveBeenCalled()
@@ -413,15 +422,15 @@ describe('useCwaResourceUpload', () => {
       expect(mockDownscaleImageFile.mock.calls[0]![1]).toMatchObject({ enabled: false })
     })
 
-    test('a per-call option overrides the module default for one field', async () => {
+    test('passes `imageDownscale` from the options to the downscale', async () => {
       mockModuleUploadConfig.value = { image: { maxEdge: 1920 } }
-      const upload = useCwaResourceUpload(iri, 'file', 'Image', { imageDownscale: { maxEdge: 4096 } })
+      const upload = useCwaResourceUpload(iri, { imageDownscale: { maxEdge: 4096 } })
       await upload.handleInputChangeFile(new File([''], 'photo.jpg', { type: 'image/jpeg' }))
       expect(mockDownscaleImageFile.mock.calls[0]![1]).toMatchObject({ maxEdge: 4096 })
     })
 
     test('a field that must keep originals can switch it off on its own', async () => {
-      const upload = useCwaResourceUpload(iri, 'download', 'File', { imageDownscale: { enabled: false } })
+      const upload = useCwaResourceUpload(iri, { field: 'download', imageDownscale: { enabled: false } })
       await upload.handleInputChangeFile(new File([''], 'photo.jpg', { type: 'image/jpeg' }))
       expect(mockDownscaleImageFile.mock.calls[0]![1]).toMatchObject({ enabled: false })
     })
@@ -468,7 +477,7 @@ describe('useCwaResourceUpload', () => {
       const reveal = vi.fn().mockResolvedValue({ isCanceled: true })
       const { createConfirmDialog } = await import('vuejs-confirm-dialog')
       vi.mocked(createConfirmDialog).mockReturnValue({ reveal } as any)
-      const { handleInputDeleteFile } = useCwaResourceUpload(iri, 'file', 'Image')
+      const { handleInputDeleteFile } = useCwaResourceUpload(iri, { label: 'Image' })
       await handleInputDeleteFile()
       expect(reveal).toHaveBeenCalledWith({ title: 'Delete this image?', description: 'This can\'t be undone.', keep: 'Don\'t delete', go: 'Delete' })
     })
@@ -494,8 +503,8 @@ describe('useCwaResourceUpload', () => {
 
     test('each field reads its own mediaObjects key', () => {
       mockGetResource.mockReturnValue(withBoth())
-      const file = useCwaResourceUpload(iri, 'file')
-      const preview = useCwaResourceUpload(iri, 'preview')
+      const file = useCwaResourceUpload(iri, { field: 'file' })
+      const preview = useCwaResourceUpload(iri, { field: 'preview' })
       expect(file.file.value?.size).toBe('1 MB')
       expect(preview.file.value?.size).toBe('2 MB')
     })
@@ -503,8 +512,8 @@ describe('useCwaResourceUpload', () => {
     test('a full-resource update keeping both keys leaves the other field intact', async () => {
       const resourceRef = withBoth()
       mockGetResource.mockReturnValue(resourceRef)
-      const file = useCwaResourceUpload(iri, 'file')
-      const preview = useCwaResourceUpload(iri, 'preview')
+      const file = useCwaResourceUpload(iri, { field: 'file' })
+      const preview = useCwaResourceUpload(iri, { field: 'preview' })
       resourceRef.value = {
         data: { _metadata: { mediaObjects: {
           file: [{ formattedFileSize: '9 MB' }],
@@ -529,7 +538,7 @@ describe('useCwaResourceUpload', () => {
       const entry = { data: { '@id': '/resources/1', '_metadata': {} }, fieldStates: { image: { status: 'saved', waiting: false, slow: false } } }
       mockGetResource.mockReturnValue(ref(entry))
       answering({ resource: { '@id': '/resources/1' } })
-      const upload = useCwaResourceUpload(iri, 'image')
+      const upload = useCwaResourceUpload(iri, { field: 'image' })
 
       await upload.handleInputChangeFile(new File(['x'], 'a.png', { type: 'image/png' }))
       await Promise.resolve()
@@ -582,7 +591,7 @@ describe('useCwaResourceUpload', () => {
     })
 
     test('a chosen file is held, not sent, and shown with a preview from the browser\'s copy', async () => {
-      const upload = useCwaResourceUpload(NEW, 'image', 'Image')
+      const upload = useCwaResourceUpload(NEW, { field: 'image', label: 'Image' })
 
       await upload.handleInputChangeFile(new File(['12345'], 'bench.jpg', { type: 'image/jpeg' }))
 
@@ -595,7 +604,7 @@ describe('useCwaResourceUpload', () => {
     test('the held file is the downscaled one', async () => {
       const smaller = new File(['1'], 'bench.jpg', { type: 'image/jpeg' })
       mockDownscaleImageFile.mockResolvedValueOnce(smaller)
-      const upload = useCwaResourceUpload(NEW, 'image')
+      const upload = useCwaResourceUpload(NEW, { field: 'image' })
 
       await upload.handleInputChangeFile(new File(['12345'], 'bench.jpg', { type: 'image/jpeg' }))
 
@@ -603,7 +612,7 @@ describe('useCwaResourceUpload', () => {
     })
 
     test('removing a held file asks nothing, sends nothing and frees its preview', async () => {
-      const upload = useCwaResourceUpload(NEW, 'image')
+      const upload = useCwaResourceUpload(NEW, { field: 'image' })
       await upload.handleInputChangeFile(new File(['1'], 'bench.jpg', { type: 'image/jpeg' }))
 
       await upload.handleInputDeleteFile()
@@ -614,19 +623,19 @@ describe('useCwaResourceUpload', () => {
     })
 
     test('a file held for an earlier unadded component is not shown on the next one', async () => {
-      const upload = useCwaResourceUpload(NEW, 'image')
+      const upload = useCwaResourceUpload(NEW, { field: 'image' })
       await upload.handleInputChangeFile(new File(['1'], 'bench.jpg', { type: 'image/jpeg' }))
 
       mockGetResource.mockReturnValue(ref({ data: { '@id': '__new__', '_metadata': { persisted: false, adding: { ...adding } } } }))
 
-      expect(useCwaResourceUpload(NEW, 'image').fileExists.value).toBe(false)
+      expect(useCwaResourceUpload(NEW, { field: 'image' }).fileExists.value).toBe(false)
     })
 
     test('Retry on an added component whose held upload failed sends the held file to it', async () => {
       mockGetResource.mockReturnValue(ref({ data: { '@id': '/resources/1', '_metadata': {} } }))
       const held = new File(['1'], 'bench.jpg', { type: 'image/jpeg' })
       holdUpload(mockCwa as unknown as Cwa, '/resources/1', 'image', held)
-      const upload = useCwaResourceUpload(iri, 'image')
+      const upload = useCwaResourceUpload(iri, { field: 'image' })
 
       expect(upload.file.value?.name).toBe('bench.jpg')
       await upload.retry()
@@ -639,7 +648,7 @@ describe('useCwaResourceUpload', () => {
     test('choosing a file for a component not added yet clears the error a refused Add put on its field (#461)', async () => {
       const entry = { data: { '@id': '__new__', '_metadata': { persisted: false, adding } } }
       mockGetResource.mockReturnValue(ref(entry))
-      const upload = useCwaResourceUpload(NEW, 'image')
+      const upload = useCwaResourceUpload(NEW, { field: 'image' })
 
       await upload.handleInputChangeFile(new File(['1'], 'bench.jpg', { type: 'image/jpeg' }))
 
@@ -649,7 +658,7 @@ describe('useCwaResourceUpload', () => {
     test('Retry with no file to send runs again the write the API refused for this field (#461)', async () => {
       const entry = { data: { '@id': '/resources/1', '_metadata': {} } }
       mockGetResource.mockReturnValue(ref(entry))
-      const upload = useCwaResourceUpload(iri, 'poster')
+      const upload = useCwaResourceUpload(iri, { field: 'poster' })
 
       await upload.retry()
 

@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Breaking
+
+- `useCwaResourceUpload(iri, { field, label, imageDownscale })` takes an options object in place of its positional filename and label (architecture review)
+
 ### Added
 
 - `CwaAdminList` takes `searchFields`, `headTitle` and a `fetchUrl` that may come later, emits `loaded`, announces one item with `singularNoun`, and shows its `back` slot above its own heading outside an area; the built-in Layouts, Pages, Users and Data lists are built on it (architecture review)

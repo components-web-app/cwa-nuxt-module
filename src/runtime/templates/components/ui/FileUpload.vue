@@ -46,7 +46,7 @@ const tab = inject(managerTabKey, undefined)
 const metaOnly = inject(tabMetaOnlyKey, false)
 props.field && tab?.register(props.field)
 const tabIri = computed(() => tab?.iri.value)
-const own = props.field && tab && !metaOnly && !props.upload ? useCwaResourceUpload(tabIri, props.field, props.label) : undefined
+const own = props.field && tab && !metaOnly && !props.upload ? useCwaResourceUpload(tabIri, { field: props.field, label: props.label }) : undefined
 const bound = computed<CwaUploadField | undefined>(() => props.upload ?? own)
 
 const id = useId()
