@@ -325,6 +325,14 @@ describe('CwaUiDatePicker', () => {
     })
   })
 
+  test('the calendar button is the control\'s width beside the field, and a full hit target square on a touch screen', () => {
+    const wrapper = mountPicker()
+    const classes = wrapper.get('[data-date-picker-trigger]').classes()
+
+    expect(classes).toEqual(expect.arrayContaining(['cwa:h-control', 'cwa:w-control', 'cwa:shrink-0', 'cwa:pointer-coarse:size-hit']))
+    expect(classes).not.toContain('cwa:w-9')
+  })
+
   test('the calendar button shows the calendar open by turning its glyph the accent blue, with no fill behind it, and goes back to muted once it closes; hovering changes only the glyph\'s colour; no axe violations open', async () => {
     const wrapper = mountPicker()
     const button = () => wrapper.get('[data-date-picker-trigger]').element
