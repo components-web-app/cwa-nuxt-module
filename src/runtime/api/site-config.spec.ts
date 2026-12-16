@@ -357,26 +357,27 @@ describe('SiteConfig', () => {
   })
 
   describe('purgeHttpCache', () => {
-    test('POSTs to the HTTP cache purge operation', async () => {
+    test('purgeHttpCache posts { all: true } to /_/http_cache/purge', async () => {
       const { siteConfig, mockFetch, mockGetRequestOptions } = buildSiteConfig()
-      await siteConfig.purgeHttpCache()
+      await siteConfig.purgeHttpCache({ all: true })
       expect(mockGetRequestOptions).toHaveBeenCalledWith('POST')
       expect(mockFetch).toHaveBeenCalledTimes(1)
-      expect(mockFetch).toHaveBeenCalledWith('/_/http_cache/purge', { method: 'POST', headers: {}, body: undefined })
+      expect(mockFetch).toHaveBeenCalledWith('/_/http_cache/purge', { method: 'POST', headers: {}, body: { all: true } })
     })
 
     test('rejects with the fetch error', async () => {
       const { siteConfig, mockFetch } = buildSiteConfig()
       const error = Object.assign(new Error('Not Implemented'), { statusCode: 501 })
       mockFetch.mockRejectedValueOnce(error)
-      await expect(siteConfig.purgeHttpCache()).rejects.toBe(error)
+      await expect(siteConfig.purgeHttpCache({ all: true })).rejects.toBe(error)
     })
   })
 
-  describe('purgeHttpCache with a body (#484)', () => {
-    test('POSTs the paths and tags to the HTTP cache purge operation', async () => {
+  describe('purgeHttpCache (#484)', () => {
+    test('purgeHttpCache posts its paths and tags to /_/http_cache/purge', async () => {
       const { siteConfig, mockFetch } = buildSiteConfig()
       await siteConfig.purgeHttpCache({ paths: ['/about'], tags: ['/_/routes//about', 'manifest:/_/pages/about'] })
+      expect(mockFetch).toHaveBeenCalledTimes(1)
       expect(mockFetch).toHaveBeenCalledWith('/_/http_cache/purge', {
         method: 'POST',
         headers: {},

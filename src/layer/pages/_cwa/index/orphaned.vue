@@ -374,7 +374,7 @@
           </CwaUiFormSection>
           <CwaUiFormSection
             :title="`Unknown files (${files.unknownFiles.rows.length})`"
-            description="Nothing references these, but they do not look like files the CWA uploaded, so something else may own them. They are reported only and Delete everything skips them. Remove them from storage directly if you are sure, or exclude their location in the API's orphaned_files.excluded_paths."
+            description="Nothing references these, but they do not look like files the CWA uploaded, so something else may own them. They are reported only and Delete everything skips them. Remove them from storage directly if you are sure, or exclude their location in the API's health_check.uploadable.excluded_paths."
             data-testid="orphaned-files-section-unknown"
           >
             <p

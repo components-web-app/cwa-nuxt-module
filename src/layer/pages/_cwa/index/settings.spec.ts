@@ -468,18 +468,19 @@ describe('Site settings full cache purge', () => {
     expect(purgeAllButton(wrapper)!.text()).toBe('Purge all cached data')
   })
 
-  test('purges after confirmation and reports success', async () => {
+  test('Purge all cached data purges everything', async () => {
     const wrapper = await setup()
     await clickPurgeAll(wrapper)
     expect(mockPurgeHttpCache).toHaveBeenCalledTimes(1)
+    expect(mockPurgeHttpCache).toHaveBeenCalledWith({ all: true })
     expect(wrapper.text()).toContain('All cached data has been purged. Pages will be slow until they have been rendered again.')
   })
 
-  test('reports a deployment that cannot flush its cache as nothing purged, never as success', async () => {
+  test('reports a deployment that cannot purge its whole cache as nothing purged, never as success', async () => {
     mockPurgeHttpCache.mockRejectedValue(Object.assign(new Error('Not Implemented'), { statusCode: 501 }))
     const wrapper = await setup()
     await clickPurgeAll(wrapper)
-    expect(wrapper.text()).toContain('Nothing was purged. This deployment\'s cache cannot be flushed.')
+    expect(wrapper.text()).toContain('Nothing was purged. This deployment cannot purge its whole cache.')
     expect(wrapper.text()).not.toContain('All cached data has been purged')
     expect(warmNowButton(wrapper)).toBeUndefined()
   })

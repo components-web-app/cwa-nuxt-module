@@ -77,7 +77,7 @@ describe('PagePurgeCache (#484)', () => {
     expect(wrapper.text()).not.toContain('has been purged')
   })
 
-  test('is not offered when there is no displayed manifest, since a request without tags would flush everything', () => {
+  test('is not offered when there is no displayed manifest, since there would be nothing to purge', () => {
     expect(purgeButton(setup(null).wrapper)).toBeUndefined()
     expect(purgeButton(setup([]).wrapper)).toBeUndefined()
   })

@@ -23,11 +23,11 @@ export default class OrphanedResourceRequests {
   constructor(private readonly cwaFetch: CwaFetch) {}
 
   public fetchReport(background?: boolean): Promise<OrphanedResourceReport> {
-    return this.cwaFetch.fetch<OrphanedResourceReport>('/_/orphaned_resources', background ? { background } : undefined)
+    return this.cwaFetch.fetch<OrphanedResourceReport>('/_/content_health', background ? { background } : undefined)
   }
 
   public async requestScan(): Promise<void> {
-    await this.post('/_/orphaned_resources/scan')
+    await this.post('/_/content_health/scan')
   }
 
   public async deleteOrphans(request: OrphanedResourceDeletionRequest): Promise<OrphanedResourceDeletionResult> {
@@ -35,15 +35,15 @@ export default class OrphanedResourceRequests {
     if (!body) {
       return emptyDeletionResult()
     }
-    return await this.post<OrphanedResourceDeletionResult>('/_/orphaned_resources/delete', body)
+    return await this.post<OrphanedResourceDeletionResult>('/_/content_health/delete', body)
   }
 
   public fetchFileReport(background?: boolean): Promise<OrphanedFileReport> {
-    return this.cwaFetch.fetch<OrphanedFileReport>('/_/orphaned_files', background ? { background } : undefined)
+    return this.cwaFetch.fetch<OrphanedFileReport>('/_/uploadable_health', background ? { background } : undefined)
   }
 
   public async requestFileScan(): Promise<void> {
-    await this.post('/_/orphaned_files/scan')
+    await this.post('/_/uploadable_health/scan')
   }
 
   public async deleteOrphanedFiles(request: OrphanedFileDeletionRequest): Promise<OrphanedFileDeletionResult> {
@@ -51,7 +51,7 @@ export default class OrphanedResourceRequests {
     if (!body) {
       return { deleted: [], rejected: [] }
     }
-    return await this.post<OrphanedFileDeletionResult>('/_/orphaned_files/delete', body)
+    return await this.post<OrphanedFileDeletionResult>('/_/uploadable_health/delete', body)
   }
 
   private post<T>(path: string, body?: Record<string, unknown>): Promise<T> {
