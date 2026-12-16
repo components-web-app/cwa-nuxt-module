@@ -306,6 +306,62 @@ describe('Mercure -> connection loss and recovery (#286)', () => {
 
     expect(fetcher.fetchResource).not.toHaveBeenCalled()
   })
+
+  test('revalidate re-reads only the resources it is given, in the background, staging them as new', async () => {
+    const { resourcesStore, fetcher } = setupConnected(['/_/routes//page', '/_/pages/uuid'])
+
+    await mercure.revalidate(['/_/pages/uuid'])
+
+    expect(fetcher.fetchResource).toHaveBeenCalledExactlyOnceWith({ path: '/_/pages/uuid', noSave: true, shallowFetch: true, background: true })
+    expect(resourcesStore.saveResource).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ resource: { '@id': '/_/pages/uuid', 'updated': true }, isNew: true }))
+  })
+
+  test('revalidate waits for requests in progress and settles once it has saved', async () => {
+    const { resourcesStore } = setupConnected(['/_/pages/uuid'])
+    const count = ref(1)
+    mercure.setRequestCount(computed(() => count.value))
+
+    let settled = false
+    mercure.revalidate(['/_/pages/uuid']).then(() => {
+      settled = true
+    })
+    await flushPromises()
+    expect(resourcesStore.saveResource).not.toHaveBeenCalled()
+
+    count.value = 0
+    await flushPromises()
+    expect(resourcesStore.saveResource).toHaveBeenCalledOnce()
+    expect(settled).toBe(true)
+  })
+
+  test('a draft whose re-read answers with its live component went live: it is removed as such and remembered', async () => {
+    const { resourcesStore, fetcher } = setupConnected(['/component/titles/draft'])
+    resourcesStore.current.byId['/component/titles/draft'] = { data: { '@id': '/component/titles/draft', 'publishedResource': '/component/titles/live' } } as never
+    fetcher.fetchResource = vi.fn(() => Promise.resolve({ '@id': '/component/titles/live', 'title': 'scheduled' }))
+    const receive = vi.fn()
+    ;(mercure as unknown as { realtime: unknown }).realtime = { receive }
+
+    await mercure.revalidate(['/component/titles/draft'])
+
+    expect(receive.mock.calls).toEqual([
+      [{ '@id': '/component/titles/live', 'title': 'scheduled' }, undefined, undefined],
+      [{ '@id': '/component/titles/draft' }, undefined, true],
+    ])
+    expect(mercure.wentLive.get('/component/titles/draft')).toBe('/component/titles/live')
+  })
+
+  test('a draft that answers as itself is still a draft, and nothing is removed', async () => {
+    const { resourcesStore, fetcher } = setupConnected(['/component/titles/draft'])
+    resourcesStore.current.byId['/component/titles/draft'] = { data: { '@id': '/component/titles/draft', 'publishedResource': '/component/titles/live' } } as never
+    fetcher.fetchResource = vi.fn(() => Promise.resolve({ '@id': '/component/titles/draft', 'publishedResource': '/component/titles/live' }))
+    const receive = vi.fn()
+    ;(mercure as unknown as { realtime: unknown }).realtime = { receive }
+
+    await mercure.revalidate(['/component/titles/draft'])
+
+    expect(receive).toHaveBeenCalledOnce()
+    expect(mercure.wentLive.size).toBe(0)
+  })
 })
 
 describe('Mercure -> closeMercure', () => {
@@ -409,6 +465,18 @@ describe('Mercure -> handleMercureMessage', () => {
       data: {},
     })
     expect(mercure.addMercureMessageToQueue).not.toHaveBeenCalled()
+  })
+
+  test('a message for a resource on screen is reported as pushed, and one that is not is not', () => {
+    mercure.onPushed = vi.fn()
+    const event = new MessageEvent('message')
+    event.data = JSON.stringify({ '@id': '/a' })
+    mercure.handleMercureMessage(event)
+    expect(mercure.onPushed).toHaveBeenCalledExactlyOnceWith('/a')
+
+    vi.spyOn(mercure, 'isMessageForCurrentResource').mockImplementationOnce(() => false)
+    mercure.handleMercureMessage(event)
+    expect(mercure.onPushed).toHaveBeenCalledOnce()
   })
 
   test('We will call to add the message to the queue and process immediately if resources API state is not pending', () => {

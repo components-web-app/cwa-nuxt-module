@@ -7,6 +7,7 @@ import type { ResourcesStore } from '../storage/stores/resources/resources-store
 import type { FetcherStore } from '../storage/stores/fetcher/fetcher-store'
 import { lazyImport } from '../lazy-import'
 import type Fetcher from './fetcher/fetcher'
+import type { GoLiveHeaders } from './go-live'
 import { useProcess } from '#cwa/composables/process'
 
 export default class Mercure {
@@ -17,7 +18,16 @@ export default class Mercure {
     const client = new MercureClient(this.mercureStoreDefinition, this.resourcesStoreDefinition, this.fetcherStoreDefinition, this.nuxtApp)
     this.fetcher && client.setFetcher(this.fetcher)
     this.requestCount && client.setRequestCount(this.requestCount)
+    client.onPushed = iri => this.goLive.loaded?.pushed(iri)
     return client
+  }))
+
+  private readonly goLive = lazyImport(() => import('./go-live').then(({ GoLive }) => {
+    const resources = this.resourcesStoreDefinition.useStore()
+    return new GoLive({
+      revalidate: iris => this.client.load().then(client => client.revalidate(iris)),
+      onScreen: iri => resources.current.currentIds.includes(iri),
+    })
   }))
 
   constructor(
@@ -55,8 +65,40 @@ export default class Mercure {
     logger.debug('Mercure hub set', this.mercureStore.hub)
   }
 
+  public observeExpiry(iri: string, headers: GoLiveHeaders) {
+    const expires = headers.get('expires')
+    if (useProcess().isServer) {
+      const date = headers.get('date')
+      if (expires && date && Date.parse(expires) > Date.parse(date)) {
+        this.fetcherStoreDefinition.useStore().goLive[iri] = expires
+      }
+      return
+    }
+    const receivedAt = Date.now()
+    if (expires || this.goLive.loaded) {
+      this.goLive.load().then(goLive => goLive.observe(iri, headers, receivedAt))
+    }
+  }
+
+  public liveFor(iri: string): Promise<string | undefined> | undefined {
+    const known = this.client.loaded?.wentLive.get(iri)
+    if (known) {
+      return Promise.resolve(known)
+    }
+    if (!this.resourcesStoreDefinition.useStore().current.byId[iri]?.data?.publishedResource || !this.goLive.loaded?.hasGoneLive(iri)) {
+      return
+    }
+    return this.client.load().then(client => client.revalidate([iri]).then(() => client.wentLive.get(iri)))
+  }
+
   public init(forceRestart?: boolean): void {
     const { isServer } = useProcess()
+    const scheduled = this.fetcherStoreDefinition.useStore().goLive
+    if (!isServer && Object.keys(scheduled).length) {
+      const carried = { ...scheduled }
+      Object.keys(carried).forEach(iri => delete scheduled[iri])
+      this.goLive.load().then(goLive => goLive.hydrate(carried))
+    }
     if (isServer) {
       logger.debug('Mercure can only initialise on the client side')
       return

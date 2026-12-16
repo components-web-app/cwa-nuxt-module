@@ -10,6 +10,7 @@ import { FetcherStore } from '../storage/stores/fetcher/fetcher-store'
 import * as processComposables from '../composables/process'
 import Mercure from './mercure'
 import MercureClient from './mercure-client'
+import { GoLive } from './go-live'
 
 vi.mock('./mercure-client', () => ({
   default: vi.fn(function () {
@@ -17,6 +18,19 @@ vi.mock('./mercure-client', () => ({
       init: vi.fn(),
       setFetcher: vi.fn(),
       setRequestCount: vi.fn(),
+      revalidate: vi.fn().mockResolvedValue(undefined),
+      wentLive: new Map<string, string>(),
+    }
+  }),
+}))
+
+vi.mock('./go-live', () => ({
+  GoLive: vi.fn(function () {
+    return {
+      observe: vi.fn(),
+      hydrate: vi.fn(),
+      pushed: vi.fn(),
+      hasGoneLive: vi.fn(() => false),
     }
   }),
 }))
@@ -168,5 +182,103 @@ describe('Mercure -> init loads the client lazily (#382)', () => {
     mercure.init()
     await flushPromises()
     expect(logger.error).toHaveBeenCalledWith('Could not load the Mercure client', expect.any(Error))
+  })
+})
+
+describe('Mercure -> go-live of scheduled drafts', () => {
+  const EXPIRES = 'Wed, 16 Dec 2026 12:01:00 GMT'
+  const DATE = 'Wed, 16 Dec 2026 12:00:00 GMT'
+  function headers(values: Record<string, string>) {
+    return { get: (name: string) => values[name] ?? null }
+  }
+  function goLive() {
+    return vi.mocked(GoLive).mock.results[0]!.value
+  }
+
+  test('on the server, a response whose Expires is after its own Date is listed for the page, and any other is not', () => {
+    vi.spyOn(processComposables, 'useProcess').mockImplementation(() => ({ isClient: false, isServer: true }))
+    const mercure = createMercure()
+    mercure.observeExpiry('/a', headers({ expires: EXPIRES, date: DATE }))
+    mercure.observeExpiry('/b', headers({ expires: DATE, date: DATE }))
+    mercure.observeExpiry('/c', headers({ expires: EXPIRES }))
+
+    expect(fetcherStoreDef.useStore().goLive).toEqual({ '/a': EXPIRES })
+    expect(GoLive).not.toHaveBeenCalled()
+  })
+
+  test('in the browser, nothing is loaded for a response with no Expires, and one with it is handed to the scheduler with when it arrived', async () => {
+    vi.useFakeTimers({ now: 1000 })
+    const mercure = createMercure()
+    mercure.observeExpiry('/a', headers({ date: DATE }))
+    await flushPromises()
+    expect(GoLive).not.toHaveBeenCalled()
+
+    const response = headers({ expires: EXPIRES, date: DATE })
+    mercure.observeExpiry('/b', response)
+    await flushPromises()
+    expect(goLive().observe).toHaveBeenCalledExactlyOnceWith('/b', response, 1000)
+
+    mercure.observeExpiry('/a', response)
+    await flushPromises()
+    expect(goLive().observe).toHaveBeenCalledTimes(2)
+    expect(fetcherStoreDef.useStore().goLive).toEqual({})
+    vi.useRealTimers()
+  })
+
+  test('in the browser, init hands the list the server render carried to the scheduler once, re-reads through the client, and a push reaches the scheduler', async () => {
+    const mercure = createMercure()
+    fetcherStoreDef.useStore().goLive['/a'] = EXPIRES
+    mercure.init()
+    mercure.init(true)
+    await flushPromises()
+
+    expect(GoLive).toHaveBeenCalledOnce()
+    expect(goLive().hydrate).toHaveBeenCalledExactlyOnceWith({ '/a': EXPIRES })
+    expect(fetcherStoreDef.useStore().goLive).toEqual({})
+
+    const { revalidate, onScreen } = vi.mocked(GoLive).mock.calls[0]![0]
+    await revalidate(['/a'])
+    expect(client().revalidate).toHaveBeenCalledWith(['/a'])
+    resourcesStoreDef.useStore().current.currentIds.push('/a')
+    expect(onScreen('/a')).toBe(true)
+    expect(onScreen('/b')).toBe(false)
+
+    client().onPushed('/a')
+    expect(goLive().pushed).toHaveBeenCalledWith('/a')
+  })
+
+  describe('liveFor', () => {
+    async function withDraft() {
+      const mercure = createMercure()
+      fetcherStoreDef.useStore().goLive['/draft'] = EXPIRES
+      mercure.init()
+      await flushPromises()
+      resourcesStoreDef.useStore().current.byId['/draft'] = { data: { '@id': '/draft', 'publishedResource': '/live' } } as never
+      resourcesStoreDef.useStore().current.byId['/live'] = { data: { '@id': '/live', 'draftResource': '/draft' } } as never
+      return mercure
+    }
+
+    test('is nothing for a draft still to go live, or for a live component, so their saves are never held', async () => {
+      const mercure = await withDraft()
+      vi.mocked(goLive().hasGoneLive).mockReturnValue(true)
+
+      expect(mercure.liveFor('/live')).toBeUndefined()
+      vi.mocked(goLive().hasGoneLive).mockReturnValue(false)
+      expect(mercure.liveFor('/draft')).toBeUndefined()
+    })
+
+    test('for a draft whose go-live passed, re-reads it first and then names the live component it became', async () => {
+      const mercure = await withDraft()
+      vi.mocked(goLive().hasGoneLive).mockReturnValue(true)
+      vi.mocked(client().revalidate).mockImplementation(async () => {
+        client().wentLive.set('/draft', '/live')
+      })
+
+      await expect(mercure.liveFor('/draft')).resolves.toBe('/live')
+      expect(client().revalidate).toHaveBeenCalledExactlyOnceWith(['/draft'])
+
+      await expect(mercure.liveFor('/draft')).resolves.toBe('/live')
+      expect(client().revalidate).toHaveBeenCalledOnce()
+    })
   })
 })

@@ -267,6 +267,12 @@ export class ResourcesManager {
     if (!(event.data instanceof FormData) && event.data && 'publishedAt' in event.data) {
       await this.settleUpdates(iri)
     }
+    else {
+      const liveIri = await this.fetchStatusManager.liveFor(iri)
+      if (liveIri) {
+        return this.updateResource({ ...event, endpoint: event.endpoint.replace(iri, liveIri), ...(event.iri && { iri: liveIri }) })
+      }
+    }
 
     return this.versioned(event, iri, (waited) => {
       const draft = waited && !event.endpoint.includes('published=true') && this.resourcesStore.publishedToDraftIris[iri]

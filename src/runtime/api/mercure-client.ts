@@ -46,6 +46,8 @@ export default class MercureClient {
   private realtime?: RemoteChanges
   private presence?: Presence
   private realtimeWatch?: () => void
+  public onPushed?: (iri: string) => void
+  public readonly wentLive = new Map<string, string>()
 
   constructor(
     mercureStoreDefinition: MercureStore,
@@ -130,12 +132,12 @@ export default class MercureClient {
     this.presence.start(this.mercureStore.connected !== false)
   }
 
-  private save(resource: CwaResource, path: string | undefined) {
+  private save(resource: CwaResource, path: string | undefined, wentLive?: boolean) {
     if (isDelete(resource) && !this.resourcesStore.current.byId[resource['@id']]) {
       return
     }
     if (this.realtime) {
-      this.realtime.receive(resource, path)
+      this.realtime.receive(resource, path, wentLive)
       return
     }
     this.resourcesStore.saveResource({
@@ -193,27 +195,39 @@ export default class MercureClient {
   }
 
   private revalidateCurrentResources() {
+    return this.revalidate([...this.resourcesStore.current.currentIds])
+  }
+
+  public revalidate(iris: string[]) {
     const run = async () => {
-      const currentIds = [...this.resourcesStore.current.currentIds]
-      if (!currentIds.length || !this.fetcher) {
+      if (!iris.length || !this.fetcher) {
         return
       }
       const path = this._fetcherStore.primaryFetchPath
-      const depthPaths = this.requestDepthPaths(currentIds)
-      const resources = await this.fetch(currentIds)
+      const depthPaths = this.requestDepthPaths(iris)
+      const resources = await this.fetch(iris)
       for (const resource of resources) {
         this.save(resource, depthPaths[resource['@id']] ?? path)
+      }
+      for (const iri of iris) {
+        const liveIri = this.resourcesStore.current.byId[iri]?.data?.publishedResource
+        if (typeof liveIri === 'string' && resources.some(resource => resource['@id'] === liveIri)) {
+          this.wentLive.set(iri, liveIri)
+          this.save({ '@id': iri } as CwaResource, depthPaths[iri] ?? path, true)
+        }
       }
     }
 
     if (!this.requestsInProgress.value) {
       return run()
     }
-    const unwatch = watch(this.requestsInProgress, (inProgress) => {
-      if (!inProgress) {
-        run()
-        unwatch()
-      }
+    return new Promise<void>((resolve) => {
+      const unwatch = watch(this.requestsInProgress, (inProgress) => {
+        if (!inProgress) {
+          unwatch()
+          run().then(resolve, resolve)
+        }
+      })
     })
   }
 
@@ -255,6 +269,7 @@ export default class MercureClient {
     if (!this.isMessageForCurrentResource(mercureMessage)) {
       return
     }
+    this.onPushed?.(mercureMessage.data['@id'])
 
     this.addMercureMessageToQueue(mercureMessage)
 

@@ -163,6 +163,12 @@ export default class ResourceStackManager {
     return this._currentIri
   }
 
+  public followPublished(draftIri: string, liveIri: string) {
+    if (this.currentResourceStack.value.some(item => item.iri === draftIri)) {
+      this.currentResourceStack.value = this.currentResourceStack.value.map(item => (item.iri === draftIri ? { ...item, iri: liveIri } : item))
+    }
+  }
+
   public resetStack(clearContextStack?: boolean) {
     if (clearContextStack) {
       this.lastContextTarget.value = null

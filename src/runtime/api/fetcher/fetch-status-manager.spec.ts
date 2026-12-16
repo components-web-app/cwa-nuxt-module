@@ -625,6 +625,28 @@ describe('FetchStatusManager -> finishFetchResource', () => {
 
     expect(response).toStrictEqual(mockCwaResource)
   })
+
+  test('every successful response is shown to Mercure for a go-live, under the IRI that was asked for, and a failure is not', () => {
+    const headers = new Headers({ expires: 'Wed, 16 Dec 2026 12:01:00 GMT' })
+    fetchStatusManager.finishFetchResource({
+      resource: '/component/titles/draft',
+      success: true,
+      token: 'a-token',
+      fetchResponse: { _data: { ...mockCwaResource, '@id': '/component/titles/live' }, headers },
+      headers: {},
+    })
+    expect(Mercure.mock.instances[0].observeExpiry).toHaveBeenCalledExactlyOnceWith('/component/titles/draft', headers)
+
+    fetchStatusManager.finishFetchResource({ resource: '/other', success: false, token: 'a-token', error: undefined })
+    expect(Mercure.mock.instances[0].observeExpiry).toHaveBeenCalledOnce()
+  })
+
+  test('asks Mercure which live component a draft became', () => {
+    const answer = Promise.resolve('/component/titles/live')
+    Mercure.mock.instances[0].liveFor.mockReturnValue(answer)
+    expect(fetchStatusManager.liveFor('/component/titles/draft')).toBe(answer)
+    expect(Mercure.mock.instances[0].liveFor).toHaveBeenCalledWith('/component/titles/draft')
+  })
 })
 
 describe('FetchStatusManager -> computedFetchChainComplete', () => {
