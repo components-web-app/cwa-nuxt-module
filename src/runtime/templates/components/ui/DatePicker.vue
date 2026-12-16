@@ -162,7 +162,7 @@ function onCalendarUpdate(date?: DateValue) {
             aria-label="Choose a date"
             :title="`Times are in ${timeZone}`"
             :disabled="inactive"
-            :class="[focusRingInset, 'cwa:flex cwa:h-control cwa:w-9 cwa:cursor-pointer cwa:items-center cwa:justify-center cwa:text-fg-muted cwa:hover:text-fg cwa:aria-expanded:text-accent-fg cwa:disabled:cursor-not-allowed cwa:pointer-coarse:h-hit']"
+            :class="[focusRingInset, 'cwa:flex cwa:h-control cwa:w-control cwa:shrink-0 cwa:cursor-pointer cwa:items-center cwa:justify-center cwa:text-fg-muted cwa:hover:text-fg cwa:aria-expanded:text-accent-fg cwa:disabled:cursor-not-allowed cwa:pointer-coarse:size-hit']"
           >
             <svg
               class="cwa:size-4"
