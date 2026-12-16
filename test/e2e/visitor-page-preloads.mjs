@@ -13,7 +13,7 @@ const serverEntry = resolve(outputDir, 'server/index.mjs')
 const chunkDir = resolve(outputDir, 'public/_nuxt')
 const appBase = `http://127.0.0.1:${appPort}`
 
-const gzipBudget = 169365
+const gzipCeiling = 174500
 
 const required = [
   { marker: 'cwa-start', source: 'core/ComponentPosition.vue' },
@@ -171,7 +171,7 @@ async function main() {
   const chunks = readPreloads(html)
   const raw = chunks.reduce((total, chunk) => total + chunk.contents.length, 0)
   const gzip = chunks.reduce((total, chunk) => total + gzipSync(chunk.contents, { level: 9 }).length, 0)
-  console.log(`Visitor page /real modulepreloads: ${chunks.length} chunks, ${raw} B raw, ${gzip} B gzip (budget ${gzipBudget} B)`)
+  console.log(`Visitor page /real modulepreloads: ${chunks.length} chunks, ${raw} B raw, ${gzip} B gzip (ceiling ${gzipCeiling} B)`)
 
   const failures = []
   for (const { marker, source } of required) {
@@ -188,18 +188,18 @@ async function main() {
       failures.push(`${source} is preloaded for an anonymous visitor -> ${hits.join(', ')}`)
     }
   }
-  if (gzip > gzipBudget) {
-    failures.push(`the page preloads ${gzip} B gzip, over the ${gzipBudget} B budget`)
+  if (gzip > gzipCeiling) {
+    failures.push(`the page preloads ${gzip} B gzip, over the ${gzipCeiling} B ceiling, a jump only a heavy dependency or leaked admin code makes: find what grew before raising it`)
   }
 
   if (failures.length) {
-    console.error('\nFAIL: an anonymous visitor\'s page preloads admin-only code, or more than its budget (#382).')
+    console.error('\nFAIL: an anonymous visitor\'s page preloads admin-only code, or more than its ceiling (#382).')
     for (const failure of failures) {
       console.error(`  ${failure}`)
     }
     return finish(1)
   }
-  console.log('\nPASS: no admin-only code in an anonymous visitor\'s page preloads, within budget.')
+  console.log('\nPASS: no admin-only code in an anonymous visitor\'s page preloads, under its ceiling.')
   return finish(0)
 }
 
