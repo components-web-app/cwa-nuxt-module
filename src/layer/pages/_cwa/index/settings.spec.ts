@@ -12,11 +12,12 @@ import * as cwaComposable from '#cwa/composables/cwa'
 import { useRouter } from '#app/composables/router'
 import { PageCacheWarmInterruptedError } from '#cwa/api/page-cache-warm'
 
-const { mockOptions, mockConfirm, mockPurgePageCache, mockPurgeHttpCache, mockWarmPageCache, mockFetchOrphanReport, mockRequestOrphanScan, mockFetchFileReport, mockRequestFileScan, mockSaveConfig, mockFetch, mockGetApiDocumentation, mockHistoryFetch } = vi.hoisted(() => ({
+const { mockOptions, mockConfirm, mockPurgePageCache, mockPurgeHttpCache, mockFlushHttpCache, mockWarmPageCache, mockFetchOrphanReport, mockRequestOrphanScan, mockFetchFileReport, mockRequestFileScan, mockSaveConfig, mockFetch, mockGetApiDocumentation, mockHistoryFetch } = vi.hoisted(() => ({
   mockOptions: { pageCache: undefined as undefined | { enabled?: boolean } },
   mockConfirm: vi.fn(),
   mockPurgePageCache: vi.fn(),
   mockPurgeHttpCache: vi.fn(),
+  mockFlushHttpCache: vi.fn(),
   mockWarmPageCache: vi.fn(),
   mockFetchOrphanReport: vi.fn(),
   mockRequestOrphanScan: vi.fn(),
@@ -80,6 +81,7 @@ async function setup(opts: { stored?: Record<string, any>, loadFails?: boolean, 
       saveConfig: mockSaveConfig,
       purgePageCache: mockPurgePageCache,
       purgeHttpCache: mockPurgeHttpCache,
+      flushHttpCache: mockFlushHttpCache,
       warmPageCache: mockWarmPageCache,
     },
     orphanedResources: {
@@ -398,13 +400,14 @@ describe('Site settings full cache purge', () => {
   beforeEach(() => {
     mockOptions.pageCache = undefined
     mockConfirm.mockResolvedValue(true)
-    mockPurgeHttpCache.mockResolvedValue(undefined)
+    mockFlushHttpCache.mockResolvedValue(undefined)
     mockWarmPageCache.mockResolvedValue({ total: 36, warmed: 36, failed: [] })
   })
 
   afterEach(() => {
     vi.restoreAllMocks()
     mockConfirm.mockReset()
+    mockFlushHttpCache.mockReset()
     mockPurgeHttpCache.mockReset()
     mockWarmPageCache.mockReset()
   })
@@ -448,7 +451,7 @@ describe('Site settings full cache purge', () => {
     mockConfirm.mockResolvedValue(false)
     const wrapper = await setup()
     await clickPurgeAll(wrapper)
-    expect(mockPurgeHttpCache).not.toHaveBeenCalled()
+    expect(mockFlushHttpCache).not.toHaveBeenCalled()
     expect(wrapper.text()).not.toContain('All cached data has been purged')
     expect(wrapper.text()).not.toContain('Nothing was purged')
     expect(wrapper.text()).not.toContain('The cache could not be purged')
@@ -456,7 +459,7 @@ describe('Site settings full cache purge', () => {
 
   test('shows the purging label while the full purge is in flight', async () => {
     let resolvePurge!: () => void
-    mockPurgeHttpCache.mockReturnValue(new Promise<void>((resolve) => {
+    mockFlushHttpCache.mockReturnValue(new Promise<void>((resolve) => {
       resolvePurge = resolve
     }))
     const wrapper = await setup()
@@ -468,15 +471,16 @@ describe('Site settings full cache purge', () => {
     expect(purgeAllButton(wrapper)!.text()).toBe('Purge all cached data')
   })
 
-  test('purges after confirmation and reports success', async () => {
+  test('Purge all cached data flushes the cache', async () => {
     const wrapper = await setup()
     await clickPurgeAll(wrapper)
-    expect(mockPurgeHttpCache).toHaveBeenCalledTimes(1)
+    expect(mockFlushHttpCache).toHaveBeenCalledTimes(1)
+    expect(mockPurgeHttpCache).not.toHaveBeenCalled()
     expect(wrapper.text()).toContain('All cached data has been purged. Pages will be slow until they have been rendered again.')
   })
 
   test('reports a deployment that cannot flush its cache as nothing purged, never as success', async () => {
-    mockPurgeHttpCache.mockRejectedValue(Object.assign(new Error('Not Implemented'), { statusCode: 501 }))
+    mockFlushHttpCache.mockRejectedValue(Object.assign(new Error('Not Implemented'), { statusCode: 501 }))
     const wrapper = await setup()
     await clickPurgeAll(wrapper)
     expect(wrapper.text()).toContain('Nothing was purged. This deployment\'s cache cannot be flushed.')
@@ -485,7 +489,7 @@ describe('Site settings full cache purge', () => {
   })
 
   test('explains a full purge refused for lack of permission', async () => {
-    mockPurgeHttpCache.mockRejectedValue(Object.assign(new Error('Forbidden'), { statusCode: 403 }))
+    mockFlushHttpCache.mockRejectedValue(Object.assign(new Error('Forbidden'), { statusCode: 403 }))
     const wrapper = await setup()
     await clickPurgeAll(wrapper)
     expect(wrapper.text()).toContain('The cache could not be purged: your account does not have permission to do this.')
@@ -493,14 +497,14 @@ describe('Site settings full cache purge', () => {
   })
 
   test('explains any other failed full purge with its status code', async () => {
-    mockPurgeHttpCache.mockRejectedValue(Object.assign(new Error('Server Error'), { statusCode: 500 }))
+    mockFlushHttpCache.mockRejectedValue(Object.assign(new Error('Server Error'), { statusCode: 500 }))
     const wrapper = await setup()
     await clickPurgeAll(wrapper)
     expect(wrapper.text()).toContain('The cache could not be purged (500). Please try again.')
   })
 
   test('explains a failed full purge with no response as a network error', async () => {
-    mockPurgeHttpCache.mockRejectedValue(new TypeError('Failed to fetch'))
+    mockFlushHttpCache.mockRejectedValue(new TypeError('Failed to fetch'))
     const wrapper = await setup()
     await clickPurgeAll(wrapper)
     expect(wrapper.text()).toContain('The cache could not be purged (network error). Please try again.')

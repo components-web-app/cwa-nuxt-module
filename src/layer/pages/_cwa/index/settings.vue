@@ -696,7 +696,7 @@ async function purgeHttpCache() {
   purgeHttpCacheResult.value = undefined
   purgingHttpCache.value = true
   try {
-    await $cwa.siteConfig.purgeHttpCache()
+    await $cwa.siteConfig.flushHttpCache()
     purgeHttpCacheResult.value = { success: true }
     announce('All cached data has been purged.')
   }
