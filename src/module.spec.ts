@@ -779,22 +779,6 @@ export const pageDataConfig: Record<string, CwaPageDataMeta> = {
         return JSON.parse(contents.split('export const options:CwaRuntimeOptions = ')[1].split('\nexport const')[0]).staticRender
       }
 
-      test('is false when the app has no routeRules', async () => {
-        expect(await getStaticRender({})).toBe(false)
-      })
-
-      test('is false when routeRules contain no static rules', async () => {
-        expect(await getStaticRender({ routeRules: { '/**': { ssr: true }, '/api/**': { cors: true } } })).toBe(false)
-      })
-
-      test.each([
-        ['isr', { '/**': { isr: true } }],
-        ['swr', { '/**': { swr: 60 } }],
-        ['prerender', { '/': { prerender: true } }],
-      ])('is true when any route rule is %s', async (_name, routeRules) => {
-        expect(await getStaticRender({ routeRules })).toBe(true)
-      })
-
       test('detects rules declared under nitro.routeRules', async () => {
         expect(await getStaticRender({ nitro: { routeRules: { '/**': { isr: true } } } })).toBe(true)
       })

@@ -1,34 +1,25 @@
-import { join } from 'path'
 import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { defu } from 'defu'
 import {
-  addPlugin,
-  addServerHandler,
-  addServerTemplate,
-  addTemplate,
-  addTypeTemplate,
   createResolver,
   defineNuxtModule,
   useLogger,
-  addServerPlugin,
-  hasNuxtModule,
   tryResolveModule,
 } from '@nuxt/kit'
 import type { ModuleDependencies, Nuxt } from '@nuxt/schema'
-import { READINESS_DEFAULTS } from './runtime/build-shared/readiness-defaults'
 import { defaultSiteConfig } from './runtime/build-shared/site-config'
-import type { CwaExtension } from './build/extensions'
 import { resolveLoginPath } from './build/login-path'
-import { renderOptionsTemplate, serverOptionsTemplate } from './build/cwa-build'
-import { SITEMAP_CACHE_DEFAULTS } from './runtime/build-shared/sitemap-cache-defaults'
-import type { CwaModuleOptions } from './runtime/types'
 import { filterAdminPrefetches, optimizeCwaDeps } from './build/bundle'
 import { addCwaImports, registerCwaComponents } from './build/cwa-components'
 import { addCwaPages, addCwaRouteRules, addFrameAncestorRules, collectExtensions } from './build/cwa-routes'
+import { addAppPlugins, addPageCache, addServerRoutes, addSessionCaches, hasStaticRouteRules } from './build/cwa-server'
 import { addCwaTemplates, watchCwaTemplates } from './build/cwa-templates'
+import type { CwaExtension } from './build/extensions'
 import { createModuleBuild } from './build/module-build'
 import { NAME } from './build/module-context'
 import type { CwaModuleContext } from './build/module-context'
+import type { CwaModuleOptions } from './runtime/types'
 
 export { NAME } from './build/module-context'
 
@@ -172,12 +163,10 @@ export default defineNuxtModule<CwaModuleOptions>({
       vueTemplatesDir: resolve('./runtime/templates'),
       extensions: [],
     }
-    const { loginPath } = context
 
     addCwaRouteRules(context)
 
-    const runtimeDir = resolve('./runtime')
-    nuxt.options.build.transpile.push(runtimeDir)
+    nuxt.options.build.transpile.push(resolve('./runtime'))
 
     logger.info(`Configuring auto-imports for CWA composables...`)
     addCwaImports(context)
@@ -187,145 +176,33 @@ export default defineNuxtModule<CwaModuleOptions>({
     filterAdminPrefetches(context)
 
     logger.info(`Registering user components for CWA...`)
-    const userComponentsPath = join(cwaAppDir, 'components')
-    nuxt.options.alias['#cwaComponents'] = userComponentsPath
-
+    nuxt.options.alias['#cwaComponents'] = join(cwaAppDir, 'components')
     const build = createModuleBuild(context)
-    const { cwaBuild } = build
-
-    function resolveSessionEndCaches(): string[] {
-      if (!hasNuxtModule('@vite-pwa/nuxt', nuxt)) {
-        return []
-      }
-      if ((nuxt.options as { pwa?: { disable?: boolean } }).pwa?.disable) {
-        return []
-      }
-      return options.auth?.clearCachesOnSessionEnd ?? ['cwa-api']
-    }
-
-    function hasStaticRouteRules(): boolean {
-      const routeRules = { ...nuxt.options.routeRules, ...nuxt.options.nitro?.routeRules }
-      return Object.values(routeRules).some(rule => !!(rule?.isr || rule?.swr || rule?.prerender))
-    }
 
     nuxt.hook('modules:done', async () => {
       await collectExtensions(context, build)
       addFrameAncestorRules(context)
       logger.info(`Configuring template to propagate module options and adding plugin for ${NAME} module...`)
-      const topBarDefault = cwaBuild().topBarDefault(options.admin?.topBar)
+      const topBarDefault = build.cwaBuild().topBarDefault(options.admin?.topBar)
       const startInEditMode = options.admin?.startInEditMode === true
-      const csp = options.csp
       if ('pageData' in options) {
         logger.warn(`${NAME}: cwa.pageData in nuxt.config.ts is no longer read. Move each class to its own file, app/cwa/page-data/<Class>/<Class>.ts, with export default defineCwaPageData({ … }): https://github.com/components-web-app/cwa-nuxt-module#upgrading`)
       }
 
-      const staticRender = options.staticRender ?? hasStaticRouteRules()
-      const pageCacheEnabled = options.pageCache?.enabled ?? true
-      const sessionEndCaches = resolveSessionEndCaches()
-      if (sessionEndCaches.length) {
-        addPlugin({
-          src: resolve('./runtime/plugins/session-caches.client'),
-          mode: 'client',
-        })
+      const runtime = {
+        staticRender: options.staticRender ?? hasStaticRouteRules(nuxt.options.routeRules, nuxt.options.nitro?.routeRules),
+        pageCacheEnabled: options.pageCache?.enabled ?? true,
+        clearCachesOnSessionEnd: addSessionCaches(context),
       }
-
-      addCwaTemplates(context, build, { topBarDefault, startInEditMode, runtime: { staticRender, pageCacheEnabled, clearCachesOnSessionEnd: sessionEndCaches }, version, name })
-
-      addPlugin({
-        src: resolve('./runtime/plugins/cwa'),
-      })
-
-      addPlugin({
-        src: resolve('./runtime/plugins/page-loading.client'),
-        mode: 'client',
-      })
-
-      addPlugin({
-        src: resolve('./runtime/plugins/route-layout.client'),
-        mode: 'client',
-      })
-
-      nuxt.options.runtimeConfig.cwa = defu(nuxt.options.runtimeConfig.cwa, {
-        apiUrl: '',
-        readiness: { ...READINESS_DEFAULTS },
-        sitemapCache: {
-          sharedMaxAge: options.sitemapCache?.sharedMaxAge ?? SITEMAP_CACHE_DEFAULTS.sharedMaxAge,
-          staleWhileRevalidate: options.sitemapCache?.staleWhileRevalidate ?? SITEMAP_CACHE_DEFAULTS.staleWhileRevalidate,
-        },
-      })
-
-      if (!nuxt.options.dev && csp !== false) {
-        addServerPlugin(resolve('./runtime/server/script-csp-plugin'))
-        nuxt.options.runtimeConfig.cwa = defu(nuxt.options.runtimeConfig.cwa, {
-          csp: { scriptSrc: csp?.scriptSrc ?? [], edgeNonce: csp?.edgeNonce ?? true, reportOnly: csp?.reportOnly ?? false },
-        })
+      addCwaTemplates(context, build, { topBarDefault, startInEditMode, runtime, version, name })
+      addAppPlugins(context)
+      if (runtime.pageCacheEnabled) {
+        addPageCache(context, runtime.staticRender)
       }
-
-      if (pageCacheEnabled) {
-        if (staticRender) {
-          logger.warn(`${NAME}: pageCache is enabled alongside isr/swr/prerender route rules. Nitro's own cache is not purged by the API, so edits will not appear until the route rule window lapses.`)
-        }
-        addTemplate({
-          filename: 'cwa-render-options.ts',
-          getContents: () => renderOptionsTemplate(options.pageCache),
-        })
-        addPlugin({
-          src: resolve('./runtime/plugins/page-cache.server'),
-          mode: 'server',
-        })
-        addServerPlugin(resolve('./runtime/server/page-cache-plugin'))
-        nuxt.options.runtimeConfig.cwa = defu(nuxt.options.runtimeConfig.cwa, {
-          pageCacheWarm: { concurrency: 3, timeout: 30000, origin: '' },
-        })
-        addServerHandler({
-          route: '/_cwa/page-cache/warm',
-          method: 'post',
-          handler: resolve('./runtime/server/cwa-page-cache-warm.post'),
-        })
-      }
-
-      addServerTemplate({
-        filename: '#cwa-server-options',
-        getContents: () => serverOptionsTemplate({ siteConfig: options.siteConfig, loginPath }),
-      })
-      addTypeTemplate({
-        filename: 'types/cwa-server-options.d.ts',
-        write: true,
-        getContents: () => `declare module '#cwa-server-options' {
-  export const options: {
-    siteConfig: Partial<import('#cwa/types').SiteConfigParams>
-    loginPath: string
-  }
-}
-`,
-      }, { nitro: true, nuxt: true })
-      nuxt.options.serverHandlers.unshift({
-        middleware: true,
-        handler: resolve('./runtime/server/site-config-middleware'),
-      })
-      addServerPlugin(resolve('./runtime/server/site-config-plugin'))
-      addServerPlugin(resolve('./runtime/server/assistant-connect-plugin'))
-      addServerHandler({
-        route: '/__sitemap__/cwa-urls',
-        handler: resolve('./runtime/server/cwa-urls.get'),
-      })
-      addServerHandler({
-        route: '/__sitemap__/cwa-custom.xml',
-        handler: resolve('./runtime/server/cwa-custom-sitemap.get'),
-      })
-      addServerPlugin(resolve('./runtime/server/sitemap-cache-plugin'))
-      addServerHandler({
-        route: '/_cwa/healthcheck',
-        handler: resolve('./runtime/server/cwa-healthcheck.get'),
-      })
-      addServerHandler({
-        route: '/_cwa/readiness',
-        handler: resolve('./runtime/server/cwa-readiness.get'),
-      })
+      addServerRoutes(context)
     })
 
     registerCwaComponents(context, build)
-
     watchCwaTemplates(context, build)
     optimizeCwaDeps(context)
 
