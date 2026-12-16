@@ -16,6 +16,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Fixed
 
+- The date picker's calendar button is a full hit target on a touch screen [#769](https://github.com/components-web-app/cwa-nuxt-module/pull/769)
 - The Link field's error lists every address it accepts: a page address starting /, https://, #section, mailto: or tel: [#759](https://github.com/components-web-app/cwa-nuxt-module/pull/759)
 - Two-factor setup's Remind button is described by "You can only do this once", so someone who tabs straight to it hears it [#758](https://github.com/components-web-app/cwa-nuxt-module/pull/758)
 - A typed link may be a `#section`, `mailto:` or `tel:` address, up to 2048 characters, as the bundle's link field accepts; `CwaLink` with no address shows its content with no link, and `mailto:` and `tel:` links open in place, never a blank tab (needs api-components-bundle 2.0.0-alpha.68) [#757](https://github.com/components-web-app/cwa-nuxt-module/pull/757)
