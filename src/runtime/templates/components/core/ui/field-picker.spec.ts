@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { onPhone } from '../../../../../../test/utils/sheet-media'
-import { useSheetOrPopover } from './sheet-or-popover'
+import { useFieldPicker } from './field-picker'
 
 function elements() {
   const anchor = document.createElement('div')
@@ -15,7 +15,7 @@ function elements() {
 
 function controller(canOpen?: () => boolean) {
   const els = elements()
-  const control = useSheetOrPopover({ id: 'field', anchor: () => els.anchor, fallback: () => els.toggle, canOpen })
+  const control = useFieldPicker({ id: 'field', anchor: () => els.anchor, fallback: () => els.toggle, canOpen })
   return { ...els, control }
 }
 
@@ -24,7 +24,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe('useSheetOrPopover', () => {
+describe('useFieldPicker', () => {
   test('on a wide screen opening shows the anchored popover and never the sheet', () => {
     onPhone(false)
     const { control } = controller()

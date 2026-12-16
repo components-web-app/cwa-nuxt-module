@@ -18,7 +18,7 @@ import ChevronGlyph from '../core/ui/ChevronGlyph.vue'
 import SearchIcon from './icon/SearchIcon.vue'
 import ResourceSearchList from '../core/ui/ResourceSearchList.vue'
 import SheetSearch from '../core/ui/SheetSearch.vue'
-import { useSheetOrPopover } from '../core/ui/sheet-or-popover'
+import { useFieldPicker } from '../core/ui/field-picker'
 import { prefersReducedMotion } from '../core/ui/sheet-media'
 import { useAnnounce, useFieldModel, useFieldProps } from '../core/ui/field-context'
 import { fieldBox, fieldDisabled, fieldFill, menuPanel, placeholderLook } from '../core/ui/field-looks'
@@ -86,7 +86,7 @@ const id = useId()
 const fieldProps = useFieldProps(props, { state, model, controlId: id, inactive: () => unbound })
 const anchor = useTemplateRef<{ $el: HTMLElement }>('anchor')
 const toggle = useTemplateRef<{ $el: HTMLElement }>('toggle')
-const { open, sheetOpen, sheetId, returnTo, setOpen, anyOpen, sheetControls, close, onAnchorMousedown } = useSheetOrPopover({
+const { open, sheetOpen, sheetId, returnTo, setOpen, anyOpen, sheetControls, close, onAnchorMousedown } = useFieldPicker({
   id,
   anchor: () => anchor.value?.$el,
   fallback: () => toggle.value?.$el,
