@@ -16,6 +16,7 @@ import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import type { MenuEntry, MenuItem } from '#cwa/templates/components/core/ui/menu-entries'
 import { useAnnounce } from '#cwa/templates/components/core/ui/field-context'
 import { barActionKey, focusComponent, focusWhenReady, managerBar } from '#cwa/admin/action-focus'
+import { focusFirstField } from '#cwa/admin/write-violations'
 
 const props = defineProps<{
   currentIri: string
@@ -73,6 +74,17 @@ const moveFrom = computed<MoveFrom | undefined>(() => {
 })
 
 const blocked = computed(() => publishBlocked($cwa))
+
+const invalidFields = computed(() => $cwa.resources.findAllPublishableIris(props.currentIri)
+  .flatMap(iri => Object.entries($cwa.resources.getResource(iri).value?.fieldStates ?? {}))
+  .filter(([, state]) => state.error?.kind === 'invalid')
+  .map(([field]) => field))
+
+const invalidReason = computed(() => publish.action.value && invalidFields.value.length ? 'Fix the field that can’t be saved first' : undefined)
+
+function showInvalidField() {
+  focusFirstField($cwa, invalidFields.value)
+}
 
 function blockedItem(item: MenuItem): MenuItem {
   return blocked.value ? { ...item, disabled: true, disabledReason: blocked.value } : item
@@ -190,8 +202,9 @@ function handleOption({ value }: MenuItem) {
     data-testid="component-menu"
     :options="buttonOptions"
     :loading="publish.saving.value"
-    :disabled="!!blocked || (publish.action.value === 'Schedule' && !publish.scheduleValue.value)"
-    :disabled-reason="blocked ?? 'Choose a date first'"
+    :disabled="!!blocked || !!invalidReason || (publish.action.value === 'Schedule' && !publish.scheduleValue.value)"
+    :disabled-reason="blocked ?? invalidReason ?? 'Choose a date first'"
+    :on-blocked="!blocked && invalidReason ? showInvalidField : undefined"
     @click="handleManagerCtaClick"
     @select="handleOption"
   />

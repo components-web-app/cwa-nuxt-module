@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { reactive } from 'vue'
-import { edited, failed, failedSaves, forgetFailedSave, held, cleared, onFailedSavesChange, retryWrite, settled, skipped, started, succeeded, trackFailedSave, unqueued, violationField, writeRefused, writeSaved } from './field-states'
+import { edited, failed, failedSaves, forgetFailedSave, held, cleared, invalid, onFailedSavesChange, retryWrite, settled, skipped, started, succeeded, trackFailedSave, unqueued, violationField, writeRefused, writeSaved } from './field-states'
 import type { FailedSave } from './field-states'
 import type { CwaCurrentResourceInterface } from '#cwa/storage/stores/resources/state'
 import { CwaResourceApiStatuses } from '#cwa/storage/stores/resources/state'
@@ -333,6 +333,38 @@ describe('field states (#458)', () => {
       cleared(undefined, 'title')
       unqueued(undefined, 'title')
     }).not.toThrow()
+  })
+})
+
+describe('a value the field refuses to send shows as an error on that field', () => {
+  test('an invalid value is an error the bar, tab badges and outline count, with the field\'s own message', () => {
+    const link = entry()
+    edited(link, 'rawPath')
+
+    invalid(link, 'rawPath', 'Use a full address')
+
+    expect(link.fieldStates?.rawPath).toStrictEqual({ status: 'error', waiting: false, slow: false, error: { kind: 'invalid', message: 'Use a full address' } })
+  })
+
+  test('clearing it removes only an invalid error, never a failed save', () => {
+    const link = entry()
+    invalid(link, 'rawPath', 'Use a full address')
+    invalid(link, 'rawPath', undefined)
+    expect(link.fieldStates?.rawPath).toBeUndefined()
+
+    started(link, ['rawPath'])
+    failed(link, ['rawPath'], httpError(500, { detail: 'Server down' }))
+    invalid(link, 'rawPath', undefined)
+    expect(link.fieldStates?.rawPath?.error).toStrictEqual({ kind: 'server', status: 500, message: 'Server down' })
+  })
+
+  test('typing again turns it back into a waiting change', () => {
+    const link = entry()
+    invalid(link, 'rawPath', 'Use a full address')
+
+    edited(link, 'rawPath')
+
+    expect(link.fieldStates?.rawPath).toStrictEqual({ status: 'pending', waiting: true, slow: false })
   })
 })
 

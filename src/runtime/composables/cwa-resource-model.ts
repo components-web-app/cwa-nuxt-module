@@ -472,6 +472,10 @@ export const useCwaResourceModel = <T, S = T>(iri: Ref<string | undefined>, prop
     return send({ value, iri: iri.value!, endpoint: endpoint.value })
   }
 
+  function invalid(message?: string) {
+    record(iri.value, (states, entry, field) => states.invalid(entry, field, message))
+  }
+
   async function reset() {
     if (remoteChange.value) {
       remoteChange.value.accept()
@@ -505,6 +509,7 @@ export const useCwaResourceModel = <T, S = T>(iri: Ref<string | undefined>, prop
     state,
     retry,
     reset,
+    invalid,
     model: shown,
     localValueWithIri,
     remoteChange: shownRemoteChange,
