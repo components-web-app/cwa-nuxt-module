@@ -1,10 +1,8 @@
 import { join } from 'path'
-import { statSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { defu } from 'defu'
 import {
-  addComponent,
   addImports,
-  addImportsDir,
   addPlugin,
   addServerHandler,
   addServerTemplate,
@@ -18,20 +16,20 @@ import {
   hasNuxtModule,
   tryResolveModule,
 } from '@nuxt/kit'
-import type { ComponentsDir, ModuleDependencies, Nuxt } from '@nuxt/schema'
+import type { ModuleDependencies, Nuxt } from '@nuxt/schema'
 import { READINESS_DEFAULTS } from './runtime/build-shared/readiness-defaults'
 import { defaultSiteConfig } from './runtime/build-shared/site-config'
-import { layerPriority } from './build/cwa-layers'
 import { lucideNamesTypeTemplate } from './build/admin-resources'
 import { isPageDataFile } from './build/page-data-config'
 import { extensionPageDataTemplate } from './build/extensions'
 import type { CwaExtension } from './build/extensions'
 import { resolveLoginPath } from './build/login-path'
 import { cwaRuntimeOptions } from './build/runtime-options'
-import { adminOptionsTemplate, builtInRenderers, componentGroupDeclarationsTemplate, componentNames, componentNamesTemplate, cwaConfigTemplate, extensionAreasTemplate, extensionMenuTemplate, loginPathTemplate, optionsTemplate, pageDataTemplate, renderOptionsTemplate, serverOptionsTemplate, styleClasses, stylesTemplate, themeTemplate } from './build/cwa-build'
+import { adminOptionsTemplate, componentGroupDeclarationsTemplate, componentNames, componentNamesTemplate, cwaConfigTemplate, extensionAreasTemplate, extensionMenuTemplate, loginPathTemplate, optionsTemplate, pageDataTemplate, renderOptionsTemplate, serverOptionsTemplate, styleClasses, stylesTemplate, themeTemplate } from './build/cwa-build'
 import { SITEMAP_CACHE_DEFAULTS } from './runtime/build-shared/sitemap-cache-defaults'
 import type { CwaModuleOptions, CwaPageDataMeta } from './runtime/types'
 import { filterAdminPrefetches, optimizeCwaDeps } from './build/bundle'
+import { addCwaImports, registerCwaComponents } from './build/cwa-components'
 import { addCwaPages, addCwaRouteRules, addFrameAncestorRules, collectExtensions } from './build/cwa-routes'
 import { createModuleBuild } from './build/module-build'
 import { NAME } from './build/module-context'
@@ -179,7 +177,7 @@ export default defineNuxtModule<CwaModuleOptions>({
       vueTemplatesDir: resolve('./runtime/templates'),
       extensions: [],
     }
-    const { loginPath, vueTemplatesDir, extensions } = context
+    const { loginPath, extensions } = context
 
     addCwaRouteRules(context)
 
@@ -187,35 +185,18 @@ export default defineNuxtModule<CwaModuleOptions>({
     nuxt.options.build.transpile.push(runtimeDir)
 
     logger.info(`Configuring auto-imports for CWA composables...`)
-    addImportsDir(resolve('./runtime/composables/public'))
-    addImports({ name: 'useCwaAdminItem', from: resolve('./layer/_composables/useCwaAdminItem') })
-    for (const [name, file] of [['CwaAdminListRow', 'ListRow'], ['CwaAdminListCell', 'ListCell'], ['CwaAdminResourceId', 'ResourceIdDetail']]) {
-      addComponent({ name: name!, filePath: resolve(`./runtime/templates/components/core/admin/${file}.vue`) })
-    }
+    addCwaImports(context)
 
     logger.info(`Configuring CWA default pages and components...`)
-
     addCwaPages(context)
-
-    const cwaVueComponentsDir = join(vueTemplatesDir, 'components')
-
     filterAdminPrefetches(context)
 
     logger.info(`Registering user components for CWA...`)
     const userComponentsPath = join(cwaAppDir, 'components')
     nuxt.options.alias['#cwaComponents'] = userComponentsPath
 
-    function isDirectory(dirPath: string) {
-      try {
-        return statSync(dirPath).isDirectory()
-      }
-      catch {
-        return false
-      }
-    }
-
     const build = createModuleBuild(context)
-    const { layers, layerFiles, readers, cwaBuild, resolvedConfig } = build
+    const { readers, cwaBuild, resolvedConfig } = build
 
     function resolveSessionEndCaches(): string[] {
       if (!hasNuxtModule('@vite-pwa/nuxt', nuxt)) {
@@ -488,49 +469,7 @@ declare module '#app' {
       })
     })
 
-    const reportedOverrides = new Set<string>()
-    nuxt.hook('components:extend', (components) => {
-      for (const override of cwaBuild().extensionOverrides(components)) {
-        if (!reportedOverrides.has(override)) {
-          reportedOverrides.add(override)
-          logger.info(`${NAME}: ${override}`)
-        }
-      }
-      components.push(...builtInRenderers(components, filePath => resolve(filePath)))
-    })
-
-    nuxt.hook('components:dirs', (dirs) => {
-      logger.info(`Configuring component directories for ${NAME} module...`)
-      dirs.unshift({
-        path: join(cwaVueComponentsDir, 'main'),
-        prefix: 'Cwa',
-        extensions: ['vue'],
-        ignore: ['**/_*/*', '**/*.spec.{cts,mts,ts}'],
-      })
-      dirs.unshift({
-        path: join(cwaVueComponentsDir, 'ui'),
-        prefix: 'CwaUi',
-        extensions: ['vue'],
-        ignore: ['**/*.spec.{cts,mts,ts}'],
-      })
-
-      // todo: https://github.com/nuxt/nuxt/issues/14036#issuecomment-2110180751
-      // todo: components do not need to be global and can be imported using import.meta.glob("~/components/modal/*.vue"); to reduce bundle size
-      const cwaDirs = (root: string, options: Partial<ComponentsDir> = {}): ComponentsDir[] => [
-        { path: join(root, 'components'), prefix: 'CwaComponent', global: true, ...options, ignore: ['**/*.spec.{cts,mts,ts}'] },
-        { path: join(root, 'pages'), prefix: 'CwaPage', global: true, ...options, ignore: ['**/admin/*', '**/*.spec.{cts,mts,ts}'] },
-        { path: join(root, 'layouts'), prefix: 'CwaLayout', global: true, ...options, ignore: ['**/*.spec.{cts,mts,ts}'] },
-      ].filter(({ path }) => isDirectory(path))
-
-      dirs.unshift(...cwaDirs(cwaAppDir))
-      dirs.push(...layers.flatMap(({ cwa }, index) => cwaDirs(cwa, {
-        priority: layerPriority(index, layers.length),
-        extendComponent: ({ pascalName, filePath }) => {
-          layerFiles.set(filePath, { pascalName, filePath })
-        },
-      })))
-      dirs.push(...extensions.flatMap(({ dir }) => dir ? cwaDirs(dir, { priority: 0 }) : []))
-    })
+    registerCwaComponents(context, build)
 
     const ANY_FILE_EVENT = ['add', 'change', 'unlink']
     const isUnder = (dir: string, file: string) => file.startsWith(dir + '/')
