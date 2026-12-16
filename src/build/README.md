@@ -8,6 +8,7 @@ Each file has one job, named in its first line. Put a new function in the file w
 |---|---|
 | `admin-resources.ts` | Builds the admin-only template of component descriptions, icons and previews for the add component dialog. |
 | `component-group-declarations.ts` | Finds the component groups each CWA template renders, for the stranded group check. |
+| `cwa-build/` | The build model: one `createCwaBuild` per template cycle, given plain data and file readers, never `@nuxt/kit`, that works out the resources, UI variants, styles, names, group declarations, page data config, extension areas and admin resources, and the contents of each generated template (`templates.ts`). |
 | `cwa-config-declarations.ts` | Reads the defineCwaConfig object of each component, UI variant, layout and page file. |
 | `cwa-layers.ts` | Finds the cwa folders of the app, its layers and extensions, and merges their files and config by priority. |
 | `extensions.ts` | Checks the extensions registered through cwa:extend and turns them into admin pages, route rules and templates. |
