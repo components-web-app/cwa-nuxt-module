@@ -589,6 +589,37 @@ describe('CurrentResourceCta: focus and what is said after an action (#656)', ()
     expect(document.activeElement).not.toBe(more)
   })
 
+  test('Schedule closes the bar as Publish now does: it says Scheduled, empties the selection and puts focus on the component', async () => {
+    const component = append(document.createElement('div'))
+    component.setAttribute('tabindex', '0')
+    const { $cwa, wrapper, announce } = mountPublishing({ '@id': DRAFT, 'publishedAt': '2099-01-01T00:00:00Z', '_metadata': { publishable: { published: false } } }, { attachTo: barWith() })
+    registerInstance($cwa as any, DRAFT, ref([component]))
+    $cwa.admin.resourceStackManager.setState('publishScheduling', true)
+    $cwa.admin.resourceStackManager.setState('publishScheduleValue', '2099-01-01T00:00:00.000Z')
+    await nextTick()
+    ;(wrapper.find('button').element as HTMLElement).focus()
+
+    await wrapper.find('button').trigger('click')
+    await flushPromises()
+
+    expect(announce).toHaveBeenCalledWith('Scheduled')
+    expect($cwa.admin.emptyStack).toHaveBeenCalledTimes(1)
+    await vi.waitFor(() => expect(document.activeElement).toBe(component))
+  })
+
+  test('a Schedule the API refused keeps the bar open and says nothing', async () => {
+    const { $cwa, wrapper, announce } = mountPublishing(undefined)
+    $cwa.admin.resourceStackManager.setState('publishScheduling', true)
+    $cwa.admin.resourceStackManager.setState('publishScheduleValue', '2099-01-01T00:00:00.000Z')
+    await nextTick()
+
+    await wrapper.find('button').trigger('click')
+    await flushPromises()
+
+    expect(announce).not.toHaveBeenCalled()
+    expect($cwa.admin.emptyStack).not.toHaveBeenCalled()
+  })
+
   test('a scheduled publication is not announced as Published', async () => {
     const more = append(document.createElement('button'))
     const { wrapper, announce } = mountPublishing({ '@id': DRAFT, 'publishedAt': '2099-01-01T00:00:00Z', '_metadata': { publishable: { published: false } } }, { barAction: () => more })
