@@ -381,8 +381,8 @@ describe('Site settings page cache warm', () => {
   })
 })
 
-function purgeAllButton(wrapper: Wrapper) {
-  const button = wrapper.find('[data-testid="purge-http-cache"]')
+function flushAllButton(wrapper: Wrapper) {
+  const button = wrapper.find('[data-testid="flush-http-cache"]')
   return button.exists() ? button : undefined
 }
 
@@ -391,12 +391,12 @@ function warmNowButton(wrapper: Wrapper) {
   return button.exists() ? button : undefined
 }
 
-async function clickPurgeAll(wrapper: Wrapper) {
-  await purgeAllButton(wrapper)!.trigger('click')
+async function clickFlushAll(wrapper: Wrapper) {
+  await flushAllButton(wrapper)!.trigger('click')
   await flushPromises()
 }
 
-describe('Site settings full cache purge', () => {
+describe('Site settings full cache flush', () => {
   beforeEach(() => {
     mockOptions.pageCache = undefined
     mockConfirm.mockResolvedValue(true)
@@ -414,7 +414,7 @@ describe('Site settings full cache purge', () => {
 
   test('offers purging everything beside the page cache actions when page caching is on', async () => {
     const wrapper = await setup()
-    expect(purgeAllButton(wrapper)!.text()).toBe('Purge all cached data')
+    expect(flushAllButton(wrapper)!.text()).toBe('Purge all cached data')
     expect(purgeButton(wrapper)).toBeDefined()
     expect(warmButton(wrapper)).toBeDefined()
   })
@@ -422,7 +422,7 @@ describe('Site settings full cache purge', () => {
   test('offers purging everything when page caching is off, with no page cache actions', async () => {
     mockOptions.pageCache = { enabled: false }
     const wrapper = await setup()
-    expect(purgeAllButton(wrapper)!.text()).toBe('Purge all cached data')
+    expect(flushAllButton(wrapper)!.text()).toBe('Purge all cached data')
     expect(wrapper.text()).toContain('Pages are rendered fresh on every visit in this configuration, so this purges the API cache only.')
     expect(purgeButton(wrapper)).toBeUndefined()
     expect(warmButton(wrapper)).toBeUndefined()
@@ -430,7 +430,7 @@ describe('Site settings full cache purge', () => {
 
   test('confirms before purging everything with the approved wording', async () => {
     const wrapper = await setup()
-    await clickPurgeAll(wrapper)
+    await clickFlushAll(wrapper)
     expect(mockConfirm).toHaveBeenCalledWith({
       title: 'Purge all cached data?',
       lines: [
@@ -450,7 +450,7 @@ describe('Site settings full cache purge', () => {
   test('does not purge anything when the confirmation is cancelled', async () => {
     mockConfirm.mockResolvedValue(false)
     const wrapper = await setup()
-    await clickPurgeAll(wrapper)
+    await clickFlushAll(wrapper)
     expect(mockFlushHttpCache).not.toHaveBeenCalled()
     expect(wrapper.text()).not.toContain('All cached data has been purged')
     expect(wrapper.text()).not.toContain('Nothing was purged')
@@ -463,17 +463,17 @@ describe('Site settings full cache purge', () => {
       resolvePurge = resolve
     }))
     const wrapper = await setup()
-    await clickPurgeAll(wrapper)
-    expect(purgeAllButton(wrapper)!.text()).toBe('Purging all cached data…')
-    expect(purgeAllButton(wrapper)!.attributes('aria-busy')).toBe('true')
+    await clickFlushAll(wrapper)
+    expect(flushAllButton(wrapper)!.text()).toBe('Purging all cached data…')
+    expect(flushAllButton(wrapper)!.attributes('aria-busy')).toBe('true')
     resolvePurge()
     await flushPromises()
-    expect(purgeAllButton(wrapper)!.text()).toBe('Purge all cached data')
+    expect(flushAllButton(wrapper)!.text()).toBe('Purge all cached data')
   })
 
   test('Purge all cached data flushes the cache', async () => {
     const wrapper = await setup()
-    await clickPurgeAll(wrapper)
+    await clickFlushAll(wrapper)
     expect(mockFlushHttpCache).toHaveBeenCalledTimes(1)
     expect(mockPurgeHttpCache).not.toHaveBeenCalled()
     expect(wrapper.text()).toContain('All cached data has been purged. Pages will be slow until they have been rendered again.')
@@ -482,7 +482,7 @@ describe('Site settings full cache purge', () => {
   test('reports a deployment that cannot flush its cache as nothing purged, never as success', async () => {
     mockFlushHttpCache.mockRejectedValue(Object.assign(new Error('Not Implemented'), { statusCode: 501 }))
     const wrapper = await setup()
-    await clickPurgeAll(wrapper)
+    await clickFlushAll(wrapper)
     expect(wrapper.text()).toContain('Nothing was purged. This deployment\'s cache cannot be flushed.')
     expect(wrapper.text()).not.toContain('All cached data has been purged')
     expect(warmNowButton(wrapper)).toBeUndefined()
@@ -491,7 +491,7 @@ describe('Site settings full cache purge', () => {
   test('explains a full purge refused for lack of permission', async () => {
     mockFlushHttpCache.mockRejectedValue(Object.assign(new Error('Forbidden'), { statusCode: 403 }))
     const wrapper = await setup()
-    await clickPurgeAll(wrapper)
+    await clickFlushAll(wrapper)
     expect(wrapper.text()).toContain('The cache could not be purged: your account does not have permission to do this.')
     expect(wrapper.text()).not.toContain('All cached data has been purged')
   })
@@ -499,21 +499,21 @@ describe('Site settings full cache purge', () => {
   test('explains any other failed full purge with its status code', async () => {
     mockFlushHttpCache.mockRejectedValue(Object.assign(new Error('Server Error'), { statusCode: 500 }))
     const wrapper = await setup()
-    await clickPurgeAll(wrapper)
+    await clickFlushAll(wrapper)
     expect(wrapper.text()).toContain('The cache could not be purged (500). Please try again.')
   })
 
   test('explains a failed full purge with no response as a network error', async () => {
     mockFlushHttpCache.mockRejectedValue(new TypeError('Failed to fetch'))
     const wrapper = await setup()
-    await clickPurgeAll(wrapper)
+    await clickFlushAll(wrapper)
     expect(wrapper.text()).toContain('The cache could not be purged (network error). Please try again.')
   })
 
   test('offers the warm after a successful full purge when page caching is on', async () => {
     const wrapper = await setup()
     expect(warmNowButton(wrapper)).toBeUndefined()
-    await clickPurgeAll(wrapper)
+    await clickFlushAll(wrapper)
     expect(warmNowButton(wrapper)).toBeDefined()
     await warmNowButton(wrapper)!.trigger('click')
     await flushPromises()
@@ -524,7 +524,7 @@ describe('Site settings full cache purge', () => {
   test('does not offer the warm after a successful full purge when page caching is off', async () => {
     mockOptions.pageCache = { enabled: false }
     const wrapper = await setup()
-    await clickPurgeAll(wrapper)
+    await clickFlushAll(wrapper)
     expect(wrapper.text()).toContain('All cached data has been purged')
     expect(warmNowButton(wrapper)).toBeUndefined()
   })

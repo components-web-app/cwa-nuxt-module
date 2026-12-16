@@ -258,13 +258,13 @@
             <div class="cwa:flex cwa:flex-wrap cwa:gap-actions">
               <CwaUiButton
                 tone="danger"
-                :label="purgingHttpCache ? 'Purging all cached data…' : 'Purge all cached data'"
-                :loading="purgingHttpCache"
-                data-testid="purge-http-cache"
-                @click="purgeHttpCache"
+                :label="flushingHttpCache ? 'Purging all cached data…' : 'Purge all cached data'"
+                :loading="flushingHttpCache"
+                data-testid="flush-http-cache"
+                @click="flushHttpCache"
               />
               <CwaUiButton
-                v-if="pageCacheEnabled && purgeHttpCacheResult?.success"
+                v-if="pageCacheEnabled && flushHttpCacheResult?.success"
                 :label="warmingPageCache ? warmPageCacheLabel : 'Warm page cache now'"
                 :loading="warmingPageCache"
                 data-testid="warm-page-cache-now"
@@ -272,10 +272,10 @@
               />
             </div>
             <CwaUiAlert
-              v-if="purgeHttpCacheResult"
-              :tone="purgeHttpCacheResult.success ? 'success' : 'danger'"
-              :title="purgeHttpCacheResult.success ? 'All cached data has been purged. Pages will be slow until they have been rendered again.' : purgeHttpCacheResult.message"
-              data-testid="purge-http-cache-result"
+              v-if="flushHttpCacheResult"
+              :tone="flushHttpCacheResult.success ? 'success' : 'danger'"
+              :title="flushHttpCacheResult.success ? 'All cached data has been purged. Pages will be slow until they have been rendered again.' : flushHttpCacheResult.message"
+              data-testid="flush-http-cache-result"
             />
           </CwaUiFormSection>
           <CwaUiFormSection
@@ -667,10 +667,10 @@ async function purgePageCache() {
   }
 }
 
-const purgingHttpCache = ref(false)
-const purgeHttpCacheResult = ref<{ success: true } | { success: false, message: string }>()
+const flushingHttpCache = ref(false)
+const flushHttpCacheResult = ref<{ success: true } | { success: false, message: string }>()
 
-function purgeHttpCacheFailureMessage(error: unknown) {
+function flushHttpCacheFailureMessage(error: unknown) {
   const statusCode = statusOf(error)
   if (statusCode === 501) {
     return 'Nothing was purged. This deployment\'s cache cannot be flushed.'
@@ -681,8 +681,8 @@ function purgeHttpCacheFailureMessage(error: unknown) {
   return `The cache could not be purged (${statusCode || 'network error'}). Please try again.`
 }
 
-async function purgeHttpCache() {
-  if (purgingHttpCache.value || !await confirm({
+async function flushHttpCache() {
+  if (flushingHttpCache.value || !await confirm({
     title: 'Purge all cached data?',
     lines: [
       { text: 'Everything the API has cached will be dropped at once, along with every cached page, and every page will be slow until it has been rendered again.', emphasis: 'strong' },
@@ -693,20 +693,20 @@ async function purgeHttpCache() {
   })) {
     return
   }
-  purgeHttpCacheResult.value = undefined
-  purgingHttpCache.value = true
+  flushHttpCacheResult.value = undefined
+  flushingHttpCache.value = true
   try {
     await $cwa.siteConfig.flushHttpCache()
-    purgeHttpCacheResult.value = { success: true }
+    flushHttpCacheResult.value = { success: true }
     announce('All cached data has been purged.')
   }
   catch (error) {
-    const message = purgeHttpCacheFailureMessage(error)
-    purgeHttpCacheResult.value = { success: false, message }
+    const message = flushHttpCacheFailureMessage(error)
+    flushHttpCacheResult.value = { success: false, message }
     announce(message)
   }
   finally {
-    purgingHttpCache.value = false
+    flushingHttpCache.value = false
   }
 }
 
