@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { h } from 'vue'
@@ -389,6 +391,25 @@ describe('CwaUiButton (#456)', () => {
       expect(main!.classes()).not.toContain('cwa:h-8')
       expect(more!.classes()).toEqual(expect.arrayContaining(['cwa:h-full', 'cwa:aspect-square']))
       expect(more!.classes()).not.toContain('cwa:size-8')
+    })
+
+    test('stretched in the bar, the ⋮ is a full hit width on a touch screen and its tap area reaches the bar\'s edges above, below and to its right, never over the main action', () => {
+      const wrapper = mount(Button, { props: { label: 'Publish now', size: 'sm', stretch: true, options } })
+      const more = wrapper.get('[data-testid="button-options"]').classes()
+
+      expect(more).toEqual(expect.arrayContaining([
+        'cwa:relative',
+        'cwa:pointer-coarse:min-w-hit',
+        'cwa:after:absolute',
+        'cwa:after:left-0',
+        'cwa:after:-top-cta-inset',
+        'cwa:after:-right-cta-inset',
+        'cwa:after:-bottom-[calc(var(--cwa-spacing-cta-inset)+1px)]',
+      ]))
+      const compiled = readFileSync(resolve(import.meta.dirname, '../../assets/cwa.css'), 'utf8')
+      for (const name of ['pointer-coarse\\:min-w-hit', 'after\\:-top-cta-inset', 'after\\:-right-cta-inset', 'after\\:left-0']) {
+        expect(compiled).toContain(`.cwa\\:${name}`)
+      }
     })
 
     test('a disabled main action leaves the menu usable', () => {
