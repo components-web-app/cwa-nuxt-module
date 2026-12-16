@@ -132,7 +132,7 @@ const stopPlacing = watch(tree, async (element) => {
   revealed.value = true
   await nextTick()
   element.focus(keyboard ? { preventScroll: true } : { preventScroll: true, focusVisible: false } as FocusOptions)
-  placed && settle((placed.panel.firstElementChild as HTMLElement | null) ?? placed.panel)
+  placed && settle(element.parentElement ?? placed.panel)
 }, { flush: 'post' })
 
 function close(refocus: boolean) {
