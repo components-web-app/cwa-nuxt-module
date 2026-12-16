@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Breaking
+
+- Purge all cached data uses the new `$cwa.siteConfig.flushHttpCache()` (`POST /_/http_cache/flush`), and `purgeHttpCache` must be given paths or tags (needs api-components-bundle#778) [#760](https://github.com/components-web-app/cwa-nuxt-module/pull/760)
+
 ### Fixed
 
 - The Link field's error lists every address it accepts: a page address starting /, https://, #section, mailto: or tel: [#759](https://github.com/components-web-app/cwa-nuxt-module/pull/759)
