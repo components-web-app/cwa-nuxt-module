@@ -2,8 +2,8 @@
 <template>
   <button
     type="button"
-    class="cwa:inline-block cwa:h-6 cwa:cursor-pointer cwa:rounded-sm cwa:outline-1 cwa:outline-transparent cwa:outline-offset-4 cwa:focus-visible:outline-2 cwa:focus-visible:outline-white"
-    :class="{ 'is-open': model }"
+    class="cwa:inline-block cwa:h-6 cwa:cursor-pointer cwa:rounded-sm"
+    :class="[focusRing, { 'is-open': model }]"
     :aria-expanded="model ? 'true' : 'false'"
     :aria-controls="controls"
     @click.stop="toggleMenu"
@@ -63,6 +63,8 @@
 </template>
 
 <script setup lang="ts">
+import { focusRing } from '#cwa/templates/components/core/ui/focus-ring'
+
 defineProps<{ controls?: string }>()
 
 const model = defineModel<boolean>({

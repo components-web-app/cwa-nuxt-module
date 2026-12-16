@@ -1,5 +1,6 @@
 <!-- One tab button in the manager bar's tab row, with its field state badge. -->
 <script lang="ts" setup>
+import { focusRingInset } from '#cwa/templates/components/core/ui/focus-ring'
 import { computed } from 'vue'
 import StateGlyph from '#cwa/templates/components/core/ui/StateGlyph.vue'
 import { badgeWords } from '#cwa/admin/saving/field-badge'
@@ -27,8 +28,8 @@ const words = computed(() => badge?.kind ? badgeWords(badge) : undefined)
     :aria-keyshortcuts="selected ? 'F6' : undefined"
     :title="words"
     :data-badge="badge?.kind"
-    class="cwa:relative cwa:inline-flex cwa:h-full cwa:shrink-0 cwa:cursor-pointer cwa:items-center cwa:gap-2 cwa:whitespace-nowrap cwa:px-4 cwa:text-label cwa:outline-1 cwa:outline-transparent cwa:transition-colors cwa:duration-(--cwa-duration-fast) cwa:focus-visible:outline-2 cwa:focus-visible:-outline-offset-2 cwa:focus-visible:outline-accent-fg"
-    :class="selected ? 'cwa:text-fg' : 'cwa:text-fg-muted cwa:hover:text-fg'"
+    class="cwa:relative cwa:inline-flex cwa:h-full cwa:shrink-0 cwa:cursor-pointer cwa:items-center cwa:gap-2 cwa:whitespace-nowrap cwa:px-4 cwa:text-label cwa:transition-colors cwa:duration-(--cwa-duration-fast)"
+    :class="[focusRingInset, selected ? 'cwa:text-fg' : 'cwa:text-fg-muted cwa:hover:text-fg']"
   >
     {{ tab.name }}
     <StateGlyph

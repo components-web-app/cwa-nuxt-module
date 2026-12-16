@@ -1,5 +1,6 @@
 <!-- One change history entry's detail, with its changed fields and Restore. -->
 <script setup lang="ts">
+import { focusRing } from '#cwa/templates/components/core/ui/focus-ring'
 import { computed, ref, shallowRef } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 import CwaUiDialog from '#cwa/templates/components/ui/Dialog.vue'
@@ -260,7 +261,7 @@ const details = computed(() => [
               <NuxtLink
                 v-if="viewLink"
                 :to="viewLink"
-                class="cwa:text-label cwa:text-accent-fg cwa:underline cwa:underline-offset-2 cwa:outline-1 cwa:outline-transparent cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-accent-fg"
+                :class="[focusRing, 'cwa:text-label cwa:text-accent-fg cwa:underline cwa:underline-offset-2']"
                 data-testid="history-entry-view"
               >View {{ title }}</NuxtLink>
               <CwaUiButton

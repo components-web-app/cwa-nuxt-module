@@ -1,5 +1,6 @@
 <!-- A search box over a sectioned list of choices, used by the add component dialog. -->
 <script setup lang="ts">
+import { focusRingInset } from '#cwa/templates/components/core/ui/focus-ring'
 import { computed, nextTick, onBeforeUnmount, ref, useId, useTemplateRef, watch } from 'vue'
 import { ComboboxGroup, ComboboxInput, ComboboxItem, ComboboxLabel, ComboboxRoot, ListboxContent } from 'reka-ui'
 import SearchIcon from './icon/SearchIcon.vue'
@@ -281,7 +282,7 @@ defineExpose({ focus, highlighted })
         ref="listbox"
         :aria-label="label"
         data-testid="combobox-listbox"
-        class="cwa:px-3 cwa:pb-4 cwa:outline-1 cwa:outline-transparent cwa:focus-visible:outline-2 cwa:focus-visible:-outline-offset-2 cwa:focus-visible:outline-accent-fg cwa:max-sm:px-1"
+        :class="[focusRingInset, 'cwa:px-3 cwa:pb-4 cwa:max-sm:px-1']"
       >
         <ComboboxGroup
           v-for="section in sections"

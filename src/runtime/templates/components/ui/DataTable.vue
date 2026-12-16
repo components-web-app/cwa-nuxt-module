@@ -1,5 +1,6 @@
 <!-- A table of figures to read, which stacks its rows into label and value pairs in a narrow container. -->
 <script setup lang="ts">
+import { focusRingInset } from '#cwa/templates/components/core/ui/focus-ring'
 import { computed, inject, provide, useId, useSlots } from 'vue'
 import { countItems } from '../core/ui/count-items'
 import { dataTableKey } from '../core/ui/field-keys'
@@ -89,8 +90,8 @@ function alignClasses(column: DataTableColumn) {
     tabindex="0"
     :aria-labelledby="captionId"
     data-testid="data-table"
-    :class="{ 'cwa:@container': !nested }"
-    class="cwa:w-full cwa:min-w-0 cwa:max-w-full cwa:overflow-x-auto cwa:outline-1 cwa:outline-transparent cwa:focus-visible:outline-2 cwa:focus-visible:-outline-offset-2 cwa:focus-visible:outline-accent-fg"
+    :class="[focusRingInset, { 'cwa:@container': !nested }]"
+    class="cwa:w-full cwa:min-w-0 cwa:max-w-full cwa:overflow-x-auto"
   >
     <table
       role="table"

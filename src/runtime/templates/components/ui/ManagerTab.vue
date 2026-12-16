@@ -1,5 +1,6 @@
 <!-- One row of a manager bar tab, giving its fields the resource IRI and scrolling sideways when full. -->
 <script setup lang="ts">
+import { focusRingInset } from '#cwa/templates/components/core/ui/focus-ring'
 import { computed, inject, onBeforeUnmount, onMounted, provide, useTemplateRef } from 'vue'
 import { managerTabKey, managerTabMountedKey, presenceLayerKey, tabFieldsKey, tabMetaOnlyKey } from '../core/ui/field-keys'
 import { useScrollOverflow } from '../core/ui/scroll-overflow'
@@ -52,7 +53,7 @@ defineExpose({ measure })
   >
     <div
       ref="row"
-      class="cwa:relative cwa:flex cwa:h-full cwa:w-full cwa:items-center cwa:gap-row-gap cwa:overflow-x-auto cwa:overflow-y-hidden cwa:px-row-x cwa:py-row-y cwa:scroll-px-10 cwa:[scrollbar-width:none] cwa:focus-visible:outline-2 cwa:focus-visible:-outline-offset-2 cwa:focus-visible:outline-accent-fg cwa:[&::-webkit-scrollbar]:hidden"
+      :class="[focusRingInset, 'cwa:relative cwa:flex cwa:h-full cwa:w-full cwa:items-center cwa:gap-row-gap cwa:overflow-x-auto cwa:overflow-y-hidden cwa:px-row-x cwa:py-row-y cwa:scroll-px-10 cwa:[scrollbar-width:none] cwa:[&::-webkit-scrollbar]:hidden']"
       :tabindex="overflowStart || overflowEnd ? 0 : undefined"
       :role="overflowStart || overflowEnd ? 'region' : undefined"
       :aria-label="overflowStart || overflowEnd ? 'Fields' : undefined"

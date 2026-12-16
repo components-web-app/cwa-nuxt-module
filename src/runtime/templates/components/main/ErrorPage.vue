@@ -1,5 +1,6 @@
 <!-- CwaErrorPage: the error page, with status, message, stack trace in development and a way home. -->
 <script setup lang="ts">
+import { focusRing } from '#cwa/templates/components/core/ui/focus-ring'
 import type { NuxtError } from 'nuxt/app'
 import { onMounted, ref, computed } from 'vue'
 import { navigateTo, useHead, useRoute } from '#imports'
@@ -147,7 +148,7 @@ onMounted(() => {
           >
             <button
               v-if="$route.path !== '/'"
-              class="cwa:cursor-pointer cwa:rounded-md cwa:bg-blue-600 cwa:px-3.5 cwa:py-2.5 cwa:text-sm cwa:font-semibold cwa:text-white cwa:shadow-sm cwa:hover:bg-indigo-500 cwa:outline-1 cwa:outline-transparent cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-blue-600"
+              :class="[focusRing, 'cwa:cursor-pointer cwa:rounded-md cwa:bg-blue-600 cwa:px-3.5 cwa:py-2.5 cwa:text-sm cwa:font-semibold cwa:text-white cwa:shadow-sm cwa:hover:bg-indigo-500']"
               @click="navigateTo('/')"
             >
               Go back home
@@ -155,7 +156,7 @@ onMounted(() => {
             <CwaLink
               v-if="showSignIn"
               :to="loginPath"
-              class="cwa:cursor-pointer cwa:rounded-md cwa:bg-white/20 cwa:px-3.5 cwa:py-1.5 cwa:text-xs cwa:font-semibold cwa:text-white cwa:shadow-sm cwa:hover:bg-indigo-500 cwa:outline-1 cwa:outline-transparent cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-blue-600"
+              :class="[focusRing, 'cwa:cursor-pointer cwa:rounded-md cwa:bg-white/20 cwa:px-3.5 cwa:py-1.5 cwa:text-xs cwa:font-semibold cwa:text-white cwa:shadow-sm cwa:hover:bg-indigo-500']"
             >
               Sign in
             </CwaLink>

@@ -17,6 +17,7 @@ import { useFieldModel, useFieldProps } from '../core/ui/field-context'
 import { formSurfaceKey } from '../core/ui/field-keys'
 import StateGlyph from '../core/ui/StateGlyph.vue'
 import { fieldBox, fieldFill } from '../core/ui/field-looks'
+import { focusRingInset } from '../core/ui/focus-ring'
 import Calendar from './Calendar.vue'
 import InputDate from './InputDate.vue'
 
@@ -163,7 +164,7 @@ function onCalendarUpdate(date?: DateValue) {
             aria-label="Choose a date"
             :title="`Times are in ${timeZone}`"
             :disabled="inactive"
-            class="cwa:flex cwa:h-control cwa:w-9 cwa:cursor-pointer cwa:items-center cwa:justify-center cwa:text-fg-muted cwa:hover:text-fg cwa:aria-expanded:text-accent-fg cwa:focus-visible:outline-2 cwa:focus-visible:-outline-offset-2 cwa:focus-visible:outline-accent-fg cwa:disabled:cursor-not-allowed cwa:pointer-coarse:h-hit"
+            :class="[focusRingInset, 'cwa:flex cwa:h-control cwa:w-9 cwa:cursor-pointer cwa:items-center cwa:justify-center cwa:text-fg-muted cwa:hover:text-fg cwa:aria-expanded:text-accent-fg cwa:disabled:cursor-not-allowed cwa:pointer-coarse:h-hit']"
           >
             <svg
               class="cwa:size-4"

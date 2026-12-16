@@ -1,5 +1,6 @@
 <!-- The Routes tab's focusable status line, saying what just changed. -->
 <script setup lang="ts">
+import { focusRing } from '#cwa/templates/components/core/ui/focus-ring'
 import { ref } from 'vue'
 import StateGlyph from '#cwa/templates/components/core/ui/StateGlyph.vue'
 
@@ -17,7 +18,7 @@ defineExpose({ focus: () => line.value?.focus(), element: () => line.value })
     role="status"
     tabindex="-1"
     data-testid="routes-status"
-    class="cwa:m-0 cwa:flex cwa:items-start cwa:gap-2 cwa:text-control cwa:text-fg cwa:outline-1 cwa:outline-transparent cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-accent-fg"
+    :class="[focusRing, 'cwa:m-0 cwa:flex cwa:items-start cwa:gap-2 cwa:text-control cwa:text-fg']"
   >
     <StateGlyph
       kind="saved"

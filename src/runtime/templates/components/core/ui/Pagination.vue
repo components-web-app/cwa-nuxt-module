@@ -1,5 +1,6 @@
 <!-- Page links for admin lists, with the range shown and gaps for long runs. -->
 <script setup lang="ts">
+import { focusRingInset } from '#cwa/templates/components/core/ui/focus-ring'
 import { computed } from 'vue'
 import ChevronGlyph from './ChevronGlyph.vue'
 
@@ -37,8 +38,8 @@ function go(target: number) {
   }
 }
 
-const square = 'cwa:grid cwa:size-hit cwa:shrink-0 cwa:place-items-center cwa:text-label cwa:tabular-nums cwa:outline-1 cwa:outline-transparent cwa:transition-colors cwa:duration-(--cwa-duration-fast) cwa:ease-out cwa:motion-reduce:transition-none cwa:focus-visible:outline-2 cwa:focus-visible:-outline-offset-2 cwa:focus-visible:outline-accent-fg'
-const wide = 'cwa:inline-flex cwa:h-hit cwa:shrink-0 cwa:items-center cwa:px-4 cwa:text-label cwa:outline-1 cwa:outline-transparent cwa:focus-visible:outline-2 cwa:focus-visible:-outline-offset-2 cwa:focus-visible:outline-accent-fg'
+const square = `${focusRingInset} cwa:grid cwa:size-hit cwa:shrink-0 cwa:place-items-center cwa:text-label cwa:tabular-nums cwa:transition-colors cwa:duration-(--cwa-duration-fast) cwa:ease-out cwa:motion-reduce:transition-none`
+const wide = `${focusRingInset} cwa:inline-flex cwa:h-hit cwa:shrink-0 cwa:items-center cwa:px-4 cwa:text-label`
 
 function stepClasses(disabled: boolean) {
   return disabled ? 'cwa:cursor-not-allowed cwa:text-fg-muted cwa:opacity-50' : 'cwa:cursor-pointer cwa:text-fg cwa:hover:bg-button'

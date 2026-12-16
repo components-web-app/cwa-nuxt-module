@@ -1,5 +1,6 @@
 <!-- One security log entry's detail: who, what, the target, the result and the browser. -->
 <script setup lang="ts">
+import { focusRing } from '#cwa/templates/components/core/ui/focus-ring'
 import { computed } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 import CwaUiDialog from '#cwa/templates/components/ui/Dialog.vue'
@@ -20,7 +21,7 @@ const emit = defineEmits<{
   filter: [filter: { actor: string } | { target: string }]
 }>()
 
-const linkLook = 'cwa:text-label cwa:text-accent-fg cwa:underline cwa:underline-offset-2 cwa:outline-1 cwa:outline-transparent cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-accent-fg'
+const linkLook = `${focusRing} cwa:text-label cwa:text-accent-fg cwa:underline cwa:underline-offset-2`
 
 const title = computed(() => eventWords(entry))
 const person = computed(() => entryActor(entry))

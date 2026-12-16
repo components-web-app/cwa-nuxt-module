@@ -13,6 +13,7 @@ import Field from '../core/ui/Field.vue'
 import type { FieldWidth } from '../core/ui/Field.vue'
 import { useFieldModel } from '../core/ui/field-context'
 import { fieldBox, fieldFill } from '../core/ui/field-looks'
+import { focusRing } from '../core/ui/focus-ring'
 import Calendar from './Calendar.vue'
 import CwaUiButton from './Button.vue'
 
@@ -118,7 +119,7 @@ function clear() {
             :aria-busy="busy ? 'true' : undefined"
             :disabled="inactive"
             data-testid="day-range-trigger"
-            :class="[fieldBox, fieldFill(tone, inactive), 'cwa:cursor-pointer cwa:gap-2 cwa:px-3 cwa:text-left cwa:aria-expanded:bg-field-hover cwa:aria-expanded:shadow-[inset_0_-2px_0_currentColor] cwa:outline-1 cwa:outline-transparent cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-accent-fg cwa:disabled:cursor-not-allowed']"
+            :class="[focusRing, fieldBox, fieldFill(tone, inactive), 'cwa:cursor-pointer cwa:gap-2 cwa:px-3 cwa:text-left cwa:aria-expanded:bg-field-hover cwa:aria-expanded:shadow-[inset_0_-2px_0_currentColor] cwa:disabled:cursor-not-allowed']"
           >
             <span
               :id="`${id}-value`"

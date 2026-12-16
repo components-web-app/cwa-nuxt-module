@@ -1,5 +1,6 @@
 <!-- Shows one value from a change history entry: text, date, list or JSON, cut short with Show more. -->
 <script setup lang="ts">
+import { focusRing } from '#cwa/templates/components/core/ui/focus-ring'
 import { computed, ref } from 'vue'
 import CopyableText from './CopyableText.vue'
 import { describeHistoryValue, sizeText } from '#cwa/admin/settings/change-history-values'
@@ -90,7 +91,7 @@ const count = computed(() => shown.value.kind === 'list' ? shown.value.items.len
       type="button"
       :aria-expanded="expanded ? 'true' : 'false'"
       data-testid="history-value-more"
-      class="cwa:ms-1 cwa:cursor-pointer cwa:text-helper cwa:text-accent-fg cwa:underline cwa:underline-offset-2 cwa:outline-1 cwa:outline-transparent cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-accent-fg"
+      :class="[focusRing, 'cwa:ms-1 cwa:cursor-pointer cwa:text-helper cwa:text-accent-fg cwa:underline cwa:underline-offset-2']"
       @click="expanded = !expanded"
     >
       {{ expanded ? 'Show less' : 'Show all' }}

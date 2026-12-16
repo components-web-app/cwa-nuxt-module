@@ -1,5 +1,6 @@
 <!-- The resource stack menu of levels under the pointer, for the right-click menu and the path selector. -->
 <script setup lang="ts">
+import { focusRing } from '#cwa/templates/components/core/ui/focus-ring'
 import { computed, h, nextTick, onBeforeUnmount, onMounted, ref, useId, useTemplateRef, watch } from 'vue'
 import type { VNode } from 'vue'
 import { createReusableTemplate } from '@vueuse/core'
@@ -386,7 +387,7 @@ defineExpose({ close, contentId: computed(() => position.value && dialogId()) })
         type="button"
         :tabindex="sheet ? 0 : -1"
         data-testid="resource-stack-more"
-        class="cwa:min-h-6 cwa:cursor-pointer cwa:text-helper cwa:text-accent-fg cwa:underline cwa:underline-offset-2 cwa:outline-1 cwa:outline-transparent cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-accent-fg"
+        :class="[focusRing, 'cwa:min-h-6 cwa:cursor-pointer cwa:text-helper cwa:text-accent-fg cwa:underline cwa:underline-offset-2']"
         @keydown="onMoreKeydown"
         @click="showMore"
       >

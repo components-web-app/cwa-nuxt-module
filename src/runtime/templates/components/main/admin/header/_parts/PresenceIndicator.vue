@@ -1,5 +1,6 @@
 <!-- Shows who else is editing, on this page or elsewhere, and when co-editing is unavailable. -->
 <script lang="ts" setup>
+import { focusRingInset } from '#cwa/templates/components/core/ui/focus-ring'
 import { resourcesConfig } from '#build/cwa-config'
 import { POPOVER_GAP } from '#cwa/templates/components/core/ui/popover-gap'
 import { keepForTriggerArea } from '#cwa/templates/components/core/ui/keep-for-trigger-area'
@@ -153,7 +154,7 @@ async function goTo(event: MouseEvent, page: string) {
     <PopoverTrigger
       data-testid="presence-indicator"
       :aria-label="label"
-      class="cwa:flex cwa:items-center cwa:gap-x-2 cwa:cursor-pointer cwa:rounded-full cwa:text-fg cwa:hover:bg-button cwa:aria-expanded:bg-accent-tint cwa:focus-visible:outline-2 cwa:focus-visible:outline-stone-400"
+      :class="[focusRingInset, 'cwa:flex cwa:items-center cwa:gap-x-2 cwa:cursor-pointer cwa:rounded-full cwa:text-fg cwa:hover:bg-button cwa:aria-expanded:bg-accent-tint']"
     >
       <span
         v-if="here.length"

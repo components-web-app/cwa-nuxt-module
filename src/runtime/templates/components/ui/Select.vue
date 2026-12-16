@@ -31,6 +31,7 @@ import { useFieldModel, useFieldProps } from '../core/ui/field-context'
 import BottomSheet from '../core/ui/BottomSheet.vue'
 import { useSheetOrPopover } from '../core/ui/sheet-or-popover'
 import { fieldBox, fieldDisabled, fieldFill, groupHeading, menuPanel, optionLook, sheetGroupHeading, sheetOptionLook } from '../core/ui/field-looks'
+import { focusRing } from '../core/ui/focus-ring'
 import { menuGroups } from '../core/ui/menu-entries'
 import type { MenuEntry, MenuItem } from '../core/ui/menu-entries'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
@@ -162,7 +163,7 @@ function chooseInSheet(next: unknown) {
           :aria-busy="busy ? 'true' : undefined"
           :aria-disabled="blocked ? 'true' : undefined"
           data-testid="select-trigger"
-          :class="[fieldBox, fieldFill(tone, inactive), blocked ? 'cwa:cursor-not-allowed' : 'cwa:cursor-pointer', 'cwa:gap-2 cwa:px-3 cwa:text-left cwa:outline-1 cwa:outline-transparent cwa:data-[state=open]:outline-2 cwa:data-[state=open]:outline-offset-2 cwa:data-[state=open]:outline-accent-fg cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-accent-fg cwa:disabled:cursor-not-allowed', { [fieldDisabled]: inactive }]"
+          :class="[focusRing, fieldBox, fieldFill(tone, inactive), blocked ? 'cwa:cursor-not-allowed' : 'cwa:cursor-pointer', 'cwa:gap-2 cwa:px-3 cwa:text-left cwa:data-[state=open]:outline-2 cwa:data-[state=open]:outline-offset-2 cwa:data-[state=open]:outline-accent-fg cwa:disabled:cursor-not-allowed', { [fieldDisabled]: inactive }]"
         >
           <button
             type="button"

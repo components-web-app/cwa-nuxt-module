@@ -1,5 +1,6 @@
 <!-- The phone bottom sheet that menus and pickers open in, with swipe to close and staged choices. -->
 <script setup lang="ts">
+import { focusRingInset } from '#cwa/templates/components/core/ui/focus-ring'
 import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { DialogContent, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
 import CheckGlyph from './CheckGlyph.vue'
@@ -212,7 +213,7 @@ const SLIDE_OUT = 'cwa:pointer-events-none cwa:motion-safe:animate-[cwa-sheet-ou
 const FADE_IN = 'cwa:motion-safe:animate-[cwa-line-in_var(--cwa-duration-slow)_ease-out]'
 const FADE_OUT = 'cwa:pointer-events-none cwa:motion-safe:animate-[cwa-fade-out_var(--cwa-duration-slow)_ease-out]'
 const motion = computed(() => sliding.value && !dragging.value ? 'cwa:transition-[translate] cwa:duration-(--cwa-duration-base) cwa:ease-out' : '')
-const sideButton = 'cwa:grid cwa:size-hit cwa:shrink-0 cwa:cursor-pointer cwa:place-items-center cwa:text-fg cwa:outline-1 cwa:outline-transparent cwa:hover:bg-field-hover cwa:focus-visible:outline-2 cwa:focus-visible:-outline-offset-2 cwa:focus-visible:outline-accent-fg'
+const sideButton = `${focusRingInset} cwa:grid cwa:size-hit cwa:shrink-0 cwa:cursor-pointer cwa:place-items-center cwa:text-fg cwa:hover:bg-field-hover`
 </script>
 
 <template>

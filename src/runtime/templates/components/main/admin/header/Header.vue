@@ -3,7 +3,7 @@
   <div class="cwa:admin-font">
     <a
       :href="pageIsAdmin ? '#cwa-admin-main' : '#'"
-      class="cwa:sr-only cwa:focus-visible:not-sr-only cwa:focus-visible:fixed cwa:focus-visible:start-2 cwa:focus-visible:top-2 cwa:focus-visible:z-notifications cwa:focus-visible:rounded cwa:focus-visible:bg-surface-menu cwa:focus-visible:px-3 cwa:focus-visible:py-2 cwa:focus-visible:text-control cwa:focus-visible:text-fg cwa:focus-visible:outline-2 cwa:focus-visible:outline-accent-fg"
+      :class="[focusRingInset, 'cwa:sr-only cwa:focus-visible:not-sr-only cwa:focus-visible:fixed cwa:focus-visible:start-2 cwa:focus-visible:top-2 cwa:focus-visible:z-notifications cwa:focus-visible:rounded cwa:focus-visible:bg-surface-menu cwa:focus-visible:px-3 cwa:focus-visible:py-2 cwa:focus-visible:text-control cwa:focus-visible:text-fg']"
       @click.prevent.stop="skipToContent"
     >Skip to content</a>
     <div
@@ -46,7 +46,7 @@
               v-if="strandedGroups.length"
               type="button"
               data-testid="stranded-groups-warning"
-              class="cwa:flex cwa:min-h-hit cwa:items-center cwa:gap-x-1 cwa:px-2 cwa:text-label cwa:text-warning cwa:cursor-pointer cwa:outline-1 cwa:outline-transparent cwa:transition-colors cwa:duration-(--cwa-duration-fast) cwa:hover:bg-button cwa:focus-visible:outline-2 cwa:focus-visible:-outline-offset-2 cwa:focus-visible:outline-accent-fg"
+              :class="[focusRingInset, 'cwa:flex cwa:min-h-hit cwa:items-center cwa:gap-x-1 cwa:px-2 cwa:text-label cwa:text-warning cwa:cursor-pointer cwa:transition-colors cwa:duration-(--cwa-duration-fast) cwa:hover:bg-button']"
               title="Component groups attached to this page are not shown on it"
               :aria-label="`${strandedGroups.length} component groups attached to this page are not shown on it`"
               @click="showStrandedModal = true"
@@ -216,6 +216,7 @@
 </template>
 
 <script setup lang="ts">
+import { focusRing, focusRingInset } from '#cwa/templates/components/core/ui/focus-ring'
 import AreaIcon from '#cwa/templates/components/core/admin/AreaIcon.vue'
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, useId, useTemplateRef, watch } from 'vue'
 import ResourceLoadingIndicator from '../_common/ResourceLoadingIndicator.vue'
@@ -305,7 +306,7 @@ const activeId = computed(() => currentArea(topBar.value.map(item => ({ id: item
 
 const onDashboard = computed(() => route.path === '/_cwa')
 
-const linkClass = 'cwa:flex cwa:items-center cwa:justify-center cwa:pointer-coarse:min-h-hit cwa:pointer-coarse:min-w-hit cwa:hover:text-white cwa:aria-[current=page]:text-white cwa:transition-colors cwa:duration-(--cwa-duration-fast) cwa:motion-reduce:transition-none cwa:outline-1 cwa:outline-transparent cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-accent-fg'
+const linkClass = `${focusRing} cwa:flex cwa:items-center cwa:justify-center cwa:pointer-coarse:min-h-hit cwa:pointer-coarse:min-w-hit cwa:hover:text-white cwa:aria-[current=page]:text-white cwa:transition-colors cwa:duration-(--cwa-duration-fast) cwa:motion-reduce:transition-none`
 
 const centreClass = computed(() => {
   if (!adminChrome.value) {

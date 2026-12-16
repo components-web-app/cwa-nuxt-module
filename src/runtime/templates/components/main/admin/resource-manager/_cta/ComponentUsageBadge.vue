@@ -3,6 +3,7 @@
 import { POPOVER_GAP } from '#cwa/templates/components/core/ui/popover-gap'
 import { keepForTriggerArea } from '#cwa/templates/components/core/ui/keep-for-trigger-area'
 import { infoArrow, infoPopover } from '#cwa/templates/components/core/ui/field-looks'
+import { focusRingInset, focusRingOnInfo } from '#cwa/templates/components/core/ui/focus-ring'
 import { computed, ref, watch } from 'vue'
 import { PopoverArrow, PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { navigateTo } from '#app/composables/router'
@@ -69,7 +70,7 @@ async function goTo(routePath: string) {
     >
       <PopoverTrigger
         data-testid="component-usage-badge"
-        class="cwa:inline-flex cwa:h-control cwa:shrink-0 cwa:items-center cwa:px-1 cwa:text-yellow cwa:cursor-pointer cwa:outline-1 cwa:outline-transparent cwa:hover:bg-yellow/10 cwa:aria-expanded:bg-yellow/10 cwa:aria-expanded:shadow-[inset_0_-2px_0_currentColor] cwa:focus-visible:outline-2 cwa:focus-visible:-outline-offset-2 cwa:focus-visible:outline-yellow cwa:pointer-coarse:h-hit"
+        :class="[focusRingInset, 'cwa:inline-flex cwa:h-control cwa:shrink-0 cwa:items-center cwa:px-1 cwa:text-yellow cwa:cursor-pointer cwa:hover:bg-yellow/10 cwa:aria-expanded:bg-yellow/10 cwa:aria-expanded:shadow-[inset_0_-2px_0_currentColor] cwa:pointer-coarse:h-hit']"
       >
         <span
           data-testid="component-usage-pill"
@@ -125,7 +126,7 @@ async function goTo(routePath: string) {
                       <a
                         v-else-if="page.routePath"
                         :href="page.routePath"
-                        class="cwa:cursor-pointer cwa:text-accent-on-info cwa:underline cwa:underline-offset-2 cwa:outline-1 cwa:outline-transparent cwa:hover:text-white cwa:focus-visible:outline-2 cwa:focus-visible:outline-accent-on-info"
+                        :class="[focusRingOnInfo, 'cwa:cursor-pointer cwa:text-accent-on-info cwa:underline cwa:underline-offset-2 cwa:hover:text-white']"
                         @click.prevent="goTo(page.routePath)"
                       >{{ pageName(page) }}</a>
                       <span v-else>{{ pageName(page) }}</span>

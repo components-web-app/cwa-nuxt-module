@@ -17,7 +17,7 @@
       <NuxtLink
         :to="{ name: listName }"
         data-testid="list-back"
-        class="cwa:mb-2 cwa:inline-flex cwa:min-h-6 cwa:items-center cwa:gap-1 cwa:text-label cwa:text-fg-muted cwa:outline-1 cwa:outline-transparent cwa:hover:text-fg cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-accent-fg"
+        :class="[focusRing, 'cwa:mb-2 cwa:inline-flex cwa:min-h-6 cwa:items-center cwa:gap-1 cwa:text-label cwa:text-fg-muted cwa:hover:text-fg']"
       >
         <ChevronGlyph class="cwa:size-2.5 cwa:rotate-90" />
         {{ list.label }}
@@ -43,6 +43,7 @@
 </template>
 
 <script setup lang="ts">
+import { focusRing } from '#cwa/templates/components/core/ui/focus-ring'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import CwaAdminList from '#cwa/templates/components/main/admin/List.vue'

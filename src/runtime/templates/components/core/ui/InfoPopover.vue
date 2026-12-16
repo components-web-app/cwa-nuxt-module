@@ -3,6 +3,7 @@
 import { ref, useTemplateRef } from 'vue'
 import { PopoverArrow, PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { infoArrow, infoPopover } from './field-looks'
+import { focusRingInset } from './focus-ring'
 import { POPOVER_GAP } from './popover-gap'
 import { keepForTriggerArea } from './keep-for-trigger-area'
 import StateGlyph from './StateGlyph.vue'
@@ -102,7 +103,7 @@ function onOpenAutoFocus(event: Event) {
       :aria-label="`About ${label}`"
       :aria-describedby="hover ? textId : undefined"
       data-testid="field-info"
-      class="cwa:grid cwa:size-6 cwa:shrink-0 cwa:cursor-pointer cwa:place-items-center cwa:text-fg-muted cwa:hover:text-fg cwa:aria-expanded:text-accent-fg cwa:outline-1 cwa:outline-transparent cwa:focus-visible:outline-2 cwa:focus-visible:outline-accent-fg cwa:pointer-coarse:size-hit"
+      :class="[focusRingInset, 'cwa:grid cwa:size-6 cwa:shrink-0 cwa:cursor-pointer cwa:place-items-center cwa:text-fg-muted cwa:hover:text-fg cwa:aria-expanded:text-accent-fg cwa:pointer-coarse:size-hit']"
       @pointerenter="onPointerenter"
       @pointerleave="onPointerleave"
       @focus="onFocus"

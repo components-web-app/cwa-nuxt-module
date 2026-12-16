@@ -61,7 +61,7 @@
       <button
         v-if="!codes"
         type="button"
-        class="cwa:inline-flex cwa:min-h-target cwa:cursor-pointer cwa:items-center cwa:border-0 cwa:bg-transparent cwa:p-0 cwa:text-label cwa:text-fg-muted cwa:underline cwa:underline-offset-4 cwa:outline-1 cwa:outline-transparent cwa:hover:text-fg cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-accent-fg"
+        :class="[focusRing, 'cwa:inline-flex cwa:min-h-target cwa:cursor-pointer cwa:items-center cwa:border-0 cwa:bg-transparent cwa:p-0 cwa:text-label cwa:text-fg-muted cwa:underline cwa:underline-offset-4 cwa:hover:text-fg']"
         data-testid="two-factor-restart"
         @click="$emit('restart')"
       >
@@ -75,7 +75,7 @@
       <div class="cwa:mt-stack cwa:flex cwa:flex-col cwa:items-center">
         <button
           type="button"
-          class="cwa:inline-flex cwa:min-h-target cwa:cursor-pointer cwa:items-center cwa:border-0 cwa:bg-transparent cwa:p-0 cwa:text-label cwa:text-fg-muted cwa:underline cwa:underline-offset-4 cwa:outline-1 cwa:outline-transparent cwa:hover:text-fg cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-accent-fg"
+          :class="[focusRing, 'cwa:inline-flex cwa:min-h-target cwa:cursor-pointer cwa:items-center cwa:border-0 cwa:bg-transparent cwa:p-0 cwa:text-label cwa:text-fg-muted cwa:underline cwa:underline-offset-4 cwa:hover:text-fg']"
           :aria-disabled="skipping ? 'true' : undefined"
           :aria-describedby="showSkipOnce ? skipOnceId : undefined"
           data-testid="two-factor-skip"
@@ -97,6 +97,7 @@
 </template>
 
 <script setup lang="ts">
+import { focusRing } from '#cwa/templates/components/core/ui/focus-ring'
 import { computed, nextTick, onMounted, ref, useId, useTemplateRef, watch } from 'vue'
 import AuthTemplate from './_parts/AuthTemplate.vue'
 import CwaUiToggle from '../../ui/Toggle.vue'

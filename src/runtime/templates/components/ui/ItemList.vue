@@ -1,5 +1,6 @@
 <!-- A list of things an admin opens, each row with its details, badge and action, plus a failure alert. -->
 <script setup lang="ts">
+import { focusRing } from '#cwa/templates/components/core/ui/focus-ring'
 import { nextTick, useId, useTemplateRef, watch } from 'vue'
 import Alert from './Alert.vue'
 import Badge from './Badge.vue'
@@ -109,8 +110,8 @@ defineExpose({ focusItem })
             type="button"
             :aria-describedby="describedBy(item, index)"
             data-testid="item-list-open"
-            class="cwa:cursor-pointer cwa:text-start cwa:text-control cwa:font-semibold cwa:wrap-anywhere cwa:outline-1 cwa:outline-transparent cwa:after:absolute cwa:after:inset-0 cwa:after:content-[''] cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-accent-fg"
-            :class="item.dim ? 'cwa:text-fg-muted' : 'cwa:text-fg'"
+            class="cwa:cursor-pointer cwa:text-start cwa:text-control cwa:font-semibold cwa:wrap-anywhere cwa:after:absolute cwa:after:inset-0 cwa:after:content-['']"
+            :class="[focusRing, item.dim ? 'cwa:text-fg-muted' : 'cwa:text-fg']"
             @click="emit('open', item.key)"
           >
             {{ item.title }}

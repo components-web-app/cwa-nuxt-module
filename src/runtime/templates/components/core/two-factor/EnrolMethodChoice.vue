@@ -1,5 +1,6 @@
 <!-- Lets you choose passkey or authenticator app when setting up two-factor sign-in. -->
 <script setup lang="ts">
+import { focusRing } from '#cwa/templates/components/core/ui/focus-ring'
 import { computed, useId } from 'vue'
 import { RadioGroupIndicator, RadioGroupItem, RadioGroupRoot } from 'reka-ui'
 import CwaUiBadge from '../../ui/Badge.vue'
@@ -43,7 +44,7 @@ function choose(value: unknown) {
         :value="card.value"
         :aria-labelledby="`${id}-${card.value}-title`"
         :aria-describedby="card.recommended ? `${id}-${card.value}-badge ${id}-${card.value}-line` : `${id}-${card.value}-line`"
-        class="cwa:group/card cwa:flex cwa:w-full cwa:cursor-pointer cwa:items-start cwa:gap-3 cwa:border cwa:border-transparent cwa:bg-surface-raised cwa:p-4 cwa:text-start cwa:text-fg cwa:outline-1 cwa:outline-transparent cwa:hover:bg-button cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-accent-fg cwa:data-[state=checked]:border-accent-fg cwa:data-[state=checked]:bg-accent-tint"
+        :class="[focusRing, 'cwa:group/card cwa:flex cwa:w-full cwa:cursor-pointer cwa:items-start cwa:gap-3 cwa:border cwa:border-transparent cwa:bg-surface-raised cwa:p-4 cwa:text-start cwa:text-fg cwa:hover:bg-button cwa:data-[state=checked]:border-accent-fg cwa:data-[state=checked]:bg-accent-tint']"
       >
         <span
           aria-hidden="true"

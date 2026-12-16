@@ -424,6 +424,7 @@
 </template>
 
 <script lang="ts" setup>
+import { focusRing } from '#cwa/templates/components/core/ui/focus-ring'
 import { computed, defineAsyncComponent, onMounted, ref, useTemplateRef, watch } from 'vue'
 import ListHeading from '#cwa/templates/components/core/admin/ListHeading.vue'
 import FormGroup from '#cwa/templates/components/core/ui/FormGroup.vue'
@@ -458,7 +459,6 @@ import { useAdminAction } from '#cwa-layer/_composables/useAdminAction'
 const $cwa = useCwa()
 const group = useTemplateRef<InstanceType<typeof FormGroup>>('group')
 
-const focusRing = 'cwa:outline-1 cwa:outline-transparent cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-accent-fg'
 const linkButton = `cwa:inline-flex cwa:h-control cwa:items-center cwa:px-4 cwa:text-label cwa:no-underline cwa:transition-colors cwa:duration-(--cwa-duration-fast) ${buttonLooks.soft.accent.rest} ${buttonLooks.soft.accent.hover} ${focusRing}`
 const textLink = `cwa:font-mono cwa:text-fg cwa:underline cwa:underline-offset-2 ${focusRing}`
 

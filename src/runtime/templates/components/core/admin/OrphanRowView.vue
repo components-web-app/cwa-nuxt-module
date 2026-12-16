@@ -1,5 +1,6 @@
 <!-- An orphan row's loaded data shown as JSON, or its loading or error line. -->
 <script setup lang="ts">
+import { focusRingInset } from '#cwa/templates/components/core/ui/focus-ring'
 import Spinner from '../../ui/Spinner.vue'
 
 const { loading, error, data, label } = defineProps<{
@@ -33,7 +34,7 @@ const { loading, error, data, label } = defineProps<{
       tabindex="0"
       :aria-label="label"
       data-testid="orphaned-row-data"
-      class="cwa:m-0 cwa:max-h-96 cwa:overflow-auto cwa:bg-field cwa:p-4 cwa:font-mono cwa:text-helper cwa:text-fg-secondary cwa:outline-1 cwa:outline-transparent cwa:focus-visible:outline-2 cwa:focus-visible:-outline-offset-2 cwa:focus-visible:outline-accent-fg"
+      :class="[focusRingInset, 'cwa:m-0 cwa:max-h-96 cwa:overflow-auto cwa:bg-field cwa:p-4 cwa:font-mono cwa:text-helper cwa:text-fg-secondary']"
     >{{ JSON.stringify(data, null, 2) }}</pre>
   </div>
 </template>

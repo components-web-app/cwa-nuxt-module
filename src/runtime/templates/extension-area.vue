@@ -23,8 +23,8 @@
           :aria-controls="panelId"
           :tabindex="tab.selected ? 0 : -1"
           data-testid="extension-area-tab"
-          class="cwa:relative cwa:inline-flex cwa:shrink-0 cwa:items-center cwa:whitespace-nowrap cwa:px-4 cwa:text-label cwa:outline-1 cwa:outline-transparent cwa:transition-colors cwa:duration-(--cwa-duration-fast) cwa:focus-visible:outline-2 cwa:focus-visible:-outline-offset-2 cwa:focus-visible:outline-accent-fg"
-          :class="tab.selected ? 'cwa:text-fg' : 'cwa:text-fg-muted cwa:hover:text-fg'"
+          class="cwa:relative cwa:inline-flex cwa:shrink-0 cwa:items-center cwa:whitespace-nowrap cwa:px-4 cwa:text-label cwa:transition-colors cwa:duration-(--cwa-duration-fast)"
+          :class="[focusRingInset, tab.selected ? 'cwa:text-fg' : 'cwa:text-fg-muted cwa:hover:text-fg']"
           @keydown="onTabKey($event, index)"
         >
           {{ tab.label }}
@@ -44,6 +44,7 @@
 </template>
 
 <script setup lang="ts">
+import { focusRingInset } from '#cwa/templates/components/core/ui/focus-ring'
 import { computed, nextTick, provide, useId } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import TabIndicator from '#cwa/templates/components/core/ui/TabIndicator.vue'

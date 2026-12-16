@@ -1,5 +1,6 @@
 <!-- The add component dialog: search, list, detail and Add. -->
 <script setup lang="ts">
+import { focusRing } from '#cwa/templates/components/core/ui/focus-ring'
 import { resourcesConfig } from '#build/cwa-config'
 import { computed, nextTick, ref, unref, useTemplateRef, watch } from 'vue'
 import { consola as logger } from 'consola'
@@ -487,7 +488,7 @@ watch(open, async (isOpen: boolean) => {
                   :tabindex="index === activeChip ? 0 : -1"
                   data-testid="add-component-chip"
                   :data-value="chip.name"
-                  class="cwa:inline-flex cwa:h-control cwa:cursor-pointer cwa:items-center cwa:gap-2 cwa:bg-button cwa:ps-3 cwa:pe-3.5 cwa:text-label cwa:text-fg cwa:outline-1 cwa:outline-transparent cwa:transition-colors cwa:duration-(--cwa-duration-fast) cwa:hover:bg-field-hover cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-accent-fg cwa:pointer-coarse:h-hit"
+                  :class="[focusRing, 'cwa:inline-flex cwa:h-control cwa:cursor-pointer cwa:items-center cwa:gap-2 cwa:bg-button cwa:ps-3 cwa:pe-3.5 cwa:text-label cwa:text-fg cwa:transition-colors cwa:duration-(--cwa-duration-fast) cwa:hover:bg-field-hover cwa:pointer-coarse:h-hit']"
                   @click="openDetail(chip.name, $event.currentTarget as HTMLElement)"
                   @focus="activeChip = index"
                   @keydown="onChipKeydown($event, index)"

@@ -1,5 +1,6 @@
 <!-- The kit dialog, centred or a right slide-over, with tabs, sub-views and a form's Save and Cancel. -->
 <script setup lang="ts">
+import { focusRingInset } from '#cwa/templates/components/core/ui/focus-ring'
 import { capitalise } from '#cwa/utils/text'
 import { computed, nextTick, onBeforeUnmount, provide, reactive, ref, shallowRef, useId, useTemplateRef, watch } from 'vue'
 import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
@@ -557,7 +558,7 @@ defineExpose({ requestClose, confirmDiscard, showField, announce })
             type="button"
             aria-label="Close"
             data-testid="dialog-close"
-            class="cwa:grid cwa:size-hit cwa:shrink-0 cwa:cursor-pointer cwa:place-items-center cwa:text-fg cwa:outline-1 cwa:outline-transparent cwa:transition-colors cwa:duration-(--cwa-duration-fast) cwa:hover:bg-button cwa:focus-visible:outline-2 cwa:focus-visible:-outline-offset-2 cwa:focus-visible:outline-accent-fg"
+            :class="[focusRingInset, 'cwa:grid cwa:size-hit cwa:shrink-0 cwa:cursor-pointer cwa:place-items-center cwa:text-fg cwa:transition-colors cwa:duration-(--cwa-duration-fast) cwa:hover:bg-button']"
             @click="requestClose"
           >
             <XMarkIcon class="cwa:size-6" />
@@ -584,8 +585,8 @@ defineExpose({ requestClose, confirmDiscard, showField, announce })
             :tabindex="currentTab === item.key ? 0 : -1"
             :data-badge="badges[item.key]?.kind"
             data-testid="dialog-tab"
-            class="cwa:relative cwa:inline-flex cwa:shrink-0 cwa:cursor-pointer cwa:items-center cwa:gap-2 cwa:whitespace-nowrap cwa:px-4 cwa:text-label cwa:outline-1 cwa:outline-transparent cwa:transition-colors cwa:duration-(--cwa-duration-fast) cwa:focus-visible:outline-2 cwa:focus-visible:-outline-offset-2 cwa:focus-visible:outline-accent-fg"
-            :class="[currentTab === item.key ? 'cwa:text-fg' : 'cwa:text-fg-muted cwa:hover:text-fg', { 'cwa:opacity-60': item.disabled }]"
+            class="cwa:relative cwa:inline-flex cwa:shrink-0 cwa:cursor-pointer cwa:items-center cwa:gap-2 cwa:whitespace-nowrap cwa:px-4 cwa:text-label cwa:transition-colors cwa:duration-(--cwa-duration-fast)"
+            :class="[focusRingInset, currentTab === item.key ? 'cwa:text-fg' : 'cwa:text-fg-muted cwa:hover:text-fg', { 'cwa:opacity-60': item.disabled }]"
             @click="selectTab(item.key)"
             @keydown="onTabKey($event, index)"
           >
@@ -664,7 +665,7 @@ defineExpose({ requestClose, confirmDiscard, showField, announce })
                   <button
                     type="button"
                     data-testid="dialog-alert-field"
-                    class="cwa:cursor-pointer cwa:font-semibold cwa:text-fg cwa:underline cwa:underline-offset-2 cwa:outline-1 cwa:outline-transparent cwa:focus-visible:outline-2 cwa:focus-visible:outline-accent-fg"
+                    :class="[focusRingInset, 'cwa:cursor-pointer cwa:font-semibold cwa:text-fg cwa:underline cwa:underline-offset-2']"
                     @click="showField(field)"
                   >
                     {{ labelOf(field) }}

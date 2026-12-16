@@ -1,5 +1,6 @@
 <!-- A file field that uploads, replaces or removes a resource's file, with a preview and save state. -->
 <script setup lang="ts">
+import { focusRingInset } from '#cwa/templates/components/core/ui/focus-ring'
 import { computed, inject, ref, useId, useTemplateRef, watch } from 'vue'
 import Field from '../core/ui/Field.vue'
 import FileGlyph from '../core/ui/FileGlyph.vue'
@@ -162,7 +163,7 @@ function remove() {
           target="_blank"
           rel="noopener"
           data-testid="file-name"
-          class="cwa:flex cwa:h-full cwa:min-w-0 cwa:max-w-[6rem] cwa:items-center cwa:text-control cwa:text-fg cwa:underline cwa:underline-offset-2 cwa:outline-1 cwa:outline-transparent cwa:hover:text-accent-fg cwa:focus-visible:outline-2 cwa:focus-visible:outline-accent-fg cwa:sm:max-w-[12rem]"
+          :class="[focusRingInset, 'cwa:flex cwa:h-full cwa:min-w-0 cwa:max-w-[6rem] cwa:items-center cwa:text-control cwa:text-fg cwa:underline cwa:underline-offset-2 cwa:hover:text-accent-fg cwa:sm:max-w-[12rem]']"
         ><span class="cwa:truncate"><span class="cwa:sr-only">Download </span>{{ `${file.name} · ${file.size}` }}</span></a>
         <span
           v-else

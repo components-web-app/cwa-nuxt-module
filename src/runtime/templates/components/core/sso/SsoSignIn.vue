@@ -1,5 +1,6 @@
 <!-- The sign-in page's single sign-on buttons, one link per provider the API offers. -->
 <script setup lang="ts">
+import { focusRing } from '#cwa/templates/components/core/ui/focus-ring'
 import { onMounted, shallowRef } from 'vue'
 import ProviderLogo from './ProviderLogo.vue'
 import { readSsoProviders, ssoStartHref } from '#cwa/api/auth/sso'
@@ -52,8 +53,8 @@ onMounted(async () => {
           :target="newTab ? '_blank' : undefined"
           :rel="newTab ? 'noopener' : undefined"
           :style="brands[provider.preset]"
-          :class="brands[provider.preset] ? undefined : 'cwa:bg-field cwa:text-fg cwa:inset-ring cwa:inset-ring-line cwa:hover:bg-field-hover'"
-          class="cwa:flex cwa:h-control cwa:w-full cwa:items-center cwa:justify-center cwa:gap-[10px] cwa:rounded cwa:px-3 cwa:text-control cwa:font-medium cwa:no-underline cwa:outline-1 cwa:outline-transparent cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-accent-fg cwa:pointer-coarse:h-hit"
+          :class="[focusRing, brands[provider.preset] ? undefined : 'cwa:bg-field cwa:text-fg cwa:inset-ring cwa:inset-ring-line cwa:hover:bg-field-hover']"
+          class="cwa:flex cwa:h-control cwa:w-full cwa:items-center cwa:justify-center cwa:gap-[10px] cwa:rounded cwa:px-3 cwa:text-control cwa:font-medium cwa:no-underline cwa:pointer-coarse:h-hit"
           :data-sso-provider="provider.preset"
           @click="rememberSsoSignIn(provider)"
         >

@@ -22,7 +22,7 @@
           <NuxtLink
             :to="item.to"
             :aria-describedby="`${headingId}-${item.id}`"
-            class="cwa:font-semibold cwa:text-fg cwa:underline cwa:underline-offset-2 cwa:outline-1 cwa:outline-transparent cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-accent-fg"
+            :class="[focusRing, 'cwa:font-semibold cwa:text-fg cwa:underline cwa:underline-offset-2']"
           >{{ item.label }}</NuxtLink>
           <p
             :id="`${headingId}-${item.id}`"
@@ -37,6 +37,7 @@
 </template>
 
 <script setup lang="ts">
+import { focusRing } from '#cwa/templates/components/core/ui/focus-ring'
 import { computed, onMounted, ref, useId } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 import CwaUiAlert from '#cwa/templates/components/ui/Alert.vue'

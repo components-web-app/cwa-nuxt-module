@@ -96,7 +96,7 @@
           :to="item.to"
           :aria-current="current === item.id ? 'page' : undefined"
           :data-sheet-focus="index === 0 ? '' : undefined"
-          class="cwa:flex cwa:min-h-hit cwa:items-center cwa:gap-3 cwa:px-4 cwa:text-fg cwa:outline-1 cwa:outline-transparent cwa:hover:bg-menu-highlight cwa:focus-visible:bg-menu-highlight cwa:focus-visible:outline-2 cwa:focus-visible:-outline-offset-2 cwa:focus-visible:outline-accent-fg cwa:aria-[current=page]:text-accent-fg"
+          :class="[focusRingInset, 'cwa:flex cwa:min-h-hit cwa:items-center cwa:gap-3 cwa:px-4 cwa:text-fg cwa:hover:bg-menu-highlight cwa:focus-visible:bg-menu-highlight cwa:aria-[current=page]:text-accent-fg']"
           @click="moreOpen = false"
         >
           <AreaIcon
@@ -112,6 +112,7 @@
 </template>
 
 <script setup lang="ts">
+import { focusRingInset } from '#cwa/templates/components/core/ui/focus-ring'
 import AreaIcon from '#cwa/templates/components/core/admin/AreaIcon.vue'
 import { computed, ref, useTemplateRef } from 'vue'
 import BottomSheet from '../../../../core/ui/BottomSheet.vue'
@@ -147,6 +148,6 @@ const current = computed(() => currentArea(items.value.map(item => ({ id: item.i
 const moreOpen = ref(false)
 const moreButton = useTemplateRef<HTMLElement>('moreButton')
 
-const tabLook = 'cwa:flex cwa:h-14 cwa:min-w-0 cwa:flex-1 cwa:cursor-pointer cwa:flex-col cwa:items-center cwa:justify-center cwa:gap-0.5 cwa:px-1 cwa:text-fg-muted cwa:outline-1 cwa:outline-transparent cwa:transition-colors cwa:duration-(--cwa-duration-fast) cwa:hover:text-fg cwa:focus-visible:outline-2 cwa:focus-visible:-outline-offset-2 cwa:focus-visible:outline-accent-fg cwa:aria-[current=page]:text-fg cwa:aria-expanded:text-accent-fg'
+const tabLook = `${focusRingInset} cwa:flex cwa:h-14 cwa:min-w-0 cwa:flex-1 cwa:cursor-pointer cwa:flex-col cwa:items-center cwa:justify-center cwa:gap-0.5 cwa:px-1 cwa:text-fg-muted cwa:transition-colors cwa:duration-(--cwa-duration-fast) cwa:hover:text-fg cwa:aria-[current=page]:text-fg cwa:aria-expanded:text-accent-fg`
 const labelLook = 'cwa:max-w-full cwa:truncate cwa:text-flag'
 </script>

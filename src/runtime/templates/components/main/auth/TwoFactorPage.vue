@@ -70,6 +70,7 @@
 </template>
 
 <script setup lang="ts">
+import { focusRing } from '#cwa/templates/components/core/ui/focus-ring'
 import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
 import AuthTemplate from './_parts/AuthTemplate.vue'
 import CwaUiInput from '../../ui/Input.vue'
@@ -92,7 +93,7 @@ defineEmits<{ verify: [method: 'code' | 'passkey'], restart: [] }>()
 const code = defineModel<string>('code', { default: '' })
 const trustDevice = defineModel<boolean>('trustDevice', { default: false })
 
-const linkClasses = 'cwa:inline-flex cwa:min-h-target cwa:cursor-pointer cwa:items-center cwa:border-0 cwa:bg-transparent cwa:p-0 cwa:text-label cwa:text-fg-muted cwa:underline cwa:underline-offset-4 cwa:outline-1 cwa:outline-transparent cwa:hover:text-fg cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-accent-fg'
+const linkClasses = `${focusRing} cwa:inline-flex cwa:min-h-target cwa:cursor-pointer cwa:items-center cwa:border-0 cwa:bg-transparent cwa:p-0 cwa:text-label cwa:text-fg-muted cwa:underline cwa:underline-offset-4 cwa:hover:text-fg`
 
 const recovery = ref(false)
 const browserHasPasskeys = ref(false)
