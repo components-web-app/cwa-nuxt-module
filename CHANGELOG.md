@@ -21,6 +21,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 - `$cwa.auth.onSessionEnd` keeps every handler and returns a function that removes it, and `$cwa.cwaFetch.writeHeaders` and an assignable `$cwa.admin.visitPath` are gone (`cwaFetch.setWriteHeader`, `admin.allowVisit`) (architecture review)
 - `useCwaResourceModel` no longer returns `localValueWithIri`; read a field through `model` (architecture review)
 - `CwaUiSelect`, `CwaUiMultiSelect`, `CwaUiResourceSearch` and `CwaUiMenu` open 5px from their trigger, as every other popover does (architecture review)
+- The module's setup is split by feature into `src/build/` (routes, components, templates, server, bundle), each part specced on its own; nothing an app sees changes (architecture review)
 
 ### Removed
 

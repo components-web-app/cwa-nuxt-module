@@ -84,7 +84,7 @@ The compiled Tailwind CSS files are **committed to the repo**. Run `tailwind:mai
 
 | File | Role |
 |------|------|
-| `src/module.ts` | Nuxt module setup — only the Nuxt wiring: hooks, pages, components, composables, plugins, server handlers, route rules, `builder:watch`, and the templates it adds from the build model |
+| `src/module.ts` | Nuxt module definition and options; `setup()` calls one `src/build/` function per group of hooks (routes, components, templates, server, bundle), in the order Nuxt must see them |
 | `src/runtime/cwa.ts` | `Cwa` class — the single runtime object wiring together all services |
 | `src/runtime/plugins/cwa.ts` | Nuxt plugin: instantiates `Cwa` (post-pinia), exposes `$cwa` via `useNuxtApp().$cwa` |
 | `src/runtime/middleware/route-middleware.ts` | Global route middleware: fetches routes from the API on navigation |
@@ -182,7 +182,7 @@ Only what `src/runtime/composables/public/` exports is auto-imported (`addImport
 
 ### Server (`src/runtime/server/`)
 
-Registered by `module.ts` via `addServerHandler` / `addServerPlugin`:
+Registered by `src/build/cwa-server.ts` via `addServerHandler` / `addServerPlugin`:
 
 - `site-config-middleware.ts` — loads each request's site config and enforces maintenance mode
 - `site-config-plugin.ts` — Nitro plugin: warns about API and site URL config, feeds site settings to the sitemap and robots.txt
@@ -253,7 +253,7 @@ Code kept only for an older API, or to work around someone else's bug, is logged
 
 - **`resolveApiUrl(runtimeConfig, isServer)`** (`api/api-url.ts`) is the only way to get the API URL. Server: `runtimeConfig.cwa.apiUrl` → `public.cwa.apiUrl` (deprecated) → `public.cwa.apiUrlBrowser` → fallback. Client: never touches `runtimeConfig.cwa` (not even to read it). Anything new that needs the URL must call it ([#345](https://github.com/components-web-app/cwa-nuxt-module/issues/345)).
 - The fallback is `https://api-url-not-set.invalid` — `.invalid` can never resolve, because `CwaFetch` forwards visitors' cookies.
-- Public and private `cwa.apiUrl*` keys are declared unconditionally in `module.ts` so env overrides apply.
+- Public and private `cwa.apiUrl*` keys are declared unconditionally (`module.ts`, `build/cwa-server.ts`) so env overrides apply.
 - **Never hard-code a collection path as an IRI value**, in the module or an app's admin tab: the playground's Collection tab offered `/page_data/blog_article_datas`, which the template's local API (`/_api`) refuses as "not a valid IRI" and which never matched the stored `resourceIri`. Take it from `getApiDocumentation()`'s `entrypoint` (`playground/app/collection/collection-sources.ts`).
 - **Path prefix:** a bare-host API has no prefix; `normaliseApiPathPrefix` trims trailing slashes so `/`, `//` → none and `/_api/` → `/_api` ([#266](https://github.com/components-web-app/cwa-nuxt-module/issues/266)). Stripping is leading-only. Use `getResourceTypeFromIri`, never `startsWith('/_api/')`. `ResourceTypeFromIri` is a process-wide singleton written per request, safe only because the prefix never varies between requests; revisit if the API URL ever does ([#264](https://github.com/components-web-app/cwa-nuxt-module/issues/264), won't fix).
 
@@ -313,7 +313,7 @@ On by default (`cwa.pageCache.enabled`; the `?? true` in `module.ts` and `resolv
 - **Purge all** (`purgeHttpCache()` → `POST /_/http_cache/purge`) is separate from `purgePageCache()`; a 501 means nothing was purged ([#326](https://github.com/components-web-app/cwa-nuxt-module/issues/326)).
 - **Purge one page** ([api-components-bundle#484](https://github.com/components-web-app/api-components-bundle/issues/484), bundle 2.0.0-alpha.25): the page settings modal's Info tab, only for the page on screen, sends `purgeHttpCache(body)` with the route paths, every IRI in the displayed manifest, and `manifest:<IRI>` for each page and page data. **That endpoint flushes everything when there is no body**, so the body comes only from `pageCachePurgeBody` (`admin/pages/page-cache-purge.ts`, out of the entry), which returns none when there is nothing to purge and leaves an empty list out (the API 422s it). The full purge is presented as a last resort.
 - **Warm** (`POST /_cwa/page-cache/warm`, [#315](https://github.com/components-web-app/cwa-nuxt-module/issues/315)): anonymous, admin-gated via `/me`, single-flight per pod, NDJSON progress, pages from `fetchCwaPagePaths()`. Uses `node:http(s)` because undici replaces `Host`. Behind Caddy's automatic HTTPS, `NUXT_CWA_PAGE_CACHE_WARM_ORIGIN` must be `https://` ([#343](https://github.com/components-web-app/cwa-nuxt-module/issues/343)); never add `rejectUnauthorized: false` or `servername`.
-- ISR/SWR route rules conflict with it; `module.ts` warns.
+- ISR/SWR route rules conflict with it; `build/cwa-server.ts` warns.
 
 ## Site config in the page
 
