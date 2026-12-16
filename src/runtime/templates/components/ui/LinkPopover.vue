@@ -1,9 +1,8 @@
 <!-- A popover for setting a link on selected text in an editor, to a page or a URL. -->
 <script setup lang="ts">
-import { POPOVER_GAP } from '../core/ui/popover-gap'
-import { popoverOpen } from '../core/ui/open-motion'
+import PopoverSurface from '#cwa/templates/components/core/ui/PopoverSurface.vue'
 import { computed, provide, ref, useTemplateRef, watch } from 'vue'
-import { PopoverAnchor, PopoverContent, PopoverPortal, PopoverRoot } from 'reka-ui'
+import { PopoverAnchor, PopoverPortal, PopoverRoot } from 'reka-ui'
 import CwaUiButton from './Button.vue'
 import CwaUiInput from './Input.vue'
 import CwaUiResourceSearch from './ResourceSearch.vue'
@@ -134,16 +133,14 @@ function onUrlKeydown(event: KeyboardEvent) {
   <PopoverRoot v-model:open="open">
     <PopoverAnchor :reference="reference" />
     <PopoverPortal>
-      <PopoverContent
+      <PopoverSurface
         ref="content"
         side="bottom"
         align="start"
-        :side-offset="POPOVER_GAP"
-        :collision-padding="8"
         role="dialog"
         aria-label="Link"
         data-testid="link-popover"
-        :class="['cwa:admin-font cwa:z-context cwa:flex cwa:w-[min(22rem,calc(100vw-1rem))] cwa:flex-col cwa:gap-3 cwa:bg-surface-menu cwa:p-3 cwa:text-fg cwa:shadow-popover cwa:outline-1 cwa:outline-transparent', popoverOpen]"
+        class="cwa:flex cwa:w-[min(22rem,calc(100vw-1rem))] cwa:flex-col cwa:gap-3 cwa:p-3"
         @open-auto-focus="onOpenAutoFocus"
         @focus-outside.prevent
         @pointer-down-outside="keepForAnchor"
@@ -190,7 +187,7 @@ function onUrlKeydown(event: KeyboardEvent) {
             @click="apply"
           />
         </div>
-      </PopoverContent>
+      </PopoverSurface>
     </PopoverPortal>
   </PopoverRoot>
 </template>

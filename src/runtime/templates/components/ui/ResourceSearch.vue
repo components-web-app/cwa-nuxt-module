@@ -12,7 +12,7 @@ import {
 } from 'reka-ui'
 import Field from '../core/ui/Field.vue'
 import { keepForTriggerArea } from '../core/ui/keep-for-trigger-area'
-import { POPOVER_GAP } from '../core/ui/popover-gap'
+import { popperPlacement } from '../core/ui/popover-gap'
 import type { FieldWidth } from '../core/ui/Field.vue'
 import ChevronGlyph from '../core/ui/ChevronGlyph.vue'
 import SearchIcon from './icon/SearchIcon.vue'
@@ -306,8 +306,7 @@ const list = computed(() => ({
             position="popper"
             side="bottom"
             align="start"
-            :side-offset="POPOVER_GAP"
-            :collision-padding="8"
+            v-bind="popperPlacement"
             :class="[menuPanel, 'cwa:w-(--reka-combobox-trigger-width) cwa:min-w-64']"
             data-testid="search-menu"
             @focus-outside="keepForTriggerArea"

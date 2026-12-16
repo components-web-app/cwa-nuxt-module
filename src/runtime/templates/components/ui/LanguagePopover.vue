@@ -1,9 +1,8 @@
 <!-- A popover for choosing the language and text direction of selected text in an editor. -->
 <script setup lang="ts">
-import { POPOVER_GAP } from '../core/ui/popover-gap'
-import { popoverOpen } from '../core/ui/open-motion'
+import PopoverSurface from '#cwa/templates/components/core/ui/PopoverSurface.vue'
 import { computed, provide, ref, useId, useTemplateRef, watch } from 'vue'
-import { PopoverAnchor, PopoverContent, PopoverPortal, PopoverRoot } from 'reka-ui'
+import { PopoverAnchor, PopoverPortal, PopoverRoot } from 'reka-ui'
 import CwaUiButton from './Button.vue'
 import CwaUiCombobox from './Combobox.vue'
 import type { ComboboxSection } from './Combobox.vue'
@@ -157,16 +156,15 @@ function keepForAnchor(event: CustomEvent<{ originalEvent: Event }>) {
   <PopoverRoot v-model:open="open">
     <PopoverAnchor :reference="reference" />
     <PopoverPortal>
-      <PopoverContent
+      <PopoverSurface
         ref="content"
         side="bottom"
         align="start"
-        :side-offset="POPOVER_GAP"
-        :collision-padding="8"
         role="dialog"
         aria-label="Language"
         data-testid="language-popover"
-        :class="['cwa:admin-font cwa:z-context cwa:flex cwa:max-h-[min(32rem,calc(100vh-1rem))] cwa:w-[min(22rem,calc(100vw-1rem))] cwa:flex-col cwa:bg-surface cwa:text-fg cwa:shadow-popover cwa:outline-1 cwa:outline-transparent', popoverOpen]"
+        look="own"
+        class="cwa:flex cwa:max-h-[min(32rem,calc(100vh-1rem))] cwa:w-[min(22rem,calc(100vw-1rem))] cwa:flex-col cwa:bg-surface cwa:text-fg cwa:shadow-popover cwa:outline-1 cwa:outline-transparent"
         @open-auto-focus="onOpenAutoFocus"
         @focus-outside.prevent
         @pointer-down-outside="keepForAnchor"
@@ -236,7 +234,7 @@ function keepForAnchor(event: CustomEvent<{ originalEvent: Event }>) {
             />
           </div>
         </div>
-      </PopoverContent>
+      </PopoverSurface>
     </PopoverPortal>
   </PopoverRoot>
 </template>

@@ -1,8 +1,8 @@
 <!-- A tooltip on the information surface, anchored to an element and opened by its caller. -->
 <script setup lang="ts">
-import { PopoverArrow, PopoverContent, PopoverPortal, PopoverRoot } from 'reka-ui'
-import { infoArrow, infoPopover } from './field-looks'
-import { POPOVER_GAP } from './popover-gap'
+import PopoverSurface from '#cwa/templates/components/core/ui/PopoverSurface.vue'
+import { PopoverArrow, PopoverPortal, PopoverRoot } from 'reka-ui'
+import { infoArrow } from './field-looks'
 
 defineOptions({ inheritAttrs: false })
 
@@ -18,14 +18,12 @@ const open = defineModel<boolean>('open', { required: true })
 <template>
   <PopoverRoot v-model:open="open">
     <PopoverPortal>
-      <PopoverContent
+      <PopoverSurface
         v-bind="$attrs"
         :reference="reference"
         :side="side"
-        :side-offset="POPOVER_GAP"
-        :collision-padding="8"
         aria-hidden="true"
-        :class="infoPopover"
+        look="info"
         @open-auto-focus.prevent
         @close-auto-focus.prevent
       >
@@ -42,7 +40,7 @@ const open = defineModel<boolean>('open', { required: true })
             vector-effect="non-scaling-stroke"
           />
         </PopoverArrow>
-      </PopoverContent>
+      </PopoverSurface>
     </PopoverPortal>
   </PopoverRoot>
 </template>

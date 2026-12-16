@@ -1,11 +1,9 @@
 <!-- An image upload field with an Alt chip that opens a popover to edit the image's alt text. -->
 <script setup lang="ts">
+import PopoverSurface from '#cwa/templates/components/core/ui/PopoverSurface.vue'
 import { focusRing } from '#cwa/templates/components/core/ui/focus-ring'
-import { POPOVER_GAP } from '../core/ui/popover-gap'
-import { keepForTriggerArea } from '../core/ui/keep-for-trigger-area'
-import { popoverOpen } from '../core/ui/open-motion'
 import { computed } from 'vue'
-import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
+import { PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import CwaUiFileUpload from './FileUpload.vue'
 import type { CwaUploadField } from './FileUpload.vue'
 import CwaUiInput from './Input.vue'
@@ -70,16 +68,13 @@ const altText = computed(() => altModel.value?.model.value ?? '')
           </button>
         </PopoverTrigger>
         <PopoverPortal>
-          <PopoverContent
+          <PopoverSurface
             side="top"
             align="start"
-            :side-offset="POPOVER_GAP"
-            :collision-padding="8"
             role="dialog"
             :aria-label="`${label} alt text`"
             data-testid="image-alt-popover"
-            :class="['cwa:admin-font cwa:z-context cwa:w-[min(20rem,calc(100vw-1rem))] cwa:bg-surface-menu cwa:p-3 cwa:text-fg cwa:shadow-popover cwa:outline-1 cwa:outline-transparent', popoverOpen]"
-            @focus-outside="keepForTriggerArea"
+            class="cwa:w-[min(20rem,calc(100vw-1rem))] cwa:p-3"
           >
             <PopoverFormSurface>
               <CwaUiInput
@@ -89,7 +84,7 @@ const altText = computed(() => altModel.value?.model.value ?? '')
                 width="full"
               />
             </PopoverFormSurface>
-          </PopoverContent>
+          </PopoverSurface>
         </PopoverPortal>
       </PopoverRoot>
     </template>

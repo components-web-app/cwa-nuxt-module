@@ -1,13 +1,11 @@
 <!-- A field for picking a range of whole days from a calendar popover. -->
 <script setup lang="ts">
-import { POPOVER_GAP } from '../core/ui/popover-gap'
-import { keepForTriggerArea } from '../core/ui/keep-for-trigger-area'
-import { popoverOpen } from '../core/ui/open-motion'
+import PopoverSurface from '#cwa/templates/components/core/ui/PopoverSurface.vue'
 import { computed, ref, useId } from 'vue'
 import type { DateValue } from '@internationalized/date'
 import { parseDate } from '@internationalized/date'
 import type { DateRange } from 'reka-ui'
-import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
+import { PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
 import Field from '../core/ui/Field.vue'
 import type { FieldWidth } from '../core/ui/Field.vue'
@@ -149,15 +147,12 @@ function clear() {
             </svg>
           </PopoverTrigger>
           <PopoverPortal>
-            <PopoverContent
+            <PopoverSurface
               align="start"
-              :side-offset="POPOVER_GAP"
-              :collision-padding="8"
               role="dialog"
               :aria-label="`${label}: choose days`"
               data-testid="day-range-popover"
-              :class="['cwa:admin-font cwa:z-context cwa:bg-surface-menu cwa:p-3 cwa:text-fg cwa:shadow-popover cwa:outline-1 cwa:outline-transparent', popoverOpen]"
-              @focus-outside="keepForTriggerArea"
+              class="cwa:p-3"
             >
               <Calendar
                 range
@@ -168,7 +163,7 @@ function clear() {
                 initial-focus
                 @update:model-value="onCalendarUpdate"
               />
-            </PopoverContent>
+            </PopoverSurface>
           </PopoverPortal>
         </PopoverRoot>
         <CwaUiButton

@@ -1,11 +1,10 @@
 <!-- The badge beside the bar's CTA saying how many places use the component, and listing them. -->
 <script lang="ts" setup>
-import { POPOVER_GAP } from '#cwa/templates/components/core/ui/popover-gap'
-import { keepForTriggerArea } from '#cwa/templates/components/core/ui/keep-for-trigger-area'
-import { infoArrow, infoPopover } from '#cwa/templates/components/core/ui/field-looks'
+import PopoverSurface from '#cwa/templates/components/core/ui/PopoverSurface.vue'
+import { infoArrow } from '#cwa/templates/components/core/ui/field-looks'
 import { focusRingInset, focusRingOnInfo } from '#cwa/templates/components/core/ui/focus-ring'
 import { computed, ref, watch } from 'vue'
-import { PopoverArrow, PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
+import { PopoverArrow, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { navigateTo } from '#app/composables/router'
 import { useCwa } from '#cwa/composables/public/cwa'
 import { CwaResourceTypes, getResourceTypeFromIri } from '#cwa/resources/resource-utils'
@@ -85,15 +84,12 @@ async function goTo(routePath: string) {
         </span>
       </PopoverTrigger>
       <PopoverPortal>
-        <PopoverContent
+        <PopoverSurface
           side="top"
           align="end"
-          :side-offset="POPOVER_GAP"
-          :collision-padding="8"
           :aria-label="`Used in ${usage.total} places`"
           data-testid="component-usage-list"
-          :class="infoPopover"
-          @focus-outside="keepForTriggerArea"
+          look="info"
         >
           <InfoPopoverTitle :title="`Used in ${usage.total} places`" />
           <div class="cwa:max-h-72 cwa:overflow-y-auto">
@@ -159,7 +155,7 @@ async function goTo(routePath: string) {
               vector-effect="non-scaling-stroke"
             />
           </PopoverArrow>
-        </PopoverContent>
+        </PopoverSurface>
       </PopoverPortal>
     </PopoverRoot>
     <span

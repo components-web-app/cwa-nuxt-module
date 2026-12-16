@@ -23,7 +23,7 @@ import {
 } from 'reka-ui'
 import Field from '../core/ui/Field.vue'
 import type { FieldWidth } from '../core/ui/Field.vue'
-import { POPOVER_GAP } from '../core/ui/popover-gap'
+import { popperPlacement } from '../core/ui/popover-gap'
 import ChevronGlyph from '../core/ui/ChevronGlyph.vue'
 import OptionIcon from '../core/ui/OptionIcon.vue'
 import CheckGlyph from '../core/ui/CheckGlyph.vue'
@@ -193,8 +193,7 @@ function chooseInSheet(next: unknown) {
             position="popper"
             side="bottom"
             align="start"
-            :side-offset="POPOVER_GAP"
-            :collision-padding="8"
+            v-bind="popperPlacement"
             :class="[menuPanel, 'cwa:min-w-(--reka-select-trigger-width)']"
             data-testid="select-menu"
           >

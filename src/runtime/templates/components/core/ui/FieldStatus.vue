@@ -1,9 +1,8 @@
 <!-- A field's status line and its popover for saving, saved, error, conflict and Undo. -->
 <script setup lang="ts">
-import { POPOVER_GAP } from './popover-gap'
-import { popoverOpen } from './open-motion'
+import PopoverSurface from '#cwa/templates/components/core/ui/PopoverSurface.vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { PopoverArrow, PopoverContent, PopoverRoot } from 'reka-ui'
+import { PopoverArrow, PopoverRoot } from 'reka-ui'
 import CwaUiButton from '../../ui/Button.vue'
 import FieldStatusTitle from './FieldStatusTitle.vue'
 import FieldStatusError from './FieldStatusError.vue'
@@ -275,16 +274,14 @@ defineExpose({ line, open: shown })
     :open="shown"
     @update:open="onOpenChange"
   >
-    <PopoverContent
+    <PopoverSurface
       ref="content"
       :reference="box ?? undefined"
       side="top"
       align="start"
-      :side-offset="POPOVER_GAP"
-      :collision-padding="8"
       :aria-label="title"
       data-testid="field-status-popover"
-      :class="['cwa:admin-font cwa:z-context cwa:w-max cwa:max-w-[min(20rem,calc(100vw-1rem))] cwa:bg-surface-menu cwa:p-popover cwa:text-control cwa:text-fg cwa:shadow-popover cwa:outline-none', popoverOpen]"
+      class="cwa:w-max cwa:max-w-[min(20rem,calc(100vw-1rem))] cwa:p-popover cwa:text-control"
       @open-auto-focus.prevent
       @close-auto-focus.prevent
       @escape-key-down="onEscape"
@@ -355,6 +352,6 @@ defineExpose({ line, open: shown })
         :height="6"
         class="cwa:fill-surface-menu"
       />
-    </PopoverContent>
+    </PopoverSurface>
   </PopoverRoot>
 </template>

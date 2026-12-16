@@ -1,11 +1,9 @@
 <!-- The manager bar's save status, with its badge and the popover listing the fields to fix. -->
 <script setup lang="ts">
-import { POPOVER_GAP } from '../ui/popover-gap'
-import { keepForTriggerArea } from '../ui/keep-for-trigger-area'
-import { popoverOpen } from '../ui/open-motion'
+import PopoverSurface from '#cwa/templates/components/core/ui/PopoverSurface.vue'
 import { computed, onBeforeUnmount, onMounted, ref, useId, useTemplateRef, watch } from 'vue'
-import { PopoverAnchor, PopoverArrow, PopoverClose, PopoverContent, PopoverPortal, PopoverRoot } from 'reka-ui'
-import { infoArrow, infoClose, infoPopover } from '../ui/field-looks'
+import { PopoverAnchor, PopoverArrow, PopoverClose, PopoverPortal, PopoverRoot } from 'reka-ui'
+import { infoArrow, infoClose } from '../ui/field-looks'
 import { focusRingInset } from '../ui/focus-ring'
 import XMarkIcon from '../../ui/icon/XMarkIcon.vue'
 import Spinner from '../../ui/Spinner.vue'
@@ -307,16 +305,13 @@ function reset() {
       </button>
     </PopoverAnchor>
     <PopoverPortal>
-      <PopoverContent
+      <PopoverSurface
         v-if="shownError"
         side="top"
         align="end"
-        :side-offset="POPOVER_GAP"
-        :collision-padding="8"
         :aria-label="`${shownError.editor.label ?? shownError.field}: not saved`"
         data-testid="bar-summary-popover"
-        :class="['cwa:admin-font cwa:z-context cwa:w-max cwa:max-w-[min(20rem,calc(100vw-1rem))] cwa:bg-surface-menu cwa:p-popover cwa:text-control cwa:text-fg cwa:shadow-popover cwa:outline-none', popoverOpen]"
-        @focus-outside="keepForTriggerArea"
+        class="cwa:w-max cwa:max-w-[min(20rem,calc(100vw-1rem))] cwa:p-popover cwa:text-control"
         @interact-outside="keepForOwnButton"
         @open-auto-focus="onOpenAutoFocus"
         @close-auto-focus="onCloseAutoFocus"
@@ -337,18 +332,15 @@ function reset() {
           :height="6"
           class="cwa:fill-surface-menu"
         />
-      </PopoverContent>
-      <PopoverContent
+      </PopoverSurface>
+      <PopoverSurface
         v-else
         side="top"
         align="end"
-        :side-offset="POPOVER_GAP"
-        :collision-padding="8"
         :aria-label="status.short"
         :aria-describedby="status.about ? aboutId : undefined"
         data-testid="bar-summary-popover"
-        :class="infoPopover"
-        @focus-outside="keepForTriggerArea"
+        look="info"
         @interact-outside="keepForOwnButton"
         @close-auto-focus="onCloseAutoFocus"
       >
@@ -386,7 +378,7 @@ function reset() {
             vector-effect="non-scaling-stroke"
           />
         </PopoverArrow>
-      </PopoverContent>
+      </PopoverSurface>
     </PopoverPortal>
   </PopoverRoot>
 </template>

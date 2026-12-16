@@ -1,11 +1,10 @@
 <!-- The ⓘ button and its information popover, opened by click, or also by hover. -->
 <script setup lang="ts">
+import PopoverSurface from '#cwa/templates/components/core/ui/PopoverSurface.vue'
 import { ref, useTemplateRef } from 'vue'
-import { PopoverArrow, PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
-import { infoArrow, infoPopover } from './field-looks'
+import { PopoverArrow, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
+import { infoArrow } from './field-looks'
 import { focusRingInset } from './focus-ring'
-import { POPOVER_GAP } from './popover-gap'
-import { keepForTriggerArea } from './keep-for-trigger-area'
 import StateGlyph from './StateGlyph.vue'
 import InfoPopoverTitle from './InfoPopoverTitle.vue'
 
@@ -123,19 +122,16 @@ function onOpenAutoFocus(event: Event) {
       </span>
     </PopoverTrigger>
     <PopoverPortal>
-      <PopoverContent
+      <PopoverSurface
         :reference="glyph ?? undefined"
         side="top"
-        :side-offset="POPOVER_GAP"
-        :collision-padding="8"
         :aria-label="label"
         data-testid="field-info-popover"
-        :class="infoPopover"
+        look="info"
         @open-auto-focus="onOpenAutoFocus"
         @close-auto-focus="onCloseAutoFocus"
         @pointerenter="onPointerenter"
         @pointerleave="onPointerleave"
-        @focus-outside="keepForTriggerArea"
       >
         <InfoPopoverTitle :title="label" />
         <p class="cwa:m-0 cwa:trim-text">
@@ -151,7 +147,7 @@ function onOpenAutoFocus(event: Event) {
             vector-effect="non-scaling-stroke"
           />
         </PopoverArrow>
-      </PopoverContent>
+      </PopoverSurface>
     </PopoverPortal>
   </PopoverRoot>
   <span

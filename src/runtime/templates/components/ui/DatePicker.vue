@@ -1,13 +1,11 @@
 <!-- The admin's date and time field: typed segments plus a calendar, saving a UTC ISO string or null. -->
 <script setup lang="ts">
-import { POPOVER_GAP } from '../core/ui/popover-gap'
-import { keepForTriggerArea } from '../core/ui/keep-for-trigger-area'
-import { popoverOpen } from '../core/ui/open-motion'
+import PopoverSurface from '#cwa/templates/components/core/ui/PopoverSurface.vue'
 import { computed, inject, ref, shallowRef, useId, watch } from 'vue'
 import { consola as logger } from 'consola'
 import type { DateValue } from '@internationalized/date'
 import { CalendarDateTime, toCalendarDate } from '@internationalized/date'
-import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
+import { PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { isZonedDateTime } from 'reka-ui/date'
 import { dateTimeZoneLabel, earliestSelectable, formatDateTime, fromLocalDateTime, toLocalDateTime } from '#cwa/resources/date-time-input'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
@@ -189,14 +187,11 @@ function onCalendarUpdate(date?: DateValue) {
             </svg>
           </PopoverTrigger>
           <PopoverPortal>
-            <PopoverContent
+            <PopoverSurface
               align="end"
-              :side-offset="POPOVER_GAP"
-              :collision-padding="8"
               role="dialog"
               :aria-label="`${label}: choose a date`"
-              :class="['cwa:admin-font cwa:z-context cwa:bg-surface-menu cwa:p-3 cwa:text-fg cwa:shadow-popover cwa:outline-none', popoverOpen]"
-              @focus-outside="keepForTriggerArea"
+              class="cwa:p-3"
             >
               <Calendar
                 :model-value="calendarValue"
@@ -206,7 +201,7 @@ function onCalendarUpdate(date?: DateValue) {
                 initial-focus
                 @update:model-value="onCalendarUpdate"
               />
-            </PopoverContent>
+            </PopoverSurface>
           </PopoverPortal>
         </PopoverRoot>
       </InputDate>
