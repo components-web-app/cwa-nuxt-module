@@ -1,41 +1,38 @@
 import { join } from 'path'
-import { statSync, readFileSync, readdirSync } from 'node:fs'
+import { statSync, readFileSync } from 'node:fs'
 import { defu } from 'defu'
 import {
   addComponent,
   addImports,
   addImportsDir,
   addPlugin,
-  addRouteMiddleware,
   addServerHandler,
   addServerTemplate,
   addTemplate,
   addTypeTemplate,
   createResolver,
   defineNuxtModule,
-  extendPages,
   updateTemplates,
   useLogger,
-  extendRouteRules,
   addServerPlugin,
   hasNuxtModule,
   tryResolveModule,
 } from '@nuxt/kit'
-import type { ComponentsDir, ModuleDependencies, Nuxt, NuxtPage } from '@nuxt/schema'
+import type { ComponentsDir, ModuleDependencies, Nuxt } from '@nuxt/schema'
 import { READINESS_DEFAULTS } from './runtime/build-shared/readiness-defaults'
 import { defaultSiteConfig } from './runtime/build-shared/site-config'
 import { layerPriority } from './build/cwa-layers'
 import { lucideNamesTypeTemplate } from './build/admin-resources'
 import { isPageDataFile } from './build/page-data-config'
-import { addExtensionAdminPages, extensionPageDataTemplate, extensionRouteRules } from './build/extensions'
+import { extensionPageDataTemplate } from './build/extensions'
 import type { CwaExtension } from './build/extensions'
-import { moveLoginPage, resolveLoginPath } from './build/login-path'
-import { frameAncestorRouteRules, framedPaths } from './build/frame-ancestors'
+import { resolveLoginPath } from './build/login-path'
 import { cwaRuntimeOptions } from './build/runtime-options'
 import { adminOptionsTemplate, builtInRenderers, componentGroupDeclarationsTemplate, componentNames, componentNamesTemplate, cwaConfigTemplate, extensionAreasTemplate, extensionMenuTemplate, loginPathTemplate, optionsTemplate, pageDataTemplate, renderOptionsTemplate, serverOptionsTemplate, styleClasses, stylesTemplate, themeTemplate } from './build/cwa-build'
 import { SITEMAP_CACHE_DEFAULTS } from './runtime/build-shared/sitemap-cache-defaults'
 import type { CwaModuleOptions, CwaPageDataMeta } from './runtime/types'
 import { filterAdminPrefetches, optimizeCwaDeps } from './build/bundle'
+import { addCwaPages, addCwaRouteRules, addFrameAncestorRules, collectExtensions } from './build/cwa-routes'
 import { createModuleBuild } from './build/module-build'
 import { NAME } from './build/module-context'
 import type { CwaModuleContext } from './build/module-context'
@@ -77,34 +74,6 @@ declare module 'nuxt/schema' {
         reportOnly: boolean
       }
     }
-  }
-}
-
-const CWA_PAGE_ROUTE_KEY = 'cwa-page'
-
-function createDefaultCwaPages(
-  pages: NuxtPage[],
-  pageComponentFilePath: string,
-  maxDepth: number,
-  layout: string,
-) {
-  const segments: string[] = []
-  for (let depth = 0; depth <= maxDepth; depth++) {
-    if (depth > 0) {
-      segments.push(`:cwaPage${depth}`)
-    }
-    pages.push({
-      name: `cwaPage${depth}`,
-      path: `/${segments.join('/')}`,
-      file: pageComponentFilePath,
-      meta: {
-        cwa: {
-          fetch: true,
-        },
-        layout,
-        key: CWA_PAGE_ROUTE_KEY,
-      },
-    })
   }
 }
 
@@ -210,11 +179,9 @@ export default defineNuxtModule<CwaModuleOptions>({
       vueTemplatesDir: resolve('./runtime/templates'),
       extensions: [],
     }
-    const { loginPath, rootLayoutName, vueTemplatesDir, extensions } = context
+    const { loginPath, vueTemplatesDir, extensions } = context
 
-    extendRouteRules('/_cwa/**', { ssr: false, robots: false })
-    extendRouteRules('/**', { appLayout: rootLayoutName })
-    extendRouteRules(loginPath, { appMiddleware: { 'cwa-login': true } })
+    addCwaRouteRules(context)
 
     const runtimeDir = resolve('./runtime')
     nuxt.options.build.transpile.push(runtimeDir)
@@ -228,20 +195,7 @@ export default defineNuxtModule<CwaModuleOptions>({
 
     logger.info(`Configuring CWA default pages and components...`)
 
-    extendPages((pages: NuxtPage[]) => {
-      moveLoginPage(pages, loginPath, resolve('./layer/pages/login.vue'))
-      const pageComponent = resolve(vueTemplatesDir, 'cwa-page.vue')
-      createDefaultCwaPages(pages, pageComponent, options.pagesDepth || 4, rootLayoutName)
-    })
-
-    addRouteMiddleware({ name: 'cwa-extension-area', path: resolve('./runtime/middleware/extension-area-middleware') })
-    extendPages((pages: NuxtPage[]) => {
-      addExtensionAdminPages(pages, extensions, resolve(vueTemplatesDir, 'extension-area.vue'), { types: resolve(vueTemplatesDir, 'extension-page-data-types.vue'), list: resolve(vueTemplatesDir, 'extension-page-data-list.vue'), item: resolve(vueTemplatesDir, 'extension-page-data-item.vue') })
-    })
-
-    nuxt.hook('pages:routerOptions', ({ files }) => {
-      files.splice(1, 0, { path: resolve('./runtime/router/router.options') })
-    })
+    addCwaPages(context)
 
     const cwaVueComponentsDir = join(vueTemplatesDir, 'components')
 
@@ -262,18 +216,6 @@ export default defineNuxtModule<CwaModuleOptions>({
 
     const build = createModuleBuild(context)
     const { layers, layerFiles, readers, cwaBuild, resolvedConfig } = build
-
-    function builtInAdminPaths() {
-      return ['connect', ...new Set(readdirSync(resolve('./layer/pages/_cwa/index')).filter(name => !name.includes('.spec.')).map(name => name.replace(/\.vue$/, '')))]
-    }
-
-    async function collectExtensions() {
-      await nuxt.callHook('cwa:extend', (extension) => {
-        extensions.push(extension)
-      })
-      cwaBuild().checkExtensions(builtInAdminPaths())
-      extensionRouteRules((nuxt.options.routeRules ??= {}) as Record<string, Record<string, unknown>>, extensions)
-    }
 
     function resolveSessionEndCaches(): string[] {
       if (!hasNuxtModule('@vite-pwa/nuxt', nuxt)) {
@@ -305,11 +247,8 @@ export default defineNuxtModule<CwaModuleOptions>({
     }
 
     nuxt.hook('modules:done', async () => {
-      await collectExtensions()
-      const appRouteRules = defu({}, nuxt.options.nitro?.routeRules, nuxt.options.routeRules) as Record<string, Record<string, unknown>>
-      for (const routeRules of [nuxt.options.routeRules ??= {}, (nuxt.options.nitro ??= {}).routeRules ??= {}]) {
-        frameAncestorRouteRules(routeRules as Record<string, Record<string, unknown>>, appRouteRules, framedPaths(loginPath))
-      }
+      await collectExtensions(context, build)
+      addFrameAncestorRules(context)
       logger.info(`Configuring template to propagate module options and adding plugin for ${NAME} module...`)
       const topBarDefault = cwaBuild().topBarDefault(options.admin?.topBar)
       const startInEditMode = options.admin?.startInEditMode === true

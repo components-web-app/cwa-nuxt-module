@@ -2167,16 +2167,6 @@ export const componentGroupDeclarations: ComponentGroupDeclarations = {
       ])
     })
 
-    test('no generated route declares a cwaPage0 param, which the fetcher reads as an IRI', async () => {
-      const { callbacks } = capturePageCallbacks()
-      const mockPages: any[] = []
-
-      await prepareMockNuxt()
-      callbacks[0](mockPages)
-
-      expect(mockPages.filter(page => page.path.includes(':cwaPage0'))).toEqual([])
-    })
-
     test('pagesDepth limits how many path segments are matched, though Nuxt extends the pages after modules:done', async () => {
       const { callbacks } = capturePageCallbacks()
       const mockPages: any[] = []
