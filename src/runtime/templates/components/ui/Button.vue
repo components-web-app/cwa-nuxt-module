@@ -76,9 +76,11 @@ const boxClasses = computed(() => {
 
 const moreVariant = computed<ButtonVariant>(() => label ? variant : 'soft')
 
+const stretchedMore = 'cwa:relative cwa:h-full cwa:aspect-square cwa:pointer-coarse:min-w-hit cwa:after:absolute cwa:after:left-0 cwa:after:-top-cta-inset cwa:after:-right-cta-inset cwa:after:-bottom-[calc(var(--cwa-spacing-cta-inset)+1px)] cwa:after:content-[\'\']'
+
 const moreClasses = computed(() => {
   const look = buttonLooks[moreVariant.value][tone]
-  const box = stretch ? 'cwa:h-full cwa:aspect-square' : 'cwa:size-control cwa:pointer-coarse:size-hit'
+  const box = stretch ? stretchedMore : 'cwa:size-control cwa:pointer-coarse:size-hit'
   return [box, look.rest, 'cwa:cursor-pointer']
 })
 

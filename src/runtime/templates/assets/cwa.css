@@ -2676,6 +2676,22 @@
   content: var(--tw-content);
   inset: 0px;
 }
+.cwa\:after\:-top-cta-inset::after {
+  content: var(--tw-content);
+  top: calc(var(--cwa-spacing-cta-inset) * -1);
+}
+.cwa\:after\:-right-cta-inset::after {
+  content: var(--tw-content);
+  right: calc(var(--cwa-spacing-cta-inset) * -1);
+}
+.cwa\:after\:-bottom-\[calc\(var\(--cwa-spacing-cta-inset\)\+1px\)\]::after {
+  content: var(--tw-content);
+  bottom: calc(calc(var(--cwa-spacing-cta-inset) + 1px) * -1);
+}
+.cwa\:after\:left-0::after {
+  content: var(--tw-content);
+  left: 0px;
+}
 .cwa\:after\:h-px::after {
   content: var(--tw-content);
   height: 1px;
