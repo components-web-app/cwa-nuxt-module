@@ -33,6 +33,7 @@ export interface ResourceModelField<T = unknown> {
   state?: { readonly value: CwaFieldState }
   retry?: () => Promise<void>
   reset?: () => Promise<void>
+  invalid?: (message?: string) => void
   /** @internal */
   editorKey?: { iri: () => string | undefined, field: string }
 }

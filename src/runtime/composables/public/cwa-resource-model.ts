@@ -357,6 +357,10 @@ export function useCwaResourceModel<T, S = T>(iri: Ref<string | undefined>, prop
     return queue.send({ value, iri: iri.value!, endpoint: endpoint.value })
   }
 
+  function invalid(message?: string) {
+    record(iri.value, (states, target, field) => states.invalid($cwa, target, field, message))
+  }
+
   async function reset() {
     if (remoteChange.value) {
       remoteChange.value.accept()
@@ -390,6 +394,7 @@ export function useCwaResourceModel<T, S = T>(iri: Ref<string | undefined>, prop
     state,
     retry,
     reset,
+    invalid,
     model: shown,
     remoteChange: shownRemoteChange,
     focus,

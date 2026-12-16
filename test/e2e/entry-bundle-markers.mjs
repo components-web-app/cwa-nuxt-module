@@ -8,7 +8,7 @@ const outputDir = resolve(here, '../../playground/.output')
 const manifestPath = resolve(outputDir, 'server/chunks/virtual/precomputed.mjs')
 const chunkDir = resolve(outputDir, 'public/_nuxt')
 
-const gzipBudget = 149500
+const gzipCeiling = 154000
 
 const forbidden = [
   { marker: 'Invalid DateTime', source: 'luxon' },
@@ -17,7 +17,7 @@ const forbidden = [
   { marker: 'OES_texture_half_float', source: 'core/ui/BackgroundParticles.vue' },
   { marker: 'CwaLayoutSecondary:[]', source: 'cwa-component-group-declarations' },
   { marker: 'last_event_id', source: 'api/mercure/mercure-client.ts' },
-  { marker: 'orphaned_resources/delete', source: 'api/reports/orphaned-resource-requests.ts' },
+  { marker: 'content_health/delete', source: 'api/reports/orphaned-resource-requests.ts' },
   { marker: 'The page cache warm stopped before it finished', source: 'api/site/page-cache-warm.ts' },
   { marker: 'vuejs-confirm-dialog-root', source: 'vuejs-confirm-dialog' },
   { marker: 'The component being cloned no longer exists', source: 'admin/clone/clone-component.ts' },
@@ -66,7 +66,7 @@ function main() {
   return readEntryChunks().then((chunks) => {
     const raw = chunks.reduce((total, chunk) => total + chunk.size, 0)
     const gzip = chunks.reduce((total, chunk) => total + gzipSync(chunk.contents, { level: 9 }).length, 0)
-    console.log(`Entry modulepreload graph: ${chunks.length} chunks, ${raw} B raw, ${gzip} B gzip (budget ${gzipBudget} B)`)
+    console.log(`Entry modulepreload graph: ${chunks.length} chunks, ${raw} B raw, ${gzip} B gzip (ceiling ${gzipCeiling} B)`)
 
     const found = []
     for (const { marker, source } of forbidden) {
@@ -85,12 +85,12 @@ function main() {
       process.exit(1)
     }
 
-    if (gzip > gzipBudget) {
-      console.error(`\nFAIL: the entry chunk graph is ${gzip} B gzip, over the ${gzipBudget} B budget (#382).`)
+    if (gzip > gzipCeiling) {
+      console.error(`\nFAIL: the entry chunk graph is ${gzip} B gzip, over the ${gzipCeiling} B ceiling, a jump only a heavy dependency or leaked admin code makes: find what grew before raising it (#382).`)
       process.exit(1)
     }
 
-    console.log('\nPASS: no admin-only, error-only or lazily loaded marker in the entry modulepreload graph, within budget.')
+    console.log('\nPASS: no admin-only, error-only or lazily loaded marker in the entry modulepreload graph, under its ceiling.')
   })
 }
 

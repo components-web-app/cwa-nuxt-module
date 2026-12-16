@@ -225,6 +225,18 @@ export function held(owner: FieldStateOwner, iri: Iri, field: string, change: Cw
   put(owner, iri, field, status ? { ...base(state), status } : undefined)
 }
 
+export function invalid(owner: FieldStateOwner, iri: Iri, field: string, message: string | undefined) {
+  if (!stored(owner, iri)) {
+    return
+  }
+  const state = stateOf(owner, iri, field)
+  if (message) {
+    put(owner, iri, field, { ...base(state), status: 'error', waiting: false, error: { kind: 'invalid', message } })
+    return
+  }
+  state?.error?.kind === 'invalid' && put(owner, iri, field, undefined)
+}
+
 export function cleared(owner: FieldStateOwner, iri: Iri, field: string) {
   stored(owner, iri) && put(owner, iri, field, undefined)
 }

@@ -4,6 +4,21 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Breaking
+
+- `$cwa.siteConfig.purgeHttpCache` must be given a body: `{ all: true }` purges everything, as Purge all cached data now sends, else paths or tags (needs api-components-bundle 2.0.0-alpha.69) [#760](https://github.com/components-web-app/cwa-nuxt-module/pull/760)
+- The orphan reports read the bundle's health check endpoints (`/_/content_health`, `/_/uploadable_health`), and the unknown files hint names `health_check.uploadable.excluded_paths` (needs api-components-bundle 2.0.0-alpha.69) [#760](https://github.com/components-web-app/cwa-nuxt-module/pull/760)
+
+### Changed
+
+- Schedule closes the manager bar and puts focus on the component, as Publish now does [#767](https://github.com/components-web-app/cwa-nuxt-module/pull/767)
+- Dependencies move to their latest versions, including `nuxt-og-image` `^7.4.1` (needed with satori 0.65) and the newer Nuxt SEO modules, and `semver` 6 is raised to 6.3.2 for GHSA-rfgr-cjwv-66j6; reka-ui stays `~2.11.0` [#761](https://github.com/components-web-app/cwa-nuxt-module/pull/761)
+- reka-ui moves to `^2.12.0`, which loads popover, tooltip and hover-card content on first open; the resource stack's opening fade stays on its panel [#762](https://github.com/components-web-app/cwa-nuxt-module/pull/762)
+
+### Fixed
+
+- A Link URL that fails its check shows as an error on its field, bar status, tab and outline after blur or Enter, and Publish is disabled until it is fixed, a press going to the field [#765](https://github.com/components-web-app/cwa-nuxt-module/pull/765)
+- In edit mode, links on an app page with no CWA page or layout work as on an admin page, instead of opening the link menu [#766](https://github.com/components-web-app/cwa-nuxt-module/pull/766), [#537](https://github.com/components-web-app/cwa-nuxt-module/issues/537)
 ### Added
 
 - `CwaAdminList` takes `searchFields`, `headTitle` and a `fetchUrl` that may come later, emits `loaded`, announces one item with `singularNoun`, and shows its `back` slot above its own heading outside an area; the built-in Layouts, Pages, Users and Data lists are built on it (architecture review)

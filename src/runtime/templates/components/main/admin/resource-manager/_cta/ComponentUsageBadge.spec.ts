@@ -86,7 +86,7 @@ function links(list: HTMLElement | null) {
 }
 
 async function routerEditingOn(path: string) {
-  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:path(.*)*', component: defineComponent({ render: () => null }) }] })
+  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:path(.*)*', meta: { cwa: { fetch: true } }, component: defineComponent({ render: () => null }) }] })
   const state = { isEditing: false }
   const guard = new NavigationGuard(router, { useStore: () => ({ state }) } as unknown as AdminStore)
   router.beforeEach(guard.adminNavigationGuardFn)

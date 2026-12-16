@@ -528,6 +528,7 @@ describe('Orphaned resources page', () => {
       expect(fileRows(wrapper, 'unknown')).toEqual([expect.stringContaining('files/logo.png')])
       expect(fileRows(wrapper, 'unknown')[0]).toContain('local')
       expect(section.text()).toContain('do not look like files the CWA uploaded')
+      expect(section.text()).toContain('exclude their location in the API\'s health_check.uploadable.excluded_paths.')
       expect(section.findAll('button').map(b => b.attributes('aria-label'))).toEqual(['Copy path files/logo.png'])
     })
 

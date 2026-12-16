@@ -68,7 +68,7 @@ describe('pageCachePurgeBody (#484)', () => {
     ])
   })
 
-  test('has no body for a page with no manifest, because a request without a body flushes everything', () => {
+  test('has no body for a page with no manifest, because the API refuses an empty purge', () => {
     expect(pageCachePurgeBody(undefined)).toBeUndefined()
     expect(pageCachePurgeBody([])).toBeUndefined()
   })

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { computed } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
-import { edited, failed, failedSaves, forgetFailedSave, held, cleared, onFailedSavesChange, retryWrite, settled, skipped, started, succeeded, trackFailedSave, unqueued, violationField, writeRefused, writeSaved } from './field-states'
+import { edited, failed, failedSaves, forgetFailedSave, held, cleared, invalid, onFailedSavesChange, retryWrite, settled, skipped, started, succeeded, trackFailedSave, unqueued, violationField, writeRefused, writeSaved } from './field-states'
 import type { FailedSave } from './field-states'
 import { ResourcesStore } from '#cwa/storage/stores/resources/resources-store'
 import { CwaServices } from '#cwa/cwa-services'
@@ -371,6 +371,38 @@ describe('field states (#458)', () => {
       cleared(owner, undefined, 'title')
       unqueued(owner, undefined, 'title')
     }).not.toThrow()
+  })
+})
+
+describe('a value the field refuses to send shows as an error on that field', () => {
+  test('an invalid value is an error the bar, tab badges and outline count, with the field\'s own message', () => {
+    const link = entry()
+    edited(owner, link, 'rawPath')
+
+    invalid(owner, link, 'rawPath', 'Use a full address')
+
+    expect(statesOf(link)?.rawPath).toStrictEqual({ status: 'error', waiting: false, slow: false, error: { kind: 'invalid', message: 'Use a full address' } })
+  })
+
+  test('clearing it removes only an invalid error, never a failed save', () => {
+    const link = entry()
+    invalid(owner, link, 'rawPath', 'Use a full address')
+    invalid(owner, link, 'rawPath', undefined)
+    expect(statesOf(link)?.rawPath).toBeUndefined()
+
+    started(owner, link, ['rawPath'])
+    failed(owner, link, ['rawPath'], httpError(500, { detail: 'Server down' }))
+    invalid(owner, link, 'rawPath', undefined)
+    expect(statesOf(link)?.rawPath?.error).toStrictEqual({ kind: 'server', status: 500, message: 'Server down' })
+  })
+
+  test('typing again turns it back into a waiting change', () => {
+    const link = entry()
+    invalid(owner, link, 'rawPath', 'Use a full address')
+
+    edited(owner, link, 'rawPath')
+
+    expect(statesOf(link)?.rawPath).toStrictEqual({ status: 'pending', waiting: true, slow: false })
   })
 })
 

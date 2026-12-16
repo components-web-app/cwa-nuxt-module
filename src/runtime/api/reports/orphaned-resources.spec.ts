@@ -33,14 +33,14 @@ describe('OrphanedResources', () => {
     const report = { generatedAt: '2026-09-25T10:00:00+00:00', components: [], componentPositions: [], componentGroups: [] }
     mockFetch.mockResolvedValueOnce(report)
     await expect(service.fetchReport()).resolves.toBe(report)
-    expect(mockFetch).toHaveBeenCalledWith('/_/orphaned_resources', undefined)
+    expect(mockFetch).toHaveBeenCalledWith('/_/content_health', undefined)
   })
 
   test('a poll for a new report is a background request, for either report', async () => {
     const { service, mockFetch } = buildService()
     await service.fetchReport(true)
     await service.fetchFileReport(true)
-    expect(mockFetch.mock.calls).toEqual([['/_/orphaned_resources', { background: true }], ['/_/orphaned_files', { background: true }]])
+    expect(mockFetch.mock.calls).toEqual([['/_/content_health', { background: true }], ['/_/uploadable_health', { background: true }]])
   })
 
   test('rejects with the fetch error when no report has been stored', async () => {
@@ -54,7 +54,7 @@ describe('OrphanedResources', () => {
     const { service, mockFetch, mockGetRequestOptions } = buildService()
     await service.requestScan()
     expect(mockGetRequestOptions).toHaveBeenCalledWith('POST')
-    expect(mockFetch).toHaveBeenCalledWith('/_/orphaned_resources/scan', { method: 'POST', headers: { accept: 'application/ld+json,application/json' } })
+    expect(mockFetch).toHaveBeenCalledWith('/_/content_health/scan', { method: 'POST', headers: { accept: 'application/ld+json,application/json' } })
     expect(mockFetch.mock.calls[0]![1]).not.toHaveProperty('body')
   })
 
@@ -69,7 +69,7 @@ describe('OrphanedResources', () => {
       mockFetch.mockResolvedValueOnce(result)
       await expect(service.deleteOrphans({ iris: ['/component/html_contents/abc', '/_/component_groups/abc'] })).resolves.toBe(result)
       expect(mockGetRequestOptions).toHaveBeenCalledWith('POST')
-      expect(mockFetch).toHaveBeenCalledWith('/_/orphaned_resources/delete', {
+      expect(mockFetch).toHaveBeenCalledWith('/_/content_health/delete', {
         method: 'POST',
         headers: { accept: 'application/ld+json,application/json' },
         body: { iris: ['/component/html_contents/abc', '/_/component_groups/abc'] },
@@ -85,7 +85,7 @@ describe('OrphanedResources', () => {
     test('asks for everything with all set to true', async () => {
       const { service, mockFetch } = buildService()
       await service.deleteOrphans({ all: true })
-      expect(mockFetch).toHaveBeenCalledWith('/_/orphaned_resources/delete', {
+      expect(mockFetch).toHaveBeenCalledWith('/_/content_health/delete', {
         method: 'POST',
         headers: { accept: 'application/ld+json,application/json' },
         body: { all: true },
@@ -130,7 +130,7 @@ describe('OrphanedResources', () => {
       const report = { generatedAt: '2026-09-25T10:00:00.123456+00:00', orphanedFiles: [], missingFiles: [] }
       mockFetch.mockResolvedValueOnce(report)
       await expect(service.fetchFileReport()).resolves.toBe(report)
-      expect(mockFetch).toHaveBeenCalledWith('/_/orphaned_files', undefined)
+      expect(mockFetch).toHaveBeenCalledWith('/_/uploadable_health', undefined)
     })
 
     test('rejects with the fetch error when no file report has been stored', async () => {
@@ -144,7 +144,7 @@ describe('OrphanedResources', () => {
       const { service, mockFetch, mockGetRequestOptions } = buildService()
       await service.requestFileScan()
       expect(mockGetRequestOptions).toHaveBeenCalledWith('POST')
-      expect(mockFetch).toHaveBeenCalledWith('/_/orphaned_files/scan', { method: 'POST', headers })
+      expect(mockFetch).toHaveBeenCalledWith('/_/uploadable_health/scan', { method: 'POST', headers })
       expect(mockFetch.mock.calls[0]![1]).not.toHaveProperty('body')
     })
 
@@ -153,7 +153,7 @@ describe('OrphanedResources', () => {
       const result = { deleted: [{ adapter: 'local', path: 'files/a.png' }], rejected: [{ path: 'files/b.png', reason: 'delete_failed' }] }
       mockFetch.mockResolvedValueOnce(result)
       await expect(service.deleteOrphanedFiles({ paths: ['files/a.png', 'files/b.png'] })).resolves.toBe(result)
-      expect(mockFetch).toHaveBeenCalledWith('/_/orphaned_files/delete', { method: 'POST', headers, body: { paths: ['files/a.png', 'files/b.png'] } })
+      expect(mockFetch).toHaveBeenCalledWith('/_/uploadable_health/delete', { method: 'POST', headers, body: { paths: ['files/a.png', 'files/b.png'] } })
     })
 
     test('a path listed on more than one adapter is sent once', async () => {
@@ -165,7 +165,7 @@ describe('OrphanedResources', () => {
     test('asks for every orphaned file with all set to true', async () => {
       const { service, mockFetch } = buildService()
       await service.deleteOrphanedFiles({ all: true })
-      expect(mockFetch).toHaveBeenCalledWith('/_/orphaned_files/delete', { method: 'POST', headers, body: { all: true } })
+      expect(mockFetch).toHaveBeenCalledWith('/_/uploadable_health/delete', { method: 'POST', headers, body: { all: true } })
     })
 
     test('an empty path list, or a body with neither paths nor all set to true, sends no request', async () => {

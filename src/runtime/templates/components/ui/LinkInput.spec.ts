@@ -26,8 +26,16 @@ vi.mock('#cwa/composables/public/cwa', () => ({
 vi.mock('#cwa/resources/model-editors', () => ({ registerModelEditor: vi.fn(() => () => {}), typedLocalValue: () => undefined, labelModelField: vi.fn(), modelFieldLabel: vi.fn() }))
 vi.mock('#cwa/resources/realtime-view', () => ({ realtimeView: () => ({ view: { value: undefined }, load: vi.fn().mockResolvedValue(undefined) }) }))
 vi.mock('#cwa/composables/public/cwa-resource-endpoint', () => ({ useCwaResourceEndpoint: () => ({ endpoint: { value: '/component/links/1' } }) }))
-vi.mock('#cwa/resources/field-state-writer', () => ({
-  writeFieldStates: (write: (states: any) => void) => write({
+vi.mock('#cwa/resources/field-state-writer', async () => {
+  const { invalid } = await vi.importActual<typeof import('#cwa/admin/saving/field-states')>('#cwa/admin/saving/field-states')
+  const owner = {
+    resources: { getResource: () => ({ value: store.entry }) },
+    resourcesManager: { setFieldState: (_iri: string, field: string, state: unknown) => {
+      store.entry.fieldStates = { ...store.entry.fieldStates, [field]: state }
+    } },
+  }
+  return { writeFieldStates: (write: (states: any) => void) => write({
+    invalid: (_owner: unknown, iri: string, field: string, message: string | undefined) => invalid(owner as never, iri, field, message),
     edited: () => {},
     unqueued: () => {},
     skipped: () => {},
@@ -39,8 +47,8 @@ vi.mock('#cwa/resources/field-state-writer', () => ({
     settled: (_owner: unknown, _iri: string, fields: string[]) => fields.forEach((field) => {
       store.entry.fieldStates = { ...store.entry.fieldStates, [field]: { status: 'saved', waiting: false, slow: false, savedAt: Date.now() } }
     }),
-  }),
-}))
+  }) }
+})
 
 enableAutoUnmount(afterEach)
 
@@ -116,10 +124,47 @@ describe('CwaUiLinkInput and CwaUiEitherOr (#460)', () => {
     expect(wrapper.find('[data-testid="input-invalid"]').exists()).toBe(false)
 
     await input.trigger('focusout')
-    expect(wrapper.get('[data-testid="input-invalid"]').text()).toBe('Use a page address starting /, a full address starting https://, #section, mailto: or tel:, or choose a page')
+    await flushPromises()
+    expect(store.entry.fieldStates.rawPath.error).toStrictEqual({ kind: 'invalid', message: 'Use a page address starting /, a full address starting https://, #section, mailto: or tel:, or choose a page' })
+    expect(wrapper.get('[data-cwa-field="rawPath"] [data-testid="field-status-line"]').attributes('data-line')).toBe('error')
     expect(input.attributes('placeholder')).toBe('https://…')
     expect(input.attributes('aria-invalid')).toBe('true')
     vi.useRealTimers()
+  })
+
+  test('the URL\'s error goes while it is being edited again, and a valid URL then saves with no error', async () => {
+    vi.useFakeTimers()
+    const { wrapper } = await mountLink({ route: null, rawPath: null })
+    await segment(wrapper, 'URL').trigger('click')
+    const input = wrapper.get('input[type="url"]')
+    await input.setValue('about us')
+    await input.trigger('focusout')
+    await flushPromises()
+    expect(store.entry.fieldStates.rawPath?.status).toBe('error')
+
+    await input.trigger('focusin')
+    await flushPromises()
+    expect(store.entry.fieldStates.rawPath).toBeUndefined()
+
+    await input.setValue('/about')
+    await input.trigger('keydown', { key: 'Enter' })
+    vi.advanceTimersByTime(250)
+    await flushPromises()
+    expect(mockUpdateResource).toHaveBeenCalledWith(expect.objectContaining({ data: { rawPath: '/about' } }))
+    expect(store.entry.fieldStates.rawPath.status).toBe('saved')
+    vi.useRealTimers()
+  })
+
+  test('the URL\'s error is dropped when the bar closes, as the value typed goes with it', async () => {
+    const { wrapper } = await mountLink({ route: null, rawPath: 'about us' })
+    await wrapper.get('input[type="url"]').trigger('focusout')
+    await flushPromises()
+    expect(store.entry.fieldStates.rawPath?.status).toBe('error')
+
+    wrapper.unmount()
+    await flushPromises()
+
+    expect(store.entry.fieldStates.rawPath).toBeUndefined()
   })
 
   test('after the save that cleared the page, the URL keeps a saved line with Undo, which puts the page back in one save', async () => {
@@ -184,7 +229,7 @@ describe('CwaUiLinkInput and CwaUiEitherOr (#460)', () => {
     const { wrapper } = await mountLink({ route: null, rawPath: 'about us' })
     await wrapper.get('input[type="url"]').trigger('focusout')
     await flushPromises()
-    expect(wrapper.find('[data-testid="input-invalid"]').exists()).toBe(true)
+    expect(store.entry.fieldStates.rawPath?.status).toBe('error')
 
     expect(await axe(wrapper.element as HTMLElement)).toHaveNoViolations()
   })

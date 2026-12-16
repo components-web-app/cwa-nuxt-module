@@ -298,6 +298,7 @@ defineExpose({ line, open: shown })
       <FieldStatusError
         v-if="line === 'error'"
         :message="state.error?.message"
+        :can-retry="state.error?.kind !== 'invalid'"
         @retry="retry"
         @reset="reset"
       />

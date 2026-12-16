@@ -1451,6 +1451,7 @@ test.describe('in-page editing', () => {
     const { page } = t
     await page.setViewportSize({ width: 390, height: 844 })
     await openEditMode(t)
+    await page.locator('.ProseMirror').filter({ hasText: texts.source }).first().waitFor()
     const component = page.getByText(texts.source, { exact: true }).first()
     await component.waitFor()
     await page.locator('[tabindex="0"]', { has: component }).first().waitFor()
@@ -1625,7 +1626,7 @@ async function answerNoAssistants(t) {
 async function answerDashboard(t, missingFiles = []) {
   const { page, base } = t
   await answerDashboardTotals(t)
-  await page.route('**/_/orphaned_files', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ generatedAt: '2026-12-01T10:00:00.000000+00:00', orphanedFiles: [], missingFiles }), headers: { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true' } }))
+  await page.route('**/_/uploadable_health', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ generatedAt: '2026-12-01T10:00:00.000000+00:00', orphanedFiles: [], missingFiles }), headers: { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true' } }))
 }
 
 test('62. with collaborative editing unavailable the header shows one icon: on a phone beside Edit, clear of the page settings button and the menu, and on a wide admin page without moving the top bar, whose links stay centred on the header; a click explains it', async ({ cwa: t }) => {
@@ -4120,7 +4121,7 @@ test('122. the Dashboard\'s Needs attention panel appears above the cards withou
     release = resolve
   })
   await answerDashboard(t, ['a', 'b'].map(name => ({ adapter: 'local', path: `${name}.png`, resource: `/component/images/${name}` })))
-  await page.route('**/_/orphaned_resources', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ generatedAt: '2026-12-01T10:00:00.000000+00:00', componentGroups: [], componentPositions: [], components: [] }), headers }))
+  await page.route('**/_/content_health', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ generatedAt: '2026-12-01T10:00:00.000000+00:00', componentGroups: [], componentPositions: [], components: [] }), headers }))
   await page.route('**/_/version', route => route.fulfill({ contentType: 'application/json', body: '{"version":"2.0.0"}', headers }))
   await page.route('**/_/site_config_parameters', async (route) => {
     await released
@@ -4507,8 +4508,8 @@ test('128. Site settings\' History tab lists every version with its filters in t
     version('1', { kind: 'reorder', resource: `${apiPrefix}/_/component_groups/1`, resourceType: 'ComponentGroup', label: 'primary', before: { componentPositions: [`${apiPrefix}/_/component_positions/1`, `${apiPrefix}/_/component_positions/2`] }, after: { componentPositions: [`${apiPrefix}/_/component_positions/2`, `${apiPrefix}/_/component_positions/1`] } }),
   ]
   const answered = { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true' }
-  await page.route('**/_/orphaned_resources', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ generatedAt: '2026-12-01T10:00:00.000000+00:00', componentGroups: [], componentPositions: [], components: [] }), headers: answered }))
-  await page.route('**/_/orphaned_files', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ generatedAt: '2026-12-01T10:00:00.000000+00:00', orphanedFiles: [], missingFiles: [] }), headers: answered }))
+  await page.route('**/_/content_health', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ generatedAt: '2026-12-01T10:00:00.000000+00:00', componentGroups: [], componentPositions: [], components: [] }), headers: answered }))
+  await page.route('**/_/uploadable_health', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ generatedAt: '2026-12-01T10:00:00.000000+00:00', orphanedFiles: [], missingFiles: [] }), headers: answered }))
   await page.route('**/_/version', route => route.fulfill({ contentType: 'application/json', body: '{"version":"2.0.0"}', headers: answered }))
   const reads = []
   const posts = []
@@ -5443,8 +5444,8 @@ test('138. Site settings\' Security log lists sign-ins and account changes in wo
     event('-2', { createdAt: '2026-11-28T12:00:00+00:00', event: 'user_disabled', target: { '@id': `${apiPrefix}/users/3`, 'type': 'User', 'label': 'deleted-user-3f9a0c1d2e4b5a6f' } }),
   ]
   const answered = { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true' }
-  await page.route('**/_/orphaned_resources', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ generatedAt: '2026-12-01T10:00:00.000000+00:00', componentGroups: [], componentPositions: [], components: [] }), headers: answered }))
-  await page.route('**/_/orphaned_files', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ generatedAt: '2026-12-01T10:00:00.000000+00:00', orphanedFiles: [], missingFiles: [] }), headers: answered }))
+  await page.route('**/_/content_health', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ generatedAt: '2026-12-01T10:00:00.000000+00:00', componentGroups: [], componentPositions: [], components: [] }), headers: answered }))
+  await page.route('**/_/uploadable_health', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ generatedAt: '2026-12-01T10:00:00.000000+00:00', orphanedFiles: [], missingFiles: [] }), headers: answered }))
   await page.route('**/_/version', route => route.fulfill({ contentType: 'application/json', body: '{"version":"2.0.0"}', headers: answered }))
   const reads = []
   await page.route(/\/_api\/_\/audit_log_entries/, async (route) => {
