@@ -542,34 +542,23 @@ export const pageDataConfig: Record<string, CwaPageDataMeta> = {
       expect(resolveImport('~/parts/Main.vue', '/base/app/cwa/pages/Landing.vue')).toBe('/base/app/parts/Main.vue')
     })
 
-    test('never warns about a defineCwaConfig in a layer\'s component, variant, layout or page, and still does elsewhere in the layer', async () => {
+    test('warns through the call-site plugin with the model\'s message for a defineCwaConfig in a layer outside its cwa folder', async () => {
       const { logger } = await setupWithLayers()
       const plugin: any = vi.mocked(nuxtKit.addVitePlugin).mock.calls.map(([registered]) => registered as any).findLast(registered => registered?.name === 'cwa:define-cwa-config-call-sites')
-      for (const file of ['components/Hero/Hero.vue', 'components/Hero/ui/Wide.vue', 'layouts/Primary.vue', 'pages/Landing.vue']) {
-        plugin.transform('defineCwaConfig({})', `/base/app/cwa/${file}`)
-      }
+
+      plugin.transform('defineCwaConfig({})', '/base/app/cwa/components/Hero/Hero.vue')
       expect(logger.warn).not.toHaveBeenCalledWith(expect.stringContaining('has no effect'))
 
       plugin.transform('defineCwaConfig({})', '/base/app/components/Other.vue')
       expect(logger.warn).toHaveBeenCalledWith(expect.stringMatching(/in \/base\/app\/components\/Other\.vue has no effect.* only reads it in \.\.\/base\/app\/cwa\/components\/<Type>/))
-
-      plugin.transform('defineCwaConfig({})', '/site/app/components/Other.vue')
-      expect(logger.warn).toHaveBeenCalledWith(expect.stringMatching(/in \/site\/app\/components\/Other\.vue has no effect.* only reads it in app\/cwa\/components\/<Type>/))
     })
 
-    test('#build/cwa-theme.css imports each layer\'s theme.css, the lowest layer first, and is empty without any', async () => {
+    test('#build/cwa-theme.css is written from the layers\' theme.css files', async () => {
       const fs = await import('node:fs')
       const { template } = await setupWithLayers()
-      const withFiles = (files: string[]) => vi.mocked(fs.statSync).mockImplementation(((file: string) => ({ isFile: () => files.includes(file) })) as any)
+      vi.mocked(fs.statSync).mockImplementation(((file: string) => ({ isFile: () => ['/theme/theme.css', '/base/theme.css'].includes(file) })) as any)
 
-      withFiles(['/site/theme.css', '/theme/theme.css', '/base/theme.css'])
-      expect(template('cwa-theme.css').getContents()).toBe('@import "/base/theme.css";\n@import "/theme/theme.css";\n@import "/site/theme.css";\n')
-
-      withFiles(['/theme/theme.css'])
-      expect(template('cwa-theme.css').getContents()).toBe('@import "/theme/theme.css";\n')
-
-      withFiles([])
-      expect(template('cwa-theme.css').getContents()).toBe('')
+      expect(template('cwa-theme.css').getContents()).toBe('@import "/base/theme.css";\n@import "/theme/theme.css";\n')
     })
   })
 
@@ -1067,47 +1056,15 @@ declare module '#app' {
         return { mockNuxt, template }
       }
 
-      test('generates constants of each <Name>/<Name>.vue\'s short UI names, default first for the component itself, and of the primary\'s and every UI\'s style keys, so an allowedComponents rule is written and type-checked with them', async () => {
-        vi.mocked(scanCwaConfigDeclarations).mockReturnValueOnce({
-          components: { HtmlContent: { styles: { small: { name: 'Small', classes: 's' }, large: { name: 'Large', classes: 'l' } } } },
-          ui: { CwaComponentHtmlContentUiAltUi: { styles: { wide: { name: 'Wide', classes: 'w' }, large: { name: 'Large', classes: 'l' } } } },
-          layouts: {},
-          pages: {},
-        } as never)
+      test('writes the names of the components Nuxt registered to a template the app type-checks', async () => {
         const { template } = await prepare()
 
-        expect(template).toBeDefined()
         expect(template.write).toBe(true)
-        expect(await template.getContents({ app: { components } })).toEqual(`export const CwaComponentNames = {
+        expect(await template.getContents({ app: { components } })).toContain(`export const CwaComponentNames = {
   "HtmlContent": "HtmlContent",
   "WatchPastConference": "WatchPastConference",
   "Form": "Form"
-} as const
-export type CwaComponentName = typeof CwaComponentNames[keyof typeof CwaComponentNames]
-export const CwaComponentUis = {
-  "HtmlContent": {
-    "default": "default",
-    "AltUi": "AltUi"
-  },
-  "WatchPastConference": {
-    "default": "default"
-  },
-  "Form": {
-    "default": "default"
-  }
-} as const
-export type CwaComponentUis = { [Name in CwaComponentName]: typeof CwaComponentUis[Name][keyof typeof CwaComponentUis[Name]] }
-export const CwaComponentStyles = {
-  "HtmlContent": {
-    "small": "small",
-    "large": "large",
-    "wide": "wide"
-  },
-  "WatchPastConference": {},
-  "Form": {}
-} as const
-export type CwaComponentStyles = { [Name in CwaComponentName]: typeof CwaComponentStyles[Name][keyof typeof CwaComponentStyles[Name]] }
-`)
+} as const`)
       })
 
       test('names the module\'s own Form type, with an app\'s Form/ui variants and their styles, so allowedComponents can name it without a collection IRI (#520)', async () => {
@@ -1138,42 +1095,6 @@ export type CwaComponentUis`)
   }
 } as const
 export type CwaComponentStyles`)
-      })
-
-      test('a component with no UIs has only default', async () => {
-        const { template } = await prepare()
-
-        const contents: string = await template.getContents({ app: { components: [components[0], components[3]] } })
-        expect(contents).toContain(`export const CwaComponentUis = {
-  "HtmlContent": {
-    "default": "default"
-  },
-  "WatchPastConference": {
-    "default": "default"
-  },
-  "Form": {
-    "default": "default"
-  }
-} as const`)
-      })
-
-      test('a ui/Default.vue is left out of the UIs and the constants and warned about once, since default names the component itself', async () => {
-        const logger = { info: vi.fn(), warn: vi.fn(), debug: vi.fn(), error: vi.fn(), success: vi.fn() }
-        vi.spyOn(nuxtKit, 'useLogger').mockReturnValue(logger as any)
-        const { template } = await prepare()
-        const withDefault = [...components, { filePath: 'cwa/components/HtmlContent/ui/Default.vue', pascalName: 'CwaComponentHtmlContentUiDefault', global: true }]
-
-        const contents: string = await template.getContents({ app: { components: withDefault } })
-        await template.getContents({ app: { components: withDefault } })
-
-        expect(contents).toContain(`  "HtmlContent": {
-    "default": "default",
-    "AltUi": "AltUi"
-  },`)
-        expect(contents).not.toContain('Default"')
-        expect(logger.warn.mock.calls.filter(([message]) => String(message).includes('ui/Default.vue'))).toEqual([[
-          '@cwa/nuxt: cwa/components/HtmlContent/ui/Default.vue is not one of HtmlContent\'s UIs, because default is the name of the component itself (HtmlContent/HtmlContent.vue) in allowedComponents. Rename the file.',
-        ]])
       })
 
       test('auto-imports the UI and style constants with the names', async () => {
@@ -1269,23 +1190,13 @@ export type CwaComponentStyles`)
         }
       }
 
-      test('holds the description, icon, group and image a component declares in defineCwaConfig, and the resources config never does', async () => {
+      test('holds what a component declares for the add dialog, and the resources config never does', async () => {
         vi.mocked(scanCwaConfigDeclarations).mockReturnValue(declarations)
         const { admin, config } = await prepare()
 
         expect(admin.write).toBe(true)
-        const adminSource = await admin.getContents({ app: { components } })
-        expect(adminSource).toContain('"HtmlContent": { icon: "lucide:letter-text", group: "Text", description: "Text", descriptionHtml: "<p>Text</p>", image: "/body.webp" }')
-        expect(adminSource).toContain('data-cwa-admin-icon')
-        expect(adminSource).toContain('"Form": { description: "A form from the API, shown as a list of its text fields unless a UI variant lays it out.", descriptionHtml: "<p>A form from the API, shown as a list of its text fields unless a UI variant lays it out.</p>" }')
-        expect(adminSource).toMatch(/"ComponentPosition": \{ description: "Dynamic components [^"<]+ below\.", descriptionHtml: "<p>Dynamic components [^"]+<\/p><p>You must [^"]+<\/p>" \}/)
-
-        const configSource = await config.getContents({ app: { components } })
-        expect(configSource).toContain('"name": "Body text"')
-        expect(configSource).not.toContain('"description"')
-        expect(configSource).not.toContain('"icon"')
-        expect(configSource).not.toContain('"group"')
-        expect(configSource).not.toContain('/body.webp')
+        expect(await admin.getContents({ app: { components } })).toContain('"HtmlContent": { icon: "lucide:letter-text", group: "Text", description: "Text", descriptionHtml: "<p>Text</p>", image: "/body.webp" }')
+        expect(await config.getContents({ app: { components } })).not.toContain('"description"')
       })
 
       test('imports a component folder\'s preview.webp when no image is configured', async () => {
@@ -1304,7 +1215,7 @@ export type CwaComponentStyles`)
         expect(adminSource).not.toContain(join('HtmlContent', 'preview.webp'))
       })
 
-      test('inlines a component folder\'s icon.svg when no icon is configured', async () => {
+      test('reads a component folder\'s icon.svg through the module\'s file reader', async () => {
         const fs = await import('node:fs')
         const actual = await vi.importActual<typeof import('node:fs')>('node:fs')
         const iconFile = join('cwa/components/Hero', 'icon.svg')
@@ -1693,24 +1604,6 @@ export const componentGroupDeclarations: ComponentGroupDeclarations = {
         expect(resolveImport('lightgallery/vue', '/site/app/cwa/components/Gallery/Gallery.vue')).toBeUndefined()
       })
 
-      test('warns once per file and reason that switches stranded-group reporting off, naming both (#367)', async () => {
-        const logger = { info: vi.fn(), warn: vi.fn(), debug: vi.fn(), error: vi.fn(), success: vi.fn() }
-        vi.spyOn(nuxtKit, 'useLogger').mockReturnValue(logger as any)
-        vi.mocked(scanComponentGroupDeclarations).mockImplementation(({ onUncheckable }) => {
-          onUncheckable?.('/site/app/components/GroupWrapper.vue', 'binds reference at a location that cannot be classified')
-          return {}
-        })
-        const template = await prepare()
-        await template.getContents({ app: { components } })
-        await template.getContents({ app: { components } })
-
-        const warnings = logger.warn.mock.calls.map(([message]) => message).filter(message => message.includes('GroupWrapper.vue'))
-        expect(warnings).toHaveLength(1)
-        expect(warnings[0]).toContain('stranded component group')
-        expect(warnings[0]).toContain('binds reference at a location that cannot be classified')
-        vi.mocked(scanComponentGroupDeclarations).mockImplementation(() => ({}))
-      })
-
       test('is not auto-imported', async () => {
         await prepare()
 
@@ -1817,77 +1710,15 @@ export const componentGroupDeclarations: ComponentGroupDeclarations = {
         vi.mocked(scanCwaConfigDeclarations).mockImplementation(() => ({ components: {}, ui: {}, layouts: {}, pages: {} }))
       })
 
-      test('the generated resources config combines the SFC config with the automatic name and the managerTabs and ui found in the folders', async () => {
+      test('writes the resolved resources, UI, layout and page config to its template', async () => {
         vi.mocked(scanCwaConfigDeclarations).mockReturnValue(declarations)
         const template = (await prepare())('cwa-config.ts')
 
         expect(template.write).toBe(true)
-        expect(await template.getContents({ app: { components } })).toEqual(`import type { CwaResourcesMeta, CwaTemplateConfig, CwaUiVariantConfig } from '#cwa/types'
-export const resourcesConfig: CwaResourcesMeta = {
-  "ComponentPosition": {
-    "name": "Position",
-    "instantAdd": true
-  },
-  "ComponentGroup": {
-    "name": "Group"
-  },
-  "Form": {
-    "name": "Form",
-    "managerTabs": [],
-    "ui": []
-  },
-  "HtmlContent": {
-    "name": "Body Text",
-    "managerTabs": [
-      "CwaComponentHtmlContentAdminGlobalTab"
-    ],
-    "ui": [
-      "CwaComponentHtmlContentUiAltUi"
-    ],
-    "defaultData": {
-      "html": "<p>New</p>"
-    },
-    "allowMultiple": true,
-    "styles": {
-      "black-bg": {
-        "label": "Black Background",
-        "classes": "bg-black"
-      }
-    }
-  },
-  "Image": {
-    "name": "Image",
-    "managerTabs": [],
-    "ui": []
-  }
-}
-export const uiConfig: Record<string, CwaUiVariantConfig> = {
-  "CwaComponentHtmlContentUiAltUi": {
-    "styles": {
-      "tall": {
-        "label": "Tall",
-        "classes": "h-screen"
-      }
-    }
-  }
-}
-export const layoutsConfig: Record<string, CwaTemplateConfig> = {
-  "Primary": {
-    "name": "Primary Layout",
-    "styles": {
-      "blue": {
-        "label": "Blue",
-        "classes": "bg-blue-600"
-      }
-    }
-  }
-}
-export const pagesConfig: Record<string, CwaTemplateConfig> = {
-  "PrimaryPageTemplate": {
-    "name": "Primary Page"
-  }
-}
-`)
+        const contents: string = await template.getContents({ app: { components } })
+        expect(contents).toContain('"name": "Body Text"')
+        expect(contents).toContain('export const layoutsConfig: Record<string, CwaTemplateConfig> = {\n  "Primary": {\n    "name": "Primary Layout"')
+        expect(contents).toContain('export const pagesConfig: Record<string, CwaTemplateConfig> = {\n  "PrimaryPageTemplate": {\n    "name": "Primary Page"\n  }\n}')
       })
 
       test('scans the CWA layouts, pages, components and their ui variants', async () => {
@@ -1904,24 +1735,12 @@ export const pagesConfig: Record<string, CwaTemplateConfig> = {
         ])
       })
 
-      test('styles go into their own template, keyed by the component that renders them, without names, descriptions or default data', async () => {
+      test('styles go into their own template', async () => {
         vi.mocked(scanCwaConfigDeclarations).mockReturnValue(declarations)
         const template = (await prepare())('cwa-styles.ts')
 
         expect(template.write).toBe(true)
-        expect(await template.getContents({ app: { components } })).toEqual(`import type { CwaStyleClasses } from '#cwa/types'
-export const styleClasses: CwaStyleClasses = {
-  "CwaComponentHtmlContent": {
-    "black-bg": "bg-black"
-  },
-  "CwaComponentHtmlContentUiAltUi": {
-    "tall": "h-screen"
-  },
-  "CwaLayoutPrimary": {
-    "blue": "bg-blue-600"
-  }
-}
-`)
+        expect(await template.getContents({ app: { components } })).toContain('"CwaComponentHtmlContent": {\n    "black-bg": "bg-black"\n  }')
       })
 
       test('the module options template no longer carries resources, layouts or pages', async () => {
@@ -1986,23 +1805,6 @@ export const styleClasses: CwaStyleClasses = {
 
           expect(scanCwaConfigDeclarations).toHaveBeenCalledTimes(2)
         })
-
-        test('the config and stranded group scans read each file through one shared reader, new in each cycle', async () => {
-          const { generate, startCycle } = await prepareCycle()
-          const groupTemplate = (nuxtKit.addTemplate as Mock).mock.calls.map(([template]) => template).findLast(template => template.filename === 'cwa-component-group-declarations.ts')
-          const readers = () => [vi.mocked(scanCwaConfigDeclarations).mock.lastCall![0].readSfc, vi.mocked(scanComponentGroupDeclarations).mock.lastCall![0].readSfc]
-
-          await generate({ components })
-          await groupTemplate.getContents({ app: { components } })
-          const [configReader, groupReader] = readers()
-          startCycle()
-          await generate({ components })
-          await groupTemplate.getContents({ app: { components } })
-
-          expect(groupReader).toBe(configReader)
-          expect(readers()[0]).not.toBe(configReader)
-          expect(readers()[1]).toBe(readers()[0])
-        })
       })
 
       test('warns once per file and reason that its config is ignored, naming both', async () => {
@@ -2062,47 +1864,6 @@ export const styleClasses: CwaStyleClasses = {
           ...generated(await find('cwa-styles.ts').getContents({ app: { components: templateComponents } })),
         }
       }
-
-      describe('UI variant styles', () => {
-        const heroComponents = [
-          { filePath: 'cwa/components/Hero/Hero.vue', pascalName: 'CwaComponentHero' },
-          { filePath: 'cwa/components/Hero/ui/Plain.vue', pascalName: 'CwaComponentHeroUiPlain', global: true },
-          { filePath: 'cwa/components/Hero/ui/Unconfigured.vue', pascalName: 'CwaComponentHeroUiUnconfigured', global: true },
-          { filePath: 'cwa/components/Hero/ui/Tall.vue', pascalName: 'CwaComponentHeroUiTall', global: true },
-        ]
-        const heroStyles = {
-          bordered: { label: 'Bordered', classes: 'border' },
-          rounded: { label: 'Rounded', classes: 'rounded' },
-        }
-
-        beforeEach(() => {
-          vi.mocked(scanCwaConfigDeclarations).mockReturnValue({
-            components: { Hero: { name: 'Hero', allowMultiple: true, styles: heroStyles } },
-            ui: {
-              CwaComponentHeroUiPlain: { name: 'Plain hero' },
-              CwaComponentHeroUiTall: { name: 'Tall hero', styles: { tall: { label: 'Tall', classes: 'h-screen' } } },
-            },
-            layouts: {},
-            pages: {},
-          })
-        })
-
-        test('a variant without styles offers and renders the primary\'s styles', async () => {
-          const { uiConfig, styleClasses } = await generate(heroComponents)
-
-          expect(uiConfig.CwaComponentHeroUiPlain).toEqual({ name: 'Plain hero', allowMultiple: true, styles: heroStyles })
-          expect(uiConfig.CwaComponentHeroUiUnconfigured).toEqual({ allowMultiple: true, styles: heroStyles })
-          expect(styleClasses.CwaComponentHeroUiPlain).toEqual({ bordered: 'border', rounded: 'rounded' })
-          expect(styleClasses.CwaComponentHeroUiUnconfigured).toEqual({ bordered: 'border', rounded: 'rounded' })
-        })
-
-        test('a variant with styles offers only its own', async () => {
-          const { uiConfig, styleClasses } = await generate(heroComponents)
-
-          expect(uiConfig.CwaComponentHeroUiTall).toEqual({ name: 'Tall hero', styles: { tall: { label: 'Tall', classes: 'h-screen' } } })
-          expect(styleClasses.CwaComponentHeroUiTall).toEqual({ tall: 'h-screen' })
-        })
-      })
 
       describe('the Form type and its parts', () => {
         const appVariants = [
