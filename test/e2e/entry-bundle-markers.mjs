@@ -17,7 +17,7 @@ const forbidden = [
   { marker: 'OES_texture_half_float', source: 'core/ui/BackgroundParticles.vue' },
   { marker: 'CwaLayoutSecondary:[]', source: 'cwa-component-group-declarations' },
   { marker: 'last_event_id', source: 'api/mercure-client.ts' },
-  { marker: 'orphaned_resources/delete', source: 'api/orphaned-resource-requests.ts' },
+  { marker: 'content_health/delete', source: 'api/orphaned-resource-requests.ts' },
   { marker: 'The page cache warm stopped before it finished', source: 'api/page-cache-warm.ts' },
   { marker: 'vuejs-confirm-dialog-root', source: 'vuejs-confirm-dialog' },
   { marker: 'The component being cloned no longer exists', source: 'admin/clone-component.ts' },
