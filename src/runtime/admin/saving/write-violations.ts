@@ -34,7 +34,7 @@ export function registerBarFields($cwa: Cwa, bar: BarFields) {
 }
 
 export function focusFirstField($cwa: Cwa, fields: string[]) {
-  const bar = bars.get($cwa)
+  const bar = violationsOf($cwa).bar
   const first = bar && bar.fields().find(field => fields.includes(field))
   first && bar.focus(first)
 }
