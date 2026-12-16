@@ -6,8 +6,8 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Breaking
 
-- `$cwa.siteConfig.purgeHttpCache` must be given a body: `{ all: true }` purges everything, as Purge all cached data now sends, else paths or tags (needs api-components-bundle#778) [#760](https://github.com/components-web-app/cwa-nuxt-module/pull/760)
-- The orphan reports read the bundle's health check endpoints (`/_/content_health`, `/_/uploadable_health`), and the unknown files hint names `health_check.uploadable.excluded_paths` (needs the same bundle release) [#760](https://github.com/components-web-app/cwa-nuxt-module/pull/760)
+- `$cwa.siteConfig.purgeHttpCache` must be given a body: `{ all: true }` purges everything, as Purge all cached data now sends, else paths or tags (needs api-components-bundle 2.0.0-alpha.69) [#760](https://github.com/components-web-app/cwa-nuxt-module/pull/760)
+- The orphan reports read the bundle's health check endpoints (`/_/content_health`, `/_/uploadable_health`), and the unknown files hint names `health_check.uploadable.excluded_paths` (needs api-components-bundle 2.0.0-alpha.69) [#760](https://github.com/components-web-app/cwa-nuxt-module/pull/760)
 
 ### Fixed
 
