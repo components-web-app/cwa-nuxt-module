@@ -286,11 +286,11 @@ describe('ResourceLoader', () => {
 
   describe('methods', () => {
     describe('fetchResource', () => {
-      describe('a server-rendered position on a page template', () => {
+      describe('a position on a page template rendered by a server that cannot see the session, whose HTTP-only auth cookie is the only sign of it', () => {
         const positionIri = '/_/component_positions/abc'
         const loaded = { apiState: { ssr: true, status: CwaResourceApiStatuses.SUCCESS }, data: { '@id': positionIri } }
 
-        test('is fetched again in the browser for a signed-in editor', async () => {
+        test('is fetched again in the browser for a signed-in editor, since the server may have rendered it as a visitor sees it', async () => {
           const wrapper = createWrapper(loaded, undefined, undefined, false, { roles: [] }, { iri: positionIri, usesPageTemplate: true })
 
           await wrapper.vm.methods.fetchResource()

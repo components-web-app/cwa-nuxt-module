@@ -176,7 +176,7 @@ const ssrNoDataWithSilentError = computed(() => {
     && (!!$cwa.auth.user || $cwa.isStaticRender)
 })
 
-const ssrPositionHasPartialData = computed(() => {
+const ssrPositionMayLackEditorData = computed(() => {
   return resource.value?.apiState.ssr
     && !!$cwa.auth.user
     && getResourceTypeFromIri(props.iri) === CwaResourceTypes.COMPONENT_POSITION
@@ -218,7 +218,7 @@ const methods = {
     }
     if (
       ssrNoDataWithSilentError.value
-      || ssrPositionHasPartialData.value
+      || ssrPositionMayLackEditorData.value
       || refetchPublishedSsrResourceToResolveDraft.value
     ) {
       await clientFetchResource()
