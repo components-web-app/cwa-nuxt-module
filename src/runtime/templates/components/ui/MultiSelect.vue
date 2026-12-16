@@ -23,7 +23,7 @@ import CheckGlyph from '../core/ui/CheckGlyph.vue'
 import XMarkIcon from './icon/XMarkIcon.vue'
 import SheetSearch from '../core/ui/SheetSearch.vue'
 import { useSheetOrPopover } from '../core/ui/sheet-or-popover'
-import { useAnnounce, useFieldModel } from '../core/ui/field-context'
+import { useAnnounce, useFieldModel, useFieldProps } from '../core/ui/field-context'
 import { fieldBox, fieldDisabled, fieldFill, menuPanel, optionLook, placeholderLook, sheetOptionLook } from '../core/ui/field-looks'
 import type { MenuItem } from '../core/ui/menu-entries'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
@@ -61,6 +61,7 @@ const emit = defineEmits<{ 'update:modelValue': [value: string[] | null | undefi
 const { model, value, state, unbound } = useFieldModel<string[]>(props, emit)
 const announce = useAnnounce()
 const id = useId()
+const fieldProps = useFieldProps(props, { state, model, controlId: id, inactive: () => unbound })
 const search = ref('')
 const armed = ref(false)
 const anchor = useTemplateRef<{ $el: HTMLElement }>('anchor')
@@ -147,17 +148,7 @@ const inactive = computed(() => props.disabled || unbound)
 
 <template>
   <Field
-    :disabled-reason="disabled ? disabledReason : undefined"
-    :label="label"
-    :label-hidden="labelHidden"
-    :info="info"
-    :description="description"
-    :width="width"
-    :state="state"
-    :model="model"
-    :control-id="id"
-    :inactive="inactive"
-    :name="field"
+    v-bind="fieldProps"
     :format="value => Array.isArray(value) ? value.map(labelOf).join(', ') : String(value)"
   >
     <template #default="{ describedBy, tone, busy }">

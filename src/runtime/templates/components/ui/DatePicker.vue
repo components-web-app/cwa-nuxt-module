@@ -13,7 +13,7 @@ import { dateTimeZoneLabel, earliestSelectable, formatDateTime, fromLocalDateTim
 import type { ResourceModelField } from '#cwa/resources/model-editors'
 import Field from '../core/ui/Field.vue'
 import type { FieldWidth } from '../core/ui/Field.vue'
-import { useFieldModel } from '../core/ui/field-context'
+import { useFieldModel, useFieldProps } from '../core/ui/field-context'
 import { formSurfaceKey } from '../core/ui/field-keys'
 import StateGlyph from '../core/ui/StateGlyph.vue'
 import { fieldBox, fieldFill } from '../core/ui/field-looks'
@@ -57,6 +57,7 @@ const emit = defineEmits<{
 
 const { model, value, state, unbound } = useFieldModel<string>(props, emit)
 const id = useId()
+const fieldProps = useFieldProps(props, { state, model, controlId: id, inactive: () => unbound })
 const invalidId = useId()
 const onSurface = !!inject(formSurfaceKey, undefined)
 const inactive = computed(() => props.disabled || unbound)
@@ -134,17 +135,7 @@ function onCalendarUpdate(date?: DateValue) {
 
 <template>
   <Field
-    :disabled-reason="disabled ? disabledReason : undefined"
-    :label="label"
-    :label-hidden="labelHidden"
-    :info="info"
-    :description="description"
-    :width="width"
-    :state="state"
-    :model="model"
-    :control-id="id"
-    :inactive="inactive"
-    :name="field"
+    v-bind="fieldProps"
     :invalid="shownInvalid"
     :format="value => typeof value === 'string' ? formatDateTime(value) : ''"
   >

@@ -20,7 +20,7 @@ import ResourceSearchList from '../core/ui/ResourceSearchList.vue'
 import SheetSearch from '../core/ui/SheetSearch.vue'
 import { useSheetOrPopover } from '../core/ui/sheet-or-popover'
 import { prefersReducedMotion } from '../core/ui/sheet-media'
-import { useAnnounce, useFieldModel } from '../core/ui/field-context'
+import { useAnnounce, useFieldModel, useFieldProps } from '../core/ui/field-context'
 import { fieldBox, fieldDisabled, fieldFill, menuPanel, placeholderLook } from '../core/ui/field-looks'
 import { useCwa } from '#cwa/composables/public/cwa'
 import type { CwaResource } from '#cwa/resources/resource-utils'
@@ -83,6 +83,7 @@ const $cwa = useCwa()
 const { model, value, state, unbound } = useFieldModel<string>(props, emit)
 const announce = useAnnounce()
 const id = useId()
+const fieldProps = useFieldProps(props, { state, model, controlId: id, inactive: () => unbound })
 const anchor = useTemplateRef<{ $el: HTMLElement }>('anchor')
 const toggle = useTemplateRef<{ $el: HTMLElement }>('toggle')
 const { open, sheetOpen, sheetId, returnTo, setOpen, anyOpen, sheetControls, close, onAnchorMousedown } = useSheetOrPopover({
@@ -248,17 +249,7 @@ const list = computed(() => ({
 
 <template>
   <Field
-    :disabled-reason="disabled ? disabledReason : undefined"
-    :label="label"
-    :label-hidden="labelHidden"
-    :info="info"
-    :description="description"
-    :width="width"
-    :state="state"
-    :model="model"
-    :control-id="id"
-    :inactive="inactive"
-    :name="field"
+    v-bind="fieldProps"
   >
     <template #default="{ describedBy, tone, busy }">
       <ComboboxRoot

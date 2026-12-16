@@ -27,7 +27,7 @@ import { POPOVER_GAP } from '../core/ui/popover-gap'
 import ChevronGlyph from '../core/ui/ChevronGlyph.vue'
 import OptionIcon from '../core/ui/OptionIcon.vue'
 import CheckGlyph from '../core/ui/CheckGlyph.vue'
-import { useFieldModel } from '../core/ui/field-context'
+import { useFieldModel, useFieldProps } from '../core/ui/field-context'
 import BottomSheet from '../core/ui/BottomSheet.vue'
 import { useSheetOrPopover } from '../core/ui/sheet-or-popover'
 import { fieldBox, fieldDisabled, fieldFill, groupHeading, menuPanel, optionLook, sheetGroupHeading, sheetOptionLook } from '../core/ui/field-looks'
@@ -75,6 +75,7 @@ const emit = defineEmits<{ 'update:modelValue': [value: string | null | undefine
 
 const { model, value, state, unbound } = useFieldModel<string>(props, emit)
 const id = useId()
+const fieldProps = useFieldProps(props, { state, model, controlId: id, inactive: () => unbound })
 
 function isNone(item: { value?: unknown }) {
   return item.value === null || item.value === undefined
@@ -141,18 +142,7 @@ function chooseInSheet(next: unknown) {
 
 <template>
   <Field
-    :disabled-reason="blocked ? disabledReason : undefined"
-    :label="label"
-    :label-hidden="labelHidden"
-    :info="info"
-    :description="description"
-    :optional="optional"
-    :width="width"
-    :state="state"
-    :model="model"
-    :control-id="id"
-    :inactive="inactive"
-    :name="field"
+    v-bind="fieldProps"
     :format="labelOfValue"
   >
     <template #default="{ describedBy, tone, busy }">

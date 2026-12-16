@@ -4,7 +4,7 @@ import { computed, inject, ref, useId, useTemplateRef, watch } from 'vue'
 import Field from '../core/ui/Field.vue'
 import FileGlyph from '../core/ui/FileGlyph.vue'
 import CwaUiButton from './Button.vue'
-import { IDLE_STATE, useAnnounce } from '../core/ui/field-context'
+import { IDLE_STATE, useAnnounce, useFieldProps } from '../core/ui/field-context'
 import { formSurfaceKey, managerTabKey, tabMetaOnlyKey } from '../core/ui/field-keys'
 import { useCwaResourceUpload } from '#cwa/composables/public/cwa-resource-upload'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
@@ -76,6 +76,7 @@ const statusModel = computed<ResourceModelField<string>>(() => ({
   retry: () => bound.value?.retry() ?? Promise.resolve(),
   reset: () => bound.value?.reset() ?? Promise.resolve(),
 }))
+const fieldProps = useFieldProps(props, { state, model: statusModel, controlId: id, inactive: () => !bound.value || !!bound.value.updating.value })
 
 function choose() {
   picker.value?.click()
@@ -105,15 +106,7 @@ function remove() {
 
 <template>
   <Field
-    :disabled-reason="disabled ? disabledReason : undefined"
-    :label="label"
-    :label-hidden="labelHidden"
-    :info="info"
-    :description="description"
-    :state="state"
-    :model="statusModel"
-    :control-id="id"
-    :name="field"
+    v-bind="fieldProps"
   >
     <template #default="{ describedBy, busy, labelId }">
       <div

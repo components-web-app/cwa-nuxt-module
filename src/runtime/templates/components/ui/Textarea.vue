@@ -3,7 +3,7 @@
 import { computed, getCurrentInstance, inject, nextTick, onMounted, useId, useTemplateRef, watch } from 'vue'
 import { consola } from 'consola'
 import Field from '../core/ui/Field.vue'
-import { useFieldModel } from '../core/ui/field-context'
+import { useFieldModel, useFieldProps } from '../core/ui/field-context'
 import { fieldDisabled, fieldFill, placeholderLook } from '../core/ui/field-looks'
 import { formSurfaceKey, managerTabKey } from '../core/ui/field-keys'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
@@ -55,6 +55,7 @@ if (inBar && import.meta.env.DEV && app && !warnedApps.has(app)) {
 
 const { model, value, state, unbound } = useFieldModel<string>(props, emit)
 const id = useId()
+const fieldProps = useFieldProps(props, { state, model, controlId: id, inactive: () => unbound || props.readonly })
 const counterId = useId()
 const textarea = useTemplateRef<HTMLTextAreaElement>('textarea')
 
@@ -91,19 +92,9 @@ const warnedApps = new WeakSet<object>()
 <template>
   <Field
     v-if="!inBar"
-    :disabled-reason="disabled ? disabledReason : undefined"
-    :label="label"
-    :label-hidden="labelHidden"
-    :info="info"
-    :description="description"
-    :optional="optional"
+    v-bind="fieldProps"
     width="full"
     multiline
-    :state="state"
-    :model="model"
-    :control-id="id"
-    :inactive="disabled || unbound || readonly"
-    :name="field"
   >
     <template #default="{ describedBy, tone }">
       <textarea

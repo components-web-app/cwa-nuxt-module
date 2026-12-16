@@ -1,11 +1,13 @@
-// Binds kit field controls to their field, model or v-model, and announces messages through the live region.
+// Binds kit field controls to their field, model or v-model, hands Field their props, and announces messages through the live region.
 import { computed, getCurrentInstance, inject, ref } from 'vue'
+import type { Ref } from 'vue'
 import { consola } from 'consola'
 import { useCwaResourceModel } from '#cwa/composables/public/cwa-resource-model'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
 import type { CwaFieldState } from '#cwa/storage/stores/resources/state'
 import { announceKey, fieldGroupKey, managerTabKey, tabMetaOnlyKey } from './field-keys'
 import type { Announce } from './field-keys'
+import type { FieldWidth } from './Field.vue'
 
 export const IDLE_STATE: CwaFieldState = Object.freeze({ status: 'idle', waiting: false, slow: false })
 
@@ -83,4 +85,33 @@ export function useFieldModel<T>(props: FieldBindingProps<T>, emit: (event: 'upd
   const state = computed<CwaFieldState>(() => model.value?.state?.value ?? IDLE_STATE)
 
   return { model, value, state, unbound, metaOnly }
+}
+
+export interface KitFieldProps {
+  label: string
+  labelHidden?: boolean
+  info?: string
+  description?: string
+  optional?: boolean
+  width?: FieldWidth
+  disabled?: boolean
+  disabledReason?: string
+  field?: string
+}
+
+export function useFieldProps(props: KitFieldProps, { state, model, controlId, inactive }: { state: Ref<CwaFieldState>, model: Ref<ResourceModelField<any> | undefined>, controlId: string, inactive?: () => boolean }) {
+  return computed(() => ({
+    label: props.label,
+    labelHidden: props.labelHidden,
+    info: props.info,
+    description: props.description,
+    optional: props.optional,
+    width: props.width,
+    name: props.field,
+    disabledReason: props.disabled ? props.disabledReason : undefined,
+    inactive: !!props.disabled || !!inactive?.(),
+    state: state.value,
+    model: model.value,
+    controlId,
+  }))
 }

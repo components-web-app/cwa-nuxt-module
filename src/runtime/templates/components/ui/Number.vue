@@ -4,7 +4,7 @@ import { computed, onBeforeUnmount, ref, useId, watch } from 'vue'
 import Field from '../core/ui/Field.vue'
 import type { FieldWidth } from '../core/ui/Field.vue'
 import StateGlyph from '../core/ui/StateGlyph.vue'
-import { useAnnounce, useFieldModel } from '../core/ui/field-context'
+import { useAnnounce, useFieldModel, useFieldProps } from '../core/ui/field-context'
 import { fieldBox, fieldDisabled, fieldFill } from '../core/ui/field-looks'
 import type { FieldTone } from '../core/ui/field-looks'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
@@ -55,6 +55,7 @@ const emit = defineEmits<{ 'update:modelValue': [value: number | null | undefine
 const { model, value, state, unbound } = useFieldModel<number | null>(props, emit)
 const announce = useAnnounce()
 const id = useId()
+const fieldProps = useFieldProps(props, { state, model, controlId: id, inactive: () => unbound })
 const reasonId = useId()
 const rangeId = useId()
 
@@ -183,18 +184,7 @@ function toneOf(tone: FieldTone) {
 
 <template>
   <Field
-    :disabled-reason="disabled ? disabledReason : undefined"
-    :label="label"
-    :label-hidden="labelHidden"
-    :info="info"
-    :description="description"
-    :optional="optional"
-    :width="width"
-    :state="state"
-    :model="model"
-    :control-id="id"
-    :inactive="inactive"
-    :name="field"
+    v-bind="fieldProps"
   >
     <template #default="{ describedBy, tone, busy }">
       <div

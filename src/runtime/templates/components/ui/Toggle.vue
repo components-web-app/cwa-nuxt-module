@@ -4,7 +4,7 @@ import { useId } from 'vue'
 import { SwitchRoot, SwitchThumb } from 'reka-ui'
 import Field from '../core/ui/Field.vue'
 import InfoPopover from '../core/ui/InfoPopover.vue'
-import { useFieldModel } from '../core/ui/field-context'
+import { useFieldModel, useFieldProps } from '../core/ui/field-context'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
 
 const props = withDefaults(defineProps<{
@@ -32,6 +32,7 @@ const emit = defineEmits<{ 'update:modelValue': [value: boolean | null | undefin
 
 const { model, value, state, unbound } = useFieldModel<boolean>(props, emit)
 const id = useId()
+const fieldProps = useFieldProps(props, { state, model, controlId: id, inactive: () => unbound })
 
 function onChecked(checked: boolean) {
   value.value = checked
@@ -40,15 +41,7 @@ function onChecked(checked: boolean) {
 
 <template>
   <Field
-    :disabled-reason="disabled ? disabledReason : undefined"
-    :label="label"
-    :info="info"
-    :description="description"
-    :state="state"
-    :model="model"
-    :control-id="id"
-    :inactive="disabled || unbound"
-    :name="field"
+    v-bind="fieldProps"
     :format="value => value ? 'On' : 'Off'"
     own-label
   >
