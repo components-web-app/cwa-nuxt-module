@@ -327,6 +327,7 @@ function reset() {
         <FieldStatusError
           ref="errorBody"
           :message="shownError.state.error?.message"
+          :can-retry="shownError.state.error?.kind !== 'invalid'"
           @retry="retry"
           @reset="reset"
         />

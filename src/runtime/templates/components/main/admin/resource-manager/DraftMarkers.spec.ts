@@ -146,6 +146,24 @@ describe('DraftMarkers (#531)', () => {
     expect(descriptionOf(draft)).toBe(`Draft, scheduled to go live on ${formatDateTime(publishedAt)}.`)
   })
 
+  test('a scheduled draft\'s dot is the clock\'s blue, still and not orange, and an unscheduled draft\'s stays orange', async () => {
+    const { cwa, state } = setup()
+    state.publishable[DRAFT] = { published: false, publishedAt: '2999-01-02T10:00:00.000Z' }
+    registerInstance(cwa, DRAFT, ref([elementAt(0)]))
+    await mountMarkers()
+
+    const scheduled = dots()[0]!
+    expect(scheduled.classList).toContain('cwa:bg-accent-fg')
+    expect(scheduled.classList).not.toContain('cwa:bg-warning')
+    expect([...scheduled.classList].some(name => name.includes('animate'))).toBe(false)
+    expect(scheduled.dataset.scheduled).toBe('true')
+
+    state.publishable[DRAFT] = { published: false }
+    await flushPromises()
+    expect(dots()[0]!.classList).toContain('cwa:bg-warning')
+    expect(dots()[0]!.dataset.scheduled).toBeUndefined()
+  })
+
   test('the selected component has no dot, whether it or its position is selected, and its other copies and a selected group\'s components keep theirs', async () => {
     const selected = ref([elementAt(0)])
     const { cwa, state } = setup({ iri: DRAFT, domElements: selected })

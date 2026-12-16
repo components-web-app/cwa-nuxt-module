@@ -233,6 +233,34 @@ describe('CwaUiButton (#456)', () => {
     wrapper.unmount()
   })
 
+  test('pressing a disabled button whose owner can fix it hands the press to the owner instead of showing the reason, also as a split button', async () => {
+    const blocked = vi.fn()
+    const clicked = vi.fn()
+    const single = mount(Button, { props: { label: 'Publish now', disabled: true, disabledReason: 'Fix the field that can’t be saved first', onBlocked: blocked, onClick: clicked }, attachTo: document.body })
+    await single.trigger('click')
+    await flushPromises()
+
+    expect(blocked).toHaveBeenCalledTimes(1)
+    expect(clicked).not.toHaveBeenCalled()
+    expect(document.querySelector('[data-testid="button-reason"]')).toBeNull()
+    expect(single.attributes('aria-disabled')).toBe('true')
+    single.unmount()
+
+    const split = mount(Button, { props: { label: 'Publish now', disabled: true, disabledReason: 'Fix the field that can’t be saved first', onBlocked: blocked, options: [{ group: null, items: [{ label: 'Clone', value: 'clone' }] }] }, attachTo: document.body })
+    await split.get('button').trigger('click')
+    expect(blocked).toHaveBeenCalledTimes(2)
+    split.unmount()
+  })
+
+  test('a loading button never hands a press to its owner', async () => {
+    const blocked = vi.fn()
+    const wrapper = mount(Button, { props: { label: 'Publish now', loading: true, disabled: true, onBlocked: blocked }, attachTo: document.body })
+    await wrapper.trigger('click')
+
+    expect(blocked).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
   test('pressing a disabled button without a reason, or a loading one, shows nothing (#476 review 6)', async () => {
     const wrapper = mount(Button, { props: { label: 'Add', disabled: true }, attachTo: document.body })
     await wrapper.trigger('click')

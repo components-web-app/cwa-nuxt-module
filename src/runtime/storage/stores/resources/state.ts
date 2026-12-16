@@ -43,7 +43,7 @@ export interface CwaFieldState {
   waiting: boolean
   slow: boolean
   savedAt?: number
-  error?: { kind: 'network' | 'server' | 'violation' | 'precondition', message: string, status?: number }
+  error?: { kind: 'network' | 'server' | 'violation' | 'precondition' | 'invalid', message: string, status?: number }
   held?: { user?: { id: string, name: string }, value: unknown }
 }
 
