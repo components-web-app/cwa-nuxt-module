@@ -275,6 +275,7 @@ const unregisterBarFields = registerBarFields($cwa, {
   iri: () => $cwa.admin.resourceStackManager.showManager.value ? $cwa.admin.resourceStackManager.currentIri.value : undefined,
   fields: () => managerTabs.value?.fieldsInOrder() ?? [],
   show: showTabOf,
+  focus: showField,
 })
 
 async function showField(field: string) {

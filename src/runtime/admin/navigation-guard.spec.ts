@@ -21,7 +21,7 @@ vi.mock('../storage/stores/admin/admin-store', () => {
 
 function createRouterMock(admin?: boolean) {
   return {
-    currentRoute: { value: { meta: { cwa: { admin } } } },
+    currentRoute: { value: { matched: [{}], meta: { cwa: { admin, fetch: true } } } },
     push: vi.fn(),
     go: vi.fn(),
     back: vi.fn(),
@@ -147,6 +147,21 @@ describe('Test NavigationGuard Class', () => {
   ])('editing stops links only on the pages being edited, never on an admin page (admin: $admin, isEditing: $isEditing, #526, #528)', ({ admin, isEditing, disabled }) => {
     const guard = createNavigationGuard(createRouterMock(admin))
     guard._adminStore = { state: { isEditing } }
+    guard.router.push('/blog')
+
+    expect(guard.navigationDisabled).toBe(disabled)
+    expect(guard.adminNavigationGuardFn({ path: '/blog', query: {}, hash: '' }, { path: '/from', query: {}, hash: '' })).toBe(!disabled)
+  })
+
+  test.each([
+    { page: 'a CWA page', route: { matched: [{}], meta: { cwa: { fetch: true } } }, disabled: true },
+    { page: 'a URL no page matches, which may be a CWA redirect', route: { matched: [], meta: {} }, disabled: true },
+    { page: 'an app page that names a CWA layout', route: { matched: [{}], meta: { cwa: { layout: 'primary' } } }, disabled: true },
+    { page: 'an app page with nothing CWA can edit', route: { matched: [{}], meta: {} }, disabled: false },
+  ])('editing stops links only where CWA can edit the page: $page (#537)', ({ route, disabled }) => {
+    const router = { ...createRouterMock(), currentRoute: { value: route } }
+    const guard = createNavigationGuard(router as unknown as Router)
+    guard._adminStore = { state: { isEditing: true } }
     guard.router.push('/blog')
 
     expect(guard.navigationDisabled).toBe(disabled)
