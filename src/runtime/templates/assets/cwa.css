@@ -3264,6 +3264,9 @@
   .cwa\:max-sm\:mx-4 {
     margin-inline: calc(var(--cwa-spacing) * 4);
   }
+  .cwa\:max-sm\:box-border {
+    box-sizing: border-box;
+  }
   .cwa\:max-sm\:line-clamp-2 {
     overflow: hidden;
     display: -webkit-box;
@@ -3285,8 +3288,14 @@
   .cwa\:max-sm\:h-auto\! {
     height: auto !important;
   }
+  .cwa\:max-sm\:h-full {
+    height: 100%;
+  }
   .cwa\:max-sm\:h-hit {
     height: var(--cwa-spacing-hit);
+  }
+  .cwa\:max-sm\:w-14 {
+    width: calc(var(--cwa-spacing) * 14);
   }
   .cwa\:max-sm\:w-auto {
     width: auto;
@@ -3334,14 +3343,20 @@
   .cwa\:max-sm\:px-4 {
     padding-inline: calc(var(--cwa-spacing) * 4);
   }
-  .cwa\:max-sm\:py-0 {
-    padding-block: 0px;
+  .cwa\:max-sm\:py-4 {
+    padding-block: calc(var(--cwa-spacing) * 4);
   }
   .cwa\:max-sm\:pt-3 {
     padding-top: calc(var(--cwa-spacing) * 3);
   }
+  .cwa\:max-sm\:pt-\[3px\] {
+    padding-top: 3px;
+  }
   .cwa\:max-sm\:pr-0 {
     padding-right: 0px;
+  }
+  .cwa\:max-sm\:pb-0 {
+    padding-bottom: 0px;
   }
   .cwa\:max-sm\:pb-\[calc\(0\.75rem\+env\(safe-area-inset-bottom\)\)\] {
     padding-bottom: calc(0.75rem + env(safe-area-inset-bottom));
@@ -3349,8 +3364,8 @@
   .cwa\:max-sm\:pb-\[calc\(3\.5rem\+1px\+env\(safe-area-inset-bottom\)\)\] {
     padding-bottom: calc(3.5rem + 1px + env(safe-area-inset-bottom));
   }
-  .cwa\:max-sm\:pl-2 {
-    padding-left: calc(var(--cwa-spacing) * 2);
+  .cwa\:max-sm\:pl-0 {
+    padding-left: 0px;
   }
   :where(:is(.cwa-fullscreen-dialog)) .cwa\:max-sm\:in-\[\.cwa-fullscreen-dialog\]\:top-26 {
     top: calc(var(--cwa-spacing) * 26);

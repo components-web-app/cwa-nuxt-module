@@ -17,7 +17,7 @@
       :role="adminChrome ? undefined : 'region'"
       :aria-label="adminChrome ? undefined : 'Site editor'"
       class="cwa:section cwa:border-0 cwa:border-b-2 cwa:border-b-light/30 cwa:fixed cwa:z-manager cwa:flex cwa:items-center cwa:w-full cwa:h-18 cwa:top-0 cwa:dark-blur cwa:transition-[translate] cwa:duration-(--cwa-duration-base) cwa:ease-out cwa:motion-reduce:transition-none"
-      :class="[highlightClass, { 'cwa:-translate-y-full': headerTucked, 'cwa:max-sm:h-14 cwa:max-sm:py-0 cwa:max-sm:pr-0 cwa:max-sm:pl-2': !adminChrome }]"
+      :class="[highlightClass, { 'cwa:-translate-y-full': headerTucked, 'cwa:max-sm:h-14 cwa:max-sm:pt-[3px] cwa:max-sm:pb-0 cwa:max-sm:pr-0 cwa:max-sm:pl-0': !adminChrome }]"
       @click.stop
     >
       <div
@@ -193,7 +193,7 @@
           <div
             v-if="!$cwa.admin.isEditing || adminChrome"
             data-testid="header-menu"
-            class="cwa:flex cwa:min-h-9 cwa:items-center cwa:max-sm:order-1"
+            class="cwa:flex cwa:min-h-9 cwa:items-center cwa:max-sm:order-1 cwa:max-sm:self-stretch"
             :class="{ 'cwa:max-sm:hidden': pageIsAdmin }"
           >
             <Menu />

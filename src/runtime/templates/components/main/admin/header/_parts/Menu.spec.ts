@@ -206,6 +206,14 @@ describe('on a phone the menu slides over the page from the left', () => {
     expect(document.activeElement?.textContent?.trim()).toBe('Dashboard')
   })
 
+  test('the hamburger is a square tap area as tall as the top bar, its glyph centred in it', () => {
+    wrapper = mountMenu()
+    const toggle = wrapper.get('button').classes()
+
+    expect(toggle).toEqual(expect.arrayContaining(['cwa:max-sm:h-full', 'cwa:max-sm:w-14', 'cwa:max-sm:py-4', 'cwa:max-sm:box-border']))
+    expect(wrapper.classes()).toContain('cwa:max-sm:self-stretch')
+  })
+
   test('a tap on the scrim closes it', async () => {
     const { toggle } = await opened()
     const scrim = document.querySelector<HTMLElement>('[data-testid="menu-scrim"]')!

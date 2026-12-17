@@ -432,7 +432,7 @@ describe('Header', () => {
       expect(button.props('icon')).toBe(icon)
       expect(button.props('compact')).toBe(true)
       expect(button.classes()).toEqual(expect.arrayContaining(['cwa:max-sm:order-5', 'cwa:max-sm:self-stretch', 'cwa:max-sm:h-auto!']))
-      expect(wrapper.get('[data-testid="header-bar"]').classes()).toEqual(expect.arrayContaining(['cwa:max-sm:pr-0', 'cwa:max-sm:py-0']))
+      expect(wrapper.get('[data-testid="header-bar"]').classes()).toEqual(expect.arrayContaining(['cwa:max-sm:pr-0', 'cwa:max-sm:pl-0', 'cwa:max-sm:pt-[3px]', 'cwa:max-sm:pb-0']))
     })
 
     test('on a phone the top bar reads, left to right: menu, page settings, the status icons, the count, then Edit', () => {
@@ -444,6 +444,7 @@ describe('Header', () => {
       const order = (selector: string) => wrapper.get(selector).classes().find(name => name.startsWith('cwa:max-sm:order-'))
 
       expect(order('[data-testid="header-menu"]')).toBe('cwa:max-sm:order-1')
+      expect(wrapper.get('[data-testid="header-menu"]').classes()).toContain('cwa:max-sm:self-stretch')
       expect(order('[data-testid="header-centre"]')).toBe('cwa:max-sm:order-2')
       expect(wrapper.get('[data-testid="header-centre"]').classes()).toContain('cwa:max-sm:justify-start')
       expect(order('[data-testid="unpublished-count"]')).toBe('cwa:max-sm:order-4')

@@ -1,7 +1,7 @@
 <!-- The admin header's hamburger menu: Dashboard, quick links, settings, profile and sign out. -->
 <template>
   <div
-    class="cwa:flex cwa:relative cwa:h-full cwa:items-center cwa:z-dialog"
+    class="cwa:flex cwa:relative cwa:h-full cwa:items-center cwa:z-dialog cwa:max-sm:self-stretch"
     @keydown.esc="closeToToggle"
     @focusout="closeOnFocusLeaving"
   >
@@ -9,7 +9,7 @@
       ref="hamburger"
       v-model="showMenu"
       :controls="panelId"
-      class="cwa:relative cwa:z-20"
+      class="cwa:relative cwa:z-20 cwa:max-sm:h-full cwa:max-sm:w-14 cwa:max-sm:py-4 cwa:max-sm:box-border"
     />
     <Teleport
       to="body"
