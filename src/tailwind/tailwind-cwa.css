@@ -191,6 +191,12 @@
   --z-index-session: 905;
 }
 
+@layer base {
+  :where(html[data-cwa-editing], html[data-cwa-editing] *) {
+    touch-action: manipulation;
+  }
+}
+
 @layer components {
   [data-cwa-hovered],
   [data-cwa-hovered] a[href] {

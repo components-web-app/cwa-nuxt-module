@@ -2,7 +2,7 @@
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { Ref } from 'vue'
 import { opensAsSheet } from '../../templates/components/core/ui/sheet-media'
-import { isTypedField, keyboardInset, keyboardShown } from './keyboard-inset'
+import { isTypedField, keyboardInset, keyboardShown, pageHeight } from './keyboard-inset'
 import { setPageScroller } from './page-offset'
 
 export interface KeyboardScrollTarget {
@@ -38,7 +38,7 @@ export function useKeyboardScroller(container: () => HTMLElement | null | undefi
 
   function keyboardUp() {
     if (keyboardShown()) {
-      lastKeyboard = window.innerHeight - window.visualViewport!.height
+      lastKeyboard = pageHeight() - window.visualViewport!.height
       stopExpecting()
       return true
     }
@@ -77,7 +77,7 @@ export function useKeyboardScroller(container: () => HTMLElement | null | undefi
     }
     const height = liftBy()
     el.style.top = `${Math.round(visual.offsetTop)}px`
-    el.style.height = `${Math.round(window.innerHeight - visual.offsetTop - height)}px`
+    el.style.height = `${Math.round(pageHeight() - visual.offsetTop - height)}px`
     inset.value = height
   }
 

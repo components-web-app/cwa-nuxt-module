@@ -309,6 +309,20 @@ describe('while typing on a phone in edit mode, the page scrolls inside the app\
     expect(barInset()).toBe(340)
   })
 
+  test('while the keyboard slides up iOS can report the page as only as tall as the area above it, for a frame, and the page never drops into that height', () => {
+    const { viewport } = setup()
+    title.focus()
+    viewport.resize({ height: 460, offsetTop: 0 })
+    expect(container.style.height).toBe('460px')
+
+    vi.stubGlobal('innerHeight', 460)
+    viewport.resize({ height: 460, offsetTop: 0 })
+
+    expect(scrolledWith()).toBe(true)
+    expect(container.style.height).toBe('460px')
+    expect(barInset()).toBe(340)
+  })
+
   test('a visible area made smaller by zooming in is not a keyboard', () => {
     const { viewport } = setup()
     title.focus()

@@ -3856,6 +3856,11 @@
 .cwa\:\[\&\>svg\]\:max-w-full > svg {
   max-width: 100%;
 }
+@layer base {
+  :where(html[data-cwa-editing], html[data-cwa-editing] *) {
+    touch-action: manipulation;
+  }
+}
 @layer components {
   [data-cwa-hovered],
   [data-cwa-hovered] a[href] {

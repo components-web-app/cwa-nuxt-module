@@ -3,14 +3,26 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 
 const KEYBOARD_MIN = 100
 
+let fullHeight = 0
+
+export function pageHeight(): number {
+  const now = window.innerHeight
+  const visual = window.visualViewport
+  const collapsed = !!visual && isTypedField(document.activeElement) && Math.abs(now - visual.height) <= 1 && now < fullHeight - KEYBOARD_MIN
+  if (!collapsed) {
+    fullHeight = now
+  }
+  return fullHeight
+}
+
 export function keyboardShown(): boolean {
   const visual = window.visualViewport
-  return !!visual && (visual.scale ?? 1) <= 1.01 && window.innerHeight - visual.height > KEYBOARD_MIN
+  return !!visual && (visual.scale ?? 1) <= 1.01 && pageHeight() - visual.height > KEYBOARD_MIN
 }
 
 export function keyboardInset(): number {
   const visual = window.visualViewport
-  return visual ? Math.max(0, Math.round(window.innerHeight - visual.height - visual.offsetTop)) : 0
+  return visual ? Math.max(0, Math.round(pageHeight() - visual.height - visual.offsetTop)) : 0
 }
 
 export function useKeyboardInsetWhileFocused(root: () => HTMLElement | null | undefined) {
