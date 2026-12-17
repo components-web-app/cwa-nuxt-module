@@ -9,8 +9,10 @@ vi.mock('#sitemap/server', () => ({
   defineSitemapEventHandler: (fn: any) => fn,
 }))
 
+vi.mock('./api-fetcher', () => ({
+  createApiFetcher: () => ({ fetcher: mockFetcher }),
+}))
 vi.mock('./site-config-lookup', () => ({
-  default: () => ({ fetcher: mockFetcher }),
   resolveConfigEventHandler: (...args: any[]) => mockResolveConfigEventHandler(...args),
 }))
 
