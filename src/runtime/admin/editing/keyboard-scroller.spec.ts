@@ -295,6 +295,29 @@ describe('while typing on a phone in edit mode, the page scrolls inside the app\
     viewport.resize({ height: 800, offsetTop: 0 })
   }
 
+  test('near the end of a page iOS pans the visible area down by the keyboard\'s height instead of covering the page, which leaves no gap to measure, so the keyboard is known by the visible area alone and the container still takes over', () => {
+    const { viewport } = setup()
+    title.focus()
+    viewport.resize({ height: 460, offsetTop: 340 })
+
+    expect(scrolledWith()).toBe(true)
+    expect(page.scrollY).toBe(0)
+
+    viewport.resize({ height: 460, offsetTop: 0 })
+    expect(container.style.top).toBe('0px')
+    expect(container.style.height).toBe('460px')
+    expect(barInset()).toBe(340)
+  })
+
+  test('a visible area made smaller by zooming in is not a keyboard', () => {
+    const { viewport } = setup()
+    title.focus()
+    Object.assign(window.visualViewport!, { scale: 2 })
+    viewport.resize({ height: 400, offsetTop: 0 })
+
+    expect(scrolledWith()).toBe(false)
+  })
+
   test('the first keyboard of a visit is waited for, as nothing is known of its height', () => {
     setup()
     title.focus()

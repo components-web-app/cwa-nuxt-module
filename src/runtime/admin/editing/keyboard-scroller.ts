@@ -2,7 +2,7 @@
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { Ref } from 'vue'
 import { opensAsSheet } from '../../templates/components/core/ui/sheet-media'
-import { isTypedField, keyboardInset } from './keyboard-inset'
+import { isTypedField, keyboardInset, keyboardShown } from './keyboard-inset'
 import { setPageScroller } from './page-offset'
 
 export interface KeyboardScrollTarget {
@@ -36,14 +36,17 @@ export function useKeyboardScroller(container: () => HTMLElement | null | undefi
   let expected = 0
   let expectTimer: ReturnType<typeof setTimeout> | undefined
 
-  function keyboard() {
-    const reported = keyboardInset()
-    if (reported > 0) {
-      lastKeyboard = reported
-      expected = 0
-      clearTimeout(expectTimer)
+  function keyboardUp() {
+    if (keyboardShown()) {
+      lastKeyboard = window.innerHeight - window.visualViewport!.height
+      stopExpecting()
+      return true
     }
-    return reported || expected
+    return expected > 0
+  }
+
+  function liftBy() {
+    return keyboardShown() ? keyboardInset() : expected
   }
 
   function stopExpecting() {
@@ -64,7 +67,7 @@ export function useKeyboardScroller(container: () => HTMLElement | null | undefi
   }
 
   function wanted() {
-    return active() && opensAsSheet() && keyboard() > 0 && isTypedField(document.activeElement)
+    return active() && opensAsSheet() && keyboardUp() && isTypedField(document.activeElement)
   }
 
   function place(el: HTMLElement) {
@@ -72,7 +75,7 @@ export function useKeyboardScroller(container: () => HTMLElement | null | undefi
     if (!visual) {
       return
     }
-    const height = keyboard()
+    const height = liftBy()
     el.style.top = `${Math.round(visual.offsetTop)}px`
     el.style.height = `${Math.round(window.innerHeight - visual.offsetTop - height)}px`
     inset.value = height
@@ -122,7 +125,7 @@ export function useKeyboardScroller(container: () => HTMLElement | null | undefi
 
   function update() {
     if (settling.value) {
-      keyboardInset() === 0 && settle()
+      keyboardShown() || settle()
       return
     }
     if (held) {
@@ -144,12 +147,12 @@ export function useKeyboardScroller(container: () => HTMLElement | null | undefi
     if (isTypedField(e.target)) {
       settling.value && settle()
       listen(true)
-      if (!held && !keyboardInset() && lastKeyboard) {
+      if (!held && !keyboardShown() && lastKeyboard) {
         expected = lastKeyboard
         clearTimeout(expectTimer)
         expectTimer = setTimeout(() => {
           stopExpecting()
-          held && !keyboardInset() && release()
+          held && !keyboardShown() && release()
         }, EXPECT_KEYBOARD_MS)
       }
       update()
@@ -162,7 +165,7 @@ export function useKeyboardScroller(container: () => HTMLElement | null | undefi
     }
     const wasHeld = !!held
     release()
-    if (wasHeld && keyboardInset() > 0 && !bar()?.contains(e.relatedTarget as Node | null)) {
+    if (wasHeld && keyboardShown() && !bar()?.contains(e.relatedTarget as Node | null)) {
       settling.value = true
       settleTimer = setTimeout(settle, SETTLE_MS)
       return

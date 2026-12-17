@@ -1,6 +1,13 @@
 // Measures the on-screen keyboard and keeps focused admin surfaces and typed page text clear of it.
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 
+const KEYBOARD_MIN = 100
+
+export function keyboardShown(): boolean {
+  const visual = window.visualViewport
+  return !!visual && (visual.scale ?? 1) <= 1.01 && window.innerHeight - visual.height > KEYBOARD_MIN
+}
+
 export function keyboardInset(): number {
   const visual = window.visualViewport
   return visual ? Math.max(0, Math.round(window.innerHeight - visual.height - visual.offsetTop)) : 0
