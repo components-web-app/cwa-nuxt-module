@@ -1853,6 +1853,9 @@
 .cwa\:pt-10 {
   padding-top: calc(var(--cwa-spacing) * 10);
 }
+.cwa\:pt-\[calc\(var\(--cwa-spacing-cta-inset\)\+1px\)\] {
+  padding-top: calc(var(--cwa-spacing-cta-inset) + 1px);
+}
 .cwa\:pt-cta-inset {
   padding-top: var(--cwa-spacing-cta-inset);
 }
@@ -2233,6 +2236,10 @@
   }
   box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
 }
+.cwa\:shadow-\[inset_1px_0_0_var\(--cwa-color-line\)\,inset_0_-1px_0_var\(--cwa-color-line\)\,inset_0_1px_0_var\(--cwa-color-line\)\] {
+  --tw-shadow: inset 1px 0 0 var(--tw-shadow-color, var(--cwa-color-line)), inset 0 -1px 0 var(--tw-shadow-color, var(--cwa-color-line)), inset 0 1px 0 var(--tw-shadow-color, var(--cwa-color-line));
+  box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+}
 .cwa\:shadow-\[inset_1px_0_0_var\(--cwa-color-line\)\,inset_0_-1px_0_var\(--cwa-color-line\)\] {
   --tw-shadow: inset 1px 0 0 var(--tw-shadow-color, var(--cwa-color-line)), inset 0 -1px 0 var(--tw-shadow-color, var(--cwa-color-line));
   box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
@@ -2481,6 +2488,9 @@
 .cwa\:select-none {
   -webkit-user-select: none;
   user-select: none;
+}
+.cwa\:\[--cwa-fade-bottom\:1px\] {
+  --cwa-fade-bottom: 1px;
 }
 .cwa\:\[--cwa-spacing-control\:var\(--cwa-spacing-control-lg\)\] {
   --cwa-spacing-control: var(--cwa-spacing-control-lg);
@@ -3980,7 +3990,7 @@
     content: '';
     position: absolute;
     top: 0;
-    bottom: 0;
+    bottom: var(--cwa-fade-bottom, 0);
     z-index: 1;
     width: 2.5rem;
     pointer-events: none;

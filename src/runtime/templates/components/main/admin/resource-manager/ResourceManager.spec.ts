@@ -123,6 +123,9 @@ function makeCwa(opts: {
       isEditing: opts.isEditing ?? false,
       resourceStackManager: stackManager,
       emitRedraw: vi.fn(),
+      emptyStack: vi.fn(() => {
+        stackManager.showManager.value = false
+      }),
     },
     auth: {
       user: { '@id': '/_/users/admin' },
@@ -784,6 +787,31 @@ describe('ResourceManager', () => {
         expect(grip().getAttribute('aria-hidden')).toBe('true')
       })
 
+      test('below the handle the pinned status box has a top line as well as its side and bottom lines, clear of what it holds', async () => {
+        const { wrapper } = await mountBar()
+        const pin = wrapper.get('[data-testid="manager-pin"]').classes()
+
+        expect(pin).toContain('cwa:shadow-[inset_1px_0_0_var(--cwa-color-line),inset_0_-1px_0_var(--cwa-color-line),inset_0_1px_0_var(--cwa-color-line)]')
+        expect(pin).toContain('cwa:pt-[calc(var(--cwa-spacing-cta-inset)+1px)]')
+        expect(pin).not.toContain('cwa:pt-cta-inset')
+      })
+
+      test('wider than a phone, with no handle, the pinned status box keeps no top line', async () => {
+        onPhone(false)
+        const stackManager = makeStackManager({
+          showManager: ref(true),
+          currentStackItem: ref({ iri: '/component/1', displayName: 'Title', managerTabs: [{ name: 'FieldTab', render: () => h('div') }] }),
+        })
+        cwaState.cwa = makeCwa({ stackManager })
+        const wrapper = await mountManager()
+        resolverState.allMeta.value = [{ name: 'Publish', fields: [] }]
+        await nextTick()
+        const pin = wrapper.get('[data-testid="manager-pin"]').classes()
+
+        expect(pin).toContain('cwa:shadow-[inset_1px_0_0_var(--cwa-color-line),inset_0_-1px_0_var(--cwa-color-line)]')
+        expect(pin).toContain('cwa:pt-cta-inset')
+      })
+
       test('the page is given room for the handle as well as the bar', async () => {
         vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (this: HTMLElement) {
           return this.dataset.testid === 'manager-grip' ? 24 : 100
@@ -809,31 +837,36 @@ describe('ResourceManager', () => {
       test.each([
         ['released past the threshold', [150, 200, 260], 16],
         ['flicked', [115, 140], 10],
-      ])('%s, it slides away and clears the selection, as a tap where there is no component does, and comes back in place next time', async (_, moves, step) => {
-        const { grip, bar, stackManager, showManager } = await mountBar()
+      ])('%s, it slides away, closes the bar and clears the selection as a tap where there is no component does, ends typing so the keyboard goes, and comes back in place when the same component is selected again', async (_, moves, step) => {
+        const { grip, bar, showManager } = await mountBar()
+        const title = document.body.appendChild(document.createElement('h1'))
+        title.contentEditable = 'true'
+        title.focus()
+        const bound = bar()
 
         drag(grip(), 100, moves, { step })
         await nextTick()
-        expect(bar().style.translate).toContain('100%')
-        expect(bar().className).not.toContain('cwa:transition-none')
-        expect(stackManager.resetStack).toHaveBeenCalledExactlyOnceWith()
+        expect(bound.style.translate).toContain('100%')
+        expect(bound.className).not.toContain('cwa:transition-none')
+        expect(cwaState.cwa.admin.emptyStack).toHaveBeenCalledOnce()
+        expect(showManager.value).toBe(false)
+        expect(document.activeElement).not.toBe(title)
+        title.remove()
 
-        showManager.value = false
-        await nextTick()
         showManager.value = true
         await nextTick()
         expect(bar().style.translate).toBe('')
       })
 
       test('a short, slow drag springs back and keeps the selection', async () => {
-        const { grip, bar, stackManager } = await mountBar()
+        const { grip, bar } = await mountBar()
 
         drag(grip(), 100, [120, 140, 150, 160, 170], { step: 80 })
         await nextTick()
 
         expect(bar().style.translate).toBe('0px 0px')
         expect(bar().className).not.toContain('cwa:transition-none')
-        expect(stackManager.resetStack).not.toHaveBeenCalled()
+        expect(cwaState.cwa.admin.emptyStack).not.toHaveBeenCalled()
       })
     })
 

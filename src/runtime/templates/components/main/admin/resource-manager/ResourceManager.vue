@@ -39,7 +39,7 @@ import { decideEditClick, decidePageFieldClick } from '#cwa/admin/editing/edit-c
 import { componentGroupCapacity } from '#cwa/resources/component-group-capacity'
 import type { EditPoints } from '#cwa/admin/editing/edit-on-click'
 import { barActionKey } from '#cwa/admin/editing/action-focus'
-import { useKeyboardInsetWhileFocused, useTypingClearOfKeyboard } from '#cwa/admin/editing/keyboard-inset'
+import { isTypedField, useKeyboardInsetWhileFocused, useTypingClearOfKeyboard } from '#cwa/admin/editing/keyboard-inset'
 import { useKeyboardScroller } from '#cwa/admin/editing/keyboard-scroller'
 import { appContainer } from '#cwa/admin/editing/app-container'
 
@@ -64,18 +64,18 @@ const vueApp = getCurrentInstance()!.appContext.app
 const keyboardScroller = useKeyboardScroller(() => appContainer(vueApp), () => managerBar.value, () => $cwa.admin.isEditing)
 const focusedBarInset = useKeyboardInsetWhileFocused(() => managerBar.value)
 const barKeyboardInset = computed(() => Math.max(focusedBarInset.value, keyboardScroller.inset.value))
-const swipedAway = ref(false)
 const barSwipe = useSwipeDown(() => managerBar.value ?? undefined, () => {
-  swipedAway.value = true
-  $cwa.admin.resourceStackManager.resetStack()
+  managerBar.value?.style.setProperty('translate', '0 100%')
+  const focused = document.activeElement
+  isTypedField(focused) && (focused as HTMLElement).blur()
+  $cwa.admin.emptyStack()
 })
 const barStyle = computed(() => ({
   ...(barKeyboardInset.value ? { paddingBottom: `${barKeyboardInset.value}px` } : {}),
-  ...(swipedAway.value ? { translate: '0 100%' } : barSwipe.offset.value === undefined ? {} : { translate: `0px ${barSwipe.offset.value}px` }),
+  ...(barSwipe.offset.value === undefined ? {} : { translate: `0px ${barSwipe.offset.value}px` }),
 }))
 watch(() => $cwa.admin.resourceStackManager.showManager.value, (open) => {
   if (open) {
-    swipedAway.value = false
     barSwipe.reset()
   }
 })
@@ -495,9 +495,9 @@ defineExpose({
     >
       <div
         v-if="onPhone"
+        ref="managerGrip"
         aria-hidden="true"
         data-testid="manager-grip"
-        ref="managerGrip"
         class="cwa:flex cwa:h-6 cwa:w-full cwa:touch-none cwa:select-none cwa:items-center cwa:justify-center"
         @pointerdown="barSwipe.start($event)"
       >
@@ -536,7 +536,8 @@ defineExpose({
           />
         </div>
         <div
-          class="cwa:flex cwa:h-manager-tabs cwa:items-center cwa:gap-cta-inset cwa:pt-cta-inset cwa:pr-cta-inset cwa:pb-[calc(var(--cwa-spacing-cta-inset)+1px)] cwa:pl-[calc(1px+var(--cwa-spacing-cta-inset))] cwa:shadow-[inset_1px_0_0_var(--cwa-color-line),inset_0_-1px_0_var(--cwa-color-line)]"
+          class="cwa:flex cwa:h-manager-tabs cwa:items-center cwa:gap-cta-inset cwa:pr-cta-inset cwa:pb-[calc(var(--cwa-spacing-cta-inset)+1px)] cwa:pl-[calc(1px+var(--cwa-spacing-cta-inset))]"
+          :class="onPhone ? 'cwa:pt-[calc(var(--cwa-spacing-cta-inset)+1px)] cwa:shadow-[inset_1px_0_0_var(--cwa-color-line),inset_0_-1px_0_var(--cwa-color-line),inset_0_1px_0_var(--cwa-color-line)]' : 'cwa:pt-cta-inset cwa:shadow-[inset_1px_0_0_var(--cwa-color-line),inset_0_-1px_0_var(--cwa-color-line)]'"
           data-testid="manager-pin"
         >
           <BarSummary @show="showField" />
