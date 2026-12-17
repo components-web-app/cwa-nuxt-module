@@ -1587,11 +1587,68 @@ describe('Header on a phone while the manager bar is open', () => {
 
   const spacerHeight = (wrapper: ReturnType<typeof mountHeader>) => (wrapper.vm.$refs.spacer as HTMLElement).style.height
 
-  test('the header slides away with no tab, out of reach, while the page stays where it is on screen, and comes back the same way', async () => {
+  function laidOut(wrapper: ReturnType<typeof mountHeader>, anchoring: boolean) {
+    const spacer = wrapper.vm.$refs.spacer as HTMLElement
+    let height = parseFloat(spacer.style.height) || 0
+    vi.spyOn(spacer, 'getBoundingClientRect').mockImplementation(() => {
+      const now = parseFloat(spacer.style.height) || 0
+      if (anchoring && now !== height) {
+        scrollY = Math.max(0, scrollY + now - height)
+      }
+      height = now
+      return { top: -scrollY, bottom: now - scrollY, left: 0, right: 390, width: 390, height: now, x: 0, y: -scrollY, toJSON: () => ({}) } as DOMRect
+    })
+    return () => spacer.getBoundingClientRect().bottom
+  }
+
+  test.each([
+    ['a browser that holds the page itself as the header\'s space goes (Safari)', true],
+    ['a browser that does not', false],
+  ])('in %s, the page stays exactly where it is on screen each time a component is selected and the bar closed again, so it never drifts', async (_, anchoring) => {
     const { showManager } = open(false)
     const wrapper = mountHeader({ attachTo: document.body })
     await flushPromises()
     scrollY = 500
+    const pageTop = laidOut(wrapper, anchoring)
+    const before = pageTop()
+
+    for (let time = 0; time < 3; time++) {
+      showManager.value = true
+      await flushPromises()
+      expect(pageTop()).toBe(before)
+      showManager.value = false
+      await flushPromises()
+      expect(pageTop()).toBe(before)
+    }
+    expect(scrollY).toBe(500)
+    wrapper.unmount()
+  })
+
+  test.each([
+    ['a browser that holds the page itself as the header\'s space goes (Safari)', true],
+    ['a browser that does not', false],
+  ])('at the top of a page in %s, the page moves up with the header and back down to the same place with it', async (_, anchoring) => {
+    const { showManager } = open(false)
+    const wrapper = mountHeader({ attachTo: document.body })
+    await flushPromises()
+    scrollY = 30
+    const pageTop = laidOut(wrapper, anchoring)
+
+    showManager.value = true
+    await flushPromises()
+    expect(pageTop()).toBe(0)
+
+    showManager.value = false
+    await flushPromises()
+    expect(pageTop()).toBe(42)
+    expect(scrollY).toBe(30)
+    wrapper.unmount()
+  })
+
+  test('the header slides away with no tab, out of reach, giving up its space, and comes back the same way', async () => {
+    const { showManager } = open(false)
+    const wrapper = mountHeader({ attachTo: document.body })
+    await flushPromises()
 
     showManager.value = true
     await flushPromises()
@@ -1600,29 +1657,11 @@ describe('Header on a phone while the manager bar is open', () => {
     expect(wrapper.find('[data-testid="header-tab"]').exists()).toBe(false)
     expect(header.find('[inert]').exists()).toBe(true)
     expect(spacerHeight(wrapper)).toBe('0px')
-    expect(scrollY).toBe(428)
 
     showManager.value = false
     await flushPromises()
     expect(header.classes()).not.toContain('cwa:-translate-y-full')
     expect(spacerHeight(wrapper)).toBe('72px')
-    expect(scrollY).toBe(500)
-    wrapper.unmount()
-  })
-
-  test('at the top of a page the page moves up with the header, and back down with it, so its top is never left under the header', async () => {
-    const { showManager } = open(false)
-    const wrapper = mountHeader({ attachTo: document.body })
-    await flushPromises()
-    scrollY = 30
-
-    showManager.value = true
-    await flushPromises()
-    expect(scrollY).toBe(0)
-
-    showManager.value = false
-    await flushPromises()
-    expect(scrollY).toBe(30)
     wrapper.unmount()
   })
 
@@ -1639,11 +1678,20 @@ describe('Header on a phone while the manager bar is open', () => {
       },
     })
     setPageScroller(container)
+    const spacer = wrapper.vm.$refs.spacer as HTMLElement
+    vi.spyOn(spacer, 'getBoundingClientRect').mockImplementation(() => {
+      const height = parseFloat(spacer.style.height) || 0
+      return { top: -top, bottom: height - top, left: 0, right: 390, width: 390, height, x: 0, y: -top, toJSON: () => ({}) } as DOMRect
+    })
 
     showManager.value = true
     await flushPromises()
     expect(top).toBe(528)
     expect(window.scrollBy).not.toHaveBeenCalled()
+
+    showManager.value = false
+    await flushPromises()
+    expect(top).toBe(600)
     wrapper.unmount()
   })
 })

@@ -263,6 +263,7 @@ const route = useRoute()
 const router = useRouter()
 
 const header = useTemplateRef<undefined | HTMLElement>('header')
+const spacer = useTemplateRef<HTMLElement | null>('spacer')
 const headerHeight = ref(0)
 const headerContentId = useId()
 const { oneBar, headerTucked, show } = useOneBar($cwa)
@@ -454,27 +455,30 @@ function padScrolling() {
 
 watch([headerHeight, headerTucked, headerTab], padScrolling, { flush: 'post' })
 
-let takenByHeader = 0
+let pageTopBefore = 0
+let movedWithHeader = 0
 
 function scrollPage(by: number) {
   const scroller = pageScroller()
   if (scroller) {
-    const before = scroller.scrollTop
-    scroller.scrollTop = before + by
-    return scroller.scrollTop - before
-  }
-  const before = window.scrollY
-  window.scrollBy(0, by)
-  return window.scrollY - before
-}
-
-watch(headerTucked, (tucked) => {
-  if (tucked) {
-    takenByHeader = -scrollPage(-headerHeight.value)
+    scroller.scrollTop += by
     return
   }
-  scrollPage(takenByHeader)
-  takenByHeader = 0
+  window.scrollBy(0, by)
+}
+
+function pageTop() {
+  return spacer.value?.getBoundingClientRect().bottom ?? 0
+}
+
+watch(headerTucked, () => {
+  pageTopBefore = pageTop()
+}, { flush: 'pre' })
+
+watch(headerTucked, (tucked) => {
+  const target = tucked ? pageTopBefore : pageTopBefore - movedWithHeader
+  scrollPage(pageTop() - target)
+  movedWithHeader = tucked ? pageTop() - pageTopBefore : 0
 }, { flush: 'post' })
 
 onMounted(() => {
