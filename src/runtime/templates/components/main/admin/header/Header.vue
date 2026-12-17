@@ -39,17 +39,26 @@
             />
           </template>
           <template v-else-if="$cwa.auth.canEdit.value">
-            <span
-              v-if="unpublished"
-              data-testid="unpublished-count"
-              aria-hidden="true"
-              class="cwa:max-sm:order-4 cwa:flex cwa:min-w-5 cwa:h-5 cwa:px-1 cwa:items-center cwa:justify-center cwa:rounded-full cwa:bg-warning cwa:text-helper cwa:font-semibold cwa:text-surface"
-            >{{ unpublished }}</span>
+            <CwaUiMenu
+              v-if="unpublished.length"
+              :items="unpublishedItems"
+              label="Unpublished on this page"
+              side="bottom"
+              align="end"
+            >
+              <button
+                type="button"
+                data-testid="unpublished-count"
+                :aria-label="`${unpublished.length} unpublished on this page`"
+                :class="[focusRingInset, 'cwa:max-sm:order-4 cwa:max-sm:self-stretch cwa:flex cwa:items-center cwa:px-1.5 cwa:pointer-coarse:min-h-hit cwa:cursor-pointer']"
+              >
+                <span class="cwa:flex cwa:min-w-5 cwa:h-5 cwa:px-1 cwa:items-center cwa:justify-center cwa:rounded-full cwa:bg-warning cwa:text-helper cwa:font-semibold cwa:text-surface">{{ unpublished.length }}</span>
+              </button>
+            </CwaUiMenu>
             <CwaUiButton
               variant="solid"
               class="cwa:min-w-24 cwa:max-sm:order-5 cwa:max-sm:self-stretch cwa:max-sm:h-auto! cwa:max-sm:min-w-14"
               :label="$cwa.admin.isEditing ? 'Done' : 'Edit'"
-              :aria-label="unpublished ? `${$cwa.admin.isEditing ? 'Done' : 'Edit'}, ${unpublished} unpublished` : undefined"
               :icon="$cwa.admin.isEditing ? EyeIcon : PenSquareIcon"
               compact
               :loading="$cwa.resources.isLoading.value"
@@ -251,7 +260,10 @@ import WarningIcon from '#cwa/templates/components/ui/icon/WarningIcon.vue'
 import PageResourceAdminModal from '#cwa/templates/components/core/admin/PageResourceAdminModal.vue'
 import EyeIcon from '#cwa/templates/components/ui/icon/EyeIcon.vue'
 import PenSquareIcon from '#cwa/templates/components/ui/icon/PenSquareIcon.vue'
-import { unpublishedCount } from '#cwa/admin/editing/unpublished-count'
+import { unpublishedIris } from '#cwa/admin/editing/unpublished-count'
+import { resourcesConfig } from '#build/cwa-config'
+import { formatDateTime } from '#cwa/resources/date-time-input'
+import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
 import CwaUiMenu from '#cwa/templates/components/ui/Menu.vue'
 import type { MenuItem } from '#cwa/templates/components/core/ui/menu-entries'
 import { currentArea, fitTopBar, rememberSitePath, sitePath } from '#cwa/admin/header/top-bar'
@@ -330,7 +342,27 @@ const onDashboard = computed(() => route.path === '/_cwa')
 
 const linkClass = `${focusRing} cwa:flex cwa:items-center cwa:justify-center cwa:pointer-coarse:min-h-hit cwa:pointer-coarse:min-w-hit cwa:hover:text-white cwa:aria-[current=page]:text-white cwa:transition-colors cwa:duration-(--cwa-duration-fast) cwa:motion-reduce:transition-none`
 
-const unpublished = computed(() => unpublishedCount($cwa.resources.currentResources, !!$cwa.resources.newResource.value))
+const unpublished = computed(() => unpublishedIris($cwa.resources.currentResources, !!$cwa.resources.newResource.value))
+
+function unpublishedDescription(iri: string, publishedAt?: string) {
+  if (iri === NEW_RESOURCE_IRI) {
+    return 'Not added yet'
+  }
+  return publishedAt ? `Scheduled ${formatDateTime(publishedAt)}` : 'Draft'
+}
+
+const unpublishedItems = computed<MenuItem[]>(() => unpublished.value.map((iri) => {
+  const data = iri === NEW_RESOURCE_IRI ? $cwa.resources.newResource.value?.data : $cwa.resources.currentResources[iri]?.data
+  const type = data?.['@type']
+  return {
+    label: (type && (resourcesConfig as Record<string, { name?: string }>)[type]?.name) || type || 'Component',
+    description: unpublishedDescription(iri, data?.publishedAt),
+    onSelect: async () => {
+      const { selectOnPage } = await import('#cwa/admin/editing/manageable-instances')
+      selectOnPage($cwa, iri)
+    },
+  }
+}))
 
 const centreClass = computed(() => {
   if (!adminChrome.value) {

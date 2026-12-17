@@ -9,7 +9,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 - On a phone in edit mode, while the keyboard is up, the page scrolls inside the app's container so the manager bar stays on the keyboard and Safari's strip above the keyboard shows the bar's colour, not the page; typing on the page keeps the bar on the keyboard too, and the page scrolls normally again as soon as focus leaves the text, so the bar never waits raised while the keyboard closes, and the bar eases onto and off the keyboard PRLINK
 - On a phone the admin header slides away while the manager bar is open, leaving the page where it is, and the bar has a handle across its top to drag it down, which clears the selection; the bar fades out while the keyboard closes PRLINK
 - On a phone, edit slide-overs (page, page data, layout, user) slide in from the right and out again, as they do on a wider screen, instead of appearing and vanishing PRLINK
-- Edit has a pen-and-paper icon and Done an eye icon, and on a phone the top bar reads menu, page settings, status icons, then the icon alone of Edit or Done flush to the right edge, with an orange count of the page's unpublished drafts (and a component not added yet) beside it; the menu opens as a slide-over from the left PRLINK
+- Edit has a pen-and-paper icon and Done an eye icon, and on a phone the top bar reads menu, page settings, status icons, then the icon alone of Edit or Done flush to the right edge, with an orange count of the page's unpublished drafts (and a component not added yet) beside it, which lists them and selects the one chosen; the menu opens as a slide-over from the left PRLINK
 
 ## [2.0.0-alpha.58] - 2026-12-17
 

@@ -1,7 +1,7 @@
 import { describe, expect, test, vi } from 'vitest'
 import { ref, watch } from 'vue'
 import type { Ref } from 'vue'
-import { allInstances, instancesAt, instancesOf, registerInstance, registeredIriOf, unregisterInstance } from './manageable-instances'
+import { allInstances, instancesAt, instancesOf, registerInstance, registeredIriOf, selectOnPage, unregisterInstance } from './manageable-instances'
 import type Cwa from '#cwa/cwa'
 import { CwaServices } from '#cwa/cwa-services'
 
@@ -153,5 +153,36 @@ describe('manageable instances', () => {
       { iri: '/_/component_positions/p1', elements: outerElements },
       { iri: '/component/inner', elements: innerElements },
     ])
+  })
+})
+
+describe('selecting a component on the page from outside it (the unpublished list, a failed save\'s Show me)', () => {
+  function host(isEditing: boolean, publishable: Record<string, string[]> = {}) {
+    const $cwa = buildCwa(publishable) as any
+    $cwa.admin = { isEditing, toggleEdit: vi.fn((on: boolean) => ($cwa.admin.isEditing = on)), eventBus: { emit: vi.fn() } }
+    return $cwa
+  }
+
+  test.each([false, true])('editing %s, it turns edit mode on, selects the instance on screen by the IRI it is registered under, and scrolls its first element to the middle', (isEditing) => {
+    const $cwa = host(isEditing, { [DRAFT_IRI]: [DRAFT_IRI, PUBLISHED_IRI] })
+    const comment = { nodeType: 8 } as unknown as HTMLElement
+    const element = { nodeType: 1, scrollIntoView: vi.fn() } as unknown as HTMLElement
+    registerInstance($cwa, PUBLISHED_IRI, ref([comment, element]))
+
+    expect(selectOnPage($cwa, DRAFT_IRI)).toBe(true)
+
+    expect($cwa.admin.isEditing).toBe(true)
+    expect($cwa.admin.toggleEdit).toHaveBeenCalledTimes(isEditing ? 0 : 1)
+    expect($cwa.admin.eventBus.emit).toHaveBeenCalledWith('selectResource', PUBLISHED_IRI)
+    expect(element.scrollIntoView).toHaveBeenCalledWith({ block: 'center' })
+  })
+
+  test('a component not on screen selects nothing and leaves edit mode as it was', () => {
+    const $cwa = host(false)
+
+    expect(selectOnPage($cwa, '/component/elsewhere')).toBe(false)
+
+    expect($cwa.admin.toggleEdit).not.toHaveBeenCalled()
+    expect($cwa.admin.eventBus.emit).not.toHaveBeenCalled()
   })
 })

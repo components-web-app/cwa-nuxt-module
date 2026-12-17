@@ -45,6 +45,17 @@ export function registeredIriOf($cwa: Cwa, iri: string): string | undefined {
   return [iri, ...$cwa.resources.findAllPublishableIris(iri)].find(each => !!instances.get(each)?.size)
 }
 
+export function selectOnPage($cwa: Cwa, iri: string) {
+  const target = registeredIriOf($cwa, iri)
+  if (!target) {
+    return false
+  }
+  $cwa.admin.isEditing || $cwa.admin.toggleEdit(true)
+  $cwa.admin.eventBus.emit('selectResource', target)
+  instancesOf($cwa, target)[0]?.value.find(element => element.nodeType === 1)?.scrollIntoView?.({ block: 'center' })
+  return true
+}
+
 export function allInstances($cwa: Cwa): { iri: string, elements: Ref<HTMLElement[]> }[] {
   return [...registryOf($cwa)].flatMap(([iri, instances]) => [...instances].map(elements => ({ iri, elements })))
 }

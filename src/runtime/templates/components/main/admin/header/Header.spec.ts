@@ -10,7 +10,10 @@ import { useCloneMode } from '#cwa/admin/clone/clone-mode'
 import type Cwa from '#cwa/cwa'
 import * as cwaComposable from '#cwa/composables/cwa'
 import { hasPageDataTypes } from '#cwa/admin/pages/page-data-presence'
-import { CwaResourceApiStatuses } from '#cwa/storage/stores/resources/state'
+import { CwaResourceApiStatuses, NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
+import { resourcesConfig } from '#build/cwa-config'
+import { formatDateTime } from '#cwa/resources/date-time-input'
+import type { MenuItem } from '#cwa/templates/components/core/ui/menu-entries'
 import { SHORT_SCREEN_QUERY, useOneBar } from '#cwa/admin/editing/one-bar'
 import { SHEET_QUERY } from '#cwa/templates/components/core/ui/sheet-media'
 import { setPageScroller } from '#cwa/admin/editing/page-offset'
@@ -76,10 +79,13 @@ vi.mock('./_parts/top-bar-measure', () => ({
   })),
 }))
 
+const { selectOnPage } = vi.hoisted(() => ({ selectOnPage: vi.fn(() => true) }))
+vi.mock('#cwa/admin/editing/manageable-instances', async importOriginal => ({ ...(await importOriginal<object>()), selectOnPage }))
+
 vi.mock('#cwa/templates/components/ui/Menu.vue', () => ({
   default: {
     name: 'CwaUiMenu',
-    props: ['items', 'label', 'side', 'align'],
+    props: ['items', 'label', 'side', 'align', 'testId'],
     template: '<div class="kit-menu-stub"><slot /></div>',
   },
 }))
@@ -452,7 +458,7 @@ describe('Header', () => {
       expect(wrapper.get('[data-testid="header-end"]').classes()).toContain('cwa:max-sm:contents')
     })
 
-    test.each([false, true])('editing %s, the count of unpublished drafts on the page, and a component not added yet, sits beside Edit and Done and is part of their name; at none it is not shown', async (isEditing) => {
+    test.each([false, true])('editing %s, the count of unpublished drafts on the page, and a component not added yet, sits beside Edit and Done as its own button; at none it is not shown', async (isEditing) => {
       const resources = buildResources({
         currentResources: {
           '/component/a?draft': { data: { _metadata: { publishable: { published: false } } } },
@@ -463,20 +469,50 @@ describe('Header', () => {
       const wrapper = mountHeader()
       const label = isEditing ? 'Done' : 'Edit'
       const button = () => wrapper.findAllComponents({ name: 'CwaUiButton' }).find(b => b.props('label') === label)!
+      const count = () => wrapper.get('[data-testid="unpublished-count"]')
 
-      expect(wrapper.get('[data-testid="unpublished-count"]').text()).toBe('1')
-      expect(wrapper.get('[data-testid="unpublished-count"]').attributes('aria-hidden')).toBe('true')
-      expect(button().props('ariaLabel')).toBe(`${label}, 1 unpublished`)
+      expect(count().text()).toBe('1')
+      expect(count().element.tagName).toBe('BUTTON')
+      expect(count().attributes('aria-label')).toBe('1 unpublished on this page')
+      expect(count().classes()).toEqual(expect.arrayContaining(['cwa:max-sm:self-stretch', 'cwa:pointer-coarse:min-h-hit']))
+      expect(button().props('ariaLabel')).toBeUndefined()
 
       resources.newResource = { value: { data: {} } }
       await nextTick()
-      expect(wrapper.get('[data-testid="unpublished-count"]').text()).toBe('2')
+      expect(count().text()).toBe('2')
+      expect(count().attributes('aria-label')).toBe('2 unpublished on this page')
 
       resources.currentResources = {}
       resources.newResource = { value: null }
       await nextTick()
       expect(wrapper.find('[data-testid="unpublished-count"]').exists()).toBe(false)
-      expect(button().props('ariaLabel')).toBeUndefined()
+    })
+
+    test.each([false, true])('editing %s, the count opens the list of what is unpublished, named as the add dialog names them, and choosing one selects it on the page', async (isEditing) => {
+      const [[type, config]] = Object.entries(resourcesConfig).filter(([, each]) => (each as any).name)
+      const future = '2999-01-01T10:00:00.000Z'
+      const resources = buildResources({
+        currentResources: {
+          '/component/a?draft': { data: { '@type': type, '_metadata': { publishable: { published: false } } } },
+          '/component/s?draft': { data: { '@type': 'Unconfigured', 'publishedAt': future, '_metadata': { publishable: { published: false } } } },
+        },
+      })
+      resources.newResource = { value: { data: { '@type': type } } }
+      mockCwa({ admin: buildAdmin({ isEditing }), resources })
+      const wrapper = mountHeader()
+      const menu = wrapper.findAllComponents({ name: 'CwaUiMenu' }).find(each => each.props('label') === 'Unpublished on this page')!
+
+      expect(menu.find('[data-testid="unpublished-count"]').exists()).toBe(true)
+      expect(menu.props('items').map(({ label, description }: MenuItem) => ({ label, description }))).toEqual([
+        { label: (config as any).name, description: 'Draft' },
+        { label: 'Unconfigured', description: `Scheduled ${formatDateTime(future)}` },
+        { label: (config as any).name, description: 'Not added yet' },
+      ])
+
+      await menu.props('items')[0].onSelect()
+      expect(selectOnPage).toHaveBeenCalledWith(expect.anything(), '/component/a?draft')
+      await menu.props('items')[2].onSelect()
+      expect(selectOnPage).toHaveBeenLastCalledWith(expect.anything(), NEW_RESOURCE_IRI)
     })
 
     test('a content editor gets Edit, but not the page settings, which only a content admin can change (#634)', () => {

@@ -7,7 +7,7 @@ import { useCwa } from '#cwa/composables/cwa'
 import { useCwaToast } from '#cwa/composables/cwa-toast'
 import { failedSaves, forgetFailedSave, onFailedSavesChange } from '#cwa/admin/saving/field-states'
 import type { FailedSave } from '#cwa/admin/saving/field-states'
-import { instancesOf, registeredIriOf } from '#cwa/admin/editing/manageable-instances'
+import { registeredIriOf, selectOnPage } from '#cwa/admin/editing/manageable-instances'
 
 interface Group {
   id: string
@@ -116,14 +116,7 @@ function forget(id: string, forgotten: FailedSave[]) {
 }
 
 function select(iri: string) {
-  const target = registeredIriOf($cwa, iri)
-  if (!target) {
-    return false
-  }
-  $cwa.admin.isEditing || $cwa.admin.toggleEdit(true)
-  $cwa.admin.eventBus.emit('selectResource', target)
-  instancesOf($cwa, target)[0]?.value.find(element => element.nodeType === 1)?.scrollIntoView?.({ block: 'center' })
-  return true
+  return selectOnPage($cwa, iri)
 }
 
 function stopWaitingToSelect() {
