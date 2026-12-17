@@ -182,14 +182,23 @@ function choose(item: MenuItem) {
               <div
                 :aria-disabled="item.disabled ? 'true' : undefined"
                 :data-testid="item.testId"
-                class="cwa:group cwa:flex cwa:min-h-option cwa:pointer-coarse:min-h-hit cwa:cursor-pointer cwa:flex-col cwa:justify-center cwa:px-3 cwa:py-1.5 cwa:outline-none cwa:select-none cwa:data-highlighted:bg-menu-highlight cwa:data-highlighted:shadow-[inset_2px_0_0_var(--cwa-color-accent-fg)] cwa:aria-disabled:cursor-not-allowed"
+                class="cwa:group cwa:flex cwa:min-h-option cwa:pointer-coarse:min-h-hit cwa:cursor-pointer cwa:items-center cwa:gap-3 cwa:px-3 cwa:py-1.5 cwa:outline-none cwa:select-none cwa:data-highlighted:bg-menu-highlight cwa:data-highlighted:shadow-[inset_2px_0_0_var(--cwa-color-accent-fg)] cwa:aria-disabled:cursor-not-allowed"
                 :class="item.tone === 'danger' ? 'cwa:text-danger-fg cwa:data-highlighted:text-danger-on-highlight' : 'cwa:text-fg'"
               >
-                <span :class="{ 'cwa:opacity-50': item.disabled }">{{ item.label }}</span>
                 <span
-                  v-if="item.description"
-                  class="cwa:text-helper cwa:text-fg-muted cwa:group-data-highlighted:text-fg-secondary"
-                >{{ item.description }}</span>
+                  v-if="item.dot"
+                  aria-hidden="true"
+                  data-testid="menu-dot"
+                  class="cwa:size-2 cwa:shrink-0 cwa:rounded-full"
+                  :class="item.dot"
+                />
+                <span class="cwa:flex cwa:min-w-0 cwa:flex-col">
+                  <span :class="{ 'cwa:opacity-50': item.disabled }">{{ item.label }}</span>
+                  <span
+                    v-if="item.description"
+                    class="cwa:text-helper cwa:text-fg-muted cwa:group-data-highlighted:text-fg-secondary"
+                  >{{ item.description }}</span>
+                </span>
               </div>
             </DropdownMenuItem>
           </DropdownMenuGroup>
@@ -251,15 +260,24 @@ function choose(item: MenuItem) {
             :data-sheet-item="item.label"
             :data-sheet-focus="item === firstFocus ? '' : undefined"
             :data-testid="item.testId"
-            class="cwa:group cwa:flex cwa:w-full cwa:min-h-hit cwa:cursor-pointer cwa:flex-col cwa:justify-center cwa:px-4 cwa:py-1.5 cwa:text-left cwa:outline-none cwa:select-none cwa:focus-visible:bg-menu-highlight cwa:focus-visible:shadow-[inset_2px_0_0_var(--cwa-color-accent-fg)] cwa:aria-disabled:cursor-not-allowed"
+            class="cwa:group cwa:flex cwa:w-full cwa:min-h-hit cwa:cursor-pointer cwa:items-center cwa:gap-3 cwa:px-4 cwa:py-1.5 cwa:text-left cwa:outline-none cwa:select-none cwa:focus-visible:bg-menu-highlight cwa:focus-visible:shadow-[inset_2px_0_0_var(--cwa-color-accent-fg)] cwa:aria-disabled:cursor-not-allowed"
             :class="item.tone === 'danger' ? 'cwa:text-danger-fg cwa:focus-visible:text-danger-on-highlight' : 'cwa:text-fg'"
             @click="pickInSheet($event, item)"
           >
-            <span :class="{ 'cwa:opacity-50': item.disabled }">{{ item.label }}</span>
             <span
-              v-if="item.description"
-              class="cwa:text-helper cwa:text-fg-muted cwa:group-focus-visible:text-fg-secondary"
-            >{{ item.description }}</span>
+              v-if="item.dot"
+              aria-hidden="true"
+              data-testid="menu-dot"
+              class="cwa:size-2 cwa:shrink-0 cwa:rounded-full"
+              :class="item.dot"
+            />
+            <span class="cwa:flex cwa:min-w-0 cwa:flex-col">
+              <span :class="{ 'cwa:opacity-50': item.disabled }">{{ item.label }}</span>
+              <span
+                v-if="item.description"
+                class="cwa:text-helper cwa:text-fg-muted cwa:group-focus-visible:text-fg-secondary"
+              >{{ item.description }}</span>
+            </span>
           </RovingFocusItem>
         </div>
       </template>

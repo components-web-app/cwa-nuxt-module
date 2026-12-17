@@ -68,6 +68,16 @@ afterEach(() => {
 describe('CwaUiMenu on a phone (#461)', () => {
   beforeEach(() => onPhone())
 
+  test('an item with a dot shows it in the sheet too, before its words and hidden from screen readers', async () => {
+    const { sheet } = await tapOpen({ items: [{ label: 'Hero', value: 'a', dot: 'cwa:bg-warning' }, { label: 'Text', value: 'b' }] })
+    const dot = item(sheet!, 'Hero').querySelector('[data-testid="menu-dot"]')!
+
+    expect(dot.className).toEqual(expect.stringContaining('cwa:size-2 cwa:shrink-0 cwa:rounded-full cwa:bg-warning'))
+    expect(dot.getAttribute('aria-hidden')).toBe('true')
+    expect(item(sheet!, 'Hero').firstElementChild).toBe(dot)
+    expect(item(sheet!, 'Text').querySelector('[data-testid="menu-dot"]')).toBeNull()
+  })
+
   test('opens as a bottom sheet titled by its label, with no Close, Apply or Discard of its own, holding the same named menu, never the anchored one', async () => {
     const { sheet, menu } = await tapOpen()
 

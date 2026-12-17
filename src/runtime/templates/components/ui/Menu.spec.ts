@@ -89,6 +89,17 @@ describe('CwaUiMenu (#459)', () => {
     expect(rows.every(row => row.classList.contains('cwa:pointer-coarse:min-h-hit'))).toBe(true)
   })
 
+  test('an item with a dot shows it, round and 8px, before its words and hidden from screen readers; one without has none', async () => {
+    const { menu } = await openMenu(vi.fn(), [{ label: 'Hero', value: 'a', description: 'Draft', dot: 'cwa:bg-warning' }, { label: 'Text', value: 'b' }])
+    const dot = row(menu, 'Hero').querySelector('[data-testid="menu-dot"]')!
+
+    expect(dot.className).toEqual(expect.stringContaining('cwa:size-2 cwa:shrink-0 cwa:rounded-full cwa:bg-warning'))
+    expect(dot.getAttribute('aria-hidden')).toBe('true')
+    expect(row(menu, 'Hero').firstElementChild).toBe(dot)
+    expect(row(menu, 'Hero').textContent?.trim()).toBe('HeroDraft')
+    expect(row(menu, 'Text').querySelector('[data-testid="menu-dot"]')).toBeNull()
+  })
+
   test('choosing an item emits it', async () => {
     const { menu, onSelect } = await openMenu()
 
