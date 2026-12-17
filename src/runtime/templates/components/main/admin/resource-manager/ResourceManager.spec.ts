@@ -571,7 +571,7 @@ describe('ResourceManager', () => {
       wrapper.unmount()
     })
 
-    test('while focus is in the bar, it runs down behind the on-screen keyboard with its content padded clear of it, so the whole bar shows above iOS 26\'s floating keyboard bar and the gap under that shows the bar, not the page', async () => {
+    test('while a text field in the bar has focus, it runs down behind the on-screen keyboard with its content padded clear of it, so the whole bar shows above iOS 26\'s floating keyboard bar and the gap under that shows the bar, not the page; focus moving to a button in the bar drops the padding at once, as the keyboard is closing', async () => {
       vi.stubGlobal('innerHeight', 800)
       const viewport = stubVisualViewport({ height: 800 })
       const stackManager = makeStackManager({
@@ -584,7 +584,8 @@ describe('ResourceManager', () => {
       resolverState.allMeta.value = [{ name: 'Publish', fields: [] }]
       await nextTick()
       const bar = wrapper.get('[data-testid="manager-bar"]').element as HTMLElement
-      const field = wrapper.get('[data-testid="bar-summary"]').element as HTMLElement
+      const button = wrapper.get('[data-testid="bar-summary"]').element as HTMLElement
+      const field = bar.appendChild(document.createElement('input'))
 
       viewport.resize({ height: 500 })
       await nextTick()
@@ -617,6 +618,13 @@ describe('ResourceManager', () => {
       await nextTick()
       expect(bar.style.paddingBottom).toBe('')
       expect(viewport.listening()).toBe(0)
+
+      field.focus()
+      await nextTick()
+      expect(bar.style.paddingBottom).toBe('300px')
+      button.focus()
+      await nextTick()
+      expect(bar.style.paddingBottom).toBe('')
 
       field.focus()
       await nextTick()

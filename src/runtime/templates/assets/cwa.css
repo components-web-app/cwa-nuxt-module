@@ -3108,6 +3108,12 @@
   .cwa\:motion-safe\:animate-\[cwa-sheet-out_var\(--cwa-duration-slow\)_cubic-bezier\(0\.32\,0\.72\,0\,1\)\] {
     animation: cwa-sheet-out var(--cwa-duration-slow) cubic-bezier(0.32,0.72,0,1);
   }
+  .cwa\:motion-safe\:animate-\[cwa-slide-over-in_var\(--cwa-duration-slow\)_var\(--cwa-ease-out\)\] {
+    animation: cwa-slide-over-in var(--cwa-duration-slow) var(--cwa-ease-out);
+  }
+  .cwa\:motion-safe\:animate-\[cwa-slide-over-out_var\(--cwa-duration-slow\)_cubic-bezier\(0\.8\,0\,0\.8\,0\.2\)_forwards\] {
+    animation: cwa-slide-over-out var(--cwa-duration-slow) cubic-bezier(0.8,0,0.8,0.2) forwards;
+  }
   .cwa\:motion-safe\:animate-\[cwa-sub-view-back_var\(--cwa-duration-base\)_ease\] {
     animation: cwa-sub-view-back var(--cwa-duration-base) ease;
   }
@@ -3404,14 +3410,6 @@
   .cwa\:sm\:text-xl\/8 {
     font-size: var(--cwa-text-xl);
     line-height: calc(var(--cwa-spacing) * 8);
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    .cwa\:sm\:motion-safe\:animate-\[cwa-slide-over-in_var\(--cwa-duration-slow\)_var\(--cwa-ease-out\)\] {
-      animation: cwa-slide-over-in var(--cwa-duration-slow) var(--cwa-ease-out);
-    }
-    .cwa\:sm\:motion-safe\:animate-\[cwa-slide-over-out_var\(--cwa-duration-slow\)_cubic-bezier\(0\.8\,0\,0\.8\,0\.2\)_forwards\] {
-      animation: cwa-slide-over-out var(--cwa-duration-slow) cubic-bezier(0.8,0,0.8,0.2) forwards;
-    }
   }
 }
 @media (width >= 48rem) {

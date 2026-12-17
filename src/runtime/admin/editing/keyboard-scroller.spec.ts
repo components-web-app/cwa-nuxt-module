@@ -119,19 +119,52 @@ describe('while typing on a phone in edit mode, the page scrolls inside the app\
     expect(barInset()).toBe(0)
   })
 
-  test('it listens to the visible area only while a text field has focus or the container is in use', () => {
-    const { viewport } = setup()
+  function onTitleNearTop() {
     vi.spyOn(title, 'getBoundingClientRect').mockReturnValue({ top: 100, bottom: 140, left: 0, right: 300, width: 300, height: 40, x: 0, y: 100, toJSON: () => ({}) })
+  }
+
+  test('focus leaving the text hands the scroll position back at once, before iOS says the keyboard has gone, so the bar never waits raised over an empty space', () => {
+    const { viewport } = setup()
+    onTitleNearTop()
     const before = viewport.listening()
     title.focus()
-    expect(viewport.listening()).toBeGreaterThan(before)
     viewport.resize({ height: 460, offsetTop: 0 })
+    container.scrollTop = 1400
+
     title.blur()
+
+    expect(scrolledWith()).toBe(false)
+    expect(page.scrollY).toBe(1400)
+    expect(barInset()).toBe(0)
+    expect(viewport.listening()).toBe(before)
+  })
+
+  test('focus moving from one text field to another keeps the container, with no hand-back between them', () => {
+    const { viewport } = setup()
+    onTitleNearTop()
+    const notes = container.appendChild(document.createElement('textarea'))
+    title.focus()
+    viewport.resize({ height: 460, offsetTop: 0 })
+    container.scrollTop = 1400
+    const handBack = vi.mocked(window.scrollTo).mock.calls.length
+
+    notes.focus()
+
     expect(scrolledWith()).toBe(true)
-    expect(viewport.listening()).toBeGreaterThan(before)
+    expect(container.scrollTop).toBe(1400)
+    expect(vi.mocked(window.scrollTo).mock.calls.length).toBe(handBack)
+  })
+
+  test('the keyboard hidden with the text still focused hands the position back, and showing it again by tapping the text takes the container again', () => {
+    const { viewport } = setup()
+    onTitleNearTop()
+    title.focus()
+    viewport.resize({ height: 460, offsetTop: 0 })
     viewport.resize({ height: 800, offsetTop: 0 })
     expect(scrolledWith()).toBe(false)
-    expect(viewport.listening()).toBe(before)
+
+    viewport.resize({ height: 460, offsetTop: 0 })
+    expect(scrolledWith()).toBe(true)
   })
 
   test('a text field focused and left with no keyboard (a hardware keyboard) leaves nothing listening', () => {

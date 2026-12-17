@@ -332,7 +332,7 @@ describe('CwaUiDialog and the Save model (#461)', () => {
       await flushPromises()
       expect(onClose).not.toHaveBeenCalled()
       expect(dialog().getAttribute('data-closing')).toBe('true')
-      expect(dialog().className).toContain('cwa:sm:motion-safe:animate-[cwa-slide-over-out_var(--cwa-duration-slow)_cubic-bezier(0.8,0,0.8,0.2)_forwards]')
+      expect(dialog().className).toContain('cwa:motion-safe:animate-[cwa-slide-over-out_var(--cwa-duration-slow)_cubic-bezier(0.8,0,0.8,0.2)_forwards]')
       expect(dialog().className).not.toContain('cwa-slide-over-in')
       expect(dialog().hasAttribute('inert')).toBe(true)
       expect(document.querySelector('[data-testid="dialog-overlay"]')!.className).toContain('cwa:motion-safe:animate-[cwa-fade-out_var(--cwa-duration-slow)_cubic-bezier(0.8,0,0.8,0.2)_forwards]')
@@ -340,6 +340,21 @@ describe('CwaUiDialog and the Save model (#461)', () => {
 
       slidOut('cwa-spin')
       expect(onClose).not.toHaveBeenCalled()
+      slidOut()
+      expect(onClose).toHaveBeenCalledTimes(1)
+    })
+
+    test('on a phone it slides in from the right and out again as it does on a wider screen, where it covers the screen', async () => {
+      media(false, false)
+      const onClose = vi.fn()
+      mountDialog(form, { placement: 'right', onClose })
+      await flushPromises()
+      expect(dialog().className.split(' ')).toContain('cwa:motion-safe:animate-[cwa-slide-over-in_var(--cwa-duration-slow)_var(--cwa-ease-out)]')
+
+      q<HTMLButtonElement>('[data-testid="dialog-close"]')!.click()
+      await flushPromises()
+      expect(onClose).not.toHaveBeenCalled()
+      expect(dialog().className.split(' ')).toContain('cwa:motion-safe:animate-[cwa-slide-over-out_var(--cwa-duration-slow)_cubic-bezier(0.8,0,0.8,0.2)_forwards]')
       slidOut()
       expect(onClose).toHaveBeenCalledTimes(1)
     })
@@ -363,7 +378,7 @@ describe('CwaUiDialog and the Save model (#461)', () => {
 
     test.each([
       ['with reduced motion', true, true, 'right'],
-      ['below sm, where it is full screen', false, false, 'right'],
+      ['with reduced motion on a phone', true, false, 'right'],
       ['for a centred dialog', false, true, 'center'],
     ] as const)('says close at once %s', async (_, reduced, wide, placement) => {
       media(reduced, wide)
@@ -1025,7 +1040,7 @@ describe('CwaUiDialog without a Save model (#461, the add component dialog)', ()
 
     const classes = dialog().className.split(' ')
     expect(dialog().dataset.placement).toBe('right')
-    expect(classes).toEqual(expect.arrayContaining(['cwa:sm:inset-y-0', 'cwa:sm:right-0', 'cwa:sm:left-auto', 'cwa:sm:w-[min(40rem,100vw)]', 'cwa:sm:motion-safe:animate-[cwa-slide-over-in_var(--cwa-duration-slow)_var(--cwa-ease-out)]']))
+    expect(classes).toEqual(expect.arrayContaining(['cwa:sm:inset-y-0', 'cwa:sm:right-0', 'cwa:sm:left-auto', 'cwa:sm:w-[min(40rem,100vw)]', 'cwa:motion-safe:animate-[cwa-slide-over-in_var(--cwa-duration-slow)_var(--cwa-ease-out)]']))
     expect(classes.filter(name => name.includes('animate-')).every(name => name.includes('motion-safe:'))).toBe(true)
     expect(classes.some(name => /translate|top-1\/2|left-1\/2|max-h-|w-\[28rem\]/.test(name))).toBe(false)
     expect(q('header')!.className).toContain('cwa:shrink-0')

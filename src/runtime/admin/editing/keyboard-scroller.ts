@@ -81,7 +81,6 @@ export function useKeyboardScroller(container: () => HTMLElement | null | undefi
     held = undefined
     inset.value = 0
     window.scrollTo(0, y)
-    isTypedField(document.activeElement) || listen(false)
   }
 
   function update() {
@@ -107,8 +106,11 @@ export function useKeyboardScroller(container: () => HTMLElement | null | undefi
     }
   }
 
-  function onFocusOut() {
-    held || listen(false)
+  function onFocusOut(e: FocusEvent) {
+    if (!isTypedField(e.relatedTarget)) {
+      release()
+      listen(false)
+    }
   }
 
   onMounted(() => {

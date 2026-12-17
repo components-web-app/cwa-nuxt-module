@@ -11,7 +11,7 @@ export function useKeyboardInsetWhileFocused(root: () => HTMLElement | null | un
   let listening = false
 
   function measure() {
-    inset.value = keyboardInset()
+    inset.value = isTypedField(document.activeElement) ? keyboardInset() : 0
   }
 
   function listen(on: boolean) {
