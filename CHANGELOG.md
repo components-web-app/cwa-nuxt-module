@@ -4,10 +4,19 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+## [2.0.0-alpha.57] - 2026-12-17
+
+Needs api-components-bundle 2.0.0-alpha.69. A site whose API is on another origin needs the template release after 2.0.0-alpha.68 (its CORS exposes `Date` and `Age`) for scheduled drafts to go live on screen.
+
 ### Breaking
 
 - `$cwa.siteConfig.purgeHttpCache` must be given a body: `{ all: true }` purges everything, as Purge all cached data now sends, else paths or tags (needs api-components-bundle 2.0.0-alpha.69) [#760](https://github.com/components-web-app/cwa-nuxt-module/pull/760)
 - The orphan reports read the bundle's health check endpoints (`/_/content_health`, `/_/uploadable_health`), and the unknown files hint names `health_check.uploadable.excluded_paths` (needs api-components-bundle 2.0.0-alpha.69) [#760](https://github.com/components-web-app/cwa-nuxt-module/pull/760)
+
+### Added
+
+- A scheduled draft goes live on screen at its time, without a reload: visitors get the update notice and editors see it in place, timed by the server's clock; a cross-origin API must expose `Date` and `Age` in CORS (template release after 2.0.0-alpha.68) [#774](https://github.com/components-web-app/cwa-nuxt-module/pull/774)
+- `CwaAdminList` takes `searchFields`, `headTitle` and a `fetchUrl` that may come later, emits `loaded`, announces one item with `singularNoun`, and shows its `back` slot above its own heading outside an area; the built-in Layouts, Pages, Users and Data lists are built on it (architecture review, [#773](https://github.com/components-web-app/cwa-nuxt-module/pull/773))
 
 ### Changed
 
@@ -15,19 +24,6 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 - In edit mode a scheduled draft's dot is blue, like the clock icon, where an unscheduled draft's stays orange [#768](https://github.com/components-web-app/cwa-nuxt-module/pull/768)
 - Dependencies move to their latest versions, including `nuxt-og-image` `^7.4.1` (needed with satori 0.65) and the newer Nuxt SEO modules, and `semver` 6 is raised to 6.3.2 for GHSA-rfgr-cjwv-66j6; reka-ui stays `~2.11.0` [#761](https://github.com/components-web-app/cwa-nuxt-module/pull/761)
 - reka-ui moves to `^2.12.0`, which loads popover, tooltip and hover-card content on first open; the resource stack's opening fade stays on its panel [#762](https://github.com/components-web-app/cwa-nuxt-module/pull/762)
-
-### Fixed
-
-- A Link URL that fails its check shows as an error on its field, bar status, tab and outline after blur or Enter, and Publish is disabled until it is fixed, a press going to the field [#765](https://github.com/components-web-app/cwa-nuxt-module/pull/765)
-- In edit mode, links on an app page with no CWA page or layout work as on an admin page, instead of opening the link menu [#766](https://github.com/components-web-app/cwa-nuxt-module/pull/766), [#537](https://github.com/components-web-app/cwa-nuxt-module/issues/537)
-- The date picker's calendar button is a full hit target on a touch screen [#769](https://github.com/components-web-app/cwa-nuxt-module/pull/769)
-### Added
-- A scheduled draft goes live on screen at its time, without a reload: visitors get the update notice and editors see it in place, timed by the server's clock; a cross-origin API must expose `Date` and `Age` in CORS (template release after 2.0.0-alpha.68) [#774](https://github.com/components-web-app/cwa-nuxt-module/pull/774)
-
-- `CwaAdminList` takes `searchFields`, `headTitle` and a `fetchUrl` that may come later, emits `loaded`, announces one item with `singularNoun`, and shows its `back` slot above its own heading outside an area; the built-in Layouts, Pages, Users and Data lists are built on it (architecture review, [#773](https://github.com/components-web-app/cwa-nuxt-module/pull/773))
-
-### Changed
-
 - **Breaking:** `useCwaResourceUpload(iri, { field, label, imageDownscale })` takes an options object in place of its positional filename and label (architecture review, [#773](https://github.com/components-web-app/cwa-nuxt-module/pull/773))
 - Without nuxt-og-image, apps no longer get an empty `defineOgImage` auto-import; the module's page uses its own private stand-in (architecture review, [#773](https://github.com/components-web-app/cwa-nuxt-module/pull/773))
 - Component descriptions' Markdown is read with `markdown-it`, a new dependency, at build time only; nothing reaches the browser (architecture review, [#773](https://github.com/components-web-app/cwa-nuxt-module/pull/773))
@@ -41,17 +37,11 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 - `CwaUiSelect`, `CwaUiMultiSelect`, `CwaUiResourceSearch` and `CwaUiMenu` open 5px from their trigger, as every other popover does (architecture review, [#773](https://github.com/components-web-app/cwa-nuxt-module/pull/773))
 - The module's setup is split by feature into `src/build/` (routes, components, templates, server, bundle), each part specced on its own; nothing an app sees changes (architecture review, [#773](https://github.com/components-web-app/cwa-nuxt-module/pull/773))
 
-### Removed
-
-- `CwaUiKitLooks`, `CwaComponentGroupUtilEvents`, `CwaComponentGroupUtilPositions` and `CwaComponentGroupUtilSynchronizer`, TypeScript helpers that were registered as global components by mistake; only `.vue` files in the module's component folders are registered now (architecture review, [#773](https://github.com/components-web-app/cwa-nuxt-module/pull/773))
-- The resource manager's internal parts are no longer global components: `CwaAdminResourceManagerCloneHighlight`, `…ComponentFocus`, `…DraftMarkers`, `…HoverOutline`, `…MoveHandle`, `…PageFieldSettings`, `…PeerOutlines`, `…SharedInstancesHighlight`, `…CtaComponentUsageBadge`, `…CtaCurrentResourceCta`, `…CtaNewResourceCta` and `…CtaButton` (architecture review, [#773](https://github.com/components-web-app/cwa-nuxt-module/pull/773))
-- **Breaking:** `CwaAuthLoginPage` is no longer a global component. Use `<CwaSignIn />` for the whole sign-in, or your own form with `useCwaLogin`; `CwaAuthTwoFactorPage` and `CwaAuthTwoFactorSetupPage` stay public for its code and setup steps (architecture review, [#773](https://github.com/components-web-app/cwa-nuxt-module/pull/773))
-- `CwaUiAlertInfo`, `CwaUiAlertWarning` and `CwaUiIconArrowIcon`; use `<CwaUiAlert tone="info">` or `<CwaUiAlert tone="warning">` (architecture review, [#773](https://github.com/components-web-app/cwa-nuxt-module/pull/773))
-- A page `uiComponent` stored without the `CwaPage` prefix no longer selects its option in the page dialog: run the bundle's `bin/console silverback:api-components:prefix-page-ui-components` once to store every page's full name (architecture review, [#773](https://github.com/components-web-app/cwa-nuxt-module/pull/773))
-- `/_cwa/readiness` no longer names a 404 from the API's `/_/health` as an API without a health endpoint: it is ready like any other 4xx (architecture review, [#773](https://github.com/components-web-app/cwa-nuxt-module/pull/773))
-
 ### Fixed
 
+- A Link URL that fails its check shows as an error on its field, bar status, tab and outline after blur or Enter, and Publish is disabled until it is fixed, a press going to the field [#765](https://github.com/components-web-app/cwa-nuxt-module/pull/765)
+- In edit mode, links on an app page with no CWA page or layout work as on an admin page, instead of opening the link menu [#766](https://github.com/components-web-app/cwa-nuxt-module/pull/766), [#537](https://github.com/components-web-app/cwa-nuxt-module/issues/537)
+- The date picker's calendar button is a full hit target on a touch screen [#769](https://github.com/components-web-app/cwa-nuxt-module/pull/769)
 - The security log reads a username as a deleted user only for the API's own pseudonym (`deleted-user-` and 16 hex digits, or `forgotten-user`), as the change history already did (architecture review, [#773](https://github.com/components-web-app/cwa-nuxt-module/pull/773))
 - The development error for a kit control given `field` outside a tab names what to use instead, `CwaUiManagerTab`, `CwaUiDialog`, `:model` or `v-model`, not a `CwaUiFormGroup` that does not exist (architecture review, [#773](https://github.com/components-web-app/cwa-nuxt-module/pull/773))
 - `CwaResource`'s `_metadata.publishable.publishedAt` is typed `string | null` and optional, as the API sends a draft's (architecture review, [#773](https://github.com/components-web-app/cwa-nuxt-module/pull/773))
@@ -60,6 +50,15 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 - The Link field's error lists every address it accepts: a page address starting /, https://, #section, mailto: or tel: [#759](https://github.com/components-web-app/cwa-nuxt-module/pull/759)
 - Two-factor setup's Remind button is described by "You can only do this once", so someone who tabs straight to it hears it [#758](https://github.com/components-web-app/cwa-nuxt-module/pull/758)
 - A typed link may be a `#section`, `mailto:` or `tel:` address, up to 2048 characters, as the bundle's link field accepts; `CwaLink` with no address shows its content with no link, and `mailto:` and `tel:` links open in place, never a blank tab (needs api-components-bundle 2.0.0-alpha.68) [#757](https://github.com/components-web-app/cwa-nuxt-module/pull/757)
+
+### Removed
+
+- `CwaUiKitLooks`, `CwaComponentGroupUtilEvents`, `CwaComponentGroupUtilPositions` and `CwaComponentGroupUtilSynchronizer`, TypeScript helpers that were registered as global components by mistake; only `.vue` files in the module's component folders are registered now (architecture review, [#773](https://github.com/components-web-app/cwa-nuxt-module/pull/773))
+- The resource manager's internal parts are no longer global components: `CwaAdminResourceManagerCloneHighlight`, `…ComponentFocus`, `…DraftMarkers`, `…HoverOutline`, `…MoveHandle`, `…PageFieldSettings`, `…PeerOutlines`, `…SharedInstancesHighlight`, `…CtaComponentUsageBadge`, `…CtaCurrentResourceCta`, `…CtaNewResourceCta` and `…CtaButton` (architecture review, [#773](https://github.com/components-web-app/cwa-nuxt-module/pull/773))
+- **Breaking:** `CwaAuthLoginPage` is no longer a global component. Use `<CwaSignIn />` for the whole sign-in, or your own form with `useCwaLogin`; `CwaAuthTwoFactorPage` and `CwaAuthTwoFactorSetupPage` stay public for its code and setup steps (architecture review, [#773](https://github.com/components-web-app/cwa-nuxt-module/pull/773))
+- `CwaUiAlertInfo`, `CwaUiAlertWarning` and `CwaUiIconArrowIcon`; use `<CwaUiAlert tone="info">` or `<CwaUiAlert tone="warning">` (architecture review, [#773](https://github.com/components-web-app/cwa-nuxt-module/pull/773))
+- A page `uiComponent` stored without the `CwaPage` prefix no longer selects its option in the page dialog: run the bundle's `bin/console silverback:api-components:prefix-page-ui-components` once to store every page's full name (architecture review, [#773](https://github.com/components-web-app/cwa-nuxt-module/pull/773))
+- `/_cwa/readiness` no longer names a 404 from the API's `/_/health` as an API without a health endpoint: it is ready like any other 4xx (architecture review, [#773](https://github.com/components-web-app/cwa-nuxt-module/pull/773))
 
 ## [2.0.0-alpha.56] - 2026-12-14
 
@@ -837,7 +836,8 @@ Needs api-components-bundle 2.0.0-alpha.54.
 
 - First tagged release of `@cwa/nuxt`; releases are now published from `v*` tags ([7c61b7c](https://github.com/components-web-app/cwa-nuxt-module/commit/7c61b7ce331ec4a0cb8e76951a5de2ff806ed07a))
 
-[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.56...HEAD
+[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.57...HEAD
+[2.0.0-alpha.57]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.56...v2.0.0-alpha.57
 [2.0.0-alpha.56]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.55...v2.0.0-alpha.56
 [2.0.0-alpha.55]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.54...v2.0.0-alpha.55
 [2.0.0-alpha.54]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.53...v2.0.0-alpha.54
