@@ -50,7 +50,7 @@
                 type="button"
                 data-testid="unpublished-count"
                 :aria-label="`${unpublished.length} unpublished on this page`"
-                :class="[focusRingInset, 'cwa:max-sm:order-4 cwa:max-sm:self-stretch cwa:flex cwa:items-center cwa:px-1.5 cwa:pointer-coarse:min-h-hit cwa:cursor-pointer']"
+                :class="[focusRingInset, 'cwa:max-sm:order-4 cwa:max-sm:self-stretch cwa:flex cwa:items-center cwa:justify-center cwa:min-w-11 cwa:pointer-coarse:min-h-hit cwa:cursor-pointer']"
               >
                 <span class="cwa:flex cwa:min-w-5 cwa:h-5 cwa:px-1 cwa:items-center cwa:justify-center cwa:rounded-full cwa:bg-warning cwa:text-helper cwa:font-semibold cwa:text-surface">{{ unpublished.length }}</span>
               </button>

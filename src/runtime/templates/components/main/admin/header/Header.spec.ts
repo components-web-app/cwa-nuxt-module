@@ -474,7 +474,7 @@ describe('Header', () => {
       expect(count().text()).toBe('1')
       expect(count().element.tagName).toBe('BUTTON')
       expect(count().attributes('aria-label')).toBe('1 unpublished on this page')
-      expect(count().classes()).toEqual(expect.arrayContaining(['cwa:max-sm:self-stretch', 'cwa:pointer-coarse:min-h-hit']))
+      expect(count().classes()).toEqual(expect.arrayContaining(['cwa:max-sm:self-stretch', 'cwa:pointer-coarse:min-h-hit', 'cwa:min-w-11', 'cwa:justify-center']))
       expect(button().props('ariaLabel')).toBeUndefined()
 
       resources.newResource = { value: { data: {} } }

@@ -928,6 +928,9 @@
 .cwa\:min-w-8 {
   min-width: calc(var(--cwa-spacing) * 8);
 }
+.cwa\:min-w-11 {
+  min-width: calc(var(--cwa-spacing) * 11);
+}
 .cwa\:min-w-24 {
   min-width: calc(var(--cwa-spacing) * 24);
 }
