@@ -261,6 +261,21 @@ describe('while typing on a phone in edit mode, the page scrolls inside the app\
     expect(vi.mocked(window.scrollTo).mock.calls.length).toBe(handBack)
   })
 
+  test('text that keeps the focus but is read-only for a moment (an editor rebuilt as a save makes a draft) is taken again by the next keystroke, with no new focus or keyboard change', () => {
+    const { viewport } = setup()
+    onTitleNearTop()
+    title.focus()
+    viewport.resize({ height: 460, offsetTop: 0 })
+    title.contentEditable = 'false'
+    viewport.resize({ height: 460, offsetTop: 0 })
+    expect(scrolledWith()).toBe(false)
+
+    title.contentEditable = 'true'
+    document.dispatchEvent(new Event('selectionchange'))
+
+    expect(scrolledWith()).toBe(true)
+  })
+
   test('the keyboard hidden with the text still focused hands the position back, and showing it again by tapping the text takes the container again', () => {
     const { viewport } = setup()
     onTitleNearTop()

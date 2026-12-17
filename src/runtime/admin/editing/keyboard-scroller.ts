@@ -40,6 +40,7 @@ export function useKeyboardScroller(container: () => HTMLElement | null | undefi
     const method = on ? 'addEventListener' : 'removeEventListener'
     visual[method]('resize', update)
     visual[method]('scroll', update)
+    document[method]('selectionchange', update)
   }
 
   function wanted() {
