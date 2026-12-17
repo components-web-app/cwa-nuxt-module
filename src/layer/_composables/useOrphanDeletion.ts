@@ -1,24 +1,14 @@
-// The orphan reports' confirm, delete, re-read and View steps, shared by both reports.
+// The orphan reports' confirm, delete, re-read and local fallback steps.
 import { computed, ref } from 'vue'
 import type { Ref } from 'vue'
 import { consola as logger } from 'consola'
-import { useCwa } from '#cwa/composables/cwa'
 import { useCwaConfirm } from '#cwa/composables/cwa-confirm'
 import type { CwaConfirmOptions } from '#cwa/types/confirm'
-import { orphanedResourceEndpoint } from '#cwa/api/reports/orphaned-resources'
-import { isNotFound, statusLabel } from './useOrphanReport'
+import { statusLabel } from './useOrphanReport'
 
 export interface DeletableRow {
   deleting: boolean
   error?: string
-}
-
-export interface ViewableRow {
-  iri: string
-  viewOpen: boolean
-  viewLoading: boolean
-  viewData?: unknown
-  viewError?: string
 }
 
 export interface OrphanDeleteOutcome<TRejected> {
@@ -34,49 +24,6 @@ export function deletionConfirm({ title, lines, go, typed }: { title: string, li
     go,
     typed,
   }
-}
-
-export function useOrphanView() {
-  const $cwa = useCwa()
-
-  async function fetchData(path: string) {
-    const { response } = $cwa.fetch({ path, noQuery: true })
-    const { _data: data } = await response
-    return data
-  }
-
-  async function fetchViewData(iri: string) {
-    const endpoint = orphanedResourceEndpoint(iri)
-    try {
-      return await fetchData(endpoint)
-    }
-    catch (error) {
-      if (endpoint === iri || !isNotFound(error)) {
-        throw error
-      }
-      return await fetchData(iri)
-    }
-  }
-
-  async function toggleView(row: ViewableRow) {
-    row.viewOpen = !row.viewOpen
-    if (!row.viewOpen || row.viewData !== undefined || row.viewLoading) {
-      return
-    }
-    row.viewLoading = true
-    row.viewError = undefined
-    try {
-      row.viewData = await fetchViewData(row.iri)
-    }
-    catch (error) {
-      row.viewError = `The resource could not be loaded (${statusLabel(error)}).`
-    }
-    finally {
-      row.viewLoading = false
-    }
-  }
-
-  return { toggleView }
 }
 
 interface OrphanDeletionSource<TRequest, TResult, TRejected> {

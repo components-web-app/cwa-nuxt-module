@@ -3,8 +3,10 @@ import { computed, reactive } from 'vue'
 import type { OrphanedResourceDeletionRequest, OrphanedResourceDeletionResult, OrphanedResourceKind, OrphanedResourceRejection } from '#cwa/api/reports/orphaned-resources'
 import { useCwa } from '#cwa/composables/cwa'
 import { useOrphanedResourceReport } from './useOrphanReport'
-import { deletionConfirm, useOrphanDeletion, useOrphanView } from './useOrphanActions'
-import type { DeletableRow, OrphanDeleteOutcome, ViewableRow } from './useOrphanActions'
+import { deletionConfirm, useOrphanDeletion } from './useOrphanDeletion'
+import type { DeletableRow, OrphanDeleteOutcome } from './useOrphanDeletion'
+import { useOrphanView } from './useOrphanView'
+import type { ViewableRow } from './useOrphanView'
 import { CwaResourceTypes, getResourceTypeFromIri, ResourceTypeFromIri } from '#cwa/resources/resource-utils'
 
 const REJECTION_REASONS: Record<OrphanedResourceRejection['reason'], string> = {

@@ -3,8 +3,10 @@ import { computed, reactive } from 'vue'
 import type { InvalidFile, MissingFile, OrphanedFile, OrphanedFileDeletionRequest, OrphanedFileDeletionResult, OrphanedFileRejection } from '#cwa/api/reports/orphaned-resources'
 import { useCwa } from '#cwa/composables/cwa'
 import { useOrphanedFileReport } from './useOrphanReport'
-import { deletionConfirm, useOrphanDeletion, useOrphanView } from './useOrphanActions'
-import type { DeletableRow, OrphanDeleteOutcome, ViewableRow } from './useOrphanActions'
+import { deletionConfirm, useOrphanDeletion } from './useOrphanDeletion'
+import type { DeletableRow, OrphanDeleteOutcome } from './useOrphanDeletion'
+import { useOrphanView } from './useOrphanView'
+import type { ViewableRow } from './useOrphanView'
 
 const REJECTION_REASONS: Record<OrphanedFileRejection['reason'], string> = {
   not_orphaned: 'Kept: something references it again.',
