@@ -6,11 +6,17 @@ function typedInto(node: EventTarget | null, outside: HTMLElement | null | undef
   return isTypedField(node) && !outside?.contains(node) ? node : undefined
 }
 
-function caretTop(el: HTMLElement) {
+function caretBox(el: HTMLElement) {
   const selection = window.getSelection()
   const range = selection?.rangeCount && el.contains(selection.anchorNode) ? selection.getRangeAt(0) : undefined
   const box = range?.getBoundingClientRect()
-  return box?.height ? box.top : el.getBoundingClientRect().top
+  return box?.height ? box : el.getBoundingClientRect()
+}
+
+function shownBottom(visual: VisualViewport, shownTop: number, bar: HTMLElement | null | undefined) {
+  const bottom = shownTop + visual.height
+  const barBox = bar?.getBoundingClientRect()
+  return barBox?.height ? Math.min(bottom, barBox.top) : bottom
 }
 
 export function useTypingClearOfKeyboard(outside: () => HTMLElement | null | undefined, active: () => boolean, scroller: () => { scrollBy(options: ScrollToOptions): void } = () => window) {
@@ -32,10 +38,10 @@ export function useTypingClearOfKeyboard(outside: () => HTMLElement | null | und
       return
     }
     wait(false)
-    const top = caretTop(target)
+    const { top, bottom } = caretBox(target)
     const into = scroller()
     const shownTop = into === window ? visual.offsetTop : 0
-    if (top >= shownTop && top <= shownTop + visual.height / 2) {
+    if (top >= shownTop && bottom <= shownBottom(visual, shownTop, outside())) {
       return
     }
     into.scrollBy({ top: Math.round(top - (shownTop + visual.height / 3)) })

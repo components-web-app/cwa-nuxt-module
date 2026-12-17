@@ -90,7 +90,7 @@ describe('typing on the page with the on-screen keyboard up (iOS 26)', () => {
     expect(scrollBy).not.toHaveBeenCalled()
   })
 
-  test('nothing moves when the text is already in the upper half of what is visible, or when no keyboard opens (a mouse and hardware keyboard)', () => {
+  test('nothing moves when the text is already in view, or when no keyboard opens (a mouse and hardware keyboard)', () => {
     const { viewport, get } = setup()
     const title = get('title')
     at(title, 150)
@@ -111,11 +111,27 @@ describe('typing on the page with the on-screen keyboard up (iOS 26)', () => {
     const { viewport, get } = setup()
     viewport.resize({ height: 460 })
     const notes = get('notes')
-    at(notes, 420)
+    at(notes, 430)
 
     notes.focus()
 
-    expect(scrollBy).toHaveBeenCalledExactlyOnceWith({ top: 267 })
+    expect(scrollBy).toHaveBeenCalledExactlyOnceWith({ top: 277 })
+  })
+
+  test('text already in view above the manager bar stays where it is, even in the lower half, so selecting it again never moves the page; text the bar would cover moves up a third of the way', () => {
+    const { viewport, wrapper, get } = setup()
+    at(wrapper.get('[data-testid="in-bar"]').element.parentElement!, 380)
+    viewport.resize({ height: 460 })
+    const title = get('title')
+    const notes = get('notes')
+
+    at(title, 300)
+    title.focus()
+    expect(scrollBy).not.toHaveBeenCalled()
+
+    at(notes, 350)
+    notes.focus()
+    expect(scrollBy).toHaveBeenCalledExactlyOnceWith({ top: 197 })
   })
 
   test('the manager bar, dialogs and controls that take no typing are left to themselves', () => {
