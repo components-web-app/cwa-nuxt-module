@@ -482,11 +482,11 @@ defineExpose({
     <div
       v-if="$cwa.admin.resourceStackManager.showManager.value"
       ref="managerBar"
-      class="cwa:admin-font cwa:@container cwa:fixed cwa:bottom-0 cwa:z-manager cwa:w-full cwa:bg-surface cwa:text-fg cwa:shadow-[0_-8px_24px_rgb(0_0_0/0.18)] cwa:pointer-coarse:[--cwa-spacing-manager:7rem] cwa:after:absolute cwa:after:inset-x-0 cwa:after:top-full cwa:after:h-[50vh] cwa:after:bg-surface cwa:transition-[translate,padding-bottom,background-color,box-shadow] cwa:*:transition-[opacity,color] cwa:after:transition-opacity cwa:duration-(--cwa-duration-base) cwa:*:duration-(--cwa-duration-base) cwa:after:duration-(--cwa-duration-base) cwa:ease-out cwa:motion-reduce:transition-none cwa:motion-reduce:*:transition-none cwa:motion-reduce:after:transition-none"
+      class="cwa:admin-font cwa:@container cwa:fixed cwa:bottom-0 cwa:z-manager cwa:w-full cwa:bg-surface cwa:text-fg cwa:shadow-[0_-8px_24px_rgb(0_0_0/0.18)] cwa:pointer-coarse:[--cwa-spacing-manager:7rem] cwa:after:absolute cwa:after:inset-x-0 cwa:after:top-full cwa:after:h-[50vh] cwa:after:bg-surface cwa:transition-[translate,padding-bottom,opacity] cwa:duration-(--cwa-duration-base) cwa:ease-out cwa:motion-reduce:transition-none"
       data-testid="manager-bar"
       role="region"
       :aria-label="tabsLabel"
-      :class="{ 'cwa:translate-y-full': managerTucked, 'cwa:transition-none': barSwipe.dragging.value, 'cwa:*:opacity-0 cwa:bg-transparent cwa:shadow-none cwa:after:opacity-0 cwa:pointer-events-none': keyboardScroller.settling.value }"
+      :class="{ 'cwa:translate-y-full': managerTucked, 'cwa:transition-none': barSwipe.dragging.value, 'cwa:opacity-0 cwa:pointer-events-none': keyboardScroller.settling.value }"
       :style="barStyle"
       @click.stop
       @pointermove="barSwipe.move"
