@@ -4,8 +4,8 @@ import { ref, reactive, computed, nextTick } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import Header from './Header.vue'
-import EyeIcon from '../../../ui/icon/EyeIcon.vue'
 import PenSquareIcon from '../../../ui/icon/PenSquareIcon.vue'
+import XMarkIcon from '../../../ui/icon/XMarkIcon.vue'
 import { useCloneMode } from '#cwa/admin/clone/clone-mode'
 import type Cwa from '#cwa/cwa'
 import * as cwaComposable from '#cwa/composables/cwa'
@@ -429,16 +429,46 @@ describe('Header', () => {
 
     test.each([
       [false, 'Edit', PenSquareIcon],
-      [true, 'Done', EyeIcon],
+      [true, 'Done', XMarkIcon],
     ])('editing %s, the button reads %s with its icon, and on a phone shows the icon alone, flush to the top bar\'s right edge', (isEditing, label, icon) => {
       mockCwa({ admin: buildAdmin({ isEditing }) })
       const wrapper = mountHeader()
       const button = wrapper.findAllComponents({ name: 'CwaUiButton' }).find(b => b.props('label') === label)!
 
       expect(button.props('icon')).toBe(icon)
+      expect(button.props('variant')).toBe('solid')
       expect(button.props('compact')).toBe(true)
       expect(button.classes()).toEqual(expect.arrayContaining(['cwa:max-sm:order-5', 'cwa:max-sm:self-stretch', 'cwa:max-sm:h-auto!']))
       expect(wrapper.get('[data-testid="header-bar"]').classes()).toEqual(expect.arrayContaining(['cwa:max-sm:pr-0', 'cwa:max-sm:pl-0', 'cwa:max-sm:pt-[3px]', 'cwa:max-sm:pb-0']))
+    })
+
+    test.each([
+      ['a page', {}, 'type-static'],
+      ['a template', { isDynamicPage: { value: true } }, 'type-dynamic'],
+      ['routed page data', { isDataPage: { value: true }, pageData: { value: { data: { route: '/_/routes/r' } } } }, 'success'],
+      ['unrouted page data', { isDataPage: { value: true }, pageData: { value: { data: {} } } }, 'warning'],
+    ])('editing %s tints the top bar with 15 percent of its page type\'s colour, fading in and out, under its contents', async (_name, resources, colour) => {
+      const admin = buildAdmin({ isEditing: false })
+      mockCwa({ admin, resources: buildResources(resources) })
+      const wrapper = mountHeader()
+      const bar = () => wrapper.get('[data-testid="header-bar"]').classes()
+
+      expect(bar()).toEqual(expect.arrayContaining([`cwa:before:bg-${colour}`, `cwa:after:bg-${colour}`, 'cwa:after:opacity-0', 'cwa:after:absolute', 'cwa:after:inset-0', 'cwa:after:transition-opacity', 'cwa:motion-reduce:after:transition-none']))
+      expect(wrapper.get('[data-testid="header-bar"] > div').classes()).toContain('cwa:relative')
+
+      admin.isEditing = true
+      await nextTick()
+      expect(bar()).toContain('cwa:after:opacity-15')
+      expect(bar()).not.toContain('cwa:after:opacity-0')
+    })
+
+    test('an admin page is never tinted, even in edit mode', () => {
+      mockCwa({ admin: buildAdmin({ isEditing: true }) })
+      mockRouteMeta.cwa = { admin: true }
+      mockRoute.path = mockRoute.fullPath = '/_cwa/pages'
+      const wrapper = mountHeader()
+
+      expect(wrapper.get('[data-testid="header-bar"]').classes()).not.toContain('cwa:after:opacity-15')
     })
 
     test('on a phone the top bar reads, left to right: menu, page settings, the status icons, the count, then Edit', () => {

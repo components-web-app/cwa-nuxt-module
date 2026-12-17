@@ -23,7 +23,7 @@
       <div
         :id="headerContentId"
         :inert="headerTucked || undefined"
-        class="cwa:flex cwa:min-w-0 cwa:flex-1 cwa:justify-between cwa:items-center cwa:max-sm:gap-x-2"
+        class="cwa:relative cwa:z-10 cwa:flex cwa:min-w-0 cwa:flex-1 cwa:justify-between cwa:items-center cwa:max-sm:gap-x-2"
         :class="adminChrome ? 'cwa:sm:grid cwa:sm:grid-cols-[minmax(max-content,1fr)_minmax(0,4fr)_minmax(max-content,1fr)] cwa:sm:gap-x-4' : 'cwa:max-sm:self-stretch'"
       >
         <div
@@ -59,7 +59,7 @@
               variant="solid"
               class="cwa:min-w-24 cwa:max-sm:order-5 cwa:max-sm:self-stretch cwa:max-sm:h-auto! cwa:max-sm:min-w-14"
               :label="$cwa.admin.isEditing ? 'Done' : 'Edit'"
-              :icon="$cwa.admin.isEditing ? EyeIcon : PenSquareIcon"
+              :icon="$cwa.admin.isEditing ? XMarkIcon : PenSquareIcon"
               compact
               :loading="$cwa.resources.isLoading.value"
               @click="toggleEditing"
@@ -259,6 +259,7 @@ import CogIcon from '#cwa/templates/components/ui/icon/CogIcon.vue'
 import WarningIcon from '#cwa/templates/components/ui/icon/WarningIcon.vue'
 import PageResourceAdminModal from '#cwa/templates/components/core/admin/PageResourceAdminModal.vue'
 import EyeIcon from '#cwa/templates/components/ui/icon/EyeIcon.vue'
+import XMarkIcon from '#cwa/templates/components/ui/icon/XMarkIcon.vue'
 import PenSquareIcon from '#cwa/templates/components/ui/icon/PenSquareIcon.vue'
 import { unpublishedIris } from '#cwa/admin/editing/unpublished-count'
 import { resourcesConfig } from '#build/cwa-config'
@@ -475,17 +476,22 @@ const editPageResourceType = computed(() => {
 })
 
 const highlightClass = computed(() => {
-  const classes = ['cwa:before:content-[""] cwa:before:absolute cwa:before:top-0 cwa:before:left-0 cwa:before:w-full cwa:before:h-[3px] cwa:before:transition-colors']
+  const tinted = $cwa.admin.isEditing && !adminChrome.value
+  const classes = [
+    'cwa:before:content-[""] cwa:before:absolute cwa:before:top-0 cwa:before:left-0 cwa:before:w-full cwa:before:h-[3px] cwa:before:transition-colors',
+    'cwa:after:content-[""] cwa:after:absolute cwa:after:inset-0 cwa:after:pointer-events-none cwa:after:transition-opacity cwa:after:duration-(--cwa-duration-slow) cwa:after:ease-out cwa:motion-reduce:after:transition-none',
+    tinted ? 'cwa:after:opacity-15' : 'cwa:after:opacity-0',
+  ]
   if ($cwa.resources.isDynamicPage.value) {
-    return [...classes, 'cwa:before:bg-type-dynamic']
+    return [...classes, 'cwa:before:bg-type-dynamic cwa:after:bg-type-dynamic']
   }
   if ($cwa.resources.isDataPage.value) {
-    return [...classes, $cwa.resources.pageData?.value?.data?.route ? 'cwa:before:bg-success' : 'cwa:before:bg-warning']
+    return [...classes, $cwa.resources.pageData?.value?.data?.route ? 'cwa:before:bg-success cwa:after:bg-success' : 'cwa:before:bg-warning cwa:after:bg-warning']
   }
   if (pageIsAdmin.value) {
     return [...classes, 'cwa:before:bg-stone-400']
   }
-  return [...classes, 'cwa:before:bg-type-static']
+  return [...classes, 'cwa:before:bg-type-static cwa:after:bg-type-static']
 })
 
 function showEditPage() {

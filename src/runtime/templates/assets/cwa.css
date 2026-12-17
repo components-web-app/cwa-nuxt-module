@@ -2680,6 +2680,10 @@
   --tw-content: '';
   content: var(--tw-content);
 }
+.cwa\:after\:pointer-events-none::after {
+  content: var(--tw-content);
+  pointer-events: none;
+}
 .cwa\:after\:absolute::after {
   content: var(--tw-content);
   position: absolute;
@@ -2728,9 +2732,53 @@
   content: var(--tw-content);
   background-color: var(--cwa-color-line);
 }
+.cwa\:after\:bg-success::after {
+  content: var(--tw-content);
+  background-color: var(--cwa-color-success);
+}
 .cwa\:after\:bg-surface::after {
   content: var(--tw-content);
   background-color: var(--cwa-color-surface);
+}
+.cwa\:after\:bg-type-dynamic::after {
+  content: var(--tw-content);
+  background-color: var(--cwa-color-type-dynamic);
+}
+.cwa\:after\:bg-type-static::after {
+  content: var(--tw-content);
+  background-color: var(--cwa-color-type-static);
+}
+.cwa\:after\:bg-warning::after {
+  content: var(--tw-content);
+  background-color: var(--cwa-color-warning);
+}
+.cwa\:after\:opacity-0::after {
+  content: var(--tw-content);
+  opacity: 0%;
+}
+.cwa\:after\:opacity-15::after {
+  content: var(--tw-content);
+  opacity: 15%;
+}
+.cwa\:after\:transition-opacity::after {
+  content: var(--tw-content);
+  transition-property: opacity;
+  transition-timing-function: var(--tw-ease, var(--cwa-default-transition-timing-function));
+  transition-duration: var(--tw-duration, var(--cwa-default-transition-duration));
+}
+.cwa\:after\:duration-\(--cwa-duration-slow\)::after {
+  content: var(--tw-content);
+  --tw-duration: var(--cwa-duration-slow);
+  transition-duration: var(--cwa-duration-slow);
+}
+.cwa\:after\:ease-out::after {
+  content: var(--tw-content);
+  --tw-ease: var(--cwa-ease-out);
+  transition-timing-function: var(--cwa-ease-out);
+}
+.cwa\:after\:content-\[\"\"\]::after {
+  --tw-content: "";
+  content: var(--tw-content);
 }
 .cwa\:after\:content-\[\'\'\]::after {
   --tw-content: '';
@@ -3215,6 +3263,10 @@
     animation: var(--cwa-animate-spinner-reduced);
   }
   .cwa\:motion-reduce\:transition-none {
+    transition-property: none;
+  }
+  .cwa\:motion-reduce\:after\:transition-none::after {
+    content: var(--tw-content);
     transition-property: none;
   }
 }
