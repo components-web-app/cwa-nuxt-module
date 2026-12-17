@@ -6,9 +6,9 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Fixed
 
-- A scheduled draft whose go-live is more than about 25 days away no longer makes the page re-check it every few milliseconds: a browser timer cannot wait longer, so it now waits the longest it can and checks again PRLINK
-- A page rendered on the server times its scheduled drafts by the server's clock: it re-reads them once in the background after loading to learn that clock, where before it used the device's clock until another request answered PRLINK
-- Corrected in the 2.0.0-alpha.57 and 2.0.0-alpha.58 notes: the bundle command is `cwa:api:prefix-page-ui-components`, and the composable file renames, the `CwaResourceUploadOptions` rename, the stored `uiComponent` prefix and the dropped `defineOgImage` stand-in are marked breaking PRLINK
+- A scheduled draft whose go-live is more than about 25 days away no longer makes the page re-check it every few milliseconds: a browser timer cannot wait longer, so it now waits the longest it can and checks again [#776](https://github.com/components-web-app/cwa-nuxt-module/pull/776)
+- A page rendered on the server times its scheduled drafts by the server's clock: it re-reads them once in the background after loading to learn that clock, where before it used the device's clock until another request answered [#776](https://github.com/components-web-app/cwa-nuxt-module/pull/776)
+- Corrected in the 2.0.0-alpha.57 and 2.0.0-alpha.58 notes: the bundle command is `cwa:api:prefix-page-ui-components`, and the composable file renames, the `CwaResourceUploadOptions` rename, the stored `uiComponent` prefix and the dropped `defineOgImage` stand-in are marked breaking [#776](https://github.com/components-web-app/cwa-nuxt-module/pull/776)
 
 ## [2.0.0-alpha.58] - 2026-12-17
 
