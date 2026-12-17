@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { defineComponent, h, ref, useTemplateRef } from 'vue'
 import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { useKeyboardScroller } from './keyboard-scroller'
-import { useTypingClearOfKeyboard } from './keyboard-inset'
+import { useTypingClearOfKeyboard } from './typing-clear-of-keyboard'
 import { pageOffset } from './page-offset'
 import { onPhone, stubVisualViewport } from '../../../../test/utils/sheet-media'
 

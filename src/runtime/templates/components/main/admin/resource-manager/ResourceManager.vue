@@ -39,7 +39,9 @@ import { decideEditClick, decidePageFieldClick } from '#cwa/admin/editing/edit-c
 import { componentGroupCapacity } from '#cwa/resources/component-group-capacity'
 import type { EditPoints } from '#cwa/admin/editing/edit-on-click'
 import { barActionKey } from '#cwa/admin/editing/action-focus'
-import { isTypedField, useKeyboardInsetWhileFocused, useTypingClearOfKeyboard } from '#cwa/admin/editing/keyboard-inset'
+import { isTypedField } from '#cwa/admin/editing/keyboard-inset'
+import { useKeyboardInsetWhileFocused } from '#cwa/admin/editing/keyboard-inset-while-focused'
+import { useTypingClearOfKeyboard } from '#cwa/admin/editing/typing-clear-of-keyboard'
 import { useKeyboardScroller } from '#cwa/admin/editing/keyboard-scroller'
 import { appContainer } from '#cwa/admin/editing/app-container'
 
