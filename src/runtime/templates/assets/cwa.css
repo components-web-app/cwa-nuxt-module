@@ -580,6 +580,10 @@
   width: calc(var(--cwa-spacing) * 10);
   height: calc(var(--cwa-spacing) * 10);
 }
+.cwa\:size-14 {
+  width: calc(var(--cwa-spacing) * 14);
+  height: calc(var(--cwa-spacing) * 14);
+}
 .cwa\:size-44 {
   width: calc(var(--cwa-spacing) * 44);
   height: calc(var(--cwa-spacing) * 44);

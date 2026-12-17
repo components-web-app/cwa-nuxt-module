@@ -214,6 +214,21 @@ describe('on a phone the menu slides over the page from the left', () => {
     expect(wrapper.classes()).toContain('cwa:max-sm:self-stretch')
   })
 
+  test('a Close button at its top left, where the hamburger sits, closes it and returns focus to the toggle, and opening still focuses the first link', async () => {
+    const { toggle, panel } = await opened()
+    const close = panel.querySelector<HTMLButtonElement>('[data-testid="menu-close"]')!
+
+    expect(close.getAttribute('aria-label')).toBe('Close menu')
+    expect(close.className).toEqual(expect.stringContaining('cwa:absolute cwa:top-0 cwa:left-0 cwa:size-14'))
+    expect(document.activeElement?.textContent?.trim()).toBe('Dashboard')
+
+    close.click()
+    await flushPromises()
+
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+    expect(document.activeElement).toBe(toggle.element)
+  })
+
   test('a tap on the scrim closes it', async () => {
     const { toggle } = await opened()
     const scrim = document.querySelector<HTMLElement>('[data-testid="menu-scrim"]')!
@@ -246,6 +261,7 @@ describe('on a phone the menu slides over the page from the left', () => {
 
     expect(panel.parentElement).not.toBe(document.body)
     expect(document.querySelector('[data-testid="menu-scrim"]')).toBeNull()
+    expect(panel.querySelector('[data-testid="menu-close"]')).toBeNull()
   })
 })
 

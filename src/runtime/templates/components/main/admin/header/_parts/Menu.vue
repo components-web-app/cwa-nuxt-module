@@ -34,6 +34,20 @@
           @keydown.esc="closeToToggle"
           @focusout="closeOnFocusLeaving"
         >
+          <button
+            v-if="onPhone"
+            type="button"
+            aria-label="Close menu"
+            data-testid="menu-close"
+            class="cwa:absolute cwa:top-0 cwa:left-0 cwa:size-14 cwa:flex cwa:items-center cwa:justify-center cwa:text-light cwa:cursor-pointer"
+            :class="focusRingInset"
+            @click="closeToToggle"
+          >
+            <XMarkIcon
+              aria-hidden="true"
+              class="cwa:size-6"
+            />
+          </button>
           <div class="cwa:text-light cwa:flex cwa:flex-col cwa:text-center cwa:gap-y-2 cwa:mb-5">
             <div class="cwa:flex cwa:justify-center cwa:opacity-[.35]">
               <CwaLogo class="cwa:h-8 cwa:w-auto" />
@@ -129,6 +143,8 @@ import { useCwa } from '#cwa/composables/cwa'
 import { useRoute } from '#app/composables/router'
 import { useTransitions } from '#cwa/composables/internal/transitions'
 import { matching } from '#cwa/admin/editing/one-bar'
+import { focusRingInset } from '#cwa/templates/components/core/ui/focus-ring'
+import XMarkIcon from '#cwa/templates/components/ui/icon/XMarkIcon.vue'
 import { SHEET_QUERY } from '#cwa/templates/components/core/ui/sheet-media'
 import MenuLink from '#cwa/templates/components/main/admin/header/_parts/MenuLink.vue'
 import { hasPageDataTypes } from '#cwa/admin/pages/page-data-presence'
@@ -206,7 +222,7 @@ watch(panelShown, async (open) => {
     return
   }
   await nextTick()
-  menu.value?.querySelector<HTMLElement>('a[href], button')?.focus()
+  menu.value?.querySelector<HTMLElement>('a[href], button:not([data-testid="menu-close"])')?.focus()
 })
 onClickOutside(menu, () => {
   showMenu.value = false
