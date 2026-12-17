@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+## [2.0.0-alpha.58] - 2026-12-17
+
+Needs api-components-bundle 2.0.0-alpha.69. Use this release in place of 2.0.0-alpha.57, whose moved composable paths broke apps and themes.
+
 ### Fixed
 
 - The public composables are at `#cwa/composables/<name>` again (`#cwa/composables/cwa-resource` for `IriProp`, `cwa-collection-pagination`, `cwa-query-bound-model`): 2.0.0-alpha.57 moved them into `composables/public/` without saying so, which broke every app and theme importing them. Their file names are now `cwa-` plus the composable (`cwa-login`, `cwa-account`, …), and internal composables are in `composables/internal/` [#775](https://github.com/components-web-app/cwa-nuxt-module/pull/775)
@@ -840,7 +844,8 @@ Needs api-components-bundle 2.0.0-alpha.54.
 
 - First tagged release of `@cwa/nuxt`; releases are now published from `v*` tags ([7c61b7c](https://github.com/components-web-app/cwa-nuxt-module/commit/7c61b7ce331ec4a0cb8e76951a5de2ff806ed07a))
 
-[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.57...HEAD
+[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.58...HEAD
+[2.0.0-alpha.58]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.57...v2.0.0-alpha.58
 [2.0.0-alpha.57]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.56...v2.0.0-alpha.57
 [2.0.0-alpha.56]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.55...v2.0.0-alpha.56
 [2.0.0-alpha.55]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.54...v2.0.0-alpha.55
