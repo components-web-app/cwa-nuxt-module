@@ -12,8 +12,8 @@
 import { onMounted } from 'vue'
 import ComponentIcon from './assets/IconComponents.vue'
 import EditPlaceholder from '../ui/EditPlaceholder.vue'
-import type { IriProp } from '#cwa/composables/public/cwa-resource'
-import { useCwa } from '#cwa/composables/public/cwa'
+import type { IriProp } from '#cwa/composables/cwa-resource'
+import { useCwa } from '#cwa/composables/cwa'
 
 const props = defineProps<IriProp & {
   name?: string

@@ -3,7 +3,7 @@ import { describe, test, expect, vi, afterEach } from 'vitest'
 import { computed, effectScope, reactive } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import { useHeldBackByParent, useRouteDefaults } from './route-defaults'
-import * as cwaComposable from '#cwa/composables/public/cwa'
+import * as cwaComposable from '#cwa/composables/cwa'
 
 const announcementsIri = '/_/page_data/announcement_datas/a1'
 

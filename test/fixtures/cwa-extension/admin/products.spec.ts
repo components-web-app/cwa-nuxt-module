@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { computed, defineComponent, h, reactive, ref } from 'vue'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import * as cwaComposable from '#cwa/composables/public/cwa'
+import * as cwaComposable from '#cwa/composables/cwa'
 import ExtensionArea from '#cwa/templates/extension-area.vue'
 import ProductTypes from '#cwa/templates/extension-page-data-types.vue'
 import ProductsList from '#cwa/templates/extension-page-data-list.vue'

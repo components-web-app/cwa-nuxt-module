@@ -1,7 +1,7 @@
 // Tells the admin when someone else published or deleted what they had selected or were cloning.
 import type { NuxtApp } from 'nuxt/app'
 import type Cwa from '#cwa/cwa'
-import { useCwaToast } from '#cwa/composables/public/cwa-toast'
+import { useCwaToast } from '#cwa/composables/cwa-toast'
 import { useCloneMode } from '#cwa/admin/clone/clone-mode'
 import { ErrorType } from '#cwa/storage/stores/error/state'
 import type { RemoteRemoval } from '#cwa/admin/realtime/remote-changes'

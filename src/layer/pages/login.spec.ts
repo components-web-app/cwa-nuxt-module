@@ -6,7 +6,7 @@ import { axe } from '../../../test/utils/axe'
 import SignIn from '../../runtime/templates/components/main/SignIn.vue'
 import LoginPage from './login.vue'
 
-vi.mock('#cwa/composables/public/cwa', () => ({ useCwa: () => ({ auth: {}, cwaFetch: { fetch: vi.fn().mockResolvedValue({ providers: [] }) } }) }))
+vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => ({ auth: {}, cwaFetch: { fetch: vi.fn().mockResolvedValue({ providers: [] }) } }) }))
 
 describe('the module\'s login page', () => {
   test('is <CwaSignIn /> in the module\'s own page, under the CWA logo in a main landmark', async () => {

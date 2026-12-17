@@ -9,7 +9,7 @@
 </template>
 
 <script setup lang="ts">
-import type { IriProp } from '#cwa/composables/public/cwa-resource'
+import type { IriProp } from '#cwa/composables/cwa-resource'
 import { useCwaComponent, defineCwaConfig } from '#imports'
 
 defineCwaConfig({

@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { computed, reactive } from 'vue'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import * as cwaComposable from '#cwa/composables/public/cwa'
+import * as cwaComposable from '#cwa/composables/cwa'
 import Orders from './orders.vue'
 import Order from './order.vue'
 import { CwaServices } from '#cwa/cwa-services'
@@ -18,8 +18,8 @@ vi.mock('vue-router', async (importOriginal) => {
   return { ...mod, useRoute: () => mocks.route, useRouter: () => ({ push: mocks.push, replace: mocks.replace }) }
 })
 
-vi.mock('#cwa/composables/public/cwa-confirm', () => ({ useCwaConfirm: () => mocks.confirm }))
-vi.mock('#cwa/composables/public/cwa-toast', () => ({ useCwaToast: () => ({ show: mocks.toast, dismiss: vi.fn() }) }))
+vi.mock('#cwa/composables/cwa-confirm', () => ({ useCwaConfirm: () => mocks.confirm }))
+vi.mock('#cwa/composables/cwa-toast', () => ({ useCwaToast: () => ({ show: mocks.toast, dismiss: vi.fn() }) }))
 
 const ORDER = '/fixture/orders/1'
 const paid = { '@id': ORDER, '@type': 'Order', '_metadata': { persisted: true }, 'number': 'SBP-1', 'state': 'paid', 'customerEmail': 'reader@example.com', 'total': 1299, 'currency': 'GBP', 'lines': [{ title: 'A book', quantity: 1, total: 1299 }] }

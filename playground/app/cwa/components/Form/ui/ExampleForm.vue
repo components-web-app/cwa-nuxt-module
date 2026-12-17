@@ -255,7 +255,7 @@
 
 <script setup lang="ts">
 import { computed, toRef } from 'vue'
-import type { IriProp } from '#cwa/composables/public/cwa-resource'
+import type { IriProp } from '#cwa/composables/cwa-resource'
 import { useCwaResource, useCwaForm, useCwaFormInput, useCwaFormRepeated, useCwaFormCollection, defineCwaConfig } from '#imports'
 import FormChildEntry from '../_parts/FormChildEntry.vue'
 import FormTextEntry from '../_parts/FormTextEntry.vue'

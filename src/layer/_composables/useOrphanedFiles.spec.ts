@@ -2,7 +2,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { useOrphanedFiles } from './useOrphanedFiles'
-import * as cwaComposable from '#cwa/composables/public/cwa'
+import * as cwaComposable from '#cwa/composables/cwa'
 import { httpError } from '../../../test/utils/http-error'
 
 const { mockReveal } = vi.hoisted(() => ({ mockReveal: vi.fn() }))

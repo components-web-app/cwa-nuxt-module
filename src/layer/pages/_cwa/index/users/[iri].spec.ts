@@ -6,7 +6,7 @@ import { drawsFocusRing } from '../../../../../../test/utils/focus-ring'
 import UserItemPage from './[iri].vue'
 import { axe } from '../../../../../../test/utils/axe'
 import { fieldExplanation } from '../../../../../../test/utils/field-info'
-import * as cwaComposable from '#cwa/composables/public/cwa'
+import * as cwaComposable from '#cwa/composables/cwa'
 import Select from '#cwa/templates/components/ui/Select.vue'
 import Toggle from '#cwa/templates/components/ui/Toggle.vue'
 import PersonalDataDownload from '#cwa/templates/components/core/admin/PersonalDataDownload.vue'
@@ -22,11 +22,11 @@ const { mockUseResendVerifyEmail, mockConfirm, showToast, route, cwaFetch, showL
   route: { name: '_cwa-users-user-iri', params: { iri: '/users/uuid-user' } as Record<string, string>, query: {}, hash: '' },
 }))
 
-vi.mock('#cwa/composables/public/cwa-resend-verify-email', () => ({
+vi.mock('#cwa/composables/cwa-resend-verify-email', () => ({
   useCwaResendVerifyEmail: mockUseResendVerifyEmail,
 }))
 
-vi.mock('#cwa/composables/public/cwa-toast', () => ({
+vi.mock('#cwa/composables/cwa-toast', () => ({
   useCwaToast: () => ({ show: showToast, dismiss: vi.fn() }),
 }))
 
@@ -35,12 +35,12 @@ vi.mock('#build/cwa-extension-areas', () => ({
   extensionAdminRoles: [{ role: 'ROLE_SHOP_ACCOUNTS', label: 'Accounts' }],
 }))
 
-vi.mock('#cwa/composables/public/cwa-confirm', () => ({
+vi.mock('#cwa/composables/cwa-confirm', () => ({
   useCwaConfirm: () => mockConfirm,
 }))
 
-vi.mock('#cwa/composables/sso-step-up', async (importOriginal) => {
-  const mod = await importOriginal<typeof import('#cwa/composables/sso-step-up')>()
+vi.mock('#cwa/composables/internal/sso-step-up', async (importOriginal) => {
+  const mod = await importOriginal<typeof import('#cwa/composables/internal/sso-step-up')>()
   return { useSsoStepUp: () => ({ ...mod.useSsoStepUp(), showLanding }) }
 })
 

@@ -4,7 +4,7 @@ import { computed, reactive, ref } from 'vue'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import NewResourceCta from './NewResourceCta.vue'
 import Button from '#cwa/templates/components/ui/Button.vue'
-import * as cwaComposable from '#cwa/composables/public/cwa'
+import * as cwaComposable from '#cwa/composables/cwa'
 import { heldFields, heldUpload, holdUpload } from '#cwa/admin/saving/held-uploads'
 import type Cwa from '#cwa/cwa'
 import { announceKey } from '#cwa/templates/components/core/ui/field-keys'
@@ -13,7 +13,7 @@ import { registerInstance } from '#cwa/admin/editing/manageable-instances'
 import { CwaServices } from '#cwa/cwa-services'
 
 const toast = vi.hoisted(() => ({ show: vi.fn(), dismiss: vi.fn() }))
-vi.mock('#cwa/composables/public/cwa-toast', () => ({ useCwaToast: () => toast }))
+vi.mock('#cwa/composables/cwa-toast', () => ({ useCwaToast: () => toast }))
 vi.mock('#cwa/resources/field-state-writer', () => ({ writeFieldStates: () => undefined }))
 
 enableAutoUnmount(afterEach)

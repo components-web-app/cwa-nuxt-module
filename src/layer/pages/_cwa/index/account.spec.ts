@@ -5,7 +5,7 @@ import { createMemoryHistory, createRouter, routerKey } from 'vue-router'
 import AccountPage from './account.vue'
 import { axe } from '../../../../../test/utils/axe'
 import { useRouter } from '#app/composables/router'
-import * as cwaComposable from '#cwa/composables/public/cwa'
+import * as cwaComposable from '#cwa/composables/cwa'
 import Select from '#cwa/templates/components/ui/Select.vue'
 import Toggle from '#cwa/templates/components/ui/Toggle.vue'
 import PersonalDataDownload from '#cwa/templates/components/core/admin/PersonalDataDownload.vue'
@@ -14,7 +14,7 @@ import { CwaServices } from '#cwa/cwa-services'
 
 const { showToast } = vi.hoisted(() => ({ showToast: vi.fn() }))
 
-vi.mock('#cwa/composables/public/cwa-toast', () => ({
+vi.mock('#cwa/composables/cwa-toast', () => ({
   useCwaToast: () => ({ show: showToast, dismiss: vi.fn() }),
 }))
 

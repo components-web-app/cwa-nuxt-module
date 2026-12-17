@@ -6,7 +6,7 @@ import ProviderLogo from './ProviderLogo.vue'
 import { readSsoProviders, ssoStartHref } from '#cwa/api/auth/sso'
 import type { SsoProvider } from '#cwa/api/auth/sso'
 import { rememberSsoSignIn } from '#cwa/api/auth/sso-landing'
-import { useCwa } from '#cwa/composables/public/cwa'
+import { useCwa } from '#cwa/composables/cwa'
 
 const { redirect, newTab = false } = defineProps<{ redirect: string, newTab?: boolean }>()
 

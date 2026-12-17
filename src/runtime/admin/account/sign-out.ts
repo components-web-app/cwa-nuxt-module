@@ -1,7 +1,7 @@
 // Signs out, with a Try again toast when the API still has the admin signed in.
 import { FetchError } from 'ofetch'
-import { useCwa } from '#cwa/composables/public/cwa'
-import { useCwaToast } from '#cwa/composables/public/cwa-toast'
+import { useCwa } from '#cwa/composables/cwa'
+import { useCwaToast } from '#cwa/composables/cwa-toast'
 
 const FAILED_TOAST = 'cwa-sign-out-failed'
 

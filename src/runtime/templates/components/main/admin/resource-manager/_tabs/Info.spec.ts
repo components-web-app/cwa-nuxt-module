@@ -49,7 +49,7 @@ const mockCwa = {
   },
 }
 
-vi.mock('#cwa/composables/public/cwa', () => ({ useCwa: () => mockCwa }))
+vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => mockCwa }))
 
 vi.mock('#app/nuxt', async importOriginal => ({
   ...await importOriginal<typeof import('#app/nuxt')>(),
@@ -61,7 +61,7 @@ vi.mock('#cwa/admin/dialogs/resource-confirm', () => ({
   confirmChoice: mocks.confirmChoice,
 }))
 
-vi.mock('#cwa/composables/public/cwa-resource-manager-tab', () => ({
+vi.mock('#cwa/composables/cwa-resource-manager-tab', () => ({
   useCwaResourceManagerTab: () => ({
     iri,
     resource: computed(() => ({ data: resourceData.value })),

@@ -7,7 +7,7 @@ import { resourceStackLevels } from '#cwa/templates/components/core/ui/resource-
 import type { ResourceStackLevel, StackPoint } from '#cwa/templates/components/core/ui/resource-stack'
 import { createAnnouncer } from '#cwa/templates/components/core/ui/field-context'
 import { announceKey } from '#cwa/templates/components/core/ui/field-keys'
-import { useCwa } from '#cwa/composables/public/cwa'
+import { useCwa } from '#cwa/composables/cwa'
 
 const ResourceStack = defineAsyncComponent(() => import('#cwa/templates/components/core/ui/ResourceStack.vue'))
 

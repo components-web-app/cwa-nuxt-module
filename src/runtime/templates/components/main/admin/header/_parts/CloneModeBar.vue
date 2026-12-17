@@ -1,6 +1,6 @@
 <!-- The header bar shown while cloning or moving a component, with its Cancel. -->
 <script setup lang="ts">
-import { useCwa } from '#cwa/composables/public/cwa'
+import { useCwa } from '#cwa/composables/cwa'
 import { useCloneMode } from '#cwa/admin/clone/clone-mode'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 

@@ -12,7 +12,7 @@
 </template>
 
 <script lang="ts" setup>
-import { useTransitions } from '#cwa/composables/transitions'
+import { useTransitions } from '#cwa/composables/internal/transitions'
 
 defineProps<{
   show: boolean

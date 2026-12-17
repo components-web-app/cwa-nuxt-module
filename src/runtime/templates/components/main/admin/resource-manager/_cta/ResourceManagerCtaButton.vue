@@ -16,7 +16,7 @@
 
 <script lang="ts" setup>
 import { computed } from 'vue'
-import { useCwa } from '#cwa/composables/public/cwa'
+import { useCwa } from '#cwa/composables/cwa'
 import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
 import NewResourceCta from '#cwa/templates/components/main/admin/resource-manager/_cta/NewResourceCta.vue'
 import CurrentResourceCta

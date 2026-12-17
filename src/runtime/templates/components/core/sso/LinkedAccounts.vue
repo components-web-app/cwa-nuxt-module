@@ -14,11 +14,11 @@ import { isLastWayToSignIn, isSsoProviderUnavailable, needsSsoReauthentication, 
 import type { SsoIdentity, SsoProvider } from '#cwa/api/auth/sso'
 import { recalledSsoProvider, rememberSsoProvider, SSO_LANDING_KEYS } from '#cwa/api/auth/sso-landing'
 import { twoFactorRefusal } from '#cwa/api/auth/two-factor'
-import { useCwa } from '#cwa/composables/public/cwa'
-import { useCwaToast } from '#cwa/composables/public/cwa-toast'
-import { useSsoStepUp } from '#cwa/composables/sso-step-up'
-import type { SsoStepUp } from '#cwa/composables/sso-step-up'
-import { useStepUpAction } from '#cwa/composables/step-up-action'
+import { useCwa } from '#cwa/composables/cwa'
+import { useCwaToast } from '#cwa/composables/cwa-toast'
+import { useSsoStepUp } from '#cwa/composables/internal/sso-step-up'
+import type { SsoStepUp } from '#cwa/composables/internal/sso-step-up'
+import { useStepUpAction } from '#cwa/composables/internal/step-up-action'
 import { formatDateTime } from '#cwa/resources/date-time-input'
 
 const available = defineModel<boolean>('available')

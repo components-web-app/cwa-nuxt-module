@@ -84,7 +84,7 @@ export function createModuleBuild({ nuxt, logger, resolve, cwaAppDir, extensions
     themeRoots: getLayerDirectories(nuxt).map(({ root }) => root),
     extensions,
     componentGroupFile: resolve('./runtime/templates/components/main/ComponentGroup.vue'),
-    pageDataImports: resolve('./runtime/composables/public/define-cwa-page-data'),
+    pageDataImports: resolve('./runtime/composables/define-cwa-page-data'),
     warn,
     warnOnce,
   })

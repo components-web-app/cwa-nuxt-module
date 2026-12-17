@@ -1,6 +1,6 @@
 // Runs an admin action once at a time, after an optional confirm.
 import { ref } from 'vue'
-import { useCwaConfirm } from '#cwa/composables/public/cwa-confirm'
+import { useCwaConfirm } from '#cwa/composables/cwa-confirm'
 import type { CwaConfirmOptions } from '#cwa/types/confirm'
 
 export const useAdminAction = () => {

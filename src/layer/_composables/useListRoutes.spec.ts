@@ -2,7 +2,7 @@
 import { describe, test, expect, vi, beforeEach } from 'vitest'
 import { useListRoutes } from './useListRoutes'
 import { consola } from 'consola'
-import * as cwaComposable from '#cwa/composables/public/cwa'
+import * as cwaComposable from '#cwa/composables/cwa'
 
 function mockFetch(...responses: Array<Promise<unknown>>) {
   const fetchMock = vi.fn()

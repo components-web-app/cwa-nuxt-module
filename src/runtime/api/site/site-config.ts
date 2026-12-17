@@ -5,7 +5,7 @@ import type {
 } from '#cwa/storage/stores/site-config/site-config-store'
 import { toRenderConfig } from '#cwa/storage/stores/site-config/getters'
 import type CwaFetch from '#cwa/api/fetcher/cwa-fetch'
-import { useCwaSiteConfig } from '#cwa/composables/public/cwa-site-config'
+import { useCwaSiteConfig } from '#cwa/composables/cwa-site-config'
 import type { SiteConfigChanges, SiteConfigParams } from '#cwa/types'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 import type { SiteConfigSaveFailure } from '#cwa/api/site/site-config-save'

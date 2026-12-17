@@ -1,7 +1,7 @@
 // Finds component groups that no template declares, and merges one into another.
 import { computed } from 'vue'
 import type Cwa from '#cwa/cwa'
-import { useCwa } from '#cwa/composables/public/cwa'
+import { useCwa } from '#cwa/composables/cwa'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
 import { componentGroupDeclarations } from '#build/cwa-component-group-declarations'

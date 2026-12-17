@@ -7,7 +7,7 @@ import FileGlyph from '../core/ui/FileGlyph.vue'
 import CwaUiButton from './Button.vue'
 import { IDLE_STATE, useAnnounce, useFieldProps } from '../core/ui/field-context'
 import { formSurfaceKey, managerTabKey, tabMetaOnlyKey } from '../core/ui/field-keys'
-import { useCwaResourceUpload } from '#cwa/composables/public/cwa-resource-upload'
+import { useCwaResourceUpload } from '#cwa/composables/cwa-resource-upload'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
 import type { CwaFieldState } from '#cwa/storage/stores/resources/state'
 

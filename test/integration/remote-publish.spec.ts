@@ -18,7 +18,7 @@ import { ResourcesManager } from '#cwa/resources/resources-manager'
 import { ResourceTypeFromIri } from '#cwa/resources/resource-utils'
 import Admin from '#cwa/admin/admin'
 import { ComponentGroupReorders } from '#cwa/admin/reorder/component-group-reorder'
-import { useCwaResource } from '#cwa/composables/public/cwa-resource'
+import { useCwaResource } from '#cwa/composables/cwa-resource'
 import ComponentGroup from '#cwa/templates/components/main/ComponentGroup.vue'
 import { installFakeEventSource } from '../utils/fake-event-source'
 import { fakeWriteHeaders } from '../utils/fake-write-headers'
@@ -38,7 +38,7 @@ const DRAFT = '/component/titles/draft'
 const OTHER_TAB = { clientId: 'other-tab', userId: '/users/2' }
 
 const toast = vi.hoisted(() => ({ show: vi.fn(), dismiss: vi.fn() }))
-vi.mock('#cwa/composables/public/cwa-toast', () => ({ useCwaToast: () => toast }))
+vi.mock('#cwa/composables/cwa-toast', () => ({ useCwaToast: () => toast }))
 
 const CwaComponentTitle = defineComponent({
   props: { iri: { type: String, required: true } },

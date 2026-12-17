@@ -37,7 +37,7 @@
 
 <script setup lang="ts">
 import { useTemplateRef } from 'vue'
-import type { IriProp } from '#cwa/composables/public/cwa-resource'
+import type { IriProp } from '#cwa/composables/cwa-resource'
 import { useCwaComponent, withFile, defineCwaConfig } from '#imports'
 
 defineCwaConfig({

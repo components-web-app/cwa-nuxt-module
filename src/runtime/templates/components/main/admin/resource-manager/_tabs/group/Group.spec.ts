@@ -9,7 +9,7 @@ const resource = ref<any>()
 const resourceStack = ref([{ iri: '/_/component_groups/g1' }])
 const initAddResource = vi.fn()
 
-vi.mock('#cwa/composables/public/cwa-resource-manager-tab', () => ({
+vi.mock('#cwa/composables/cwa-resource-manager-tab', () => ({
   useCwaResourceManagerTab: () => ({
     iri: ref('/_/component_groups/g1'),
     resource,
@@ -20,7 +20,7 @@ vi.mock('#cwa/composables/public/cwa-resource-manager-tab', () => ({
     exposeMeta: { disabled: ref(false) },
   }),
 }))
-vi.mock('#cwa/composables/public/cwa', () => ({ useCwa: () => ({ admin: { resourceStackManager: { currentIri: ref('/_/component_groups/g1') } } }) }))
+vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => ({ admin: { resourceStackManager: { currentIri: ref('/_/component_groups/g1') } } }) }))
 
 enableAutoUnmount(afterEach)
 

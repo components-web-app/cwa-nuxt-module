@@ -19,7 +19,7 @@ const mockCanPublish = vi.hoisted(() => ({ value: true }))
 const mockGetTypeOptions = vi.hoisted(() => vi.fn())
 const mockGetPropertyOptions = vi.hoisted(() => vi.fn())
 
-vi.mock('#cwa/composables/public/cwa', () => ({
+vi.mock('#cwa/composables/cwa', () => ({
   useCwa: () => ({
     admin: {
       resourceStackManager: {

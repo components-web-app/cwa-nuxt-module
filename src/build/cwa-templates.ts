@@ -142,7 +142,7 @@ export function addCwaTemplates({ nuxt, options, logger, resolve, loginPath, ext
   })
 
   const ogImageInstalled = hasNuxtModule('nuxt-og-image', nuxt)
-  nuxt.options.alias['#cwa-page-og-image'] = resolve(ogImageInstalled ? './runtime/composables/page-og-image' : './runtime/stubs/page-og-image')
+  nuxt.options.alias['#cwa-page-og-image'] = resolve(ogImageInstalled ? './runtime/composables/internal/page-og-image' : './runtime/stubs/page-og-image')
   if (ogImageInstalled) {
     addTypeTemplate({
       filename: 'types/cwa-og-image.d.ts',

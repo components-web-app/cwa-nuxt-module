@@ -15,7 +15,7 @@
 </template>
 
 <script setup lang="ts">
-import { useTransitions } from '#cwa/composables/transitions'
+import { useTransitions } from '#cwa/composables/internal/transitions'
 
 const { progressBar } = useTransitions()
 const props = withDefaults(defineProps<{

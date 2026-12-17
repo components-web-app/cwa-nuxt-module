@@ -2,7 +2,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, toValue, useTemplateRef, watch } from 'vue'
 import type { Ref } from 'vue'
-import { useCwa } from '#cwa/composables/public/cwa'
+import { useCwa } from '#cwa/composables/cwa'
 import { boundsOf, instancesAt } from '#cwa/admin/editing/manageable-instances'
 import { useCloneMode } from '#cwa/admin/clone/clone-mode'
 import { movablePosition, slideAfter } from '#cwa/admin/reorder/move-handle'

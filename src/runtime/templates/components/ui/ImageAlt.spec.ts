@@ -11,9 +11,9 @@ import type { CwaFieldState } from '#cwa/storage/stores/resources/state'
 import type { CwaUploadField } from './FileUpload.vue'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
 
-vi.mock('#cwa/composables/public/cwa-resource-upload', () => ({ useCwaResourceUpload: vi.fn() }))
+vi.mock('#cwa/composables/cwa-resource-upload', () => ({ useCwaResourceUpload: vi.fn() }))
 const resourceModel = vi.hoisted(() => ({ fn: vi.fn() }))
-vi.mock('#cwa/composables/public/cwa-resource-model', () => ({ useCwaResourceModel: (...args: unknown[]) => resourceModel.fn(...args) }))
+vi.mock('#cwa/composables/cwa-resource-model', () => ({ useCwaResourceModel: (...args: unknown[]) => resourceModel.fn(...args) }))
 
 enableAutoUnmount(afterEach)
 

@@ -23,7 +23,7 @@
 
 <script setup lang="ts">
 import { computed, ref, toRef } from 'vue'
-import type { IriProp } from '#cwa/composables/public/cwa-resource'
+import type { IriProp } from '#cwa/composables/cwa-resource'
 import { useCwaComponent, useCwaHtmlContent, defineCwaConfig } from '#imports'
 import { useCustomHtmlComponent } from '~/composables/useCustomHtmlComponent'
 

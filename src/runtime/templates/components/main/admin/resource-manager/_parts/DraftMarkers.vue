@@ -1,7 +1,7 @@
 <!-- Puts an orange dot on each draft component on screen in edit mode. -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, shallowRef, toValue, useId, watch } from 'vue'
-import { useCwa } from '#cwa/composables/public/cwa'
+import { useCwa } from '#cwa/composables/cwa'
 import { allInstances, boundsOf } from '#cwa/admin/editing/manageable-instances'
 import { useOverlayLayer } from '#cwa/admin/editing/overlay-layer'
 import { formatDateTime } from '#cwa/resources/date-time-input'

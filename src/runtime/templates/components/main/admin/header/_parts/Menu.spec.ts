@@ -21,7 +21,7 @@ const docs = vi.hoisted(() => ({
   withPageData: { pageDataMetadata: { member: [{ resourceClass: 'App\\Entity\\AbstractPageData' }, { resourceClass: 'App\\Entity\\BlogArticleData' }] } },
   load: vi.fn(),
 }))
-vi.mock('#cwa/composables/public/cwa', async () => {
+vi.mock('#cwa/composables/cwa', async () => {
   const { computed } = await import('vue')
   const { CwaServices } = await import('#cwa/cwa-services')
   return {

@@ -6,7 +6,7 @@ import { focusRingInset, focusRingOnInfo } from '#cwa/templates/components/core/
 import { computed, ref, watch } from 'vue'
 import { PopoverArrow, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { navigateTo } from '#app/composables/router'
-import { useCwa } from '#cwa/composables/public/cwa'
+import { useCwa } from '#cwa/composables/cwa'
 import { CwaResourceTypes, getResourceTypeFromIri } from '#cwa/resources/resource-utils'
 import { fetchComponentUsage } from '#cwa/admin/components/component-usage'
 import type { ComponentUsage, ComponentUsagePage } from '#cwa/admin/components/component-usage'

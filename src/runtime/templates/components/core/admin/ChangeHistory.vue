@@ -17,7 +17,7 @@ import type { ChangeHistoryEntry, ChangeHistoryFilters } from '#cwa/api/reports/
 import { queryValue, useQueryFilteredList } from '#cwa/admin/settings/query-filtered-list'
 import { entryByline, entryTitle, KIND_WORDS } from '#cwa/admin/settings/change-history-values'
 import { formatDateTime } from '#cwa/resources/date-time-input'
-import { useCwa } from '#cwa/composables/public/cwa'
+import { useCwa } from '#cwa/composables/cwa'
 
 const FILTER_KEYS = ['q', 'kind', 'from', 'to', 'user', 'resource'] as const
 const SEARCH_DELAY = 250

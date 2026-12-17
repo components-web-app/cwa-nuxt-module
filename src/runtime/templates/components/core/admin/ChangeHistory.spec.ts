@@ -8,12 +8,12 @@ import ChangeHistory from './ChangeHistory.vue'
 import Select from '#cwa/templates/components/ui/Select.vue'
 import DayRangePicker from '#cwa/templates/components/ui/DayRangePicker.vue'
 import type { ChangeHistoryEntry } from '#cwa/api/reports/change-history'
-import * as cwaComposable from '#cwa/composables/public/cwa'
+import * as cwaComposable from '#cwa/composables/cwa'
 import { httpError } from '../../../../../../test/utils/http-error'
 
 const { confirm, show } = vi.hoisted(() => ({ confirm: vi.fn(), show: vi.fn() }))
-vi.mock('#cwa/composables/public/cwa-confirm', () => ({ useCwaConfirm: () => confirm }))
-vi.mock('#cwa/composables/public/cwa-toast', () => ({ useCwaToast: () => ({ show, dismiss: vi.fn() }) }))
+vi.mock('#cwa/composables/cwa-confirm', () => ({ useCwaConfirm: () => confirm }))
+vi.mock('#cwa/composables/cwa-toast', () => ({ useCwaToast: () => ({ show, dismiss: vi.fn() }) }))
 
 enableAutoUnmount(afterEach)
 

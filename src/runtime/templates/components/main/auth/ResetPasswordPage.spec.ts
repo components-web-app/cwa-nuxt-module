@@ -8,7 +8,7 @@ import { CwaServices } from '#cwa/cwa-services'
 
 const { fetch } = vi.hoisted(() => ({ fetch: { current: (() => {}) as any } }))
 
-vi.mock('#cwa/composables/public/cwa', () => ({
+vi.mock('#cwa/composables/cwa', () => ({
   useCwa: () => ({ services: new CwaServices(), cwaFetch: { fetch: (path: string) => fetch.current(path) } }),
 }))
 

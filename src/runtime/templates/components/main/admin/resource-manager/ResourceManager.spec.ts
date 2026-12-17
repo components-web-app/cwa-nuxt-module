@@ -58,7 +58,7 @@ vi.mock('#cwa/templates/components/main/admin/resource-manager/_parts/data-resol
   }),
 }))
 
-vi.mock('#cwa/composables/transitions', () => ({
+vi.mock('#cwa/composables/internal/transitions', () => ({
   useTransitions: () => ({ slideUp: {} }),
 }))
 
@@ -83,7 +83,7 @@ const { useCwa } = vi.hoisted(() => ({
 }))
 
 mockNuxtImport('useCwa', () => useCwa)
-vi.mock('#cwa/composables/public/cwa', () => ({ useCwa: () => cwaState.cwa }))
+vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => cwaState.cwa }))
 
 function makeStackManager(overrides: Record<string, any> = {}) {
   return {

@@ -1,7 +1,7 @@
 <!-- The + button that adds a component to an empty group in edit mode. -->
 <script setup lang="ts">
 import { onMounted } from 'vue'
-import { useCwa } from '#cwa/composables/public/cwa'
+import { useCwa } from '#cwa/composables/cwa'
 
 const props = withDefaults(defineProps<{
   screenReaderAction?: string

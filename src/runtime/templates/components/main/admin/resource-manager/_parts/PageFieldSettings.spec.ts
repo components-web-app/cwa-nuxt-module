@@ -8,7 +8,7 @@ const router = vi.hoisted(() => ({ replace: vi.fn(), currentRoute: { value: { me
 vi.mock('vue-router', async importOriginal => ({ ...await importOriginal<typeof import('vue-router')>(), useRouter: () => router }))
 const gone = new Set<string>()
 const shown = [{ page: '/_/pages/parent' }, { page: '/_/pages/template', data: '/page_data/articles/shown' }]
-vi.mock('#cwa/composables/public/cwa', () => ({
+vi.mock('#cwa/composables/cwa', () => ({
   useCwa: () => ({
     resources: {
       depthCount: ref(shown.length),

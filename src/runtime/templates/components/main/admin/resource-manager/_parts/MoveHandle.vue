@@ -1,7 +1,7 @@
 <!-- The drag handle that reorders a component within its group, with ghost, drop line and Undo. -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, shallowRef, useTemplateRef } from 'vue'
-import { useCwa } from '#cwa/composables/public/cwa'
+import { useCwa } from '#cwa/composables/cwa'
 import { boxBeside, editableViewport, elementsBeside, HANDLE_GAP_PX, placeHandle } from '#cwa/admin/reorder/move-handle'
 import type { HandleSide, MovablePosition } from '#cwa/admin/reorder/move-handle'
 import { createPositionDrag } from '#cwa/admin/reorder/position-drag'

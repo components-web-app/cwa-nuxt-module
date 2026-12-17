@@ -11,7 +11,7 @@
 </template>
 
 <script setup lang="ts">
-import { useCwaQueryBoundModel } from '#cwa/composables/public/cwa-query-bound-model'
+import { useCwaQueryBoundModel } from '#cwa/composables/cwa-query-bound-model'
 
 const { model: searchModel } = useCwaQueryBoundModel(['search'], {
   delay: 250,
