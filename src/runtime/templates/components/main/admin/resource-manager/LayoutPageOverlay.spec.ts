@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
-import { describe, test, expect, vi, beforeEach } from 'vitest'
+import { describe, test, expect, vi, beforeEach, onTestFinished } from 'vitest'
+import { setPageScroller } from '#cwa/admin/editing/page-offset'
 import { ref, nextTick } from 'vue'
 import { mount, flushPromises } from '@vue/test-utils'
 import LayoutPageOverlay from './LayoutPageOverlay.vue'
@@ -7,11 +8,6 @@ import * as cwaComposable from '#cwa/composables/cwa'
 import { useCloneMode } from '#cwa/admin/clone/clone-mode'
 import type Cwa from '#cwa/cwa'
 import { CwaServices } from '#cwa/cwa-services'
-
-const windowSize = vi.hoisted(() => ({ width: { value: 1000 }, height: { value: 800 } }))
-vi.mock('@vueuse/core', () => ({
-  useWindowSize: () => windowSize,
-}))
 
 let allCtxs: any[]
 function makeCtx() {
@@ -105,8 +101,6 @@ function mountComponent(opts: {
 describe('LayoutPageOverlay', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    windowSize.width.value = 1000
-    windowSize.height.value = 800
   })
 
   describe('clone mode (#157)', () => {
@@ -174,17 +168,25 @@ describe('LayoutPageOverlay', () => {
     })
 
     test('the hatching is drawn down the whole layout, not just one screen of it, as the body then has no height', async () => {
+      const scroller = document.body.appendChild(document.createElement('div'))
+      vi.spyOn(scroller, 'scrollHeight', 'get').mockReturnValue(2568)
+      vi.spyOn(scroller, 'scrollWidth', 'get').mockReturnValue(390)
+      setPageScroller(scroller)
+      onTestFinished(() => {
+        setPageScroller(undefined)
+        scroller.remove()
+      })
       const wrapper = mountComponent({
         layoutRect: { width: 390, height: 349, top: -761, left: 0 },
         pageRect: { width: 390, height: 2255, top: -685, left: 0 },
-        layoutScrollHeight: 2568,
+        layoutScrollHeight: 800,
       })
       const redraw = eventBus.on.mock.calls.find(c => c[0] === 'redrawFocus')?.[1] as () => Promise<void>
       await redraw()
       await nextTick()
       await flushPromises()
       expect((wrapper.get('canvas').element as HTMLCanvasElement).height).toBe(2568)
-      expect(mainCtx().lineTo).toHaveBeenCalledWith(0, 2568)
+      expect(mainCtx().lineTo).toHaveBeenCalledWith(0, 800)
     })
   })
 

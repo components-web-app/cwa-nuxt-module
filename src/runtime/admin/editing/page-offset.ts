@@ -19,3 +19,13 @@ export function pageOffset() {
     y: Math.max(document.body.scrollTop, document.documentElement.scrollTop),
   }
 }
+
+export function pageSize() {
+  if (scroller) {
+    return { width: scroller.scrollWidth, height: scroller.scrollHeight }
+  }
+  return {
+    width: Math.max(window.innerWidth, document.body.clientWidth),
+    height: Math.max(window.innerHeight, document.body.clientHeight),
+  }
+}

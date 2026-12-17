@@ -1,6 +1,6 @@
 <!-- Draws the selection's outline, dimmed surround and save state over the page. -->
 <script setup lang="ts">
-import { pageOffset } from '#cwa/admin/editing/page-offset'
+import { pageOffset, pageSize } from '#cwa/admin/editing/page-offset'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, toRef, useTemplateRef, watch } from 'vue'
 import type { ComputedRef, Ref } from 'vue'
 import { useElementSize, useWindowSize } from '@vueuse/core'
@@ -164,8 +164,7 @@ function drawCanvas() {
   }
 
   const offset = FOCUS_CUTOUT_OFFSET
-  const width = Math.max(windowSize.width.value, document.body.clientWidth)
-  const height = Math.max(windowSize.height.value, document.body.clientHeight)
+  const { width, height } = pageSize()
   ctx.reset()
 
   canvas.value.width = width

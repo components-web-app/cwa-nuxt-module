@@ -1,12 +1,11 @@
 <!-- Dims and blurs the layout or the page, whichever is not being edited. -->
 <script lang="ts" setup>
 import { nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
-import { useWindowSize } from '@vueuse/core'
+import { pageSize } from '#cwa/admin/editing/page-offset'
 import { useCwa } from '#cwa/composables/cwa'
 import { useCloneMode } from '#cwa/admin/clone/clone-mode'
 
 const canvas = useTemplateRef<HTMLCanvasElement | undefined>('canvas')
-const windowSize = useWindowSize()
 
 const $cwa = useCwa()
 const { source: cloneSource } = useCloneMode($cwa)
@@ -65,8 +64,7 @@ function drawCanvas() {
     return
   }
 
-  const width = Math.max(windowSize.width.value, document.body.clientWidth)
-  const height = Math.max(windowSize.height.value, document.body.clientHeight, getBoundingRect()[0].height)
+  const { width, height } = pageSize()
   ctx.reset()
 
   canvas.value.width = width

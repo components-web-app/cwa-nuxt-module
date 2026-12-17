@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { pageOffset, setPageScroller } from './page-offset'
+import { pageOffset, pageSize, setPageScroller } from './page-offset'
 import { boundsOf } from './manageable-instances'
 
 function box(top: number, left = 0) {
@@ -43,6 +43,24 @@ describe('the page\'s offset for outlines drawn over it', () => {
 
     expect(boundsOf([component])).toEqual(before)
     expect(before?.top).toBe('1500px')
+    scroller.remove()
+  })
+
+  test('the page\'s size is the window\'s or the body\'s, whichever is larger, while the window scrolls the page', () => {
+    vi.spyOn(document.body, 'clientHeight', 'get').mockReturnValue(2568)
+    vi.spyOn(document.body, 'clientWidth', 'get').mockReturnValue(390)
+
+    expect(pageSize()).toEqual({ width: Math.max(390, window.innerWidth), height: 2568 })
+  })
+
+  test('the page\'s size is all the scroller can scroll through while another element scrolls the page, as the body then has no height', () => {
+    const scroller = document.body.appendChild(document.createElement('div'))
+    vi.spyOn(scroller, 'scrollHeight', 'get').mockReturnValue(2568)
+    vi.spyOn(scroller, 'scrollWidth', 'get').mockReturnValue(390)
+    vi.spyOn(document.body, 'clientHeight', 'get').mockReturnValue(0)
+    setPageScroller(scroller)
+
+    expect(pageSize()).toEqual({ width: 390, height: 2568 })
     scroller.remove()
   })
 })
