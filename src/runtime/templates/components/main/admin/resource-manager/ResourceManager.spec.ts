@@ -787,10 +787,12 @@ describe('ResourceManager', () => {
         expect(grip().getAttribute('aria-hidden')).toBe('true')
       })
 
-      test('the handle ends in a line across the whole bar, so the tabs and the pinned status box have a top line below it', async () => {
-        const { grip } = await mountBar()
+      test('below the handle the tabs have a top line that stops where the Publish box starts, so it never runs over the button\'s own colour', async () => {
+        const { wrapper, grip } = await mountBar()
 
-        expect(grip().className).toContain('cwa:shadow-[inset_0_-1px_0_var(--cwa-color-line)]')
+        expect(wrapper.get('[data-testid="manager-tabs-cell"]').classes()).toContain('cwa:shadow-[inset_0_-1px_0_var(--cwa-color-line),inset_0_1px_0_var(--cwa-color-line)]')
+        expect(grip().className).not.toContain('shadow')
+        expect(wrapper.get('[data-testid="manager-pin"]').classes().join(' ')).not.toContain('inset_0_1px_0')
       })
 
       test('the page is given room for the handle as well as the bar', async () => {
