@@ -33,7 +33,6 @@ describe('kit field binding (#459)', () => {
     expect(error).toHaveBeenCalledWith('`field="title"` needs a CwaUiManagerTab or CwaUiDialog around it; anywhere else, bind the control with :model or v-model')
     expect(wrapper.get('input').attributes('disabled')).toBeDefined()
   })
-
 })
 
 describe('the props a kit control hands Field', () => {
