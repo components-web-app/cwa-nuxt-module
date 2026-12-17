@@ -8,7 +8,7 @@ import { ssoNavigation } from '#cwa/api/auth/sso'
 import { httpError } from '../../../../../../test/utils/http-error'
 
 const { fetch, confirm, show, refreshUser, user } = vi.hoisted(() => ({ fetch: vi.fn(), confirm: vi.fn(), show: vi.fn(), refreshUser: vi.fn(), user: { current: {} as Record<string, unknown> } }))
-vi.mock('#cwa/composables/public/cwa', () => ({
+vi.mock('#cwa/composables/cwa', () => ({
   useCwa: () => ({
     cwaFetch: { fetch },
     auth: {
@@ -19,8 +19,8 @@ vi.mock('#cwa/composables/public/cwa', () => ({
     },
   }),
 }))
-vi.mock('#cwa/composables/public/cwa-confirm', () => ({ useCwaConfirm: () => confirm }))
-vi.mock('#cwa/composables/public/cwa-toast', () => ({ useCwaToast: () => ({ show, dismiss: vi.fn() }) }))
+vi.mock('#cwa/composables/cwa-confirm', () => ({ useCwaConfirm: () => confirm }))
+vi.mock('#cwa/composables/cwa-toast', () => ({ useCwaToast: () => ({ show, dismiss: vi.fn() }) }))
 
 const URI = 'otpauth://totp/Example:admin?secret=JBSWY3DPEHPK3PXP&issuer=Example'
 const OFF = { enabled: false, methods: [], required: false, recoveryCodesRemaining: 0, passkeysAvailable: true, passkeys: [], trustedDeviceDays: 30 }

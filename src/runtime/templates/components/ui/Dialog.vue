@@ -19,7 +19,7 @@ import { announceKey, dialogSubViewKey, fieldGroupKey, formSurfaceKey, presenceL
 import type { DialogSubViewClaim, DialogSubViewGuard } from '../core/ui/field-keys'
 import { changesText, dialogTabBadge, dialogTabWords, listText } from '../core/ui/dialog-form'
 import type { DialogForm, DialogTab } from '../core/ui/dialog-form'
-import { useCwaConfirm } from '#cwa/composables/public/cwa-confirm'
+import { useCwaConfirm } from '#cwa/composables/cwa-confirm'
 import { warnUnknownPageMark } from '#cwa/admin/editing/page-mark-warning'
 
 const SAVED_FOR = 1500

@@ -110,8 +110,8 @@ import CwaUiAlert from '#cwa/templates/components/ui/Alert.vue'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import type { MenuEntry } from '#cwa/templates/components/core/ui/menu-entries'
 import type { DialogTab } from '#cwa/templates/components/core/ui/dialog-form'
-import { useCwaConfirm } from '#cwa/composables/public/cwa-confirm'
-import { selectedStyleKeys } from '#cwa/composables/cwa-styles'
+import { useCwaConfirm } from '#cwa/composables/cwa-confirm'
+import { selectedStyleKeys } from '#cwa/composables/internal/cwa-styles'
 import type { CwaStyles } from '#cwa/types'
 
 definePageMeta({

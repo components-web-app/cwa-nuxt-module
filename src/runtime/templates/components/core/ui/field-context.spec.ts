@@ -9,7 +9,7 @@ import type { ResourceModelField } from '#cwa/resources/model-editors'
 import { createAnnouncer, IDLE_STATE, useFieldProps } from './field-context'
 import type { KitFieldProps } from './field-context'
 
-vi.mock('#cwa/composables/public/cwa-resource-model', () => ({ useCwaResourceModel: vi.fn() }))
+vi.mock('#cwa/composables/cwa-resource-model', () => ({ useCwaResourceModel: vi.fn() }))
 
 enableAutoUnmount(afterEach)
 

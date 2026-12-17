@@ -10,7 +10,7 @@ const cwa = await vi.hoisted(async () => ({
   resources: { isIriPublishableEquivalent: (a: string, b: string) => [a, b].sort().join() === ['/component/1', '/component/1-draft'].join() },
 }))
 
-vi.mock('#cwa/composables/public/cwa', () => ({ useCwa: () => cwa }))
+vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => cwa }))
 
 enableAutoUnmount(afterEach)
 
@@ -91,7 +91,7 @@ describe('inline editors (#461)', () => {
 
   describe('useCwaInlineEditor', () => {
     async function mountEditor(enabled = () => true) {
-      const { useCwaInlineEditor } = await import('#cwa/composables/public/cwa-inline-editor')
+      const { useCwaInlineEditor } = await import('#cwa/composables/cwa-inline-editor')
       const button = document.createElement('button')
       document.body.append(button)
       const model = { model: ref('x'), remoteChange: ref(undefined), editorKey: { iri: () => '/component/1', field: 'html' } }

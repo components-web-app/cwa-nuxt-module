@@ -27,7 +27,7 @@ vi.mock('#app/nuxt', async importOriginal => ({
 
 const state = vi.hoisted(() => ({ cwa: null as any }))
 mockNuxtImport('useCwa', () => () => state.cwa)
-vi.mock('#cwa/composables/public/cwa', () => ({ useCwa: () => state.cwa }))
+vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => state.cwa }))
 
 const SHOWN = '/page_data/articles/shown'
 const registered: [Cwa, string, Ref<HTMLElement[]>][] = []

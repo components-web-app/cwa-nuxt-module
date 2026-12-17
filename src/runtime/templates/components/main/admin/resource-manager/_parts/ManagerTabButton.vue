@@ -5,7 +5,7 @@ import { computed } from 'vue'
 import StateGlyph from '#cwa/templates/components/core/ui/StateGlyph.vue'
 import { badgeWords } from '#cwa/admin/saving/field-badge'
 import type { FieldBadge } from '#cwa/admin/saving/field-badge'
-import type { CwaResourceManagerTabOptions } from '#cwa/composables/public/cwa-resource-manager-tab'
+import type { CwaResourceManagerTabOptions } from '#cwa/composables/cwa-resource-manager-tab'
 
 const { tab, selected, badge, controls } = defineProps<{
   tab: CwaResourceManagerTabOptions

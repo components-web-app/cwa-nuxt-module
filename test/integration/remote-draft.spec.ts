@@ -5,7 +5,7 @@ import { ResourcesStore } from '#cwa/storage/stores/resources/resources-store'
 import { realtimeHooks, selectedIn, startMercure, stubCwa } from './realtime-harness'
 
 const appCwa = vi.hoisted(() => ({ current: undefined as unknown }))
-vi.mock('#cwa/composables/public/cwa', () => ({ useCwa: () => appCwa.current }))
+vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => appCwa.current }))
 vi.mock('#app/nuxt', () => ({ useNuxtApp: () => ({ vueApp: { _container: null } }) }))
 vi.mock('#cwa/templates/components/main/admin/resource-manager/_parts/ComponentFocus.vue', () => ({
   default: { name: 'ComponentFocus', render: () => null },

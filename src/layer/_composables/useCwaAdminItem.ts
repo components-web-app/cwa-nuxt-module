@@ -1,9 +1,9 @@
 // useCwaAdminItem: useItemPage for an extension's item screen, plus runAction for its buttons.
 import { computed } from 'vue'
 import type { MaybeRefOrGetter, Ref } from 'vue'
-import { useCwa } from '#cwa/composables/public/cwa'
+import { useCwa } from '#cwa/composables/cwa'
 import type { CwaConfirmOptions } from '#cwa/types/confirm'
-import { useCwaToast } from '#cwa/composables/public/cwa-toast'
+import { useCwaToast } from '#cwa/composables/cwa-toast'
 import { useItemPage } from './useItemPage'
 import { useAdminAction } from './useAdminAction'
 

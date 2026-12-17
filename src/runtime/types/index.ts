@@ -1,5 +1,5 @@
 // Shared types for component config, page data config, site settings and module options.
-import type { ImageDownscaleOptions } from '../composables/image-downscale'
+import type { ImageDownscaleOptions } from '../composables/internal/image-downscale'
 import type { DefineComponent, GlobalComponents } from 'vue'
 import type { CwaComponentName, CwaComponentStyles, CwaComponentUis } from '#build/cwa-component-names'
 

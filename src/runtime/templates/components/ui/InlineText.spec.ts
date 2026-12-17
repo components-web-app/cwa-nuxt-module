@@ -5,7 +5,7 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
 
 const cwa = vi.hoisted(() => ({ admin: { isEditing: false } }))
-vi.mock('#cwa/composables/public/cwa', () => ({ useCwa: () => cwa }))
+vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => cwa }))
 
 const editorLoad = vi.hoisted(() => ({ release: undefined as undefined | (() => void), calls: 0, hold: false, fail: false }))
 function editorModule() {

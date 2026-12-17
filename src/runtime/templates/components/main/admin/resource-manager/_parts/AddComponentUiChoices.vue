@@ -2,7 +2,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { resourcesConfig, uiConfig } from '#build/cwa-config'
-import { selectedStyleKeys } from '#cwa/composables/cwa-styles'
+import { selectedStyleKeys } from '#cwa/composables/internal/cwa-styles'
 import type { MenuItem } from '#cwa/templates/components/core/ui/menu-entries'
 import type { CwaUiVariantConfig } from '#cwa/types'
 import type { ComponentUiAllowance } from '#cwa/resources/component-ui-allowance'

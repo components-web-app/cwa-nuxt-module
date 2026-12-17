@@ -3,15 +3,15 @@
 import { computed, watchEffect } from 'vue'
 import {
   useCwaResourceManagerTab,
-} from '#cwa/composables/public/cwa-resource-manager-tab'
+} from '#cwa/composables/cwa-resource-manager-tab'
 import { DEFAULT_TAB_ORDER } from '#cwa/admin/manager-tabs-resolver'
-import { useCwaResourceModel } from '#cwa/composables/public/cwa-resource-model'
+import { useCwaResourceModel } from '#cwa/composables/cwa-resource-model'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
 import type { MenuItem } from '#cwa/templates/components/core/ui/menu-entries'
 import CwaUiManagerTab from '#cwa/templates/components/ui/ManagerTab.vue'
 import CwaUiMultiSelect from '#cwa/templates/components/ui/MultiSelect.vue'
 import CwaUiSelect from '#cwa/templates/components/ui/Select.vue'
-import { keepDefinedStyleKeys, selectStyleKeys, selectedStyleKeys } from '#cwa/composables/cwa-styles'
+import { keepDefinedStyleKeys, selectStyleKeys, selectedStyleKeys } from '#cwa/composables/internal/cwa-styles'
 import type { CwaStyles, CwaUiVariantConfig } from '#cwa/types'
 import { resourcesConfig, uiConfig } from '#build/cwa-config'
 import { componentUiAllowance, isUiAllowed } from '#cwa/resources/component-ui-allowance'

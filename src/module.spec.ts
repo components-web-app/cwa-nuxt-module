@@ -1013,7 +1013,7 @@ declare module '#app' {
         ['CwaAdminResourceId', './runtime/templates/components/core/admin/ResourceIdDetail.vue'],
       ]))
       expect(nuxtKit.addImports as Mock).toHaveBeenCalledWith({ name: 'useCwaAdminItem', from: './layer/_composables/useCwaAdminItem' })
-      expect(nuxtKit.addImportsDir as Mock).toHaveBeenCalledWith('./runtime/composables/public')
+      expect(nuxtKit.addImportsDir as Mock).toHaveBeenCalledWith('./runtime/composables')
     })
 
     describe('component names constant (#352)', () => {
@@ -2328,7 +2328,7 @@ export const componentGroupDeclarations: ComponentGroupDeclarations = {
     })
 
     test.each([
-      [true, 'runtime/composables/page-og-image'],
+      [true, 'runtime/composables/internal/page-og-image'],
       [false, 'runtime/stubs/page-og-image'],
     ])('with nuxt-og-image installed: %s, cwa-page\'s og image comes from %s and no defineOgImage reaches the app', async (installed, from) => {
       const nuxt = await prepareWithModulesDone(installed)

@@ -3,7 +3,7 @@ import { describe, expect, test, vi } from 'vitest'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import CwaLink from './CwaLink.vue'
 
-vi.mock('#cwa/composables/public/cwa', () => ({ useCwa: () => ({ navigationDisabled: false }) }))
+vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => ({ navigationDisabled: false }) }))
 
 async function hrefOf(props: Record<string, unknown>) {
   const wrapper = await mountSuspended(CwaLink, { props, slots: { default: () => 'Read more' } })

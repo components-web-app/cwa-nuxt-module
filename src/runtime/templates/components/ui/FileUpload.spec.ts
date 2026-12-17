@@ -9,7 +9,7 @@ import FileUpload from './FileUpload.vue'
 import type { CwaUploadField } from './FileUpload.vue'
 import type { CwaFieldState } from '#cwa/storage/stores/resources/state'
 
-vi.mock('#cwa/composables/public/cwa-resource-upload', () => ({ useCwaResourceUpload: vi.fn() }))
+vi.mock('#cwa/composables/cwa-resource-upload', () => ({ useCwaResourceUpload: vi.fn() }))
 
 enableAutoUnmount(afterEach)
 

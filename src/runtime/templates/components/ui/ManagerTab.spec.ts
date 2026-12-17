@@ -10,8 +10,8 @@ import Input from './Input.vue'
 
 const useCwaResourceModel = vi.fn((_iri: unknown, _field: string) => ({ model: ref('Hello'), remoteChange: ref(undefined) }))
 
-vi.mock('#cwa/composables/public/cwa', () => ({ useCwa: () => ({ admin: { resourceStackManager: { currentIri: ref('/component/c1') } } }) }))
-vi.mock('#cwa/composables/public/cwa-resource-model', () => ({ useCwaResourceModel: (iri: unknown, field: string) => useCwaResourceModel(iri, field) }))
+vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => ({ admin: { resourceStackManager: { currentIri: ref('/component/c1') } } }) }))
+vi.mock('#cwa/composables/cwa-resource-model', () => ({ useCwaResourceModel: (iri: unknown, field: string) => useCwaResourceModel(iri, field) }))
 
 enableAutoUnmount(afterEach)
 

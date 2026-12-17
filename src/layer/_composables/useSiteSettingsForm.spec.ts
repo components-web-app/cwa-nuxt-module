@@ -5,7 +5,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { flushPromises } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { useSiteSettingsForm } from './useSiteSettingsForm'
-import * as cwaComposable from '#cwa/composables/public/cwa'
+import * as cwaComposable from '#cwa/composables/cwa'
 import SiteConfig from '#cwa/api/site/site-config'
 import { SiteConfigStore } from '#cwa/storage/stores/site-config/site-config-store'
 

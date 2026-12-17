@@ -31,7 +31,7 @@ function scan(files: Record<string, string>, templates: Entry[], components: Ent
 const template = (pascalName: string, filePath: string): Entry => ({ pascalName, filePath: `${APP}/${filePath}` })
 
 const iriScript = `<script setup lang="ts">
-import type { IriProp } from '#cwa/composables/public/cwa-resource'
+import type { IriProp } from '#cwa/composables/cwa-resource'
 const props = defineProps<IriProp>()
 </script>`
 

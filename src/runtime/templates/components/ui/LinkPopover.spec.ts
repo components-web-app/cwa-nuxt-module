@@ -10,7 +10,7 @@ const cwa = vi.hoisted(() => ({
   fetchResource: vi.fn(),
   resources: { getResource: () => ({ value: undefined }) },
 }))
-vi.mock('#cwa/composables/public/cwa', () => ({ useCwa: () => cwa }))
+vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => cwa }))
 
 enableAutoUnmount(afterEach)
 

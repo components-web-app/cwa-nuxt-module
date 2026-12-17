@@ -22,7 +22,7 @@ import { useFieldPicker } from '../core/ui/field-picker'
 import { prefersReducedMotion } from '../core/ui/sheet-media'
 import { useAnnounce, useFieldModel, useFieldProps } from '../core/ui/field-context'
 import { fieldBox, fieldDisabled, fieldFill, menuPanel, placeholderLook } from '../core/ui/field-looks'
-import { useCwa } from '#cwa/composables/public/cwa'
+import { useCwa } from '#cwa/composables/cwa'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
 

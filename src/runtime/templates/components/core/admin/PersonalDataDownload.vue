@@ -20,7 +20,7 @@
 <script setup lang="ts">
 import CwaUiFormSection from '../../ui/FormSection.vue'
 import CwaUiButton from '../../ui/Button.vue'
-import { usePersonalDataDownload } from '#cwa/composables/personal-data-download'
+import { usePersonalDataDownload } from '#cwa/composables/internal/personal-data-download'
 
 const { user, disabledReason, hash } = defineProps<{
   user?: { iri: string, name: string }

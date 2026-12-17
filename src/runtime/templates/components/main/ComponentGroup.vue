@@ -85,8 +85,8 @@ import type { CwaAllowedComponent } from '#cwa/types'
 import ComponentPosition from '#cwa/templates/components/core/ComponentPosition.vue'
 import ResourceLoader from '#cwa/templates/components/core/ResourceLoader.vue'
 import { CwaResourceApiStatuses, NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
-import { useCwa } from '#cwa/composables/public/cwa'
-import { useCwaResourceManageable } from '#cwa/composables/cwa-resource-manageable'
+import { useCwa } from '#cwa/composables/cwa'
+import { useCwaResourceManageable } from '#cwa/composables/internal/cwa-resource-manageable'
 import Spinner from '#cwa/templates/components/ui/Spinner.vue'
 
 const LazyHotSpot = defineAsyncComponent({

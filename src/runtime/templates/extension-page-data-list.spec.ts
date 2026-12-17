@@ -22,7 +22,7 @@ vi.mock('vue-router', async () => {
   return { ...mod, useRoute: () => mocks.route, useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }
 })
 
-vi.mock('#cwa/composables/public/cwa', async () => {
+vi.mock('#cwa/composables/cwa', async () => {
   const { ref } = await import('vue')
   return {
     useCwa: () => ({

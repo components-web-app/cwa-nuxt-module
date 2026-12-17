@@ -1,8 +1,8 @@
 <!-- Shows the error store's request errors as toasts, leaving those a field or the bar shows. -->
 <script setup lang="ts">
 import { onBeforeUnmount, toDisplayString, watch } from 'vue'
-import { useCwa } from '#cwa/composables/public/cwa'
-import { useCwaToast } from '#cwa/composables/public/cwa-toast'
+import { useCwa } from '#cwa/composables/cwa'
+import { useCwaToast } from '#cwa/composables/cwa-toast'
 import { ErrorType } from '#cwa/storage/stores/error/state'
 import type { CwaErrorEvent, CwaViolationError } from '#cwa/storage/stores/error/state'
 import { unclaimedViolations } from '#cwa/admin/saving/write-violations'

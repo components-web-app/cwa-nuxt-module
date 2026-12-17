@@ -14,7 +14,7 @@ enableAutoUnmount(afterEach)
 const realApp = createApp({ render: () => null })
 const nuxtApp = vi.hoisted(() => ({ app: null as any }))
 
-vi.mock('#cwa/composables/transitions', () => ({
+vi.mock('#cwa/composables/internal/transitions', () => ({
   useTransitions: () => ({ slideUp: {} }),
 }))
 
@@ -26,11 +26,11 @@ mockNuxtImport('useNuxtApp', () => () => nuxtApp.app)
 
 const cwaState = vi.hoisted(() => ({ cwa: null as any }))
 mockNuxtImport('useCwa', () => () => cwaState.cwa)
-vi.mock('#cwa/composables/public/cwa', () => ({ useCwa: () => cwaState.cwa }))
+vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => cwaState.cwa }))
 
 const tabModule = vi.hoisted(() => async (name: string) => {
   const { defineComponent, h, inject, onMounted, ref } = await import('vue')
-  const { useCwaResourceManagerTab } = await import('#cwa/composables/public/cwa-resource-manager-tab')
+  const { useCwaResourceManagerTab } = await import('#cwa/composables/cwa-resource-manager-tab')
   const { managerTabMountedKey } = await import('#cwa/templates/components/core/ui/field-keys')
   return {
     __esModule: true,

@@ -6,7 +6,7 @@ import { onPhone, stubVisualViewport } from '../../../../../test/utils/sheet-med
 import ResourceSearch from './ResourceSearch.vue'
 import { announceKey } from '../core/ui/field-keys'
 
-vi.mock('#cwa/composables/public/cwa', () => ({
+vi.mock('#cwa/composables/cwa', () => ({
   useCwa: () => ({ resources: { getResource: () => ({ value: undefined }) }, fetch: vi.fn() }),
 }))
 

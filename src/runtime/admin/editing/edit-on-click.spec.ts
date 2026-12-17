@@ -9,7 +9,7 @@ import { editClickPoints, replayEditClick } from './edit-on-click'
 import type { EditClickDom } from './edit-on-click'
 
 const cwa = await vi.hoisted(async () => ({ services: new (await import('#cwa/cwa-services')).CwaServices(), resources: { isIriPublishableEquivalent: () => false } }))
-vi.mock('#cwa/composables/public/cwa', () => ({ useCwa: () => cwa }))
+vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => cwa }))
 
 enableAutoUnmount(afterEach)
 

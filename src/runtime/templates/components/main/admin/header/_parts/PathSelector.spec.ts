@@ -9,7 +9,7 @@ import PathSelector from './PathSelector.vue'
 
 const state = vi.hoisted(() => ({ cwa: null as any, route: null as any }))
 
-vi.mock('#cwa/composables/public/cwa', () => ({
+vi.mock('#cwa/composables/cwa', () => ({
   useCwa: vi.fn(() => state.cwa),
 }))
 

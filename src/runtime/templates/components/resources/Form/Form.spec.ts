@@ -10,9 +10,9 @@ const mocks = vi.hoisted(() => ({
   useCwaFormInput: vi.fn(),
 }))
 
-vi.mock('#cwa/composables/public/cwa-component', () => ({ useCwaComponent: mocks.useCwaComponent }))
-vi.mock('#cwa/composables/public/cwa-form', () => ({ useCwaForm: mocks.useCwaForm }))
-vi.mock('#cwa/composables/public/cwa-form-input', () => ({ useCwaFormInput: mocks.useCwaFormInput }))
+vi.mock('#cwa/composables/cwa-component', () => ({ useCwaComponent: mocks.useCwaComponent }))
+vi.mock('#cwa/composables/cwa-form', () => ({ useCwaForm: mocks.useCwaForm }))
+vi.mock('#cwa/composables/cwa-form-input', () => ({ useCwaFormInput: mocks.useCwaFormInput }))
 
 const child = (fullName: string, blockPrefixes: string[]) => ({ vars: { full_name: fullName, block_prefixes: blockPrefixes } })
 

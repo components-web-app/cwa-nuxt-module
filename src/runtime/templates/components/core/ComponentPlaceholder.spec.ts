@@ -4,7 +4,7 @@ import { enableAutoUnmount, mount } from '@vue/test-utils'
 import ComponentPlaceholder from './ComponentPlaceholder.vue'
 
 const emit = vi.hoisted(() => vi.fn())
-vi.mock('#cwa/composables/public/cwa', () => ({ useCwa: () => ({ admin: { eventBus: { emit } } }) }))
+vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => ({ admin: { eventBus: { emit } } }) }))
 
 enableAutoUnmount(afterEach)
 

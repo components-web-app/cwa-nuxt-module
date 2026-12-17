@@ -8,7 +8,7 @@ import { announceKey } from '../core/ui/field-keys'
 import { fieldDisabled, placeholderLook } from '../core/ui/field-looks'
 
 const api = vi.hoisted(() => ({ fetch: vi.fn((_: { path: string }) => ({ response: Promise.resolve({ _data: { member: [], totalItems: 0 } }) })) }))
-vi.mock('#cwa/composables/public/cwa', () => ({
+vi.mock('#cwa/composables/cwa', () => ({
   useCwa: () => ({ resources: { getResource: () => ({ value: undefined }) }, fetch: api.fetch }),
 }))
 

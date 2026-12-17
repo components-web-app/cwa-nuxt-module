@@ -25,7 +25,7 @@ vi.mock('#cwa/api/mercure/mercure')
 vi.mock('#cwa/api/api-documentation')
 
 const appCwa = vi.hoisted(() => ({ current: undefined as unknown }))
-vi.mock('#cwa/composables/public/cwa', () => ({ useCwa: () => appCwa.current }))
+vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => appCwa.current }))
 
 const COLLECTION = '/component/titled_collections/1'
 const TITLE = '/component/titles/1'

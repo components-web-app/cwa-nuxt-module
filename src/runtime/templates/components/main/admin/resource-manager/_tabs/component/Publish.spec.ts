@@ -35,9 +35,9 @@ const mockCwa = {
   },
 }
 
-vi.mock('#cwa/composables/public/cwa', () => ({ useCwa: () => mockCwa }))
+vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => mockCwa }))
 
-vi.mock('#cwa/composables/public/cwa-resource-manager-tab', () => ({
+vi.mock('#cwa/composables/cwa-resource-manager-tab', () => ({
   useCwaResourceManagerTab: () => ({
     iri,
     resource: computed(() => ({ data: resourceData.value })),

@@ -4,7 +4,7 @@ import { useCwaToast } from '#imports'
 import { CwaUiButton } from '#components'
 import KitSim from './KitSim.vue'
 import KitDemo from './KitDemo.vue'
-import type { CwaToastOptions } from '../../../src/runtime/composables/public/cwa-toast'
+import type { CwaToastOptions } from '../../../src/runtime/composables/cwa-toast'
 
 const toast = useCwaToast()
 const raised = ref<string[]>([])

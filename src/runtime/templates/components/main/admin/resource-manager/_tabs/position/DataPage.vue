@@ -2,7 +2,7 @@
 <script lang="ts" setup>
 import { resourcesConfig } from '#build/cwa-config'
 import { computed, ref } from 'vue'
-import { useCwaResourceManagerTab } from '#cwa/composables/public/cwa-resource-manager-tab'
+import { useCwaResourceManagerTab } from '#cwa/composables/cwa-resource-manager-tab'
 import { DEFAULT_TAB_ORDER } from '#cwa/admin/manager-tabs-resolver'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import CwaUiManagerTab from '#cwa/templates/components/ui/ManagerTab.vue'

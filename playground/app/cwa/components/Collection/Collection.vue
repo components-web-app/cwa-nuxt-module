@@ -81,7 +81,7 @@
 <script setup lang="ts">
 import dayjs from 'dayjs'
 import Spinner from '#cwa/templates/components/ui/Spinner.vue'
-import type { IriProp } from '#cwa/composables/public/cwa-resource'
+import type { IriProp } from '#cwa/composables/cwa-resource'
 import { useCwaComponent, withCollection, defineCwaConfig } from '#imports'
 
 defineCwaConfig({

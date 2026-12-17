@@ -8,14 +8,14 @@ import { createPinia, setActivePinia } from 'pinia'
 import { ResourcesManager } from '#cwa/resources/resources-manager'
 import { ResourcesStore } from '#cwa/storage/stores/resources/resources-store'
 import { ErrorStore } from '#cwa/storage/stores/error/error-store'
-import { useCwaResourceModel } from '#cwa/composables/public/cwa-resource-model'
+import { useCwaResourceModel } from '#cwa/composables/cwa-resource-model'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 import { CwaServices } from '#cwa/cwa-services'
 import { fakeWriteHeaders } from '../utils/fake-write-headers'
 import { realtimeHooks, selectedIn, startMercure } from './realtime-harness'
 
 const appCwa = vi.hoisted(() => ({ current: undefined as unknown }))
-vi.mock('#cwa/composables/public/cwa', () => ({ useCwa: () => appCwa.current }))
+vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => appCwa.current }))
 vi.mock('#app/nuxt', () => ({ useNuxtApp: () => ({ vueApp: { _container: null } }) }))
 vi.mock('#cwa/templates/components/main/admin/resource-manager/_parts/ComponentFocus.vue', () => ({
   default: { name: 'ComponentFocus', render: () => null },
