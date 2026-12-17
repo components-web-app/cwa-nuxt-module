@@ -277,6 +277,7 @@ export default class FetchStatusManager {
       })
     }
 
+    this.mercure.observeExpiry(event.resource, event.fetchResponse.headers)
     const linkHeader = event.fetchResponse.headers.get('link')
     if (linkHeader) {
       this.mercure.setMercureHubFromLinkHeader(linkHeader)
@@ -401,6 +402,10 @@ export default class FetchStatusManager {
 
   public registerIriDepth(iri: string, depth: number): void {
     this.fetcherStore.registerIriDepth({ iri, depth })
+  }
+
+  public liveFor(iri: string) {
+    return this.mercure.liveFor(iri)
   }
 
   public getCollectionQueryParameters(iri: string): string[] | undefined {

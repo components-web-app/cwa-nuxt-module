@@ -17,7 +17,7 @@ function setup() {
   const store = storeDefinition.useStore()
   const fetch = vi.fn()
   const admin = { emptyStack: vi.fn(), resourceStackManager: { forcePublishedVersion: { value: undefined as boolean | undefined } } }
-  const manager = new ResourcesManager({ fetch } as never, storeDefinition, { primaryFetchPath: undefined } as never, new ErrorStore('cwa'), { fetchBatch: vi.fn() } as never, admin as never, {} as never, createApp({}))
+  const manager = new ResourcesManager({ fetch } as never, storeDefinition, { primaryFetchPath: undefined, liveFor: vi.fn() } as never, new ErrorStore('cwa'), { fetchBatch: vi.fn() } as never, admin as never, {} as never, createApp({}))
   const seed = (resource: CwaResource) => store.saveResource({ resource })
   const stateOf = (iri: string, field: string) => store.current.byId[iri]?.fieldStates?.[field]
   return { store, fetch, manager, seed, stateOf }

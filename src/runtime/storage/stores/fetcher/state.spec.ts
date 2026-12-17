@@ -12,6 +12,7 @@ describe('Fetcher State context', () => {
       iriDepths: reactive({}),
       depthPaths: reactive({}),
       collectionQueryParameters: reactive({}),
+      goLive: reactive({}),
     })
   })
 })

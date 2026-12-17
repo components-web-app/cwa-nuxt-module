@@ -151,6 +151,32 @@ describe('Resource Manager', () => {
       })
     })
 
+    describe('followPublished', () => {
+      test('moves the selection from a draft that went live to its live component, keeping the item\'s elements and the rest of the stack', () => {
+        const { manager } = createResourceManager()
+        const elements = ref([])
+        const position = { iri: '/_/component_positions/p', domElements: ref([]) }
+        ;(manager as any).currentResourceStack.value = [{ iri: '/component/titles/draft', domElements: elements }, position]
+
+        manager.followPublished('/component/titles/draft', '/component/titles/live')
+
+        const stack = (manager as any).currentResourceStack.value
+        expect(stack.map((item: { iri: string }) => item.iri)).toEqual(['/component/titles/live', '/_/component_positions/p'])
+        expect(stack[0].domElements).toBe(elements)
+        expect(stack[1]).toBe(position)
+      })
+
+      test('leaves a stack without that draft as it was', () => {
+        const { manager } = createResourceManager()
+        const stack = [{ iri: '/component/titles/other', domElements: ref([]) }]
+        ;(manager as any).currentResourceStack.value = stack
+
+        manager.followPublished('/component/titles/draft', '/component/titles/live')
+
+        expect((manager as any).currentResourceStack.value).toBe(stack)
+      })
+    })
+
     describe('resetStack', () => {
       test('should reset stack and remove last click target', () => {
         const { manager } = createResourceManager()

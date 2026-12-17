@@ -22,6 +22,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 - In edit mode, links on an app page with no CWA page or layout work as on an admin page, instead of opening the link menu [#766](https://github.com/components-web-app/cwa-nuxt-module/pull/766), [#537](https://github.com/components-web-app/cwa-nuxt-module/issues/537)
 - The date picker's calendar button is a full hit target on a touch screen [#769](https://github.com/components-web-app/cwa-nuxt-module/pull/769)
 ### Added
+- A scheduled draft goes live on screen at its time, without a reload: visitors get the update notice and editors see it in place, timed by the server's clock; a cross-origin API must expose `Date` and `Age` in CORS (template release after 2.0.0-alpha.68) [#774](https://github.com/components-web-app/cwa-nuxt-module/pull/774)
 
 - `CwaAdminList` takes `searchFields`, `headTitle` and a `fetchUrl` that may come later, emits `loaded`, announces one item with `singularNoun`, and shows its `back` slot above its own heading outside an area; the built-in Layouts, Pages, Users and Data lists are built on it (architecture review, [#773](https://github.com/components-web-app/cwa-nuxt-module/pull/773))
 
