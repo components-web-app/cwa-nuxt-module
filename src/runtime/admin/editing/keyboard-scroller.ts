@@ -2,6 +2,7 @@ import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { Ref } from 'vue'
 import { opensAsSheet } from '../../templates/components/core/ui/sheet-media'
 import { isTypedField, keyboardInset } from './keyboard-inset'
+import { setPageScroller } from './page-offset'
 
 export interface KeyboardScrollTarget {
   scrollBy(options: ScrollToOptions): void
@@ -63,6 +64,7 @@ export function useKeyboardScroller(container: () => HTMLElement | null | undefi
     place(el)
     window.scrollTo(0, 0)
     el.scrollTop = y
+    setPageScroller(el)
     if (strip && !TRANSPARENT.test(strip)) {
       html.style.backgroundColor = strip
       body.style.backgroundColor = strip
@@ -79,6 +81,7 @@ export function useKeyboardScroller(container: () => HTMLElement | null | undefi
     document.documentElement.style.cssText = held.html
     document.body.style.cssText = held.body
     held = undefined
+    setPageScroller(undefined)
     inset.value = 0
     window.scrollTo(0, y)
   }

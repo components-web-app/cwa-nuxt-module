@@ -1,5 +1,6 @@
 <!-- The drag handle that reorders a component within its group, with ghost, drop line and Undo. -->
 <script setup lang="ts">
+import { pageOffset } from '#cwa/admin/editing/page-offset'
 import { computed, onBeforeUnmount, shallowRef, useTemplateRef } from 'vue'
 import { useCwa } from '#cwa/composables/cwa'
 import { boxBeside, editableViewport, elementsBeside, HANDLE_GAP_PX, placeHandle } from '#cwa/admin/reorder/move-handle'
@@ -35,9 +36,10 @@ const positions = computed(() => $cwa.resources.getOrderedPositionsForGroup(mova
 const boxOf = (positionIri: string) => boxBeside($cwa, positionIri, element)
 
 function inDocument({ top, left }: { top: number, left: number }) {
+  const page = pageOffset()
   return {
-    top: `${top + Math.max(document.body.scrollTop, document.documentElement.scrollTop)}px`,
-    left: `${left + Math.max(document.body.scrollLeft, document.documentElement.scrollLeft)}px`,
+    top: `${top + page.y}px`,
+    left: `${left + page.x}px`,
   }
 }
 

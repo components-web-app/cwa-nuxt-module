@@ -4,6 +4,7 @@ import { defineComponent, h, ref, useTemplateRef } from 'vue'
 import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { useKeyboardScroller } from './keyboard-scroller'
 import { useTypingClearOfKeyboard } from './keyboard-inset'
+import { pageOffset } from './page-offset'
 import { onPhone, stubVisualViewport } from '../../../../test/utils/sheet-media'
 
 enableAutoUnmount(afterEach)
@@ -86,6 +87,8 @@ describe('while typing on a phone in edit mode, the page scrolls inside the app\
     expect(container.style.backgroundColor).toBe('rgb(250, 250, 250)')
     expect(document.documentElement.style.backgroundColor).toBe('rgb(20, 20, 30)')
     expect(document.body.style.backgroundColor).toBe('rgb(20, 20, 30)')
+    vi.spyOn(container, 'getBoundingClientRect').mockReturnValue({ top: 30, bottom: 490, left: 0, right: 390, width: 390, height: 460, x: 0, y: 30, toJSON: () => ({}) })
+    expect(pageOffset().y).toBe(1170)
 
     viewport.resize({ height: 450, offsetTop: 0 })
     expect(container.style.top).toBe('0px')
@@ -101,6 +104,9 @@ describe('while typing on a phone in edit mode, the page scrolls inside the app\
     viewport.resize({ height: 800, offsetTop: 0 })
 
     expect(page.scrollY).toBe(1500)
+    document.documentElement.scrollTop = 1640
+    expect(pageOffset().y).toBe(1640)
+    document.documentElement.scrollTop = 0
     expect(container.style.cssText).toBe('color: red;')
     expect(document.body.style.cssText).toBe('background-color: rgb(250, 250, 250);')
     expect(document.documentElement.style.cssText).toBe('')

@@ -2,6 +2,7 @@
 import { shallowReactive } from 'vue'
 import type { Ref } from 'vue'
 import type Cwa from '#cwa/cwa'
+import { pageOffset } from './page-offset'
 
 export type InstanceRegistry = Map<string, ReadonlySet<Ref<HTMLElement[]>>>
 
@@ -70,11 +71,10 @@ export function boundsOf(elements: HTMLElement[]) {
   if (top === Infinity) {
     return
   }
-  const scrollY = Math.max(document.body.scrollTop, document.documentElement.scrollTop)
-  const scrollX = Math.max(document.body.scrollLeft, document.documentElement.scrollLeft)
+  const page = pageOffset()
   return {
-    top: `${top + scrollY}px`,
-    left: `${left + scrollX}px`,
+    top: `${top + page.y}px`,
+    left: `${left + page.x}px`,
     width: `${right - left}px`,
     height: `${bottom - top}px`,
   }

@@ -1,5 +1,6 @@
 <!-- Draws the selection's outline, dimmed surround and save state over the page. -->
 <script setup lang="ts">
+import { pageOffset } from '#cwa/admin/editing/page-offset'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, toRef, useTemplateRef, watch } from 'vue'
 import type { ComputedRef, Ref } from 'vue'
 import { useElementSize, useWindowSize } from '@vueuse/core'
@@ -98,11 +99,9 @@ function boundsOf(elements: HTMLElement[]): FocusPosition {
     clearCoords.height = Math.max(clearCoords.height, domRect.bottom - clearCoords.top)
   }
 
-  const addY = Math.max(document.body.scrollTop, document.documentElement.scrollTop)
-  clearCoords.top += addY
-
-  const addX = Math.max(document.body.scrollLeft, document.documentElement.scrollLeft)
-  clearCoords.left += addX
+  const page = pageOffset()
+  clearCoords.top += page.y
+  clearCoords.left += page.x
 
   return {
     top: clearCoords.top,
