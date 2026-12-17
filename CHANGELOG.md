@@ -6,7 +6,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Fixed
 
-- The public composables are at `#cwa/composables/<name>` again (`#cwa/composables/cwa-resource` for `IriProp`, `cwa-collection-pagination`, `cwa-query-bound-model`): 2.0.0-alpha.57 moved them into `composables/public/` without saying so, which broke every app and theme importing them. Their file names are now `cwa-` plus the composable (`cwa-login`, `cwa-account`, …), and internal composables are in `composables/internal/` PRLINK
+- The public composables are at `#cwa/composables/<name>` again (`#cwa/composables/cwa-resource` for `IriProp`, `cwa-collection-pagination`, `cwa-query-bound-model`): 2.0.0-alpha.57 moved them into `composables/public/` without saying so, which broke every app and theme importing them. Their file names are now `cwa-` plus the composable (`cwa-login`, `cwa-account`, …), and internal composables are in `composables/internal/` [#775](https://github.com/components-web-app/cwa-nuxt-module/pull/775)
 
 ## [2.0.0-alpha.57] - 2026-12-17
 
