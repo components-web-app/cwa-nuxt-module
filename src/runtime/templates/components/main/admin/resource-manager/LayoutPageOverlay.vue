@@ -17,7 +17,7 @@ interface BoundedElement {
 
 const props = defineProps<{
   page: BoundedElement
-  layout: BoundedElement
+  layout: BoundedElement & { scrollHeight?: number }
 }>()
 
 async function redraw() {
@@ -66,7 +66,7 @@ function drawCanvas() {
   }
 
   const width = Math.max(windowSize.width.value, document.body.clientWidth)
-  const height = Math.max(windowSize.height.value, document.body.clientHeight)
+  const height = Math.max(windowSize.height.value, document.body.clientHeight, getBoundingRect()[0].height)
   ctx.reset()
 
   canvas.value.width = width
@@ -117,9 +117,14 @@ function drawLayoutFocus(ctx: CanvasRenderingContext2D) {
   ctx.lineTo(pageCoords.left, pageCoords.top + pageCoords.height)
 }
 
+function layoutBox() {
+  const box = props.layout.getBoundingClientRect() || { width: 0, height: 0, top: 0, left: 0 }
+  return { top: box.top, left: box.left, width: box.width, height: Math.max(box.height, props.layout.scrollHeight ?? 0) } as DOMRect
+}
+
 function getBoundingRect(): [DOMRect, DOMRect] {
   return [
-    (props.layout.getBoundingClientRect() || { width: 0, height: 0, top: 0, left: 0 }),
+    layoutBox(),
     (props.page.getBoundingClientRect() || { width: 0, height: 0, top: 0, left: 0 }),
   ]
 }

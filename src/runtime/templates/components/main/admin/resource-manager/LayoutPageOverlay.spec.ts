@@ -46,7 +46,7 @@ const eventBus = {
   emit: vi.fn(),
 }
 
-function makeBounded(rect: Partial<DOMRect>): { getBoundingClientRect(): DOMRect } {
+function makeBounded(rect: Partial<DOMRect>, scrollHeight?: number): { getBoundingClientRect(): DOMRect, scrollHeight?: number } {
   const full = {
     top: 0,
     left: 0,
@@ -59,7 +59,7 @@ function makeBounded(rect: Partial<DOMRect>): { getBoundingClientRect(): DOMRect
     toJSON: () => ({}),
     ...rect,
   } as DOMRect
-  return { getBoundingClientRect: () => full }
+  return { getBoundingClientRect: () => full, scrollHeight }
 }
 
 let mockedCwa: Record<string, any>
@@ -87,9 +87,10 @@ function mountComponent(opts: {
   isEditingLayout?: boolean
   layoutRect?: Partial<DOMRect>
   pageRect?: Partial<DOMRect>
+  layoutScrollHeight?: number
 } = {}) {
   mockCwa(opts.isEditingLayout)
-  const layout = makeBounded(opts.layoutRect ?? { width: 1000, height: 800, top: 0, left: 0 })
+  const layout = makeBounded(opts.layoutRect ?? { width: 1000, height: 800, top: 0, left: 0 }, opts.layoutScrollHeight)
   const page = makeBounded(opts.pageRect ?? { width: 600, height: 400, top: 50, left: 100 })
   return mount(LayoutPageOverlay, {
     props: { page, layout },
@@ -157,6 +158,33 @@ describe('LayoutPageOverlay', () => {
       expect(styles[1]).toContain('height: 400px')
       expect(styles[2]).toContain('left: 700px')
       expect(styles[3]).toContain('top: 450px')
+    })
+  })
+
+  describe('while the keyboard holds the page in a container shorter than the layout', () => {
+    test('the dim under the page reaches the layout\'s end, as the layout then overflows its own box', () => {
+      const wrapper = mountComponent({
+        layoutRect: { width: 390, height: 349, top: -761, left: 0 },
+        pageRect: { width: 390, height: 2255, top: -685, left: 0 },
+        layoutScrollHeight: 2568,
+      })
+      const styles = wrapper.findAll('.cwa\\:backdrop-blur-\\[1\\.5px\\]').map(o => o.attributes('style'))
+      expect(styles[3]).toContain('top: 2331px')
+      expect(styles[3]).toContain('height: 237px')
+    })
+
+    test('the hatching is drawn down the whole layout, not just one screen of it, as the body then has no height', async () => {
+      const wrapper = mountComponent({
+        layoutRect: { width: 390, height: 349, top: -761, left: 0 },
+        pageRect: { width: 390, height: 2255, top: -685, left: 0 },
+        layoutScrollHeight: 2568,
+      })
+      const redraw = eventBus.on.mock.calls.find(c => c[0] === 'redrawFocus')?.[1] as () => Promise<void>
+      await redraw()
+      await nextTick()
+      await flushPromises()
+      expect((wrapper.get('canvas').element as HTMLCanvasElement).height).toBe(2568)
+      expect(mainCtx().lineTo).toHaveBeenCalledWith(0, 2568)
     })
   })
 

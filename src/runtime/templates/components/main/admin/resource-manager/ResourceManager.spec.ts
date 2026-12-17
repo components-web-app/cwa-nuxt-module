@@ -697,6 +697,38 @@ describe('ResourceManager', () => {
       wrapper.unmount()
     })
 
+    test('the outlines and the dim over the page are measured again when the page is held and again when it is let go, as everything over the page has moved', async () => {
+      onPhone()
+      vi.stubGlobal('innerHeight', 800)
+      vi.stubGlobal('scrollTo', vi.fn())
+      const viewport = stubVisualViewport({ height: 800 })
+      const stackManager = makeStackManager({
+        showManager: ref(true),
+        currentStackItem: ref({ iri: '/component/1', displayName: 'Title', managerTabs: [{ name: 'FieldTab', render: () => h('div') }] }),
+      })
+      cwaState.cwa = makeCwa({ stackManager, isEditing: true })
+      const wrapper = await mountManager(document.body)
+      await nextTick()
+      const title = (wrapper.vm.$.appContext.app._container as HTMLElement).appendChild(document.createElement('h1'))
+      title.contentEditable = 'true'
+      const redraws = () => cwaState.cwa.admin.emitRedraw.mock.calls.length
+      const before = redraws()
+
+      title.focus()
+      viewport.resize({ height: 500 })
+      await nextTick()
+      expect(redraws()).toBe(before + 1)
+
+      viewport.resize({ height: 490 })
+      await nextTick()
+      expect(redraws()).toBe(before + 1)
+
+      viewport.resize({ height: 800 })
+      await nextTick()
+      expect(redraws()).toBe(before + 2)
+      wrapper.unmount()
+    })
+
     test('the bar\'s own surface carries on below it, so nothing of the page shows between it and the browser\'s toolbar', async () => {
       const stackManager = makeStackManager({
         showManager: ref(true),

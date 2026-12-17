@@ -64,6 +64,7 @@ const vueApp = getCurrentInstance()!.appContext.app
 const keyboardScroller = useKeyboardScroller(() => appContainer(vueApp), () => managerBar.value, () => $cwa.admin.isEditing)
 const focusedBarInset = useKeyboardInsetWhileFocused(() => managerBar.value)
 const barKeyboardInset = computed(() => Math.max(focusedBarInset.value, keyboardScroller.inset.value))
+watch(() => keyboardScroller.inset.value > 0, () => $cwa.admin.emitRedraw())
 const barSwipe = useSwipeDown(() => managerBar.value ?? undefined, () => {
   managerBar.value?.style.setProperty('translate', '0 100%')
   const focused = document.activeElement
