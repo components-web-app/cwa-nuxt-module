@@ -2380,6 +2380,11 @@
   transition-timing-function: var(--tw-ease, var(--cwa-default-transition-timing-function));
   transition-duration: var(--tw-duration, var(--cwa-default-transition-duration));
 }
+.cwa\:transition-\[translate\,padding-bottom\] {
+  transition-property: translate,padding-bottom;
+  transition-timing-function: var(--tw-ease, var(--cwa-default-transition-timing-function));
+  transition-duration: var(--tw-duration, var(--cwa-default-transition-duration));
+}
 .cwa\:transition-\[translate\,width\] {
   transition-property: translate,width;
   transition-timing-function: var(--tw-ease, var(--cwa-default-transition-timing-function));

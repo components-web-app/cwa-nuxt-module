@@ -619,6 +619,8 @@ describe('ResourceManager', () => {
       expect(bar.style.paddingBottom).toBe('')
       expect(viewport.listening()).toBe(0)
 
+      expect(bar.classList).toContain('cwa:transition-[translate,padding-bottom]')
+      expect(bar.classList).toContain('cwa:motion-reduce:transition-none')
       field.focus()
       await nextTick()
       expect(bar.style.paddingBottom).toBe('300px')

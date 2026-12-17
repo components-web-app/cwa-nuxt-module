@@ -61,10 +61,11 @@ export function useKeyboardScroller(container: () => HTMLElement | null | undefi
     const strip = barElement ? getComputedStyle(barElement).backgroundColor : undefined
     held = { el, container: el.style.cssText, html: html.style.cssText, body: body.style.cssText }
     Object.assign(el.style, { position: 'fixed', left: '0px', right: '0px', overflowY: 'auto', overscrollBehavior: 'contain', backgroundColor: background })
-    place(el)
     window.scrollTo(0, 0)
+    place(el)
     el.scrollTop = y
     setPageScroller(el)
+    requestAnimationFrame(() => held?.el === el && place(el))
     if (strip && !TRANSPARENT.test(strip)) {
       html.style.backgroundColor = strip
       body.style.backgroundColor = strip
