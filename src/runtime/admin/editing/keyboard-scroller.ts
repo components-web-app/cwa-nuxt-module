@@ -1,0 +1,127 @@
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import type { Ref } from 'vue'
+import { opensAsSheet } from '../../templates/components/core/ui/sheet-media'
+import { isTypedField, keyboardInset } from './keyboard-inset'
+
+export interface KeyboardScrollTarget {
+  scrollBy(options: ScrollToOptions): void
+}
+
+interface Held {
+  el: HTMLElement
+  container: string
+  html: string
+  body: string
+}
+
+const TRANSPARENT = /^(?:transparent|rgba\(0, 0, 0, 0\))$/
+
+function pageBackground() {
+  const body = getComputedStyle(document.body).backgroundColor
+  return TRANSPARENT.test(body) ? getComputedStyle(document.documentElement).backgroundColor : body
+}
+
+export function useKeyboardScroller(container: () => HTMLElement | null | undefined, bar: () => HTMLElement | null | undefined, active: () => boolean): { target: () => KeyboardScrollTarget, inset: Ref<number> } {
+  let held: Held | undefined
+  let listening = false
+  const inset = ref(0)
+
+  function listen(on: boolean) {
+    const visual = window.visualViewport
+    if (!visual || on === listening) {
+      return
+    }
+    listening = on
+    const method = on ? 'addEventListener' : 'removeEventListener'
+    visual[method]('resize', update)
+    visual[method]('scroll', update)
+  }
+
+  function wanted() {
+    return active() && opensAsSheet() && keyboardInset() > 0 && isTypedField(document.activeElement)
+  }
+
+  function place(el: HTMLElement) {
+    const visual = window.visualViewport
+    if (!visual) {
+      return
+    }
+    el.style.top = `${Math.round(visual.offsetTop)}px`
+    el.style.height = `${Math.round(visual.height)}px`
+    inset.value = keyboardInset()
+  }
+
+  function hold(el: HTMLElement) {
+    const html = document.documentElement
+    const body = document.body
+    const y = window.scrollY
+    const background = pageBackground()
+    const barElement = bar()
+    const strip = barElement ? getComputedStyle(barElement).backgroundColor : undefined
+    held = { el, container: el.style.cssText, html: html.style.cssText, body: body.style.cssText }
+    Object.assign(el.style, { position: 'fixed', left: '0px', right: '0px', overflowY: 'auto', overscrollBehavior: 'contain', backgroundColor: background })
+    place(el)
+    window.scrollTo(0, 0)
+    el.scrollTop = y
+    if (strip && !TRANSPARENT.test(strip)) {
+      html.style.backgroundColor = strip
+      body.style.backgroundColor = strip
+    }
+  }
+
+  function release() {
+    if (!held) {
+      return
+    }
+    const { el } = held
+    const y = el.scrollTop
+    el.style.cssText = held.container
+    document.documentElement.style.cssText = held.html
+    document.body.style.cssText = held.body
+    held = undefined
+    inset.value = 0
+    window.scrollTo(0, y)
+    isTypedField(document.activeElement) || listen(false)
+  }
+
+  function update() {
+    if (held) {
+      if (!wanted()) {
+        release()
+        return
+      }
+      place(held.el)
+      window.scrollY && window.scrollTo(0, 0)
+      return
+    }
+    const el = container()
+    el && wanted() && hold(el)
+  }
+
+  watch(active, now => !now && release())
+
+  function onFocusIn(e: FocusEvent) {
+    if (isTypedField(e.target)) {
+      listen(true)
+      update()
+    }
+  }
+
+  function onFocusOut() {
+    held || listen(false)
+  }
+
+  onMounted(() => {
+    document.addEventListener('focusin', onFocusIn)
+    document.addEventListener('focusout', onFocusOut)
+  })
+
+  onBeforeUnmount(() => {
+    document.removeEventListener('focusin', onFocusIn)
+    document.removeEventListener('focusout', onFocusOut)
+    release()
+    listen(false)
+  })
+
+  return { target: () => held?.el ?? window, inset }
+}

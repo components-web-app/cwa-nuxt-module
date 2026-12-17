@@ -1,7 +1,7 @@
 <!-- The resource manager: the manager bar with its tabs and CTA, and the edit mode click handling. -->
 <script lang="ts" setup>
 import LiveRegion from '#cwa/templates/components/core/ui/LiveRegion.vue'
-import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, toRaw, toValue, useId, useTemplateRef, watch } from 'vue'
+import { computed, defineAsyncComponent, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, toRaw, toValue, useId, useTemplateRef, watch } from 'vue'
 import type { ComponentPublicInstance } from 'vue'
 import { consola } from 'consola'
 import ResourceLoadingIndicator
@@ -38,6 +38,8 @@ import { componentGroupCapacity } from '#cwa/resources/component-group-capacity'
 import type { EditPoints } from '#cwa/admin/editing/edit-on-click'
 import { barActionKey } from '#cwa/admin/editing/action-focus'
 import { useKeyboardInsetWhileFocused, useTypingClearOfKeyboard } from '#cwa/admin/editing/keyboard-inset'
+import { useKeyboardScroller } from '#cwa/admin/editing/keyboard-scroller'
+import { appContainer } from '#cwa/admin/editing/app-container'
 
 const ComponentUsageBadge = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/_cta/ComponentUsageBadge.vue'))
 const SharedInstancesHighlight = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/_parts/SharedInstancesHighlight.vue'))
@@ -54,8 +56,11 @@ const currentStackItem = $cwa.admin.resourceStackManager.currentStackItem
 const spacer = useTemplateRef<HTMLElement | null>('spacer')
 const managerHolder = useTemplateRef<HTMLElement | null>('managerHolder')
 const managerBar = useTemplateRef<HTMLElement | null>('managerBar')
-const barKeyboardInset = useKeyboardInsetWhileFocused(() => managerBar.value)
-useTypingClearOfKeyboard(() => managerBar.value, () => $cwa.admin.isEditing)
+const vueApp = getCurrentInstance()!.appContext.app
+const keyboardScroller = useKeyboardScroller(() => appContainer(vueApp), () => managerBar.value, () => $cwa.admin.isEditing)
+const focusedBarInset = useKeyboardInsetWhileFocused(() => managerBar.value)
+const barKeyboardInset = computed(() => Math.max(focusedBarInset.value, keyboardScroller.inset.value))
+useTypingClearOfKeyboard(() => managerBar.value, () => $cwa.admin.isEditing, keyboardScroller.target)
 const allTabsMeta = ref<CwaResourceManagerTabOptions[]>([])
 const selectedIndex = ref(0)
 const tabsId = useId()

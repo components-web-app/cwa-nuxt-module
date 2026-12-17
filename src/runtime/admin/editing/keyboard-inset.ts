@@ -57,14 +57,14 @@ export function useKeyboardInsetWhileFocused(root: () => HTMLElement | null | un
 
 const TYPED_INPUT = /^(?:text|search|email|url|tel|number|password)$/
 
+export function isTypedField(node: EventTarget | null): node is HTMLElement {
+  return node instanceof HTMLElement
+    && !node.closest('[role="dialog"], [role="alertdialog"]')
+    && (node.isContentEditable || node instanceof HTMLTextAreaElement || (node instanceof HTMLInputElement && TYPED_INPUT.test(node.type)))
+}
+
 function typedInto(node: EventTarget | null, outside: HTMLElement | null | undefined) {
-  if (!(node instanceof HTMLElement) || outside?.contains(node) || node.closest('[role="dialog"], [role="alertdialog"]')) {
-    return undefined
-  }
-  const typed = node.isContentEditable
-    || node instanceof HTMLTextAreaElement
-    || (node instanceof HTMLInputElement && TYPED_INPUT.test(node.type))
-  return typed ? node : undefined
+  return isTypedField(node) && !outside?.contains(node) ? node : undefined
 }
 
 function caretTop(el: HTMLElement) {
@@ -74,7 +74,7 @@ function caretTop(el: HTMLElement) {
   return box?.height ? box.top : el.getBoundingClientRect().top
 }
 
-export function useTypingClearOfKeyboard(outside: () => HTMLElement | null | undefined, active: () => boolean) {
+export function useTypingClearOfKeyboard(outside: () => HTMLElement | null | undefined, active: () => boolean, scroller: () => { scrollBy(options: ScrollToOptions): void } = () => window) {
   let target: HTMLElement | undefined
   let waiting = false
 
@@ -98,7 +98,7 @@ export function useTypingClearOfKeyboard(outside: () => HTMLElement | null | und
     if (top >= shownTop && top <= shownTop + visual.height / 2) {
       return
     }
-    window.scrollBy({ top: Math.round(top - (shownTop + visual.height / 3)) })
+    scroller().scrollBy({ top: Math.round(top - (shownTop + visual.height / 3)) })
   }
 
   function onFocusIn(e: FocusEvent) {

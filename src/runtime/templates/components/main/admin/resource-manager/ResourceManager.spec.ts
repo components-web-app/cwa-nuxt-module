@@ -15,7 +15,7 @@ import CwaUiManagerTab from '#cwa/templates/components/ui/ManagerTab.vue'
 import Group from './_tabs/group/Group.vue'
 import { SHORT_SCREEN_QUERY, useOneBar } from '#cwa/admin/editing/one-bar'
 import { axe } from '../../../../../../../test/utils/axe'
-import { stubVisualViewport } from '../../../../../../../test/utils/sheet-media'
+import { onPhone, stubVisualViewport } from '../../../../../../../test/utils/sheet-media'
 import { fakeSetFieldState } from '../../../../../../../test/utils/fake-field-states'
 import { CwaServices } from '#cwa/cwa-services'
 
@@ -650,6 +650,38 @@ describe('ResourceManager', () => {
       expect(scrollBy).toHaveBeenCalledExactlyOnceWith({ top: 287 })
       wrapper.unmount()
       title.remove()
+    })
+
+    test('on a phone in edit mode, typing on the page scrolls the app inside its container and keeps the bar on the keyboard until the keyboard closes', async () => {
+      onPhone()
+      vi.stubGlobal('innerHeight', 800)
+      vi.stubGlobal('scrollTo', vi.fn())
+      const viewport = stubVisualViewport({ height: 800 })
+      const stackManager = makeStackManager({
+        showManager: ref(true),
+        currentStackItem: ref({ iri: '/component/1', displayName: 'Title', managerTabs: [{ name: 'FieldTab', render: () => h('div') }] }),
+      })
+      cwaState.cwa = makeCwa({ stackManager, isEditing: true })
+      const wrapper = await mountManager(document.body)
+      resolverState.allMeta.value = [{ name: 'Publish', fields: [] }]
+      await nextTick()
+      const title = (wrapper.vm.$.appContext.app._container as HTMLElement).appendChild(document.createElement('h1'))
+      title.contentEditable = 'true'
+      vi.spyOn(title, 'getBoundingClientRect').mockReturnValue({ top: 100, bottom: 140, left: 0, right: 300, width: 300, height: 40, x: 0, y: 100, toJSON: () => ({}) })
+      const bar = wrapper.get('[data-testid="manager-bar"]').element as HTMLElement
+      const container = wrapper.vm.$.appContext.app._container as HTMLElement
+
+      title.focus()
+      viewport.resize({ height: 500 })
+      await nextTick()
+      expect(container.style.position).toBe('fixed')
+      expect(bar.style.paddingBottom).toBe('300px')
+
+      viewport.resize({ height: 800 })
+      await nextTick()
+      expect(container.style.position).toBe('')
+      expect(bar.style.paddingBottom).toBe('')
+      wrapper.unmount()
     })
 
     test('a selection with no display name names its tablist Settings (#461)', async () => {

@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Changed
+
+- On a phone in edit mode, while the keyboard is up, the page scrolls inside the app's container so the manager bar stays on the keyboard and Safari's strip above the keyboard shows the bar's colour, not the page; typing on the page keeps the bar on the keyboard too, and the page scrolls normally again once the keyboard closes PRLINK
+
 ## [2.0.0-alpha.58] - 2026-12-17
 
 Needs api-components-bundle 2.0.0-alpha.69. Use this release in place of 2.0.0-alpha.57, whose moved composable paths broke apps and themes.
