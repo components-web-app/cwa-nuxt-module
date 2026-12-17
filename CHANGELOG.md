@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+## [2.0.0-alpha.57] - 2026-12-17
+
+Needs api-components-bundle 2.0.0-alpha.69. A site whose API is on another origin needs the template release after 2.0.0-alpha.68 (its CORS exposes `Date` and `Age`) for scheduled drafts to go live on screen.
+
 ### Breaking
 
 - `$cwa.siteConfig.purgeHttpCache` must be given a body: `{ all: true }` purges everything, as Purge all cached data now sends, else paths or tags (needs api-components-bundle 2.0.0-alpha.69) [#760](https://github.com/components-web-app/cwa-nuxt-module/pull/760)
@@ -836,7 +840,8 @@ Needs api-components-bundle 2.0.0-alpha.54.
 
 - First tagged release of `@cwa/nuxt`; releases are now published from `v*` tags ([7c61b7c](https://github.com/components-web-app/cwa-nuxt-module/commit/7c61b7ce331ec4a0cb8e76951a5de2ff806ed07a))
 
-[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.56...HEAD
+[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.57...HEAD
+[2.0.0-alpha.57]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.56...v2.0.0-alpha.57
 [2.0.0-alpha.56]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.55...v2.0.0-alpha.56
 [2.0.0-alpha.55]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.54...v2.0.0-alpha.55
 [2.0.0-alpha.54]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.53...v2.0.0-alpha.54
