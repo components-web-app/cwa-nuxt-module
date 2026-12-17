@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from 'vitest'
-import { ref, watch } from 'vue'
+import { nextTick, ref, watch } from 'vue'
 import type { Ref } from 'vue'
 import { allInstances, instancesAt, instancesOf, registerInstance, registeredIriOf, selectOnPage, unregisterInstance } from './manageable-instances'
 import type Cwa from '#cwa/cwa'
@@ -163,18 +163,55 @@ describe('selecting a component on the page from outside it (the unpublished lis
     return $cwa
   }
 
-  test.each([false, true])('editing %s, it turns edit mode on, selects the instance on screen by the IRI it is registered under, and scrolls its first element to the middle', (isEditing) => {
-    const $cwa = host(isEditing, { [DRAFT_IRI]: [DRAFT_IRI, PUBLISHED_IRI] })
+  test('while editing, it selects the instance on screen by the IRI it is registered under at once, and scrolls its first element to the middle', () => {
+    const $cwa = host(true, { [DRAFT_IRI]: [DRAFT_IRI, PUBLISHED_IRI] })
     const comment = { nodeType: 8 } as unknown as HTMLElement
     const element = { nodeType: 1, scrollIntoView: vi.fn() } as unknown as HTMLElement
     registerInstance($cwa, PUBLISHED_IRI, ref([comment, element]))
 
     expect(selectOnPage($cwa, DRAFT_IRI)).toBe(true)
 
-    expect($cwa.admin.isEditing).toBe(true)
-    expect($cwa.admin.toggleEdit).toHaveBeenCalledTimes(isEditing ? 0 : 1)
+    expect($cwa.admin.toggleEdit).not.toHaveBeenCalled()
     expect($cwa.admin.eventBus.emit).toHaveBeenCalledWith('selectResource', PUBLISHED_IRI)
     expect(element.scrollIntoView).toHaveBeenCalledWith({ block: 'center' })
+  })
+
+  test('outside edit mode it turns edit mode on and waits for the draft to replace the live version on the page before selecting it, as the live one is about to go', async () => {
+    const $cwa = host(false, { [DRAFT_IRI]: [DRAFT_IRI, PUBLISHED_IRI] })
+    registerInstance($cwa, PUBLISHED_IRI, elements())
+
+    expect(selectOnPage($cwa, DRAFT_IRI)).toBe(true)
+    expect($cwa.admin.toggleEdit).toHaveBeenCalledWith(true)
+    await nextTick()
+    expect($cwa.admin.eventBus.emit).not.toHaveBeenCalled()
+
+    const draft = { nodeType: 1, scrollIntoView: vi.fn() } as unknown as HTMLElement
+    registerInstance($cwa, DRAFT_IRI, ref([draft]))
+    await nextTick()
+
+    expect($cwa.admin.eventBus.emit).toHaveBeenCalledExactlyOnceWith('selectResource', DRAFT_IRI)
+    expect(draft.scrollIntoView).toHaveBeenCalledWith({ block: 'center' })
+  })
+
+  test('outside edit mode, when no draft shows within a second, it selects what is on the page', async () => {
+    vi.useFakeTimers()
+    try {
+      const $cwa = host(false, { [DRAFT_IRI]: [DRAFT_IRI, PUBLISHED_IRI] })
+      registerInstance($cwa, PUBLISHED_IRI, elements())
+
+      selectOnPage($cwa, DRAFT_IRI)
+      vi.advanceTimersByTime(999)
+      expect($cwa.admin.eventBus.emit).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(1)
+
+      expect($cwa.admin.eventBus.emit).toHaveBeenCalledExactlyOnceWith('selectResource', PUBLISHED_IRI)
+      registerInstance($cwa, DRAFT_IRI, elements())
+      await nextTick()
+      expect($cwa.admin.eventBus.emit).toHaveBeenCalledOnce()
+    }
+    finally {
+      vi.useRealTimers()
+    }
   })
 
   test('a component not on screen selects nothing and leaves edit mode as it was', () => {
