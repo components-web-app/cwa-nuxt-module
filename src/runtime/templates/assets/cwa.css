@@ -3265,8 +3265,8 @@
   .cwa\:max-sm\:h-14 {
     height: calc(var(--cwa-spacing) * 14);
   }
-  .cwa\:max-sm\:h-auto {
-    height: auto;
+  .cwa\:max-sm\:h-auto\! {
+    height: auto !important;
   }
   .cwa\:max-sm\:h-hit {
     height: var(--cwa-spacing-hit);

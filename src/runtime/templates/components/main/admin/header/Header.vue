@@ -47,7 +47,7 @@
             >{{ unpublished }}</span>
             <CwaUiButton
               variant="solid"
-              class="cwa:min-w-24 cwa:max-sm:order-5 cwa:max-sm:self-stretch cwa:max-sm:h-auto cwa:max-sm:min-w-14"
+              class="cwa:min-w-24 cwa:max-sm:order-5 cwa:max-sm:self-stretch cwa:max-sm:h-auto! cwa:max-sm:min-w-14"
               :label="$cwa.admin.isEditing ? 'Done' : 'Edit'"
               :aria-label="unpublished ? `${$cwa.admin.isEditing ? 'Done' : 'Edit'}, ${unpublished} unpublished` : undefined"
               :icon="$cwa.admin.isEditing ? EyeIcon : PenSquareIcon"
