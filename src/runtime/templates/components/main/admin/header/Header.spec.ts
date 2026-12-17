@@ -4,10 +4,8 @@ import { ref, reactive, computed, nextTick } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import Header from './Header.vue'
+import EyeIcon from '../../../ui/icon/EyeIcon.vue'
 import PenSquareIcon from '../../../ui/icon/PenSquareIcon.vue'
-import XMarkIcon from '../../../ui/icon/XMarkIcon.vue'
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
 import { useCloneMode } from '#cwa/admin/clone/clone-mode'
 import type Cwa from '#cwa/cwa'
 import * as cwaComposable from '#cwa/composables/cwa'
@@ -430,59 +428,17 @@ describe('Header', () => {
     })
 
     test.each([
-      [false, 'Edit', PenSquareIcon, 'solid'],
-      [true, 'Done', XMarkIcon, 'soft'],
-    ])('editing %s, the button reads %s with its icon and look, and on a phone shows the icon alone, flush to the top bar\'s right edge', (isEditing, label, icon, variant) => {
+      [false, 'Edit', PenSquareIcon],
+      [true, 'Done', EyeIcon],
+    ])('editing %s, the button reads %s with its icon, and on a phone shows the icon alone, flush to the top bar\'s right edge', (isEditing, label, icon) => {
       mockCwa({ admin: buildAdmin({ isEditing }) })
       const wrapper = mountHeader()
       const button = wrapper.findAllComponents({ name: 'CwaUiButton' }).find(b => b.props('label') === label)!
 
       expect(button.props('icon')).toBe(icon)
-      expect(button.props('variant')).toBe(variant)
       expect(button.props('compact')).toBe(true)
       expect(button.classes()).toEqual(expect.arrayContaining(['cwa:max-sm:order-5', 'cwa:max-sm:self-stretch', 'cwa:max-sm:h-auto!']))
       expect(wrapper.get('[data-testid="header-bar"]').classes()).toEqual(expect.arrayContaining(['cwa:max-sm:pr-0', 'cwa:max-sm:pl-0', 'cwa:max-sm:pt-[3px]', 'cwa:max-sm:pb-0']))
-    })
-
-    test.each([
-      [false, 'cwa:before:h-[3px]'],
-      [true, 'cwa:before:h-full'],
-    ])('editing %s, the page type strip is %s tall, so editing fills the top bar with the page type\'s colour and darkens what is on it', (isEditing, height) => {
-      mockCwa({
-        admin: buildAdmin({ isEditing }),
-        resources: buildResources({ currentResources: { '/component/a?draft': { data: { _metadata: { publishable: { published: false } } } } } }),
-      })
-      const wrapper = mountHeader()
-      const bar = wrapper.get('[data-testid="header-bar"]').classes()
-      const badge = wrapper.get('[data-testid="unpublished-count"] span').classes()
-
-      expect(bar).toContain(height)
-      expect(bar).toEqual(expect.arrayContaining(['cwa:before:transition-[height,background-color]', 'cwa:motion-reduce:before:transition-none']))
-      const content = wrapper.get('[data-testid="header-bar"] > div').classes()
-      expect(content).toContain('cwa:relative')
-      expect(content.includes('cwa:edit-fill')).toBe(isEditing)
-      expect(bar).not.toContain('cwa:edit-fill')
-      expect(badge).toEqual(expect.arrayContaining(isEditing ? ['cwa:bg-surface', 'cwa:text-fg'] : ['cwa:bg-warning', 'cwa:text-surface']))
-    })
-
-    test('the fill darkens the status tick, presence and stranded warning through their colours, in one rule', () => {
-      const css = readFileSync(resolve(__dirname, '../../../../assets/cwa.css'), 'utf8')
-      const rule = css.slice(css.indexOf('.cwa\\:edit-fill {'), css.indexOf('}', css.indexOf('.cwa\\:edit-fill {')))
-
-      for (const colour of ['green', 'orange', 'stone-400', 'yellow', 'warning']) {
-        expect(rule).toContain(`--cwa-color-${colour}: var(--cwa-color-surface)`)
-      }
-      expect(rule).toContain('color: var(--cwa-color-surface)')
-    })
-
-    test('on an admin page the strip stays a strip', () => {
-      mockCwa({ admin: buildAdmin({ isEditing: true }) })
-      mockRouteMeta.cwa = { admin: true }
-      mockRoute.path = mockRoute.fullPath = '/_cwa/pages'
-      const wrapper = mountHeader()
-
-      expect(wrapper.get('[data-testid="header-bar"]').classes()).not.toContain('cwa:before:h-full')
-      expect(wrapper.get('[data-testid="header-bar"] > div').classes()).not.toContain('cwa:edit-fill')
     })
 
     test('on a phone the top bar reads, left to right: menu, page settings, the status icons, the count, then Edit', () => {

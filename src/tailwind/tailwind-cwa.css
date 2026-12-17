@@ -638,15 +638,6 @@
   }
 }
 
-@utility edit-fill {
-  color: var(--cwa-color-surface);
-  --cwa-color-green: var(--cwa-color-surface);
-  --cwa-color-orange: var(--cwa-color-surface);
-  --cwa-color-stone-400: var(--cwa-color-surface);
-  --cwa-color-yellow: var(--cwa-color-surface);
-  --cwa-color-warning: var(--cwa-color-surface);
-}
-
 @utility admin-font {
   &,
   & :where(h1, h2, h3, h4, h5, h6) {

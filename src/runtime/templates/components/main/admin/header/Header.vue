@@ -23,8 +23,8 @@
       <div
         :id="headerContentId"
         :inert="headerTucked || undefined"
-        class="cwa:relative cwa:flex cwa:min-w-0 cwa:flex-1 cwa:justify-between cwa:items-center cwa:max-sm:gap-x-2"
-        :class="[adminChrome ? 'cwa:sm:grid cwa:sm:grid-cols-[minmax(max-content,1fr)_minmax(0,4fr)_minmax(max-content,1fr)] cwa:sm:gap-x-4' : 'cwa:max-sm:self-stretch', { 'cwa:edit-fill': editFill }]"
+        class="cwa:flex cwa:min-w-0 cwa:flex-1 cwa:justify-between cwa:items-center cwa:max-sm:gap-x-2"
+        :class="adminChrome ? 'cwa:sm:grid cwa:sm:grid-cols-[minmax(max-content,1fr)_minmax(0,4fr)_minmax(max-content,1fr)] cwa:sm:gap-x-4' : 'cwa:max-sm:self-stretch'"
       >
         <div
           data-testid="header-start"
@@ -52,17 +52,14 @@
                 :aria-label="`${unpublished.length} unpublished on this page`"
                 :class="[focusRingInset, 'cwa:max-sm:order-4 cwa:max-sm:self-stretch cwa:flex cwa:items-center cwa:justify-center cwa:min-w-11 cwa:pointer-coarse:min-h-hit cwa:cursor-pointer']"
               >
-                <span
-                  class="cwa:flex cwa:min-w-5 cwa:h-5 cwa:px-1 cwa:items-center cwa:justify-center cwa:rounded-full cwa:text-helper cwa:font-semibold"
-                  :class="editFill ? 'cwa:bg-surface cwa:text-fg' : 'cwa:bg-warning cwa:text-surface'"
-                >{{ unpublished.length }}</span>
+                <span class="cwa:flex cwa:min-w-5 cwa:h-5 cwa:px-1 cwa:items-center cwa:justify-center cwa:rounded-full cwa:bg-warning cwa:text-helper cwa:font-semibold cwa:text-surface">{{ unpublished.length }}</span>
               </button>
             </CwaUiMenu>
             <CwaUiButton
-              :variant="$cwa.admin.isEditing ? 'soft' : 'solid'"
+              variant="solid"
               class="cwa:min-w-24 cwa:max-sm:order-5 cwa:max-sm:self-stretch cwa:max-sm:h-auto! cwa:max-sm:min-w-14"
               :label="$cwa.admin.isEditing ? 'Done' : 'Edit'"
-              :icon="$cwa.admin.isEditing ? XMarkIcon : PenSquareIcon"
+              :icon="$cwa.admin.isEditing ? EyeIcon : PenSquareIcon"
               compact
               :loading="$cwa.resources.isLoading.value"
               @click="toggleEditing"
@@ -262,7 +259,6 @@ import CogIcon from '#cwa/templates/components/ui/icon/CogIcon.vue'
 import WarningIcon from '#cwa/templates/components/ui/icon/WarningIcon.vue'
 import PageResourceAdminModal from '#cwa/templates/components/core/admin/PageResourceAdminModal.vue'
 import EyeIcon from '#cwa/templates/components/ui/icon/EyeIcon.vue'
-import XMarkIcon from '#cwa/templates/components/ui/icon/XMarkIcon.vue'
 import PenSquareIcon from '#cwa/templates/components/ui/icon/PenSquareIcon.vue'
 import { unpublishedIris } from '#cwa/admin/editing/unpublished-count'
 import { resourcesConfig } from '#build/cwa-config'
@@ -478,10 +474,8 @@ const editPageResourceType = computed(() => {
   return 'Page'
 })
 
-const editFill = computed(() => $cwa.admin.isEditing && !adminChrome.value)
-
 const highlightClass = computed(() => {
-  const classes = ['cwa:before:content-[""] cwa:before:absolute cwa:before:top-0 cwa:before:left-0 cwa:before:w-full cwa:before:transition-[height,background-color] cwa:before:duration-(--cwa-duration-base) cwa:before:ease-out cwa:motion-reduce:before:transition-none', editFill.value ? 'cwa:before:h-full' : 'cwa:before:h-[3px]']
+  const classes = ['cwa:before:content-[""] cwa:before:absolute cwa:before:top-0 cwa:before:left-0 cwa:before:w-full cwa:before:h-[3px] cwa:before:transition-colors']
   if ($cwa.resources.isDynamicPage.value) {
     return [...classes, 'cwa:before:bg-type-dynamic']
   }

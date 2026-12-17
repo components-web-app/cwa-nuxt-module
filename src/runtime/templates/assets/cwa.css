@@ -2108,14 +2108,6 @@
 .cwa\:whitespace-pre-wrap {
   white-space: pre-wrap;
 }
-.cwa\:edit-fill {
-  color: var(--cwa-color-surface);
-  --cwa-color-green: var(--cwa-color-surface);
-  --cwa-color-orange: var(--cwa-color-surface);
-  --cwa-color-stone-400: var(--cwa-color-surface);
-  --cwa-color-yellow: var(--cwa-color-surface);
-  --cwa-color-warning: var(--cwa-color-surface);
-}
 .cwa\:text-accent {
   color: var(--cwa-color-accent);
 }
@@ -2638,10 +2630,6 @@
   content: var(--tw-content);
   height: 3px;
 }
-.cwa\:before\:h-full::before {
-  content: var(--tw-content);
-  height: 100%;
-}
 .cwa\:before\:h-px::before {
   content: var(--tw-content);
   height: 1px;
@@ -2678,21 +2666,11 @@
   content: var(--tw-content);
   background-color: var(--cwa-color-warning);
 }
-.cwa\:before\:transition-\[height\,background-color\]::before {
+.cwa\:before\:transition-colors::before {
   content: var(--tw-content);
-  transition-property: height,background-color;
+  transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, --tw-gradient-from, --tw-gradient-via, --tw-gradient-to;
   transition-timing-function: var(--tw-ease, var(--cwa-default-transition-timing-function));
   transition-duration: var(--tw-duration, var(--cwa-default-transition-duration));
-}
-.cwa\:before\:duration-\(--cwa-duration-base\)::before {
-  content: var(--tw-content);
-  --tw-duration: var(--cwa-duration-base);
-  transition-duration: var(--cwa-duration-base);
-}
-.cwa\:before\:ease-out::before {
-  content: var(--tw-content);
-  --tw-ease: var(--cwa-ease-out);
-  transition-timing-function: var(--cwa-ease-out);
 }
 .cwa\:before\:content-\[\"\"\]::before {
   --tw-content: "";
@@ -3237,10 +3215,6 @@
     animation: var(--cwa-animate-spinner-reduced);
   }
   .cwa\:motion-reduce\:transition-none {
-    transition-property: none;
-  }
-  .cwa\:motion-reduce\:before\:transition-none::before {
-    content: var(--tw-content);
     transition-property: none;
   }
 }
