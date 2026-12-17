@@ -889,6 +889,7 @@ describe('TipTapHtmlEditor: one click into the text (#648)', () => {
     const text = () => editor().view.dom.querySelector('p')!
     const replay = replayEditClick({ replayClick: dispatch => dispatch() }, points, {
       elementFromPoint: () => text(),
+      rectOf: () => ({ left: 0, top: 0 }),
       caretFromPoint: x => ({ node: text().firstChild!, offset: offsets[x]! }),
       frame: () => wait(16).then(() => {}),
     })
