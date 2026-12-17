@@ -786,13 +786,14 @@ describe('ResourceManager', () => {
         expect(grip().getAttribute('aria-hidden')).toBe('true')
       })
 
-      test('the handle strip sits on top of the bar, slightly see-through with a small blur of the page behind, and no line is drawn along it', async () => {
+      test('the handle strip sits on top of the bar, slightly see-through with a small blur of the page behind and a soft line along its bottom, and no line is drawn along the bar\'s top', async () => {
         const { wrapper, grip } = await mountBar()
         const look = grip().className
 
         expect(look).toContain('cwa:bottom-full')
         expect(look).toContain('cwa:bg-surface/80')
         expect(look).toContain('cwa:backdrop-blur-xs')
+        expect(look).toContain('cwa:shadow-[inset_0_-1px_0_color-mix(in_srgb,var(--cwa-color-line)_60%,transparent)]')
         expect(wrapper.get('[data-testid="manager-pin"]').classes().join(' ')).not.toContain('inset_0_1px_0')
         expect(wrapper.html()).not.toContain('inset_0_1px_0')
       })

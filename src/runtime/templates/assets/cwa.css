@@ -2229,6 +2229,13 @@
   --tw-shadow: inset -20px 0 10px -10px var(--tw-shadow-color, currentcolor);
   box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
 }
+.cwa\:shadow-\[inset_0_-1px_0_color-mix\(in_srgb\,var\(--cwa-color-line\)_60\%\,transparent\)\] {
+  --tw-shadow: inset 0 -1px 0 var(--tw-shadow-color, var(--cwa-color-line));
+  @supports (color: color-mix(in lab, red, red)) {
+    --tw-shadow: inset 0 -1px 0 var(--tw-shadow-color, color-mix(in srgb,var(--cwa-color-line) 60%,transparent));
+  }
+  box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+}
 .cwa\:shadow-\[inset_0_-1px_0_var\(--cwa-color-line\)\] {
   --tw-shadow: inset 0 -1px 0 var(--tw-shadow-color, var(--cwa-color-line));
   box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
