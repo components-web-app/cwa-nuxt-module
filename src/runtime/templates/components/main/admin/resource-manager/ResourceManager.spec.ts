@@ -781,18 +781,20 @@ describe('ResourceManager', () => {
         const { grip, bar } = await mountBar()
 
         expect(grip().parentElement).toBe(bar())
-        expect(grip().className).toContain('cwa:w-full')
-        expect(grip().className).not.toContain('cwa:absolute')
+        expect(grip().className).toContain('cwa:inset-x-0')
         expect(grip().className).toContain('cwa:touch-none')
         expect(grip().getAttribute('aria-hidden')).toBe('true')
       })
 
-      test('below the handle the tabs have a top line that stops where the Publish box starts, so it never runs over the button\'s own colour', async () => {
+      test('the handle strip sits on top of the bar, slightly see-through with a small blur of the page behind, and no line is drawn along it', async () => {
         const { wrapper, grip } = await mountBar()
+        const look = grip().className
 
-        expect(wrapper.get('[data-testid="manager-tabs-cell"]').classes()).toContain('cwa:shadow-[inset_0_-1px_0_var(--cwa-color-line),inset_0_1px_0_var(--cwa-color-line)]')
-        expect(grip().className).not.toContain('shadow')
+        expect(look).toContain('cwa:bottom-full')
+        expect(look).toContain('cwa:bg-surface/80')
+        expect(look).toContain('cwa:backdrop-blur-xs')
         expect(wrapper.get('[data-testid="manager-pin"]').classes().join(' ')).not.toContain('inset_0_1px_0')
+        expect(wrapper.html()).not.toContain('inset_0_1px_0')
       })
 
       test('the page is given room for the handle as well as the bar', async () => {

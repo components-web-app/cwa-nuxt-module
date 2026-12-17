@@ -498,7 +498,7 @@ defineExpose({
         ref="managerGrip"
         aria-hidden="true"
         data-testid="manager-grip"
-        class="cwa:flex cwa:h-6 cwa:w-full cwa:touch-none cwa:select-none cwa:items-center cwa:justify-center"
+        class="cwa:absolute cwa:inset-x-0 cwa:bottom-full cwa:flex cwa:h-6 cwa:touch-none cwa:select-none cwa:items-center cwa:justify-center cwa:bg-surface/80 cwa:backdrop-blur-xs"
         @pointerdown="barSwipe.start($event)"
       >
         <div class="cwa:h-1 cwa:w-10 cwa:bg-fg-muted" />
@@ -524,11 +524,7 @@ defineExpose({
           class="cwa:absolute cwa:bottom-full cwa:left-0 cwa:z-notifications"
           data-testid="manager-saving-line"
         />
-        <div
-          data-testid="manager-tabs-cell"
-          class="cwa:min-w-0"
-          :class="onPhone ? 'cwa:shadow-[inset_0_-1px_0_var(--cwa-color-line),inset_0_1px_0_var(--cwa-color-line)]' : 'cwa:shadow-[inset_0_-1px_0_var(--cwa-color-line)]'"
-        >
+        <div class="cwa:min-w-0 cwa:shadow-[inset_0_-1px_0_var(--cwa-color-line)]">
           <ManagerTabs
             ref="managerTabs"
             class="cwa:box-border cwa:pt-cta-inset cwa:pb-[calc(var(--cwa-spacing-cta-inset)+1px)]"

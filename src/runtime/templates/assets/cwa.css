@@ -156,6 +156,7 @@
     --cwa-color-dark: #1c1917;
     --cwa-color-light: #f5f5f4;
     --cwa-animate-clone-placed: cwa-clone-placed 1.5s ease-out forwards;
+    --cwa-backdrop-blur-xs: 3px;
     --cwa-transition-property-opacity-transform: opacity, transform, rotate;
     --cwa-z-index-overlay: 750;
     --cwa-z-index-peer-outline: 898;
@@ -1625,6 +1626,12 @@
 .cwa\:bg-surface-raised {
   background-color: var(--cwa-color-surface-raised);
 }
+.cwa\:bg-surface\/80 {
+  background-color: var(--cwa-color-surface);
+  @supports (color: color-mix(in lab, red, red)) {
+    background-color: color-mix(in oklab, var(--cwa-color-surface) 80%, transparent);
+  }
+}
 .cwa\:bg-toggle-off {
   background-color: var(--cwa-color-toggle-off);
 }
@@ -2222,10 +2229,6 @@
   --tw-shadow: inset -20px 0 10px -10px var(--tw-shadow-color, currentcolor);
   box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
 }
-.cwa\:shadow-\[inset_0_-1px_0_var\(--cwa-color-line\)\,inset_0_1px_0_var\(--cwa-color-line\)\] {
-  --tw-shadow: inset 0 -1px 0 var(--tw-shadow-color, var(--cwa-color-line)), inset 0 1px 0 var(--tw-shadow-color, var(--cwa-color-line));
-  box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
-}
 .cwa\:shadow-\[inset_0_-1px_0_var\(--cwa-color-line\)\] {
   --tw-shadow: inset 0 -1px 0 var(--tw-shadow-color, var(--cwa-color-line));
   box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
@@ -2366,6 +2369,11 @@
 }
 .cwa\:backdrop-blur-\[1\.5px\] {
   --tw-backdrop-blur: blur(1.5px);
+  -webkit-backdrop-filter: var(--tw-backdrop-blur, ) var(--tw-backdrop-brightness, ) var(--tw-backdrop-contrast, ) var(--tw-backdrop-grayscale, ) var(--tw-backdrop-hue-rotate, ) var(--tw-backdrop-invert, ) var(--tw-backdrop-opacity, ) var(--tw-backdrop-saturate, ) var(--tw-backdrop-sepia, );
+  backdrop-filter: var(--tw-backdrop-blur, ) var(--tw-backdrop-brightness, ) var(--tw-backdrop-contrast, ) var(--tw-backdrop-grayscale, ) var(--tw-backdrop-hue-rotate, ) var(--tw-backdrop-invert, ) var(--tw-backdrop-opacity, ) var(--tw-backdrop-saturate, ) var(--tw-backdrop-sepia, );
+}
+.cwa\:backdrop-blur-xs {
+  --tw-backdrop-blur: blur(var(--cwa-backdrop-blur-xs));
   -webkit-backdrop-filter: var(--tw-backdrop-blur, ) var(--tw-backdrop-brightness, ) var(--tw-backdrop-contrast, ) var(--tw-backdrop-grayscale, ) var(--tw-backdrop-hue-rotate, ) var(--tw-backdrop-invert, ) var(--tw-backdrop-opacity, ) var(--tw-backdrop-saturate, ) var(--tw-backdrop-sepia, );
   backdrop-filter: var(--tw-backdrop-blur, ) var(--tw-backdrop-brightness, ) var(--tw-backdrop-contrast, ) var(--tw-backdrop-grayscale, ) var(--tw-backdrop-hue-rotate, ) var(--tw-backdrop-invert, ) var(--tw-backdrop-opacity, ) var(--tw-backdrop-saturate, ) var(--tw-backdrop-sepia, );
 }
