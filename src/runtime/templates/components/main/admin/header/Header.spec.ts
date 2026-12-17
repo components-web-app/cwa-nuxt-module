@@ -450,7 +450,7 @@ describe('Header', () => {
       const wrapper = mountHeader()
       const bar = () => wrapper.get('[data-testid="header-bar"]').classes()
 
-      expect(bar()).toEqual(expect.arrayContaining([`cwa:before:bg-${colour}`, `cwa:after:bg-${colour}`, 'cwa:after:opacity-0', 'cwa:after:absolute', 'cwa:after:inset-0', 'cwa:after:transition-opacity', 'cwa:motion-reduce:after:transition-none']))
+      expect(bar()).toEqual(expect.arrayContaining([`cwa:before:bg-${colour}`, `cwa:after:bg-${colour}`, 'cwa:after:opacity-0', 'cwa:after:absolute', 'cwa:after:inset-0', 'cwa:after:transition-opacity', 'cwa:after:duration-700', 'cwa:after:ease-in-out', 'cwa:motion-reduce:after:transition-none']))
       expect(wrapper.get('[data-testid="header-bar"] > div').classes()).toContain('cwa:relative')
 
       admin.isEditing = true
@@ -481,6 +481,9 @@ describe('Header', () => {
       expect(order('[data-testid="header-centre"]')).toBe('cwa:max-sm:order-2')
       expect(wrapper.get('[data-testid="header-centre"]').classes()).toContain('cwa:max-sm:justify-start')
       expect(order('[data-testid="unpublished-count"]')).toBe('cwa:max-sm:order-4')
+      expect(order('[data-testid="header-presence"]')).toBe('cwa:max-sm:order-3')
+      expect(wrapper.get('[data-testid="header-presence"]').find('.presence-indicator-stub').exists()).toBe(true)
+      expect(wrapper.get('[data-testid="header-presence"]').classes()).toContain('cwa:empty:hidden')
       expect(wrapper.get('[data-testid="header-start"]').classes()).toContain('cwa:max-sm:contents')
       expect(wrapper.get('[data-testid="header-end"]').classes()).toContain('cwa:max-sm:contents')
     })

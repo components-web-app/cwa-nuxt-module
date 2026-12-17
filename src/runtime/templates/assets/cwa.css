@@ -53,6 +53,7 @@
     --cwa-radius-md: 0.375rem;
     --cwa-ease-in: cubic-bezier(0.4, 0, 1, 1);
     --cwa-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+    --cwa-ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
     --cwa-animate-pulse: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
     --cwa-blur-sm: 8px;
     --cwa-aspect-video: 16 / 9;
@@ -2766,15 +2767,15 @@
   transition-timing-function: var(--tw-ease, var(--cwa-default-transition-timing-function));
   transition-duration: var(--tw-duration, var(--cwa-default-transition-duration));
 }
-.cwa\:after\:duration-\(--cwa-duration-slow\)::after {
+.cwa\:after\:duration-700::after {
   content: var(--tw-content);
-  --tw-duration: var(--cwa-duration-slow);
-  transition-duration: var(--cwa-duration-slow);
+  --tw-duration: 700ms;
+  transition-duration: 700ms;
 }
-.cwa\:after\:ease-out::after {
+.cwa\:after\:ease-in-out::after {
   content: var(--tw-content);
-  --tw-ease: var(--cwa-ease-out);
-  transition-timing-function: var(--cwa-ease-out);
+  --tw-ease: var(--cwa-ease-in-out);
+  transition-timing-function: var(--cwa-ease-in-out);
 }
 .cwa\:after\:content-\[\"\"\]::after {
   --tw-content: "";

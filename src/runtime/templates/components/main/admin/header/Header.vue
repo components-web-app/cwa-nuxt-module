@@ -78,7 +78,12 @@
               <span aria-hidden="true">{{ strandedGroups.length }}</span>
             </button>
           </template>
-          <PresenceIndicator class="cwa:max-sm:order-3" />
+          <div
+            data-testid="header-presence"
+            class="cwa:flex cwa:items-center cwa:empty:hidden cwa:max-sm:order-3"
+          >
+            <PresenceIndicator />
+          </div>
           <CloneModeBar class="cwa:max-sm:order-3" />
         </div>
         <div
@@ -476,7 +481,7 @@ const highlightClass = computed(() => {
   const tinted = $cwa.admin.isEditing && !adminChrome.value
   const classes = [
     'cwa:before:content-[""] cwa:before:absolute cwa:before:top-0 cwa:before:left-0 cwa:before:w-full cwa:before:h-[3px] cwa:before:transition-colors',
-    'cwa:after:content-[""] cwa:after:absolute cwa:after:inset-0 cwa:after:pointer-events-none cwa:after:transition-opacity cwa:after:duration-(--cwa-duration-slow) cwa:after:ease-out cwa:motion-reduce:after:transition-none',
+    'cwa:after:content-[""] cwa:after:absolute cwa:after:inset-0 cwa:after:pointer-events-none cwa:after:transition-opacity cwa:after:duration-700 cwa:after:ease-in-out cwa:motion-reduce:after:transition-none',
     tinted ? 'cwa:after:opacity-15' : 'cwa:after:opacity-0',
   ]
   if ($cwa.resources.isDynamicPage.value) {
