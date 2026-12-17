@@ -10,6 +10,8 @@ import * as cwaComposable from '#cwa/composables/cwa'
 import { hasPageDataTypes } from '#cwa/admin/pages/page-data-presence'
 import { CwaResourceApiStatuses } from '#cwa/storage/stores/resources/state'
 import { SHORT_SCREEN_QUERY, useOneBar } from '#cwa/admin/editing/one-bar'
+import { SHEET_QUERY } from '#cwa/templates/components/core/ui/sheet-media'
+import { setPageScroller } from '#cwa/admin/editing/page-offset'
 import { axe } from '../../../../../../../test/utils/axe'
 import { drawsFocusRing } from '../../../../../../../test/utils/focus-ring'
 import { CwaServices } from '#cwa/cwa-services'
@@ -1555,6 +1557,94 @@ describe('Header on a short screen (#659)', () => {
       expect(spacerHeight(wrapper)).toBe('72px')
       wrapper.unmount()
     }
+  })
+})
+
+describe('Header on a phone while the manager bar is open', () => {
+  let scrollY = 0
+
+  beforeEach(() => {
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(72)
+    vi.stubGlobal('matchMedia', vi.fn((query: string) => ({ matches: query === SHEET_QUERY, media: query, addEventListener() {}, removeEventListener() {} })))
+    scrollY = 0
+    vi.spyOn(window, 'scrollY', 'get').mockImplementation(() => scrollY)
+    vi.spyOn(window, 'scrollBy').mockImplementation(((_x: number, y: number) => {
+      scrollY = Math.max(0, scrollY + y)
+    }) as typeof window.scrollBy)
+  })
+
+  afterEach(() => {
+    setPageScroller(undefined)
+    vi.unstubAllGlobals()
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver)
+    vi.restoreAllMocks()
+  })
+
+  function open(initially: boolean) {
+    const mocked = mockCwa({ admin: buildAdmin({ isEditing: true, resourceStackManager: { showManager: { value: initially } } }) })
+    return { ...mocked, showManager: mocked.adm.resourceStackManager.showManager as { value: boolean } }
+  }
+
+  const spacerHeight = (wrapper: ReturnType<typeof mountHeader>) => (wrapper.vm.$refs.spacer as HTMLElement).style.height
+
+  test('the header slides away with no tab, out of reach, while the page stays where it is on screen, and comes back the same way', async () => {
+    const { showManager } = open(false)
+    const wrapper = mountHeader({ attachTo: document.body })
+    await flushPromises()
+    scrollY = 500
+
+    showManager.value = true
+    await flushPromises()
+    const header = wrapper.get('[data-testid="header-bar"]')
+    expect(header.classes()).toContain('cwa:-translate-y-full')
+    expect(wrapper.find('[data-testid="header-tab"]').exists()).toBe(false)
+    expect(header.find('[inert]').exists()).toBe(true)
+    expect(spacerHeight(wrapper)).toBe('0px')
+    expect(scrollY).toBe(428)
+
+    showManager.value = false
+    await flushPromises()
+    expect(header.classes()).not.toContain('cwa:-translate-y-full')
+    expect(spacerHeight(wrapper)).toBe('72px')
+    expect(scrollY).toBe(500)
+    wrapper.unmount()
+  })
+
+  test('at the top of a page the page moves up with the header, and back down with it, so its top is never left under the header', async () => {
+    const { showManager } = open(false)
+    const wrapper = mountHeader({ attachTo: document.body })
+    await flushPromises()
+    scrollY = 30
+
+    showManager.value = true
+    await flushPromises()
+    expect(scrollY).toBe(0)
+
+    showManager.value = false
+    await flushPromises()
+    expect(scrollY).toBe(30)
+    wrapper.unmount()
+  })
+
+  test('while the keyboard has the page scrolling in its container, that container keeps its place', async () => {
+    const { showManager } = open(false)
+    const wrapper = mountHeader({ attachTo: document.body })
+    await flushPromises()
+    const container = document.createElement('div')
+    let top = 600
+    Object.defineProperty(container, 'scrollTop', {
+      get: () => top,
+      set: (value: number) => {
+        top = Math.max(0, value)
+      },
+    })
+    setPageScroller(container)
+
+    showManager.value = true
+    await flushPromises()
+    expect(top).toBe(528)
+    expect(window.scrollBy).not.toHaveBeenCalled()
+    wrapper.unmount()
   })
 })
 

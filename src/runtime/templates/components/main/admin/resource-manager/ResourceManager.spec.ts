@@ -15,7 +15,7 @@ import CwaUiManagerTab from '#cwa/templates/components/ui/ManagerTab.vue'
 import Group from './_tabs/group/Group.vue'
 import { SHORT_SCREEN_QUERY, useOneBar } from '#cwa/admin/editing/one-bar'
 import { axe } from '../../../../../../../test/utils/axe'
-import { onPhone, stubVisualViewport } from '../../../../../../../test/utils/sheet-media'
+import { drag, onPhone, stubVisualViewport } from '../../../../../../../test/utils/sheet-media'
 import { fakeSetFieldState } from '../../../../../../../test/utils/fake-field-states'
 import { CwaServices } from '#cwa/cwa-services'
 
@@ -692,6 +692,73 @@ describe('ResourceManager', () => {
       expect(container.style.position).toBe('')
       expect(bar.style.paddingBottom).toBe('')
       wrapper.unmount()
+    })
+
+    describe('dragged down by its handle on a phone', () => {
+      async function mountBar() {
+        onPhone()
+        const showManager = ref(true)
+        const stackManager = makeStackManager({
+          showManager,
+          currentStackItem: ref({ iri: '/component/1', displayName: 'Title', managerTabs: [{ name: 'FieldTab', render: () => h('div') }] }),
+        })
+        cwaState.cwa = makeCwa({ stackManager, isEditing: true })
+        const wrapper = await mountManager(document.body)
+        resolverState.allMeta.value = [{ name: 'Publish', fields: [] }]
+        await nextTick()
+        const bar = () => wrapper.get('[data-testid="manager-bar"]').element as HTMLElement
+        return { wrapper, bar, grip: () => wrapper.get('[data-testid="manager-grip"]').element as HTMLElement, stackManager, showManager }
+      }
+
+      test('the handle shows only below sm, takes the drag from the browser and is hidden from screen readers', async () => {
+        const { grip } = await mountBar()
+
+        expect(grip().className).toContain('cwa:sm:hidden')
+        expect(grip().className).toContain('cwa:touch-none')
+        expect(grip().getAttribute('aria-hidden')).toBe('true')
+      })
+
+      test('the bar follows the finger down with no easing, never up', async () => {
+        const { grip, bar } = await mountBar()
+
+        drag(grip(), 100, [130, 160], { release: false })
+        await nextTick()
+        expect(bar().style.translate).toBe('0px 60px')
+        expect(bar().className).toContain('cwa:transition-none')
+        bar().dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerId: 1, clientY: 40 }))
+        await nextTick()
+        expect(bar().style.translate).toBe('0px 0px')
+      })
+
+      test.each([
+        ['released past the threshold', [150, 200, 260], 16],
+        ['flicked', [115, 140], 10],
+      ])('%s, it slides away and clears the selection, as a tap where there is no component does, and comes back in place next time', async (_, moves, step) => {
+        const { grip, bar, stackManager, showManager } = await mountBar()
+
+        drag(grip(), 100, moves, { step })
+        await nextTick()
+        expect(bar().style.translate).toContain('100%')
+        expect(bar().className).not.toContain('cwa:transition-none')
+        expect(stackManager.resetStack).toHaveBeenCalledExactlyOnceWith()
+
+        showManager.value = false
+        await nextTick()
+        showManager.value = true
+        await nextTick()
+        expect(bar().style.translate).toBe('')
+      })
+
+      test('a short, slow drag springs back and keeps the selection', async () => {
+        const { grip, bar, stackManager } = await mountBar()
+
+        drag(grip(), 100, [120, 140, 150, 160, 170], { step: 80 })
+        await nextTick()
+
+        expect(bar().style.translate).toBe('0px 0px')
+        expect(bar().className).not.toContain('cwa:transition-none')
+        expect(stackManager.resetStack).not.toHaveBeenCalled()
+      })
     })
 
     test('a selection with no display name names its tablist Settings (#461)', async () => {

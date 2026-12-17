@@ -5,6 +5,10 @@ export function setPageScroller(element: HTMLElement | undefined) {
   scroller = element
 }
 
+export function pageScroller() {
+  return scroller
+}
+
 export function pageOffset() {
   if (scroller) {
     const box = scroller.getBoundingClientRect()

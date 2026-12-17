@@ -248,6 +248,7 @@ import { warmInlineEditors } from '#cwa/admin/editing/warm-inline-editors'
 import { useStrandedComponentGroups } from '#cwa/admin/components/stranded-component-groups'
 import { useCloneMode } from '#cwa/admin/clone/clone-mode'
 import { useOneBar } from '#cwa/admin/editing/one-bar'
+import { pageScroller } from '#cwa/admin/editing/page-offset'
 import BarTab from '#cwa/templates/components/core/admin/BarTab.vue'
 import { holdScrollPadding } from '#cwa/admin/editing/scroll-padding'
 import { moveFocus } from '#cwa/templates/components/core/ui/move-focus'
@@ -452,6 +453,29 @@ function padScrolling() {
 }
 
 watch([headerHeight, headerTucked, headerTab], padScrolling, { flush: 'post' })
+
+let takenByHeader = 0
+
+function scrollPage(by: number) {
+  const scroller = pageScroller()
+  if (scroller) {
+    const before = scroller.scrollTop
+    scroller.scrollTop = before + by
+    return scroller.scrollTop - before
+  }
+  const before = window.scrollY
+  window.scrollBy(0, by)
+  return window.scrollY - before
+}
+
+watch(headerTucked, (tucked) => {
+  if (tucked) {
+    takenByHeader = -scrollPage(-headerHeight.value)
+    return
+  }
+  scrollPage(takenByHeader)
+  takenByHeader = 0
+}, { flush: 'post' })
 
 onMounted(() => {
   headerHeight.value = header.value?.clientHeight ?? 0

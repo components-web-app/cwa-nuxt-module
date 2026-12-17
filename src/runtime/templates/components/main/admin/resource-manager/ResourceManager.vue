@@ -1,5 +1,7 @@
 <!-- The resource manager: the manager bar with its tabs and CTA, and the edit mode click handling. -->
 <script lang="ts" setup>
+import { useSwipeDown } from '#cwa/templates/components/core/ui/swipe-down'
+import { prefersReducedMotion } from '#cwa/templates/components/core/ui/sheet-media'
 import LiveRegion from '#cwa/templates/components/core/ui/LiveRegion.vue'
 import { computed, defineAsyncComponent, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, toRaw, toValue, useId, useTemplateRef, watch } from 'vue'
 import type { ComponentPublicInstance } from 'vue'
@@ -60,6 +62,25 @@ const vueApp = getCurrentInstance()!.appContext.app
 const keyboardScroller = useKeyboardScroller(() => appContainer(vueApp), () => managerBar.value, () => $cwa.admin.isEditing)
 const focusedBarInset = useKeyboardInsetWhileFocused(() => managerBar.value)
 const barKeyboardInset = computed(() => Math.max(focusedBarInset.value, keyboardScroller.inset.value))
+const swipedAway = ref(false)
+const barSwipe = useSwipeDown(() => managerBar.value ?? undefined, () => {
+  swipedAway.value = true
+  $cwa.admin.resourceStackManager.resetStack()
+})
+const barStyle = computed(() => ({
+  ...(barKeyboardInset.value ? { paddingBottom: `${barKeyboardInset.value}px` } : {}),
+  ...(swipedAway.value ? { translate: '0 100%' } : barSwipe.offset.value === undefined ? {} : { translate: `0px ${barSwipe.offset.value}px` }),
+}))
+watch(() => $cwa.admin.resourceStackManager.showManager.value, (open) => {
+  if (open) {
+    swipedAway.value = false
+    barSwipe.reset()
+  }
+})
+
+function endBarSwipe(event: PointerEvent) {
+  barSwipe.end(event, prefersReducedMotion())
+}
 useTypingClearOfKeyboard(() => managerBar.value, () => $cwa.admin.isEditing, keyboardScroller.target)
 const allTabsMeta = ref<CwaResourceManagerTabOptions[]>([])
 const selectedIndex = ref(0)
@@ -463,10 +484,21 @@ defineExpose({
       data-testid="manager-bar"
       role="region"
       :aria-label="tabsLabel"
-      :class="{ 'cwa:translate-y-full': managerTucked }"
-      :style="barKeyboardInset ? { paddingBottom: `${barKeyboardInset}px` } : undefined"
+      :class="{ 'cwa:translate-y-full': managerTucked, 'cwa:transition-none': barSwipe.dragging.value }"
+      :style="barStyle"
       @click.stop
+      @pointermove="barSwipe.move"
+      @pointerup="endBarSwipe"
+      @pointercancel="endBarSwipe"
     >
+      <div
+        aria-hidden="true"
+        data-testid="manager-grip"
+        class="cwa:absolute cwa:bottom-full cwa:left-1/2 cwa:flex cwa:h-5 cwa:w-16 cwa:-translate-x-1/2 cwa:touch-none cwa:select-none cwa:items-center cwa:justify-center cwa:bg-surface cwa:sm:hidden"
+        @pointerdown="barSwipe.start($event)"
+      >
+        <div class="cwa:h-1 cwa:w-10 cwa:bg-fg-muted" />
+      </div>
       <BarTab
         v-if="oneBar && allTabsMeta.length"
         ref="managerTab"
