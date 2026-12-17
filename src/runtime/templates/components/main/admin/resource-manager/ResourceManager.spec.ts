@@ -622,7 +622,7 @@ describe('ResourceManager', () => {
       expect(bar.style.paddingBottom).toBe('')
       expect(viewport.listening()).toBe(0)
 
-      expect(bar.classList).toContain('cwa:transition-[translate,padding-bottom,opacity]')
+      expect(bar.classList).toContain('cwa:transition-[translate,padding-bottom,background-color,box-shadow]')
       expect(bar.classList).toContain('cwa:motion-reduce:transition-none')
       field.focus()
       await nextTick()
@@ -710,7 +710,7 @@ describe('ResourceManager', () => {
       expect(wrapper.get('[data-testid="manager-bar"]').classes()).toEqual(expect.arrayContaining(['cwa:after:absolute', 'cwa:after:top-full', 'cwa:after:inset-x-0', 'cwa:after:bg-surface']))
     })
 
-    test('on a phone, while the keyboard closes after focus leaves the text, the bar fades out and cannot be tapped, and fades back once it has gone', async () => {
+    test('on a phone, while the keyboard closes after focus leaves the text, the bar\'s contents, background and shadow fade out, never the bar itself, so Safari keeps the handle strip\'s blur of the page, and it cannot be tapped until it fades back once the keyboard has gone', async () => {
       onPhone()
       vi.stubGlobal('innerHeight', 800)
       vi.stubGlobal('scrollTo', vi.fn())
@@ -733,16 +733,18 @@ describe('ResourceManager', () => {
       title.focus()
       viewport.resize({ height: 500 })
       await nextTick()
-      expect(bar().classes()).toContain('cwa:transition-[translate,padding-bottom,opacity]')
-      expect(bar().classes()).not.toContain('cwa:opacity-0')
+      expect(bar().classes()).toEqual(expect.arrayContaining(['cwa:transition-[translate,padding-bottom,background-color,box-shadow]', 'cwa:*:transition-[opacity,color]', 'cwa:after:transition-opacity']))
+      expect(bar().classes()).not.toContain('cwa:*:opacity-0')
 
       outside.focus()
       await nextTick()
-      expect(bar().classes()).toEqual(expect.arrayContaining(['cwa:opacity-0', 'cwa:pointer-events-none']))
+      expect(bar().classes()).toEqual(expect.arrayContaining(['cwa:*:opacity-0', 'cwa:bg-transparent', 'cwa:shadow-none', 'cwa:after:opacity-0', 'cwa:pointer-events-none']))
+      expect(bar().classes().some(name => /^cwa:(opacity-|transition-\[.*opacity)/.test(name))).toBe(false)
 
       viewport.resize({ height: 800 })
       await nextTick()
-      expect(bar().classes()).not.toContain('cwa:opacity-0')
+      expect(bar().classes()).not.toContain('cwa:*:opacity-0')
+      expect(bar().classes()).not.toContain('cwa:bg-transparent')
       expect(bar().classes()).not.toContain('cwa:pointer-events-none')
       wrapper.unmount()
     })
