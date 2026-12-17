@@ -15,6 +15,8 @@ interface Held {
   body: string
 }
 
+const SETTLE_MS = 1000
+
 const TRANSPARENT = /^(?:transparent|rgba\(0, 0, 0, 0\))$/
 
 function pageBackground() {
@@ -22,10 +24,12 @@ function pageBackground() {
   return TRANSPARENT.test(body) ? getComputedStyle(document.documentElement).backgroundColor : body
 }
 
-export function useKeyboardScroller(container: () => HTMLElement | null | undefined, bar: () => HTMLElement | null | undefined, active: () => boolean): { target: () => KeyboardScrollTarget, inset: Ref<number> } {
+export function useKeyboardScroller(container: () => HTMLElement | null | undefined, bar: () => HTMLElement | null | undefined, active: () => boolean): { target: () => KeyboardScrollTarget, inset: Ref<number>, settling: Ref<boolean> } {
   let held: Held | undefined
   let listening = false
   const inset = ref(0)
+  const settling = ref(false)
+  let settleTimer: ReturnType<typeof setTimeout> | undefined
 
   function listen(on: boolean) {
     const visual = window.visualViewport
@@ -87,7 +91,17 @@ export function useKeyboardScroller(container: () => HTMLElement | null | undefi
     window.scrollTo(0, y)
   }
 
+  function settle() {
+    clearTimeout(settleTimer)
+    settling.value = false
+    isTypedField(document.activeElement) || listen(false)
+  }
+
   function update() {
+    if (settling.value) {
+      keyboardInset() === 0 && settle()
+      return
+    }
     if (held) {
       if (!wanted()) {
         release()
@@ -105,16 +119,24 @@ export function useKeyboardScroller(container: () => HTMLElement | null | undefi
 
   function onFocusIn(e: FocusEvent) {
     if (isTypedField(e.target)) {
+      settling.value && settle()
       listen(true)
       update()
     }
   }
 
   function onFocusOut(e: FocusEvent) {
-    if (!isTypedField(e.relatedTarget)) {
-      release()
-      listen(false)
+    if (isTypedField(e.relatedTarget)) {
+      return
     }
+    const wasHeld = !!held
+    release()
+    if (wasHeld && keyboardInset() > 0 && !bar()?.contains(e.relatedTarget as Node | null)) {
+      settling.value = true
+      settleTimer = setTimeout(settle, SETTLE_MS)
+      return
+    }
+    listen(false)
   }
 
   onMounted(() => {
@@ -125,9 +147,10 @@ export function useKeyboardScroller(container: () => HTMLElement | null | undefi
   onBeforeUnmount(() => {
     document.removeEventListener('focusin', onFocusIn)
     document.removeEventListener('focusout', onFocusOut)
+    clearTimeout(settleTimer)
     release()
     listen(false)
   })
 
-  return { target: () => held?.el ?? window, inset }
+  return { target: () => held?.el ?? window, inset, settling }
 }

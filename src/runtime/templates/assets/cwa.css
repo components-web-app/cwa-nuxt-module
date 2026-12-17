@@ -2380,8 +2380,8 @@
   transition-timing-function: var(--tw-ease, var(--cwa-default-transition-timing-function));
   transition-duration: var(--tw-duration, var(--cwa-default-transition-duration));
 }
-.cwa\:transition-\[translate\,padding-bottom\] {
-  transition-property: translate,padding-bottom;
+.cwa\:transition-\[translate\,padding-bottom\,opacity\] {
+  transition-property: translate,padding-bottom,opacity;
   transition-timing-function: var(--tw-ease, var(--cwa-default-transition-timing-function));
   transition-duration: var(--tw-duration, var(--cwa-default-transition-duration));
 }
@@ -2636,9 +2636,17 @@
   content: var(--tw-content);
   inset: 0px;
 }
+.cwa\:after\:inset-x-0::after {
+  content: var(--tw-content);
+  inset-inline: 0px;
+}
 .cwa\:after\:-top-cta-inset::after {
   content: var(--tw-content);
   top: calc(var(--cwa-spacing-cta-inset) * -1);
+}
+.cwa\:after\:top-full::after {
+  content: var(--tw-content);
+  top: 100%;
 }
 .cwa\:after\:-right-cta-inset::after {
   content: var(--tw-content);
@@ -2652,6 +2660,10 @@
   content: var(--tw-content);
   left: 0px;
 }
+.cwa\:after\:h-\[50vh\]::after {
+  content: var(--tw-content);
+  height: 50vh;
+}
 .cwa\:after\:h-px::after {
   content: var(--tw-content);
   height: 1px;
@@ -2663,6 +2675,10 @@
 .cwa\:after\:bg-line::after {
   content: var(--tw-content);
   background-color: var(--cwa-color-line);
+}
+.cwa\:after\:bg-surface::after {
+  content: var(--tw-content);
+  background-color: var(--cwa-color-surface);
 }
 .cwa\:after\:content-\[\'\'\]::after {
   --tw-content: '';

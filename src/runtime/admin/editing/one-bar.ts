@@ -16,7 +16,7 @@ function shownBar($cwa: OneBarHost) {
   return $cwa.services.get('oneBar', () => ref<AdminBar>('manager'))
 }
 
-function matching(media: string) {
+export function matching(media: string) {
   const matches = ref(false)
   if (typeof window === 'undefined' || !window.matchMedia) {
     return matches

@@ -619,7 +619,7 @@ describe('ResourceManager', () => {
       expect(bar.style.paddingBottom).toBe('')
       expect(viewport.listening()).toBe(0)
 
-      expect(bar.classList).toContain('cwa:transition-[translate,padding-bottom]')
+      expect(bar.classList).toContain('cwa:transition-[translate,padding-bottom,opacity]')
       expect(bar.classList).toContain('cwa:motion-reduce:transition-none')
       field.focus()
       await nextTick()
@@ -694,6 +694,70 @@ describe('ResourceManager', () => {
       wrapper.unmount()
     })
 
+    test('the bar\'s own surface carries on below it, so nothing of the page shows between it and the browser\'s toolbar', async () => {
+      const stackManager = makeStackManager({
+        showManager: ref(true),
+        currentStackItem: ref({ iri: '/component/1', displayName: 'Title', managerTabs: [{ name: 'FieldTab', render: () => h('div') }] }),
+      })
+      cwaState.cwa = makeCwa({ stackManager })
+      const wrapper = await mountManager()
+      resolverState.allMeta.value = [{ name: 'Publish', fields: [] }]
+      await nextTick()
+
+      expect(wrapper.get('[data-testid="manager-bar"]').classes()).toEqual(expect.arrayContaining(['cwa:after:absolute', 'cwa:after:top-full', 'cwa:after:inset-x-0', 'cwa:after:bg-surface']))
+    })
+
+    test('on a phone, while the keyboard closes after focus leaves the text, the bar fades out and cannot be tapped, and fades back once it has gone', async () => {
+      onPhone()
+      vi.stubGlobal('innerHeight', 800)
+      vi.stubGlobal('scrollTo', vi.fn())
+      const viewport = stubVisualViewport({ height: 800 })
+      const stackManager = makeStackManager({
+        showManager: ref(true),
+        currentStackItem: ref({ iri: '/component/1', displayName: 'Title', managerTabs: [{ name: 'FieldTab', render: () => h('div') }] }),
+      })
+      cwaState.cwa = makeCwa({ stackManager, isEditing: true })
+      const wrapper = await mountManager(document.body)
+      resolverState.allMeta.value = [{ name: 'Publish', fields: [] }]
+      await nextTick()
+      const container = wrapper.vm.$.appContext.app._container as HTMLElement
+      const title = container.appendChild(document.createElement('h1'))
+      title.contentEditable = 'true'
+      vi.spyOn(title, 'getBoundingClientRect').mockReturnValue({ top: 100, bottom: 140, left: 0, right: 300, width: 300, height: 40, x: 0, y: 100, toJSON: () => ({}) })
+      const outside = container.appendChild(document.createElement('button'))
+      const bar = () => wrapper.get('[data-testid="manager-bar"]')
+
+      title.focus()
+      viewport.resize({ height: 500 })
+      await nextTick()
+      expect(bar().classes()).toContain('cwa:transition-[translate,padding-bottom,opacity]')
+      expect(bar().classes()).not.toContain('cwa:opacity-0')
+
+      outside.focus()
+      await nextTick()
+      expect(bar().classes()).toEqual(expect.arrayContaining(['cwa:opacity-0', 'cwa:pointer-events-none']))
+
+      viewport.resize({ height: 800 })
+      await nextTick()
+      expect(bar().classes()).not.toContain('cwa:opacity-0')
+      expect(bar().classes()).not.toContain('cwa:pointer-events-none')
+      wrapper.unmount()
+    })
+
+    test('wider than a phone the bar has no handle', async () => {
+      onPhone(false)
+      const stackManager = makeStackManager({
+        showManager: ref(true),
+        currentStackItem: ref({ iri: '/component/1', displayName: 'Title', managerTabs: [{ name: 'FieldTab', render: () => h('div') }] }),
+      })
+      cwaState.cwa = makeCwa({ stackManager })
+      const wrapper = await mountManager()
+      resolverState.allMeta.value = [{ name: 'Publish', fields: [] }]
+      await nextTick()
+
+      expect(wrapper.find('[data-testid="manager-grip"]').exists()).toBe(false)
+    })
+
     describe('dragged down by its handle on a phone', () => {
       async function mountBar() {
         onPhone()
@@ -710,12 +774,24 @@ describe('ResourceManager', () => {
         return { wrapper, bar, grip: () => wrapper.get('[data-testid="manager-grip"]').element as HTMLElement, stackManager, showManager }
       }
 
-      test('the handle shows only below sm, takes the drag from the browser and is hidden from screen readers', async () => {
-        const { grip } = await mountBar()
+      test('the handle is a strip across the whole bar that takes the drag from the browser and is hidden from screen readers', async () => {
+        const { grip, bar } = await mountBar()
 
-        expect(grip().className).toContain('cwa:sm:hidden')
+        expect(grip().parentElement).toBe(bar())
+        expect(grip().className).toContain('cwa:w-full')
+        expect(grip().className).not.toContain('cwa:absolute')
         expect(grip().className).toContain('cwa:touch-none')
         expect(grip().getAttribute('aria-hidden')).toBe('true')
+      })
+
+      test('the page is given room for the handle as well as the bar', async () => {
+        vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (this: HTMLElement) {
+          return this.dataset.testid === 'manager-grip' ? 24 : 100
+        })
+        const { wrapper } = await mountBar()
+        await nextTick()
+
+        expect((wrapper.vm.$refs.spacer as HTMLElement).style.height).toBe('124px')
       })
 
       test('the bar follows the finger down with no easing, never up', async () => {

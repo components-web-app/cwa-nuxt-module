@@ -12,14 +12,16 @@ enableAutoUnmount(afterEach)
 const editing = ref(true)
 let container: HTMLElement
 let barInset: () => number
+let settling: () => boolean
 
 const Manager = defineComponent({
   setup() {
     const bar = useTemplateRef<HTMLElement>('bar')
     const scroller = useKeyboardScroller(() => container, () => bar.value, () => editing.value)
     barInset = () => scroller.inset.value
+    settling = () => scroller.settling.value
     useTypingClearOfKeyboard(() => bar.value, () => editing.value, scroller.target)
-    return () => h('div', { ref: 'bar', style: 'background-color: rgb(20, 20, 30)' }, [h('input', { 'type': 'text', 'data-testid': 'in-bar' })])
+    return () => h('div', { ref: 'bar', style: 'background-color: rgb(20, 20, 30)' }, [h('input', { 'type': 'text', 'data-testid': 'in-bar' }), h('button', { 'data-testid': 'bar-button' })])
   },
 })
 
@@ -72,6 +74,72 @@ describe('while typing on a phone in edit mode, the page scrolls inside the app\
   function scrolledWith() {
     return container.style.position === 'fixed' && container.style.overflowY === 'auto'
   }
+
+  describe('while the keyboard closes after focus leaves the text, the page is settling, so the bar can stay out of sight', () => {
+    function typing() {
+      const parts = setup()
+      vi.spyOn(title, 'getBoundingClientRect').mockReturnValue({ top: 100, bottom: 140, left: 0, right: 300, width: 300, height: 40, x: 0, y: 100, toJSON: () => ({}) })
+      const button = container.appendChild(document.createElement('button'))
+      title.focus()
+      parts.viewport.resize({ height: 460 })
+      return { ...parts, button }
+    }
+
+    test('it settles from the moment focus leaves until the keyboard has gone, then stops listening', () => {
+      const { viewport, button } = typing()
+
+      button.focus()
+      expect(scrolledWith()).toBe(false)
+      expect(settling()).toBe(true)
+
+      viewport.resize({ height: 600 })
+      expect(settling()).toBe(true)
+      viewport.resize({ height: 800 })
+      expect(settling()).toBe(false)
+      expect(viewport.listening()).toBe(0)
+    })
+
+    test('it settles for at most a second, if the keyboard never says it has gone', () => {
+      vi.useFakeTimers()
+      const { button, viewport } = typing()
+
+      button.focus()
+      vi.advanceTimersByTime(999)
+      expect(settling()).toBe(true)
+      vi.advanceTimersByTime(1)
+      expect(settling()).toBe(false)
+      expect(viewport.listening()).toBe(0)
+      vi.useRealTimers()
+    })
+
+    test('text focused again while settling ends it and takes the container again', () => {
+      const { button } = typing()
+
+      button.focus()
+      title.focus()
+
+      expect(settling()).toBe(false)
+      expect(scrolledWith()).toBe(true)
+    })
+
+    test('focus moving to a button in the bar never settles, so the bar being tapped never fades', () => {
+      const { wrapper } = typing()
+
+      ;(wrapper.get('[data-testid="bar-button"]').element as HTMLElement).focus()
+
+      expect(settling()).toBe(false)
+      expect(scrolledWith()).toBe(false)
+    })
+
+    test('text left with no keyboard up never settles', () => {
+      setup()
+      const button = container.appendChild(document.createElement('button'))
+      title.focus()
+      button.focus()
+
+      expect(settling()).toBe(false)
+    })
+  })
 
   test('A: when the keyboard opens, the container is fixed to the visible area at the page\'s scroll position, the page goes to the top, and the strip under the bar takes the bar\'s colour', () => {
     const { viewport } = setup()
@@ -173,6 +241,7 @@ describe('while typing on a phone in edit mode, the page scrolls inside the app\
     expect(scrolledWith()).toBe(false)
     expect(page.scrollY).toBe(1400)
     expect(barInset()).toBe(0)
+    viewport.resize({ height: 800 })
     expect(viewport.listening()).toBe(before)
   })
 
