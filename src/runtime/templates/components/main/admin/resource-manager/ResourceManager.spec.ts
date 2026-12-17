@@ -787,29 +787,10 @@ describe('ResourceManager', () => {
         expect(grip().getAttribute('aria-hidden')).toBe('true')
       })
 
-      test('below the handle the pinned status box has a top line as well as its side and bottom lines, clear of what it holds', async () => {
-        const { wrapper } = await mountBar()
-        const pin = wrapper.get('[data-testid="manager-pin"]').classes()
+      test('the handle ends in a line across the whole bar, so the tabs and the pinned status box have a top line below it', async () => {
+        const { grip } = await mountBar()
 
-        expect(pin).toContain('cwa:shadow-[inset_1px_0_0_var(--cwa-color-line),inset_0_-1px_0_var(--cwa-color-line),inset_0_1px_0_var(--cwa-color-line)]')
-        expect(pin).toContain('cwa:pt-[calc(var(--cwa-spacing-cta-inset)+1px)]')
-        expect(pin).not.toContain('cwa:pt-cta-inset')
-      })
-
-      test('wider than a phone, with no handle, the pinned status box keeps no top line', async () => {
-        onPhone(false)
-        const stackManager = makeStackManager({
-          showManager: ref(true),
-          currentStackItem: ref({ iri: '/component/1', displayName: 'Title', managerTabs: [{ name: 'FieldTab', render: () => h('div') }] }),
-        })
-        cwaState.cwa = makeCwa({ stackManager })
-        const wrapper = await mountManager()
-        resolverState.allMeta.value = [{ name: 'Publish', fields: [] }]
-        await nextTick()
-        const pin = wrapper.get('[data-testid="manager-pin"]').classes()
-
-        expect(pin).toContain('cwa:shadow-[inset_1px_0_0_var(--cwa-color-line),inset_0_-1px_0_var(--cwa-color-line)]')
-        expect(pin).toContain('cwa:pt-cta-inset')
+        expect(grip().className).toContain('cwa:shadow-[inset_0_-1px_0_var(--cwa-color-line)]')
       })
 
       test('the page is given room for the handle as well as the bar', async () => {

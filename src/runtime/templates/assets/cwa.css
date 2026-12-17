@@ -1853,9 +1853,6 @@
 .cwa\:pt-10 {
   padding-top: calc(var(--cwa-spacing) * 10);
 }
-.cwa\:pt-\[calc\(var\(--cwa-spacing-cta-inset\)\+1px\)\] {
-  padding-top: calc(var(--cwa-spacing-cta-inset) + 1px);
-}
 .cwa\:pt-cta-inset {
   padding-top: var(--cwa-spacing-cta-inset);
 }
@@ -2234,10 +2231,6 @@
   @supports (color: color-mix(in lab, red, red)) {
     --tw-shadow: inset 0 0 0 1px var(--tw-shadow-color, color-mix(in srgb,var(--cwa-color-fg) 12%,transparent));
   }
-  box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
-}
-.cwa\:shadow-\[inset_1px_0_0_var\(--cwa-color-line\)\,inset_0_-1px_0_var\(--cwa-color-line\)\,inset_0_1px_0_var\(--cwa-color-line\)\] {
-  --tw-shadow: inset 1px 0 0 var(--tw-shadow-color, var(--cwa-color-line)), inset 0 -1px 0 var(--tw-shadow-color, var(--cwa-color-line)), inset 0 1px 0 var(--tw-shadow-color, var(--cwa-color-line));
   box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
 }
 .cwa\:shadow-\[inset_1px_0_0_var\(--cwa-color-line\)\,inset_0_-1px_0_var\(--cwa-color-line\)\] {

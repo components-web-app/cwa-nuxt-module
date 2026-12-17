@@ -498,7 +498,7 @@ defineExpose({
         ref="managerGrip"
         aria-hidden="true"
         data-testid="manager-grip"
-        class="cwa:flex cwa:h-6 cwa:w-full cwa:touch-none cwa:select-none cwa:items-center cwa:justify-center"
+        class="cwa:flex cwa:h-6 cwa:w-full cwa:shadow-[inset_0_-1px_0_var(--cwa-color-line)] cwa:touch-none cwa:select-none cwa:items-center cwa:justify-center"
         @pointerdown="barSwipe.start($event)"
       >
         <div class="cwa:h-1 cwa:w-10 cwa:bg-fg-muted" />
@@ -536,8 +536,7 @@ defineExpose({
           />
         </div>
         <div
-          class="cwa:flex cwa:h-manager-tabs cwa:items-center cwa:gap-cta-inset cwa:pr-cta-inset cwa:pb-[calc(var(--cwa-spacing-cta-inset)+1px)] cwa:pl-[calc(1px+var(--cwa-spacing-cta-inset))]"
-          :class="onPhone ? 'cwa:pt-[calc(var(--cwa-spacing-cta-inset)+1px)] cwa:shadow-[inset_1px_0_0_var(--cwa-color-line),inset_0_-1px_0_var(--cwa-color-line),inset_0_1px_0_var(--cwa-color-line)]' : 'cwa:pt-cta-inset cwa:shadow-[inset_1px_0_0_var(--cwa-color-line),inset_0_-1px_0_var(--cwa-color-line)]'"
+          class="cwa:flex cwa:h-manager-tabs cwa:items-center cwa:gap-cta-inset cwa:pt-cta-inset cwa:pr-cta-inset cwa:pb-[calc(var(--cwa-spacing-cta-inset)+1px)] cwa:pl-[calc(1px+var(--cwa-spacing-cta-inset))] cwa:shadow-[inset_1px_0_0_var(--cwa-color-line),inset_0_-1px_0_var(--cwa-color-line)]"
           data-testid="manager-pin"
         >
           <BarSummary @show="showField" />
