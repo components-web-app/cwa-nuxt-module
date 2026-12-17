@@ -1,3 +1,4 @@
+// A downward drag or flick that slides a sheet or the manager bar away, springing back when it is too short.
 import { ref, watch } from 'vue'
 
 const SLOP = 6

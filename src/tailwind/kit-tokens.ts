@@ -1,3 +1,4 @@
+// The kit's colour tokens, dark and light, and the colour pairs whose contrast the specs check.
 import { badgeLookColours, badgeTintPercent, buttonLookColours, statLookColours } from '../runtime/templates/components/core/ui/kit-looks'
 import type { BadgeTone, ButtonTone, ButtonVariant, KitLookColour, StatTone } from '../runtime/templates/components/core/ui/kit-looks'
 

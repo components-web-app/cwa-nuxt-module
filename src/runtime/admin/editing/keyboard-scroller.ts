@@ -1,3 +1,4 @@
+// On a phone, while the keyboard is up, scrolls the page inside the app's container so the manager bar stays on the keyboard.
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { Ref } from 'vue'
 import { opensAsSheet } from '../../templates/components/core/ui/sheet-media'
