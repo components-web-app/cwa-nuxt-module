@@ -4,15 +4,25 @@ export interface EditPoint {
   y: number
 }
 
+export interface EditAnchor {
+  element: Element
+  left: number
+  top: number
+}
+
 export interface EditPoints {
   start: EditPoint
   end?: EditPoint
+  anchors?: EditAnchor[]
 }
+
+type RectOf = (element: Element) => { left: number, top: number }
 
 export interface EditClickDom {
   elementFromPoint: (x: number, y: number) => Element | null
   caretFromPoint: (x: number, y: number) => { node: Node, offset: number } | undefined
   frame: () => Promise<void>
+  rectOf: RectOf
 }
 
 interface ClickReplayer {
@@ -32,9 +42,29 @@ const browser: EditClickDom = {
     return range ? { node: range.startContainer, offset: range.startOffset } : undefined
   },
   frame: () => new Promise(resolve => requestAnimationFrame(() => resolve())),
+  rectOf: element => element.getBoundingClientRect(),
 }
 
-export function editClickPoints(event: MouseEvent, down: { target: EventTarget | null, x: number, y: number } | undefined): EditPoints | undefined {
+function anchorsOf(from: Element, rectOf: RectOf) {
+  const anchors: EditAnchor[] = []
+  for (let element: Element | null = from; element; element = element.parentElement) {
+    const { left, top } = rectOf(element)
+    anchors.push({ element, left, top })
+  }
+  return anchors
+}
+
+function followed(points: EditPoints, dom: EditClickDom): EditPoints {
+  const anchor = points.anchors?.find(({ element }) => element.isConnected)
+  if (!anchor) {
+    return points
+  }
+  const now = dom.rectOf(anchor.element)
+  const move = (point: EditPoint) => ({ x: point.x + now.left - anchor.left, y: point.y + now.top - anchor.top })
+  return { start: move(points.start), end: points.end && move(points.end) }
+}
+
+export function editClickPoints(event: MouseEvent, down: { target: EventTarget | null, x: number, y: number } | undefined, rectOf: RectOf = browser.rectOf): EditPoints | undefined {
   const { target } = event
   if (!(target instanceof Element) || (target as HTMLElement).isContentEditable) {
     return
@@ -45,7 +75,8 @@ export function editClickPoints(event: MouseEvent, down: { target: EventTarget |
   }
   const click = { x: event.clientX, y: event.clientY }
   const selection = window.getSelection()
-  return down && selection && !selection.isCollapsed ? { start: { x: down.x, y: down.y }, end: click } : { start: click }
+  const anchors = anchorsOf(from, rectOf)
+  return down && selection && !selection.isCollapsed ? { start: { x: down.x, y: down.y }, end: click, anchors } : { start: click, anchors }
 }
 
 function placeCaret(points: EditPoints, dom: EditClickDom) {
@@ -72,7 +103,7 @@ export async function replayEditClick(stack: ClickReplayer, points: EditPoints, 
   document.addEventListener('keydown', interrupt, true)
   try {
     await dom.frame()
-    const { x, y } = points.start
+    const { x, y } = followed(points, dom).start
     const target = dom.elementFromPoint(x, y)
     if (interrupted || !target) {
       return
@@ -87,7 +118,7 @@ export async function replayEditClick(stack: ClickReplayer, points: EditPoints, 
     }
     for (let frame = 0; frame < EDIT_CARET_FRAMES; frame++) {
       await dom.frame()
-      if (interrupted || placeCaret(points, dom)) {
+      if (interrupted || placeCaret(followed(points, dom), dom)) {
         return
       }
     }

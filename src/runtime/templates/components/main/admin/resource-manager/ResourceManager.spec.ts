@@ -1667,7 +1667,7 @@ describe('ResourceManager', () => {
       stop()
 
       expect(stackManager.selectStackIndex).toHaveBeenCalledWith(0, false)
-      expect(replayEditClick).toHaveBeenCalledWith(stackManager, { start: { x: 64, y: 18 } })
+      expect(replayEditClick).toHaveBeenCalledWith(stackManager, { start: { x: 64, y: 18 }, anchors: expect.any(Array) })
     })
 
     test('a click outside opted-in text only selects', async () => {
@@ -1710,7 +1710,7 @@ describe('ResourceManager', () => {
 
       expect(selectionWhenSelecting).toEqual([true])
       expect(stackManager.selectStackIndex).toHaveBeenCalledWith(0, false)
-      expect(replayEditClick).toHaveBeenCalledWith(stackManager, { start: { x: 20, y: 18 }, end: { x: 140, y: 18 } })
+      expect(replayEditClick).toHaveBeenCalledWith(stackManager, { start: { x: 20, y: 18 }, end: { x: 140, y: 18 }, anchors: expect.any(Array) })
     })
 
     test('a link click in opted-in text opens the link menu, which is given the click point for its Edit', async () => {
@@ -1725,7 +1725,7 @@ describe('ResourceManager', () => {
       expect(event.defaultPrevented).toBe(true)
       expect(stackManager.selectStackIndex).not.toHaveBeenCalled()
       expect(replayEditClick).not.toHaveBeenCalled()
-      expect(wrapper.findComponent({ name: 'LinkMenu' }).props()).toEqual({ stack: textStack, type: 'page', point: { x: 90, y: 18 }, link, edit: { start: { x: 90, y: 18 } } })
+      expect(wrapper.findComponent({ name: 'LinkMenu' }).props()).toEqual({ stack: textStack, type: 'page', point: { x: 90, y: 18 }, link, edit: { start: { x: 90, y: 18 }, anchors: expect.any(Array) } })
     })
 
     test('a drag across a link opens no link menu, and selects and replays the range, with the link not followed', async () => {
@@ -1741,7 +1741,7 @@ describe('ResourceManager', () => {
       expect(event.defaultPrevented).toBe(true)
       expect(wrapper.findComponent({ name: 'LinkMenu' }).exists()).toBe(false)
       expect(stackManager.selectStackIndex).toHaveBeenCalledWith(0, false)
-      expect(replayEditClick).toHaveBeenCalledWith(stackManager, { start: { x: 90, y: 18 }, end: { x: 140, y: 18 } })
+      expect(replayEditClick).toHaveBeenCalledWith(stackManager, { start: { x: 90, y: 18 }, end: { x: 140, y: 18 }, anchors: expect.any(Array) })
     })
 
     test.each([
