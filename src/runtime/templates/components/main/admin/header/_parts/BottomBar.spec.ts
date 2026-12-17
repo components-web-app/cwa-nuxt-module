@@ -6,7 +6,7 @@ import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { axe } from '../../../../../../../../test/utils/axe'
 import BottomBar from './BottomBar.vue'
 import type Cwa from '#cwa/cwa'
-import * as cwaComposable from '#cwa/composables/cwa'
+import * as cwaComposable from '#cwa/composables/public/cwa'
 
 enableAutoUnmount(afterEach)
 
@@ -20,12 +20,12 @@ vi.mock('#build/cwa-extension-areas', () => ({
   get extensionAreas() { return state.areas },
 }))
 
-vi.mock('#build/cwa-admin-top-bar', () => ({
+vi.mock('#build/cwa-admin-options', () => ({
   get topBarDefault() { return state.topBarDefault },
 }))
 
 const hasPageDataTypes = vi.hoisted(() => vi.fn())
-vi.mock('#cwa/admin/page-data-presence', () => ({ hasPageDataTypes }))
+vi.mock('#cwa/admin/pages/page-data-presence', () => ({ hasPageDataTypes }))
 
 const route = reactive({ path: '/_cwa' })
 const resolve = vi.fn((to: string | { name: string }) => ({ path: typeof to === 'string' ? to : `/_cwa/${to.name.replace(/^_cwa-/, '')}` }))

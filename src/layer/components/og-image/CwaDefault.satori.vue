@@ -1,3 +1,4 @@
+<!-- The default og image: the page title, description and site name. -->
 <script lang="ts" setup>
 defineProps<{
   title?: string

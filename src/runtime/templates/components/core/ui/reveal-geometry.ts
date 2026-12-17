@@ -1,3 +1,4 @@
+// Measures elements and their scrollers, and scrolls them, for revealing content.
 export type Axis = 'y' | 'x'
 
 export type Span = { start: number, end: number }
@@ -68,10 +69,6 @@ export function viewOf(scroller: Element, axis: Axis, target: Span, revealed: El
     }
   }
   return { start, end }
-}
-
-export function prefersReducedMotion() {
-  return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
 export function scrollBy(scroller: Element, axis: Axis, delta: number, smooth: boolean) {

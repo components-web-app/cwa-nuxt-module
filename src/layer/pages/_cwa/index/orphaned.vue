@@ -1,3 +1,4 @@
+<!-- The orphaned resources and files reports. -->
 <template>
   <ListHeading
     title="Orphaned resources"
@@ -374,7 +375,7 @@
           </CwaUiFormSection>
           <CwaUiFormSection
             :title="`Unknown files (${files.unknownFiles.rows.length})`"
-            description="Nothing references these, but they do not look like files the CWA uploaded, so something else may own them. They are reported only and Delete everything skips them. Remove them from storage directly if you are sure, or exclude their location in the API's orphaned_files.excluded_paths."
+            description="Nothing references these, but they do not look like files the CWA uploaded, so something else may own them. They are reported only and Delete everything skips them. Remove them from storage directly if you are sure, or exclude their location in the API's health_check.uploadable.excluded_paths."
             data-testid="orphaned-files-section-unknown"
           >
             <p
@@ -514,6 +515,7 @@
 </template>
 
 <script lang="ts" setup>
+import { focusRing } from '#cwa/templates/components/core/ui/focus-ring'
 import { computed, onMounted, provide, watch } from 'vue'
 import ListHeading from '#cwa/templates/components/core/admin/ListHeading.vue'
 import ListContainer from '#cwa/templates/components/core/admin/ListContainer.vue'
@@ -567,7 +569,7 @@ const { getInternalResourceLink } = useCwaResourceRoute()
 
 const busyReason = 'Wait for the scan or delete to finish.'
 
-const linkClasses = 'cwa:break-all cwa:font-mono cwa:text-control cwa:text-fg cwa:underline cwa:underline-offset-2 cwa:outline-1 cwa:outline-transparent cwa:hover:text-accent-fg cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-accent-fg'
+const linkClasses = `${focusRing} cwa:break-all cwa:font-mono cwa:text-control cwa:text-fg cwa:underline cwa:underline-offset-2 cwa:hover:text-accent-fg`
 
 const { message, announce } = createAnnouncer()
 

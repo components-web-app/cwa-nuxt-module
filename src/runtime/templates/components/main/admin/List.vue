@@ -1,8 +1,11 @@
+<!-- CwaAdminList: an admin list page with heading, filters, items, paging and an item dialog outlet. -->
 <template>
   <ListHeading
     v-if="!inArea"
     :title="title"
-  />
+  >
+    <slot name="back" />
+  </ListHeading>
   <div
     v-else-if="$slots.back"
     class="cwa:mx-auto cwa:w-full cwa:max-w-6xl cwa:px-4 cwa:sm:px-8"
@@ -24,12 +27,16 @@
     </template>
   </ListFilter>
   <ListContent
+    v-if="fetchUrl"
     ref="listContent"
     :fetch-url="fetchUrl"
     :noun="noun"
+    :singular-noun="singular"
     :columns="columns"
+    :search-fields="searchFields"
     :reorder="reorder"
     :sorted="sorted"
+    @loaded="items => emit('loaded', items)"
   >
     <template #notice>
       <slot name="notice" />
@@ -61,6 +68,7 @@
 </template>
 
 <script lang="ts" setup>
+import { capitalise } from '#cwa/utils/text'
 import { computed, inject, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import type { RouteLocationRaw } from 'vue-router'
@@ -73,21 +81,27 @@ import ResourceModalOverlay from '#cwa/templates/components/core/admin/ResourceM
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import PlusIcon from '#cwa/templates/components/ui/icon/PlusIcon.vue'
 import { useListPage } from '#cwa-layer/_composables/useListPage'
-import type { CwaListReorder } from '#cwa/admin/list-reorder'
+import type { CwaListReorder } from '#cwa/admin/reorder/list-reorder'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 import { useHead } from '#imports'
 import { areaHeadingKey } from '#cwa/templates/components/core/ui/field-keys'
 
 const props = defineProps<{
   title: string
-  fetchUrl: string
+  headTitle?: string
+  fetchUrl?: string
   noun: string
   singularNoun?: string
   createNoun?: string
   columns: ListColumn[]
   orderOptions: { label: string, value: Record<string, string | undefined> }[]
   searchLabel: string
+  searchFields?: string[]
   reorder?: CwaListReorder
+}>()
+
+const emit = defineEmits<{
+  loaded: [items: CwaResource[]]
 }>()
 
 defineSlots<{
@@ -114,21 +128,18 @@ const sorted = computed(() => {
 
 const total = computed(() => listContent.value?.total)
 
+const singular = computed(() => props.singularNoun ?? props.createNoun)
+
 const countText = computed(() => {
   const count = total.value
   if (typeof count !== 'number') {
     return undefined
   }
-  const singular = props.singularNoun ?? props.createNoun
-  return `${count} ${count === 1 && singular ? singular : props.noun}`
+  return `${count} ${count === 1 && singular.value ? singular.value : props.noun}`
 })
 
-function capitalise(text: string) {
-  return text.charAt(0).toUpperCase() + text.slice(1)
-}
-
 useHead({
-  title: () => props.title,
+  title: () => props.headTitle ?? props.title,
 })
 
 function reload() {

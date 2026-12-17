@@ -3,11 +3,12 @@ import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vi
 import { flushPromises, mount } from '@vue/test-utils'
 import OrphanedPage from './orphaned.vue'
 import CopyableText from '#cwa/templates/components/core/admin/CopyableText.vue'
-import * as cwaComposable from '#cwa/composables/cwa'
+import * as cwaComposable from '#cwa/composables/public/cwa'
 import { useRouter } from '#app/composables/router'
 import cwaAdmin from '#cwa-layer/middleware/cwa-admin'
 import { axe } from '../../../../../test/utils/axe'
 import { drawsFocusRing } from '../../../../../test/utils/focus-ring'
+import { httpError } from '../../../../../test/utils/http-error'
 
 const { mockReveal } = vi.hoisted(() => ({ mockReveal: vi.fn() }))
 
@@ -35,10 +36,6 @@ function deletion(deleted: Record<string, string[]> = {}, rejected: { iri: strin
     deleted: { componentGroups: [], componentPositions: [], components: [], ...deleted },
     rejected,
   }
-}
-
-function statusError(statusCode?: number) {
-  return Object.assign(new Error('failed'), { statusCode })
 }
 
 const mockFetchReport = vi.fn()
@@ -109,7 +106,7 @@ function rowIris(wrapper: Wrapper, section: string) {
 
 describe('Orphaned resources page', () => {
   beforeAll(async () => {
-    await import('#cwa/admin/confirm-dialog')
+    await import('#cwa/admin/dialogs/confirm-dialog')
     await import('#cwa/templates/components/core/ui/Confirm.vue')
   })
 
@@ -136,8 +133,8 @@ describe('Orphaned resources page', () => {
     }
 
     test('before any scan has no axe violations', async () => {
-      mockFetchReport.mockRejectedValue(statusError(404))
-      mockFetchFileReport.mockRejectedValue(statusError(404))
+      mockFetchReport.mockRejectedValue(httpError(404))
+      mockFetchFileReport.mockRejectedValue(httpError(404))
       await setup(true)
       expect(document.querySelector('[data-testid="orphaned-no-scan"]')).not.toBeNull()
       await expectNoViolations()
@@ -165,8 +162,8 @@ describe('Orphaned resources page', () => {
     })
 
     test('errors have no axe violations', async () => {
-      mockFetchReport.mockRejectedValue(statusError(500))
-      mockFetchFileReport.mockRejectedValue(statusError(500))
+      mockFetchReport.mockRejectedValue(httpError(500))
+      mockFetchFileReport.mockRejectedValue(httpError(500))
       await setup(true)
       expect(document.querySelector('[data-testid="orphaned-error"]')).not.toBeNull()
       expect(document.querySelector('[data-testid="orphaned-files-error"]')).not.toBeNull()
@@ -222,7 +219,7 @@ describe('Orphaned resources page', () => {
 
     test('a failure is announced once through the page\'s polite region', async () => {
       const wrapper = await setup()
-      mockRequestScan.mockRejectedValue(statusError(403))
+      mockRequestScan.mockRejectedValue(httpError(403))
       await click(wrapper, 'Scan again')
       await vi.waitFor(() => expect(wrapper.find('[data-testid="orphaned-announcer"]').text()).toBe('The scan could not be requested (403). Please try again.'))
       expect(wrapper.find('[data-testid="orphaned-announcer"]').attributes('aria-live')).toBe('polite')
@@ -315,7 +312,7 @@ describe('Orphaned resources page', () => {
   })
 
   test('before any scan it says so plainly and offers a scan', async () => {
-    mockFetchReport.mockRejectedValue(statusError(404))
+    mockFetchReport.mockRejectedValue(httpError(404))
     const wrapper = await setup()
     expect(wrapper.find('[data-testid="orphaned-no-scan"]').text()).toContain('No scan has been run yet.')
     expect(button(wrapper, 'Scan')).toBeDefined()
@@ -351,7 +348,7 @@ describe('Orphaned resources page', () => {
   })
 
   test('a report failure keeps the page and shows its status', async () => {
-    mockFetchReport.mockRejectedValue(statusError(500))
+    mockFetchReport.mockRejectedValue(httpError(500))
     const wrapper = await setup()
     expect(wrapper.find('[data-testid="orphaned-error"]').text()).toContain('The report could not be loaded (500). Please try again.')
     expect(wrapper.find('[data-testid="orphaned-no-scan"]').exists()).toBe(false)
@@ -376,7 +373,7 @@ describe('Orphaned resources page', () => {
   })
 
   test('a failed scan request shows its status', async () => {
-    mockRequestScan.mockRejectedValue(statusError(403))
+    mockRequestScan.mockRejectedValue(httpError(403))
     const wrapper = await setup()
     await click(wrapper, 'Scan again')
     expect(wrapper.find('[data-testid="orphaned-error"]').text()).toContain('The scan could not be requested (403). Please try again.')
@@ -432,7 +429,7 @@ describe('Orphaned resources page', () => {
   })
 
   test('a failed row delete keeps the row and shows its error', async () => {
-    mockDeleteOrphans.mockRejectedValue(statusError(500))
+    mockDeleteOrphans.mockRejectedValue(httpError(500))
     const wrapper = await setup()
     await click(wrapper, 'Delete', 'orphaned-section-componentGroups')
     expect(rowIris(wrapper, 'componentGroups')).toEqual([GROUP])
@@ -441,7 +438,7 @@ describe('Orphaned resources page', () => {
   })
 
   test('delete all in a section sends only that section, and a failure shows on the section', async () => {
-    mockDeleteOrphans.mockRejectedValue(statusError(422))
+    mockDeleteOrphans.mockRejectedValue(httpError(422))
     const wrapper = await setup()
     await click(wrapper, 'Delete all', 'orphaned-section-components')
     expect(mockDeleteOrphans).toHaveBeenCalledWith({ iris: [COMPONENT] })
@@ -458,7 +455,7 @@ describe('Orphaned resources page', () => {
   })
 
   test('a failed delete everything keeps every row and shows the error', async () => {
-    mockDeleteOrphans.mockRejectedValue(statusError(403))
+    mockDeleteOrphans.mockRejectedValue(httpError(403))
     const wrapper = await setup()
     await click(wrapper, 'Delete everything')
     expect(wrapper.find('[data-testid="orphaned-error"]').text()).toContain('The orphaned resources could not be deleted (403). Please try again.')
@@ -484,7 +481,7 @@ describe('Orphaned resources page', () => {
     })
 
     test('before any file scan it says so plainly and offers a file scan', async () => {
-      mockFetchFileReport.mockRejectedValue(statusError(404))
+      mockFetchFileReport.mockRejectedValue(httpError(404))
       const wrapper = await setup()
       expect(block(wrapper).find('[data-testid="orphaned-files-no-scan"]').text()).toContain('No file scan has been run yet.')
       expect(button(wrapper, 'Scan files', FILES)).toBeDefined()
@@ -493,7 +490,7 @@ describe('Orphaned resources page', () => {
     })
 
     test('a file report failure is shown in the files block and leaves the component report alone', async () => {
-      mockFetchFileReport.mockRejectedValue(statusError(500))
+      mockFetchFileReport.mockRejectedValue(httpError(500))
       const wrapper = await setup()
       expect(block(wrapper).find('[data-testid="orphaned-files-error"]').text()).toContain('The report could not be loaded (500). Please try again.')
       expect(rowIris(wrapper, 'components')).toEqual([COMPONENT])
@@ -531,6 +528,7 @@ describe('Orphaned resources page', () => {
       expect(fileRows(wrapper, 'unknown')).toEqual([expect.stringContaining('files/logo.png')])
       expect(fileRows(wrapper, 'unknown')[0]).toContain('local')
       expect(section.text()).toContain('do not look like files the CWA uploaded')
+      expect(section.text()).toContain('exclude their location in the API\'s health_check.uploadable.excluded_paths.')
       expect(section.findAll('button').map(b => b.attributes('aria-label'))).toEqual(['Copy path files/logo.png'])
     })
 
@@ -638,14 +636,14 @@ describe('Orphaned resources page', () => {
     })
 
     test('a failed delete everything shows its error in the files block', async () => {
-      mockDeleteOrphanedFiles.mockRejectedValue(statusError(403))
+      mockDeleteOrphanedFiles.mockRejectedValue(httpError(403))
       const wrapper = await setup()
       await click(wrapper, 'Delete everything', FILES)
       expect(block(wrapper).find('[data-testid="orphaned-files-error"]').text()).toContain('The orphaned files could not be deleted (403). Please try again.')
     })
 
     test('a failed row delete shows its error on the row', async () => {
-      mockDeleteOrphanedFiles.mockRejectedValue(statusError(500))
+      mockDeleteOrphanedFiles.mockRejectedValue(httpError(500))
       const wrapper = await setup()
       await click(wrapper, 'Delete', 'orphaned-files-section-orphaned')
       expect(wrapper.find('[data-testid="orphaned-files-section-orphaned"]').text()).toContain('It could not be deleted (500).')

@@ -202,7 +202,7 @@ describe('CwaUiTree (#461)', () => {
     expect(drawsFocusRing([...action.classList])).toBe(true)
   })
 
-  test('a menu action opens its menu from a ⋮ named for its row', async () => {
+  test('a menu action opens its menu from a ⋮ named for its row, and choosing an item runs it for that row', async () => {
     const select = vi.fn()
     mountTree({ actions: (node: TreeNode) => [{ label: `More actions for ${node.label}`, menu: [{ label: 'Edit settings', value: 'edit', onSelect: () => select(node.key) }] }] })
     await flushPromises()
@@ -211,6 +211,14 @@ describe('CwaUiTree (#461)', () => {
     expect(more.getAttribute('aria-label')).toBe('More actions for /old-kitchens')
     expect(more.getAttribute('aria-haspopup')).toBe('menu')
     expect(drawsFocusRing([...more.classList])).toBe(true)
+
+    more.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+    await flushPromises()
+    const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(element => element.textContent?.includes('Edit settings'))!
+    item.click()
+    await flushPromises()
+
+    expect(select).toHaveBeenCalledExactlyOnceWith('/old-kitchens')
   })
 
   test('rows draw their focus ring', async () => {

@@ -1,3 +1,4 @@
+<!-- A six-dot grip icon for drag handles, in the current text colour. -->
 <template>
   <svg
     height="24"

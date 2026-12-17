@@ -1,3 +1,4 @@
+<!-- The kit field wrapper: label, info, status line and popovers, presence and conflicts around a control. -->
 <script setup lang="ts">
 import { computed, inject, onBeforeUnmount, useId, useTemplateRef, watch, watchEffect } from 'vue'
 import FieldStatus from './FieldStatus.vue'

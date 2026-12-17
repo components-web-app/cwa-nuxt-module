@@ -1,10 +1,11 @@
+<!-- The manager bar's Dynamic Component tab: the page data type and property a position shows. -->
 <script lang="ts" setup>
 import { computed, onMounted, ref } from 'vue'
-import { useCwaResourceManagerTab } from '#cwa/composables/cwa-resource-manager-tab'
+import { useCwaResourceManagerTab } from '#cwa/composables/public/cwa-resource-manager-tab'
 import { DEFAULT_TAB_ORDER } from '#cwa/admin/manager-tabs-resolver'
 import {
   useDynamicPositionSelectOptions,
-} from '#cwa/templates/components/main/admin/_common/useDynamicPositionSelectOptions'
+} from '#cwa/templates/components/main/admin/resource-manager/_parts/dynamic-position-select-options'
 import CwaUiBadge from '#cwa/templates/components/ui/Badge.vue'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import CwaUiManagerRowDivider from '#cwa/templates/components/ui/ManagerRowDivider.vue'

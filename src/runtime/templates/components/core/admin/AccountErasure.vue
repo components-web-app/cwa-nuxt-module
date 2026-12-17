@@ -1,3 +1,4 @@
+<!-- Delete my account, or a user admin's Forget this user: a typed confirm, then the step-up. -->
 <template>
   <CwaUiFormSection
     :title="user ? 'Forget this user' : 'Delete my account'"
@@ -23,12 +24,12 @@ import { computed, ref } from 'vue'
 import CwaUiFormSection from '../../ui/FormSection.vue'
 import CwaUiButton from '../../ui/Button.vue'
 import { useNuxtApp } from '#app/nuxt'
-import { useCwa } from '#cwa/composables/cwa'
-import { useCwaToast } from '#cwa/composables/cwa-toast'
+import { useCwa } from '#cwa/composables/public/cwa'
+import { useCwaToast } from '#cwa/composables/public/cwa-toast'
 import { useStepUpAction } from '#cwa/composables/step-up-action'
 import { usePersonalDataDownload } from '#cwa/composables/personal-data-download'
-import { confirmChoice } from '#cwa/admin/resource-confirm'
-import { deleteOwnAccount, erasureRefusal, forgetUser } from '#cwa/api/account-erasure'
+import { confirmChoice } from '#cwa/admin/dialogs/resource-confirm'
+import { deleteOwnAccount, erasureRefusal, forgetUser } from '#cwa/api/auth/account-erasure'
 
 const { user, disabledReason, hash } = defineProps<{
   user?: { iri: string, name: string, email?: string }

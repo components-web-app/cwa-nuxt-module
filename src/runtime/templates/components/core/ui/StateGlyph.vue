@@ -1,3 +1,4 @@
+<!-- Glyphs for states (error, conflict, saved, draft, live, scheduled, new, group, info) in their colours. -->
 <script setup lang="ts">
 export type GlyphKind = 'error' | 'conflict' | 'saved' | 'draft' | 'live' | 'scheduled' | 'new' | 'group' | 'info'
 

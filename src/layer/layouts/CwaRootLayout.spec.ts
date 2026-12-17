@@ -1,11 +1,12 @@
 // @vitest-environment nuxt
-import { describe, test, expect, vi, beforeEach } from 'vitest'
-import { computed, reactive } from 'vue'
+import EditorWarning from '#cwa/templates/components/core/ui/EditorWarning.vue'
+import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest'
+import { computed, nextTick, reactive } from 'vue'
 import { flushPromises, mount, renderToString } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import CwaRootLayout from './CwaRootLayout.vue'
 import OutdatedContentNotice from '#cwa/templates/components/main/admin/header/_parts/OutdatedContentNotice.vue'
-import * as cwaComposable from '#cwa/composables/cwa'
+import * as cwaComposable from '#cwa/composables/public/cwa'
 
 const styleClasses = vi.hoisted(() => ({
   CwaLayoutPrimary: { blue: 'bg-blue-600' },
@@ -215,7 +216,7 @@ describe('CwaRootLayout unresolvable uiComponent', () => {
 
   test('a visitor gets the default layout with no warning', () => {
     const { wrapper } = setup({ uiComponent: UNRESOLVABLE, layoutIri: LAYOUT_IRI, registeredComponents: ['CwaLayoutPrimary'] })
-    expect(wrapper.findComponent({ name: 'CwaUiAlertWarning' }).exists()).toBe(false)
+    expect(wrapper.findComponent(EditorWarning).exists()).toBe(false)
     expect(wrapper.find('.page-content').exists()).toBe(true)
   })
 
@@ -227,7 +228,7 @@ describe('CwaRootLayout unresolvable uiComponent', () => {
 
   test('warns an admin, naming the component and the layout resource', () => {
     const { wrapper } = setup({ isAdmin: true, uiComponent: UNRESOLVABLE, layoutIri: LAYOUT_IRI, registeredComponents: ['CwaLayoutPrimary'] })
-    const alert = wrapper.findComponent({ name: 'CwaUiAlertWarning' })
+    const alert = wrapper.findComponent(EditorWarning)
     expect(alert.exists()).toBe(true)
     expect(alert.text()).toContain(UNRESOLVABLE)
     expect(alert.text()).toContain(LAYOUT_IRI)
@@ -235,14 +236,13 @@ describe('CwaRootLayout unresolvable uiComponent', () => {
 
   test('falls back to the default layout instead of emitting an unknown element', () => {
     const { wrapper } = setup({ uiComponent: UNRESOLVABLE, layoutIri: LAYOUT_IRI, registeredComponents: ['CwaLayoutPrimary'] })
-    // the OPENING TAG specifically - the name legitimately appears in the warning text
     expect(wrapper.html().toLowerCase()).not.toContain(`<${UNRESOLVABLE.toLowerCase()}`)
     expect(wrapper.find('.page-content').exists()).toBe(true)
   })
 
   test('does not warn when the uiComponent resolves', () => {
     const { wrapper } = setup({ isAdmin: true, uiComponent: 'CwaLayoutPrimary', layoutIri: LAYOUT_IRI, registeredComponents: ['CwaLayoutPrimary'] })
-    expect(wrapper.findComponent({ name: 'CwaUiAlertWarning' }).exists()).toBe(false)
+    expect(wrapper.findComponent(EditorWarning).exists()).toBe(false)
     expect(wrapper.find('.page-content').exists()).toBe(true)
   })
 
@@ -260,7 +260,7 @@ describe('CwaRootLayout unresolvable uiComponent', () => {
 
   test('does not warn when there is no named layout at all', () => {
     const { wrapper } = setup({ isAdmin: true, registeredComponents: ['CwaLayoutPrimary'] })
-    expect(wrapper.findComponent({ name: 'CwaUiAlertWarning' }).exists()).toBe(false)
+    expect(wrapper.findComponent(EditorWarning).exists()).toBe(false)
     expect(wrapper.find('.page-content').exists()).toBe(true)
   })
 })
@@ -332,5 +332,29 @@ describe('CwaRootLayout page or layout click', () => {
 
     wrapper.element.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     expect(clickHandler).toHaveBeenCalledWith(expect.any(MouseEvent), 'layout')
+  })
+})
+
+describe('CwaRootLayout scroll across edit mode', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    window.scrollTo(0, 0)
+  })
+
+  test('switching edit mode keeps the window scrolled where it was while components swap to their drafts', async () => {
+    window.scrollTo(40, 600)
+    window.dispatchEvent(new Event('scroll'))
+    setup({ isAdmin: true, isEditing: false, registeredComponents: ['CwaLayoutPrimary'] })
+    const admin = vi.mocked(cwaComposable.useCwa).mock.results[0]!.value.admin
+    await flushPromises()
+
+    admin.isEditing = true
+    await nextTick()
+    window.scrollTo(0, 0)
+    window.dispatchEvent(new Event('scroll'))
+    const scrollTo = vi.spyOn(window, 'scrollTo')
+
+    await vi.waitFor(() => expect(scrollTo).toHaveBeenCalledWith(40, 600))
+    expect(window.scrollY).toBe(600)
   })
 })

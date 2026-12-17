@@ -1,3 +1,4 @@
+// The dialog or page tab chosen by the URL hash.
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import type { DialogTab } from '#cwa/templates/components/core/ui/dialog-form'

@@ -7,8 +7,8 @@ import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { computed, nextTick, reactive } from 'vue'
-import * as cwaComposables from '#cwa/composables/cwa'
-import * as processComposables from '#cwa/composables/process'
+import * as cwaComposables from '#cwa/composables/public/cwa'
+import * as processComposables from '#cwa/utils/process'
 import CwaFetch from '#cwa/api/fetcher/cwa-fetch'
 import Fetcher from '#cwa/api/fetcher/fetcher'
 import FetchStatusManager from '#cwa/api/fetcher/fetch-status-manager'
@@ -37,7 +37,7 @@ function hydrateAnonymousRenderWith404({ user, isStaticRender = false }: { user?
   const resourcesStore = new ResourcesStore('cwa')
   const fetcherStore = new FetcherStore('cwa')
   const cwaFetch = new CwaFetch(apiUrl)
-  const mercure = { setMercureHubFromLinkHeader() {}, setDocsPathFromLinkHeader() {}, init() {} }
+  const mercure = { setMercureHubFromLinkHeader() {}, setDocsPathFromLinkHeader() {}, init() {}, observeExpiry() {}, liveFor() {} }
   const apiDocumentation = { setDocsPathFromLinkHeader() {} }
   const nuxtApp = { runWithContext: (fn: () => unknown) => fn() }
   const manager = new FetchStatusManager(fetcherStore, mercure as never, apiDocumentation as never, resourcesStore, undefined, nuxtApp as never)

@@ -23,7 +23,7 @@ function createRequestManager(app: NuxtApp) {
   setActivePinia(createPinia())
   const manager = new FetchStatusManager(
     new FetcherStore('cwa'),
-    { setMercureHubFromLinkHeader() {} } as never,
+    { setMercureHubFromLinkHeader() {}, observeExpiry() {} } as never,
     { setDocsPathFromLinkHeader() {} } as never,
     new ResourcesStore('cwa'),
     undefined,

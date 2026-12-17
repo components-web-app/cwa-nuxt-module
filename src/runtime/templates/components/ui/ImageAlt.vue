@@ -1,9 +1,9 @@
+<!-- An image upload field with an Alt chip that opens a popover to edit the image's alt text. -->
 <script setup lang="ts">
-import { POPOVER_GAP } from '../core/ui/popover-gap'
-import { keepForTriggerArea } from '../core/ui/keep-for-trigger-area'
-import { popoverOpen } from '../core/ui/open-motion'
+import PopoverSurface from '#cwa/templates/components/core/ui/PopoverSurface.vue'
+import { focusRing } from '#cwa/templates/components/core/ui/focus-ring'
 import { computed } from 'vue'
-import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
+import { PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import CwaUiFileUpload from './FileUpload.vue'
 import type { CwaUploadField } from './FileUpload.vue'
 import CwaUiInput from './Input.vue'
@@ -56,7 +56,7 @@ const altText = computed(() => altModel.value?.model.value ?? '')
             data-testid="image-alt-chip"
             :title="altText || 'No alt text'"
             :aria-label="altText ? `Alt text: ${altText}` : 'Alt text missing'"
-            class="cwa:inline-flex cwa:h-control cwa:shrink-0 cwa:cursor-pointer cwa:items-center cwa:gap-1.5 cwa:bg-field cwa:px-2 cwa:text-control cwa:text-fg cwa:outline-1 cwa:outline-transparent cwa:hover:bg-field-hover cwa:aria-expanded:bg-field-hover cwa:aria-expanded:shadow-[inset_0_-2px_0_currentColor] cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-accent-fg cwa:pointer-coarse:h-hit"
+            :class="[focusRing, 'cwa:inline-flex cwa:h-control cwa:shrink-0 cwa:cursor-pointer cwa:items-center cwa:gap-1.5 cwa:bg-field cwa:px-2 cwa:text-control cwa:text-fg cwa:hover:bg-field-hover cwa:aria-expanded:bg-field-hover cwa:aria-expanded:shadow-[inset_0_-2px_0_currentColor] cwa:pointer-coarse:h-hit']"
           >
             Alt
             <span
@@ -68,16 +68,13 @@ const altText = computed(() => altModel.value?.model.value ?? '')
           </button>
         </PopoverTrigger>
         <PopoverPortal>
-          <PopoverContent
+          <PopoverSurface
             side="top"
             align="start"
-            :side-offset="POPOVER_GAP"
-            :collision-padding="8"
             role="dialog"
             :aria-label="`${label} alt text`"
             data-testid="image-alt-popover"
-            :class="['cwa:admin-font cwa:z-context cwa:w-[min(20rem,calc(100vw-1rem))] cwa:bg-surface-menu cwa:p-3 cwa:text-fg cwa:shadow-popover cwa:outline-1 cwa:outline-transparent', popoverOpen]"
-            @focus-outside="keepForTriggerArea"
+            class="cwa:w-[min(20rem,calc(100vw-1rem))] cwa:p-3"
           >
             <PopoverFormSurface>
               <CwaUiInput
@@ -87,7 +84,7 @@ const altText = computed(() => altModel.value?.model.value ?? '')
                 width="full"
               />
             </PopoverFormSurface>
-          </PopoverContent>
+          </PopoverSurface>
         </PopoverPortal>
       </PopoverRoot>
     </template>

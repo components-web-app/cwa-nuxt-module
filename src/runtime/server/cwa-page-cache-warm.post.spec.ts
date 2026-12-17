@@ -10,7 +10,7 @@ const { mockFetcher, mockUsePageCacheWarmSettings } = vi.hoisted(() => ({
   mockUsePageCacheWarmSettings: vi.fn(),
 }))
 
-vi.mock('./useFetcher', () => ({
+vi.mock('./site-config-lookup', () => ({
   default: () => ({ fetcher: mockFetcher }),
 }))
 

@@ -1,3 +1,4 @@
+<!-- The page or page data dialog opened from the routes list. -->
 <template>
   <PageResourceAdminModal :resource-type="resourceType" />
 </template>

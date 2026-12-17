@@ -6,7 +6,7 @@ import {
   CHAPTER_ONE_PAGE, CHAPTER_TWO_PAGE, HOME_PAGE,
   load, settle, startNav,
 } from './nav-helpers'
-import cassette from '../cassettes/topic-1-nested.json'
+import cassette from './cassettes/topic-1-nested.json'
 
 describe('#246 revisit navigation (reproduces #257 regression)', () => {
   test('revisit: returning to a fully-loaded page shows it again', async () => {

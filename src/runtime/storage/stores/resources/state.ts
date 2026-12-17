@@ -1,3 +1,4 @@
+// State of the resources store: every stored resource with its API and field save states, and their indexes.
 import { reactive, ref } from 'vue'
 import type { Ref } from 'vue'
 import type { CwaResourceErrorObject } from '../../../errors/cwa-resource-error'
@@ -43,7 +44,7 @@ export interface CwaFieldState {
   waiting: boolean
   slow: boolean
   savedAt?: number
-  error?: { kind: 'network' | 'server' | 'violation' | 'precondition', message: string, status?: number }
+  error?: { kind: 'network' | 'server' | 'violation' | 'precondition' | 'invalid', message: string, status?: number }
   held?: { user?: { id: string, name: string }, value: unknown }
 }
 

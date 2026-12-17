@@ -1,3 +1,4 @@
+// Counts the items a slot renders, skipping comments and blank text and looking inside fragments.
 import { Comment, Fragment, Text } from 'vue'
 import type { VNode } from 'vue'
 

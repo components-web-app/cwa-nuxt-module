@@ -14,7 +14,7 @@ import Segmented from '#cwa/templates/components/ui/Segmented.vue'
 import Button from '#cwa/templates/components/ui/Button.vue'
 import RoutesTabManage from '#cwa/templates/components/core/admin/RoutesTabManage.vue'
 import EyeGlyph from '#cwa/templates/components/ui/icon/EyeIcon.vue'
-import * as cwaComposable from '#cwa/composables/cwa'
+import * as cwaComposable from '#cwa/composables/public/cwa'
 import { componentNames } from '#components'
 import { consola } from 'consola'
 import { drawsFocusRing } from '../../../../../../test/utils/focus-ring'
@@ -56,16 +56,16 @@ vi.mock('#cwa-layer/_composables/useDynamicPageLoader', () => ({ useDynamicPageL
 vi.mock('#cwa-layer/_composables/useParentPageLoader', () => ({ useParentPageLoader: mockUseParentPageLoader }))
 vi.mock('#cwa-layer/_composables/useParentPageDataLoader', () => ({ useParentPageDataLoader: mockUseParentPageDataLoader }))
 vi.mock('#cwa-layer/_composables/useDataType', () => ({ useDataType: mockUseDataType }))
-vi.mock('#cwa/composables/cwa-confirm', () => ({ useCwaConfirm: () => confirmMock }))
+vi.mock('#cwa/composables/public/cwa-confirm', () => ({ useCwaConfirm: () => confirmMock }))
 vi.mock('#build/cwa-page-data', () => ({ pageDataConfig: { BlogArticleData: { name: 'Blog article', pluralName: 'Blog articles' } } }))
 const followMovedRoute = vi.hoisted(() => vi.fn())
-vi.mock('#cwa/admin/moved-route', () => ({ followMovedRoute }))
+vi.mock('#cwa/admin/pages/moved-route', () => ({ followMovedRoute }))
 const realtime = vi.hoisted(() => ({ peers: vi.fn((_iri: string): unknown[] => []) }))
 vi.mock('#cwa/resources/realtime-view', () => ({
   realtimeView: () => ({ load: async () => ({ peers: realtime.peers }) }),
 }))
-vi.mock('#cwa/admin/page-delete', async (importOriginal) => {
-  const original = await importOriginal<typeof import('#cwa/admin/page-delete')>()
+vi.mock('#cwa/admin/pages/page-delete', async (importOriginal) => {
+  const original = await importOriginal<typeof import('#cwa/admin/pages/page-delete')>()
   return { ...original, fetchTemplateCounts: countsMock }
 })
 
@@ -818,14 +818,6 @@ describe('PageResourceAdminModal Page UI select stores the full CwaPage componen
   test('a page the API returned with the full name selects its option', () => {
     const { wrapper } = setup({ pagesConfig, local: { uiComponent: 'CwaPagePrimaryPageTemplate' } })
     expect(field(wrapper, Select, 'Page UI').props('model').model.value).toBe('CwaPagePrimaryPageTemplate')
-  })
-
-  test('a page stored short before the API prefixed it still selects its full-name option, without changing the resource', () => {
-    const { wrapper, form, handlers } = setup({ pagesConfig, local: { uiComponent: 'PrimaryPageTemplate' } })
-    expect(field(wrapper, Select, 'Page UI').props('model').model.value).toBe('CwaPagePrimaryPageTemplate')
-    expect(form.local.uiComponent).toBe('PrimaryPageTemplate')
-    expect(form.unsavedFields).toEqual([])
-    expect(handlers.saveResource).not.toHaveBeenCalled()
   })
 
   test('choosing an option stores the full component name, marked as the uiComponent field', () => {

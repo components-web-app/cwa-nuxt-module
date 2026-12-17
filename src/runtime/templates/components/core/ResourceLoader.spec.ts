@@ -5,9 +5,9 @@ import { createSSRApp, h, ref, transformVNodeArgs } from 'vue'
 import * as vue from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import ResourceLoader from './ResourceLoader.vue'
-import { CwaAuthStatus } from '#cwa/api/auth'
+import { CwaAuthStatus } from '#cwa/api/auth/auth'
 import { CwaResourceApiStatuses } from '#cwa/storage/stores/resources/state'
-import * as cwaComposables from '#cwa/composables/cwa'
+import * as cwaComposables from '#cwa/composables/public/cwa'
 
 const styleClasses = vi.hoisted(() => ({}) as Record<string, Record<string, string>>)
 vi.mock('#build/cwa-styles', () => ({ styleClasses }))
@@ -19,11 +19,11 @@ vi.mock('vue', async () => {
   const mod = await vi.importActual<typeof import('vue')>('vue')
   return {
     ...mod,
-    watch: vi.fn(() => {}),
+    watch: vi.fn(mod.watch),
   }
 })
 
-function createWrapper(resource?: any, status?: CwaAuthStatus, component?: any, isStaticRender = false, user: any = { roles: [] }) {
+function createWrapper(resource?: any, status?: CwaAuthStatus, component?: any, isStaticRender = false, user: any = { roles: [] }, { iri = mockIri, usesPageTemplate = false } = {}) {
   // @ts-expect-error
   vi.spyOn(cwaComposables, 'useCwa').mockImplementationOnce(() => ({
     auth: {
@@ -37,6 +37,7 @@ function createWrapper(resource?: any, status?: CwaAuthStatus, component?: any, 
     fetchResource: vi.fn(),
     resources: {
       getResource: vi.fn(() => ref(resource)),
+      usesPageTemplate: ref(usesPageTemplate),
     },
     isStaticRender,
   }))
@@ -44,7 +45,7 @@ function createWrapper(resource?: any, status?: CwaAuthStatus, component?: any, 
   return mount(ResourceLoader, {
     shallow: true,
     props: {
-      iri: mockIri,
+      iri,
       componentPrefix: mockPrefix,
       uiComponent: component,
     },
@@ -285,6 +286,43 @@ describe('ResourceLoader', () => {
 
   describe('methods', () => {
     describe('fetchResource', () => {
+      describe('a position on a page template rendered by a server that cannot see the session, whose HTTP-only auth cookie is the only sign of it', () => {
+        const positionIri = '/_/component_positions/abc'
+        const loaded = { apiState: { ssr: true, status: CwaResourceApiStatuses.SUCCESS }, data: { '@id': positionIri } }
+
+        test('is fetched again in the browser for a signed-in editor, since the server may have rendered it as a visitor sees it', async () => {
+          const wrapper = createWrapper(loaded, undefined, undefined, false, { roles: [] }, { iri: positionIri, usesPageTemplate: true })
+
+          await wrapper.vm.methods.fetchResource()
+
+          expect(wrapper.vm.$cwa.fetchResource).toHaveBeenCalledWith({ path: positionIri })
+        })
+
+        test('is not fetched again for a visitor', async () => {
+          const wrapper = createWrapper(loaded, undefined, undefined, false, null, { iri: positionIri, usesPageTemplate: true })
+
+          await wrapper.vm.methods.fetchResource()
+
+          expect(wrapper.vm.$cwa.fetchResource).not.toHaveBeenCalled()
+        })
+
+        test('is not fetched again on a page that is not a template', async () => {
+          const wrapper = createWrapper(loaded, undefined, undefined, false, { roles: [] }, { iri: positionIri })
+
+          await wrapper.vm.methods.fetchResource()
+
+          expect(wrapper.vm.$cwa.fetchResource).not.toHaveBeenCalled()
+        })
+
+        test('only a position is fetched again, never a component on that page', async () => {
+          const wrapper = createWrapper(loaded, undefined, undefined, false, { roles: [] }, { iri: '/component/abc', usesPageTemplate: true })
+
+          await wrapper.vm.methods.fetchResource()
+
+          expect(wrapper.vm.$cwa.fetchResource).not.toHaveBeenCalled()
+        })
+      })
+
       test('should NOT fetch resource IF ssr flag for api state is false', async () => {
         const resource = { apiState: { ssr: false } }
         const wrapper = createWrapper(resource)
@@ -381,7 +419,6 @@ describe('ResourceLoader', () => {
       expect(watchSpy.mock.lastCall[0][0].value).toEqual(wrapper.vm.hasSilentError)
       expect(watchSpy.mock.lastCall[0][1].value).toEqual(wrapper.vm.resource)
       expect(watchSpy.mock.lastCall[0][2]()).toEqual(true)
-      // expect(watchSpy.mock.lastCall[0]).toEqual([wrapper.vm.hasSilentError, wrapper.vm.resource])
       expect(watchSpy.mock.lastCall[1]).toEqual(wrapper.vm.methods.fetchResource)
       expect(watchSpy.mock.lastCall[2]).toEqual({ immediate: true })
     })

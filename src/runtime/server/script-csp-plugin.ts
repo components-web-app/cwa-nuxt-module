@@ -1,3 +1,4 @@
+// Nitro plugin that adds a script-src Content-Security-Policy to rendered HTML.
 import { randomBytes } from 'node:crypto'
 import type { H3Event } from 'h3'
 import { appendResponseHeader } from 'h3'

@@ -1,3 +1,4 @@
+<!-- Components icon, used for the admin area and empty position placeholders. -->
 <template>
   <svg
     height="27"

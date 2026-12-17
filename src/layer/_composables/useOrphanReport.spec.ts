@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { effectScope } from 'vue'
 import { useOrphanedFileReport, useOrphanedResourceReport } from './useOrphanReport'
-import * as cwaComposable from '#cwa/composables/cwa'
+import * as cwaComposable from '#cwa/composables/public/cwa'
+import { httpError } from '../../../test/utils/http-error'
 
 function resourceReport(overrides: Record<string, any> = {}) {
   return {
@@ -27,10 +28,6 @@ function fileReport(overrides: Record<string, any> = {}) {
     missingFiles: [{ resource: '/component/images/i1', adapter: 'local', path: 'files/gone.png' }],
     ...overrides,
   }
-}
-
-function statusError(statusCode?: number) {
-  return Object.assign(new Error('failed'), { statusCode })
 }
 
 const mockFetchReport = vi.fn()
@@ -102,7 +99,7 @@ describe.each(cases)('$name', ({ methods, others, use, report: reportOf, emptied
 
   describe('loading the report', () => {
     test('a 404 means no scan has stored a report yet, which is not an error', async () => {
-      mockFetchReport.mockRejectedValue(statusError(404))
+      mockFetchReport.mockRejectedValue(httpError(404))
       const orphans = await loaded()
       expect(orphans.report.value).toBeNull()
       expect(orphans.loadError.value).toBeUndefined()
@@ -119,7 +116,7 @@ describe.each(cases)('$name', ({ methods, others, use, report: reportOf, emptied
     })
 
     test('any other failure is reported with its status, and is not mistaken for no scan', async () => {
-      mockFetchReport.mockRejectedValue(statusError(500))
+      mockFetchReport.mockRejectedValue(httpError(500))
       const orphans = await loaded()
       expect(orphans.loadError.value).toBe('The report could not be loaded (500). Please try again.')
       expect(orphans.report.value).toBeUndefined()
@@ -127,7 +124,7 @@ describe.each(cases)('$name', ({ methods, others, use, report: reportOf, emptied
     })
 
     test('a failure with no status is reported as a network error', async () => {
-      mockFetchReport.mockRejectedValue(statusError())
+      mockFetchReport.mockRejectedValue(httpError())
       const orphans = await loaded()
       expect(orphans.loadError.value).toBe('The report could not be loaded (network error). Please try again.')
     })
@@ -147,7 +144,7 @@ describe.each(cases)('$name', ({ methods, others, use, report: reportOf, emptied
 
     test('a 404 keeps the current report and says it was not refreshed', async () => {
       const orphans = await loaded()
-      mockFetchReport.mockRejectedValue(statusError(404))
+      mockFetchReport.mockRejectedValue(httpError(404))
       await expect(orphans.refreshReport()).resolves.toBe(false)
       expect(orphans.report.value).toEqual(report())
       expect(onReport).toHaveBeenCalledTimes(1)
@@ -155,7 +152,7 @@ describe.each(cases)('$name', ({ methods, others, use, report: reportOf, emptied
 
     test('a failure rejects, keeps the current report and sets no load error', async () => {
       const orphans = await loaded()
-      const error = statusError(500)
+      const error = httpError(500)
       mockFetchReport.mockRejectedValue(error)
       await expect(orphans.refreshReport()).rejects.toBe(error)
       expect(orphans.report.value).toEqual(report())
@@ -180,14 +177,14 @@ describe.each(cases)('$name', ({ methods, others, use, report: reportOf, emptied
     })
 
     test('the first scan replaces the no-scan state', async () => {
-      mockFetchReport.mockRejectedValueOnce(statusError(404))
+      mockFetchReport.mockRejectedValueOnce(httpError(404))
       const orphans = await loaded()
       await orphans.scan()
       expect(orphans.report.value).toEqual(report())
     })
 
     test('a scan clears an earlier load error', async () => {
-      mockFetchReport.mockRejectedValueOnce(statusError(500))
+      mockFetchReport.mockRejectedValueOnce(httpError(500))
       const orphans = await loaded()
       await orphans.scan()
       expect(orphans.loadError.value).toBeUndefined()
@@ -250,10 +247,10 @@ describe.each(cases)('$name', ({ methods, others, use, report: reportOf, emptied
 
     test('a 404 while polling means the first report has not been stored yet', async () => {
       vi.useFakeTimers()
-      mockFetchReport.mockRejectedValueOnce(statusError(404))
+      mockFetchReport.mockRejectedValueOnce(httpError(404))
       const orphans = await loaded()
       mockFetchReport.mockReset()
-        .mockRejectedValueOnce(statusError(404))
+        .mockRejectedValueOnce(httpError(404))
         .mockResolvedValue(report())
       const scanning = orphans.scan()
       await vi.advanceTimersByTimeAsync(2000)
@@ -279,7 +276,7 @@ describe.each(cases)('$name', ({ methods, others, use, report: reportOf, emptied
     test('a failed scan request is reported as a scan error and the report is not refetched', async () => {
       const orphans = await loaded()
       mockFetchReport.mockClear()
-      mockRequestScan.mockRejectedValue(statusError(403))
+      mockRequestScan.mockRejectedValue(httpError(403))
       await orphans.scan()
       expect(mockFetchReport).not.toHaveBeenCalled()
       expect(orphans.scanError.value).toBe('The scan could not be requested (403). Please try again.')
@@ -290,7 +287,7 @@ describe.each(cases)('$name', ({ methods, others, use, report: reportOf, emptied
     test('a failed refetch keeps the report, stops polling and is reported as a scan error', async () => {
       vi.useFakeTimers()
       const orphans = await loaded()
-      mockFetchReport.mockReset().mockRejectedValue(statusError(502))
+      mockFetchReport.mockReset().mockRejectedValue(httpError(502))
       const scanning = orphans.scan()
       await vi.advanceTimersByTimeAsync(60_000)
       await scanning
@@ -362,7 +359,7 @@ describe.each(cases)('$name', ({ methods, others, use, report: reportOf, emptied
       const { orphans, stop } = await loadedInScope()
       const scanning = orphans.scan()
       stop()
-      refuse(statusError(403))
+      refuse(httpError(403))
       await scanning
       expect(orphans.scanError.value).toBeUndefined()
     })
@@ -378,7 +375,7 @@ describe.each(cases)('$name', ({ methods, others, use, report: reportOf, emptied
       const scanning = orphans.scan()
       await flushPromises()
       stop()
-      fail(statusError(502))
+      fail(httpError(502))
       await scanning
       expect(orphans.scanError.value).toBeUndefined()
       expect(orphans.scanning.value).toBe(true)
@@ -386,7 +383,7 @@ describe.each(cases)('$name', ({ methods, others, use, report: reportOf, emptied
 
     test('a new scan clears the previous scan error', async () => {
       const orphans = await loaded()
-      mockRequestScan.mockRejectedValueOnce(statusError(403))
+      mockRequestScan.mockRejectedValueOnce(httpError(403))
       await orphans.scan()
       mockFetchReport.mockResolvedValue(report({ generatedAt: '2026-09-25T11:00:00+00:00' }))
       await orphans.scan()
@@ -424,7 +421,7 @@ describe('useOrphanedFileReport counts', () => {
   })
 
   test('no report counts nothing missing', async () => {
-    const files = await loadedWith(statusError(404))
+    const files = await loadedWith(httpError(404))
     expect(files.missingCount.value).toBe(0)
   })
 

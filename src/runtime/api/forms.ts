@@ -1,3 +1,4 @@
+// The Forms service: form views, field values and submit state for form resources.
 import { computed, reactive } from 'vue'
 import type { ComputedRef } from 'vue'
 import type CwaFetch from './fetcher/cwa-fetch'

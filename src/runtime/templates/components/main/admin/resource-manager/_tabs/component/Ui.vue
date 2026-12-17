@@ -1,10 +1,11 @@
+<!-- The manager bar's Styles tab: a component's UI variant and styles. -->
 <script lang="ts" setup>
 import { computed, watchEffect } from 'vue'
 import {
   useCwaResourceManagerTab,
-} from '#cwa/composables/cwa-resource-manager-tab'
+} from '#cwa/composables/public/cwa-resource-manager-tab'
 import { DEFAULT_TAB_ORDER } from '#cwa/admin/manager-tabs-resolver'
-import { useCwaResourceModel } from '#cwa/composables/cwa-resource-model'
+import { useCwaResourceModel } from '#cwa/composables/public/cwa-resource-model'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
 import type { MenuItem } from '#cwa/templates/components/core/ui/menu-entries'
 import CwaUiManagerTab from '#cwa/templates/components/ui/ManagerTab.vue'

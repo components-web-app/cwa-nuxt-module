@@ -1,3 +1,4 @@
+// State of the fetcher store: fetch tokens and statuses, manifests, the route cache and depth tracking.
 import { markRaw, reactive } from 'vue'
 import type { CwaResourceErrorObject } from '../../../errors/cwa-resource-error'
 
@@ -49,6 +50,7 @@ export interface CwaFetcherStateInterface {
   iriDepths: Record<string, number>
   depthPaths: Record<number, string>
   collectionQueryParameters: Record<string, string[]>
+  goLive: Record<string, string>
 }
 
 export default function (): CwaFetcherStateInterface {
@@ -59,5 +61,6 @@ export default function (): CwaFetcherStateInterface {
     iriDepths: reactive({}),
     depthPaths: reactive({}),
     collectionQueryParameters: reactive({}),
+    goLive: reactive({}),
   }
 }

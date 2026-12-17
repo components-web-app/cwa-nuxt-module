@@ -10,7 +10,7 @@ const cwa = vi.hoisted(() => ({
   fetchResource: vi.fn(),
   resources: { getResource: () => ({ value: undefined }) },
 }))
-vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => cwa }))
+vi.mock('#cwa/composables/public/cwa', () => ({ useCwa: () => cwa }))
 
 enableAutoUnmount(afterEach)
 
@@ -85,7 +85,7 @@ describe('CwaUiLinkPopover (#461)', () => {
     url.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
     await flushPromises()
     expect(onApply).not.toHaveBeenCalled()
-    expect(panel.textContent).toContain('Use a full address, starting https://, or choose a page')
+    expect(panel.textContent).toContain('Use a page address starting /, a full address starting https://, #section, mailto: or tel:, or choose a page')
     expect(url.placeholder).toBe('https://…')
   })
 

@@ -1,7 +1,9 @@
+<!-- A list row's drag handle, which also moves the row with the up and down arrow keys. -->
 <script setup lang="ts">
+import { focusRingInset } from '#cwa/templates/components/core/ui/focus-ring'
 import { onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
 import GripIcon from '../../ui/icon/GripIcon.vue'
-import type { ListReorderContext } from '#cwa/admin/list-reorder'
+import type { ListReorderContext } from '#cwa/admin/reorder/list-reorder'
 
 const { reorder, iri, name } = defineProps<{
   reorder: ListReorderContext
@@ -41,7 +43,7 @@ onBeforeUnmount(() => unregister?.())
         :aria-disabled="reorder.enabled() ? undefined : 'true'"
         title="Drag, or press the up or down arrow key"
         data-testid="list-row-handle"
-        class="cwa:grid cwa:size-8 cwa:text-fg-muted cwa:hover:text-fg cwa:cursor-grab cwa:active:cursor-grabbing cwa:touch-none cwa:select-none cwa:place-items-center cwa:pointer-coarse:size-hit cwa:outline-1 cwa:outline-transparent cwa:focus-visible:outline-2 cwa:focus-visible:-outline-offset-2 cwa:focus-visible:outline-accent-fg"
+        :class="[focusRingInset, 'cwa:grid cwa:size-8 cwa:text-fg-muted cwa:hover:text-fg cwa:cursor-grab cwa:active:cursor-grabbing cwa:touch-none cwa:select-none cwa:place-items-center cwa:pointer-coarse:size-hit']"
         @pointerdown="reorder.press($event, iri, name)"
         @keydown="onKeydown"
       >

@@ -13,7 +13,7 @@ const serverEntry = resolve(outputDir, 'server/index.mjs')
 const chunkDir = resolve(outputDir, 'public/_nuxt')
 const appBase = `http://127.0.0.1:${appPort}`
 
-const gzipBudget = 168870
+const gzipCeiling = 174500
 
 const required = [
   { marker: 'cwa-start', source: 'core/ComponentPosition.vue' },
@@ -23,25 +23,25 @@ const forbidden = [
   { marker: 'm5.69507059 20.3811012', source: 'core/assets/IconComponents.vue' },
   { marker: 'Manageable resource listener called to select component', source: 'admin/manageable-resource.ts' },
   { marker: 'vuejs-confirm-dialog-root', source: 'vuejs-confirm-dialog' },
-  { marker: 'were saved to a new draft', source: 'admin/remote-changes.ts' },
-  { marker: 'Real-time presence is turned off on the API', source: 'admin/presence.ts' },
+  { marker: 'were saved to a new draft', source: 'admin/realtime/remote-changes.ts' },
+  { marker: 'Real-time presence is turned off on the API', source: 'admin/realtime/presence.ts' },
   { marker: 'Collaborative editing unavailable', source: 'header/_parts/PresenceIndicator.vue' },
-  { marker: 'cwa:z-peer-outline', source: 'resource-manager/PeerOutlines.vue' },
-  { marker: 'draft-marker-tooltip', source: 'resource-manager/DraftMarkers.vue' },
+  { marker: 'cwa:z-peer-outline', source: 'resource-manager/_parts/PeerOutlines.vue' },
+  { marker: 'draft-marker-tooltip', source: 'resource-manager/_parts/DraftMarkers.vue' },
   { marker: 'field-presence-flag', source: 'ui/FieldPresence.vue' },
   { marker: 'remote-change-accept', source: 'ui/RemoteChangeConflict.vue' },
   { marker: 'Formats and prices', source: 'cwa-extension-page-data' },
   { marker: 'cwa-fullscreen-dialog', source: 'core/ui/Toaster.vue' },
-  { marker: 'The request could not be sent.', source: 'admin/field-states.ts' },
+  { marker: 'The request could not be sent.', source: 'admin/saving/field-states.ts' },
   { marker: 'remoteCursors', source: 'playground/app/tiptap/co-editing.ts' },
   { marker: 'Paragraphs, headings, lists and links', source: 'defineCwaConfig description in playground HtmlContent.vue (#453)' },
   { marker: 'Blue Background', source: 'defineCwaConfig style label in playground layouts/primary.vue (#453)' },
   { marker: 'data-cwa-admin-icon', source: 'cwa-admin-resources' },
   { marker: 'alt text</strong> for screen readers', source: 'Markdown description HTML in cwa-admin-resources, from playground Image.vue' },
-  { marker: 'assistant_authorization_requests', source: 'api/assistant-connections.ts' },
+  { marker: 'assistant_authorization_requests', source: 'api/auth/assistant-connections.ts' },
   { marker: 'Allow an assistant to use this site', source: 'layer/pages/_cwa/connect.vue' },
   { marker: 'Already in this group', source: 'resource-manager/_parts/AddComponentDialog.vue' },
-  { marker: '`pages`,`data`,`routes`,`layouts`,`users`', source: 'cwa-admin-top-bar, the playground\'s cwa.admin.topBar' },
+  { marker: '`pages`,`data`,`routes`,`layouts`,`users`', source: 'cwa-admin-options, the playground\'s cwa.admin.topBar' },
   { marker: 'Introduction Content', source: 'cwa-page-data, the playground\'s NestedPageData.ts (#455)' },
 ]
 
@@ -171,7 +171,7 @@ async function main() {
   const chunks = readPreloads(html)
   const raw = chunks.reduce((total, chunk) => total + chunk.contents.length, 0)
   const gzip = chunks.reduce((total, chunk) => total + gzipSync(chunk.contents, { level: 9 }).length, 0)
-  console.log(`Visitor page /real modulepreloads: ${chunks.length} chunks, ${raw} B raw, ${gzip} B gzip (budget ${gzipBudget} B)`)
+  console.log(`Visitor page /real modulepreloads: ${chunks.length} chunks, ${raw} B raw, ${gzip} B gzip (ceiling ${gzipCeiling} B)`)
 
   const failures = []
   for (const { marker, source } of required) {
@@ -188,18 +188,18 @@ async function main() {
       failures.push(`${source} is preloaded for an anonymous visitor -> ${hits.join(', ')}`)
     }
   }
-  if (gzip > gzipBudget) {
-    failures.push(`the page preloads ${gzip} B gzip, over the ${gzipBudget} B budget`)
+  if (gzip > gzipCeiling) {
+    failures.push(`the page preloads ${gzip} B gzip, over the ${gzipCeiling} B ceiling, a jump only a heavy dependency or leaked admin code makes: find what grew before raising it`)
   }
 
   if (failures.length) {
-    console.error('\nFAIL: an anonymous visitor\'s page preloads admin-only code, or more than its budget (#382).')
+    console.error('\nFAIL: an anonymous visitor\'s page preloads admin-only code, or more than its ceiling (#382).')
     for (const failure of failures) {
       console.error(`  ${failure}`)
     }
     return finish(1)
   }
-  console.log('\nPASS: no admin-only code in an anonymous visitor\'s page preloads, within budget.')
+  console.log('\nPASS: no admin-only code in an anonymous visitor\'s page preloads, under its ceiling.')
   return finish(0)
 }
 

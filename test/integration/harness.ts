@@ -18,7 +18,7 @@ export function buildHarness(cassette: Cassette, opts: { manual?: boolean } = {}
   const fetcherStoreDef = new FetcherStore('cwa')
   const replay = new ReplayCwaFetch(cassette, { manual: opts.manual })
 
-  const mercure = { setMercureHubFromLinkHeader() {}, setDocsPathFromLinkHeader() {}, init() {} }
+  const mercure = { setMercureHubFromLinkHeader() {}, setDocsPathFromLinkHeader() {}, init() {}, observeExpiry() {}, liveFor() {} }
   const apiDocumentation = { setDocsPathFromLinkHeader() {} }
   const router = { currentRoute: { value: { query: {} } } }
 
@@ -28,7 +28,6 @@ export function buildHarness(cassette: Cassette, opts: { manual?: boolean } = {}
   const fetcher = new Fetcher(replay as never, manager, router as never, resourcesStoreDef)
   const resources = new Resources(resourcesStoreDef, fetcherStoreDef)
 
-  // a minimal RouteLocationNormalizedLoaded, as the route middleware would hand to fetchRoute
   const route = (path: string, meta: Record<string, unknown> = {}) => ({ path, params: {}, matched: [{}], meta: { cwa: { fetch: true }, ...meta }, query: {}, fullPath: path }) as never
 
   return {

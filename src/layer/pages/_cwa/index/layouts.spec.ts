@@ -12,6 +12,7 @@ const cwaConfig = vi.hoisted(() => ({
 }))
 vi.mock('#build/cwa-config', () => cwaConfig)
 
+vi.mock('vue-router', async () => ({ ...await vi.importActual<typeof import('vue-router')>('vue-router'), useRoute: () => ({ query: {} }) }))
 vi.mock('#cwa-layer/_composables/useListPage', () => ({
   useListPage: () => ({ goToAdd: vi.fn(), triggerReload: vi.fn(), computedItemLink: vi.fn(() => '/_cwa/layouts/x') }),
 }))
@@ -25,6 +26,7 @@ function setup(uiComponent: string) {
     shallow: true,
     global: {
       stubs: {
+        CwaAdminList: false,
         ListContent: {
           name: 'ListContent',
           props: ['fetchUrl', 'searchFields', 'columns'],
@@ -51,6 +53,10 @@ describe('/_cwa/layouts layout UI label', () => {
 
     expect(wrapper.findComponent(ListRow).props()).toMatchObject({ actions: true, to: '/_cwa/layouts/x', view: undefined })
     expect(wrapper.findComponent({ name: 'ListContent' }).props('columns').at(-1)).toMatchObject({ label: 'Actions', labelHidden: true })
+  })
+
+  test('a search matches a layout\'s reference or UI', () => {
+    expect(setup('CwaLayoutPrimary').findComponent({ name: 'ListContent' }).props('searchFields')).toEqual(['reference', 'uiComponent'])
   })
 
   test('falls back to the name without CwaLayout when the layout UI is not configured', () => {

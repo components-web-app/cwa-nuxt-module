@@ -1,3 +1,4 @@
+<!-- Renders a component position: its component (draft, live or one being added), or a placeholder while editing. -->
 <template>
   <!--cwa-start-->
   <ResourceLoader
@@ -19,7 +20,7 @@ import { computed, defineAsyncComponent, ref, toRef, useTemplateRef, watchEffect
 import ResourceLoader from './ResourceLoader.vue'
 import { useCwa, useCwaResource } from '#imports'
 import { useCwaResourceManageable } from '#cwa/composables/cwa-resource-manageable'
-import type { IriProp } from '#cwa/composables/cwa-resource'
+import type { IriProp } from '#cwa/composables/public/cwa-resource'
 import type { ManageableResourceOps } from '#cwa/admin/manageable-resource'
 import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
 

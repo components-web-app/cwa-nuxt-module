@@ -1,3 +1,4 @@
+// Shared class strings for kit fields, menus and information popovers.
 import { popoverOpen } from './open-motion'
 
 export type FieldTone = 'danger' | 'warning' | undefined
@@ -5,6 +6,8 @@ export type FieldTone = 'danger' | 'warning' | undefined
 export const fieldBox = 'cwa:flex cwa:h-control cwa:w-full cwa:min-w-0 cwa:items-center cwa:text-control cwa:text-fg cwa:transition-colors cwa:duration-(--cwa-duration-fast) cwa:ease-out cwa:motion-reduce:transition-none cwa:outline-1 cwa:outline-transparent cwa:focus-within:outline-2 cwa:focus-within:outline-offset-2 cwa:focus-within:outline-accent-fg cwa:pointer-coarse:h-hit'
 
 export const fieldDisabled = 'cwa:cursor-not-allowed cwa:text-fg-disabled'
+
+export const segmentDisabled = 'cwa:text-fg-disabled!'
 
 export const placeholderLook = (inactive: boolean) => inactive ? 'cwa:placeholder:text-fg-disabled' : 'cwa:placeholder:text-muted-on-field'
 

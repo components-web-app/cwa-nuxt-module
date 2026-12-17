@@ -1,7 +1,8 @@
+<!-- The manager bar's Page data tab: select or add the component a data page holds for a dynamic position. -->
 <script lang="ts" setup>
 import { resourcesConfig } from '#build/cwa-config'
 import { computed, ref } from 'vue'
-import { useCwaResourceManagerTab } from '#cwa/composables/cwa-resource-manager-tab'
+import { useCwaResourceManagerTab } from '#cwa/composables/public/cwa-resource-manager-tab'
 import { DEFAULT_TAB_ORDER } from '#cwa/admin/manager-tabs-resolver'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import CwaUiManagerTab from '#cwa/templates/components/ui/ManagerTab.vue'
@@ -86,7 +87,6 @@ async function addDynamicComponent() {
       return
     }
     await $cwa.resourcesManager.initAddResource(iri.value, null, $cwa.admin.resourceStackManager.resourceStack.value, pageDataProperty.value)
-    // need to add the addResourceEvent
     await $cwa.resourcesManager.setAddResourceEventResource(componentName.value, apiMetadata.endpoint, apiMetadata.isPublishable, instantAdd.value)
   }
   finally {

@@ -1,3 +1,4 @@
+// Creates every Pinia store for one Cwa instance and de-duplicates concurrent promises by scope and key.
 import { reactive } from 'vue'
 import {
   ResourcesStore,

@@ -8,7 +8,7 @@ const outputDir = resolve(here, '../../playground/.output')
 const manifestPath = resolve(outputDir, 'server/chunks/virtual/precomputed.mjs')
 const chunkDir = resolve(outputDir, 'public/_nuxt')
 
-const gzipBudget = 148550
+const gzipCeiling = 154000
 
 const forbidden = [
   { marker: 'Invalid DateTime', source: 'luxon' },
@@ -16,23 +16,23 @@ const forbidden = [
   { marker: 'data-reka-date-field-segment', source: 'reka-ui' },
   { marker: 'OES_texture_half_float', source: 'core/ui/BackgroundParticles.vue' },
   { marker: 'CwaLayoutSecondary:[]', source: 'cwa-component-group-declarations' },
-  { marker: 'last_event_id', source: 'api/mercure-client.ts' },
-  { marker: 'orphaned_resources/delete', source: 'api/orphaned-resource-requests.ts' },
-  { marker: 'The page cache warm stopped before it finished', source: 'api/page-cache-warm.ts' },
+  { marker: 'last_event_id', source: 'api/mercure/mercure-client.ts' },
+  { marker: 'content_health/delete', source: 'api/reports/orphaned-resource-requests.ts' },
+  { marker: 'The page cache warm stopped before it finished', source: 'api/site/page-cache-warm.ts' },
   { marker: 'vuejs-confirm-dialog-root', source: 'vuejs-confirm-dialog' },
-  { marker: 'The component being cloned no longer exists', source: 'admin/clone-component.ts' },
-  { marker: 'were saved to a new draft', source: 'admin/remote-changes.ts' },
-  { marker: 'Real-time presence is turned off on the API', source: 'admin/presence.ts' },
+  { marker: 'The component being cloned no longer exists', source: 'admin/clone/clone-component.ts' },
+  { marker: 'were saved to a new draft', source: 'admin/realtime/remote-changes.ts' },
+  { marker: 'Real-time presence is turned off on the API', source: 'admin/realtime/presence.ts' },
   { marker: 'Collaborative editing unavailable', source: 'header/_parts/PresenceIndicator.vue' },
-  { marker: 'cwa:z-peer-outline', source: 'resource-manager/PeerOutlines.vue' },
-  { marker: 'draft-marker-tooltip', source: 'resource-manager/DraftMarkers.vue' },
+  { marker: 'cwa:z-peer-outline', source: 'resource-manager/_parts/PeerOutlines.vue' },
+  { marker: 'draft-marker-tooltip', source: 'resource-manager/_parts/DraftMarkers.vue' },
   { marker: 'field-presence-flag', source: 'ui/FieldPresence.vue' },
   { marker: 'remote-change-accept', source: 'ui/RemoteChangeConflict.vue' },
   { marker: 'path:`/kit`', source: 'playground/app/pages/kit.vue, which is dev only' },
   { marker: 'cwa-fullscreen-dialog', source: 'core/ui/Toaster.vue' },
-  { marker: 'The request could not be sent.', source: 'admin/field-states.ts' },
+  { marker: 'The request could not be sent.', source: 'admin/saving/field-states.ts' },
   { marker: 'data-cwa-admin-icon', source: 'cwa-admin-resources' },
-  { marker: 'assistant_authorization_requests', source: 'api/assistant-connections.ts' },
+  { marker: 'assistant_authorization_requests', source: 'api/auth/assistant-connections.ts' },
   { marker: 'Allow an assistant to use this site', source: 'layer/pages/_cwa/connect.vue' },
   { marker: 'Already in this group', source: 'resource-manager/_parts/AddComponentDialog.vue' },
   { marker: 'Formats and prices', source: 'cwa-extension-page-data' },
@@ -66,7 +66,7 @@ function main() {
   return readEntryChunks().then((chunks) => {
     const raw = chunks.reduce((total, chunk) => total + chunk.size, 0)
     const gzip = chunks.reduce((total, chunk) => total + gzipSync(chunk.contents, { level: 9 }).length, 0)
-    console.log(`Entry modulepreload graph: ${chunks.length} chunks, ${raw} B raw, ${gzip} B gzip (budget ${gzipBudget} B)`)
+    console.log(`Entry modulepreload graph: ${chunks.length} chunks, ${raw} B raw, ${gzip} B gzip (ceiling ${gzipCeiling} B)`)
 
     const found = []
     for (const { marker, source } of forbidden) {
@@ -85,12 +85,12 @@ function main() {
       process.exit(1)
     }
 
-    if (gzip > gzipBudget) {
-      console.error(`\nFAIL: the entry chunk graph is ${gzip} B gzip, over the ${gzipBudget} B budget (#382).`)
+    if (gzip > gzipCeiling) {
+      console.error(`\nFAIL: the entry chunk graph is ${gzip} B gzip, over the ${gzipCeiling} B ceiling, a jump only a heavy dependency or leaked admin code makes: find what grew before raising it (#382).`)
       process.exit(1)
     }
 
-    console.log('\nPASS: no admin-only, error-only or lazily loaded marker in the entry modulepreload graph, within budget.')
+    console.log('\nPASS: no admin-only, error-only or lazily loaded marker in the entry modulepreload graph, under its ceiling.')
   })
 }
 

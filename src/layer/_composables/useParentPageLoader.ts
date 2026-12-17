@@ -1,7 +1,8 @@
+// Loads the pages offered as a page's parent.
 import { ref } from 'vue'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 import { useCwa } from '#imports'
-import { fetchAllMembers } from './fetchAllMembers'
+import { fetchAllMembers } from '#cwa/api/fetcher/fetch-all-members'
 
 export const useParentPageLoader = () => {
   const $cwa = useCwa()

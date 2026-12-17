@@ -1,3 +1,4 @@
+<!-- A cross icon for close and clear actions, in the current text colour. -->
 <template>
   <svg
     xmlns="http://www.w3.org/2000/svg"

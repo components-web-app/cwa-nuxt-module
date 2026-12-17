@@ -1,3 +1,4 @@
+<!-- The two-factor setup step: choose a method, turn it on and save the recovery codes. -->
 <template>
   <AuthTemplate
     ref="template"
@@ -60,7 +61,7 @@
       <button
         v-if="!codes"
         type="button"
-        class="cwa:inline-flex cwa:min-h-target cwa:cursor-pointer cwa:items-center cwa:border-0 cwa:bg-transparent cwa:p-0 cwa:text-label cwa:text-fg-muted cwa:underline cwa:underline-offset-4 cwa:outline-1 cwa:outline-transparent cwa:hover:text-fg cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-accent-fg"
+        :class="[focusRing, 'cwa:inline-flex cwa:min-h-target cwa:cursor-pointer cwa:items-center cwa:border-0 cwa:bg-transparent cwa:p-0 cwa:text-label cwa:text-fg-muted cwa:underline cwa:underline-offset-4 cwa:hover:text-fg']"
         data-testid="two-factor-restart"
         @click="$emit('restart')"
       >
@@ -74,15 +75,17 @@
       <div class="cwa:mt-stack cwa:flex cwa:flex-col cwa:items-center">
         <button
           type="button"
-          class="cwa:inline-flex cwa:min-h-target cwa:cursor-pointer cwa:items-center cwa:border-0 cwa:bg-transparent cwa:p-0 cwa:text-label cwa:text-fg-muted cwa:underline cwa:underline-offset-4 cwa:outline-1 cwa:outline-transparent cwa:hover:text-fg cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-accent-fg"
+          :class="[focusRing, 'cwa:inline-flex cwa:min-h-target cwa:cursor-pointer cwa:items-center cwa:border-0 cwa:bg-transparent cwa:p-0 cwa:text-label cwa:text-fg-muted cwa:underline cwa:underline-offset-4 cwa:hover:text-fg']"
           :aria-disabled="skipping ? 'true' : undefined"
+          :aria-describedby="showSkipOnce ? skipOnceId : undefined"
           data-testid="two-factor-skip"
           @click="skip"
         >
           {{ setupSkipLabel(skipDays) }}
         </button>
         <p
-          v-if="skipOnce && skipDays !== null"
+          v-if="showSkipOnce"
+          :id="skipOnceId"
           class="cwa:m-0 cwa:text-label cwa:text-fg-muted"
           data-testid="two-factor-skip-once"
         >
@@ -94,7 +97,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { focusRing } from '#cwa/templates/components/core/ui/focus-ring'
+import { computed, nextTick, onMounted, ref, useId, useTemplateRef, watch } from 'vue'
 import AuthTemplate from './_parts/AuthTemplate.vue'
 import CwaUiToggle from '../../ui/Toggle.vue'
 import CwaUiInput from '../../ui/Input.vue'
@@ -102,10 +106,10 @@ import Spinner from '../../ui/Spinner.vue'
 import TotpSetup from '../../core/two-factor/TotpSetup.vue'
 import RecoveryCodes from '../../core/two-factor/RecoveryCodes.vue'
 import EnrolMethodChoice from '../../core/two-factor/EnrolMethodChoice.vue'
-import { confirmTotp, enrolOptions, readTwoFactorStatus, registerFirstPasskey, setupSkipLabel, skipTwoFactorSetup, startPasskeyEnrolment, startTotp, twoFactorRefusal } from '#cwa/api/two-factor'
-import type { TwoFactorEnrolMethod } from '#cwa/api/two-factor'
-import { canUsePasskeys, createPasskey, PasskeyError } from '#cwa/api/passkeys'
-import { useCwa } from '#cwa/composables/cwa'
+import { confirmTotp, enrolOptions, readTwoFactorStatus, registerFirstPasskey, setupSkipLabel, skipTwoFactorSetup, startPasskeyEnrolment, startTotp, twoFactorRefusal } from '#cwa/api/auth/two-factor'
+import type { TwoFactorEnrolMethod } from '#cwa/api/auth/two-factor'
+import { canUsePasskeys, createPasskey, PasskeyError } from '#cwa/api/auth/passkeys'
+import { useCwa } from '#cwa/composables/public/cwa'
 
 const { main = true, confirmPassword = false, restartText = '< Back to sign in', takeFocus = false } = defineProps<{
   main?: boolean
@@ -135,6 +139,8 @@ const site = ref('')
 const canSkip = ref(false)
 const skipDays = ref<number | null>(null)
 const skipOnce = ref(false)
+const skipOnceId = useId()
+const showSkipOnce = computed(() => skipOnce.value && skipDays.value !== null)
 const skipping = ref(false)
 const template = useTemplateRef<InstanceType<typeof AuthTemplate>>('template')
 

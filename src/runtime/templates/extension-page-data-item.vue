@@ -1,3 +1,4 @@
+<!-- The page data dialog opened from an extension's page data list. -->
 <template>
   <PageResourceAdminModal
     :resource-type="resourceType"

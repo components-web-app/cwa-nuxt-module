@@ -1,3 +1,4 @@
+// State of the auth store: the signed-in user, their roles and whether the session ended.
 import { reactive } from 'vue'
 import type { CwaResource } from '../../../resources/resource-utils'
 

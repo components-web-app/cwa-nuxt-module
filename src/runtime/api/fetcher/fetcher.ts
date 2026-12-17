@@ -1,3 +1,4 @@
+// Fetches routes, manifests and resources with their nested resources and request headers.
 import type { LocationQuery, RouteLocationNormalizedLoaded, Router } from 'vue-router'
 import type { FetchResponse } from 'ofetch'
 import {
@@ -259,7 +260,6 @@ export default class Fetcher {
         this.fetchStatusManager.setManifestIrisByDepth({ token: event.token, resourceIris: resourceTree })
         const flatPaths = resourceTree.flatMap(flattenManifestNode)
         if (flatPaths.length) {
-          // need to await otherwise we were getting resource responses from the API in different orders on fast page changes and then the original old request could finish after the new one and result in an error message, not saved as token is no longer current
           await this.fetchBatch({ paths: flatPaths, token: event.token, background: event.background, pageQuery: event.pageQuery })
         }
       }

@@ -1,4 +1,6 @@
+<!-- A pressed or not filter button coloured by page type, for the Pages list. -->
 <script setup lang="ts">
+import { focusRing } from '#cwa/templates/components/core/ui/focus-ring'
 import CheckGlyph from './CheckGlyph.vue'
 
 export type FilterToggleColour = 'static' | 'dynamic'
@@ -22,8 +24,8 @@ const looks: Record<FilterToggleColour, { mark: string, on: string }> = {
     :aria-pressed="pressed ? 'true' : 'false'"
     data-testid="filter-toggle"
     :data-colour="colour"
-    class="cwa:inline-flex cwa:h-control cwa:shrink-0 cwa:cursor-pointer cwa:items-center cwa:gap-2 cwa:whitespace-nowrap cwa:ps-3 cwa:pe-3.5 cwa:text-label cwa:outline-1 cwa:outline-transparent cwa:transition-colors cwa:duration-(--cwa-duration-fast) cwa:ease-out cwa:motion-reduce:transition-none cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-accent-fg cwa:pointer-coarse:h-hit"
-    :class="pressed ? looks[colour].on : 'cwa:bg-field cwa:text-fg cwa:hover:bg-field-hover'"
+    class="cwa:inline-flex cwa:h-control cwa:shrink-0 cwa:cursor-pointer cwa:items-center cwa:gap-2 cwa:whitespace-nowrap cwa:ps-3 cwa:pe-3.5 cwa:text-label cwa:transition-colors cwa:duration-(--cwa-duration-fast) cwa:ease-out cwa:motion-reduce:transition-none cwa:pointer-coarse:h-hit"
+    :class="[focusRing, pressed ? looks[colour].on : 'cwa:bg-field cwa:text-fg cwa:hover:bg-field-hover']"
     @click="pressed = !pressed"
   >
     <CheckGlyph

@@ -1,3 +1,4 @@
+<!-- A small down-pointing triangle glyph for selects, lists and pagination. -->
 <template>
   <svg
     viewBox="0 0 10 6"

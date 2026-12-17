@@ -1,3 +1,4 @@
+// Moves focus to an element, making it focusable for that moment if it is not already.
 export function moveFocus(element: HTMLElement | null | undefined) {
   if (!element) {
     return

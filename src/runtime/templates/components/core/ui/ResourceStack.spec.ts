@@ -30,7 +30,7 @@ async function openStack(props: Record<string, unknown> = {}, announce = vi.fn()
   const wrapper = mount(ResourceStack, {
     props: { levels: levels(3), at: { x: 400, y: 300 }, select, returnTo, onClose, ...props },
     attachTo: document.body,
-    global: { provide: { [announceKey as symbol]: announce } },
+    global: { provide: { [announceKey as symbol]: announce }, stubs: { transition: false } },
   })
   await flushPromises()
   const panel = document.querySelector<HTMLElement>('[data-testid="resource-stack"]')!
@@ -644,6 +644,10 @@ describe('ResourceStack (#461)', () => {
       await new Promise(resolve => setTimeout(resolve, 260))
     }
 
+    function slidOut() {
+      return new Promise(resolve => setTimeout(resolve, 50))
+    }
+
     test('below sm it opens as a modal bottom sheet labelled by its Select a resource header, with no Close of its own, holding the same tree', async () => {
       const { panel, tree } = await openStack()
 
@@ -680,39 +684,43 @@ describe('ResourceStack (#461)', () => {
       expect(document.querySelector('[data-testid="resource-stack"]')).not.toBeNull()
     })
 
-    test('a swipe down, and Escape, close it and return focus to the opener', async () => {
+    test('a swipe down, and Escape, close it and return focus to the opener, and say it closed once it has slid out', async () => {
       const { onClose, returnTo } = await openStack()
 
       await swipe()
       await flushPromises()
-      expect(onClose).toHaveBeenCalledTimes(1)
       expect(document.activeElement).toBe(returnTo)
+      await slidOut()
+      expect(onClose).toHaveBeenCalledTimes(1)
 
       const again = await openStack()
       again.tree.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
       await flushPromises()
-      expect(again.onClose).toHaveBeenCalledTimes(1)
       expect(document.activeElement).toBe(again.returnTo)
+      expect(again.onClose).not.toHaveBeenCalled()
+      await slidOut()
+      expect(again.onClose).toHaveBeenCalledTimes(1)
     })
 
-    test('the page behind is inert while it is open, and not after', async () => {
-      const { wrapper, panel } = await openStack()
-      const container = (wrapper.vm.$.appContext.app as unknown as { _container: HTMLElement })._container
+    test('the rest of the page is hidden from assistive technology while it is open, and not after', async () => {
+      const { panel } = await openStack()
+      const container = document.querySelector<HTMLElement>('[data-v-app]')!
 
-      expect(container.hasAttribute('inert')).toBe(true)
       expect(container.contains(panel)).toBe(false)
+      expect(container.getAttribute('aria-hidden')).toBe('true')
       await swipe()
       await flushPromises()
-      expect(container.hasAttribute('inert')).toBe(false)
+      expect(container.getAttribute('aria-hidden')).toBeNull()
     })
 
-    test('choosing a level selects it and closes the sheet', async () => {
+    test('choosing a level selects it and closes the sheet once it has slid out', async () => {
       const { panel, select, onClose } = await openStack()
 
       nameRow(item(panel, 'Component position')).click()
       await flushPromises()
-
       expect(select).toHaveBeenCalledWith('1')
+      await slidOut()
+
       expect(onClose).toHaveBeenCalledTimes(1)
     })
 

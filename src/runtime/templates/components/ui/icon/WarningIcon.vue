@@ -1,3 +1,4 @@
+<!-- A warning icon, an exclamation mark in a circle, in the current text colour. -->
 <template>
   <svg
     xmlns="http://www.w3.org/2000/svg"

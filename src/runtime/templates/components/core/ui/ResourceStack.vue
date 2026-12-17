@@ -1,4 +1,6 @@
+<!-- The resource stack menu of levels under the pointer, for the right-click menu and the path selector. -->
 <script setup lang="ts">
+import { focusRing } from '#cwa/templates/components/core/ui/focus-ring'
 import { computed, h, nextTick, onBeforeUnmount, onMounted, ref, useId, useTemplateRef, watch } from 'vue'
 import type { VNode } from 'vue'
 import { createReusableTemplate } from '@vueuse/core'
@@ -7,7 +9,7 @@ import BottomSheet from './BottomSheet.vue'
 import { placeResourceStack } from './resource-stack'
 import type { ResourceStackLevel, StackPoint } from './resource-stack'
 import { useAnnounce } from './field-context'
-import { opensAsSheet } from './sheet-media'
+import { opensAsSheet, prefersReducedMotion } from './sheet-media'
 
 const { levels, selected, at, label = 'Select a resource', limit = 5, select, minWidth, avoid, returnTo, trigger, keyboard = false } = defineProps<{
   levels: ResourceStackLevel[]
@@ -94,7 +96,7 @@ function place() {
 }
 
 function reducedMotion(panel: HTMLElement) {
-  return typeof panel.animate !== 'function' || !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  return typeof panel.animate !== 'function' || prefersReducedMotion()
 }
 
 async function standsPlaced(panel: HTMLElement) {
@@ -132,7 +134,7 @@ const stopPlacing = watch(tree, async (element) => {
   revealed.value = true
   await nextTick()
   element.focus(keyboard ? { preventScroll: true } : { preventScroll: true, focusVisible: false } as FocusOptions)
-  placed && settle((placed.panel.firstElementChild as HTMLElement | null) ?? placed.panel)
+  placed && settle(element.parentElement ?? placed.panel)
 }, { flush: 'post' })
 
 function close(refocus: boolean) {
@@ -140,7 +142,7 @@ function close(refocus: boolean) {
     return
   }
   open.value = false
-  emit('close')
+  !sheet && emit('close')
   const target = returnTo ?? opener
   !sheet && refocus && target?.isConnected && target.focus({ preventScroll: true })
 }
@@ -385,7 +387,7 @@ defineExpose({ close, contentId: computed(() => position.value && dialogId()) })
         type="button"
         :tabindex="sheet ? 0 : -1"
         data-testid="resource-stack-more"
-        class="cwa:min-h-6 cwa:cursor-pointer cwa:text-helper cwa:text-accent-fg cwa:underline cwa:underline-offset-2 cwa:outline-1 cwa:outline-transparent cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-accent-fg"
+        :class="[focusRing, 'cwa:min-h-6 cwa:cursor-pointer cwa:text-helper cwa:text-accent-fg cwa:underline cwa:underline-offset-2']"
         @keydown="onMoreKeydown"
         @click="showMore"
       >
@@ -405,6 +407,7 @@ defineExpose({ close, contentId: computed(() => position.value && dialogId()) })
     :return-to="returnTo ?? opener"
     test-id="resource-stack"
     @update:open="onOpenChange"
+    @closed="emit('close')"
     @pointer-down-outside="onPointerDownOutside"
     @escape-key-down="onEscape"
   >

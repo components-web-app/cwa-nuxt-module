@@ -2,14 +2,14 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { consola } from 'consola'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import { defineComponent, h, nextTick, ref } from 'vue'
+import { nextTick } from 'vue'
 import { axe } from '../../../../../test/utils/axe'
 import { drawsFocusRing } from '../../../../../test/utils/focus-ring'
 import { fakeFieldModel } from '../../../../../playground/app/kit/fake-field-model'
 import Select from './Select.vue'
 import { failingInk, shownFill } from '../../../../../test/utils/kit-css'
 import Field from '../core/ui/Field.vue'
-import { useCwaSelect } from '#cwa/composables/cwa-select'
+import { fieldDisabled } from '../core/ui/field-looks'
 
 enableAutoUnmount(afterEach)
 
@@ -141,27 +141,6 @@ describe('CwaUiSelect (#460)', () => {
     warn.mockRestore()
   })
 
-  test('takes the model and options of useCwaSelect, with a null option as None', async () => {
-    const source = ref<any>('wide')
-    const Host = defineComponent({
-      setup() {
-        const { model, options: selectOptions } = useCwaSelect(source, [{ label: 'Default', value: null }, { label: 'Wide', value: 'wide' }])
-        return () => h(Select, { 'label': 'Layout', 'nullable': true, 'options': selectOptions.value as any, 'modelValue': model.value as string | null, 'onUpdate:modelValue': (value: unknown) => {
-          model.value = value as string | null
-        } })
-      },
-    })
-    const wrapper = mount(Host, { attachTo: document.body })
-    expect(wrapper.get('[data-testid="select-trigger"]').text()).toBe('Wide')
-
-    const menu = await open(wrapper as unknown as ReturnType<typeof mountSelect>)
-    option(menu, 'Default').dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'mouse' }))
-    await flushPromises()
-
-    expect(source.value).toBeNull()
-    expect(wrapper.get('[data-testid="select-trigger"]').text()).toBe('Default')
-  })
-
   test('a placeholder shows when nothing is chosen and the select is not nullable', () => {
     const wrapper = mountSelect({ modelValue: null, placeholder: 'Pick a layout' })
 
@@ -241,5 +220,12 @@ describe('text on a highlighted option (#660)', () => {
     for (const label of ['Default', 'Wide', 'Full bleed']) {
       expect(highlight(option(menu, label)), label).toEqual([])
     }
+  })
+
+  test('disabled, it takes the shared disabled look', () => {
+    const look = (disabled: boolean) => mountSelect({ disabled }).get('[data-testid="select-trigger"]').classes()
+
+    expect(look(true)).toEqual(expect.arrayContaining(fieldDisabled.split(' ')))
+    expect(look(false).filter(name => fieldDisabled.split(' ').includes(name))).toEqual([])
   })
 })

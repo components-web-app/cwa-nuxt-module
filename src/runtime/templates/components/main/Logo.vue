@@ -1,3 +1,4 @@
+<!-- CwaLogo: the CWA logo as an inline SVG in the current text colour. -->
 <template>
   <svg
     width="906px"

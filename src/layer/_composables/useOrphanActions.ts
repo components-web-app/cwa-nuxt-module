@@ -1,10 +1,11 @@
+// The orphan reports' confirm, delete, re-read and View steps, shared by both reports.
 import { computed, ref } from 'vue'
 import type { Ref } from 'vue'
 import { consola as logger } from 'consola'
-import { useCwa } from '#cwa/composables/cwa'
-import { useCwaConfirm } from '#cwa/composables/cwa-confirm'
-import type { CwaConfirmOptions } from '#cwa/composables/cwa-confirm'
-import { orphanedResourceEndpoint } from '#cwa/api/orphaned-resources'
+import { useCwa } from '#cwa/composables/public/cwa'
+import { useCwaConfirm } from '#cwa/composables/public/cwa-confirm'
+import type { CwaConfirmOptions } from '#cwa/types/confirm'
+import { orphanedResourceEndpoint } from '#cwa/api/reports/orphaned-resources'
 import { isNotFound, statusLabel } from './useOrphanReport'
 
 export interface DeletableRow {

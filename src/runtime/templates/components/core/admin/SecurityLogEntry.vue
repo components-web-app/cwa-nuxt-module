@@ -1,12 +1,15 @@
+<!-- One security log entry's detail: who, what, the target, the result and the browser. -->
 <script setup lang="ts">
+import { focusRing } from '#cwa/templates/components/core/ui/focus-ring'
 import { computed } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 import CwaUiDialog from '#cwa/templates/components/ui/Dialog.vue'
 import CwaUiBadge from '#cwa/templates/components/ui/Badge.vue'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import CopyableText from './CopyableText.vue'
-import type { AuditLogEntry } from '#cwa/api/audit-log'
-import { actedByAssistant, browserName, entryActor, entryAssistantName, entryImpersonator, entryProvider, entryReason, entryResult, eventWords, isDeletedUser, isUnknownUsername, targetName, targetTypeWords } from '#cwa/admin/audit-log-values'
+import type { AuditLogEntry } from '#cwa/api/reports/audit-log'
+import { actedByAssistant, browserName, entryActor, entryAssistantName, entryImpersonator, entryProvider, entryReason, entryResult, eventWords, isUnknownUsername, targetName, targetTypeWords } from '#cwa/admin/settings/audit-log-values'
+import { isDeletedUser } from '#cwa/admin/settings/log-words'
 import { formatDateTime } from '#cwa/resources/date-time-input'
 
 const { entry } = defineProps<{
@@ -18,7 +21,7 @@ const emit = defineEmits<{
   filter: [filter: { actor: string } | { target: string }]
 }>()
 
-const linkLook = 'cwa:text-label cwa:text-accent-fg cwa:underline cwa:underline-offset-2 cwa:outline-1 cwa:outline-transparent cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-accent-fg'
+const linkLook = `${focusRing} cwa:text-label cwa:text-accent-fg cwa:underline cwa:underline-offset-2`
 
 const title = computed(() => eventWords(entry))
 const person = computed(() => entryActor(entry))

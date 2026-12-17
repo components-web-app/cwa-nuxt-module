@@ -6,6 +6,7 @@ import List from './List.vue'
 import ListRow from '../../core/admin/ListRow.vue'
 import { axe } from '../../../../../../test/utils/axe'
 import { drawsFocusRing } from '../../../../../../test/utils/focus-ring'
+import { deferred } from '../../../../../../test/utils/deferred'
 
 enableAutoUnmount(afterEach)
 
@@ -27,9 +28,9 @@ vi.mock('vue-router', async () => {
   return { ...mod, useRoute: () => mocks.route, useRouter: () => ({ push: mocks.push, replace: vi.fn() }) }
 })
 
-vi.mock('#cwa/composables/cwa-toast', () => ({ useCwaToast: () => ({ show: mocks.show, dismiss: mocks.dismiss }) }))
+vi.mock('#cwa/composables/public/cwa-toast', () => ({ useCwaToast: () => ({ show: mocks.show, dismiss: mocks.dismiss }) }))
 
-vi.mock('#cwa/composables/cwa', () => ({
+vi.mock('#cwa/composables/public/cwa', () => ({
   useCwa: () => ({
     fetch: mocks.fetch,
     resources: { getResource: (iri: string) => ref(iri === '/m/card' ? { data: { '@id': iri, 'name': 'Card', 'position': 7 } } : null) },
@@ -45,16 +46,6 @@ vi.mock('#cwa/composables/cwa', () => ({
 const methods = ['Card', 'PayPal', 'Invoice', 'Cash'].map(name => ({ '@id': `/m/${name.toLowerCase()}`, name }))
 let serverOrder = methods
 let save: ReturnType<typeof vi.fn>
-
-function deferred() {
-  let resolve!: () => void
-  let reject!: (error: unknown) => void
-  const promise = new Promise<void>((done, fail) => {
-    resolve = done
-    reject = fail
-  })
-  return { promise, resolve, reject }
-}
 
 async function mountList(props: Record<string, unknown> = {}) {
   const wrapper = mount(List, {

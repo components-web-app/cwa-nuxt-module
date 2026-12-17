@@ -1,9 +1,17 @@
-import type { ModelValue } from '../composables/cwa-select'
-import type { ImageDownscaleOptions } from '../files/image-downscale'
+// Shared types for component config, page data config, site settings and module options.
+import type { ImageDownscaleOptions } from '../composables/image-downscale'
 import type { DefineComponent, GlobalComponents } from 'vue'
 import type { CwaComponentName, CwaComponentStyles, CwaComponentUis } from '#build/cwa-component-names'
 
 export type GlobalComponentNames = keyof GlobalComponents
+
+export type ModelValue = undefined | string | number | boolean | object | null | (string | number | boolean | object)[]
+
+export interface SelectOption {
+  label: string
+  value: ModelValue
+  disabled?: boolean
+}
 
 export type CwaAllowedComponentRule = {
   [Name in CwaComponentName]: { component: Name, ui?: CwaComponentUis[Name][], styles?: CwaComponentStyles[Name][] }
@@ -196,4 +204,12 @@ export interface CwaModuleOptions {
     reportOnly?: boolean
   }
   layoutName?: string
+}
+
+export type CwaRuntimeOptions = Pick<CwaModuleOptions, 'storeName' | 'siteConfig' | 'routeCacheLimit' | 'realtime' | 'upload' | 'layoutName'> & {
+  staticRender: boolean
+  pageCacheEnabled: boolean
+  auth?: {
+    clearCachesOnSessionEnd: string[]
+  }
 }

@@ -1,7 +1,8 @@
+// Works out a route's locked path prefix and recommended path, and if a parent holds the page back.
 import { computed, ref, watch } from 'vue'
 import slugify from 'slugify'
-import { useCwa } from '#cwa/composables/cwa'
-import { getRouteLiveState, routePublicationFromResource } from '#cwa/resources/route-publication'
+import { useCwa } from '#cwa/composables/public/cwa'
+import { getRouteLiveState, routePublicationFromResource } from '#cwa/templates/components/core/admin/route-publication'
 
 export function pathOfRouteIri(iri?: string | null) {
   return iri ? iri.replace(/^.*\/_\/routes\//, '').replace(/%25(?=[0-9a-f]{2})/gi, '%') : undefined

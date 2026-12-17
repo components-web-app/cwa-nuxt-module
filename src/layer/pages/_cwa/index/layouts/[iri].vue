@@ -1,3 +1,4 @@
+<!-- The layout dialog, for adding and editing a layout. -->
 <template>
   <CwaUiDialog
     v-if="localResourceData || isLoading || loadFailed"
@@ -109,7 +110,7 @@ import CwaUiAlert from '#cwa/templates/components/ui/Alert.vue'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import type { MenuEntry } from '#cwa/templates/components/core/ui/menu-entries'
 import type { DialogTab } from '#cwa/templates/components/core/ui/dialog-form'
-import { useCwaConfirm } from '#cwa/composables/cwa-confirm'
+import { useCwaConfirm } from '#cwa/composables/public/cwa-confirm'
 import { selectedStyleKeys } from '#cwa/composables/cwa-styles'
 import type { CwaStyles } from '#cwa/types'
 
@@ -222,7 +223,7 @@ function saveResource() {
 
 async function handleDeleteClick() {
   const iri = resource.value?.['@id']
-  const notice = iri ? await import('#cwa/admin/resource-confirm').then(({ editingNotice }) => editingNotice($cwa, iri)).catch(() => undefined) : undefined
+  const notice = iri ? await import('#cwa/admin/dialogs/resource-confirm').then(({ editingNotice }) => editingNotice($cwa, iri)).catch(() => undefined) : undefined
   const confirmed = await confirm({
     title: `Delete “${layoutName.value || dialogTitle.value}”?`,
     lines: [

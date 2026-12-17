@@ -1,3 +1,4 @@
+<!-- An eye icon for showing or viewing, in the current text colour. -->
 <template>
   <svg
     viewBox="0 0 35 23"

@@ -1,3 +1,4 @@
+<!-- The header's path selector: names the selection and opens the resource stack to choose a level. -->
 <template>
   <div v-if="name">
     <button
@@ -9,8 +10,8 @@
       :aria-controls="hasLevels && isOpen ? stack?.contentId : undefined"
       :aria-disabled="hasLevels ? undefined : 'true'"
       :aria-label="hasLevels ? `${name}, choose another level` : undefined"
-      class="cwa:flex cwa:min-h-9 cwa:items-center cwa:pointer-coarse:min-h-hit cwa:gap-2 cwa:border cwa:border-line-strong cwa:bg-neutral-800 cwa:px-3 cwa:py-1.5 cwa:text-label cwa:text-white cwa:outline-1 cwa:outline-transparent cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-accent-fg"
-      :class="hasLevels ? 'cwa:cursor-pointer cwa:hover:border-fg cwa:hover:bg-field-hover' : 'cwa:cursor-default'"
+      class="cwa:flex cwa:min-h-9 cwa:items-center cwa:pointer-coarse:min-h-hit cwa:gap-2 cwa:border cwa:border-line-strong cwa:bg-neutral-800 cwa:px-3 cwa:py-1.5 cwa:text-label cwa:text-white"
+      :class="[focusRing, hasLevels ? 'cwa:cursor-pointer cwa:hover:border-fg cwa:hover:bg-field-hover' : 'cwa:cursor-default']"
       @click="toggle"
     >
       <span
@@ -38,22 +39,22 @@
       :select="select"
       @close="isOpen = false"
     />
-    <span
-      role="status"
-      aria-live="polite"
-      class="cwa:sr-only"
+    <LiveRegion
       data-testid="path-selector-announcer"
-    >{{ announcer.message.value }}</span>
+      :message="announcer.message.value"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
+import LiveRegion from '#cwa/templates/components/core/ui/LiveRegion.vue'
+import { focusRing } from '#cwa/templates/components/core/ui/focus-ring'
 import { computed, defineAsyncComponent, provide, ref, useTemplateRef, watch } from 'vue'
 import { useRouter } from '#app/composables/router'
 import { resourceStackLevels } from '#cwa/templates/components/core/ui/resource-stack'
 import { createAnnouncer } from '#cwa/templates/components/core/ui/field-context'
 import { announceKey } from '#cwa/templates/components/core/ui/field-keys'
-import { useCwa } from '#cwa/composables/cwa'
+import { useCwa } from '#cwa/composables/public/cwa'
 import { opensAsSheet } from '#cwa/templates/components/core/ui/sheet-media'
 
 const ResourceStack = defineAsyncComponent(() => import('#cwa/templates/components/core/ui/ResourceStack.vue'))

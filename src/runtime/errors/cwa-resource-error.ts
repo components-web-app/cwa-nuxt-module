@@ -1,3 +1,4 @@
+// The error type for a failed resource fetch, and a wrapper that builds one from any thrown error.
 export interface CwaResourceErrorObject {
   message?: string
   statusCode?: number

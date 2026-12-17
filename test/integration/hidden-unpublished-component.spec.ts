@@ -5,11 +5,11 @@ import type { AddressInfo } from 'node:net'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { createPinia, setActivePinia } from 'pinia'
-import * as processComposables from '#cwa/composables/process'
+import * as processComposables from '#cwa/utils/process'
 import CwaFetch from '#cwa/api/fetcher/cwa-fetch'
 import Fetcher from '#cwa/api/fetcher/fetcher'
 import FetchStatusManager from '#cwa/api/fetcher/fetch-status-manager'
-import MercureClient from '#cwa/api/mercure-client'
+import MercureClient from '#cwa/api/mercure/mercure-client'
 import { Resources } from '#cwa/resources/resources'
 import { ResourceTypeFromIri } from '#cwa/resources/resource-utils'
 import { FetcherStore } from '#cwa/storage/stores/fetcher/fetcher-store'
@@ -84,7 +84,7 @@ function buildClientApp() {
   const resourcesStoreDefinition = new ResourcesStore('cwa')
   const fetcherStoreDefinition = new FetcherStore('cwa')
   const cwaFetch = new CwaFetch(apiUrl)
-  const mercure = { setMercureHubFromLinkHeader() {}, setDocsPathFromLinkHeader() {}, init() {} }
+  const mercure = { setMercureHubFromLinkHeader() {}, setDocsPathFromLinkHeader() {}, init() {}, observeExpiry() {}, liveFor() {} }
   const apiDocumentation = { setDocsPathFromLinkHeader() {} }
   const nuxtApp = { runWithContext: (fn: () => unknown) => fn() }
   const manager = new FetchStatusManager(fetcherStoreDefinition, mercure as never, apiDocumentation as never, resourcesStoreDefinition, undefined, nuxtApp as never)

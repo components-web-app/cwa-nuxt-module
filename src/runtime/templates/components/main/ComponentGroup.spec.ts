@@ -6,12 +6,12 @@ import { computed, reactive, ref } from 'vue'
 import ComponentPosition from '../core/ComponentPosition.vue'
 import ComponentGroup from './ComponentGroup.vue'
 import { CwaResourceApiStatuses, NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
-import { ComponentGroupUtilSynchronizer } from '#cwa/templates/components/main/ComponentGroup.Util.Synchronizer'
-import * as cwaComposables from '#cwa/composables/cwa'
+import { ComponentGroupUtilSynchronizer } from '#cwa/templates/components/main/_parts/component-group-synchronizer'
+import * as cwaComposables from '#cwa/composables/public/cwa'
 import * as cwaResourceManageableComposables from '#cwa/composables/cwa-resource-manageable'
-import { useComponentGroupPositions } from '#cwa/templates/components/main/ComponentGroup.Util.Positions'
+import { useComponentGroupPositions } from '#cwa/templates/components/main/_parts/component-group-positions'
 
-vi.mock('./ComponentGroup.Util.Synchronizer', () => {
+vi.mock('./_parts/component-group-synchronizer', () => {
   return {
     ComponentGroupUtilSynchronizer: vi.fn(function () {
       return {
@@ -21,7 +21,7 @@ vi.mock('./ComponentGroup.Util.Synchronizer', () => {
   }
 })
 
-vi.mock('./ComponentGroup.Util.Positions', () => {
+vi.mock('./_parts/component-group-positions', () => {
   return {
     useComponentGroupPositions: vi.fn(() => {
       return {
@@ -98,8 +98,6 @@ function createWrapper(ops: {
       },
     }
   })
-
-  // vi.spyOn(cwaResourceManageableComposables, 'useCwaResourceManageable').mockImplementation
 
   return mount(ComponentGroup, {
     props: {
@@ -243,7 +241,7 @@ describe('ComponentGroup', () => {
         const wrapper = createWrapper()
 
         expect(wrapper.vm.componentPositions).toBeUndefined()
-        void wrapper.vm.resource // ensure getComponentGroupByReference mock is always consumed
+        void wrapper.vm.resource
       })
 
       test('should return resource component positions from resources store', () => {
@@ -333,7 +331,7 @@ describe('ComponentGroup', () => {
           isEditing,
         })
 
-        void wrapper.vm.resource // ensure getComponentGroupByReference mock is always consumed
+        void wrapper.vm.resource
         expect(wrapper.vm.signedInAndResourceExists).toEqual(expected)
       })
     })
@@ -645,43 +643,6 @@ describe('ComponentGroup', () => {
       const synced = vi.mocked(ComponentGroupUtilSynchronizer).mock.results[0]!.value.createSyncWatcher
       expect(synced).toHaveBeenCalledOnce()
       expect(synced.mock.lastCall[0]).not.toHaveProperty('hideComponentSearch')
-    })
-
-    // todo: intermittent issues with this test failing and I think is also causing hanging process sometimes
-    test.todo('Watcher is called with correct options', () => {
-      const resourceWatchHandler = vi.fn()
-      const resolvedResource = {
-        data: undefined,
-        apiState: {},
-      }
-      vi.spyOn(cwaResourceManageableComposables, 'useCwaResourceManageable').mockImplementation(() => {
-        return {
-          resourceWatchHandler,
-        }
-      })
-      vi.spyOn(mockCwaResources, 'getResource').mockImplementationOnce(() => {
-        return {
-          value: {
-            data: {
-              reference: 'anything',
-            },
-          },
-        }
-      })
-      vi.spyOn(mockCwaResources, 'getComponentGroupByReference').mockImplementationOnce(() => {
-        return resolvedResource
-      })
-      const wrapper = createWrapper()
-
-      const watchCall = vue.watch.mock.lastCall
-      expect(watchCall[0][0].value).toEqual(wrapper.vm.componentPositions)
-      expect(watchCall[0][1].value).toEqual(wrapper.vm.signedInAndResourceExists)
-      expect(watchCall[0][2].value).toEqual(wrapper.vm.resource)
-      expect(watchCall[1]).toEqual(wrapper.vm.managerWatchCallback)
-      expect(watchCall[2]).toEqual({
-        immediate: true,
-        flush: 'post',
-      })
     })
   })
 

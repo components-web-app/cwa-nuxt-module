@@ -1,3 +1,4 @@
+<!-- Site settings, with the change history and security log tabs. -->
 <template>
   <ListHeading :title="contentAdmin ? 'Site settings' : 'Security log'" />
   <div class="cwa:mx-auto cwa:w-full cwa:max-w-6xl cwa:px-4 cwa:pb-16 cwa:sm:px-8">
@@ -423,11 +424,12 @@
 </template>
 
 <script lang="ts" setup>
+import { focusRing } from '#cwa/templates/components/core/ui/focus-ring'
 import { computed, defineAsyncComponent, onMounted, ref, useTemplateRef, watch } from 'vue'
 import ListHeading from '#cwa/templates/components/core/admin/ListHeading.vue'
 import FormGroup from '#cwa/templates/components/core/ui/FormGroup.vue'
 import type { DialogTab } from '#cwa/templates/components/core/ui/dialog-form'
-import type { CwaExtensionArea } from '#cwa/admin/extension-areas'
+import type { CwaExtensionArea } from '#cwa/build-shared/extension-areas'
 // @ts-ignore
 import { extensionAreas } from '#build/cwa-extension-areas'
 import CwaUiFormSection from '#cwa/templates/components/ui/FormSection.vue'
@@ -435,31 +437,28 @@ import CwaUiInput from '#cwa/templates/components/ui/Input.vue'
 import CwaUiToggle from '#cwa/templates/components/ui/Toggle.vue'
 import CwaUiSelect from '#cwa/templates/components/ui/Select.vue'
 import CwaUiNumber from '#cwa/templates/components/ui/Number.vue'
-import { TWO_FACTOR_SETUP_SKIP_SETTING } from '#cwa/api/two-factor'
-import { IDLE_TIMEOUT_CHOICES, IDLE_TIMEOUT_DEFAULT_MINUTES, IDLE_TIMEOUT_ROLES, IDLE_TIMEOUT_ROLES_SETTING, IDLE_TIMEOUT_SETTING, idleMinutesLabel, idleTimeoutRolesOf, storedIdleTimeoutRoles } from '#cwa/api/sessions'
+import { TWO_FACTOR_SETUP_SKIP_SETTING } from '#cwa/api/auth/two-factor'
+import { IDLE_TIMEOUT_CHOICES, IDLE_TIMEOUT_DEFAULT_MINUTES, IDLE_TIMEOUT_ROLES, IDLE_TIMEOUT_ROLES_SETTING, IDLE_TIMEOUT_SETTING, idleMinutesLabel, idleTimeoutRolesOf, storedIdleTimeoutRoles } from '#cwa/api/auth/sessions'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
 import CwaReveal from '#cwa/templates/components/core/ui/Reveal.vue'
 import CwaUiTextarea from '#cwa/templates/components/ui/Textarea.vue'
 import CwaUiAlert from '#cwa/templates/components/ui/Alert.vue'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import Spinner from '#cwa/templates/components/ui/Spinner.vue'
-import { buttonLooks } from '#cwa/templates/components/ui/kit-looks'
-import { useCwaConfirm } from '#cwa/composables/cwa-confirm'
+import { buttonLooks } from '#cwa/templates/components/core/ui/kit-looks'
 import { definePageMeta, useCwa, useRequestURL, useHead } from '#imports'
-import { resolvePageCacheOptions } from '#cwa/api/http-cache'
-import { PageCacheWarmInterruptedError } from '#cwa/api/page-cache-warm'
-import type { PageCacheWarmFailure, PageCacheWarmProgress, PageCacheWarmSummary } from '#cwa/api/page-cache-warm'
+import { PageCacheWarmInterruptedError } from '#cwa/api/site/page-cache-warm'
+import type { PageCacheWarmFailure, PageCacheWarmProgress, PageCacheWarmSummary } from '#cwa/api/site/page-cache-warm'
 import { options } from '#build/cwa-options'
 import { formatDateTime } from '#cwa/resources/date-time-input'
 import { useOrphanedFileReport, useOrphanedResourceReport } from '#cwa-layer/_composables/useOrphanReport'
 import { useSiteSettingsForm } from '#cwa-layer/_composables/useSiteSettingsForm'
 import { useHashTab } from '#cwa-layer/_composables/useHashTab'
+import { useAdminAction } from '#cwa-layer/_composables/useAdminAction'
 
 const $cwa = useCwa()
-const confirm = useCwaConfirm()
 const group = useTemplateRef<InstanceType<typeof FormGroup>>('group')
 
-const focusRing = 'cwa:outline-1 cwa:outline-transparent cwa:focus-visible:outline-2 cwa:focus-visible:outline-offset-2 cwa:focus-visible:outline-accent-fg'
 const linkButton = `cwa:inline-flex cwa:h-control cwa:items-center cwa:px-4 cwa:text-label cwa:no-underline cwa:transition-colors cwa:duration-(--cwa-duration-fast) ${buttonLooks.soft.accent.rest} ${buttonLooks.soft.accent.hover} ${focusRing}`
 const textLink = `cwa:font-mono cwa:text-fg cwa:underline cwa:underline-offset-2 ${focusRing}`
 
@@ -625,8 +624,8 @@ function announce(text: string) {
   group.value?.announce(text)
 }
 
-const pageCacheEnabled = resolvePageCacheOptions(options.pageCache).enabled
-const purgingPageCache = ref(false)
+const pageCacheEnabled = options.pageCacheEnabled
+const { busy: purgingPageCache, run: runPurgePageCache } = useAdminAction()
 const purgePageCacheResult = ref<{ success: true } | { success: false, message: string }>()
 
 function statusOf(error: unknown) {
@@ -641,39 +640,34 @@ function purgePageCacheFailureMessage(error: unknown) {
   return `The page cache could not be purged (${statusCode || 'network error'}). Please try again.`
 }
 
-async function purgePageCache() {
-  if (purgingPageCache.value || !await confirm({
+function purgePageCache() {
+  return runPurgePageCache(async () => {
+    purgePageCacheResult.value = undefined
+    try {
+      await $cwa.siteConfig.purgePageCache()
+      purgePageCacheResult.value = { success: true }
+      announce('The page cache has been purged.')
+    }
+    catch (error) {
+      const message = purgePageCacheFailureMessage(error)
+      purgePageCacheResult.value = { success: false, message }
+      announce(message)
+    }
+  }, {
     title: 'Purge the page cache?',
     description: 'Every cached page will be dropped at once and rebuilt on its next visit, so the site may be slower for a short while. No content will be lost.',
     keep: 'Don\'t purge',
     go: 'Purge page cache',
-  })) {
-    return
-  }
-  purgePageCacheResult.value = undefined
-  purgingPageCache.value = true
-  try {
-    await $cwa.siteConfig.purgePageCache()
-    purgePageCacheResult.value = { success: true }
-    announce('The page cache has been purged.')
-  }
-  catch (error) {
-    const message = purgePageCacheFailureMessage(error)
-    purgePageCacheResult.value = { success: false, message }
-    announce(message)
-  }
-  finally {
-    purgingPageCache.value = false
-  }
+  })
 }
 
-const purgingHttpCache = ref(false)
+const { busy: purgingHttpCache, run: runPurgeHttpCache } = useAdminAction()
 const purgeHttpCacheResult = ref<{ success: true } | { success: false, message: string }>()
 
 function purgeHttpCacheFailureMessage(error: unknown) {
   const statusCode = statusOf(error)
   if (statusCode === 501) {
-    return 'Nothing was purged. This deployment\'s cache cannot be flushed.'
+    return 'Nothing was purged. This deployment cannot purge its whole cache.'
   }
   if (statusCode === 401 || statusCode === 403) {
     return 'The cache could not be purged: your account does not have permission to do this.'
@@ -681,8 +675,20 @@ function purgeHttpCacheFailureMessage(error: unknown) {
   return `The cache could not be purged (${statusCode || 'network error'}). Please try again.`
 }
 
-async function purgeHttpCache() {
-  if (purgingHttpCache.value || !await confirm({
+function purgeHttpCache() {
+  return runPurgeHttpCache(async () => {
+    purgeHttpCacheResult.value = undefined
+    try {
+      await $cwa.siteConfig.purgeHttpCache({ all: true })
+      purgeHttpCacheResult.value = { success: true }
+      announce('All cached data has been purged.')
+    }
+    catch (error) {
+      const message = purgeHttpCacheFailureMessage(error)
+      purgeHttpCacheResult.value = { success: false, message }
+      announce(message)
+    }
+  }, {
     title: 'Purge all cached data?',
     lines: [
       { text: 'Everything the API has cached will be dropped at once, along with every cached page, and every page will be slow until it has been rendered again.', emphasis: 'strong' },
@@ -690,27 +696,10 @@ async function purgeHttpCache() {
     ],
     keep: 'Don\'t purge',
     go: 'Purge all cached data',
-  })) {
-    return
-  }
-  purgeHttpCacheResult.value = undefined
-  purgingHttpCache.value = true
-  try {
-    await $cwa.siteConfig.purgeHttpCache()
-    purgeHttpCacheResult.value = { success: true }
-    announce('All cached data has been purged.')
-  }
-  catch (error) {
-    const message = purgeHttpCacheFailureMessage(error)
-    purgeHttpCacheResult.value = { success: false, message }
-    announce(message)
-  }
-  finally {
-    purgingHttpCache.value = false
-  }
+  })
 }
 
-const warmingPageCache = ref(false)
+const { busy: warmingPageCache, run: runWarmPageCache } = useAdminAction()
 const warmPageCacheProgress = ref<PageCacheWarmProgress>()
 const warmPageCacheResult = ref<{ success: boolean, message: string }>()
 
@@ -753,32 +742,29 @@ function warmPageCacheFailureMessage(error: unknown) {
   return `The page cache could not be warmed (${statusCode || 'network error'}). Please try again.`
 }
 
-async function warmPageCache() {
-  if (warmingPageCache.value || !await confirm({
+function warmPageCache() {
+  return runWarmPageCache(async () => {
+    warmPageCacheResult.value = undefined
+    warmPageCacheProgress.value = undefined
+    try {
+      const summary = await $cwa.siteConfig.warmPageCache((progress) => {
+        warmPageCacheProgress.value = progress
+      })
+      warmPageCacheResult.value = warmPageCacheSummaryResult(summary)
+    }
+    catch (error) {
+      warmPageCacheResult.value = { success: false, message: warmPageCacheFailureMessage(error) }
+    }
+    finally {
+      warmPageCacheResult.value && announce(warmPageCacheResult.value.message)
+    }
+  }, {
     title: 'Warm the page cache?',
     description: 'Every public page will be loaded and stored in the page cache, so visitors get fast responses straight away. Pages are loaded a few at a time, which can take a few minutes on a large site. Keep this page open until it finishes.',
     keep: 'Don\'t warm',
     go: 'Warm page cache',
     tone: 'accent',
-  })) {
-    return
-  }
-  warmPageCacheResult.value = undefined
-  warmPageCacheProgress.value = undefined
-  warmingPageCache.value = true
-  try {
-    const summary = await $cwa.siteConfig.warmPageCache((progress) => {
-      warmPageCacheProgress.value = progress
-    })
-    warmPageCacheResult.value = warmPageCacheSummaryResult(summary)
-  }
-  catch (error) {
-    warmPageCacheResult.value = { success: false, message: warmPageCacheFailureMessage(error) }
-  }
-  finally {
-    warmingPageCache.value = false
-    warmPageCacheResult.value && announce(warmPageCacheResult.value.message)
-  }
+  })
 }
 
 onMounted(() => {

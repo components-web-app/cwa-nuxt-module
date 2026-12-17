@@ -1,3 +1,4 @@
+<!-- A searchable field for choosing several options, opening as a bottom sheet on a phone. -->
 <script setup lang="ts">
 import { computed, ref, useId, useTemplateRef, watch } from 'vue'
 import {
@@ -14,14 +15,15 @@ import {
 } from 'reka-ui'
 import Field from '../core/ui/Field.vue'
 import { keepForTriggerArea } from '../core/ui/keep-for-trigger-area'
+import { popperPlacement } from '../core/ui/popover-gap'
 import type { FieldWidth } from '../core/ui/Field.vue'
 import ChevronGlyph from '../core/ui/ChevronGlyph.vue'
 import OptionIcon from '../core/ui/OptionIcon.vue'
 import CheckGlyph from '../core/ui/CheckGlyph.vue'
 import XMarkIcon from './icon/XMarkIcon.vue'
 import SheetSearch from '../core/ui/SheetSearch.vue'
-import { opensAsSheet } from '../core/ui/sheet-media'
-import { useAnnounce, useFieldModel } from '../core/ui/field-context'
+import { useFieldPicker } from '../core/ui/field-picker'
+import { useAnnounce, useFieldModel, useFieldProps } from '../core/ui/field-context'
 import { fieldBox, fieldDisabled, fieldFill, menuPanel, optionLook, placeholderLook, sheetOptionLook } from '../core/ui/field-looks'
 import type { MenuItem } from '../core/ui/menu-entries'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
@@ -59,28 +61,16 @@ const emit = defineEmits<{ 'update:modelValue': [value: string[] | null | undefi
 const { model, value, state, unbound } = useFieldModel<string[]>(props, emit)
 const announce = useAnnounce()
 const id = useId()
-const open = ref(false)
+const fieldProps = useFieldProps(props, { state, model, controlId: id, inactive: () => unbound })
 const search = ref('')
 const armed = ref(false)
-const sheetOpen = ref(false)
-const sheetId = `${id}-sheet`
-const returnTo = ref<HTMLElement | null>()
 const anchor = useTemplateRef<{ $el: HTMLElement }>('anchor')
 const toggle = useTemplateRef<{ $el: HTMLElement }>('toggle')
-
-function setOpen(next: boolean) {
-  if (next && opensAsSheet()) {
-    const focused = document.activeElement
-    returnTo.value = focused instanceof HTMLElement && anchor.value?.$el.contains(focused) ? focused : toggle.value?.$el
-    sheetOpen.value = true
-    return
-  }
-  open.value = next
-}
-
-function onAnchorMousedown(event: MouseEvent) {
-  opensAsSheet() && event.preventDefault()
-}
+const { open, sheetOpen, sheetId, returnTo, setOpen, anyOpen, sheetControls, onAnchorMousedown } = useFieldPicker({
+  id,
+  anchor: () => anchor.value?.$el,
+  fallback: () => toggle.value?.$el,
+})
 
 const saved = computed(() => value.value ?? [])
 const staged = ref<string[]>([])
@@ -90,7 +80,7 @@ const firstChosen = computed(() => saved.value[0] === undefined ? undefined : la
 const more = computed(() => Math.max(0, saved.value.length - 1))
 
 const order = ref<string[]>([])
-watch(() => open.value || sheetOpen.value, (isOpen) => {
+watch(anyOpen, (isOpen) => {
   if (isOpen) {
     staged.value = [...saved.value]
     order.value = [...saved.value]
@@ -158,17 +148,7 @@ const inactive = computed(() => props.disabled || unbound)
 
 <template>
   <Field
-    :disabled-reason="disabled ? disabledReason : undefined"
-    :label="label"
-    :label-hidden="labelHidden"
-    :info="info"
-    :description="description"
-    :width="width"
-    :state="state"
-    :model="model"
-    :control-id="id"
-    :inactive="inactive"
-    :name="field"
+    v-bind="fieldProps"
     :format="value => Array.isArray(value) ? value.map(labelOf).join(', ') : String(value)"
   >
     <template #default="{ describedBy, tone, busy }">
@@ -229,7 +209,7 @@ const inactive = computed(() => props.disabled || unbound)
             :aria-invalid="tone === 'danger' ? 'true' : undefined"
             :aria-busy="busy ? 'true' : undefined"
             data-testid="multi-input"
-            v-bind="sheetOpen ? { 'aria-expanded': 'true', 'aria-controls': sheetId } : {}"
+            v-bind="sheetControls"
             class="cwa:h-full cwa:w-0 cwa:min-w-0 cwa:flex-1 cwa:appearance-none cwa:border-0 cwa:bg-transparent cwa:px-2 cwa:text-control cwa:text-inherit cwa:outline-none cwa:focus:ring-0 cwa:disabled:cursor-not-allowed cwa:pointer-coarse:text-base"
             :class="[placeholderLook(inactive), { 'cwa:pl-3': !open && !firstChosen }]"
             @keydown="onKeydown"
@@ -249,8 +229,7 @@ const inactive = computed(() => props.disabled || unbound)
             position="popper"
             side="bottom"
             align="start"
-            :side-offset="4"
-            :collision-padding="8"
+            v-bind="popperPlacement"
             :class="[menuPanel, 'cwa:min-w-(--reka-combobox-trigger-width)']"
             data-testid="multi-menu"
             @focus-outside="keepForTriggerArea"
@@ -285,7 +264,6 @@ const inactive = computed(() => props.disabled || unbound)
         </ComboboxPortal>
       </ComboboxRoot>
       <SheetSearch
-        v-if="sheetOpen"
         v-model:open="sheetOpen"
         v-model:query="search"
         multiple

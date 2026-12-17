@@ -1,5 +1,7 @@
+// Requests pages to warm the cache, a few at a time, and resolves the warm settings.
 import http from 'node:http'
 import https from 'node:https'
+import { positiveInteger } from './positive-integer'
 
 export interface WarmPageResult {
   path: string
@@ -95,11 +97,6 @@ export async function warmPages({ paths, concurrency, request, onResult, signal 
   }
   await Promise.all(Array.from({ length: Math.min(concurrency, paths.length) }, worker))
   return results
-}
-
-function positiveInteger(value: number | string | undefined): number | undefined {
-  const number = Number(value)
-  return Number.isInteger(number) && number > 0 ? number : undefined
 }
 
 export function resolvePageCacheWarmSettings({ apiUrl, apiUrlBrowser, pageCacheWarm }: { apiUrl?: string, apiUrlBrowser?: string, pageCacheWarm?: PageCacheWarmConfig }): PageCacheWarmSettings {

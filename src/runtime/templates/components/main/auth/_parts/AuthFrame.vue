@@ -1,3 +1,4 @@
+<!-- The full-page frame around an auth card: dark background, logo and phone gutter. -->
 <template>
   <div
     v-if="framed"

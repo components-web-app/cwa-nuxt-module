@@ -3,7 +3,7 @@ import { describe, expect, test, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { KeepAlive, computed } from 'vue'
 import CwaPage from './CwaPage.vue'
-import * as cwaComposable from '#cwa/composables/cwa'
+import * as cwaComposable from '#cwa/composables/public/cwa'
 
 function mockCwa(pageIri: string | undefined, opts: { pageDataIri?: string, depthCount?: number } = {}) {
   // @ts-expect-error

@@ -1,12 +1,13 @@
+// The Cwa class ($cwa): wires every service together, one instance per app and per SSR request.
 import { ref } from 'vue'
 import type { NuxtApp } from 'nuxt/app'
 import { useCookie, useNuxtApp, useRuntimeConfig } from '#imports'
 import type { RouteLocationNormalizedLoaded, Router } from 'vue-router'
-import type { CwaModuleOptions } from '#cwa/types'
+import type { CwaRuntimeOptions } from '#cwa/types'
 import { Storage } from './storage/storage'
 import type { FetchEvent, FetchResourceEvent } from './api/fetcher/fetcher'
 import Fetcher from './api/fetcher/fetcher'
-import Mercure from './api/mercure'
+import Mercure from './api/mercure/mercure'
 import ApiDocumentation from './api/api-documentation'
 import type { ApiDocumentationComponentMetadataCollection } from './api/api-documentation'
 import type { CwaApiDocumentationDataInterface } from './storage/stores/api-documentation/state'
@@ -14,18 +15,21 @@ import CwaFetch from './api/fetcher/cwa-fetch'
 import FetchStatusManager from './api/fetcher/fetch-status-manager'
 import { ResourcesManager } from './resources/resources-manager'
 import { Resources } from './resources/resources'
-import Auth from './api/auth'
+import Auth from './api/auth/auth'
 import Forms from './api/forms'
-import { useProcess } from './composables/process'
+import { useProcess } from './utils/process'
 import Admin from './admin/admin'
 import NavigationGuard from './admin/navigation-guard'
-import { ComponentGroupReorders } from './admin/component-group-reorder'
+import { ComponentGroupReorders } from './admin/reorder/component-group-reorder'
 import { ResourceTypeFromIri } from '#cwa/resources/resource-utils'
 import type { CwaResource } from '#cwa/resources/resource-utils'
-import SiteConfig from '#cwa/api/site-config'
-import OrphanedResources from '#cwa/api/orphaned-resources'
+import SiteConfig from '#cwa/api/site/site-config'
+import OrphanedResources from '#cwa/api/reports/orphaned-resources'
+import { CwaServices } from '#cwa/cwa-services'
 import type { ApiUrlRuntimeConfig } from '#cwa/api/api-url'
 import { resolveApiUrl } from '#cwa/api/api-url'
+import { afterHydration } from '#cwa/utils/after-hydration'
+import { watchRealtime } from '#cwa/admin/realtime/realtime-start'
 
 const SESSION_WAIT = 3000
 
@@ -33,7 +37,7 @@ export default class Cwa {
   private readonly nuxtApp: NuxtApp
   private sessionStart?: Promise<void>
   private readonly apiUrl: string
-  private readonly options: CwaModuleOptions
+  private readonly options: CwaRuntimeOptions
   private readonly storage: Storage
   private readonly apiDocumentation: ApiDocumentation
   private readonly mercure: Mercure
@@ -46,13 +50,10 @@ export default class Cwa {
 
   public readonly prerendered = ref<boolean>(false)
 
-  // public resources repository and utility getters
   public readonly resources: Resources
 
-  // public service for managing resources - CRUD functions etc.
   public readonly resourcesManager: ResourcesManager
 
-  // public service for authentication
   public readonly auth: Auth
 
   public readonly forms: Forms
@@ -65,9 +66,12 @@ export default class Cwa {
   /** @internal */
   public readonly componentGroupReorders: ComponentGroupReorders
 
+  /** @internal */
+  public readonly services = new CwaServices()
+
   public readonly currentModulePackageInfo: { version: string, name: string }
 
-  constructor($router: Router, options: CwaModuleOptions, currentModulePackageInfo: { version: string, name: string }) {
+  constructor($router: Router, options: CwaRuntimeOptions, currentModulePackageInfo: { version: string, name: string }) {
     this.currentModulePackageInfo = currentModulePackageInfo
     const { isServer } = useProcess()
     this.apiUrl = resolveApiUrl(useRuntimeConfig() as ApiUrlRuntimeConfig, isServer).url
@@ -110,6 +114,7 @@ export default class Cwa {
     this.mercure.setFetcher(this.fetcher)
     this.mercure.setRequestCount(this.resourcesManager.requestCount)
     this.adminNavGuard = new NavigationGuard($router, this.storage.stores.admin, nuxtApp.payload)
+    nuxtApp.vueApp.onUnmount(() => this.services.dispose())
   }
 
   public get apiHttpCacheState() {
@@ -128,7 +133,6 @@ export default class Cwa {
     return !this.navigationDisabled || route.path === this.admin.visitPath
   }
 
-  // API Documentation service is private, exposing only function required by applications
   public async getApiDocumentation(refresh = false): Promise<CwaApiDocumentationDataInterface | undefined> {
     return await this.apiDocumentation.getApiDocumentation(refresh)
   }
@@ -137,7 +141,6 @@ export default class Cwa {
     return await this.apiDocumentation.getComponentMetadata(refresh, includePosition)
   }
 
-  // fetcher is private, exposing the only function required by applications
   public fetchResource(event: FetchResourceEvent) {
     return this.fetcher.fetchResource(event)
   }
@@ -159,8 +162,8 @@ export default class Cwa {
     this.fetchStatusManager.clearPrimaryFetch()
   }
 
-  // Added as utility to bridge primary functionality of initialising 2 CWA services - this is not required by an application though, perhaps could be moved
   public async initClientSide() {
+    this.startRealtime()
     if (this.sessionStart) {
       return
     }
@@ -176,12 +179,18 @@ export default class Cwa {
       return
     }
 
-    const hydrated = this.nuxtApp.isHydrating
-      ? new Promise<void>((resolve) => {
-          this.nuxtApp.hooks.hookOnce('app:suspense:resolve', () => resolve())
-        })
-      : Promise.resolve()
+    const hydrated = new Promise<void>(resolve => afterHydration(this.nuxtApp, resolve))
     this.sessionStart = hydrated.then(start).catch(error => console.error('Could not check the session', error))
+  }
+
+  private startRealtime() {
+    afterHydration(this.nuxtApp, () => this.services.get('realtimeWatch', () => watchRealtime({
+      $cwa: this,
+      nuxtApp: this.nuxtApp,
+      resourcesStore: this.storage.stores.resources.useStore(),
+      mercureStore: this.storage.stores.mercure.useStore(),
+      setSink: sink => this.mercure.setSink(sink),
+    })))
   }
 
   public get isStaticRender(): boolean {

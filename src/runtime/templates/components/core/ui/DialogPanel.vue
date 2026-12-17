@@ -1,3 +1,4 @@
+<!-- Wraps a dialog tab's content so its fields and sub-views register with that tab. -->
 <script setup lang="ts">
 import { provide } from 'vue'
 import { dialogSubViewKey, formSurfaceKey } from './field-keys'

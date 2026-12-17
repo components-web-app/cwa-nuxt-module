@@ -3,12 +3,11 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { $fetch } from 'ofetch'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
-import * as processComposables from '#cwa/composables/process'
+import * as processComposables from '#cwa/utils/process'
 import CwaFetch from './cwa-fetch'
 
 vi.mock('ofetch')
 
-// `vi.mock('#imports')` does not intercept here — use mockNuxtImport (see CLAUDE.md)
 const mockUseRequestHeaders = vi.hoisted(() => vi.fn(() => ({}) as Record<string, string | undefined>))
 mockNuxtImport('useRequestHeaders', () => mockUseRequestHeaders)
 
@@ -360,7 +359,7 @@ describe('CwaFetch -> headers sent only on writes, for the co-editing client id 
 
   test.each(['POST', 'PATCH', 'DELETE'])('a %s carries the write headers', (method) => {
     const { cwaFetch, onRequest } = create()
-    cwaFetch.writeHeaders['x-cwa-client-id'] = 'tab-1'
+    cwaFetch.setWriteHeader('x-cwa-client-id', 'tab-1')
     const ctx = { request: '/component/a', options: { method, headers: new Headers() } }
 
     onRequest(ctx)
@@ -370,7 +369,7 @@ describe('CwaFetch -> headers sent only on writes, for the co-editing client id 
 
   test('a write asked to go without them carries none', () => {
     const { cwaFetch, onRequest } = create()
-    cwaFetch.writeHeaders['x-cwa-client-id'] = 'tab-1'
+    cwaFetch.setWriteHeader('x-cwa-client-id', 'tab-1')
     const ctx = { request: '/history/1/restore', options: { method: 'POST', withoutWriteHeaders: true, headers: new Headers() } }
 
     onRequest(ctx)
@@ -380,12 +379,36 @@ describe('CwaFetch -> headers sent only on writes, for the co-editing client id 
 
   test.each([undefined, 'GET'])('a read (%s) never carries them', (method) => {
     const { cwaFetch, onRequest } = create()
-    cwaFetch.writeHeaders['x-cwa-client-id'] = 'tab-1'
+    cwaFetch.setWriteHeader('x-cwa-client-id', 'tab-1')
     const ctx = { request: '/component/a', options: { method, headers: new Headers() } }
 
     onRequest(ctx)
 
     expect(ctx.options.headers.has('x-cwa-client-id')).toBe(false)
+  })
+
+  test('removing a write header stops it being sent, and leaves the others', () => {
+    const { cwaFetch, onRequest } = create()
+    const removeClientId = cwaFetch.setWriteHeader('x-cwa-client-id', 'tab-1')
+    cwaFetch.setWriteHeader('x-other', 'kept')
+    removeClientId()
+    const ctx = { request: '/component/a', options: { method: 'PATCH', headers: new Headers() } }
+
+    onRequest(ctx)
+
+    expect(Object.fromEntries(ctx.options.headers)).toStrictEqual({ 'x-other': 'kept' })
+  })
+
+  test('removing a write header that was set again since keeps the newer value', () => {
+    const { cwaFetch, onRequest } = create()
+    const removeFirst = cwaFetch.setWriteHeader('x-cwa-client-id', 'tab-1')
+    cwaFetch.setWriteHeader('x-cwa-client-id', 'tab-2')
+    removeFirst()
+    const ctx = { request: '/component/a', options: { method: 'PATCH', headers: new Headers() } }
+
+    onRequest(ctx)
+
+    expect(ctx.options.headers.get('x-cwa-client-id')).toBe('tab-2')
   })
 
   test('a write sends nothing extra while no write header is set', () => {
@@ -492,7 +515,7 @@ describe('CwaFetch -> a signed-in session that must set up two-factor sign-in (#
     const { onResponse } = createSpy.mock.calls.at(-1)![0] as { onResponse: (ctx: unknown) => unknown }
     const handler = vi.fn()
     cwaFetch.onEnrolmentRequired(handler)
-    return { onResponse, handler }
+    return { onResponse, handler, cwaFetch }
   }
 
   beforeEach(() => {
@@ -526,5 +549,16 @@ describe('CwaFetch -> a signed-in session that must set up two-factor sign-in (#
     const { onResponse, handler } = instance(true)
     onResponse(refused('/_api/me'))
     expect(handler).not.toHaveBeenCalled()
+  })
+
+  test('every handler is told until it is removed', () => {
+    const { onResponse, handler, cwaFetch } = instance()
+    const second = vi.fn()
+    const stop = cwaFetch.onEnrolmentRequired(second)
+    onResponse(refused('/_api/me'))
+    stop()
+    onResponse(refused('/_api/me'))
+    expect(handler).toHaveBeenCalledTimes(2)
+    expect(second).toHaveBeenCalledOnce()
   })
 })

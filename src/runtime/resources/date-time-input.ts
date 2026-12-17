@@ -1,3 +1,4 @@
+// Converts between API instants and the editor's local date and time, and formats dates for display.
 import dayjs from 'dayjs'
 import { fromDate, getLocalTimeZone, parseDate } from '@internationalized/date'
 import type { DateValue, ZonedDateTime } from '@internationalized/date'

@@ -1,3 +1,4 @@
+<!-- Shows text with the first match of a search term marked. -->
 <script setup lang="ts">
 import { computed } from 'vue'
 import { matchIndex } from './search-match'

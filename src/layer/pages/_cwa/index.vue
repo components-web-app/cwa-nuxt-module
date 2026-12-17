@@ -1,3 +1,4 @@
+<!-- The /_cwa admin area's frame: its guard, main region and phone bottom bar. -->
 <template>
   <div class="cwa:admin-font cwa:grid cwa:grid-cols-[minmax(0,1fr)] cwa:grid-rows-[1fr_auto] cwa:h-full cwa:max-sm:pb-[calc(3.5rem+1px+env(safe-area-inset-bottom))]">
     <main

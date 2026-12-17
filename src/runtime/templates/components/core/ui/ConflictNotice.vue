@@ -1,3 +1,4 @@
+<!-- Shows another editor's change to a field beside yours, with Use theirs and Keep mine. -->
 <script setup lang="ts">
 import { useId } from 'vue'
 import StateGlyph from './StateGlyph.vue'

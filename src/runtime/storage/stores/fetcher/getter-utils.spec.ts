@@ -40,7 +40,6 @@ describe('FetcherStore getters -> getFetchStatusByToken', () => {
   })
 })
 
-// utils
 describe('FetcherStore getters -> isFetchResolving', () => {
   let state: CwaFetcherStateInterface
   let getterUtils: FetcherGetterUtils

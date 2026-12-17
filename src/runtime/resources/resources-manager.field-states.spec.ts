@@ -5,14 +5,11 @@ import { ResourcesManager } from './resources-manager'
 import { ResourcesStore } from '#cwa/storage/stores/resources/resources-store'
 import { ErrorStore } from '#cwa/storage/stores/error/error-store'
 import type { CwaResource } from '#cwa/resources/resource-utils'
+import { httpError } from '../../../test/utils/http-error'
 
 const PAGE = '/_/pages/1'
 const LIVE = '/component/titles/live'
 const DRAFT = '/component/titles/draft'
-
-function httpError(statusCode: number | undefined, data?: unknown) {
-  return Object.assign(new Error('Request failed'), { statusCode, data })
-}
 
 function setup() {
   setActivePinia(createPinia())
@@ -20,7 +17,7 @@ function setup() {
   const store = storeDefinition.useStore()
   const fetch = vi.fn()
   const admin = { emptyStack: vi.fn(), resourceStackManager: { forcePublishedVersion: { value: undefined as boolean | undefined } } }
-  const manager = new ResourcesManager({ fetch, writeHeaders: {} } as never, storeDefinition, { primaryFetchPath: undefined } as never, new ErrorStore('cwa'), { fetchBatch: vi.fn() } as never, admin as never, {} as never, createApp({}))
+  const manager = new ResourcesManager({ fetch } as never, storeDefinition, { primaryFetchPath: undefined, liveFor: vi.fn() } as never, new ErrorStore('cwa'), { fetchBatch: vi.fn() } as never, admin as never, {} as never, createApp({}))
   const seed = (resource: CwaResource) => store.saveResource({ resource })
   const stateOf = (iri: string, field: string) => store.current.byId[iri]?.fieldStates?.[field]
   return { store, fetch, manager, seed, stateOf }
@@ -134,7 +131,7 @@ describe('ResourcesManager tells the bar when a whole-resource write of a resour
     const { fetch, manager, seed } = setup()
     seed({ '@id': PAGE, '@type': 'Page', 'title': 'Old', '_metadata': { persisted: true } })
     const writeSaved = vi.fn()
-    manager.writeSaved = writeSaved
+    manager.onWriteSaved(writeSaved)
     const saved = { '@id': PAGE, '@type': 'Page', 'title': 'Old', '_metadata': { persisted: true } }
     fetch.mockResolvedValueOnce(saved)
     fetch.mockResolvedValueOnce(saved)
@@ -148,5 +145,46 @@ describe('ResourcesManager tells the bar when a whole-resource write of a resour
     await manager.deleteResource({ endpoint: PAGE }, true)
 
     expect(writeSaved).toHaveBeenCalledExactlyOnceWith(publish)
+  })
+
+  test('every write-saved listener hears a saved write until it is removed', async () => {
+    const { fetch, manager, seed } = setup()
+    seed({ '@id': PAGE, '@type': 'Page', 'title': 'Old', '_metadata': { persisted: true } })
+    const first = vi.fn()
+    const second = vi.fn()
+    manager.onWriteSaved(first)
+    const removeSecond = manager.onWriteSaved(second)
+    fetch.mockResolvedValue({ '@id': PAGE, '@type': 'Page', 'title': 'Old', '_metadata': { persisted: true } })
+
+    await manager.updateResource({ endpoint: PAGE, data: { title: 'Old' } })
+    removeSecond()
+    await manager.updateResource({ endpoint: PAGE, data: { title: 'Old' } })
+
+    expect(first).toHaveBeenCalledTimes(2)
+    expect(second).toHaveBeenCalledOnce()
+  })
+})
+
+describe('ResourcesManager hands a 412 to its precondition-failed listeners before calling it an error (api-components-bundle#561)', () => {
+  test('a 412 any listener handles is no error, every listener is asked until one handles it, and a removed listener is not asked', async () => {
+    const { fetch, manager, seed } = setup()
+    seed({ '@id': PAGE, '@type': 'Page', 'title': 'Old', '_metadata': { persisted: true } })
+    const theirs = { '@id': PAGE, '@type': 'Page', 'title': 'Theirs', '_metadata': { persisted: true } }
+    fetch.mockRejectedValue(httpError(412, theirs))
+    const declines = vi.fn(() => false)
+    const handles = vi.fn(() => true)
+    manager.onPreconditionFailed(declines)
+    const removeHandles = manager.onPreconditionFailed(handles)
+
+    await manager.updateResource({ endpoint: PAGE, data: { title: 'Mine' } })
+    expect(declines).toHaveBeenCalledWith(expect.objectContaining({ endpoint: PAGE }), PAGE, theirs)
+    expect(handles).toHaveBeenCalledOnce()
+    expect(manager.errors).toStrictEqual([])
+
+    removeHandles()
+    await manager.updateResource({ endpoint: PAGE, data: { title: 'Mine' } })
+    expect(declines).toHaveBeenCalledTimes(2)
+    expect(handles).toHaveBeenCalledOnce()
+    expect(manager.errors).toHaveLength(1)
   })
 })

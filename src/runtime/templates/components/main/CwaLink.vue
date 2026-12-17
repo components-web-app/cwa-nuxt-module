@@ -1,6 +1,7 @@
+<!-- CwaLink: a NuxtLink that picks its target and does nothing while navigation is disabled. -->
 <script lang="ts" setup>
 import type { NuxtLinkProps } from 'nuxt/app'
-import { computed } from 'vue'
+import { computed, useAttrs } from 'vue'
 import { hashMode } from '#build/router.options.mjs'
 import { useCwa, defineNuxtLink } from '#imports'
 
@@ -12,6 +13,8 @@ defineSlots<{
 const props = defineProps<Omit<NuxtLinkProps, 'href' | 'rel' | 'noPrefetch'>>()
 
 const $cwa = useCwa()
+const attrs = useAttrs()
+const hasAddress = computed(() => [props.to, attrs.href].some(address => address !== undefined && address !== null && address !== ''))
 const CwaLinkComponent = defineNuxtLink({
   componentName: 'CwaLink',
 })
@@ -21,6 +24,9 @@ const cwaLink = CwaLinkComponent.useLink(props)
 const target = computed(() => {
   if (props.target) {
     return props.target
+  }
+  if (typeof cwaLink.to.value === 'string' && /^(?:mailto|tel):/i.test(cwaLink.to.value)) {
+    return '_self'
   }
   return cwaLink.isExternal.value ? '_blank' : '_self'
 })
@@ -42,6 +48,7 @@ function handleClick(e: MouseEvent) {
 
 <template>
   <CwaLinkComponent
+    v-if="hasAddress"
     v-bind="props"
     :prefetch="props.prefetch ?? false"
     :target="target"
@@ -49,4 +56,5 @@ function handleClick(e: MouseEvent) {
   >
     <slot />
   </CwaLinkComponent>
+  <slot v-else />
 </template>

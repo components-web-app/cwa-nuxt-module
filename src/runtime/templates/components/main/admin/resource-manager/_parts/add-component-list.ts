@@ -1,3 +1,4 @@
+// Builds the add component dialog's sectioned, searched and ranked list of choices.
 export const DYNAMIC_COMPONENT = 'ComponentPosition'
 
 export interface AddComponentChoice {

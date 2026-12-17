@@ -3,10 +3,11 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { computed, createApp, markRaw, ref } from 'vue'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
-import { useCloneMode } from '#cwa/admin/clone-mode'
+import { useCloneMode } from '#cwa/admin/clone/clone-mode'
 import type Cwa from '#cwa/cwa'
 import ManagerTabsResolver from '#cwa/admin/manager-tabs-resolver'
 import { CwaResourceTypes } from '#cwa/resources/resource-utils'
+import { CwaServices } from '#cwa/cwa-services'
 
 enableAutoUnmount(afterEach)
 
@@ -25,11 +26,11 @@ mockNuxtImport('useNuxtApp', () => () => nuxtApp.app)
 
 const cwaState = vi.hoisted(() => ({ cwa: null as any }))
 mockNuxtImport('useCwa', () => () => cwaState.cwa)
-vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => cwaState.cwa }))
+vi.mock('#cwa/composables/public/cwa', () => ({ useCwa: () => cwaState.cwa }))
 
 const tabModule = vi.hoisted(() => async (name: string) => {
   const { defineComponent, h, inject, onMounted, ref } = await import('vue')
-  const { useCwaResourceManagerTab } = await import('#cwa/composables/cwa-resource-manager-tab')
+  const { useCwaResourceManagerTab } = await import('#cwa/composables/public/cwa-resource-manager-tab')
   const { managerTabMountedKey } = await import('#cwa/templates/components/core/ui/field-keys')
   return {
     __esModule: true,
@@ -46,7 +47,7 @@ const tabModule = vi.hoisted(() => async (name: string) => {
   }
 })
 
-vi.mock('#cwa/templates/components/main/admin/resource-manager/_tabs/ResourceInfoTab.vue', () => tabModule('Info'))
+vi.mock('#cwa/templates/components/main/admin/resource-manager/_tabs/Info.vue', () => tabModule('Info'))
 vi.mock('#cwa/templates/components/main/admin/resource-manager/_tabs/component/Ui.vue', () => tabModule('Ui'))
 vi.mock('#cwa/templates/components/main/admin/resource-manager/_tabs/component/Order.vue', () => tabModule('Order'))
 
@@ -81,6 +82,7 @@ function makeCwa() {
     getClosestStackItemByType: vi.fn(),
   }
   return {
+    services: new CwaServices(),
     navigationDisabled: true,
     admin: { isEditing: true, resourceStackManager: stackManager, emitRedraw: vi.fn() },
     auth: { user: { '@id': '/_/users/admin' }, hasRole: vi.fn(() => true), isAdmin: computed(() => true), canEdit: computed(() => true) },
@@ -100,7 +102,7 @@ async function mountManager() {
     global: {
       stubs: {
         ResourceLoadingIndicator: true,
-        CwaAdminResourceManagerContextMenu: true,
+        ResourceManagerContextMenu: true,
         ResourceManagerCtaButton: true,
         BarSummary: true,
         ComponentUsageBadge: true,

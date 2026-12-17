@@ -6,6 +6,7 @@ import { fakeFieldModel } from '../../../../../playground/app/kit/fake-field-mod
 import MultiSelect from './MultiSelect.vue'
 import { failingInk, shownFill } from '../../../../../test/utils/kit-css'
 import { announceKey } from '../core/ui/field-keys'
+import { fieldDisabled, placeholderLook } from '../core/ui/field-looks'
 
 enableAutoUnmount(afterEach)
 
@@ -185,5 +186,19 @@ describe('text on a highlighted option (#660)', () => {
     for (const label of ['Wide', 'Full bleed']) {
       expect(highlight(row(label)), label).toEqual([])
     }
+  })
+
+  test('disabled, it takes the shared disabled look', () => {
+    const look = (disabled: boolean) => {
+      const input = mountMulti({ modelValue: [], placeholder: 'Choose…', disabled }).get('[data-testid="multi-input"]').element
+      return { box: [...input.parentElement!.classList], input: [...input.classList] }
+    }
+    const disabled = look(true)
+    const enabled = look(false)
+
+    expect(disabled.box).toEqual(expect.arrayContaining(fieldDisabled.split(' ')))
+    expect(disabled.input).toContain(placeholderLook(true))
+    expect(enabled.box.filter(name => fieldDisabled.split(' ').includes(name))).toEqual([])
+    expect(enabled.input).toContain(placeholderLook(false))
   })
 })

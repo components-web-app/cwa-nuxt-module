@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import PagePurgeCache from './PagePurgeCache.vue'
-import * as cwaComposable from '#cwa/composables/cwa'
+import * as cwaComposable from '#cwa/composables/public/cwa'
 import { ResourceTypeFromIri } from '#cwa/resources/resource-utils'
 import { drawsFocusRing } from '../../../../../../test/utils/focus-ring'
 
@@ -77,7 +77,7 @@ describe('PagePurgeCache (#484)', () => {
     expect(wrapper.text()).not.toContain('has been purged')
   })
 
-  test('is not offered when there is no displayed manifest, since a request without tags would flush everything', () => {
+  test('is not offered when there is no displayed manifest, since there would be nothing to purge', () => {
     expect(purgeButton(setup(null).wrapper)).toBeUndefined()
     expect(purgeButton(setup([]).wrapper)).toBeUndefined()
   })

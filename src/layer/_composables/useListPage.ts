@@ -1,3 +1,4 @@
+// Links to an admin list's items and Add, and reloading the list.
 import { useRoute, useRouter } from 'vue-router'
 import type { RouteLocationRaw } from 'vue-router'
 import type { Ref } from 'vue'

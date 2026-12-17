@@ -1,5 +1,7 @@
+// Scrolls revealed content into view when it appears soon after the user's own press or key.
 import { nextTick, onMounted, watch } from 'vue'
-import { prefersReducedMotion, scrollBy, scrollerOf, spanOf, viewOf } from './reveal-geometry'
+import { scrollBy, scrollerOf, spanOf, viewOf } from './reveal-geometry'
+import { prefersReducedMotion } from './sheet-media'
 import type { Axis, Span } from './reveal-geometry'
 
 const USER_ACTION_WINDOW = 1000

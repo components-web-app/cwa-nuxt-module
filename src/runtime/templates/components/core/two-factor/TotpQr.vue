@@ -1,3 +1,4 @@
+<!-- Draws an authenticator app's otpauth address as a QR code in SVG. -->
 <script setup lang="ts">
 import { computed } from 'vue'
 import { encode } from 'uqr'

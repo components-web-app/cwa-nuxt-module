@@ -13,7 +13,7 @@ vi.mock('vue-router', async (importOriginal) => {
   const mod = await importOriginal<typeof import('vue-router')>()
   return { ...mod, useRoute: () => mocks.route, useRouter: () => ({ push: mocks.push }) }
 })
-vi.mock('#cwa/composables/cwa', () => ({
+vi.mock('#cwa/composables/public/cwa', () => ({
   useCwa: () => ({ auth: { hasRole: (role: string) => mocks.roles.includes(role) } }),
 }))
 vi.mock('#build/cwa-extension-areas', () => ({

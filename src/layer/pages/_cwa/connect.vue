@@ -1,3 +1,4 @@
+<!-- The Allow screen where a signed-in user connects an assistant. -->
 <template>
   <main class="cwa:admin-font cwa:box-border cwa:flex cwa:min-h-dvh cwa:w-full cwa:min-w-0 cwa:justify-center cwa:bg-surface cwa:px-4 cwa:py-8 cwa:text-control cwa:text-fg cwa:sm:items-center">
     <div
@@ -166,15 +167,15 @@ import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import CwaUiDetailList from '#cwa/templates/components/ui/DetailList.vue'
 import CwaUiToggle from '#cwa/templates/components/ui/Toggle.vue'
 import Spinner from '#cwa/templates/components/ui/Spinner.vue'
-import { useCwa } from '#cwa/composables/cwa'
-import { useCwaConfirm } from '#cwa/composables/cwa-confirm'
+import { useCwa } from '#cwa/composables/public/cwa'
+import { useCwaConfirm } from '#cwa/composables/public/cwa-confirm'
 import { useSsoStepUp } from '#cwa/composables/sso-step-up'
-import { needsSsoReauthentication } from '#cwa/api/sso'
-import type { CwaConfirmFactor, CwaConfirmPassword } from '#cwa/composables/cwa-confirm'
-import { stepUpPassword } from '#cwa/api/two-factor'
+import { needsSsoReauthentication } from '#cwa/api/auth/sso'
+import type { CwaConfirmFactor, CwaConfirmPassword } from '#cwa/types/confirm'
+import { stepUpPassword } from '#cwa/api/auth/two-factor'
 import type { CwaUser } from '#cwa/storage/stores/auth/state'
-import { assistantRedirectTarget, assistantRequestId, decideAssistantRequest, isAppOnThisComputer, LIVE_CHANGES_PERMISSION, liveChangesConfirm, liveChangesRefusal, readAssistantRequest } from '#cwa/api/assistant-connections'
-import type { AssistantAuthorizationRequest, AssistantDecision } from '#cwa/api/assistant-connections'
+import { assistantRedirectTarget, assistantRequestId, decideAssistantRequest, isAppOnThisComputer, LIVE_CHANGES_PERMISSION, liveChangesConfirm, liveChangesRefusal, readAssistantRequest } from '#cwa/api/auth/assistant-connections'
+import type { AssistantAuthorizationRequest, AssistantDecision } from '#cwa/api/auth/assistant-connections'
 import { PUBLISH_REASON } from '#cwa/admin/publish-permission'
 import { loginPath } from '#build/cwa-login-path'
 import { definePageMeta, navigateTo, useHead, useRoute } from '#imports'

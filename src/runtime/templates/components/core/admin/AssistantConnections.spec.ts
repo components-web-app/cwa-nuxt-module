@@ -6,12 +6,13 @@ import type { ComputedRef } from 'vue'
 import AssistantConnections from './AssistantConnections.vue'
 import { axe } from '../../../../../../test/utils/axe'
 import { formSurfaceKey } from '#cwa/templates/components/core/ui/field-keys'
-import * as cwaComposable from '#cwa/composables/cwa'
+import * as cwaComposable from '#cwa/composables/public/cwa'
+import { httpError } from '../../../../../../test/utils/http-error'
 
 const { confirm, show, ready, reauthenticate } = vi.hoisted(() => ({ confirm: vi.fn(), show: vi.fn(), ready: vi.fn(async () => true), reauthenticate: vi.fn(async () => false) }))
-vi.mock('#cwa/composables/cwa-confirm', () => ({ useCwaConfirm: () => confirm }))
+vi.mock('#cwa/composables/public/cwa-confirm', () => ({ useCwaConfirm: () => confirm }))
 vi.mock('#cwa/composables/sso-step-up', () => ({ useSsoStepUp: () => ({ ready, reauthenticate, showLanding: vi.fn() }) }))
-vi.mock('#cwa/composables/cwa-toast', () => ({ useCwaToast: () => ({ show, dismiss: vi.fn() }) }))
+vi.mock('#cwa/composables/public/cwa-toast', () => ({ useCwaToast: () => ({ show, dismiss: vi.fn() }) }))
 
 enableAutoUnmount(afterEach)
 afterEach(() => {
@@ -29,10 +30,6 @@ const two = { ...one, '@id': '/_api/_/assistant_connections/2', 'clientName': 'T
 const builtIn = { '@id': null, 'host': 'built-in.example', 'builtIn': true }
 const own = { '@id': '/_api/_/assistant_allowed_hosts/1', 'host': 'own.example', 'builtIn': false }
 const answer = { endpoint: 'https://site.example/_api/mcp', csrfToken: 'list-token', liveChangesOffered: false, connections: [one, two], allowedHosts: [builtIn, own] }
-
-function fail(statusCode?: number, data?: unknown) {
-  return Object.assign(new Error('failed'), { statusCode, data })
-}
 
 const signedIn: { user?: Record<string, unknown>, canPublish?: ComputedRef<boolean> } = {}
 
@@ -90,13 +87,13 @@ test('shows the address as given, and each assistant as text with its host and d
 })
 
 test.each([403, 404])('a %s means there is nothing to show', async (status) => {
-  const { wrapper, available } = await setup([fail(status)])
+  const { wrapper, available } = await setup([httpError(status)])
   expect(available()).not.toEqual([true])
   expect(wrapper.text()).toBe('')
 })
 
 test('a failed load offers Try again', async () => {
-  const { wrapper, rows, available } = await setup([fail(500), answer])
+  const { wrapper, rows, available } = await setup([httpError(500), answer])
   expect(available()).toEqual([true])
   await wrapper.setProps({ available: true })
   expect(wrapper.get('[data-testid="assistants-load-error"]').text()).toContain('Your assistants couldn\'t be loaded.')
@@ -143,13 +140,13 @@ test('the allowed list says that apps on this computer can ask too', async () =>
 
 test('one already gone is taken off the list, and a failed disconnect keeps it and says so', async () => {
   confirm.mockResolvedValue(true)
-  const gone = await setup([answer, { ...answer, connections: [one] }], fail(404))
+  const gone = await setup([answer, { ...answer, connections: [one] }], httpError(404))
   await gone.disconnect('Two')
   expect(gone.rows()).toHaveLength(1)
   expect(show).not.toHaveBeenCalled()
 
   gone.wrapper.unmount()
-  const failed = await setup([answer], fail(500))
+  const failed = await setup([answer], httpError(500))
   await failed.disconnect('Two')
   expect(failed.rows()).toHaveLength(2)
   expect(show).toHaveBeenCalledWith(expect.objectContaining({ tone: 'error', title: '“Two” wasn\'t disconnected.' }))
@@ -180,7 +177,7 @@ test('Add sends the host with the list\'s token, reads the list again and emptie
 
 test('a change shows even when the list can\'t be read again', async () => {
   confirm.mockResolvedValue(true)
-  const { wrapper, hosts, rows, add } = await setup([{ ...answer, allowedHosts: [builtIn] }, fail(500)])
+  const { wrapper, hosts, rows, add } = await setup([{ ...answer, allowedHosts: [builtIn] }, httpError(500)])
   await add('own.example')
   expect(hosts()).toHaveLength(2)
   await wrapper.get('button[aria-label="Remove own.example"]').trigger('click')
@@ -190,7 +187,7 @@ test('a change shows even when the list can\'t be read again', async () => {
 })
 
 test('a refused host shows why on the field, which keeps what was typed until it changes', async () => {
-  const { wrapper, hosts, add } = await setup([answer], undefined, fail(422, { violations: [{ propertyPath: 'host', message: 'Enter a host, not a URL.' }] }))
+  const { wrapper, hosts, add } = await setup([answer], undefined, httpError(422, { violations: [{ propertyPath: 'host', message: 'Enter a host, not a URL.' }] }))
   await add('https://own.example/')
   expect(wrapper.get('[data-testid="field-error"]').text()).toContain('Enter a host, not a URL.')
   expect(wrapper.get('input').element.value).toBe('https://own.example/')
@@ -201,7 +198,7 @@ test('a refused host shows why on the field, which keeps what was typed until it
 })
 
 test('an Add refused for its token (403 csrf) reads the list again for a new one, and sends nothing by itself', async () => {
-  const { posts, reads, add } = await setup([answer], undefined, fail(403, { status: 403, reason: 'csrf' }))
+  const { posts, reads, add } = await setup([answer], undefined, httpError(403, { status: 403, reason: 'csrf' }))
   await add('new.example')
   expect(posts()).toHaveLength(1)
   expect(reads()).toBe(2)
@@ -241,7 +238,7 @@ test('Remove names the assistants it disconnects, then deletes the host and read
 describe('live changes', () => {
   const offered = { ...answer, liveChangesOffered: true }
   const on = { ...one, liveChanges: true, permissions: ['content:read', 'content:draft', 'content:live'] }
-  const wrongPassword = fail(422, { violations: [{ propertyPath: 'password', message: 'The password is not correct.' }] })
+  const wrongPassword = httpError(422, { violations: [{ propertyPath: 'password', message: 'The password is not correct.' }] })
 
   function confirmWith(...passwords: string[]) {
     const refusals: (string | undefined)[] = []
@@ -318,7 +315,7 @@ describe('live changes', () => {
   })
 
   test('a code the API asks for keeps the dialog open on the code, and the switch stays off (#657)', async () => {
-    const asked = fail(422, { violations: [{ propertyPath: 'twoFactorCode', code: '3c9a6a40-5f7e-4f4b-9d1e-2f6c1d0b8a17', hint: 'totp,recovery', payload: { methods: ['totp', 'recovery'] }, message: 'Confirm with a code from your authenticator app or a recovery code.' }] })
+    const asked = httpError(422, { violations: [{ propertyPath: 'twoFactorCode', code: '3c9a6a40-5f7e-4f4b-9d1e-2f6c1d0b8a17', hint: 'totp,recovery', payload: { methods: ['totp', 'recovery'] }, message: 'Confirm with a code from your authenticator app or a recovery code.' }] })
     const refusals: unknown[] = []
     confirm.mockImplementation(async ({ password }) => {
       refusals.push(await password.submit('secret'))
@@ -332,7 +329,7 @@ describe('live changes', () => {
   })
 
   test('too many wrong codes, once a code was sent, keeps the dialog open on the code (#657)', async () => {
-    const limited = fail(429, { title: 'An error occurred', status: 429, detail: 'Too many two-factor attempts. Try again later.', reason: 'too_many_attempts' })
+    const limited = httpError(429, { title: 'An error occurred', status: 429, detail: 'Too many two-factor attempts. Try again later.', reason: 'too_many_attempts' })
     const refusals: unknown[] = []
     confirm.mockImplementation(async ({ password }) => {
       refusals.push(await password.submit('secret', '000000'))
@@ -346,7 +343,7 @@ describe('live changes', () => {
 
   test('a refused password, or too many wrong passwords, keeps the dialog open with the reason, and the switch stays off', async () => {
     const refusals = confirmWith('wrong', 'again')
-    const { patches, switches, switchLive } = await setup([offered], undefined, own, [wrongPassword, fail(429, { title: 'An error occurred', status: 429, detail: 'Too many password attempts. Try again later.', reason: 'too_many_attempts' })])
+    const { patches, switches, switchLive } = await setup([offered], undefined, own, [wrongPassword, httpError(429, { title: 'An error occurred', status: 429, detail: 'Too many password attempts. Try again later.', reason: 'too_many_attempts' })])
     await switchLive()
     expect(refusals).toEqual(['The password is not correct.', 'Too many wrong passwords. Try again later.'])
     expect(patches()).toHaveLength(2)
@@ -355,8 +352,8 @@ describe('live changes', () => {
   })
 
   test.each([
-    ['the site has them switched off', fail(422, { violations: [{ propertyPath: 'liveChanges', message: 'Live changes by assistants are switched off for this site.' }] }), 'Live changes aren\'t available on this site.'],
-    ['the list\'s token is stale (403 csrf)', fail(403, { status: 403, reason: 'csrf' }), 'Check that you\'re still signed in as yourself, then try again.'],
+    ['the site has them switched off', httpError(422, { violations: [{ propertyPath: 'liveChanges', message: 'Live changes by assistants are switched off for this site.' }] }), 'Live changes aren\'t available on this site.'],
+    ['the list\'s token is stale (403 csrf)', httpError(403, { status: 403, reason: 'csrf' }), 'Check that you\'re still signed in as yourself, then try again.'],
   ])('when %s, the dialog closes, the switch stays off, the list is read again and it says why', async (_case, error, description) => {
     const refusals = confirmWith('secret')
     const { switches, switchLive, reads } = await setup([offered, { ...offered, liveChangesOffered: false }], undefined, own, [error])
@@ -369,7 +366,7 @@ describe('live changes', () => {
 
   test('when the admin can\'t publish (403 cannot_publish), the dialog closes, it says why, and the switch stays off and disabled (#634)', async () => {
     const refusals = confirmWith('secret')
-    const { wrapper, switches, switchLive, reads, patches, liveSwitch } = await setup([{ ...offered, connections: [two, on] }], undefined, own, [fail(403, { status: 403, reason: 'cannot_publish' })])
+    const { wrapper, switches, switchLive, reads, patches, liveSwitch } = await setup([{ ...offered, connections: [two, on] }], undefined, own, [httpError(403, { status: 403, reason: 'cannot_publish' })])
     await switchLive()
     expect(refusals).toEqual([undefined])
     expect(patches()).toHaveLength(1)
@@ -409,7 +406,7 @@ describe('live changes', () => {
 
   test('a failed request closes the dialog, keeps the switch off and says so, never with the password', async () => {
     confirmWith('secret')
-    const { switches, switchLive } = await setup([offered], undefined, own, [fail()])
+    const { switches, switchLive } = await setup([offered], undefined, own, [httpError()])
     await switchLive()
     expect(switches()).toEqual([false, false])
     expect(show).toHaveBeenCalledWith(expect.objectContaining({ tone: 'error', title: 'Live changes weren\'t turned on for “<b>One</b>”.', description: 'Check your connection, then try again.' }))
@@ -417,13 +414,13 @@ describe('live changes', () => {
   })
 
   test('switching off asks nothing and sends no password, and a failure leaves it on and says so', async () => {
-    const { patches, switches, switchLive } = await setup([{ ...offered, connections: [on, two] }], undefined, own, [{ ...on, liveChanges: false, permissions: ['content:read', 'content:draft'] }, fail()])
+    const { patches, switches, switchLive } = await setup([{ ...offered, connections: [on, two] }], undefined, own, [{ ...on, liveChanges: false, permissions: ['content:read', 'content:draft'] }, httpError()])
     await switchLive()
     expect(confirm).not.toHaveBeenCalled()
     expect(patches()).toStrictEqual([[one['@id'], { csrfToken: 'list-token', liveChanges: false }]])
     expect(switches()).toEqual([false, false])
 
-    const failing = await setup([{ ...offered, connections: [on, two] }], undefined, own, [fail()])
+    const failing = await setup([{ ...offered, connections: [on, two] }], undefined, own, [httpError()])
     await failing.switchLive()
     expect(failing.switches()).toEqual([true, false])
     expect(show).toHaveBeenCalledWith(expect.objectContaining({ tone: 'error', title: 'Live changes weren\'t turned off for “<b>One</b>”.' }))
@@ -444,7 +441,7 @@ describe('live changes', () => {
 
     test('a sign-in again that ran out before the change closes the dialog and sends them to sign in again, with no error', async () => {
       const refusals = confirmWith('')
-      const { switches, switchLive } = await setup([offered], undefined, own, [fail(403, { reason: 'sso_reauthentication_required' })])
+      const { switches, switchLive } = await setup([offered], undefined, own, [httpError(403, { reason: 'sso_reauthentication_required' })])
       await switchLive()
       expect(refusals).toEqual([undefined])
       expect(reauthenticate).toHaveBeenCalledExactlyOnceWith(step)

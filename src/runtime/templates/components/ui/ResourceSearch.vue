@@ -1,3 +1,4 @@
+<!-- A field that searches an API collection and saves the chosen resource's IRI. -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, useId, useTemplateRef, watch } from 'vue'
 import {
@@ -11,15 +12,17 @@ import {
 } from 'reka-ui'
 import Field from '../core/ui/Field.vue'
 import { keepForTriggerArea } from '../core/ui/keep-for-trigger-area'
+import { popperPlacement } from '../core/ui/popover-gap'
 import type { FieldWidth } from '../core/ui/Field.vue'
 import ChevronGlyph from '../core/ui/ChevronGlyph.vue'
 import SearchIcon from './icon/SearchIcon.vue'
 import ResourceSearchList from '../core/ui/ResourceSearchList.vue'
 import SheetSearch from '../core/ui/SheetSearch.vue'
-import { opensAsSheet } from '../core/ui/sheet-media'
-import { useAnnounce, useFieldModel } from '../core/ui/field-context'
+import { useFieldPicker } from '../core/ui/field-picker'
+import { prefersReducedMotion } from '../core/ui/sheet-media'
+import { useAnnounce, useFieldModel, useFieldProps } from '../core/ui/field-context'
 import { fieldBox, fieldDisabled, fieldFill, menuPanel, placeholderLook } from '../core/ui/field-looks'
-import { useCwa } from '#cwa/composables/cwa'
+import { useCwa } from '#cwa/composables/public/cwa'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
 
@@ -80,12 +83,14 @@ const $cwa = useCwa()
 const { model, value, state, unbound } = useFieldModel<string>(props, emit)
 const announce = useAnnounce()
 const id = useId()
-const open = ref(false)
-const sheetOpen = ref(false)
-const sheetId = `${id}-sheet`
-const returnTo = ref<HTMLElement | null>()
+const fieldProps = useFieldProps(props, { state, model, controlId: id, inactive: () => unbound })
 const anchor = useTemplateRef<{ $el: HTMLElement }>('anchor')
 const toggle = useTemplateRef<{ $el: HTMLElement }>('toggle')
+const { open, sheetOpen, sheetId, returnTo, setOpen, anyOpen, sheetControls, close, onAnchorMousedown } = useFieldPicker({
+  id,
+  anchor: () => anchor.value?.$el,
+  fallback: () => toggle.value?.$el,
+})
 const query = ref('')
 const results = ref<CwaResource[]>()
 const total = ref(0)
@@ -186,7 +191,7 @@ function onQuery(next: string | undefined) {
   debounceTimer = setTimeout(() => run(query.value.trim(), 1), DEBOUNCE)
 }
 
-watch(() => open.value || sheetOpen.value, (isOpen) => {
+watch(anyOpen, (isOpen) => {
   if (isOpen) {
     !results.value && announce(`Loading ${props.noun}`)
     run(query.value.trim(), 1)
@@ -195,20 +200,6 @@ watch(() => open.value || sheetOpen.value, (isOpen) => {
   query.value = ''
   cancel()
 })
-
-function setOpen(next: boolean) {
-  if (next && opensAsSheet()) {
-    const focused = document.activeElement
-    returnTo.value = focused instanceof HTMLElement && anchor.value?.$el.contains(focused) ? focused : toggle.value?.$el
-    sheetOpen.value = true
-    return
-  }
-  open.value = next
-}
-
-function onAnchorMousedown(event: MouseEvent) {
-  opensAsSheet() && event.preventDefault()
-}
 
 onBeforeUnmount(cancel)
 
@@ -228,15 +219,14 @@ function choose(next: unknown) {
   if (next !== value.value) {
     value.value = next
   }
-  open.value = false
-  sheetOpen.value = false
+  close()
 }
 
 const firstLoad = computed(() => loading.value && !results.value)
 const chosenFirst = computed(() => !!value.value && !!chosenResource.value && !results.value?.some(resource => resource['@id'] === value.value))
 const more = computed(() => (results.value?.length ?? 0) < total.value)
 const inactive = computed(() => props.disabled || unbound)
-const reducedMotion = typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+const reducedMotion = prefersReducedMotion()
 const list = computed(() => ({
   firstLoad: firstLoad.value,
   loading: loading.value,
@@ -259,17 +249,7 @@ const list = computed(() => ({
 
 <template>
   <Field
-    :disabled-reason="disabled ? disabledReason : undefined"
-    :label="label"
-    :label-hidden="labelHidden"
-    :info="info"
-    :description="description"
-    :width="width"
-    :state="state"
-    :model="model"
-    :control-id="id"
-    :inactive="inactive"
-    :name="field"
+    v-bind="fieldProps"
   >
     <template #default="{ describedBy, tone, busy }">
       <ComboboxRoot
@@ -306,7 +286,7 @@ const list = computed(() => ({
             :aria-invalid="tone === 'danger' ? 'true' : undefined"
             :aria-busy="busy || chosenLoading ? 'true' : undefined"
             data-testid="search-input"
-            v-bind="sheetOpen ? { 'aria-expanded': 'true', 'aria-controls': sheetId } : {}"
+            v-bind="sheetControls"
             class="cwa:h-full cwa:w-0 cwa:min-w-0 cwa:flex-1 cwa:appearance-none cwa:truncate cwa:border-0 cwa:bg-transparent cwa:p-0 cwa:text-control cwa:text-inherit cwa:outline-none cwa:focus:ring-0 cwa:disabled:cursor-not-allowed cwa:pointer-coarse:text-base"
             :class="[placeholderLook(inactive), { 'cwa:sr-only': chosenLoading && !open }]"
             @update:model-value="onQuery"
@@ -326,8 +306,7 @@ const list = computed(() => ({
             position="popper"
             side="bottom"
             align="start"
-            :side-offset="4"
-            :collision-padding="8"
+            v-bind="popperPlacement"
             :class="[menuPanel, 'cwa:w-(--reka-combobox-trigger-width) cwa:min-w-64']"
             data-testid="search-menu"
             @focus-outside="keepForTriggerArea"
@@ -346,7 +325,6 @@ const list = computed(() => ({
         </ComboboxPortal>
       </ComboboxRoot>
       <SheetSearch
-        v-if="sheetOpen"
         v-model:open="sheetOpen"
         :query="query"
         :model-value="value ?? undefined"
