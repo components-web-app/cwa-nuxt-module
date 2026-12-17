@@ -10,7 +10,7 @@ import LoginPage from './LoginPage.vue'
 import SsoSignIn from '../../../core/sso/SsoSignIn.vue'
 
 const { fetch } = vi.hoisted(() => ({ fetch: vi.fn() }))
-vi.mock('#cwa/composables/public/cwa', () => ({ useCwa: () => ({ cwaFetch: { fetch } }) }))
+vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => ({ cwaFetch: { fetch } }) }))
 
 const signInCss = readFileSync(resolve(__dirname, 'sign-in.css'), 'utf8')
 const KIT = '--cwa-' + 'color-'

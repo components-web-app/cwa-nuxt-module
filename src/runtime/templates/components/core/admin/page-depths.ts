@@ -1,7 +1,7 @@
 // Lists a nested page's ancestors as depths in the page dialog and switches between them.
 import { computed, ref, watch } from 'vue'
 import type { Ref } from 'vue'
-import { useCwa } from '#cwa/composables/public/cwa'
+import { useCwa } from '#cwa/composables/cwa'
 import type { SelectOption } from '#cwa/types'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 

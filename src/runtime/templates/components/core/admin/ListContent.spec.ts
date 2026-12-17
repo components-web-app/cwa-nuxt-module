@@ -7,7 +7,7 @@ import ListContent from './ListContent.vue'
 import Pagination from '#cwa/templates/components/core/ui/Pagination.vue'
 import { axe } from '../../../../../../test/utils/axe'
 import { drawsFocusRing } from '../../../../../../test/utils/focus-ring'
-import * as cwaComposable from '#cwa/composables/public/cwa'
+import * as cwaComposable from '#cwa/composables/cwa'
 
 vi.mock('consola')
 
@@ -24,7 +24,7 @@ vi.mock('vue-router', async () => {
 })
 
 const models = vi.hoisted(() => ({ pageModel: null as any, perPageModel: null as any }))
-vi.mock('#cwa/composables/public/cwa-query-bound-model', async () => {
+vi.mock('#cwa/composables/cwa-query-bound-model', async () => {
   const { ref } = await import('vue')
   models.pageModel = ref(1)
   models.perPageModel = ref(null)

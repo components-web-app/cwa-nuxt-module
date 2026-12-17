@@ -5,13 +5,13 @@ import { flushPromises } from '@vue/test-utils'
 import { ResourcesStore } from '#cwa/storage/stores/resources/resources-store'
 import { usePresence } from '#cwa/admin/realtime/presence'
 import { realtimeView } from '#cwa/resources/realtime-view'
-import { useCwaRealtime } from '#cwa/composables/public/cwa-realtime'
+import { useCwaRealtime } from '#cwa/composables/cwa-realtime'
 import type Cwa from '#cwa/cwa'
 import type Fetcher from '#cwa/api/fetcher/fetcher'
 import { HUB, realtimeHooks, startMercure, stubCwa } from './realtime-harness'
 
 const appCwa = vi.hoisted(() => ({ current: undefined as unknown }))
-vi.mock('#cwa/composables/public/cwa', () => ({ useCwa: () => appCwa.current }))
+vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => appCwa.current }))
 
 const IRI = '/component/titles/draft'
 const PAGE = '/_/pages/home'

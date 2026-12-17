@@ -3,7 +3,7 @@
 import { onBeforeUnmount } from 'vue'
 import { useNuxtApp } from '#app/nuxt'
 import { useRouter } from '#app/composables/router'
-import { useCwa } from '#cwa/composables/public/cwa'
+import { useCwa } from '#cwa/composables/cwa'
 import { cwaPageLoadPercent } from '#cwa/resources/page-load-percent'
 
 const $cwa = useCwa()

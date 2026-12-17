@@ -9,7 +9,7 @@ const progress = vi.hoisted(() => ({ state: { resources: [] as string[], percent
 const currentRoute = vi.hoisted(() => ({ value: { matched: [{}], meta: {} as Record<string, any> } }))
 const hooks = createHooks<Record<string, () => any>>()
 
-vi.mock('#cwa/composables/public/cwa', async () => {
+vi.mock('#cwa/composables/cwa', async () => {
   const { computed, reactive } = await vi.importActual<typeof import('vue')>('vue')
   progress.state = reactive(progress.state)
   return {

@@ -7,17 +7,17 @@ import FailedSaveToasts from './FailedSaveToasts.vue'
 import { trackFailedSave } from '#cwa/admin/saving/field-states'
 import type { FailedSave } from '#cwa/admin/saving/field-states'
 import { registerInstance, unregisterInstance } from '#cwa/admin/editing/manageable-instances'
-import type { CwaToastOptions } from '#cwa/composables/public/cwa-toast'
+import type { CwaToastOptions } from '#cwa/composables/cwa-toast'
 import type { CwaFieldState } from '#cwa/storage/stores/resources/state'
 import { CwaServices } from '#cwa/cwa-services'
 
 const fake = vi.hoisted(() => ({ $cwa: undefined as any, router: undefined as any }))
 vi.mock('#build/cwa-config', () => ({ resourcesConfig: { HtmlContent: { name: 'Text' }, Image: { name: 'Picture' } } }))
-vi.mock('#cwa/composables/public/cwa', () => ({ useCwa: () => fake.$cwa }))
+vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => fake.$cwa }))
 vi.mock('#app/composables/router', () => ({ useRouter: () => fake.router }))
 
 const toast = vi.hoisted(() => ({ show: vi.fn(), dismiss: vi.fn() }))
-vi.mock('#cwa/composables/public/cwa-toast', () => ({ useCwaToast: () => toast }))
+vi.mock('#cwa/composables/cwa-toast', () => ({ useCwaToast: () => toast }))
 
 const DRAFT = '/component/html_contents/1-draft'
 const LIVE = '/component/html_contents/1'

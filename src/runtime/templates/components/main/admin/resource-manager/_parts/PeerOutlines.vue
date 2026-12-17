@@ -1,7 +1,7 @@
 <!-- Outlines the components other editors are in, with their name flags and dots. -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, toValue, watch } from 'vue'
-import { useCwa } from '#cwa/composables/public/cwa'
+import { useCwa } from '#cwa/composables/cwa'
 import { boundsOf, instancesOf } from '#cwa/admin/editing/manageable-instances'
 import { useOverlayLayer } from '#cwa/admin/editing/overlay-layer'
 import { peerColour, peerName, usePresence } from '#cwa/admin/realtime/presence'

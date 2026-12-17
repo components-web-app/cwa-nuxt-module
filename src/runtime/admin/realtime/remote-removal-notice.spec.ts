@@ -11,7 +11,7 @@ const cloneMode = vi.hoisted(() => ({
   end: vi.fn(),
 }))
 const toast = vi.hoisted(() => ({ show: vi.fn(), dismiss: vi.fn() }))
-vi.mock('#cwa/composables/public/cwa-toast', () => ({ useCwaToast: () => toast }))
+vi.mock('#cwa/composables/cwa-toast', () => ({ useCwaToast: () => toast }))
 vi.mock('#cwa/admin/clone/clone-mode', () => ({ useCloneMode: vi.fn(() => cloneMode) }))
 
 const DRAFT = '/component/titles/draft'

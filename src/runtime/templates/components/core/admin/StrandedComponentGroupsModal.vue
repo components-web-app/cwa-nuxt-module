@@ -117,7 +117,7 @@
 <script setup lang="ts">
 import { reactive } from 'vue'
 import CopyableText from '#cwa/templates/components/core/admin/CopyableText.vue'
-import { useCwa } from '#cwa/composables/public/cwa'
+import { useCwa } from '#cwa/composables/cwa'
 import { useNuxtApp } from '#imports'
 import { mergeComponentGroup } from '#cwa/admin/components/stranded-component-groups'
 import { componentGroupCapacity } from '#cwa/resources/component-group-capacity'

@@ -10,7 +10,7 @@ import { fakeFieldModel } from '../../../../../playground/app/kit/fake-field-mod
 import FormGroup from '../core/ui/FormGroup.vue'
 import SecretInput from './SecretInput.vue'
 
-vi.mock('#cwa/composables/public/cwa-confirm', () => ({ useCwaConfirm: () => vi.fn() }))
+vi.mock('#cwa/composables/cwa-confirm', () => ({ useCwaConfirm: () => vi.fn() }))
 
 enableAutoUnmount(afterEach)
 

@@ -52,7 +52,7 @@ import SearchField from '#cwa/templates/components/core/ui/SearchField.vue'
 import CwaUiSelect from '#cwa/templates/components/ui/Select.vue'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import PlusIcon from '#cwa/templates/components/ui/icon/PlusIcon.vue'
-import { useCwaQueryBoundModel } from '#cwa/composables/public/cwa-query-bound-model'
+import { useCwaQueryBoundModel } from '#cwa/composables/cwa-query-bound-model'
 
 const props = defineProps<{
   orderOptions: { label: string, value: Record<string, string | undefined> }[]

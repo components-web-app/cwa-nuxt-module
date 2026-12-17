@@ -5,10 +5,10 @@ import { nextTick, reactive } from 'vue'
 import RequestErrors from './RequestErrors.vue'
 import { ErrorType } from '#cwa/storage/stores/error/state'
 import type { CwaErrorEvent } from '#cwa/storage/stores/error/state'
-import type { CwaToastOptions } from '#cwa/composables/public/cwa-toast'
+import type { CwaToastOptions } from '#cwa/composables/cwa-toast'
 
 const store = vi.hoisted(() => ({ errors: [] as CwaErrorEvent[], removeError: vi.fn(), auth: { twoFactorEnrolmentRequired: false } }))
-vi.mock('#cwa/composables/public/cwa', () => ({
+vi.mock('#cwa/composables/cwa', () => ({
   useCwa: () => ({
     auth: store.auth,
     resourcesManager: {
@@ -24,7 +24,7 @@ const claims = vi.hoisted(() => ({ unclaimedViolations: vi.fn((_cwa: unknown, er
 vi.mock('#cwa/admin/saving/write-violations', () => claims)
 
 const toast = vi.hoisted(() => ({ show: vi.fn(), dismiss: vi.fn() }))
-vi.mock('#cwa/composables/public/cwa-toast', () => ({ useCwaToast: () => toast }))
+vi.mock('#cwa/composables/cwa-toast', () => ({ useCwaToast: () => toast }))
 
 function serverError(timestamp: number, statusCode: number, detail: string): CwaErrorEvent {
   return { type: ErrorType.SERVER, statusCode, detail, violations: [], timestamp }

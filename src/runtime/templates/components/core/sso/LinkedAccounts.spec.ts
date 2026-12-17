@@ -8,7 +8,7 @@ import LinkedAccounts from './LinkedAccounts.vue'
 import { httpError } from '../../../../../../test/utils/http-error'
 
 const { fetch, confirm, show, user } = vi.hoisted(() => ({ fetch: vi.fn(), confirm: vi.fn(), show: vi.fn(), user: { current: {} as Record<string, unknown> } }))
-vi.mock('#cwa/composables/public/cwa', () => ({
+vi.mock('#cwa/composables/cwa', () => ({
   useCwa: () => ({
     cwaFetch: { fetch },
     auth: {
@@ -18,8 +18,8 @@ vi.mock('#cwa/composables/public/cwa', () => ({
     },
   }),
 }))
-vi.mock('#cwa/composables/public/cwa-confirm', () => ({ useCwaConfirm: () => confirm }))
-vi.mock('#cwa/composables/public/cwa-toast', () => ({ useCwaToast: () => ({ show, dismiss: vi.fn() }) }))
+vi.mock('#cwa/composables/cwa-confirm', () => ({ useCwaConfirm: () => confirm }))
+vi.mock('#cwa/composables/cwa-toast', () => ({ useCwaToast: () => ({ show, dismiss: vi.fn() }) }))
 
 const PROVIDERS = [
   { id: 'google', name: 'Google', preset: 'google', startUrl: 'https://api.example.com/_api/sso/google/start' },

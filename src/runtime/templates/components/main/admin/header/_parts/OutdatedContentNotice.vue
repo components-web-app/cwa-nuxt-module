@@ -1,7 +1,7 @@
 <!-- The notice that the page's content is outdated, with Update to apply the new content. -->
 <script setup lang="ts">
 import { focusRing } from '#cwa/templates/components/core/ui/focus-ring'
-import { useCwa } from '#cwa/composables/public/cwa'
+import { useCwa } from '#cwa/composables/cwa'
 import { buttonLooks } from '#cwa/templates/components/core/ui/kit-looks'
 
 const $cwa = useCwa()

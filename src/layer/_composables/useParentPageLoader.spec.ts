@@ -1,7 +1,7 @@
 // @vitest-environment nuxt
 import { describe, test, expect, vi, beforeEach } from 'vitest'
 import { useParentPageLoader } from './useParentPageLoader'
-import * as cwaComposable from '#cwa/composables/public/cwa'
+import * as cwaComposable from '#cwa/composables/cwa'
 
 const mockPages = [
   { '@id': '/_/pages/uuid-1', 'reference': 'Home', 'isTemplate': false },

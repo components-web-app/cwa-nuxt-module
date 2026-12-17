@@ -22,7 +22,7 @@ const { mockUseItemPage, mockConfirm } = vi.hoisted(() => ({
   mockConfirm: vi.fn(),
 }))
 
-vi.mock('#cwa/composables/public/cwa-confirm', () => ({
+vi.mock('#cwa/composables/cwa-confirm', () => ({
   useCwaConfirm: () => mockConfirm,
 }))
 

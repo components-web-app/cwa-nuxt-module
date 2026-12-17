@@ -6,7 +6,7 @@ import { flushPromises, mount, renderToString } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import CwaRootLayout from './CwaRootLayout.vue'
 import OutdatedContentNotice from '#cwa/templates/components/main/admin/header/_parts/OutdatedContentNotice.vue'
-import * as cwaComposable from '#cwa/composables/public/cwa'
+import * as cwaComposable from '#cwa/composables/cwa'
 
 const styleClasses = vi.hoisted(() => ({
   CwaLayoutPrimary: { blue: 'bg-blue-600' },

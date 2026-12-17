@@ -3,7 +3,7 @@
 import { computed, onMounted, shallowRef } from 'vue'
 import type { ShallowRef } from 'vue'
 import StateGlyph from '../core/ui/StateGlyph.vue'
-import { useCwa } from '#cwa/composables/public/cwa'
+import { useCwa } from '#cwa/composables/cwa'
 import { passwordPolicy } from '#cwa/api/auth/password-policy'
 import type { PasswordPolicy } from '#cwa/api/auth/password-policy'
 

@@ -88,7 +88,7 @@ function build({ extensions = [shop], ...overrides }: { extensions?: CwaExtensio
     themeRoots: [ROOT, THEME],
     extensions,
     componentGroupFile: join(MODULE_ROOT, 'src/runtime/templates/components/main/ComponentGroup.vue'),
-    pageDataImports: join(MODULE_ROOT, 'src/runtime/composables/public/define-cwa-page-data'),
+    pageDataImports: join(MODULE_ROOT, 'src/runtime/composables/define-cwa-page-data'),
     warn,
     warnOnce,
   })

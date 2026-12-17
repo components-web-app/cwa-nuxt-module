@@ -16,7 +16,7 @@ import Toggle from '../../ui/Toggle.vue'
 const { confirmMock } = vi.hoisted(() => ({
   confirmMock: vi.fn(),
 }))
-vi.mock('#cwa/composables/public/cwa-confirm', () => ({ useCwaConfirm: () => confirmMock }))
+vi.mock('#cwa/composables/cwa-confirm', () => ({ useCwaConfirm: () => confirmMock }))
 
 enableAutoUnmount(afterEach)
 

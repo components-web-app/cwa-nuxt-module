@@ -17,10 +17,10 @@ import { changedFields, entryAuthor, entryTitle, fieldLabel, KIND_WORDS } from '
 import { humanise, isDeletedUser } from '#cwa/admin/settings/log-words'
 import { formatDateTime } from '#cwa/resources/date-time-input'
 import { CwaResourceTypes, getResourceTypeFromIri } from '#cwa/resources/resource-utils'
-import { useCwa } from '#cwa/composables/public/cwa'
-import { useCwaConfirm } from '#cwa/composables/public/cwa-confirm'
-import { useCwaToast } from '#cwa/composables/public/cwa-toast'
-import { useCwaResourceRoute } from '#cwa/composables/public/cwa-resource-route'
+import { useCwa } from '#cwa/composables/cwa'
+import { useCwaConfirm } from '#cwa/composables/cwa-confirm'
+import { useCwaToast } from '#cwa/composables/cwa-toast'
+import { useCwaResourceRoute } from '#cwa/composables/cwa-resource-route'
 
 const { entry } = defineProps<{
   entry: ChangeHistoryEntry

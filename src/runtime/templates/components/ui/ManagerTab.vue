@@ -5,7 +5,7 @@ import { computed, inject, onBeforeUnmount, onMounted, provide, useTemplateRef }
 import { managerTabKey, managerTabMountedKey, presenceLayerKey, tabFieldsKey, tabMetaOnlyKey } from '../core/ui/field-keys'
 import { useScrollOverflow } from '../core/ui/scroll-overflow'
 import ScrollArrows from '../core/ui/ScrollArrows.vue'
-import { useCwa } from '#cwa/composables/public/cwa'
+import { useCwa } from '#cwa/composables/cwa'
 
 const { iri } = defineProps<{
   iri?: string

@@ -6,7 +6,7 @@ import mitt from 'mitt'
 import { flushPromises, mount } from '@vue/test-utils'
 import HoverOutline from './HoverOutline.vue'
 import InfoTooltip from '#cwa/templates/components/core/ui/InfoTooltip.vue'
-import * as cwaComposable from '#cwa/composables/public/cwa'
+import * as cwaComposable from '#cwa/composables/cwa'
 import { registerInstance, unregisterInstance } from '#cwa/admin/editing/manageable-instances'
 import { useCloneMode } from '#cwa/admin/clone/clone-mode'
 import type { CwaToastOptions } from '#cwa/admin/toaster'
@@ -21,7 +21,7 @@ vi.mock('#app/nuxt', async importOriginal => ({
 }))
 
 const toast = vi.hoisted(() => ({ show: vi.fn(), dismiss: vi.fn() }))
-vi.mock('#cwa/composables/public/cwa-toast', () => ({ useCwaToast: () => toast }))
+vi.mock('#cwa/composables/cwa-toast', () => ({ useCwaToast: () => toast }))
 
 const GROUP = '/_/component_groups/g'
 const NAMES = ['a', 'b', 'c']

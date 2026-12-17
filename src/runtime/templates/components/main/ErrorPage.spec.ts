@@ -17,7 +17,7 @@ mockNuxtImport('clearError', () => clearError)
 mockNuxtImport('navigateTo', () => navigateTo)
 
 const roles = vi.hoisted(() => ({ list: [] as string[] }))
-vi.mock('#cwa/composables/public/cwa', async () => {
+vi.mock('#cwa/composables/cwa', async () => {
   const { computed } = await import('vue')
   return {
     useCwa: () => ({ auth: { hasRole: (role: string) => roles.list.includes(role), isAdmin: computed(() => roles.list.includes('ROLE_CMS_ADMIN')) } }),

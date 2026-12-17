@@ -170,8 +170,8 @@ import RoutesTabChildRoutes from '#cwa/templates/components/core/admin/RoutesTab
 import type { ChildRouteDetail, RouteHierarchyNodeData } from '#cwa/templates/components/core/admin/RoutesTabChildRoutes.vue'
 import { dialogSubViewKey } from '#cwa/templates/components/core/ui/field-keys'
 import type { DialogSubFooter } from '#cwa/templates/components/core/ui/field-keys'
-import { useCwaConfirm } from '#cwa/composables/public/cwa-confirm'
-import { useCwaResourceRoute } from '#cwa/composables/public/cwa-resource-route'
+import { useCwaConfirm } from '#cwa/composables/cwa-confirm'
+import { useCwaResourceRoute } from '#cwa/composables/cwa-resource-route'
 import { pathOfRouteIri, useHeldBackByParent, useRouteDefaults } from '#cwa/templates/components/core/admin/route-defaults'
 import { CwaResourceApiStatuses } from '#cwa/storage/stores/resources/state'
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { CwaAuthStatus } from '#cwa/api/auth/auth'
-import { useCwa } from '#cwa/composables/public/cwa'
+import { useCwa } from '#cwa/composables/cwa'
 
 const $cwa = useCwa()
 </script>

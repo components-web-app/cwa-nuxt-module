@@ -12,7 +12,7 @@ export function generateFilePath(name: string): string {
 
 export function generateComponentTemplate(type: ComponentType): string {
   const scriptLines: string[] = [
-    `import type { IriProp } from '#cwa/composables/public/cwa-resource'`,
+    `import type { IriProp } from '#cwa/composables/cwa-resource'`,
     ``,
     `const props = defineProps<IriProp>()`,
   ]

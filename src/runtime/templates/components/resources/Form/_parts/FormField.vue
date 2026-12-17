@@ -30,7 +30,7 @@
 
 <script setup lang="ts">
 import { toRef } from 'vue'
-import { useCwaFormInput } from '#cwa/composables/public/cwa-form-input'
+import { useCwaFormInput } from '#cwa/composables/cwa-form-input'
 
 const { iri, fullName, multiline, email } = defineProps<{ iri: string, fullName: string, multiline: boolean, email: boolean }>()
 

@@ -2,7 +2,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { useOrphanedResources } from './useOrphanedResources'
-import * as cwaComposable from '#cwa/composables/public/cwa'
+import * as cwaComposable from '#cwa/composables/cwa'
 import { ResourceTypeFromIri } from '#cwa/resources/resource-utils'
 import { httpError } from '../../../test/utils/http-error'
 

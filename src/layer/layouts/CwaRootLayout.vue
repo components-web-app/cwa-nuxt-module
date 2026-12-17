@@ -59,7 +59,7 @@ import { useCwa, useHead } from '#imports'
 import { LazyCwaAdminHeader, LazyCwaAdminResourceManager, LazyCwaAdminResourceManagerLayoutPageOverlay, LazyCwaDefaultLayout } from '#components'
 import OutdatedContentNotice from '#cwa/templates/components/main/admin/header/_parts/OutdatedContentNotice.vue'
 import type { GlobalComponentNames } from '#cwa/types'
-import { resolveStyleClasses } from '#cwa/composables/cwa-styles'
+import { resolveStyleClasses } from '#cwa/composables/internal/cwa-styles'
 import { styleClasses } from '#build/cwa-styles'
 // @ts-ignore
 import { adminShellRoles } from '#build/cwa-extension-menu'

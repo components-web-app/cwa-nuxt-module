@@ -1,6 +1,6 @@
 // The page data types for the Data list, named from the API docs.
 import { onMounted, ref } from 'vue'
-import { useCwa } from '#cwa/composables/public/cwa'
+import { useCwa } from '#cwa/composables/cwa'
 import type { CwaApiDocumentationDataInterface, PageDataMetadataResource } from '#cwa/storage/stores/api-documentation/state'
 import { pageDataTypes } from '#cwa/admin/pages/page-data-types'
 import { pageDataNames } from '#cwa/admin/pages/page-data-names'

@@ -5,7 +5,7 @@ import { flushPromises } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { usePageDelete } from './page-delete-action'
 import { fakeDialogForm } from '../../../../../../playground/app/kit/fake-dialog-form'
-import * as cwaComposable from '#cwa/composables/public/cwa'
+import * as cwaComposable from '#cwa/composables/cwa'
 
 const mocks = vi.hoisted(() => ({
   confirm: vi.fn(),
@@ -15,7 +15,7 @@ const mocks = vi.hoisted(() => ({
 }))
 
 mockNuxtImport('navigateTo', () => mocks.navigateTo)
-vi.mock('#cwa/composables/public/cwa-confirm', () => ({ useCwaConfirm: () => mocks.confirm }))
+vi.mock('#cwa/composables/cwa-confirm', () => ({ useCwaConfirm: () => mocks.confirm }))
 vi.mock('#cwa/admin/dialogs/resource-confirm', () => ({ editingNotice: mocks.notice }))
 vi.mock('#cwa/admin/pages/page-delete', async (importOriginal) => {
   const original = await importOriginal<typeof import('#cwa/admin/pages/page-delete')>()

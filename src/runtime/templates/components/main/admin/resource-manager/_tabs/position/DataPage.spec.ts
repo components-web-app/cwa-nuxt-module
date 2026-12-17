@@ -5,7 +5,7 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { axe } from '../../../../../../../../../test/utils/axe'
 import DataPage from './DataPage.vue'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
-import * as cwaComposable from '#cwa/composables/public/cwa'
+import * as cwaComposable from '#cwa/composables/cwa'
 
 const cwaConfig = vi.hoisted(() => ({
   resourcesConfig: {} as Record<string, any>,

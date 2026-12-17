@@ -7,7 +7,7 @@ import { deferred } from '../../../test/utils/deferred'
 
 const confirm = vi.hoisted(() => vi.fn())
 
-vi.mock('#cwa/composables/public/cwa-confirm', () => ({
+vi.mock('#cwa/composables/cwa-confirm', () => ({
   useCwaConfirm: () => confirm,
 }))
 

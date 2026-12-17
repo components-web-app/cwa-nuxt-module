@@ -9,7 +9,7 @@ import CwaUiResourceSearch from './ResourceSearch.vue'
 import type { ResourceSearchPage } from './ResourceSearch.vue'
 import CwaUiToggle from './Toggle.vue'
 import { formSurfaceKey } from '../core/ui/field-keys'
-import { useCwa } from '#cwa/composables/public/cwa'
+import { useCwa } from '#cwa/composables/cwa'
 import { isLinkUrl } from '#cwa/templates/components/core/ui/link-url'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 

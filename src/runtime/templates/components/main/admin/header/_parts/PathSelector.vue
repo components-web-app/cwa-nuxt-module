@@ -54,7 +54,7 @@ import { useRouter } from '#app/composables/router'
 import { resourceStackLevels } from '#cwa/templates/components/core/ui/resource-stack'
 import { createAnnouncer } from '#cwa/templates/components/core/ui/field-context'
 import { announceKey } from '#cwa/templates/components/core/ui/field-keys'
-import { useCwa } from '#cwa/composables/public/cwa'
+import { useCwa } from '#cwa/composables/cwa'
 import { opensAsSheet } from '#cwa/templates/components/core/ui/sheet-media'
 
 const ResourceStack = defineAsyncComponent(() => import('#cwa/templates/components/core/ui/ResourceStack.vue'))
