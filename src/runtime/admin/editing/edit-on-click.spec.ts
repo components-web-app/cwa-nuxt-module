@@ -44,7 +44,7 @@ function stack() {
   }
 }
 
-function dom(under: () => Element | null, caret: (x: number, y: number) => { node: Node, offset: number } | undefined, rectOf: EditClickDom['rectOf'] = () => ({ left: 0, top: 0 })): EditClickDom {
+function dom(under: () => Element | null, caret: (x: number, y: number) => { node: Node, offset: number } | undefined, rectOf: EditClickDom['rectOf'] = () => ({ left: 0, top: 0, width: 10, height: 10 })): EditClickDom {
   return { elementFromPoint: vi.fn(() => under()), caretFromPoint: vi.fn(caret), frame, rectOf }
 }
 
@@ -121,7 +121,7 @@ describe('editClickPoints (#648)', () => {
   test('keeps where the pressed element and each element around it were on screen, so the point can follow the text if the page moves', () => {
     const { component, text, word } = optedIn()
     const tops = new Map<Element, number>([[word, 300], [text, 296], [component, 280]])
-    const rectOf = (element: Element) => ({ left: 10, top: tops.get(element) ?? 0 })
+    const rectOf = (element: Element) => ({ left: 10, top: tops.get(element) ?? 0, width: 10, height: 10 })
 
     const anchors = editClickPoints(click(word), { target: word, x: 40, y: 12 }, rectOf)!.anchors
 
@@ -259,7 +259,7 @@ describe('replayEditClick (#648)', () => {
     const tapped = document.body.appendChild(document.createElement('h1'))
     tapped.textContent = 'Contact'
     let top = 200
-    const rectOf = (element: Element) => ({ left: 0, top: element === tapped ? top : 0 })
+    const rectOf = (element: Element) => ({ left: 0, top: element === tapped ? top : 0, width: 10, height: 10 })
     const edit = { start: { x: 40, y: 212 }, end: { x: 90, y: 214 }, anchors: [{ element: tapped, left: 0, top: 200 }] }
     top = 144
     const browser = dom(() => tapped, () => undefined, rectOf)
@@ -275,13 +275,26 @@ describe('replayEditClick (#648)', () => {
   test('when the tapped element has been replaced, as by an editor taking the text\'s place, it follows the nearest element around it still on the page', async () => {
     const component = document.body.appendChild(document.createElement('section'))
     const gone = document.createElement('span')
-    const rectOf = (element: Element) => ({ left: element === component ? 4 : 0, top: element === component ? 100 : 0 })
+    const rectOf = (element: Element) => ({ left: element === component ? 4 : 0, top: element === component ? 100 : 0, width: 10, height: 10 })
     const edit = { start: { x: 40, y: 212 }, anchors: [{ element: gone, left: 0, top: 200 }, { element: component, left: 0, top: 156 }] }
     const browser = dom(() => component, () => undefined, rectOf)
 
     await replayEditClick(stack(), edit, browser)
 
     expect(browser.elementFromPoint).toHaveBeenNthCalledWith(1, 44, 156)
+    component.remove()
+  })
+
+  test('a tapped element still in the page but hidden, as the text an editor hides beside it, has no box to follow, so the nearest element around it that is shown is followed, never the top left of the screen', async () => {
+    const component = document.body.appendChild(document.createElement('section'))
+    const hidden = component.appendChild(document.createElement('span'))
+    const rectOf = (element: Element) => element === component ? { left: 0, top: 100, width: 300, height: 60 } : { left: 0, top: 0, width: 0, height: 0 }
+    const edit = { start: { x: 180, y: 680 }, anchors: [{ element: hidden, left: 51, top: 665 }, { element: component, left: 0, top: 154 }] }
+    const browser = dom(() => component, () => undefined, rectOf)
+
+    await replayEditClick(stack(), edit, browser)
+
+    expect(browser.elementFromPoint).toHaveBeenNthCalledWith(1, 180, 626)
     component.remove()
   })
 

@@ -16,7 +16,7 @@ export interface EditPoints {
   anchors?: EditAnchor[]
 }
 
-type RectOf = (element: Element) => { left: number, top: number }
+type RectOf = (element: Element) => { left: number, top: number, width: number, height: number }
 
 export interface EditClickDom {
   elementFromPoint: (x: number, y: number) => Element | null
@@ -55,11 +55,16 @@ function anchorsOf(from: Element, rectOf: RectOf) {
 }
 
 function followed(points: EditPoints, dom: EditClickDom): EditPoints {
-  const anchor = points.anchors?.find(({ element }) => element.isConnected)
-  if (!anchor) {
-    return points
+  for (const anchor of points.anchors ?? []) {
+    const now = anchor.element.isConnected ? dom.rectOf(anchor.element) : undefined
+    if (now && (now.width || now.height)) {
+      return moved(points, anchor, now)
+    }
   }
-  const now = dom.rectOf(anchor.element)
+  return points
+}
+
+function moved(points: EditPoints, anchor: EditAnchor, now: { left: number, top: number }): EditPoints {
   const move = (point: EditPoint) => ({ x: point.x + now.left - anchor.left, y: point.y + now.top - anchor.top })
   return { start: move(points.start), end: points.end && move(points.end) }
 }
