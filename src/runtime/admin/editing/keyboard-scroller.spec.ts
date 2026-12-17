@@ -145,38 +145,39 @@ describe('while typing on a phone in edit mode, the page scrolls inside the app\
     const { viewport } = setup()
     vi.spyOn(title, 'getBoundingClientRect').mockReturnValue({ top: 100, bottom: 140, left: 0, right: 300, width: 300, height: 40, x: 0, y: 100, toJSON: () => ({}) })
     title.focus()
-    viewport.resize({ height: 460, offsetTop: 30 })
+    viewport.resize({ height: 460, offsetTop: 0 })
 
     expect(scrolledWith()).toBe(true)
-    expect(container.style.top).toBe('30px')
+    expect(container.style.top).toBe('0px')
     expect(container.style.height).toBe('460px')
     expect(container.scrollTop).toBe(1200)
     expect(page.scrollY).toBe(0)
     expect(container.style.backgroundColor).toBe('rgb(250, 250, 250)')
     expect(document.documentElement.style.backgroundColor).toBe('rgb(20, 20, 30)')
     expect(document.body.style.backgroundColor).toBe('rgb(20, 20, 30)')
-    vi.spyOn(container, 'getBoundingClientRect').mockReturnValue({ top: 30, bottom: 490, left: 0, right: 390, width: 390, height: 460, x: 0, y: 30, toJSON: () => ({}) })
-    expect(pageOffset().y).toBe(1170)
+    vi.spyOn(container, 'getBoundingClientRect').mockReturnValue({ top: 0, bottom: 460, left: 0, right: 390, width: 390, height: 460, x: 0, y: 0, toJSON: () => ({}) })
+    expect(pageOffset().y).toBe(1200)
 
     viewport.resize({ height: 450, offsetTop: 0 })
     expect(container.style.top).toBe('0px')
     expect(container.style.height).toBe('450px')
   })
 
-  test('iOS moves its visible area back when the page is scrolled to the top, so the container is placed where the visible area is after that, never where it was before (a page drawn 250px low for a few frames)', () => {
+  test('iOS still reports the old page scroll as its visible area\'s offset for a few frames after the page goes to the top, so the container stays at the top of the screen and its height ignores that offset (the page went blank, then slid back down)', () => {
+    vi.useFakeTimers()
     const { viewport } = setup()
     vi.spyOn(title, 'getBoundingClientRect').mockReturnValue({ top: 100, bottom: 140, left: 0, right: 300, width: 300, height: 40, x: 0, y: 100, toJSON: () => ({}) })
-    const scrollTo = vi.mocked(window.scrollTo)
-    scrollTo.mockImplementation((_x: number, y: number) => {
-      page.scrollY = y
-      vi.stubGlobal('scrollY', y)
-      Object.assign(window.visualViewport!, { offsetTop: 0 })
-    })
     title.focus()
 
-    viewport.resize({ height: 460, offsetTop: 250 })
-
+    viewport.resize({ height: 460, offsetTop: 600 })
     expect(container.style.top).toBe('0px')
+    expect(container.style.height).toBe('460px')
+
+    viewport.resize({ height: 460, offsetTop: 570 })
+    vi.advanceTimersToNextFrame()
+    expect(container.style.top).toBe('0px')
+    expect(container.style.height).toBe('460px')
+    vi.useRealTimers()
   })
 
   test('the container is placed again on the next frame, as iOS can still be moving its visible area', () => {
@@ -189,7 +190,7 @@ describe('while typing on a phone in edit mode, the page scrolls inside the app\
     Object.assign(window.visualViewport!, { offsetTop: 40, height: 420 })
     vi.advanceTimersToNextFrame()
 
-    expect(container.style.top).toBe('40px')
+    expect(container.style.top).toBe('0px')
     expect(container.style.height).toBe('420px')
     vi.useRealTimers()
   })
