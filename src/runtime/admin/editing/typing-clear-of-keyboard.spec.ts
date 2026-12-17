@@ -8,11 +8,12 @@ import { stubVisualViewport } from '../../../../test/utils/sheet-media'
 enableAutoUnmount(afterEach)
 
 const editing = { value: true }
+let holder: { scrollBy: ReturnType<typeof vi.fn> } | undefined
 
 const Page = defineComponent({
   setup() {
     const bar = useTemplateRef<HTMLElement>('bar')
-    useTypingClearOfKeyboard(() => bar.value, () => editing.value)
+    useTypingClearOfKeyboard(() => bar.value, () => editing.value, () => holder ?? window)
     return () => h('div', [
       h('h1', { 'contenteditable': 'true', 'data-testid': 'title' }, 'About us'),
       h('textarea', { 'data-testid': 'notes' }),
@@ -35,6 +36,7 @@ describe('typing on the page with the on-screen keyboard up (iOS 26)', () => {
     scrollBy = vi.fn()
     vi.stubGlobal('scrollBy', scrollBy)
     editing.value = true
+    holder = undefined
   })
 
   afterEach(() => {
@@ -73,6 +75,19 @@ describe('typing on the page with the on-screen keyboard up (iOS 26)', () => {
     viewport.resize({ height: 450, offsetTop: 120 })
 
     expect(scrollBy).toHaveBeenCalledExactlyOnceWith({ top: 430 })
+  })
+
+  test('while the page is held in its container, iOS still reporting the old page scroll as its visible area\'s offset is ignored: the text is lifted within the container, measured from the top of the screen (a title tapped low on the page stayed under the bar)', () => {
+    holder = { scrollBy: vi.fn() }
+    const { viewport, get } = setup()
+    const title = get('title')
+    at(title, 440)
+
+    title.focus()
+    viewport.resize({ height: 384, offsetTop: 574 })
+
+    expect(holder.scrollBy).toHaveBeenCalledExactlyOnceWith({ top: 312 })
+    expect(scrollBy).not.toHaveBeenCalled()
   })
 
   test('nothing moves when the text is already in the upper half of what is visible, or when no keyboard opens (a mouse and hardware keyboard)', () => {

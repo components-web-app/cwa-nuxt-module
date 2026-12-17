@@ -1,6 +1,6 @@
 // Scrolls text typed on the page clear of the on-screen keyboard.
 import { onBeforeUnmount, onMounted } from 'vue'
-import { isTypedField, keyboardInset } from './keyboard-inset'
+import { isTypedField, keyboardShown } from './keyboard-inset'
 
 function typedInto(node: EventTarget | null, outside: HTMLElement | null | undefined) {
   return isTypedField(node) && !outside?.contains(node) ? node : undefined
@@ -28,16 +28,17 @@ export function useTypingClearOfKeyboard(outside: () => HTMLElement | null | und
 
   function lift() {
     const visual = window.visualViewport
-    if (!visual || !target?.isConnected || keyboardInset() === 0) {
+    if (!visual || !target?.isConnected || !keyboardShown()) {
       return
     }
     wait(false)
     const top = caretTop(target)
-    const shownTop = visual.offsetTop
+    const into = scroller()
+    const shownTop = into === window ? visual.offsetTop : 0
     if (top >= shownTop && top <= shownTop + visual.height / 2) {
       return
     }
-    scroller().scrollBy({ top: Math.round(top - (shownTop + visual.height / 3)) })
+    into.scrollBy({ top: Math.round(top - (shownTop + visual.height / 3)) })
   }
 
   function onFocusIn(e: FocusEvent) {
