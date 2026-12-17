@@ -17,6 +17,7 @@ interface Held {
 }
 
 const SETTLE_MS = 1000
+const EXPECT_KEYBOARD_MS = 1000
 
 const TRANSPARENT = /^(?:transparent|rgba\(0, 0, 0, 0\))$/
 
@@ -31,6 +32,24 @@ export function useKeyboardScroller(container: () => HTMLElement | null | undefi
   const inset = ref(0)
   const settling = ref(false)
   let settleTimer: ReturnType<typeof setTimeout> | undefined
+  let lastKeyboard = 0
+  let expected = 0
+  let expectTimer: ReturnType<typeof setTimeout> | undefined
+
+  function keyboard() {
+    const reported = keyboardInset()
+    if (reported > 0) {
+      lastKeyboard = reported
+      expected = 0
+      clearTimeout(expectTimer)
+    }
+    return reported || expected
+  }
+
+  function stopExpecting() {
+    expected = 0
+    clearTimeout(expectTimer)
+  }
 
   function listen(on: boolean) {
     const visual = window.visualViewport
@@ -45,7 +64,7 @@ export function useKeyboardScroller(container: () => HTMLElement | null | undefi
   }
 
   function wanted() {
-    return active() && opensAsSheet() && keyboardInset() > 0 && isTypedField(document.activeElement)
+    return active() && opensAsSheet() && keyboard() > 0 && isTypedField(document.activeElement)
   }
 
   function place(el: HTMLElement) {
@@ -53,9 +72,10 @@ export function useKeyboardScroller(container: () => HTMLElement | null | undefi
     if (!visual) {
       return
     }
+    const height = keyboard()
     el.style.top = `${Math.round(visual.offsetTop)}px`
-    el.style.height = `${Math.round(visual.height)}px`
-    inset.value = keyboardInset()
+    el.style.height = `${Math.round(window.innerHeight - visual.offsetTop - height)}px`
+    inset.value = height
   }
 
   function hold(el: HTMLElement) {
@@ -79,6 +99,7 @@ export function useKeyboardScroller(container: () => HTMLElement | null | undefi
   }
 
   function release() {
+    stopExpecting()
     if (!held) {
       return
     }
@@ -123,6 +144,14 @@ export function useKeyboardScroller(container: () => HTMLElement | null | undefi
     if (isTypedField(e.target)) {
       settling.value && settle()
       listen(true)
+      if (!held && !keyboardInset() && lastKeyboard) {
+        expected = lastKeyboard
+        clearTimeout(expectTimer)
+        expectTimer = setTimeout(() => {
+          stopExpecting()
+          held && !keyboardInset() && release()
+        }, EXPECT_KEYBOARD_MS)
+      }
       update()
     }
   }

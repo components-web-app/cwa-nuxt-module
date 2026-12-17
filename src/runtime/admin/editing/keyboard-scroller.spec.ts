@@ -288,6 +288,71 @@ describe('while typing on a phone in edit mode, the page scrolls inside the app\
     expect(scrolledWith()).toBe(true)
   })
 
+  function openAndCloseOnce(viewport: ReturnType<typeof stubVisualViewport>) {
+    title.focus()
+    viewport.resize({ height: 460, offsetTop: 0 })
+    title.blur()
+    viewport.resize({ height: 800, offsetTop: 0 })
+  }
+
+  test('the first keyboard of a visit is waited for, as nothing is known of its height', () => {
+    setup()
+    title.focus()
+
+    expect(scrolledWith()).toBe(false)
+    expect(barInset()).toBe(0)
+  })
+
+  test('after that, text taking the focus takes the container at once with the last keyboard\'s height, as iOS reports a keyboard only once it is up, so the page never shows under Safari\'s bars while it rises, and nothing jumps when it arrives', () => {
+    const { viewport } = setup()
+    openAndCloseOnce(viewport)
+    vi.stubGlobal('scrollY', 900)
+    page.scrollY = 900
+
+    title.focus()
+
+    expect(scrolledWith()).toBe(true)
+    expect(container.style.top).toBe('0px')
+    expect(container.style.height).toBe('460px')
+    expect(container.scrollTop).toBe(900)
+    expect(barInset()).toBe(340)
+
+    viewport.resize({ height: 800, offsetTop: 0 })
+    expect(scrolledWith()).toBe(true)
+    expect(barInset()).toBe(340)
+
+    viewport.resize({ height: 450, offsetTop: 0 })
+    expect(container.style.height).toBe('450px')
+    expect(barInset()).toBe(350)
+
+    viewport.resize({ height: 800, offsetTop: 0 })
+    expect(scrolledWith()).toBe(false)
+  })
+
+  test('when no keyboard comes within a second of that guess (a hardware keyboard), the container is let go and the page put back where it was', () => {
+    vi.useFakeTimers()
+    try {
+      const { viewport } = setup()
+      openAndCloseOnce(viewport)
+      vi.advanceTimersByTime(2000)
+      vi.stubGlobal('scrollY', 900)
+      page.scrollY = 900
+
+      title.focus()
+      vi.advanceTimersByTime(999)
+      expect(scrolledWith()).toBe(true)
+      vi.advanceTimersByTime(1)
+
+      expect(scrolledWith()).toBe(false)
+      expect(page.scrollY).toBe(900)
+      expect(barInset()).toBe(0)
+      expect(container.style.cssText).toBe('color: red;')
+    }
+    finally {
+      vi.useRealTimers()
+    }
+  })
+
   test('a text field focused and left with no keyboard (a hardware keyboard) leaves nothing listening', () => {
     const { viewport } = setup()
     const before = viewport.listening()
