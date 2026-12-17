@@ -33,6 +33,17 @@ describe('CwaUiButton (#456)', () => {
     expect(wrapper.classes().some(c => c.includes('border'))).toBe(false)
   })
 
+  test('compact shows only the icon on a phone, keeping the label for screen readers, and the whole label wider than that', async () => {
+    const wrapper = mount(Button, { props: { label: 'Done', icon: { render: () => h('svg') }, compact: true } })
+    const label = wrapper.get('button > span')
+
+    expect(label.text()).toBe('Done')
+    expect(label.classes()).toContain('cwa:max-sm:sr-only')
+    expect(wrapper.get('button').classes()).toContain('cwa:max-sm:px-0')
+    expect(wrapper.get('button').attributes('aria-label')).toBeUndefined()
+    expect(await axe(wrapper.element)).toHaveNoViolations()
+  })
+
   test('a submit button submits', () => {
     expect(mount(Button, { props: { label: 'Save', type: 'submit' } }).attributes('type')).toBe('submit')
   })

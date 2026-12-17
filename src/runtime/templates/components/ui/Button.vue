@@ -17,6 +17,7 @@ const {
   size = 'md',
   icon,
   iconOnly = false,
+  compact = false,
   largeIcon = false,
   loading = false,
   disabled = false,
@@ -36,6 +37,7 @@ const {
   size?: 'sm' | 'md'
   icon?: Component
   iconOnly?: boolean
+  compact?: boolean
   /** @internal */
   largeIcon?: boolean
   loading?: boolean
@@ -75,7 +77,7 @@ const boxClasses = computed(() => {
   }
   const height = stretch ? 'cwa:h-full' : 'cwa:h-control cwa:pointer-coarse:h-hit'
   const padding = small ? 'cwa:px-3' : (hasLead.value ? 'cwa:pl-3 cwa:pr-4' : 'cwa:px-4')
-  return `${height} ${padding}`
+  return `${height} ${padding}${compact ? ' cwa:max-sm:px-0' : ''}`
 })
 
 const moreVariant = computed<ButtonVariant>(() => label ? variant : 'soft')
@@ -208,7 +210,7 @@ function onClick(event: MouseEvent) {
     <span
       v-else-if="!iconOnly"
       class="cwa:min-w-0"
-      :class="{ 'cwa:truncate': truncate }"
+      :class="{ 'cwa:truncate': truncate, 'cwa:max-sm:sr-only': compact }"
     >{{ label }}</span>
     <span
       v-if="reason"

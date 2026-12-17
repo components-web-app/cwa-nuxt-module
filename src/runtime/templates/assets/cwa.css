@@ -915,6 +915,9 @@
 .cwa\:min-w-0 {
   min-width: 0px;
 }
+.cwa\:min-w-5 {
+  min-width: calc(var(--cwa-spacing) * 5);
+}
 .cwa\:min-w-8 {
   min-width: calc(var(--cwa-spacing) * 8);
 }
@@ -2165,6 +2168,9 @@
 .cwa\:text-success-on-info {
   color: var(--cwa-color-success-on-info);
 }
+.cwa\:text-surface {
+  color: var(--cwa-color-surface);
+}
 .cwa\:text-warning {
   color: var(--cwa-color-warning);
 }
@@ -3203,11 +3209,37 @@
   }
 }
 @media (width < 40rem) {
+  .cwa\:max-sm\:sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border-width: 0;
+  }
   .cwa\:max-sm\:right-2 {
     right: calc(var(--cwa-spacing) * 2);
   }
   .cwa\:max-sm\:left-2 {
     left: calc(var(--cwa-spacing) * 2);
+  }
+  .cwa\:max-sm\:order-1 {
+    order: 1;
+  }
+  .cwa\:max-sm\:order-2 {
+    order: 2;
+  }
+  .cwa\:max-sm\:order-3 {
+    order: 3;
+  }
+  .cwa\:max-sm\:order-4 {
+    order: 4;
+  }
+  .cwa\:max-sm\:order-5 {
+    order: 5;
   }
   .cwa\:max-sm\:mx-1 {
     margin-inline: var(--cwa-spacing);
@@ -3221,11 +3253,20 @@
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
   }
+  .cwa\:max-sm\:contents {
+    display: contents;
+  }
   .cwa\:max-sm\:flex {
     display: flex;
   }
   .cwa\:max-sm\:hidden {
     display: none;
+  }
+  .cwa\:max-sm\:h-14 {
+    height: calc(var(--cwa-spacing) * 14);
+  }
+  .cwa\:max-sm\:h-auto {
+    height: auto;
   }
   .cwa\:max-sm\:h-hit {
     height: var(--cwa-spacing-hit);
@@ -3242,6 +3283,9 @@
   .cwa\:max-sm\:min-w-0 {
     min-width: 0px;
   }
+  .cwa\:max-sm\:min-w-14 {
+    min-width: calc(var(--cwa-spacing) * 14);
+  }
   .cwa\:max-sm\:flex-1 {
     flex: 1;
   }
@@ -3254,6 +3298,9 @@
   .cwa\:max-sm\:gap-x-2 {
     column-gap: calc(var(--cwa-spacing) * 2);
   }
+  .cwa\:max-sm\:self-stretch {
+    align-self: stretch;
+  }
   .cwa\:max-sm\:border-b {
     border-bottom-style: var(--tw-border-style);
     border-bottom-width: 1px;
@@ -3261,20 +3308,32 @@
   .cwa\:max-sm\:border-line {
     border-color: var(--cwa-color-line);
   }
+  .cwa\:max-sm\:px-0 {
+    padding-inline: 0px;
+  }
   .cwa\:max-sm\:px-1 {
     padding-inline: var(--cwa-spacing);
   }
   .cwa\:max-sm\:px-4 {
     padding-inline: calc(var(--cwa-spacing) * 4);
   }
+  .cwa\:max-sm\:py-0 {
+    padding-block: 0px;
+  }
   .cwa\:max-sm\:pt-3 {
     padding-top: calc(var(--cwa-spacing) * 3);
+  }
+  .cwa\:max-sm\:pr-0 {
+    padding-right: 0px;
   }
   .cwa\:max-sm\:pb-\[calc\(0\.75rem\+env\(safe-area-inset-bottom\)\)\] {
     padding-bottom: calc(0.75rem + env(safe-area-inset-bottom));
   }
   .cwa\:max-sm\:pb-\[calc\(3\.5rem\+1px\+env\(safe-area-inset-bottom\)\)\] {
     padding-bottom: calc(3.5rem + 1px + env(safe-area-inset-bottom));
+  }
+  .cwa\:max-sm\:pl-2 {
+    padding-left: calc(var(--cwa-spacing) * 2);
   }
   :where(:is(.cwa-fullscreen-dialog)) .cwa\:max-sm\:in-\[\.cwa-fullscreen-dialog\]\:top-26 {
     top: calc(var(--cwa-spacing) * 26);

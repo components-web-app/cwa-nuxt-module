@@ -170,6 +170,7 @@ export const kitContrastPairs: KitContrastPair[] = [
   { fg: 'type-dynamic', bg: 'surface', min: 3, use: 'Dynamic page marker' },
   { fg: 'success', bg: 'surface', min: 3, use: 'Reachable page data, dialog edge' },
   { fg: 'warning', bg: 'surface', min: 3, use: 'Unreachable page data, dialog edge' },
+  { fg: 'surface', bg: 'warning', min: 4.5, use: 'Unpublished count beside Edit and Done' },
   { fg: 'toggle-off', bg: 'surface', min: 3, use: 'Toggle track, off' },
   { fg: 'tree-line', bg: 'surface', min: 3, use: 'Tree line' },
   { fg: 'accent-fg', bg: 'surface-menu', min: 3, use: 'Selected level\'s border in the resource stack' },

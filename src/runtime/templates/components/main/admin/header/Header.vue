@@ -17,16 +17,20 @@
       :role="adminChrome ? undefined : 'region'"
       :aria-label="adminChrome ? undefined : 'Site editor'"
       class="cwa:section cwa:border-0 cwa:border-b-2 cwa:border-b-light/30 cwa:fixed cwa:z-manager cwa:flex cwa:items-center cwa:w-full cwa:h-18 cwa:top-0 cwa:dark-blur cwa:transition-[translate] cwa:duration-(--cwa-duration-base) cwa:ease-out cwa:motion-reduce:transition-none"
-      :class="[highlightClass, { 'cwa:-translate-y-full': headerTucked }]"
+      :class="[highlightClass, { 'cwa:-translate-y-full': headerTucked, 'cwa:max-sm:h-14 cwa:max-sm:py-0 cwa:max-sm:pr-0 cwa:max-sm:pl-2': !adminChrome }]"
       @click.stop
     >
       <div
         :id="headerContentId"
         :inert="headerTucked || undefined"
         class="cwa:flex cwa:min-w-0 cwa:flex-1 cwa:justify-between cwa:items-center cwa:max-sm:gap-x-2"
-        :class="{ 'cwa:sm:grid cwa:sm:grid-cols-[minmax(max-content,1fr)_minmax(0,4fr)_minmax(max-content,1fr)] cwa:sm:gap-x-4': adminChrome }"
+        :class="adminChrome ? 'cwa:sm:grid cwa:sm:grid-cols-[minmax(max-content,1fr)_minmax(0,4fr)_minmax(max-content,1fr)] cwa:sm:gap-x-4' : 'cwa:max-sm:self-stretch'"
       >
-        <div class="cwa:flex cwa:shrink-0 cwa:items-center cwa:justify-start cwa:gap-x-4">
+        <div
+          data-testid="header-start"
+          class="cwa:flex cwa:shrink-0 cwa:items-center cwa:justify-start cwa:gap-x-4"
+          :class="{ 'cwa:max-sm:contents': !adminChrome }"
+        >
           <template v-if="adminChrome">
             <CwaUiButton
               label="View site"
@@ -35,10 +39,19 @@
             />
           </template>
           <template v-else-if="$cwa.auth.canEdit.value">
+            <span
+              v-if="unpublished"
+              data-testid="unpublished-count"
+              aria-hidden="true"
+              class="cwa:max-sm:order-4 cwa:flex cwa:min-w-5 cwa:h-5 cwa:px-1 cwa:items-center cwa:justify-center cwa:rounded-full cwa:bg-warning cwa:text-helper cwa:font-semibold cwa:text-surface"
+            >{{ unpublished }}</span>
             <CwaUiButton
               variant="solid"
-              class="cwa:min-w-24"
+              class="cwa:min-w-24 cwa:max-sm:order-5 cwa:max-sm:self-stretch cwa:max-sm:h-auto cwa:max-sm:min-w-14"
               :label="$cwa.admin.isEditing ? 'Done' : 'Edit'"
+              :aria-label="unpublished ? `${$cwa.admin.isEditing ? 'Done' : 'Edit'}, ${unpublished} unpublished` : undefined"
+              :icon="$cwa.admin.isEditing ? EyeIcon : PenSquareIcon"
+              compact
               :loading="$cwa.resources.isLoading.value"
               @click="toggleEditing"
             />
@@ -46,7 +59,7 @@
               v-if="strandedGroups.length"
               type="button"
               data-testid="stranded-groups-warning"
-              :class="[focusRingInset, 'cwa:flex cwa:min-h-hit cwa:items-center cwa:gap-x-1 cwa:px-2 cwa:text-label cwa:text-warning cwa:cursor-pointer cwa:transition-colors cwa:duration-(--cwa-duration-fast) cwa:hover:bg-button']"
+              :class="[focusRingInset, 'cwa:max-sm:order-3 cwa:flex cwa:min-h-hit cwa:items-center cwa:gap-x-1 cwa:px-2 cwa:text-label cwa:text-warning cwa:cursor-pointer cwa:transition-colors cwa:duration-(--cwa-duration-fast) cwa:hover:bg-button']"
               title="Component groups attached to this page are not shown on it"
               :aria-label="`${strandedGroups.length} component groups attached to this page are not shown on it`"
               @click="showStrandedModal = true"
@@ -58,8 +71,8 @@
               <span aria-hidden="true">{{ strandedGroups.length }}</span>
             </button>
           </template>
-          <PresenceIndicator />
-          <CloneModeBar />
+          <PresenceIndicator class="cwa:max-sm:order-3" />
+          <CloneModeBar class="cwa:max-sm:order-3" />
         </div>
         <div
           data-testid="header-centre"
@@ -162,11 +175,15 @@
             </ul>
           </nav>
         </div>
-        <div class="cwa:flex cwa:items-center cwa:justify-self-end cwa:gap-x-4">
+        <div
+          data-testid="header-end"
+          class="cwa:flex cwa:items-center cwa:justify-self-end cwa:gap-x-4"
+          :class="{ 'cwa:max-sm:contents': !adminChrome }"
+        >
           <div
             v-if="$cwa.admin.isEditing && (!adminChrome || isLoading || $cwa.resources.newResource.value)"
             ref="status"
-            class="cwa:flex cwa:items-center"
+            class="cwa:flex cwa:items-center cwa:max-sm:order-3"
           >
             <SpinnerTick
               :is-loading="isLoading"
@@ -175,7 +192,8 @@
           </div>
           <div
             v-if="!$cwa.admin.isEditing || adminChrome"
-            class="cwa:flex cwa:min-h-9 cwa:items-center"
+            data-testid="header-menu"
+            class="cwa:flex cwa:min-h-9 cwa:items-center cwa:max-sm:order-1"
             :class="{ 'cwa:max-sm:hidden': pageIsAdmin }"
           >
             <Menu />
@@ -232,6 +250,8 @@ import CogIcon from '#cwa/templates/components/ui/icon/CogIcon.vue'
 import WarningIcon from '#cwa/templates/components/ui/icon/WarningIcon.vue'
 import PageResourceAdminModal from '#cwa/templates/components/core/admin/PageResourceAdminModal.vue'
 import EyeIcon from '#cwa/templates/components/ui/icon/EyeIcon.vue'
+import PenSquareIcon from '#cwa/templates/components/ui/icon/PenSquareIcon.vue'
+import { unpublishedCount } from '#cwa/admin/editing/unpublished-count'
 import CwaUiMenu from '#cwa/templates/components/ui/Menu.vue'
 import type { MenuItem } from '#cwa/templates/components/core/ui/menu-entries'
 import { currentArea, fitTopBar, rememberSitePath, sitePath } from '#cwa/admin/header/top-bar'
@@ -310,9 +330,11 @@ const onDashboard = computed(() => route.path === '/_cwa')
 
 const linkClass = `${focusRing} cwa:flex cwa:items-center cwa:justify-center cwa:pointer-coarse:min-h-hit cwa:pointer-coarse:min-w-hit cwa:hover:text-white cwa:aria-[current=page]:text-white cwa:transition-colors cwa:duration-(--cwa-duration-fast) cwa:motion-reduce:transition-none`
 
+const unpublished = computed(() => unpublishedCount($cwa.resources.currentResources, !!$cwa.resources.newResource.value))
+
 const centreClass = computed(() => {
   if (!adminChrome.value) {
-    return 'cwa:max-sm:flex cwa:max-sm:min-w-0 cwa:max-sm:flex-1 cwa:max-sm:justify-center cwa:sm:absolute cwa:sm:left-1/2 cwa:sm:top-1/2 cwa:sm:-translate-x-1/2 cwa:sm:-translate-y-1/2'
+    return 'cwa:max-sm:order-2 cwa:max-sm:flex cwa:max-sm:min-w-0 cwa:max-sm:flex-1 cwa:max-sm:justify-center cwa:sm:absolute cwa:sm:left-1/2 cwa:sm:top-1/2 cwa:sm:-translate-x-1/2 cwa:sm:-translate-y-1/2'
   }
   return ['cwa:flex cwa:min-w-0 cwa:flex-1 cwa:justify-center', { 'cwa:max-sm:hidden': pageIsAdmin.value }]
 })

@@ -1,9 +1,11 @@
 // @vitest-environment happy-dom
 import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest'
-import { ref, reactive, computed } from 'vue'
+import { ref, reactive, computed, nextTick } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import Header from './Header.vue'
+import EyeIcon from '../../../ui/icon/EyeIcon.vue'
+import PenSquareIcon from '../../../ui/icon/PenSquareIcon.vue'
 import { useCloneMode } from '#cwa/admin/clone/clone-mode'
 import type Cwa from '#cwa/cwa'
 import * as cwaComposable from '#cwa/composables/cwa'
@@ -127,6 +129,7 @@ function buildResources(overrides: Record<string, any> = {}) {
     isDynamicPage: { value: false },
     isLoading: { value: false },
     newResource: { value: null },
+    currentResources: {},
     displayPageIri: { value: '/_/pages/uuid-self' },
     getResource: () => computed(() => ({ apiState: { status: CwaResourceApiStatuses.SUCCESS } })),
     ...overrides,
@@ -198,7 +201,7 @@ function mountHeader(options: { stubs?: Record<string, any>, attachTo?: HTMLElem
         },
         CwaUiButton: {
           name: 'CwaUiButton',
-          props: { label: String, variant: String, tone: String, size: String, icon: Object, iconOnly: Boolean, loading: Boolean, ariaLabel: String },
+          props: { label: String, variant: String, tone: String, size: String, icon: Object, iconOnly: Boolean, compact: Boolean, loading: Boolean, ariaLabel: String },
           emits: ['click'],
           template: '<button type="button" :aria-label="ariaLabel" @click="$emit(\'click\', $event)">{{ label }}<slot /></button>',
         },
@@ -416,6 +419,62 @@ describe('Header', () => {
       const wrapper = mountHeader()
       const editBtn = wrapper.findAllComponents({ name: 'CwaUiButton' }).find(b => b.props('label') === 'Edit')!
       expect(editBtn.props('variant')).toBe('solid')
+    })
+
+    test.each([
+      [false, 'Edit', PenSquareIcon],
+      [true, 'Done', EyeIcon],
+    ])('editing %s, the button reads %s with its icon, and on a phone shows the icon alone, flush to the top bar\'s right edge', (isEditing, label, icon) => {
+      mockCwa({ admin: buildAdmin({ isEditing }) })
+      const wrapper = mountHeader()
+      const button = wrapper.findAllComponents({ name: 'CwaUiButton' }).find(b => b.props('label') === label)!
+
+      expect(button.props('icon')).toBe(icon)
+      expect(button.props('compact')).toBe(true)
+      expect(button.classes()).toEqual(expect.arrayContaining(['cwa:max-sm:order-5', 'cwa:max-sm:self-stretch', 'cwa:max-sm:h-auto']))
+      expect(wrapper.get('[data-testid="header-bar"]').classes()).toEqual(expect.arrayContaining(['cwa:max-sm:pr-0', 'cwa:max-sm:py-0']))
+    })
+
+    test('on a phone the top bar reads, left to right: menu, page settings, the status icons, the count, then Edit', () => {
+      mockCwa({
+        admin: buildAdmin({ isEditing: false }),
+        resources: buildResources({ currentResources: { '/component/a?draft': { data: { _metadata: { publishable: { published: false } } } } } }),
+      })
+      const wrapper = mountHeader()
+      const order = (selector: string) => wrapper.get(selector).classes().find(name => name.startsWith('cwa:max-sm:order-'))
+
+      expect(order('[data-testid="header-menu"]')).toBe('cwa:max-sm:order-1')
+      expect(order('[data-testid="header-centre"]')).toBe('cwa:max-sm:order-2')
+      expect(order('[data-testid="unpublished-count"]')).toBe('cwa:max-sm:order-4')
+      expect(wrapper.get('[data-testid="header-start"]').classes()).toContain('cwa:max-sm:contents')
+      expect(wrapper.get('[data-testid="header-end"]').classes()).toContain('cwa:max-sm:contents')
+    })
+
+    test.each([false, true])('editing %s, the count of unpublished drafts on the page, and a component not added yet, sits beside Edit and Done and is part of their name; at none it is not shown', async (isEditing) => {
+      const resources = buildResources({
+        currentResources: {
+          '/component/a?draft': { data: { _metadata: { publishable: { published: false } } } },
+          '/component/b': { data: { _metadata: { publishable: { published: true } } } },
+        },
+      })
+      mockCwa({ admin: buildAdmin({ isEditing }), resources })
+      const wrapper = mountHeader()
+      const label = isEditing ? 'Done' : 'Edit'
+      const button = () => wrapper.findAllComponents({ name: 'CwaUiButton' }).find(b => b.props('label') === label)!
+
+      expect(wrapper.get('[data-testid="unpublished-count"]').text()).toBe('1')
+      expect(wrapper.get('[data-testid="unpublished-count"]').attributes('aria-hidden')).toBe('true')
+      expect(button().props('ariaLabel')).toBe(`${label}, 1 unpublished`)
+
+      resources.newResource = { value: { data: {} } }
+      await nextTick()
+      expect(wrapper.get('[data-testid="unpublished-count"]').text()).toBe('2')
+
+      resources.currentResources = {}
+      resources.newResource = { value: null }
+      await nextTick()
+      expect(wrapper.find('[data-testid="unpublished-count"]').exists()).toBe(false)
+      expect(button().props('ariaLabel')).toBeUndefined()
     })
 
     test('a content editor gets Edit, but not the page settings, which only a content admin can change (#634)', () => {
