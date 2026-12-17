@@ -4,8 +4,6 @@ import { ref, reactive, computed, nextTick } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import Header from './Header.vue'
-import PenSquareIcon from '../../../ui/icon/PenSquareIcon.vue'
-import XMarkIcon from '../../../ui/icon/XMarkIcon.vue'
 import { useCloneMode } from '#cwa/admin/clone/clone-mode'
 import type Cwa from '#cwa/cwa'
 import * as cwaComposable from '#cwa/composables/cwa'
@@ -207,7 +205,7 @@ function mountHeader(options: { stubs?: Record<string, any>, attachTo?: HTMLElem
         },
         CwaUiButton: {
           name: 'CwaUiButton',
-          props: { label: String, variant: String, tone: String, size: String, icon: Object, iconOnly: Boolean, compact: Boolean, loading: Boolean, ariaLabel: String },
+          props: { label: String, variant: String, tone: String, size: String, icon: Object, iconOnly: Boolean, loading: Boolean, ariaLabel: String },
           emits: ['click'],
           template: '<button type="button" :aria-label="ariaLabel" @click="$emit(\'click\', $event)">{{ label }}<slot /></button>',
         },
@@ -428,16 +426,15 @@ describe('Header', () => {
     })
 
     test.each([
-      [false, 'Edit', PenSquareIcon],
-      [true, 'Done', XMarkIcon],
-    ])('editing %s, the button reads %s with its icon, and on a phone shows the icon alone, flush to the top bar\'s right edge', (isEditing, label, icon) => {
+      [false, 'Edit'],
+      [true, 'Done'],
+    ])('editing %s, the button reads %s in words alone, and on a phone sits flush to the top bar\'s right edge', (isEditing, label) => {
       mockCwa({ admin: buildAdmin({ isEditing }) })
       const wrapper = mountHeader()
       const button = wrapper.findAllComponents({ name: 'CwaUiButton' }).find(b => b.props('label') === label)!
 
-      expect(button.props('icon')).toBe(icon)
+      expect(button.props('icon')).toBeUndefined()
       expect(button.props('variant')).toBe('solid')
-      expect(button.props('compact')).toBe(true)
       expect(button.classes()).toEqual(expect.arrayContaining(['cwa:max-sm:order-5', 'cwa:max-sm:self-stretch', 'cwa:max-sm:h-auto!']))
       expect(wrapper.get('[data-testid="header-bar"]').classes()).toEqual(expect.arrayContaining(['cwa:max-sm:pr-0', 'cwa:max-sm:pl-0', 'cwa:max-sm:pt-[3px]', 'cwa:max-sm:pb-0']))
     })

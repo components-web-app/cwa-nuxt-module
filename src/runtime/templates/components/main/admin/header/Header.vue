@@ -59,8 +59,6 @@
               variant="solid"
               class="cwa:min-w-24 cwa:max-sm:order-5 cwa:max-sm:self-stretch cwa:max-sm:h-auto! cwa:max-sm:min-w-14"
               :label="$cwa.admin.isEditing ? 'Done' : 'Edit'"
-              :icon="$cwa.admin.isEditing ? XMarkIcon : PenSquareIcon"
-              compact
               :loading="$cwa.resources.isLoading.value"
               @click="toggleEditing"
             />
@@ -259,8 +257,6 @@ import CogIcon from '#cwa/templates/components/ui/icon/CogIcon.vue'
 import WarningIcon from '#cwa/templates/components/ui/icon/WarningIcon.vue'
 import PageResourceAdminModal from '#cwa/templates/components/core/admin/PageResourceAdminModal.vue'
 import EyeIcon from '#cwa/templates/components/ui/icon/EyeIcon.vue'
-import XMarkIcon from '#cwa/templates/components/ui/icon/XMarkIcon.vue'
-import PenSquareIcon from '#cwa/templates/components/ui/icon/PenSquareIcon.vue'
 import { unpublishedIris } from '#cwa/admin/editing/unpublished-count'
 import { resourcesConfig } from '#build/cwa-config'
 import { formatDateTime } from '#cwa/resources/date-time-input'
