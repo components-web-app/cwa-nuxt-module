@@ -7,6 +7,7 @@ import Hamburger from '../../../../ui/Hamburger.vue'
 import MenuPrimaryLink from './MenuPrimaryLink.vue'
 import { drawsFocusRing, fadesFocusRingFromText } from '../../../../../../../../test/utils/focus-ring'
 import { axe } from '../../../../../../../../test/utils/axe'
+import { SHEET_QUERY } from '#cwa/templates/components/core/ui/sheet-media'
 
 const route = vi.hoisted(() => ({ path: '/' }))
 vi.mock('#app/composables/router', async () => {
@@ -175,6 +176,70 @@ function quickLinks(menu: NonNullable<typeof wrapper>) {
 }
 
 const shop = { segment: 'shop', label: 'Shop', icon: '<svg id="shop-icon"></svg>', topBar: true, pages: [{ path: '', label: 'Orders', role: 'ROLE_ADMIN' }] }
+
+describe('on a phone the menu slides over the page from the left', () => {
+  beforeEach(() => {
+    vi.stubGlobal('matchMedia', vi.fn((query: string) => ({ matches: query === SHEET_QUERY, media: query, addEventListener() {}, removeEventListener() {} })))
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  async function opened() {
+    wrapper = mountMenu()
+    const toggle = wrapper.get('button')
+    await toggle.trigger('click')
+    await flushPromises()
+    return { toggle, panel: document.querySelector<HTMLElement>('nav[aria-label="Admin menu"]')! }
+  }
+
+  test('it is moved out of the header to the page\'s full height on the left, over a scrim, and slides in from the left', async () => {
+    const { panel } = await opened()
+
+    expect(panel.parentElement).toBe(document.body)
+    expect(panel.className).toContain('cwa:fixed')
+    expect(panel.className).toContain('cwa:inset-y-0')
+    expect(panel.className).toContain('cwa:left-0')
+    expect(panel.className).toContain('cwa:admin-font')
+    expect(document.querySelector('[data-testid="menu-scrim"]')).not.toBeNull()
+    expect(document.activeElement?.textContent?.trim()).toBe('Dashboard')
+  })
+
+  test('a tap on the scrim closes it', async () => {
+    const { toggle } = await opened()
+    const scrim = document.querySelector<HTMLElement>('[data-testid="menu-scrim"]')!
+
+    scrim.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+    scrim.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await flushPromises()
+
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+  })
+
+  test('Escape closes it and returns focus to the toggle, and tabbing out of it closes it', async () => {
+    const { toggle } = await opened()
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flushPromises()
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+    expect(document.activeElement).toBe(toggle.element)
+
+    const outside = document.body.appendChild(document.createElement('button'))
+    await toggle.trigger('click')
+    await flushPromises()
+    document.activeElement!.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: outside }))
+    await flushPromises()
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+  })
+
+  test('wider than a phone it stays a panel in the header', async () => {
+    vi.stubGlobal('matchMedia', vi.fn((query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} })))
+    const { panel } = await opened()
+
+    expect(panel.parentElement).not.toBe(document.body)
+    expect(document.querySelector('[data-testid="menu-scrim"]')).toBeNull()
+  })
+})
 
 describe('the quick links (#518)', () => {
   test('lists Dashboard first, then the bar\'s quick links in the bar\'s order', async () => {

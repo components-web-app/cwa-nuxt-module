@@ -445,6 +445,7 @@ describe('Header', () => {
 
       expect(order('[data-testid="header-menu"]')).toBe('cwa:max-sm:order-1')
       expect(order('[data-testid="header-centre"]')).toBe('cwa:max-sm:order-2')
+      expect(wrapper.get('[data-testid="header-centre"]').classes()).toContain('cwa:max-sm:justify-start')
       expect(order('[data-testid="unpublished-count"]')).toBe('cwa:max-sm:order-4')
       expect(wrapper.get('[data-testid="header-start"]').classes()).toContain('cwa:max-sm:contents')
       expect(wrapper.get('[data-testid="header-end"]').classes()).toContain('cwa:max-sm:contents')

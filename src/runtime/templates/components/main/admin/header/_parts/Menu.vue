@@ -11,94 +11,110 @@
       :controls="panelId"
       class="cwa:relative cwa:z-20"
     />
-    <Transition v-bind="menuTransition">
-      <nav
-        v-show="panelShown"
-        :id="panelId"
-        ref="menu"
-        aria-label="Admin menu"
-        class="cwa:absolute cwa:z-10 cwa:-top-1.5 cwa:-right-2 cwa:bg-dark cwa:pt-6 cwa:pb-12 cwa:px-12 cwa:w-[90vw] cwa:max-w-lg cwa:origin-top-right"
-      >
-        <div class="cwa:text-light cwa:flex cwa:flex-col cwa:text-center cwa:gap-y-2 cwa:mb-5">
-          <div class="cwa:flex cwa:justify-center cwa:opacity-[.35]">
-            <CwaLogo class="cwa:h-8 cwa:w-auto" />
+    <Teleport
+      to="body"
+      :disabled="!onPhone"
+    >
+      <Transition v-bind="overlayTransition">
+        <div
+          v-if="onPhone && panelShown"
+          data-testid="menu-scrim"
+          aria-hidden="true"
+          class="cwa:fixed cwa:inset-0 cwa:z-dialog cwa:bg-black/50"
+          @click="showMenu = false"
+        />
+      </Transition>
+      <Transition v-bind="onPhone ? slideFromLeft : menuTransition">
+        <nav
+          v-show="panelShown"
+          :id="panelId"
+          ref="menu"
+          aria-label="Admin menu"
+          :class="onPhone ? 'cwa:admin-font cwa:fixed cwa:inset-y-0 cwa:left-0 cwa:z-dialog cwa:w-[85vw] cwa:max-w-sm cwa:overflow-y-auto cwa:overscroll-contain cwa:bg-dark cwa:pt-6 cwa:pb-12 cwa:px-8' : 'cwa:absolute cwa:z-10 cwa:-top-1.5 cwa:-right-2 cwa:bg-dark cwa:pt-6 cwa:pb-12 cwa:px-12 cwa:w-[90vw] cwa:max-w-lg cwa:origin-top-right'"
+          @keydown.esc="closeToToggle"
+          @focusout="closeOnFocusLeaving"
+        >
+          <div class="cwa:text-light cwa:flex cwa:flex-col cwa:text-center cwa:gap-y-2 cwa:mb-5">
+            <div class="cwa:flex cwa:justify-center cwa:opacity-[.35]">
+              <CwaLogo class="cwa:h-8 cwa:w-auto" />
+            </div>
+            <h2 class="cwa:opacity-50 cwa:text-sm cwa:font-bold">
+              {{ $cwa.config.siteName }}
+            </h2>
           </div>
-          <h2 class="cwa:opacity-50 cwa:text-sm cwa:font-bold">
-            {{ $cwa.config.siteName }}
-          </h2>
-        </div>
-        <div class="cwa:flex cwa:justify-center">
-          <div
-            data-testid="menu-columns"
-            class="cwa:flex cwa:flex-col cwa:gap-y-8 cwa:sm:flex-row cwa:sm:justify-between cwa:w-full cwa:max-w-[350px]"
-          >
-            <div class="cwa:mt-2">
-              <h3
-                v-if="quickLinks.length"
-                class="cwa:sr-only"
-              >
-                Quick links
-              </h3>
-              <ul class="cwa:text-xl cwa:flex cwa:flex-col cwa:gap-y-5">
-                <li>
-                  <MenuPrimaryLink
-                    label="Dashboard"
-                    to="/_cwa"
-                  >
-                    <AreaIcon
-                      id="dashboard"
-                      class="cwa:size-7"
-                    />
-                  </MenuPrimaryLink>
-                </li>
-                <li
-                  v-for="item in quickLinks"
-                  :key="item.id"
+          <div class="cwa:flex cwa:justify-center">
+            <div
+              data-testid="menu-columns"
+              class="cwa:flex cwa:flex-col cwa:gap-y-8 cwa:sm:flex-row cwa:sm:justify-between cwa:w-full cwa:max-w-[350px]"
+            >
+              <div class="cwa:mt-2">
+                <h3
+                  v-if="quickLinks.length"
+                  class="cwa:sr-only"
                 >
-                  <MenuPrimaryLink
-                    :label="item.label"
-                    :to="item.to"
-                  >
-                    <AreaIcon
-                      :id="item.id"
-                      :svg="item.icon"
-                      class="cwa:size-7"
-                    />
-                  </MenuPrimaryLink>
-                </li>
-              </ul>
-            </div>
-            <div class="cwa:flex cwa:flex-col cwa:gap-y-5">
-              <div v-if="$cwa.auth.isAdmin.value || $cwa.auth.hasRole('ROLE_USER_ADMIN')">
-                <h3>Site</h3>
-                <ul class="cwa:text-sm">
+                  Quick links
+                </h3>
+                <ul class="cwa:text-xl cwa:flex cwa:flex-col cwa:gap-y-5">
                   <li>
-                    <MenuLink :to="$cwa.auth.isAdmin.value ? { name: '_cwa-settings' } : { name: '_cwa-settings', hash: '#security' }">
-                      {{ $cwa.auth.isAdmin.value ? 'Site settings' : 'Security log' }}
-                    </MenuLink>
+                    <MenuPrimaryLink
+                      label="Dashboard"
+                      to="/_cwa"
+                    >
+                      <AreaIcon
+                        id="dashboard"
+                        class="cwa:size-7"
+                      />
+                    </MenuPrimaryLink>
+                  </li>
+                  <li
+                    v-for="item in quickLinks"
+                    :key="item.id"
+                  >
+                    <MenuPrimaryLink
+                      :label="item.label"
+                      :to="item.to"
+                    >
+                      <AreaIcon
+                        :id="item.id"
+                        :svg="item.icon"
+                        class="cwa:size-7"
+                      />
+                    </MenuPrimaryLink>
                   </li>
                 </ul>
               </div>
-              <div>
-                <h3>Account</h3>
-                <ul class="cwa:text-sm">
-                  <li>
-                    <MenuLink :to="{ name: '_cwa-account' }">
-                      My profile
-                    </MenuLink>
-                  </li>
-                  <li>
-                    <MenuLink @click="signOut">
-                      Sign out
-                    </MenuLink>
-                  </li>
-                </ul>
+              <div class="cwa:flex cwa:flex-col cwa:gap-y-5">
+                <div v-if="$cwa.auth.isAdmin.value || $cwa.auth.hasRole('ROLE_USER_ADMIN')">
+                  <h3>Site</h3>
+                  <ul class="cwa:text-sm">
+                    <li>
+                      <MenuLink :to="$cwa.auth.isAdmin.value ? { name: '_cwa-settings' } : { name: '_cwa-settings', hash: '#security' }">
+                        {{ $cwa.auth.isAdmin.value ? 'Site settings' : 'Security log' }}
+                      </MenuLink>
+                    </li>
+                  </ul>
+                </div>
+                <div>
+                  <h3>Account</h3>
+                  <ul class="cwa:text-sm">
+                    <li>
+                      <MenuLink :to="{ name: '_cwa-account' }">
+                        My profile
+                      </MenuLink>
+                    </li>
+                    <li>
+                      <MenuLink @click="signOut">
+                        Sign out
+                      </MenuLink>
+                    </li>
+                  </ul>
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      </nav>
-    </Transition>
+        </nav>
+      </Transition>
+    </Teleport>
   </div>
 </template>
 
@@ -112,6 +128,8 @@ import CwaLogo from '#cwa/templates/components/main/Logo.vue'
 import { useCwa } from '#cwa/composables/cwa'
 import { useRoute } from '#app/composables/router'
 import { useTransitions } from '#cwa/composables/internal/transitions'
+import { matching } from '#cwa/admin/editing/one-bar'
+import { SHEET_QUERY } from '#cwa/templates/components/core/ui/sheet-media'
 import MenuLink from '#cwa/templates/components/main/admin/header/_parts/MenuLink.vue'
 import { hasPageDataTypes } from '#cwa/admin/pages/page-data-presence'
 import { topBarItems } from '#cwa/build-shared/admin-areas'
@@ -122,7 +140,16 @@ import { extensionAreas } from '#build/cwa-extension-areas'
 import { topBarDefault } from '#build/cwa-admin-options'
 
 const $cwa = useCwa()
-const { menu: menuTransition } = useTransitions()
+const { menu: menuTransition, overlay: overlayTransition } = useTransitions()
+const onPhone = matching(SHEET_QUERY)
+const slideFromLeft = {
+  enterFromClass: 'cwa:-translate-x-full',
+  enterActiveClass: 'cwa:transition-[translate] cwa:duration-(--cwa-duration-base) cwa:ease-out cwa:motion-reduce:transition-none',
+  enterToClass: 'cwa:translate-x-0',
+  leaveFromClass: 'cwa:translate-x-0',
+  leaveActiveClass: 'cwa:transition-[translate] cwa:duration-(--cwa-duration-base) cwa:ease-in cwa:motion-reduce:transition-none',
+  leaveToClass: 'cwa:-translate-x-full',
+}
 const route = useRoute()
 
 const showMenu = ref(false)

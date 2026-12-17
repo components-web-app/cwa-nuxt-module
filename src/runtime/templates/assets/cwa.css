@@ -819,6 +819,9 @@
 .cwa\:w-\[22rem\] {
   width: 22rem;
 }
+.cwa\:w-\[85vw\] {
+  width: 85vw;
+}
 .cwa\:w-\[90vw\] {
   width: 90vw;
 }
@@ -967,6 +970,14 @@
 }
 .cwa\:-translate-x-1\/2 {
   --tw-translate-x: calc(calc(1 / 2 * 100%) * -1);
+  translate: var(--tw-translate-x) var(--tw-translate-y);
+}
+.cwa\:-translate-x-full {
+  --tw-translate-x: -100%;
+  translate: var(--tw-translate-x) var(--tw-translate-y);
+}
+.cwa\:translate-x-0 {
+  --tw-translate-x: 0px;
   translate: var(--tw-translate-x) var(--tw-translate-y);
 }
 .cwa\:translate-x-3 {
@@ -1525,6 +1536,12 @@
   background-color: var(--cwa-color-black);
   @supports (color: color-mix(in lab, red, red)) {
     background-color: color-mix(in oklab, var(--cwa-color-black) 40%, transparent);
+  }
+}
+.cwa\:bg-black\/50 {
+  background-color: var(--cwa-color-black);
+  @supports (color: color-mix(in lab, red, red)) {
+    background-color: color-mix(in oklab, var(--cwa-color-black) 50%, transparent);
   }
 }
 .cwa\:bg-black\/60 {
@@ -3292,8 +3309,8 @@
   .cwa\:max-sm\:scroll-pb-\[calc\(3\.5rem\+1px\+env\(safe-area-inset-bottom\)\)\] {
     scroll-padding-bottom: calc(3.5rem + 1px + env(safe-area-inset-bottom));
   }
-  .cwa\:max-sm\:justify-center {
-    justify-content: center;
+  .cwa\:max-sm\:justify-start {
+    justify-content: flex-start;
   }
   .cwa\:max-sm\:gap-x-2 {
     column-gap: calc(var(--cwa-spacing) * 2);
