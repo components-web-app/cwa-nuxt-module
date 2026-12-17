@@ -133,7 +133,7 @@ function build(opts: { publishable?: boolean } = {}) {
     return { _data: handle(url, ops), headers: { get: () => null, getSetCookie: () => [] }, status: 200 }
   }
 
-  const mercure = { setMercureHubFromLinkHeader() {}, setDocsPathFromLinkHeader() {}, init() {} }
+  const mercure = { setMercureHubFromLinkHeader() {}, setDocsPathFromLinkHeader() {}, init() {}, observeExpiry() {}, liveFor() {} }
   const apiDocumentation = { setDocsPathFromLinkHeader() {} }
   const router = { currentRoute: { value: { query: {} } } }
   const nuxtApp = { runWithContext: (fn: () => unknown) => fn() }

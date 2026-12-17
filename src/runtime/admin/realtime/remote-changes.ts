@@ -125,10 +125,10 @@ export class RemoteChanges {
     return resource._metadata?.lastWrite?.clientId === this.clientId
   }
 
-  public receive(resource: CwaResource, path: string | undefined): Promise<void> {
+  public receive(resource: CwaResource, path: string | undefined, wentLive?: boolean): Promise<void> {
     const iri = resource['@id']
     if (Object.keys(resource).length === 1) {
-      return this.removed(iri, resource, path)
+      return wentLive ? this.wentLive(iri, resource, path) : this.removed(iri, resource, path)
     }
     if (getResourceTypeFromIri(iri) === CwaResourceTypes.COMPONENT_GROUP) {
       const stored = this.stored(iri)
@@ -274,6 +274,15 @@ export class RemoteChanges {
         this.resolve(editor, conflict, true)
       }
     }
+  }
+
+  private async wentLive(iri: string, resource: CwaResource, path: string | undefined) {
+    const liveIri = this.stored(iri)?.publishedResource
+    this.latest.delete(iri)
+    this.clearConflicts(iri, true)
+    this.store.saveResource({ resource, path, isNew: true })
+    this.store.mergeNewResource(iri)
+    typeof liveIri === 'string' && this.$cwa.admin.resourceStackManager.followPublished(iri, liveIri)
   }
 
   private async removed(iri: string, resource: CwaResource, path: string | undefined) {

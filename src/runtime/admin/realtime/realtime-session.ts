@@ -35,8 +35,8 @@ export class RealtimeSession implements MercureSink {
     this.presence?.stop()
   }
 
-  public receive(resource: CwaResource, path: string | undefined) {
-    return this.remoteChanges?.receive(resource, path)
+  public receive(resource: CwaResource, path: string | undefined, wentLive?: boolean) {
+    return this.remoteChanges?.receive(resource, path, wentLive)
   }
 
   public isOwnEcho(resource: CwaResource) {

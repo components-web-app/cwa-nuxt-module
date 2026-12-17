@@ -42,7 +42,13 @@ function buildCwa() {
     auth: { user: { '@id': '/_/users/1' } },
     resources: { displayPageIri: computed(() => '/_/pages/home') },
     admin: {
-      resourceStackManager: { resourceStack: stack, currentIri },
+      resourceStackManager: {
+        resourceStack: stack,
+        currentIri,
+        followPublished: vi.fn((draft: string, live: string) => {
+          stack.value = stack.value.map(item => (item.iri === draft ? { ...item, iri: live } : item))
+        }),
+      },
       emptyStack: vi.fn(() => {
         stack.value = []
       }),
@@ -653,6 +659,42 @@ describe('RemoteChanges: another admin\'s saved drafts reach a signed-in admin (
         await remote.receive(published, '/page')
         await remote.receive({ '@id': DRAFT }, '/page')
 
+        expect(toast.show).not.toHaveBeenCalled()
+      })
+    })
+
+    describe('of a draft that went live on its schedule, after the live version it became', () => {
+      const draft = { '@id': DRAFT, '@type': 'Title', 'title': 'scheduled', 'publishedAt': '2026-02-01T00:00:00Z', 'publishedResource': LIVE, '_metadata': { publishable: { published: false, publishedAt: '2026-02-01T00:00:00Z' }, version: 3 } }
+      const live = { '@id': LIVE, '@type': 'Title', 'title': 'live', 'publishedAt': '2026-01-01T00:00:00Z', 'draftResource': DRAFT, '_metadata': { publishable: { published: true }, version: 1 } }
+      const { draftResource: _, ...wentLive } = { ...live, title: 'scheduled', publishedAt: '2026-02-01T00:00:00Z', _metadata: { publishable: { published: true }, version: 2 } }
+
+      beforeEach(() => {
+        seed(live)
+        seed(draft)
+      })
+
+      test('keeps the selection, moving it to the live component, with no toast or error', async () => {
+        cwa.stack.value = [{ iri: DRAFT }]
+
+        await remote.receive(wentLive, '/page')
+        await remote.receive({ '@id': DRAFT }, '/page', true)
+
+        expect(cwa.mocks.admin.emptyStack).not.toHaveBeenCalled()
+        expect(cwa.stack.value).toEqual([{ iri: LIVE }])
+        expect(stored(DRAFT)).toBeUndefined()
+        expect(stored(LIVE)?.title).toBe('scheduled')
+        expect(toast.show).not.toHaveBeenCalled()
+        expect(cwa.mocks.resourcesManager.addError).not.toHaveBeenCalled()
+      })
+
+      test('leaves unsaved typing in its field for the field\'s own save to send, never discarding or sending it here', async () => {
+        const { editor } = editorOn({ iri: DRAFT, field: 'title', hasLocalChange: () => true, hasUnsentChange: () => true, localPatch: () => 'mine' })
+
+        await remote.receive(wentLive, '/page')
+        await remote.receive({ '@id': DRAFT }, '/page', true)
+
+        expect(editor.discardLocal).not.toHaveBeenCalled()
+        expect(cwa.mocks.resourcesManager.updateResource).not.toHaveBeenCalled()
         expect(toast.show).not.toHaveBeenCalled()
       })
     })

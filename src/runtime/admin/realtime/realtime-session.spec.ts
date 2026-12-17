@@ -63,7 +63,9 @@ describe('RealtimeSession', () => {
     const event = { '@type': 'CwaRealtimeEvent' }
 
     expect(session.receive(resource, '/path')).toBe('received')
-    expect(remoteChanges().receive).toHaveBeenCalledWith(resource, '/path')
+    expect(remoteChanges().receive).toHaveBeenCalledWith(resource, '/path', undefined)
+    session.receive({ '@id': '/draft' } as never, '/path', true)
+    expect(remoteChanges().receive).toHaveBeenLastCalledWith({ '@id': '/draft' }, '/path', true)
     expect(session.isOwnEcho(resource)).toBe(true)
     expect(remoteChanges().isOwnEcho).toHaveBeenCalledWith(resource)
     session.receiveEvent(event as never)

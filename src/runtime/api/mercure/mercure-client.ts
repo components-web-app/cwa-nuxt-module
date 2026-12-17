@@ -26,7 +26,7 @@ function isDelete(resource: CwaResource) {
 }
 
 export interface MercureSink {
-  receive: (resource: CwaResource, path: string | undefined) => unknown
+  receive: (resource: CwaResource, path: string | undefined, wentLive?: boolean) => unknown
   isOwnEcho: (resource: CwaResource) => boolean
   receiveEvent: (event: RealtimeEvent) => void
   paused: () => void
@@ -46,6 +46,8 @@ export default class MercureClient {
   private mercureMessageQueue: MercureMessageInterface[] = []
   private fetcher?: Fetcher
   private sink?: MercureSink
+  public onPushed?: (iri: string) => void
+  public readonly wentLive = new Map<string, string>()
   private readonly requestCount = shallowRef<ComputedRef<number>>()
   private readonly requestsInProgress: ComputedRef<boolean>
   private readonly _mercureStore: CwaMercureStoreInterface
@@ -109,12 +111,12 @@ export default class MercureClient {
     this.listenForOnline()
   }
 
-  private save(resource: CwaResource, path: string | undefined) {
+  private save(resource: CwaResource, path: string | undefined, wentLive?: boolean) {
     if (isDelete(resource) && !this.resourcesStore.current.byId[resource['@id']]) {
       return
     }
     if (this.sink) {
-      this.sink.receive(resource, path)
+      this.sink.receive(resource, path, wentLive)
       return
     }
     this.resourcesStore.saveResource({
@@ -172,27 +174,39 @@ export default class MercureClient {
   }
 
   private revalidateCurrentResources() {
+    return this.revalidate([...this.resourcesStore.current.currentIds])
+  }
+
+  public revalidate(iris: string[]) {
     const run = async () => {
-      const currentIds = [...this.resourcesStore.current.currentIds]
-      if (!currentIds.length || !this.fetcher) {
+      if (!iris.length || !this.fetcher) {
         return
       }
       const path = this._fetcherStore.primaryFetchPath
-      const depthPaths = this.requestDepthPaths(currentIds)
-      const resources = await this.fetch(currentIds)
+      const depthPaths = this.requestDepthPaths(iris)
+      const resources = await this.fetch(iris)
       for (const resource of resources) {
         this.save(resource, depthPaths[resource['@id']] ?? path)
+      }
+      for (const iri of iris) {
+        const liveIri = this.resourcesStore.current.byId[iri]?.data?.publishedResource
+        if (typeof liveIri === 'string' && resources.some(resource => resource['@id'] === liveIri)) {
+          this.wentLive.set(iri, liveIri)
+          this.save({ '@id': iri } as CwaResource, depthPaths[iri] ?? path, true)
+        }
       }
     }
 
     if (!this.requestsInProgress.value) {
       return run()
     }
-    const unwatch = watch(this.requestsInProgress, (inProgress) => {
-      if (!inProgress) {
-        run()
-        unwatch()
-      }
+    return new Promise<void>((resolve) => {
+      const unwatch = watch(this.requestsInProgress, (inProgress) => {
+        if (!inProgress) {
+          unwatch()
+          run().then(resolve, resolve)
+        }
+      })
     })
   }
 
@@ -227,6 +241,7 @@ export default class MercureClient {
     if (!this.isMessageForCurrentResource(mercureMessage)) {
       return
     }
+    this.onPushed?.(mercureMessage.data['@id'])
 
     this.addMercureMessageToQueue(mercureMessage)
 

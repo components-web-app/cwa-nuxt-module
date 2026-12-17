@@ -50,6 +50,7 @@ export interface CwaFetcherStateInterface {
   iriDepths: Record<string, number>
   depthPaths: Record<number, string>
   collectionQueryParameters: Record<string, string[]>
+  goLive: Record<string, string>
 }
 
 export default function (): CwaFetcherStateInterface {
@@ -60,5 +61,6 @@ export default function (): CwaFetcherStateInterface {
     iriDepths: reactive({}),
     depthPaths: reactive({}),
     collectionQueryParameters: reactive({}),
+    goLive: reactive({}),
   }
 }

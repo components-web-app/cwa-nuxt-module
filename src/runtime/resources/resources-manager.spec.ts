@@ -58,6 +58,7 @@ function createResourcesManager(opts: { includeAdmin?: boolean, fetcher?: any, r
     get primaryFetchPath() {
       return mockFetchPath.value
     },
+    liveFor: vi.fn(),
   }
 
   const mockAdmin = opts.includeAdmin
@@ -1709,10 +1710,11 @@ describe('Resources manager', () => {
         emptyStack: vi.fn(),
         resourceStackManager: { forcePublishedVersion: { value: undefined } },
       }
+      const fetchStatusManager = { primaryFetchPath: undefined, liveFor: vi.fn() }
       const resourcesManager = new ResourcesManager(
         cwaFetch as never,
         resourcesStoreDef,
-        { primaryFetchPath: undefined } as never,
+        fetchStatusManager as never,
         new ErrorStore('cwa'),
         fetcher as never,
         admin as never,
@@ -1730,8 +1732,32 @@ describe('Resources manager', () => {
         'publishedAt': new Date(Date.now() + 500).toISOString(),
         '_metadata': { persisted: true, publishable: { published: false } },
       })
-      return { resourcesManager, resources, store, cwaFetch, admin }
+      return { resourcesManager, resources, store, cwaFetch, admin, fetchStatusManager }
     }
+
+    test('a save to a draft whose scheduled go-live has passed waits for its re-read, then goes to a new draft of the live component, never live at once', async () => {
+      const { resourcesManager, cwaFetch, admin, fetchStatusManager } = setup()
+      fetchStatusManager.liveFor.mockImplementation((iri: string) => (iri === draftIri ? Promise.resolve(liveIri) : undefined))
+
+      await resourcesManager.updateResource({ endpoint: `${draftIri}?published=false`, data: { html: 'mine' } })
+
+      expect(fetchStatusManager.liveFor).toHaveBeenCalledWith(draftIri)
+      expect(cwaFetch.fetch).toHaveBeenCalledOnce()
+      expect(cwaFetch.fetch.mock.calls[0]![0]).toBe(`${liveIri}?published=false`)
+      expect(admin.emptyStack).not.toHaveBeenCalled()
+    })
+
+    test('a save to a draft still to go live goes to the draft, and a publish is never redirected', async () => {
+      const { resourcesManager, cwaFetch, fetchStatusManager } = setup()
+
+      await resourcesManager.updateResource({ endpoint: `${draftIri}?published=false`, data: { html: 'mine' } })
+      expect(cwaFetch.fetch.mock.calls[0]![0]).toBe(`${draftIri}?published=false`)
+
+      fetchStatusManager.liveFor.mockClear()
+      await resourcesManager.updateResource({ endpoint: draftIri, data: { publishedAt: 'now' } })
+      expect(fetchStatusManager.liveFor).not.toHaveBeenCalled()
+      expect(cwaFetch.fetch.mock.calls[1]![0]).toBe(draftIri)
+    })
 
     test('keeps the draft the API saved as scheduled, so the live resource\'s draft is still stored', async () => {
       const { resourcesManager, resources, store, cwaFetch, admin } = setup()
