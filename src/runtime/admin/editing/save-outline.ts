@@ -1,11 +1,10 @@
-// The selection outline's save phase and geometry, and the tone of the background behind it.
+// The selection outline's save phase and geometry.
 import { computed, onScopeDispose, ref, watch } from 'vue'
 import type { ComputedRef, Ref } from 'vue'
 import { badgeFor } from '../saving/field-badge'
 import type { CwaFieldState } from '../../storage/stores/resources/state'
 
 export type SaveOutlinePhase = 'rest' | 'saving' | 'saved' | 'error' | 'conflict'
-export type SaveOutlineTone = 'light' | 'dark'
 
 export const SAVE_OUTLINE_GAP = 300
 export const SAVE_OUTLINE_GLOW_FADE = 700
@@ -77,26 +76,4 @@ export function useSaveOutline(states: Ref<CwaFieldState[]>, selection: Ref<unkn
     }
     return saved.value ? 'saved' : 'rest'
   })
-}
-
-function luminance(colour: string) {
-  const channels = colour.match(/[\d.]+/g)?.map(Number)
-  if (!channels || channels.length < 3 || channels[3] === 0) {
-    return
-  }
-  const [r, g, b] = channels.slice(0, 3).map((channel) => {
-    const value = channel / 255
-    return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
-  }) as [number, number, number]
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b
-}
-
-export function toneBehind(element: Element | undefined, read: (element: Element) => string = each => getComputedStyle(each).backgroundColor): SaveOutlineTone {
-  for (let each: Element | null | undefined = element instanceof Element ? element : undefined; each; each = each.parentElement) {
-    const value = luminance(read(each))
-    if (value !== undefined) {
-      return value > 0.18 ? 'light' : 'dark'
-    }
-  }
-  return 'light'
 }
