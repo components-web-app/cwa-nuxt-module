@@ -8,7 +8,7 @@ import { PopoverAnchor, PopoverContent, PopoverPortal, PopoverRoot } from 'reka-
 import BottomSheet from './BottomSheet.vue'
 import { placeResourceStack } from './resource-stack'
 import type { ResourceStackLevel, StackPoint } from './resource-stack'
-import { useAnnounce } from './field-context'
+import { useAnnounce } from './announce'
 import { opensAsSheet, prefersReducedMotion } from './sheet-media'
 
 const { levels, selected, at, label = 'Select a resource', limit = 5, select, minWidth, avoid, returnTo, trigger, keyboard = false } = defineProps<{

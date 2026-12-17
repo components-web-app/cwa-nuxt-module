@@ -4,7 +4,7 @@ import LiveRegion from '#cwa/templates/components/core/ui/LiveRegion.vue'
 import { computed } from 'vue'
 import CwaUiButton from '../../ui/Button.vue'
 import CopyGlyph from '../ui/CopyGlyph.vue'
-import { createAnnouncer } from '../ui/field-context'
+import { createAnnouncer } from '../ui/announce'
 import { recoveryCodesFile } from '#cwa/api/auth/two-factor'
 import { saveFile } from '#cwa/utils/save-file'
 

@@ -1130,7 +1130,7 @@ describe('CwaUiDialog without a Save model (#461, the add component dialog)', ()
   })
 
   test('controls inside announce through the dialog\'s own polite region', async () => {
-    const { useAnnounce } = await import('../core/ui/field-context')
+    const { useAnnounce } = await import('../core/ui/announce')
     let announce: ((text: string) => void) | undefined
     const Speaker = defineComponent({
       setup() {

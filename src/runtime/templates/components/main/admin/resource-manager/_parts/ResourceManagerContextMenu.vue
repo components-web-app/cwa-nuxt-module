@@ -5,7 +5,7 @@ import { defineAsyncComponent, provide, shallowRef, watch } from 'vue'
 import { useRouter } from '#app/composables/router'
 import { resourceStackLevels } from '#cwa/templates/components/core/ui/resource-stack'
 import type { ResourceStackLevel, StackPoint } from '#cwa/templates/components/core/ui/resource-stack'
-import { createAnnouncer } from '#cwa/templates/components/core/ui/field-context'
+import { createAnnouncer } from '#cwa/templates/components/core/ui/announce'
 import { announceKey } from '#cwa/templates/components/core/ui/field-keys'
 import { useCwa } from '#cwa/composables/cwa'
 

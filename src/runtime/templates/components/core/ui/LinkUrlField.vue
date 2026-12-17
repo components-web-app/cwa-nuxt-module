@@ -3,7 +3,7 @@
 import { computed, inject, onBeforeUnmount, ref, watch } from 'vue'
 import CwaUiInput from '../../ui/Input.vue'
 import { fieldGroupKey } from './field-keys'
-import { useAnnounce } from './field-context'
+import { useAnnounce } from './announce'
 import { isLinkUrl, isOffSiteUrl } from '#cwa/templates/components/core/ui/link-url'
 
 const { field, label } = defineProps<{

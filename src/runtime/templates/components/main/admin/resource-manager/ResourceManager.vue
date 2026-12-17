@@ -22,7 +22,7 @@ import { useDataResolver } from '#cwa/templates/components/main/admin/resource-m
 import { useCloneMode } from '#cwa/admin/clone/clone-mode'
 import { CwaResourceTypes, getResourceTypeFromIri } from '#cwa/resources/resource-utils'
 import BarSummary from '#cwa/templates/components/core/admin/BarSummary.vue'
-import { createAnnouncer } from '#cwa/templates/components/core/ui/field-context'
+import { createAnnouncer } from '#cwa/templates/components/core/ui/announce'
 import { announceKey, managerTabMountedKey } from '#cwa/templates/components/core/ui/field-keys'
 import { resourceStackLevels } from '#cwa/templates/components/core/ui/resource-stack'
 import { listenForLongPress } from '#cwa/admin/editing/long-press'

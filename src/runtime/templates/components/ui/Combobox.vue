@@ -4,7 +4,7 @@ import { focusRingInset } from '#cwa/templates/components/core/ui/focus-ring'
 import { computed, nextTick, onBeforeUnmount, ref, useId, useTemplateRef, watch } from 'vue'
 import { ComboboxGroup, ComboboxInput, ComboboxItem, ComboboxLabel, ComboboxRoot, ListboxContent } from 'reka-ui'
 import SearchIcon from './icon/SearchIcon.vue'
-import { useAnnounce } from '../core/ui/field-context'
+import { useAnnounce } from '../core/ui/announce'
 import SearchMatch from '../core/ui/SearchMatch.vue'
 import { excerptAround, matchIndex } from '../core/ui/search-match'
 

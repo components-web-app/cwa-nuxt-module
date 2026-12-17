@@ -10,7 +10,7 @@ import { useCwaToast } from '#cwa/composables/cwa-toast'
 import { heldFields, moveHeldUploads, sendHeldUpload, whileAdding } from '#cwa/admin/saving/held-uploads'
 import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
 import { publishBlocked } from '#cwa/admin/publish-permission'
-import { useAnnounce } from '#cwa/templates/components/core/ui/field-context'
+import { useAnnounce } from '#cwa/templates/components/core/ui/announce'
 import { barActionKey, focusWhenReady, managerBar, selectWhenShown } from '#cwa/admin/editing/action-focus'
 
 const props = defineProps<{

@@ -15,7 +15,7 @@ import { usePublishState } from '#cwa/admin/saving/publish-state'
 import { publishBlocked } from '#cwa/admin/publish-permission'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import type { MenuEntry, MenuItem } from '#cwa/templates/components/core/ui/menu-entries'
-import { useAnnounce } from '#cwa/templates/components/core/ui/field-context'
+import { useAnnounce } from '#cwa/templates/components/core/ui/announce'
 import { barActionKey, focusComponent, focusWhenReady, managerBar } from '#cwa/admin/editing/action-focus'
 import { focusFirstField } from '#cwa/admin/saving/write-violations'
 

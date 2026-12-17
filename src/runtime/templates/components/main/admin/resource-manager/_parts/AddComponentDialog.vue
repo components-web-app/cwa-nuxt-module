@@ -15,7 +15,7 @@ import { isComponentAllowedInGroup } from '#cwa/resources/component-allowed-in-g
 import { instancesOf } from '#cwa/admin/editing/manageable-instances'
 import { excerptOf } from '#cwa/admin/clone/clone-mode'
 import { focusComponent, managerBar } from '#cwa/admin/editing/action-focus'
-import { useAnnounce } from '#cwa/templates/components/core/ui/field-context'
+import { useAnnounce } from '#cwa/templates/components/core/ui/announce'
 import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
 import { pageDataNames } from '#cwa/admin/pages/page-data-names'
 import { componentUiAllowance } from '#cwa/resources/component-ui-allowance'
