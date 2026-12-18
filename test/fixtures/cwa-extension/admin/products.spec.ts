@@ -123,7 +123,7 @@ describe('the fixture extension\'s page-data list of products', () => {
     mount(ProductsList, { attachTo: document.body })
     await flushPromises()
 
-    expect(fetch.mock.calls.map(([event]) => event.path)).toEqual(['/page_data/book_page_datas'])
+    expect(fetch.mock.calls.map(([event]) => event.path)).toEqual(['/page_data/book_page_datas?order%5BmodifiedAt%5D=desc'])
     expect(rowLinks()).toEqual(['Dune'])
     expect(document.querySelector('[data-testid="list-table"]')!.getAttribute('aria-label')).toBe('Books')
   })

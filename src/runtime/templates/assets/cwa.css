@@ -25,7 +25,6 @@
     --cwa-container-sm: 24rem;
     --cwa-container-md: 28rem;
     --cwa-container-lg: 32rem;
-    --cwa-container-2xl: 42rem;
     --cwa-container-6xl: 72rem;
     --cwa-text-xs: 0.75rem;
     --cwa-text-xs--line-height: calc(1 / 0.75);
@@ -911,9 +910,6 @@
 }
 .cwa\:max-w-1\/4 {
   max-width: calc(1 / 4 * 100%);
-}
-.cwa\:max-w-2xl {
-  max-width: var(--cwa-container-2xl);
 }
 .cwa\:max-w-6xl {
   max-width: var(--cwa-container-6xl);
