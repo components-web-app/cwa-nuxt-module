@@ -282,7 +282,6 @@ import { warmInlineEditors } from '#cwa/admin/editing/warm-inline-editors'
 import { useStrandedComponentGroups } from '#cwa/admin/components/stranded-component-groups'
 import { useCloneMode } from '#cwa/admin/clone/clone-mode'
 import { useOneBar } from '#cwa/admin/editing/one-bar'
-import { pageScroller } from '#cwa/admin/editing/page-offset'
 import BarTab from '#cwa/templates/components/core/admin/BarTab.vue'
 import { holdScrollPadding } from '#cwa/admin/editing/scroll-padding'
 import { moveFocus } from '#cwa/templates/components/core/ui/move-focus'
@@ -521,11 +520,6 @@ let pageTopBefore = 0
 let movedWithHeader = 0
 
 function scrollPage(by: number) {
-  const scroller = pageScroller()
-  if (scroller) {
-    scroller.scrollTop += by
-    return
-  }
   window.scrollBy(0, by)
 }
 

@@ -19,11 +19,6 @@ export function keyboardShown(): boolean {
   return !!visual && (visual.scale ?? 1) <= 1.01 && pageHeight() - visual.height > KEYBOARD_MIN
 }
 
-export function keyboardInset(): number {
-  const visual = window.visualViewport
-  return visual ? Math.max(0, Math.round(pageHeight() - visual.height - visual.offsetTop)) : 0
-}
-
 const TYPED_INPUT = /^(?:text|search|email|url|tel|number|password)$/
 
 export function isTypedField(node: EventTarget | null): node is HTMLElement {

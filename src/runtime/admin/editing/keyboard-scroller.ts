@@ -1,58 +1,133 @@
-// On a phone, while the keyboard is up, scrolls the page inside the app's container so the manager bar stays on the keyboard.
+// On a phone in edit mode, hides the manager bar while the on-screen keyboard moves, so iOS can scroll the page to the caret itself, and keeps the bar on the keyboard while typing.
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { Ref } from 'vue'
 import { opensAsSheet } from '../../templates/components/core/ui/sheet-media'
 import { isTypedField, keyboardShown, pageHeight } from './keyboard-inset'
-import { setPageScroller } from './page-offset'
+import { keyboardCover } from './keyboard-cover'
 
-export interface KeyboardScrollTarget {
-  scrollBy(options: ScrollToOptions): void
+export const SHOW_AFTER_FOCUS = 250
+export const SHOW_AFTER_SWITCH = 600
+export const SHOW_AFTER_MOTION = 300
+export const SHOW_AFTER_LEAVING = 1200
+export const HIDE_FADE = 'opacity 120ms ease-out'
+export const SHOW_FADE = 'opacity 320ms ease-in-out'
+export const KEYBOARD_HEIGHT_KEY = 'cwa-keyboard-height'
+const KEYBOARD_GUESS = 0.47
+
+function storedKeyboard() {
+  try {
+    return Number(localStorage.getItem(KEYBOARD_HEIGHT_KEY)) || 0
+  }
+  catch {
+    return 0
+  }
 }
 
-interface Held {
-  el: HTMLElement
-  container: string
-  html: string
-  body: string
+function caretBox(el: HTMLElement) {
+  const selection = window.getSelection()
+  const range = selection?.rangeCount && el.contains(selection.anchorNode) ? selection.getRangeAt(0) : undefined
+  const box = range?.getBoundingClientRect()
+  return box?.height ? box : el.getBoundingClientRect()
 }
 
-const SETTLE_MS = 1000
-const EXPECT_KEYBOARD_MS = 1000
-
-const TRANSPARENT = /^(?:transparent|rgba\(0, 0, 0, 0\))$/
-
-function pageBackground() {
-  const body = getComputedStyle(document.body).backgroundColor
-  return TRANSPARENT.test(body) ? getComputedStyle(document.documentElement).backgroundColor : body
+function barContentHeight(bar: HTMLElement) {
+  return bar.offsetHeight - (parseFloat(getComputedStyle(bar).paddingBottom) || 0)
 }
 
-export function useKeyboardScroller(container: () => HTMLElement | null | undefined, bar: () => HTMLElement | null | undefined, active: () => boolean): { target: () => KeyboardScrollTarget, inset: Ref<number>, settling: Ref<boolean> } {
-  let held: Held | undefined
-  let listening = false
+export function useKeyboardScroller(bar: () => HTMLElement | null | undefined, spacer: () => HTMLElement | null | undefined, active: () => boolean): { inset: Ref<number>, hidden: Ref<boolean> } {
   const inset = ref(0)
-  const settling = ref(false)
-  let settleTimer: ReturnType<typeof setTimeout> | undefined
+  const hidden = ref(false)
+  const cover = keyboardCover()
   let lastKeyboard = 0
-  let expected = 0
-  let expectTimer: ReturnType<typeof setTimeout> | undefined
+  let checked: HTMLElement | undefined
+  let showTimer: ReturnType<typeof setTimeout> | undefined
+  let fadeTimer: ReturnType<typeof setTimeout> | undefined
+  let listening = false
 
-  function keyboardUp() {
-    if (keyboardShown()) {
-      lastKeyboard = pageHeight() - window.visualViewport!.height
-      stopExpecting()
-      return true
+  const onPhone = () => active() && opensAsSheet()
+  const inBar = (node: EventTarget | null) => !!bar()?.contains(node as Node | null)
+  const pageText = (node: EventTarget | null) => isTypedField(node) && !inBar(node)
+
+  watch(hidden, (now) => {
+    const element = bar()
+    const transition = now ? HIDE_FADE : SHOW_FADE
+    cover.fade(!now, transition)
+    if (!element) {
+      return
     }
-    return expected > 0
+    element.style.transition = transition
+    clearTimeout(fadeTimer)
+    now || (fadeTimer = setTimeout(() => hidden.value || (element.style.transition = ''), 320))
+  }, { flush: 'sync' })
+
+  function hideFor(ms: number) {
+    hidden.value = true
+    clearTimeout(showTimer)
+    showTimer = setTimeout(show, ms)
   }
 
-  function liftBy() {
+  function show() {
+    if (keyboardShown() && clearCaret()) {
+      hideFor(SHOW_AFTER_MOTION)
+      return
+    }
+    hidden.value = false
+    update()
+  }
+
+  function rememberKeyboard() {
+    if (!keyboardShown()) {
+      return
+    }
+    lastKeyboard = Math.round(pageHeight() - window.visualViewport!.height)
+    try {
+      localStorage.setItem(KEYBOARD_HEIGHT_KEY, String(lastKeyboard))
+    }
+    catch { return }
+  }
+
+  function scrollBeforeKeyboard(el: HTMLElement) {
+    const keyboard = lastKeyboard || storedKeyboard() || Math.round(window.innerHeight * KEYBOARD_GUESS)
+    const box = el.getBoundingClientRect()
+    const line = Math.min(box.height, parseFloat(getComputedStyle(el).lineHeight) || box.height)
+    const by = Math.round(box.top - (window.innerHeight - keyboard - line) / 2)
+    Math.abs(by) > 2 && window.scrollBy({ top: by })
+  }
+
+  function clearCaret() {
+    const el = document.activeElement
     const visual = window.visualViewport
-    return visual && keyboardShown() ? Math.max(0, Math.round(pageHeight() - visual.height)) : expected
+    const element = bar()
+    if (!visual || !element || !pageText(el) || checked === el) {
+      return false
+    }
+    checked = el as HTMLElement
+    const { top, bottom } = caretBox(el as HTMLElement)
+    const shownBottom = visual.height - barContentHeight(element)
+    if (top >= 0 && bottom <= shownBottom) {
+      return false
+    }
+    window.scrollBy({ top: Math.round(top - shownBottom / 3) })
+    return true
   }
 
-  function stopExpecting() {
-    expected = 0
-    clearTimeout(expectTimer)
+  function update() {
+    rememberKeyboard()
+    const element = bar()
+    const typing = keyboardShown() && isTypedField(document.activeElement)
+    inset.value = typing && element ? Math.max(0, Math.round(element.getBoundingClientRect().bottom - window.visualViewport!.height)) : 0
+    if (!typing || !element || !onPhone()) {
+      cover.hide()
+      return
+    }
+    cover.place(element, spacer(), pageHeight() - window.visualViewport!.height, !hidden.value)
+  }
+
+  function onMotion(e: Event) {
+    if (onPhone() && pageText(document.activeElement) && (keyboardShown() || e.type === 'resize')) {
+      hideFor(keyboardShown() ? SHOW_AFTER_MOTION : SHOW_AFTER_LEAVING)
+    }
+    update()
   }
 
   function listen(on: boolean) {
@@ -62,113 +137,45 @@ export function useKeyboardScroller(container: () => HTMLElement | null | undefi
     }
     listening = on
     const method = on ? 'addEventListener' : 'removeEventListener'
-    visual[method]('resize', update)
-    visual[method]('scroll', update)
-    document[method]('selectionchange', update)
+    visual[method]('resize', onMotion)
+    visual[method]('scroll', onMotion)
+    window[method]('scroll', onMotion)
   }
-
-  function wanted() {
-    return active() && opensAsSheet() && keyboardUp() && isTypedField(document.activeElement)
-  }
-
-  function place(el: HTMLElement) {
-    const height = liftBy()
-    el.style.top = '0px'
-    el.style.height = `${Math.round(pageHeight() - height)}px`
-    inset.value = height
-  }
-
-  function hold(el: HTMLElement) {
-    const html = document.documentElement
-    const body = document.body
-    const y = window.scrollY
-    const background = pageBackground()
-    const barElement = bar()
-    const strip = barElement ? getComputedStyle(barElement).backgroundColor : undefined
-    held = { el, container: el.style.cssText, html: html.style.cssText, body: body.style.cssText }
-    Object.assign(el.style, { position: 'fixed', left: '0px', right: '0px', overflowY: 'auto', overscrollBehavior: 'contain', backgroundColor: background })
-    window.scrollTo(0, 0)
-    place(el)
-    el.scrollTop = y
-    setPageScroller(el)
-    requestAnimationFrame(() => held?.el === el && place(el))
-    if (strip && !TRANSPARENT.test(strip)) {
-      html.style.backgroundColor = strip
-      body.style.backgroundColor = strip
-    }
-  }
-
-  function release() {
-    stopExpecting()
-    if (!held) {
-      return
-    }
-    const { el } = held
-    const y = el.scrollTop
-    el.style.cssText = held.container
-    document.documentElement.style.cssText = held.html
-    document.body.style.cssText = held.body
-    held = undefined
-    setPageScroller(undefined)
-    inset.value = 0
-    window.scrollTo(0, y)
-  }
-
-  function settle() {
-    clearTimeout(settleTimer)
-    settling.value = false
-    isTypedField(document.activeElement) || listen(false)
-  }
-
-  function update() {
-    if (settling.value) {
-      keyboardShown() || settle()
-      return
-    }
-    if (held) {
-      if (!wanted()) {
-        release()
-        return
-      }
-      place(held.el)
-      window.scrollY && window.scrollTo(0, 0)
-      return
-    }
-    const el = container()
-    el && wanted() && hold(el)
-  }
-
-  watch(active, now => !now && release())
 
   function onFocusIn(e: FocusEvent) {
-    if (isTypedField(e.target)) {
-      settling.value && settle()
-      listen(true)
-      if (!held && !keyboardShown() && lastKeyboard) {
-        expected = lastKeyboard
-        clearTimeout(expectTimer)
-        expectTimer = setTimeout(() => {
-          stopExpecting()
-          held && !keyboardShown() && release()
-        }, EXPECT_KEYBOARD_MS)
-      }
-      update()
+    if (!isTypedField(e.target)) {
+      return
     }
+    listen(true)
+    if (onPhone() && pageText(e.target)) {
+      const up = keyboardShown()
+      hideFor(up ? SHOW_AFTER_SWITCH : SHOW_AFTER_FOCUS)
+      up || scrollBeforeKeyboard(e.target)
+    }
+    update()
   }
 
   function onFocusOut(e: FocusEvent) {
+    checked = undefined
     if (isTypedField(e.relatedTarget)) {
       return
     }
-    const wasHeld = !!held
-    release()
-    if (wasHeld && keyboardShown() && !bar()?.contains(e.relatedTarget as Node | null)) {
-      settling.value = true
-      settleTimer = setTimeout(settle, SETTLE_MS)
-      return
+    if (onPhone() && keyboardShown() && !inBar(e.relatedTarget)) {
+      hideFor(SHOW_AFTER_LEAVING)
     }
     listen(false)
+    inset.value = 0
+    cover.hide()
   }
+
+  function reset() {
+    clearTimeout(showTimer)
+    hidden.value = false
+    inset.value = 0
+    cover.hide()
+  }
+
+  watch(active, now => now || reset())
 
   onMounted(() => {
     document.addEventListener('focusin', onFocusIn)
@@ -178,10 +185,11 @@ export function useKeyboardScroller(container: () => HTMLElement | null | undefi
   onBeforeUnmount(() => {
     document.removeEventListener('focusin', onFocusIn)
     document.removeEventListener('focusout', onFocusOut)
-    clearTimeout(settleTimer)
-    release()
+    clearTimeout(showTimer)
+    clearTimeout(fadeTimer)
     listen(false)
+    cover.remove()
   })
 
-  return { target: () => held?.el ?? window, inset, settling }
+  return { inset, hidden }
 }

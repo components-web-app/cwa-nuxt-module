@@ -3,7 +3,7 @@
 import { useSwipeDown } from '#cwa/templates/components/core/ui/swipe-down'
 import { prefersReducedMotion, SHEET_QUERY } from '#cwa/templates/components/core/ui/sheet-media'
 import LiveRegion from '#cwa/templates/components/core/ui/LiveRegion.vue'
-import { computed, defineAsyncComponent, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, toRaw, toValue, useId, useTemplateRef, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, toRaw, toValue, useId, useTemplateRef, watch } from 'vue'
 import type { ComponentPublicInstance } from 'vue'
 import { consola } from 'consola'
 import ResourceLoadingIndicator
@@ -40,10 +40,7 @@ import { componentGroupCapacity } from '#cwa/resources/component-group-capacity'
 import type { EditPoints } from '#cwa/admin/editing/edit-on-click'
 import { barActionKey } from '#cwa/admin/editing/action-focus'
 import { isTypedField } from '#cwa/admin/editing/keyboard-inset'
-import { useKeyboardInsetWhileFocused } from '#cwa/admin/editing/keyboard-inset-while-focused'
-import { useTypingClearOfKeyboard } from '#cwa/admin/editing/typing-clear-of-keyboard'
 import { useKeyboardScroller } from '#cwa/admin/editing/keyboard-scroller'
-import { appContainer } from '#cwa/admin/editing/app-container'
 
 const ComponentUsageBadge = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/_cta/ComponentUsageBadge.vue'))
 const SharedInstancesHighlight = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/_parts/SharedInstancesHighlight.vue'))
@@ -62,11 +59,8 @@ const managerHolder = useTemplateRef<HTMLElement | null>('managerHolder')
 const managerBar = useTemplateRef<HTMLElement | null>('managerBar')
 const managerGrip = useTemplateRef<HTMLElement | null>('managerGrip')
 const onPhone = matching(SHEET_QUERY)
-const vueApp = getCurrentInstance()!.appContext.app
-const keyboardScroller = useKeyboardScroller(() => appContainer(vueApp), () => managerBar.value, () => $cwa.admin.isEditing)
-const focusedBarInset = useKeyboardInsetWhileFocused(() => managerBar.value)
-const barKeyboardInset = computed(() => Math.max(focusedBarInset.value, keyboardScroller.inset.value))
-watch(() => keyboardScroller.inset.value > 0, () => $cwa.admin.emitRedraw())
+const keyboardScroller = useKeyboardScroller(() => managerBar.value, () => spacer.value, () => $cwa.admin.isEditing)
+const barTransition = computed(() => onPhone.value ? {} : slideUp)
 const barSwipe = useSwipeDown(() => managerBar.value ?? undefined, () => {
   managerBar.value?.style.setProperty('translate', '0 100%')
   const focused = document.activeElement
@@ -74,7 +68,7 @@ const barSwipe = useSwipeDown(() => managerBar.value ?? undefined, () => {
   $cwa.admin.emptyStack()
 })
 const barStyle = computed(() => ({
-  ...(barKeyboardInset.value ? { paddingBottom: `${barKeyboardInset.value}px` } : {}),
+  ...(keyboardScroller.inset.value ? { paddingBottom: `${keyboardScroller.inset.value}px` } : {}),
   ...(barSwipe.offset.value === undefined ? {} : { translate: `0px ${barSwipe.offset.value}px` }),
 }))
 watch(() => $cwa.admin.resourceStackManager.showManager.value, (open) => {
@@ -86,7 +80,6 @@ watch(() => $cwa.admin.resourceStackManager.showManager.value, (open) => {
 function endBarSwipe(event: PointerEvent) {
   barSwipe.end(event, prefersReducedMotion())
 }
-useTypingClearOfKeyboard(() => managerBar.value, () => $cwa.admin.isEditing, keyboardScroller.target)
 const allTabsMeta = ref<CwaResourceManagerTabOptions[]>([])
 const selectedIndex = ref(0)
 const tabsId = useId()
@@ -481,7 +474,7 @@ defineExpose({
     ref="spacer"
     class="cwa:relative"
   />
-  <Transition v-bind="slideUp">
+  <Transition v-bind="barTransition">
     <div
       v-if="$cwa.admin.resourceStackManager.showManager.value"
       ref="managerBar"
@@ -489,7 +482,7 @@ defineExpose({
       data-testid="manager-bar"
       role="region"
       :aria-label="tabsLabel"
-      :class="{ 'cwa:translate-y-full': managerTucked, 'cwa:transition-none': barSwipe.dragging.value, 'cwa:opacity-0 cwa:pointer-events-none': keyboardScroller.settling.value }"
+      :class="{ 'cwa:translate-y-full': managerTucked, 'cwa:transition-none': barSwipe.dragging.value, 'cwa:opacity-0 cwa:pointer-events-none': keyboardScroller.hidden.value }"
       :style="barStyle"
       @click.stop
       @pointermove="barSwipe.move"

@@ -59,7 +59,7 @@ vi.mock('#cwa/templates/components/main/admin/resource-manager/_parts/data-resol
 }))
 
 vi.mock('#cwa/composables/internal/transitions', () => ({
-  useTransitions: () => ({ slideUp: {} }),
+  useTransitions: () => ({ slideUp: { enterFromClass: 'slide-up-from' } }),
 }))
 
 const confirmState = vi.hoisted(() => ({ reveal: vi.fn(async () => ({ isCanceled: false })) }))
@@ -148,7 +148,7 @@ function pressOn(target: Element) {
   root.remove()
 }
 
-async function mountManager(attachTo?: HTMLElement) {
+async function mountManager(attachTo?: HTMLElement, stubs: Record<string, unknown> = {}) {
   const { default: ResourceManager } = await import('./ResourceManager.vue')
   return mount(ResourceManager, {
     attachTo,
@@ -177,6 +177,7 @@ async function mountManager(attachTo?: HTMLElement) {
         HoverOutline: { template: '<div class="hover-outline-stub" />' },
         AddComponentDialog: { template: '<div class="add-dialog-stub" />' },
         Transition: false,
+        ...stubs,
       },
     },
   })
@@ -574,7 +575,7 @@ describe('ResourceManager', () => {
       wrapper.unmount()
     })
 
-    test('while a text field in the bar has focus, it runs down behind the on-screen keyboard with its content padded clear of it, so the whole bar shows above iOS 26\'s floating keyboard bar and the gap under that shows the bar, not the page; focus moving to a button in the bar drops the padding at once, as the keyboard is closing', async () => {
+    test('while a text field in the bar has focus and the keyboard is up, its content is padded by how far the bar runs below what shows, so it sits on the keyboard; focus moving to a button in the bar drops the padding at once, as the keyboard is closing', async () => {
       vi.stubGlobal('innerHeight', 800)
       const viewport = stubVisualViewport({ height: 800 })
       const stackManager = makeStackManager({
@@ -587,6 +588,7 @@ describe('ResourceManager', () => {
       resolverState.allMeta.value = [{ name: 'Publish', fields: [] }]
       await nextTick()
       const bar = wrapper.get('[data-testid="manager-bar"]').element as HTMLElement
+      vi.spyOn(bar, 'getBoundingClientRect').mockReturnValue({ top: 650, bottom: 800, left: 0, right: 390, width: 390, height: 150, x: 0, y: 650, toJSON: () => ({}) })
       const button = wrapper.get('[data-testid="bar-summary"]').element as HTMLElement
       const field = bar.appendChild(document.createElement('input'))
 
@@ -600,7 +602,7 @@ describe('ResourceManager', () => {
 
       viewport.resize({ height: 420, offsetTop: 30 })
       await nextTick()
-      expect(bar.style.paddingBottom).toBe('350px')
+      expect(bar.style.paddingBottom).toBe('380px')
 
       viewport.resize({ height: 800, offsetTop: 0 })
       await nextTick()
@@ -608,22 +610,11 @@ describe('ResourceManager', () => {
 
       viewport.resize({ height: 500 })
       await nextTick()
-      expect(bar.style.paddingBottom).toBe('300px')
-      field.blur()
-      await nextTick()
-      expect(bar.style.paddingBottom).toBe('')
-      expect(viewport.listening()).toBe(0)
-
-      field.focus()
-      await nextTick()
-      expect(bar.style.paddingBottom).toBe('300px')
       outside.focus()
       await nextTick()
       expect(bar.style.paddingBottom).toBe('')
       expect(viewport.listening()).toBe(0)
 
-      expect(bar.classList).toContain('cwa:transition-[translate,padding-bottom,opacity]')
-      expect(bar.classList).toContain('cwa:motion-reduce:transition-none')
       field.focus()
       await nextTick()
       expect(bar.style.paddingBottom).toBe('300px')
@@ -636,97 +627,6 @@ describe('ResourceManager', () => {
       wrapper.unmount()
       expect(viewport.listening()).toBe(0)
       outside.remove()
-    })
-
-    test('in edit mode, text typed into on the page moves up clear of the on-screen keyboard once it opens, and the bar\'s own fields do not', async () => {
-      vi.stubGlobal('innerHeight', 800)
-      const scrollBy = vi.fn()
-      vi.stubGlobal('scrollBy', scrollBy)
-      const viewport = stubVisualViewport({ height: 800 })
-      const stackManager = makeStackManager({
-        showManager: ref(true),
-        currentStackItem: ref({ iri: '/component/1', displayName: 'Title', managerTabs: [{ name: 'FieldTab', render: () => h('div') }] }),
-      })
-      cwaState.cwa = makeCwa({ stackManager, isEditing: true })
-      const title = document.body.appendChild(document.createElement('h1'))
-      title.contentEditable = 'true'
-      vi.spyOn(title, 'getBoundingClientRect').mockReturnValue({ top: 440, bottom: 480, left: 0, right: 300, width: 300, height: 40, x: 0, y: 440, toJSON: () => ({}) })
-      const wrapper = await mountManager(document.body)
-      resolverState.allMeta.value = [{ name: 'Publish', fields: [] }]
-      await nextTick()
-
-      ;(wrapper.get('[data-testid="bar-summary"]').element as HTMLElement).focus()
-      viewport.resize({ height: 460 })
-      expect(scrollBy).not.toHaveBeenCalled()
-
-      title.focus()
-      expect(scrollBy).toHaveBeenCalledExactlyOnceWith({ top: 287 })
-      wrapper.unmount()
-      title.remove()
-    })
-
-    test('on a phone in edit mode, typing on the page scrolls the app inside its container and keeps the bar on the keyboard until the keyboard closes', async () => {
-      onPhone()
-      vi.stubGlobal('innerHeight', 800)
-      vi.stubGlobal('scrollTo', vi.fn())
-      const viewport = stubVisualViewport({ height: 800 })
-      const stackManager = makeStackManager({
-        showManager: ref(true),
-        currentStackItem: ref({ iri: '/component/1', displayName: 'Title', managerTabs: [{ name: 'FieldTab', render: () => h('div') }] }),
-      })
-      cwaState.cwa = makeCwa({ stackManager, isEditing: true })
-      const wrapper = await mountManager(document.body)
-      resolverState.allMeta.value = [{ name: 'Publish', fields: [] }]
-      await nextTick()
-      const title = (wrapper.vm.$.appContext.app._container as HTMLElement).appendChild(document.createElement('h1'))
-      title.contentEditable = 'true'
-      vi.spyOn(title, 'getBoundingClientRect').mockReturnValue({ top: 100, bottom: 140, left: 0, right: 300, width: 300, height: 40, x: 0, y: 100, toJSON: () => ({}) })
-      const bar = wrapper.get('[data-testid="manager-bar"]').element as HTMLElement
-      const container = wrapper.vm.$.appContext.app._container as HTMLElement
-
-      title.focus()
-      viewport.resize({ height: 500 })
-      await nextTick()
-      expect(container.style.position).toBe('fixed')
-      expect(bar.style.paddingBottom).toBe('300px')
-
-      viewport.resize({ height: 800 })
-      await nextTick()
-      expect(container.style.position).toBe('')
-      expect(bar.style.paddingBottom).toBe('')
-      wrapper.unmount()
-    })
-
-    test('the outlines and the dim over the page are measured again when the page is held and again when it is let go, as everything over the page has moved', async () => {
-      onPhone()
-      vi.stubGlobal('innerHeight', 800)
-      vi.stubGlobal('scrollTo', vi.fn())
-      const viewport = stubVisualViewport({ height: 800 })
-      const stackManager = makeStackManager({
-        showManager: ref(true),
-        currentStackItem: ref({ iri: '/component/1', displayName: 'Title', managerTabs: [{ name: 'FieldTab', render: () => h('div') }] }),
-      })
-      cwaState.cwa = makeCwa({ stackManager, isEditing: true })
-      const wrapper = await mountManager(document.body)
-      await nextTick()
-      const title = (wrapper.vm.$.appContext.app._container as HTMLElement).appendChild(document.createElement('h1'))
-      title.contentEditable = 'true'
-      const redraws = () => cwaState.cwa.admin.emitRedraw.mock.calls.length
-      const before = redraws()
-
-      title.focus()
-      viewport.resize({ height: 500 })
-      await nextTick()
-      expect(redraws()).toBe(before + 1)
-
-      viewport.resize({ height: 490 })
-      await nextTick()
-      expect(redraws()).toBe(before + 1)
-
-      viewport.resize({ height: 800 })
-      await nextTick()
-      expect(redraws()).toBe(before + 2)
-      wrapper.unmount()
     })
 
     test('the bar\'s own surface carries on below it, so nothing of the page shows between it and the browser\'s toolbar', async () => {
@@ -742,10 +642,11 @@ describe('ResourceManager', () => {
       expect(wrapper.get('[data-testid="manager-bar"]').classes()).toEqual(expect.arrayContaining(['cwa:after:absolute', 'cwa:after:top-full', 'cwa:after:inset-x-0', 'cwa:after:bg-surface']))
     })
 
-    test('on a phone, while the keyboard closes after focus leaves the text, the bar fades out and cannot be tapped, and fades back once it has gone', async () => {
+    test('on a phone in edit mode the bar fades out and cannot be tapped while the keyboard moves, and fades back once things settle', async () => {
+      vi.useFakeTimers()
       onPhone()
       vi.stubGlobal('innerHeight', 800)
-      vi.stubGlobal('scrollTo', vi.fn())
+      vi.stubGlobal('scrollBy', vi.fn())
       const viewport = stubVisualViewport({ height: 800 })
       const stackManager = makeStackManager({
         showManager: ref(true),
@@ -755,28 +656,37 @@ describe('ResourceManager', () => {
       const wrapper = await mountManager(document.body)
       resolverState.allMeta.value = [{ name: 'Publish', fields: [] }]
       await nextTick()
-      const container = wrapper.vm.$.appContext.app._container as HTMLElement
-      const title = container.appendChild(document.createElement('h1'))
+      const title = document.body.appendChild(document.createElement('h1'))
       title.contentEditable = 'true'
-      vi.spyOn(title, 'getBoundingClientRect').mockReturnValue({ top: 100, bottom: 140, left: 0, right: 300, width: 300, height: 40, x: 0, y: 100, toJSON: () => ({}) })
-      const outside = container.appendChild(document.createElement('button'))
       const bar = () => wrapper.get('[data-testid="manager-bar"]')
 
       title.focus()
-      viewport.resize({ height: 500 })
-      await nextTick()
-      expect(bar().classes()).toContain('cwa:transition-[translate,padding-bottom,opacity]')
-      expect(bar().classes()).not.toContain('cwa:opacity-0')
-
-      outside.focus()
       await nextTick()
       expect(bar().classes()).toEqual(expect.arrayContaining(['cwa:opacity-0', 'cwa:pointer-events-none']))
 
-      viewport.resize({ height: 800 })
+      viewport.resize({ height: 500 })
+      vi.advanceTimersByTime(300)
       await nextTick()
       expect(bar().classes()).not.toContain('cwa:opacity-0')
       expect(bar().classes()).not.toContain('cwa:pointer-events-none')
       wrapper.unmount()
+      title.remove()
+      vi.useRealTimers()
+    })
+
+    test.each([
+      [true, undefined],
+      [false, 'slide-up-from'],
+    ])('on a phone (%s) the bar appears without sliding, so Safari tints the strip behind its toolbar on the same frame as the bar arrives', async (phone, enterFrom) => {
+      onPhone(phone)
+      const stackManager = makeStackManager({
+        showManager: ref(true),
+        currentStackItem: ref({ iri: '/component/1', displayName: 'Title', managerTabs: [{ name: 'FieldTab', render: () => h('div') }] }),
+      })
+      cwaState.cwa = makeCwa({ stackManager })
+      const wrapper = await mountManager(undefined, { Transition: { name: 'Transition', props: ['enterFromClass'], template: '<slot />' } })
+
+      expect(wrapper.getComponent({ name: 'Transition' }).props('enterFromClass')).toBe(enterFrom)
     })
 
     test('wider than a phone the bar has no handle', async () => {

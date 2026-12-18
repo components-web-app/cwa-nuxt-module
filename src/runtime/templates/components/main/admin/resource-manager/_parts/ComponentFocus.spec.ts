@@ -1,5 +1,4 @@
 // @vitest-environment happy-dom
-import { setPageScroller } from '#cwa/admin/editing/page-offset'
 import { describe, test, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
 import { computed, nextTick, ref } from 'vue'
 import type { Ref } from 'vue'
@@ -474,25 +473,6 @@ describe('ComponentFocus', () => {
       expect(ctx.rect).toHaveBeenCalled()
       expect(ctx.arcTo).toHaveBeenCalledTimes(4)
       expect(ctx.fill).toHaveBeenCalled()
-      getContextSpy.mockRestore()
-    })
-
-    test('dims the whole page while the keyboard\'s scroller holds it, so a component below the first screen is dimmed too', async () => {
-      mockCwa()
-      const ctx = { reset: vi.fn(), beginPath: vi.fn(), rect: vi.fn(), fill: vi.fn(), moveTo: vi.fn(), arcTo: vi.fn(), fillStyle: '' }
-      const getContextSpy = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(ctx as any)
-      const scroller = document.body.appendChild(document.createElement('div'))
-      vi.spyOn(scroller, 'scrollHeight', 'get').mockReturnValue(2568)
-      vi.spyOn(scroller, 'scrollWidth', 'get').mockReturnValue(390)
-      setPageScroller(scroller)
-
-      const { wrapper } = mountFocus()
-      ;(wrapper.vm as any).redraw()
-      await nextTick()
-
-      expect(ctx.rect).toHaveBeenCalledWith(0, 0, expect.any(Number), 2568)
-      setPageScroller(undefined)
-      scroller.remove()
       getContextSpy.mockRestore()
     })
 

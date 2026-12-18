@@ -989,6 +989,38 @@ describe('Resource Manager', () => {
       expect(createFocusSpy).toHaveBeenCalledOnce()
     })
 
+    test('a selection made by a click on the page does not scroll it into view, as it is under the pointer', async () => {
+      const { manager } = createResourceManager({ state: { isEditing: true } })
+      const scrollSpy = vi.spyOn(manager as any, 'scrollIntoView').mockImplementation(() => {})
+      vi.spyOn(manager as any, 'createFocusComponent').mockImplementation(() => {})
+      vi.spyOn(manager as any, 'insertResourceStackItem').mockImplementation(() => {})
+      ;(manager as any).currentClickTarget = ref(null)
+
+      manager.addToStack({ iri: '/component/1', clickTarget: document.body } as any)
+      await (manager as any).handleCurrentStackItemChange({ iri: '/component/1', domElements: ref([]), childIris: ref([]) })
+
+      expect(scrollSpy).not.toHaveBeenCalled()
+    })
+
+    test('a selection a module makes still scrolls it into view, and so does the next change after a click', async () => {
+      const { manager } = createResourceManager({ state: { isEditing: true } })
+      const scrollSpy = vi.spyOn(manager as any, 'scrollIntoView').mockImplementation(() => {})
+      vi.spyOn(manager as any, 'createFocusComponent').mockImplementation(() => {})
+      vi.spyOn(manager as any, 'insertResourceStackItem').mockImplementation(() => {})
+      const item = { iri: '/component/1', domElements: ref([]), childIris: ref([]) }
+
+      ;(manager as any).currentClickTarget = ref(null)
+      manager.selectFromModule(() => manager.addToStack({ iri: '/component/1', clickTarget: document.body } as any))
+      await (manager as any).handleCurrentStackItemChange(item)
+      expect(scrollSpy).toHaveBeenCalledOnce()
+
+      ;(manager as any).currentClickTarget = ref(null)
+      manager.addToStack({ iri: '/component/2', clickTarget: document.body } as any)
+      await (manager as any).handleCurrentStackItemChange(item)
+      await (manager as any).handleCurrentStackItemChange(item)
+      expect(scrollSpy).toHaveBeenCalledTimes(2)
+    })
+
     test('caches undefined when stack item is undefined', async () => {
       const { manager } = createResourceManager()
       vi.spyOn(manager as any, 'scrollIntoView').mockImplementation(() => {})
