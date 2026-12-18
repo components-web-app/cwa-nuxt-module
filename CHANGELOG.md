@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+## [2.0.0-alpha.62] - 2026-12-18
+
+Use this release in place of 2.0.0-alpha.61, whose phone editing could scroll tapped text off the screen.
+
 ### Fixed
 
 - On a phone, tapping a title or other single-line text no longer scrolls it off the top of the screen with no keyboard, as it did in 2.0.0-alpha.61 [#782](https://github.com/components-web-app/cwa-nuxt-module/pull/782)
@@ -903,7 +907,8 @@ Needs api-components-bundle 2.0.0-alpha.54.
 
 - First tagged release of `@cwa/nuxt`; releases are now published from `v*` tags ([7c61b7c](https://github.com/components-web-app/cwa-nuxt-module/commit/7c61b7ce331ec4a0cb8e76951a5de2ff806ed07a))
 
-[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.61...HEAD
+[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.62...HEAD
+[2.0.0-alpha.62]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.61...v2.0.0-alpha.62
 [2.0.0-alpha.61]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.60...v2.0.0-alpha.61
 [2.0.0-alpha.60]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.59...v2.0.0-alpha.60
 [2.0.0-alpha.59]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.58...v2.0.0-alpha.59
