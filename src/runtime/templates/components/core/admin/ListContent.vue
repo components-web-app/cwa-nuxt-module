@@ -53,14 +53,14 @@
             role="columnheader"
             :aria-sort="sort.ariaSort(column)"
             class="cwa:min-w-0 cwa:text-label cwa:font-semibold cwa:text-fg"
-            :class="[{ 'cwa:text-end': column.align === 'end' }, { 'cwa:truncate': !column.sort }, { 'cwa:max-lg:hidden': column.wide }]"
+            :class="[{ 'cwa:text-end': column.align === 'end' }, { 'cwa:truncate': !sort.canSort(column) }, { 'cwa:max-lg:hidden': column.wide }]"
           ><button
-            v-if="column.sort"
+            v-if="sort.canSort(column)"
             type="button"
             data-testid="list-sort"
             class="cwa:group cwa:inline-flex cwa:h-10 cwa:max-w-full cwa:cursor-pointer cwa:items-center cwa:gap-1.5"
             :class="focusRingInset"
-            @click="sort.toggle(column.sort)"
+            @click="sort.toggle(column.sort!)"
           ><span class="cwa:truncate">{{ column.label }}</span><svg
             viewBox="0 0 10 10"
             aria-hidden="true"
@@ -142,7 +142,7 @@ import { consola as logger } from 'consola'
 import { useRoute, useRouter } from 'vue-router'
 import type { LocationQuery } from 'vue-router'
 import { focusRingInset } from '#cwa/templates/components/core/ui/focus-ring'
-import { useListSort } from '#cwa/templates/components/core/admin/list-sort'
+import { sortableFields, useListSort } from '#cwa/templates/components/core/admin/list-sort'
 import type { ListOrder } from '#cwa/templates/components/core/admin/list-sort'
 import CwaUiAlert from '#cwa/templates/components/ui/Alert.vue'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
@@ -204,7 +204,8 @@ const props = withDefaults(defineProps<{
   defaultOrder: undefined,
 })
 
-const sort = useListSort(() => props.columns, () => props.defaultOrder)
+const fields = ref<string[]>()
+const sort = useListSort(() => props.columns, () => props.defaultOrder, () => fields.value)
 
 const emit = defineEmits<{
   loaded: [items: CwaResource[]]
@@ -325,6 +326,7 @@ async function reloadItems() {
       totalItems: data?.['totalItems'] || 0,
       view: data?.['view'],
     }
+    fields.value = sortableFields(data)
     items.value = data?.['member'] ?? []
     loadError.value = undefined
     loadedAt.value = Date.now()
@@ -379,6 +381,7 @@ const total = computed(() => hydraData.value?.totalItems)
 
 defineExpose({
   reloadItems,
+  sortableFields: fields,
   total,
 })
 

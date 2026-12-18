@@ -134,6 +134,13 @@ describe('CwaAdminList', () => {
     expect(wrapper.get('[data-testid="list-content"]').find('[data-testid="own-notice"]').exists()).toBe(true)
   })
 
+  test('the phone sort menu offers only what the API says it can sort by', async () => {
+    mocks.fetch.mockImplementation(() => ({ response: Promise.resolve({ _data: { member: orders, totalItems: 2, search: { mapping: [{ variable: 'order[total]' }] } } }) }))
+    const wrapper = mountList({ columns: [{ label: 'Order', sort: 'number' }, { label: 'Total', sort: 'total' }] })
+    await flushPromises()
+    expect(wrapper.getComponent({ name: 'ListFilter' }).getComponent({ name: 'Select' }).props('options').map((option: { label: string }) => option.label)).toEqual(['Default order', 'Total, ascending', 'Total, descending'])
+  })
+
   test('reload fetches the list again, so a page can refresh it after its own action', async () => {
     const wrapper = mountList()
     await flushPromises()

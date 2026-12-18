@@ -3,6 +3,7 @@
   <ListHeading title="Routes" />
   <ListFilter
     :columns="columns"
+    :sortable-fields="listContent?.sortableFields"
     search-label="Search routes"
   />
   <ListContent

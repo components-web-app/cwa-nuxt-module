@@ -26,6 +26,10 @@ function isSameSort(one?: ListSort, other?: ListSort) {
   return one?.property === other?.property && one?.direction === other?.direction
 }
 
+export function sortableFields(collection: { search?: { mapping?: { variable?: string }[] } } | undefined) {
+  return (collection?.search?.mapping ?? []).flatMap(({ variable }) => ORDER_KEY.exec(variable ?? '')?.[1] ?? [])
+}
+
 export function nextSort(property: string, current?: ListSort, own?: ListSort): ListSort | undefined {
   if (current?.property !== property) {
     return { property, direction: 'asc' }
@@ -36,7 +40,7 @@ export function nextSort(property: string, current?: ListSort, own?: ListSort): 
   return isSameSort(current, own) ? { property, direction: 'asc' } : undefined
 }
 
-export function useListSort(columns: () => ListColumn[], defaultOrder: () => ListOrder | undefined) {
+export function useListSort(columns: () => ListColumn[], defaultOrder: () => ListOrder | undefined, fields: () => string[] | undefined) {
   const route = useRoute()
   const router = useRouter()
 
@@ -54,7 +58,12 @@ export function useListSort(columns: () => ListColumn[], defaultOrder: () => Lis
 
   const current = computed(() => chosen.value ?? own.value)
   const sorted = computed(() => !!chosen.value && !isSameSort(chosen.value, own.value))
-  const sortable = computed(() => columns().filter(column => !!column.sort))
+  function canSort(column: ListColumn) {
+    const known = fields()
+    return !!column.sort && (!known || known.includes(column.sort))
+  }
+
+  const sortable = computed(() => columns().filter(canSort))
 
   function apply(sort?: ListSort) {
     const query = Object.fromEntries(Object.entries(route.query).filter(([key]) => !ORDER_KEY.test(key)))
@@ -69,7 +78,7 @@ export function useListSort(columns: () => ListColumn[], defaultOrder: () => Lis
   }
 
   function ariaSort(column: ListColumn) {
-    return column.sort && column.sort === current.value?.property ? words[current.value.direction] as 'ascending' | 'descending' : undefined
+    return canSort(column) && column.sort === current.value?.property ? words[current.value.direction] as 'ascending' | 'descending' : undefined
   }
 
   const description = computed(() => {
@@ -96,5 +105,5 @@ export function useListSort(columns: () => ListColumn[], defaultOrder: () => Lis
     },
   })
 
-  return { ariaSort, description, option, options, sorted, toggle }
+  return { ariaSort, canSort, description, option, options, sorted, toggle }
 }

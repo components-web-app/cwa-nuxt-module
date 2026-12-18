@@ -15,6 +15,7 @@
   <ListFilter
     :columns="columns"
     :default-order="defaultOrder"
+    :sortable-fields="listContent?.sortableFields"
     :search-label="searchLabel"
     :create-noun="createNoun"
     @add="goToAdd"

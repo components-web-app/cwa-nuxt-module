@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, test, vi } from 'vitest'
-import { nextSort, useListSort } from './list-sort'
+import { nextSort, sortableFields, useListSort } from './list-sort'
 
 // eslint-disable-next-line no-var
 var route: { query: Record<string, any> }
@@ -12,7 +12,7 @@ vi.mock('vue-router', async () => {
 })
 
 const columns = [{ label: 'Order', sort: 'number' }, { label: 'Placed', sort: 'createdAt' }, { label: 'State' }]
-const list = (order?: Record<string, 'asc' | 'desc'>) => useListSort(() => columns, () => order)
+const list = (order?: Record<string, 'asc' | 'desc'>, fields?: string[]) => useListSort(() => columns, () => order, () => fields)
 
 describe('list sort', () => {
   beforeEach(() => {
@@ -66,6 +66,19 @@ describe('list sort', () => {
     expect(list({ createdAt: 'desc' }).option.value).toBe('createdAt:desc')
     expect(list().options.value[0]).toEqual({ label: 'Default order', value: 'default' })
     expect(list().option.value).toBe('default')
+  })
+
+  test('the fields a collection can sort by are the order parameters its answer lists', () => {
+    expect(sortableFields({ search: { mapping: [{ variable: 'isTemplate' }, { variable: 'order[createdAt]' }, { variable: 'order[route.path]' }] } })).toEqual(['createdAt', 'route.path'])
+    expect(sortableFields({})).toEqual([])
+  })
+
+  test('a column whose field the API does not list cannot be sorted, as the API would ignore it', () => {
+    const sort = list(undefined, ['createdAt'])
+    expect(columns.map(sort.canSort)).toEqual([false, true, false])
+    expect(sort.options.value.map(option => option.label)).toEqual(['Default order', 'Placed, ascending', 'Placed, descending'])
+    route.query = { 'order[number]': 'asc' }
+    expect(sort.ariaSort(columns[0]!)).toBeUndefined()
   })
 
   test('choosing in the phone menu sorts as the headers do', () => {

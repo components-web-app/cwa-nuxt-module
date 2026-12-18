@@ -53,6 +53,7 @@ import { useCwaQueryBoundModel } from '#cwa/composables/cwa-query-bound-model'
 const props = defineProps<{
   columns: ListColumn[]
   defaultOrder?: ListOrder
+  sortableFields?: string[]
   searchLabel: string
   createNoun?: string
 }>()
@@ -69,5 +70,5 @@ const { model: searchModel } = useCwaQueryBoundModel('search', {
   delay: 250,
 })
 
-const sort = useListSort(() => props.columns, () => props.defaultOrder)
+const sort = useListSort(() => props.columns, () => props.defaultOrder, () => props.sortableFields)
 </script>

@@ -566,9 +566,9 @@ describe('ListContent', () => {
       expect(wrapper.get('[role="table"]').attributes('style')).toContain('--cwa-list-columns: minmax(0,1fr) 13rem 2.75rem')
     })
 
-    test('a header with a sort is a button that sorts the list and says how it is sorted; any other is plain text', async () => {
-      mockCwa({ fetchImpl: vi.fn(() => makeFetchResponse([{ '@id': '/a' }], { totalItems: 1 })) })
-      const wrapper = mountComponent({}, '/_/routes', undefined, { columns: [{ label: 'Path', sort: 'path' }, { label: 'Status' }], defaultOrder: { createdAt: 'desc' } })
+    test('a header whose field the API can sort by is a button that sorts the list and says how it is sorted; any other is plain text', async () => {
+      mockCwa({ fetchImpl: vi.fn(() => makeFetchResponse([{ '@id': '/a' }], { totalItems: 1, search: { mapping: [{ variable: 'order[path]' }] } })) })
+      const wrapper = mountComponent({}, '/_/routes', undefined, { columns: [{ label: 'Path', sort: 'path' }, { label: 'Status', sort: 'status' }], defaultOrder: { createdAt: 'desc' } })
       await flushPromises()
       const [path, status] = wrapper.findAll('[role="columnheader"]')
 
