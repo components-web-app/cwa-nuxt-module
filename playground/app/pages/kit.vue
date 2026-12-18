@@ -53,6 +53,7 @@ import KitWorkbench from '../kit/KitWorkbench.vue'
 import KitLabs from '../kit/KitLabs.vue'
 import KitItemList from '../kit/KitItemList.vue'
 import KitStats from '../kit/KitStats.vue'
+import KitPeriods from '../kit/KitPeriods.vue'
 import KitSections from '../kit/KitSections.vue'
 import type { DialogTab } from '#cwa/templates/components/core/ui/dialog-form'
 import KitImageAlt from '../kit/KitImageAlt.vue'
@@ -865,6 +866,14 @@ const badgeTones = [
             label="Empty, with v-model"
           />
         </div>
+        <h3 id="kit-periods">
+          PeriodPicker and ItemStepper
+        </h3>
+        <p class="kit-note">
+          <code>CwaUiPeriodPicker</code> gives a report its days; the arrows move by whatever is chosen and never into the future. <code>CwaUiItemStepper</code> goes in an open item's header, never in place of a list's page numbers.
+        </p>
+        <KitPeriods data-testid="kit-periods" />
+
         <h3>DayRangePicker</h3>
         <p class="kit-note">
           Whole days, saved as <code>['YYYY-MM-DD', 'YYYY-MM-DD']</code> with no time zone. Value: <output data-testid="kit-day-range">{{ dayRange ? dayRange.join(' to ') : 'none' }}</output>
@@ -1371,7 +1380,7 @@ const badgeTones = [
           Stat
         </h2>
         <p class="kit-note">
-          <code>CwaUiStat</code> shows one figure the app has already formatted, with an optional change and caption. A change's <code>direction</code> is said in words and drawn as an arrow; its <code>tone</code> is the colour, separate because a rise can be bad. With <code>to</code> the whole tile is one link. The app lays tiles out in its own grid, here <code>repeat(auto-fill, minmax(min(10rem, 100%), 1fr))</code>.
+          <code>CwaUiStat</code> shows one figure the app has already formatted, with an optional change and caption. A change's <code>direction</code> is said in words and drawn as an arrow; its <code>tone</code> is the colour, separate because a rise can be bad. With <code>to</code> the whole tile is one link. The <code>trend</code> slot holds an app's own small chart, 2.5rem tall, in the tile's accent through <code>currentColor</code>. The app lays tiles out in its own grid, here <code>repeat(auto-fill, minmax(min(10rem, 100%), 1fr))</code>.
         </p>
         <KitStats />
       </section>

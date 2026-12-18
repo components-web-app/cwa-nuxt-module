@@ -15,7 +15,7 @@ import DialogPanel from '../core/ui/DialogPanel.vue'
 import TabIndicator from '../core/ui/TabIndicator.vue'
 import { overlayOpen } from '../core/ui/open-motion'
 import { prefersReducedMotion } from '../core/ui/sheet-media'
-import { announceKey, dialogSubViewKey, fieldGroupKey, formSurfaceKey, plainSectionsKey, presenceLayerKey } from '../core/ui/field-keys'
+import { announceKey, confirmLeaveItemKey, dialogSubViewKey, fieldGroupKey, formSurfaceKey, plainSectionsKey, presenceLayerKey } from '../core/ui/field-keys'
 import type { DialogSubViewClaim, DialogSubViewGuard } from '../core/ui/field-keys'
 import { changesText, dialogTabBadge, dialogTabWords, listText } from '../core/ui/dialog-form'
 import type { DialogForm, DialogTab } from '../core/ui/dialog-form'
@@ -125,6 +125,7 @@ function focusOnceShown(tab: string, field: string) {
 watch([() => props.loading, () => props.openField], showOpenField, { flush: 'post' })
 const presenceLayer = useTemplateRef<HTMLElement>('presenceLayer')
 provide(plainSectionsKey, true)
+provide(confirmLeaveItemKey, confirmDiscard)
 provide(presenceLayerKey, { el: presenceLayer, align: 'end' })
 const alert = useTemplateRef<InstanceType<typeof CwaUiAlert>>('alert')
 

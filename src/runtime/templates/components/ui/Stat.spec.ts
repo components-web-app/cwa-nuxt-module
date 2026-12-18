@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, test } from 'vitest'
 import { mount, RouterLinkStub } from '@vue/test-utils'
+import { h } from 'vue'
 import { axe } from '../../../../../test/utils/axe'
 import { drawsFocusRing } from '../../../../../test/utils/focus-ring'
 import Stat from './Stat.vue'
@@ -133,6 +134,36 @@ describe('CwaUiStat', () => {
 
     expect(wrapper.classes()).toEqual(expect.arrayContaining(['cwa:min-w-0']))
     expect(wrapper.get('dd').classes()).toContain('cwa:break-words')
+  })
+
+  describe('a trend line', () => {
+    const withTrend = (props: Partial<Props> = {}) => mount(Stat, {
+      props: { label: 'Orders', value: '86', change: up, caption: 'vs previous 30 days', ...props },
+      slots: { trend: () => h('svg', { 'data-testid': 'line' }) },
+      attachTo: document.body,
+      global: { stubs: { NuxtLink: RouterLinkStub } },
+    })
+
+    test('an app\'s own line goes under the figure in the accent colour, hidden from screen readers because the change already says it', async () => {
+      const wrapper = withTrend({ to: '/_cwa/orders' })
+      const trend = wrapper.get('[data-testid="stat-trend"]')
+      expect(trend.find('[data-testid="line"]').exists()).toBe(true)
+      expect(trend.element.previousElementSibling).toBe(wrapper.get('dl').element)
+      expect(trend.attributes('aria-hidden')).toBe('true')
+      expect(trend.classes()).toContain('cwa:text-accent-fg')
+      expect(await axe(wrapper.element)).toHaveNoViolations()
+    })
+
+    test('while loading a skeleton holds its place at the same height, so nothing moves when the line arrives', () => {
+      const loading = withTrend({ loading: true }).get('[data-testid="stat-trend"]')
+      expect(loading.find('[data-testid="line"]').exists()).toBe(false)
+      expect(loading.find('[data-testid="stat-skeleton"]').exists()).toBe(true)
+      expect(loading.element.children[0]!.className).toBe(withTrend().get('[data-testid="stat-trend"]').element.children[0]!.className)
+    })
+
+    test('a tile without one has no empty space for it', () => {
+      expect(mountStat({ label: 'Orders', value: '86' }).find('[data-testid="stat-trend"]').exists()).toBe(false)
+    })
   })
 
   describe('has no axe violations', () => {

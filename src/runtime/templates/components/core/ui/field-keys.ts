@@ -85,3 +85,5 @@ export const dataTableKey: InjectionKey<boolean> = Symbol('cwa-data-table')
 export const listItemKey: InjectionKey<string> = Symbol('cwa-list-item')
 
 export const listReorderKey: InjectionKey<ListReorderContext> = Symbol('cwa-list-reorder')
+
+export const confirmLeaveItemKey: InjectionKey<() => Promise<boolean>> = Symbol('cwa-confirm-leave-item')

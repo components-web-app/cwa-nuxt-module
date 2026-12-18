@@ -21,6 +21,8 @@ const { label, value, change, caption, to, loading = false } = defineProps<{
   loading?: boolean
 }>()
 
+const slots = defineSlots<{ trend?: () => unknown }>()
+
 const directionWords: Record<StatDirection, string> = {
   up: 'Up',
   down: 'Down',
@@ -107,5 +109,23 @@ const changeClass = 'cwa:m-0 cwa:mt-1 cwa:flex cwa:items-center cwa:gap-1 cwa:te
         {{ caption }}
       </dd>
     </dl>
+    <div
+      v-if="slots.trend"
+      aria-hidden="true"
+      data-testid="stat-trend"
+      class="cwa:mt-auto cwa:pt-3 cwa:text-accent-fg"
+    >
+      <div class="cwa:h-10 cwa:min-w-0 cwa:overflow-hidden">
+        <span
+          v-if="loading"
+          data-testid="stat-skeleton"
+          class="cwa:skeleton cwa:block cwa:h-full"
+        />
+        <slot
+          v-else
+          name="trend"
+        />
+      </div>
+    </div>
   </component>
 </template>
