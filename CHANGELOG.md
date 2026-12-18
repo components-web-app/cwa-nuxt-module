@@ -4,6 +4,8 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+## [2.0.0-alpha.59] - 2026-12-18
+
 ### Changed
 
 - On a phone in edit mode, iOS now scrolls the page to the caret itself: the manager bar fades out while the keyboard and page move and comes back once they settle, the page is scrolled once beforehand so the text lands where iOS centres it, the strip between the bar and Safari's keyboard bar takes the bar's colour, the bar appears without sliding so Safari's toolbar tint arrives with it, and a component selected by a tap no longer scrolls itself into view [#778](https://github.com/components-web-app/cwa-nuxt-module/pull/778)
@@ -861,7 +863,8 @@ Needs api-components-bundle 2.0.0-alpha.54.
 
 - First tagged release of `@cwa/nuxt`; releases are now published from `v*` tags ([7c61b7c](https://github.com/components-web-app/cwa-nuxt-module/commit/7c61b7ce331ec4a0cb8e76951a5de2ff806ed07a))
 
-[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.58...HEAD
+[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.59...HEAD
+[2.0.0-alpha.59]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.58...v2.0.0-alpha.59
 [2.0.0-alpha.58]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.57...v2.0.0-alpha.58
 [2.0.0-alpha.57]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.56...v2.0.0-alpha.57
 [2.0.0-alpha.56]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.55...v2.0.0-alpha.56
