@@ -1,5 +1,5 @@
 // The kit's colour tokens, dark and light, and the colour pairs whose contrast the specs check.
-import { badgeLookColours, badgeTintPercent, buttonLookColours, statLookColours } from '../runtime/templates/components/core/ui/kit-looks'
+import { badgeLookColours, badgeTintPercent, buttonLookColours, pressedLookColours, statLookColours } from '../runtime/templates/components/core/ui/kit-looks'
 import type { BadgeTone, ButtonTone, ButtonVariant, KitLookColour, StatTone } from '../runtime/templates/components/core/ui/kit-looks'
 
 export type KitTheme = 'dark' | 'light'
@@ -102,6 +102,15 @@ function buttonPairs(): KitContrastPair[] {
       { fg: asKitColour(open.fg), bg: asKitColour(open.bg), min: 4.5 as const, use: `${capitalise(variant)} ${tone} button while its menu is open` },
     ]
   }))
+}
+
+function pressedPairs(): KitContrastPair[] {
+  const { text, fill, hover } = pressedLookColours()
+  return [
+    { fg: asKitColour(text), bg: asKitColour(fill), min: 4.5, use: 'A toggle button that is on' },
+    { fg: asKitColour(text), bg: asKitColour(hover), min: 4.5, use: 'A toggle button that is on, on hover' },
+    ...([fill, hover].flatMap(box => (['surface', 'button'] as const).map(bg => ({ fg: asKitColour(box), bg, min: 3 as const, use: `The box of a toggle button that is on, beside ${bg === 'button' ? 'one that is off' : 'the bar'}` })))),
+  ]
 }
 
 function badgePairs(): KitContrastPair[] {
@@ -209,6 +218,7 @@ export const kitContrastPairs: KitContrastPair[] = [
   { fg: 'fg-secondary', bg: { tint: 'warning', percent: 10 }, min: 4.5, use: 'Warning alert text' },
   { fg: 'warning', bg: { tint: 'warning', percent: 10 }, min: 3, use: 'Warning alert glyph' },
   ...buttonPairs(),
+  ...pressedPairs(),
   ...badgePairs(),
   ...statPairs(),
   { fg: 'fg', bg: 'button', min: 4.5, use: 'Table header' },

@@ -1655,6 +1655,9 @@
     background-color: color-mix(in oklab, var(--cwa-color-dark) 80%, transparent);
   }
 }
+.cwa\:bg-fg {
+  background-color: var(--cwa-color-fg);
+}
 .cwa\:bg-fg-muted {
   background-color: var(--cwa-color-fg-muted);
 }
@@ -2986,6 +2989,9 @@
   }
   .cwa\:hover\:bg-danger-fill-hover:hover {
     background-color: var(--cwa-color-danger-fill-hover);
+  }
+  .cwa\:hover\:bg-fg-secondary:hover {
+    background-color: var(--cwa-color-fg-secondary);
   }
   .cwa\:hover\:bg-field-danger:hover {
     background-color: var(--cwa-color-field-danger);

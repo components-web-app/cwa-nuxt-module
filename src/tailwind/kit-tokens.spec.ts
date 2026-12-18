@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, test } from 'vitest'
-import { badgeLookColours, badgeTintPercent, badgeTones, buttonLookColours, buttonLooks, statLookColours, statTones } from '../runtime/templates/components/core/ui/kit-looks'
+import { badgeLookColours, badgeTintPercent, badgeTones, buttonLookColours, buttonLooks, pressedLook, statLookColours, statTones } from '../runtime/templates/components/core/ui/kit-looks'
 import type { KitLookColour } from '../runtime/templates/components/core/ui/kit-looks'
 import { contrastRatio, kitColourLabel, kitColourTokens, kitContrastPairs, kitThemeStyle, kitTokenCss, measureKitPair, parseColour, resolveKitColour } from './kit-tokens'
 import type { KitColourToken } from './kit-tokens'
@@ -132,6 +132,15 @@ describe('kit colour tokens (#456)', () => {
       ]),
     ]))
     expect(badgeTones.success.fill).toContain('var(--cwa-badge-tint)')
+  })
+
+  test('a toggle button that is on is read in its own colours, and its box stands out at 3:1 from the bar and from a button that is off, so it never relies on hue', () => {
+    expect(pressedLook).toEqual({ rest: 'cwa:bg-fg cwa:text-surface', hover: 'cwa:hover:bg-fg-secondary' })
+    expect(kitContrastPairs).toEqual(expect.arrayContaining([
+      expect.objectContaining({ fg: 'surface', bg: 'fg', min: 4.5, use: 'A toggle button that is on' }),
+      expect.objectContaining({ fg: 'surface', bg: 'fg-secondary', min: 4.5 }),
+      ...(['surface', 'button'] as const).flatMap(bg => (['fg', 'fg-secondary'] as const).map(fg => expect.objectContaining({ fg, bg, min: 3 }))),
+    ]))
   })
 
   test('a stat tile\'s change is measured in the colours it renders for each tone, on its fill, as text (4.5:1), so its arrow passes too', () => {
