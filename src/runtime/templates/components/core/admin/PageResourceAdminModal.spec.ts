@@ -261,7 +261,7 @@ describe('PageResourceAdminModal on the kit dialog (#461)', () => {
     const { wrapper } = setupPageData()
 
     expect(wrapper.findComponent(DialogStub).props('tabs')).toEqual([
-      { label: 'Details', key: 'details', fields: { title: 'Title', metaDescription: 'SEO meta description', page: 'Dynamic page', parentPage: 'Parent page', parentPageData: 'Parent data' } },
+      { label: 'Details', key: 'details', fields: { title: 'Title', metaDescription: 'SEO meta description', page: 'Template', parentPage: 'Parent page', parentPageData: 'Parent data' } },
       { label: 'Routes', key: 'routes', fields: { isReachableWithoutRoute: 'Public without a route' } },
       { label: 'Info', key: 'info' },
     ])
@@ -370,7 +370,7 @@ describe('PageResourceAdminModal on the kit dialog (#461)', () => {
 
   const pageType = (wrapper: ReturnType<typeof mount>) => field(wrapper, Select, 'Page type')
 
-  test('the page type is a select in the dialog header, Static or Dynamic, each with its round dot in the list\'s colours', () => {
+  test('the page type is a select in the dialog header, Static or Template, each with its round dot in the list\'s colours', () => {
     const { wrapper } = setup({ local: { isTemplate: false } })
 
     const select = pageType(wrapper)
@@ -379,7 +379,7 @@ describe('PageResourceAdminModal on the kit dialog (#461)', () => {
     expect(select.props()).toMatchObject({ labelHidden: true, width: 'sm' })
     expect(select.props('options')).toEqual([
       { label: 'Static', value: 'static', dot: 'cwa:bg-type-static' },
-      { label: 'Dynamic', value: 'template', dot: 'cwa:bg-type-dynamic' },
+      { label: 'Template', value: 'template', dot: 'cwa:bg-type-dynamic' },
     ])
     expect(select.props('model').model.value).toBe('static')
     expect(field(wrapper, Segmented, 'Page type')).toBeUndefined()

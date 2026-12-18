@@ -4,7 +4,7 @@
     fetch-url="/fixture/orders"
     noun="orders"
     :columns="columns"
-    :order-options="orderOptions"
+    :default-order="{ createdAt: 'desc' }"
     search-label="Search orders"
   >
     <template #filters>
@@ -50,12 +50,9 @@ import { money } from '../order-format'
 const columns = [
   { label: 'Order' },
   { label: 'State', width: '8rem' },
-  { label: 'Total', width: '7rem', align: 'end' as const },
+  { label: 'Total', width: '7rem', align: 'end' as const, sort: 'total' },
 ]
-const orderOptions = [
-  { label: 'Newest first', value: { createdAt: 'desc' } },
-  { label: 'Highest total', value: { total: 'desc' } },
-]
+
 const stateOptions = ['awaiting_payment', 'paid', 'cancelled', 'refunded'].map(state => ({ label: state, value: state }))
 const placed = ref<[string, string] | null>(null)
 const { model: stateModel } = useCwaQueryBoundModel('state[]', { defaultValue: [] })

@@ -566,6 +566,47 @@ describe('ListContent', () => {
       expect(wrapper.get('[role="table"]').attributes('style')).toContain('--cwa-list-columns: minmax(0,1fr) 13rem 2.75rem')
     })
 
+    test('a header whose field the API can sort by is a button that sorts the list and says how it is sorted; any other is plain text', async () => {
+      mockCwa({ fetchImpl: vi.fn(() => makeFetchResponse([{ '@id': '/a' }], { totalItems: 1, search: { mapping: [{ variable: 'order[path]' }] } })) })
+      const wrapper = mountComponent({}, '/_/routes', undefined, { columns: [{ label: 'Path', sort: 'path' }, { label: 'Status', sort: 'status' }], defaultOrder: { createdAt: 'desc' } })
+      await flushPromises()
+      const [path, status] = wrapper.findAll('[role="columnheader"]')
+
+      expect(status!.find('button').exists()).toBe(false)
+      expect(path!.attributes('aria-sort')).toBeUndefined()
+      expect(drawsFocusRing(path!.get('button').classes())).toBe(false)
+      expect(path!.get('button').classes()).toEqual(expect.arrayContaining(['cwa:focus-visible:bg-surface', 'cwa:focus-visible:underline']))
+      await path!.get('button').trigger('click')
+      expect(routerReplace).toHaveBeenLastCalledWith({ query: { 'order[path]': 'asc' } })
+
+      mockRoute.query = { 'order[path]': 'asc' }
+      await flushPromises()
+      expect(path!.attributes('aria-sort')).toBe('ascending')
+      expect(wrapper.get('[data-testid="list-announcer"]').text()).toContain('sorted by Path, ascending')
+      expect(await axe(wrapper.element)).toHaveNoViolations()
+    })
+
+    test('a sorted first or last column\'s line runs to the table\'s edge, and one between stays under its column', async () => {
+      mockCwa({ fetchImpl: vi.fn(() => makeFetchResponse([{ '@id': '/a' }], { totalItems: 1 })) })
+      const wrapper = mountComponent({}, '/_/pages', undefined, { columns: [{ label: 'Page' }, { label: 'Path' }, { label: 'Updated' }] })
+      await flushPromises()
+      const line = wrapper.findAll('[role="columnheader"]').map(header => header.classes().filter(name => /after:-?(start|end)/.test(name)))
+
+      expect(line).toEqual([['cwa:after:-start-11', 'cwa:after:end-0'], ['cwa:after:start-0', 'cwa:after:end-0'], ['cwa:after:start-0', 'cwa:after:-end-11']])
+      expect(wrapper.get('[role="columnheader"]').element.parentElement!.className).toContain('cwa:overflow-hidden')
+    })
+
+    test('a wide column takes part in the grid only from lg', async () => {
+      mockCwa({ fetchImpl: vi.fn(() => makeFetchResponse([{ '@id': '/a' }], { totalItems: 1 })) })
+      const wrapper = mountComponent({}, '/_/pages', undefined, { columns: [{ label: 'Page' }, { label: 'Path', width: '10rem', wide: true }, { label: 'Status', width: '13rem' }] })
+      await flushPromises()
+      const style = wrapper.get('[role="table"]').attributes('style')
+
+      expect(style).toContain('--cwa-list-columns: minmax(0,1fr) 13rem;')
+      expect(style).toContain('--cwa-list-columns-wide: minmax(0,1fr) 10rem 13rem;')
+      expect(wrapper.findAll('[role="columnheader"]')[1]!.classes()).toContain('cwa:max-lg:hidden')
+    })
+
     test('a loaded list reports its items to its page and announces how many there are', async () => {
       const items = [{ '@id': '/a' }, { '@id': '/b' }]
       mockCwa({ fetchImpl: vi.fn(() => makeFetchResponse(items, { totalItems: 7 })) })

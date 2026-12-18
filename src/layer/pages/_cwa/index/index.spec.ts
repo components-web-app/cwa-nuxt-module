@@ -16,9 +16,7 @@ import IconComponents from '#cwa/templates/components/core/assets/IconComponents
 import IconAccount from '#cwa/templates/components/core/assets/IconAccount.vue'
 import IconSignOut from '#cwa/templates/components/core/assets/IconSignOut.vue'
 import CogIcon from '#cwa/templates/components/ui/icon/CogIcon.vue'
-import { contrastRatio, resolveKitColour } from '../../../../tailwind/kit-tokens'
-import type { KitColour } from '../../../../tailwind/kit-tokens'
-import { failingInk, shownColour, shownFill } from '../../../../../test/utils/kit-css'
+import { failingInk, fillsOnHover, shownFill } from '../../../../../test/utils/kit-css'
 import { adminShellRoles } from '#build/cwa-extension-menu'
 
 const { mockNavigateTo, mockCwaAdminMiddleware, mockUseHead, mockHasPageDataTypes } = vi.hoisted(() => ({
@@ -180,7 +178,7 @@ describe('the Dashboard', () => {
 
     expect(wrapper.findAll('h1').map(heading => heading.text())).toEqual(['Dashboard'])
     expect(mockUseHead).toHaveBeenCalledWith({ title: 'Dashboard' })
-    expect(groups(wrapper)).toEqual(['Areas', 'Extensions', 'Site', 'Account'])
+    expect(groups(wrapper)).toEqual(['Content', 'Extensions', 'Account'])
     expect(await axe(document.body.innerHTML)).toHaveNoViolations()
   })
 
@@ -190,17 +188,18 @@ describe('the Dashboard', () => {
     expect(wrapper.findAll('section, [role="region"], main, nav, aside').length).toBe(0)
   })
 
-  test('lists Pages, Data, Routes, Layouts and Users as areas and the extensions with pages in their own section, each with its link and description', async () => {
+  test('lists Pages, Data, Routes, Layouts, Users and then Site settings as content and the extensions with pages in their own section, each with its link and description', async () => {
     const { wrapper } = await mountAs(CONTENT_ADMIN)
 
-    expect(rows(group(wrapper, 'Areas'))).toEqual([
+    expect(rows(group(wrapper, 'Content'))).toEqual([
       { label: 'Pages', to: '/_cwa/pages' },
       { label: 'Data', to: '/_cwa/data' },
       { label: 'Routes', to: '/_cwa/routes' },
       { label: 'Layouts', to: '/_cwa/layouts' },
       { label: 'Users', to: '/_cwa/users' },
+      { label: 'Site settings', to: { name: '_cwa-settings' } },
     ])
-    expect(group(wrapper, 'Areas').text()).toContain('The shared layouts around your pages.')
+    expect(group(wrapper, 'Content').text()).toContain('The shared layouts around your pages.')
     expect(rows(group(wrapper, 'Extensions'))).toEqual([{ label: 'Reports', to: { name: '_cwa-reports' } }])
     expect(group(wrapper, 'Extensions').text()).toContain('Sales reports')
   })
@@ -208,7 +207,7 @@ describe('the Dashboard', () => {
   test('ties each description to its link without putting it in the link\'s name, and makes the whole card the link\'s target', async () => {
     const { wrapper } = await mountAs(CONTENT_ADMIN)
 
-    const row = group(wrapper, 'Areas').findAll('li').find(found => found.find('a').text() === 'Layouts')!
+    const row = group(wrapper, 'Content').findAll('li').find(found => found.find('a').text() === 'Layouts')!
     const link = row.find('a')
     const description = row.find(`#${link.attributes('aria-describedby')}`)
     expect(description.text()).toBe('The shared layouts around your pages.')
@@ -220,7 +219,7 @@ describe('the Dashboard', () => {
   test('shows a built-in area with the header\'s icon, an extension with its own SVG, and one without an icon with a generic one, all hidden from assistive technology', async () => {
     const { wrapper } = await mountAs([...CONTENT_ADMIN, 'ROLE_SHOP_ORDERS'])
 
-    const areaRows = [...group(wrapper, 'Areas').findAll('li'), ...group(wrapper, 'Extensions').findAll('li')]
+    const areaRows = [...group(wrapper, 'Content').findAll('li'), ...group(wrapper, 'Extensions').findAll('li')]
     expect(areaRows.find(row => row.text().includes('Layouts'))!.findComponent(IconLayouts).exists()).toBe(true)
     expect(areaRows.find(row => row.text().includes('Users'))!.findComponent(IconUsers).exists()).toBe(true)
     const ecommerce = areaRows.find(row => row.text().includes('E-commerce'))!
@@ -241,18 +240,18 @@ describe('the Dashboard', () => {
     const wrapper = mount(DashboardPage, { attachTo: document.body, global: { stubs: { NuxtLink } } })
     await flushPromises()
 
-    expect(rows(group(wrapper, 'Areas')).map(row => row.label)).not.toContain('Data')
+    expect(rows(group(wrapper, 'Content')).map(row => row.label)).not.toContain('Data')
     expect(mockHasPageDataTypes).toHaveBeenCalledTimes(1)
 
     answer(true)
     await flushPromises()
-    expect(rows(group(wrapper, 'Areas')).map(row => row.label)).toContain('Data')
+    expect(rows(group(wrapper, 'Content')).map(row => row.label)).toContain('Data')
   })
 
   test('never shows Data when there are no page data types', async () => {
     const { wrapper } = await mountAs(CONTENT_ADMIN, { hasPageData: false })
 
-    expect(rows(group(wrapper, 'Areas')).map(row => row.label)).not.toContain('Data')
+    expect(rows(group(wrapper, 'Content')).map(row => row.label)).not.toContain('Data')
   })
 
   test('an extension with no pages is not on the Dashboard, even for ROLE_ADMIN, since there is nothing to open', async () => {
@@ -276,24 +275,16 @@ describe('the Dashboard', () => {
     expect(iconOf('Sign out').findComponent(IconSignOut).exists()).toBe(true)
   })
 
-  test('every card has its own fill and another on hover, and its name, description and icon read on both, in both themes', async () => {
+  test('a card keeps its dark fill on hover and a white line slides in along its bottom edge, at once under reduced motion', async () => {
     const { wrapper } = await mountAs(CONTENT_ADMIN)
 
     const cards = wrapper.findAll('li')
     expect(cards.length).toBeGreaterThan(0)
     for (const card of cards) {
-      const hovered = (kind: 'bg' | 'text') => card.classes().find(name => name.startsWith(`cwa:hover:${kind}-`))?.replace(`cwa:hover:${kind}-`, '')
-      const rest = { fill: shownFill(card.element), text: shownColour(card.get('[data-testid="dashboard-card-icon"]').element), name: shownColour(card.get('a, button').element) }
-      const hover = { fill: hovered('bg'), text: hovered('text'), name: rest.name }
-      expect(hover.fill).not.toBe(rest.fill)
+      expect(shownFill(card.element)).toBe('surface')
+      expect(fillsOnHover(card.element)).toBeFalsy()
       expect(failingInk(card.element)).toEqual([])
-      for (const { fill, text, name } of [rest, hover]) {
-        for (const theme of ['dark', 'light'] as const) {
-          for (const colour of [text, name]) {
-            expect(contrastRatio(resolveKitColour(colour as KitColour, theme), resolveKitColour(fill as KitColour, theme))).toBeGreaterThanOrEqual(4.5)
-          }
-        }
-      }
+      expect(card.classes()).toEqual(expect.arrayContaining(['cwa:before:bottom-0', 'cwa:before:h-0.5', 'cwa:before:bg-fg', 'cwa:before:scale-x-0', 'cwa:hover:before:scale-x-100', 'cwa:before:transition-transform', 'cwa:motion-reduce:before:transition-none']))
     }
   })
 
@@ -316,20 +307,18 @@ describe('the Dashboard', () => {
     expect(await axe(document.body.innerHTML)).toHaveNoViolations()
   })
 
-  test('Site links to Site settings for a content admin', async () => {
+  test('Site settings says what it holds, and a user admin who is not a content admin gets the Security log in its place', async () => {
     const { wrapper } = await mountAs(CONTENT_ADMIN)
+    const describe = (found: Dashboard, label: string) => {
+      const link = group(found, 'Content').findAll('a').find(each => each.text() === label)!
+      return group(found, 'Content').get(`#${link.attributes('aria-describedby')}`).text()
+    }
+    expect(describe(wrapper, 'Site settings')).toBe('Site name, search engines, maintenance and cache.')
+    wrapper.unmount()
 
-    expect(rows(group(wrapper, 'Site'))).toEqual([{ label: 'Site settings', to: { name: '_cwa-settings' } }])
-    const link = group(wrapper, 'Site').get('a')
-    expect(group(wrapper, 'Site').get(`#${link.attributes('aria-describedby')}`).text()).toBe('Site name, search engines, maintenance and cache.')
-  })
-
-  test('Site links a user admin who is not a content admin to the Security log alone', async () => {
-    const { wrapper } = await mountAs(['ROLE_USER_ADMIN', 'ROLE_USER'])
-
-    expect(rows(group(wrapper, 'Site'))).toEqual([{ label: 'Security log', to: { name: '_cwa-settings', hash: '#security' } }])
-    const link = group(wrapper, 'Site').get('a')
-    expect(group(wrapper, 'Site').get(`#${link.attributes('aria-describedby')}`).text()).toBe('Sign-ins, failed sign-ins and changes to accounts.')
+    const userAdmin = (await mountAs(['ROLE_USER_ADMIN', 'ROLE_USER'])).wrapper
+    expect(rows(group(userAdmin, 'Content'))).toEqual([{ label: 'Users', to: '/_cwa/users' }, { label: 'Security log', to: { name: '_cwa-settings', hash: '#security' } }])
+    expect(describe(userAdmin, 'Security log')).toBe('Sign-ins, failed sign-ins and changes to accounts.')
     expect(await axe(document.body.innerHTML)).toHaveNoViolations()
   })
 
@@ -401,7 +390,7 @@ describe('the Dashboard', () => {
       answer()
       const { wrapper } = await mountAs(CONTENT_ADMIN)
 
-      const link = group(wrapper, 'Areas').findAll('a').find(found => found.text() === 'Layouts')!
+      const link = group(wrapper, 'Content').findAll('a').find(found => found.text() === 'Layouts')!
       const described = () => link.attributes('aria-describedby')!.split(' ').map(id => wrapper.get(`#${id}`))
       expect(described().map(part => part.text())).toEqual(['2 in total.', 'The shared layouts around your pages.'])
       expect(described().some(part => link.element.contains(part.element))).toBe(false)
@@ -443,24 +432,27 @@ describe('the Dashboard', () => {
       return panel.exists()
         ? panel.findAll('li').map((item) => {
             const link = item.getComponent({ name: 'NuxtLink' })
-            return { label: link.text(), to: link.props('to'), text: item.get(`#${link.attributes('aria-describedby')}`).text() }
+            const [label, text] = item.get(`#${link.attributes('aria-describedby')}`).findAll('p').map(line => line.text())
+            return { label, to: link.props('to'), text, link: link.text() }
           })
         : undefined
     }
 
-    const maintenance = { label: 'Maintenance mode is on', to: { name: '_cwa-settings', hash: '#maintenance' }, text: 'Visitors can\'t see the site.' }
-    const blocked = { label: 'Search engines are blocked', to: { name: '_cwa-settings', hash: '#seo' }, text: 'The custom robots.txt keeps the site out of search results.' }
-    const missingFiles = (label: string) => ({ label, to: { name: '_cwa-orphaned' }, text: 'Pages may have broken images or downloads.' })
+    const maintenance = { label: 'Maintenance mode is on', to: { name: '_cwa-settings', hash: '#maintenance' }, text: 'Visitors can\'t see the site.', link: 'Open maintenance settings' }
+    const blocked = { label: 'Search engines are blocked', to: { name: '_cwa-settings', hash: '#seo' }, text: 'The custom robots.txt keeps the site out of search results.', link: 'Open SEO settings' }
+    const missingFiles = (label: string) => ({ label, to: { name: '_cwa-orphaned' }, text: 'Pages may have broken images or downloads.', link: 'Review files' })
 
-    test('lists maintenance mode, blocked search engines and missing files above the groups, each with a line of explanation and a link to its fix, under a heading and a glyph', async () => {
+    test('lists maintenance mode, blocked search engines and missing files above the groups, each with a line of explanation and a link to its fix, under a heading, as rows marked with an orange dot rather than one warning', async () => {
       mockLoadConfig.mockImplementation(async () => ({ ...defaultSiteConfig, maintenanceModeEnabled: true, robotsText: BLOCK_ALL }))
       mockFetchFileReport.mockImplementation(async () => missing(3))
       const { wrapper } = await mountAs(CONTENT_ADMIN)
 
       expect(attention(wrapper)).toEqual([maintenance, blocked, missingFiles('3 files are missing')])
-      expect(groups(wrapper)).toEqual(['Needs attention', 'Areas', 'Extensions', 'Site', 'Account'])
-      expect(wrapper.get('[data-testid="dashboard-attention"] [data-tone]').attributes('data-tone')).toBe('warning')
-      expect(wrapper.find('[data-testid="dashboard-attention"] svg[data-glyph="conflict"]').exists()).toBe(true)
+      expect(groups(wrapper)).toEqual(['Needs attention', 'Content', 'Extensions', 'Account'])
+      const panel = wrapper.get('[data-testid="dashboard-attention"]')
+      expect(panel.find('[data-testid="alert"]').exists()).toBe(false)
+      expect(panel.findAll('li').every(item => item.find('[aria-hidden="true"].cwa\\:bg-warning').exists())).toBe(true)
+      expect(failingInk(panel.get('ul').element)).toEqual([])
       expect(await axe(document.body.innerHTML)).toHaveNoViolations()
     })
 
@@ -517,7 +509,7 @@ describe('the Dashboard', () => {
         answer = resolve
       }))
       const { wrapper } = await mountAs(CONTENT_ADMIN)
-      const link = group(wrapper, 'Areas').get('a').element as HTMLElement
+      const link = group(wrapper, 'Content').get('a').element as HTMLElement
       link.focus()
       answer(missing(1))
       await flushPromises()

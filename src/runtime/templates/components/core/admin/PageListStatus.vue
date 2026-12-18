@@ -47,7 +47,7 @@ const templateText = computed(() => {
     No route
   </CwaUiBadge>
   <RouteStatusBadge
-    v-else-if="known && route"
+    v-else-if="route"
     :publication="routePublicationFromResource(route)"
     :now="now"
   />
@@ -65,7 +65,7 @@ const templateText = computed(() => {
   >
     <span
       aria-hidden="true"
-      class="cwa:skeleton cwa:block cwa:h-5 cwa:w-16"
+      class="cwa:skeleton cwa:block cwa:h-5 cwa:w-32"
     />
     <span class="cwa:sr-only">Loading status</span>
   </span>

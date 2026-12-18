@@ -5,8 +5,6 @@ import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { h } from 'vue'
 import ListRow from './ListRow.vue'
 import ListCell from './ListCell.vue'
-import PenIcon from '../../ui/icon/PenIcon.vue'
-import CogIcon from '../../ui/icon/CogIcon.vue'
 import { axe } from '../../../../../../test/utils/axe'
 import { drawsFocusRing } from '../../../../../../test/utils/focus-ring'
 
@@ -29,42 +27,51 @@ describe('ListRow (#461)', () => {
     expect(drawsFocusRing(link.classes())).toBe(true)
   })
 
+  test('hovering a row that opens something fades it a little darker, with no line, and its text still passes', async () => {
+    const row = (await mountRow({ to: '/_cwa/pages/x' })).get('[role="row"]')
+
+    expect(row.classes()).toEqual(expect.arrayContaining(['cwa:transition-colors', 'cwa:hover:bg-surface-hover']))
+    expect(row.classes()).not.toContain('cwa:hover:before:scale-x-100')
+  })
+
+  test('a row whose only action is opening it ends with a chevron; one with Edit or other actions, or nowhere to go, has none', async () => {
+    const chevron = async (props: Record<string, unknown>, slots = {}) => (await mountRow(props, slots)).find('[data-testid="list-row-opens"]').exists()
+
+    expect(await chevron({ to: '/_cwa/data/x' })).toBe(true)
+    expect(await chevron({ to: '/_cwa/pages/x', actions: true })).toBe(false)
+    expect(await chevron({ to: '/_cwa/pages/x' }, { actions: () => 'Refund' })).toBe(false)
+    expect(await chevron({})).toBe(false)
+  })
+
   test('a row with nowhere to go has a plain title and no hover fill', async () => {
     const wrapper = await mountRow()
 
     expect(wrapper.find('[data-testid="list-row-link"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="list-row-title"]').text()).toBe('Kitchens')
-    expect(wrapper.get('[role="row"]').classes()).not.toContain('cwa:hover:bg-field-hover/50')
+    expect(wrapper.get('[role="row"]').classes()).not.toContain('cwa:hover:bg-surface-hover')
   })
 
   test.each([
     ['Static page', 'static', 'cwa:bg-type-static', 'cwa:outline-type-static'],
-    ['Dynamic template', 'dynamic', 'cwa:bg-type-dynamic', 'cwa:outline-type-dynamic'],
-  ] as const)('the type %s is a round dot after the name, 8px, filled, with a 1px outline 2px out, named for screen readers', async (label, colour, fill, outline) => {
+    ['Template', 'dynamic', 'cwa:bg-type-dynamic', 'cwa:outline-type-dynamic'],
+  ] as const)('the type %s is a round dot before the name, 8px, filled, with a 1px outline 2px out, named for screen readers', async (label, colour, fill, outline) => {
     const type = (await mountRow({ type: { label, colour } })).get('[data-testid="list-row-type"]')
 
+    expect(type.element.nextElementSibling?.textContent).toBe('Kitchens')
     expect(type.attributes()).toMatchObject({ 'role': 'img', 'aria-label': label })
     expect(type.classes()).toEqual(expect.arrayContaining(['cwa:size-2', 'cwa:rounded-full', 'cwa:outline-1', 'cwa:outline-offset-2', fill, outline]))
   })
 
   describe('row actions', () => {
-    test('Edit goes where the row does and View to the page on the site, as icon-only links named for the row', async () => {
+    test('Edit goes where the row does and View to the page on the site, as links in words, named for the row', async () => {
       const wrapper = await mountRow({ to: '/_cwa/pages/x', view: '/kitchens', actions: true })
       const edit = wrapper.get('[data-testid="list-row-edit"]')
       const view = wrapper.get('[data-testid="list-row-view"]')
 
-      expect(edit.attributes()).toMatchObject({ 'href': '/_cwa/pages/x', 'aria-label': 'Edit Kitchens', 'title': 'Edit Kitchens' })
-      expect(view.attributes()).toMatchObject({ 'href': '/kitchens', 'aria-label': 'View Kitchens', 'title': 'View Kitchens' })
-      expect(edit.text()).toBe('')
-      expect(view.text()).toBe('')
-    })
-
-    test('Edit shows a pencil drawn in the text colour, never the settings cog', async () => {
-      const wrapper = await mountRow({ to: '/x', view: '/y', actions: true })
-      const edit = wrapper.get('[data-testid="list-row-edit"]')
-      expect(edit.findComponent(PenIcon).exists()).toBe(true)
-      expect(edit.findComponent(CogIcon).exists()).toBe(false)
-      expect(edit.find('path').attributes('fill')).toBe('currentColor')
+      expect(edit.attributes()).toMatchObject({ 'href': '/_cwa/pages/x', 'aria-label': 'Edit Kitchens' })
+      expect(view.attributes()).toMatchObject({ 'href': '/kitchens', 'aria-label': 'View Kitchens' })
+      expect(edit.text()).toBe('Edit')
+      expect(view.text()).toBe('View')
     })
 
     test('the actions are named for the given name when the title is not it', async () => {
@@ -99,21 +106,16 @@ describe('ListRow (#461)', () => {
       expect(wrapper.get('[data-testid="list-row-link"]').attributes('tabindex')).toBeUndefined()
     })
 
-    test('the actions sit tight at the row end, above the stretched link, with 20px filled glyphs in 32px square targets, 44px on coarse pointers, and focus rings', async () => {
+    test('the actions sit tight at the row end, above the stretched link, in the link colour, at least 32px tall, 44px on coarse pointers, with focus rings', async () => {
       const wrapper = await mountRow({ to: '/x', view: '/y', actions: true })
       const cell = wrapper.get('[data-testid="list-row-actions"]')
 
       expect(cell.attributes('role')).toBe('cell')
-      expect(cell.classes()).toEqual(expect.arrayContaining(['cwa:relative', 'cwa:z-[1]', 'cwa:flex', 'cwa:justify-end', 'cwa:gap-2']))
+      expect(cell.classes()).toEqual(expect.arrayContaining(['cwa:relative', 'cwa:z-[1]', 'cwa:flex', 'cwa:justify-end', 'cwa:gap-4']))
       for (const testId of ['list-row-edit', 'list-row-view']) {
         const action = wrapper.get(`[data-testid="${testId}"]`)
-        expect(action.classes()).toEqual(expect.arrayContaining(['cwa:size-8', 'cwa:pointer-coarse:size-hit']))
+        expect(action.classes()).toEqual(expect.arrayContaining(['cwa:text-accent-fg', 'cwa:min-h-8', 'cwa:pointer-coarse:min-h-hit', 'cwa:pointer-coarse:min-w-hit']))
         expect(drawsFocusRing(action.classes())).toBe(true)
-        const glyph = action.get('svg')
-        expect(glyph.attributes('aria-hidden')).toBe('true')
-        expect(glyph.classes().some(name => /^cwa:(size|h)-5$/.test(name))).toBe(true)
-        expect(glyph.classes().some(name => /^cwa:(size|h)-6$/.test(name))).toBe(false)
-        expect(glyph.find('[fill="currentColor"]').exists()).toBe(true)
       }
     })
 
@@ -124,7 +126,7 @@ describe('ListRow (#461)', () => {
     })
 
     test('has no axe violations', async () => {
-      await mountRow({ to: '/x', view: '/y', actions: true, type: { label: 'Dynamic template', colour: 'dynamic' } })
+      await mountRow({ to: '/x', view: '/y', actions: true, type: { label: 'Template', colour: 'dynamic' } })
 
       expect(await axe(document.body)).toHaveNoViolations()
     })
@@ -137,6 +139,13 @@ describe('ListRow (#461)', () => {
     const phone = await mountRow({ sub: '/kitchens' }, { phone: () => 'Live · /kitchens' })
     expect(phone.get('[data-testid="list-row-sub"]').classes()).toContain('cwa:max-md:hidden')
     expect(phone.get('[data-testid="list-row-phone"]').classes()).toContain('cwa:md:hidden')
+  })
+
+  test('a wide column\'s cell shows only from lg, and its value goes under the name between a phone and there', async () => {
+    const wrapper = await mountRow({}, { narrow: () => '/kitchens', default: () => h(ListCell, { wide: true }, () => '/kitchens') })
+
+    expect(wrapper.findAll('[role="cell"]')[1]!.classes()).toContain('cwa:max-lg:hidden')
+    expect(wrapper.get('[data-testid="list-row-narrow"]').classes()).toEqual(expect.arrayContaining(['cwa:max-md:hidden', 'cwa:lg:hidden']))
   })
 
   test('cells hide below md unless they hold an action, which sits above the stretched link', async () => {

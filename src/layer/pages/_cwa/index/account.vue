@@ -7,7 +7,7 @@
   >
     <div
       v-if="loading && !account"
-      class="cwa:grid cwa:min-h-40 cwa:max-w-[40rem] cwa:place-items-center"
+      class="cwa:grid cwa:min-h-40 cwa:max-w-[48rem] cwa:place-items-center"
       aria-busy="true"
       data-testid="account-loading"
     >
@@ -19,7 +19,7 @@
       tone="danger"
       title="Your account couldn't be loaded."
       data-testid="account-load-error"
-      class="cwa:max-w-[40rem]"
+      class="cwa:max-w-[48rem]"
     >
       <p class="cwa:m-0">
         Check your connection, then try again.
@@ -34,222 +34,224 @@
     </CwaUiAlert>
     <div
       v-else
-      class="cwa:max-w-[40rem]"
+      :class="hasTabs ? 'cwa:md:grid cwa:md:grid-cols-[11.25rem_minmax(0,48rem)] cwa:md:gap-9' : 'cwa:max-w-[48rem]'"
     >
       <TabStrip
         v-if="hasTabs"
         :id="tabsId"
         v-model="tab"
         :tabs="shownTabs"
-        class="cwa:mb-section cwa:border-b cwa:border-line"
+        class="cwa:max-md:mb-section"
       />
-      <div
-        v-if="hasQuickLinks"
-        v-show="tab === 'quick-links'"
-        :id="`${tabsId}-quick-links-panel`"
-        role="tabpanel"
-        :aria-labelledby="`${tabsId}-quick-links`"
-      >
-        <p class="cwa:mt-0 cwa:mb-section-head cwa:text-helper cwa:text-fg-muted">
-          Choose and order the quick links in your admin bar and menu. Only you see this choice.
-        </p>
-        <TopBarSettings
-          :model-value="topBar"
-          @update:model-value="saveTopBar"
-        />
-      </div>
-      <div
-        v-show="tab === 'account'"
-        :id="`${tabsId}-account-panel`"
-        :role="hasTabs ? 'tabpanel' : undefined"
-        :aria-labelledby="hasTabs ? `${tabsId}-account` : undefined"
-      >
-        <CwaUiFormSection
-          title="Email"
-          :description="`Your email is ${account.emailAddress}.`"
+      <div class="cwa:min-w-0">
+        <div
+          v-if="hasQuickLinks"
+          v-show="tab === 'quick-links'"
+          :id="`${tabsId}-quick-links-panel`"
+          role="tabpanel"
+          :aria-labelledby="`${tabsId}-quick-links`"
         >
-          <form
-            class="cwa:grid cwa:grid-cols-1 cwa:gap-y-stack"
-            data-testid="account-email-form"
-            @submit.prevent="submitEmail"
+          <p class="cwa:mt-0 cwa:mb-section-head cwa:text-helper cwa:text-fg-muted">
+            Choose and order the quick links in your admin bar and menu. Only you see this choice.
+          </p>
+          <TopBarSettings
+            :model-value="topBar"
+            @update:model-value="saveTopBar"
+          />
+        </div>
+        <div
+          v-show="tab === 'account'"
+          :id="`${tabsId}-account-panel`"
+          :role="hasTabs ? 'tabpanel' : undefined"
+          :aria-labelledby="hasTabs ? `${tabsId}-account` : undefined"
+        >
+          <CwaUiFormSection
+            title="Email"
+            :description="`Your email is ${account.emailAddress}.`"
           >
-            <CwaUiInput
-              v-model="newEmail"
-              label="New email"
-              type="email"
-              width="full"
-              autocomplete="email"
-              :invalid="emailErrors.newEmailAddress"
-            />
-            <CwaReveal :when="!!newEmail && emailPasswordNeeded">
+            <form
+              class="cwa:grid cwa:grid-cols-1 cwa:gap-y-stack"
+              data-testid="account-email-form"
+              @submit.prevent="submitEmail"
+            >
               <CwaUiInput
-                v-model="emailPassword"
-                label="Your current password"
-                info="Changing your email needs your password."
-                type="password"
-                autocomplete="current-password"
-                :invalid="emailPasswordError"
+                v-model="newEmail"
+                label="New email"
+                type="email"
+                width="full"
+                autocomplete="email"
+                :invalid="emailErrors.newEmailAddress"
               />
-            </CwaReveal>
-            <div>
-              <CwaUiButton
-                type="submit"
-                label="Change email"
-                :loading="submittingEmail && !cancelling"
-                :disabled="!newEmail || (emailPasswordNeeded && !emailPassword)"
-                :disabled-reason="!newEmail ? 'Enter the new email first.' : 'Enter your current password first.'"
-                data-testid="account-change-email"
-              />
-            </div>
-          </form>
-          <CwaUiAlert
-            v-if="pending"
-            tone="info"
-            :title="`Waiting for ${pending} to be confirmed`"
-            data-testid="account-pending-email"
-          >
-            <p class="cwa:m-0">
-              Your email stays {{ account.emailAddress }} until the link sent to the new address is opened.
-            </p>
-            <template #actions>
-              <CwaUiButton
-                :label="resendLabel"
-                :loading="requestingEmail"
-                :disabled="retryIn > 0"
-                :disabled-reason="retryIn > 0 ? resendWait : undefined"
-                data-resend-email
-                @click="resendVerifyEmail(account.username, 'new')"
-              />
-              <CwaUiButton
-                tone="danger"
-                label="Cancel change"
-                :loading="cancelling"
-                data-cancel-email-change
-                @click="cancelEmailChange"
-              />
-            </template>
-          </CwaUiAlert>
-          <CwaUiAlert
-            v-else-if="account.emailAddressVerified === false"
-            tone="warning"
-            title="Email not verified"
-            data-testid="account-unverified-email"
-          >
-            <template #actions>
-              <CwaUiButton
-                :label="resendLabel"
-                :loading="requestingEmail"
-                :disabled="retryIn > 0"
-                :disabled-reason="retryIn > 0 ? resendWait : undefined"
-                data-resend-email
-                @click="resendVerifyEmail(account.username, 'current')"
-              />
-            </template>
-          </CwaUiAlert>
-          <p
-            v-if="requestError"
-            role="status"
-            data-email-request-error
-            class="cwa:m-0 cwa:flex cwa:items-start cwa:gap-1.5 cwa:text-helper cwa:text-danger-fg"
-          >
-            <StateGlyph
-              kind="error"
-              class="cwa:mt-0.5"
-            />
-            <span>{{ requestError }}</span>
-          </p>
-          <p
-            v-else-if="requestSent"
-            role="status"
-            data-email-request-sent
-            class="cwa:m-0 cwa:flex cwa:items-start cwa:gap-1.5 cwa:text-helper cwa:text-fg-muted"
-          >
-            <StateGlyph
-              kind="saved"
-              class="cwa:mt-0.5"
-            />
-            <span>Verification email sent.</span>
-          </p>
-        </CwaUiFormSection>
-        <CwaUiFormSection title="Password">
-          <form
-            class="cwa:grid cwa:grid-cols-1 cwa:gap-y-stack"
-            data-testid="account-password-form"
-            @submit.prevent="submitPassword"
-          >
-            <CwaUiInput
-              v-if="passwordNeeded"
-              v-model="oldPassword"
-              label="Current password"
-              type="password"
-              autocomplete="current-password"
-              :invalid="oldPasswordError"
-            />
-            <CwaUiInput
-              v-model="password"
-              label="New password"
-              type="password"
-              revealable
-              autocomplete="new-password"
-              :invalid="passwordErrors.password"
-              password-rules
-            />
-            <CwaUiInput
-              v-model="repeatPassword"
-              label="Repeat new password"
-              type="password"
-              revealable
-              autocomplete="new-password"
-              :invalid="passwordErrors.repeatPassword"
-            />
-            <div>
-              <CwaUiButton
-                type="submit"
-                label="Change password"
-                :loading="submittingPassword"
-                :disabled="(passwordNeeded && !oldPassword) || !password || !repeatPassword"
-                :disabled-reason="passwordNeeded ? 'Fill in all three passwords first.' : 'Fill in both passwords first.'"
-                data-testid="account-change-password"
-              />
-            </div>
+              <CwaReveal :when="!!newEmail && emailPasswordNeeded">
+                <CwaUiInput
+                  v-model="emailPassword"
+                  label="Your current password"
+                  info="Changing your email needs your password."
+                  type="password"
+                  autocomplete="current-password"
+                  :invalid="emailPasswordError"
+                />
+              </CwaReveal>
+              <div>
+                <CwaUiButton
+                  type="submit"
+                  label="Change email"
+                  :loading="submittingEmail && !cancelling"
+                  :disabled="!newEmail || (emailPasswordNeeded && !emailPassword)"
+                  :disabled-reason="!newEmail ? 'Enter the new email first.' : 'Enter your current password first.'"
+                  data-testid="account-change-email"
+                />
+              </div>
+            </form>
+            <CwaUiAlert
+              v-if="pending"
+              tone="info"
+              :title="`Waiting for ${pending} to be confirmed`"
+              data-testid="account-pending-email"
+            >
+              <p class="cwa:m-0">
+                Your email stays {{ account.emailAddress }} until the link sent to the new address is opened.
+              </p>
+              <template #actions>
+                <CwaUiButton
+                  :label="resendLabel"
+                  :loading="requestingEmail"
+                  :disabled="retryIn > 0"
+                  :disabled-reason="retryIn > 0 ? resendWait : undefined"
+                  data-resend-email
+                  @click="resendVerifyEmail(account.username, 'new')"
+                />
+                <CwaUiButton
+                  tone="danger"
+                  label="Cancel change"
+                  :loading="cancelling"
+                  data-cancel-email-change
+                  @click="cancelEmailChange"
+                />
+              </template>
+            </CwaUiAlert>
+            <CwaUiAlert
+              v-else-if="account.emailAddressVerified === false"
+              tone="warning"
+              title="Email not verified"
+              data-testid="account-unverified-email"
+            >
+              <template #actions>
+                <CwaUiButton
+                  :label="resendLabel"
+                  :loading="requestingEmail"
+                  :disabled="retryIn > 0"
+                  :disabled-reason="retryIn > 0 ? resendWait : undefined"
+                  data-resend-email
+                  @click="resendVerifyEmail(account.username, 'current')"
+                />
+              </template>
+            </CwaUiAlert>
             <p
-              v-if="saved"
+              v-if="requestError"
               role="status"
-              data-password-saved
+              data-email-request-error
+              class="cwa:m-0 cwa:flex cwa:items-start cwa:gap-1.5 cwa:text-helper cwa:text-danger-fg"
+            >
+              <StateGlyph
+                kind="error"
+                class="cwa:mt-0.5"
+              />
+              <span>{{ requestError }}</span>
+            </p>
+            <p
+              v-else-if="requestSent"
+              role="status"
+              data-email-request-sent
               class="cwa:m-0 cwa:flex cwa:items-start cwa:gap-1.5 cwa:text-helper cwa:text-fg-muted"
             >
               <StateGlyph
                 kind="saved"
                 class="cwa:mt-0.5"
               />
-              <span>Your password has been changed.</span>
+              <span>Verification email sent.</span>
             </p>
-          </form>
-        </CwaUiFormSection>
-        <SessionSettings v-model:account="account" />
-        <PersonalDataDownload hash="#account" />
-        <AccountErasure
-          v-if="account.canDeleteSelf !== false"
-          hash="#account"
-        />
-      </div>
-      <div
-        v-show="tab === 'security'"
-        :id="`${tabsId}-security-panel`"
-        :role="hasTabs ? 'tabpanel' : undefined"
-        :aria-labelledby="hasTabs ? `${tabsId}-security` : undefined"
-      >
-        <TwoFactorSettings v-model:available="hasSecurity" />
-        <LinkedAccounts v-model:available="hasLinkedAccounts" />
-      </div>
-      <div
-        v-if="$cwa.auth.hasRole('ROLE_CMS_ADMIN')"
-        v-show="tab === 'assistants'"
-        :id="`${tabsId}-assistants-panel`"
-        role="tabpanel"
-        :aria-labelledby="`${tabsId}-assistants`"
-      >
-        <AssistantConnections v-model:available="hasAssistants" />
+          </CwaUiFormSection>
+          <CwaUiFormSection title="Password">
+            <form
+              class="cwa:grid cwa:grid-cols-1 cwa:gap-y-stack"
+              data-testid="account-password-form"
+              @submit.prevent="submitPassword"
+            >
+              <CwaUiInput
+                v-if="passwordNeeded"
+                v-model="oldPassword"
+                label="Current password"
+                type="password"
+                autocomplete="current-password"
+                :invalid="oldPasswordError"
+              />
+              <CwaUiInput
+                v-model="password"
+                label="New password"
+                type="password"
+                revealable
+                autocomplete="new-password"
+                :invalid="passwordErrors.password"
+                password-rules
+              />
+              <CwaUiInput
+                v-model="repeatPassword"
+                label="Repeat new password"
+                type="password"
+                revealable
+                autocomplete="new-password"
+                :invalid="passwordErrors.repeatPassword"
+              />
+              <div>
+                <CwaUiButton
+                  type="submit"
+                  label="Change password"
+                  :loading="submittingPassword"
+                  :disabled="(passwordNeeded && !oldPassword) || !password || !repeatPassword"
+                  :disabled-reason="passwordNeeded ? 'Fill in all three passwords first.' : 'Fill in both passwords first.'"
+                  data-testid="account-change-password"
+                />
+              </div>
+              <p
+                v-if="saved"
+                role="status"
+                data-password-saved
+                class="cwa:m-0 cwa:flex cwa:items-start cwa:gap-1.5 cwa:text-helper cwa:text-fg-muted"
+              >
+                <StateGlyph
+                  kind="saved"
+                  class="cwa:mt-0.5"
+                />
+                <span>Your password has been changed.</span>
+              </p>
+            </form>
+          </CwaUiFormSection>
+          <SessionSettings v-model:account="account" />
+          <PersonalDataDownload hash="#account" />
+          <AccountErasure
+            v-if="account.canDeleteSelf !== false"
+            hash="#account"
+          />
+        </div>
+        <div
+          v-show="tab === 'security'"
+          :id="`${tabsId}-security-panel`"
+          :role="hasTabs ? 'tabpanel' : undefined"
+          :aria-labelledby="hasTabs ? `${tabsId}-security` : undefined"
+        >
+          <TwoFactorSettings v-model:available="hasSecurity" />
+          <LinkedAccounts v-model:available="hasLinkedAccounts" />
+        </div>
+        <div
+          v-if="$cwa.auth.hasRole('ROLE_CMS_ADMIN')"
+          v-show="tab === 'assistants'"
+          :id="`${tabsId}-assistants-panel`"
+          role="tabpanel"
+          :aria-labelledby="`${tabsId}-assistants`"
+        >
+          <AssistantConnections v-model:available="hasAssistants" />
+        </div>
       </div>
     </div>
   </div>

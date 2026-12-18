@@ -515,7 +515,7 @@ onBeforeUnmount(() => restore?.())
   display: grid;
   gap: 1rem;
   padding: 1rem;
-  background: var(--cwa-color-surface-raised);
+  background: var(--cwa-color-surface);
 }
 
 .kit-practice-control {

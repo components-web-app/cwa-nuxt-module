@@ -35,6 +35,7 @@ defineExpose({ focus: () => root.value?.focus() })
     :aria-labelledby="title ? titleId : undefined"
     :data-tone="tone"
     data-testid="alert"
+    data-cwa-alert
     class="cwa:flex cwa:gap-3 cwa:p-4 cwa:text-control cwa:text-fg"
     :class="[focusRing, look.box]"
   >

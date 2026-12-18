@@ -4,6 +4,23 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Added
+
+- `CwaUiPeriodPicker` chooses the dates a report covers: a day, week, month, quarter or year, the one before or after, a quick choice or any range [#780](https://github.com/components-web-app/cwa-nuxt-module/pull/780)
+- `useCwaPeriods()` gives the period around a day, the one before or after it, and its name, as the picker works them out [#780](https://github.com/components-web-app/cwa-nuxt-module/pull/780)
+- `CwaUiDatePicker` has a `clearable` option, a Clear button beside an optional date [#780](https://github.com/components-web-app/cwa-nuxt-module/pull/780)
+- `CwaUiItemStepper` moves an open item to the one before or after it (‹ 3 of 24 ›), asking first when it has unsaved changes [#780](https://github.com/components-web-app/cwa-nuxt-module/pull/780)
+- `CwaUiStat` has a `trend` slot for an app's own small chart [#780](https://github.com/components-web-app/cwa-nuxt-module/pull/780)
+- `CwaUiSectionGrid` lays `CwaUiFormSection`s out in up to three columns, each spanning as many columns or rows as it asks [#780](https://github.com/components-web-app/cwa-nuxt-module/pull/780)
+
+### Changed
+
+- **Breaking:** `CwaAdminList` sorts by its column headers: `order-options` is gone; name a column's API field with `sort` and the list's opening order with `default-order`, which is sent to the API [#780](https://github.com/components-web-app/cwa-nuxt-module/pull/780)
+- **Breaking:** `CwaUiFormSection` on a page puts its title above a dark container whose rows are divided by lines, padding each row itself; mark a list or table inside it `data-cwa-flush` [#780](https://github.com/components-web-app/cwa-nuxt-module/pull/780)
+- Admin tables have a header bar, dark rows and columns as wide as their content, and a row that only opens ends with a chevron; "Dynamic" pages are now called "Template" [#780](https://github.com/components-web-app/cwa-nuxt-module/pull/780)
+- Site settings and My profile have their menu down the left, Cancel and Save are always shown, and the Dashboard has new cards [#780](https://github.com/components-web-app/cwa-nuxt-module/pull/780)
+- The calendar's chosen days are blue and square, as every other choice in the admin [#780](https://github.com/components-web-app/cwa-nuxt-module/pull/780)
+
 ## [2.0.0-alpha.60] - 2026-12-18
 
 ### Added

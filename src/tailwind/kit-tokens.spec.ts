@@ -134,15 +134,15 @@ describe('kit colour tokens (#456)', () => {
     expect(badgeTones.success.fill).toContain('var(--cwa-badge-tint)')
   })
 
-  test('a stat tile\'s change is measured in the colours it renders for each tone, on its fill and on a linked tile\'s hover fill, as text (4.5:1), so its arrow passes too', () => {
+  test('a stat tile\'s change is measured in the colours it renders for each tone, on its fill, as text (4.5:1), so its arrow passes too', () => {
     expect(statTones).toEqual({ good: 'cwa:text-success', bad: 'cwa:text-danger-fg', neutral: 'cwa:text-fg-secondary' })
     for (const fg of ['success', 'danger-fg', 'fg-secondary', 'fg'] as const) {
-      for (const bg of ['surface-raised', 'button'] as const) {
+      for (const bg of ['surface'] as const) {
         expect(kitContrastPairs, `${fg} on ${bg}`).toEqual(expect.arrayContaining([expect.objectContaining({ fg, bg, min: 4.5 })]))
       }
     }
     expect(kitContrastPairs).toEqual(expect.arrayContaining([
-      expect.objectContaining({ fg: 'fg-muted', bg: 'surface-raised', min: 4.5 }),
+      expect.objectContaining({ fg: 'fg-muted', bg: 'surface', min: 4.5 }),
     ]))
   })
 

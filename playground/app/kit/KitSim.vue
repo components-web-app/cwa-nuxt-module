@@ -65,7 +65,7 @@ defineSlots<{
   margin-bottom: 1rem;
   padding: 0.75rem;
   overflow-x: auto;
-  background: var(--cwa-color-surface-raised);
+  background: var(--cwa-color-surface);
 }
 
 .kit-sim-demos {

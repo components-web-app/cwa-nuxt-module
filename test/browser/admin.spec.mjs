@@ -2722,32 +2722,28 @@ test('81. the Dashboard lays its areas out as cards of one height in three colum
     const badges = await totals.evaluateAll(all => all.map((total) => {
       const badge = total.getBoundingClientRect()
       const card = total.closest('li')
-      const { right, top, height } = card.getBoundingClientRect()
+      const { right, top } = card.getBoundingClientRect()
       const text = [...card.querySelectorAll('a, [id]:not([data-testid])')].map((element) => {
         const range = document.createRange()
         range.selectNodeContents(element)
         return range.getBoundingClientRect()
       })
       return {
-        shown: total.firstChild.textContent.trim(),
-        square: Math.abs(badge.width - badge.height) < 0.5,
         fromRight: Math.round(right - badge.right),
         fromTop: Math.round(badge.top - top),
-        centred: Math.abs(badge.top + badge.height / 2 - top - height / 2) <= 1,
         covers: text.some(box => box.right > badge.left && box.left < badge.right && box.bottom > badge.top && box.top < badge.bottom),
         opens: document.elementFromPoint(badge.left + badge.width / 2, badge.top + badge.height / 2)?.closest('a') !== null || badge.top > innerHeight,
       }
     }))
     for (const badge of badges) {
-      const placedRight = width < 640 ? badge.fromRight === 16 && badge.centred : badge.fromRight === 18 && badge.fromTop === 18
-      assert(placedRight && !badge.covers && badge.opens && badge.square === (badge.shown.length < 3), `At ${width}px a total is ${JSON.stringify(badge)}`)
+      assert(badge.fromRight === 18 && badge.fromTop === 16 && !badge.covers && badge.opens, `At ${width}px a total is ${JSON.stringify(badge)}`)
     }
   }
   for (const [width, columns] of [[1280, 3], [800, 2], [390, 1], [1440, 3]]) {
     await page.setViewportSize({ width, height: 900 })
     await settle()
     const layout = await page.evaluate(() => {
-      const heading = [...document.querySelectorAll('h2')].find(found => found.textContent.trim() === 'Areas')
+      const heading = [...document.querySelectorAll('h2')].find(found => found.textContent.trim() === 'Content')
       const cards = [...document.querySelector(`ul[aria-labelledby="${heading.id}"]`).children].map(card => card.getBoundingClientRect())
       const heights = Map.groupBy(cards, card => Math.round(card.top))
       return {
@@ -2758,7 +2754,7 @@ test('81. the Dashboard lays its areas out as cards of one height in three colum
         mains: document.querySelectorAll('main, [role="main"]').length,
       }
     })
-    assert(layout.lefts.length === columns, `At ${width}px Areas has ${layout.lefts.length} columns`)
+    assert(layout.lefts.length === columns, `At ${width}px Content has ${layout.lefts.length} columns`)
     assert(layout.lefts[0] === layout.title, `At ${width}px the cards start at ${layout.lefts[0]}, the heading at ${layout.title}`)
     assert(layout.uneven === 0, `At ${width}px ${layout.uneven} rows have cards of different heights`)
     assert(layout.wide <= width, `At ${width}px the page is ${layout.wide}px wide`)
@@ -4135,11 +4131,11 @@ test('122. the Dashboard\'s Needs attention panel appears above the cards withou
   })
   await page.goto(`${base}/_cwa`)
   const panel = page.getByTestId('dashboard-attention')
-  await panel.getByRole('link', { name: '2 files are missing', exact: true }).waitFor()
+  await panel.getByRole('link', { name: 'Review files', exact: true }).waitFor()
   const card = page.locator('main').getByRole('link', { name: 'Pages', exact: true })
   await card.focus()
   release()
-  await panel.getByRole('link', { name: 'Search engines are blocked', exact: true }).waitFor()
+  await panel.getByRole('link', { name: 'Open SEO settings', exact: true }).waitFor()
   await settle()
   await expect(card).toBeFocused()
   for (const width of [1280, 800, 390]) {
@@ -4147,12 +4143,12 @@ test('122. the Dashboard\'s Needs attention panel appears above the cards withou
     await settle()
     const placed = await page.evaluate(() => {
       const box = document.querySelector('[data-testid="dashboard-attention"]').getBoundingClientRect()
-      return { left: Math.round(box.left), bottom: box.bottom, title: Math.round(document.querySelector('h1').getBoundingClientRect().left), cards: [...document.querySelectorAll('h2')].find(found => found.textContent.trim() === 'Areas').getBoundingClientRect().top, wide: document.documentElement.scrollWidth }
+      return { left: Math.round(box.left), bottom: box.bottom, title: Math.round(document.querySelector('h1').getBoundingClientRect().left), cards: [...document.querySelectorAll('h2')].find(found => found.textContent.trim() === 'Content').getBoundingClientRect().top, wide: document.documentElement.scrollWidth }
     })
     assert(placed.left === placed.title && placed.bottom <= placed.cards && placed.wide <= width, `At ${width}px the panel is at ${JSON.stringify(placed)}`)
     process.env.FONT_SHOTS && await page.screenshot({ path: `${process.env.FONT_SHOTS}/cards-attention-${width}.png`, fullPage: true })
   }
-  await panel.getByRole('link', { name: 'Maintenance mode is on', exact: true }).click()
+  await panel.getByRole('link', { name: 'Open maintenance settings', exact: true }).click()
   await expect(page.getByRole('tab', { name: 'Maintenance', exact: true })).toHaveAttribute('aria-selected', 'true')
   await settle()
 })

@@ -1,6 +1,7 @@
 <!-- The Routes tab's main view: the route, its status and links to its sub-views. -->
 <script setup lang="ts">
 import { focusRingInset } from '#cwa/templates/components/core/ui/focus-ring'
+import { hoverRow } from '#cwa/templates/components/core/ui/kit-looks'
 import { computed, inject, ref, useId } from 'vue'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import CwaUiAlert from '#cwa/templates/components/ui/Alert.vue'
@@ -222,7 +223,7 @@ defineExpose({ statusElement: () => statusLine.value?.element() ?? null })
         <button
           type="button"
           :data-nav="row.view"
-          :class="[focusRingInset, 'cwa:flex cwa:min-h-14 cwa:w-full cwa:cursor-pointer cwa:items-center cwa:gap-4 cwa:border-b cwa:border-line cwa:px-4 cwa:py-3 cwa:text-start cwa:text-control cwa:text-fg cwa:transition-colors cwa:duration-(--cwa-duration-fast) cwa:hover:bg-button']"
+          :class="[focusRingInset, hoverRow, 'cwa:flex cwa:min-h-14 cwa:w-full cwa:cursor-pointer cwa:items-center cwa:gap-4 cwa:border-b cwa:border-line cwa:px-4 cwa:py-3 cwa:text-start cwa:text-control cwa:text-fg']"
           @click="emit('open', row.view)"
         >
           <span class="cwa:shrink-0 cwa:font-semibold">{{ row.label }}</span><span class="cwa:sr-only">: </span>

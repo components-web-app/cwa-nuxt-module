@@ -4,25 +4,16 @@
   <div class="cwa:mx-auto cwa:w-full cwa:max-w-6xl cwa:px-4 cwa:pb-12 cwa:sm:px-8">
     <div
       role="table"
+      :class="listTable"
       aria-label="Page data types"
       :aria-busy="isLoadingDataTypes ? 'true' : undefined"
       style="--cwa-list-columns: minmax(0,1fr)"
     >
+      <ListHead :columns="[{ label: 'Type' }]" />
       <div
         role="rowgroup"
-        class="cwa:max-md:hidden"
+        :class="listTableRows"
       >
-        <div
-          role="row"
-          class="cwa:flex cwa:h-10 cwa:items-center cwa:border-b cwa:border-line cwa:px-4"
-        >
-          <span
-            role="columnheader"
-            class="cwa:text-helper cwa:text-fg-muted"
-          >Type</span>
-        </div>
-      </div>
-      <div role="rowgroup">
         <ListRow
           v-for="pageData of dataTypes"
           :key="pageData['@id']"
@@ -47,6 +38,8 @@
 </template>
 
 <script setup lang="ts">
+import ListHead from '#cwa/templates/components/core/admin/ListHead.vue'
+import { listTable, listTableRows } from '#cwa/templates/components/core/admin/list-table'
 import ListHeading from '#cwa/templates/components/core/admin/ListHeading.vue'
 import ListRow from '#cwa/templates/components/core/admin/ListRow.vue'
 import ListState from '#cwa/templates/components/core/ui/ListState.vue'

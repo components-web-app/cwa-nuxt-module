@@ -4,7 +4,6 @@
     fetch-url="/fixture/delivery_methods"
     noun="delivery methods"
     :columns="columns"
-    :order-options="orderOptions"
     search-label="Search delivery methods"
     :reorder="saveOrder"
   >
@@ -28,14 +27,9 @@ import { money } from '../order-format'
 const $cwa = useCwa()
 
 const columns = [
-  { label: 'Method' },
+  { label: 'Method', sort: 'name' },
   { label: 'Price', width: '7rem', align: 'end' as const },
 ]
-const orderOptions = [
-  { label: 'Checkout order', value: {} },
-  { label: 'A to Z', value: { name: 'asc' } },
-]
-
 function saveOrder(methods: { '@id': string }[]) {
   return Promise.all(methods.map((method, position) => $cwa.resourcesManager.updateResource({ endpoint: method['@id'], data: { position } })))
 }

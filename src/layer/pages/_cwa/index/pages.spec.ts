@@ -58,11 +58,14 @@ function setup(uiComponent: string, stored: Record<string, any> = {}, listed: Re
     global: {
       stubs: {
         CwaAdminList: false,
+        ListRow: false,
+        ListCell: false,
+        NuxtLink: true,
         CwaUiAlert: false,
         CwaUiButton: false,
         ListContent: {
           name: 'ListContent',
-          props: ['fetchUrl', 'searchFields', 'columns'],
+          props: ['fetchUrl', 'searchFields', 'columns', 'defaultOrder'],
           setup: () => ({ item, raw }),
           template: '<div><slot name="notice" /><slot name="item" :data="item" :raw-data="raw" /></div>',
         },
@@ -72,26 +75,24 @@ function setup(uiComponent: string, stored: Record<string, any> = {}, listed: Re
   })
 }
 
-describe('/_cwa/pages page UI label', () => {
+describe('/_cwa/pages columns', () => {
   afterEach(() => {
     vi.clearAllMocks()
     typesModel.value = []
     listRoutes.routes = {}
   })
 
-  test('the Status column fits the widest status badge, Inherited scheduled with its date (#461)', () => {
+  test('the Status column is only as wide as its widest badge, so the path gets the rest, and is never narrower than a badge being loaded', () => {
     const status = setup('CwaPagePrimaryPageTemplate').findComponent({ name: 'ListContent' }).props('columns').find((column: { label: string }) => column.label === 'Status')
-    expect(status.width).toBe('17.5rem')
+    expect(status.width).toBe('minmax(8rem,auto)')
   })
 
-  test('shows the configured page UI name for a page stored with the full CwaPage name', () => {
-    const wrapper = setup('CwaPagePrimaryPageTemplate')
-    expect(wrapper.findComponent(ListRow).props('sub')).toBe('UI: Primary Page')
+  test('a template names no page UI under it, which its settings already show, so every row is as tall', () => {
+    expect(setup('CwaPagePrimaryPageTemplate', { isTemplate: true }).findComponent(ListRow).props('sub')).toBeUndefined()
   })
 
-  test('falls back to the name without CwaPage when the page UI is not configured', () => {
-    const wrapper = setup('CwaPageNestedSubPageTemplate')
-    expect(wrapper.findComponent(ListRow).props('sub')).toBe('UI: NestedSubPageTemplate')
+  test('opens last updated first, and says so', () => {
+    expect(setup('CwaPagePrimaryPageTemplate').findComponent({ name: 'ListContent' }).props('defaultOrder')).toEqual({ modifiedAt: 'desc' })
   })
 })
 
@@ -133,10 +134,22 @@ describe('/_cwa/pages list (#461)', () => {
     expect(wrapper.findComponent({ name: 'PageListStatus' }).props('failed')).toBe(false)
   })
 
-  test('a routed page\'s second line is its route path', () => {
+  test('a routed page\'s path has its own column on a wide screen, so its name has no second line there', () => {
     listRoutes.routes = { '/_/pages/1': { path: '/kitchens' } }
     const wrapper = setup('CwaPagePrimaryPageTemplate')
-    expect(wrapper.findComponent(ListRow).props('sub')).toBe('/kitchens')
+    expect(wrapper.findComponent({ name: 'ListContent' }).props('columns').map((column: { label: string, wide?: boolean }) => [column.label, !!column.wide])).toEqual([['Page', false], ['Path', true], ['Status', false], ['Updated', false], ['Actions', false]])
+    expect(wrapper.findComponent(ListRow).props('sub')).toBeUndefined()
+    expect(wrapper.findAll('[role="cell"]')[1]!.text()).toBe('/kitchens')
+    expect(wrapper.get('[data-testid="list-row-narrow"]').text()).toBe('/kitchens')
+  })
+
+  test('the page, path and updated columns name the field they sort by, and no other column does', () => {
+    const columns = setup('CwaPagePrimaryPageTemplate').findComponent({ name: 'ListContent' }).props('columns')
+    expect(columns.filter((column: { sort?: string }) => column.sort)).toEqual([
+      expect.objectContaining({ label: 'Page', sort: 'reference' }),
+      expect.objectContaining({ label: 'Path', sort: 'route.path' }),
+      expect.objectContaining({ sort: 'modifiedAt' }),
+    ])
   })
 
   test('the loaded pages are handed over to read their routes', () => {
@@ -175,9 +188,9 @@ describe('/_cwa/pages list (#461)', () => {
     expect(wrapper.findComponent(ListRow).props('type')).toEqual({ label: 'Static page', colour: 'static' })
   })
 
-  test('a template row is marked Dynamic template', () => {
+  test('a template row is marked Template', () => {
     const wrapper = setup('CwaPagePrimaryPageTemplate', { isTemplate: true })
-    expect(wrapper.findComponent(ListRow).props('type')).toEqual({ label: 'Dynamic template', colour: 'dynamic' })
+    expect(wrapper.findComponent(ListRow).props('type')).toEqual({ label: 'Template', colour: 'dynamic' })
   })
 
   test('each row offers Edit, which opens its modal, and View, which goes to the page on the site, under a hidden Actions column', () => {

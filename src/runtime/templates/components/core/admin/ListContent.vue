@@ -28,37 +28,20 @@
     </CwaUiAlert>
     <div
       role="table"
+      :class="listTable"
       :aria-label="capitalise(noun)"
       :aria-busy="loading ? 'true' : undefined"
-      :style="{ '--cwa-list-columns': columnTemplate }"
+      :style="columnStyle"
       data-testid="list-table"
     >
+      <ListHead
+        :columns="columns"
+        :sort="sort"
+        :reorder="reorderShown"
+      />
       <div
         role="rowgroup"
-        class="cwa:max-md:hidden"
-      >
-        <div
-          role="row"
-          class="cwa:grid cwa:h-10 cwa:grid-cols-(--cwa-list-columns) cwa:items-center cwa:gap-x-4 cwa:border-b cwa:border-line cwa:px-4"
-          :class="{ 'cwa:ps-11 cwa:pointer-coarse:ps-14': reorderShown }"
-        >
-          <span
-            v-if="reorderShown"
-            role="columnheader"
-            class="cwa:sr-only"
-          >Move</span>
-          <span
-            v-for="column in columns"
-            :key="column.label"
-            role="columnheader"
-            class="cwa:truncate cwa:text-helper cwa:text-fg-muted"
-            :class="{ 'cwa:text-end': column.align === 'end' }"
-          ><span :class="{ 'cwa:sr-only': column.labelHidden }">{{ column.label }}</span></span>
-        </div>
-      </div>
-      <div
-        role="rowgroup"
-        :class="{ 'cwa:opacity-60 cwa:transition-opacity': (loading || loadError) && items.length }"
+        :class="[listTableRows, { 'cwa:opacity-60 cwa:transition-opacity': (loading || loadError) && items.length }]"
       >
         <template v-if="items.length">
           <ListItem
@@ -125,8 +108,12 @@ import { computed, onMounted, provide, ref, watch } from 'vue'
 import { consola as logger } from 'consola'
 import { useRoute, useRouter } from 'vue-router'
 import type { LocationQuery } from 'vue-router'
+import { sortableFields, useListSort } from '#cwa/templates/components/core/admin/list-sort'
+import type { ListOrder } from '#cwa/templates/components/core/admin/list-sort'
 import CwaUiAlert from '#cwa/templates/components/ui/Alert.vue'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
+import ListHead from '#cwa/templates/components/core/admin/ListHead.vue'
+import { listTable, listTableRows } from '#cwa/templates/components/core/admin/list-table'
 import ListItem from '#cwa/templates/components/core/admin/ListItem.vue'
 import ListState from '#cwa/templates/components/core/ui/ListState.vue'
 import Pagination from '#cwa/templates/components/core/ui/Pagination.vue'
@@ -144,6 +131,8 @@ export interface ListColumn {
   width?: string
   align?: 'end'
   labelHidden?: boolean
+  sort?: string
+  wide?: boolean
 }
 
 const PER_PAGE = 20
@@ -174,13 +163,17 @@ const props = withDefaults(defineProps<{
   singularNoun?: string
   columns?: ListColumn[]
   reorder?: CwaListReorder
-  sorted?: boolean
+  defaultOrder?: ListOrder
 }>(), {
   searchFields: undefined,
   noun: 'items',
   columns: () => [{ label: 'Name' }],
   reorder: undefined,
+  defaultOrder: undefined,
 })
+
+const fields = ref<string[]>()
+const sort = useListSort(() => props.columns, () => props.defaultOrder, () => fields.value)
 
 const emit = defineEmits<{
   loaded: [items: CwaResource[]]
@@ -195,7 +188,14 @@ const loadedAt = ref<number>()
 const ageText = ref('')
 const announcement = ref('')
 
-const columnTemplate = computed(() => props.columns.map((column, index) => index === 0 ? 'minmax(0,1fr)' : (column.width ?? 'auto')).join(' '))
+function columnTemplate(columns: ListColumn[]) {
+  return columns.map(column => column === props.columns[0] ? 'minmax(0,1fr)' : (column.width ?? 'auto')).join(' ')
+}
+
+const columnStyle = computed(() => ({
+  '--cwa-list-columns': columnTemplate(props.columns.filter(column => !column.wide)),
+  '--cwa-list-columns-wide': props.columns.some(column => column.wide) ? columnTemplate(props.columns) : undefined,
+}))
 
 const searchText = computed(() => {
   const search = route.query.search
@@ -216,7 +216,7 @@ const emptyTitle = computed(() => {
   return searchText.value ? `No ${props.noun} match “${searchText.value}”.` : undefined
 })
 
-const reorderShown = computed(() => !!props.reorder && !props.sorted && !filterKeys.value.length && items.value.length > 1 && (hydraData.value?.totalItems ?? 0) <= items.value.length)
+const reorderShown = computed(() => !!props.reorder && !sort.sorted.value && !filterKeys.value.length && items.value.length > 1 && (hydraData.value?.totalItems ?? 0) <= items.value.length)
 
 const reorder = props.reorder && useListReorder({
   items,
@@ -280,7 +280,7 @@ async function reloadItems() {
   }
 
   try {
-    const { response } = $cwa.fetch({ path: mergeQueryIntoPath(props.fetchUrl, buildRequestQuery()), noQuery: true })
+    const { response } = $cwa.fetch({ path: mergeQueryIntoPath(props.fetchUrl, sort.withOrder(buildRequestQuery())), noQuery: true })
     const { _data: data } = await response
     if (thisRequestId !== currentRequestId.value) {
       return
@@ -294,11 +294,12 @@ async function reloadItems() {
       totalItems: data?.['totalItems'] || 0,
       view: data?.['view'],
     }
+    fields.value = sortableFields(data)
     items.value = data?.['member'] ?? []
     loadError.value = undefined
     loadedAt.value = Date.now()
     loading.value = false
-    announcement.value = `${hydraData.value.totalItems} ${hydraData.value.totalItems === 1 && props.singularNoun ? props.singularNoun : props.noun}`
+    announcement.value = [`${hydraData.value.totalItems} ${hydraData.value.totalItems === 1 && props.singularNoun ? props.singularNoun : props.noun}`, sort.description.value].filter(Boolean).join(', ')
     emit('loaded', items.value)
   }
   catch (error) {
@@ -348,6 +349,7 @@ const total = computed(() => hydraData.value?.totalItems)
 
 defineExpose({
   reloadItems,
+  sortableFields: fields,
   total,
 })
 

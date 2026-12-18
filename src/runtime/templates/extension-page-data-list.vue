@@ -7,7 +7,7 @@
     :noun="names.plural"
     :singular-noun="names.singular"
     :columns="columns"
-    :order-options="orderOptions"
+    :default-order="{ modifiedAt: 'desc' }"
     :search-label="`Search ${names.plural}`"
   >
     <template
@@ -70,14 +70,7 @@ const names = computed(() => pageDataNames(typeKey.value.charAt(0).toUpperCase()
 const endpoint = ref<string>()
 const severalTypes = ref(false)
 
-const columns = computed(() => [{ label: 'Title' }, ...(list.value?.columns ?? []).map(column => ({ label: column.label }))])
-
-const orderOptions = [
-  { label: 'Newest first', value: { createdAt: 'desc' } },
-  { label: 'Oldest first', value: { createdAt: 'asc' } },
-  { label: 'A to Z', value: { title: 'asc' } },
-  { label: 'Z to A', value: { title: 'desc' } },
-]
+const columns = computed(() => [{ label: 'Title', sort: 'title' }, ...(list.value?.columns ?? []).map(column => ({ label: column.label }))])
 
 onMounted(async () => {
   const property = list.value?.property

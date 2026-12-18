@@ -95,12 +95,12 @@ describe('FormGroup and the page Save model (#461)', () => {
     expect(qa('[data-testid="form-group-actions"] button').map(shown)).toEqual(['Cancel', 'Save'])
   })
 
-  test('controls on a page take the large control size, inside a 40rem column', async () => {
+  test('controls on a page take the large control size, inside a 48rem column', async () => {
     await mountRouted(form)
     await flushPromises()
 
     expect(group().className).toContain('cwa:[--cwa-spacing-control:var(--cwa-spacing-control-lg)]')
-    expect(group().className).toContain('cwa:max-w-[40rem]')
+    expect(q('[data-testid="form-group-actions"]')!.parentElement!.className).toContain('cwa:max-w-[48rem]')
   })
 
   test('with nothing changed, Save and Cancel are off with their reason and nothing is sent', async () => {
@@ -334,17 +334,23 @@ describe('FormGroup and the page Save model (#461)', () => {
     expect(unload()).toBe(false)
   })
 
-  test('Cancel and Save head the form, before its sections, and are never pinned to the bottom of the page', async () => {
+  test('Cancel and Save are always there, pinned to the bottom of the screen until the form ends, and what they cover is kept clear while scrolling', async () => {
     const scroller = document.documentElement
-    scroller.style.scrollPaddingBottom = ''
-    await mountRouted(form)
-    await flushPromises()
+    scroller.style.scrollPaddingBottom = '7px'
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(69)
+    const router = await mountRouted(form)
 
     const row = q('[data-testid="form-group-actions"]')!
-    const firstSection = q('[data-testid="form-section"]')!
-    expect(row.compareDocumentPosition(firstSection) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(row.className).not.toMatch(/cwa:sticky|cwa:bottom-0|cwa:fixed/)
-    expect(scroller.style.scrollPaddingBottom).toBe('')
+    const lastSection = qa('[data-testid="form-section"]').at(-1)!
+    expect(lastSection.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect([...row.classList]).toEqual(expect.arrayContaining(['cwa:sticky', 'cwa:bottom-0', 'cwa:bg-surface-raised']))
+    expect(row.hasAttribute('data-cwa-sticky')).toBe(true)
+    expect(scroller.style.scrollPaddingBottom).not.toBe('7px')
+
+    await go(router, '/elsewhere')
+    expect(scroller.style.scrollPaddingBottom).toBe('7px')
+    scroller.style.scrollPaddingBottom = ''
+    height.mockRestore()
   })
 
   test('a conflict blocks Save with its reason until a version is chosen', async () => {
@@ -397,32 +403,6 @@ describe('FormGroup and the page Save model (#461)', () => {
     const links = qa('[data-testid="form-group-alert-field"]')
     expect(links).toHaveLength(1)
     expect(links.map(element => drawsFocusRing([...element.classList]))).toEqual([true])
-  })
-})
-
-describe('FormGroup tabs', () => {
-  test('the selected tab is underlined by one sliding indicator inside the tab row, at its bottom; no tab draws its own', async () => {
-    const form = fakeDialogForm({ siteName: 'Kitchens' })
-    const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: { render: () => h('p') } }] })
-    await router.push('/')
-    await router.isReady()
-    mount(FormGroup, {
-      props: { form, tabs: [{ label: 'General', key: 'general' }, { label: 'About', key: 'about' }] },
-      slots: { general: () => h('p', 'General'), about: () => h('p', 'About') },
-      attachTo: document.body,
-      global: { plugins: [router] },
-    })
-    await flushPromises()
-    const tablist = q('[role="tablist"]')!
-    const indicators = qa('[data-testid="tab-indicator"]')
-
-    expect(indicators).toHaveLength(1)
-    expect(indicators[0]!.parentElement).toBe(tablist)
-    expect([...tablist.classList]).toEqual(expect.arrayContaining(['cwa:relative', 'cwa:overflow-x-auto']))
-    expect([...indicators[0]!.classList]).toEqual(expect.arrayContaining(['cwa:absolute', 'cwa:bottom-0', 'cwa:bg-accent']))
-    for (const element of qa('[role="tab"]')) {
-      expect([...element.classList].filter(name => name.startsWith('cwa:after:'))).toEqual([])
-    }
   })
 })
 

@@ -4,6 +4,11 @@ import { CwaUiAlert, CwaUiButton, CwaUiSegmented } from '#components'
 import ListState from '../../../src/runtime/templates/components/core/ui/ListState.vue'
 import Pagination from '../../../src/runtime/templates/components/core/ui/Pagination.vue'
 import SearchField from '../../../src/runtime/templates/components/core/ui/SearchField.vue'
+import { listTable, listTableRows } from '../../../src/runtime/templates/components/core/admin/list-table'
+import ListHead from '../../../src/runtime/templates/components/core/admin/ListHead.vue'
+import { nextSort } from '../../../src/runtime/templates/components/core/admin/list-sort'
+import type { ListSort } from '../../../src/runtime/templates/components/core/admin/list-sort'
+import type { ListColumn } from '../../../src/runtime/templates/components/core/admin/ListContent.vue'
 import RouteListRow from '../../../src/runtime/templates/components/core/admin/RouteListRow.vue'
 import KitSim from './KitSim.vue'
 import KitDemo from './KitDemo.vue'
@@ -28,7 +33,25 @@ let request = 0
 
 const answerOptions = [{ value: 'results', label: 'Results' }, { value: 'empty', label: 'Empty' }, { value: 'error', label: 'Error' }]
 const sizeOptions = [{ value: 'short', label: '6 routes' }, { value: 'long', label: '95 routes, paged' }]
-const rows = computed(() => kitRoutes(size.value === 'long' ? 95 : 6, now))
+const columns: ListColumn[] = [{ label: 'Path', sort: 'path' }, { label: 'Status' }, { label: 'Actions', labelHidden: true }]
+const order = ref<ListSort>()
+const sort = {
+  canSort: (column: ListColumn) => !!column.sort,
+  ariaSort: (column: ListColumn) => order.value && column.sort === order.value.property ? (order.value.direction === 'asc' ? 'ascending' as const : 'descending' as const) : undefined,
+  toggle: (property: string) => {
+    order.value = nextSort(property, order.value)
+    page.value = 1
+    void load()
+  },
+}
+const rows = computed(() => {
+  const routes = kitRoutes(size.value === 'long' ? 95 : 6, now)
+  if (!order.value) {
+    return routes
+  }
+  const way = order.value.direction === 'asc' ? 1 : -1
+  return [...routes].sort((one, other) => way * String(one.resource.path).localeCompare(String(other.resource.path)))
+})
 const linkFn = () => ({ hash: '#kit-sim-lists' })
 
 async function load() {
@@ -148,26 +171,18 @@ const stateText = computed(() => {
         </CwaUiAlert>
         <div
           role="table"
+          :class="listTable"
           aria-label="Routes"
           :aria-busy="loading ? 'true' : undefined"
-          :style="{ '--cwa-list-columns': 'minmax(0,1fr) auto 3rem' }"
+          :style="{ '--cwa-list-columns': 'minmax(0,1fr) auto auto' }"
         >
+          <ListHead
+            :columns="columns"
+            :sort="sort"
+          />
           <div
             role="rowgroup"
-            class="kit-list-head"
-          >
-            <div
-              role="row"
-              class="kit-list-head-row"
-            >
-              <span role="columnheader">Path</span>
-              <span role="columnheader">Status</span>
-              <span role="columnheader"><span class="kit-sr">Actions</span></span>
-            </div>
-          </div>
-          <div
-            role="rowgroup"
-            :class="{ 'kit-list-dim': (loading || loadError) && items.length }"
+            :class="[listTableRows, { 'kit-list-dim': (loading || loadError) && items.length }]"
           >
             <RouteListRow
               v-for="row in items"
@@ -220,38 +235,11 @@ const stateText = computed(() => {
   margin-bottom: 1rem;
 }
 
-.kit-list-head-row {
-  display: grid;
-  grid-template-columns: var(--cwa-list-columns);
-  align-items: center;
-  column-gap: 1rem;
-  height: 2.5rem;
-  padding: 0 1rem;
-  box-shadow: inset 0 -1px 0 var(--cwa-color-line);
-  color: var(--cwa-color-fg-muted);
-  font-size: 0.75rem;
-}
-
-@media (width < 48rem) {
-  .kit-list-head {
-    display: none;
-  }
-}
-
 .kit-list-dim {
   opacity: 0.6;
 }
 
 .kit-list-pages {
   margin-top: 1.5rem;
-}
-
-.kit-sr {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }
 </style>

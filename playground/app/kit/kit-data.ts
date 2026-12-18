@@ -44,5 +44,5 @@ export function kitSearchSource(loader: FakeLoader, outcome: () => KitSearchOutc
 
 export const kitPageTypeOptions = [
   { label: 'Static', value: 'static', dot: 'cwa:bg-type-static' },
-  { label: 'Dynamic', value: 'template', dot: 'cwa:bg-type-dynamic' },
+  { label: 'Template', value: 'template', dot: 'cwa:bg-type-dynamic' },
 ]

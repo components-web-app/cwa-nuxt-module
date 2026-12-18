@@ -50,6 +50,8 @@ export const formSurfaceKey: InjectionKey<FormSurfaceContext> = Symbol('cwa-form
 
 export const sectionHeadingKey: InjectionKey<'h2' | 'h3'> = Symbol('cwa-section-heading')
 
+export const plainSectionsKey: InjectionKey<true> = Symbol('cwa-plain-sections')
+
 export const areaHeadingKey: InjectionKey<true> = Symbol('cwa-area-heading')
 
 export interface DialogSubFooter {
@@ -83,3 +85,5 @@ export const dataTableKey: InjectionKey<boolean> = Symbol('cwa-data-table')
 export const listItemKey: InjectionKey<string> = Symbol('cwa-list-item')
 
 export const listReorderKey: InjectionKey<ListReorderContext> = Symbol('cwa-list-reorder')
+
+export const confirmLeaveItemKey: InjectionKey<() => Promise<boolean>> = Symbol('cwa-confirm-leave-item')

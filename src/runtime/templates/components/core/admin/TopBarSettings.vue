@@ -6,7 +6,7 @@
         v-for="(choice, index) in choices"
         :key="choice.item.id"
         data-testid="top-bar-choice"
-        class="cwa:flex cwa:items-center cwa:gap-3 cwa:border-b cwa:border-line cwa:py-1"
+        class="cwa:flex cwa:items-center cwa:gap-3 cwa:border-b cwa:border-surface-raised cwa:bg-surface cwa:px-5 cwa:py-1 cwa:last:border-b-0"
       >
         <AreaIcon
           :id="choice.item.id"

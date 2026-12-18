@@ -8,7 +8,7 @@ import { areaHeadingKey } from '#cwa/templates/components/core/ui/field-keys'
 
 enableAutoUnmount(afterEach)
 
-const mocks = vi.hoisted(() => ({ route: null as any, docs: null as any }))
+const mocks = vi.hoisted(() => ({ route: null as any, docs: null as any, fetch: vi.fn() }))
 
 vi.mock('vue-router', async () => {
   const { reactive } = await import('vue')
@@ -26,7 +26,7 @@ vi.mock('#cwa/composables/cwa', async () => {
   const { ref } = await import('vue')
   return {
     useCwa: () => ({
-      fetch: vi.fn(() => ({ response: Promise.resolve({ _data: { member: [], totalItems: 0 } }) })),
+      fetch: mocks.fetch.mockImplementation(() => ({ response: Promise.resolve({ _data: { member: [], totalItems: 0 } }) })),
       resources: { getResource: () => ref(null) },
       getApiDocumentation: async () => mocks.docs,
     }),
@@ -96,5 +96,12 @@ describe('an extension page-data list of one type', () => {
 
     expect([...document.querySelectorAll('h1')].map(heading => heading.textContent)).toEqual(['E-commerce'])
     expect(backLink()!.closest('h1, h2, h3, h4, h5, h6, [role="heading"]')).toBeNull()
+  })
+
+  test('opens last updated first, as the built-in page data list does', async () => {
+    mocks.fetch.mockClear()
+    await mountInArea(['BookPageData'])
+
+    expect(decodeURIComponent(mocks.fetch.mock.calls[0]![0].path)).toContain('order[modifiedAt]=desc')
   })
 })

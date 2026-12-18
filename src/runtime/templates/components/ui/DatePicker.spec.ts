@@ -13,7 +13,7 @@ import { formatDateTime } from '#cwa/resources/date-time-input'
 
 const originalTz = process.env.TZ
 
-function mountPicker(props: { modelValue?: string | null, min?: string, label?: string } = {}) {
+function mountPicker(props: { modelValue?: string | null, min?: string, label?: string, clearable?: boolean, disabled?: boolean } = {}) {
   return mount(DatePicker, {
     props: { modelValue: null, label: 'Go live', ...props },
     attachTo: document.body,
@@ -56,6 +56,32 @@ describe('CwaUiDatePicker', () => {
     resetLocalTimeZone()
     vi.useRealTimers()
     document.body.innerHTML = ''
+  })
+
+  describe('clearing a date that is optional', () => {
+    const clear = (wrapper: Picker) => wrapper.find('[data-testid="date-picker-clear"]')
+
+    test('a button beside the field takes the date away, empties every part of it and leaves the focus on the field', async () => {
+      const wrapper = mountPicker({ modelValue: '2026-10-01T08:00:00.000Z', clearable: true, label: 'Ends' })
+      expect(clear(wrapper).attributes('aria-label')).toBe('Clear Ends')
+      expect(await axe(wrapper.element)).toHaveNoViolations()
+
+      await clear(wrapper).trigger('click')
+      await wrapper.setProps({ modelValue: null })
+      await flushPromises()
+      expect(emitted(wrapper)).toEqual([null])
+      expect(segment(wrapper, 'day').text()).not.toBe('01')
+      expect(clear(wrapper).exists()).toBe(false)
+      expect(document.activeElement).toBe(wrapper.get('[data-date-picker-trigger]').element)
+    })
+
+    test.each([
+      ['empty', { clearable: true }],
+      ['disabled', { clearable: true, modelValue: '2026-10-01T08:00:00.000Z', disabled: true }],
+      ['not clearable', { modelValue: '2026-10-01T08:00:00.000Z' }],
+    ])('a field that is %s has no such button', (_, props) => {
+      expect(clear(mountPicker(props)).exists()).toBe(false)
+    })
   })
 
   describe('the field', () => {

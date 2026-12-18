@@ -10,13 +10,13 @@
     >
       <h2
         :id="`${idPrefix}-${group.id}`"
-        class="cwa:m-0 cwa:mb-2 cwa:text-section cwa:text-fg-secondary"
+        class="cwa:m-0 cwa:mb-section-head cwa:text-section cwa:text-fg"
       >
         {{ group.title }}
       </h2>
       <ul
         :aria-labelledby="`${idPrefix}-${group.id}`"
-        class="cwa:m-0 cwa:grid cwa:list-none cwa:gap-2 cwa:p-0 cwa:sm:grid-cols-2 cwa:sm:gap-4 cwa:lg:grid-cols-3"
+        class="cwa:m-0 cwa:grid cwa:list-none cwa:gap-0.5 cwa:p-0 cwa:sm:grid-cols-2 cwa:sm:gap-3 cwa:lg:grid-cols-3"
       >
         <DashboardCard
           v-for="card in group.cards"
@@ -122,9 +122,8 @@ const groups = computed(() => {
     { id: 'sign-out', label: 'Sign out', icon: IconSignOut },
   ]
   return [
-    { id: 'areas', title: 'Areas', cards: areaCards.filter(card => !isExtension(card)) },
+    { id: 'content', title: 'Content', cards: [...areaCards.filter(card => !isExtension(card)), ...siteCards] },
     { id: 'extensions', title: 'Extensions', cards: areaCards.filter(isExtension) },
-    { id: 'site', title: 'Site', cards: siteCards },
     { id: 'account', title: 'Account', cards: accountCards },
   ].filter(group => group.cards.length)
 })

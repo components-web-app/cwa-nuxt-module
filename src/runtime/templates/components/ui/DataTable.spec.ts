@@ -214,9 +214,9 @@ describe('CwaUiDataTable', () => {
       const wrapper = mountSales()
 
       const group = wrapper.findAll('thead tr')[0]!.findAll('th')[1]!
-      expect(group.classes()).toContain('cwa:px-2')
+      expect(group.classes()).toContain('cwa:px-4')
       expect(group.classes()).not.toContain('cwa:border-b')
-      expect(group.get('[data-testid="data-table-group-rule"]').classes()).toEqual(expect.arrayContaining(['cwa:block', 'cwa:border-b', 'cwa:border-line']))
+      expect(group.get('[data-testid="data-table-group-rule"]').classes()).toEqual(expect.arrayContaining(['cwa:block', 'cwa:border-b', 'cwa:border-fg-muted']))
     })
 
     test('each group is a column group, so its header applies to the columns under it', () => {
@@ -279,7 +279,7 @@ describe('CwaUiDataTable', () => {
       expect(table.element.lastElementChild!.tagName).toBe('TFOOT')
       const foot = wrapper.get('tfoot')
       expect(foot.attributes('role')).toBe('rowgroup')
-      expect(foot.classes()).toEqual(expect.arrayContaining(['cwa:border-t-2', 'cwa:border-line', 'cwa:font-semibold']))
+      expect(foot.classes()).toEqual(expect.arrayContaining(['cwa:border-t-2', 'cwa:border-line-strong', 'cwa:font-semibold']))
       const summary = foot.findAll('tr')
       expect(summary).toHaveLength(1)
       expect(summary[0]!.attributes('role')).toBe('row')
