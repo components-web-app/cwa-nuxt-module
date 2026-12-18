@@ -7,6 +7,10 @@ import type { CwaResource } from '../../../resources/resource-utils'
 
 export const NEW_RESOURCE_IRI = '__new__'
 
+export function isNewResource(iri: string | undefined) {
+  return iri === NEW_RESOURCE_IRI
+}
+
 export enum CwaResourceApiStatuses {
   ERROR = -1,
   IN_PROGRESS = 0,

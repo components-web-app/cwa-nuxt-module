@@ -5,7 +5,7 @@ import { computed, ref, watch } from 'vue'
 import { useNuxtApp } from '#app/nuxt'
 import { useCwaResourceManagerTab } from '#cwa/composables/cwa-resource-manager-tab'
 import { DEFAULT_TAB_ORDER } from '#cwa/admin/manager-tabs-resolver'
-import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
+import { isNewResource } from '#cwa/storage/stores/resources/state'
 import { fetchComponentUsage } from '#cwa/admin/components/component-usage'
 import type { ComponentUsage } from '#cwa/admin/components/component-usage'
 import type { CwaConfirmLine } from '#cwa/types/confirm'
@@ -198,7 +198,7 @@ const deleteBlocked = computed(() => {
 })
 
 const isAddingNew = computed(() => {
-  return iri.value === NEW_RESOURCE_IRI
+  return isNewResource(iri.value)
 })
 
 const deleteLabel = computed(() => {

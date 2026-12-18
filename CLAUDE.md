@@ -135,7 +135,7 @@ COMPONENT_POSITION → /_/component_positions/
 COMPONENT        → /component/
 ```
 
-Use `ResourceTypeFromIri` / `getResourceTypeFromIri` to derive the type from an IRI — do not parse IRI strings manually.
+Use `ResourceTypeFromIri` / `getResourceTypeFromIri` to derive the type from an IRI — do not parse IRI strings manually. Compare with `CwaResourceTypes`, never a string, and ask `isNewResource(iri)` (`storage/stores/resources/state.ts`) whether an IRI is the component being added. Apps and packages use `$cwa.resources.getResourceTypeFromIri`, `$cwa.resources.isNewResource` and the auto-imported `CwaResourceTypes`.
 
 ### Admin (`src/runtime/admin/`)
 

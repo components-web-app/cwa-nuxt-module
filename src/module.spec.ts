@@ -1002,6 +1002,12 @@ declare module '#app' {
 }`)
     })
 
+    test('auto-imports CwaResourceTypes, so an app or package compares a resource\'s type with the enum and never a string', async () => {
+      vi.spyOn(nuxtKit, 'createResolver').mockReturnValue({ resolve: vi.fn(path => path), resolvePath: vi.fn() })
+      await prepareMockNuxt()
+      expect(nuxtKit.addImports as Mock).toHaveBeenCalledWith({ name: 'CwaResourceTypes', from: './runtime/resources/resource-utils' })
+    })
+
     test('gives an extension\'s admin pages the building blocks of the built-in lists and dialogs, under public names, so each stays one implementation (#487)', async () => {
       vi.spyOn(nuxtKit, 'createResolver').mockReturnValue({ resolve: vi.fn(path => path), resolvePath: vi.fn() })
       await prepareMockNuxt()

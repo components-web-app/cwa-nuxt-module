@@ -19,7 +19,7 @@ import { badgeFor, issueShort, issueText } from '#cwa/admin/saving/field-badge'
 import { usePublishState } from '#cwa/admin/saving/publish-state'
 import { CwaResourceTypes, getResourceTypeFromIri } from '#cwa/resources/resource-utils'
 import { formatDateTime } from '#cwa/resources/date-time-input'
-import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
+import { isNewResource } from '#cwa/storage/stores/resources/state'
 import type { CwaFieldState } from '#cwa/storage/stores/resources/state'
 
 const GAP_HOLD = 300
@@ -38,7 +38,7 @@ const fieldStates = computed(() => {
   if (!current) {
     return [] as [string, CwaFieldState][]
   }
-  const iris = current === NEW_RESOURCE_IRI ? [current] : $cwa.resources.findAllPublishableIris(current)
+  const iris = isNewResource(current) ? [current] : $cwa.resources.findAllPublishableIris(current)
   return iris.flatMap(each => Object.entries($cwa.resources.getResource(each).value?.fieldStates ?? {}))
 })
 
@@ -104,7 +104,7 @@ const resourceType = computed(() => iri.value ? getResourceTypeFromIri(iri.value
 const hasLive = computed(() => !!(iri.value && $cwa.resources.getResource(iri.value).value?.data?.publishedResource))
 
 const rest = computed<{ glyph: GlyphKind, word: string, about: string }>(() => {
-  if (iri.value === NEW_RESOURCE_IRI) {
+  if (isNewResource(iri.value)) {
     return { glyph: 'new', word: 'New', about: 'This component has not been added yet. Add it to place it on the page.' }
   }
   if (publish.published.value === false) {

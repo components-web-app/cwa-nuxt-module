@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Added
+
+- `$cwa.resources.isNewResource(iri)` is true for the component being added, and `$cwa.resources.getResourceTypeFromIri(iri)` gives an IRI's type to compare with `CwaResourceTypes`, now an auto-import, so an app or package needs no internal import for either [#779](https://github.com/components-web-app/cwa-nuxt-module/pull/779)
+
 ## [2.0.0-alpha.59] - 2026-12-18
 
 ### Changed

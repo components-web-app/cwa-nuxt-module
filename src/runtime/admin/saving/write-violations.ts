@@ -2,7 +2,7 @@
 import type Cwa from '#cwa/cwa'
 import { violationField } from '#cwa/admin/saving/field-states'
 import { writeFieldStates } from '#cwa/resources/field-state-writer'
-import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
+import { isNewResource, NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
 import type { CwaErrorEvent, CwaViolationError } from '#cwa/storage/stores/error/state'
 import type { ApiResourceEvent } from '#cwa/resources/resources-manager'
 
@@ -44,7 +44,7 @@ function iriOf(event: ApiResourceEvent) {
 }
 
 function writesTo($cwa: Cwa, event: ApiResourceEvent, current: string) {
-  if (current === NEW_RESOURCE_IRI) {
+  if (isNewResource(current)) {
     return event.endpoint === $cwa.resources.getResource(NEW_RESOURCE_IRI).value?.data?._metadata?.adding?.endpoint
   }
   return $cwa.resources.findAllPublishableIris(current).includes(iriOf(event))

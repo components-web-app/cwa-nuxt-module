@@ -265,7 +265,7 @@ import EyeIcon from '#cwa/templates/components/ui/icon/EyeIcon.vue'
 import { unpublishedIris } from '#cwa/admin/editing/unpublished-count'
 import { resourcesConfig } from '#build/cwa-config'
 import { formatDateTime } from '#cwa/resources/date-time-input'
-import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
+import { isNewResource } from '#cwa/storage/stores/resources/state'
 import CwaUiMenu from '#cwa/templates/components/ui/Menu.vue'
 import type { MenuItem } from '#cwa/templates/components/core/ui/menu-entries'
 import { currentArea, fitTopBar, rememberSitePath, sitePath } from '#cwa/admin/header/top-bar'
@@ -346,14 +346,14 @@ const linkClass = `${focusRing} cwa:flex cwa:items-center cwa:justify-center cwa
 const unpublished = computed(() => unpublishedIris($cwa.resources.currentResources, !!$cwa.resources.newResource.value))
 
 function unpublishedDescription(iri: string, publishedAt?: string) {
-  if (iri === NEW_RESOURCE_IRI) {
+  if (isNewResource(iri)) {
     return 'Not added yet'
   }
   return publishedAt ? `Scheduled ${formatDateTime(publishedAt)}` : 'Draft'
 }
 
 const unpublishedItems = computed<MenuItem[]>(() => unpublished.value.map((iri) => {
-  const data = iri === NEW_RESOURCE_IRI ? $cwa.resources.newResource.value?.data : $cwa.resources.currentResources[iri]?.data
+  const data = isNewResource(iri) ? $cwa.resources.newResource.value?.data : $cwa.resources.currentResources[iri]?.data
   const type = data?.['@type']
   return {
     label: (type && (resourcesConfig as Record<string, { name?: string }>)[type]?.name) || type || 'Component',
