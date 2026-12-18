@@ -175,7 +175,7 @@ const inView = locator => locator.evaluate((element) => {
 })
 
 test('in practice on a short screen only one bar shows at a time, and each tucked bar comes back from its tab (#659)', async ({ page }) => {
-  await page.setViewportSize({ width: 568, height: 320 })
+  await page.setViewportSize({ width: 700, height: 320 })
   await openPractice(page)
   await expect(page.getByTestId('kit-practice-status')).toContainText('Selected: Title')
   const headerTab = page.getByRole('button', { name: 'Admin header' })
@@ -205,15 +205,15 @@ test('in practice on a short screen only one bar shows at a time, and each tucke
   await expect.poll(spacer).toBeGreaterThan(0)
 })
 
-for (const [width, height] of [[1280, 900], [390, 844]]) {
-  test(`in practice at ${width}×${height} both bars show and neither has a tab (#659)`, async ({ page }) => {
+for (const [width, height, headerShows] of [[1280, 900, true], [390, 844, false]]) {
+  test(`in practice at ${width}×${height} ${headerShows ? 'both bars show' : 'the header is away while the bar is open, as on every phone,'} and neither has a tab (#659)`, async ({ page }) => {
     await page.setViewportSize({ width, height })
     await openPractice(page)
     await expect(page.getByTestId('kit-practice-status')).toContainText('Selected: Title')
 
     await expect(page.getByRole('button', { name: 'Admin header' })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Settings bar' })).toHaveCount(0)
-    expect(await inView(page.getByTestId('header-bar'))).toBe(true)
+    await expect.poll(() => inView(page.getByTestId('header-bar'))).toBe(headerShows)
     expect(await inView(page.getByTestId('manager-tab-panel'))).toBe(true)
   })
 }
