@@ -1,6 +1,6 @@
-// The tab a tab strip's arrow, Home or End key moves to.
-export function tabKeyTarget(event: KeyboardEvent, index: number, count: number): number | undefined {
-  const moves: Record<string, number> = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: count - 1 }
+// The tab an arrow, Home or End key moves to, in a row or a column of tabs.
+export function tabKeyTarget(event: KeyboardEvent, index: number, count: number, vertical = false): number | undefined {
+  const moves: Record<string, number> = { [vertical ? 'ArrowDown' : 'ArrowRight']: index + 1, [vertical ? 'ArrowUp' : 'ArrowLeft']: index - 1, Home: 0, End: count - 1 }
   if (!(event.key in moves) || event.altKey || event.metaKey || event.ctrlKey || !count) {
     return undefined
   }

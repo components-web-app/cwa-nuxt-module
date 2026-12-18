@@ -145,9 +145,13 @@ describe('/_cwa/pages list (#461)', () => {
     expect(wrapper.get('[data-testid="list-row-narrow"]').text()).toBe('/kitchens')
   })
 
-  test('pages sort by their name, never by a column the API cannot sort', () => {
+  test('the page, path and updated columns name the field they sort by, and no other column does', () => {
     const columns = setup('CwaPagePrimaryPageTemplate').findComponent({ name: 'ListContent' }).props('columns')
-    expect(columns.filter((column: { sort?: string }) => column.sort)).toEqual([expect.objectContaining({ label: 'Page', sort: 'reference' })])
+    expect(columns.filter((column: { sort?: string }) => column.sort)).toEqual([
+      expect.objectContaining({ label: 'Page', sort: 'reference' }),
+      expect.objectContaining({ label: 'Path', sort: 'route.path' }),
+      expect.objectContaining({ sort: 'modifiedAt' }),
+    ])
   })
 
   test('the loaded pages are handed over to read their routes', () => {

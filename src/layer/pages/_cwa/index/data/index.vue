@@ -14,11 +14,11 @@
       >
         <div
           role="row"
-          class="cwa:flex cwa:h-10 cwa:items-center cwa:border-b cwa:border-line cwa:px-4"
+          class="cwa:flex cwa:h-10 cwa:items-center cwa:bg-button cwa:px-4"
         >
           <span
             role="columnheader"
-            class="cwa:text-helper cwa:text-fg-muted"
+            class="cwa:text-label cwa:text-fg"
           >Type</span>
         </div>
       </div>

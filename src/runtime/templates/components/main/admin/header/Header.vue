@@ -358,7 +358,7 @@ const unpublishedItems = computed<MenuItem[]>(() => unpublished.value.map((iri) 
   return {
     label: (type && (resourcesConfig as Record<string, { name?: string }>)[type]?.name) || type || 'Component',
     description: unpublishedDescription(iri, data?.publishedAt),
-    dot: 'cwa:bg-warning',
+    dot: !isNewResource(iri) && data?.publishedAt ? 'cwa:bg-accent-fg' : 'cwa:bg-warning',
     onSelect: async () => {
       const { selectOnPage } = await import('#cwa/admin/editing/manageable-instances')
       selectOnPage($cwa, iri)

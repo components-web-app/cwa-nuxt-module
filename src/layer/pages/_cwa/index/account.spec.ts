@@ -427,7 +427,7 @@ describe('the profile page', () => {
       await setup(withPreferences)
 
       expect(tabs().map(item => item.textContent?.trim())).toEqual(['Quick links', 'Account settings'])
-      expect(document.querySelector('[role="tablist"] [data-testid="tab-indicator"]')).not.toBeNull()
+      expect(document.querySelector('[role="tablist"]')!.getAttribute('aria-orientation')).toBe('vertical')
       expect(selected()).toEqual(['Quick links'])
       expect(shownPanels()).toHaveLength(1)
       expect(shownPanels()[0]!.id).toBe(tab('Quick links').getAttribute('aria-controls'))
@@ -452,7 +452,7 @@ describe('the profile page', () => {
       await setup(withPreferences)
       tab('Quick links').focus()
 
-      for (const [key, label] of [['ArrowRight', 'Account settings'], ['ArrowRight', 'Quick links'], ['ArrowLeft', 'Account settings'], ['Home', 'Quick links'], ['End', 'Account settings']] as const) {
+      for (const [key, label] of [['ArrowDown', 'Account settings'], ['ArrowDown', 'Quick links'], ['ArrowUp', 'Account settings'], ['Home', 'Quick links'], ['End', 'Account settings']] as const) {
         await press(key)
         expect(selected()).toEqual([label])
         expect(document.activeElement).toBe(tab(label))

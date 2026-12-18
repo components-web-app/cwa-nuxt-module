@@ -38,8 +38,8 @@ import { definePageMeta } from '#imports'
 
 const columns = [
   { label: 'Layout', sort: 'reference' },
-  { label: 'Pages', width: '5rem', align: 'end' as const },
-  { label: 'Updated', width: '8rem', align: 'end' as const },
+  { label: 'Pages', width: '5rem', align: 'end' as const, sort: 'pageCount' },
+  { label: 'Updated', width: '8rem', align: 'end' as const, sort: 'modifiedAt' },
   { label: 'Actions', width: '3rem', labelHidden: true },
 ]
 

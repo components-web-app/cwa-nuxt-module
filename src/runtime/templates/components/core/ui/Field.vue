@@ -170,7 +170,8 @@ watch(() => inactive, (now) => {
     <p
       v-else-if="description"
       :id="helperId"
-      class="cwa:mt-2 cwa:mb-0 cwa:text-helper cwa:text-fg-muted"
+      class="cwa:mb-0 cwa:text-helper cwa:text-fg-muted"
+      :class="ownLabel ? 'cwa:-mt-2' : 'cwa:mt-2'"
     >
       {{ description }}
     </p>

@@ -78,7 +78,7 @@ function choose(next: unknown) {
           :key="option.value"
           :value="option.value"
           :class="[focusRingInset, { [segmentDisabled]: disabled || unbound }]"
-          class="cwa:h-full cwa:cursor-pointer cwa:whitespace-nowrap cwa:px-4 cwa:text-control cwa:text-fg-secondary cwa:transition-colors cwa:duration-(--cwa-duration-fast) cwa:enabled:hover:bg-field-hover cwa:focus-visible:z-1 cwa:disabled:cursor-not-allowed cwa:data-[state=on]:bg-surface cwa:data-[state=on]:text-fg cwa:data-[state=on]:shadow-[inset_0_0_0_3px_var(--cwa-color-field)] cwa:motion-reduce:transition-none"
+          class="cwa:h-full cwa:cursor-pointer cwa:whitespace-nowrap cwa:px-4 cwa:text-control cwa:text-fg-secondary cwa:transition-colors cwa:duration-(--cwa-duration-fast) cwa:enabled:hover:bg-field-hover cwa:focus-visible:z-1 cwa:disabled:cursor-not-allowed cwa:data-[state=on]:bg-accent cwa:data-[state=on]:text-white cwa:data-[state=on]:enabled:hover:bg-accent-hover cwa:motion-reduce:transition-none"
         >
           <OptionIcon
             v-if="option.icon"

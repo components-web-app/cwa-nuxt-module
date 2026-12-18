@@ -4,7 +4,7 @@ import { mount, RouterLinkStub } from '@vue/test-utils'
 import { axe } from '../../../../../test/utils/axe'
 import { drawsFocusRing } from '../../../../../test/utils/focus-ring'
 import Stat from './Stat.vue'
-import { statLook, statTones } from '../core/ui/kit-looks'
+import { hoverLine, statLook, statTones } from '../core/ui/kit-looks'
 
 type Props = InstanceType<typeof Stat>['$props']
 
@@ -82,10 +82,10 @@ describe('CwaUiStat', () => {
     expect(wrapper.findAll('a')).toHaveLength(0)
     expect(wrapper.element.hasAttribute('tabindex')).toBe(false)
     expect(wrapper.classes()).toContain(statLook.tile)
-    expect(wrapper.classes()).not.toContain(statLook.tileHover)
+    expect(wrapper.classes()).not.toEqual(expect.arrayContaining(hoverLine.split(' ')))
   })
 
-  test('with a link the whole tile is one link, named by what it shows, with a focus ring and its hover fill', () => {
+  test('with a link the whole tile is one link, named by what it shows, with a focus ring and a line sliding in on hover', () => {
     const wrapper = mountStat({ label: 'Revenue', value: '£1,240', change: up, caption: 'vs previous 30 days', to: '/_cwa/orders' })
 
     const link = wrapper.getComponent(RouterLinkStub)
@@ -96,8 +96,7 @@ describe('CwaUiStat', () => {
     expect(link.attributes('aria-label')).toBeUndefined()
     expect(link.findAll('dt, dd').map(part => part.text())).toEqual(['Revenue', '£1,240', 'Up 12%', 'vs previous 30 days'])
     expect(drawsFocusRing(link.classes())).toBe(true)
-    expect(link.classes()).toEqual(expect.arrayContaining([statLook.tile, statLook.tileHover, 'cwa:group']))
-    expect(wrapper.get('dd:last-child').classes()).toContain(statLook.captionHover)
+    expect(link.classes()).toEqual(expect.arrayContaining([statLook.tile, 'cwa:relative', ...hoverLine.split(' ')]))
   })
 
   test('loading keeps the value\'s line and the change\'s line, each holding a skeleton in place of its text, and says it is busy', () => {

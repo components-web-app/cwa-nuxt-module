@@ -1,14 +1,16 @@
-<!-- A titled section of a form whose fields sit in one or two columns. -->
+<!-- A titled section: on a page its rows sit in a dark container, in a dialog they sit on the dialog itself. -->
 <script setup lang="ts">
 import { inject, useId } from 'vue'
 import type { VNode } from 'vue'
 import { countItems } from '../core/ui/count-items'
-import { sectionHeadingKey } from '../core/ui/field-keys'
+import { plainSectionsKey, sectionHeadingKey } from '../core/ui/field-keys'
 
-const { title, description, columns = 1 } = defineProps<{
+const { title, description, columns = 1, colSpan = 1, rowSpan = 1 } = defineProps<{
   title?: string
   description?: string
   columns?: 1 | 2
+  colSpan?: 1 | 2 | 3
+  rowSpan?: 1 | 2
 }>()
 
 const slots = defineSlots<{
@@ -16,11 +18,15 @@ const slots = defineSlots<{
   action?: () => unknown
 }>()
 
+const plain = inject(plainSectionsKey, false)
+const colSpans = { 1: undefined, 2: 'cwa:@2xl/sections:col-span-2', 3: 'cwa:@2xl/sections:col-span-2 cwa:@5xl/sections:col-span-3' }
+
 function gridClasses() {
-  if (columns !== 2) return []
+  if (columns !== 2) return plain ? ['cwa:gap-y-stack'] : ['cwa:form-rows']
   const count = countItems(slots.default?.())
-  if (count < 2) return ['cwa:gap-x-4']
-  return ['cwa:gap-x-4', 'cwa:@lg:grid-cols-2', ...(count % 2 ? ['cwa:@lg:*:first:col-span-2'] : [])]
+  const gaps = ['cwa:gap-y-stack', 'cwa:gap-x-4', ...(plain ? [] : ['cwa:p-5'])]
+  if (count < 2) return gaps
+  return [...gaps, 'cwa:@lg:grid-cols-2', ...(count % 2 ? ['cwa:@lg:*:first:col-span-2'] : [])]
 }
 
 const headingId = useId()
@@ -31,7 +37,8 @@ const heading = inject(sectionHeadingKey, 'h3')
   <section
     :aria-labelledby="title ? headingId : undefined"
     data-testid="form-section"
-    class="cwa:@container cwa:border-line cwa:not-first:mt-section cwa:not-first:border-t cwa:not-first:pt-section"
+    class="cwa:@container cwa:not-first:mt-section"
+    :class="[colSpans[colSpan], { 'cwa:@2xl/sections:row-span-2': rowSpan === 2, 'cwa:border-line cwa:not-first:border-t cwa:not-first:pt-section': plain }]"
   >
     <div
       v-if="title"
@@ -41,7 +48,7 @@ const heading = inject(sectionHeadingKey, 'h3')
         <component
           :is="heading"
           :id="headingId"
-          class="cwa:m-0 cwa:text-section cwa:text-fg-secondary"
+          class="cwa:m-0 cwa:text-section cwa:text-fg"
         >
           {{ title }}
         </component>
@@ -56,8 +63,8 @@ const heading = inject(sectionHeadingKey, 'h3')
     </div>
     <div
       data-testid="form-section-grid"
-      class="cwa:grid cwa:grid-cols-1 cwa:gap-y-stack"
-      :class="gridClasses()"
+      class="cwa:grid cwa:grid-cols-1"
+      :class="[gridClasses(), { 'cwa:bg-surface': !plain }]"
     >
       <slot />
     </div>

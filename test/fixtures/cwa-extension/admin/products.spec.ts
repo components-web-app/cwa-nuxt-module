@@ -193,7 +193,7 @@ describe('the fixture extension\'s page-data list of products', () => {
     mount(ProductsList, { attachTo: document.body })
     await flushPromises()
 
-    expect([...document.querySelectorAll('[data-testid="fixture-from-price"]')].map(cell => cell.textContent)).toEqual(['£9.99'])
+    await vi.waitFor(() => expect([...document.querySelectorAll('[data-testid="fixture-from-price"]')].map(cell => cell.textContent)).toEqual(['£9.99']))
   })
 
   test('the row\'s link opens the page-data dialog for that item, as the type in its URL', () => {

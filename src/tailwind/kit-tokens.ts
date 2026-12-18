@@ -8,7 +8,7 @@ export type KitTokenValue = string | { mix: string, percent: number }
 
 export const kitColourTokens = [
   { name: 'surface', use: 'Bar, modal and page', dark: '#1c1917', light: '#ffffff' },
-  { name: 'surface-raised', use: 'Modal footer, stat tile', dark: '#292524', light: '#f5f5f4' },
+  { name: 'surface-raised', use: 'Admin page, modal footer', dark: '#292524', light: '#f5f5f4' },
   { name: 'surface-menu', use: 'Menu, popover and toast', dark: '#292524', light: '#ffffff' },
   { name: 'surface-info', use: 'Information popover, dark in both themes, with white text', dark: '#0c0a09', light: '#1c1917' },
   { name: 'accent-on-info', use: 'An information popover\'s ⓘ and title, and a scheduled status glyph on it', dark: '#60a5fa', light: '#60a5fa' },
@@ -114,18 +114,14 @@ function badgePairs(): KitContrastPair[] {
 }
 
 function statPairs(): KitContrastPair[] {
-  const { tile, hover, label, value, caption, captionHover, tones } = statLookColours()
+  const { tile, label, value, caption, tones } = statLookColours()
   const toneNames = Object.keys(tones) as StatTone[]
   return [
     { fg: asKitColour(label), bg: asKitColour(tile), min: 4.5 as const, use: 'Stat tile label' },
-    { fg: asKitColour(label), bg: asKitColour(hover), min: 4.5 as const, use: 'Linked stat tile label on hover' },
     { fg: asKitColour(value), bg: asKitColour(tile), min: 4.5 as const, use: 'Stat tile value' },
-    { fg: asKitColour(value), bg: asKitColour(hover), min: 4.5 as const, use: 'Linked stat tile value on hover' },
     { fg: asKitColour(caption), bg: asKitColour(tile), min: 4.5 as const, use: 'Stat tile caption' },
-    { fg: asKitColour(captionHover), bg: asKitColour(hover), min: 4.5 as const, use: 'Linked stat tile caption on hover' },
     ...toneNames.flatMap(tone => [
       { fg: asKitColour(tones[tone]), bg: asKitColour(tile), min: 4.5 as const, use: `Stat tile ${tone} change and its arrow` },
-      { fg: asKitColour(tones[tone]), bg: asKitColour(hover), min: 4.5 as const, use: `Linked stat tile ${tone} change and its arrow on hover` },
     ]),
   ]
 }
@@ -212,6 +208,9 @@ export const kitContrastPairs: KitContrastPair[] = [
   ...buttonPairs(),
   ...badgePairs(),
   ...statPairs(),
+  { fg: 'fg', bg: 'button', min: 4.5, use: 'Table header' },
+  { fg: 'fg-muted', bg: 'surface-raised', min: 4.5, use: 'Section description, unselected page section' },
+  { fg: 'fg', bg: 'field', min: 4.5, use: 'Selected page section and its edge' },
 ]
 
 export function kitTokenCss(value: KitTokenValue): string {

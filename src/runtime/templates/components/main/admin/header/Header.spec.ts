@@ -532,7 +532,7 @@ describe('Header', () => {
       const menu = wrapper.findAllComponents({ name: 'CwaUiMenu' }).find(each => each.props('label') === 'Unpublished on this page')!
 
       expect(menu.find('[data-testid="unpublished-count"]').exists()).toBe(true)
-      expect(menu.props('items').every((item: MenuItem) => item.dot === 'cwa:bg-warning')).toBe(true)
+      expect(menu.props('items').map((item: MenuItem) => item.dot)).toEqual(['cwa:bg-warning', 'cwa:bg-accent-fg', 'cwa:bg-warning'])
       expect(menu.props('items').map(({ label, description }: MenuItem) => ({ label, description }))).toEqual([
         { label: (config as any).name, description: 'Draft' },
         { label: 'Unconfigured', description: `Scheduled ${formatDateTime(future)}` },

@@ -114,9 +114,9 @@ const endpoint = ref<string>()
 
 const columns = [
   { label: 'Title', sort: 'title' },
-  { label: 'Path', width: 'minmax(0,1fr)', wide: true },
+  { label: 'Path', width: 'minmax(0,1fr)', wide: true, sort: 'route.path' },
   { label: 'Status', width: '17.5rem' },
-  { label: 'Updated', width: '8rem', align: 'end' as const },
+  { label: 'Updated', width: '8rem', align: 'end' as const, sort: 'modifiedAt' },
   { label: 'Actions', width: '6rem', labelHidden: true },
 ]
 

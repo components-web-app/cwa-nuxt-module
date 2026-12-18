@@ -3,7 +3,7 @@
 import { focusRing } from '#cwa/templates/components/core/ui/focus-ring'
 import type { RouteLocationRaw } from 'vue-router'
 import { NuxtLink } from '#components'
-import { statLook, statTones } from '../core/ui/kit-looks'
+import { hoverLine, statLook, statTones } from '../core/ui/kit-looks'
 import type { StatDirection, StatTone } from '../core/ui/kit-looks'
 
 export interface StatChange {
@@ -34,7 +34,7 @@ const arrows: Record<StatDirection, string> = {
 }
 
 const tileClass = 'cwa:flex cwa:min-w-0 cwa:flex-col cwa:p-4'
-const linkClass = `${focusRing} cwa:group cwa:block cwa:no-underline ${statLook.tileHover} cwa:transition-colors cwa:duration-(--cwa-duration-fast) cwa:ease-out cwa:motion-reduce:transition-none`
+const linkClass = `${focusRing} cwa:relative cwa:no-underline ${hoverLine}`
 const changeClass = 'cwa:m-0 cwa:mt-1 cwa:flex cwa:items-center cwa:gap-1 cwa:text-helper cwa:font-medium cwa:tabular-nums'
 </script>
 
@@ -102,7 +102,7 @@ const changeClass = 'cwa:m-0 cwa:mt-1 cwa:flex cwa:items-center cwa:gap-1 cwa:te
       <dd
         v-if="caption"
         class="cwa:m-0 cwa:mt-0.5 cwa:text-helper cwa:break-words"
-        :class="[statLook.caption, to && statLook.captionHover]"
+        :class="statLook.caption"
       >
         {{ caption }}
       </dd>

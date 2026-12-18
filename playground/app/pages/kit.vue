@@ -53,6 +53,8 @@ import KitWorkbench from '../kit/KitWorkbench.vue'
 import KitLabs from '../kit/KitLabs.vue'
 import KitItemList from '../kit/KitItemList.vue'
 import KitStats from '../kit/KitStats.vue'
+import KitSections from '../kit/KitSections.vue'
+import type { DialogTab } from '#cwa/templates/components/core/ui/dialog-form'
 import KitImageAlt from '../kit/KitImageAlt.vue'
 import { useKitWorkbench } from '../kit/workbench-state'
 import KitPractice from '../kit/KitPractice.vue'
@@ -291,7 +293,9 @@ const kitDescriptors = [
 ]
 const secretConflict = fakeFieldModel<string | { set: boolean } | null>('typed value', 'conflict', { set: true })
 const secretSet = fakeFieldModel<string | { set: boolean } | null>({ set: true })
-const pageForm = fakeDialogForm({ siteName: 'Shaker kitchens', canonicalUrl: 'https://shaker.example', maintenanceModeEnabled: false })
+const pageForm = fakeDialogForm({ siteName: 'Shaker kitchens', canonicalUrl: 'https://shaker.example', maintenanceModeEnabled: false, showBanner: true })
+const pageTab = ref('general')
+const pageTabs: DialogTab[] = [{ label: 'General', key: 'general', fields: { siteName: 'Site name', canonicalUrl: 'Canonical URL' } }, { label: 'Maintenance', key: 'maintenance', fields: { maintenanceModeEnabled: 'Enable maintenance mode' } }]
 const confirm = useCwaConfirm()
 const confirmResult = ref('')
 
@@ -1331,7 +1335,7 @@ const badgeTones = [
           Admin pages: FormGroup
         </h2>
         <p class="kit-note">
-          An admin page with a form (site settings) uses the dialog's Save model on the page: a local copy, nothing sent as you type, and one count, on Save. Cancel and leaving the page ask first while anything is unsaved, and closing the tab gets the browser's prompt. Its sections' headings are <code>h2</code>. This sample uses <code>fakeDialogForm()</code>.
+          An admin page with a form (site settings) uses the dialog's Save model on the page: a local copy, nothing sent as you type, and one count, on Save. Cancel and leaving the page ask first while anything is unsaved, and closing the tab gets the browser's prompt. With <code>tabs</code> it gets a menu down the left, or a scrolling row on a narrow screen. Cancel and Save stay at the bottom of the screen until the form ends. Its sections' headings are <code>h2</code>. This sample uses <code>fakeDialogForm()</code>.
         </p>
         <div class="kit-stack">
           <div class="kit-row">
@@ -1342,31 +1346,59 @@ const badgeTones = [
               @click="pageForm.failNext({ canonicalUrl: 'Enter a full address, like https://example.com.' })"
             />
           </div>
-          <FormGroup
-            :form="pageForm"
-            data-testid="kit-form-group"
-            @save="pageForm.save()"
-          >
-            <CwaUiFormSection title="General">
-              <CwaUiInput
-                field="siteName"
-                label="Site name"
-                width="full"
-              />
-              <CwaUiInput
-                field="canonicalUrl"
-                label="Canonical URL"
-                type="url"
-                width="full"
-              />
-            </CwaUiFormSection>
-            <CwaUiFormSection title="Maintenance">
-              <CwaUiToggle
-                field="maintenanceModeEnabled"
-                label="Enable maintenance mode"
-              />
-            </CwaUiFormSection>
-          </FormGroup>
+          <div class="kit-page">
+            <FormGroup
+              v-model:tab="pageTab"
+              :form="pageForm"
+              :tabs="pageTabs"
+              data-testid="kit-form-group"
+              @save="pageForm.save()"
+            >
+              <template #general>
+                <CwaUiFormSection title="General">
+                  <CwaUiInput
+                    field="siteName"
+                    label="Site name"
+                    width="full"
+                  />
+                  <CwaUiInput
+                    field="canonicalUrl"
+                    label="Canonical URL"
+                    type="url"
+                    width="full"
+                  />
+                </CwaUiFormSection>
+              </template>
+              <template #maintenance>
+                <CwaUiFormSection
+                  title="Maintenance"
+                  description="Rows in a section are divided by a line in the page's colour."
+                >
+                  <CwaUiToggle
+                    field="maintenanceModeEnabled"
+                    label="Enable maintenance mode"
+                    description="Visitors see the maintenance page."
+                  />
+                  <CwaUiToggle
+                    field="showBanner"
+                    label="Show a notice to people signed in"
+                  />
+                </CwaUiFormSection>
+              </template>
+            </FormGroup>
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="kit-sections">
+        <h2 id="kit-sections">
+          Sections
+        </h2>
+        <p class="kit-note">
+          <code>CwaUiFormSection</code> has its title above a dark container. <code>CwaUiSectionGrid</code> lays sections out in two or three columns, and a section's <code>col-span</code> and <code>row-span</code> say how much room it takes, for an extension's dashboard or reports. Narrow, they stack.
+        </p>
+        <div class="kit-page">
+          <KitSections />
         </div>
       </section>
 
@@ -1377,7 +1409,9 @@ const badgeTones = [
         <p class="kit-note">
           <code>CwaUiStat</code> shows one figure the app has already formatted, with an optional change and caption. A change's <code>direction</code> is said in words and drawn as an arrow; its <code>tone</code> is the colour, separate because a rise can be bad. With <code>to</code> the whole tile is one link. The app lays tiles out in its own grid, here <code>repeat(auto-fill, minmax(min(10rem, 100%), 1fr))</code>.
         </p>
-        <KitStats />
+        <div class="kit-page">
+          <KitStats />
+        </div>
       </section>
 
       <section aria-labelledby="kit-item-lists">
@@ -1387,7 +1421,9 @@ const badgeTones = [
         <p class="kit-note">
           <code>CwaUiItemList</code> lists things an admin opens, up to about 50, inside a <code>CwaUiFormSection</code> whose <code>#action</code> holds Add. No <code>items</code> means loading. After an add or a delete call <code>focusItem(key)</code>. <code>CwaUiDataTable</code> is for figures to read: below 30rem each row stacks. A column with <code>rowHeader</code> names each row, columns sharing a <code>group</code> get one header above them (stacked, "PDF · Turnover"), and <code>summary</code> rows, such as a total, close the table.
         </p>
-        <KitItemList />
+        <div class="kit-page">
+          <KitItemList />
+        </div>
       </section>
 
       <section aria-labelledby="kit-descriptor-fields">
@@ -1528,6 +1564,18 @@ const badgeTones = [
 @media (min-width: 640px) {
   .kit {
     padding: 2rem 2.5rem 4rem;
+  }
+}
+
+.kit-page {
+  padding: 1.5rem;
+  background: var(--cwa-color-surface-raised);
+}
+
+@media (max-width: 40rem) {
+  .kit-page {
+    margin-inline: -1rem;
+    padding-inline: 1rem;
   }
 }
 
