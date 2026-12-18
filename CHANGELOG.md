@@ -6,6 +6,8 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [2.0.0-alpha.61] - 2026-12-18
 
+Needs api-components-bundle 2.0.0-alpha.72 for sorting by updated date, route and page count: with an older one those column headers can't be clicked.
+
 ### Added
 
 - `CwaUiPeriodPicker` chooses the dates a report covers: a day, week, month, quarter or year, the one before or after, a quick choice or any range [#780](https://github.com/components-web-app/cwa-nuxt-module/pull/780)
