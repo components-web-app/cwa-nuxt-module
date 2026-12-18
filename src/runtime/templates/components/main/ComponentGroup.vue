@@ -84,7 +84,7 @@ import type { CwaComponentGroupPair } from '#cwa/templates/components/main/_part
 import type { CwaAllowedComponent } from '#cwa/types'
 import ComponentPosition from '#cwa/templates/components/core/ComponentPosition.vue'
 import ResourceLoader from '#cwa/templates/components/core/ResourceLoader.vue'
-import { CwaResourceApiStatuses, NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
+import { CwaResourceApiStatuses, isNewResource } from '#cwa/storage/stores/resources/state'
 import { useCwa } from '#cwa/composables/cwa'
 import { useCwaResourceManageable } from '#cwa/composables/internal/cwa-resource-manageable'
 import Spinner from '#cwa/templates/components/ui/Spinner.vue'
@@ -165,7 +165,7 @@ useComponentGroupEvents(componentPositions, $cwa, {
 })
 
 const isNewPosition = computed(() => {
-  return props.location === NEW_RESOURCE_IRI
+  return isNewResource(props.location)
 })
 
 function getResourceKey(positionIri: string) {

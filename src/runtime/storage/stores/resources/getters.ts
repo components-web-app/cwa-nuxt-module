@@ -15,6 +15,7 @@ import {
 
   CwaResourceApiStatuses,
 
+  isNewResource,
   NEW_RESOURCE_IRI,
 } from './state'
 import type { CwaCurrentResourceInterface, CwaResourcesStateInterface } from './state'
@@ -119,7 +120,7 @@ export default function (resourcesState: CwaResourcesStateInterface): CwaResourc
   const getChildIris = computed(() => {
     return (iri: string, addResourceEvent: undefined | AddResourceEvent) => {
       const childIris: string[] = []
-      if (iri === NEW_RESOURCE_IRI) {
+      if (isNewResource(iri)) {
         return childIris
       }
 

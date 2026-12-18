@@ -49,6 +49,7 @@ vi.mock('#cwa/resources/resource-utils', () => {
 vi.mock('#cwa/storage/stores/resources/state', () => {
   return {
     NEW_RESOURCE_IRI: '__new__',
+    isNewResource: (iri: string) => iri === '__new__',
   }
 })
 

@@ -8,7 +8,7 @@ import { useCwa } from '#imports'
 import { CwaResourceTypes, getPublishedResourceState, getResourceTypeFromIri } from '#cwa/resources/resource-utils'
 import { FOCUS_CUTOUT_OFFSET, FOCUS_CUTOUT_RADIUS, focusRadiusAt, saveOutlineStyle, useSaveOutline } from '#cwa/admin/editing/save-outline'
 import { toneBehind } from '#cwa/admin/editing/tone-behind'
-import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
+import { isNewResource } from '#cwa/storage/stores/resources/state'
 import { instancesOf } from '#cwa/admin/editing/manageable-instances'
 
 const props = defineProps<{
@@ -60,7 +60,7 @@ const fieldStates = computed(() => {
   if (!current) {
     return []
   }
-  const iris = current === NEW_RESOURCE_IRI ? [current] : $cwa.resources.findAllPublishableIris(current)
+  const iris = isNewResource(current) ? [current] : $cwa.resources.findAllPublishableIris(current)
   return iris.flatMap(each => Object.values($cwa.resources.getResource(each).value?.fieldStates ?? {}))
 })
 

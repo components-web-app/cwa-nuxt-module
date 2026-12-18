@@ -1,6 +1,6 @@
 // Decides the page HTML's Surrogate-Key and Cache-Control from the API responses it used.
 import { getResourceTypeFromIri } from '#cwa/resources/resource-utils'
-import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
+import { isNewResource } from '#cwa/storage/stores/resources/state'
 
 export const SURROGATE_KEY_SEPARATOR = ', '
 
@@ -105,7 +105,7 @@ export function mergeCacheDirectives(a: ApiCacheDirectives, b: ApiCacheDirective
 }
 
 function storedIris(ids: string[], dataOf?: (id: string) => unknown): string[] {
-  return ids.filter(id => id !== NEW_RESOURCE_IRI && (getResourceTypeFromIri(id) !== undefined || (dataOf?.(id) as { '@id'?: unknown } | undefined)?.['@id'] === id))
+  return ids.filter(id => !isNewResource(id) && (getResourceTypeFromIri(id) !== undefined || (dataOf?.(id) as { '@id'?: unknown } | undefined)?.['@id'] === id))
 }
 
 export function buildPageCacheHeaders({ ids, dataOf, api, options }: BuildPageCacheHeadersEvent): PageCacheDecision {

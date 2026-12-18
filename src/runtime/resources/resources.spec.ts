@@ -1,4 +1,4 @@
-import { describe, test, expect, vi } from 'vitest'
+import { afterEach, describe, test, expect, vi } from 'vitest'
 import { computed, isRef, reactive, ref } from 'vue'
 import { Resources } from './resources'
 import { CwaResourceApiStatuses } from '#cwa/storage/stores/resources/state'
@@ -1627,6 +1627,32 @@ describe('Resources', () => {
       const { resources } = createResources(undefined, mockStore)
       expect(resources.getPendingResource('/_/component_positions/a')).toBe(pending)
       expect(resources.getPendingResource('/_/component_positions/b')).toBeUndefined()
+    })
+  })
+
+  describe('isNewResource', () => {
+    test.each([
+      ['the component being added', '__new__', true],
+      ['a saved component', '/component/html_contents/1', false],
+      ['a new component\'s position', '/_/component_positions/__new__', false],
+      ['an empty string', '', false],
+    ])('%s', (_, iri, expected) => {
+      expect(createResources().resources.isNewResource(iri)).toBe(expected)
+    })
+  })
+
+  describe('getResourceTypeFromIri', () => {
+    afterEach(() => utils.ResourceTypeFromIri.setPathPrefix(undefined))
+
+    test.each([undefined, '/_api'])('names the type of an IRI with the API path prefix %s', (prefix) => {
+      utils.ResourceTypeFromIri.setPathPrefix(prefix)
+      const { resources } = createResources()
+      const typeOf = (iri: string) => resources.getResourceTypeFromIri(`${prefix ?? ''}${iri}`)
+      expect([typeOf('/page_data/blog_article_datas/1'), typeOf('/component/html_contents/1'), typeOf('/_/pages/1')]).toEqual([utils.CwaResourceTypes.PAGE_DATA, utils.CwaResourceTypes.COMPONENT, utils.CwaResourceTypes.PAGE])
+    })
+
+    test.each(['/fixture/orders/1', '__new__', ''])('"%s" has no type', (iri) => {
+      expect(createResources().resources.getResourceTypeFromIri(iri)).toBeUndefined()
     })
   })
 

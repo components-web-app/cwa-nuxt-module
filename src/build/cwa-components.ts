@@ -29,6 +29,7 @@ export function cwaComponentDirs(root: string, exists: (dirPath: string) => bool
 export function addCwaImports({ resolve }: CwaModuleContext) {
   addImportsDir(resolve('./runtime/composables'))
   addImports({ name: 'useCwaAdminItem', from: resolve('./layer/_composables/useCwaAdminItem') })
+  addImports({ name: 'CwaResourceTypes', from: resolve('./runtime/resources/resource-utils') })
   for (const [name, file] of [['CwaAdminListRow', 'ListRow'], ['CwaAdminListCell', 'ListCell'], ['CwaAdminResourceId', 'ResourceIdDetail']]) {
     addComponent({ name: name!, filePath: resolve(`./runtime/templates/components/core/admin/${file}.vue`) })
   }
