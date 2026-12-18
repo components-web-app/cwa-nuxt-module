@@ -2743,7 +2743,7 @@ test('81. the Dashboard lays its areas out as cards of one height in three colum
     await page.setViewportSize({ width, height: 900 })
     await settle()
     const layout = await page.evaluate(() => {
-      const heading = [...document.querySelectorAll('h2')].find(found => found.textContent.trim() === 'Areas')
+      const heading = [...document.querySelectorAll('h2')].find(found => found.textContent.trim() === 'Content')
       const cards = [...document.querySelector(`ul[aria-labelledby="${heading.id}"]`).children].map(card => card.getBoundingClientRect())
       const heights = Map.groupBy(cards, card => Math.round(card.top))
       return {
@@ -2754,7 +2754,7 @@ test('81. the Dashboard lays its areas out as cards of one height in three colum
         mains: document.querySelectorAll('main, [role="main"]').length,
       }
     })
-    assert(layout.lefts.length === columns, `At ${width}px Areas has ${layout.lefts.length} columns`)
+    assert(layout.lefts.length === columns, `At ${width}px Content has ${layout.lefts.length} columns`)
     assert(layout.lefts[0] === layout.title, `At ${width}px the cards start at ${layout.lefts[0]}, the heading at ${layout.title}`)
     assert(layout.uneven === 0, `At ${width}px ${layout.uneven} rows have cards of different heights`)
     assert(layout.wide <= width, `At ${width}px the page is ${layout.wide}px wide`)
@@ -4143,7 +4143,7 @@ test('122. the Dashboard\'s Needs attention panel appears above the cards withou
     await settle()
     const placed = await page.evaluate(() => {
       const box = document.querySelector('[data-testid="dashboard-attention"]').getBoundingClientRect()
-      return { left: Math.round(box.left), bottom: box.bottom, title: Math.round(document.querySelector('h1').getBoundingClientRect().left), cards: [...document.querySelectorAll('h2')].find(found => found.textContent.trim() === 'Areas').getBoundingClientRect().top, wide: document.documentElement.scrollWidth }
+      return { left: Math.round(box.left), bottom: box.bottom, title: Math.round(document.querySelector('h1').getBoundingClientRect().left), cards: [...document.querySelectorAll('h2')].find(found => found.textContent.trim() === 'Content').getBoundingClientRect().top, wide: document.documentElement.scrollWidth }
     })
     assert(placed.left === placed.title && placed.bottom <= placed.cards && placed.wide <= width, `At ${width}px the panel is at ${JSON.stringify(placed)}`)
     process.env.FONT_SHOTS && await page.screenshot({ path: `${process.env.FONT_SHOTS}/cards-attention-${width}.png`, fullPage: true })

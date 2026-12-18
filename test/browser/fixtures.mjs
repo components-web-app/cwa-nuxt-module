@@ -179,6 +179,7 @@ export const test = base.extend({
       expect(cspViolations, 'Content Security Policy violations').toEqual([])
       expect(errors, 'Uncaught page errors').toEqual([])
       expect(consoleErrors.filter(message => !allowedConsoleErrors.some(pattern => pattern.test(message))), 'Console errors').toEqual([])
+      await page.close()
       finished = true
     }
     finally {
