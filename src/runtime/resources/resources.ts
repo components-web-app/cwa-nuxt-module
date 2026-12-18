@@ -2,7 +2,7 @@
 import { computed, inject } from 'vue'
 import type { ComputedRef } from 'vue'
 import type { CwaResourcesStoreInterface, ResourcesStore } from '../storage/stores/resources/resources-store'
-import { CwaResourceApiStatuses, NEW_RESOURCE_IRI } from '../storage/stores/resources/state'
+import { CwaResourceApiStatuses, isNewResource, NEW_RESOURCE_IRI } from '../storage/stores/resources/state'
 import type { CwaCurrentResourceInterface } from '../storage/stores/resources/state'
 import type { CwaFetcherStoreInterface, FetcherStore } from '../storage/stores/fetcher/fetcher-store'
 import type { FetchStatus, NestedJsonStructure } from '../storage/stores/fetcher/state'
@@ -175,6 +175,14 @@ export class Resources {
         percent,
       }
     })
+  }
+
+  public isNewResource(iri: string): boolean {
+    return isNewResource(iri)
+  }
+
+  public getResourceTypeFromIri(iri: string): CwaResourceTypes | undefined {
+    return getResourceTypeFromIri(iri)
   }
 
   public isPageDataResource(iri: string) {

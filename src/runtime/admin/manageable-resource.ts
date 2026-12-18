@@ -1,7 +1,7 @@
 // Makes one rendered resource selectable in edit mode: its elements, clicks, keyboard access and stack item.
 import { resourcesConfig } from '#build/cwa-config'
 import { CwaResourceTypes, getResourceTypeFromIri } from '#cwa/resources/resource-utils'
-import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
+import { isNewResource } from '#cwa/storage/stores/resources/state'
 import { consola } from 'consola'
 import throttle from 'lodash-es/throttle'
 import type { DebouncedFunc } from 'lodash-es/debounce'
@@ -358,7 +358,7 @@ export default class ManageableResource {
       clickTarget,
       displayName: this.displayName,
       managerTabs: markRaw(this.tabResolver.resolve({
-        resourceType: getResourceTypeFromIri(this.currentIri.value) ?? (this.currentIri.value === NEW_RESOURCE_IRI ? CwaResourceTypes.COMPONENT : undefined),
+        resourceType: getResourceTypeFromIri(this.currentIri.value) ?? (isNewResource(this.currentIri.value) ? CwaResourceTypes.COMPONENT : undefined),
         resourceConfig: this.resourceConfig,
         resource: this.currentResource,
       })),
@@ -369,7 +369,7 @@ export default class ManageableResource {
 
   private get isComponent() {
     const iri = this.currentIri?.value
-    return !!iri && (iri === NEW_RESOURCE_IRI || getResourceTypeFromIri(iri) === CwaResourceTypes.COMPONENT)
+    return !!iri && (isNewResource(iri) || getResourceTypeFromIri(iri) === CwaResourceTypes.COMPONENT)
   }
 
   private get currentResource() {

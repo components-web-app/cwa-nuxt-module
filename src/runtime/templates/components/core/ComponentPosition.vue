@@ -22,7 +22,7 @@ import { useCwa, useCwaResource } from '#imports'
 import { useCwaResourceManageable } from '#cwa/composables/internal/cwa-resource-manageable'
 import type { IriProp } from '#cwa/composables/cwa-resource'
 import type { ManageableResourceOps } from '#cwa/admin/manageable-resource'
-import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
+import { isNewResource, NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
 
 const ComponentPlaceholder = defineAsyncComponent(() => import('./ComponentPlaceholder.vue'))
 
@@ -46,7 +46,7 @@ const componentIri = computed(() => {
     return NEW_RESOURCE_IRI
   }
   const iri = positionComponentIri.value
-  if (iri === NEW_RESOURCE_IRI) {
+  if (isNewResource(iri)) {
     return iri
   }
   if (!iri) {
