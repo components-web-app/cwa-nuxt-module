@@ -4,6 +4,8 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+## [2.0.0-alpha.61] - 2026-12-18
+
 ### Added
 
 - `CwaUiPeriodPicker` chooses the dates a report covers: a day, week, month, quarter or year, the one before or after, a quick choice or any range [#780](https://github.com/components-web-app/cwa-nuxt-module/pull/780)
@@ -895,7 +897,8 @@ Needs api-components-bundle 2.0.0-alpha.54.
 
 - First tagged release of `@cwa/nuxt`; releases are now published from `v*` tags ([7c61b7c](https://github.com/components-web-app/cwa-nuxt-module/commit/7c61b7ce331ec4a0cb8e76951a5de2ff806ed07a))
 
-[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.60...HEAD
+[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.61...HEAD
+[2.0.0-alpha.61]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.60...v2.0.0-alpha.61
 [2.0.0-alpha.60]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.59...v2.0.0-alpha.60
 [2.0.0-alpha.59]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.58...v2.0.0-alpha.59
 [2.0.0-alpha.58]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.57...v2.0.0-alpha.58
