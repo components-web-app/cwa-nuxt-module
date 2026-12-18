@@ -37,7 +37,7 @@ import { followSelection, managerPanelOf } from '#cwa/admin/editing/manager-pane
 import BarTab from '#cwa/templates/components/core/admin/BarTab.vue'
 import { holdScrollPadding } from '#cwa/admin/editing/scroll-padding'
 import { holdKeyboard } from '#cwa/admin/editing/keyboard-hold'
-import { editClickPoints, replayEditClick } from '#cwa/admin/editing/edit-on-click'
+import { editClickPoints, openedByTap, replayEditClick } from '#cwa/admin/editing/edit-on-click'
 import { decideEditClick, decidePageFieldClick } from '#cwa/admin/editing/edit-click'
 import { componentGroupCapacity } from '#cwa/resources/component-group-capacity'
 import type { EditPoints } from '#cwa/admin/editing/edit-on-click'
@@ -271,7 +271,7 @@ async function clickHandler(e: MouseEvent, type: 'page' | 'layout') {
   completeStack(e, type)
   if (action === 'select') {
     const sameScope = stackManager.isEditingLayout.value === (type === 'layout')
-    const keyboard = edit && sameScope ? holdKeyboard(edit.end ?? edit.start) : undefined
+    const keyboard = edit && sameScope && !openedByTap(edit) ? holdKeyboard(edit.end ?? edit.start) : undefined
     const selected = await stackManager.selectStackIndex(0, false)
     if (selected && edit) {
       replayEditClick(stackManager, edit, undefined, keyboard)

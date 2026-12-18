@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Fixed
+
+- On a phone, tapping a title or other single-line text no longer scrolls it off the top of the screen with no keyboard, as it did in 2.0.0-alpha.61 [#782](https://github.com/components-web-app/cwa-nuxt-module/pull/782)
+
 ## [2.0.0-alpha.61] - 2026-12-18
 
 Needs api-components-bundle 2.0.0-alpha.72 for sorting by updated date, route and page count: with an older one those column headers can't be clicked.
