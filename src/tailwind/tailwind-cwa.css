@@ -645,6 +645,13 @@
   }
 }
 
+@keyframes cwa-panel-in {
+  from {
+    opacity: 0;
+    translate: 0 1rem;
+  }
+}
+
 @utility admin-font {
   &,
   & :where(h1, h2, h3, h4, h5, h6) {

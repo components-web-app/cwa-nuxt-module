@@ -12,6 +12,9 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 - `CwaUiItemStepper` moves an open item to the one before or after it (‹ 3 of 24 ›), asking first when it has unsaved changes [#780](https://github.com/components-web-app/cwa-nuxt-module/pull/780)
 - `CwaUiStat` has a `trend` slot for an app's own small chart [#780](https://github.com/components-web-app/cwa-nuxt-module/pull/780)
 - `CwaUiSectionGrid` lays `CwaUiFormSection`s out in up to three columns, each spanning as many columns or rows as it asks [#780](https://github.com/components-web-app/cwa-nuxt-module/pull/780)
+- `useCwaManagerPanel(shown, { title, component, props })` lets a component cover the manager bar's tabs with its own controls while its ref is true; the bar keeps its height, status and Publish, and the panel closes when another component is selected or its opener unmounts. `useCwaManagerPanelView(shown, title)` opens a view inside it, with Back (PR pending)
+- `useCwaScreen()` gives reactive, mobile-first flags, `mobile`, `tablet`, `desktop`, `widescreen` and `touch`, which never cause a hydration mismatch (PR pending)
+- `CwaUiButton` takes `pressed` for a toggle button such as Bold, and there is a `CwaUiIconArrowLeftIcon` (PR pending)
 
 ### Changed
 
@@ -20,6 +23,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 - Admin tables have a header bar, dark rows and columns as wide as their content, and a row that only opens ends with a chevron; "Dynamic" pages are now called "Template" [#780](https://github.com/components-web-app/cwa-nuxt-module/pull/780)
 - Site settings and My profile have their menu down the left, Cancel and Save are always shown, and the Dashboard has new cards [#780](https://github.com/components-web-app/cwa-nuxt-module/pull/780)
 - The calendar's chosen days are blue and square, as every other choice in the admin [#780](https://github.com/components-web-app/cwa-nuxt-module/pull/780)
+
+### Fixed
+
+- A manager bar row whose contents change shows or hides its scroll arrows at once, not only when the bar is resized (PR pending)
 
 ## [2.0.0-alpha.60] - 2026-12-18
 

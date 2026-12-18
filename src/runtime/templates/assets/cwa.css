@@ -300,6 +300,9 @@
 .cwa\:z-\[2\] {
   z-index: 2;
 }
+.cwa\:z-\[3\] {
+  z-index: 3;
+}
 .cwa\:z-context {
   z-index: var(--cwa-z-index-context);
 }
@@ -333,6 +336,9 @@
 .cwa\:col-span-full {
   grid-column: 1 / -1;
 }
+.cwa\:col-start-1 {
+  grid-column-start: 1;
+}
 .cwa\:col-start-2 {
   grid-column-start: 2;
 }
@@ -342,8 +348,23 @@
 .cwa\:col-start-4 {
   grid-column-start: 4;
 }
+.cwa\:col-end-2 {
+  grid-column-end: 2;
+}
+.cwa\:col-end-3 {
+  grid-column-end: 3;
+}
 .cwa\:row-start-1 {
   grid-row-start: 1;
+}
+.cwa\:row-start-2 {
+  grid-row-start: 2;
+}
+.cwa\:row-end-2 {
+  grid-row-end: 2;
+}
+.cwa\:row-end-3 {
+  grid-row-end: 3;
 }
 .cwa\:form-rows > :where(:not([data-cwa-reveal], [data-cwa-alert])), .cwa\:form-rows > [data-cwa-reveal] > :where(:not([data-cwa-alert])) {
   border-top: 1px solid var(--cwa-color-surface-raised);
@@ -1937,6 +1958,9 @@
 .cwa\:pe-11 {
   padding-inline-end: calc(var(--cwa-spacing) * 11);
 }
+.cwa\:pe-row-x {
+  padding-inline-end: var(--cwa-spacing-row-x);
+}
 .cwa\:pt-1 {
   padding-top: var(--cwa-spacing);
 }
@@ -2005,6 +2029,9 @@
 }
 .cwa\:pb-\[env\(safe-area-inset-bottom\)\] {
   padding-bottom: env(safe-area-inset-bottom);
+}
+.cwa\:pb-px {
+  padding-bottom: 1px;
 }
 .cwa\:pl-2 {
   padding-left: calc(var(--cwa-spacing) * 2);
@@ -3385,6 +3412,9 @@
   .cwa\:motion-safe\:animate-\[cwa-line-in_var\(--cwa-duration-slow\)_ease-out\] {
     animation: cwa-line-in var(--cwa-duration-slow) ease-out;
   }
+  .cwa\:motion-safe\:animate-\[cwa-panel-in_var\(--cwa-duration-base\)_var\(--cwa-ease-out\)\] {
+    animation: cwa-panel-in var(--cwa-duration-base) var(--cwa-ease-out);
+  }
   .cwa\:motion-safe\:animate-\[cwa-sheet-in_var\(--cwa-duration-slow\)_cubic-bezier\(0\.32\,0\.72\,0\,1\)\] {
     animation: cwa-sheet-in var(--cwa-duration-slow) cubic-bezier(0.32,0.72,0,1);
   }
@@ -4523,6 +4553,12 @@
 @keyframes cwa-sub-view-back {
   from {
     transform: translateX(-2rem);
+  }
+}
+@keyframes cwa-panel-in {
+  from {
+    opacity: 0;
+    translate: 0 1rem;
   }
 }
 @keyframes cwa-rise {

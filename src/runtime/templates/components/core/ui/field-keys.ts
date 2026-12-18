@@ -8,6 +8,13 @@ export interface ManagerTabContext {
   register: (field: string) => void
 }
 
+export interface ManagerPanelView {
+  title: () => string
+  back: () => void
+}
+
+export const managerPanelViewsKey: InjectionKey<ManagerPanelView[]> = Symbol('cwa-manager-panel-views')
+
 export type Announce = (message: string) => void
 
 export const managerTabKey: InjectionKey<ManagerTabContext> = Symbol('cwa-manager-tab')

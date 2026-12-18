@@ -1,11 +1,12 @@
 // A per-Cwa registry of services created on first use, each inside one effect scope.
 import { effectScope } from 'vue'
-import type { EffectScope, Ref, WatchHandle } from 'vue'
+import type { EffectScope, Ref, ShallowRef, WatchHandle } from 'vue'
 import type { CloneMode } from './admin/clone/clone-mode'
 import type { RealtimeLoader } from './resources/realtime-view'
 import type { ModelEditor } from './resources/model-editors'
 import type { InstanceRegistry } from './admin/editing/manageable-instances'
 import type { AdminBar } from './admin/editing/one-bar'
+import type { ManagerPanel } from './admin/editing/manager-panel'
 import type { PresenceServices } from './admin/realtime/presence'
 import type { SessionLock } from './admin/account/session-lock'
 import type { HeldUploads } from './admin/saving/held-uploads'
@@ -21,6 +22,7 @@ export interface CwaServiceTypes {
   modelEditors: Set<ModelEditor>
   manageableInstances: InstanceRegistry
   oneBar: Ref<AdminBar>
+  managerPanel: ShallowRef<ManagerPanel | undefined>
   presence: PresenceServices
   pageDataPresence: { answer?: Promise<boolean> }
   sessionLock: SessionLock

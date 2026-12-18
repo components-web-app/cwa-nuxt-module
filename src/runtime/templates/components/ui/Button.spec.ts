@@ -480,6 +480,7 @@ describe('CwaUiButton (#456)', () => {
 
       expect(shownFill(on.element)).toBe('fg')
       expect(shownFill(off.element)).not.toBe('fg')
+      expect(hoverClasses(on.classes())).toEqual(['cwa:hover:bg-fg-secondary'])
       expect(failingInk(on.element)).toEqual([])
       const size = (classes: string[]) => classes.filter(name => /^cwa:(pointer-coarse:)?(h|w|px|border|shadow|font)-/.test(name))
       expect(size(on.classes())).toEqual(size(off.classes()))

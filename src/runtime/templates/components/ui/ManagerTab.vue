@@ -1,7 +1,7 @@
 <!-- One row of a manager bar tab, giving its fields the resource IRI and scrolling sideways when full. -->
 <script setup lang="ts">
 import { focusRingInset } from '#cwa/templates/components/core/ui/focus-ring'
-import { computed, inject, onBeforeUnmount, onMounted, provide, useTemplateRef } from 'vue'
+import { computed, inject, onBeforeUnmount, onMounted, onUpdated, provide, useTemplateRef } from 'vue'
 import { managerTabKey, managerTabMountedKey, presenceLayerKey, tabFieldsKey, tabMetaOnlyKey } from '../core/ui/field-keys'
 import { useScrollOverflow } from '../core/ui/scroll-overflow'
 import ScrollArrows from '../core/ui/ScrollArrows.vue'
@@ -36,6 +36,8 @@ onMounted(() => {
     unmounted = mounted?.(row.value)
   }
 })
+
+onUpdated(measure)
 
 onBeforeUnmount(() => unmounted?.())
 
