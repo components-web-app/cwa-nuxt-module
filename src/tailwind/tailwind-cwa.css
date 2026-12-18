@@ -11,6 +11,7 @@
 
 @theme {
   --color-surface: #1c1917;
+  --color-surface-hover: #141210;
   --color-surface-raised: #292524;
   --color-surface-menu: #292524;
   --color-surface-info: #0c0a09;

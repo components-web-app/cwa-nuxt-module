@@ -7,6 +7,7 @@
     :noun="names.plural"
     :create-noun="names.singular"
     :columns="columns"
+    :default-order="{ modifiedAt: 'desc' }"
     :search-label="`Search ${names.plural}`"
     :search-fields="['title']"
     @loaded="load"
@@ -114,10 +115,10 @@ const endpoint = ref<string>()
 
 const columns = [
   { label: 'Title', sort: 'title' },
-  { label: 'Path', width: 'minmax(0,1fr)', wide: true, sort: 'route.path' },
-  { label: 'Status', width: '17.5rem' },
-  { label: 'Updated', width: '8rem', align: 'end' as const, sort: 'modifiedAt' },
-  { label: 'Actions', width: '6rem', labelHidden: true },
+  { label: 'Path', width: 'minmax(0,1.5fr)', wide: true, sort: 'route.path' },
+  { label: 'Status', width: 'minmax(8rem,auto)' },
+  { label: 'Updated', align: 'end' as const, sort: 'modifiedAt' },
+  { label: 'Actions', labelHidden: true },
 ]
 
 const docs = ref<CwaApiDocumentationDataInterface>()

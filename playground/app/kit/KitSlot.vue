@@ -20,7 +20,7 @@ const { name, from } = defineProps<{
   flex: 1 1 100%;
   padding: 0.5rem 0.75rem;
   box-shadow: inset 3px 0 0 var(--cwa-color-accent-fg);
-  background: var(--cwa-color-surface-raised);
+  background: var(--cwa-color-surface);
   color: var(--cwa-color-fg-muted);
   font-size: 0.8125rem;
 }

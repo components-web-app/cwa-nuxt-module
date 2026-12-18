@@ -3,6 +3,7 @@
   <ListHeading title="Routes" />
   <ListFilter
     :columns="columns"
+    :default-order="{ path: 'asc' }"
     :sortable-fields="listContent?.sortableFields"
     search-label="Search routes"
   />
@@ -12,6 +13,7 @@
     noun="routes"
     singular-noun="route"
     :columns="columns"
+    :default-order="{ path: 'asc' }"
     :search-fields="['path']"
     @loaded="now = new Date()"
   >
@@ -48,8 +50,8 @@ const now = ref(new Date())
 
 const columns = [
   { label: 'Path', sort: 'path' },
-  { label: 'Status', width: '17.5rem' },
-  { label: 'Actions', width: '6rem', labelHidden: true },
+  { label: 'Status' },
+  { label: 'Actions', labelHidden: true },
 ]
 
 async function deleteRoute(routeIri: string) {

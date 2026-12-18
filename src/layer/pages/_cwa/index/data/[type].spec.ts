@@ -77,10 +77,10 @@ describe('/_cwa/data/[type]', () => {
     expect(wrapper.findComponent({ name: 'ListContent' }).props('columns').at(-1)).toMatchObject({ label: 'Actions', labelHidden: true })
   })
 
-  test('the Status column fits the widest status badge, Inherited scheduled with its date (#461)', async () => {
+  test('the Status column is only as wide as its widest badge, so the path gets the rest, and is never narrower than a badge being loaded', async () => {
     const wrapper = await setup({ '@id': '/page_data/1' })
     const status = wrapper.findComponent({ name: 'ListContent' }).props('columns').find((column: { label: string }) => column.label === 'Status')
-    expect(status.width).toBe('17.5rem')
+    expect(status.width).toBe('minmax(8rem,auto)')
   })
 
   test('a page data with a route shows a loading badge until its route is read', async () => {

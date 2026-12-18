@@ -39,6 +39,29 @@ describe('/_cwa/users', () => {
   })
 
   test.each([
+    [{ enabled: true, emailAddressVerified: true }, 'Active'],
+    [{ enabled: true, emailAddressVerified: false }, 'Email not verified'],
+    [{ enabled: false, emailAddressVerified: false }, 'Disabled'],
+  ])('a user who is %j has the status %s, so the column is never blank', (state, text) => {
+    const item = { '@id': '/users/1', 'username': 'someone', 'roles': [], ...state }
+    const wrapper = mount(UsersListPage, {
+      shallow: true,
+      global: {
+        stubs: {
+          CwaAdminList: false,
+          ListContent: { name: 'ListContent', setup: () => ({ item }), template: '<div><slot name="item" :data="item" /></div>' },
+          ListRow: { name: 'ListRow', template: '<div><slot /></div>' },
+          ListCell: { name: 'ListCell', template: '<span class="cell"><slot /></span>' },
+          Badge: { template: '<b><slot /></b>' },
+          CwaUiBadge: { template: '<b><slot /></b>' },
+        },
+      },
+    })
+
+    expect(wrapper.findAll('.cell')[1]!.text()).toBe(text)
+  })
+
+  test.each([
     [['ROLE_USER'], 'User'],
     [['ROLE_CMS_ADMIN', 'ROLE_USER'], 'Content admin'],
     [['ROLE_USER_ADMIN', 'ROLE_USER'], 'User admin'],

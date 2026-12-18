@@ -28,53 +28,20 @@
     </CwaUiAlert>
     <div
       role="table"
+      :class="listTable"
       :aria-label="capitalise(noun)"
       :aria-busy="loading ? 'true' : undefined"
       :style="columnStyle"
       data-testid="list-table"
     >
+      <ListHead
+        :columns="columns"
+        :sort="sort"
+        :reorder="reorderShown"
+      />
       <div
         role="rowgroup"
-        class="cwa:max-md:hidden"
-      >
-        <div
-          role="row"
-          class="cwa:grid cwa:h-10 cwa:grid-cols-(--cwa-list-columns) cwa:lg:grid-cols-[var(--cwa-list-columns-wide,var(--cwa-list-columns))] cwa:items-center cwa:gap-x-4 cwa:bg-button cwa:px-4"
-          :class="{ 'cwa:ps-11 cwa:pointer-coarse:ps-14': reorderShown }"
-        >
-          <span
-            v-if="reorderShown"
-            role="columnheader"
-            class="cwa:sr-only"
-          >Move</span>
-          <span
-            v-for="column in columns"
-            :key="column.label"
-            role="columnheader"
-            :aria-sort="sort.ariaSort(column)"
-            class="cwa:min-w-0 cwa:text-label cwa:font-semibold cwa:text-fg"
-            :class="[{ 'cwa:text-end': column.align === 'end' }, { 'cwa:truncate': !sort.canSort(column) }, { 'cwa:max-lg:hidden': column.wide }]"
-          ><button
-            v-if="sort.canSort(column)"
-            type="button"
-            data-testid="list-sort"
-            class="cwa:group cwa:inline-flex cwa:h-10 cwa:max-w-full cwa:cursor-pointer cwa:items-center cwa:gap-1.5"
-            :class="focusRingInset"
-            @click="sort.toggle(column.sort!)"
-          ><span class="cwa:truncate">{{ column.label }}</span><svg
-            viewBox="0 0 10 10"
-            aria-hidden="true"
-            class="cwa:size-2.5 cwa:shrink-0 cwa:fill-current"
-            :class="[sort.ariaSort(column) ? 'cwa:text-fg' : 'cwa:text-fg-muted cwa:group-hover:text-fg', { 'cwa:rotate-180': sort.ariaSort(column) === 'descending' }]"
-          ><path d="M5 2 9.5 8h-9z" /></svg></button><span
-            v-else
-            :class="{ 'cwa:sr-only': column.labelHidden }"
-          >{{ column.label }}</span></span>
-        </div>
-      </div>
-      <div
-        role="rowgroup"
-        :class="{ 'cwa:opacity-60 cwa:transition-opacity': (loading || loadError) && items.length }"
+        :class="[listTableRows, { 'cwa:opacity-60 cwa:transition-opacity': (loading || loadError) && items.length }]"
       >
         <template v-if="items.length">
           <ListItem
@@ -141,11 +108,12 @@ import { computed, onMounted, provide, ref, watch } from 'vue'
 import { consola as logger } from 'consola'
 import { useRoute, useRouter } from 'vue-router'
 import type { LocationQuery } from 'vue-router'
-import { focusRingInset } from '#cwa/templates/components/core/ui/focus-ring'
 import { sortableFields, useListSort } from '#cwa/templates/components/core/admin/list-sort'
 import type { ListOrder } from '#cwa/templates/components/core/admin/list-sort'
 import CwaUiAlert from '#cwa/templates/components/ui/Alert.vue'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
+import ListHead from '#cwa/templates/components/core/admin/ListHead.vue'
+import { listTable, listTableRows } from '#cwa/templates/components/core/admin/list-table'
 import ListItem from '#cwa/templates/components/core/admin/ListItem.vue'
 import ListState from '#cwa/templates/components/core/ui/ListState.vue'
 import Pagination from '#cwa/templates/components/core/ui/Pagination.vue'
@@ -312,7 +280,7 @@ async function reloadItems() {
   }
 
   try {
-    const { response } = $cwa.fetch({ path: mergeQueryIntoPath(props.fetchUrl, buildRequestQuery()), noQuery: true })
+    const { response } = $cwa.fetch({ path: mergeQueryIntoPath(props.fetchUrl, sort.withOrder(buildRequestQuery())), noQuery: true })
     const { _data: data } = await response
     if (thisRequestId !== currentRequestId.value) {
       return

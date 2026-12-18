@@ -295,6 +295,14 @@ const secretConflict = fakeFieldModel<string | { set: boolean } | null>('typed v
 const secretSet = fakeFieldModel<string | { set: boolean } | null>({ set: true })
 const pageForm = fakeDialogForm({ siteName: 'Shaker kitchens', canonicalUrl: 'https://shaker.example', maintenanceModeEnabled: false, showBanner: true })
 const pageTab = ref('general')
+const tokenColumns = [{ key: 'name', label: 'Token', rowHeader: true }, { key: 'use', label: 'Use' }, { key: 'value', label: 'Value', nowrap: true }]
+const tokenRows = computed(() => kitColourTokens.map(token => ({ name: token.name, use: token.use, value: kitTokenCss(token[theme.value]) })))
+const contrastColumns = [{ key: 'pair', label: 'Pair', rowHeader: true }, { key: 'use', label: 'Use' }, { key: 'ratio', label: 'Ratio', align: 'end' as const }, { key: 'needs', label: 'Needs', align: 'end' as const }, { key: 'result', label: 'Result' }]
+const contrastRows = computed(() => kitContrastPairs.map((pair, index) => {
+  const fg = kitColourLabel(pair.fg)
+  const bg = kitColourLabel(pair.bg)
+  return { pair: `${fg} on ${bg}`, fg, bg, use: pair.use, ratio: `${ratios.value[index]!.toFixed(2)}:1`, needs: `${pair.min}:1`, result: ratios.value[index]! >= pair.min ? 'Passes' : 'Fails' }
+}))
 const pageTabs: DialogTab[] = [{ label: 'General', key: 'general', fields: { siteName: 'Site name', canonicalUrl: 'Canonical URL' } }, { label: 'Maintenance', key: 'maintenance', fields: { maintenanceModeEnabled: 'Enable maintenance mode' } }]
 const confirm = useCwaConfirm()
 const confirmResult = ref('')
@@ -348,93 +356,53 @@ const badgeTones = [
         <h2 id="kit-tokens">
           Colour tokens
         </h2>
-        <div class="kit-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">
-                  Token
-                </th>
-                <th scope="col">
-                  Use
-                </th>
-                <th scope="col">
-                  Value
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
-                v-for="token in kitColourTokens"
-                :key="token.name"
-              >
-                <td>
-                  <span class="kit-token">
-                    <span
-                      class="kit-swatch"
-                      :style="{ background: `var(--cwa-color-${token.name})` }"
-                    />
-                    <code>{{ token.name }}</code>
-                  </span>
-                </td>
-                <td>{{ token.use }}</td>
-                <td><code>{{ kitTokenCss(token[theme]) }}</code></td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+        <CwaUiDataTable
+          label="Colour tokens"
+          :columns="tokenColumns"
+          :rows="tokenRows"
+          data-testid="kit-tokens-table"
+        >
+          <template #cell="{ column, value }">
+            <span
+              v-if="column.key === 'name'"
+              class="kit-token"
+            >
+              <span
+                class="kit-swatch"
+                :style="{ background: `var(--cwa-color-${value})` }"
+              />
+              <code>{{ value }}</code>
+            </span>
+            <code v-else-if="column.key === 'value'">{{ value }}</code>
+            <template v-else>
+              {{ value }}
+            </template>
+          </template>
+        </CwaUiDataTable>
 
         <h3>Measured contrast</h3>
         <p class="kit-note">
           Measured in this theme from the values above, which come from <code>kit-tokens.ts</code>; the specs check that <code>cwa.css</code> matches them. Text needs 4.5:1, glyphs and lines 3:1, against the fill they sit on; a badge's tint is its tone at {{ badgeTintPercent }}% over the surface.
         </p>
-        <div class="kit-scroll">
-          <table data-testid="kit-contrast">
-            <thead>
-              <tr>
-                <th scope="col">
-                  Pair
-                </th>
-                <th scope="col">
-                  Use
-                </th>
-                <th
-                  scope="col"
-                  class="kit-num"
-                >
-                  Ratio
-                </th>
-                <th
-                  scope="col"
-                  class="kit-num"
-                >
-                  Needs
-                </th>
-                <th scope="col">
-                  Result
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
-                v-for="(pair, index) in kitContrastPairs"
-                :key="index"
-              >
-                <td><code>{{ kitColourLabel(pair.fg) }}</code> on <code>{{ kitColourLabel(pair.bg) }}</code></td>
-                <td>{{ pair.use }}</td>
-                <td class="kit-num">
-                  {{ ratios[index]!.toFixed(2) }}:1
-                </td>
-                <td class="kit-num">
-                  {{ pair.min }}:1
-                </td>
-                <td :data-result="ratios[index]! >= pair.min ? 'pass' : 'fail'">
-                  {{ ratios[index]! >= pair.min ? 'Passes' : 'Fails' }}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+        <CwaUiDataTable
+          label="Measured contrast"
+          :columns="contrastColumns"
+          :rows="contrastRows"
+          data-testid="kit-contrast"
+        >
+          <template #cell="{ row, column, value }">
+            <template v-if="column.key === 'pair'">
+              <code>{{ row.fg }}</code> on <code>{{ row.bg }}</code>
+            </template>
+            <span
+              v-else-if="column.key === 'result'"
+              :data-result="value === 'Passes' ? 'pass' : 'fail'"
+            >{{ value }}</span>
+            <template v-else>
+              {{ value }}
+            </template>
+          </template>
+        </CwaUiDataTable>
       </section>
 
       <section aria-labelledby="kit-button">
@@ -1346,47 +1314,45 @@ const badgeTones = [
               @click="pageForm.failNext({ canonicalUrl: 'Enter a full address, like https://example.com.' })"
             />
           </div>
-          <div class="kit-page">
-            <FormGroup
-              v-model:tab="pageTab"
-              :form="pageForm"
-              :tabs="pageTabs"
-              data-testid="kit-form-group"
-              @save="pageForm.save()"
-            >
-              <template #general>
-                <CwaUiFormSection title="General">
-                  <CwaUiInput
-                    field="siteName"
-                    label="Site name"
-                    width="full"
-                  />
-                  <CwaUiInput
-                    field="canonicalUrl"
-                    label="Canonical URL"
-                    type="url"
-                    width="full"
-                  />
-                </CwaUiFormSection>
-              </template>
-              <template #maintenance>
-                <CwaUiFormSection
-                  title="Maintenance"
-                  description="Rows in a section are divided by a line in the page's colour."
-                >
-                  <CwaUiToggle
-                    field="maintenanceModeEnabled"
-                    label="Enable maintenance mode"
-                    description="Visitors see the maintenance page."
-                  />
-                  <CwaUiToggle
-                    field="showBanner"
-                    label="Show a notice to people signed in"
-                  />
-                </CwaUiFormSection>
-              </template>
-            </FormGroup>
-          </div>
+          <FormGroup
+            v-model:tab="pageTab"
+            :form="pageForm"
+            :tabs="pageTabs"
+            data-testid="kit-form-group"
+            @save="pageForm.save()"
+          >
+            <template #general>
+              <CwaUiFormSection title="General">
+                <CwaUiInput
+                  field="siteName"
+                  label="Site name"
+                  width="full"
+                />
+                <CwaUiInput
+                  field="canonicalUrl"
+                  label="Canonical URL"
+                  type="url"
+                  width="full"
+                />
+              </CwaUiFormSection>
+            </template>
+            <template #maintenance>
+              <CwaUiFormSection
+                title="Maintenance"
+                description="Rows in a section are divided by a line in the page's colour."
+              >
+                <CwaUiToggle
+                  field="maintenanceModeEnabled"
+                  label="Enable maintenance mode"
+                  description="Visitors see the maintenance page."
+                />
+                <CwaUiToggle
+                  field="showBanner"
+                  label="Show a notice to people signed in"
+                />
+              </CwaUiFormSection>
+            </template>
+          </FormGroup>
         </div>
       </section>
 
@@ -1397,9 +1363,7 @@ const badgeTones = [
         <p class="kit-note">
           <code>CwaUiFormSection</code> has its title above a dark container. <code>CwaUiSectionGrid</code> lays sections out in two or three columns, and a section's <code>col-span</code> and <code>row-span</code> say how much room it takes, for an extension's dashboard or reports. Narrow, they stack.
         </p>
-        <div class="kit-page">
-          <KitSections />
-        </div>
+        <KitSections />
       </section>
 
       <section aria-labelledby="kit-stat">
@@ -1409,9 +1373,7 @@ const badgeTones = [
         <p class="kit-note">
           <code>CwaUiStat</code> shows one figure the app has already formatted, with an optional change and caption. A change's <code>direction</code> is said in words and drawn as an arrow; its <code>tone</code> is the colour, separate because a rise can be bad. With <code>to</code> the whole tile is one link. The app lays tiles out in its own grid, here <code>repeat(auto-fill, minmax(min(10rem, 100%), 1fr))</code>.
         </p>
-        <div class="kit-page">
-          <KitStats />
-        </div>
+        <KitStats />
       </section>
 
       <section aria-labelledby="kit-item-lists">
@@ -1421,9 +1383,7 @@ const badgeTones = [
         <p class="kit-note">
           <code>CwaUiItemList</code> lists things an admin opens, up to about 50, inside a <code>CwaUiFormSection</code> whose <code>#action</code> holds Add. No <code>items</code> means loading. After an add or a delete call <code>focusItem(key)</code>. <code>CwaUiDataTable</code> is for figures to read: below 30rem each row stacks. A column with <code>rowHeader</code> names each row, columns sharing a <code>group</code> get one header above them (stacked, "PDF · Turnover"), and <code>summary</code> rows, such as a total, close the table.
         </p>
-        <div class="kit-page">
-          <KitItemList />
-        </div>
+        <KitItemList />
       </section>
 
       <section aria-labelledby="kit-descriptor-fields">
@@ -1554,7 +1514,7 @@ const badgeTones = [
   max-width: 100vw;
   min-height: 100vh;
   padding: 1.5rem 1rem 3rem;
-  background: var(--cwa-color-surface);
+  background: var(--cwa-color-surface-raised);
   color: var(--cwa-color-fg);
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   font-size: 0.875rem;
@@ -1564,18 +1524,6 @@ const badgeTones = [
 @media (min-width: 640px) {
   .kit {
     padding: 2rem 2.5rem 4rem;
-  }
-}
-
-.kit-page {
-  padding: 1.5rem;
-  background: var(--cwa-color-surface-raised);
-}
-
-@media (max-width: 40rem) {
-  .kit-page {
-    margin-inline: -1rem;
-    padding-inline: 1rem;
   }
 }
 
@@ -1619,35 +1567,6 @@ h3::first-letter {
   max-width: 48rem;
   margin: 0 0 0.75rem;
   color: var(--cwa-color-fg-muted);
-}
-
-.kit-scroll {
-  max-width: 100%;
-  overflow-x: auto;
-}
-
-table {
-  border-collapse: collapse;
-  font-size: 0.8125rem;
-}
-
-th,
-td {
-  padding: 0.375rem 1rem 0.375rem 0;
-  border-bottom: 1px solid var(--cwa-color-line);
-  text-align: left;
-  vertical-align: middle;
-  white-space: nowrap;
-}
-
-th {
-  font-weight: 600;
-  color: var(--cwa-color-fg-secondary);
-}
-
-.kit-num {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
 }
 
 [data-result='fail'] {

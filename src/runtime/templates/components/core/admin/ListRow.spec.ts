@@ -27,20 +27,37 @@ describe('ListRow (#461)', () => {
     expect(drawsFocusRing(link.classes())).toBe(true)
   })
 
+  test('hovering a row that opens something fades it a little darker, with no line, and its text still passes', async () => {
+    const row = (await mountRow({ to: '/_cwa/pages/x' })).get('[role="row"]')
+
+    expect(row.classes()).toEqual(expect.arrayContaining(['cwa:transition-colors', 'cwa:hover:bg-surface-hover']))
+    expect(row.classes()).not.toContain('cwa:hover:before:scale-x-100')
+  })
+
+  test('a row whose only action is opening it ends with a chevron; one with Edit or other actions, or nowhere to go, has none', async () => {
+    const chevron = async (props: Record<string, unknown>, slots = {}) => (await mountRow(props, slots)).find('[data-testid="list-row-opens"]').exists()
+
+    expect(await chevron({ to: '/_cwa/data/x' })).toBe(true)
+    expect(await chevron({ to: '/_cwa/pages/x', actions: true })).toBe(false)
+    expect(await chevron({ to: '/_cwa/pages/x' }, { actions: () => 'Refund' })).toBe(false)
+    expect(await chevron({})).toBe(false)
+  })
+
   test('a row with nowhere to go has a plain title and no hover fill', async () => {
     const wrapper = await mountRow()
 
     expect(wrapper.find('[data-testid="list-row-link"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="list-row-title"]').text()).toBe('Kitchens')
-    expect(wrapper.get('[role="row"]').classes()).not.toContain('cwa:hover:bg-field-hover/50')
+    expect(wrapper.get('[role="row"]').classes()).not.toContain('cwa:hover:bg-surface-hover')
   })
 
   test.each([
     ['Static page', 'static', 'cwa:bg-type-static', 'cwa:outline-type-static'],
     ['Template', 'dynamic', 'cwa:bg-type-dynamic', 'cwa:outline-type-dynamic'],
-  ] as const)('the type %s is a round dot after the name, 8px, filled, with a 1px outline 2px out, named for screen readers', async (label, colour, fill, outline) => {
+  ] as const)('the type %s is a round dot before the name, 8px, filled, with a 1px outline 2px out, named for screen readers', async (label, colour, fill, outline) => {
     const type = (await mountRow({ type: { label, colour } })).get('[data-testid="list-row-type"]')
 
+    expect(type.element.nextElementSibling?.textContent).toBe('Kitchens')
     expect(type.attributes()).toMatchObject({ 'role': 'img', 'aria-label': label })
     expect(type.classes()).toEqual(expect.arrayContaining(['cwa:size-2', 'cwa:rounded-full', 'cwa:outline-1', 'cwa:outline-offset-2', fill, outline]))
   })

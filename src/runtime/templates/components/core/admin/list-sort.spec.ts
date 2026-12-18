@@ -38,6 +38,25 @@ describe('list sort', () => {
     expect(replace).toHaveBeenCalledWith({ query: { 'search': 'smith', 'state[]': ['paid'], 'order[number]': 'asc' } })
   })
 
+  test('sorting from a later page goes to page 1 in one step, so that page of the new order is never loaded first', () => {
+    route.query = { perPage: '20', page: '3' }
+    list().toggle('number')
+    expect(replace).toHaveBeenCalledExactlyOnceWith({ query: { 'perPage': '20', 'order[number]': 'asc' } })
+  })
+
+  test('the list\'s own order is asked for, so the rows match the header that says it is sorted, and the first press reverses it', () => {
+    const sort = list({ number: 'asc' })
+    expect(sort.withOrder({ perPage: '20' })).toEqual({ 'perPage': '20', 'order[number]': 'asc' })
+    sort.toggle('number')
+    expect(replace).toHaveBeenLastCalledWith({ query: { 'order[number]': 'desc' } })
+  })
+
+  test('a chosen order is never joined by the list\'s own, and a list with none asks for none', () => {
+    expect(list().withOrder({ perPage: '20' })).toEqual({ perPage: '20' })
+    route.query = { 'order[total]': 'asc' }
+    expect(list({ number: 'asc' }).withOrder({ 'order[total]': 'asc' })).toEqual({ 'order[total]': 'asc' })
+  })
+
   test('going back to the list\'s own order leaves no order in the address', () => {
     route.query = { 'search': 'smith', 'order[createdAt]': 'asc' }
     list({ createdAt: 'desc' }).toggle('createdAt')

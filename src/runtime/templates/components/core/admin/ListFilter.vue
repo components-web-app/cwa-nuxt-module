@@ -18,7 +18,7 @@
           :icon="PlusIcon"
           :label="capitalise(createNoun)"
           :aria-label="`Create ${createNoun}`"
-          class="cwa:md:order-last"
+          class="cwa:md:order-last cwa:md:ms-auto"
           data-testid="list-create"
           @click="$emit('add')"
         />

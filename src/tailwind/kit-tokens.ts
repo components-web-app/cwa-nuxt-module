@@ -8,6 +8,7 @@ export type KitTokenValue = string | { mix: string, percent: number }
 
 export const kitColourTokens = [
   { name: 'surface', use: 'Bar, modal and page', dark: '#1c1917', light: '#ffffff' },
+  { name: 'surface-hover', use: 'Table or list row on hover', dark: '#141210', light: '#fafaf9' },
   { name: 'surface-raised', use: 'Admin page, modal footer', dark: '#292524', light: '#f5f5f4' },
   { name: 'surface-menu', use: 'Menu, popover and toast', dark: '#292524', light: '#ffffff' },
   { name: 'surface-info', use: 'Information popover, dark in both themes, with white text', dark: '#0c0a09', light: '#1c1917' },
@@ -128,6 +129,8 @@ function statPairs(): KitContrastPair[] {
 
 export const kitContrastPairs: KitContrastPair[] = [
   { fg: 'fg', bg: 'surface', min: 4.5, use: 'Text' },
+  { fg: 'fg-muted', bg: 'surface-hover', min: 4.5, use: 'Secondary text in a hovered row' },
+  { fg: 'accent-fg', bg: 'surface-hover', min: 4.5, use: 'Link in a hovered row' },
   { fg: 'fg', bg: 'surface-raised', min: 4.5, use: 'Text on a modal footer' },
   { fg: 'fg', bg: 'surface-menu', min: 4.5, use: 'Text in a menu' },
   { fg: 'white', bg: 'surface-info', min: 4.5, use: 'Information popover text and its Close' },
@@ -209,6 +212,8 @@ export const kitContrastPairs: KitContrastPair[] = [
   ...badgePairs(),
   ...statPairs(),
   { fg: 'fg', bg: 'button', min: 4.5, use: 'Table header' },
+  { fg: 'accent-fg', bg: 'button', min: 3, use: 'Sorted column\'s arrow and line' },
+  { fg: 'fg-muted', bg: 'button', min: 3, use: 'Sortable column\'s arrows' },
   { fg: 'fg-muted', bg: 'surface-raised', min: 4.5, use: 'Section description, unselected page section' },
   { fg: 'fg', bg: 'field', min: 4.5, use: 'Selected page section and its edge' },
 ]

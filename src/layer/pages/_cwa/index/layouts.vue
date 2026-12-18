@@ -6,6 +6,7 @@
     noun="layouts"
     create-noun="layout"
     :columns="columns"
+    :default-order="{ reference: 'asc' }"
     search-label="Search layouts"
     :search-fields="['reference', 'uiComponent']"
   >
@@ -38,9 +39,9 @@ import { definePageMeta } from '#imports'
 
 const columns = [
   { label: 'Layout', sort: 'reference' },
-  { label: 'Pages', width: '5rem', align: 'end' as const, sort: 'pageCount' },
-  { label: 'Updated', width: '8rem', align: 'end' as const, sort: 'modifiedAt' },
-  { label: 'Actions', width: '3rem', labelHidden: true },
+  { label: 'Pages', align: 'end' as const, sort: 'pageCount' },
+  { label: 'Updated', align: 'end' as const, sort: 'modifiedAt' },
+  { label: 'Actions', labelHidden: true },
 ]
 
 function pageCount(layout: CwaResource) {

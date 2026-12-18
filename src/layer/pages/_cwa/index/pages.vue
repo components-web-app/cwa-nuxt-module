@@ -6,6 +6,7 @@
     noun="pages"
     create-noun="page"
     :columns="columns"
+    :default-order="{ modifiedAt: 'desc' }"
     search-label="Search pages"
     :search-fields="['reference', 'title', 'uiComponent']"
     @loaded="load"
@@ -46,7 +47,6 @@
         actions
         :title="data.reference"
         :type="data.isTemplate ? { label: 'Template', colour: 'dynamic' } : { label: 'Static page', colour: 'static' }"
-        :sub="pathOf(data) ? undefined : uiText(data)"
       >
         <template
           v-if="pathOf(data)"
@@ -63,7 +63,7 @@
             :page-data-count="rawData._metadata?.pageDataCount"
             :now="now"
           />
-          <span class="cwa:truncate">{{ pathOf(data) ?? uiText(data) }}</span>
+          <span class="cwa:truncate">{{ pathOf(data) }}</span>
         </template>
         <ListCell wide>
           <span class="cwa:block cwa:truncate">{{ pathOf(data) }}</span>
@@ -87,7 +87,6 @@
 </template>
 
 <script lang="ts" setup>
-import { pagesConfig } from '#build/cwa-config'
 import { computed } from 'vue'
 import { useListRoutes } from '#cwa-layer/_composables/useListRoutes'
 import CwaAdminList from '#cwa/templates/components/main/admin/List.vue'
@@ -107,10 +106,10 @@ const { routes, known, error: routesError, now, load, retry: retryRoutes } = use
 
 const columns = [
   { label: 'Page', sort: 'reference' },
-  { label: 'Path', width: 'minmax(0,1fr)', wide: true, sort: 'route.path' },
-  { label: 'Status', width: '17.5rem' },
-  { label: 'Updated', width: '8rem', align: 'end' as const, sort: 'modifiedAt' },
-  { label: 'Actions', width: '6rem', labelHidden: true },
+  { label: 'Path', width: 'minmax(0,1.5fr)', wide: true, sort: 'route.path' },
+  { label: 'Status', width: 'minmax(8rem,auto)' },
+  { label: 'Updated', align: 'end' as const, sort: 'modifiedAt' },
+  { label: 'Actions', labelHidden: true },
 ]
 
 const { model: selectedTypesModel } = useCwaQueryBoundModel('isTemplate[]', {
@@ -129,11 +128,6 @@ function typeModel(value: string) {
 
 const staticModel = typeModel('false')
 const dynamicModel = typeModel('true')
-
-function uiText(page: CwaResource) {
-  const name = page.uiComponent?.replace(/^CwaPage/, '')
-  return `UI: ${name ? pagesConfig[name]?.name || name : 'Unknown'}`
-}
 
 function pathOf(page: CwaResource) {
   return routes.value[page['@id']]?.path

@@ -65,7 +65,7 @@ function setup(uiComponent: string, stored: Record<string, any> = {}, listed: Re
         CwaUiButton: false,
         ListContent: {
           name: 'ListContent',
-          props: ['fetchUrl', 'searchFields', 'columns'],
+          props: ['fetchUrl', 'searchFields', 'columns', 'defaultOrder'],
           setup: () => ({ item, raw }),
           template: '<div><slot name="notice" /><slot name="item" :data="item" :raw-data="raw" /></div>',
         },
@@ -75,26 +75,24 @@ function setup(uiComponent: string, stored: Record<string, any> = {}, listed: Re
   })
 }
 
-describe('/_cwa/pages page UI label', () => {
+describe('/_cwa/pages columns', () => {
   afterEach(() => {
     vi.clearAllMocks()
     typesModel.value = []
     listRoutes.routes = {}
   })
 
-  test('the Status column fits the widest status badge, Inherited scheduled with its date (#461)', () => {
+  test('the Status column is only as wide as its widest badge, so the path gets the rest, and is never narrower than a badge being loaded', () => {
     const status = setup('CwaPagePrimaryPageTemplate').findComponent({ name: 'ListContent' }).props('columns').find((column: { label: string }) => column.label === 'Status')
-    expect(status.width).toBe('17.5rem')
+    expect(status.width).toBe('minmax(8rem,auto)')
   })
 
-  test('shows the configured page UI name for a page stored with the full CwaPage name', () => {
-    const wrapper = setup('CwaPagePrimaryPageTemplate')
-    expect(wrapper.findComponent(ListRow).props('sub')).toBe('UI: Primary Page')
+  test('a template names no page UI under it, which its settings already show, so every row is as tall', () => {
+    expect(setup('CwaPagePrimaryPageTemplate', { isTemplate: true }).findComponent(ListRow).props('sub')).toBeUndefined()
   })
 
-  test('falls back to the name without CwaPage when the page UI is not configured', () => {
-    const wrapper = setup('CwaPageNestedSubPageTemplate')
-    expect(wrapper.findComponent(ListRow).props('sub')).toBe('UI: NestedSubPageTemplate')
+  test('opens last updated first, and says so', () => {
+    expect(setup('CwaPagePrimaryPageTemplate').findComponent({ name: 'ListContent' }).props('defaultOrder')).toEqual({ modifiedAt: 'desc' })
   })
 })
 

@@ -7,25 +7,16 @@
   >
     <div
       role="table"
+      :class="listTable"
       :aria-label="`${list.label} types`"
       :aria-busy="!types ? 'true' : undefined"
       style="--cwa-list-columns: minmax(0,1fr)"
     >
+      <ListHead :columns="[{ label: 'Type' }]" />
       <div
         role="rowgroup"
-        class="cwa:max-md:hidden"
+        :class="listTableRows"
       >
-        <div
-          role="row"
-          class="cwa:flex cwa:h-10 cwa:items-center cwa:border-b cwa:border-line cwa:px-4"
-        >
-          <span
-            role="columnheader"
-            class="cwa:text-helper cwa:text-fg-muted"
-          >Type</span>
-        </div>
-      </div>
-      <div role="rowgroup">
         <ListRow
           v-for="type of types"
           :key="type.key"
@@ -51,6 +42,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { listTable, listTableRows } from '#cwa/templates/components/core/admin/list-table'
+import ListHead from '#cwa/templates/components/core/admin/ListHead.vue'
 import ListRow from '#cwa/templates/components/core/admin/ListRow.vue'
 import ListState from '#cwa/templates/components/core/ui/ListState.vue'
 import { useCwa } from '#cwa/composables/cwa'

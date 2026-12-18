@@ -24,6 +24,8 @@ export const openTriggerMark = 'cwa:aria-expanded:shadow-[inset_0_-2px_0_current
 
 export const hoverLine = 'cwa:before:absolute cwa:before:inset-x-0 cwa:before:bottom-0 cwa:before:h-0.5 cwa:before:origin-left cwa:before:scale-x-0 cwa:before:bg-fg cwa:before:transition-transform cwa:before:duration-(--cwa-duration-indicator) cwa:before:ease-(--cwa-ease-out) cwa:before:content-[""] cwa:hover:before:scale-x-100 cwa:motion-reduce:before:transition-none'
 
+export const hoverRow = 'cwa:transition-colors cwa:duration-(--cwa-duration-base) cwa:hover:bg-surface-hover'
+
 export const badgeTintPercent = 18
 
 export const badgeText = 'cwa:text-fg'

@@ -60,6 +60,7 @@
     --cwa-default-transition-duration: 150ms;
     --cwa-default-transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
     --cwa-color-surface: #1c1917;
+    --cwa-color-surface-hover: #141210;
     --cwa-color-surface-raised: #292524;
     --cwa-color-surface-menu: #292524;
     --cwa-color-surface-info: #0c0a09;
@@ -222,6 +223,9 @@
 .cwa\:start-1 {
   inset-inline-start: calc(var(--cwa-spacing) * 1);
 }
+.cwa\:end-4 {
+  inset-inline-end: calc(var(--cwa-spacing) * 4);
+}
 .cwa\:-top-1 {
   top: calc(var(--cwa-spacing) * -1);
 }
@@ -370,11 +374,17 @@
 .cwa\:m-0\.5 {
   margin: calc(var(--cwa-spacing) * 0.5);
 }
+.cwa\:-mx-2 {
+  margin-inline: calc(var(--cwa-spacing) * -2);
+}
 .cwa\:-mx-6 {
   margin-inline: calc(var(--cwa-spacing) * -6);
 }
 .cwa\:mx-0\.5 {
   margin-inline: calc(var(--cwa-spacing) * 0.5);
+}
+.cwa\:mx-1 {
+  margin-inline: var(--cwa-spacing);
 }
 .cwa\:mx-3 {
   margin-inline: calc(var(--cwa-spacing) * 3);
@@ -830,6 +840,9 @@
 .cwa\:w-24 {
   width: calc(var(--cwa-spacing) * 24);
 }
+.cwa\:w-32 {
+  width: calc(var(--cwa-spacing) * 32);
+}
 .cwa\:w-\[4\.5rem\] {
   width: 4.5rem;
 }
@@ -913,6 +926,9 @@
 }
 .cwa\:max-w-\[350px\] {
   max-width: 350px;
+}
+.cwa\:max-w-\[calc\(100\%\+1rem\)\] {
+  max-width: calc(100% + 1rem);
 }
 .cwa\:max-w-\[calc\(100vw-2rem\)\] {
   max-width: calc(100vw - 2rem);
@@ -1900,6 +1916,9 @@
 .cwa\:pe-3\.5 {
   padding-inline-end: calc(var(--cwa-spacing) * 3.5);
 }
+.cwa\:pe-11 {
+  padding-inline-end: calc(var(--cwa-spacing) * 11);
+}
 .cwa\:pt-1 {
   padding-top: var(--cwa-spacing);
 }
@@ -2621,9 +2640,6 @@
   }
 }
 @media (hover: hover) {
-  :is(:where(.cwa\:group):hover .cwa\:group-hover\:text-fg) {
-    color: var(--cwa-color-fg);
-  }
   :is(:where(.cwa\:group):hover .cwa\:group-hover\:text-fg-secondary) {
     color: var(--cwa-color-fg-secondary);
   }
@@ -2633,6 +2649,9 @@
 }
 :is(:where(.cwa\:group):focus-visible .cwa\:group-focus-visible\:text-fg-secondary) {
   color: var(--cwa-color-fg-secondary);
+}
+:is(:where(.cwa\:group\/list):has([data-list-opens]) .cwa\:group-has-data-list-opens\/list\:pe-11) {
+  padding-inline-end: calc(var(--cwa-spacing) * 11);
 }
 :is(:where(.cwa\:group)[data-highlighted] .cwa\:group-data-highlighted\:text-fg-secondary) {
   color: var(--cwa-color-fg-secondary);
@@ -2780,6 +2799,22 @@
   content: var(--tw-content);
   inset-inline: 0px;
 }
+.cwa\:after\:-start-11::after {
+  content: var(--tw-content);
+  inset-inline-start: calc(var(--cwa-spacing) * -11);
+}
+.cwa\:after\:start-0::after {
+  content: var(--tw-content);
+  inset-inline-start: calc(var(--cwa-spacing) * 0);
+}
+.cwa\:after\:-end-11::after {
+  content: var(--tw-content);
+  inset-inline-end: calc(var(--cwa-spacing) * -11);
+}
+.cwa\:after\:end-0::after {
+  content: var(--tw-content);
+  inset-inline-end: calc(var(--cwa-spacing) * 0);
+}
 .cwa\:after\:-top-cta-inset::after {
   content: var(--tw-content);
   top: calc(var(--cwa-spacing-cta-inset) * -1);
@@ -2796,9 +2831,17 @@
   content: var(--tw-content);
   bottom: calc(calc(var(--cwa-spacing-cta-inset) + 1px) * -1);
 }
+.cwa\:after\:bottom-0::after {
+  content: var(--tw-content);
+  bottom: 0px;
+}
 .cwa\:after\:left-0::after {
   content: var(--tw-content);
   left: 0px;
+}
+.cwa\:after\:h-0\.5::after {
+  content: var(--tw-content);
+  height: calc(var(--cwa-spacing) * 0.5);
 }
 .cwa\:after\:h-\[50vh\]::after {
   content: var(--tw-content);
@@ -2811,6 +2854,10 @@
 .cwa\:after\:flex-1::after {
   content: var(--tw-content);
   flex: 1;
+}
+.cwa\:after\:bg-accent-fg::after {
+  content: var(--tw-content);
+  background-color: var(--cwa-color-accent-fg);
 }
 .cwa\:after\:bg-line::after {
   content: var(--tw-content);
@@ -2931,14 +2978,6 @@
   .cwa\:hover\:bg-field-hover:hover {
     background-color: var(--cwa-color-field-hover);
   }
-  .cwa\:hover\:bg-field-hover\/50:hover {
-    background-color: var(--cwa-color-field-hover);
-  }
-  @supports (color: color-mix(in lab, red, red)) {
-    .cwa\:hover\:bg-field-hover\/50:hover {
-      background-color: color-mix(in oklab, var(--cwa-color-field-hover) 50%, transparent);
-    }
-  }
   .cwa\:hover\:bg-indigo-500:hover {
     background-color: var(--cwa-color-indigo-500);
   }
@@ -2947,6 +2986,9 @@
   }
   .cwa\:hover\:bg-step-hover:hover {
     background-color: var(--cwa-color-step-hover);
+  }
+  .cwa\:hover\:bg-surface-hover:hover {
+    background-color: var(--cwa-color-surface-hover);
   }
   .cwa\:hover\:bg-white\/15:hover {
     background-color: var(--cwa-color-white);
@@ -3043,6 +3085,9 @@
 .cwa\:focus-visible\:bg-step-hover:focus-visible {
   background-color: var(--cwa-color-step-hover);
 }
+.cwa\:focus-visible\:bg-surface:focus-visible {
+  background-color: var(--cwa-color-surface);
+}
 .cwa\:focus-visible\:bg-surface-menu:focus-visible {
   background-color: var(--cwa-color-surface-menu);
 }
@@ -3064,6 +3109,12 @@
 }
 .cwa\:focus-visible\:text-fg:focus-visible {
   color: var(--cwa-color-fg);
+}
+.cwa\:focus-visible\:underline:focus-visible {
+  text-decoration-line: underline;
+}
+.cwa\:focus-visible\:underline-offset-4:focus-visible {
+  text-underline-offset: 4px;
 }
 .cwa\:focus-visible\:shadow-\[inset_2px_0_0_var\(--cwa-color-accent-fg\)\]:focus-visible {
   --tw-shadow: inset 2px 0 0 var(--tw-shadow-color, var(--cwa-color-accent-fg));
@@ -3382,6 +3433,9 @@
   .cwa\:max-md\:grid-cols-\[minmax\(0\,1fr\)_auto\] {
     grid-template-columns: minmax(0,1fr) auto;
   }
+  .cwa\:max-md\:gap-x-4 {
+    column-gap: calc(var(--cwa-spacing) * 4);
+  }
 }
 @media (width < 40rem) {
   .cwa\:max-sm\:right-2 {
@@ -3663,6 +3717,9 @@
   }
   .cwa\:md\:order-last {
     order: 9999;
+  }
+  .cwa\:md\:ms-auto {
+    margin-inline-start: auto;
   }
   .cwa\:md\:contents {
     display: contents;

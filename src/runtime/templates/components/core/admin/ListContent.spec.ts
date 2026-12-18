@@ -574,7 +574,8 @@ describe('ListContent', () => {
 
       expect(status!.find('button').exists()).toBe(false)
       expect(path!.attributes('aria-sort')).toBeUndefined()
-      expect(drawsFocusRing(path!.get('button').classes())).toBe(true)
+      expect(drawsFocusRing(path!.get('button').classes())).toBe(false)
+      expect(path!.get('button').classes()).toEqual(expect.arrayContaining(['cwa:focus-visible:bg-surface', 'cwa:focus-visible:underline']))
       await path!.get('button').trigger('click')
       expect(routerReplace).toHaveBeenLastCalledWith({ query: { 'order[path]': 'asc' } })
 
@@ -583,6 +584,16 @@ describe('ListContent', () => {
       expect(path!.attributes('aria-sort')).toBe('ascending')
       expect(wrapper.get('[data-testid="list-announcer"]').text()).toContain('sorted by Path, ascending')
       expect(await axe(wrapper.element)).toHaveNoViolations()
+    })
+
+    test('a sorted first or last column\'s line runs to the table\'s edge, and one between stays under its column', async () => {
+      mockCwa({ fetchImpl: vi.fn(() => makeFetchResponse([{ '@id': '/a' }], { totalItems: 1 })) })
+      const wrapper = mountComponent({}, '/_/pages', undefined, { columns: [{ label: 'Page' }, { label: 'Path' }, { label: 'Updated' }] })
+      await flushPromises()
+      const line = wrapper.findAll('[role="columnheader"]').map(header => header.classes().filter(name => /after:-?(start|end)/.test(name)))
+
+      expect(line).toEqual([['cwa:after:-start-11', 'cwa:after:end-0'], ['cwa:after:start-0', 'cwa:after:end-0'], ['cwa:after:start-0', 'cwa:after:-end-11']])
+      expect(wrapper.get('[role="columnheader"]').element.parentElement!.className).toContain('cwa:overflow-hidden')
     })
 
     test('a wide column takes part in the grid only from lg', async () => {

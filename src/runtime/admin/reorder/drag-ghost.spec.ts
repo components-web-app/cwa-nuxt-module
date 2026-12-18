@@ -134,4 +134,19 @@ describe('the ghost of something dragged', () => {
     element.querySelector('.track')!.scrollLeft = 240
     expect(ghostOf(element).copy.querySelector('.track')!.scrollLeft).toBe(240)
   })
+
+  test('a row laid out by its table\'s columns keeps their widths, less its own padding, once the copy is away from the table', () => {
+    const row = page('<div id="component" class="component">Text</div>')
+    const styles = getComputedStyle
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((element) => {
+      const style = styles(element)
+      const values: Record<string, string> = element === row
+        ? { gridTemplateColumns: 'subgrid [] [] []', paddingLeft: '16px', paddingRight: '44px' }
+        : element === row.parentElement ? { gridTemplateColumns: '600px 300px', columnGap: '24px' } : {}
+      return new Proxy(style, { get: (target, key) => typeof key === 'string' && key in values ? values[key] : Reflect.get(target, key, target) })
+    })
+    const { copy } = ghostOf(row)
+    expect(copy.style.gridTemplateColumns).toBe('584px 256px')
+    expect(copy.style.columnGap).toBe('24px')
+  })
 })

@@ -85,6 +85,7 @@ describe('ListFilter', () => {
     test('"+ Page" is named Create page and asks its page to add one', async () => {
       const wrapper = mountComponent({ createNoun: 'page' })
       const create = wrapper.get('[data-testid="list-create"]')
+      expect(create.classes()).toEqual(expect.arrayContaining(['cwa:md:order-last', 'cwa:md:ms-auto']))
 
       expect(create.text()).toBe('Page')
       expect(create.attributes('aria-label')).toBe('Create page')

@@ -7,6 +7,7 @@
       noun="users"
       create-noun="user"
       :columns="columns"
+      :default-order="{ username: 'asc' }"
       search-label="Search users"
       :search-fields="['emailAddress', 'username']"
     >
@@ -37,6 +38,14 @@
             >
               Email not verified
             </CwaUiBadge>
+            <CwaUiBadge
+              v-else
+              tone="success"
+              dot
+              data-testid="user-active"
+            >
+              Active
+            </CwaUiBadge>
           </ListCell>
         </ListRow>
       </template>
@@ -54,9 +63,9 @@ import { definePageMeta } from '#imports'
 
 const columns = [
   { label: 'User', sort: 'username' },
-  { label: 'Role', width: '8rem' },
-  { label: 'Status', width: '11rem' },
-  { label: 'Actions', width: '3rem', labelHidden: true },
+  { label: 'Role' },
+  { label: 'Status' },
+  { label: 'Actions', labelHidden: true },
 ]
 
 definePageMeta({

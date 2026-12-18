@@ -35,6 +35,12 @@ describe('PageListStatus (#461)', () => {
     expect(status({ isReachableWithoutRoute: true })).toBe('Public without a route')
   })
 
+  test('a status already read stays while the routes are read again, so sorting a list never moves its columns', () => {
+    const wrapper = mountStatus({ route: '/_/routes/1' }, { '@id': '/_/routes/1', 'liveAt': '2020-01-01T00:00:00Z', '_metadata': { effectiveLiveAt: '2020-01-01T00:00:00Z' } }, false)
+    expect(wrapper.find('[data-testid="page-status-loading"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('Live')
+  })
+
   test('a routed page shows its route\'s status once the routes are known', () => {
     const route = { liveAt: '2026-11-01T00:00:00Z', _metadata: { effectiveLiveAt: '2026-11-01T00:00:00Z' } }
 

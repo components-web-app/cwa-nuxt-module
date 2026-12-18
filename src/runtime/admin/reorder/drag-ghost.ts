@@ -94,6 +94,25 @@ function colourBehind(element: Element | null) {
   return 'Canvas'
 }
 
+function subgridColumns(element: Element) {
+  const own = getComputedStyle(element)
+  if (!own.gridTemplateColumns.startsWith('subgrid')) {
+    return
+  }
+  let grid = element.parentElement
+  while (grid && getComputedStyle(grid).gridTemplateColumns.startsWith('subgrid')) {
+    grid = grid.parentElement
+  }
+  if (!grid) {
+    return
+  }
+  const { gridTemplateColumns, columnGap } = getComputedStyle(grid)
+  const tracks = gridTemplateColumns.split(' ').map(Number.parseFloat)
+  tracks[0]! -= Number.parseFloat(own.paddingLeft) || 0
+  tracks[tracks.length - 1]! -= Number.parseFloat(own.paddingRight) || 0
+  return { columns: tracks.map(track => `${track}px`).join(' '), gap: columnGap }
+}
+
 export function createDragGhost(from: HTMLElement[], container: HTMLElement, x: number, y: number) {
   const shown = from.map(element => ({ element, rect: element.getBoundingClientRect() })).filter(({ rect }) => rect.width && rect.height)
   const rects = shown.map(({ rect }) => rect)
@@ -128,6 +147,11 @@ export function createDragGhost(from: HTMLElement[], container: HTMLElement, x: 
     }
     for (const [name, value] of Object.entries(placed)) {
       copy.style.setProperty(name, value, 'important')
+    }
+    const subgrid = subgridColumns(element)
+    if (subgrid) {
+      copy.style.gridTemplateColumns = subgrid.columns
+      copy.style.columnGap = subgrid.gap
     }
     content.appendChild(copy)
   }

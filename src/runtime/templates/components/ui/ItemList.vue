@@ -1,6 +1,7 @@
 <!-- A list of things an admin opens, each row with its details, badge and action, plus a failure alert. -->
 <script setup lang="ts">
 import { focusRing } from '#cwa/templates/components/core/ui/focus-ring'
+import { hoverRow } from '#cwa/templates/components/core/ui/kit-looks'
 import { nextTick, useId, useTemplateRef, watch } from 'vue'
 import Alert from './Alert.vue'
 import Badge from './Badge.vue'
@@ -104,7 +105,8 @@ defineExpose({ focusItem })
         v-for="(item, index) in items"
         :key="item.key"
         data-testid="item-list-row"
-        class="cwa:relative cwa:col-span-full cwa:grid cwa:min-h-16 cwa:grid-cols-subgrid cwa:items-center cwa:border-b cwa:border-surface-raised cwa:bg-surface cwa:ps-5 cwa:py-2.5 cwa:last:border-b-0 cwa:hover:bg-field-hover/50"
+        class="cwa:relative cwa:col-span-full cwa:grid cwa:min-h-16 cwa:grid-cols-subgrid cwa:items-center cwa:border-b cwa:border-surface-raised cwa:bg-surface cwa:ps-5 cwa:py-2.5 cwa:last:border-b-0"
+        :class="hoverRow"
       >
         <div class="cwa:min-w-0">
           <button

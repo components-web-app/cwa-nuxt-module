@@ -1,6 +1,7 @@
 // An admin list's order: read from the URL, changed by its column headers or the phone sort menu.
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import type { LocationQuery } from 'vue-router'
 import type { ListColumn } from './ListContent.vue'
 
 export type ListSortDirection = 'asc' | 'desc'
@@ -67,11 +68,15 @@ export function useListSort(columns: () => ListColumn[], defaultOrder: () => Lis
   const sortable = computed(() => columns().filter(canSort))
 
   function apply(sort?: ListSort) {
-    const query = Object.fromEntries(Object.entries(route.query).filter(([key]) => !ORDER_KEY.test(key)))
+    const query = Object.fromEntries(Object.entries(route.query).filter(([key]) => key !== 'page' && !ORDER_KEY.test(key)))
     if (sort && !isSameSort(sort, own.value)) {
       query[`order[${sort.property}]`] = sort.direction
     }
     return router.replace({ query })
+  }
+
+  function withOrder(query: LocationQuery): LocationQuery {
+    return own.value && !chosen.value ? { ...query, [`order[${own.value.property}]`]: own.value.direction } : query
   }
 
   function toggle(property: string) {
@@ -107,5 +112,5 @@ export function useListSort(columns: () => ListColumn[], defaultOrder: () => Lis
     },
   })
 
-  return { ariaSort, canSort, description, option, options, sorted, toggle }
+  return { ariaSort, canSort, description, option, options, sorted, toggle, withOrder }
 }
