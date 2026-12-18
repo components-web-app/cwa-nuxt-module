@@ -34,6 +34,13 @@ describe('holdKeyboard: iOS opens its keyboard only for a focus made during the 
     expect(field.tabIndex).toBe(-1)
   })
 
+  test('moves with the text it stands in for, as the page shifts under it when the top bar slides away, so iOS keeps the right place in view', () => {
+    const hold = holdKeyboard({ x: 40, y: 300 })!
+    vi.stubGlobal('scrollY', 1050)
+    hold.moveTo({ x: 40, y: 246 })
+    expect((document.activeElement as HTMLElement).style).toMatchObject({ left: '45px', top: '1286px' })
+  })
+
   test('does nothing with a mouse, which has no keyboard to open', () => {
     coarse = false
     expect(holdKeyboard({ x: 40, y: 300 })).toBeUndefined()

@@ -86,7 +86,14 @@ export function editClickPoints(event: MouseEvent, down: { target: EventTarget |
   return down && selection && !selection.isCollapsed ? { start: { x: down.x, y: down.y }, end: click, anchors } : { start: click, anchors }
 }
 
+export function openedByTap({ anchors }: EditPoints) {
+  const editor = document.activeElement
+  const text = anchors?.[0]?.element.closest('[data-cwa-edit-on-click]')
+  return editor instanceof HTMLElement && editor.isContentEditable && !!text?.parentElement?.contains(editor)
+}
+
 function placeCaret(points: EditPoints, dom: EditClickDom, keyboard?: KeyboardHold) {
+  keyboard?.moveTo(points.start)
   const under = dom.elementFromPoint(points.start.x, points.start.y)
   const opened = under?.closest<HTMLElement>('[contenteditable]:not([contenteditable="false"])')
   opened && keyboard?.handTo(opened)

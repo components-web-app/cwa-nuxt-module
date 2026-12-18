@@ -362,6 +362,55 @@ describe('on a phone in edit mode, the manager bar keeps out of the way while th
     })
   })
 
+  describe('pressing a button in the bar while typing, as Publish', () => {
+    function pressInSafari(element: HTMLElement) {
+      const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true })
+      element.dispatchEvent(down)
+      down.defaultPrevented || (document.activeElement as HTMLElement).blur()
+      const barWasThere = !barHidden()
+      element.click()
+      return { prevented: down.defaultPrevented, barWasThere }
+    }
+
+    test('keeps the focus in the page text, so the keyboard and the bar stay put and the press counts the first time', () => {
+      const { wrapper } = typingInTitle()
+      const pressed = vi.fn(() => document.activeElement)
+      const publish = wrapper.get('[data-testid="bar-button"]').element as HTMLElement
+      publish.addEventListener('click', pressed)
+      expect(pressInSafari(publish).barWasThere).toBe(true)
+      expect(pressed).toHaveReturnedWith(title)
+      expect(barHidden()).toBe(false)
+    })
+
+    test('a field in the bar keeps the focus until the press has landed, then gives it up before the button acts, so its value is checked first', () => {
+      const { wrapper, viewport } = setup()
+      const field = wrapper.get('[data-testid="in-bar"]').element as HTMLElement
+      const publish = wrapper.get('[data-testid="bar-button"]').element as HTMLElement
+      field.focus()
+      viewport.resize({ height: 460 })
+      const order: string[] = []
+      field.addEventListener('blur', () => order.push('blur'))
+      publish.addEventListener('click', () => order.push('click'))
+      expect(pressInSafari(publish).barWasThere).toBe(true)
+      expect(order).toEqual(['blur', 'click'])
+    })
+
+    test('a field in the bar can still be tapped into, and with no keyboard, or on a desktop, a press moves the focus as usual', () => {
+      const { wrapper } = typingInTitle()
+      const publish = wrapper.get('[data-testid="bar-button"]').element as HTMLElement
+      expect(pressInSafari(wrapper.get('[data-testid="in-bar"]').element as HTMLElement).prevented).toBe(false)
+
+      title.focus()
+      onPhone(false)
+      expect(pressInSafari(publish).prevented).toBe(false)
+
+      onPhone()
+      title.focus()
+      stubVisualViewport({ height: 800 })
+      expect(pressInSafari(publish).prevented).toBe(false)
+    })
+  })
+
   test('leaving edit mode shows the bar and leaves nothing behind', async () => {
     typingInTitle()
     tap(other)

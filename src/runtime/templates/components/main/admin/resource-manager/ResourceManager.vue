@@ -37,7 +37,7 @@ import { followSelection, managerPanelOf } from '#cwa/admin/editing/manager-pane
 import BarTab from '#cwa/templates/components/core/admin/BarTab.vue'
 import { holdScrollPadding } from '#cwa/admin/editing/scroll-padding'
 import { holdKeyboard } from '#cwa/admin/editing/keyboard-hold'
-import { editClickPoints, replayEditClick } from '#cwa/admin/editing/edit-on-click'
+import { editClickPoints, openedByTap, replayEditClick } from '#cwa/admin/editing/edit-on-click'
 import { decideEditClick, decidePageFieldClick } from '#cwa/admin/editing/edit-click'
 import { componentGroupCapacity } from '#cwa/resources/component-group-capacity'
 import type { EditPoints } from '#cwa/admin/editing/edit-on-click'
@@ -66,10 +66,22 @@ const keyboardScroller = useKeyboardScroller(() => managerBar.value, () => space
 const barTransition = computed(() => onPhone.value ? {} : slideUp)
 const barSwipe = useSwipeDown(() => managerBar.value ?? undefined, () => {
   managerBar.value?.style.setProperty('translate', '0 100%')
-  const focused = document.activeElement
-  isTypedField(focused) && (focused as HTMLElement).blur()
+  endTyping()
   $cwa.admin.emptyStack()
 })
+function endTyping() {
+  const focused = document.activeElement
+  isTypedField(focused) && focused.blur()
+}
+const END_TYPING_AFTER = 100
+let endTypingTimer: ReturnType<typeof setTimeout> | undefined
+watch(currentStackItem, (selected) => {
+  clearTimeout(endTypingTimer)
+  if (!selected && onPhone.value) {
+    endTypingTimer = setTimeout(() => (document.activeElement as HTMLElement | null)?.isContentEditable && endTyping(), END_TYPING_AFTER)
+  }
+})
+onBeforeUnmount(() => clearTimeout(endTypingTimer))
 const barStyle = computed(() => ({
   ...(keyboardScroller.inset.value ? { paddingBottom: `${keyboardScroller.inset.value}px` } : {}),
   ...(barSwipe.offset.value === undefined ? {} : { translate: `0px ${barSwipe.offset.value}px` }),
@@ -271,7 +283,7 @@ async function clickHandler(e: MouseEvent, type: 'page' | 'layout') {
   completeStack(e, type)
   if (action === 'select') {
     const sameScope = stackManager.isEditingLayout.value === (type === 'layout')
-    const keyboard = edit && sameScope ? holdKeyboard(edit.end ?? edit.start) : undefined
+    const keyboard = edit && sameScope && !openedByTap(edit) ? holdKeyboard(edit.end ?? edit.start) : undefined
     const selected = await stackManager.selectStackIndex(0, false)
     if (selected && edit) {
       replayEditClick(stackManager, edit, undefined, keyboard)

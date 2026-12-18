@@ -799,6 +799,49 @@ describe('ResourceManager', () => {
       })
     })
 
+    describe('when the selection empties while page text has the focus, as after Publish pressed while typing', () => {
+      async function typing(phone = true, tag = 'h1') {
+        vi.useFakeTimers()
+        onPhone(phone)
+        const item = { iri: '/component/1', displayName: 'Title', managerTabs: [{ name: 'FieldTab', render: () => h('div') }] }
+        const currentStackItem = ref<any>(item)
+        cwaState.cwa = makeCwa({ stackManager: makeStackManager({ showManager: ref(true), currentStackItem }), isEditing: true })
+        const wrapper = await mountManager(document.body)
+        const field = document.body.appendChild(document.createElement(tag))
+        tag === 'h1' && (field.contentEditable = 'true')
+        field.focus()
+        return { wrapper, currentStackItem, item, field }
+      }
+
+      afterEach(() => {
+        vi.useRealTimers()
+        document.body.replaceChildren()
+      })
+
+      test.each([
+        ['on a phone typing ends, so the keyboard goes with the bar and nothing more is typed into a component no longer selected', true, 'h1', false],
+        ['on a desktop the caret stays', false, 'h1', true],
+        ['an input of the app\'s own, whose tap is what emptied it, keeps the focus', true, 'input', true],
+      ])('%s', async (_, phone, tag, keeps) => {
+        const { currentStackItem, field } = await typing(phone, tag)
+        currentStackItem.value = undefined
+        await nextTick()
+        vi.advanceTimersByTime(100)
+        expect(document.activeElement === field).toBe(keeps)
+      })
+
+      test('another component selected straight after, whose editor already has the focus, keeps it', async () => {
+        const { currentStackItem, item, field } = await typing()
+        currentStackItem.value = undefined
+        await nextTick()
+        vi.advanceTimersByTime(50)
+        currentStackItem.value = { ...item, iri: '/component/2' }
+        await nextTick()
+        vi.advanceTimersByTime(500)
+        expect(document.activeElement).toBe(field)
+      })
+    })
+
     test('a selection with no display name names its tablist Settings (#461)', async () => {
       const stackManager = makeStackManager({
         showManager: ref(true),
@@ -1633,7 +1676,42 @@ describe('ResourceManager', () => {
         await flushPromises()
         stop()
 
-        expect(replayEditClick).toHaveBeenCalledWith(expect.anything(), expect.anything(), undefined, { handTo: expect.any(Function), typeInto: expect.any(Function), release: expect.any(Function) })
+        expect(replayEditClick).toHaveBeenCalledWith(expect.anything(), expect.anything(), undefined, { moveTo: expect.any(Function), handTo: expect.any(Function), typeInto: expect.any(Function), release: expect.any(Function) })
+      })
+
+      test('an editor that opened and took the focus during the tap, as a title does, keeps it, or it closes and the page scrolls twice', async () => {
+        const { text, component } = page()
+        const { replayEditClick, stop } = await setUp()
+        const editor = document.createElement('span')
+        editor.setAttribute('contenteditable', 'true')
+        editor.tabIndex = 0
+        text.addEventListener('click', () => {
+          component.append(editor)
+          editor.focus()
+        })
+
+        press(text, 64, 18)
+        release(text, 64, 18)
+        expect(held()).toBeNull()
+        expect(document.activeElement).toBe(editor)
+        await flushPromises()
+        stop()
+        expect(replayEditClick).toHaveBeenCalledWith(expect.anything(), expect.anything(), undefined, undefined)
+      })
+
+      test('an editor still open in another component does not count: the tapped text gets the keyboard', async () => {
+        const { text } = page()
+        const { stop } = await setUp()
+        const other = document.body.appendChild(document.createElement('div')).appendChild(document.createElement('div'))
+        other.setAttribute('contenteditable', 'true')
+        other.tabIndex = 0
+        other.focus()
+
+        press(text, 64, 18)
+        release(text, 64, 18)
+        expect(held()).toBe(document.activeElement)
+        await flushPromises()
+        stop()
       })
 
       test('a selection that is refused lets the keyboard go', async () => {
