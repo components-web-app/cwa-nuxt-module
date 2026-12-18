@@ -4,6 +4,36 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+## [2.0.0-alpha.61] - 2026-12-18
+
+Needs api-components-bundle 2.0.0-alpha.72 for sorting by updated date, route and page count: with an older one those column headers can't be clicked.
+
+### Added
+
+- `CwaUiPeriodPicker` chooses the dates a report covers: a day, week, month, quarter or year, the one before or after, a quick choice or any range [#780](https://github.com/components-web-app/cwa-nuxt-module/pull/780)
+- `useCwaPeriods()` gives the period around a day, the one before or after it, and its name, as the picker works them out [#780](https://github.com/components-web-app/cwa-nuxt-module/pull/780)
+- `CwaUiDatePicker` has a `clearable` option, a Clear button beside an optional date [#780](https://github.com/components-web-app/cwa-nuxt-module/pull/780)
+- `CwaUiItemStepper` moves an open item to the one before or after it (‹ 3 of 24 ›), asking first when it has unsaved changes [#780](https://github.com/components-web-app/cwa-nuxt-module/pull/780)
+- `CwaUiStat` has a `trend` slot for an app's own small chart [#780](https://github.com/components-web-app/cwa-nuxt-module/pull/780)
+- `CwaUiSectionGrid` lays `CwaUiFormSection`s out in up to three columns, each spanning as many columns or rows as it asks [#780](https://github.com/components-web-app/cwa-nuxt-module/pull/780)
+- `useCwaManagerPanel(shown, { title, component, props })` lets a component cover the manager bar's tabs with its own controls while its ref is true; the bar keeps its height, status and Publish, and the panel closes when another component is selected or its opener unmounts. `useCwaManagerPanelView(shown, title)` opens a view inside it, with Back [#781](https://github.com/components-web-app/cwa-nuxt-module/pull/781)
+- `useCwaScreen()` gives reactive, mobile-first flags, `mobile`, `tablet`, `desktop`, `widescreen` and `touch`, which never cause a hydration mismatch [#781](https://github.com/components-web-app/cwa-nuxt-module/pull/781)
+- `CwaUiButton` takes `pressed` for a toggle button such as Bold, and there is a `CwaUiIconArrowLeftIcon` [#781](https://github.com/components-web-app/cwa-nuxt-module/pull/781)
+
+### Changed
+
+- On a phone, one tap on a page's text opens the keyboard with the cursor where you tapped, and moving to another component scrolls smoothly when no keyboard opens [#781](https://github.com/components-web-app/cwa-nuxt-module/pull/781)
+- A draft's status in the manager bar is orange, as its dot on the page is, not grey [#781](https://github.com/components-web-app/cwa-nuxt-module/pull/781)
+- **Breaking:** `CwaAdminList` sorts by its column headers: `order-options` is gone; name a column's API field with `sort` and the list's opening order with `default-order`, which is sent to the API [#780](https://github.com/components-web-app/cwa-nuxt-module/pull/780)
+- **Breaking:** `CwaUiFormSection` on a page puts its title above a dark container whose rows are divided by lines, padding each row itself; mark a list or table inside it `data-cwa-flush` [#780](https://github.com/components-web-app/cwa-nuxt-module/pull/780)
+- Admin tables have a header bar, dark rows and columns as wide as their content, and a row that only opens ends with a chevron; "Dynamic" pages are now called "Template" [#780](https://github.com/components-web-app/cwa-nuxt-module/pull/780)
+- Site settings and My profile have their menu down the left, Cancel and Save are always shown, and the Dashboard has new cards [#780](https://github.com/components-web-app/cwa-nuxt-module/pull/780)
+- The calendar's chosen days are blue and square, as every other choice in the admin [#780](https://github.com/components-web-app/cwa-nuxt-module/pull/780)
+
+### Fixed
+
+- A manager bar row whose contents change shows or hides its scroll arrows at once, not only when the bar is resized [#781](https://github.com/components-web-app/cwa-nuxt-module/pull/781)
+
 ## [2.0.0-alpha.60] - 2026-12-18
 
 ### Added
@@ -869,7 +899,8 @@ Needs api-components-bundle 2.0.0-alpha.54.
 
 - First tagged release of `@cwa/nuxt`; releases are now published from `v*` tags ([7c61b7c](https://github.com/components-web-app/cwa-nuxt-module/commit/7c61b7ce331ec4a0cb8e76951a5de2ff806ed07a))
 
-[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.60...HEAD
+[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.61...HEAD
+[2.0.0-alpha.61]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.60...v2.0.0-alpha.61
 [2.0.0-alpha.60]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.59...v2.0.0-alpha.60
 [2.0.0-alpha.59]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.58...v2.0.0-alpha.59
 [2.0.0-alpha.58]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.57...v2.0.0-alpha.58

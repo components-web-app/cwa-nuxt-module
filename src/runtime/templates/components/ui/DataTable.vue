@@ -69,13 +69,6 @@ function stackedLabel(column: DataTableColumn) {
   return column.group === undefined ? column.label : `${column.group} · ${column.label}`
 }
 
-function edgeClasses(start: number, span = 1) {
-  return [
-    ...(start === 0 ? ['cwa:ps-0'] : []),
-    ...(start + span === columns.length ? ['cwa:pe-0'] : []),
-  ]
-}
-
 function alignClasses(column: DataTableColumn) {
   return [
     ...(column.align === 'end' ? ['cwa:text-end', 'cwa:tabular-nums'] : ['cwa:text-start']),
@@ -86,6 +79,7 @@ function alignClasses(column: DataTableColumn) {
 
 <template>
   <div
+    data-cwa-flush
     role="group"
     tabindex="0"
     :aria-labelledby="captionId"
@@ -115,21 +109,24 @@ function alignClasses(column: DataTableColumn) {
         <tr
           v-if="!grouped"
           role="row"
-          class="cwa:border-b cwa:border-line"
+          class="cwa:bg-button"
         >
           <th
             v-for="column in columns"
             :key="column.key"
             role="columnheader"
             scope="col"
-            class="cwa:whitespace-nowrap cwa:px-2 cwa:py-2 cwa:align-bottom cwa:text-label cwa:text-fg-secondary cwa:first:ps-0 cwa:last:pe-0"
+            class="cwa:whitespace-nowrap cwa:px-4 cwa:py-2 cwa:align-bottom cwa:text-label cwa:text-fg"
             :class="alignClasses(column)"
           >
             {{ column.label }}
           </th>
         </tr>
         <template v-else>
-          <tr role="row">
+          <tr
+            role="row"
+            class="cwa:bg-button"
+          >
             <template
               v-for="run in runs"
               :key="run.start"
@@ -139,12 +136,11 @@ function alignClasses(column: DataTableColumn) {
                 role="columnheader"
                 scope="colgroup"
                 :colspan="run.columns.length"
-                class="cwa:whitespace-nowrap cwa:px-2 cwa:pt-2 cwa:align-bottom cwa:text-center cwa:text-label cwa:text-fg-secondary"
-                :class="edgeClasses(run.start, run.columns.length)"
+                class="cwa:whitespace-nowrap cwa:px-4 cwa:pt-2 cwa:align-bottom cwa:text-center cwa:text-label cwa:text-fg"
               >
                 <span
                   data-testid="data-table-group-rule"
-                  class="cwa:block cwa:border-b cwa:border-line cwa:pb-1"
+                  class="cwa:block cwa:border-b cwa:border-fg-muted cwa:pb-1"
                 >{{ run.group }}</span>
               </th>
               <th
@@ -152,8 +148,8 @@ function alignClasses(column: DataTableColumn) {
                 role="columnheader"
                 scope="col"
                 rowspan="2"
-                class="cwa:whitespace-nowrap cwa:border-b cwa:border-line cwa:px-2 cwa:py-2 cwa:align-bottom cwa:text-label cwa:text-fg-secondary"
-                :class="[...alignClasses(run.columns[0]!), ...edgeClasses(run.start)]"
+                class="cwa:whitespace-nowrap cwa:px-4 cwa:py-2 cwa:align-bottom cwa:text-label cwa:text-fg"
+                :class="alignClasses(run.columns[0]!)"
               >
                 {{ run.columns[0]!.label }}
               </th>
@@ -161,7 +157,7 @@ function alignClasses(column: DataTableColumn) {
           </tr>
           <tr
             role="row"
-            class="cwa:border-b cwa:border-line"
+            class="cwa:bg-button"
           >
             <template
               v-for="run in runs"
@@ -169,12 +165,12 @@ function alignClasses(column: DataTableColumn) {
             >
               <template v-if="run.group !== undefined">
                 <th
-                  v-for="(column, offset) in run.columns"
+                  v-for="column in run.columns"
                   :key="column.key"
                   role="columnheader"
                   scope="col"
-                  class="cwa:whitespace-nowrap cwa:px-2 cwa:pt-1 cwa:pb-2 cwa:align-bottom cwa:text-label cwa:text-fg-secondary"
-                  :class="[...alignClasses(column), ...edgeClasses(run.start + offset)]"
+                  class="cwa:whitespace-nowrap cwa:px-4 cwa:pt-1 cwa:pb-2 cwa:align-bottom cwa:text-label cwa:text-fg"
+                  :class="alignClasses(column)"
                 >
                   {{ column.label }}
                 </th>
@@ -188,8 +184,8 @@ function alignClasses(column: DataTableColumn) {
         v-for="section in sections"
         :key="section.tag"
         role="rowgroup"
-        class="cwa:@max-[30rem]:block"
-        :class="section.summary ? 'cwa:border-t-2 cwa:border-line cwa:font-semibold' : ''"
+        class="cwa:bg-surface cwa:@max-[30rem]:block"
+        :class="section.summary ? 'cwa:border-t-2 cwa:border-line-strong cwa:font-semibold' : ''"
       >
         <tr
           v-if="!section.summary && !rows.length"
@@ -199,7 +195,7 @@ function alignClasses(column: DataTableColumn) {
           <td
             role="cell"
             :colspan="columns.length || 1"
-            class="cwa:py-2 cwa:text-fg-muted"
+            class="cwa:px-4 cwa:py-2 cwa:text-fg-muted"
           >
             {{ empty }}
           </td>
@@ -211,7 +207,7 @@ function alignClasses(column: DataTableColumn) {
           <tr
             role="row"
             :data-testid="section.summary ? 'data-table-summary' : 'data-table-row'"
-            class="cwa:border-line cwa:@max-[30rem]:block cwa:@max-[30rem]:py-2"
+            class="cwa:border-surface-raised cwa:@max-[30rem]:block cwa:@max-[30rem]:py-2"
             :class="!section.summary && hasNote(row) ? '' : 'cwa:border-b cwa:last:border-b-0'"
           >
             <component
@@ -220,7 +216,7 @@ function alignClasses(column: DataTableColumn) {
               :key="column.key"
               :role="column.rowHeader ? 'rowheader' : 'cell'"
               :scope="column.rowHeader ? 'row' : undefined"
-              class="cwa:px-2 cwa:py-2 cwa:align-top cwa:first:ps-0 cwa:last:pe-0 cwa:@max-[30rem]:flex cwa:@max-[30rem]:justify-between cwa:@max-[30rem]:gap-4 cwa:@max-[30rem]:px-0 cwa:@max-[30rem]:py-1"
+              class="cwa:px-4 cwa:py-2 cwa:align-top cwa:@max-[30rem]:flex cwa:@max-[30rem]:justify-between cwa:@max-[30rem]:gap-4 cwa:@max-[30rem]:px-4 cwa:@max-[30rem]:py-1"
               :class="[...alignClasses(column), ...(column.rowHeader ? [section.summary ? 'cwa:font-semibold' : 'cwa:font-normal'] : [])]"
             >
               <span
@@ -250,12 +246,12 @@ function alignClasses(column: DataTableColumn) {
             v-if="!section.summary && hasNote(row)"
             role="row"
             data-testid="data-table-note"
-            class="cwa:border-b cwa:border-line cwa:last:border-b-0 cwa:@max-[30rem]:block"
+            class="cwa:border-b cwa:border-surface-raised cwa:last:border-b-0 cwa:@max-[30rem]:block"
           >
             <td
               role="cell"
               :colspan="columns.length || 1"
-              class="cwa:pb-2 cwa:text-helper cwa:text-fg-muted cwa:@max-[30rem]:block"
+              class="cwa:px-4 cwa:pb-2 cwa:text-helper cwa:text-fg-muted cwa:@max-[30rem]:block"
             >
               <slot
                 name="note"

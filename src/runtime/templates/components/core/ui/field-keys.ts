@@ -8,6 +8,13 @@ export interface ManagerTabContext {
   register: (field: string) => void
 }
 
+export interface ManagerPanelView {
+  title: () => string
+  back: () => void
+}
+
+export const managerPanelViewsKey: InjectionKey<ManagerPanelView[]> = Symbol('cwa-manager-panel-views')
+
 export type Announce = (message: string) => void
 
 export const managerTabKey: InjectionKey<ManagerTabContext> = Symbol('cwa-manager-tab')
@@ -50,6 +57,8 @@ export const formSurfaceKey: InjectionKey<FormSurfaceContext> = Symbol('cwa-form
 
 export const sectionHeadingKey: InjectionKey<'h2' | 'h3'> = Symbol('cwa-section-heading')
 
+export const plainSectionsKey: InjectionKey<true> = Symbol('cwa-plain-sections')
+
 export const areaHeadingKey: InjectionKey<true> = Symbol('cwa-area-heading')
 
 export interface DialogSubFooter {
@@ -83,3 +92,5 @@ export const dataTableKey: InjectionKey<boolean> = Symbol('cwa-data-table')
 export const listItemKey: InjectionKey<string> = Symbol('cwa-list-item')
 
 export const listReorderKey: InjectionKey<ListReorderContext> = Symbol('cwa-list-reorder')
+
+export const confirmLeaveItemKey: InjectionKey<() => Promise<boolean>> = Symbol('cwa-confirm-leave-item')

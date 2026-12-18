@@ -14,7 +14,7 @@ import { useCwaConfirm } from '../../../src/runtime/composables/cwa-confirm'
 type Kind = 'static' | 'dynamic' | 'data' | 'nested'
 type NextSave = 'ok' | 'errors' | 'server' | 'offline' | 'conflict'
 
-const kindOptions = [{ value: 'static', label: 'Static page' }, { value: 'dynamic', label: 'Dynamic template' }, { value: 'data', label: 'Page data' }, { value: 'nested', label: 'Nested page' }]
+const kindOptions = [{ value: 'static', label: 'Static page' }, { value: 'dynamic', label: 'Template' }, { value: 'data', label: 'Page data' }, { value: 'nested', label: 'Nested page' }]
 const modeOptions = [{ value: 'edit', label: 'Editing' }, { value: 'add', label: 'Adding' }]
 const nextOptions = [{ value: 'ok', label: 'Succeeds' }, { value: 'errors', label: 'Several errors' }, { value: 'server', label: 'Server error' }, { value: 'offline', label: 'Offline' }, { value: 'conflict', label: 'Mia saved first' }]
 const layoutOptions = [{ label: 'Main layout', value: '/_/layouts/main' }, { label: 'Landing layout', value: '/_/layouts/landing' }]
@@ -42,7 +42,7 @@ const title = computed(() => {
   return { static: 'Kitchens', dynamic: 'Kitchen template', data: 'Shaker kitchen 17', nested: 'Painted shaker' }[kind.value]
 })
 const pageFields: Record<string, string> = { reference: 'Reference', title: 'SEO page title', metaDescription: 'SEO meta description', layout: 'Layout' }
-const dataFields: Record<string, string> = { title: 'Title', metaDescription: 'SEO meta description', page: 'Dynamic page' }
+const dataFields: Record<string, string> = { title: 'Title', metaDescription: 'SEO meta description', page: 'Template' }
 const tabs = computed(() => [
   { label: 'Details', key: 'details', fields: isPage.value ? pageFields : dataFields },
   { label: 'Routes', key: 'routes', ...(adding.value && { disabled: `Routes open once the ${isPage.value ? 'page' : 'kitchen'} is created. Create it and this tab lets you add its address.` }) },
@@ -275,7 +275,7 @@ async function openChanged() {
         >
           <CwaUiSelect
             field="page"
-            label="Dynamic page"
+            label="Template"
             :options="templateOptions"
           />
           <CwaUiToggle

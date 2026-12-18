@@ -142,7 +142,7 @@ for (const width of widths) {
     expect(violations).toEqual([])
   })
 
-  test(`kit at ${width}: a row of stat tiles wraps in the app's grid without scrolling sideways, a loading tile's content is as tall as a loaded one's, and only the linked tile takes focus, with its ring`, async ({ page }) => {
+  test(`kit at ${width}: a row of stat tiles wraps in the app's grid without scrolling sideways, a loading tile's content is as tall as a loaded one's, and only linked tiles take focus, with their ring`, async ({ page }) => {
     await openKit(page, width)
     const stats = page.getByTestId('kit-stats')
     await stats.scrollIntoViewIfNeeded()
@@ -153,10 +153,10 @@ for (const width of widths) {
     expect(layout.rows).toBeGreaterThanOrEqual(width < 480 ? 4 : 1)
     expect(layout.widest).toBeLessThanOrEqual(width)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
-    const link = stats.getByRole('link')
-    await expect(link).toHaveCount(1)
+    await expect(stats.getByRole('link')).toHaveCount(2)
+    const link = stats.getByRole('link', { name: 'Pending orders' })
     const contentHeight = locator => locator.locator('dl').evaluate(element => element.getBoundingClientRect().height)
-    const [loaded, loading] = await Promise.all([contentHeight(link), contentHeight(stats.locator('[aria-busy="true"]'))])
+    const [loaded, loading] = await Promise.all([contentHeight(link), contentHeight(stats.locator('[aria-busy="true"]', { hasText: 'Subscribers' }))])
     expect(Math.abs(loaded - loading)).toBeLessThanOrEqual(1)
     await link.focus()
     await page.keyboard.press('Shift+Tab')
@@ -749,6 +749,7 @@ for (const [width, height] of [[1280, 600], [390, 600]]) {
     const more = toaster.getByRole('button', { name: 'Show 3 more notifications' })
     await expect(async () => {
       await page.getByTestId('kit-toast-six').click()
+      await page.getByTestId('kit-toast-six').blur()
       await expect(more).toBeVisible({ timeout: 500 })
     }).toPass()
     await expect(toaster.getByTestId('toast-title')).toHaveText(['Title wasn’t saved', 'Oops! There was a problem.', 'Mercure reconnected'])
@@ -1096,7 +1097,7 @@ test('kit at 390: a multi-select sheet stages its picks: Discard changes throws 
   expect(await field.getByTestId('multi-count').textContent()).not.toBe(saved)
 })
 
-test('kit at 390: the resource search sheet keeps within the visual viewport as it shrinks, as it does when the on-screen keyboard rises (#461)', async ({ page }) => {
+test('kit at 390: the resource search sheet keeps its content within the visual viewport as it shrinks, as it does when the on-screen keyboard rises (#461)', async ({ page }) => {
   await openKit(page, 390)
   await page.setViewportSize({ width: 390, height: 844 })
   const trigger = page.locator('main').getByTestId('search-input').first()
@@ -1110,7 +1111,8 @@ test('kit at 390: the resource search sheet keeps within the visual viewport as 
   const fits = () => sheet.evaluate((element) => {
     const viewport = window.visualViewport
     const box = element.getBoundingClientRect()
-    return { top: box.top, bottom: box.bottom, height: box.height, visibleTop: viewport.offsetTop, visibleBottom: viewport.offsetTop + viewport.height, visibleHeight: viewport.height, layout: window.innerHeight }
+    const covered = parseFloat(getComputedStyle(element).paddingBottom)
+    return { top: box.top, bottom: box.bottom - covered, height: box.height - covered, visibleTop: viewport.offsetTop, visibleBottom: viewport.offsetTop + viewport.height, visibleHeight: viewport.height, layout: window.innerHeight }
   })
   const full = await fits()
   expect(Math.abs(full.height - full.layout * 0.6)).toBeLessThanOrEqual(1)

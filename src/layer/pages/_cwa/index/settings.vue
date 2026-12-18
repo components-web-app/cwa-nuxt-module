@@ -9,7 +9,7 @@
         tone="info"
         title="Orphaned resources discovered"
         data-testid="orphaned-notice"
-        class="cwa:mb-section cwa:max-w-[40rem]"
+        class="cwa:mb-section cwa:max-w-[48rem]"
       >
         <p class="cwa:m-0">
           {{ orphanNotice }}
@@ -25,7 +25,7 @@
       </CwaUiAlert>
       <div
         v-if="loading"
-        class="cwa:grid cwa:min-h-40 cwa:max-w-[40rem] cwa:place-items-center"
+        class="cwa:grid cwa:min-h-40 cwa:max-w-[48rem] cwa:place-items-center"
         aria-busy="true"
         data-testid="settings-loading"
       >
@@ -37,7 +37,7 @@
         tone="danger"
         title="The settings couldn't be loaded."
         data-testid="settings-load-error"
-        class="cwa:max-w-[40rem]"
+        class="cwa:max-w-[48rem]"
       >
         <p class="cwa:m-0">
           Nothing has changed. Check your connection, then try again.

@@ -1299,14 +1299,16 @@ describe('Site settings tabs (#461)', () => {
     expect(panel(wrapper, 'general').attributes('aria-labelledby')).toBe(tab(wrapper, 'general').attributes('id'))
   })
 
-  test('Cancel and Save sit in the tab row, after the tabs, whichever tab is open', async () => {
+  test('Cancel and Save stay under the sections, outside the panels, whichever form tab is open, and leave with a tab that has nothing to save', async () => {
     const wrapper = await setup()
-    await select(wrapper, 'about')
-
-    const row = wrapper.get('[data-testid="form-group-head"]')
-    expect(row.find('[role="tablist"]').exists()).toBe(true)
-    expect(row.findAll('[data-testid="form-group-actions"] button').map(button => button.attributes('data-testid'))).toEqual(['form-group-cancel', 'form-group-save'])
-    expect(wrapper.find('[data-testid="form-group-panel"] [data-testid="form-group-actions"]').exists()).toBe(false)
+    for (const key of ['general', 'seo', 'maintenance']) {
+      await select(wrapper, key)
+      const bar = wrapper.get('[data-testid="form-group-actions"]')
+      expect(bar.findAll('button').map(button => button.attributes('data-testid'))).toEqual(['form-group-cancel', 'form-group-save'])
+      expect(wrapper.findAll('[data-testid="form-group-panel"]').every(panel => !!(panel.element.compareDocumentPosition(bar.element) & Node.DOCUMENT_POSITION_FOLLOWING) && !panel.element.contains(bar.element))).toBe(true)
+    }
+    await select(wrapper, 'history')
+    expect(wrapper.find('[data-testid="form-group-actions"]').exists()).toBe(false)
   })
 
   test('the orphan notice stays above the tabs, whichever tab is open', async () => {
@@ -1554,7 +1556,7 @@ describe('Site settings tabs (#461)', () => {
   test('the arrow keys, Home and End move between tabs and focus the tab they open', async () => {
     const wrapper = await setup()
 
-    await tab(wrapper, 'general').trigger('keydown', { key: 'ArrowRight' })
+    await tab(wrapper, 'general').trigger('keydown', { key: 'ArrowDown' })
     await flushPromises()
     expect(selected(wrapper)).toEqual(['seo'])
     expect(document.activeElement).toBe(tab(wrapper, 'seo').element)
@@ -1563,11 +1565,11 @@ describe('Site settings tabs (#461)', () => {
     await flushPromises()
     expect(selected(wrapper)).toEqual(['about'])
 
-    await tab(wrapper, 'about').trigger('keydown', { key: 'ArrowRight' })
+    await tab(wrapper, 'about').trigger('keydown', { key: 'ArrowDown' })
     await flushPromises()
     expect(selected(wrapper)).toEqual(['general'])
 
-    await tab(wrapper, 'general').trigger('keydown', { key: 'ArrowLeft' })
+    await tab(wrapper, 'general').trigger('keydown', { key: 'ArrowUp' })
     await flushPromises()
     expect(selected(wrapper)).toEqual(['about'])
 

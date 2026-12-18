@@ -17,14 +17,11 @@ vi.mock('vue-router', async () => {
 
 enableAutoUnmount(afterEach)
 
-const orderOptions = [
-  { label: 'Newest first', value: { createdAt: 'desc' } },
-  { label: 'A to Z', value: { reference: 'asc' } },
-]
+const columns = [{ label: 'Page', sort: 'reference' }, { label: 'Status' }]
 
 function mountComponent(props: Record<string, unknown> = {}, slots: Record<string, string> = {}) {
   return mount(ListFilter, {
-    props: { orderOptions, searchLabel: 'Search pages', ...props },
+    props: { columns, searchLabel: 'Search pages', ...props },
     slots,
     attachTo: document.body,
   })
@@ -60,7 +57,7 @@ describe('ListFilter', () => {
     mockRoute.query = { search: 'my search' }
     const wrapper = mountComponent()
     await flushPromises()
-    wrapper.findComponent(Select).vm.$emit('update:modelValue', '1')
+    wrapper.findComponent(Select).vm.$emit('update:modelValue', 'reference:asc')
     await flushPromises()
     vi.advanceTimersByTime(250)
     await flushPromises()
@@ -72,23 +69,23 @@ describe('ListFilter', () => {
       expect(mountComponent().get('input[type="search"]').attributes('aria-label')).toBe('Search pages')
     })
 
-    test('the sort is a select of the list\'s orders, showing the one in the url', async () => {
+    test('the sort menu is for phones only, which have no column headers to press, and is built from the sortable columns', async () => {
       mockRoute.query = { 'order[reference]': 'asc' }
       const select = mountComponent().findComponent(Select)
-      await flushPromises()
 
-      expect(select.props('label')).toBe('Sort')
-      expect(select.props('options')).toEqual([{ label: 'Newest first', value: '0' }, { label: 'A to Z', value: '1' }])
-      expect(select.props('modelValue')).toBe('1')
+      expect(select.props()).toMatchObject({ label: 'Sort', modelValue: 'reference:asc' })
+      expect(select.props('options').map((option: { label: string }) => option.label)).toEqual(['Default order', 'Page, ascending', 'Page, descending'])
+      expect(select.classes()).toContain('cwa:md:hidden')
     })
 
-    test('with no order in the url the sort shows the first order', () => {
-      expect(mountComponent().findComponent(Select).props('modelValue')).toBe('0')
+    test('a list with nothing to sort by has no sort menu', () => {
+      expect(mountComponent({ columns: [{ label: 'Page' }] }).findComponent(Select).exists()).toBe(false)
     })
 
     test('"+ Page" is named Create page and asks its page to add one', async () => {
       const wrapper = mountComponent({ createNoun: 'page' })
       const create = wrapper.get('[data-testid="list-create"]')
+      expect(create.classes()).toEqual(expect.arrayContaining(['cwa:md:order-last', 'cwa:md:ms-auto']))
 
       expect(create.text()).toBe('Page')
       expect(create.attributes('aria-label')).toBe('Create page')
@@ -100,11 +97,8 @@ describe('ListFilter', () => {
       expect(mountComponent().find('[data-testid="list-create"]').exists()).toBe(false)
     })
 
-    test('shows the count it is given and the filters its page puts in', () => {
-      const wrapper = mountComponent({ count: '143 pages' }, { filters: '<button type="button" class="filter-stub">Static</button>' })
-
-      expect(wrapper.get('[data-testid="list-count"]').text()).toBe('143 pages')
-      expect(wrapper.find('.filter-stub').exists()).toBe(true)
+    test('shows the filters its page puts in', () => {
+      expect(mountComponent({}, { filters: '<button type="button" class="filter-stub">Static</button>' }).find('.filter-stub').exists()).toBe(true)
     })
 
     test('the filter row wraps onto more lines on a narrow screen instead of scrolling sideways (#659)', () => {
@@ -117,7 +111,7 @@ describe('ListFilter', () => {
 
     test('has no axe violations', async () => {
       vi.useRealTimers()
-      mountComponent({ count: '143 pages', createNoun: 'page' })
+      mountComponent({ createNoun: 'page' })
 
       expect(await axe(document.body)).toHaveNoViolations()
     })

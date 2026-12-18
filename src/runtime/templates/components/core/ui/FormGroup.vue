@@ -1,4 +1,4 @@
-<!-- The Save form for an admin page: tabs, unsaved count, Cancel and Save, and the leave guard. -->
+<!-- The Save form for an admin page: section navigation, unsaved count, the always visible Cancel and Save, and the leave guard. -->
 <script setup lang="ts">
 import { focusRingInset } from '#cwa/templates/components/core/ui/focus-ring'
 import { computed, nextTick, onBeforeUnmount, provide, reactive, ref, useId, useTemplateRef, watch } from 'vue'
@@ -12,6 +12,7 @@ import TabStrip from './TabStrip.vue'
 import { announceKey, fieldGroupKey, formSurfaceKey, sectionHeadingKey } from './field-keys'
 import { changesText, dialogTabBadge, listText } from './dialog-form'
 import type { DialogForm, DialogTab } from './dialog-form'
+import { holdScrollPadding } from '#cwa/admin/editing/scroll-padding'
 import { useCwaConfirm } from '#cwa/composables/cwa-confirm'
 
 const SAVED_FOR = 1500
@@ -32,6 +33,7 @@ defineSlots<{
 }>()
 
 const confirm = useCwaConfirm()
+const bar = useTemplateRef<HTMLElement>('bar')
 const root = useTemplateRef<HTMLElement>('root')
 const alert = useTemplateRef<InstanceType<typeof CwaUiAlert>>('alert')
 
@@ -230,6 +232,16 @@ const stopAfterEach = router.afterEach((_to, _from, failure) => {
   }
 })
 
+const scrollPadding = holdScrollPadding('bottom')
+
+watch(bar, (element) => {
+  if (!element) {
+    scrollPadding.release()
+    return
+  }
+  scrollPadding.set(element.offsetHeight + (parseFloat(getComputedStyle(element).bottom) || 0))
+}, { flush: 'post' })
+
 function onBeforeUnload(event: BeforeUnloadEvent) {
   event.preventDefault()
   event.returnValue = ''
@@ -248,6 +260,7 @@ watch(() => unsavedCount.value > 0, (dirty) => {
 
 onBeforeUnmount(() => {
   stopAfterEach()
+  scrollPadding.release()
   clearTimeout(savedTimer)
   typeof window !== 'undefined' && window.removeEventListener('beforeunload', onBeforeUnload)
 })
@@ -259,30 +272,97 @@ defineExpose({ showField, announce })
   <div
     ref="root"
     data-testid="form-group"
-    class="cwa:w-full cwa:max-w-[40rem] cwa:text-fg cwa:[--cwa-spacing-control:var(--cwa-spacing-control-lg)] cwa:[--cwa-text-control:var(--cwa-text-control-lg)]"
+    class="cwa:w-full cwa:text-fg cwa:[--cwa-spacing-control:var(--cwa-spacing-control-lg)] cwa:[--cwa-text-control:var(--cwa-text-control-lg)]"
+    :class="{ 'cwa:md:grid cwa:md:grid-cols-[11.25rem_minmax(0,1fr)] cwa:md:gap-9': tabs?.length }"
   >
+    <TabStrip
+      v-if="tabs?.length"
+      :id="tabsId"
+      v-model="currentTab"
+      :tabs="tabs"
+      :badges="badges"
+      class="cwa:max-md:mb-section"
+    />
     <div
-      data-testid="form-group-head"
-      class="cwa:mb-section cwa:flex cwa:flex-col cwa:gap-y-3 cwa:sm:flex-row cwa:sm:items-center cwa:sm:gap-x-4"
-      :class="{ 'cwa:sm:border-b cwa:sm:border-line': tabs?.length }"
+      class="cwa:min-w-0"
+      :class="{ 'cwa:max-w-[48rem]': !outsideForm }"
     >
-      <TabStrip
-        v-if="tabs?.length"
-        :id="tabsId"
-        v-model="currentTab"
-        :tabs="tabs"
-        :badges="badges"
-        class="cwa:max-sm:border-b cwa:max-sm:border-line cwa:sm:flex-1"
-      />
+      <CwaUiAlert
+        v-if="showAlert && hasIssue"
+        ref="alert"
+        :tone="conflictFields.length ? 'warning' : 'danger'"
+        :title="alertTitle"
+        class="cwa:mb-section"
+        data-testid="form-group-alert"
+      >
+        <p
+          v-if="conflictFields.length"
+          class="cwa:m-0"
+        >
+          Nothing was saved. Choose which version to keep before saving.
+        </p>
+        <p
+          v-else-if="form.formError"
+          class="cwa:m-0"
+        >
+          {{ form.formError }}
+        </p>
+        <ul
+          v-if="alertFields.length"
+          class="cwa:mt-1 cwa:mb-0 cwa:list-none cwa:p-0"
+        >
+          <li
+            v-for="field in alertFields"
+            :key="field"
+          >
+            <button
+              type="button"
+              data-testid="form-group-alert-field"
+              :class="[focusRingInset, 'cwa:cursor-pointer cwa:font-semibold cwa:text-fg cwa:underline cwa:underline-offset-2']"
+              @click="showField(field)"
+            >
+              {{ labelOf(field) }}
+            </button>
+            <span
+              v-if="tabLabelOf(field)"
+              class="cwa:text-fg-muted"
+            > · {{ tabLabelOf(field) }} tab</span>
+          </li>
+        </ul>
+      </CwaUiAlert>
+      <template v-if="tabs?.length">
+        <div
+          v-for="item in tabs"
+          v-show="currentTab === item.key"
+          :id="`${tabsId}-${item.key}-panel`"
+          :key="item.key"
+          role="tabpanel"
+          :aria-labelledby="`${tabsId}-${item.key}`"
+          :data-tab="item.key"
+          data-testid="form-group-panel"
+        >
+          <DialogPanel
+            :tab="item.key"
+            :unsaved="isUnsaved"
+            :register="register"
+            :claim="noClaim"
+          >
+            <slot :name="item.key" />
+          </DialogPanel>
+        </div>
+      </template>
+      <slot v-else />
       <div
         v-if="!outsideForm"
+        ref="bar"
         data-testid="form-group-actions"
-        class="cwa:flex cwa:items-center cwa:justify-end cwa:gap-actions cwa:sm:ms-auto"
+        data-cwa-sticky
+        class="cwa:sticky cwa:bottom-0 cwa:z-1 cwa:mt-section cwa:flex cwa:items-center cwa:justify-end cwa:gap-actions cwa:border-t cwa:border-line cwa:bg-surface-raised cwa:py-3 cwa:max-sm:bottom-[calc(3.5rem+1px+env(safe-area-inset-bottom))]"
       >
         <p
           v-if="blockedText"
           data-testid="form-group-blocked"
-          class="cwa:m-0 cwa:text-helper cwa:text-fg-muted cwa:max-sm:hidden"
+          class="cwa:m-0 cwa:me-auto cwa:text-helper cwa:text-fg-muted cwa:max-sm:hidden"
         >
           {{ blockedText }}
         </p>
@@ -308,71 +388,6 @@ defineExpose({ showField, announce })
         </div>
       </div>
     </div>
-    <CwaUiAlert
-      v-if="showAlert && hasIssue"
-      ref="alert"
-      :tone="conflictFields.length ? 'warning' : 'danger'"
-      :title="alertTitle"
-      class="cwa:mb-section"
-      data-testid="form-group-alert"
-    >
-      <p
-        v-if="conflictFields.length"
-        class="cwa:m-0"
-      >
-        Nothing was saved. Choose which version to keep before saving.
-      </p>
-      <p
-        v-else-if="form.formError"
-        class="cwa:m-0"
-      >
-        {{ form.formError }}
-      </p>
-      <ul
-        v-if="alertFields.length"
-        class="cwa:mt-1 cwa:mb-0 cwa:list-none cwa:p-0"
-      >
-        <li
-          v-for="field in alertFields"
-          :key="field"
-        >
-          <button
-            type="button"
-            data-testid="form-group-alert-field"
-            :class="[focusRingInset, 'cwa:cursor-pointer cwa:font-semibold cwa:text-fg cwa:underline cwa:underline-offset-2']"
-            @click="showField(field)"
-          >
-            {{ labelOf(field) }}
-          </button>
-          <span
-            v-if="tabLabelOf(field)"
-            class="cwa:text-fg-muted"
-          > · {{ tabLabelOf(field) }} tab</span>
-        </li>
-      </ul>
-    </CwaUiAlert>
-    <template v-if="tabs?.length">
-      <div
-        v-for="item in tabs"
-        v-show="currentTab === item.key"
-        :id="`${tabsId}-${item.key}-panel`"
-        :key="item.key"
-        role="tabpanel"
-        :aria-labelledby="`${tabsId}-${item.key}`"
-        :data-tab="item.key"
-        data-testid="form-group-panel"
-      >
-        <DialogPanel
-          :tab="item.key"
-          :unsaved="isUnsaved"
-          :register="register"
-          :claim="noClaim"
-        >
-          <slot :name="item.key" />
-        </DialogPanel>
-      </div>
-    </template>
-    <slot v-else />
     <span
       role="status"
       aria-live="polite"

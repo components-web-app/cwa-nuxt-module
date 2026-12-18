@@ -308,6 +308,78 @@ describe('replayEditClick (#648)', () => {
   })
 })
 
+describe('replayEditClick with the keyboard held open by the tap', () => {
+  const held = () => ({ handTo: vi.fn((editor: HTMLElement) => editor.focus()), typeInto: vi.fn(), release: vi.fn() })
+
+  function editor(editable = 'true') {
+    const element = document.body.appendChild(document.createElement('div'))
+    element.setAttribute('contenteditable', editable)
+    element.tabIndex = 0
+    element.innerHTML = '<p>Body text</p>'
+    return element
+  }
+
+  test('gives the focus to the editor under the point, which has not taken it itself, then places the caret', async () => {
+    const element = editor()
+    const text = element.querySelector('p')!
+    const keyboard = held()
+    await replayEditClick(stack(), { start: { x: 40, y: 12 } }, dom(() => text, () => ({ node: textOf(text)!, offset: 4 })), keyboard)
+    expect(keyboard.handTo).toHaveBeenCalledExactlyOnceWith(element)
+    expect(window.getSelection()!.anchorOffset).toBe(4)
+    expect(keyboard.release).toHaveBeenCalledOnce()
+  })
+
+  test('waits for an editor that is still read-only', async () => {
+    const element = editor('false')
+    const text = element.querySelector('p')!
+    const keyboard = held()
+    let frames = 0
+    await replayEditClick(stack(), { start: { x: 40, y: 12 } }, {
+      ...dom(() => text, () => ({ node: textOf(text)!, offset: 4 })),
+      frame: async () => {
+        expect(keyboard.handTo).not.toHaveBeenCalled()
+        ++frames === 5 && element.setAttribute('contenteditable', 'true')
+      },
+    }, keyboard)
+    expect(frames).toBe(5)
+    expect(keyboard.handTo).toHaveBeenCalledExactlyOnceWith(element)
+  })
+
+  test('a key typed before the editor is ready does not stop the edit, and what was typed goes in where the caret has been put', async () => {
+    const element = editor('false')
+    const text = element.querySelector('p')!
+    const keyboard = held()
+    let caretWhenTyping: number | undefined
+    keyboard.typeInto.mockImplementation(() => {
+      caretWhenTyping = window.getSelection()!.anchorOffset
+    })
+    let frames = 0
+    await replayEditClick(stack(), { start: { x: 40, y: 12 } }, {
+      ...dom(() => text, () => ({ node: textOf(text)!, offset: 4 })),
+      frame: async () => {
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'H' }))
+        ++frames === 5 && element.setAttribute('contenteditable', 'true')
+      },
+    }, keyboard)
+    expect(keyboard.typeInto).toHaveBeenCalledExactlyOnceWith(element)
+    expect(caretWhenTyping).toBe(4)
+  })
+
+  test('lets the keyboard go when nothing is under the point, or another press comes first', async () => {
+    const gone = held()
+    await replayEditClick(stack(), { start: { x: 40, y: 12 } }, dom(() => null, () => undefined), gone)
+    expect(gone.release).toHaveBeenCalledOnce()
+
+    const text = document.body.appendChild(document.createElement('p'))
+    const interrupted = held()
+    const replay = replayEditClick(stack(), { start: { x: 40, y: 12 } }, dom(() => text, () => undefined), interrupted)
+    document.dispatchEvent(new Event('pointerdown'))
+    await replay
+    expect(interrupted.handTo).not.toHaveBeenCalled()
+    expect(interrupted.release).toHaveBeenCalledOnce()
+  })
+})
+
 describe('replayEditClick in the browser (#648)', () => {
   const stubbed: (keyof Document)[] = []
 

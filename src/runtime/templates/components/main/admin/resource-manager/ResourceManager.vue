@@ -1,7 +1,7 @@
 <!-- The resource manager: the manager bar with its tabs and CTA, and the edit mode click handling. -->
 <script lang="ts" setup>
 import { useSwipeDown } from '#cwa/templates/components/core/ui/swipe-down'
-import { prefersReducedMotion, SHEET_QUERY } from '#cwa/templates/components/core/ui/sheet-media'
+import { matching, prefersReducedMotion, SHEET_QUERY } from '#cwa/templates/components/core/ui/sheet-media'
 import LiveRegion from '#cwa/templates/components/core/ui/LiveRegion.vue'
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, toRaw, toValue, useId, useTemplateRef, watch } from 'vue'
 import type { ComponentPublicInstance } from 'vue'
@@ -9,6 +9,7 @@ import { consola } from 'consola'
 import ResourceLoadingIndicator
   from '../_common/ResourceLoadingIndicator.vue'
 import ManagerTabs from './_parts/ManagerTabs.vue'
+import ManagerPanel from './_parts/ManagerPanel.vue'
 import ResourceManagerContextMenu from './_parts/ResourceManagerContextMenu.vue'
 import { useCwa } from '#imports'
 import { useTransitions } from '#cwa/composables/internal/transitions'
@@ -31,9 +32,11 @@ import type { PageFieldTarget } from '#cwa/admin/editing/page-fields'
 import { publishBlocked } from '#cwa/admin/publish-permission'
 import { registerBarFields } from '#cwa/admin/saving/write-violations'
 import type { ResourceStackItem } from '#cwa/admin/resource-stack-manager'
-import { matching, useOneBar } from '#cwa/admin/editing/one-bar'
+import { useOneBar } from '#cwa/admin/editing/one-bar'
+import { followSelection, managerPanelOf } from '#cwa/admin/editing/manager-panel'
 import BarTab from '#cwa/templates/components/core/admin/BarTab.vue'
 import { holdScrollPadding } from '#cwa/admin/editing/scroll-padding'
+import { holdKeyboard } from '#cwa/admin/editing/keyboard-hold'
 import { editClickPoints, replayEditClick } from '#cwa/admin/editing/edit-on-click'
 import { decideEditClick, decidePageFieldClick } from '#cwa/admin/editing/edit-click'
 import { componentGroupCapacity } from '#cwa/resources/component-group-capacity'
@@ -80,6 +83,21 @@ watch(() => $cwa.admin.resourceStackManager.showManager.value, (open) => {
 function endBarSwipe(event: PointerEvent) {
   barSwipe.end(event, prefersReducedMotion())
 }
+const panel = managerPanelOf($cwa)
+const panelSwapping = ref(false)
+watch(currentStackItem, (selected) => {
+  const before = panel.value
+  followSelection($cwa, selected)
+  panelSwapping.value = !!(before && selected && !panel.value)
+})
+onBeforeUnmount(() => panel.value?.close())
+
+function barEntry() {
+  return panel.value
+    ? managerHolder.value?.querySelector<HTMLElement>('[data-testid="manager-panel-back"]')
+    : document.getElementById(`${tabsId}-tab-${selectedIndex.value}`)
+}
+
 const allTabsMeta = ref<CwaResourceManagerTabOptions[]>([])
 const selectedIndex = ref(0)
 const tabsId = useId()
@@ -252,8 +270,15 @@ async function clickHandler(e: MouseEvent, type: 'page' | 'layout') {
   }
   completeStack(e, type)
   if (action === 'select') {
+    const sameScope = stackManager.isEditingLayout.value === (type === 'layout')
+    const keyboard = edit && sameScope ? holdKeyboard(edit.end ?? edit.start) : undefined
     const selected = await stackManager.selectStackIndex(0, false)
-    selected && edit && replayEditClick(stackManager, edit)
+    if (selected && edit) {
+      replayEditClick(stackManager, edit, undefined, keyboard)
+    }
+    else {
+      keyboard?.release()
+    }
     selected && addToEmptyGroup(e)
     return
   }
@@ -298,7 +323,11 @@ const currentFieldStates = computed(() => {
 
 function showTabOf(field: string) {
   const index = allTabsMeta.value.findIndex(meta => (meta as { fields?: string[] } | null)?.fields?.includes(field))
-  index > -1 && managerTabs.value?.selectOriginal(index)
+  if (index === -1 || managerHolder.value?.querySelector(`[data-testid="manager-panel"] [data-cwa-field="${field}"]`)) {
+    return
+  }
+  panel.value?.close()
+  managerTabs.value?.selectOriginal(index)
 }
 
 const unregisterBarFields = registerBarFields($cwa, {
@@ -409,7 +438,7 @@ function onPaneKey(e: KeyboardEvent) {
   const inBar = !!managerHolder.value?.contains(document.activeElement)
   const target = inBar
     ? toValue(currentStackItem.value.domElements)?.find(el => el.hasAttribute('tabindex'))
-    : document.getElementById(`${tabsId}-tab-${selectedIndex.value}`)
+    : barEntry()
   if (!target) {
     return
   }
@@ -520,7 +549,24 @@ defineExpose({
           class="cwa:absolute cwa:bottom-full cwa:left-0 cwa:z-notifications"
           data-testid="manager-saving-line"
         />
-        <div class="cwa:min-w-0 cwa:shadow-[inset_0_-1px_0_var(--cwa-color-line)]">
+        <Transition
+          :leave-active-class="panelSwapping ? 'cwa:panel-swap' : 'cwa:panel-leave'"
+          :duration="{ enter: 0, leave: panelSwapping ? 400 : 150 }"
+          @after-leave="panelSwapping = false"
+        >
+          <ManagerPanel
+            v-if="panel"
+            :key="panel.key"
+            :panel="panel"
+            :entry="barEntry"
+            :swapped="panelSwapping"
+          />
+        </Transition>
+        <div
+          data-cwa-panel-covers
+          :inert="!!panel || undefined"
+          class="cwa:min-w-0 cwa:shadow-[inset_0_-1px_0_var(--cwa-color-line)]"
+        >
           <ManagerTabs
             ref="managerTabs"
             class="cwa:box-border cwa:pt-cta-inset cwa:pb-[calc(var(--cwa-spacing-cta-inset)+1px)]"
@@ -543,6 +589,8 @@ defineExpose({
           :id="`${tabsId}-panel`"
           ref="tabHolder"
           role="tabpanel"
+          data-cwa-panel-covers
+          :inert="!!panel || undefined"
           :aria-labelledby="`${tabsId}-tab-${selectedIndex}`"
           data-testid="manager-tab-panel"
           class="cwa:col-span-2 cwa:grid cwa:min-w-0"

@@ -7,6 +7,7 @@ import { drawsFocusRing } from '../../../../../test/utils/focus-ring'
 import { fakeDialogForm } from '../../../../../playground/app/kit/fake-dialog-form'
 import type { FakeDialogForm } from '../../../../../playground/app/kit/fake-dialog-form'
 import Dialog from './Dialog.vue'
+import ItemStepper from './ItemStepper.vue'
 import Input from './Input.vue'
 import Toggle from './Toggle.vue'
 import { dialogSubViewKey } from '../core/ui/field-keys'
@@ -1145,5 +1146,31 @@ describe('CwaUiDialog without a Save model (#461, the add component dialog)', ()
     await flushPromises()
 
     expect(q('[data-testid="dialog-announcer"]')!.textContent).toBe('3 components')
+  })
+
+  test('a stepper in the header asks before moving off an item with unsaved changes, and moves once they are discarded', async () => {
+    const form = fakeDialogForm({ reference: 'one' })
+    const moved = vi.fn()
+    mount(defineComponent({
+      setup: () => () => h(Dialog, { title: 'Order', form }, {
+        'header-actions': () => h(ItemStepper, { 'modelValue': 3, 'total': 24, 'onUpdate:modelValue': moved }),
+        'default': () => h(Input, { label: 'Reference', field: 'reference' }),
+      }),
+    }), { attachTo: document.body })
+    await flushPromises()
+    form.model('reference').model.value = 'two'
+    await flushPromises()
+
+    confirmMock.mockResolvedValueOnce(false)
+    q('[data-testid="item-next"]')!.click()
+    await flushPromises()
+    expect(confirmMock).toHaveBeenCalledOnce()
+    expect(moved).not.toHaveBeenCalled()
+
+    confirmMock.mockResolvedValueOnce(true)
+    q('[data-testid="item-next"]')!.click()
+    await flushPromises()
+    expect(moved).toHaveBeenCalledWith(4)
+    expect(form.unsavedFields).toEqual([])
   })
 })

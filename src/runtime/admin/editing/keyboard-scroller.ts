@@ -1,8 +1,9 @@
 // On a phone in edit mode, hides the manager bar while the on-screen keyboard moves, so iOS can scroll the page to the caret itself, and keeps the bar on the keyboard while typing.
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { Ref } from 'vue'
-import { opensAsSheet } from '../../templates/components/core/ui/sheet-media'
+import { opensAsSheet, prefersReducedMotion } from '../../templates/components/core/ui/sheet-media'
 import { isTypedField, keyboardShown, pageHeight } from './keyboard-inset'
+import { isKeyboardHold } from './keyboard-hold'
 import { keyboardCover } from './keyboard-cover'
 
 export const SHOW_AFTER_FOCUS = 250
@@ -43,6 +44,7 @@ export function useKeyboardScroller(bar: () => HTMLElement | null | undefined, s
   let showTimer: ReturnType<typeof setTimeout> | undefined
   let fadeTimer: ReturnType<typeof setTimeout> | undefined
   let listening = false
+  let tapping = false
 
   const onPhone = () => active() && opensAsSheet()
   const inBar = (node: EventTarget | null) => !!bar()?.contains(node as Node | null)
@@ -86,12 +88,19 @@ export function useKeyboardScroller(bar: () => HTMLElement | null | undefined, s
     catch { return }
   }
 
-  function scrollBeforeKeyboard(el: HTMLElement) {
+  function onMousedown() {
+    tapping = true
+    setTimeout(() => {
+      tapping = false
+    })
+  }
+
+  function scrollBeforeKeyboard(el: HTMLElement, behavior: ScrollBehavior = 'auto') {
     const keyboard = lastKeyboard || storedKeyboard() || Math.round(window.innerHeight * KEYBOARD_GUESS)
     const box = el.getBoundingClientRect()
     const line = Math.min(box.height, parseFloat(getComputedStyle(el).lineHeight) || box.height)
     const by = Math.round(box.top - (window.innerHeight - keyboard - line) / 2)
-    Math.abs(by) > 2 && window.scrollBy({ top: by })
+    Math.abs(by) > 2 && window.scrollBy({ top: by, behavior })
   }
 
   function clearCaret() {
@@ -148,9 +157,16 @@ export function useKeyboardScroller(bar: () => HTMLElement | null | undefined, s
     }
     listen(true)
     if (onPhone() && pageText(e.target)) {
-      const up = keyboardShown()
-      hideFor(up ? SHOW_AFTER_SWITCH : SHOW_AFTER_FOCUS)
-      up || scrollBeforeKeyboard(e.target)
+      if (keyboardShown() || isKeyboardHold(e.relatedTarget)) {
+        hideFor(SHOW_AFTER_SWITCH)
+      }
+      else if (tapping || isKeyboardHold(e.target)) {
+        hideFor(SHOW_AFTER_FOCUS)
+        scrollBeforeKeyboard(e.target)
+      }
+      else {
+        scrollBeforeKeyboard(e.target, prefersReducedMotion() ? 'auto' : 'smooth')
+      }
     }
     update()
   }
@@ -178,11 +194,13 @@ export function useKeyboardScroller(bar: () => HTMLElement | null | undefined, s
   watch(active, now => now || reset())
 
   onMounted(() => {
+    document.addEventListener('mousedown', onMousedown, true)
     document.addEventListener('focusin', onFocusIn)
     document.addEventListener('focusout', onFocusOut)
   })
 
   onBeforeUnmount(() => {
+    document.removeEventListener('mousedown', onMousedown, true)
     document.removeEventListener('focusin', onFocusIn)
     document.removeEventListener('focusout', onFocusOut)
     clearTimeout(showTimer)

@@ -123,7 +123,7 @@ describe('the fixture extension\'s page-data list of products', () => {
     mount(ProductsList, { attachTo: document.body })
     await flushPromises()
 
-    expect(fetch.mock.calls.map(([event]) => event.path)).toEqual(['/page_data/book_page_datas'])
+    expect(fetch.mock.calls.map(([event]) => event.path)).toEqual(['/page_data/book_page_datas?order%5BmodifiedAt%5D=desc'])
     expect(rowLinks()).toEqual(['Dune'])
     expect(document.querySelector('[data-testid="list-table"]')!.getAttribute('aria-label')).toBe('Books')
   })
@@ -136,7 +136,7 @@ describe('the fixture extension\'s page-data list of products', () => {
 
     expect(document.querySelector('h1')!.textContent!.trim()).toBe('Books')
     expect(wrapper.findComponent(ListFilter).props('searchLabel')).toBe('Search books')
-    expect(document.querySelector('[data-testid="list-count"]')!.textContent!.trim()).toBe('1 book')
+    expect(document.querySelector('[data-testid="list-announcer"]')!.textContent!.trim()).toBe('1 book')
   })
 
   test('an empty type\'s list says it has none yet, in the plural', async () => {
@@ -146,7 +146,7 @@ describe('the fixture extension\'s page-data list of products', () => {
     await flushPromises()
 
     expect(document.querySelector('[data-testid="list-state-empty"]')!.textContent).toContain('No albums yet')
-    expect(document.querySelector('[data-testid="list-count"]')!.textContent!.trim()).toBe('0 albums')
+    expect(document.querySelector('[data-testid="list-announcer"]')!.textContent!.trim()).toBe('0 albums')
   })
 
   test('a type the app does not name takes the extension\'s noun for its list, never its class name', async () => {
@@ -193,7 +193,7 @@ describe('the fixture extension\'s page-data list of products', () => {
     mount(ProductsList, { attachTo: document.body })
     await flushPromises()
 
-    expect([...document.querySelectorAll('[data-testid="fixture-from-price"]')].map(cell => cell.textContent)).toEqual(['£9.99'])
+    await vi.waitFor(() => expect([...document.querySelectorAll('[data-testid="fixture-from-price"]')].map(cell => cell.textContent)).toEqual(['£9.99']))
   })
 
   test('the row\'s link opens the page-data dialog for that item, as the type in its URL', () => {

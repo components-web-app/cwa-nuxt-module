@@ -13,6 +13,7 @@ import { PRACTICE, practiceNewResource, practiceResources, practiceSelection, pr
 import type { PracticeState } from './practice-fixtures'
 import { practiceFetch } from './practice-transport'
 import { typeInto, typeableIn } from './type-into'
+import KitManagerPanel from './KitManagerPanel.vue'
 
 const MIA = { clientId: 'kit-mia', userId: '/_/users/mia', name: 'Mia' }
 const DISPLAY_TOKEN = 'kit-practice'
@@ -415,6 +416,7 @@ onBeforeUnmount(() => restore?.())
               <strong>Try:</strong> types into the bar's first text field, so you can watch it save, in the bar and on the selection's outline.
             </p>
           </div>
+          <KitManagerPanel />
           <div class="kit-practice-control">
             <CwaUiToggle
               v-model="mia"
@@ -515,7 +517,7 @@ onBeforeUnmount(() => restore?.())
   display: grid;
   gap: 1rem;
   padding: 1rem;
-  background: var(--cwa-color-surface-raised);
+  background: var(--cwa-color-surface);
 }
 
 .kit-practice-control {

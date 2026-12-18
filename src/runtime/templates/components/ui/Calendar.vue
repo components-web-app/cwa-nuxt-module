@@ -146,7 +146,7 @@ function cellProps(cellDate: DateValue, monthValue: DateValue) {
   return { day: cellDate, month: monthValue }
 }
 
-const navButtonClass = `${focusRingInset} cwa:flex cwa:items-center cwa:justify-center cwa:size-8 cwa:rounded-md cwa:text-fg-secondary cwa:hover:bg-button cwa:hover:text-fg cwa:disabled:opacity-40 cwa:disabled:pointer-events-none cwa:cursor-pointer`
+const navButtonClass = `${focusRingInset} cwa:flex cwa:items-center cwa:justify-center cwa:size-8 cwa:text-fg-secondary cwa:hover:bg-button cwa:hover:text-fg cwa:disabled:opacity-40 cwa:disabled:pointer-events-none cwa:cursor-pointer`
 </script>
 
 <template>
@@ -214,7 +214,7 @@ const navButtonClass = `${focusRingInset} cwa:flex cwa:items-center cwa:justify-
           v-if="switchable && viewControl"
           type="button"
           data-month-label
-          :class="[focusRingInset, 'cwa:w-full cwa:truncate cwa:rounded-md cwa:px-2 cwa:py-1.5 cwa:hover:bg-button cwa:cursor-pointer']"
+          :class="[focusRingInset, 'cwa:w-full cwa:truncate cwa:px-2 cwa:py-1.5 cwa:hover:bg-button cwa:cursor-pointer']"
           @click="cycleView"
         >
           {{ headingValue }}
@@ -315,7 +315,7 @@ const navButtonClass = `${focusRingInset} cwa:flex cwa:items-center cwa:justify-
                 v-slot="cell"
                 v-bind="cellProps(cellDate, month.value)"
                 :data-date="cellDate.toString()"
-                class="cwa:m-0.5 cwa:flex cwa:items-center cwa:justify-center cwa:whitespace-nowrap cwa:rounded-md cwa:cursor-pointer cwa:transition cwa:hover:bg-button cwa:data-today:font-semibold cwa:data-today:underline cwa:data-today:underline-offset-4 cwa:data-outside-view:text-fg-muted cwa:data-outside-view:hover:text-fg-secondary cwa:data-disabled:text-fg-disabled cwa:data-disabled:pointer-events-none cwa:data-unavailable:line-through cwa:data-unavailable:text-fg-disabled cwa:data-unavailable:pointer-events-none cwa:data-selected:bg-fg cwa:data-selected:text-surface cwa:data-selected:hover:bg-fg"
+                class="cwa:m-0.5 cwa:flex cwa:items-center cwa:justify-center cwa:whitespace-nowrap cwa:cursor-pointer cwa:transition cwa:hover:bg-button cwa:data-today:font-semibold cwa:data-today:underline cwa:data-today:underline-offset-4 cwa:data-outside-view:text-fg-muted cwa:data-outside-view:hover:text-fg-secondary cwa:data-disabled:text-fg-disabled cwa:data-disabled:pointer-events-none cwa:data-unavailable:line-through cwa:data-unavailable:text-fg-disabled cwa:data-unavailable:pointer-events-none cwa:data-selected:bg-accent cwa:data-selected:text-white cwa:data-selected:hover:bg-accent"
                 :class="[focusRingInset, view === 'day' ? 'cwa:size-8' : 'cwa:h-8 cwa:px-3']"
               >
                 <template v-if="view === 'day'">

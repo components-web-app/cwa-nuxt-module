@@ -1,12 +1,16 @@
-<!-- A tab row for forms and pages, with error and conflict badges and arrow-key selection. -->
+<!-- A page's section navigation: a column of tabs beside the content, or a scrolling row on a narrow screen. -->
 <script setup lang="ts">
 import { tabKeyTarget } from './tab-keys'
 import { focusRingInset } from '#cwa/templates/components/core/ui/focus-ring'
-import { nextTick } from 'vue'
+import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { useScrollOverflow } from './scroll-overflow'
+import { matching } from '#cwa/templates/components/core/ui/sheet-media'
 import StateGlyph from './StateGlyph.vue'
 import TabIndicator from './TabIndicator.vue'
 import { dialogTabWords } from './dialog-form'
 import type { DialogTab, TabBadge } from './dialog-form'
+
+const SIDE_NAV_QUERY = '(min-width: 48rem)'
 
 const { id, tabs, badges = {} } = defineProps<{
   id: string
@@ -14,7 +18,23 @@ const { id, tabs, badges = {} } = defineProps<{
   badges?: Record<string, TabBadge>
 }>()
 
+const wide = matching(SIDE_NAV_QUERY)
+const mounted = ref(false)
+const vertical = computed(() => mounted.value && wide.value)
 const current = defineModel<string>()
+const strip = useTemplateRef<HTMLElement>('strip')
+const { reveal } = useScrollOverflow(strip)
+
+function revealSelected() {
+  const tab = wide.value ? null : strip.value?.querySelector<HTMLElement>('[aria-selected="true"]')
+  tab && reveal(tab)
+}
+
+onMounted(() => {
+  mounted.value = true
+  revealSelected()
+})
+watch([current, wide], revealSelected, { flush: 'post' })
 
 function glyphOf(key: string) {
   const kind = badges[key]?.kind
@@ -22,7 +42,7 @@ function glyphOf(key: string) {
 }
 
 function onTabKey(event: KeyboardEvent, index: number) {
-  const next = tabKeyTarget(event, index, tabs.length)
+  const next = tabKeyTarget(event, index, tabs.length, vertical.value)
   if (next === undefined) {
     return
   }
@@ -33,9 +53,11 @@ function onTabKey(event: KeyboardEvent, index: number) {
 
 <template>
   <div
+    ref="strip"
     role="tablist"
     aria-label="Sections"
-    class="cwa:relative cwa:flex cwa:h-hit cwa:min-w-0 cwa:items-stretch cwa:overflow-x-auto cwa:[scrollbar-width:none]"
+    :aria-orientation="vertical ? 'vertical' : 'horizontal'"
+    class="cwa:relative cwa:flex cwa:h-hit cwa:min-w-0 cwa:items-stretch cwa:overflow-x-auto cwa:border-b cwa:border-line cwa:[scrollbar-width:none] cwa:md:sticky cwa:md:top-20 cwa:md:h-auto cwa:md:flex-col cwa:md:self-start cwa:md:overflow-visible cwa:md:border-b-0"
   >
     <button
       v-for="(item, index) in tabs"
@@ -51,8 +73,8 @@ function onTabKey(event: KeyboardEvent, index: number) {
       :data-badge="badges[item.key]?.kind"
       :data-tab="item.key"
       data-testid="form-group-tab"
-      class="cwa:relative cwa:inline-flex cwa:shrink-0 cwa:cursor-pointer cwa:items-center cwa:gap-2 cwa:whitespace-nowrap cwa:px-4 cwa:text-label cwa:transition-colors cwa:duration-(--cwa-duration-fast)"
-      :class="[focusRingInset, current === item.key ? 'cwa:text-fg' : 'cwa:text-fg-muted cwa:hover:text-fg']"
+      class="cwa:relative cwa:inline-flex cwa:shrink-0 cwa:cursor-pointer cwa:items-center cwa:gap-2 cwa:whitespace-nowrap cwa:px-4 cwa:text-label cwa:md:min-h-control-lg cwa:md:justify-between cwa:md:px-3 cwa:md:text-start cwa:md:pointer-coarse:min-h-hit cwa:transition-colors cwa:duration-(--cwa-duration-fast)"
+      :class="[focusRingInset, current === item.key ? 'cwa:text-fg cwa:md:bg-field cwa:md:shadow-[inset_3px_0_0_var(--cwa-color-fg)]' : 'cwa:text-fg-muted cwa:hover:text-fg']"
       @click="current = item.key"
       @keydown="onTabKey($event, index)"
     >
@@ -68,6 +90,9 @@ function onTabKey(event: KeyboardEvent, index: number) {
         class="cwa:size-2 cwa:rounded-toggle cwa:bg-accent-fg"
       />
     </button>
-    <TabIndicator />
+    <TabIndicator
+      v-if="!vertical"
+      class="cwa:md:hidden"
+    />
   </div>
 </template>

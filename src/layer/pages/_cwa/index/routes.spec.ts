@@ -17,9 +17,13 @@ describe('/_cwa/routes', () => {
     expect(wrapper.findComponent({ name: 'ResourceModalOverlay' }).props('overlay')).toBe(false)
   })
 
-  test('the Status column fits the widest status badge, Inherited scheduled with its date (#461)', () => {
+  test('the Status column is only as wide as its widest badge, so the path gets the rest', () => {
     const wrapper = mount(RoutesListPage, { shallow: true })
     const status = wrapper.findComponent({ name: 'ListContent' }).props('columns').find((column: { label: string }) => column.label === 'Status')
-    expect(status.width).toBe('17.5rem')
+    expect(status.width).toBeUndefined()
+  })
+
+  test('opens A to Z by path, and says so', () => {
+    expect(mount(RoutesListPage, { shallow: true }).findComponent({ name: 'ListContent' }).props('defaultOrder')).toEqual({ path: 'asc' })
   })
 })

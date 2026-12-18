@@ -7,7 +7,7 @@
     :noun="names.plural"
     :create-noun="names.singular"
     :columns="columns"
-    :order-options="orderOptions"
+    :default-order="{ modifiedAt: 'desc' }"
     :search-label="`Search ${names.plural}`"
     :search-fields="['title']"
     @loaded="load"
@@ -47,6 +47,12 @@
         :title="data.title || 'Untitled'"
         :sub="subLine(data)"
       >
+        <template
+          v-if="pathOf(data)"
+          #narrow
+        >
+          {{ pathOf(data) }}
+        </template>
         <template #phone>
           <PageListStatus
             :resource="data"
@@ -55,8 +61,11 @@
             :failed="!!routesError"
             :now="now"
           />
-          <span class="cwa:truncate">{{ subLine(data) }}</span>
+          <span class="cwa:truncate">{{ pathOf(data) }}</span>
         </template>
+        <ListCell wide>
+          <span class="cwa:block cwa:truncate">{{ pathOf(data) }}</span>
+        </ListCell>
         <ListCell>
           <PageListStatus
             :resource="data"
@@ -105,17 +114,11 @@ const { routes, known, error: routesError, now, load, retry: retryRoutes } = use
 const endpoint = ref<string>()
 
 const columns = [
-  { label: 'Title' },
-  { label: 'Status', width: '17.5rem' },
-  { label: 'Updated', width: '8rem', align: 'end' as const },
-  { label: 'Actions', width: '4.5rem', labelHidden: true },
-]
-
-const orderOptions = [
-  { label: 'Newest first', value: { createdAt: 'desc' } },
-  { label: 'Oldest first', value: { createdAt: 'asc' } },
-  { label: 'A to Z', value: { title: 'asc' } },
-  { label: 'Z to A', value: { title: 'desc' } },
+  { label: 'Title', sort: 'title' },
+  { label: 'Path', width: 'minmax(0,1.5fr)', wide: true, sort: 'route.path' },
+  { label: 'Status', width: 'minmax(8rem,auto)' },
+  { label: 'Updated', align: 'end' as const, sort: 'modifiedAt' },
+  { label: 'Actions', labelHidden: true },
 ]
 
 const docs = ref<CwaApiDocumentationDataInterface>()
@@ -129,10 +132,13 @@ onMounted(async () => {
 
 const templateNames = computed<Record<string, string>>(() => Object.fromEntries((dynamicPages.value ?? []).map(page => [page['@id'], page.reference])))
 
+function pathOf(data: CwaResource) {
+  return routes.value[data['@id']]?.path
+}
+
 function subLine(data: CwaResource) {
-  const path = routes.value[data['@id']]?.path
   const template = templateNames.value[data.page] || data.page
-  return [path, template ? `Template: ${template}` : undefined].filter(Boolean).join(' · ')
+  return template ? `Template: ${template}` : undefined
 }
 
 watchEffect(async () => {

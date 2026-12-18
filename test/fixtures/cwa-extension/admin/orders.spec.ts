@@ -58,7 +58,7 @@ describe('the fixture extension\'s orders admin, built only from the public buil
     const wrapper = mount(Orders, { attachTo: document.body })
     await flushPromises()
 
-    expect(fetch).toHaveBeenCalledWith({ path: '/fixture/orders', noQuery: true })
+    expect(fetch).toHaveBeenCalledWith({ path: '/fixture/orders?order%5BcreatedAt%5D=desc', noQuery: true })
     expect(wrapper.text()).toContain('SBP-1')
     expect(wrapper.text()).toContain('paid')
     expect(wrapper.text()).toContain('£12.99')
