@@ -88,10 +88,12 @@ describe('GoLive', () => {
     goLive.observe('/other', headers({ date: http(SERVER_NOW + 60 * 60_000) }))
     goLive.hydrate({ '/a': http(SERVER_NOW + 1000) })
 
-    vi.advanceTimersByTime(999)
-    expect(made.revalidate).not.toHaveBeenCalled()
-    vi.advanceTimersByTime(1)
     expect(made.revalidate).toHaveBeenCalledExactlyOnceWith(['/a'])
+    goLive.observe('/a', headers({ date: http(SERVER_NOW), expires: http(SERVER_NOW + 1000) }))
+    vi.advanceTimersByTime(999)
+    expect(made.revalidate).toHaveBeenCalledOnce()
+    vi.advanceTimersByTime(1)
+    expect(made.revalidate).toHaveBeenCalledTimes(2)
   })
 
   test('a response with no Date leaves a waiting timer as it was', () => {
@@ -107,21 +109,66 @@ describe('GoLive', () => {
     expect(made.revalidate).toHaveBeenCalledExactlyOnceWith(['/a'])
   })
 
-  test('a go-live carried from the server render fires by the browser\'s clock until a response teaches the offset, and an early fire corrects itself after one re-read', () => {
+  test('a go-live carried from the server render is re-read once in the background to learn the server\'s clock, and is then timed from that answer, never from the browser\'s clock', () => {
     const goLiveAt = SERVER_NOW + 60_000
-    vi.setSystemTime(SERVER_NOW + 50_000)
-    const made = create()
+    vi.setSystemTime(SERVER_NOW + 70_000)
+    const made = create(iri => iri !== '/elsewhere')
     goLive = made.goLive
-    goLive.hydrate({ '/a': http(goLiveAt) })
+    goLive.hydrate({ '/a': http(goLiveAt), '/elsewhere': http(goLiveAt) })
 
-    vi.advanceTimersByTime(10_000)
     expect(made.revalidate).toHaveBeenCalledExactlyOnceWith(['/a'])
+    vi.advanceTimersByTime(60 * 60_000)
+    expect(made.revalidate).toHaveBeenCalledOnce()
 
-    goLive.observe('/a', headers({ date: http(SERVER_NOW + 10_000), expires: http(goLiveAt) }))
-    vi.advanceTimersByTime(49_999)
+    goLive.observe('/a', headers({ date: http(SERVER_NOW), expires: http(goLiveAt) }))
+    vi.advanceTimersByTime(59_999)
     expect(made.revalidate).toHaveBeenCalledOnce()
     vi.advanceTimersByTime(1)
+    expect(made.revalidate).toHaveBeenLastCalledWith(['/a'])
     expect(made.revalidate).toHaveBeenCalledTimes(2)
+  })
+
+  test('an update pushed before the learning re-read answers sets no timer by the browser\'s clock', () => {
+    vi.setSystemTime(SERVER_NOW + 70_000)
+    const made = create()
+    goLive = made.goLive
+    goLive.hydrate({ '/a': http(SERVER_NOW + 60_000), '/b': http(SERVER_NOW + 80_000) })
+    made.revalidate.mockClear()
+
+    goLive.pushed('/a')
+    vi.advanceTimersByTime(60 * 60_000)
+    expect(made.revalidate).not.toHaveBeenCalled()
+  })
+
+  test('a server render carried after the clock is known is timed at once, with no learning re-read', () => {
+    vi.setSystemTime(SERVER_NOW)
+    const made = create()
+    goLive = made.goLive
+    goLive.observe('/b', headers({ date: http(SERVER_NOW), expires: http(SERVER_NOW + 5_000) }))
+    goLive.hydrate({ '/a': http(SERVER_NOW + 1_000) })
+
+    expect(made.revalidate).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(1_000)
+    expect(made.revalidate).toHaveBeenCalledExactlyOnceWith(['/a'])
+  })
+
+  test('a go-live further away than a browser timer can wait is not re-read early and does not spin, and is re-read once when it comes', () => {
+    vi.setSystemTime(SERVER_NOW)
+    const made = create()
+    goLive = made.goLive
+    const timers = vi.spyOn(globalThis, 'setTimeout')
+    const days30 = 30 * 24 * 60 * 60_000
+    goLive.observe('/a', headers({ date: http(SERVER_NOW), expires: http(SERVER_NOW + days30) }))
+
+    vi.advanceTimersByTime(60_000)
+    expect(made.revalidate).not.toHaveBeenCalled()
+    expect(timers).toHaveBeenCalledOnce()
+
+    vi.advanceTimersByTime(days30 - 60_000 - 1)
+    expect(made.revalidate).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(1)
+    expect(made.revalidate).toHaveBeenCalledExactlyOnceWith(['/a'])
+    expect(timers.mock.calls.length).toBeLessThanOrEqual(3)
   })
 
   test('groups resources going live together into one re-read, and skips one no longer on the page', () => {

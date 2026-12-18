@@ -1,6 +1,8 @@
 // Re-reads a resource when its scheduled go-live passes, timed from the API's own Expires and Date headers, never the browser clock.
 export const GO_LIVE_SPREAD_MS = 5000
 
+const LONGEST_TIMER_MS = 2 ** 31 - 1
+
 export interface GoLiveHeaders {
   get(name: string): string | null
 }
@@ -18,6 +20,7 @@ function httpTime(value: string | null) {
 
 export class GoLive {
   private offset = 0
+  private clockKnown = false
   private readonly due = new Map<string, { at: number, fired?: boolean }>()
   private timer?: ReturnType<typeof setTimeout>
   private readonly onVisible = () => document.visibilityState === 'visible' && this.schedule()
@@ -31,6 +34,7 @@ export class GoLive {
       return
     }
     this.offset = date + (Number(headers.get('age')) || 0) * 1000 - receivedAt
+    this.clockKnown = true
     const entry = this.due.get(iri)
     if (at !== undefined && at > date) {
       this.due.set(iri, { at })
@@ -45,13 +49,20 @@ export class GoLive {
   }
 
   public hydrate(scheduled: Record<string, string>) {
+    const carried: string[] = []
     for (const [iri, expires] of Object.entries(scheduled)) {
       const at = httpTime(expires)
       if (at !== undefined && !this.due.has(iri)) {
         this.due.set(iri, { at })
+        carried.push(iri)
       }
     }
-    this.schedule()
+    if (this.clockKnown) {
+      this.schedule()
+      return
+    }
+    const onScreen = carried.filter(iri => this.options.onScreen(iri))
+    onScreen.length && this.options.revalidate(onScreen)
   }
 
   public pushed(iri: string) {
@@ -82,14 +93,14 @@ export class GoLive {
     clearTimeout(this.timer)
     this.timer = undefined
     const waiting = [...this.due.values()].filter(entry => !entry.fired)
-    if (!waiting.length) {
+    if (!waiting.length || !this.clockKnown) {
       document.removeEventListener('visibilitychange', this.onVisible)
       return
     }
     document.addEventListener('visibilitychange', this.onVisible)
     const next = Math.min(...waiting.map(entry => entry.at))
     const spread = (this.options.spread ?? (() => Math.random() * GO_LIVE_SPREAD_MS))()
-    this.timer = setTimeout(() => this.fire(), Math.max(0, next - this.serverNow()) + spread)
+    this.timer = setTimeout(() => this.fire(), Math.min(Math.max(0, next - this.serverNow()) + spread, LONGEST_TIMER_MS))
   }
 
   private fire() {

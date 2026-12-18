@@ -6,18 +6,28 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Changed
 
-- On a phone in edit mode, while the keyboard is up, the page scrolls inside the app's container so the manager bar stays on the keyboard and Safari's strip above the keyboard shows the bar's colour, not the page; typing on the page keeps the bar on the keyboard too, and the page scrolls normally again as soon as focus leaves the text, so the bar never waits raised while the keyboard closes, and the bar eases onto and off the keyboard PRLINK
+- On a phone in edit mode, iOS now scrolls the page to the caret itself: the manager bar fades out while the keyboard and page move and comes back once they settle, the page is scrolled once beforehand so the text lands where iOS centres it, the strip between the bar and Safari's keyboard bar takes the bar's colour, the bar appears without sliding so Safari's toolbar tint arrives with it, and a component selected by a tap no longer scrolls itself into view PRLINK
 - On a phone the admin header slides away while the manager bar is open, leaving the page where it is, and the bar has a handle across its top to drag it down, which clears the selection; the bar fades out while the keyboard closes PRLINK
 - On a phone, edit slide-overs (page, page data, layout, user) slide in from the right and out again, as they do on a wider screen, instead of appearing and vanishing PRLINK
 - On a phone the top bar reads menu, page settings, status icons, then Edit or Done flush to the right edge, with an orange count of the page's unpublished drafts (and a component not added yet) beside it, which lists them and selects the one chosen; the menu opens as a slide-over from the left; in edit mode the page-type colour tints the top bar PRLINK
+
+### Fixed
+
+- A scheduled draft whose go-live is more than about 25 days away no longer makes the page re-check it every few milliseconds: a browser timer cannot wait longer, so it now waits the longest it can and checks again [#776](https://github.com/components-web-app/cwa-nuxt-module/pull/776)
+- A page rendered on the server times its scheduled drafts by the server's clock: it re-reads them once in the background after loading to learn that clock, where before it used the device's clock until another request answered [#776](https://github.com/components-web-app/cwa-nuxt-module/pull/776)
+- Corrected in the 2.0.0-alpha.57 and 2.0.0-alpha.58 notes: the bundle command is `cwa:api:prefix-page-ui-components`, and the composable file renames, the `CwaResourceUploadOptions` rename, the stored `uiComponent` prefix and the dropped `defineOgImage` stand-in are marked breaking [#776](https://github.com/components-web-app/cwa-nuxt-module/pull/776)
 
 ## [2.0.0-alpha.58] - 2026-12-17
 
 Needs api-components-bundle 2.0.0-alpha.69. Use this release in place of 2.0.0-alpha.57, whose moved composable paths broke apps and themes.
 
+### Breaking
+
+- **Breaking:** composable files renamed since 2.0.0-alpha.56, for an app importing them by path rather than through auto-imports: `login` → `cwa-login`, `forgot-password` → `cwa-forgot-password`, `reset-password` → `cwa-reset-password`, `useCwaAccount` → `cwa-account`, `useCwaChangeEmail` → `cwa-change-email`, `useCwaChangePassword` → `cwa-change-password`, `useCwaResendVerifyEmail` → `cwa-resend-verify-email`, `useCwaVerifyEmail` → `cwa-verify-email`, `useCwaResourceRoute` → `cwa-resource-route`, `useCwaSiteConfig` → `cwa-site-config`, and `cwa-file`'s types are in `cwa-file-types` [#775](https://github.com/components-web-app/cwa-nuxt-module/pull/775)
+
 ### Fixed
 
-- The public composables are at `#cwa/composables/<name>` again (`#cwa/composables/cwa-resource` for `IriProp`, `cwa-collection-pagination`, `cwa-query-bound-model`): 2.0.0-alpha.57 moved them into `composables/public/` without saying so, which broke every app and theme importing them. Their file names are now `cwa-` plus the composable (`cwa-login`, `cwa-account`, …), and internal composables are in `composables/internal/` [#775](https://github.com/components-web-app/cwa-nuxt-module/pull/775)
+- The public composables are at `#cwa/composables/<name>` again (`#cwa/composables/cwa-resource` for `IriProp`, `cwa-collection-pagination`, `cwa-query-bound-model`): 2.0.0-alpha.57 moved them into `composables/public/` without saying so, which broke every app and theme importing them. Internal composables are in `composables/internal/` [#775](https://github.com/components-web-app/cwa-nuxt-module/pull/775)
 
 ## [2.0.0-alpha.57] - 2026-12-17
 
@@ -39,8 +49,8 @@ Needs api-components-bundle 2.0.0-alpha.69. A site whose API is on another origi
 - In edit mode a scheduled draft's dot is blue, like the clock icon, where an unscheduled draft's stays orange [#768](https://github.com/components-web-app/cwa-nuxt-module/pull/768)
 - Dependencies move to their latest versions, including `nuxt-og-image` `^7.4.1` (needed with satori 0.65) and the newer Nuxt SEO modules, and `semver` 6 is raised to 6.3.2 for GHSA-rfgr-cjwv-66j6; reka-ui stays `~2.11.0` [#761](https://github.com/components-web-app/cwa-nuxt-module/pull/761)
 - reka-ui moves to `^2.12.0`, which loads popover, tooltip and hover-card content on first open; the resource stack's opening fade stays on its panel [#762](https://github.com/components-web-app/cwa-nuxt-module/pull/762)
-- **Breaking:** `useCwaResourceUpload(iri, { field, label, imageDownscale })` takes an options object in place of its positional filename and label (architecture review, [#773](https://github.com/components-web-app/cwa-nuxt-module/pull/773))
-- Without nuxt-og-image, apps no longer get an empty `defineOgImage` auto-import; the module's page uses its own private stand-in (architecture review, [#773](https://github.com/components-web-app/cwa-nuxt-module/pull/773))
+- **Breaking:** `useCwaResourceUpload(iri, { field, label, imageDownscale })` takes an options object in place of its positional filename and label, and its options type `CwaResourceUploadOps` is now `CwaResourceUploadOptions` (architecture review, [#773](https://github.com/components-web-app/cwa-nuxt-module/pull/773))
+- **Breaking:** without nuxt-og-image, apps no longer get an empty `defineOgImage` auto-import, so an app calling it must install nuxt-og-image or drop the call; the module's page uses its own private stand-in (architecture review, [#773](https://github.com/components-web-app/cwa-nuxt-module/pull/773))
 - Component descriptions' Markdown is read with `markdown-it`, a new dependency, at build time only; nothing reaches the browser (architecture review, [#773](https://github.com/components-web-app/cwa-nuxt-module/pull/773))
 - Every admin control's keyboard focus ring comes from one shared look (`core/ui/focus-ring.ts`); the error page, presence, usage badge and menu button rings now match the kit, and a ring with no offset now sits inside its control (architecture review, [#773](https://github.com/components-web-app/cwa-nuxt-module/pull/773))
 - Tab strips share one arrow, Home and End key handler (`core/ui/tab-keys.ts`), and the admin's screen reader announcements one hidden live region (`core/ui/LiveRegion.vue`); the manager bar's region is now a `status` like the others (architecture review, [#773](https://github.com/components-web-app/cwa-nuxt-module/pull/773))
@@ -72,7 +82,7 @@ Needs api-components-bundle 2.0.0-alpha.69. A site whose API is on another origi
 - The resource manager's internal parts are no longer global components: `CwaAdminResourceManagerCloneHighlight`, `…ComponentFocus`, `…DraftMarkers`, `…HoverOutline`, `…MoveHandle`, `…PageFieldSettings`, `…PeerOutlines`, `…SharedInstancesHighlight`, `…CtaComponentUsageBadge`, `…CtaCurrentResourceCta`, `…CtaNewResourceCta` and `…CtaButton` (architecture review, [#773](https://github.com/components-web-app/cwa-nuxt-module/pull/773))
 - **Breaking:** `CwaAuthLoginPage` is no longer a global component. Use `<CwaSignIn />` for the whole sign-in, or your own form with `useCwaLogin`; `CwaAuthTwoFactorPage` and `CwaAuthTwoFactorSetupPage` stay public for its code and setup steps (architecture review, [#773](https://github.com/components-web-app/cwa-nuxt-module/pull/773))
 - `CwaUiAlertInfo`, `CwaUiAlertWarning` and `CwaUiIconArrowIcon`; use `<CwaUiAlert tone="info">` or `<CwaUiAlert tone="warning">` (architecture review, [#773](https://github.com/components-web-app/cwa-nuxt-module/pull/773))
-- A page `uiComponent` stored without the `CwaPage` prefix no longer selects its option in the page dialog: run the bundle's `bin/console silverback:api-components:prefix-page-ui-components` once to store every page's full name (architecture review, [#773](https://github.com/components-web-app/cwa-nuxt-module/pull/773))
+- **Breaking:** a page `uiComponent` stored without the `CwaPage` prefix no longer selects its option in the page dialog: run the bundle's `bin/console cwa:api:prefix-page-ui-components` once to store every page's full name (architecture review, [#773](https://github.com/components-web-app/cwa-nuxt-module/pull/773))
 - `/_cwa/readiness` no longer names a 404 from the API's `/_/health` as an API without a health endpoint: it is ready like any other 4xx (architecture review, [#773](https://github.com/components-web-app/cwa-nuxt-module/pull/773))
 
 ## [2.0.0-alpha.56] - 2026-12-14
