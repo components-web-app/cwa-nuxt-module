@@ -1450,6 +1450,9 @@
 .cwa\:border-success {
   border-color: var(--cwa-color-success);
 }
+.cwa\:border-surface-raised {
+  border-color: var(--cwa-color-surface-raised);
+}
 .cwa\:border-transparent {
   border-color: transparent;
 }
@@ -2578,6 +2581,9 @@
   }
 }
 @media (hover: hover) {
+  :is(:where(.cwa\:group):hover .cwa\:group-hover\:text-fg) {
+    color: var(--cwa-color-fg);
+  }
   :is(:where(.cwa\:group):hover .cwa\:group-hover\:text-fg-secondary) {
     color: var(--cwa-color-fg-secondary);
   }
@@ -2904,6 +2910,9 @@
   }
   .cwa\:hover\:text-white:hover {
     color: var(--cwa-color-white);
+  }
+  .cwa\:hover\:underline:hover {
+    text-decoration-line: underline;
   }
 }
 .cwa\:focus\:bg-menu-highlight:focus {
@@ -3271,6 +3280,11 @@
     transition-property: none;
   }
 }
+@media (width < 64rem) {
+  .cwa\:max-lg\:hidden {
+    display: none;
+  }
+}
 @media (width < 48rem) {
   .cwa\:max-md\:hidden {
     display: none;
@@ -3616,8 +3630,14 @@
   }
 }
 @media (width >= 64rem) {
+  .cwa\:lg\:hidden {
+    display: none;
+  }
   .cwa\:lg\:grid-cols-3 {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .cwa\:lg\:grid-cols-\[var\(--cwa-list-columns-wide\,var\(--cwa-list-columns\)\)\] {
+    grid-template-columns: var(--cwa-list-columns-wide,var(--cwa-list-columns));
   }
   .cwa\:lg\:p-8 {
     padding: calc(var(--cwa-spacing) * 8);
@@ -3765,6 +3785,12 @@
   }
   .cwa\:pointer-coarse\:min-w-hit {
     min-width: var(--cwa-spacing-hit);
+  }
+  .cwa\:pointer-coarse\:justify-center {
+    justify-content: center;
+  }
+  .cwa\:pointer-coarse\:gap-1 {
+    gap: var(--cwa-spacing);
   }
   .cwa\:pointer-coarse\:gap-x-2 {
     column-gap: calc(var(--cwa-spacing) * 2);

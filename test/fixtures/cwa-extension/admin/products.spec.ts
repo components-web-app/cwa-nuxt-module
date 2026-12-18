@@ -136,7 +136,7 @@ describe('the fixture extension\'s page-data list of products', () => {
 
     expect(document.querySelector('h1')!.textContent!.trim()).toBe('Books')
     expect(wrapper.findComponent(ListFilter).props('searchLabel')).toBe('Search books')
-    expect(document.querySelector('[data-testid="list-count"]')!.textContent!.trim()).toBe('1 book')
+    expect(document.querySelector('[data-testid="list-announcer"]')!.textContent!.trim()).toBe('1 book')
   })
 
   test('an empty type\'s list says it has none yet, in the plural', async () => {
@@ -146,7 +146,7 @@ describe('the fixture extension\'s page-data list of products', () => {
     await flushPromises()
 
     expect(document.querySelector('[data-testid="list-state-empty"]')!.textContent).toContain('No albums yet')
-    expect(document.querySelector('[data-testid="list-count"]')!.textContent!.trim()).toBe('0 albums')
+    expect(document.querySelector('[data-testid="list-announcer"]')!.textContent!.trim()).toBe('0 albums')
   })
 
   test('a type the app does not name takes the extension\'s noun for its list, never its class name', async () => {

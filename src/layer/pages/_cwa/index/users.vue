@@ -7,7 +7,6 @@
       noun="users"
       create-noun="user"
       :columns="columns"
-      :order-options="orderOptions"
       search-label="Search users"
       :search-fields="['emailAddress', 'username']"
     >
@@ -54,17 +53,10 @@ import { userRoleLevel } from '#cwa/admin/account/user-roles'
 import { definePageMeta } from '#imports'
 
 const columns = [
-  { label: 'User' },
+  { label: 'User', sort: 'username' },
   { label: 'Role', width: '8rem' },
   { label: 'Status', width: '11rem' },
-  { label: 'Actions', width: '2.5rem', labelHidden: true },
-]
-
-const orderOptions = [
-  { label: 'Newest first', value: { createdAt: 'desc' } },
-  { label: 'Oldest first', value: { createdAt: 'asc' } },
-  { label: 'A to Z', value: { username: 'asc' } },
-  { label: 'Z to A', value: { username: 'desc' } },
+  { label: 'Actions', width: '3rem', labelHidden: true },
 ]
 
 definePageMeta({

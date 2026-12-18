@@ -30,7 +30,7 @@
       role="table"
       :aria-label="capitalise(noun)"
       :aria-busy="loading ? 'true' : undefined"
-      :style="{ '--cwa-list-columns': columnTemplate }"
+      :style="columnStyle"
       data-testid="list-table"
     >
       <div
@@ -39,7 +39,7 @@
       >
         <div
           role="row"
-          class="cwa:grid cwa:h-10 cwa:grid-cols-(--cwa-list-columns) cwa:items-center cwa:gap-x-4 cwa:border-b cwa:border-line cwa:px-4"
+          class="cwa:grid cwa:h-10 cwa:grid-cols-(--cwa-list-columns) cwa:lg:grid-cols-[var(--cwa-list-columns-wide,var(--cwa-list-columns))] cwa:items-center cwa:gap-x-4 cwa:bg-button cwa:px-4"
           :class="{ 'cwa:ps-11 cwa:pointer-coarse:ps-14': reorderShown }"
         >
           <span
@@ -51,9 +51,25 @@
             v-for="column in columns"
             :key="column.label"
             role="columnheader"
-            class="cwa:truncate cwa:text-helper cwa:text-fg-muted"
-            :class="{ 'cwa:text-end': column.align === 'end' }"
-          ><span :class="{ 'cwa:sr-only': column.labelHidden }">{{ column.label }}</span></span>
+            :aria-sort="sort.ariaSort(column)"
+            class="cwa:min-w-0 cwa:text-label cwa:font-semibold cwa:text-fg"
+            :class="[{ 'cwa:text-end': column.align === 'end' }, { 'cwa:truncate': !column.sort }, { 'cwa:max-lg:hidden': column.wide }]"
+          ><button
+            v-if="column.sort"
+            type="button"
+            data-testid="list-sort"
+            class="cwa:group cwa:inline-flex cwa:h-10 cwa:max-w-full cwa:cursor-pointer cwa:items-center cwa:gap-1.5"
+            :class="focusRingInset"
+            @click="sort.toggle(column.sort)"
+          ><span class="cwa:truncate">{{ column.label }}</span><svg
+            viewBox="0 0 10 10"
+            aria-hidden="true"
+            class="cwa:size-2.5 cwa:shrink-0 cwa:fill-current"
+            :class="[sort.ariaSort(column) ? 'cwa:text-fg' : 'cwa:text-fg-muted cwa:group-hover:text-fg', { 'cwa:rotate-180': sort.ariaSort(column) === 'descending' }]"
+          ><path d="M5 2 9.5 8h-9z" /></svg></button><span
+            v-else
+            :class="{ 'cwa:sr-only': column.labelHidden }"
+          >{{ column.label }}</span></span>
         </div>
       </div>
       <div
@@ -125,6 +141,9 @@ import { computed, onMounted, provide, ref, watch } from 'vue'
 import { consola as logger } from 'consola'
 import { useRoute, useRouter } from 'vue-router'
 import type { LocationQuery } from 'vue-router'
+import { focusRingInset } from '#cwa/templates/components/core/ui/focus-ring'
+import { useListSort } from '#cwa/templates/components/core/admin/list-sort'
+import type { ListOrder } from '#cwa/templates/components/core/admin/list-sort'
 import CwaUiAlert from '#cwa/templates/components/ui/Alert.vue'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import ListItem from '#cwa/templates/components/core/admin/ListItem.vue'
@@ -144,6 +163,8 @@ export interface ListColumn {
   width?: string
   align?: 'end'
   labelHidden?: boolean
+  sort?: string
+  wide?: boolean
 }
 
 const PER_PAGE = 20
@@ -174,13 +195,16 @@ const props = withDefaults(defineProps<{
   singularNoun?: string
   columns?: ListColumn[]
   reorder?: CwaListReorder
-  sorted?: boolean
+  defaultOrder?: ListOrder
 }>(), {
   searchFields: undefined,
   noun: 'items',
   columns: () => [{ label: 'Name' }],
   reorder: undefined,
+  defaultOrder: undefined,
 })
+
+const sort = useListSort(() => props.columns, () => props.defaultOrder)
 
 const emit = defineEmits<{
   loaded: [items: CwaResource[]]
@@ -195,7 +219,14 @@ const loadedAt = ref<number>()
 const ageText = ref('')
 const announcement = ref('')
 
-const columnTemplate = computed(() => props.columns.map((column, index) => index === 0 ? 'minmax(0,1fr)' : (column.width ?? 'auto')).join(' '))
+function columnTemplate(columns: ListColumn[]) {
+  return columns.map(column => column === props.columns[0] ? 'minmax(0,1fr)' : (column.width ?? 'auto')).join(' ')
+}
+
+const columnStyle = computed(() => ({
+  '--cwa-list-columns': columnTemplate(props.columns.filter(column => !column.wide)),
+  '--cwa-list-columns-wide': props.columns.some(column => column.wide) ? columnTemplate(props.columns) : undefined,
+}))
 
 const searchText = computed(() => {
   const search = route.query.search
@@ -216,7 +247,7 @@ const emptyTitle = computed(() => {
   return searchText.value ? `No ${props.noun} match “${searchText.value}”.` : undefined
 })
 
-const reorderShown = computed(() => !!props.reorder && !props.sorted && !filterKeys.value.length && items.value.length > 1 && (hydraData.value?.totalItems ?? 0) <= items.value.length)
+const reorderShown = computed(() => !!props.reorder && !sort.sorted.value && !filterKeys.value.length && items.value.length > 1 && (hydraData.value?.totalItems ?? 0) <= items.value.length)
 
 const reorder = props.reorder && useListReorder({
   items,
@@ -298,7 +329,7 @@ async function reloadItems() {
     loadError.value = undefined
     loadedAt.value = Date.now()
     loading.value = false
-    announcement.value = `${hydraData.value.totalItems} ${hydraData.value.totalItems === 1 && props.singularNoun ? props.singularNoun : props.noun}`
+    announcement.value = [`${hydraData.value.totalItems} ${hydraData.value.totalItems === 1 && props.singularNoun ? props.singularNoun : props.noun}`, sort.description.value].filter(Boolean).join(', ')
     emit('loaded', items.value)
   }
   catch (error) {

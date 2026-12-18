@@ -13,9 +13,9 @@
     <slot name="back" />
   </div>
   <ListFilter
-    :order-options="orderOptions"
+    :columns="columns"
+    :default-order="defaultOrder"
     :search-label="searchLabel"
-    :count="countText"
     :create-noun="createNoun"
     @add="goToAdd"
   >
@@ -35,7 +35,7 @@
     :columns="columns"
     :search-fields="searchFields"
     :reorder="reorder"
-    :sorted="sorted"
+    :default-order="defaultOrder"
     @loaded="items => emit('loaded', items)"
   >
     <template #notice>
@@ -70,12 +70,11 @@
 <script lang="ts" setup>
 import { capitalise } from '#cwa/utils/text'
 import { computed, inject, ref } from 'vue'
-import { useRoute } from 'vue-router'
 import type { RouteLocationRaw } from 'vue-router'
-import isEqual from 'lodash-es/isEqual'
 import ListHeading from '#cwa/templates/components/core/admin/ListHeading.vue'
 import ListContent from '#cwa/templates/components/core/admin/ListContent.vue'
 import type { ListColumn } from '#cwa/templates/components/core/admin/ListContent.vue'
+import type { ListOrder } from '#cwa/templates/components/core/admin/list-sort'
 import ListFilter from '#cwa/templates/components/core/admin/ListFilter.vue'
 import ResourceModalOverlay from '#cwa/templates/components/core/admin/ResourceModalOverlay.vue'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
@@ -94,7 +93,7 @@ const props = defineProps<{
   singularNoun?: string
   createNoun?: string
   columns: ListColumn[]
-  orderOptions: { label: string, value: Record<string, string | undefined> }[]
+  defaultOrder?: ListOrder
   searchLabel: string
   searchFields?: string[]
   reorder?: CwaListReorder
@@ -118,25 +117,9 @@ const listContent = ref<InstanceType<typeof ListContent> | null>(null)
 
 const { goToAdd, triggerReload, computedItemLink } = useListPage(listContent)
 
-const route = useRoute()
-
-const sorted = computed(() => {
-  const chosen = Object.entries(route.query).filter(([key]) => key === 'order' || key.startsWith('order['))
-  const own = Object.entries(props.orderOptions[0]?.value ?? {}).map(([key, value]) => [`order[${key}]`, value])
-  return !!chosen.length && !isEqual(Object.fromEntries(chosen), Object.fromEntries(own))
-})
-
 const total = computed(() => listContent.value?.total)
 
 const singular = computed(() => props.singularNoun ?? props.createNoun)
-
-const countText = computed(() => {
-  const count = total.value
-  if (typeof count !== 'number') {
-    return undefined
-  }
-  return `${count} ${count === 1 && singular.value ? singular.value : props.noun}`
-})
 
 useHead({
   title: () => props.headTitle ?? props.title,

@@ -6,7 +6,6 @@
     noun="pages"
     create-noun="page"
     :columns="columns"
-    :order-options="orderOptions"
     search-label="Search pages"
     :search-fields="['reference', 'title', 'uiComponent']"
     @loaded="load"
@@ -19,7 +18,7 @@
       />
       <FilterToggle
         v-model="dynamicModel"
-        label="Dynamic"
+        label="Template"
         colour="dynamic"
       />
     </template>
@@ -46,9 +45,15 @@
         :view="getInternalResourceLink(data['@id'])"
         actions
         :title="data.reference"
-        :type="data.isTemplate ? { label: 'Dynamic template', colour: 'dynamic' } : { label: 'Static page', colour: 'static' }"
-        :sub="subLine(data)"
+        :type="data.isTemplate ? { label: 'Template', colour: 'dynamic' } : { label: 'Static page', colour: 'static' }"
+        :sub="pathOf(data) ? undefined : uiText(data)"
       >
+        <template
+          v-if="pathOf(data)"
+          #narrow
+        >
+          {{ pathOf(data) }}
+        </template>
         <template #phone>
           <PageListStatus
             :resource="data"
@@ -58,8 +63,11 @@
             :page-data-count="rawData._metadata?.pageDataCount"
             :now="now"
           />
-          <span class="cwa:truncate">{{ subLine(data) }}</span>
+          <span class="cwa:truncate">{{ pathOf(data) ?? uiText(data) }}</span>
         </template>
+        <ListCell wide>
+          <span class="cwa:block cwa:truncate">{{ pathOf(data) }}</span>
+        </ListCell>
         <ListCell>
           <PageListStatus
             :resource="data"
@@ -98,17 +106,11 @@ const { getInternalResourceLink } = useCwaResourceRoute()
 const { routes, known, error: routesError, now, load, retry: retryRoutes } = useListRoutes('pages')
 
 const columns = [
-  { label: 'Page' },
+  { label: 'Page', sort: 'reference' },
+  { label: 'Path', width: 'minmax(0,1fr)', wide: true },
   { label: 'Status', width: '17.5rem' },
   { label: 'Updated', width: '8rem', align: 'end' as const },
-  { label: 'Actions', width: '4.5rem', labelHidden: true },
-]
-
-const orderOptions = [
-  { label: 'Newest first', value: { createdAt: 'desc' } },
-  { label: 'Oldest first', value: { createdAt: 'asc' } },
-  { label: 'A to Z', value: { reference: 'asc' } },
-  { label: 'Z to A', value: { reference: 'desc' } },
+  { label: 'Actions', width: '6rem', labelHidden: true },
 ]
 
 const { model: selectedTypesModel } = useCwaQueryBoundModel('isTemplate[]', {
@@ -128,17 +130,13 @@ function typeModel(value: string) {
 const staticModel = typeModel('false')
 const dynamicModel = typeModel('true')
 
-function subLine(page: CwaResource) {
-  const path = routes.value[page['@id']]?.path
-  if (path) {
-    return path
-  }
-  return `UI: ${page.uiComponent ? getDisplayPageUi(page.uiComponent) : 'Unknown'}`
+function uiText(page: CwaResource) {
+  const name = page.uiComponent?.replace(/^CwaPage/, '')
+  return `UI: ${name ? pagesConfig[name]?.name || name : 'Unknown'}`
 }
 
-function getDisplayPageUi(ui: string) {
-  const cleanName = ui.replace(/^CwaPage/, '')
-  return pagesConfig[cleanName]?.name || cleanName
+function pathOf(page: CwaResource) {
+  return routes.value[page['@id']]?.path
 }
 
 definePageMeta({

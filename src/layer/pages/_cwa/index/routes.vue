@@ -2,9 +2,8 @@
 <template>
   <ListHeading title="Routes" />
   <ListFilter
-    :order-options="orderOptions"
+    :columns="columns"
     search-label="Search routes"
-    :count="countText"
   />
   <ListContent
     ref="listContent"
@@ -32,7 +31,7 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, ref } from 'vue'
+import { ref } from 'vue'
 import ListHeading from '#cwa/templates/components/core/admin/ListHeading.vue'
 import ListContent from '#cwa/templates/components/core/admin/ListContent.vue'
 import ListFilter from '#cwa/templates/components/core/admin/ListFilter.vue'
@@ -47,27 +46,15 @@ const { computedItemLink, triggerReload } = useListPage(listContent, true)
 const now = ref(new Date())
 
 const columns = [
-  { label: 'Path' },
+  { label: 'Path', sort: 'path' },
   { label: 'Status', width: '17.5rem' },
-  { label: 'Actions', width: '4.5rem', labelHidden: true },
+  { label: 'Actions', width: '6rem', labelHidden: true },
 ]
-
-const countText = computed(() => {
-  const total = listContent.value?.total
-  return typeof total === 'number' ? `${total} ${total === 1 ? 'route' : 'routes'}` : undefined
-})
 
 async function deleteRoute(routeIri: string) {
   await $cwa.resourcesManager.deleteResource({ endpoint: routeIri })
   triggerReload()
 }
-
-const orderOptions = [
-  { label: 'Newest first', value: { createdAt: 'desc' } },
-  { label: 'Oldest first', value: { createdAt: 'asc' } },
-  { label: 'A to Z', value: { path: 'asc' } },
-  { label: 'Z to A', value: { path: 'desc' } },
-]
 
 useHead({ title: 'Routes' })
 

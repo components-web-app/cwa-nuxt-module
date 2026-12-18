@@ -20,12 +20,12 @@
   <CwaUiFormSection title="Template">
     <CwaUiSelect
       field="page"
-      label="Dynamic page"
+      label="Template"
       :options="pageOptions"
     />
     <div v-if="hasTemplate">
       <CwaUiButton
-        label="Go to dynamic template"
+        label="Go to template"
         :icon="EyeGlyph"
         data-testid="go-to-template"
         @click="emit('goToTemplate')"

@@ -36,7 +36,7 @@ onBeforeUnmount(() => clearTimeout(timer))
     <p
       v-if="still || reduced"
       data-testid="list-state-progress"
-      class="cwa:m-0 cwa:flex cwa:items-center cwa:gap-2 cwa:px-4 cwa:py-3 cwa:text-helper cwa:text-fg-muted"
+      class="cwa:m-0 cwa:flex cwa:items-center cwa:gap-2 cwa:bg-surface cwa:px-4 cwa:py-3 cwa:text-helper cwa:text-fg-muted"
     >
       <Spinner size="sm" />
       {{ still ? 'Still loading…' : `Loading ${noun}…` }}
@@ -46,7 +46,7 @@ onBeforeUnmount(() => clearTimeout(timer))
       :key="row"
       aria-hidden="true"
       data-testid="list-state-skeleton"
-      class="cwa:flex cwa:h-16 cwa:items-center cwa:gap-4 cwa:border-b cwa:border-line cwa:px-4 cwa:max-md:h-[4.25rem]"
+      class="cwa:flex cwa:h-16 cwa:items-center cwa:gap-4 cwa:border-b cwa:border-surface-raised cwa:bg-surface cwa:px-4 cwa:max-md:h-[4.25rem]"
     >
       <div class="cwa:flex cwa:min-w-0 cwa:flex-1 cwa:flex-col cwa:gap-2">
         <span class="cwa:skeleton cwa:block cwa:h-3.5 cwa:w-2/5" />
@@ -58,7 +58,7 @@ onBeforeUnmount(() => clearTimeout(timer))
   <div
     v-else
     data-testid="list-state-empty"
-    class="cwa:flex cwa:flex-col cwa:items-center cwa:gap-2 cwa:px-4 cwa:py-12 cwa:text-center"
+    class="cwa:flex cwa:flex-col cwa:items-center cwa:gap-2 cwa:bg-surface cwa:px-4 cwa:py-12 cwa:text-center"
   >
     <p class="cwa:m-0 cwa:text-control cwa:font-semibold cwa:text-fg">
       {{ title ?? `No ${noun} yet` }}

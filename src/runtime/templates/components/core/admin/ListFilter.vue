@@ -1,4 +1,4 @@
-<!-- An admin list's toolbar: search, filters, sort, the count and the Create button. -->
+<!-- An admin list's toolbar: search, filters, the Create button and, on a phone, the sort menu. -->
 <template>
   <div
     class="cwa:mx-auto cwa:w-full cwa:max-w-6xl cwa:px-4 cwa:pb-4 cwa:sm:px-8"
@@ -26,38 +26,34 @@
       <div class="cwa:flex cwa:flex-wrap cwa:items-center cwa:gap-3">
         <slot name="filters" />
         <CwaUiSelect
-          v-model="sortModel"
+          v-if="sort.options.value.length > 1"
+          v-model="sort.option.value"
           label="Sort"
           label-hidden
           width="sm"
-          :options="sortOptions"
+          class="cwa:md:hidden"
+          :options="sort.options.value"
         />
       </div>
-      <p
-        v-if="count"
-        data-testid="list-count"
-        class="cwa:m-0 cwa:ms-auto cwa:whitespace-nowrap cwa:text-helper cwa:tabular-nums cwa:text-fg-muted cwa:max-md:hidden"
-      >
-        {{ count }}
-      </p>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { capitalise } from '#cwa/utils/text'
-import { computed } from 'vue'
-import isEqual from 'lodash-es/isEqual'
 import SearchField from '#cwa/templates/components/core/ui/SearchField.vue'
 import CwaUiSelect from '#cwa/templates/components/ui/Select.vue'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import PlusIcon from '#cwa/templates/components/ui/icon/PlusIcon.vue'
+import { useListSort } from '#cwa/templates/components/core/admin/list-sort'
+import type { ListOrder } from '#cwa/templates/components/core/admin/list-sort'
+import type { ListColumn } from '#cwa/templates/components/core/admin/ListContent.vue'
 import { useCwaQueryBoundModel } from '#cwa/composables/cwa-query-bound-model'
 
 const props = defineProps<{
-  orderOptions: { label: string, value: Record<string, string | undefined> }[]
+  columns: ListColumn[]
+  defaultOrder?: ListOrder
   searchLabel: string
-  count?: string
   createNoun?: string
 }>()
 
@@ -73,20 +69,5 @@ const { model: searchModel } = useCwaQueryBoundModel('search', {
   delay: 250,
 })
 
-const { model: orderModel } = useCwaQueryBoundModel('order', {
-  defaultValue: props.orderOptions[0]?.value,
-})
-
-const sortOptions = computed(() => props.orderOptions.map((option, index) => ({ label: option.label, value: String(index) })))
-
-const sortModel = computed({
-  get: () => {
-    const index = props.orderOptions.findIndex(option => isEqual(option.value, orderModel.value))
-    return String(index === -1 ? 0 : index)
-  },
-  set: (key: string | null | undefined) => {
-    const option = props.orderOptions[Number(key)]
-    option && (orderModel.value = option.value)
-  },
-})
+const sort = useListSort(() => props.columns, () => props.defaultOrder)
 </script>

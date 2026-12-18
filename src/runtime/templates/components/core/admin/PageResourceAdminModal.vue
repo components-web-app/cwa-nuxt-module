@@ -432,7 +432,7 @@ function missingOnCreate() {
 }
 
 const pageFields: Record<string, string> = { reference: 'Reference', layout: 'Layout', uiComponent: 'Page UI', uiClassNames: 'Style', title: 'SEO page title', metaDescription: 'SEO meta description', parentPage: 'Parent page', parentPageData: 'Parent data' }
-const pageDataFields: Record<string, string> = { title: 'Title', metaDescription: 'SEO meta description', page: 'Dynamic page', parentPage: 'Parent page', parentPageData: 'Parent data' }
+const pageDataFields: Record<string, string> = { title: 'Title', metaDescription: 'SEO meta description', page: 'Template', parentPage: 'Parent page', parentPageData: 'Parent data' }
 const detailsFields = computed(() => isDisplayingPage.value ? pageFields : pageDataFields)
 
 const extensionTabs = computed(() => isDisplayingPage.value

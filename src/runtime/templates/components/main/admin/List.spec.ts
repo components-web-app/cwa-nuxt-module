@@ -50,7 +50,6 @@ function mountList(props: Record<string, unknown> = {}, slots: Record<string, st
       fetchUrl: '/_ecommerce/orders',
       noun: 'orders',
       columns: [{ label: 'Order' }],
-      orderOptions: [{ label: 'Newest first', value: { createdAt: 'desc' } }],
       searchLabel: 'Search orders',
       ...props,
     },
@@ -85,22 +84,18 @@ describe('CwaAdminList', () => {
     expect(JSON.parse(rows[1]!.attributes('data-link')!)).toEqual({ name: '_cwa-ecommerce-orders-iri', params: { iri: '/_ecommerce/orders/2' }, query: {} })
   })
 
-  test('the count names the total, singular from createNoun when there is one item', async () => {
+  test('the total is under the list, beside the pages, never in the toolbar', async () => {
     const wrapper = mountList({ createNoun: 'order' })
     await flushPromises()
-    expect(wrapper.get('[data-testid="list-count"]').text()).toBe('2 orders')
-
-    respondWith(orders.slice(0, 1))
-    await (wrapper.vm as unknown as { reload: () => Promise<void> }).reload()
-    await flushPromises()
-    expect(wrapper.get('[data-testid="list-count"]').text()).toBe('1 order')
+    expect(wrapper.get('[data-testid="list-toolbar"]').text()).not.toContain('2 orders')
+    expect(wrapper.get('[data-testid="list-content"]').text()).toContain('1–2 of 2')
   })
 
-  test('a list that cannot create still counts one item in the singular, from singularNoun, and offers no Create', async () => {
+  test('a list that cannot create still announces one item in the singular, from singularNoun, and offers no Create', async () => {
     respondWith(orders.slice(0, 1))
     const wrapper = mountList({ singularNoun: 'order' })
     await flushPromises()
-    expect(wrapper.get('[data-testid="list-count"]').text()).toBe('1 order')
+    expect(wrapper.get('[data-testid="list-announcer"]').text()).toBe('1 order')
     expect(wrapper.find('[data-testid="list-create"]').exists()).toBe(false)
   })
 

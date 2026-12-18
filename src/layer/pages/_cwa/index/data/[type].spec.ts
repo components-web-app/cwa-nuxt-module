@@ -39,7 +39,7 @@ async function setup(item: Record<string, any>) {
         CwaAdminList: false,
         ListContent: {
           name: 'ListContent',
-          props: ['fetchUrl', 'searchFields', 'columns', 'noun'],
+          props: ['fetchUrl', 'searchFields', 'columns', 'noun', 'singularNoun'],
           setup: () => ({ item, total: listed.total }),
           template: '<div><slot name="item" :data="item" /></div>',
         },
@@ -54,7 +54,7 @@ async function setup(item: Record<string, any>) {
 }
 
 function status(wrapper: Awaited<ReturnType<typeof setup>>) {
-  return wrapper.findAll('[role="cell"]')[1]!.text()
+  return wrapper.findAll('[role="cell"]')[2]!.text()
 }
 
 describe('/_cwa/data/[type]', () => {
@@ -107,12 +107,11 @@ describe('/_cwa/data/[type]', () => {
     expect(wrapper.findComponent(ListFilter).props('searchLabel')).toBe('Search events')
   })
 
-  test('its title, search, list and count use the type\'s plural, and one item the singular', async () => {
-    listed.total = 1
+  test('its title, search and list use the type\'s plural, and one item the singular', async () => {
     const wrapper = await setup({ '@id': '/event_data/1', 'title': 'Private', 'route': null })
     expect(wrapper.findComponent({ name: 'ListHeading' }).props('title')).toBe('Events')
     expect(wrapper.findComponent({ name: 'ListContent' }).props('noun')).toBe('events')
-    expect(wrapper.findComponent(ListFilter).props('count')).toBe('1 event')
+    expect(wrapper.findComponent({ name: 'ListContent' }).props('singularNoun')).toBe('event')
     expect(mockHead.mock.calls[0]![0].title()).toBe('Events - Page Data')
   })
 
@@ -121,19 +120,11 @@ describe('/_cwa/data/[type]', () => {
     expect(wrapper.findComponent({ name: 'ListContent' }).props()).toMatchObject({ fetchUrl: '/event_data', searchFields: ['title'] })
   })
 
-  test('with several items, the count is in the plural', async () => {
-    listed.total = 2
-    const wrapper = await setup({ '@id': '/event_data/1', 'title': 'Private', 'route': null })
-    expect(wrapper.findComponent(ListFilter).props('count')).toBe('2 events')
-  })
-
   test('a type the app does not name reads as words from its class, never its class name', async () => {
     listed.className = 'ProductPageData'
-    listed.total = 1
     const wrapper = await setup({ '@id': '/product_page_data/1', 'title': 'Private', 'route': null })
     expect(wrapper.findComponent({ name: 'ListHeading' }).props('title')).toBe('Product page data')
     expect(wrapper.findComponent(ListFilter).props('searchLabel')).toBe('Search product page data')
     expect(wrapper.findComponent(ListFilter).props('createNoun')).toBe('product page data')
-    expect(wrapper.findComponent(ListFilter).props('count')).toBe('1 product page data')
   })
 })

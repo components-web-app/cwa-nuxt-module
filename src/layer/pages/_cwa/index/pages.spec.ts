@@ -58,6 +58,9 @@ function setup(uiComponent: string, stored: Record<string, any> = {}, listed: Re
     global: {
       stubs: {
         CwaAdminList: false,
+        ListRow: false,
+        ListCell: false,
+        NuxtLink: true,
         CwaUiAlert: false,
         CwaUiButton: false,
         ListContent: {
@@ -133,10 +136,18 @@ describe('/_cwa/pages list (#461)', () => {
     expect(wrapper.findComponent({ name: 'PageListStatus' }).props('failed')).toBe(false)
   })
 
-  test('a routed page\'s second line is its route path', () => {
+  test('a routed page\'s path has its own column on a wide screen, so its name has no second line there', () => {
     listRoutes.routes = { '/_/pages/1': { path: '/kitchens' } }
     const wrapper = setup('CwaPagePrimaryPageTemplate')
-    expect(wrapper.findComponent(ListRow).props('sub')).toBe('/kitchens')
+    expect(wrapper.findComponent({ name: 'ListContent' }).props('columns').map((column: { label: string, wide?: boolean }) => [column.label, !!column.wide])).toEqual([['Page', false], ['Path', true], ['Status', false], ['Updated', false], ['Actions', false]])
+    expect(wrapper.findComponent(ListRow).props('sub')).toBeUndefined()
+    expect(wrapper.findAll('[role="cell"]')[1]!.text()).toBe('/kitchens')
+    expect(wrapper.get('[data-testid="list-row-narrow"]').text()).toBe('/kitchens')
+  })
+
+  test('pages sort by their name, never by a column the API cannot sort', () => {
+    const columns = setup('CwaPagePrimaryPageTemplate').findComponent({ name: 'ListContent' }).props('columns')
+    expect(columns.filter((column: { sort?: string }) => column.sort)).toEqual([expect.objectContaining({ label: 'Page', sort: 'reference' })])
   })
 
   test('the loaded pages are handed over to read their routes', () => {
@@ -175,9 +186,9 @@ describe('/_cwa/pages list (#461)', () => {
     expect(wrapper.findComponent(ListRow).props('type')).toEqual({ label: 'Static page', colour: 'static' })
   })
 
-  test('a template row is marked Dynamic template', () => {
+  test('a template row is marked Template', () => {
     const wrapper = setup('CwaPagePrimaryPageTemplate', { isTemplate: true })
-    expect(wrapper.findComponent(ListRow).props('type')).toEqual({ label: 'Dynamic template', colour: 'dynamic' })
+    expect(wrapper.findComponent(ListRow).props('type')).toEqual({ label: 'Template', colour: 'dynamic' })
   })
 
   test('each row offers Edit, which opens its modal, and View, which goes to the page on the site, under a hidden Actions column', () => {
