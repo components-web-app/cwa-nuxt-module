@@ -66,10 +66,22 @@ const keyboardScroller = useKeyboardScroller(() => managerBar.value, () => space
 const barTransition = computed(() => onPhone.value ? {} : slideUp)
 const barSwipe = useSwipeDown(() => managerBar.value ?? undefined, () => {
   managerBar.value?.style.setProperty('translate', '0 100%')
-  const focused = document.activeElement
-  isTypedField(focused) && (focused as HTMLElement).blur()
+  endTyping()
   $cwa.admin.emptyStack()
 })
+function endTyping() {
+  const focused = document.activeElement
+  isTypedField(focused) && focused.blur()
+}
+const END_TYPING_AFTER = 100
+let endTypingTimer: ReturnType<typeof setTimeout> | undefined
+watch(currentStackItem, (selected) => {
+  clearTimeout(endTypingTimer)
+  if (!selected && onPhone.value) {
+    endTypingTimer = setTimeout(() => (document.activeElement as HTMLElement | null)?.isContentEditable && endTyping(), END_TYPING_AFTER)
+  }
+})
+onBeforeUnmount(() => clearTimeout(endTypingTimer))
 const barStyle = computed(() => ({
   ...(keyboardScroller.inset.value ? { paddingBottom: `${keyboardScroller.inset.value}px` } : {}),
   ...(barSwipe.offset.value === undefined ? {} : { translate: `0px ${barSwipe.offset.value}px` }),
