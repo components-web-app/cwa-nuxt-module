@@ -4,6 +4,7 @@ import { ref } from 'vue'
 import { mount, flushPromises, enableAutoUnmount } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import List from './List.vue'
+import Select from '#cwa/templates/components/ui/Select.vue'
 import { axe } from '../../../../../../test/utils/axe'
 
 enableAutoUnmount(afterEach)
@@ -138,7 +139,7 @@ describe('CwaAdminList', () => {
     mocks.fetch.mockImplementation(() => ({ response: Promise.resolve({ _data: { member: orders, totalItems: 2, search: { mapping: [{ variable: 'order[total]' }] } } }) }))
     const wrapper = mountList({ columns: [{ label: 'Order', sort: 'number' }, { label: 'Total', sort: 'total' }] })
     await flushPromises()
-    expect(wrapper.getComponent({ name: 'ListFilter' }).getComponent({ name: 'Select' }).props('options').map((option: { label: string }) => option.label)).toEqual(['Default order', 'Total, ascending', 'Total, descending'])
+    expect(wrapper.getComponent(Select).props('options').map((option: { label: string }) => option.label)).toEqual(['Default order', 'Total, ascending', 'Total, descending'])
   })
 
   test('reload fetches the list again, so a page can refresh it after its own action', async () => {

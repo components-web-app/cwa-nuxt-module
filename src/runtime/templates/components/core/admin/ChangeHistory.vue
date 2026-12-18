@@ -130,7 +130,7 @@ function clearFilters() {
       data-testid="history-unavailable"
     >
       <p class="cwa:m-0">
-        {{ unavailable === 'off' ? 'Ask your developer to turn it on in the API.' : 'Only someone who can publish can see and restore earlier versions.' }}
+        {{ unavailable === 'off' ? 'Ask your developer to turn it on in the API.' : 'Only someone who can edit the site\'s content can see earlier versions.' }}
       </p>
     </CwaUiAlert>
     <template v-else>

@@ -15,7 +15,7 @@ const OWN_ORDER = 'default'
 
 const ORDER_KEY = /^order(?:\[(.+)\])?$/
 
-const words: Record<ListSortDirection, string> = { asc: 'ascending', desc: 'descending' }
+const words: Record<ListSortDirection, 'ascending' | 'descending'> = { asc: 'ascending', desc: 'descending' }
 
 function sortOf(order?: ListOrder): ListSort | undefined {
   const [first] = Object.entries(order ?? {})
@@ -26,8 +26,9 @@ function isSameSort(one?: ListSort, other?: ListSort) {
   return one?.property === other?.property && one?.direction === other?.direction
 }
 
-export function sortableFields(collection: { search?: { mapping?: { variable?: string }[] } } | undefined) {
-  return (collection?.search?.mapping ?? []).flatMap(({ variable }) => ORDER_KEY.exec(variable ?? '')?.[1] ?? [])
+export function sortableFields(collection?: Record<string, any>): string[] {
+  const mapping: { variable?: string }[] = collection?.search?.mapping ?? []
+  return mapping.flatMap(({ variable }) => ORDER_KEY.exec(variable ?? '')?.[1] ?? [])
 }
 
 export function nextSort(property: string, current?: ListSort, own?: ListSort): ListSort | undefined {
@@ -78,7 +79,8 @@ export function useListSort(columns: () => ListColumn[], defaultOrder: () => Lis
   }
 
   function ariaSort(column: ListColumn) {
-    return canSort(column) && column.sort === current.value?.property ? words[current.value.direction] as 'ascending' | 'descending' : undefined
+    const sort = current.value
+    return sort && canSort(column) && column.sort === sort.property ? words[sort.direction] : undefined
   }
 
   const description = computed(() => {
