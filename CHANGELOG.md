@@ -7,6 +7,8 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 ### Added
 
 - `CwaUiPeriodPicker` chooses the dates a report covers: a day, week, month, quarter or year, the one before or after, a quick choice or any range [#780](https://github.com/components-web-app/cwa-nuxt-module/pull/780)
+- `useCwaPeriods()` gives the period around a day, the one before or after it, and its name, as the picker works them out [#780](https://github.com/components-web-app/cwa-nuxt-module/pull/780)
+- `CwaUiDatePicker` has a `clearable` option, a Clear button beside an optional date [#780](https://github.com/components-web-app/cwa-nuxt-module/pull/780)
 - `CwaUiItemStepper` moves an open item to the one before or after it (‹ 3 of 24 ›), asking first when it has unsaved changes [#780](https://github.com/components-web-app/cwa-nuxt-module/pull/780)
 - `CwaUiStat` has a `trend` slot for an app's own small chart [#780](https://github.com/components-web-app/cwa-nuxt-module/pull/780)
 - `CwaUiSectionGrid` lays `CwaUiFormSection`s out in up to three columns, each spanning as many columns or rows as it asks [#780](https://github.com/components-web-app/cwa-nuxt-module/pull/780)

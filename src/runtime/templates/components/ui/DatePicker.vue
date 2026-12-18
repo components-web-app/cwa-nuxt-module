@@ -1,7 +1,8 @@
 <!-- The admin's date and time field: typed segments plus a calendar, saving a UTC ISO string or null. -->
 <script setup lang="ts">
 import PopoverSurface from '#cwa/templates/components/core/ui/PopoverSurface.vue'
-import { computed, inject, ref, shallowRef, useId, watch } from 'vue'
+import { computed, inject, nextTick, ref, shallowRef, useId, useTemplateRef, watch } from 'vue'
+import type { ComponentPublicInstance } from 'vue'
 import { consola as logger } from 'consola'
 import type { DateValue } from '@internationalized/date'
 import { CalendarDateTime, toCalendarDate } from '@internationalized/date'
@@ -18,6 +19,7 @@ import { fieldBox, fieldFill } from '../core/ui/field-looks'
 import { focusRingInset } from '../core/ui/focus-ring'
 import Calendar from './Calendar.vue'
 import InputDate from './InputDate.vue'
+import CwaUiButton from './Button.vue'
 
 const props = withDefaults(defineProps<{
   label: string
@@ -29,6 +31,7 @@ const props = withDefaults(defineProps<{
   min?: string
   minuteStep?: number
   locale?: string
+  clearable?: boolean
   disabled?: boolean
   disabledReason?: string
   field?: string
@@ -43,6 +46,7 @@ const props = withDefaults(defineProps<{
   min: undefined,
   minuteStep: 5,
   locale: 'en-GB',
+  clearable: false,
   disabled: false,
   disabledReason: undefined,
   field: undefined,
@@ -102,6 +106,17 @@ function commit(chosen: string | null) {
   }
 }
 
+const trigger = useTemplateRef<ComponentPublicInstance>('trigger')
+
+async function clear() {
+  held.value = undefined
+  if (value.value) {
+    value.value = null
+  }
+  await nextTick()
+  trigger.value?.$el.focus()
+}
+
 function onFieldUpdate(local?: DateValue) {
   const chosen = fromLocalDateTime(local)
   if (local && chosen && beforeMin(chosen)) {
@@ -158,6 +173,7 @@ function onCalendarUpdate(date?: DateValue) {
       >
         <PopoverRoot v-model:open="open">
           <PopoverTrigger
+            ref="trigger"
             data-date-picker-trigger
             aria-label="Choose a date"
             :title="`Times are in ${timeZone}`"
@@ -205,6 +221,17 @@ function onCalendarUpdate(date?: DateValue) {
           </PopoverPortal>
         </PopoverRoot>
       </InputDate>
+    </template>
+    <template #beside>
+      <CwaUiButton
+        v-if="clearable && (value || held) && !inactive"
+        label="Clear"
+        :aria-label="`Clear ${label}`"
+        size="sm"
+        variant="ghost"
+        data-testid="date-picker-clear"
+        @click="clear"
+      />
     </template>
     <template #after>
       <span

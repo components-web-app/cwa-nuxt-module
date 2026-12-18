@@ -15,7 +15,6 @@
         :to="link"
         actions
         :title="data.reference || 'Untitled layout'"
-        :sub="`UI: ${data.uiComponent ? getDisplayLayoutUi(data.uiComponent) : 'Unknown'}`"
       >
         <ListCell align="end">
           {{ pageCount(data) }}
@@ -29,7 +28,6 @@
 </template>
 
 <script lang="ts" setup>
-import { layoutsConfig } from '#build/cwa-config'
 import CwaAdminList from '#cwa/templates/components/main/admin/List.vue'
 import ListRow from '#cwa/templates/components/core/admin/ListRow.vue'
 import ListCell from '#cwa/templates/components/core/admin/ListCell.vue'
@@ -46,11 +44,6 @@ const columns = [
 
 function pageCount(layout: CwaResource) {
   return Array.isArray(layout.pages) ? layout.pages.length : ''
-}
-
-function getDisplayLayoutUi(ui: string) {
-  const cleanName = ui.replace(/^CwaLayout/, '')
-  return layoutsConfig[cleanName]?.name || cleanName
 }
 
 definePageMeta({

@@ -142,6 +142,7 @@ const dateModels = fieldStatuses.map(status => ({ status, model: fakeFieldModel<
 const plainSelect = ref<string | null>(null)
 const plainStyles = ref<string[]>([])
 const plainSegment = ref('page')
+const clearableDate = ref<string | null>('2026-12-24T09:00:00.000Z')
 const plainDate = ref<string | null>(null)
 const dayRange = ref<[string, string] | null>(['2026-12-01', '2026-12-14'])
 const emptyDayRange = ref<[string, string] | null>(null)
@@ -864,6 +865,12 @@ const badgeTones = [
           <CwaUiDatePicker
             v-model="plainDate"
             label="Empty, with v-model"
+          />
+          <CwaUiDatePicker
+            v-model="clearableDate"
+            label="Clearable"
+            clearable
+            data-testid="kit-clearable-date"
           />
         </div>
         <h3 id="kit-periods">
