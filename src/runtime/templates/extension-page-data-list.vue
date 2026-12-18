@@ -7,6 +7,7 @@
     :noun="names.plural"
     :singular-noun="names.singular"
     :columns="columns"
+    :default-order="{ modifiedAt: 'desc' }"
     :search-label="`Search ${names.plural}`"
   >
     <template
