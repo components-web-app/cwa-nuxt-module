@@ -314,8 +314,14 @@ describe('BarSummary (#459)', () => {
     expect(popover()?.querySelector('p')?.textContent?.trim()).toBe(about(formatDateTime('2026-10-01T08:00:00Z')))
   })
 
+  test('a draft\'s dot is orange, as its dot on the page and its outline are, so it never looks switched off once saved', () => {
+    draft()
+    const { summary } = mountSummary()
+    expect(shownColour(summary().element.querySelector('[data-glyph="draft"]')!)).toBe('warning')
+  })
+
   test.each([
-    ['Draft', () => draft(), 'muted-on-info'],
+    ['Draft', () => draft(), 'warning-on-info'],
     ['Scheduled', () => draft('2026-10-01T08:00:00Z'), 'accent-on-info'],
     ['Live', () => {
       data.value = { '@id': iri.value, '_metadata': { publishable: { published: true } } }

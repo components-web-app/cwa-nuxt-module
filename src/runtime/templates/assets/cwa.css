@@ -65,6 +65,7 @@
     --cwa-color-surface-info: #0c0a09;
     --cwa-color-accent-on-info: #60a5fa;
     --cwa-color-muted-on-info: #a8a29e;
+    --cwa-color-warning-on-info: #ffaa00;
     --cwa-color-success-on-info: #9cdd05;
     --cwa-color-button: #44403c;
     --cwa-color-shimmer: rgb(255 255 255 / 0.24);
@@ -177,6 +178,18 @@
 }
 .cwa\:\@container {
   container-type: inline-size;
+}
+.cwa\:panel-leave {
+  pointer-events: none;
+  > * {
+    animation: cwa-panel-out 150ms ease-out forwards;
+  }
+}
+.cwa\:panel-swap {
+  pointer-events: none;
+  > * {
+    animation: cwa-panel-out 150ms ease-out 250ms forwards;
+  }
 }
 .cwa\:pointer-events-auto {
   pointer-events: auto;
@@ -2303,6 +2316,9 @@
 .cwa\:text-warning {
   color: var(--cwa-color-warning);
 }
+.cwa\:text-warning-on-info {
+  color: var(--cwa-color-warning-on-info);
+}
 .cwa\:text-white {
   color: var(--cwa-color-white);
 }
@@ -2647,6 +2663,9 @@
 }
 .cwa\:\[--cwa-spacing-manager-tabs\:calc\(var\(--cwa-spacing-control\)\+2\*var\(--cwa-spacing-cta-inset\)\+1px\)\] {
   --cwa-spacing-manager-tabs: calc(var(--cwa-spacing-control) + 2 * var(--cwa-spacing-cta-inset) + 1px);
+}
+.cwa\:\[--cwa-spacing-row-gap\:0\.5rem\] {
+  --cwa-spacing-row-gap: 0.5rem;
 }
 .cwa\:\[--cwa-text-control\:var\(--cwa-text-control-lg\)\] {
   --cwa-text-control: var(--cwa-text-control-lg);
@@ -4559,6 +4578,11 @@
   from {
     opacity: 0;
     translate: 0 1rem;
+  }
+}
+@keyframes cwa-panel-out {
+  to {
+    opacity: 0;
   }
 }
 @keyframes cwa-rise {

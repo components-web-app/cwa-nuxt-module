@@ -11,10 +11,13 @@ import Button from '#cwa/templates/components/ui/Button.vue'
 import ArrowLeftIcon from '#cwa/templates/components/ui/icon/ArrowLeftIcon.vue'
 import XMarkIcon from '#cwa/templates/components/ui/icon/XMarkIcon.vue'
 
-const { panel, entry } = defineProps<{
+const { panel, entry, swapped = false } = defineProps<{
   panel: ManagerPanel
   entry: () => HTMLElement | null | undefined
+  swapped?: boolean
 }>()
+
+const opening = swapped ? '' : 'cwa:motion-safe:animate-[cwa-panel-in_var(--cwa-duration-base)_var(--cwa-ease-out)]'
 
 const titleId = useId()
 const root = useTemplateRef<HTMLElement>('root')
@@ -79,7 +82,10 @@ function onEscape(event: KeyboardEvent) {
     @focusin="onFocusIn"
     @keydown.esc="onEscape"
   >
-    <div class="cwa:absolute cwa:inset-0 cwa:z-[3] cwa:col-start-1 cwa:col-end-2 cwa:row-start-1 cwa:row-end-2 cwa:flex cwa:min-w-0 cwa:items-center cwa:gap-2 cwa:bg-surface cwa:pe-row-x cwa:pb-px cwa:shadow-[inset_0_-1px_0_var(--cwa-color-line)] cwa:motion-safe:animate-[cwa-panel-in_var(--cwa-duration-base)_var(--cwa-ease-out)]">
+    <div
+      class="cwa:absolute cwa:inset-0 cwa:z-[3] cwa:col-start-1 cwa:col-end-2 cwa:row-start-1 cwa:row-end-2 cwa:flex cwa:min-w-0 cwa:items-center cwa:gap-2 cwa:bg-surface cwa:pe-row-x cwa:pb-px cwa:shadow-[inset_0_-1px_0_var(--cwa-color-line)]"
+      :class="opening"
+    >
       <Button
         :label="backLabel"
         :icon="views.length ? ArrowLeftIcon : XMarkIcon"
@@ -96,7 +102,10 @@ function onEscape(event: KeyboardEvent) {
         {{ title }}
       </div>
     </div>
-    <div class="cwa:absolute cwa:inset-0 cwa:z-[3] cwa:col-start-1 cwa:col-end-3 cwa:row-start-2 cwa:row-end-3 cwa:grid cwa:min-w-0 cwa:overflow-hidden cwa:bg-surface cwa:motion-safe:animate-[cwa-panel-in_var(--cwa-duration-base)_var(--cwa-ease-out)]">
+    <div
+      class="cwa:absolute cwa:inset-0 cwa:z-[3] cwa:col-start-1 cwa:col-end-3 cwa:row-start-2 cwa:row-end-3 cwa:grid cwa:min-w-0 cwa:overflow-hidden cwa:bg-surface cwa:[--cwa-spacing-row-gap:0.5rem]"
+      :class="opening"
+    >
       <component
         :is="panel.component"
         v-bind="panel.props()"

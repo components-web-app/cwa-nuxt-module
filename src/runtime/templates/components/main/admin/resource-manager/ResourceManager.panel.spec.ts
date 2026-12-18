@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { computed, defineComponent, h, nextTick, reactive, ref, shallowRef } from 'vue'
+import { computed, defineComponent, h, nextTick, reactive, ref, shallowRef, watch } from 'vue'
 import type { Component, Ref } from 'vue'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
@@ -106,11 +106,12 @@ const Toolbar = defineComponent({
   },
 })
 
-async function openBar() {
+async function openBar({ motion = false } = {}) {
   const wrapper = mount(ResourceManager, {
     attachTo: document.body,
     global: {
       stubs: {
+        ...(motion ? { transition: false } : {}),
         ResourceLoadingIndicator: true,
         ResourceManagerContextMenu: true,
         ResourceManagerCtaButton: { template: '<button type="button" data-testid="cta">Publish now</button>' },
@@ -268,6 +269,84 @@ describe('a panel covering the manager bar\'s tabs', () => {
       const animation = [...part.classList].filter(name => name.includes('animate-'))
       expect(animation).toEqual(['cwa:motion-safe:animate-[cwa-panel-in_var(--cwa-duration-base)_var(--cwa-ease-out)]'])
     }
+  })
+
+  describe('leaving', () => {
+    const panels = () => [...document.querySelectorAll<HTMLElement>('[data-testid="manager-panel"]')]
+    const opening = (element: HTMLElement) => [...element.children].some(part => part.className.includes('cwa-panel-in'))
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] })
+    })
+
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    async function selectAnother() {
+      const selection = state.cwa.admin.resourceStackManager.currentStackItem
+      const stop = watch(resolver.meta, (tabs: unknown[]) => {
+        tabs.length || (resolver.meta.value = [{ name: 'Content', fields: [] }])
+      }, { flush: 'sync' })
+      selection.value = stackItem('/component/2', ref([document.createElement('p')]))
+      await nextTick()
+      stop()
+    }
+
+    async function frames(ms: number) {
+      vi.advanceTimersByTime(ms)
+      await nextTick()
+    }
+
+    test('closed by the admin, it fades out over the tabs, taking no taps', async () => {
+      const shown = ref(true)
+      opener(shown)
+      await openBar({ motion: true })
+      shown.value = false
+      await nextTick()
+      await frames(40)
+      expect(panel()!.classList).toContain('cwa:panel-leave')
+      await frames(200)
+      expect(panel()).toBeNull()
+    })
+
+    test('when another component is selected it stays over the tabs until that one\'s panel is in its place, which opens with no motion, so the tabs never show between them', async () => {
+      opener(ref(true))
+      await openBar({ motion: true })
+      await selectAnother()
+      await frames(200)
+      expect(panels().map(element => element.classList.contains('cwa:panel-swap'))).toEqual([true])
+
+      opener(ref(true))
+      await nextTick()
+      expect(panels()).toHaveLength(2)
+      expect(opening(panels().at(-1)!)).toBe(false)
+
+      await frames(400)
+      expect(panels()).toHaveLength(1)
+      expect(panels()[0]!.classList).not.toContain('cwa:panel-swap')
+    })
+
+    test('when that component has no panel, it goes, and the next panel opens with its own motion', async () => {
+      opener(ref(true))
+      await openBar({ motion: true })
+      await selectAnother()
+      await frames(40)
+      await frames(400)
+      expect(panel()).toBeNull()
+
+      opener(ref(true))
+      await nextTick()
+      expect(opening(panel()!)).toBe(true)
+    })
+  })
+
+  test('its controls sit closer together than a row of fields', async () => {
+    opener(ref(true))
+    await openBar()
+    await settle()
+    const row = panel()!.querySelector('[data-testid="manager-tab"]')!
+    expect(row.closest('[class*="--cwa-spacing-row-gap"]')?.classList).toContain('cwa:[--cwa-spacing-row-gap:0.5rem]')
   })
 
   test.each(['main view', 'sub-view'])('has no axe violations in its %s', async (view) => {

@@ -660,6 +660,7 @@ describe('ResourceManager', () => {
       title.contentEditable = 'true'
       const bar = () => wrapper.get('[data-testid="manager-bar"]')
 
+      title.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
       title.focus()
       await nextTick()
       expect(bar().classes()).toEqual(expect.arrayContaining(['cwa:opacity-0', 'cwa:pointer-events-none']))
@@ -1607,7 +1608,61 @@ describe('ResourceManager', () => {
       stop()
 
       expect(stackManager.selectStackIndex).toHaveBeenCalledWith(0, false)
-      expect(replayEditClick).toHaveBeenCalledWith(stackManager, { start: { x: 64, y: 18 }, anchors: expect.any(Array) })
+      expect(replayEditClick).toHaveBeenCalledWith(stackManager, { start: { x: 64, y: 18 }, anchors: expect.any(Array) }, undefined, undefined)
+    })
+
+    describe('on a touch screen', () => {
+      const held = () => document.querySelector('[data-cwa-keyboard-hold]')
+
+      beforeEach(() => {
+        const media = window.matchMedia
+        vi.stubGlobal('matchMedia', (query: string) => query === '(pointer: coarse)' ? { matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() } : media.call(window, query))
+      })
+
+      afterEach(() => {
+        vi.unstubAllGlobals()
+      })
+
+      test('a tap on opted-in text opens the keyboard during the tap itself, and the replay is given it', async () => {
+        const { text } = page()
+        const { replayEditClick, stop } = await setUp()
+
+        press(text, 64, 18)
+        release(text, 64, 18)
+        expect(held()).toBe(document.activeElement)
+        await flushPromises()
+        stop()
+
+        expect(replayEditClick).toHaveBeenCalledWith(expect.anything(), expect.anything(), undefined, { handTo: expect.any(Function), typeInto: expect.any(Function), release: expect.any(Function) })
+      })
+
+      test('a selection that is refused lets the keyboard go', async () => {
+        const { text } = page()
+        const { stop } = await setUp({ selected: false })
+
+        press(text, 64, 18)
+        release(text, 64, 18)
+        await flushPromises()
+        stop()
+
+        expect(held()).toBeNull()
+      })
+
+      test('text that will ask to switch between the page and the layout, and anything but opted-in text, opens no keyboard', async () => {
+        const { text, plain } = page()
+        const { stackManager, stop } = await setUp()
+
+        press(plain, 64, 40)
+        release(plain, 64, 40)
+        expect(held()).toBeNull()
+
+        stackManager.isEditingLayout.value = true
+        press(text, 64, 18)
+        release(text, 64, 18)
+        expect(held()).toBeNull()
+        await flushPromises()
+        stop()
+      })
     })
 
     test('a click outside opted-in text only selects', async () => {
@@ -1650,7 +1705,7 @@ describe('ResourceManager', () => {
 
       expect(selectionWhenSelecting).toEqual([true])
       expect(stackManager.selectStackIndex).toHaveBeenCalledWith(0, false)
-      expect(replayEditClick).toHaveBeenCalledWith(stackManager, { start: { x: 20, y: 18 }, end: { x: 140, y: 18 }, anchors: expect.any(Array) })
+      expect(replayEditClick).toHaveBeenCalledWith(stackManager, { start: { x: 20, y: 18 }, end: { x: 140, y: 18 }, anchors: expect.any(Array) }, undefined, undefined)
     })
 
     test('a link click in opted-in text opens the link menu, which is given the click point for its Edit', async () => {
@@ -1681,7 +1736,7 @@ describe('ResourceManager', () => {
       expect(event.defaultPrevented).toBe(true)
       expect(wrapper.findComponent({ name: 'LinkMenu' }).exists()).toBe(false)
       expect(stackManager.selectStackIndex).toHaveBeenCalledWith(0, false)
-      expect(replayEditClick).toHaveBeenCalledWith(stackManager, { start: { x: 90, y: 18 }, end: { x: 140, y: 18 }, anchors: expect.any(Array) })
+      expect(replayEditClick).toHaveBeenCalledWith(stackManager, { start: { x: 90, y: 18 }, end: { x: 140, y: 18 }, anchors: expect.any(Array) }, undefined, undefined)
     })
 
     test.each([

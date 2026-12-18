@@ -36,6 +36,7 @@ import { useOneBar } from '#cwa/admin/editing/one-bar'
 import { followSelection, managerPanelOf } from '#cwa/admin/editing/manager-panel'
 import BarTab from '#cwa/templates/components/core/admin/BarTab.vue'
 import { holdScrollPadding } from '#cwa/admin/editing/scroll-padding'
+import { holdKeyboard } from '#cwa/admin/editing/keyboard-hold'
 import { editClickPoints, replayEditClick } from '#cwa/admin/editing/edit-on-click'
 import { decideEditClick, decidePageFieldClick } from '#cwa/admin/editing/edit-click'
 import { componentGroupCapacity } from '#cwa/resources/component-group-capacity'
@@ -83,7 +84,12 @@ function endBarSwipe(event: PointerEvent) {
   barSwipe.end(event, prefersReducedMotion())
 }
 const panel = managerPanelOf($cwa)
-watch(currentStackItem, selected => followSelection($cwa, selected))
+const panelSwapping = ref(false)
+watch(currentStackItem, (selected) => {
+  const before = panel.value
+  followSelection($cwa, selected)
+  panelSwapping.value = !!(before && selected && !panel.value)
+})
 onBeforeUnmount(() => panel.value?.close())
 
 function barEntry() {
@@ -264,8 +270,15 @@ async function clickHandler(e: MouseEvent, type: 'page' | 'layout') {
   }
   completeStack(e, type)
   if (action === 'select') {
+    const sameScope = stackManager.isEditingLayout.value === (type === 'layout')
+    const keyboard = edit && sameScope ? holdKeyboard(edit.end ?? edit.start) : undefined
     const selected = await stackManager.selectStackIndex(0, false)
-    selected && edit && replayEditClick(stackManager, edit)
+    if (selected && edit) {
+      replayEditClick(stackManager, edit, undefined, keyboard)
+    }
+    else {
+      keyboard?.release()
+    }
     selected && addToEmptyGroup(e)
     return
   }
@@ -536,12 +549,19 @@ defineExpose({
           class="cwa:absolute cwa:bottom-full cwa:left-0 cwa:z-notifications"
           data-testid="manager-saving-line"
         />
-        <ManagerPanel
-          v-if="panel"
-          :key="panel.key"
-          :panel="panel"
-          :entry="barEntry"
-        />
+        <Transition
+          :leave-active-class="panelSwapping ? 'cwa:panel-swap' : 'cwa:panel-leave'"
+          :duration="{ enter: 0, leave: panelSwapping ? 400 : 150 }"
+          @after-leave="panelSwapping = false"
+        >
+          <ManagerPanel
+            v-if="panel"
+            :key="panel.key"
+            :panel="panel"
+            :entry="barEntry"
+            :swapped="panelSwapping"
+          />
+        </Transition>
         <div
           data-cwa-panel-covers
           :inert="!!panel || undefined"

@@ -11,7 +11,7 @@ const { kind, accent = false, inherit = false, onInfo = false } = defineProps<{
 
 const onInfoColours: Partial<Record<GlyphKind, string>> = {
   saved: 'cwa:text-success-on-info',
-  draft: 'cwa:text-muted-on-info',
+  draft: 'cwa:text-warning-on-info',
   live: 'cwa:text-success-on-info',
   scheduled: 'cwa:text-accent-on-info',
   new: 'cwa:text-muted-on-info',
@@ -22,7 +22,7 @@ const colours: Record<GlyphKind, string> = {
   error: 'cwa:text-danger-fg',
   conflict: 'cwa:text-warning',
   saved: 'cwa:text-success',
-  draft: 'cwa:text-fg-muted',
+  draft: 'cwa:text-warning',
   live: 'cwa:text-success',
   scheduled: 'cwa:text-accent-fg',
   new: 'cwa:text-fg-muted',
