@@ -1,12 +1,11 @@
-// Binds kit field controls to their field, model or v-model, hands Field their props, and announces messages through the live region.
-import { computed, getCurrentInstance, inject, ref } from 'vue'
+// Binds kit field controls to their field, model or v-model, and hands Field their props.
+import { computed, getCurrentInstance, inject } from 'vue'
 import type { Ref } from 'vue'
 import { consola } from 'consola'
 import { useCwaResourceModel } from '#cwa/composables/cwa-resource-model'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
 import type { CwaFieldState } from '#cwa/storage/stores/resources/state'
-import { announceKey, fieldGroupKey, managerTabKey, tabMetaOnlyKey } from './field-keys'
-import type { Announce } from './field-keys'
+import { fieldGroupKey, managerTabKey, tabMetaOnlyKey } from './field-keys'
 import type { FieldWidth } from './Field.vue'
 
 export const IDLE_STATE: CwaFieldState = Object.freeze({ status: 'idle', waiting: false, slow: false })
@@ -18,23 +17,6 @@ export interface FieldBindingProps<T> {
 }
 
 const BINDINGS = [['field', 'field'], ['model', 'model'], ['modelValue', 'model-value']] as const
-
-export function createAnnouncer(delay = 100) {
-  const message = ref('')
-  let timer: ReturnType<typeof setTimeout> | undefined
-  function announce(text: string) {
-    clearTimeout(timer)
-    message.value = ''
-    timer = setTimeout(() => {
-      message.value = text
-    }, delay)
-  }
-  return { message, announce }
-}
-
-export function useAnnounce(): Announce {
-  return inject(announceKey, () => {})
-}
 
 export function useFieldModel<T>(props: FieldBindingProps<T>, emit: (event: 'update:modelValue', value: T | null | undefined) => void) {
   const given = Object.keys(getCurrentInstance()?.vnode.props ?? {})

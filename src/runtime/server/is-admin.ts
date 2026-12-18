@@ -1,5 +1,5 @@
 // Checks a request's roles with the API's /me on the server.
-import useFetcher from './site-config-lookup'
+import { createApiFetcher } from './api-fetcher'
 
 const CONTENT_ADMIN_ROLE = 'ROLE_CMS_ADMIN'
 const CONTENT_EDITOR_ROLE = 'ROLE_CMS_EDITOR'
@@ -10,7 +10,7 @@ async function reaches(cookie: string | undefined, timeout: number, roles: strin
   if (!cookie) {
     return false
   }
-  const { fetcher } = useFetcher()
+  const { fetcher } = createApiFetcher()
   try {
     const user = await fetcher<{ roles?: unknown }>('/me', { headers: { cookie }, timeout })
     return Array.isArray(user?.roles) && roles.some(role => (user.roles as unknown[]).includes(role))

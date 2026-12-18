@@ -65,3 +65,6 @@ src/runtime/templates/assets/*
 certs/
 *.pem
 /.playwright
+
+# Claude Code settings and worktrees
+/.claude/

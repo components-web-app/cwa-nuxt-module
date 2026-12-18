@@ -3,8 +3,9 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { effectScope, ref } from 'vue'
 import { SHORT_SCREEN_QUERY, useOneBar } from './one-bar'
 import { CwaServices } from '#cwa/cwa-services'
+import { SHEET_QUERY } from '#cwa/templates/components/core/ui/sheet-media'
 
-function mediaQuery(matches: boolean) {
+function mediaQuery(matches: boolean, phone = false) {
   const listeners = new Set<(event: { matches: boolean }) => void>()
   const list = {
     matches,
@@ -12,7 +13,7 @@ function mediaQuery(matches: boolean) {
     addEventListener: vi.fn((_: string, listener: (event: { matches: boolean }) => void) => listeners.add(listener)),
     removeEventListener: vi.fn((_: string, listener: (event: { matches: boolean }) => void) => listeners.delete(listener)),
   }
-  const matchMedia = vi.fn((query: string) => query === SHORT_SCREEN_QUERY ? list : { matches: false, media: query, addEventListener() {}, removeEventListener() {} })
+  const matchMedia = vi.fn((query: string) => query === SHORT_SCREEN_QUERY ? list : { matches: query === SHEET_QUERY && phone, media: query, addEventListener() {}, removeEventListener() {} })
   vi.stubGlobal('matchMedia', matchMedia)
   return {
     list,
@@ -83,5 +84,33 @@ describe('one bar at a time on a short screen (#659)', () => {
 
     scope.stop()
     expect(media.list.removeEventListener).toHaveBeenCalledWith('change', media.list.addEventListener.mock.calls[0]![1])
+  })
+
+  test('on a phone the header goes while the manager bar is open, with no tab to bring it back, and the bar never tucks', () => {
+    mediaQuery(false, true)
+    const $cwa = host()
+    const bars = useOneBar($cwa)
+    bars.show('header')
+
+    expect([bars.oneBar.value, bars.headerTucked.value, bars.managerTucked.value]).toEqual([false, true, false])
+
+    $cwa.admin.resourceStackManager.showManager.value = false
+    expect(bars.headerTucked.value).toBe(false)
+  })
+
+  test('a phone held sideways is short but not narrow, so it keeps the tabs', () => {
+    mediaQuery(true, false)
+    const bars = useOneBar(host())
+    bars.show('header')
+
+    expect([bars.oneBar.value, bars.headerTucked.value, bars.managerTucked.value]).toEqual([true, false, true])
+  })
+
+  test('a phone that is also short still only hides the header', () => {
+    mediaQuery(true, true)
+    const bars = useOneBar(host())
+    bars.show('header')
+
+    expect([bars.oneBar.value, bars.headerTucked.value, bars.managerTucked.value]).toEqual([false, true, false])
   })
 })

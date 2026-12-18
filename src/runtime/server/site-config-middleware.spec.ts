@@ -37,6 +37,7 @@ vi.mock('#site-config/server/composables', () => ({
   updateSiteConfig: (...args: any[]) => mockUpdateSiteConfig(...args),
 }))
 
+vi.mock('#cwa/server/api-fetcher', () => ({ createApiFetcher: vi.fn() }))
 vi.mock('#cwa/server/site-config-lookup', () => ({
   resolveConfigEventHandler: (...args: any[]) => mockResolveConfigEventHandler(...args),
   fallbackSiteConfig: () => mockFallbackSiteConfig(),

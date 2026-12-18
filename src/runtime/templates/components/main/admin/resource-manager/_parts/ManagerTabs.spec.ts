@@ -4,6 +4,8 @@ import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { axe } from '../../../../../../../../test/utils/axe'
 import { drawsFocusRing } from '../../../../../../../../test/utils/focus-ring'
 import ManagerTabs from './ManagerTabs.vue'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 
 enableAutoUnmount(afterEach)
 
@@ -178,6 +180,14 @@ describe('ManagerTabs (#459)', () => {
       document.body.append(panel)
       expect(await axe(document.body)).toHaveNoViolations()
       panel.remove()
+    })
+
+    test('the fades stop above the strip\'s bottom line, so the line runs unbroken under the arrow', () => {
+      const wrapper = mount(ManagerTabs, { props: { tabs, idPrefix: 'bar', label: 'Settings' } })
+      const css = readFileSync(resolve(import.meta.dirname, '../../../../../assets/cwa.css'), 'utf8')
+
+      expect(wrapper.get('.cwa\\:bar-fades').classes()).toContain('cwa:[--cwa-fade-bottom:1px]')
+      expect(css).toMatch(/\.cwa\\:bar-fades::before,\s*\.cwa\\:bar-fades::after\s*\{[^}]*bottom: var\(--cwa-fade-bottom, 0\)/)
     })
 
     test('a selected tab out of view is scrolled clear of the fade, whichever way the selection moved, and one in view is left alone', async () => {

@@ -1,3 +1,4 @@
+// The @cwa/nuxt module: reads the options, registers the runtime, layer, components and server handlers, and writes the generated templates.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { defu } from 'defu'

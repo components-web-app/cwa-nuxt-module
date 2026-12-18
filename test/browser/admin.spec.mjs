@@ -1580,7 +1580,7 @@ test.describe('in-page editing', () => {
   })
 })
 
-test('61. outside edit mode the header\'s Edit button and menu sit on the header bar\'s centre, level with the page settings button', async ({ cwa: t }) => {
+test('61. outside edit mode the header\'s Edit button and menu sit on the header bar\'s centre below the page-type strip, level with the page settings button', async ({ cwa: t }) => {
   const { page, base, settle, seed } = t
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 800 })
@@ -1596,7 +1596,11 @@ test('61. outside edit mode the header\'s Edit button and menu sit on the header
       const header = menu.closest('.cwa\\:fixed')
       const box = header.getBoundingClientRect()
       return {
-        bar: box.top + (box.height - Number.parseFloat(getComputedStyle(header).borderBottomWidth)) / 2,
+        bar: (() => {
+          const style = getComputedStyle(header)
+          const [top, bottom, border] = [style.paddingTop, style.paddingBottom, style.borderBottomWidth].map(Number.parseFloat)
+          return box.top + top + (box.height - top - bottom - border) / 2
+        })(),
         menu: middle(menu.querySelector('svg')),
         edit: middle([...document.querySelectorAll('button')].find(button => button.textContent.trim() === 'Edit')),
         settings: middle(document.querySelector('[data-testid="page-settings"]')),
@@ -1629,7 +1633,7 @@ async function answerDashboard(t, missingFiles = []) {
   await page.route('**/_/uploadable_health', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ generatedAt: '2026-12-01T10:00:00.000000+00:00', orphanedFiles: [], missingFiles }), headers: { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true' } }))
 }
 
-test('62. with collaborative editing unavailable the header shows one icon: on a phone beside Edit, clear of the page settings button and the menu, and on a wide admin page without moving the top bar, whose links stay centred on the header; a click explains it', async ({ cwa: t }) => {
+test('62. with collaborative editing unavailable the header shows one icon: on a phone left of Edit, which is flush with the right edge, and clear of the page settings button and the menu on the left, and on a wide admin page without moving the top bar, whose links stay centred on the header; a click explains it', async ({ cwa: t }) => {
   const { page, base, settle, seed } = t
   await answerDashboard(t)
   t.allowConsoleErrors(/^Failed to load resource: net::ERR_FAILED/)
@@ -1654,12 +1658,13 @@ test('62. with collaborative editing unavailable the header shows one icon: on a
         menu: box(menu.querySelector('svg')),
       }
     })
-    const order = ['edit', 'status', 'settings', 'menu']
+    const order = ['menu', 'settings', 'status', 'edit']
     for (let index = 1; index < order.length; index++) {
       const [before, after] = [order[index - 1], order[index]]
       assert(boxes[before].right <= boxes[after].left, `At ${width}px the ${before} (${boxes[before].left}–${boxes[before].right}) overlaps the ${after} (${boxes[after].left}–${boxes[after].right})`)
     }
-    assert(boxes.menu.right <= width, `At ${width}px the menu ends at ${boxes.menu.right}`)
+    assert(boxes.menu.left >= 0, `At ${width}px the menu starts at ${boxes.menu.left}`)
+    assert(Math.abs(boxes.edit.right - width) < 0.5, `At ${width}px Edit ends at ${boxes.edit.right}, not the right edge`)
     assert(await info.getAttribute('aria-label') === 'About Collaborative editing unavailable', 'The icon is named for the status')
     assert(boxes.status.right - boxes.status.left <= 44, `At ${width}px the status is ${boxes.status.right - boxes.status.left}px wide`)
     await info.click()
@@ -1690,7 +1695,7 @@ test('62. with collaborative editing unavailable the header shows one icon: on a
   }
 })
 
-test('63. the header\'s Edit or Done button and the page settings button or path selector beside it share one height and one centre, at 1280 and 390, with a fine or a coarse pointer, while collaborative editing is unavailable, and the manager bar\'s tabs and their group are exactly as tall as its CTA buttons and the controls in its panel', async ({ cwa: t }) => {
+test('63. the header\'s Edit or Done button and the page settings button or path selector share one centre, at 1280 and 390, and one height at 1280 (on a phone Edit and Done fill the bar\'s height, flush with its edge), with a fine or a coarse pointer, while collaborative editing is unavailable, and the manager bar\'s tabs and their group are exactly as tall as its CTA buttons and the controls in its panel', async ({ cwa: t }) => {
   const { page, base, seed } = t
   const cookies = await page.context().cookies()
   for (const hasTouch of [false, true]) {
@@ -1716,7 +1721,7 @@ test('63. the header\'s Edit or Done button and the page settings button or path
         }, testId)
         assert(boxes.coarse === hasTouch, `The pointer is ${boxes.coarse ? 'coarse' : 'fine'}`)
         const where = `At ${width}px with a ${hasTouch ? 'coarse' : 'fine'} pointer, the CTA and ${testId}`
-        assert(Math.abs(boxes.cta.height - boxes.beside.height) <= 1, `${where} are ${boxes.cta.height}px and ${boxes.beside.height}px tall`)
+        assert(width < 640 ? boxes.cta.height > boxes.beside.height : Math.abs(boxes.cta.height - boxes.beside.height) <= 1, `${where} are ${boxes.cta.height}px and ${boxes.beside.height}px tall`)
         assert(Math.abs(boxes.cta.centre - boxes.beside.centre) <= 1, `${where} are centred at ${boxes.cta.centre} and ${boxes.beside.centre}`)
       }
       await tab.goto(`${base}${seed.paths.home}`)
@@ -4648,21 +4653,28 @@ test('125. another admin in the text you are editing has one name tag, clear of 
 
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 900 })
+    await eventually(() => page.evaluate((tucked) => {
+      const header = document.querySelector('[data-testid="header-bar"]')
+      return (header.getBoundingClientRect().bottom <= 0) === tucked && !header.getAnimations().length
+    }, width < 640), `At ${width}px the header never settled`)
     for (const top of [180, 76]) {
-      await page.evaluate((wanted) => {
-        const by = Math.round(document.querySelector('[data-cwa-peers="selected"]').getBoundingClientRect().top - wanted)
+      const lands = await page.evaluate(async (wanted) => {
+        const now = document.querySelector('[data-cwa-peers="selected"]').getBoundingClientRect().top
+        const by = Math.round(now - wanted)
         const to = Math.max(0, Math.min(window.scrollY + by, document.documentElement.scrollHeight - window.innerHeight))
+        const landing = now - (to - window.scrollY)
         if (Math.round(to) === Math.round(window.scrollY)) {
-          return
+          return landing
         }
         const scrolled = new Promise(resolve => window.addEventListener('scroll', resolve, { once: true, capture: true }))
         window.scrollBy(0, by)
-        return scrolled
+        await scrolled
+        return landing
       }, top)
       const at = await eventually(async () => {
         const now = await measure()
-        return Math.abs(now.component.top - top) < 2 && Math.abs(now.outline.top - now.component.top) < 1 && Math.abs(now.outline.right - now.component.right) < 1 && now.dots[0]?.onTop && now.flag.onTop && now
-      }, `At ${width}px with the component at ${top} the tag or dot is covered: ${JSON.stringify(await measure())}`)
+        return Math.abs(now.component.top - lands) < 2 && Math.abs(now.outline.top - now.component.top) < 1 && Math.abs(now.outline.right - now.component.right) < 1 && now.dots[0]?.onTop && now.flag.onTop && now
+      }, `At ${width}px with the component at ${top} the tag or dot is covered (it should land at ${lands}): ${JSON.stringify(await measure())}`)
       const says = `At ${width}px with the component at ${top}: ${JSON.stringify(at)}`
       assert(at.outlines === 0 && at.fieldFlags === 0 && at.dots.length === 1, says)
       assert(top === 180 ? at.flag.bottom <= at.outline.top - 7 : at.flag.top >= at.outline.top, says)

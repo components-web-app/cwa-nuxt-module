@@ -61,6 +61,7 @@ export default class ResourceStackManager {
   private focusModule: typeof import('#cwa/templates/components/main/admin/resource-manager/_parts/ComponentFocus.vue') | undefined
   private moduleSelecting = false
   private replaying = false
+  private clickSelecting = false
   private focusDomElements: Ref<HTMLElement[]> | undefined
   private _currentStackItem: ComputedRef<undefined | ResourceStackItem> | undefined
   private _currentIri: ComputedRef<string | undefined> | undefined
@@ -88,8 +89,10 @@ export default class ResourceStackManager {
 
   private async handleCurrentStackItemChange(currentStackItem: ResourceStackItem | undefined) {
     this.cachedCurrentStackItem.value = currentStackItem
+    const clicked = this.clickSelecting
+    this.clickSelecting = false
     await nextTick()
-    this.scrollIntoView()
+    clicked || this.scrollIntoView()
     this.createFocusComponent()
   }
 
@@ -340,6 +343,7 @@ export default class ResourceStackManager {
       this.resetStack(isContext)
       if (!isContext) {
         this.resetStack(true)
+        this.clickSelecting = !this.isModuleSelect
       }
     }
 

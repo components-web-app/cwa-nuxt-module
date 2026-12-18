@@ -1,14 +1,14 @@
 // The readiness endpoint, which probes the API's health check.
 import { defineEventHandler, setResponseHeaders, setResponseStatus } from 'h3'
 import { consola } from 'consola'
-import useFetcher from './site-config-lookup'
+import { createApiFetcher } from './api-fetcher'
 import { useReadinessSettings } from './readiness-config'
 import { classifyReadiness } from './readiness'
 import type { ReadinessProbe } from './readiness'
 
 export default defineEventHandler(async (event) => {
   const { path, timeout, url } = useReadinessSettings()
-  const { fetcher } = useFetcher()
+  const { fetcher } = createApiFetcher()
 
   let probe: ReadinessProbe
   try {

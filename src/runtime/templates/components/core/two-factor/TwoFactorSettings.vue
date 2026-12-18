@@ -11,7 +11,7 @@ import CwaUiInput from '#cwa/templates/components/ui/Input.vue'
 import OrphanRow from '../admin/OrphanRow.vue'
 import RecoveryCodes from './RecoveryCodes.vue'
 import EnrolMethodChoice from './EnrolMethodChoice.vue'
-import { createAnnouncer } from '#cwa/templates/components/core/ui/field-context'
+import { createAnnouncer } from '#cwa/templates/components/core/ui/announce'
 import { moveFocus } from '#cwa/templates/components/core/ui/move-focus'
 import { announceKey } from '#cwa/templates/components/core/ui/field-keys'
 import {

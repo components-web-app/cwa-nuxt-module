@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest'
-import { ref, reactive, computed } from 'vue'
+import { ref, reactive, computed, nextTick } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import Header from './Header.vue'
@@ -8,8 +8,12 @@ import { useCloneMode } from '#cwa/admin/clone/clone-mode'
 import type Cwa from '#cwa/cwa'
 import * as cwaComposable from '#cwa/composables/cwa'
 import { hasPageDataTypes } from '#cwa/admin/pages/page-data-presence'
-import { CwaResourceApiStatuses } from '#cwa/storage/stores/resources/state'
+import { CwaResourceApiStatuses, NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
+import { resourcesConfig } from '#build/cwa-config'
+import { formatDateTime } from '#cwa/resources/date-time-input'
+import type { MenuItem } from '#cwa/templates/components/core/ui/menu-entries'
 import { SHORT_SCREEN_QUERY, useOneBar } from '#cwa/admin/editing/one-bar'
+import { SHEET_QUERY } from '#cwa/templates/components/core/ui/sheet-media'
 import { axe } from '../../../../../../../test/utils/axe'
 import { drawsFocusRing } from '../../../../../../../test/utils/focus-ring'
 import { CwaServices } from '#cwa/cwa-services'
@@ -72,10 +76,13 @@ vi.mock('./_parts/top-bar-measure', () => ({
   })),
 }))
 
+const { selectOnPage } = vi.hoisted(() => ({ selectOnPage: vi.fn(() => true) }))
+vi.mock('#cwa/admin/editing/manageable-instances', async importOriginal => ({ ...(await importOriginal<object>()), selectOnPage }))
+
 vi.mock('#cwa/templates/components/ui/Menu.vue', () => ({
   default: {
     name: 'CwaUiMenu',
-    props: ['items', 'label', 'side', 'align'],
+    props: ['items', 'label', 'side', 'align', 'testId'],
     template: '<div class="kit-menu-stub"><slot /></div>',
   },
 }))
@@ -125,6 +132,7 @@ function buildResources(overrides: Record<string, any> = {}) {
     isDynamicPage: { value: false },
     isLoading: { value: false },
     newResource: { value: null },
+    currentResources: {},
     displayPageIri: { value: '/_/pages/uuid-self' },
     getResource: () => computed(() => ({ apiState: { status: CwaResourceApiStatuses.SUCCESS } })),
     ...overrides,
@@ -414,6 +422,127 @@ describe('Header', () => {
       const wrapper = mountHeader()
       const editBtn = wrapper.findAllComponents({ name: 'CwaUiButton' }).find(b => b.props('label') === 'Edit')!
       expect(editBtn.props('variant')).toBe('solid')
+    })
+
+    test.each([
+      [false, 'Edit'],
+      [true, 'Done'],
+    ])('editing %s, the button reads %s in words alone, and on a phone sits flush to the top bar\'s right edge', (isEditing, label) => {
+      mockCwa({ admin: buildAdmin({ isEditing }) })
+      const wrapper = mountHeader()
+      const button = wrapper.findAllComponents({ name: 'CwaUiButton' }).find(b => b.props('label') === label)!
+
+      expect(button.props('icon')).toBeUndefined()
+      expect(button.props('variant')).toBe('solid')
+      expect(button.classes()).toEqual(expect.arrayContaining(['cwa:max-sm:order-5', 'cwa:max-sm:self-stretch', 'cwa:max-sm:h-auto!']))
+      expect(wrapper.get('[data-testid="header-bar"]').classes()).toEqual(expect.arrayContaining(['cwa:max-sm:pr-0', 'cwa:max-sm:pl-0', 'cwa:max-sm:pt-[3px]', 'cwa:max-sm:pb-0']))
+    })
+
+    test.each([
+      ['a page', {}, 'type-static'],
+      ['a template', { isDynamicPage: { value: true } }, 'type-dynamic'],
+      ['routed page data', { isDataPage: { value: true }, pageData: { value: { data: { route: '/_/routes/r' } } } }, 'success'],
+      ['unrouted page data', { isDataPage: { value: true }, pageData: { value: { data: {} } } }, 'warning'],
+    ])('editing %s tints the top bar with 15 percent of its page type\'s colour, fading in and out, under its contents', async (_name, resources, colour) => {
+      const admin = buildAdmin({ isEditing: false })
+      mockCwa({ admin, resources: buildResources(resources) })
+      const wrapper = mountHeader()
+      const bar = () => wrapper.get('[data-testid="header-bar"]').classes()
+
+      expect(bar()).toEqual(expect.arrayContaining([`cwa:before:bg-${colour}`, `cwa:after:bg-${colour}`, 'cwa:after:opacity-0', 'cwa:after:absolute', 'cwa:after:inset-0', 'cwa:after:transition-opacity', 'cwa:after:duration-700', 'cwa:after:ease-in-out', 'cwa:motion-reduce:after:transition-none']))
+      expect(wrapper.get('[data-testid="header-bar"] > div').classes()).toContain('cwa:relative')
+
+      admin.isEditing = true
+      await nextTick()
+      expect(bar()).toContain('cwa:after:opacity-15')
+      expect(bar()).not.toContain('cwa:after:opacity-0')
+    })
+
+    test('an admin page is never tinted, even in edit mode', () => {
+      mockCwa({ admin: buildAdmin({ isEditing: true }) })
+      mockRouteMeta.cwa = { admin: true }
+      mockRoute.path = mockRoute.fullPath = '/_cwa/pages'
+      const wrapper = mountHeader()
+
+      expect(wrapper.get('[data-testid="header-bar"]').classes()).not.toContain('cwa:after:opacity-15')
+    })
+
+    test('on a phone the top bar reads, left to right: menu, page settings, the status icons, the count, then Edit', () => {
+      mockCwa({
+        admin: buildAdmin({ isEditing: false }),
+        resources: buildResources({ currentResources: { '/component/a?draft': { data: { _metadata: { publishable: { published: false } } } } } }),
+      })
+      const wrapper = mountHeader()
+      const order = (selector: string) => wrapper.get(selector).classes().find(name => name.startsWith('cwa:max-sm:order-'))
+
+      expect(order('[data-testid="header-menu"]')).toBe('cwa:max-sm:order-1')
+      expect(wrapper.get('[data-testid="header-menu"]').classes()).toContain('cwa:max-sm:self-stretch')
+      expect(order('[data-testid="header-centre"]')).toBe('cwa:max-sm:order-2')
+      expect(wrapper.get('[data-testid="header-centre"]').classes()).toContain('cwa:max-sm:justify-start')
+      expect(order('[data-testid="unpublished-count"]')).toBe('cwa:max-sm:order-4')
+      expect(order('[data-testid="header-presence"]')).toBe('cwa:max-sm:order-3')
+      expect(wrapper.get('[data-testid="header-presence"]').find('.presence-indicator-stub').exists()).toBe(true)
+      expect(wrapper.get('[data-testid="header-presence"]').classes()).toContain('cwa:empty:hidden')
+      expect(wrapper.get('[data-testid="header-start"]').classes()).toContain('cwa:max-sm:contents')
+      expect(wrapper.get('[data-testid="header-end"]').classes()).toContain('cwa:max-sm:contents')
+    })
+
+    test.each([false, true])('editing %s, the count of unpublished drafts on the page, and a component not added yet, sits beside Edit and Done as its own button; at none it is not shown', async (isEditing) => {
+      const resources = buildResources({
+        currentResources: {
+          '/component/a?draft': { data: { _metadata: { publishable: { published: false } } } },
+          '/component/b': { data: { _metadata: { publishable: { published: true } } } },
+        },
+      })
+      mockCwa({ admin: buildAdmin({ isEditing }), resources })
+      const wrapper = mountHeader()
+      const label = isEditing ? 'Done' : 'Edit'
+      const button = () => wrapper.findAllComponents({ name: 'CwaUiButton' }).find(b => b.props('label') === label)!
+      const count = () => wrapper.get('[data-testid="unpublished-count"]')
+
+      expect(count().text()).toBe('1')
+      expect(count().element.tagName).toBe('BUTTON')
+      expect(count().attributes('aria-label')).toBe('1 unpublished on this page')
+      expect(count().classes()).toEqual(expect.arrayContaining(['cwa:max-sm:self-stretch', 'cwa:pointer-coarse:min-h-hit', 'cwa:min-w-11', 'cwa:justify-center']))
+      expect(button().props('ariaLabel')).toBeUndefined()
+
+      resources.newResource = { value: { data: {} } }
+      await nextTick()
+      expect(count().text()).toBe('2')
+      expect(count().attributes('aria-label')).toBe('2 unpublished on this page')
+
+      resources.currentResources = {}
+      resources.newResource = { value: null }
+      await nextTick()
+      expect(wrapper.find('[data-testid="unpublished-count"]').exists()).toBe(false)
+    })
+
+    test.each([false, true])('editing %s, the count opens the list of what is unpublished, named as the add dialog names them, and choosing one selects it on the page', async (isEditing) => {
+      const [[type, config]] = Object.entries(resourcesConfig).filter(([, each]) => (each as any).name)
+      const future = '2999-01-01T10:00:00.000Z'
+      const resources = buildResources({
+        currentResources: {
+          '/component/a?draft': { data: { '@type': type, '_metadata': { publishable: { published: false } } } },
+          '/component/s?draft': { data: { '@type': 'Unconfigured', 'publishedAt': future, '_metadata': { publishable: { published: false } } } },
+        },
+      })
+      resources.newResource = { value: { data: { '@type': type } } }
+      mockCwa({ admin: buildAdmin({ isEditing }), resources })
+      const wrapper = mountHeader()
+      const menu = wrapper.findAllComponents({ name: 'CwaUiMenu' }).find(each => each.props('label') === 'Unpublished on this page')!
+
+      expect(menu.find('[data-testid="unpublished-count"]').exists()).toBe(true)
+      expect(menu.props('items').every((item: MenuItem) => item.dot === 'cwa:bg-warning')).toBe(true)
+      expect(menu.props('items').map(({ label, description }: MenuItem) => ({ label, description }))).toEqual([
+        { label: (config as any).name, description: 'Draft' },
+        { label: 'Unconfigured', description: `Scheduled ${formatDateTime(future)}` },
+        { label: (config as any).name, description: 'Not added yet' },
+      ])
+
+      await menu.props('items')[0].onSelect()
+      expect(selectOnPage).toHaveBeenCalledWith(expect.anything(), '/component/a?draft')
+      await menu.props('items')[2].onSelect()
+      expect(selectOnPage).toHaveBeenLastCalledWith(expect.anything(), NEW_RESOURCE_IRI)
     })
 
     test('a content editor gets Edit, but not the page settings, which only a content admin can change (#634)', () => {
@@ -1555,6 +1684,111 @@ describe('Header on a short screen (#659)', () => {
       expect(spacerHeight(wrapper)).toBe('72px')
       wrapper.unmount()
     }
+  })
+})
+
+describe('Header on a phone while the manager bar is open', () => {
+  let scrollY = 0
+
+  beforeEach(() => {
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(72)
+    vi.stubGlobal('matchMedia', vi.fn((query: string) => ({ matches: query === SHEET_QUERY, media: query, addEventListener() {}, removeEventListener() {} })))
+    scrollY = 0
+    vi.spyOn(window, 'scrollY', 'get').mockImplementation(() => scrollY)
+    vi.spyOn(window, 'scrollBy').mockImplementation(((_x: number, y: number) => {
+      scrollY = Math.max(0, scrollY + y)
+    }) as typeof window.scrollBy)
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver)
+    vi.restoreAllMocks()
+  })
+
+  function open(initially: boolean) {
+    const mocked = mockCwa({ admin: buildAdmin({ isEditing: true, resourceStackManager: { showManager: { value: initially } } }) })
+    return { ...mocked, showManager: mocked.adm.resourceStackManager.showManager as { value: boolean } }
+  }
+
+  const spacerHeight = (wrapper: ReturnType<typeof mountHeader>) => (wrapper.vm.$refs.spacer as HTMLElement).style.height
+
+  function laidOut(wrapper: ReturnType<typeof mountHeader>, anchoring: boolean) {
+    const spacer = wrapper.vm.$refs.spacer as HTMLElement
+    let height = parseFloat(spacer.style.height) || 0
+    vi.spyOn(spacer, 'getBoundingClientRect').mockImplementation(() => {
+      const now = parseFloat(spacer.style.height) || 0
+      if (anchoring && now !== height) {
+        scrollY = Math.max(0, scrollY + now - height)
+      }
+      height = now
+      return { top: -scrollY, bottom: now - scrollY, left: 0, right: 390, width: 390, height: now, x: 0, y: -scrollY, toJSON: () => ({}) } as DOMRect
+    })
+    return () => spacer.getBoundingClientRect().bottom
+  }
+
+  test.each([
+    ['a browser that holds the page itself as the header\'s space goes (Safari)', true],
+    ['a browser that does not', false],
+  ])('in %s, the page stays exactly where it is on screen each time a component is selected and the bar closed again, so it never drifts', async (_, anchoring) => {
+    const { showManager } = open(false)
+    const wrapper = mountHeader({ attachTo: document.body })
+    await flushPromises()
+    scrollY = 500
+    const pageTop = laidOut(wrapper, anchoring)
+    const before = pageTop()
+
+    for (let time = 0; time < 3; time++) {
+      showManager.value = true
+      await flushPromises()
+      expect(pageTop()).toBe(before)
+      showManager.value = false
+      await flushPromises()
+      expect(pageTop()).toBe(before)
+    }
+    expect(scrollY).toBe(500)
+    wrapper.unmount()
+  })
+
+  test.each([
+    ['a browser that holds the page itself as the header\'s space goes (Safari)', true],
+    ['a browser that does not', false],
+  ])('at the top of a page in %s, the page moves up with the header and back down to the same place with it', async (_, anchoring) => {
+    const { showManager } = open(false)
+    const wrapper = mountHeader({ attachTo: document.body })
+    await flushPromises()
+    scrollY = 30
+    const pageTop = laidOut(wrapper, anchoring)
+
+    showManager.value = true
+    await flushPromises()
+    expect(pageTop()).toBe(0)
+
+    showManager.value = false
+    await flushPromises()
+    expect(pageTop()).toBe(42)
+    expect(scrollY).toBe(30)
+    wrapper.unmount()
+  })
+
+  test('the header slides away with no tab, out of reach, giving up its space, and comes back the same way', async () => {
+    const { showManager } = open(false)
+    const wrapper = mountHeader({ attachTo: document.body })
+    await flushPromises()
+
+    showManager.value = true
+    await flushPromises()
+    const header = wrapper.get('[data-testid="header-bar"]')
+    expect(header.classes()).toContain('cwa:-translate-y-full')
+    expect(wrapper.find('[data-testid="header-tab"]').exists()).toBe(false)
+    expect(header.find('[inert]').exists()).toBe(true)
+    expect(spacerHeight(wrapper)).toBe('0px')
+
+    showManager.value = false
+    await flushPromises()
+    expect(header.classes()).not.toContain('cwa:-translate-y-full')
+    expect(spacerHeight(wrapper)).toBe('72px')
+    wrapper.unmount()
   })
 })
 

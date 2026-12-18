@@ -237,12 +237,10 @@ describe('a field save that fails out of the bar\'s reach raises a toast (#461)'
     expect(open.has(toastId(LIVE))).toBe(true)
   })
 
-  test('Show me selects the resource on screen, in edit mode, and scrolls to it', async () => {
+  test('Show me turns edit mode on, selects the draft once it replaces the live version on screen, and scrolls to it', async () => {
     stored(DRAFT, 'HtmlContent', { html: error() })
-    const element = document.createElement('div')
-    element.scrollIntoView = vi.fn()
-    const elements = ref([element])
-    registerInstance(fake.$cwa, LIVE, elements)
+    const live = ref([document.createElement('div')])
+    registerInstance(fake.$cwa, LIVE, live)
     fake.$cwa.admin.isEditing = false
     mount(FailedSaveToasts)
     failed(DRAFT, 'html', 'Body')
@@ -251,12 +249,19 @@ describe('a field save that fails out of the bar\'s reach raises a toast (#461)'
     expect(actionLabels(toastId(DRAFT))).toEqual(['Show me', 'Retry', 'Reset'])
     expect(open.get(toastId(DRAFT))?.actions?.[0]?.primary).toBe(true)
     act(toastId(DRAFT), 'Show me')
-
     expect(fake.$cwa.admin.toggleEdit).toHaveBeenCalledWith(true)
-    expect(fake.$cwa.admin.eventBus.emit).toHaveBeenCalledWith('selectResource', LIVE)
+
+    const element = document.createElement('div')
+    element.scrollIntoView = vi.fn()
+    const draft = ref([element])
+    unregisterInstance(fake.$cwa, LIVE, live)
+    registerInstance(fake.$cwa, DRAFT, draft)
+    await nextTick()
+
+    expect(fake.$cwa.admin.eventBus.emit).toHaveBeenCalledWith('selectResource', DRAFT)
     expect(element.scrollIntoView).toHaveBeenCalledWith({ block: 'center' })
     expect(fake.router.push).not.toHaveBeenCalled()
-    unregisterInstance(fake.$cwa, LIVE, elements)
+    unregisterInstance(fake.$cwa, DRAFT, draft)
   })
 
   test('Show me for a resource on another page goes back to the page it was selected on and selects it once it is on screen', async () => {

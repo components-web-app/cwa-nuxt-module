@@ -1,14 +1,14 @@
 // Serves the sitemap XML written in the site settings.
 import { createError, defaultContentType, defineEventHandler, setResponseHeader } from 'h3'
 import { consola } from 'consola'
-import useFetcher from '#cwa/server/site-config-lookup'
+import { createApiFetcher } from './api-fetcher'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 import { mergeSiteConfig, responseToSiteConfig } from '#cwa/build-shared/site-config'
 import { buildCustomSitemapCacheHeaders } from '#cwa/server/sitemap-cache-headers'
 import { useSitemapCacheSettings } from './sitemap-cache-config'
 
 export default defineEventHandler(async (event) => {
-  const { fetcher, options } = useFetcher()
+  const { fetcher, options } = createApiFetcher()
   try {
     const data = await fetcher<CwaResource>('/_/site_config_parameters', {
       credentials: 'omit',

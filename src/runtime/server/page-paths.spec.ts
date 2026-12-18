@@ -6,8 +6,10 @@ import { fetchCwaPagePaths } from './page-paths'
 const mockFetcher = vi.fn()
 const mockResolveConfigEventHandler = vi.fn()
 
+vi.mock('./api-fetcher', () => ({
+  createApiFetcher: () => ({ fetcher: mockFetcher }),
+}))
 vi.mock('./site-config-lookup', () => ({
-  default: () => ({ fetcher: mockFetcher }),
   resolveConfigEventHandler: (...args: any[]) => mockResolveConfigEventHandler(...args),
 }))
 

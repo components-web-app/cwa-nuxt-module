@@ -1,0 +1,195 @@
+// On a phone in edit mode, hides the manager bar while the on-screen keyboard moves, so iOS can scroll the page to the caret itself, and keeps the bar on the keyboard while typing.
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import type { Ref } from 'vue'
+import { opensAsSheet } from '../../templates/components/core/ui/sheet-media'
+import { isTypedField, keyboardShown, pageHeight } from './keyboard-inset'
+import { keyboardCover } from './keyboard-cover'
+
+export const SHOW_AFTER_FOCUS = 250
+export const SHOW_AFTER_SWITCH = 600
+export const SHOW_AFTER_MOTION = 300
+export const SHOW_AFTER_LEAVING = 1200
+export const HIDE_FADE = 'opacity 120ms ease-out'
+export const SHOW_FADE = 'opacity 320ms ease-in-out'
+export const KEYBOARD_HEIGHT_KEY = 'cwa-keyboard-height'
+const KEYBOARD_GUESS = 0.47
+
+function storedKeyboard() {
+  try {
+    return Number(localStorage.getItem(KEYBOARD_HEIGHT_KEY)) || 0
+  }
+  catch {
+    return 0
+  }
+}
+
+function caretBox(el: HTMLElement) {
+  const selection = window.getSelection()
+  const range = selection?.rangeCount && el.contains(selection.anchorNode) ? selection.getRangeAt(0) : undefined
+  const box = range?.getBoundingClientRect()
+  return box?.height ? box : el.getBoundingClientRect()
+}
+
+function barContentHeight(bar: HTMLElement) {
+  return bar.offsetHeight - (parseFloat(getComputedStyle(bar).paddingBottom) || 0)
+}
+
+export function useKeyboardScroller(bar: () => HTMLElement | null | undefined, spacer: () => HTMLElement | null | undefined, active: () => boolean): { inset: Ref<number>, hidden: Ref<boolean> } {
+  const inset = ref(0)
+  const hidden = ref(false)
+  const cover = keyboardCover()
+  let lastKeyboard = 0
+  let checked: HTMLElement | undefined
+  let showTimer: ReturnType<typeof setTimeout> | undefined
+  let fadeTimer: ReturnType<typeof setTimeout> | undefined
+  let listening = false
+
+  const onPhone = () => active() && opensAsSheet()
+  const inBar = (node: EventTarget | null) => !!bar()?.contains(node as Node | null)
+  const pageText = (node: EventTarget | null) => isTypedField(node) && !inBar(node)
+
+  watch(hidden, (now) => {
+    const element = bar()
+    const transition = now ? HIDE_FADE : SHOW_FADE
+    cover.fade(!now, transition)
+    if (!element) {
+      return
+    }
+    element.style.transition = transition
+    clearTimeout(fadeTimer)
+    now || (fadeTimer = setTimeout(() => hidden.value || (element.style.transition = ''), 320))
+  }, { flush: 'sync' })
+
+  function hideFor(ms: number) {
+    hidden.value = true
+    clearTimeout(showTimer)
+    showTimer = setTimeout(show, ms)
+  }
+
+  function show() {
+    if (keyboardShown() && clearCaret()) {
+      hideFor(SHOW_AFTER_MOTION)
+      return
+    }
+    hidden.value = false
+    update()
+  }
+
+  function rememberKeyboard() {
+    if (!keyboardShown()) {
+      return
+    }
+    lastKeyboard = Math.round(pageHeight() - window.visualViewport!.height)
+    try {
+      localStorage.setItem(KEYBOARD_HEIGHT_KEY, String(lastKeyboard))
+    }
+    catch { return }
+  }
+
+  function scrollBeforeKeyboard(el: HTMLElement) {
+    const keyboard = lastKeyboard || storedKeyboard() || Math.round(window.innerHeight * KEYBOARD_GUESS)
+    const box = el.getBoundingClientRect()
+    const line = Math.min(box.height, parseFloat(getComputedStyle(el).lineHeight) || box.height)
+    const by = Math.round(box.top - (window.innerHeight - keyboard - line) / 2)
+    Math.abs(by) > 2 && window.scrollBy({ top: by })
+  }
+
+  function clearCaret() {
+    const el = document.activeElement
+    const visual = window.visualViewport
+    const element = bar()
+    if (!visual || !element || !pageText(el) || checked === el) {
+      return false
+    }
+    checked = el as HTMLElement
+    const { top, bottom } = caretBox(el as HTMLElement)
+    const shownBottom = visual.height - barContentHeight(element)
+    if (top >= 0 && bottom <= shownBottom) {
+      return false
+    }
+    window.scrollBy({ top: Math.round(top - shownBottom / 3) })
+    return true
+  }
+
+  function update() {
+    rememberKeyboard()
+    const element = bar()
+    const typing = keyboardShown() && isTypedField(document.activeElement)
+    inset.value = typing && element ? Math.max(0, Math.round(element.getBoundingClientRect().bottom - window.visualViewport!.height)) : 0
+    if (!typing || !element || !onPhone()) {
+      cover.hide()
+      return
+    }
+    cover.place(element, spacer(), pageHeight() - window.visualViewport!.height, !hidden.value)
+  }
+
+  function onMotion(e: Event) {
+    if (onPhone() && pageText(document.activeElement) && (keyboardShown() || e.type === 'resize')) {
+      hideFor(keyboardShown() ? SHOW_AFTER_MOTION : SHOW_AFTER_LEAVING)
+    }
+    update()
+  }
+
+  function listen(on: boolean) {
+    const visual = window.visualViewport
+    if (!visual || on === listening) {
+      return
+    }
+    listening = on
+    const method = on ? 'addEventListener' : 'removeEventListener'
+    visual[method]('resize', onMotion)
+    visual[method]('scroll', onMotion)
+    window[method]('scroll', onMotion)
+  }
+
+  function onFocusIn(e: FocusEvent) {
+    if (!isTypedField(e.target)) {
+      return
+    }
+    listen(true)
+    if (onPhone() && pageText(e.target)) {
+      const up = keyboardShown()
+      hideFor(up ? SHOW_AFTER_SWITCH : SHOW_AFTER_FOCUS)
+      up || scrollBeforeKeyboard(e.target)
+    }
+    update()
+  }
+
+  function onFocusOut(e: FocusEvent) {
+    checked = undefined
+    if (isTypedField(e.relatedTarget)) {
+      return
+    }
+    if (onPhone() && keyboardShown() && !inBar(e.relatedTarget)) {
+      hideFor(SHOW_AFTER_LEAVING)
+    }
+    listen(false)
+    inset.value = 0
+    cover.hide()
+  }
+
+  function reset() {
+    clearTimeout(showTimer)
+    hidden.value = false
+    inset.value = 0
+    cover.hide()
+  }
+
+  watch(active, now => now || reset())
+
+  onMounted(() => {
+    document.addEventListener('focusin', onFocusIn)
+    document.addEventListener('focusout', onFocusOut)
+  })
+
+  onBeforeUnmount(() => {
+    document.removeEventListener('focusin', onFocusIn)
+    document.removeEventListener('focusout', onFocusOut)
+    clearTimeout(showTimer)
+    clearTimeout(fadeTimer)
+    listen(false)
+    cover.remove()
+  })
+
+  return { inset, hidden }
+}

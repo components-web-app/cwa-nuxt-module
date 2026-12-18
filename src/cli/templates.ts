@@ -1,3 +1,4 @@
+// Templates the CLI writes when it scaffolds a new component and its API resource.
 export type ComponentType = 'basic' | 'file' | 'collection'
 
 export interface ApiCommandOpts {

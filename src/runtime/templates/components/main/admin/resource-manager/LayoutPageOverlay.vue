@@ -1,12 +1,11 @@
 <!-- Dims and blurs the layout or the page, whichever is not being edited. -->
 <script lang="ts" setup>
 import { nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
-import { useWindowSize } from '@vueuse/core'
+import { pageSize } from '#cwa/admin/editing/page-offset'
 import { useCwa } from '#cwa/composables/cwa'
 import { useCloneMode } from '#cwa/admin/clone/clone-mode'
 
 const canvas = useTemplateRef<HTMLCanvasElement | undefined>('canvas')
-const windowSize = useWindowSize()
 
 const $cwa = useCwa()
 const { source: cloneSource } = useCloneMode($cwa)
@@ -17,7 +16,7 @@ interface BoundedElement {
 
 const props = defineProps<{
   page: BoundedElement
-  layout: BoundedElement
+  layout: BoundedElement & { scrollHeight?: number }
 }>()
 
 async function redraw() {
@@ -65,8 +64,7 @@ function drawCanvas() {
     return
   }
 
-  const width = Math.max(windowSize.width.value, document.body.clientWidth)
-  const height = Math.max(windowSize.height.value, document.body.clientHeight)
+  const { width, height } = pageSize()
   ctx.reset()
 
   canvas.value.width = width
@@ -117,9 +115,14 @@ function drawLayoutFocus(ctx: CanvasRenderingContext2D) {
   ctx.lineTo(pageCoords.left, pageCoords.top + pageCoords.height)
 }
 
+function layoutBox() {
+  const box = props.layout.getBoundingClientRect() || { width: 0, height: 0, top: 0, left: 0 }
+  return { top: box.top, left: box.left, width: box.width, height: Math.max(box.height, props.layout.scrollHeight ?? 0) } as DOMRect
+}
+
 function getBoundingRect(): [DOMRect, DOMRect] {
   return [
-    (props.layout.getBoundingClientRect() || { width: 0, height: 0, top: 0, left: 0 }),
+    layoutBox(),
     (props.page.getBoundingClientRect() || { width: 0, height: 0, top: 0, left: 0 }),
   ]
 }

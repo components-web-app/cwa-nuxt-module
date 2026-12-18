@@ -172,7 +172,8 @@ import { dialogSubViewKey } from '#cwa/templates/components/core/ui/field-keys'
 import type { DialogSubFooter } from '#cwa/templates/components/core/ui/field-keys'
 import { useCwaConfirm } from '#cwa/composables/cwa-confirm'
 import { useCwaResourceRoute } from '#cwa/composables/cwa-resource-route'
-import { pathOfRouteIri, useHeldBackByParent, useRouteDefaults } from '#cwa/templates/components/core/admin/route-defaults'
+import { pathOfRouteIri, useRouteDefaults } from '#cwa/templates/components/core/admin/route-defaults'
+import { useHeldBackByParent } from '#cwa/templates/components/core/admin/held-back-by-parent'
 import { CwaResourceApiStatuses } from '#cwa/storage/stores/resources/state'
 
 const OLD_ADDRESS = /^\//

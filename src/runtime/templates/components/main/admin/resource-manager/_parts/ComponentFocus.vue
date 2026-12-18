@@ -1,11 +1,13 @@
 <!-- Draws the selection's outline, dimmed surround and save state over the page. -->
 <script setup lang="ts">
+import { pageOffset, pageSize } from '#cwa/admin/editing/page-offset'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, toRef, useTemplateRef, watch } from 'vue'
 import type { ComputedRef, Ref } from 'vue'
 import { useElementSize, useWindowSize } from '@vueuse/core'
 import { useCwa } from '#imports'
 import { CwaResourceTypes, getPublishedResourceState, getResourceTypeFromIri } from '#cwa/resources/resource-utils'
-import { FOCUS_CUTOUT_OFFSET, FOCUS_CUTOUT_RADIUS, focusRadiusAt, saveOutlineStyle, toneBehind, useSaveOutline } from '#cwa/admin/editing/save-outline'
+import { FOCUS_CUTOUT_OFFSET, FOCUS_CUTOUT_RADIUS, focusRadiusAt, saveOutlineStyle, useSaveOutline } from '#cwa/admin/editing/save-outline'
+import { toneBehind } from '#cwa/admin/editing/tone-behind'
 import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
 import { instancesOf } from '#cwa/admin/editing/manageable-instances'
 
@@ -98,11 +100,9 @@ function boundsOf(elements: HTMLElement[]): FocusPosition {
     clearCoords.height = Math.max(clearCoords.height, domRect.bottom - clearCoords.top)
   }
 
-  const addY = Math.max(document.body.scrollTop, document.documentElement.scrollTop)
-  clearCoords.top += addY
-
-  const addX = Math.max(document.body.scrollLeft, document.documentElement.scrollLeft)
-  clearCoords.left += addX
+  const page = pageOffset()
+  clearCoords.top += page.y
+  clearCoords.left += page.x
 
   return {
     top: clearCoords.top,
@@ -165,8 +165,7 @@ function drawCanvas() {
   }
 
   const offset = FOCUS_CUTOUT_OFFSET
-  const width = Math.max(windowSize.width.value, document.body.clientWidth)
-  const height = Math.max(windowSize.height.value, document.body.clientHeight)
+  const { width, height } = pageSize()
   ctx.reset()
 
   canvas.value.width = width

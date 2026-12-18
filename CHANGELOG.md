@@ -4,6 +4,13 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Changed
+
+- On a phone in edit mode, iOS now scrolls the page to the caret itself: the manager bar fades out while the keyboard and page move and comes back once they settle, the page is scrolled once beforehand so the text lands where iOS centres it, the strip between the bar and Safari's keyboard bar takes the bar's colour, the bar appears without sliding so Safari's toolbar tint arrives with it, and a component selected by a tap no longer scrolls itself into view [#778](https://github.com/components-web-app/cwa-nuxt-module/pull/778)
+- On a phone the admin header slides away while the manager bar is open, leaving the page where it is, and the bar has a handle across its top to drag it down, which clears the selection; the bar fades out while the keyboard closes [#778](https://github.com/components-web-app/cwa-nuxt-module/pull/778)
+- On a phone, edit slide-overs (page, page data, layout, user) slide in from the right and out again, as they do on a wider screen, instead of appearing and vanishing [#778](https://github.com/components-web-app/cwa-nuxt-module/pull/778)
+- On a phone the top bar reads menu, page settings, status icons, then Edit or Done flush to the right edge, with an orange count of the page's unpublished drafts (and a component not added yet) beside it, which lists them and selects the one chosen; the menu opens as a slide-over from the left; in edit mode the page-type colour tints the top bar [#778](https://github.com/components-web-app/cwa-nuxt-module/pull/778)
+
 ### Fixed
 
 - A scheduled draft whose go-live is more than about 25 days away no longer makes the page re-check it every few milliseconds: a browser timer cannot wait longer, so it now waits the longest it can and checks again [#776](https://github.com/components-web-app/cwa-nuxt-module/pull/776)

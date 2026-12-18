@@ -15,7 +15,7 @@ import CwaUiManagerTab from '#cwa/templates/components/ui/ManagerTab.vue'
 import Group from './_tabs/group/Group.vue'
 import { SHORT_SCREEN_QUERY, useOneBar } from '#cwa/admin/editing/one-bar'
 import { axe } from '../../../../../../../test/utils/axe'
-import { stubVisualViewport } from '../../../../../../../test/utils/sheet-media'
+import { drag, onPhone, stubVisualViewport } from '../../../../../../../test/utils/sheet-media'
 import { fakeSetFieldState } from '../../../../../../../test/utils/fake-field-states'
 import { CwaServices } from '#cwa/cwa-services'
 
@@ -59,7 +59,7 @@ vi.mock('#cwa/templates/components/main/admin/resource-manager/_parts/data-resol
 }))
 
 vi.mock('#cwa/composables/internal/transitions', () => ({
-  useTransitions: () => ({ slideUp: {} }),
+  useTransitions: () => ({ slideUp: { enterFromClass: 'slide-up-from' } }),
 }))
 
 const confirmState = vi.hoisted(() => ({ reveal: vi.fn(async () => ({ isCanceled: false })) }))
@@ -123,6 +123,9 @@ function makeCwa(opts: {
       isEditing: opts.isEditing ?? false,
       resourceStackManager: stackManager,
       emitRedraw: vi.fn(),
+      emptyStack: vi.fn(() => {
+        stackManager.showManager.value = false
+      }),
     },
     auth: {
       user: { '@id': '/_/users/admin' },
@@ -145,7 +148,7 @@ function pressOn(target: Element) {
   root.remove()
 }
 
-async function mountManager(attachTo?: HTMLElement) {
+async function mountManager(attachTo?: HTMLElement, stubs: Record<string, unknown> = {}) {
   const { default: ResourceManager } = await import('./ResourceManager.vue')
   return mount(ResourceManager, {
     attachTo,
@@ -174,6 +177,7 @@ async function mountManager(attachTo?: HTMLElement) {
         HoverOutline: { template: '<div class="hover-outline-stub" />' },
         AddComponentDialog: { template: '<div class="add-dialog-stub" />' },
         Transition: false,
+        ...stubs,
       },
     },
   })
@@ -571,7 +575,7 @@ describe('ResourceManager', () => {
       wrapper.unmount()
     })
 
-    test('while focus is in the bar, it runs down behind the on-screen keyboard with its content padded clear of it, so the whole bar shows above iOS 26\'s floating keyboard bar and the gap under that shows the bar, not the page', async () => {
+    test('while a text field in the bar has focus and the keyboard is up, its content is padded by how far the bar runs below what shows, so it sits on the keyboard; focus moving to a button in the bar drops the padding at once, as the keyboard is closing', async () => {
       vi.stubGlobal('innerHeight', 800)
       const viewport = stubVisualViewport({ height: 800 })
       const stackManager = makeStackManager({
@@ -584,7 +588,9 @@ describe('ResourceManager', () => {
       resolverState.allMeta.value = [{ name: 'Publish', fields: [] }]
       await nextTick()
       const bar = wrapper.get('[data-testid="manager-bar"]').element as HTMLElement
-      const field = wrapper.get('[data-testid="bar-summary"]').element as HTMLElement
+      vi.spyOn(bar, 'getBoundingClientRect').mockReturnValue({ top: 650, bottom: 800, left: 0, right: 390, width: 390, height: 150, x: 0, y: 650, toJSON: () => ({}) })
+      const button = wrapper.get('[data-testid="bar-summary"]').element as HTMLElement
+      const field = bar.appendChild(document.createElement('input'))
 
       viewport.resize({ height: 500 })
       await nextTick()
@@ -596,7 +602,7 @@ describe('ResourceManager', () => {
 
       viewport.resize({ height: 420, offsetTop: 30 })
       await nextTick()
-      expect(bar.style.paddingBottom).toBe('350px')
+      expect(bar.style.paddingBottom).toBe('380px')
 
       viewport.resize({ height: 800, offsetTop: 0 })
       await nextTick()
@@ -604,8 +610,7 @@ describe('ResourceManager', () => {
 
       viewport.resize({ height: 500 })
       await nextTick()
-      expect(bar.style.paddingBottom).toBe('300px')
-      field.blur()
+      outside.focus()
       await nextTick()
       expect(bar.style.paddingBottom).toBe('')
       expect(viewport.listening()).toBe(0)
@@ -613,10 +618,9 @@ describe('ResourceManager', () => {
       field.focus()
       await nextTick()
       expect(bar.style.paddingBottom).toBe('300px')
-      outside.focus()
+      button.focus()
       await nextTick()
       expect(bar.style.paddingBottom).toBe('')
-      expect(viewport.listening()).toBe(0)
 
       field.focus()
       await nextTick()
@@ -625,31 +629,173 @@ describe('ResourceManager', () => {
       outside.remove()
     })
 
-    test('in edit mode, text typed into on the page moves up clear of the on-screen keyboard once it opens, and the bar\'s own fields do not', async () => {
+    test('the bar\'s own surface carries on below it, so nothing of the page shows between it and the browser\'s toolbar', async () => {
+      const stackManager = makeStackManager({
+        showManager: ref(true),
+        currentStackItem: ref({ iri: '/component/1', displayName: 'Title', managerTabs: [{ name: 'FieldTab', render: () => h('div') }] }),
+      })
+      cwaState.cwa = makeCwa({ stackManager })
+      const wrapper = await mountManager()
+      resolverState.allMeta.value = [{ name: 'Publish', fields: [] }]
+      await nextTick()
+
+      expect(wrapper.get('[data-testid="manager-bar"]').classes()).toEqual(expect.arrayContaining(['cwa:after:absolute', 'cwa:after:top-full', 'cwa:after:inset-x-0', 'cwa:after:bg-surface']))
+    })
+
+    test('on a phone in edit mode the bar fades out and cannot be tapped while the keyboard moves, and fades back once things settle', async () => {
+      vi.useFakeTimers()
+      onPhone()
       vi.stubGlobal('innerHeight', 800)
-      const scrollBy = vi.fn()
-      vi.stubGlobal('scrollBy', scrollBy)
+      vi.stubGlobal('scrollBy', vi.fn())
       const viewport = stubVisualViewport({ height: 800 })
       const stackManager = makeStackManager({
         showManager: ref(true),
         currentStackItem: ref({ iri: '/component/1', displayName: 'Title', managerTabs: [{ name: 'FieldTab', render: () => h('div') }] }),
       })
       cwaState.cwa = makeCwa({ stackManager, isEditing: true })
-      const title = document.body.appendChild(document.createElement('h1'))
-      title.contentEditable = 'true'
-      vi.spyOn(title, 'getBoundingClientRect').mockReturnValue({ top: 440, bottom: 480, left: 0, right: 300, width: 300, height: 40, x: 0, y: 440, toJSON: () => ({}) })
       const wrapper = await mountManager(document.body)
       resolverState.allMeta.value = [{ name: 'Publish', fields: [] }]
       await nextTick()
-
-      ;(wrapper.get('[data-testid="bar-summary"]').element as HTMLElement).focus()
-      viewport.resize({ height: 460 })
-      expect(scrollBy).not.toHaveBeenCalled()
+      const title = document.body.appendChild(document.createElement('h1'))
+      title.contentEditable = 'true'
+      const bar = () => wrapper.get('[data-testid="manager-bar"]')
 
       title.focus()
-      expect(scrollBy).toHaveBeenCalledExactlyOnceWith({ top: 287 })
+      await nextTick()
+      expect(bar().classes()).toEqual(expect.arrayContaining(['cwa:opacity-0', 'cwa:pointer-events-none']))
+
+      viewport.resize({ height: 500 })
+      vi.advanceTimersByTime(300)
+      await nextTick()
+      expect(bar().classes()).not.toContain('cwa:opacity-0')
+      expect(bar().classes()).not.toContain('cwa:pointer-events-none')
       wrapper.unmount()
       title.remove()
+      vi.useRealTimers()
+    })
+
+    test.each([
+      [true, undefined],
+      [false, 'slide-up-from'],
+    ])('on a phone (%s) the bar appears without sliding, so Safari tints the strip behind its toolbar on the same frame as the bar arrives', async (phone, enterFrom) => {
+      onPhone(phone)
+      const stackManager = makeStackManager({
+        showManager: ref(true),
+        currentStackItem: ref({ iri: '/component/1', displayName: 'Title', managerTabs: [{ name: 'FieldTab', render: () => h('div') }] }),
+      })
+      cwaState.cwa = makeCwa({ stackManager })
+      const wrapper = await mountManager(undefined, { Transition: { name: 'Transition', props: ['enterFromClass'], template: '<slot />' } })
+
+      expect(wrapper.getComponent({ name: 'Transition' }).props('enterFromClass')).toBe(enterFrom)
+    })
+
+    test('wider than a phone the bar has no handle', async () => {
+      onPhone(false)
+      const stackManager = makeStackManager({
+        showManager: ref(true),
+        currentStackItem: ref({ iri: '/component/1', displayName: 'Title', managerTabs: [{ name: 'FieldTab', render: () => h('div') }] }),
+      })
+      cwaState.cwa = makeCwa({ stackManager })
+      const wrapper = await mountManager()
+      resolverState.allMeta.value = [{ name: 'Publish', fields: [] }]
+      await nextTick()
+
+      expect(wrapper.find('[data-testid="manager-grip"]').exists()).toBe(false)
+    })
+
+    describe('dragged down by its handle on a phone', () => {
+      async function mountBar() {
+        onPhone()
+        const showManager = ref(true)
+        const stackManager = makeStackManager({
+          showManager,
+          currentStackItem: ref({ iri: '/component/1', displayName: 'Title', managerTabs: [{ name: 'FieldTab', render: () => h('div') }] }),
+        })
+        cwaState.cwa = makeCwa({ stackManager, isEditing: true })
+        const wrapper = await mountManager(document.body)
+        resolverState.allMeta.value = [{ name: 'Publish', fields: [] }]
+        await nextTick()
+        const bar = () => wrapper.get('[data-testid="manager-bar"]').element as HTMLElement
+        return { wrapper, bar, grip: () => wrapper.get('[data-testid="manager-grip"]').element as HTMLElement, stackManager, showManager }
+      }
+
+      test('the handle is a strip across the whole bar that takes the drag from the browser and is hidden from screen readers', async () => {
+        const { grip, bar } = await mountBar()
+
+        expect(grip().parentElement).toBe(bar())
+        expect(grip().className).toContain('cwa:inset-x-0')
+        expect(grip().className).toContain('cwa:touch-none')
+        expect(grip().getAttribute('aria-hidden')).toBe('true')
+      })
+
+      test('the handle strip sits on top of the bar, slightly see-through with a small blur of the page behind and a soft line along its bottom, and no line is drawn along the bar\'s top', async () => {
+        const { wrapper, grip } = await mountBar()
+        const look = grip().className
+
+        expect(look).toContain('cwa:bottom-full')
+        expect(look).toContain('cwa:bg-surface/80')
+        expect(look).toContain('cwa:backdrop-blur-xs')
+        expect(look).toContain('cwa:shadow-[inset_0_-1px_0_color-mix(in_srgb,var(--cwa-color-line)_60%,transparent)]')
+        expect(wrapper.get('[data-testid="manager-pin"]').classes().join(' ')).not.toContain('inset_0_1px_0')
+        expect(wrapper.html()).not.toContain('inset_0_1px_0')
+      })
+
+      test('the page is given room for the handle as well as the bar', async () => {
+        vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (this: HTMLElement) {
+          return this.dataset.testid === 'manager-grip' ? 24 : 100
+        })
+        const { wrapper } = await mountBar()
+        await nextTick()
+
+        expect((wrapper.vm.$refs.spacer as HTMLElement).style.height).toBe('124px')
+      })
+
+      test('the bar follows the finger down with no easing, never up', async () => {
+        const { grip, bar } = await mountBar()
+
+        drag(grip(), 100, [130, 160], { release: false })
+        await nextTick()
+        expect(bar().style.translate).toBe('0px 60px')
+        expect(bar().className).toContain('cwa:transition-none')
+        bar().dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerId: 1, clientY: 40 }))
+        await nextTick()
+        expect(bar().style.translate).toBe('0px 0px')
+      })
+
+      test.each([
+        ['released past the threshold', [150, 200, 260], 16],
+        ['flicked', [115, 140], 10],
+      ])('%s, it slides away, closes the bar and clears the selection as a tap where there is no component does, ends typing so the keyboard goes, and comes back in place when the same component is selected again', async (_, moves, step) => {
+        const { grip, bar, showManager } = await mountBar()
+        const title = document.body.appendChild(document.createElement('h1'))
+        title.contentEditable = 'true'
+        title.focus()
+        const bound = bar()
+
+        drag(grip(), 100, moves, { step })
+        await nextTick()
+        expect(bound.style.translate).toContain('100%')
+        expect(bound.className).not.toContain('cwa:transition-none')
+        expect(cwaState.cwa.admin.emptyStack).toHaveBeenCalledOnce()
+        expect(showManager.value).toBe(false)
+        expect(document.activeElement).not.toBe(title)
+        title.remove()
+
+        showManager.value = true
+        await nextTick()
+        expect(bar().style.translate).toBe('')
+      })
+
+      test('a short, slow drag springs back and keeps the selection', async () => {
+        const { grip, bar } = await mountBar()
+
+        drag(grip(), 100, [120, 140, 150, 160, 170], { step: 80 })
+        await nextTick()
+
+        expect(bar().style.translate).toBe('0px 0px')
+        expect(bar().className).not.toContain('cwa:transition-none')
+        expect(cwaState.cwa.admin.emptyStack).not.toHaveBeenCalled()
+      })
     })
 
     test('a selection with no display name names its tablist Settings (#461)', async () => {
@@ -1461,7 +1607,7 @@ describe('ResourceManager', () => {
       stop()
 
       expect(stackManager.selectStackIndex).toHaveBeenCalledWith(0, false)
-      expect(replayEditClick).toHaveBeenCalledWith(stackManager, { start: { x: 64, y: 18 } })
+      expect(replayEditClick).toHaveBeenCalledWith(stackManager, { start: { x: 64, y: 18 }, anchors: expect.any(Array) })
     })
 
     test('a click outside opted-in text only selects', async () => {
@@ -1504,7 +1650,7 @@ describe('ResourceManager', () => {
 
       expect(selectionWhenSelecting).toEqual([true])
       expect(stackManager.selectStackIndex).toHaveBeenCalledWith(0, false)
-      expect(replayEditClick).toHaveBeenCalledWith(stackManager, { start: { x: 20, y: 18 }, end: { x: 140, y: 18 } })
+      expect(replayEditClick).toHaveBeenCalledWith(stackManager, { start: { x: 20, y: 18 }, end: { x: 140, y: 18 }, anchors: expect.any(Array) })
     })
 
     test('a link click in opted-in text opens the link menu, which is given the click point for its Edit', async () => {
@@ -1519,7 +1665,7 @@ describe('ResourceManager', () => {
       expect(event.defaultPrevented).toBe(true)
       expect(stackManager.selectStackIndex).not.toHaveBeenCalled()
       expect(replayEditClick).not.toHaveBeenCalled()
-      expect(wrapper.findComponent({ name: 'LinkMenu' }).props()).toEqual({ stack: textStack, type: 'page', point: { x: 90, y: 18 }, link, edit: { start: { x: 90, y: 18 } } })
+      expect(wrapper.findComponent({ name: 'LinkMenu' }).props()).toEqual({ stack: textStack, type: 'page', point: { x: 90, y: 18 }, link, edit: { start: { x: 90, y: 18 }, anchors: expect.any(Array) } })
     })
 
     test('a drag across a link opens no link menu, and selects and replays the range, with the link not followed', async () => {
@@ -1535,7 +1681,7 @@ describe('ResourceManager', () => {
       expect(event.defaultPrevented).toBe(true)
       expect(wrapper.findComponent({ name: 'LinkMenu' }).exists()).toBe(false)
       expect(stackManager.selectStackIndex).toHaveBeenCalledWith(0, false)
-      expect(replayEditClick).toHaveBeenCalledWith(stackManager, { start: { x: 90, y: 18 }, end: { x: 140, y: 18 } })
+      expect(replayEditClick).toHaveBeenCalledWith(stackManager, { start: { x: 90, y: 18 }, end: { x: 140, y: 18 }, anchors: expect.any(Array) })
     })
 
     test.each([

@@ -1,5 +1,6 @@
 <!-- Puts an orange dot on each draft component on screen in edit mode. -->
 <script setup lang="ts">
+import { pageOffset } from '#cwa/admin/editing/page-offset'
 import { computed, onBeforeUnmount, shallowRef, toValue, useId, watch } from 'vue'
 import { useCwa } from '#cwa/composables/cwa'
 import { allInstances, boundsOf } from '#cwa/admin/editing/manageable-instances'
@@ -72,10 +73,11 @@ const dots = computed(() => {
     }
     const right = Number.parseFloat(bounds.left) + Number.parseFloat(bounds.width)
     const top = Number.parseFloat(bounds.top)
-    if (isClipped(shown[0]!, right - window.scrollX - 1, top - window.scrollY + 1)) {
+    const page = pageOffset()
+    if (isClipped(shown[0]!, right - page.x - 1, top - page.y + 1)) {
       return []
     }
-    const reachesEdge = right - window.scrollX + RADIUS_PX > document.documentElement.clientWidth
+    const reachesEdge = right - page.x + RADIUS_PX > document.documentElement.clientWidth
     return [{ ...draft, target: shown[0]!, style: { top: `${top + RADIUS_PX}px`, left: `${reachesEdge ? right - RADIUS_PX : right}px` } }]
   })
 })

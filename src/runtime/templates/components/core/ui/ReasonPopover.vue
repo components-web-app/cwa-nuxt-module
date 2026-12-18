@@ -3,7 +3,7 @@
 import PopoverSurface from '#cwa/templates/components/core/ui/PopoverSurface.vue'
 import { onMounted } from 'vue'
 import { PopoverAnchor, PopoverArrow, PopoverPortal, PopoverRoot } from 'reka-ui'
-import { useAnnounce } from './field-context'
+import { useAnnounce } from './announce'
 import { infoArrow } from './field-looks'
 
 const { anchor, label, text } = defineProps<{

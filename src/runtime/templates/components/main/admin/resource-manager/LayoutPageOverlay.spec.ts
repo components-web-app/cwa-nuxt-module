@@ -8,11 +8,6 @@ import { useCloneMode } from '#cwa/admin/clone/clone-mode'
 import type Cwa from '#cwa/cwa'
 import { CwaServices } from '#cwa/cwa-services'
 
-const windowSize = vi.hoisted(() => ({ width: { value: 1000 }, height: { value: 800 } }))
-vi.mock('@vueuse/core', () => ({
-  useWindowSize: () => windowSize,
-}))
-
 let allCtxs: any[]
 function makeCtx() {
   const ctx = {
@@ -46,7 +41,7 @@ const eventBus = {
   emit: vi.fn(),
 }
 
-function makeBounded(rect: Partial<DOMRect>): { getBoundingClientRect(): DOMRect } {
+function makeBounded(rect: Partial<DOMRect>, scrollHeight?: number): { getBoundingClientRect(): DOMRect, scrollHeight?: number } {
   const full = {
     top: 0,
     left: 0,
@@ -59,7 +54,7 @@ function makeBounded(rect: Partial<DOMRect>): { getBoundingClientRect(): DOMRect
     toJSON: () => ({}),
     ...rect,
   } as DOMRect
-  return { getBoundingClientRect: () => full }
+  return { getBoundingClientRect: () => full, scrollHeight }
 }
 
 let mockedCwa: Record<string, any>
@@ -87,9 +82,10 @@ function mountComponent(opts: {
   isEditingLayout?: boolean
   layoutRect?: Partial<DOMRect>
   pageRect?: Partial<DOMRect>
+  layoutScrollHeight?: number
 } = {}) {
   mockCwa(opts.isEditingLayout)
-  const layout = makeBounded(opts.layoutRect ?? { width: 1000, height: 800, top: 0, left: 0 })
+  const layout = makeBounded(opts.layoutRect ?? { width: 1000, height: 800, top: 0, left: 0 }, opts.layoutScrollHeight)
   const page = makeBounded(opts.pageRect ?? { width: 600, height: 400, top: 50, left: 100 })
   return mount(LayoutPageOverlay, {
     props: { page, layout },
@@ -104,8 +100,6 @@ function mountComponent(opts: {
 describe('LayoutPageOverlay', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    windowSize.width.value = 1000
-    windowSize.height.value = 800
   })
 
   describe('clone mode (#157)', () => {
@@ -157,6 +151,19 @@ describe('LayoutPageOverlay', () => {
       expect(styles[1]).toContain('height: 400px')
       expect(styles[2]).toContain('left: 700px')
       expect(styles[3]).toContain('top: 450px')
+    })
+  })
+
+  describe('while the keyboard holds the page in a container shorter than the layout', () => {
+    test('the dim under the page reaches the layout\'s end, as the layout then overflows its own box', () => {
+      const wrapper = mountComponent({
+        layoutRect: { width: 390, height: 349, top: -761, left: 0 },
+        pageRect: { width: 390, height: 2255, top: -685, left: 0 },
+        layoutScrollHeight: 2568,
+      })
+      const styles = wrapper.findAll('.cwa\\:backdrop-blur-\\[1\\.5px\\]').map(o => o.attributes('style'))
+      expect(styles[3]).toContain('top: 2331px')
+      expect(styles[3]).toContain('height: 237px')
     })
   })
 

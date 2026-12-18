@@ -1,5 +1,6 @@
 <!-- Outlines the components other editors are in, with their name flags and dots. -->
 <script setup lang="ts">
+import { pageOffset } from '#cwa/admin/editing/page-offset'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, toValue, watch } from 'vue'
 import { useCwa } from '#cwa/composables/cwa'
 import { boundsOf, instancesOf } from '#cwa/admin/editing/manageable-instances'
@@ -71,10 +72,11 @@ const textSelected = computed(() => !!textAnchor.value && selectedElements.value
 
 function dotAt(bounds: Bounds, peer: PresencePeer) {
   const top = Number.parseFloat(bounds.top)
-  const stuck = Math.min(window.scrollY + HEADER_PX + DOT_RADIUS_PX + 2, top + Number.parseFloat(bounds.height))
+  const page = pageOffset()
+  const stuck = Math.min(page.y + HEADER_PX + DOT_RADIUS_PX + 2, top + Number.parseFloat(bounds.height))
   return {
     top: `${Math.max(top - DOT_OUTSET_PX, stuck)}px`,
-    left: `${Math.max(Number.parseFloat(bounds.left) - DOT_OUTSET_PX, window.scrollX + DOT_RADIUS_PX)}px`,
+    left: `${Math.max(Number.parseFloat(bounds.left) - DOT_OUTSET_PX, page.x + DOT_RADIUS_PX)}px`,
     backgroundColor: peerColour(peer),
   }
 }
@@ -96,9 +98,10 @@ function dotsOf(elements: HTMLElement[], bounds: Bounds, peers: PresencePeer[]) 
 
 function selectedFlagAt(bounds: Bounds) {
   const top = Number.parseFloat(bounds.top)
-  const inside = top - window.scrollY < SELECTED_CLEARANCE_PX
-  const left = Math.max(Number.parseFloat(bounds.left), window.scrollX + DOT_RADIUS_PX * 2) + 4
-  const room = window.scrollX + document.documentElement.clientWidth - left
+  const page = pageOffset()
+  const inside = top - page.y < SELECTED_CLEARANCE_PX
+  const left = Math.max(Number.parseFloat(bounds.left), page.x + DOT_RADIUS_PX * 2) + 4
+  const room = page.x + document.documentElement.clientWidth - left
   return {
     top: `${inside ? top + 2 : top - FLAG_GAP_PX}px`,
     left: `${left}px`,
@@ -126,7 +129,7 @@ const outlines = computed(() => reached.value.filter(({ isSelected }) => !isSele
   colour,
   label,
   faded,
-  inside: Number.parseFloat(bounds.top) - window.scrollY < HEADER_CLEARANCE_PX,
+  inside: Number.parseFloat(bounds.top) - pageOffset().y < HEADER_CLEARANCE_PX,
 })))
 
 const selectedMarks = computed(() => textSelected.value
@@ -153,7 +156,7 @@ watch(reached, all => markReached(new Map(all.flatMap(({ elements, isSelected })
 function placeCaretLabels() {
   const hasFlag = reached.value.some(({ isSelected }) => isSelected)
   for (const elements of selectedElements.value) {
-    const top = Number.parseFloat(boundsOf(elements)?.top ?? '0') - window.scrollY
+    const top = Number.parseFloat(boundsOf(elements)?.top ?? '0') - pageOffset().y
     placeRemoteCaretLabels(elements, Math.max(HEADER_PX, hasFlag && top < SELECTED_CLEARANCE_PX ? top + INSIDE_FLAG_PX : 0))
   }
 }

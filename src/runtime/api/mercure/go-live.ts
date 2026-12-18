@@ -1,3 +1,4 @@
+// Re-reads a resource when its scheduled go-live passes, timed from the API's own Expires and Date headers, never the browser clock.
 export const GO_LIVE_SPREAD_MS = 5000
 
 const LONGEST_TIMER_MS = 2 ** 31 - 1
