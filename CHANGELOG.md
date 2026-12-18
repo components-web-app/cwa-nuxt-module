@@ -6,7 +6,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Fixed
 
-- On a phone, tapping a title or other single-line text no longer scrolls it off the top of the screen with no keyboard, as it did in 2.0.0-alpha.61 (PR pending)
+- On a phone, tapping a title or other single-line text no longer scrolls it off the top of the screen with no keyboard, as it did in 2.0.0-alpha.61 [#782](https://github.com/components-web-app/cwa-nuxt-module/pull/782)
 
 ## [2.0.0-alpha.61] - 2026-12-18
 
