@@ -56,7 +56,7 @@ function addPosition($cwa: Cwa, iri: string, groupIri: string, anchor: CloneAnch
   return { endpoint, request, placedIri: (created: any) => created?.['@id'], isSourceGone: cloneSourceGone('component', iri) }
 }
 
-function usePageDataSlot($cwa: Cwa, iri: string, positionIri: string, property: string) {
+function placeInPageDataSlot($cwa: Cwa, iri: string, positionIri: string, property: string) {
   const endpoint = $cwa.resources.pageDataIriOf(positionIri).value
   if (!endpoint) {
     return
@@ -151,7 +151,7 @@ export function cloneComponent($cwa: Cwa, { sourceIri, target }: { sourceIri: st
   const iri = $cwa.resources.findPublishedComponentIri(sourceIri).value ?? sourceIri
   const sent = target.kind === 'position'
     ? addPosition($cwa, iri, target.groupIri, target.anchor)
-    : usePageDataSlot($cwa, iri, target.positionIri, target.property)
+    : placeInPageDataSlot($cwa, iri, target.positionIri, target.property)
   return finish($cwa, sent, CLONE_SOURCE_GONE_MESSAGE)
 }
 

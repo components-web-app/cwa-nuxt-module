@@ -1,5 +1,7 @@
 <!-- The resource manager: the manager bar with its tabs and CTA, and the edit mode click handling. -->
 <script lang="ts" setup>
+import { useSwipeDown } from '#cwa/templates/components/core/ui/swipe-down'
+import { prefersReducedMotion, SHEET_QUERY } from '#cwa/templates/components/core/ui/sheet-media'
 import LiveRegion from '#cwa/templates/components/core/ui/LiveRegion.vue'
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, toRaw, toValue, useId, useTemplateRef, watch } from 'vue'
 import type { ComponentPublicInstance } from 'vue'
@@ -20,7 +22,7 @@ import { useDataResolver } from '#cwa/templates/components/main/admin/resource-m
 import { useCloneMode } from '#cwa/admin/clone/clone-mode'
 import { CwaResourceTypes, getResourceTypeFromIri } from '#cwa/resources/resource-utils'
 import BarSummary from '#cwa/templates/components/core/admin/BarSummary.vue'
-import { createAnnouncer } from '#cwa/templates/components/core/ui/field-context'
+import { createAnnouncer } from '#cwa/templates/components/core/ui/announce'
 import { announceKey, managerTabMountedKey } from '#cwa/templates/components/core/ui/field-keys'
 import { resourceStackLevels } from '#cwa/templates/components/core/ui/resource-stack'
 import { listenForLongPress } from '#cwa/admin/editing/long-press'
@@ -29,7 +31,7 @@ import type { PageFieldTarget } from '#cwa/admin/editing/page-fields'
 import { publishBlocked } from '#cwa/admin/publish-permission'
 import { registerBarFields } from '#cwa/admin/saving/write-violations'
 import type { ResourceStackItem } from '#cwa/admin/resource-stack-manager'
-import { useOneBar } from '#cwa/admin/editing/one-bar'
+import { matching, useOneBar } from '#cwa/admin/editing/one-bar'
 import BarTab from '#cwa/templates/components/core/admin/BarTab.vue'
 import { holdScrollPadding } from '#cwa/admin/editing/scroll-padding'
 import { editClickPoints, replayEditClick } from '#cwa/admin/editing/edit-on-click'
@@ -37,7 +39,8 @@ import { decideEditClick, decidePageFieldClick } from '#cwa/admin/editing/edit-c
 import { componentGroupCapacity } from '#cwa/resources/component-group-capacity'
 import type { EditPoints } from '#cwa/admin/editing/edit-on-click'
 import { barActionKey } from '#cwa/admin/editing/action-focus'
-import { useKeyboardInsetWhileFocused, useTypingClearOfKeyboard } from '#cwa/admin/editing/keyboard-inset'
+import { isTypedField } from '#cwa/admin/editing/keyboard-inset'
+import { useKeyboardScroller } from '#cwa/admin/editing/keyboard-scroller'
 
 const ComponentUsageBadge = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/_cta/ComponentUsageBadge.vue'))
 const SharedInstancesHighlight = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/_parts/SharedInstancesHighlight.vue'))
@@ -54,8 +57,29 @@ const currentStackItem = $cwa.admin.resourceStackManager.currentStackItem
 const spacer = useTemplateRef<HTMLElement | null>('spacer')
 const managerHolder = useTemplateRef<HTMLElement | null>('managerHolder')
 const managerBar = useTemplateRef<HTMLElement | null>('managerBar')
-const barKeyboardInset = useKeyboardInsetWhileFocused(() => managerBar.value)
-useTypingClearOfKeyboard(() => managerBar.value, () => $cwa.admin.isEditing)
+const managerGrip = useTemplateRef<HTMLElement | null>('managerGrip')
+const onPhone = matching(SHEET_QUERY)
+const keyboardScroller = useKeyboardScroller(() => managerBar.value, () => spacer.value, () => $cwa.admin.isEditing)
+const barTransition = computed(() => onPhone.value ? {} : slideUp)
+const barSwipe = useSwipeDown(() => managerBar.value ?? undefined, () => {
+  managerBar.value?.style.setProperty('translate', '0 100%')
+  const focused = document.activeElement
+  isTypedField(focused) && (focused as HTMLElement).blur()
+  $cwa.admin.emptyStack()
+})
+const barStyle = computed(() => ({
+  ...(keyboardScroller.inset.value ? { paddingBottom: `${keyboardScroller.inset.value}px` } : {}),
+  ...(barSwipe.offset.value === undefined ? {} : { translate: `0px ${barSwipe.offset.value}px` }),
+}))
+watch(() => $cwa.admin.resourceStackManager.showManager.value, (open) => {
+  if (open) {
+    barSwipe.reset()
+  }
+})
+
+function endBarSwipe(event: PointerEvent) {
+  barSwipe.end(event, prefersReducedMotion())
+}
 const allTabsMeta = ref<CwaResourceManagerTabOptions[]>([])
 const selectedIndex = ref(0)
 const tabsId = useId()
@@ -337,12 +361,12 @@ if (import.meta.env.DEV) {
   }, { flush: 'post' })
 }
 
-watch([spacer, managerHolder, currentStackItem, selectedIndex, allTabsMeta, managerTucked, managerTab], () => {
+watch([spacer, managerHolder, managerGrip, currentStackItem, selectedIndex, allTabsMeta, managerTucked, managerTab], () => {
   if (!spacer.value || !managerHolder.value || !currentStackItem.value) {
     scrollPaddingBottom.release()
     return
   }
-  const newHeight = managerTucked.value ? 0 : managerHolder.value.clientHeight
+  const newHeight = managerTucked.value ? 0 : managerHolder.value.clientHeight + (managerGrip.value?.clientHeight ?? 0)
   spacer.value.style.height = `${newHeight}px`
   scrollPaddingBottom.set(managerTucked.value ? (managerTab.value?.$el as HTMLElement | undefined)?.clientHeight ?? 0 : newHeight)
   nextTick().then(() => ($cwa.admin.emitRedraw()))
@@ -450,18 +474,31 @@ defineExpose({
     ref="spacer"
     class="cwa:relative"
   />
-  <Transition v-bind="slideUp">
+  <Transition v-bind="barTransition">
     <div
       v-if="$cwa.admin.resourceStackManager.showManager.value"
       ref="managerBar"
-      class="cwa:admin-font cwa:@container cwa:fixed cwa:bottom-0 cwa:z-manager cwa:w-full cwa:bg-surface cwa:text-fg cwa:shadow-[0_-8px_24px_rgb(0_0_0/0.18)] cwa:pointer-coarse:[--cwa-spacing-manager:7rem] cwa:transition-[translate] cwa:duration-(--cwa-duration-base) cwa:ease-out cwa:motion-reduce:transition-none"
+      class="cwa:admin-font cwa:@container cwa:fixed cwa:bottom-0 cwa:z-manager cwa:w-full cwa:bg-surface cwa:text-fg cwa:shadow-[0_-8px_24px_rgb(0_0_0/0.18)] cwa:pointer-coarse:[--cwa-spacing-manager:7rem] cwa:after:absolute cwa:after:inset-x-0 cwa:after:top-full cwa:after:h-[50vh] cwa:after:bg-surface cwa:transition-[translate,padding-bottom,opacity] cwa:duration-(--cwa-duration-base) cwa:ease-out cwa:motion-reduce:transition-none"
       data-testid="manager-bar"
       role="region"
       :aria-label="tabsLabel"
-      :class="{ 'cwa:translate-y-full': managerTucked }"
-      :style="barKeyboardInset ? { paddingBottom: `${barKeyboardInset}px` } : undefined"
+      :class="{ 'cwa:translate-y-full': managerTucked, 'cwa:transition-none': barSwipe.dragging.value, 'cwa:opacity-0 cwa:pointer-events-none': keyboardScroller.hidden.value }"
+      :style="barStyle"
       @click.stop
+      @pointermove="barSwipe.move"
+      @pointerup="endBarSwipe"
+      @pointercancel="endBarSwipe"
     >
+      <div
+        v-if="onPhone"
+        ref="managerGrip"
+        aria-hidden="true"
+        data-testid="manager-grip"
+        class="cwa:absolute cwa:inset-x-0 cwa:bottom-full cwa:flex cwa:h-6 cwa:touch-none cwa:select-none cwa:items-center cwa:justify-center cwa:bg-surface/80 cwa:shadow-[inset_0_-1px_0_color-mix(in_srgb,var(--cwa-color-line)_60%,transparent)] cwa:backdrop-blur-xs"
+        @pointerdown="barSwipe.start($event)"
+      >
+        <div class="cwa:h-1 cwa:w-10 cwa:bg-fg-muted" />
+      </div>
       <BarTab
         v-if="oneBar && allTabsMeta.length"
         ref="managerTab"

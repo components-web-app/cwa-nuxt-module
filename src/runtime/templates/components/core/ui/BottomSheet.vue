@@ -6,6 +6,7 @@ import { DialogContent, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } f
 import CheckGlyph from './CheckGlyph.vue'
 import XMarkIcon from '../../ui/icon/XMarkIcon.vue'
 import { prefersReducedMotion } from './sheet-media'
+import { useSwipeDown } from './swipe-down'
 
 defineOptions({ inheritAttrs: false })
 
@@ -31,18 +32,12 @@ defineSlots<{
   default?: () => any
 }>()
 
-const SLOP = 6
-const FLICK = 0.5
-
 const content = useTemplateRef<{ $el: HTMLElement } | null>('content')
 const viewport = ref<{ bottom: number, height: number, layout: number }>()
-const offset = ref<number>()
-const dragging = ref(false)
-const sliding = ref(false)
 const atTop = ref(true)
-let gesture: { id: number, startY: number, lastY: number, lastAt: number, velocity: number } | undefined
-let swallowClick = false
 let finished = false
+const swipe = useSwipeDown(() => content.value?.$el, () => finish('apply'))
+const { offset, dragging, sliding } = swipe
 
 function measure() {
   const visual = window.visualViewport
@@ -72,9 +67,7 @@ let holding = false
 function hold() {
   holding = true
   finished = false
-  offset.value = undefined
-  sliding.value = false
-  dragging.value = false
+  swipe.reset()
   atTop.value = true
   measure()
   window.visualViewport?.addEventListener('resize', measure)
@@ -131,82 +124,12 @@ function onScroll(event: Event) {
 }
 
 function start(event: PointerEvent, fromBody: boolean) {
-  swallowClick = false
-  if (!event.isPrimary || event.button !== 0 || finished || (fromBody && !atTop.value)) {
-    return
-  }
-  gesture = { id: event.pointerId, startY: event.clientY, lastY: event.clientY, lastAt: performance.now(), velocity: 0 }
-}
-
-function begin() {
-  dragging.value = true
-  sliding.value = false
-  content.value?.$el.setPointerCapture?.(gesture!.id)
-}
-
-function move(event: PointerEvent) {
-  if (!gesture || event.pointerId !== gesture.id) {
-    return
-  }
-  const distance = event.clientY - gesture.startY
-  if (!dragging.value) {
-    if (distance < -SLOP) {
-      gesture = undefined
-      return
-    }
-    if (distance <= SLOP) {
-      return
-    }
-    begin()
-  }
-  const at = performance.now()
-  gesture.velocity = at > gesture.lastAt ? (event.clientY - gesture.lastY) / (at - gesture.lastAt) : gesture.velocity
-  gesture.lastY = event.clientY
-  gesture.lastAt = at
-  offset.value = Math.max(0, distance)
-}
-
-function slide(to: number) {
-  sliding.value = true
-  offset.value = to
+  swipe.start(event, finished || (fromBody && !atTop.value))
 }
 
 function end(event: PointerEvent) {
-  if (!gesture || event.pointerId !== gesture.id) {
-    return
-  }
-  const { velocity } = gesture
-  gesture = undefined
-  if (!dragging.value) {
-    return
-  }
-  dragging.value = false
-  const moved = offset.value ?? 0
-  swallowClick = moved > SLOP
-  const height = content.value?.$el.getBoundingClientRect().height ?? 0
-  if (event.type === 'pointerup' && (moved > Math.max(80, height * 0.25) || velocity > FLICK)) {
-    finish('apply')
-    return
-  }
-  if (prefersReducedMotion()) {
-    offset.value = 0
-    return
-  }
-  slide(0)
+  swipe.end(event, prefersReducedMotion())
 }
-
-function onClickCapture(event: MouseEvent) {
-  if (swallowClick) {
-    swallowClick = false
-    event.preventDefault()
-    event.stopPropagation()
-  }
-}
-
-watch(() => content.value?.$el, (element, previous) => {
-  previous instanceof HTMLElement && previous.removeEventListener('click', onClickCapture, true)
-  element instanceof HTMLElement && element.addEventListener('click', onClickCapture, true)
-}, { flush: 'post' })
 
 const SLIDE_IN = 'cwa:motion-safe:animate-[cwa-sheet-in_var(--cwa-duration-slow)_cubic-bezier(0.32,0.72,0,1)]'
 const SLIDE_OUT = 'cwa:pointer-events-none cwa:motion-safe:animate-[cwa-sheet-out_var(--cwa-duration-slow)_cubic-bezier(0.32,0.72,0,1)]'
@@ -253,7 +176,7 @@ const sideButton = `${focusRingInset} cwa:grid cwa:size-hit cwa:shrink-0 cwa:cur
           v-bind="$attrs"
           @open-auto-focus="focusFirst"
           @close-auto-focus.prevent
-          @pointermove="move"
+          @pointermove="swipe.move"
           @pointerup="end"
           @pointercancel="end"
         >

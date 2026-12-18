@@ -421,7 +421,7 @@ const closing = ref(false)
 let finishClosing: (() => void) | undefined
 
 function slidesOut() {
-  return props.placement === 'right' && !!globalThis.matchMedia?.('(min-width: 40rem)').matches && !prefersReducedMotion()
+  return props.placement === 'right' && !prefersReducedMotion()
 }
 
 function closed() {
@@ -491,8 +491,8 @@ const widths = { sm: 'cwa:sm:w-[28rem]', md: 'cwa:sm:w-[36rem]', lg: 'cwa:sm:w-[
 const centred = 'cwa:sm:inset-auto cwa:sm:top-1/2 cwa:sm:left-1/2 cwa:sm:max-h-[calc(100dvh-4rem)] cwa:sm:max-w-[calc(100vw-2rem)] cwa:sm:-translate-x-1/2 cwa:sm:-translate-y-1/2'
 const riseIn = 'cwa:sm:dialog-in'
 const slideOver = 'cwa:sm:inset-y-0 cwa:sm:right-0 cwa:sm:left-auto cwa:sm:w-[min(40rem,100vw)]'
-const slideIn = 'cwa:sm:motion-safe:animate-[cwa-slide-over-in_var(--cwa-duration-slow)_var(--cwa-ease-out)]'
-const slideOut = 'cwa:pointer-events-none cwa:sm:motion-safe:animate-[cwa-slide-over-out_var(--cwa-duration-slow)_cubic-bezier(0.8,0,0.8,0.2)_forwards]'
+const slideIn = 'cwa:motion-safe:animate-[cwa-slide-over-in_var(--cwa-duration-slow)_var(--cwa-ease-out)]'
+const slideOut = 'cwa:pointer-events-none cwa:motion-safe:animate-[cwa-slide-over-out_var(--cwa-duration-slow)_cubic-bezier(0.8,0,0.8,0.2)_forwards]'
 
 function glyphOf(key: string) {
   const kind = badges.value[key]?.kind

@@ -1,7 +1,8 @@
 // Registry of every on-screen instance of each manageable resource, looked up by IRI or node.
-import { shallowReactive } from 'vue'
+import { shallowReactive, watch } from 'vue'
 import type { Ref } from 'vue'
 import type Cwa from '#cwa/cwa'
+import { pageOffset } from './page-offset'
 
 export type InstanceRegistry = Map<string, ReadonlySet<Ref<HTMLElement[]>>>
 
@@ -44,6 +45,33 @@ export function registeredIriOf($cwa: Cwa, iri: string): string | undefined {
   return [iri, ...$cwa.resources.findAllPublishableIris(iri)].find(each => !!instances.get(each)?.size)
 }
 
+export const SELECT_DRAFT_WAIT_MS = 1000
+
+function select($cwa: Cwa, target: string) {
+  $cwa.admin.eventBus.emit('selectResource', target)
+  instancesOf($cwa, target)[0]?.value.find(element => element.nodeType === 1)?.scrollIntoView?.({ block: 'center' })
+}
+
+export function selectOnPage($cwa: Cwa, iri: string) {
+  const target = registeredIriOf($cwa, iri)
+  if (!target) {
+    return false
+  }
+  if ($cwa.admin.isEditing) {
+    select($cwa, target)
+    return true
+  }
+  $cwa.admin.toggleEdit(true)
+  const finish = (chosen: string | undefined) => {
+    stop()
+    clearTimeout(timeout)
+    chosen && select($cwa, chosen)
+  }
+  const stop = watch(() => registryOf($cwa).get(iri)?.size, size => size && finish(iri))
+  const timeout = setTimeout(() => finish(registeredIriOf($cwa, iri)), SELECT_DRAFT_WAIT_MS)
+  return true
+}
+
 export function allInstances($cwa: Cwa): { iri: string, elements: Ref<HTMLElement[]> }[] {
   return [...registryOf($cwa)].flatMap(([iri, instances]) => [...instances].map(elements => ({ iri, elements })))
 }
@@ -70,11 +98,10 @@ export function boundsOf(elements: HTMLElement[]) {
   if (top === Infinity) {
     return
   }
-  const scrollY = Math.max(document.body.scrollTop, document.documentElement.scrollTop)
-  const scrollX = Math.max(document.body.scrollLeft, document.documentElement.scrollLeft)
+  const page = pageOffset()
   return {
-    top: `${top + scrollY}px`,
-    left: `${left + scrollX}px`,
+    top: `${top + page.y}px`,
+    left: `${left + page.x}px`,
     width: `${right - left}px`,
     height: `${bottom - top}px`,
   }

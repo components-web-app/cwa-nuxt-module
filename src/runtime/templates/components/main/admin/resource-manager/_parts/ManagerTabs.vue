@@ -88,7 +88,7 @@ defineExpose({ resetTabs, selectOriginal, fieldsInOrder })
 
 <template>
   <div
-    class="cwa:bar-fades cwa:h-full"
+    class="cwa:bar-fades cwa:h-full cwa:[--cwa-fade-bottom:1px]"
     :data-overflow-start="start || undefined"
     :data-overflow-end="end || undefined"
   >

@@ -4,8 +4,8 @@ import { describe, expect, test, vi, beforeEach } from 'vitest'
 
 const mockFetcher = vi.fn()
 
-vi.mock('./site-config-lookup', () => ({
-  default: () => ({ fetcher: mockFetcher }),
+vi.mock('./api-fetcher', () => ({
+  createApiFetcher: () => ({ fetcher: mockFetcher }),
 }))
 
 const importIsAdmin = async () => (await import('./is-admin')).isAdmin

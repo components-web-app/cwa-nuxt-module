@@ -1,10 +1,11 @@
-// Finds component groups that no template declares, and merges one into another.
+// Finds component groups that no template declares.
 import { computed } from 'vue'
 import type Cwa from '#cwa/cwa'
 import { useCwa } from '#cwa/composables/cwa'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
 import { componentGroupDeclarations } from '#build/cwa-component-group-declarations'
+import { orderedPositionIris } from './ordered-position-iris'
 
 export type ComponentGroupDeclaration
   = | { reference: string | null, location: 'self' | 'layout' | 'unknown' }
@@ -44,10 +45,6 @@ function shortReference(group: CwaResource): string {
 
 function iriList(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((iri): iri is string => typeof iri === 'string') : []
-}
-
-function orderedPositionIris($cwa: Cwa, groupIri: string): string[] {
-  return ($cwa.resources.getOrderedPositionsForGroup(groupIri, false) ?? []).filter(iri => !iri.endsWith(NEW_RESOURCE_IRI))
 }
 
 function templateName(prefix: string, data: CwaResource | undefined): string | undefined {
@@ -205,30 +202,4 @@ export function useStrandedComponentGroups() {
     stranded: computed(() => report.value.stranded),
     shown: computed(() => report.value.shown),
   }
-}
-
-export async function mergeComponentGroup($cwa: Cwa, sourceIri: string, targetIri: string): Promise<{ failed: string[], sourceDeleted: boolean }> {
-  if (sourceIri === targetIri) {
-    return { failed: [], sourceDeleted: false }
-  }
-  const failed: string[] = []
-  let after = orderedPositionIris($cwa, targetIri).at(-1)
-  for (const positionIri of orderedPositionIris($cwa, sourceIri)) {
-    const moved = await $cwa.resourcesManager.updateResource({
-      endpoint: positionIri,
-      data: after ? { componentGroup: targetIri, after } : { componentGroup: targetIri },
-      refreshEndpoints: [targetIri, sourceIri],
-    })
-    if (!moved) {
-      failed.push(positionIri)
-      continue
-    }
-    after = positionIri
-  }
-  await $cwa.resourcesManager.refreshComponentGroupOrder(targetIri)
-  if (failed.length) {
-    return { failed, sourceDeleted: false }
-  }
-  await $cwa.resourcesManager.deleteResource({ endpoint: sourceIri }, true)
-  return { failed, sourceDeleted: !$cwa.resources.getResource(sourceIri).value }
 }

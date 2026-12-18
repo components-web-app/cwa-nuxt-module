@@ -119,7 +119,7 @@ import { reactive } from 'vue'
 import CopyableText from '#cwa/templates/components/core/admin/CopyableText.vue'
 import { useCwa } from '#cwa/composables/cwa'
 import { useNuxtApp } from '#imports'
-import { mergeComponentGroup } from '#cwa/admin/components/stranded-component-groups'
+import { mergeComponentGroup } from '#cwa/admin/components/merge-component-group'
 import { componentGroupCapacity } from '#cwa/resources/component-group-capacity'
 import type { ShownComponentGroup, StrandedComponentGroup } from '#cwa/admin/components/stranded-component-groups'
 

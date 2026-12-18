@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { effectScope, nextTick, ref } from 'vue'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { FOCUS_CUTOUT_OFFSET, FOCUS_CUTOUT_RADIUS, SAVE_OUTLINE_GAP, SAVE_OUTLINE_GLOW_FADE, SAVE_OUTLINE_INSET, SAVE_OUTLINE_SAVED_FOR, focusRadiusAt, saveOutlineStyle, toneBehind, useSaveOutline } from './save-outline'
+import { FOCUS_CUTOUT_OFFSET, FOCUS_CUTOUT_RADIUS, SAVE_OUTLINE_GAP, SAVE_OUTLINE_GLOW_FADE, SAVE_OUTLINE_INSET, SAVE_OUTLINE_SAVED_FOR, focusRadiusAt, saveOutlineStyle, useSaveOutline } from './save-outline'
 import type { CwaFieldState } from '../../storage/stores/resources/state'
 
 function state(status: CwaFieldState['status']): CwaFieldState {
@@ -94,33 +94,6 @@ describe('useSaveOutline', () => {
     await nextTick()
     scope.stop()
     expect(vi.getTimerCount()).toBe(0)
-  })
-})
-
-describe('toneBehind', () => {
-  function chain(...colours: string[]) {
-    const elements = colours.map(() => document.createElement('div'))
-    elements.reduce((child, parent) => {
-      parent.appendChild(child)
-      return parent
-    })
-    const backgrounds = new Map(elements.map((element, index) => [element as Element, colours[index]!]))
-    return { first: elements[0]!, read: (element: Element) => backgrounds.get(element) ?? 'rgba(0, 0, 0, 0)' }
-  }
-
-  test('reads the first painted background from the selection outwards: a dark site gets the dark set', () => {
-    const { first, read } = chain('rgba(0, 0, 0, 0)', 'rgb(27, 46, 39)', 'rgb(255, 255, 255)')
-    expect(toneBehind(first, read)).toBe('dark')
-  })
-
-  test('a light site gets the light set', () => {
-    const { first, read } = chain('rgba(0, 0, 0, 0)', 'rgb(255, 253, 249)')
-    expect(toneBehind(first, read)).toBe('light')
-  })
-
-  test('with nothing painted, the page is taken as light', () => {
-    const { first, read } = chain('rgba(0, 0, 0, 0)')
-    expect(toneBehind(first, read)).toBe('light')
   })
 })
 

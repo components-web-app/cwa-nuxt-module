@@ -24,8 +24,8 @@ vi.mock('./readiness-config', () => ({
   useReadinessSettings: () => mockUseReadinessSettings(),
 }))
 
-vi.mock('./site-config-lookup', () => ({
-  default: () => ({ fetcher: $fetch.create({ baseURL: origin }) }),
+vi.mock('./api-fetcher', () => ({
+  createApiFetcher: () => ({ fetcher: $fetch.create({ baseURL: origin }) }),
 }))
 
 const servers: http.Server[] = []

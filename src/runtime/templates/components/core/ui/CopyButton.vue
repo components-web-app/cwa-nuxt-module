@@ -2,7 +2,7 @@
 <script setup lang="ts">
 import CwaUiButton from '../../ui/Button.vue'
 import CopyGlyph from './CopyGlyph.vue'
-import { useAnnounce } from './field-context'
+import { useAnnounce } from './announce'
 
 const { text, label, copied, failed } = defineProps<{
   text: string

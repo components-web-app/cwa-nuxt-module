@@ -6,7 +6,7 @@ import { fakeFieldModel } from '../../../../../../playground/app/kit/fake-field-
 import Input from '../../ui/Input.vue'
 import { computed } from 'vue'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
-import { createAnnouncer, IDLE_STATE, useFieldProps } from './field-context'
+import { IDLE_STATE, useFieldProps } from './field-context'
 import type { KitFieldProps } from './field-context'
 
 vi.mock('#cwa/composables/cwa-resource-model', () => ({ useCwaResourceModel: vi.fn() }))
@@ -32,19 +32,6 @@ describe('kit field binding (#459)', () => {
 
     expect(error).toHaveBeenCalledWith('`field="title"` needs a CwaUiManagerTab or CwaUiDialog around it; anywhere else, bind the control with :model or v-model')
     expect(wrapper.get('input').attributes('disabled')).toBeDefined()
-  })
-
-  test('the announcer clears and then sets its message, so the same words are voiced twice', () => {
-    vi.useFakeTimers()
-    const { message, announce } = createAnnouncer()
-
-    announce('Saved')
-    vi.advanceTimersByTime(100)
-    expect(message.value).toBe('Saved')
-    announce('Saved')
-    expect(message.value).toBe('')
-    vi.advanceTimersByTime(100)
-    expect(message.value).toBe('Saved')
   })
 })
 
