@@ -1,7 +1,7 @@
 <!-- The resource manager: the manager bar with its tabs and CTA, and the edit mode click handling. -->
 <script lang="ts" setup>
 import { useSwipeDown } from '#cwa/templates/components/core/ui/swipe-down'
-import { prefersReducedMotion, SHEET_QUERY } from '#cwa/templates/components/core/ui/sheet-media'
+import { matching, prefersReducedMotion, SHEET_QUERY } from '#cwa/templates/components/core/ui/sheet-media'
 import LiveRegion from '#cwa/templates/components/core/ui/LiveRegion.vue'
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, toRaw, toValue, useId, useTemplateRef, watch } from 'vue'
 import type { ComponentPublicInstance } from 'vue'
@@ -31,7 +31,7 @@ import type { PageFieldTarget } from '#cwa/admin/editing/page-fields'
 import { publishBlocked } from '#cwa/admin/publish-permission'
 import { registerBarFields } from '#cwa/admin/saving/write-violations'
 import type { ResourceStackItem } from '#cwa/admin/resource-stack-manager'
-import { matching, useOneBar } from '#cwa/admin/editing/one-bar'
+import { useOneBar } from '#cwa/admin/editing/one-bar'
 import BarTab from '#cwa/templates/components/core/admin/BarTab.vue'
 import { holdScrollPadding } from '#cwa/admin/editing/scroll-padding'
 import { editClickPoints, replayEditClick } from '#cwa/admin/editing/edit-on-click'
