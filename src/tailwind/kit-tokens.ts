@@ -1,5 +1,5 @@
 // The kit's colour tokens, dark and light, and the colour pairs whose contrast the specs check.
-import { badgeLookColours, badgeTintPercent, buttonLookColours, statLookColours } from '../runtime/templates/components/core/ui/kit-looks'
+import { badgeLookColours, badgeTintPercent, buttonLookColours, pressedLookColours, statLookColours } from '../runtime/templates/components/core/ui/kit-looks'
 import type { BadgeTone, ButtonTone, ButtonVariant, KitLookColour, StatTone } from '../runtime/templates/components/core/ui/kit-looks'
 
 export type KitTheme = 'dark' | 'light'
@@ -14,6 +14,7 @@ export const kitColourTokens = [
   { name: 'surface-info', use: 'Information popover, dark in both themes, with white text', dark: '#0c0a09', light: '#1c1917' },
   { name: 'accent-on-info', use: 'An information popover\'s ⓘ and title, and a scheduled status glyph on it', dark: '#60a5fa', light: '#60a5fa' },
   { name: 'muted-on-info', use: 'Secondary text or a muted status glyph on an information popover', dark: '#a8a29e', light: '#a8a29e' },
+  { name: 'warning-on-info', use: 'A draft status glyph on an information popover', dark: '#ffaa00', light: '#ffaa00' },
   { name: 'success-on-info', use: 'A live or saved status glyph on an information popover', dark: '#9cdd05', light: '#9cdd05' },
   { name: 'button', use: 'Soft button fill', dark: '#44403c', light: '#e7e5e4' },
   { name: 'shimmer', use: 'The band sweeping across skeletons', dark: 'rgb(255 255 255 / 0.24)', light: 'rgb(255 255 255 / 0.9)' },
@@ -45,7 +46,7 @@ export const kitColourTokens = [
   { name: 'line-saved', use: 'Bar status line once saved', dark: '#9cdd05', light: '#3f6212' },
   { name: 'line-danger', use: 'Bar status line, error', dark: '#fecaca', light: '#991b1b' },
   { name: 'line-warning', use: 'Bar status line, conflict', dark: '#fcd34d', light: '#92400e' },
-  { name: 'warning', use: 'Conflict and long-wait glyph', dark: '#ffaa00', light: '#b45309' },
+  { name: 'warning', use: 'Draft, conflict and long-wait glyph', dark: '#ffaa00', light: '#b45309' },
   { name: 'danger', use: 'Error glyph', dark: '#fca5a5', light: '#b91c1c' },
   { name: 'danger-fill', use: 'Destructive button fill', dark: '#dc2626', light: '#dc2626' },
   { name: 'danger-fill-hover', use: 'Destructive button hover', dark: '#b91c1c', light: '#b91c1c' },
@@ -104,6 +105,15 @@ function buttonPairs(): KitContrastPair[] {
   }))
 }
 
+function pressedPairs(): KitContrastPair[] {
+  const { text, fill, hover } = pressedLookColours()
+  return [
+    { fg: asKitColour(text), bg: asKitColour(fill), min: 4.5, use: 'A toggle button that is on' },
+    { fg: asKitColour(text), bg: asKitColour(hover), min: 4.5, use: 'A toggle button that is on, on hover' },
+    ...([fill, hover].flatMap(box => (['surface', 'button'] as const).map(bg => ({ fg: asKitColour(box), bg, min: 3 as const, use: `The box of a toggle button that is on, beside ${bg === 'button' ? 'one that is off' : 'the bar'}` })))),
+  ]
+}
+
 function badgePairs(): KitContrastPair[] {
   return badgeTones.flatMap((tone) => {
     const { text, fill, mark } = badgeLookColours(tone)
@@ -135,7 +145,8 @@ export const kitContrastPairs: KitContrastPair[] = [
   { fg: 'fg', bg: 'surface-menu', min: 4.5, use: 'Text in a menu' },
   { fg: 'white', bg: 'surface-info', min: 4.5, use: 'Information popover text and its Close' },
   { fg: 'accent-on-info', bg: 'surface-info', min: 4.5, use: 'Information popover ⓘ, title and links' },
-  { fg: 'muted-on-info', bg: 'surface-info', min: 4.5, use: 'Secondary text, or a draft, new or group glyph, on an information popover' },
+  { fg: 'muted-on-info', bg: 'surface-info', min: 4.5, use: 'Secondary text, or a new or group glyph, on an information popover' },
+  { fg: 'warning-on-info', bg: 'surface-info', min: 3, use: 'Draft glyph on an information popover' },
   { fg: 'success-on-info', bg: 'surface-info', min: 3, use: 'Live or saved glyph on an information popover' },
   { fg: 'fg', bg: 'menu-highlight', min: 4.5, use: 'Highlighted option' },
   { fg: 'fg-secondary', bg: 'menu-highlight', min: 4.5, use: 'A highlighted option\'s description or reason, and a highlighted None' },
@@ -169,7 +180,7 @@ export const kitContrastPairs: KitContrastPair[] = [
   { fg: 'type-static', bg: 'surface', min: 3, use: 'Static page marker' },
   { fg: 'type-dynamic', bg: 'surface', min: 3, use: 'Dynamic page marker' },
   { fg: 'success', bg: 'surface', min: 3, use: 'Reachable page data, dialog edge' },
-  { fg: 'warning', bg: 'surface', min: 3, use: 'Unreachable page data, dialog edge' },
+  { fg: 'warning', bg: 'surface', min: 3, use: 'Draft glyph; unreachable page data, dialog edge' },
   { fg: 'surface', bg: 'warning', min: 4.5, use: 'Unpublished count beside Edit and Done' },
   { fg: 'fg', bg: { tint: 'type-static', percent: 15 }, min: 4.5, use: 'Text on the top bar tinted while editing a page' },
   { fg: 'fg-muted', bg: { tint: 'type-static', percent: 15 }, min: 4.5, use: 'Muted text on the top bar tinted while editing a page' },
@@ -209,6 +220,7 @@ export const kitContrastPairs: KitContrastPair[] = [
   { fg: 'fg-secondary', bg: { tint: 'warning', percent: 10 }, min: 4.5, use: 'Warning alert text' },
   { fg: 'warning', bg: { tint: 'warning', percent: 10 }, min: 3, use: 'Warning alert glyph' },
   ...buttonPairs(),
+  ...pressedPairs(),
   ...badgePairs(),
   ...statPairs(),
   { fg: 'fg', bg: 'button', min: 4.5, use: 'Table header' },

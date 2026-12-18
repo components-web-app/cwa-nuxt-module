@@ -69,9 +69,14 @@ describe('on a phone in edit mode, the manager bar keeps out of the way while th
     return { viewport, wrapper, bar }
   }
 
+  function tap(element: HTMLElement) {
+    element.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+    element.focus()
+  }
+
   function typingInTitle() {
     const parts = setup()
-    title.focus()
+    tap(title)
     parts.viewport.resize({ height: 460 })
     vi.advanceTimersByTime(300)
     expect(barHidden()).toBe(false)
@@ -83,7 +88,7 @@ describe('on a phone in edit mode, the manager bar keeps out of the way while th
 
   test('text on the page taking the focus hides the bar, as the keyboard is about to move', () => {
     setup()
-    title.focus()
+    tap(title)
     expect(barHidden()).toBe(true)
   })
 
@@ -94,19 +99,19 @@ describe('on a phone in edit mode, the manager bar keeps out of the way while th
 
     button.focus()
     onPhone(false)
-    title.focus()
+    tap(title)
     expect(barHidden()).toBe(false)
 
     button.focus()
     onPhone()
     editing.value = false
-    title.focus()
+    tap(title)
     expect(barHidden()).toBe(false)
   })
 
-  test('the bar comes back 250 ms after the focus when no keyboard starts, as selecting a component focuses its text without one', () => {
+  test('the bar comes back 250 ms after the focus when no keyboard starts, as with a hardware one', () => {
     setup()
-    title.focus()
+    tap(title)
     vi.advanceTimersByTime(249)
     expect(barHidden()).toBe(true)
     vi.advanceTimersByTime(1)
@@ -115,7 +120,7 @@ describe('on a phone in edit mode, the manager bar keeps out of the way while th
 
   test('it stays hidden while the visible area keeps resizing, and comes back 300 ms after the last change with the keyboard up', () => {
     const { viewport } = setup()
-    title.focus()
+    tap(title)
     vi.advanceTimersByTime(200)
     viewport.resize({ height: 600 })
     vi.advanceTimersByTime(200)
@@ -136,7 +141,7 @@ describe('on a phone in edit mode, the manager bar keeps out of the way while th
 
   test('with no keyboard up, a scroll of the page leaves the bar alone', () => {
     setup()
-    title.focus()
+    tap(title)
     vi.advanceTimersByTime(250)
     window.dispatchEvent(new Event('scroll'))
     expect(barHidden()).toBe(false)
@@ -144,7 +149,7 @@ describe('on a phone in edit mode, the manager bar keeps out of the way while th
 
   test('moving from one text to another with the keyboard up hides it until things settle, with no scroll of our own', () => {
     typingInTitle()
-    other.focus()
+    tap(other)
     expect(barHidden()).toBe(true)
     expect(scrollBy).not.toHaveBeenCalled()
     vi.advanceTimersByTime(599)
@@ -165,9 +170,55 @@ describe('on a phone in edit mode, the manager bar keeps out of the way while th
 
   test('the text losing the focus with no keyboard up leaves the bar alone', () => {
     setup()
-    title.focus()
+    tap(title)
     vi.advanceTimersByTime(250)
     button.focus()
+    expect(barHidden()).toBe(false)
+  })
+
+  describe('text focused by the page after the tap has ended, which brings no keyboard on iOS', () => {
+    test('is scrolled to smoothly, and the bar stays', () => {
+      vi.spyOn(title, 'getBoundingClientRect').mockReturnValue(rect(500))
+      setup()
+      title.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+      vi.advanceTimersByTime(1)
+      title.focus()
+      expect(scrollBy).toHaveBeenCalledExactlyOnceWith({ top: 500 - (800 - 376 - 40) / 2, behavior: 'smooth' })
+      expect(barHidden()).toBe(false)
+    })
+
+    test('is scrolled to at once under reduced motion', () => {
+      const phone = window.matchMedia
+      vi.stubGlobal('matchMedia', (query: string) => query.includes('reduced-motion') ? { matches: true } : phone(query))
+      vi.spyOn(title, 'getBoundingClientRect').mockReturnValue(rect(500))
+      setup()
+      title.focus()
+      expect(scrollBy).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ behavior: 'auto' }))
+    })
+
+    test('still hides the bar if a keyboard comes after all', () => {
+      const { viewport } = setup()
+      title.focus()
+      viewport.resize({ height: 460 })
+      expect(barHidden()).toBe(true)
+    })
+  })
+
+  test('the field holding the keyboard open scrolls the page and hides the bar as tapped text does, and handing the focus to the editor scrolls no more', () => {
+    setup()
+    const hold = document.body.appendChild(document.createElement('input'))
+    hold.setAttribute('data-cwa-keyboard-hold', '')
+    vi.spyOn(hold, 'getBoundingClientRect').mockReturnValue(rect(500))
+    hold.focus()
+    expect(scrollBy).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ behavior: 'auto' }))
+    expect(barHidden()).toBe(true)
+
+    vi.advanceTimersByTime(200)
+    title.focus()
+    expect(scrollBy).toHaveBeenCalledTimes(1)
+    vi.advanceTimersByTime(599)
+    expect(barHidden()).toBe(true)
+    vi.advanceTimersByTime(1)
     expect(barHidden()).toBe(false)
   })
 
@@ -175,16 +226,16 @@ describe('on a phone in edit mode, the manager bar keeps out of the way while th
     test('guessing 47% of the screen for a keyboard never seen', () => {
       vi.spyOn(title, 'getBoundingClientRect').mockReturnValue(rect(500))
       setup()
-      title.focus()
-      expect(scrollBy).toHaveBeenCalledExactlyOnceWith({ top: 500 - (800 - 376 - 40) / 2 })
+      tap(title)
+      expect(scrollBy).toHaveBeenCalledExactlyOnceWith({ top: 500 - (800 - 376 - 40) / 2, behavior: 'auto' })
     })
 
     test('using the height this phone\'s keyboard had last time', () => {
       localStorage.setItem(KEYBOARD_HEIGHT_KEY, '300')
       vi.spyOn(title, 'getBoundingClientRect').mockReturnValue(rect(500))
       setup()
-      title.focus()
-      expect(scrollBy).toHaveBeenCalledExactlyOnceWith({ top: 500 - (800 - 300 - 40) / 2 })
+      tap(title)
+      expect(scrollBy).toHaveBeenCalledExactlyOnceWith({ top: 500 - (800 - 300 - 40) / 2, behavior: 'auto' })
     })
 
     test('and the height the keyboard had in this visit before any other, which is also kept for the next', () => {
@@ -197,14 +248,14 @@ describe('on a phone in edit mode, the manager bar keeps out of the way while th
       vi.advanceTimersByTime(1200)
       scrollBy.mockClear()
       vi.spyOn(other, 'getBoundingClientRect').mockReturnValue(rect(500))
-      other.focus()
-      expect(scrollBy).toHaveBeenCalledExactlyOnceWith({ top: 500 - (800 - 340 - 40) / 2 })
+      tap(other)
+      expect(scrollBy).toHaveBeenCalledExactlyOnceWith({ top: 500 - (800 - 340 - 40) / 2, behavior: 'auto' })
     })
 
     test('text already where it will be is not moved', () => {
       vi.spyOn(title, 'getBoundingClientRect').mockReturnValue(rect(193))
       setup()
-      title.focus()
+      tap(title)
       expect(scrollBy).not.toHaveBeenCalled()
     })
   })
@@ -213,7 +264,7 @@ describe('on a phone in edit mode, the manager bar keeps out of the way while th
     test('a caret under the bar is scrolled to a third of the way down what shows, and the bar waits for that scroll to settle', () => {
       const { viewport, bar } = setup()
       vi.spyOn(bar, 'offsetHeight', 'get').mockReturnValue(160)
-      title.focus()
+      tap(title)
       scrollBy.mockClear()
       vi.spyOn(title, 'getBoundingClientRect').mockReturnValue(rect(400))
       viewport.resize({ height: 460 })
@@ -227,7 +278,7 @@ describe('on a phone in edit mode, the manager bar keeps out of the way while th
     test('a caret above what shows is scrolled down to the same place', () => {
       const { viewport, bar } = setup()
       vi.spyOn(bar, 'offsetHeight', 'get').mockReturnValue(160)
-      title.focus()
+      tap(title)
       scrollBy.mockClear()
       vi.spyOn(title, 'getBoundingClientRect').mockReturnValue(rect(-60))
       viewport.resize({ height: 460 })
@@ -238,7 +289,7 @@ describe('on a phone in edit mode, the manager bar keeps out of the way while th
     test('a caret in view is never moved, and a scroll made after the check is never undone', () => {
       const { viewport, bar } = setup()
       vi.spyOn(bar, 'offsetHeight', 'get').mockReturnValue(160)
-      title.focus()
+      tap(title)
       viewport.resize({ height: 460 })
       vi.advanceTimersByTime(300)
       expect(barHidden()).toBe(false)
@@ -254,7 +305,7 @@ describe('on a phone in edit mode, the manager bar keeps out of the way while th
 
   test('while typing, the bar is lifted by how far its bottom is below what shows, even when iOS reports the wrong offset for the visible area', () => {
     const { viewport } = setup()
-    title.focus()
+    tap(title)
     viewport.resize({ height: 460, offsetTop: 330 })
     expect(barInset()).toBe(800 - 460)
     button.focus()
@@ -280,7 +331,7 @@ describe('on a phone in edit mode, the manager bar keeps out of the way while th
 
     test('fades out and in with the bar, on the bar\'s own timing', () => {
       const { bar } = typingInTitle()
-      other.focus()
+      tap(other)
       expect(cover()!.style.opacity).toBe('0')
       expect(cover()!.style.transition).toBe(HIDE_FADE)
       expect(bar.style.transition).toBe(HIDE_FADE)
@@ -313,7 +364,7 @@ describe('on a phone in edit mode, the manager bar keeps out of the way while th
 
   test('leaving edit mode shows the bar and leaves nothing behind', async () => {
     typingInTitle()
-    other.focus()
+    tap(other)
     editing.value = false
     await Promise.resolve()
     expect(barHidden()).toBe(false)

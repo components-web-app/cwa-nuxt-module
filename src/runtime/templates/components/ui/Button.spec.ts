@@ -464,4 +464,42 @@ describe('CwaUiButton (#456)', () => {
 
     expect(wrapper.get('[data-testid="button-short-label"]').text()).toBe('Publish')
   })
+
+  describe('a toggle button, such as Bold in an editor\'s panel', () => {
+    const toggle = (pressed?: boolean, props: Record<string, unknown> = {}) => mount(Button, { props: { label: 'Bold', icon: Plus, iconOnly: true, variant: 'ghost', pressed, ...props }, attachTo: document.body })
+
+    test('says whether it is on or off under one unchanging name, and a button that is not a toggle says neither', () => {
+      expect(toggle(true).attributes()).toMatchObject({ 'aria-pressed': 'true', 'aria-label': 'Bold' })
+      expect(toggle(false).attributes()).toMatchObject({ 'aria-pressed': 'false', 'aria-label': 'Bold' })
+      expect(toggle().attributes('aria-pressed')).toBeUndefined()
+    })
+
+    test.each(['ghost', 'soft', 'solid'] as const)('while on, a %s button is the text colour with the surface\'s glyph on it, so a box appears whatever colours the admin can tell apart, and it keeps its size', (variant) => {
+      const on = toggle(true, { variant })
+      const off = toggle(false, { variant })
+
+      expect(shownFill(on.element)).toBe('fg')
+      expect(shownFill(off.element)).not.toBe('fg')
+      expect(hoverClasses(on.classes())).toEqual(['cwa:hover:bg-fg-secondary'])
+      expect(failingInk(on.element)).toEqual([])
+      const size = (classes: string[]) => classes.filter(name => /^cwa:(pointer-coarse:)?(h|w|px|border|shadow|font)-/.test(name))
+      expect(size(on.classes())).toEqual(size(off.classes()))
+    })
+
+    test('is 44px on touch and square', () => {
+      expect(toggle(true).classes()).toEqual(expect.arrayContaining(['cwa:pointer-coarse:h-hit', 'cwa:pointer-coarse:w-hit']))
+      expect(toggle(true).classes().some(name => name.includes('rounded'))).toBe(false)
+    })
+
+    test('a disabled toggle still says it is on, and has no hover', () => {
+      const wrapper = toggle(true, { disabled: true })
+
+      expect(wrapper.attributes('aria-pressed')).toBe('true')
+      expect(hoverClasses(wrapper.classes())).toEqual([])
+    })
+
+    test.each([true, false])('has no axe violations with pressed %s', async (pressed) => {
+      expect(await axe(toggle(pressed).element as HTMLElement)).toHaveNoViolations()
+    })
+  })
 })

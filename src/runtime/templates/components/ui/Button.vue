@@ -1,4 +1,4 @@
-<!-- The kit button: soft, solid or ghost, with icon, loading state, disabled reason and a split options menu. -->
+<!-- The kit button: soft, solid or ghost, with icon, loading state, pressed state, disabled reason and a split options menu. -->
 <script setup lang="ts">
 import { focusRing } from '#cwa/templates/components/core/ui/focus-ring'
 import { computed, defineAsyncComponent, ref, useId, useTemplateRef, watch } from 'vue'
@@ -6,7 +6,7 @@ import type { Component } from 'vue'
 import Spinner from './Spinner.vue'
 import Menu from './Menu.vue'
 import type { MenuEntry, MenuItem } from '../core/ui/menu-entries'
-import { buttonLooks, openTriggerMark } from '../core/ui/kit-looks'
+import { buttonLooks, openTriggerMark, pressedLook } from '../core/ui/kit-looks'
 import type { ButtonTone, ButtonVariant } from '../core/ui/kit-looks'
 
 const {
@@ -27,6 +27,7 @@ const {
   ariaLabel,
   stretch = false,
   truncate = false,
+  pressed = undefined,
   onBlocked,
 } = defineProps<{
   label?: string
@@ -47,6 +48,7 @@ const {
   ariaLabel?: string
   stretch?: boolean
   truncate?: boolean
+  pressed?: boolean
   onBlocked?: () => void
 }>()
 
@@ -94,8 +96,8 @@ const classes = computed(() => {
     boxClasses.value,
     truncate ? 'cwa:min-w-0 cwa:max-w-full' : 'cwa:shrink-0',
     size === 'sm' ? 'cwa:text-helper' : 'cwa:text-label',
-    look.rest,
-    inactive.value ? '' : [look.hover, look.open, iconOnly ? '' : openTriggerMark],
+    pressed ? pressedLook.rest : look.rest,
+    inactive.value ? '' : pressed ? pressedLook.hover : [look.hover, look.open, iconOnly ? '' : openTriggerMark],
     disabled ? 'cwa:opacity-50 cwa:cursor-not-allowed' : loading ? 'cwa:cursor-progress' : 'cwa:cursor-pointer',
   ]
 })
@@ -181,6 +183,7 @@ function onClick(event: MouseEvent) {
     :aria-label="iconOnly ? label : ariaLabel"
     :aria-disabled="inactive ? 'true' : undefined"
     :aria-busy="loading ? 'true' : undefined"
+    :aria-pressed="pressed"
     :aria-describedby="reason ? reasonId : undefined"
     :title="reason"
     class="cwa:inline-flex cwa:items-center cwa:justify-center cwa:gap-2 cwa:whitespace-nowrap cwa:font-semibold cwa:leading-5 cwa:transition-colors cwa:duration-(--cwa-duration-fast) cwa:ease-out cwa:motion-reduce:transition-none"

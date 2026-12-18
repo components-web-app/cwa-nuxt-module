@@ -17,6 +17,7 @@
   --color-surface-info: #0c0a09;
   --color-accent-on-info: #60a5fa;
   --color-muted-on-info: #a8a29e;
+  --color-warning-on-info: #ffaa00;
   --color-success-on-info: #9cdd05;
   --color-button: #44403c;
   --color-shimmer: rgb(255 255 255 / 0.24);
@@ -642,6 +643,35 @@
 @keyframes cwa-sub-view-back {
   from {
     transform: translateX(-2rem);
+  }
+}
+
+@keyframes cwa-panel-in {
+  from {
+    opacity: 0;
+    translate: 0 1rem;
+  }
+}
+
+@keyframes cwa-panel-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@utility panel-leave {
+  pointer-events: none;
+
+  > * {
+    animation: cwa-panel-out 150ms ease-out forwards;
+  }
+}
+
+@utility panel-swap {
+  pointer-events: none;
+
+  > * {
+    animation: cwa-panel-out 150ms ease-out 250ms forwards;
   }
 }
 

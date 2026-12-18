@@ -70,6 +70,22 @@ describe('CwaUiManagerTab (#459)', () => {
     expect(fields).toEqual(['title'])
   })
 
+  test('a row whose contents change, such as a panel\'s Link view taking the place of its buttons, shows its arrows for what is in it now', async () => {
+    const wide = ref(false)
+    const wrapper = mount(defineComponent({ setup: () => () => h(ManagerTab, () => [h('span', { class: { wide: wide.value } }, 'x')]) }))
+    const row = wrapper.get('[data-testid="manager-tab"] > div').element
+    Object.defineProperty(row, 'clientWidth', { value: 300 })
+    Object.defineProperty(row, 'scrollWidth', { get: () => wide.value ? 900 : 300 })
+    expect(wrapper.find('[data-testid="scroll-end"]').exists()).toBe(false)
+
+    for (const now of [true, false]) {
+      wide.value = now
+      await nextTick()
+      await nextTick()
+      expect(wrapper.find('[data-testid="scroll-end"]').exists()).toBe(now)
+    }
+  })
+
   test('a row that does not overflow is not a tab stop; one that does is a named, focusable region with fades', async () => {
     const wrapper = mount(ManagerTab, { slots: { default: () => h('span', 'x') } })
     const row = wrapper.get('[data-testid="manager-tab"] > div')

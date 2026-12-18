@@ -1,6 +1,7 @@
 <!-- A dialog sub-view with its own title and Back, which keeps the dialog's scroll and focus. -->
 <script setup lang="ts">
 import { focusRingInset } from '#cwa/templates/components/core/ui/focus-ring'
+import { belongsToOpenControl } from '#cwa/templates/components/core/ui/escape-owner'
 import { nextTick, onBeforeUnmount, ref, useId, useTemplateRef, watch } from 'vue'
 
 const { open, title = '', backLabel, initialFocus, returnFocus, padded = false } = defineProps<{
@@ -64,13 +65,6 @@ watch(() => open, async (isOpen, wasOpen) => {
   opener = null
 })
 
-function layerAbove() {
-  const scope = keyScope
-  return !!scope && [...document.querySelectorAll<HTMLElement>('[data-dismissable-layer]')].some(layer => layer !== scope
-    && !layer.closest('[hidden]')
-    && !!(scope.compareDocumentPosition(layer) & Node.DOCUMENT_POSITION_FOLLOWING))
-}
-
 function editable(target: EventTarget | null) {
   return !!(target as Element | null)?.closest?.('input, textarea, [contenteditable]:not([contenteditable="false"])')
 }
@@ -79,7 +73,7 @@ function onKeydown(event: KeyboardEvent) {
   if (event.defaultPrevented) {
     return
   }
-  if ((event.target as Element | null)?.closest?.('[aria-expanded="true"]') || layerAbove()) {
+  if (belongsToOpenControl(event, keyScope)) {
     return
   }
   if (event.key === 'Escape' || (event.altKey && event.key === 'ArrowLeft' && !editable(event.target))) {

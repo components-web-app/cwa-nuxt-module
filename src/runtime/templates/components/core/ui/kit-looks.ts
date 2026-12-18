@@ -20,6 +20,8 @@ export const buttonLooks: Record<ButtonVariant, Record<ButtonTone, { rest: strin
   },
 }
 
+export const pressedLook = { rest: 'cwa:bg-fg cwa:text-surface', hover: 'cwa:hover:bg-fg-secondary' }
+
 export const openTriggerMark = 'cwa:aria-expanded:shadow-[inset_0_-2px_0_currentColor]'
 
 export const hoverLine = 'cwa:before:absolute cwa:before:inset-x-0 cwa:before:bottom-0 cwa:before:h-0.5 cwa:before:origin-left cwa:before:scale-x-0 cwa:before:bg-fg cwa:before:transition-transform cwa:before:duration-(--cwa-duration-indicator) cwa:before:ease-(--cwa-ease-out) cwa:before:content-[""] cwa:hover:before:scale-x-100 cwa:motion-reduce:before:transition-none'
@@ -79,6 +81,14 @@ export function buttonLookColours(variant: ButtonVariant, tone: ButtonTone) {
     rest: { fg: text, bg: colourOf(rest, 'bg')! },
     hover: { fg: colourOf(hover, 'text', 'hover:') ?? text, bg: colourOf(hover, 'bg', 'hover:')! },
     open: { fg: colourOf(open, 'text', 'aria-expanded:') ?? text, bg: colourOf(open, 'bg', 'aria-expanded:')! },
+  }
+}
+
+export function pressedLookColours() {
+  return {
+    text: colourOf(pressedLook.rest, 'text')!,
+    fill: colourOf(pressedLook.rest, 'bg')!,
+    hover: colourOf(pressedLook.hover, 'bg', 'hover:')!,
   }
 }
 

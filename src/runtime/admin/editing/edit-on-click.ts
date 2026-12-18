@@ -1,4 +1,6 @@
 // Replays a selecting click on on-page text, putting the caret or selection in the editor under it.
+import type { KeyboardHold } from './keyboard-hold'
+
 export interface EditPoint {
   x: number
   y: number
@@ -84,9 +86,11 @@ export function editClickPoints(event: MouseEvent, down: { target: EventTarget |
   return down && selection && !selection.isCollapsed ? { start: { x: down.x, y: down.y }, end: click, anchors } : { start: click, anchors }
 }
 
-function placeCaret(points: EditPoints, dom: EditClickDom) {
-  const editor = document.activeElement
+function placeCaret(points: EditPoints, dom: EditClickDom, keyboard?: KeyboardHold) {
   const under = dom.elementFromPoint(points.start.x, points.start.y)
+  const opened = under?.closest<HTMLElement>('[contenteditable]:not([contenteditable="false"])')
+  opened && keyboard?.handTo(opened)
+  const editor = document.activeElement
   if (!(editor instanceof HTMLElement) || !editor.isContentEditable || !under || !editor.contains(under)) {
     return false
   }
@@ -96,16 +100,17 @@ function placeCaret(points: EditPoints, dom: EditClickDom) {
     const to = end && editor.contains(end.node) ? end : start
     window.getSelection()?.setBaseAndExtent(start.node, start.offset, to.node, to.offset)
   }
+  keyboard?.typeInto(editor)
   return true
 }
 
-export async function replayEditClick(stack: ClickReplayer, points: EditPoints, dom: EditClickDom = browser) {
+export async function replayEditClick(stack: ClickReplayer, points: EditPoints, dom: EditClickDom = browser, keyboard?: KeyboardHold) {
   let interrupted = false
   const interrupt = () => {
     interrupted = true
   }
   document.addEventListener('pointerdown', interrupt, true)
-  document.addEventListener('keydown', interrupt, true)
+  keyboard || document.addEventListener('keydown', interrupt, true)
   try {
     await dom.frame()
     const { x, y } = followed(points, dom).start
@@ -123,12 +128,13 @@ export async function replayEditClick(stack: ClickReplayer, points: EditPoints, 
     }
     for (let frame = 0; frame < EDIT_CARET_FRAMES; frame++) {
       await dom.frame()
-      if (interrupted || placeCaret(followed(points, dom), dom)) {
+      if (interrupted || placeCaret(followed(points, dom), dom, keyboard)) {
         return
       }
     }
   }
   finally {
+    keyboard?.release()
     document.removeEventListener('pointerdown', interrupt, true)
     document.removeEventListener('keydown', interrupt, true)
   }
