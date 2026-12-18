@@ -11,6 +11,7 @@ Use this release in place of 2.0.0-alpha.61, whose phone editing could scroll ta
 ### Fixed
 
 - On a phone, tapping a title or other single-line text no longer scrolls it off the top of the screen with no keyboard, as it did in 2.0.0-alpha.61 [#782](https://github.com/components-web-app/cwa-nuxt-module/pull/782)
+- On a phone, Publish and the manager bar's other buttons work on the first press while you are typing (PR pending)
 
 ## [2.0.0-alpha.61] - 2026-12-18
 

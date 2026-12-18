@@ -88,11 +88,19 @@ export function useKeyboardScroller(bar: () => HTMLElement | null | undefined, s
     catch { return }
   }
 
-  function onMousedown() {
+  const pressesBar = (node: EventTarget | null) => onPhone() && keyboardShown() && inBar(node) && !isTypedField(node) && isTypedField(document.activeElement)
+
+  function onMousedown(e: MouseEvent) {
+    pressesBar(e.target) && e.preventDefault()
     tapping = true
     setTimeout(() => {
       tapping = false
     })
+  }
+
+  function onClick(e: MouseEvent) {
+    const field = document.activeElement
+    pressesBar(e.target) && inBar(field) && (field as HTMLElement).blur()
   }
 
   function scrollBeforeKeyboard(el: HTMLElement, behavior: ScrollBehavior = 'auto') {
@@ -195,12 +203,14 @@ export function useKeyboardScroller(bar: () => HTMLElement | null | undefined, s
 
   onMounted(() => {
     document.addEventListener('mousedown', onMousedown, true)
+    document.addEventListener('click', onClick, true)
     document.addEventListener('focusin', onFocusIn)
     document.addEventListener('focusout', onFocusOut)
   })
 
   onBeforeUnmount(() => {
     document.removeEventListener('mousedown', onMousedown, true)
+    document.removeEventListener('click', onClick, true)
     document.removeEventListener('focusin', onFocusIn)
     document.removeEventListener('focusout', onFocusOut)
     clearTimeout(showTimer)

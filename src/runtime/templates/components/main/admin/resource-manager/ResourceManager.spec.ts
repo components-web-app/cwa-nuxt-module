@@ -799,6 +799,49 @@ describe('ResourceManager', () => {
       })
     })
 
+    describe('when the selection empties while page text has the focus, as after Publish pressed while typing', () => {
+      async function typing(phone = true, tag = 'h1') {
+        vi.useFakeTimers()
+        onPhone(phone)
+        const item = { iri: '/component/1', displayName: 'Title', managerTabs: [{ name: 'FieldTab', render: () => h('div') }] }
+        const currentStackItem = ref<any>(item)
+        cwaState.cwa = makeCwa({ stackManager: makeStackManager({ showManager: ref(true), currentStackItem }), isEditing: true })
+        const wrapper = await mountManager(document.body)
+        const field = document.body.appendChild(document.createElement(tag))
+        tag === 'h1' && (field.contentEditable = 'true')
+        field.focus()
+        return { wrapper, currentStackItem, item, field }
+      }
+
+      afterEach(() => {
+        vi.useRealTimers()
+        document.body.replaceChildren()
+      })
+
+      test.each([
+        ['on a phone typing ends, so the keyboard goes with the bar and nothing more is typed into a component no longer selected', true, 'h1', false],
+        ['on a desktop the caret stays', false, 'h1', true],
+        ['an input of the app\'s own, whose tap is what emptied it, keeps the focus', true, 'input', true],
+      ])('%s', async (_, phone, tag, keeps) => {
+        const { currentStackItem, field } = await typing(phone, tag)
+        currentStackItem.value = undefined
+        await nextTick()
+        vi.advanceTimersByTime(100)
+        expect(document.activeElement === field).toBe(keeps)
+      })
+
+      test('another component selected straight after, whose editor already has the focus, keeps it', async () => {
+        const { currentStackItem, item, field } = await typing()
+        currentStackItem.value = undefined
+        await nextTick()
+        vi.advanceTimersByTime(50)
+        currentStackItem.value = { ...item, iri: '/component/2' }
+        await nextTick()
+        vi.advanceTimersByTime(500)
+        expect(document.activeElement).toBe(field)
+      })
+    })
+
     test('a selection with no display name names its tablist Settings (#461)', async () => {
       const stackManager = makeStackManager({
         showManager: ref(true),
