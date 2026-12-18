@@ -309,7 +309,7 @@ describe('replayEditClick (#648)', () => {
 })
 
 describe('replayEditClick with the keyboard held open by the tap', () => {
-  const held = () => ({ handTo: vi.fn((editor: HTMLElement) => editor.focus()), typeInto: vi.fn(), release: vi.fn() })
+  const held = () => ({ handTo: vi.fn((editor: HTMLElement) => editor.focus()), moveTo: vi.fn(), typeInto: vi.fn(), release: vi.fn() })
 
   function editor(editable = 'true') {
     const element = document.body.appendChild(document.createElement('div'))
@@ -327,6 +327,14 @@ describe('replayEditClick with the keyboard held open by the tap', () => {
     expect(keyboard.handTo).toHaveBeenCalledExactlyOnceWith(element)
     expect(window.getSelection()!.anchorOffset).toBe(4)
     expect(keyboard.release).toHaveBeenCalledOnce()
+  })
+
+  test('keeps the unseen field on the tapped text while the page moves', async () => {
+    const element = editor()
+    const text = element.querySelector('p')!
+    const keyboard = held()
+    await replayEditClick(stack(), { start: { x: 40, y: 112 }, anchors: [{ element: text, left: 0, top: 100 }] }, { ...dom(() => text, () => ({ node: textOf(text)!, offset: 4 })), rectOf: () => ({ left: 0, top: 46, width: 100, height: 20 }) }, keyboard)
+    expect(keyboard.moveTo).toHaveBeenCalledWith({ x: 40, y: 58 })
   })
 
   test('waits for an editor that is still read-only', async () => {

@@ -1633,7 +1633,42 @@ describe('ResourceManager', () => {
         await flushPromises()
         stop()
 
-        expect(replayEditClick).toHaveBeenCalledWith(expect.anything(), expect.anything(), undefined, { handTo: expect.any(Function), typeInto: expect.any(Function), release: expect.any(Function) })
+        expect(replayEditClick).toHaveBeenCalledWith(expect.anything(), expect.anything(), undefined, { moveTo: expect.any(Function), handTo: expect.any(Function), typeInto: expect.any(Function), release: expect.any(Function) })
+      })
+
+      test('an editor that opened and took the focus during the tap, as a title does, keeps it, or it closes and the page scrolls twice', async () => {
+        const { text, component } = page()
+        const { replayEditClick, stop } = await setUp()
+        const editor = document.createElement('span')
+        editor.setAttribute('contenteditable', 'true')
+        editor.tabIndex = 0
+        text.addEventListener('click', () => {
+          component.append(editor)
+          editor.focus()
+        })
+
+        press(text, 64, 18)
+        release(text, 64, 18)
+        expect(held()).toBeNull()
+        expect(document.activeElement).toBe(editor)
+        await flushPromises()
+        stop()
+        expect(replayEditClick).toHaveBeenCalledWith(expect.anything(), expect.anything(), undefined, undefined)
+      })
+
+      test('an editor still open in another component does not count: the tapped text gets the keyboard', async () => {
+        const { text } = page()
+        const { stop } = await setUp()
+        const other = document.body.appendChild(document.createElement('div')).appendChild(document.createElement('div'))
+        other.setAttribute('contenteditable', 'true')
+        other.tabIndex = 0
+        other.focus()
+
+        press(text, 64, 18)
+        release(text, 64, 18)
+        expect(held()).toBe(document.activeElement)
+        await flushPromises()
+        stop()
       })
 
       test('a selection that is refused lets the keyboard go', async () => {

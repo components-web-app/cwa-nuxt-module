@@ -2,6 +2,7 @@
 const HOLD = 'data-cwa-keyboard-hold'
 
 export interface KeyboardHold {
+  moveTo: (point: { x: number, y: number }) => void
   handTo: (editor: HTMLElement) => void
   typeInto: (editor: HTMLElement) => void
   release: () => void
@@ -22,8 +23,6 @@ export function holdKeyboard(point: { x: number, y: number }): KeyboardHold | un
   field.autocomplete = 'off'
   Object.assign(field.style, {
     position: 'absolute',
-    left: `${point.x + window.scrollX}px`,
-    top: `${point.y + window.scrollY - 10}px`,
     width: '1px',
     height: '20px',
     margin: '0',
@@ -34,9 +33,14 @@ export function holdKeyboard(point: { x: number, y: number }): KeyboardHold | un
     fontSize: '16px',
     pointerEvents: 'none',
   })
+  const moveTo = ({ x, y }: { x: number, y: number }) => {
+    Object.assign(field.style, { left: `${x + window.scrollX}px`, top: `${y + window.scrollY - 10}px` })
+  }
+  moveTo(point)
   document.body.appendChild(field)
   field.focus({ preventScroll: true })
   return {
+    moveTo,
     handTo(editor) {
       document.activeElement === field && editor.focus({ preventScroll: true })
     },
