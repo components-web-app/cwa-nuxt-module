@@ -1,7 +1,7 @@
 <!-- One Dashboard card: an icon, a link or button, a description and an optional total. -->
 <template>
   <li
-    class="cwa:relative cwa:grid cwa:min-h-14 cwa:grid-cols-[1.5rem_minmax(0,1fr)_auto] cwa:content-start cwa:items-start cwa:gap-x-3.5 cwa:bg-surface cwa:px-4.5 cwa:py-4 cwa:text-fg-muted"
+    class="cwa:relative cwa:grid cwa:min-h-14 cwa:grid-cols-[1.5rem_minmax(0,1fr)_minmax(3rem,auto)] cwa:content-start cwa:items-start cwa:gap-x-3.5 cwa:bg-surface cwa:px-4.5 cwa:py-4 cwa:text-fg-muted"
     :class="hoverLine"
   >
     <span

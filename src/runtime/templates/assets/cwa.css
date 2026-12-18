@@ -1191,8 +1191,8 @@
 .cwa\:grid-cols-7 {
   grid-template-columns: repeat(7, minmax(0, 1fr));
 }
-.cwa\:grid-cols-\[1\.5rem_minmax\(0\,1fr\)_auto\] {
-  grid-template-columns: 1.5rem minmax(0,1fr) auto;
+.cwa\:grid-cols-\[1\.5rem_minmax\(0\,1fr\)_minmax\(3rem\,auto\)\] {
+  grid-template-columns: 1.5rem minmax(0,1fr) minmax(3rem,auto);
 }
 .cwa\:grid-cols-\[1rem_1fr_auto\] {
   grid-template-columns: 1rem 1fr auto;
