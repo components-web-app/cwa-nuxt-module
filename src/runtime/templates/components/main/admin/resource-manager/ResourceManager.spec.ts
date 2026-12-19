@@ -1334,6 +1334,38 @@ describe('ResourceManager', () => {
       expect(wrapper.findComponent({ name: 'LinkMenu' }).props()).toEqual({ stack: linkStack, type: 'layout', point: { x: 120, y: 80 }, link })
     })
 
+    test.each(['true', 'plaintext-only'])('a click on a link inside text being edited (contenteditable="%s") puts the cursor in it as a click on any of its text does, and opens no link menu', async (editable) => {
+      const { link, inner } = linkWith()
+      const editor = document.createElement('div')
+      editor.setAttribute('contenteditable', editable)
+      editor.append(link)
+      const { wrapper, stackManager } = await click(inner)
+
+      expect(wrapper.findComponent({ name: 'LinkMenu' }).exists()).toBe(false)
+      expect(stackManager.selectStackIndex).toHaveBeenCalledWith(0, false)
+      expect(stackManager.restorePreviousStack).not.toHaveBeenCalled()
+    })
+
+    test('a click on a link in text whose editor is read-only still opens the link menu', async () => {
+      const { link, inner } = linkWith()
+      const editor = document.createElement('div')
+      editor.setAttribute('contenteditable', 'false')
+      editor.append(link)
+      const { wrapper } = await click(inner)
+
+      expect(wrapper.findComponent({ name: 'LinkMenu' }).props('link')).toBe(link)
+    })
+
+    test('a click in the editable label of a link edits the label, and opens no link menu', async () => {
+      const { link, inner } = linkWith()
+      inner.setAttribute('contenteditable', 'plaintext-only')
+      const { wrapper, stackManager } = await click(inner)
+
+      expect(link.contains(inner)).toBe(true)
+      expect(wrapper.findComponent({ name: 'LinkMenu' }).exists()).toBe(false)
+      expect(stackManager.selectStackIndex).toHaveBeenCalledWith(0, false)
+    })
+
     test('a link in the other scope opens no menu while the scope confirm is open, and opens it once the switch is confirmed', async () => {
       const { inner } = linkWith()
       let answer!: (value: boolean) => void

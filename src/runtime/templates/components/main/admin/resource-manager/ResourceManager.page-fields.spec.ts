@@ -274,6 +274,27 @@ describe('elements marked as page settings fields (#540)', () => {
     expect(selects()).not.toHaveBeenCalled()
   })
 
+  test.each(['true', 'plaintext-only'])('a link in text being edited (contenteditable="%s") inside a marked element is part of that text: no link menu and no settings open, and nothing is selected', async (editable) => {
+    const at = page(`<div data-cwa-page-field="title"><div contenteditable="${editable}"><a href="/blog"><b id="at">T</b></a></div></div>`)
+    await mountManager()
+
+    const event = await click(at)
+
+    expect(menu().exists()).toBe(false)
+    expect(isOpen()).toBe(false)
+    expect(selects()).not.toHaveBeenCalled()
+    expect(event.defaultPrevented).toBe(false)
+  })
+
+  test('a link in read-only text inside a marked element still opens the link menu', async () => {
+    const at = page('<div data-cwa-page-field="title"><div contenteditable="false"><a id="link" href="/blog"><b id="at">T</b></a></div></div>')
+    await mountManager()
+
+    await click(at)
+
+    expect(menu().props('link')).toBe(document.getElementById('link'))
+  })
+
   test('a button that is marked itself opens the settings', async () => {
     const at = page('<button id="at" data-cwa-page-field="title">Edit title</button>')
     await mountManager()

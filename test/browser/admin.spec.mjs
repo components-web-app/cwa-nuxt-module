@@ -6288,3 +6288,45 @@ test('156. entering and leaving edit mode never removes or moves the text of a t
   const leaving = await sampledLayoutTexts(page, 45)
   assert(leaving.length === 0, `Leaving edit mode removed or moved: ${[...new Set(leaving)].join(', ')}`)
 })
+
+test('157. a click, and on a phone a tap, on a link in rich text being edited puts the cursor in the link, with no link menu, and what is typed goes in it and is saved', async ({ cwa: t }) => {
+  const { page, base, seed } = t
+  const html = '<p>Opening words</p><p><a href="/elsewhere">linked words</a></p>'
+  const draft = await t.api.patch(seed.iris.source, { html })
+  t.api.track(draft['@id'])
+  const cookies = await page.context().cookies()
+  for (const { touch, width, before, typed, linked } of [
+    { touch: false, width: 1280, before: 'linked words', typed: '!', linked: 'linked! words' },
+    { touch: true, width: 390, before: 'linked! words', typed: '?', linked: 'linked?! words' },
+  ]) {
+    const context = await page.context().browser().newContext({ ignoreHTTPSErrors: true, viewport: { width, height: 800 }, hasTouch: touch, isMobile: touch })
+    await context.addCookies(cookies)
+    const tab = await context.newPage()
+    const press = locator => touch ? locator.tap() : locator.click()
+    const how = touch ? 'tap' : 'click'
+    await tab.goto(`${base}${seed.paths.home}`)
+    await press(tab.getByRole('button', { name: 'Edit', exact: true }))
+    await tab.getByRole('button', { name: 'Done', exact: true }).waitFor()
+    await press(tab.getByText('Opening words', { exact: true }).first())
+    const editor = tab.locator('.ProseMirror[contenteditable=true]').filter({ hasText: 'Opening words' })
+    await editor.waitFor()
+    await eventually(() => editor.evaluate(element => element === document.activeElement), `The ${how} on the text did not start editing it`)
+    await tab.waitForLoadState('networkidle')
+    await eventually(async () => await editor.locator('a').textContent() === before, `The editor does not hold "${before}" before the ${how}`)
+
+    await press(editor.locator('a'))
+    await eventually(() => editor.evaluate(element => element === document.activeElement && !!document.getSelection().anchorNode?.parentElement?.closest('a')), `The ${how} on the link did not put the cursor in it`)
+    await tab.waitForLoadState('networkidle')
+    assert(!(await linkMenu(tab).count()), `The ${how} on the link opened the link menu`)
+    assert(new URL(tab.url()).pathname === seed.paths.home, `The ${how} on the link left the page`)
+
+    await editor.locator('a').evaluate(link => document.getSelection().collapse(link.firstChild, 'linked'.length))
+    await tab.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
+    const saved = tab.waitForResponse(response => response.request().method() === 'PATCH' && (response.request().postData() ?? '').includes(linked))
+    await tab.keyboard.type(typed)
+    assert((await saved).ok(), `What was typed in the link after the ${how} was not saved`)
+    assert(await editor.locator('a').textContent() === linked, `The link reads ${await editor.locator('a').textContent()}`)
+    await tab.waitForLoadState('networkidle')
+    await context.close()
+  }
+})
