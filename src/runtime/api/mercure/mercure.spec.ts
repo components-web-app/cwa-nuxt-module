@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
 import { createTestingPinia } from '@pinia/testing'
-import { setActivePinia } from 'pinia'
+import { createPinia, setActivePinia } from 'pinia'
 import { consola as logger } from 'consola'
 import { computed } from 'vue'
 import { flushPromises } from '@vue/test-utils'
@@ -217,6 +217,37 @@ describe('Mercure -> go-live of scheduled drafts', () => {
 
     expect(fetcherStoreDef.useStore().goLive).toEqual({ '/a': EXPIRES })
     expect(GoLive).not.toHaveBeenCalled()
+  })
+
+  describe('while the server renders two pages at once', () => {
+    function startRequest() {
+      setActivePinia(createPinia())
+      const mercure = createMercure()
+      return { mercure, goLive: fetcherStoreDef.useStore().goLive }
+    }
+
+    beforeEach(() => {
+      vi.spyOn(processComposables, 'useProcess').mockImplementation(() => ({ isClient: false, isServer: true }))
+    })
+
+    test('each page lists only the go-lives of its own responses', () => {
+      const first = startRequest()
+      const second = startRequest()
+      first.mercure.observeExpiry('/a', headers({ expires: EXPIRES, date: DATE }))
+      second.mercure.observeExpiry('/b', headers({ expires: EXPIRES, date: DATE }))
+
+      expect(first.goLive).toEqual({ '/a': EXPIRES })
+      expect(second.goLive).toEqual({ '/b': EXPIRES })
+    })
+
+    test('a page still being rendered lists its go-lives after the other has finished', () => {
+      const first = startRequest()
+      startRequest()
+      setActivePinia(undefined)
+      first.mercure.observeExpiry('/a', headers({ expires: EXPIRES, date: DATE }))
+
+      expect(first.goLive).toEqual({ '/a': EXPIRES })
+    })
   })
 
   test('in the browser, nothing is loaded for a response with no Expires, and one with it is handed to the scheduler with when it arrived', async () => {

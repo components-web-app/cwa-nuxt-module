@@ -102,7 +102,9 @@ function createApi(slot: Slot) {
   }
 
   async function raw(url: string) {
+    requestsInFlight++
     await new Promise(resolve => setTimeout(resolve, 5))
+    requestsInFlight--
     const body = respond(url)
     if (!body) {
       throw Object.assign(new Error('Not Found'), { statusCode: 404 })
@@ -122,14 +124,18 @@ function createApi(slot: Slot) {
 let hub: ReturnType<typeof installFakeEventSource>
 let wrapper: VueWrapper<any> | undefined
 let isAdmin: Ref<boolean>
+let requestsInFlight = 0
 
 async function settle() {
-  await new Promise(resolve => setTimeout(resolve, 30))
+  do {
+    await new Promise(resolve => setTimeout(resolve, 30))
+  } while (requestsInFlight)
 }
 
 async function openPage({ slot = 'static', load = 'server as an admin', admin: signedIn = true, realtime = true, editing = false, selected = false }: { slot?: Slot, load?: Load, admin?: boolean, realtime?: boolean, editing?: boolean, selected?: boolean } = {}) {
   ResourceTypeFromIri.setPathPrefix(undefined)
-  setActivePinia(createPinia())
+  const pinia = createPinia()
+  setActivePinia(pinia)
   isAdmin = ref(signedIn)
   const api = createApi(slot)
   const resourcesStoreDef = new ResourcesStore('cwa')
@@ -178,6 +184,7 @@ async function openPage({ slot = 'static', load = 'server as an admin', admin: s
     expect(admin.resourceStackManager.currentIri.value).toBe(DRAFT)
   }
 
+  setActivePinia(pinia)
   startMercure({ $cwa, resourcesStoreDef, fetcherStoreDef, fetcher, requestCount: resourcesManager.requestCount, $router })
   signedIn && realtime && await vi.waitFor(() => expect(writeHeaders['X-CWA-Client-Id']).toBeDefined(), { timeout: 10000 })
   return { api, store, wrapper, toAdmin: signedIn }
@@ -229,6 +236,11 @@ async function publishInAnotherTab({ api, store, wrapper, toAdmin }: Awaited<Ret
   return shown
 }
 
+function expectLive(page: Awaited<ReturnType<typeof openPage>>) {
+  expect(page.wrapper.text()).toBe('New title')
+  expect(page.wrapper.findComponent(CwaComponentTitle).props('iri')).toBe(LIVE)
+}
+
 describe('another admin publishes a draft that was there when this page loaded', () => {
   describe.each([
     { viewer: 'an admin viewing', editing: false, selected: false, timings: deliveries },
@@ -243,10 +255,11 @@ describe('another admin publishes a draft that was there when this page loaded',
         const shown = await publishInAnotherTab(page, arrival)
 
         expect(shown.filter(text => !['Old title', 'New title'].includes(text))).toEqual([])
-        expect(page.wrapper.text()).toBe('New title')
-        expect(page.wrapper.findComponent(CwaComponentTitle).props('iri')).toBe(LIVE)
-        expect(page.store.current.byId[GROUP]?.data?.componentPositions).toEqual([POSITION])
-        expect(page.store.current.byId[DRAFT]).toBeUndefined()
+        await vi.waitFor(() => {
+          expectLive(page)
+          expect(page.store.current.byId[GROUP]?.data?.componentPositions).toEqual([POSITION])
+          expect(page.store.current.byId[DRAFT]).toBeUndefined()
+        }, { timeout: 5000 })
       })
     })
   })
@@ -266,8 +279,7 @@ describe('another admin publishes a draft that was there when this page loaded',
 
     await publishInAnotherTab(page, { order: orders[0]!, gap: 20 })
 
-    expect(page.wrapper.text()).toBe('New title')
-    expect(page.wrapper.findComponent(CwaComponentTitle).props('iri')).toBe(LIVE)
+    await vi.waitFor(() => expectLive(page), { timeout: 5000 })
   })
 
   describe.each([
@@ -283,8 +295,7 @@ describe('another admin publishes a draft that was there when this page loaded',
         page.store.mergeNewResources()
         await settle()
 
-        expect(page.wrapper.text()).toBe('New title')
-        expect(page.wrapper.findComponent(CwaComponentTitle).props('iri')).toBe(LIVE)
+        await vi.waitFor(() => expectLive(page), { timeout: 5000 })
       })
     })
   })

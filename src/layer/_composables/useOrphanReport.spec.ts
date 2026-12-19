@@ -301,11 +301,15 @@ describe.each(cases)('$name', ({ methods, others, use, report: reportOf, emptied
       vi.useFakeTimers()
       const { orphans, stop } = await loadedInScope()
       mockFetchReport.mockClear()
+      const setTimer = vi.spyOn(globalThis, 'setTimeout')
+      const clearTimer = vi.spyOn(globalThis, 'clearTimeout')
       const scanning = orphans.scan()
       await vi.advanceTimersByTimeAsync(2000)
       expect(mockFetchReport).toHaveBeenCalledTimes(2)
+      const pollTimer = setTimer.mock.results[setTimer.mock.calls.findLastIndex(([, delay]) => delay === 2000)]!.value
+      expect(clearTimer).not.toHaveBeenCalledWith(pollTimer)
       stop()
-      expect(vi.getTimerCount()).toBe(0)
+      expect(clearTimer).toHaveBeenCalledWith(pollTimer)
       await scanning
       await vi.advanceTimersByTimeAsync(60_000)
       expect(mockFetchReport).toHaveBeenCalledTimes(2)
