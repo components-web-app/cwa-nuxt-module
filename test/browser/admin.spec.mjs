@@ -56,6 +56,14 @@ async function select(page, text, { editable = true } = {}) {
   editable && await page.locator('.ProseMirror[contenteditable=true]').filter({ hasText: text }).first().waitFor()
 }
 
+async function selectableText(page, text) {
+  await page.locator('.ProseMirror').filter({ hasText: text }).first().waitFor()
+  const component = page.getByText(text, { exact: true }).first()
+  await component.waitFor()
+  await page.locator('[tabindex="0"]', { has: component }).first().waitFor()
+  return component
+}
+
 async function startClone(page) {
   await select(page, texts.source)
   await page.getByTestId('component-menu').getByTestId('button-options').click()
@@ -1407,9 +1415,7 @@ test.describe('resource stack', () => {
     const { page } = t
     await page.setViewportSize({ width: 1280, height: 900 })
     await openEditMode(t)
-    const component = page.getByText(texts.source, { exact: true }).first()
-    await component.waitFor()
-    await page.locator('[tabindex="0"]', { has: component }).first().waitFor()
+    const component = await selectableText(page, texts.source)
 
     async function openAt(x, y) {
       await component.evaluate((el, [clientX, clientY]) => el.dispatchEvent(new MouseEvent('contextmenu', { clientX, clientY, button: 2, bubbles: true, cancelable: true })), [x, y])
@@ -1451,10 +1457,7 @@ test.describe('in-page editing', () => {
     const { page } = t
     await page.setViewportSize({ width: 390, height: 844 })
     await openEditMode(t)
-    await page.locator('.ProseMirror').filter({ hasText: texts.source }).first().waitFor()
-    const component = page.getByText(texts.source, { exact: true }).first()
-    await component.waitFor()
-    await page.locator('[tabindex="0"]', { has: component }).first().waitFor()
+    const component = await selectableText(page, texts.source)
 
     await component.evaluate((el) => {
       const { left, top, width, height } = el.getBoundingClientRect()
