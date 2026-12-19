@@ -37,7 +37,7 @@ describe('ids across the roots the module mounts (#662)', () => {
     const app = createApp(AppPage)
     app.mount(container)
 
-    const toaster = mountToaster(app)
+    const toaster = mountToaster()
     for (const id of ['a', 'b', 'c', 'd']) {
       toaster.show({ id, tone: 'error', title: `Failed ${id}` })
     }

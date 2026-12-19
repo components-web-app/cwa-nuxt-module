@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Fixed
+
+- A message shown while a dialog is open, such as a refused action's error, is no longer hidden behind the dialog, and pressing it no longer closes the dialog [#793](https://github.com/components-web-app/cwa-nuxt-module/pull/793)
+
 ## [2.0.0-alpha.65] - 2026-12-19
 
 ### Fixed

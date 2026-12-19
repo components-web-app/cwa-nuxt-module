@@ -455,6 +455,13 @@ async function requestClose() {
   return true
 }
 
+function keepForToast(event: CustomEvent<{ originalEvent: PointerEvent }>) {
+  const { target } = event.detail.originalEvent
+  if (target instanceof Element && target.closest('[data-cwa-toasts]')) {
+    event.preventDefault()
+  }
+}
+
 function onOpenChange(open: boolean) {
   if (!open) {
     requestClose()
@@ -524,6 +531,7 @@ defineExpose({ requestClose, confirmDiscard, showField, announce })
         class="cwa:admin-font cwa:fixed cwa:inset-0 cwa:z-dialog cwa:flex cwa:flex-col cwa:bg-surface cwa:text-fg cwa:shadow-popover cwa:outline-none cwa:[--cwa-spacing-control:var(--cwa-spacing-control-lg)] cwa:[--cwa-text-control:var(--cwa-text-control-lg)]"
         :class="placement === 'right' ? [slideOver, closing ? slideOut : slideIn] : [centred, riseIn, widths[size]]"
         @open-auto-focus="focusTitle"
+        @pointer-down-outside="keepForToast"
         @animationend="onAnimationEnd"
       >
         <header

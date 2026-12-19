@@ -6495,3 +6495,44 @@ test('160. on a phone, Edit in a link\'s menu puts the cursor in the link with o
   assert(!(await scrolls()).length, 'Tapping the selected text again scrolled the page')
   await context.close()
 })
+
+test('161. an action refused in an open dialog says why above the dialog, and its Dismiss closes only the message, on a phone too', async ({ cwa: t }) => {
+  const { page, base, settle, allowConsoleErrors } = t
+  allowConsoleErrors(/409/)
+  const headers = { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'accept,content-type,path,x-cwa-client-id,if-match', 'access-control-allow-methods': 'GET,POST' }
+  const order = { '@id': '/fixture/orders/1', '@type': 'Order', 'number': 'ORDER-0001', 'customerEmail': 'reader@example.com', 'state': 'paid', 'total': 2499, 'currency': 'GBP', 'lines': [], '_metadata': { persisted: true } }
+  await page.route('**/fixture/orders**', (route) => {
+    const request = route.request()
+    const path = new URL(request.url()).pathname
+    const json = (body, status = 200) => route.fulfill({ status, contentType: 'application/ld+json', body: JSON.stringify(body), headers })
+    if (request.resourceType() === 'document') {
+      return route.fallback()
+    }
+    if (request.method() === 'OPTIONS') {
+      return route.fulfill({ status: 204, headers })
+    }
+    if (path.endsWith('/refund')) {
+      return json({ '@type': 'Error', 'detail': 'This order was refunded already.' }, 409)
+    }
+    return json(path.endsWith('/1') ? order : { '@id': '/fixture/orders', '@type': 'Collection', 'totalItems': 1, 'member': [order] })
+  })
+  await page.goto(`${base}/_cwa/fixture/orders`)
+  await page.getByRole('link', { name: 'ORDER-0001' }).click()
+  const dialog = page.getByTestId('dialog')
+  const toast = page.locator('[data-toast-id]').filter({ hasText: 'This order was refunded already.' })
+  const desktop = page.viewportSize()
+  for (const size of [desktop, { width: 390, height: 844 }]) {
+    await page.setViewportSize(size)
+    await dialog.getByTestId('fixture-order-refund').click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Refund', exact: true }).click()
+    await toast.waitFor()
+    await eventually(() => toast.evaluate((element) => {
+      const { left, top, width, height } = element.getBoundingClientRect()
+      return [0.1, 0.5, 0.9].every(x => [0.1, 0.5, 0.9].every(y => element.contains(document.elementFromPoint(left + width * x, top + height * y))))
+    }), `At ${size.width}px the message is covered`)
+    await toast.getByLabel('Dismiss', { exact: true }).click()
+    await toast.waitFor({ state: 'detached' })
+    await settle()
+    assert(await dialog.isVisible(), `At ${size.width}px Dismiss closed the dialog`)
+  }
+})
