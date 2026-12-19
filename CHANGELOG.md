@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Added
+
+- In edit mode with nothing selected, the top bar says "Select a component to edit" [#784](https://github.com/components-web-app/cwa-nuxt-module/pull/784)
+
 ## [2.0.0-alpha.62] - 2026-12-18
 
 Use this release in place of 2.0.0-alpha.61, whose phone editing could scroll tapped text off the screen.
