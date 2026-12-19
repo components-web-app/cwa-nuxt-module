@@ -10,6 +10,7 @@ export interface CwaExtensionAdminPage {
   item?: string
   role?: string
   group?: string
+  position?: number
 }
 
 export interface CwaExtensionPageDataTab {
@@ -26,6 +27,7 @@ export interface CwaExtensionPageDataList {
   forTypesWithProperty: string
   role?: string
   group?: string
+  position?: number
   noun?: { singular: string, plural: string }
   columns?: { label: string, file: string }[]
 }
@@ -66,8 +68,10 @@ export interface PageDataListFiles {
   item: string
 }
 
-function areaPages(extension: CwaExtension): { path: string, label: string, role?: string, group?: string }[] {
-  return [...extension.adminPages ?? [], ...extension.pageDataLists ?? []]
+function areaPages(extension: CwaExtension): Pick<CwaExtensionAdminPage, 'path' | 'label' | 'role' | 'group' | 'position'>[] {
+  const pages = [...extension.adminPages ?? [], ...extension.pageDataLists ?? []]
+  const positioned = pages.filter(page => page.position !== undefined).sort((a, b) => a.position! - b.position!)
+  return [...positioned, ...pages.filter(page => page.position === undefined)]
 }
 
 function hasText(value: unknown): value is string {
@@ -196,6 +200,9 @@ export function checkExtensions({ extensions, namesOf, builtInAdminPaths }: {
       }
       if (page.group !== undefined && !hasText(page.group)) {
         throw new Error(`${extension.name}'s admin page /_cwa/${path} has an empty group. Name the group, or leave it out for a link of its own.`)
+      }
+      if (page.position !== undefined && !Number.isInteger(page.position)) {
+        throw new Error(`${extension.name}'s admin page /_cwa/${path} has the position ${JSON.stringify(page.position)}. Use a whole number, lower first, or leave it out to come after the pages that have one.`)
       }
       if (!isAdminRole(page.role)) {
         throw new Error(`${extension.name}'s admin page /_cwa/${path} declares the role "${page.role}". Use a ROLE_ name other than ROLE_USER, or leave it out for ${DEFAULT_ADMIN_ROLE}.`)
