@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Fixed
+
+- With no on-screen keyboard, as on a desktop or a tablet, clicking text near the bottom of the page no longer leaves its cursor behind the manager bar, or without a cursor when the bar came up first [#PR](https://github.com/components-web-app/cwa-nuxt-module/pull/PR)
+
 ## [2.0.0-alpha.64] - 2026-12-19
 
 ### Fixed

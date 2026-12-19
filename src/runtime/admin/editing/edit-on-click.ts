@@ -1,4 +1,5 @@
 // Replays a selecting click on on-page text, putting the caret or selection in the editor under it.
+import { managerBar } from './action-focus'
 import type { KeyboardHold } from './keyboard-hold'
 
 export interface EditPoint {
@@ -32,6 +33,7 @@ interface ClickReplayer {
 }
 
 export const EDIT_CARET_FRAMES = 180
+export const BAR_CLEARANCE = 48
 
 const browser: EditClickDom = {
   elementFromPoint: (x, y) => document.elementFromPoint(x, y),
@@ -111,6 +113,15 @@ function placeCaret(points: EditPoints, dom: EditClickDom, keyboard?: KeyboardHo
   return true
 }
 
+function scrollFromBehindBar({ x, y }: EditPoint, dom: EditClickDom) {
+  const bar = managerBar() as HTMLElement | null
+  if (!bar?.contains(dom.elementFromPoint(x, y))) {
+    return false
+  }
+  window.scrollBy({ top: Math.round(y + BAR_CLEARANCE - window.innerHeight + bar.offsetHeight) })
+  return true
+}
+
 export async function replayEditClick(stack: ClickReplayer, points: EditPoints, dom: EditClickDom = browser, keyboard?: KeyboardHold) {
   let interrupted = false
   const interrupt = () => {
@@ -133,8 +144,10 @@ export async function replayEditClick(stack: ClickReplayer, points: EditPoints, 
     finally {
       window.removeEventListener('click', cancel, true)
     }
+    let scrolled = false
     for (let frame = 0; frame < EDIT_CARET_FRAMES; frame++) {
       await dom.frame()
+      scrolled ||= !interrupted && scrollFromBehindBar(followed(points, dom).start, dom)
       if (interrupted || placeCaret(followed(points, dom), dom, keyboard)) {
         return
       }
