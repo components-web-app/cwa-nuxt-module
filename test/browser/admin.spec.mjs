@@ -1695,7 +1695,7 @@ test('62. with collaborative editing unavailable the header shows one icon: on a
   }
 })
 
-test('63. the header\'s Edit or Done button and the page settings button or path selector share one centre, at 1280 and 390, and one height at 1280 (on a phone Edit and Done fill the bar\'s height, flush with its edge), with a fine or a coarse pointer, while collaborative editing is unavailable, and the manager bar\'s tabs and their group are exactly as tall as its CTA buttons and the controls in its panel', async ({ cwa: t }) => {
+test('63. the header\'s Edit or Done button and the page settings button or path selector share one centre, at 1280 and 390, and one height at 1280 (on a phone Edit and Done fill the bar\'s height, flush with its edge), with a fine or a coarse pointer, while collaborative editing is unavailable, and the manager bar\'s tabs and their group are exactly as tall as its CTA buttons and the controls in its panel; with nothing selected the prompt to select a component is centred on the window from 640px, and on a phone is at the left, clear of Done', async ({ cwa: t }) => {
   const { page, base, seed } = t
   const cookies = await page.context().cookies()
   for (const hasTouch of [false, true]) {
@@ -1731,6 +1731,23 @@ test('63. the header\'s Edit or Done button and the page settings button or path
       await measure('page-settings')
       await tab.getByRole('button', { name: 'Edit', exact: true }).click()
       await tab.getByRole('button', { name: 'Done', exact: true }).waitFor()
+      await tab.getByTestId('select-prompt').waitFor()
+      for (const promptWidth of [width === 1280 ? 640 : 320, width]) {
+        await tab.setViewportSize({ width: promptWidth, height: 800 })
+        const prompt = await tab.evaluate(() => {
+          const box = element => element.getBoundingClientRect()
+          const { left, right } = box(document.querySelector('[data-testid="select-prompt"]'))
+          const done = box([...document.querySelectorAll('button')].find(button => button.textContent.trim() === 'Done'))
+          return { left, right, done: { left: done.left, right: done.right }, window: document.documentElement.clientWidth }
+        })
+        const where = `At ${promptWidth}px the prompt to select a component runs from ${prompt.left} to ${prompt.right}`
+        if (promptWidth >= 640) {
+          assert(Math.abs((prompt.left + prompt.right) / 2 - prompt.window / 2) <= 1, `${where}, not centred on the ${prompt.window}px window`)
+        }
+        else {
+          assert(prompt.left < 24 && prompt.right <= prompt.done.left && Math.abs(prompt.done.right - prompt.window) <= 1, `${where}, with Done from ${prompt.done.left} to ${prompt.done.right}`)
+        }
+      }
       await tab.getByText(texts.source, { exact: true }).first().click()
       await tab.getByTestId('path-selector').waitFor()
       await settle()

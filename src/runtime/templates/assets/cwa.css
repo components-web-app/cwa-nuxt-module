@@ -3643,6 +3643,9 @@
   .cwa\:max-sm\:pl-0 {
     padding-left: 0px;
   }
+  .cwa\:max-sm\:pl-4 {
+    padding-left: calc(var(--cwa-spacing) * 4);
+  }
   :where(:is(.cwa-fullscreen-dialog)) .cwa\:max-sm\:in-\[\.cwa-fullscreen-dialog\]\:top-26 {
     top: calc(var(--cwa-spacing) * 26);
   }

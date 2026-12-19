@@ -105,6 +105,11 @@
               v-else-if="$cwa.admin.resourceStackManager.showManager.value"
               :avoid="status"
             />
+            <span
+              v-else-if="$cwa.navigationDisabled && !cloneSource"
+              data-testid="select-prompt"
+              class="cwa:block cwa:min-w-0 cwa:truncate cwa:text-label cwa:text-fg-muted cwa:max-sm:pl-4"
+            >Select a component to edit</span>
           </template>
           <nav
             v-else
