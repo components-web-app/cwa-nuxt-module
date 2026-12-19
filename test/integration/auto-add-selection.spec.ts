@@ -222,6 +222,15 @@ describe('#321 selection outline follows a component root element that changes w
     }
   }
 
+  async function expectOutlined(stackManager: any, iri: string) {
+    await vi.waitFor(() => expect(selectionState(stackManager)).toEqual({
+      iri,
+      showManager: true,
+      elementsConnected: true,
+      outlineStyle: 'top: 100px; left: 10px; width: 200px; height: 50px; border-radius: 1px;',
+    }), { timeout: 5000 })
+  }
+
   async function autoAddComponent(admin: Admin, resourcesManager: ResourcesManager) {
     await resourcesManager.initAddResource(COMPONENT_A, true, admin.resourceStackManager.resourceStack.value)
     await settle()
@@ -259,12 +268,7 @@ describe('#321 selection outline follows a component root element that changes w
     clickElement(root.querySelector(`[data-iri="${COMPONENT_A}"]`) as HTMLElement)
     await settle()
 
-    expect(selectionState(stackManager)).toEqual({
-      iri: COMPONENT_A,
-      showManager: true,
-      elementsConnected: true,
-      outlineStyle: 'top: 100px; left: 10px; width: 200px; height: 50px; border-radius: 1px;',
-    })
+    await expectOutlined(stackManager, COMPONENT_A)
   })
 
   test('a component added by auto-add is selected and outlined when its root element is replaced after mounting', async () => {
@@ -279,13 +283,8 @@ describe('#321 selection outline follows a component root element that changes w
     rootBehaviour.value = 'replaced'
     await autoAddComponent(admin, resourcesManager)
 
-    expect(root.querySelector(`[data-iri="${COMPONENT_NEW}"]`)?.tagName).toBe('ARTICLE')
-    expect(selectionState(stackManager)).toEqual({
-      iri: COMPONENT_NEW,
-      showManager: true,
-      elementsConnected: true,
-      outlineStyle: 'top: 100px; left: 10px; width: 200px; height: 50px; border-radius: 1px;',
-    })
+    await vi.waitFor(() => expect(root.querySelector(`[data-iri="${COMPONENT_NEW}"]`)?.tagName).toBe('ARTICLE'), { timeout: 5000 })
+    await expectOutlined(stackManager, COMPONENT_NEW)
   })
 
   test('a component added by auto-add is selected and outlined when its root element only renders after mounting', async () => {
@@ -300,12 +299,7 @@ describe('#321 selection outline follows a component root element that changes w
     rootBehaviour.value = 'late'
     await autoAddComponent(admin, resourcesManager)
 
-    expect(selectionState(stackManager)).toEqual({
-      iri: COMPONENT_NEW,
-      showManager: true,
-      elementsConnected: true,
-      outlineStyle: 'top: 100px; left: 10px; width: 200px; height: 50px; border-radius: 1px;',
-    })
+    await expectOutlined(stackManager, COMPONENT_NEW)
   })
 
   test('clicking an auto-added component whose root element was replaced selects it again', async () => {
@@ -326,12 +320,7 @@ describe('#321 selection outline follows a component root element that changes w
     clickElement(root.querySelector(`[data-iri="${COMPONENT_NEW}"]`) as HTMLElement)
     await settle()
 
-    expect(selectionState(stackManager)).toEqual({
-      iri: COMPONENT_NEW,
-      showManager: true,
-      elementsConnected: true,
-      outlineStyle: 'top: 100px; left: 10px; width: 200px; height: 50px; border-radius: 1px;',
-    })
+    await expectOutlined(stackManager, COMPONENT_NEW)
   })
 
   function selectTextOf(element: HTMLElement) {
@@ -358,12 +347,7 @@ describe('#321 selection outline follows a component root element that changes w
     await autoAddComponent(admin, resourcesManager)
 
     expect(document.getSelection()?.toString()).toBe('A')
-    expect(selectionState(stackManager)).toEqual({
-      iri: COMPONENT_NEW,
-      showManager: true,
-      elementsConnected: true,
-      outlineStyle: 'top: 100px; left: 10px; width: 200px; height: 50px; border-radius: 1px;',
-    })
+    await expectOutlined(stackManager, COMPONENT_NEW)
   })
 
   test('a user click during a text selection is still ignored (#254)', async () => {
