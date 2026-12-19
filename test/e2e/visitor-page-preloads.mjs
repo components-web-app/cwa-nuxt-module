@@ -33,7 +33,7 @@ const forbidden = [
   { marker: 'Formats and prices', source: 'cwa-extension-page-data' },
   { marker: 'cwa-fullscreen-dialog', source: 'core/ui/Toaster.vue' },
   { marker: 'The request could not be sent.', source: 'admin/saving/field-states.ts' },
-  { marker: 'remoteCursors', source: 'playground/app/tiptap/co-editing.ts' },
+  { marker: 'yRemoteCursors', source: '@cwa/nuxt-tiptap, its editor' },
   { marker: 'Paragraphs, headings, lists and links', source: 'defineCwaConfig description in playground HtmlContent.vue (#453)' },
   { marker: 'Blue Background', source: 'defineCwaConfig style label in playground layouts/primary.vue (#453)' },
   { marker: 'data-cwa-admin-icon', source: 'cwa-admin-resources' },

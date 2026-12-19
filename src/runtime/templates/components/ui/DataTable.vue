@@ -20,12 +20,13 @@ interface HeaderRun {
   columns: DataTableColumn[]
 }
 
-const { columns, rows, label, empty = 'None', summary = [] } = defineProps<{
+const { columns, rows, label, empty = 'None', summary = [], alignTop = false } = defineProps<{
   columns: DataTableColumn[]
   rows: Record<string, unknown>[]
   label: string
   empty?: string
   summary?: Record<string, unknown>[]
+  alignTop?: boolean
 }>()
 
 defineSlots<{
@@ -216,8 +217,8 @@ function alignClasses(column: DataTableColumn) {
               :key="column.key"
               :role="column.rowHeader ? 'rowheader' : 'cell'"
               :scope="column.rowHeader ? 'row' : undefined"
-              class="cwa:px-4 cwa:py-2 cwa:align-top cwa:@max-[30rem]:flex cwa:@max-[30rem]:justify-between cwa:@max-[30rem]:gap-4 cwa:@max-[30rem]:px-4 cwa:@max-[30rem]:py-1"
-              :class="[...alignClasses(column), ...(column.rowHeader ? [section.summary ? 'cwa:font-semibold' : 'cwa:font-normal'] : [])]"
+              class="cwa:px-4 cwa:py-2 cwa:@max-[30rem]:flex cwa:@max-[30rem]:justify-between cwa:@max-[30rem]:gap-4 cwa:@max-[30rem]:px-4 cwa:@max-[30rem]:py-1"
+              :class="[alignTop ? 'cwa:align-top cwa:@max-[30rem]:items-start' : 'cwa:align-middle cwa:@max-[30rem]:items-center', ...alignClasses(column), ...(column.rowHeader ? [section.summary ? 'cwa:font-semibold' : 'cwa:font-normal'] : [])]"
             >
               <span
                 aria-hidden="true"

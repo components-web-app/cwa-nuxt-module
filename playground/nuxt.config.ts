@@ -13,6 +13,7 @@ export default defineNuxtConfig({
     'nuxt-og-image',
     '@vite-pwa/nuxt',
     'nuxt-svgo',
+    '@cwa/nuxt-tiptap',
     '../test/fixtures/cwa-extension/module',
     (_options, nuxt) => {
       nuxt.hook('pages:extend', (pages) => {
@@ -88,10 +89,6 @@ export default defineNuxtConfig({
         'uuid',
         'workbox-window',
         'vuejs-confirm-dialog',
-        '@tiptap/extension-collaboration',
-        '@tiptap/extension-link',
-        '@tiptap/y-tiptap',
-        'yjs',
         'fast-xml-parser',
         '@heroicons/vue/20/solid',
         '@vue/devtools-core',

@@ -7,6 +7,7 @@ import { drawsFocusRing } from '../../../../../test/utils/focus-ring'
 import { fakeDialogForm } from '../../../../../playground/app/kit/fake-dialog-form'
 import type { FakeDialogForm } from '../../../../../playground/app/kit/fake-dialog-form'
 import Dialog from './Dialog.vue'
+import { mountToaster } from '#cwa/admin/toaster'
 import ItemStepper from './ItemStepper.vue'
 import Input from './Input.vue'
 import Toggle from './Toggle.vue'
@@ -961,6 +962,85 @@ describe('CwaUiDialog and the Save model (#461)', () => {
       expect(confirmMock.mock.calls[0]![0].description).toBe('Your changes to Route path will be lost.')
       expect(guard.leave).not.toHaveBeenCalled()
     })
+  })
+})
+
+describe('a message shown over a dialog', () => {
+  const press = async (element: Element, pointerType: 'mouse' | 'touch') => {
+    element.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerType }))
+    await flushPromises()
+    element.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+    await flushPromises()
+  }
+
+  async function openUnder(unsaved: boolean) {
+    vi.clearAllMocks()
+    confirmMock.mockResolvedValue(false)
+    const form = fakeDialogForm({ reference: 'Kitchens', title: 'Hand-built kitchens', isReachableWithoutRoute: false })
+    const onClose = vi.fn()
+    const toaster = mountToaster()
+    const retry = vi.fn()
+    toaster.show({ id: 'refused', tone: 'error', title: 'Refused', actions: [{ label: 'Retry', onClick: retry }] })
+    ;['b', 'c', 'd'].forEach(id => toaster.show({ id, tone: 'error', title: id }))
+    mountDialog(form, { onClose })
+    await flushPromises()
+    await new Promise(resolve => setTimeout(resolve, 0))
+    if (unsaved) {
+      await type('input', 'Bedrooms')
+    }
+    const button = (name: string) => [...document.querySelectorAll<HTMLElement>('[data-testid="toaster"] button')].find(element => [element.textContent?.trim(), element.getAttribute('aria-label')].includes(name))!
+    return { onClose, retry, button }
+  }
+
+  afterEach(() => {
+    document.querySelectorAll('[data-testid="toaster"]').forEach(element => element.parentElement?.remove())
+  })
+
+  test.each([
+    ['mouse', 'Dismiss', false],
+    ['mouse', 'Dismiss', true],
+    ['touch', 'Dismiss', false],
+    ['mouse', 'Retry', true],
+    ['touch', 'Retry', false],
+    ['mouse', 'Show 1 more notification', false],
+    ['mouse', 'Dismiss all 4 notifications', true],
+    ['touch', 'Dismiss all 4 notifications', false],
+  ] as const)('a %s press on its %s does only that: the dialog stays open and asks nothing (unsaved: %s)', async (pointerType, name, unsaved) => {
+    const { onClose, retry, button } = await openUnder(unsaved)
+    const before = document.querySelectorAll('[data-toast-id]').length
+
+    await press(button(name), pointerType)
+
+    expect(onClose).not.toHaveBeenCalled()
+    expect(confirmMock).not.toHaveBeenCalled()
+    expect(dialog()).not.toBeNull()
+    expect(retry).toHaveBeenCalledTimes(name === 'Retry' ? 1 : 0)
+    name === 'Show 1 more notification' && expect(document.querySelectorAll('[data-toast-id]')).toHaveLength(before + 1)
+  })
+
+  test('a tap whose message has left the page by the time the tap is judged still leaves the dialog open', async () => {
+    const { onClose, button } = await openUnder(false)
+    const toast = document.querySelector('[data-toast-id="refused"]')!
+    button('Dismiss').addEventListener('click', () => toast.remove())
+
+    await press(button('Dismiss'), 'touch')
+
+    expect(toast.isConnected).toBe(false)
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  test.each(['mouse', 'touch'] as const)('a %s press anywhere else outside the dialog still closes it, or asks about unsaved changes first', async (pointerType) => {
+    const clean = await openUnder(false)
+    await press(document.querySelector('[data-testid="dialog-overlay"]')!, pointerType)
+    expect(clean.onClose).toHaveBeenCalledTimes(1)
+    expect(confirmMock).not.toHaveBeenCalled()
+  })
+
+  test('with unsaved changes a press outside asks about them', async () => {
+    const { onClose } = await openUnder(true)
+    await press(document.querySelector('[data-testid="dialog-overlay"]')!, 'mouse')
+    expect(confirmMock).toHaveBeenCalledTimes(1)
+    expect(onClose).not.toHaveBeenCalled()
   })
 })
 

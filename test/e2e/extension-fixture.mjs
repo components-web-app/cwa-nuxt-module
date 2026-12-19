@@ -29,12 +29,11 @@ check('its component\'s defineCwaConfig is read', /"FixtureBadge": \{\s+"name": 
 check('the header knows the roles its admin pages need', read('cwa-extension-menu.ts').includes('export const adminShellRoles: string[] = ["ROLE_CMS_ADMIN","ROLE_CMS_EDITOR","ROLE_USER_ADMIN","ROLE_ADMIN","ROLE_FIXTURE_REPORTS"]'))
 const areas = read('cwa-extension-areas.ts')
 check('its area is listed with its label, description and lucide icon', /"segment": "fixture",\s+"label": "Ecommerce",\s+"description": "Orders and reports",\s+"icon": "<svg data-cwa-admin-icon/.test(areas))
-check('its admin pages are the area\'s pages, in order, with their roles and groups', /"path": "orders",\s+"label": "Orders",\s+"role": "ROLE_ADMIN",\s+"group": "Sales"\s+\},\s+\{\s+"path": "delivery",\s+"label": "Delivery",\s+"role": "ROLE_ADMIN",\s+"group": "Sales"\s+\},\s+\{\s+"path": "reports",\s+"label": "Reports",\s+"role": "ROLE_FIXTURE_REPORTS"/.test(areas))
+check('its pages are in the order of their positions, its page-data list before the admin page without one, with their roles and groups', /"path": "orders",\s+"label": "Orders",\s+"role": "ROLE_ADMIN",\s+"group": "Sales"\s+\},\s+\{\s+"path": "delivery",\s+"label": "Delivery",\s+"role": "ROLE_ADMIN",\s+"group": "Sales"\s+\},\s+\{\s+"path": "products",\s+"label": "Products",\s+"role": "ROLE_ADMIN",\s+"group": "Catalogue"\s+\},\s+\{\s+"path": "reports",\s+"label": "Reports",\s+"role": "ROLE_FIXTURE_REPORTS"/.test(areas))
 check('its counts file is loaded on demand', /"fixture": \(\) => import\(".*\/admin\/counts\.ts"\)/.test(areas))
 const pageData = read('cwa-extension-page-data.ts')
 check('its page-data tab is listed with its key, label, the content admin role by default, and property', pageData.includes('{ key: "formats", label: "Formats and prices", role: "ROLE_CMS_ADMIN", property: "variants", component: defineAsyncComponent(() => import('))
 check('its page-data list is listed by its route name with its property, noun and column', /"_cwa-fixture-products": \{ label: "Products", property: "variants", noun: \{"singular":"product","plural":"products"\}, columns: \[\{ label: "From", component: defineAsyncComponent/.test(pageData))
-check('its page-data list is an area tab after its admin pages', /"path": "reports",\s+"label": "Reports",\s+"role": "ROLE_FIXTURE_REPORTS"\s+\},\s+\{\s+"path": "products",\s+"label": "Products",\s+"role": "ROLE_ADMIN",\s+"group": "Catalogue"/.test(areas))
 
 const clientDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../playground/.output/public/_nuxt')
 const clientCode = readdirSync(clientDir).filter(file => file.endsWith('.js')).map(file => readFileSync(resolve(clientDir, file), 'utf8')).join('\n')

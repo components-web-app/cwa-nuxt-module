@@ -2076,6 +2076,9 @@
 .cwa\:align-bottom {
   vertical-align: bottom;
 }
+.cwa\:align-middle {
+  vertical-align: middle;
+}
 .cwa\:align-text-bottom {
   vertical-align: text-bottom;
 }
@@ -3961,6 +3964,12 @@
   }
   .cwa\:\@max-\[30rem\]\:flex {
     display: flex;
+  }
+  .cwa\:\@max-\[30rem\]\:items-center {
+    align-items: center;
+  }
+  .cwa\:\@max-\[30rem\]\:items-start {
+    align-items: flex-start;
   }
   .cwa\:\@max-\[30rem\]\:justify-between {
     justify-content: space-between;

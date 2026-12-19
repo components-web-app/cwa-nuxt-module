@@ -4,6 +4,20 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+## [2.0.0-alpha.66] - 2026-12-19
+
+### Added
+
+- An extension's admin pages and page-data lists take an optional `position`, a whole number, to set their order in its area's menu and tabs, so a page-data list can sit before an admin page [#792](https://github.com/components-web-app/cwa-nuxt-module/pull/792)
+
+### Changed
+
+- `CwaUiDataTable` centres every cell in its row, so text lines up with a button or select beside it; `align-top` keeps cells at the top, for a table whose text wraps [#794](https://github.com/components-web-app/cwa-nuxt-module/pull/794)
+
+### Fixed
+
+- A message shown while a dialog is open, such as a refused action's error, is no longer hidden behind the dialog, and pressing it no longer closes the dialog [#793](https://github.com/components-web-app/cwa-nuxt-module/pull/793)
+
 ## [2.0.0-alpha.65] - 2026-12-19
 
 ### Fixed
@@ -934,7 +948,8 @@ Needs api-components-bundle 2.0.0-alpha.54.
 
 - First tagged release of `@cwa/nuxt`; releases are now published from `v*` tags ([7c61b7c](https://github.com/components-web-app/cwa-nuxt-module/commit/7c61b7ce331ec4a0cb8e76951a5de2ff806ed07a))
 
-[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.65...HEAD
+[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.66...HEAD
+[2.0.0-alpha.66]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.65...v2.0.0-alpha.66
 [2.0.0-alpha.65]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.63...v2.0.0-alpha.65
 [2.0.0-alpha.63]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.62...v2.0.0-alpha.63
 [2.0.0-alpha.62]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.61...v2.0.0-alpha.62

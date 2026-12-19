@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest'
 import type { NuxtPage } from '@nuxt/schema'
 import { addExtensionAdminPages, adminShellRoles, checkExtensions, extensionAdminRoles, extensionAreas, extensionCountFiles, extensionOverrides, extensionPageDataTemplate, extensionPageRoles, extensionRouteRules, extensionSegment } from './extensions'
-import type { CwaExtension, ExtensionNames } from './extensions'
+import type { CwaExtension, CwaExtensionAdminPage, CwaExtensionPageDataList, ExtensionNames } from './extensions'
+import { areaSections, openablePages } from '../runtime/build-shared/extension-areas'
 
 const noNames: ExtensionNames = { 'components': [], 'layouts': [], 'pages': [], 'page-data': [] }
 
@@ -371,6 +372,66 @@ describe('grouped admin pages and counts', () => {
     expect(extensionCountFiles([{ ...shop, counts: '/ext/counts.ts' }, { name: '@acme/store', prefix: 'Store', label: 'Store' }])).toEqual({ shop: '/ext/counts.ts' })
     expect(check({ adminPages: [page], counts: '' })).toThrow('@acme/shop\'s counts must be the file that returns its pages\' counts')
     expect(check({ adminPages: [page], counts: '/ext/counts.ts' })).not.toThrow()
+  })
+})
+
+describe('the position of admin pages and page-data lists', () => {
+  const page = (path: string, options: Partial<CwaExtensionAdminPage> = {}): CwaExtensionAdminPage => ({ path, label: path, file: `/${path}.vue`, ...options })
+  const list = (path: string, options: Partial<CwaExtensionPageDataList> = {}): CwaExtensionPageDataList => ({ path, label: path, forTypesWithProperty: 'variants', ...options })
+  const areaOf = (extension: Partial<CwaExtension>) => extensionAreas([{ ...shop, ...extension }], () => undefined)[0]!
+  const paths = (extension: Partial<CwaExtension>) => areaOf(extension).pages.map(entry => entry.path)
+
+  test('a page-data list with a position comes before the admin pages without one, which keep their order', () => {
+    expect(paths({ adminPages: [page('orders'), page('reviews'), page('payments')], pageDataLists: [list('stock'), list('products', { position: 1 })] }))
+      .toEqual(['products', 'orders', 'reviews', 'payments', 'stock'])
+  })
+
+  test('lower numbers come first, zero and negative ones included, whatever order they are declared in', () => {
+    expect(paths({ adminPages: [page('orders', { position: 10 }), page('reviews', { position: 2 }), page('payments', { position: 0 })], pageDataLists: [list('products', { position: -1 })] }))
+      .toEqual(['products', 'payments', 'reviews', 'orders'])
+  })
+
+  test('pages with the same position keep their declared order, admin pages before page-data lists', () => {
+    expect(paths({ adminPages: [page('orders', { position: 1 }), page('coupons', { position: 1 })], pageDataLists: [list('products', { position: 1 }), list('stock', { position: 1 })] }))
+      .toEqual(['orders', 'coupons', 'products', 'stock'])
+  })
+
+  test('with no positions, admin pages come first and page-data lists after them, each in declared order', () => {
+    expect(paths({ adminPages: [page('reviews'), page('orders')], pageDataLists: [list('stock'), list('products')] }))
+      .toEqual(['reviews', 'orders', 'stock', 'products'])
+  })
+
+  test('a list placed between admin pages sits there in the area menu, with a group together where its first page is', () => {
+    const area = areaOf({
+      adminPages: [page('orders', { group: 'Sales', position: 1 }), page('reviews', { label: 'Reviews' }), page('payments', { label: 'Payment methods' }), page('coupons', { group: 'Sales', position: 2 }), page('report', { group: 'Sales', position: 3 })],
+      pageDataLists: [list('products', { label: 'Products', position: 4 })],
+    })
+
+    expect(areaSections(area.pages).map(section => [section.label, section.pages.map(entry => entry.path)])).toEqual([
+      ['Sales', ['orders', 'coupons', 'report']],
+      ['Products', ['products']],
+      ['Reviews', ['reviews']],
+      ['Payment methods', ['payments']],
+    ])
+  })
+
+  test('an area opens on its first page by position, or on the next one the user can open', () => {
+    const area = areaOf({ adminPages: [page('orders'), page('coupons', { position: 2 })], pageDataLists: [list('products', { position: 1, role: 'ROLE_SHOP_PRODUCTS' })] })
+
+    expect(openablePages(area, () => true)[0]!.path).toBe('products')
+    expect(openablePages(area, role => role === 'ROLE_ADMIN')[0]!.path).toBe('coupons')
+  })
+
+  test.each([
+    ['text', '2', '"2"'],
+    ['not a whole number', 1.5, '1.5'],
+    ['null', null, 'null'],
+  ])('a position that is %s fails the build, naming the page or list', (_name, position, shown) => {
+    const check = (extension: Partial<CwaExtension>) => () => checkExtensions({ extensions: [{ ...shop, ...extension }], namesOf: () => ({ 'components': [], 'layouts': [], 'pages': [], 'page-data': [] }), builtInAdminPaths: [] })
+
+    expect(check({ adminPages: [page('orders', { position: position as number })] })).toThrow(`@acme/shop's admin page /_cwa/shop/orders has the position ${shown}. Use a whole number`)
+    expect(check({ pageDataLists: [list('products', { position: position as number })] })).toThrow(`@acme/shop's admin page /_cwa/shop/products has the position ${shown}. Use a whole number`)
+    expect(check({ adminPages: [page('orders', { position: 0 }), page('coupons', { position: -1 })] })).not.toThrow()
   })
 })
 

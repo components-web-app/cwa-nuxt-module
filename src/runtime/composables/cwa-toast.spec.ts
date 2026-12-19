@@ -28,7 +28,7 @@ afterEach(() => {
 
 describe('useCwaToast (#457)', () => {
   test('loads and mounts the toaster on the first toast, once per app, and hands it every call in order', async () => {
-    const app = freshApp()
+    freshApp()
     const mounted = { show: vi.fn(), dismiss: vi.fn() }
     toaster.mount.mockReturnValue(mounted)
     const calls: string[] = []
@@ -45,7 +45,6 @@ describe('useCwaToast (#457)', () => {
     await settle()
 
     expect(toaster.mount).toHaveBeenCalledTimes(1)
-    expect(toaster.mount).toHaveBeenCalledWith(app.vueApp)
     expect(calls).toEqual(['show a', 'dismiss a', 'show b'])
     expect(mounted.show).toHaveBeenCalledWith({ id: 'a', tone: 'success', title: 'Published' })
 
@@ -56,19 +55,19 @@ describe('useCwaToast (#457)', () => {
   })
 
   test('another app gets its own toaster', async () => {
-    const one = freshApp()
+    freshApp()
     toaster.mount.mockReturnValue({ show: vi.fn(), dismiss: vi.fn() })
     useCwaToast().show({ tone: 'info', title: 'One' })
     await settle()
-    const two = freshApp()
+    freshApp()
     useCwaToast().show({ tone: 'info', title: 'Two' })
     await settle()
 
-    expect(toaster.mount.mock.calls.map(([app]) => app)).toEqual([one.vueApp, two.vueApp])
+    expect(toaster.mount).toHaveBeenCalledTimes(2)
   })
 
   test('a component using it mounts the toaster when it mounts, so the live region is in the page before the first toast', async () => {
-    const app = freshApp()
+    freshApp()
     const mounted = { show: vi.fn(), dismiss: vi.fn() }
     toaster.mount.mockReturnValue(mounted)
     const wrapper = mount(defineComponent({
@@ -80,7 +79,6 @@ describe('useCwaToast (#457)', () => {
     await settle()
 
     expect(toaster.mount).toHaveBeenCalledTimes(1)
-    expect(toaster.mount).toHaveBeenCalledWith(app.vueApp)
     expect(mounted.show).not.toHaveBeenCalled()
     wrapper.unmount()
   })
@@ -114,15 +112,19 @@ describe('useCwaToast (#457)', () => {
     expect(toaster.mount).not.toHaveBeenCalled()
   })
 
-  test('reads the app when called, so a toast shown after an await still reaches it', async () => {
-    const app = freshApp()
-    toaster.mount.mockReturnValue({ show: vi.fn(), dismiss: vi.fn() })
+  test('keeps the app it was made in, so a toast shown after an await reaches that app\'s toaster', async () => {
+    freshApp()
+    const mounted = { show: vi.fn(), dismiss: vi.fn() }
+    toaster.mount.mockReturnValue(mounted)
     const toast = useCwaToast()
+    toast.show({ tone: 'info', title: 'Now' })
+    await settle()
     freshApp()
     toast.show({ tone: 'info', title: 'Later' })
     await settle()
 
-    expect(toaster.mount).toHaveBeenCalledWith(app.vueApp)
+    expect(toaster.mount).toHaveBeenCalledTimes(1)
+    expect(mounted.show).toHaveBeenLastCalledWith({ tone: 'info', title: 'Later' })
   })
 
   test('a toaster that failed to mount is tried again on the next toast', async () => {

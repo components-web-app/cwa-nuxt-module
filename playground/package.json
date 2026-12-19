@@ -16,22 +16,15 @@
     "tailwindcss": "^4.3.5"
   },
   "dependencies": {
+    "@cwa/nuxt": "workspace:*",
+    "@cwa/nuxt-tiptap": "0.1.0-alpha.3",
     "@heroicons/vue": "^2.2.0",
     "@internationalized/date": "^3.12.4",
     "@nuxt/image": "^2.2.1",
     "@nuxt/ui": "^4.13.2",
     "@resvg/resvg-js": "^2.6.2",
-    "@tiptap/core": "^3.35.2",
-    "@tiptap/extension-collaboration": "^3.35.2",
-    "@tiptap/extension-link": "^3.35.2",
-    "@tiptap/extension-placeholder": "^3.35.2",
-    "@tiptap/pm": "^3.35.2",
-    "@tiptap/starter-kit": "^3.35.2",
-    "@tiptap/vue-3": "^3.35.2",
-    "@tiptap/y-tiptap": "^3.3.2",
     "nuxt": "^4.7.1",
-    "nuxt-svgo": "^5.3.6",
-    "yjs": "^13.6.33"
+    "nuxt-svgo": "^5.3.6"
   },
   "engines": {
     "pnpm": ">=11.5.3"
