@@ -699,6 +699,108 @@ describe('Header', () => {
     })
   })
 
+  describe('the prompt to select a component', () => {
+    const PROMPT = 'Select a component to edit'
+    const prompt = (wrapper: ReturnType<typeof mountHeader>) => wrapper.find('[data-testid="select-prompt"]')
+
+    function mockPage({ isEditing = true, showManager = false, navigationDisabled = isEditing } = {}) {
+      const admin = buildAdmin({ isEditing, resourceStackManager: { showManager: { value: showManager } } })
+      const { cwa } = mockCwa({ admin })
+      const state = reactive({ navigationDisabled })
+      Object.defineProperty(cwa, 'navigationDisabled', { get: () => state.navigationDisabled })
+      return { admin, cwa, state }
+    }
+
+    test('fills the path selector\'s place in edit mode while nothing is selected, gives way to it on a selection, and returns once nothing is selected', async () => {
+      const { admin } = mockPage()
+      const wrapper = mountHeader()
+      const centre = wrapper.get('[data-testid="header-centre"]')
+
+      expect(centre.text()).toBe(PROMPT)
+
+      admin.resourceStackManager.showManager.value = true
+      await nextTick()
+      expect(prompt(wrapper).exists()).toBe(false)
+      expect(centre.find('.path-selector-stub').exists()).toBe(true)
+
+      admin.resourceStackManager.showManager.value = false
+      await nextTick()
+      expect(centre.text()).toBe(PROMPT)
+    })
+
+    test('is not there before Edit or after Done, when the page settings are', async () => {
+      const { admin, state } = mockPage({ isEditing: false })
+      const wrapper = mountHeader()
+      const setEditing = async (editing: boolean) => {
+        admin.isEditing = state.navigationDisabled = editing
+        await nextTick()
+      }
+
+      expect(prompt(wrapper).exists()).toBe(false)
+      expect(wrapper.find('[data-testid="page-settings"]').exists()).toBe(true)
+
+      await setEditing(true)
+      expect(prompt(wrapper).exists()).toBe(true)
+      expect(wrapper.find('[data-testid="page-settings"]').exists()).toBe(false)
+
+      await setEditing(false)
+      expect(prompt(wrapper).exists()).toBe(false)
+    })
+
+    test.each([
+      ['an admin page', () => { mockRouteMeta.cwa = { admin: true } }],
+      ['an error page', () => { errorRef.value = { statusCode: 404 } }],
+    ])('is never on %s, even in edit mode', (_name, visit) => {
+      mockPage({ navigationDisabled: true })
+      visit()
+
+      expect(prompt(mountHeader()).exists()).toBe(false)
+    })
+
+    test('is never on an app page CWA cannot edit, as it has nothing to select', () => {
+      mockPage({ navigationDisabled: false })
+
+      expect(prompt(mountHeader()).exists()).toBe(false)
+    })
+
+    test.each([false, true])('move %s, is not there while cloning or moving, when a click places the component, and returns once that ends', async (move) => {
+      const { cwa } = mockPage()
+      const clone = useCloneMode(cwa)
+      const wrapper = mountHeader()
+      expect(prompt(wrapper).exists()).toBe(true)
+
+      clone.start('/component/a', 'Title', move ? { positionIri: '/_/component_positions/1', fromLayout: false, from: { componentPosition: '/_/component_positions/1' } } : undefined)
+      await nextTick()
+      expect(prompt(wrapper).exists()).toBe(false)
+
+      clone.end()
+      await nextTick()
+      expect(prompt(wrapper).exists()).toBe(true)
+    })
+
+    test('is one muted line, at the left of a phone\'s top bar and cut short rather than pushing Done off it, and in the middle of the window from tablet width', () => {
+      mockPage()
+      const wrapper = mountHeader()
+
+      expect(prompt(wrapper).classes()).toEqual(expect.arrayContaining(['cwa:truncate', 'cwa:min-w-0', 'cwa:text-fg-muted', 'cwa:max-sm:pl-4']))
+      expect(wrapper.get('[data-testid="header-centre"]').classes()).toEqual(expect.arrayContaining([
+        'cwa:max-sm:order-2', 'cwa:max-sm:min-w-0', 'cwa:max-sm:flex-1', 'cwa:max-sm:justify-start',
+        'cwa:sm:absolute', 'cwa:sm:left-1/2', 'cwa:sm:-translate-x-1/2',
+      ]))
+    })
+
+    test('is plain text a screen reader can read but is never told of, so it does not talk over a selection\'s announcement', async () => {
+      mockPage()
+      const wrapper = mountHeader({ attachTo: document.body })
+
+      expect(prompt(wrapper).attributes('role')).toBeUndefined()
+      expect(prompt(wrapper).attributes('aria-hidden')).toBeUndefined()
+      expect(prompt(wrapper).element.closest('[aria-live], [role="status"], [role="alert"]')).toBeNull()
+      expect(await axe(wrapper.element as HTMLElement)).toHaveNoViolations()
+      wrapper.unmount()
+    })
+  })
+
   describe('PathSelector', () => {
     test('renders PathSelector while editing when the resource stack manager is showing', () => {
       mockCwa({
