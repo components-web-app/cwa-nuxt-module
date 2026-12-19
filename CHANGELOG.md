@@ -4,6 +4,8 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+## [2.0.0-alpha.64] - 2026-12-19
+
 ### Fixed
 
 - On a phone, pressing a button that moves from a manager bar field to other text, such as Apply in a link form, Edit on page or a searchable select's arrow, no longer closes the keyboard and opens it again [#789](https://github.com/components-web-app/cwa-nuxt-module/pull/789)
@@ -931,7 +933,8 @@ Needs api-components-bundle 2.0.0-alpha.54.
 
 - First tagged release of `@cwa/nuxt`; releases are now published from `v*` tags ([7c61b7c](https://github.com/components-web-app/cwa-nuxt-module/commit/7c61b7ce331ec4a0cb8e76951a5de2ff806ed07a))
 
-[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.63...HEAD
+[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.64...HEAD
+[2.0.0-alpha.64]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.63...v2.0.0-alpha.64
 [2.0.0-alpha.63]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.62...v2.0.0-alpha.63
 [2.0.0-alpha.62]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.61...v2.0.0-alpha.62
 [2.0.0-alpha.61]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.60...v2.0.0-alpha.61
