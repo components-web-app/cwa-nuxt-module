@@ -6382,6 +6382,7 @@ test('158. an extension\'s groups are real links down the left with their pages 
   await page.getByRole('menuitem', { name: 'Catalogue', exact: true }).click()
   await eventually(() => new URL(page.url()).pathname.startsWith('/_cwa/fixture/products'), 'Choosing Catalogue did not open its page')
   await eventually(async () => (await picker.textContent()).includes('Catalogue'), 'The picker does not name the open section')
+  await settle()
 })
 
 test('159. a list\'s status and role dropdowns filter it from the address, turn blue while chosen, survive leaving and going Back, and clear together, on a phone too', async ({ cwa: t }) => {
@@ -6440,4 +6441,5 @@ test('159. a list\'s status and role dropdowns filter it from the address, turn 
   await page.getByTestId('list-row').waitFor()
   assert(!new URL(page.url()).search.match(/accountStatus|roleLevel/), `Clear filters left ${page.url()}`)
   assert(!await clear.isVisible(), 'Clear filters shows with nothing chosen')
+  await settle()
 })
