@@ -38,6 +38,7 @@ import BarTab from '#cwa/templates/components/core/admin/BarTab.vue'
 import { holdScrollPadding } from '#cwa/admin/editing/scroll-padding'
 import { holdKeyboard } from '#cwa/admin/editing/keyboard-hold'
 import { editClickPoints, openedByTap, replayEditClick } from '#cwa/admin/editing/edit-on-click'
+import { clickedControl } from '#cwa/admin/editing/clicked-control'
 import { decideEditClick, decidePageFieldClick } from '#cwa/admin/editing/edit-click'
 import { componentGroupCapacity } from '#cwa/resources/component-group-capacity'
 import type { EditPoints } from '#cwa/admin/editing/edit-on-click'
@@ -206,7 +207,7 @@ function clickedLink(e: MouseEvent) {
   if (!$cwa.navigationDisabled || $cwa.admin.resourceStackManager.isModuleSelect || !(e.target instanceof Element)) {
     return
   }
-  const control = e.target.closest('a[href], button, input, select, textarea, summary, [role="button"], [role="tab"], [contenteditable]:not([contenteditable="false"])')
+  const control = clickedControl(e.target)
   return control instanceof HTMLAnchorElement ? control : undefined
 }
 
