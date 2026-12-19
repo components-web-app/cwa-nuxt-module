@@ -207,6 +207,98 @@ describe('on a phone in edit mode, the manager bar keeps out of the way while th
     })
   })
 
+  describe('Edit on page in the bar focuses long text with the cursor at its end, which Safari gives no size', () => {
+    let cursor: { top: number, height: number }
+
+    beforeEach(() => {
+      vi.spyOn(title, 'getBoundingClientRect').mockReturnValue(rect(-100, 900))
+      title.style.lineHeight = '20px'
+      title.textContent = 'Body text'
+      cursor = { top: 780, height: 20 }
+      vi.spyOn(Range.prototype, 'getBoundingClientRect').mockImplementation(function (this: Range) {
+        return this.startContainer === title.firstChild && this.startOffset === 8 && this.endOffset === 9 ? rect(cursor.top, cursor.height) : rect(0, 0)
+      })
+    })
+
+    afterEach(() => {
+      vi.restoreAllMocks()
+    })
+
+    function putCursorAtEnd() {
+      window.getSelection()!.setBaseAndExtent(title.firstChild!, 9, title.firstChild!, 9)
+    }
+
+    function pressEditOnPage(wrapper: ReturnType<typeof setup>['wrapper']) {
+      wrapper.get('[data-testid="bar-button"]').element.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, clientY: 750 }))
+      title.focus()
+      putCursorAtEnd()
+    }
+
+    test('the page scrolls once, before the keyboard, to the line with the cursor, never to where the button was', () => {
+      const { wrapper } = setup()
+      pressEditOnPage(wrapper)
+      vi.advanceTimersByTime(20)
+      expect(scrollBy).toHaveBeenCalledExactlyOnceWith({ top: 780 - (800 - 376 - 20) / 2, behavior: 'auto' })
+    })
+
+    test('also when the next frame comes before the press has ended', () => {
+      const frames: FrameRequestCallback[] = []
+      vi.stubGlobal('requestAnimationFrame', (frame: FrameRequestCallback) => frames.push(frame))
+      const { wrapper } = setup()
+      pressEditOnPage(wrapper)
+      frames.forEach(frame => frame(0))
+      expect(scrollBy).toHaveBeenCalledExactlyOnceWith({ top: 780 - (800 - 376 - 20) / 2, behavior: 'auto' })
+    })
+
+    test('a cursor the bar would come back over is scrolled clear of it, never the top of the text', () => {
+      const { wrapper, viewport, bar } = setup()
+      vi.spyOn(bar, 'offsetHeight', 'get').mockReturnValue(150)
+      pressEditOnPage(wrapper)
+      vi.advanceTimersByTime(20)
+      scrollBy.mockClear()
+      cursor.top = 400
+      viewport.resize({ height: 460 })
+      vi.advanceTimersByTime(300)
+      expect(scrollBy).toHaveBeenCalledExactlyOnceWith({ top: Math.round(400 - 310 / 3) })
+    })
+
+    test('a cursor in view is left alone', () => {
+      const { wrapper, viewport } = setup()
+      pressEditOnPage(wrapper)
+      vi.advanceTimersByTime(20)
+      scrollBy.mockClear()
+      cursor.top = 200
+      viewport.resize({ height: 460 })
+      vi.advanceTimersByTime(700)
+      expect(scrollBy).not.toHaveBeenCalled()
+    })
+
+    test('with no way to tell where the cursor is, text taller than what shows is left where it is', () => {
+      const { wrapper, viewport } = setup()
+      cursor.height = 0
+      pressEditOnPage(wrapper)
+      vi.advanceTimersByTime(20)
+      scrollBy.mockClear()
+      viewport.resize({ height: 460 })
+      vi.advanceTimersByTime(700)
+      expect(scrollBy).not.toHaveBeenCalled()
+    })
+
+    test('a cursor in an empty paragraph is found by that paragraph', () => {
+      title.innerHTML = '<p>One</p><p><br></p>'
+      const empty = title.lastElementChild!
+      vi.mocked(Range.prototype.getBoundingClientRect).mockImplementation(function (this: Range) {
+        return this.startContainer === empty && !this.collapsed ? rect(780, 20) : rect(0, 0)
+      })
+      const { wrapper } = setup()
+      wrapper.get('[data-testid="bar-button"]').element.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, clientY: 750 }))
+      title.focus()
+      window.getSelection()!.setBaseAndExtent(empty, 0, empty, 0)
+      vi.advanceTimersByTime(20)
+      expect(scrollBy).toHaveBeenCalledExactlyOnceWith({ top: 780 - (800 - 376 - 20) / 2, behavior: 'auto' })
+    })
+  })
+
   describe('text in the component already selected is tapped again: iOS alone scrolls the page', () => {
     function holdField() {
       const field = document.body.appendChild(document.createElement('input'))
