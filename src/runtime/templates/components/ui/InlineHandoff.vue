@@ -105,6 +105,7 @@ function closeDialog() {
         :label="pageEditor ? 'Edit on page' : 'Edit…'"
         :aria-describedby="`${labelId} ${previewId}`"
         data-testid="inline-handoff-edit"
+        data-cwa-focus-handover
         @click="edit"
       />
     </span>

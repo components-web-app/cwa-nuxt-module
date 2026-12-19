@@ -10,6 +10,7 @@
     :default-order="{ modifiedAt: 'desc' }"
     :search-label="`Search ${names.plural}`"
     :search-fields="['title']"
+    :choices="[routeStatusChoice]"
     @loaded="load"
   >
     <template #back>
@@ -93,6 +94,7 @@ import CwaAdminList from '#cwa/templates/components/main/admin/List.vue'
 import ListRow from '#cwa/templates/components/core/admin/ListRow.vue'
 import ListCell from '#cwa/templates/components/core/admin/ListCell.vue'
 import PageListStatus from '#cwa/templates/components/core/admin/PageListStatus.vue'
+import { routeStatusChoice } from '#cwa/templates/components/core/admin/list-choices'
 import { listDate } from '#cwa/templates/components/core/admin/list-date'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import CwaUiAlert from '#cwa/templates/components/ui/Alert.vue'

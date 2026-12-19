@@ -13,13 +13,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import CwaUiMenu from '#cwa/templates/components/ui/Menu.vue'
 import type { MenuItem } from '#cwa/templates/components/core/ui/menu-entries'
 import { useCwa } from '#cwa/composables/cwa'
 import { useRouter } from '#app/composables/router'
 import type { ResourceStackItem } from '#cwa/admin/resource-stack-manager'
 import { followPageLink, pageLinkLabel, pageLinkOf } from '#cwa/admin/editing/page-link'
+import { holdKeyboard } from '#cwa/admin/editing/keyboard-hold'
 import { replayEditClick } from '#cwa/admin/editing/edit-on-click'
 import type { EditPoints } from '#cwa/admin/editing/edit-on-click'
 
@@ -55,8 +56,15 @@ const items = computed<MenuItem[]>(() => {
       testId: 'link-menu-edit',
       onSelect: async () => {
         const stackManager = $cwa.admin.resourceStackManager
-        const chosen = await stackManager.selectStack(props.stack, props.type)
-        chosen && props.edit && replayEditClick(stackManager, props.edit)
+        const { stack, type, edit } = props
+        const keyboard = edit && await holdOnceClosed(edit)
+        const chosen = await stackManager.selectStack(stack, type)
+        if (chosen && edit) {
+          replayEditClick(stackManager, edit, undefined, keyboard)
+        }
+        else {
+          keyboard?.release()
+        }
       },
     })
   }
@@ -68,6 +76,12 @@ const items = computed<MenuItem[]>(() => {
   })
   return list
 })
+
+async function holdOnceClosed(edit: EditPoints) {
+  menuOpen.value = false
+  await nextTick()
+  return holdKeyboard(edit.start)
+}
 
 function focusFirstItem(event: Event) {
   const item = (event.target as HTMLElement | null)?.querySelector<HTMLElement>('[role="menuitem"]')

@@ -15,6 +15,7 @@ import {
   RovingFocusGroup,
   RovingFocusItem,
 } from 'reka-ui'
+import CwaUiBadge from './Badge.vue'
 import BottomSheet from '../core/ui/BottomSheet.vue'
 import { opensAsSheet } from '../core/ui/sheet-media'
 import { popoverOpen } from '../core/ui/open-motion'
@@ -181,8 +182,9 @@ function choose(item: MenuItem) {
             >
               <div
                 :aria-disabled="item.disabled ? 'true' : undefined"
+                :aria-current="item.current ? 'true' : undefined"
                 :data-testid="item.testId"
-                class="cwa:group cwa:flex cwa:min-h-option cwa:pointer-coarse:min-h-hit cwa:cursor-pointer cwa:items-center cwa:gap-3 cwa:px-3 cwa:py-1.5 cwa:outline-none cwa:select-none cwa:data-highlighted:bg-menu-highlight cwa:data-highlighted:shadow-[inset_2px_0_0_var(--cwa-color-accent-fg)] cwa:aria-disabled:cursor-not-allowed"
+                class="cwa:group cwa:flex cwa:min-h-option cwa:pointer-coarse:min-h-hit cwa:cursor-pointer cwa:items-center cwa:gap-3 cwa:px-3 cwa:py-1.5 cwa:outline-none cwa:select-none cwa:data-highlighted:bg-menu-highlight cwa:aria-[current=true]:shadow-[inset_3px_0_0_var(--cwa-color-fg)] cwa:data-highlighted:shadow-[inset_2px_0_0_var(--cwa-color-accent-fg)] cwa:aria-disabled:cursor-not-allowed"
                 :class="item.tone === 'danger' ? 'cwa:text-danger-fg cwa:data-highlighted:text-danger-on-highlight' : 'cwa:text-fg'"
               >
                 <span
@@ -199,6 +201,14 @@ function choose(item: MenuItem) {
                     class="cwa:text-helper cwa:text-fg-muted cwa:group-data-highlighted:text-fg-secondary"
                   >{{ item.description }}</span>
                 </span>
+                {{ ' ' }}
+                <CwaUiBadge
+                  v-if="item.count"
+                  tone="accent"
+                  class="cwa:ms-auto"
+                >
+                  {{ item.count }}
+                </CwaUiBadge>
               </div>
             </DropdownMenuItem>
           </DropdownMenuGroup>
@@ -259,8 +269,9 @@ function choose(item: MenuItem) {
             :aria-disabled="item.disabled ? 'true' : undefined"
             :data-sheet-item="item.label"
             :data-sheet-focus="item === firstFocus ? '' : undefined"
+            :aria-current="item.current ? 'true' : undefined"
             :data-testid="item.testId"
-            class="cwa:group cwa:flex cwa:w-full cwa:min-h-hit cwa:cursor-pointer cwa:items-center cwa:gap-3 cwa:px-4 cwa:py-1.5 cwa:text-left cwa:outline-none cwa:select-none cwa:focus-visible:bg-menu-highlight cwa:focus-visible:shadow-[inset_2px_0_0_var(--cwa-color-accent-fg)] cwa:aria-disabled:cursor-not-allowed"
+            class="cwa:group cwa:flex cwa:w-full cwa:min-h-hit cwa:cursor-pointer cwa:items-center cwa:gap-3 cwa:px-4 cwa:py-1.5 cwa:text-left cwa:outline-none cwa:select-none cwa:focus-visible:bg-menu-highlight cwa:aria-[current=true]:shadow-[inset_3px_0_0_var(--cwa-color-fg)] cwa:focus-visible:shadow-[inset_2px_0_0_var(--cwa-color-accent-fg)] cwa:aria-disabled:cursor-not-allowed"
             :class="item.tone === 'danger' ? 'cwa:text-danger-fg cwa:focus-visible:text-danger-on-highlight' : 'cwa:text-fg'"
             @click="pickInSheet($event, item)"
           >
@@ -278,6 +289,14 @@ function choose(item: MenuItem) {
                 class="cwa:text-helper cwa:text-fg-muted cwa:group-focus-visible:text-fg-secondary"
               >{{ item.description }}</span>
             </span>
+            {{ ' ' }}
+            <CwaUiBadge
+              v-if="item.count"
+              tone="accent"
+              class="cwa:ms-auto"
+            >
+              {{ item.count }}
+            </CwaUiBadge>
           </RovingFocusItem>
         </div>
       </template>

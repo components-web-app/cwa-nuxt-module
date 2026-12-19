@@ -3,7 +3,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, toValue, useTemplateRef, watch } from 'vue'
 import type { Ref } from 'vue'
 import { useCwa } from '#cwa/composables/cwa'
-import { boundsOf, instancesAt } from '#cwa/admin/editing/manageable-instances'
+import { boundsOf, componentAt, instancesAt } from '#cwa/admin/editing/manageable-instances'
 import { useCloneMode } from '#cwa/admin/clone/clone-mode'
 import { movablePosition, slideAfter } from '#cwa/admin/reorder/move-handle'
 import { pageFieldAt, pageFieldControl } from '#cwa/admin/editing/page-fields'
@@ -32,26 +32,13 @@ const dragged = ref<string>()
 const hoverKey = ref(0)
 const pointerHovers = typeof window.matchMedia === 'function' && window.matchMedia('(hover: hover) and (pointer: fine)').matches
 
-function innermostComponentAt(node: Node): Hovered | undefined {
-  let innermost: { iri: string, element: HTMLElement, elements: Ref<HTMLElement[]> } | undefined
-  for (const { iri, elements } of instancesAt($cwa, node)) {
-    if (getResourceTypeFromIri(iri) !== CwaResourceTypes.COMPONENT) {
-      continue
-    }
-    const element = elements.value.find(candidate => candidate.contains(node))!
-    if (!innermost || innermost.element.contains(element)) {
-      innermost = { iri, element, elements }
-    }
-  }
-  return innermost && { elements: innermost.elements, component: { iri: innermost.iri, element: innermost.element } }
-}
-
 const markedElements = new WeakMap<HTMLElement, Ref<HTMLElement[]>>()
 
 function clickableAt(node: Node): Hovered | undefined {
   const marked = cloneSource.value ? undefined : pageFieldAt($cwa, node)
   if (!marked) {
-    return innermostComponentAt(node)
+    const component = componentAt($cwa, node)
+    return component && { elements: component.elements, component }
   }
   if (pageFieldControl(marked, node as Element).ownControl) {
     return

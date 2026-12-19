@@ -38,11 +38,13 @@ import BarTab from '#cwa/templates/components/core/admin/BarTab.vue'
 import { holdScrollPadding } from '#cwa/admin/editing/scroll-padding'
 import { holdKeyboard } from '#cwa/admin/editing/keyboard-hold'
 import { editClickPoints, openedByTap, replayEditClick } from '#cwa/admin/editing/edit-on-click'
+import { clickedControl } from '#cwa/admin/editing/clicked-control'
 import { decideEditClick, decidePageFieldClick } from '#cwa/admin/editing/edit-click'
 import { componentGroupCapacity } from '#cwa/resources/component-group-capacity'
 import type { EditPoints } from '#cwa/admin/editing/edit-on-click'
 import { barActionKey } from '#cwa/admin/editing/action-focus'
 import { isTypedField } from '#cwa/admin/editing/keyboard-inset'
+import { inSelectedComponent } from '#cwa/admin/editing/manageable-instances'
 import { useKeyboardScroller } from '#cwa/admin/editing/keyboard-scroller'
 
 const ComponentUsageBadge = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/_cta/ComponentUsageBadge.vue'))
@@ -62,7 +64,7 @@ const managerHolder = useTemplateRef<HTMLElement | null>('managerHolder')
 const managerBar = useTemplateRef<HTMLElement | null>('managerBar')
 const managerGrip = useTemplateRef<HTMLElement | null>('managerGrip')
 const onPhone = matching(SHEET_QUERY)
-const keyboardScroller = useKeyboardScroller(() => managerBar.value, () => spacer.value, () => $cwa.admin.isEditing)
+const keyboardScroller = useKeyboardScroller(() => managerBar.value, () => spacer.value, () => $cwa.admin.isEditing, node => inSelectedComponent($cwa, node))
 const barTransition = computed(() => onPhone.value ? {} : slideUp)
 const barSwipe = useSwipeDown(() => managerBar.value ?? undefined, () => {
   managerBar.value?.style.setProperty('translate', '0 100%')
@@ -206,7 +208,7 @@ function clickedLink(e: MouseEvent) {
   if (!$cwa.navigationDisabled || $cwa.admin.resourceStackManager.isModuleSelect || !(e.target instanceof Element)) {
     return
   }
-  const control = e.target.closest('a[href], button, input, select, textarea, summary, [role="button"], [role="tab"], [contenteditable]:not([contenteditable="false"])')
+  const control = clickedControl(e.target)
   return control instanceof HTMLAnchorElement ? control : undefined
 }
 

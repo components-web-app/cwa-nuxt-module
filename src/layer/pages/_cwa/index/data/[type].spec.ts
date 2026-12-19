@@ -127,4 +127,9 @@ describe('/_cwa/data/[type]', () => {
     expect(wrapper.findComponent(ListFilter).props('searchLabel')).toBe('Search product page data')
     expect(wrapper.findComponent(ListFilter).props('createNoun')).toBe('product page data')
   })
+
+  test('page data filters by the status of its route', async () => {
+    const wrapper = await setup({ '@id': '/event_data/1', 'title': 'Routed', 'route': null })
+    expect(wrapper.findComponent(ListFilter).props('choices')!.map(choice => choice.key)).toEqual(['routeStatus'])
+  })
 })

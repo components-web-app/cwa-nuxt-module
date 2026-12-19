@@ -4,6 +4,7 @@ import { computed, defineComponent, h, ref, shallowRef } from 'vue'
 import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { findInlineEditor, INLINE_EDITOR_FLASH_MS, openInlineEditor, registerInlineEditor } from './inline-editors'
 import type { InlineEditor } from './inline-editors'
+import { onPhone } from '../../../../test/utils/sheet-media'
 
 const cwa = await vi.hoisted(async () => ({
   services: new (await import('#cwa/cwa-services')).CwaServices(),
@@ -87,6 +88,17 @@ describe('inline editors (#461)', () => {
     openInlineEditor(editor)
 
     expect(element.scrollIntoView).toHaveBeenCalledWith({ block: 'center', behavior: 'auto' })
+  })
+
+  test('on a phone it only focuses it, as the middle of the screen is behind the bar once the keyboard is up', () => {
+    onPhone()
+    const { editor, element } = editorFor('/component/1', 'html')
+    element.scrollIntoView = vi.fn()
+
+    openInlineEditor(editor)
+
+    expect(element.scrollIntoView).not.toHaveBeenCalled()
+    expect(editor.focus).toHaveBeenCalled()
   })
 
   describe('useCwaInlineEditor', () => {

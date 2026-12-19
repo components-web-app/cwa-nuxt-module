@@ -1,10 +1,10 @@
 // Finds the page settings field or tab that an element marked data-cwa-page-field or data-cwa-page-tab opens.
 import type Cwa from '#cwa/cwa'
 import { instancesAt } from '#cwa/admin/editing/manageable-instances'
+import { clickedControl } from '#cwa/admin/editing/clicked-control'
 import { publishBlocked } from '#cwa/admin/publish-permission'
 
 const MARKED = '[data-cwa-page-field], [data-cwa-page-tab]'
-const CONTROLS = 'a[href], button, input, select, textarea, summary, label, [role="button"], [role="tab"], [contenteditable]:not([contenteditable="false"])'
 const NATIVELY_FOCUSABLE = 'a[href], button, input, select, textarea, summary, [contenteditable]:not([contenteditable="false"])'
 
 export interface PageFieldTarget {
@@ -36,7 +36,7 @@ export function pageFieldAt($cwa: Cwa, node: EventTarget | null): HTMLElement | 
 }
 
 export function pageFieldControl(marked: HTMLElement, node: Element): { link?: HTMLAnchorElement, ownControl: boolean } {
-  const control = node.closest(CONTROLS)
+  const control = clickedControl(node)
   if (control instanceof HTMLAnchorElement) {
     return { link: control, ownControl: false }
   }

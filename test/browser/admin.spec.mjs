@@ -1695,7 +1695,7 @@ test('62. with collaborative editing unavailable the header shows one icon: on a
   }
 })
 
-test('63. the header\'s Edit or Done button and the page settings button or path selector share one centre, at 1280 and 390, and one height at 1280 (on a phone Edit and Done fill the bar\'s height, flush with its edge), with a fine or a coarse pointer, while collaborative editing is unavailable, and the manager bar\'s tabs and their group are exactly as tall as its CTA buttons and the controls in its panel', async ({ cwa: t }) => {
+test('63. the header\'s Edit or Done button and the page settings button or path selector share one centre, at 1280 and 390, and one height at 1280 (on a phone Edit and Done fill the bar\'s height, flush with its edge), with a fine or a coarse pointer, while collaborative editing is unavailable, and the manager bar\'s tabs and their group are exactly as tall as its CTA buttons and the controls in its panel; with nothing selected the prompt to select a component is centred on the window from 640px, and on a phone is at the left, clear of Done', async ({ cwa: t }) => {
   const { page, base, seed } = t
   const cookies = await page.context().cookies()
   for (const hasTouch of [false, true]) {
@@ -1731,6 +1731,23 @@ test('63. the header\'s Edit or Done button and the page settings button or path
       await measure('page-settings')
       await tab.getByRole('button', { name: 'Edit', exact: true }).click()
       await tab.getByRole('button', { name: 'Done', exact: true }).waitFor()
+      await tab.getByTestId('select-prompt').waitFor()
+      for (const promptWidth of [width === 1280 ? 640 : 320, width]) {
+        await tab.setViewportSize({ width: promptWidth, height: 800 })
+        const prompt = await tab.evaluate(() => {
+          const box = element => element.getBoundingClientRect()
+          const { left, right } = box(document.querySelector('[data-testid="select-prompt"]'))
+          const done = box([...document.querySelectorAll('button')].find(button => button.textContent.trim() === 'Done'))
+          return { left, right, done: { left: done.left, right: done.right }, window: document.documentElement.clientWidth }
+        })
+        const where = `At ${promptWidth}px the prompt to select a component runs from ${prompt.left} to ${prompt.right}`
+        if (promptWidth >= 640) {
+          assert(Math.abs((prompt.left + prompt.right) / 2 - prompt.window / 2) <= 1, `${where}, not centred on the ${prompt.window}px window`)
+        }
+        else {
+          assert(prompt.left < 24 && prompt.right <= prompt.done.left && Math.abs(prompt.done.right - prompt.window) <= 1, `${where}, with Done from ${prompt.done.left} to ${prompt.done.right}`)
+        }
+      }
       await tab.getByText(texts.source, { exact: true }).first().click()
       await tab.getByTestId('path-selector').waitFor()
       await settle()
@@ -6270,4 +6287,211 @@ test('156. entering and leaving edit mode never removes or moves the text of a t
   await page.getByRole('button', { name: 'Done', exact: true }).click()
   const leaving = await sampledLayoutTexts(page, 45)
   assert(leaving.length === 0, `Leaving edit mode removed or moved: ${[...new Set(leaving)].join(', ')}`)
+})
+
+test('157. a click, and on a phone a tap, on a link in rich text being edited puts the cursor in the link, with no link menu, and what is typed goes in it and is saved', async ({ cwa: t }) => {
+  const { page, base, seed } = t
+  const html = '<p>Opening words</p><p><a href="/elsewhere">linked words</a></p>'
+  const draft = await t.api.patch(seed.iris.source, { html })
+  t.api.track(draft['@id'])
+  const cookies = await page.context().cookies()
+  for (const { touch, width, before, typed, linked } of [
+    { touch: false, width: 1280, before: 'linked words', typed: '!', linked: 'linked! words' },
+    { touch: true, width: 390, before: 'linked! words', typed: '?', linked: 'linked?! words' },
+  ]) {
+    const context = await page.context().browser().newContext({ ignoreHTTPSErrors: true, viewport: { width, height: 800 }, hasTouch: touch, isMobile: touch })
+    await context.addCookies(cookies)
+    const tab = await context.newPage()
+    const press = locator => touch ? locator.tap() : locator.click()
+    const how = touch ? 'tap' : 'click'
+    await tab.goto(`${base}${seed.paths.home}`)
+    await press(tab.getByRole('button', { name: 'Edit', exact: true }))
+    await tab.getByRole('button', { name: 'Done', exact: true }).waitFor()
+    await press(tab.getByText('Opening words', { exact: true }).first())
+    const editor = tab.locator('.ProseMirror[contenteditable=true]').filter({ hasText: 'Opening words' })
+    await editor.waitFor()
+    await eventually(() => editor.evaluate(element => element === document.activeElement), `The ${how} on the text did not start editing it`)
+    await tab.waitForLoadState('networkidle')
+    await eventually(async () => await editor.locator('a').textContent() === before, `The editor does not hold "${before}" before the ${how}`)
+
+    await press(editor.locator('a'))
+    await eventually(() => editor.evaluate(element => element === document.activeElement && !!document.getSelection().anchorNode?.parentElement?.closest('a')), `The ${how} on the link did not put the cursor in it`)
+    await tab.waitForLoadState('networkidle')
+    assert(!(await linkMenu(tab).count()), `The ${how} on the link opened the link menu`)
+    assert(new URL(tab.url()).pathname === seed.paths.home, `The ${how} on the link left the page`)
+
+    await editor.locator('a').evaluate(link => document.getSelection().collapse(link.firstChild, 'linked'.length))
+    await tab.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
+    const saved = tab.waitForResponse(response => response.request().method() === 'PATCH' && (response.request().postData() ?? '').includes(linked))
+    await tab.keyboard.type(typed)
+    assert((await saved).ok(), `What was typed in the link after the ${how} was not saved`)
+    assert(await editor.locator('a').textContent() === linked, `The link reads ${await editor.locator('a').textContent()}`)
+    await tab.waitForLoadState('networkidle')
+    await context.close()
+  }
+})
+
+test('158. an extension\'s groups are real links down the left with their pages as tabs and live counts, beside lists that fit, and below 1024 a section picker takes their place, with nothing wider than the screen', async ({ cwa: t }) => {
+  const { page, base, settle } = t
+  await page.route(/\/fixture\/(orders|delivery_methods)(\?|$)/, route => route.request().resourceType() === 'document'
+    ? route.fallback()
+    : route.fulfill({ contentType: 'application/ld+json', body: JSON.stringify({ '@id': '/fixture/orders', '@type': 'Collection', 'totalItems': 0, 'member': [] }), headers: { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true' } }))
+  const nav = page.getByRole('navigation', { name: 'Ecommerce', exact: true })
+  const picker = page.getByTestId('side-nav-picker')
+  const tab = name => page.getByRole('tab', { name, exact: true })
+  const at = async (path, section) => {
+    await eventually(() => new URL(page.url()).pathname === `/_cwa/fixture/${path}`, `The page is ${page.url()}, not ${path}`)
+    await eventually(async () => (await nav.locator('[aria-current=true]').textContent()).trim().startsWith(section), `${section} is not the current link on ${path}`)
+  }
+  const fits = async what => assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${what} is wider than the screen`)
+
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto(`${base}/_cwa/fixture`)
+  await at('orders', 'Sales')
+  await nav.getByRole('link', { name: 'Sales 2', exact: true }).waitFor()
+  await tab('Delivery 2').waitFor()
+  assert(!await picker.isVisible(), 'The section picker shows beside the menu at 1280')
+  const [menuBox, tabBox, listBox] = await Promise.all([nav.boundingBox(), page.getByRole('tablist').boundingBox(), page.getByTestId('list-toolbar').boundingBox()])
+  assert(menuBox.x + menuBox.width < tabBox.x && Math.abs(menuBox.y - tabBox.y) < 2, `The menu at ${JSON.stringify(menuBox)} is not beside the tabs at ${JSON.stringify(tabBox)}`)
+  assert(listBox.y >= tabBox.y + tabBox.height, 'The list is not under the tabs')
+  await fits('The area at 1280')
+  process.env.FONT_SHOTS && await page.screenshot({ path: `${process.env.FONT_SHOTS}/groups-1280.png` })
+
+  await page.evaluate(() => window.dispatchEvent(new Event('fixture:delivery-waiting')))
+  await tab('Delivery 3').click()
+  await at('delivery', 'Sales')
+  await nav.getByRole('link', { name: 'Sales 3', exact: true }).waitFor()
+  await nav.getByRole('link', { name: 'Catalogue', exact: true }).press('Enter')
+  await eventually(() => new URL(page.url()).pathname.startsWith('/_cwa/fixture/products'), 'The Catalogue link did not open its page')
+  await eventually(async () => await page.getByRole('tab').count() === 0, 'A section with one page has a tab')
+  await settle()
+  await page.goBack()
+  await at('delivery', 'Sales')
+  assert(await tab('Delivery 3').getAttribute('aria-selected') === 'true', 'Back did not select the Delivery tab')
+
+  for (const width of [1024, 768, 390]) {
+    await page.setViewportSize({ width, height: 800 })
+    await settle()
+    await fits(`The area at ${width}`)
+    assert(await nav.isVisible() === (width >= 1024) && await picker.isVisible() === (width < 1024), `At ${width} the menu and the section picker are not one or the other`)
+    process.env.FONT_SHOTS && await page.screenshot({ path: `${process.env.FONT_SHOTS}/groups-${width}.png` })
+  }
+  await picker.click()
+  await page.getByTestId('kit-menu-sheet').waitFor()
+  process.env.FONT_SHOTS && await page.screenshot({ path: `${process.env.FONT_SHOTS}/groups-390-open.png` })
+  await page.getByRole('menuitem', { name: 'Catalogue', exact: true }).click()
+  await eventually(() => new URL(page.url()).pathname.startsWith('/_cwa/fixture/products'), 'Choosing Catalogue did not open its page')
+  await eventually(async () => (await picker.textContent()).includes('Catalogue'), 'The picker does not name the open section')
+  await settle()
+})
+
+test('159. a list\'s status and role dropdowns filter it from the address, turn blue while chosen, survive leaving and going Back, and clear together, on a phone too', async ({ cwa: t }) => {
+  const { page, base, settle } = t
+  const asked = []
+  const list = (url, member, variables) => {
+    const query = new URL(url).searchParams
+    asked.push(Object.fromEntries(query))
+    const kept = query.get('roleLevel') || query.get('routeStatus') === 'ended' ? [] : member
+    return JSON.stringify({ '@type': 'Collection', 'totalItems': kept.length, 'member': kept, 'search': { mapping: variables.map(variable => ({ variable })) } })
+  }
+  const answer = (pattern, member, variables) => page.route(pattern, route => route.request().resourceType() === 'document'
+    ? route.fallback()
+    : route.fulfill({ contentType: 'application/ld+json', body: list(route.request().url(), member, variables), headers: { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true' } }))
+  await answer(/\/_\/pages\?/, [{ '@id': '/_/pages/1', '@type': 'Page', 'reference': 'Home', 'isTemplate': false, 'uiComponent': 'CwaPagePrimaryPageTemplate' }], ['search', 'routeStatus'])
+  await answer(/\/users\?/, [{ '@id': '/users/1', '@type': 'User', 'username': 'reader', 'roles': ['ROLE_USER'], 'enabled': true, 'emailAddressVerified': true }], ['search', 'accountStatus', 'roleLevel'])
+  const choice = name => page.getByRole('combobox', { name, exact: true })
+  const fill = name => choice(name).evaluate(element => getComputedStyle(element).backgroundColor)
+  const has = async (key, value) => eventually(() => new URL(page.url()).searchParams.get(key) === value, `${key} is not ${value} in ${page.url()}`)
+  const fits = async what => assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${what} is wider than the screen`)
+  const clear = page.getByTestId('list-clear-choices')
+
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto(`${base}/_cwa/pages`)
+  await page.getByTestId('list-row').waitFor()
+  const plain = await fill('Status')
+  await choice('Status').click()
+  await page.getByRole('option', { name: 'Not live', exact: true }).click()
+  await has('routeStatus', 'not_live')
+  await eventually(() => asked.at(-1).routeStatus === 'not_live', 'The list was not asked for pages that are not live')
+  await page.mouse.move(5, 700)
+  await eventually(async () => await fill('Status') !== plain, 'The chosen status does not change colour')
+  await clear.waitFor()
+  await fits('Pages at 1280')
+  process.env.FONT_SHOTS && await page.screenshot({ path: `${process.env.FONT_SHOTS}/filters-pages.png` })
+
+  await page.goto(`${base}/_cwa/users?accountStatus=active`)
+  await page.getByTestId('list-row').waitFor()
+  assert((await choice('Status').textContent()).trim() === 'Active', 'The status in the address is not chosen')
+  await choice('Role').click()
+  await page.getByRole('option', { name: 'Content editor', exact: true }).click()
+  await page.getByText('No users match these filters.').waitFor()
+  assert(asked.at(-1).roleLevel === 'editor' && asked.at(-1).accountStatus === 'active', `The list was asked ${JSON.stringify(asked.at(-1))}`)
+  await page.goto(`${base}/_cwa/layouts`)
+  await page.getByRole('heading', { name: 'Layouts' }).waitFor()
+  await settle()
+  await page.goBack()
+  await page.getByText('No users match these filters.').waitFor()
+  assert((await choice('Role').textContent()).trim() === 'Content editor', 'Back lost the role')
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await settle()
+  await fits('Users at 390')
+  process.env.FONT_SHOTS && await page.screenshot({ path: `${process.env.FONT_SHOTS}/filters-users-390.png` })
+  await clear.click()
+  await page.getByTestId('list-row').waitFor()
+  assert(!new URL(page.url()).search.match(/accountStatus|roleLevel/), `Clear filters left ${page.url()}`)
+  assert(!await clear.isVisible(), 'Clear filters shows with nothing chosen')
+  await settle()
+})
+
+test('160. on a phone, Edit in a link\'s menu puts the cursor in the link with one scroll at most, and tapping the selected text again never scrolls the page', async ({ cwa: t }) => {
+  const { page, base, seed } = t
+  const filler = Array.from({ length: 30 }, (_, i) => `<p>Paragraph ${i + 1} of a text taller than the screen</p>`)
+  const html = [...filler.slice(0, 15), '<p><a href="/elsewhere">linked words</a></p>', ...filler.slice(15)].join('')
+  const draft = await t.api.patch(seed.iris.source, { html })
+  t.api.track(draft['@id'])
+  const context = await page.context().browser().newContext({ ignoreHTTPSErrors: true, viewport: { width: 390, height: 800 }, hasTouch: true, isMobile: true })
+  await context.addCookies(await page.context().cookies())
+  const tab = await context.newPage()
+  await tab.addInitScript(() => {
+    window.__scrolls = []
+    const scrollBy = window.scrollBy.bind(window)
+    window.scrollBy = (...args) => {
+      typeof args[0] === 'object' && window.__scrolls.push(args[0].top)
+      scrollBy(...args)
+    }
+  })
+  const scrolls = () => tab.evaluate(() => window.__scrolls.splice(0))
+  const centre = async (locator) => {
+    await locator.evaluate(element => window.scrollTo(0, window.scrollY + element.getBoundingClientRect().top - 400))
+    await tab.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
+  }
+  await tab.goto(`${base}${seed.paths.home}`)
+  await tab.getByRole('button', { name: 'Edit', exact: true }).tap()
+  await tab.getByRole('button', { name: 'Done', exact: true }).waitFor()
+  await tab.waitForLoadState('networkidle')
+
+  const link = tab.getByRole('link', { name: 'linked words', exact: true }).first()
+  await centre(link)
+  await link.tap()
+  await tab.getByTestId('link-menu-edit').waitFor()
+  await scrolls()
+  await tab.getByTestId('link-menu-edit').tap()
+  const editor = tab.locator('.ProseMirror[contenteditable=true]').filter({ hasText: 'linked words' })
+  await eventually(() => editor.evaluate(element => element === document.activeElement && !!document.getSelection().anchorNode?.parentElement?.closest('a')), 'Edit did not put the cursor in the link')
+  await tab.waitForLoadState('networkidle')
+  const made = await scrolls()
+  assert(made.length <= 1, `Edit scrolled the page ${made.length} times: ${JSON.stringify(made)}`)
+  const { y } = await editor.locator('a').boundingBox()
+  assert(y > 0 && y < 600, `The link is at ${y} after Edit, off the screen or under the bar`)
+
+  await editor.evaluate(element => element.blur())
+  await tab.getByTestId('manager-bar').waitFor()
+  await centre(editor.getByText('Paragraph 25 of', { exact: false }))
+  await scrolls()
+  await editor.getByText('Paragraph 25 of', { exact: false }).tap()
+  await eventually(() => editor.evaluate(element => element === document.activeElement && document.getSelection().anchorNode?.textContent.startsWith('Paragraph 25')), 'Tapping the selected text again did not move the cursor there')
+  await tab.waitForLoadState('networkidle')
+  assert(!(await scrolls()).length, 'Tapping the selected text again scrolled the page')
+  await context.close()
 })
