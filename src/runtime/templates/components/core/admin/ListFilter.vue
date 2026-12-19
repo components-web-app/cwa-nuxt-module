@@ -26,6 +26,27 @@
       <div class="cwa:flex cwa:flex-wrap cwa:items-center cwa:gap-3">
         <slot name="filters" />
         <CwaUiSelect
+          v-for="choice in shownChoices"
+          :key="choice.key"
+          :model-value="chosenValue(route.query, choice) ?? null"
+          :label="choice.label"
+          label-hidden
+          nullable
+          :none-label="`Any ${choice.label.toLowerCase()}`"
+          highlight-chosen
+          width="sm"
+          :options="choice.options"
+          :data-testid="`list-choice-${choice.key}`"
+          @update:model-value="choose(choice, $event)"
+        />
+        <CwaUiButton
+          v-if="clearable"
+          variant="ghost"
+          label="Clear filters"
+          data-testid="list-clear-choices"
+          @click="router.replace({ query: withoutFilters(route.query, ['search']) })"
+        />
+        <CwaUiSelect
           v-if="sort.options.value.length > 1"
           v-model="sort.option.value"
           label="Sort"
@@ -40,6 +61,8 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { capitalise } from '#cwa/utils/text'
 import SearchField from '#cwa/templates/components/core/ui/SearchField.vue'
 import CwaUiSelect from '#cwa/templates/components/ui/Select.vue'
@@ -48,6 +71,8 @@ import PlusIcon from '#cwa/templates/components/ui/icon/PlusIcon.vue'
 import { useListSort } from '#cwa/templates/components/core/admin/list-sort'
 import type { ListOrder } from '#cwa/templates/components/core/admin/list-sort'
 import type { ListColumn } from '#cwa/templates/components/core/admin/ListContent.vue'
+import { activeFilterKeys, chosenValue, withoutFilters } from '#cwa/templates/components/core/admin/list-choices'
+import type { ListChoice } from '#cwa/templates/components/core/admin/list-choices'
 import { useCwaQueryBoundModel } from '#cwa/composables/cwa-query-bound-model'
 
 const props = defineProps<{
@@ -56,6 +81,8 @@ const props = defineProps<{
   sortableFields?: string[]
   searchLabel: string
   createNoun?: string
+  choices?: ListChoice[]
+  parameters?: string[]
 }>()
 
 defineEmits<{
@@ -65,6 +92,17 @@ defineEmits<{
 defineSlots<{
   filters?(): any
 }>()
+
+const route = useRoute()
+const router = useRouter()
+
+const shownChoices = computed(() => (props.choices ?? []).filter(({ key }) => !props.parameters || props.parameters.includes(key)))
+const clearable = computed(() => !!shownChoices.value.length && activeFilterKeys(route.query, props.choices).some(key => key !== 'search'))
+
+function choose(choice: ListChoice, value?: string | null) {
+  const { page: _page, [choice.key]: _previous, ...query } = route.query
+  router.replace({ query: value ? { ...query, [choice.key]: value } : query })
+}
 
 const { model: searchModel } = useCwaQueryBoundModel('search', {
   delay: 250,

@@ -6384,3 +6384,62 @@ test('158. an extension\'s groups are real links down the left with their pages 
   await eventually(async () => (await picker.textContent()).includes('Catalogue'), 'The picker does not name the open section')
   await settle()
 })
+
+test('159. a list\'s status and role dropdowns filter it from the address, turn blue while chosen, survive leaving and going Back, and clear together, on a phone too', async ({ cwa: t }) => {
+  const { page, base, settle } = t
+  const asked = []
+  const list = (url, member, variables) => {
+    const query = new URL(url).searchParams
+    asked.push(Object.fromEntries(query))
+    const kept = query.get('roleLevel') || query.get('routeStatus') === 'ended' ? [] : member
+    return JSON.stringify({ '@type': 'Collection', 'totalItems': kept.length, 'member': kept, 'search': { mapping: variables.map(variable => ({ variable })) } })
+  }
+  const answer = (pattern, member, variables) => page.route(pattern, route => route.request().resourceType() === 'document'
+    ? route.fallback()
+    : route.fulfill({ contentType: 'application/ld+json', body: list(route.request().url(), member, variables), headers: { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true' } }))
+  await answer(/\/_\/pages\?/, [{ '@id': '/_/pages/1', '@type': 'Page', 'reference': 'Home', 'isTemplate': false, 'uiComponent': 'CwaPagePrimaryPageTemplate' }], ['search', 'routeStatus'])
+  await answer(/\/users\?/, [{ '@id': '/users/1', '@type': 'User', 'username': 'reader', 'roles': ['ROLE_USER'], 'enabled': true, 'emailAddressVerified': true }], ['search', 'accountStatus', 'roleLevel'])
+  const choice = name => page.getByRole('combobox', { name, exact: true })
+  const fill = name => choice(name).evaluate(element => getComputedStyle(element).backgroundColor)
+  const has = async (key, value) => eventually(() => new URL(page.url()).searchParams.get(key) === value, `${key} is not ${value} in ${page.url()}`)
+  const fits = async what => assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${what} is wider than the screen`)
+  const clear = page.getByTestId('list-clear-choices')
+
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto(`${base}/_cwa/pages`)
+  await page.getByTestId('list-row').waitFor()
+  const plain = await fill('Status')
+  await choice('Status').click()
+  await page.getByRole('option', { name: 'Not live', exact: true }).click()
+  await has('routeStatus', 'not_live')
+  await eventually(() => asked.at(-1).routeStatus === 'not_live', 'The list was not asked for pages that are not live')
+  await page.mouse.move(5, 700)
+  await eventually(async () => await fill('Status') !== plain, 'The chosen status does not change colour')
+  await clear.waitFor()
+  await fits('Pages at 1280')
+  process.env.FONT_SHOTS && await page.screenshot({ path: `${process.env.FONT_SHOTS}/filters-pages.png` })
+
+  await page.goto(`${base}/_cwa/users?accountStatus=active`)
+  await page.getByTestId('list-row').waitFor()
+  assert((await choice('Status').textContent()).trim() === 'Active', 'The status in the address is not chosen')
+  await choice('Role').click()
+  await page.getByRole('option', { name: 'Content editor', exact: true }).click()
+  await page.getByText('No users match these filters.').waitFor()
+  assert(asked.at(-1).roleLevel === 'editor' && asked.at(-1).accountStatus === 'active', `The list was asked ${JSON.stringify(asked.at(-1))}`)
+  await page.goto(`${base}/_cwa/layouts`)
+  await page.getByRole('heading', { name: 'Layouts' }).waitFor()
+  await settle()
+  await page.goBack()
+  await page.getByText('No users match these filters.').waitFor()
+  assert((await choice('Role').textContent()).trim() === 'Content editor', 'Back lost the role')
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await settle()
+  await fits('Users at 390')
+  process.env.FONT_SHOTS && await page.screenshot({ path: `${process.env.FONT_SHOTS}/filters-users-390.png` })
+  await clear.click()
+  await page.getByTestId('list-row').waitFor()
+  assert(!new URL(page.url()).search.match(/accountStatus|roleLevel/), `Clear filters left ${page.url()}`)
+  assert(!await clear.isVisible(), 'Clear filters shows with nothing chosen')
+  await settle()
+})

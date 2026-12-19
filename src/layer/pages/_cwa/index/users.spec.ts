@@ -83,4 +83,14 @@ describe('/_cwa/users', () => {
 
     expect(wrapper.findAll('.cell').map(cell => cell.text())).toContain(label)
   })
+
+  test('users filter by status and role, with every level the user dialog offers', () => {
+    const wrapper = mount(UsersListPage, { shallow: true, global: { stubs: { CwaAdminList: false } } })
+    const choices = wrapper.findComponent({ name: 'ListContent' }).props('choices')
+
+    expect(wrapper.findComponent({ name: 'ListFilter' }).props('choices')).toEqual(choices)
+    expect(choices.map((choice: { key: string }) => choice.key)).toEqual(['accountStatus', 'roleLevel'])
+    expect(choices[0].options.map((option: { value: string }) => option.value)).toEqual(['active', 'unverified', 'disabled'])
+    expect(choices[1].options.map((option: { value: string }) => option.value)).toEqual(['user', 'editor', 'editor-users', 'content', 'users', 'content-users', 'admin', 'admin-users', 'super'])
+  })
 })

@@ -32,6 +32,7 @@ import BottomSheet from '../core/ui/BottomSheet.vue'
 import { useFieldPicker } from '../core/ui/field-picker'
 import { fieldBox, fieldDisabled, fieldFill, groupHeading, menuPanel, optionLook, sheetGroupHeading, sheetOptionLook } from '../core/ui/field-looks'
 import { focusRing } from '../core/ui/focus-ring'
+import { buttonLooks } from '../core/ui/kit-looks'
 import { menuGroups } from '../core/ui/menu-entries'
 import type { MenuEntry, MenuItem } from '../core/ui/menu-entries'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
@@ -53,6 +54,7 @@ const props = withDefaults(defineProps<{
   options: (MenuEntry | NullItem)[]
   nullable?: boolean
   noneLabel?: string
+  highlightChosen?: boolean
   field?: string
   model?: ResourceModelField<string>
   modelValue?: string | null
@@ -67,6 +69,7 @@ const props = withDefaults(defineProps<{
   disabledReason: undefined,
   nullable: false,
   noneLabel: undefined,
+  highlightChosen: false,
   field: undefined,
   model: undefined,
   modelValue: undefined,
@@ -117,6 +120,8 @@ function choose(next: unknown) {
 }
 
 const inactive = computed(() => props.disabled || unbound)
+const highlightedLook = buttonLooks.solid.accent
+const highlighted = computed(() => props.highlightChosen && !!chosen.value && !inactive.value)
 
 function labelOfValue(candidate: unknown) {
   return allGroups.value.flatMap(group => group.items).find(item => item.value === candidate)?.label ?? String(candidate)
@@ -163,7 +168,7 @@ function chooseInSheet(next: unknown) {
           :aria-busy="busy ? 'true' : undefined"
           :aria-disabled="blocked ? 'true' : undefined"
           data-testid="select-trigger"
-          :class="[focusRing, fieldBox, fieldFill(tone, inactive), blocked ? 'cwa:cursor-not-allowed' : 'cwa:cursor-pointer', 'cwa:gap-2 cwa:px-3 cwa:text-left cwa:data-[state=open]:outline-2 cwa:data-[state=open]:outline-offset-2 cwa:data-[state=open]:outline-accent-fg cwa:disabled:cursor-not-allowed', { [fieldDisabled]: inactive }]"
+          :class="[focusRing, fieldBox, highlighted && !tone ? [highlightedLook.rest, highlightedLook.hover] : fieldFill(tone, inactive), blocked ? 'cwa:cursor-not-allowed' : 'cwa:cursor-pointer', 'cwa:gap-2 cwa:px-3 cwa:text-left cwa:data-[state=open]:outline-2 cwa:data-[state=open]:outline-offset-2 cwa:data-[state=open]:outline-accent-fg cwa:disabled:cursor-not-allowed', { [fieldDisabled]: inactive }]"
         >
           <button
             type="button"
