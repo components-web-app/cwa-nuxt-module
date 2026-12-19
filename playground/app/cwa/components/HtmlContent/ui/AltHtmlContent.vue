@@ -7,7 +7,7 @@
       src="/logo.svg"
       placeholder
     />
-    <LazyTipTapHtmlEditor
+    <LazyCwaTipTapEditor
       v-if="$cwa.admin.isEditing"
       :model="resourceModel"
       :iri="iri"
@@ -29,8 +29,7 @@
 <script setup lang="ts">
 import { computed, ref, toRef } from 'vue'
 import type { IriProp } from '#cwa/composables/cwa-resource'
-import { useCwaResource, useCwaHtmlContent, defineCwaConfig } from '#imports'
-import { useCustomHtmlComponent } from '../../../../composables/useCustomHtmlComponent'
+import { useCwaResource, useCwaHtmlContent, useCwaHtmlField, defineCwaConfig } from '#imports'
 
 defineCwaConfig({
   name: 'Alternative',
@@ -51,7 +50,7 @@ const htmlContent = computed<string>(() => resource.value?.data?.html)
 const { vCwaHtml } = useCwaHtmlContent(htmlContainer, htmlContent)
 
 // This deals with the HTML editor
-const { resourceModel, disableEditor, editorReady } = useCustomHtmlComponent(iriRef)
+const { resourceModel, disableEditor, editorReady } = useCwaHtmlField(iriRef)
 </script>
 
 <style>

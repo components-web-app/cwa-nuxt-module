@@ -1,6 +1,6 @@
 <template>
   <article>
-    <LazyTipTapHtmlEditor
+    <LazyCwaTipTapEditor
       v-if="$cwa.admin.isEditing"
       :model="resourceModel"
       :iri="iri"
@@ -24,8 +24,7 @@
 <script setup lang="ts">
 import { computed, ref, toRef } from 'vue'
 import type { IriProp } from '#cwa/composables/cwa-resource'
-import { useCwaComponent, useCwaHtmlContent, defineCwaConfig } from '#imports'
-import { useCustomHtmlComponent } from '~/composables/useCustomHtmlComponent'
+import { useCwaComponent, useCwaHtmlContent, useCwaHtmlField, defineCwaConfig } from '#imports'
 
 defineCwaConfig({
   name: 'Body Text',
@@ -46,7 +45,7 @@ const htmlContainer = ref<null | HTMLElement>(null)
 const htmlContent = computed<string>(() => resource.value?.data?.html)
 const { vCwaHtml } = useCwaHtmlContent(htmlContainer, htmlContent)
 
-const { resourceModel, disableEditor, editorReady } = useCustomHtmlComponent(toRef(props, 'iri'))
+const { resourceModel, disableEditor, editorReady } = useCwaHtmlField(toRef(props, 'iri'))
 
 const proseClasses = 'prose prose-invert prose-primary max-w-none'
 </script>

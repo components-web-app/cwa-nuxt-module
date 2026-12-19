@@ -16,11 +16,10 @@ mockNuxtImport('useCwaComponent', () => () => ({
 
 mockNuxtImport('useCwaHtmlContent', () => () => ({ vCwaHtml }))
 
-vi.mock('~/composables/useCustomHtmlComponent', () => ({
-  useCustomHtmlComponent: () => ({
-    resourceModel: { model: ref('<p>Body text</p>') },
-    disableEditor: computed(() => true),
-  }),
+mockNuxtImport('useCwaHtmlField', () => () => ({
+  resourceModel: { model: ref('<p>Body text</p>') },
+  disableEditor: computed(() => true),
+  editorReady: ref(false),
 }))
 
 describe('playground HtmlContent', () => {
