@@ -4,6 +4,7 @@ import { ref } from 'vue'
 import { mount, flushPromises, enableAutoUnmount } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import List from './List.vue'
+import { accountStatusChoice, roleLevelChoice } from '#cwa/templates/components/core/admin/list-choices'
 import Select from '#cwa/templates/components/ui/Select.vue'
 import { axe } from '../../../../../../test/utils/axe'
 
@@ -213,5 +214,13 @@ describe('CwaAdminList', () => {
     await flushPromises()
     expect(empty.find('[data-testid="list-empty-create"]').exists()).toBe(true)
     expect(await axe(document.body)).toHaveNoViolations()
+  })
+
+  test('once the list has loaded, a filter the API does not list is gone and one it lists stays', async () => {
+    mocks.fetch.mockImplementation(() => ({ response: Promise.resolve({ _data: { member: orders, totalItems: 2, search: { mapping: [{ variable: 'roleLevel' }] } } }) }))
+    const wrapper = mountList({ choices: [accountStatusChoice, roleLevelChoice] })
+    await flushPromises()
+
+    expect(wrapper.findAll('[data-testid^="list-choice-"]').map(choice => choice.attributes('data-testid'))).toEqual(['list-choice-roleLevel'])
   })
 })

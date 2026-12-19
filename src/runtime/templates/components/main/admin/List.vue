@@ -16,6 +16,8 @@
     :columns="columns"
     :default-order="defaultOrder"
     :sortable-fields="listContent?.sortableFields"
+    :choices="choices"
+    :parameters="listContent?.parameters"
     :search-label="searchLabel"
     :create-noun="createNoun"
     @add="goToAdd"
@@ -37,6 +39,7 @@
     :search-fields="searchFields"
     :reorder="reorder"
     :default-order="defaultOrder"
+    :choices="choices"
     @loaded="items => emit('loaded', items)"
   >
     <template #notice>
@@ -76,6 +79,7 @@ import ListHeading from '#cwa/templates/components/core/admin/ListHeading.vue'
 import ListContent from '#cwa/templates/components/core/admin/ListContent.vue'
 import type { ListColumn } from '#cwa/templates/components/core/admin/ListContent.vue'
 import type { ListOrder } from '#cwa/templates/components/core/admin/list-sort'
+import type { ListChoice } from '#cwa/templates/components/core/admin/list-choices'
 import ListFilter from '#cwa/templates/components/core/admin/ListFilter.vue'
 import ResourceModalOverlay from '#cwa/templates/components/core/admin/ResourceModalOverlay.vue'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
@@ -98,6 +102,7 @@ const props = defineProps<{
   searchLabel: string
   searchFields?: string[]
   reorder?: CwaListReorder
+  choices?: ListChoice[]
 }>()
 
 const emit = defineEmits<{

@@ -9,6 +9,7 @@
     :default-order="{ modifiedAt: 'desc' }"
     search-label="Search pages"
     :search-fields="['reference', 'title', 'uiComponent']"
+    :choices="[routeStatusChoice]"
     @loaded="load"
   >
     <template #filters>
@@ -93,6 +94,7 @@ import CwaAdminList from '#cwa/templates/components/main/admin/List.vue'
 import ListRow from '#cwa/templates/components/core/admin/ListRow.vue'
 import ListCell from '#cwa/templates/components/core/admin/ListCell.vue'
 import PageListStatus from '#cwa/templates/components/core/admin/PageListStatus.vue'
+import { routeStatusChoice } from '#cwa/templates/components/core/admin/list-choices'
 import { listDate } from '#cwa/templates/components/core/admin/list-date'
 import FilterToggle from '#cwa/templates/components/core/ui/FilterToggle.vue'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'

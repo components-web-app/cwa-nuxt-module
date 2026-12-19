@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { LocationQuery } from 'vue-router'
+import { listedParameters } from './list-choices'
 import type { ListColumn } from './ListContent.vue'
 
 export type ListSortDirection = 'asc' | 'desc'
@@ -28,8 +29,7 @@ function isSameSort(one?: ListSort, other?: ListSort) {
 }
 
 export function sortableFields(collection?: Record<string, any>): string[] {
-  const mapping: { variable?: string }[] = collection?.search?.mapping ?? []
-  return mapping.flatMap(({ variable }) => ORDER_KEY.exec(variable ?? '')?.[1] ?? [])
+  return listedParameters(collection).flatMap(variable => ORDER_KEY.exec(variable)?.[1] ?? [])
 }
 
 export function nextSort(property: string, current?: ListSort, own?: ListSort): ListSort | undefined {

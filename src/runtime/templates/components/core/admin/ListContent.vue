@@ -110,6 +110,8 @@ import { useRoute, useRouter } from 'vue-router'
 import type { LocationQuery } from 'vue-router'
 import { sortableFields, useListSort } from '#cwa/templates/components/core/admin/list-sort'
 import type { ListOrder } from '#cwa/templates/components/core/admin/list-sort'
+import { activeFilterKeys, listedParameters, withoutFilters, withoutUnknownChoices } from '#cwa/templates/components/core/admin/list-choices'
+import type { ListChoice } from '#cwa/templates/components/core/admin/list-choices'
 import CwaUiAlert from '#cwa/templates/components/ui/Alert.vue'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import ListHead from '#cwa/templates/components/core/admin/ListHead.vue'
@@ -136,7 +138,6 @@ export interface ListColumn {
 }
 
 const PER_PAGE = 20
-const NOT_A_FILTER = /^(?:page|perPage|order(?:\[.*\])?|cwa_force)$/
 
 const $cwa = useCwa()
 const route = useRoute()
@@ -164,15 +165,18 @@ const props = withDefaults(defineProps<{
   columns?: ListColumn[]
   reorder?: CwaListReorder
   defaultOrder?: ListOrder
+  choices?: ListChoice[]
 }>(), {
   searchFields: undefined,
   noun: 'items',
   columns: () => [{ label: 'Name' }],
   reorder: undefined,
   defaultOrder: undefined,
+  choices: undefined,
 })
 
 const fields = ref<string[]>()
+const parameters = ref<string[]>()
 const sort = useListSort(() => props.columns, () => props.defaultOrder, () => fields.value)
 
 const emit = defineEmits<{
@@ -202,10 +206,7 @@ const searchText = computed(() => {
   return typeof search === 'string' ? search.trim() : ''
 })
 
-const filterKeys = computed(() => Object.keys(route.query).filter((key) => {
-  const value = route.query[key]
-  return !NOT_A_FILTER.test(key) && (Array.isArray(value) ? value.some(entry => !!entry?.trim()) : !!value?.trim())
-}))
+const filterKeys = computed(() => activeFilterKeys(route.query, props.choices))
 
 const filtered = computed(() => filterKeys.value.some(key => key !== 'search'))
 
@@ -233,7 +234,7 @@ const dragged = reorder?.dragged
 reorder && provide(listReorderKey, reorder.context)
 
 function clearFilters() {
-  router.replace({ query: Object.fromEntries(Object.entries(route.query).filter(([key]) => key !== 'page' && NOT_A_FILTER.test(key))) })
+  router.replace({ query: withoutFilters(route.query) })
 }
 
 function loadFailureMessage(error: unknown) {
@@ -253,7 +254,7 @@ function describeAge() {
 }
 
 function buildRequestQuery(): LocationQuery {
-  const query: LocationQuery = { ...route.query }
+  const query = withoutUnknownChoices(route.query, props.choices)
   const search = query.search
   if (!search || !props.searchFields) {
     return query
@@ -295,6 +296,7 @@ async function reloadItems() {
       view: data?.['view'],
     }
     fields.value = sortableFields(data)
+    parameters.value = listedParameters(data)
     items.value = data?.['member'] ?? []
     loadError.value = undefined
     loadedAt.value = Date.now()
@@ -350,6 +352,7 @@ const total = computed(() => hydraData.value?.totalItems)
 defineExpose({
   reloadItems,
   sortableFields: fields,
+  parameters,
   total,
 })
 
