@@ -9,6 +9,7 @@ export interface CwaExtensionAdminPage {
   file: string
   item?: string
   role?: string
+  group?: string
 }
 
 export interface CwaExtensionPageDataTab {
@@ -24,6 +25,7 @@ export interface CwaExtensionPageDataList {
   label: string
   forTypesWithProperty: string
   role?: string
+  group?: string
   noun?: { singular: string, plural: string }
   columns?: { label: string, file: string }[]
 }
@@ -37,6 +39,7 @@ export interface CwaExtension {
   topBar?: boolean
   dir?: string
   adminPages?: CwaExtensionAdminPage[]
+  counts?: string
   pageDataTabs?: CwaExtensionPageDataTab[]
   pageDataLists?: CwaExtensionPageDataList[]
   pageCache?: Record<string, false>
@@ -63,7 +66,7 @@ export interface PageDataListFiles {
   item: string
 }
 
-function areaPages(extension: CwaExtension): { path: string, label: string, role?: string }[] {
+function areaPages(extension: CwaExtension): { path: string, label: string, role?: string, group?: string }[] {
   return [...extension.adminPages ?? [], ...extension.pageDataLists ?? []]
 }
 
@@ -150,6 +153,9 @@ export function checkExtensions({ extensions, namesOf, builtInAdminPaths }: {
     if (extension.topBar && !extension.icon) {
       throw new Error(`${extension.name} asks for the admin top bar but has no icon to show there`)
     }
+    if (extension.counts !== undefined && !hasText(extension.counts)) {
+      throw new Error(`${extension.name}'s counts must be the file that returns its pages' counts`)
+    }
     if (extension.topBar && !areaPages(extension).length) {
       throw new Error(`${extension.name} asks for the admin top bar but has no admin pages to link to`)
     }
@@ -187,6 +193,9 @@ export function checkExtensions({ extensions, namesOf, builtInAdminPaths }: {
       claimRoute(path, extension)
       if (typeof page.label !== 'string' || !page.label.trim()) {
         throw new Error(`${extension.name}'s admin page /_cwa/${path} needs a label for its tab`)
+      }
+      if (page.group !== undefined && !hasText(page.group)) {
+        throw new Error(`${extension.name}'s admin page /_cwa/${path} has an empty group. Name the group, or leave it out for a link of its own.`)
       }
       if (!isAdminRole(page.role)) {
         throw new Error(`${extension.name}'s admin page /_cwa/${path} declares the role "${page.role}". Use a ROLE_ name other than ROLE_USER, or leave it out for ${DEFAULT_ADMIN_ROLE}.`)
@@ -309,9 +318,13 @@ export function extensionAreas(extensions: CwaExtension[], iconSvg: (icon: strin
       ...(extension.description ? { description: extension.description } : {}),
       ...(icon ? { icon } : {}),
       ...(extension.topBar === true ? { topBar: true } : {}),
-      pages: areaPages(extension).map(page => ({ path: trimPath(page.path), label: page.label, role: pageRole(page) })),
+      pages: areaPages(extension).map(page => ({ path: trimPath(page.path), label: page.label, role: pageRole(page), ...(page.group ? { group: page.group.trim() } : {}) })),
     }
   })
+}
+
+export function extensionCountFiles(extensions: CwaExtension[]): Record<string, string> {
+  return Object.fromEntries(extensions.flatMap(({ prefix, counts }) => counts ? [[extensionSegment(prefix), counts]] : []))
 }
 
 export function extensionAdminRoles(extensions: CwaExtension[]): { role: string, label: string }[] {

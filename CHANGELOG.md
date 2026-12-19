@@ -6,6 +6,8 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Added
 
+- An extension's admin pages and page-data lists can share a `group`: each group is a link in a menu down the left, or in a section picker on a narrow screen, with its pages as tabs [#786](https://github.com/components-web-app/cwa-nuxt-module/pull/786)
+- An extension's `counts` file returns a live number for each of its admin pages, shown on the page's tab and added up on its group's link [#786](https://github.com/components-web-app/cwa-nuxt-module/pull/786)
 - Pages and page data filter by status, and Users by status and role, with Clear filters beside them; each shows only when the API supports it [#787](https://github.com/components-web-app/cwa-nuxt-module/pull/787)
 - `CwaAdminList` has `choices` for single-choice filters kept in the address, and `CwaUiSelect` has `highlight-chosen`, which turns it blue while something is chosen [#787](https://github.com/components-web-app/cwa-nuxt-module/pull/787)
 - In edit mode with nothing selected, the top bar says "Select a component to edit" [#784](https://github.com/components-web-app/cwa-nuxt-module/pull/784)
