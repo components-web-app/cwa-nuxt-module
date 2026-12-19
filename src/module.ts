@@ -25,6 +25,7 @@ import type { CwaModuleOptions } from './runtime/types'
 export { NAME } from './build/module-context'
 
 export type { CwaExtension, CwaExtensionAdminPage, CwaExtensionPageDataList, CwaExtensionPageDataTab } from './build/extensions'
+export type { CwaExtensionCounts } from './runtime/build-shared/extension-areas'
 export type { CwaFieldDescriptor } from './runtime/templates/components/core/ui/field-descriptors'
 
 declare module 'nuxt/schema' {

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import type { NuxtPage } from '@nuxt/schema'
-import { addExtensionAdminPages, adminShellRoles, checkExtensions, extensionAdminRoles, extensionAreas, extensionOverrides, extensionPageDataTemplate, extensionPageRoles, extensionRouteRules, extensionSegment } from './extensions'
+import { addExtensionAdminPages, adminShellRoles, checkExtensions, extensionAdminRoles, extensionAreas, extensionCountFiles, extensionOverrides, extensionPageDataTemplate, extensionPageRoles, extensionRouteRules, extensionSegment } from './extensions'
 import type { CwaExtension, ExtensionNames } from './extensions'
 
 const noNames: ExtensionNames = { 'components': [], 'layouts': [], 'pages': [], 'page-data': [] }
@@ -347,6 +347,30 @@ describe('extensionAreas', () => {
       { name: '@acme/shop', prefix: 'Shop', label: 'Shop', icon: 'lucide:store', topBar: true, adminPages: [page] },
       { name: '@acme/reports', prefix: 'Reports', label: 'Reports', icon: 'lucide:store', topBar: false, adminPages: [page] },
     ], () => '<svg />').map(area => area.topBar)).toEqual([true, undefined])
+  })
+})
+
+describe('grouped admin pages and counts', () => {
+  const page = { path: 'orders', label: 'Orders', file: '/o.vue' }
+  const check = (extension: Partial<CwaExtension>) => () => checkExtensions({ extensions: [{ ...shop, ...extension }], namesOf: () => ({ 'components': [], 'layouts': [], 'pages': [], 'page-data': [] }), builtInAdminPaths: [] })
+
+  test('a page and a page-data list carry their group, and one without has none', () => {
+    expect(extensionAreas([{ ...shop, adminPages: [{ ...page, group: ' Sales ' }, { ...page, path: 'reports' }], pageDataLists: [{ path: 'products', label: 'Products', forTypesWithProperty: 'variants', group: 'Catalogue' }] }], () => undefined)[0]!.pages.map(entry => entry.group)).toEqual(['Sales', undefined, 'Catalogue'])
+  })
+
+  test.each([
+    ['an empty string', ''],
+    ['spaces', '  '],
+    ['not text', 3],
+  ])('a group that is %s fails the build, naming the page', (_name, group) => {
+    expect(check({ adminPages: [{ ...page, group: group as string }] })).toThrow('@acme/shop\'s admin page /_cwa/shop/orders has an empty group')
+    expect(check({ adminPages: [{ ...page, group: 'Sales' }] })).not.toThrow()
+  })
+
+  test('a counts file is listed by its area, and counts that name no file fail the build', () => {
+    expect(extensionCountFiles([{ ...shop, counts: '/ext/counts.ts' }, { name: '@acme/store', prefix: 'Store', label: 'Store' }])).toEqual({ shop: '/ext/counts.ts' })
+    expect(check({ adminPages: [page], counts: '' })).toThrow('@acme/shop\'s counts must be the file that returns its pages\' counts')
+    expect(check({ adminPages: [page], counts: '/ext/counts.ts' })).not.toThrow()
   })
 })
 

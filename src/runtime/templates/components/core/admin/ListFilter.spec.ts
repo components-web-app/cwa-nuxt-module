@@ -3,6 +3,9 @@ import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises, enableAutoUnmount } from '@vue/test-utils'
 import ListFilter from './ListFilter.vue'
 import Select from '#cwa/templates/components/ui/Select.vue'
+import { accountStatusChoice, roleLevelChoice, routeStatusChoice } from './list-choices'
+import { nextTick } from 'vue'
+import { shownFill } from '../../../../../../test/utils/kit-css'
 import { axe } from '../../../../../../test/utils/axe'
 
 // eslint-disable-next-line no-var
@@ -114,6 +117,65 @@ describe('ListFilter', () => {
       mountComponent({ createNoun: 'page' })
 
       expect(await axe(document.body)).toHaveNoViolations()
+    })
+  })
+
+  describe('single-choice filters', () => {
+    const choices = [routeStatusChoice]
+    const trigger = (wrapper: ReturnType<typeof mountComponent>) => wrapper.get('[data-testid="select-trigger"]')
+    const clear = (wrapper: ReturnType<typeof mountComponent>) => wrapper.find('[data-testid="list-clear-choices"]')
+
+    test('a dropdown shows for a filter the API lists, and not for one it does not', async () => {
+      const wrapper = mountComponent({ columns: [{ label: 'User' }], choices: [accountStatusChoice, roleLevelChoice], parameters: ['search', 'roleLevel'] })
+      expect(wrapper.findAllComponents(Select).map(select => select.props('label'))).toEqual(['Role'])
+      expect(trigger(wrapper).text()).toBe('Any role')
+      vi.useRealTimers()
+      expect(await axe(wrapper.element as HTMLElement)).toHaveNoViolations()
+
+      await wrapper.setProps({ parameters: ['accountStatus', 'roleLevel'] })
+      expect(wrapper.findAllComponents(Select).map(select => select.props('label'))).toEqual(['Status', 'Role'])
+    })
+
+    test('choosing a value puts it in the address and goes back to page 1, keeping the search and order; Any status takes it out', async () => {
+      mockRoute.query = { 'search': 'shaker', 'page': '3', 'order[title]': 'asc' }
+      const wrapper = mountComponent({ columns: [{ label: 'Page' }], choices })
+      wrapper.getComponent(Select).vm.$emit('update:modelValue', 'scheduled')
+      expect(routerReplace).toHaveBeenLastCalledWith({ query: { 'search': 'shaker', 'order[title]': 'asc', 'routeStatus': 'scheduled' } })
+
+      mockRoute.query = { search: 'shaker', routeStatus: 'scheduled', page: '2' }
+      wrapper.getComponent(Select).vm.$emit('update:modelValue', null)
+      expect(routerReplace).toHaveBeenLastCalledWith({ query: { search: 'shaker' } })
+    })
+
+    test('a value in the address is shown in blue, and one the API does not know reads as any status', async () => {
+      mockRoute.query = { routeStatus: 'not_live' }
+      const wrapper = mountComponent({ columns: [{ label: 'Page' }], choices })
+      expect(trigger(wrapper).text()).toBe('Not live')
+      expect(shownFill(trigger(wrapper).element)).toBe('accent')
+
+      for (const unknown of ['sleeping', ['live', 'ended'], '']) {
+        mockRoute.query = { routeStatus: unknown }
+        await nextTick()
+        expect(trigger(wrapper).text()).toBe('Any status')
+        expect(shownFill(trigger(wrapper).element)).toBe('field')
+        expect(clear(wrapper).exists()).toBe(false)
+      }
+    })
+
+    test('Clear filters shows only while something is filtered, and clears every filter but the search, order and page size', async () => {
+      mockRoute.query = { search: 'shaker' }
+      const wrapper = mountComponent({ columns: [{ label: 'Page' }], choices })
+      expect(clear(wrapper).exists()).toBe(false)
+
+      mockRoute.query = { 'search': 'shaker', 'routeStatus': 'live', 'isTemplate[]': ['false'], 'order[title]': 'asc', 'perPage': '50', 'page': '2' }
+      await nextTick()
+      await clear(wrapper).trigger('click')
+      expect(routerReplace).toHaveBeenLastCalledWith({ query: { 'search': 'shaker', 'order[title]': 'asc', 'perPage': '50' } })
+    })
+
+    test('a list with no such filters never offers Clear filters', () => {
+      mockRoute.query = { state: 'paid' }
+      expect(clear(mountComponent()).exists()).toBe(false)
     })
   })
 })

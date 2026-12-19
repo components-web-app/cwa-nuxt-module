@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, test, vi } from 'vitest'
-import { ref } from 'vue'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { nextTick, ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { DropdownMenuContent } from 'reka-ui'
+import { onPhone } from '../../../../../../../../test/utils/sheet-media'
 
 const state = vi.hoisted(() => ({ cwa: null as any, router: null as any }))
 
@@ -137,7 +138,51 @@ describe('LinkMenu', () => {
     await flushPromises()
 
     expect(state.cwa.admin.resourceStackManager.selectStack).toHaveBeenCalledWith(STACK, 'layout')
-    expect(replayEditClick).toHaveBeenCalledWith(state.cwa.admin.resourceStackManager, edit)
+    expect(replayEditClick).toHaveBeenCalledWith(state.cwa.admin.resourceStackManager, edit, undefined, undefined)
+  })
+
+  describe.each([['a phone\'s sheet', true], ['a tablet\'s menu', false]])('on a touch screen, from %s', (_, phone) => {
+    const held = () => document.querySelector('[data-cwa-keyboard-hold]')
+    const edit = { start: { x: 120, y: 80 } }
+
+    beforeEach(() => {
+      phone ? onPhone() : onPhone(false)
+      const media = window.matchMedia
+      vi.stubGlobal('matchMedia', (query: string) => query === '(pointer: coarse)' ? { matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() } : media.call(window, query))
+    })
+
+    afterEach(() => {
+      vi.unstubAllGlobals()
+    })
+
+    test('Edit opens the keyboard at the link as a tap on the text does, so the page moves once, and the closing menu never takes the focus back', async () => {
+      const { replayEditClick } = await import('#cwa/admin/editing/edit-on-click')
+      await mountMenu({ edit })
+      items()[0]!.click()
+      await Promise.resolve()
+      await nextTick()
+      expect(held()).not.toBeNull()
+      await flushPromises()
+      await new Promise(resolve => setTimeout(resolve, 20))
+
+      expect(document.activeElement).toBe(held())
+      expect((held() as HTMLElement).style.left).toBe('120px')
+      expect(replayEditClick).toHaveBeenCalledWith(state.cwa.admin.resourceStackManager, edit, undefined, { moveTo: expect.any(Function), handTo: expect.any(Function), typeInto: expect.any(Function), release: expect.any(Function) })
+    })
+
+    test('a selection that is refused lets the keyboard go, and a link in text that does not edit on click never opens it', async () => {
+      await mountMenu({ edit, selected: false })
+      items()[0]!.click()
+      await flushPromises()
+      expect(held()).toBeNull()
+      mounted.splice(0).forEach(wrapper => wrapper.unmount())
+
+      await mountMenu()
+      items()[0]!.click()
+      await nextTick()
+      expect(held()).toBeNull()
+      await flushPromises()
+    })
   })
 
   test('Edit replays nothing when the selection did not happen, or for a link in text that does not edit on click (#648)', async () => {

@@ -4,6 +4,7 @@ import { ref, nextTick } from 'vue'
 import { mount, flushPromises, enableAutoUnmount } from '@vue/test-utils'
 import { consola } from 'consola'
 import ListContent from './ListContent.vue'
+import { routeStatusChoice } from './list-choices'
 import Pagination from '#cwa/templates/components/core/ui/Pagination.vue'
 import { axe } from '../../../../../../test/utils/axe'
 import { drawsFocusRing } from '../../../../../../test/utils/focus-ring'
@@ -740,6 +741,32 @@ describe('ListContent', () => {
       await flushPromises()
 
       expect(await axe(document.body)).toHaveNoViolations()
+    })
+  })
+
+  describe('single-choice filters in the address', () => {
+    const list = () => mountComponent({}, '/_/pages', undefined, { noun: 'pages', choices: [routeStatusChoice] })
+
+    test('a known value is asked for, and a list with no matches says so', async () => {
+      mockRoute.query = { routeStatus: 'scheduled' }
+      const fetchImpl = vi.fn((_request: { path: string }) => makeFetchResponse([], { totalItems: 0 }))
+      mockCwa({ fetchImpl })
+      const wrapper = list()
+      await flushPromises()
+
+      expect(fetchImpl.mock.calls[0]![0].path).toContain('routeStatus=scheduled')
+      expect(wrapper.text()).toContain('No pages match these filters.')
+    })
+
+    test.each([['sleeping'], [['live', 'ended']], ['']])('%j is left out of the request, which the API would refuse, and does not count as a filter', async (value) => {
+      mockRoute.query = { routeStatus: value, search: '' }
+      const fetchImpl = vi.fn((_request: { path: string }) => makeFetchResponse([], { totalItems: 0 }))
+      mockCwa({ fetchImpl })
+      const wrapper = list()
+      await flushPromises()
+
+      expect(fetchImpl.mock.calls[0]![0].path).not.toContain('routeStatus')
+      expect(wrapper.text()).not.toContain('match these filters')
     })
   })
 })

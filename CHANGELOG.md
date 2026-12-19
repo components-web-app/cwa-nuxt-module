@@ -4,6 +4,24 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+## [2.0.0-alpha.63] - 2026-12-19
+
+The status and role filters need api-components-bundle 2.0.0-alpha.73.
+
+### Added
+
+- An extension's admin pages and page-data lists can share a `group`: each group is a link in a menu down the left, or in a section picker on a narrow screen, with its pages as tabs [#786](https://github.com/components-web-app/cwa-nuxt-module/pull/786)
+- An extension's `counts` file returns a live number for each of its admin pages, shown on the page's tab and added up on its group's link [#786](https://github.com/components-web-app/cwa-nuxt-module/pull/786)
+- Pages and page data filter by status, and Users by status and role, with Clear filters beside them; each shows only when the API supports it [#787](https://github.com/components-web-app/cwa-nuxt-module/pull/787)
+- `CwaAdminList` has `choices` for single-choice filters kept in the address, and `CwaUiSelect` has `highlight-chosen`, which turns it blue while something is chosen [#787](https://github.com/components-web-app/cwa-nuxt-module/pull/787)
+- In edit mode with nothing selected, the top bar says "Select a component to edit" [#784](https://github.com/components-web-app/cwa-nuxt-module/pull/784)
+
+### Fixed
+
+- On a phone, tapping text in the component already selected no longer scrolls the page, and Edit in a link's menu no longer jumps to the top of the text and back [#788](https://github.com/components-web-app/cwa-nuxt-module/pull/788)
+- On a phone, tapping text near the bottom of the page puts the cursor in it even when its editor is slow to load [#788](https://github.com/components-web-app/cwa-nuxt-module/pull/788)
+- Clicking or tapping a link in text you are editing puts the cursor in it, instead of opening the Edit / Visit menu and closing the editor [#785](https://github.com/components-web-app/cwa-nuxt-module/pull/785)
+
 ## [2.0.0-alpha.62] - 2026-12-18
 
 Use this release in place of 2.0.0-alpha.61, whose phone editing could scroll tapped text off the screen.
@@ -908,7 +926,8 @@ Needs api-components-bundle 2.0.0-alpha.54.
 
 - First tagged release of `@cwa/nuxt`; releases are now published from `v*` tags ([7c61b7c](https://github.com/components-web-app/cwa-nuxt-module/commit/7c61b7ce331ec4a0cb8e76951a5de2ff806ed07a))
 
-[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.62...HEAD
+[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.63...HEAD
+[2.0.0-alpha.63]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.62...v2.0.0-alpha.63
 [2.0.0-alpha.62]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.61...v2.0.0-alpha.62
 [2.0.0-alpha.61]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.60...v2.0.0-alpha.61
 [2.0.0-alpha.60]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.59...v2.0.0-alpha.60

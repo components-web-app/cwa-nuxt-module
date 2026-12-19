@@ -816,6 +816,9 @@
 .cwa\:min-h-40 {
   min-height: calc(var(--cwa-spacing) * 40);
 }
+.cwa\:min-h-control-lg {
+  min-height: var(--cwa-spacing-control-lg);
+}
 .cwa\:min-h-dvh {
   min-height: 100dvh;
 }
@@ -962,6 +965,9 @@
 }
 .cwa\:max-w-\[48rem\] {
   max-width: 48rem;
+}
+.cwa\:max-w-\[85\.25rem\] {
+  max-width: 85.25rem;
 }
 .cwa\:max-w-\[350px\] {
   max-width: 350px;
@@ -2402,6 +2408,10 @@
   --tw-shadow: inset 1px 0 0 var(--tw-shadow-color, var(--cwa-color-line)), inset 0 -1px 0 var(--tw-shadow-color, var(--cwa-color-line));
   box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
 }
+.cwa\:shadow-\[inset_3px_0_0_var\(--cwa-color-fg\)\] {
+  --tw-shadow: inset 3px 0 0 var(--tw-shadow-color, var(--cwa-color-fg));
+  box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+}
 .cwa\:shadow-md {
   --tw-shadow: 0 4px 6px -1px var(--tw-shadow-color, rgb(0 0 0 / 0.1)), 0 2px 4px -2px var(--tw-shadow-color, rgb(0 0 0 / 0.1));
   box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
@@ -3303,6 +3313,10 @@
 .cwa\:aria-\[current\=page\]\:text-white[aria-current="page"] {
   color: var(--cwa-color-white);
 }
+.cwa\:aria-\[current\=true\]\:shadow-\[inset_3px_0_0_var\(--cwa-color-fg\)\][aria-current="true"] {
+  --tw-shadow: inset 3px 0 0 var(--tw-shadow-color, var(--cwa-color-fg));
+  box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+}
 .cwa\:data-disabled\:pointer-events-none[data-disabled] {
   pointer-events: none;
 }
@@ -3486,6 +3500,9 @@
   .cwa\:max-lg\:hidden {
     display: none;
   }
+  .cwa\:max-lg\:pb-2 {
+    padding-bottom: calc(var(--cwa-spacing) * 2);
+  }
 }
 @media (width < 48rem) {
   .cwa\:max-md\:mb-section {
@@ -3642,6 +3659,9 @@
   }
   .cwa\:max-sm\:pl-0 {
     padding-left: 0px;
+  }
+  .cwa\:max-sm\:pl-4 {
+    padding-left: calc(var(--cwa-spacing) * 4);
   }
   :where(:is(.cwa-fullscreen-dialog)) .cwa\:max-sm\:in-\[\.cwa-fullscreen-dialog\]\:top-26 {
     top: calc(var(--cwa-spacing) * 26);
@@ -3867,20 +3887,47 @@
   }
 }
 @media (width >= 64rem) {
+  .cwa\:lg\:sticky {
+    position: sticky;
+  }
+  .cwa\:lg\:top-20 {
+    top: calc(var(--cwa-spacing) * 20);
+  }
+  .cwa\:lg\:col-span-2 {
+    grid-column: span 2 / span 2;
+  }
+  .cwa\:lg\:flex {
+    display: flex;
+  }
+  .cwa\:lg\:grid {
+    display: grid;
+  }
   .cwa\:lg\:hidden {
     display: none;
   }
   .cwa\:lg\:grid-cols-3 {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+  .cwa\:lg\:grid-cols-\[13\.25rem_minmax\(0\,1fr\)\] {
+    grid-template-columns: 13.25rem minmax(0,1fr);
+  }
   .cwa\:lg\:grid-cols-\[var\(--cwa-list-columns-wide\,var\(--cwa-list-columns\)\)\] {
     grid-template-columns: var(--cwa-list-columns-wide,var(--cwa-list-columns));
+  }
+  .cwa\:lg\:flex-col {
+    flex-direction: column;
   }
   .cwa\:lg\:p-8 {
     padding: calc(var(--cwa-spacing) * 8);
   }
   .cwa\:lg\:px-8 {
     padding-inline: calc(var(--cwa-spacing) * 8);
+  }
+  .cwa\:lg\:pe-0 {
+    padding-inline-end: 0px;
+  }
+  .cwa\:lg\:pt-0 {
+    padding-top: 0px;
   }
 }
 @container (width < 40rem) {

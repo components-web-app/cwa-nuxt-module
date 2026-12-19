@@ -10,6 +10,7 @@
       :default-order="{ username: 'asc' }"
       search-label="Search users"
       :search-fields="['emailAddress', 'username']"
+      :choices="[accountStatusChoice, roleLevelChoice]"
     >
       <template #item="{ data, link }">
         <ListRow
@@ -57,6 +58,7 @@
 import CwaAdminList from '#cwa/templates/components/main/admin/List.vue'
 import ListRow from '#cwa/templates/components/core/admin/ListRow.vue'
 import ListCell from '#cwa/templates/components/core/admin/ListCell.vue'
+import { accountStatusChoice, roleLevelChoice } from '#cwa/templates/components/core/admin/list-choices'
 import CwaUiBadge from '#cwa/templates/components/ui/Badge.vue'
 import { userRoleLevel } from '#cwa/admin/account/user-roles'
 import { definePageMeta } from '#imports'

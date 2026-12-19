@@ -9,6 +9,7 @@
     :columns="columns"
     :default-order="{ modifiedAt: 'desc' }"
     :search-label="`Search ${names.plural}`"
+    :choices="[routeStatusChoice]"
   >
     <template
       v-if="severalTypes"
@@ -46,6 +47,7 @@
 import { focusRing } from '#cwa/templates/components/core/ui/focus-ring'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
+import { routeStatusChoice } from '#cwa/templates/components/core/admin/list-choices'
 import CwaAdminList from '#cwa/templates/components/main/admin/List.vue'
 import ListRow from '#cwa/templates/components/core/admin/ListRow.vue'
 import ListCell from '#cwa/templates/components/core/admin/ListCell.vue'

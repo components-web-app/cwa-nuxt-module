@@ -5,6 +5,7 @@ import { mount } from '@vue/test-utils'
 import ListRow from '#cwa/templates/components/core/admin/ListRow.vue'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import PagesListPage from './pages.vue'
+import CwaAdminList from '#cwa/templates/components/main/admin/List.vue'
 import FilterToggle from '#cwa/templates/components/core/ui/FilterToggle.vue'
 
 const cwaConfig = vi.hoisted(() => ({
@@ -199,5 +200,13 @@ describe('/_cwa/pages list (#461)', () => {
 
     expect(row.props()).toMatchObject({ actions: true, to: '/_cwa/pages/x', view: { name: '_cwa-resource-page', params: { cwaPage0: '/_/pages/1' } } })
     expect(wrapper.findComponent({ name: 'ListContent' }).props('columns').at(-1)).toMatchObject({ label: 'Actions', labelHidden: true })
+  })
+
+  test('pages filter by the status of their route, beside the Static and Template buttons', () => {
+    const wrapper = setup('CwaPagePrimaryPageTemplate')
+    const choices = wrapper.getComponent(CwaAdminList).props('choices')!
+    expect(choices.map(choice => choice.key)).toEqual(['routeStatus'])
+    expect(choices[0]!.options.map(option => option.value)).toEqual(['live', 'scheduled', 'not_live', 'ended', 'no_route', 'public_without_route'])
+    expect(wrapper.findAllComponents(FilterToggle).map(toggle => toggle.props('label'))).toEqual(['Static', 'Template'])
   })
 })

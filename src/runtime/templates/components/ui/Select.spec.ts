@@ -7,7 +7,7 @@ import { axe } from '../../../../../test/utils/axe'
 import { drawsFocusRing } from '../../../../../test/utils/focus-ring'
 import { fakeFieldModel } from '../../../../../playground/app/kit/fake-field-model'
 import Select from './Select.vue'
-import { failingInk, shownFill } from '../../../../../test/utils/kit-css'
+import { failingInk, shownColour, shownFill } from '../../../../../test/utils/kit-css'
 import Field from '../core/ui/Field.vue'
 import { fieldDisabled } from '../core/ui/field-looks'
 
@@ -227,5 +227,19 @@ describe('text on a highlighted option (#660)', () => {
 
     expect(look(true)).toEqual(expect.arrayContaining(fieldDisabled.split(' ')))
     expect(look(false).filter(name => fieldDisabled.split(' ').includes(name))).toEqual([])
+  })
+
+  test('highlightChosen turns it blue with white text only while something is chosen, in both themes\' ink, and no other select changes', async () => {
+    const wrapper = mountSelect({ nullable: true, noneLabel: 'Any UI', highlightChosen: true })
+    const trigger = wrapper.get('[data-testid="select-trigger"]').element
+    expect([shownFill(trigger), shownColour(trigger)]).toEqual(['accent', 'white'])
+    expect(failingInk(trigger)).toEqual([])
+    expect(await axe(wrapper.element as HTMLElement)).toHaveNoViolations()
+
+    await wrapper.setProps({ modelValue: null })
+    expect([shownFill(trigger), shownColour(trigger)]).toEqual(['field', 'fg'])
+    await wrapper.setProps({ modelValue: 'wide', disabled: true })
+    expect(shownFill(trigger)).toBe('field')
+    expect(shownFill(mountSelect({ nullable: true }).get('[data-testid="select-trigger"]').element)).toBe('field')
   })
 })
