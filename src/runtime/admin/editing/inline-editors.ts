@@ -1,7 +1,7 @@
 // Registry of on-page text editors per Cwa, and the bar status they open on a failed save.
 import { shallowReactive } from 'vue'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
-import { prefersReducedMotion } from '#cwa/templates/components/core/ui/sheet-media'
+import { opensAsSheet, prefersReducedMotion } from '#cwa/templates/components/core/ui/sheet-media'
 import type Cwa from '#cwa/cwa'
 
 export interface InlineEditorKey {
@@ -69,7 +69,7 @@ export function openInlineEditor(editor: InlineEditor, returnTo?: HTMLElement) {
     return
   }
   editor.returnTo = returnTo
-  element.scrollIntoView?.({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
+  opensAsSheet() || element.scrollIntoView?.({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
   editor.focus()
   element.animate?.([
     { outline: '1px solid var(--cwa-color-accent-fg)', outlineOffset: '2px' },

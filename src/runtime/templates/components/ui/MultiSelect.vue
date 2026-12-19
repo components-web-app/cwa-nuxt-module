@@ -167,6 +167,7 @@ const inactive = computed(() => props.disabled || unbound)
       >
         <ComboboxAnchor
           ref="anchor"
+          data-cwa-focus-handover
           :class="[fieldBox, fieldFill(tone, inactive), 'cwa:gap-1.5 cwa:pr-3', { [fieldDisabled]: inactive }]"
           @mousedown="onAnchorMousedown"
         >

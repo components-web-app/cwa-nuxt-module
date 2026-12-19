@@ -9,6 +9,7 @@ import { keyboardCover } from './keyboard-cover'
 export const SHOW_AFTER_FOCUS = 250
 export const SHOW_AFTER_SWITCH = 600
 export const SHOW_AFTER_MOTION = 300
+export const HANDOVER_WAIT = 100
 export const SHOW_AFTER_LEAVING = 1200
 export const HIDE_FADE = 'opacity 120ms ease-out'
 export const SHOW_FADE = 'opacity 320ms ease-in-out'
@@ -24,11 +25,24 @@ function storedKeyboard() {
   }
 }
 
+function besideCaret({ startContainer: node, startOffset: at }: Range) {
+  const range = document.createRange()
+  const child = node.childNodes[at - 1] ?? node.childNodes[at]
+  if (node instanceof Text) {
+    range.setStart(node, Math.max(0, at - 1))
+    range.setEnd(node, Math.min(node.length, Math.max(1, at)))
+  }
+  else {
+    range.selectNode(child ?? node)
+  }
+  return range.getBoundingClientRect()
+}
+
 function caretBox(el: HTMLElement) {
   const selection = window.getSelection()
   const range = selection?.rangeCount && el.contains(selection.anchorNode) ? selection.getRangeAt(0) : undefined
-  const box = range?.getBoundingClientRect()
-  return box?.height ? box : el.getBoundingClientRect()
+  const box = range && [range.getBoundingClientRect(), besideCaret(range)].find(({ height }) => height)
+  return box ?? el.getBoundingClientRect()
 }
 
 function barContentHeight(bar: HTMLElement) {
@@ -42,9 +56,11 @@ export function useKeyboardScroller(bar: () => HTMLElement | null | undefined, s
   let lastKeyboard = 0
   let checked: HTMLElement | undefined
   let showTimer: ReturnType<typeof setTimeout> | undefined
+  let handoverTimer: ReturnType<typeof setTimeout> | undefined
   let fadeTimer: ReturnType<typeof setTimeout> | undefined
   let listening = false
   let tapping = false
+  let tappedBar = false
   let tappedY = 0
   let retapped = false
 
@@ -64,10 +80,14 @@ export function useKeyboardScroller(bar: () => HTMLElement | null | undefined, s
     now || (fadeTimer = setTimeout(() => hidden.value || (element.style.transition = ''), 320))
   }, { flush: 'sync' })
 
-  function hideFor(ms: number) {
-    hidden.value = true
+  function showAfter(ms: number) {
     clearTimeout(showTimer)
     showTimer = setTimeout(show, ms)
+  }
+
+  function hideFor(ms: number) {
+    hidden.value = true
+    showAfter(ms)
   }
 
   function show() {
@@ -100,6 +120,7 @@ export function useKeyboardScroller(bar: () => HTMLElement | null | undefined, s
     pressesBar(e.target) && e.preventDefault()
     tapping = true
     tappedY = e.clientY
+    tappedBar = inBar(e.target)
     if (!(e.target as Element).closest?.('[role="menu"]')) {
       retapped = onPhone() && selected(e.target as Node)
     }
@@ -109,12 +130,20 @@ export function useKeyboardScroller(bar: () => HTMLElement | null | undefined, s
   }
 
   function onClick(e: MouseEvent) {
-    const field = document.activeElement
-    pressesBar(e.target) && inBar(field) && (field as HTMLElement).blur()
+    const field = document.activeElement as HTMLElement
+    if (!pressesBar(e.target) || !inBar(field)) {
+      return
+    }
+    if (!(e.target as Element).closest('[data-cwa-focus-handover]')) {
+      field.blur()
+      return
+    }
+    clearTimeout(handoverTimer)
+    handoverTimer = setTimeout(() => field.blur(), HANDOVER_WAIT)
   }
 
   function lineToShow(el: HTMLElement, line: number, resting: number) {
-    if (tapping) {
+    if (tapping && !tappedBar) {
       return tappedY - line / 2
     }
     const caret = caretBox(el)
@@ -144,7 +173,7 @@ export function useKeyboardScroller(bar: () => HTMLElement | null | undefined, s
     checked = el as HTMLElement
     const { top, bottom } = caretBox(el as HTMLElement)
     const shownBottom = visual.height - barContentHeight(element)
-    if (top >= 0 && bottom <= shownBottom) {
+    if ((top >= 0 && bottom <= shownBottom) || bottom - top > shownBottom) {
       return false
     }
     window.scrollBy({ top: Math.round(top - shownBottom / 3) })
@@ -188,12 +217,20 @@ export function useKeyboardScroller(bar: () => HTMLElement | null | undefined, s
     }
     listen(true)
     if (onPhone() && pageText(e.target)) {
-      if (keyboardShown() || isKeyboardHold(e.relatedTarget)) {
+      if (keyboardShown() && inBar(e.relatedTarget)) {
+        showAfter(SHOW_AFTER_SWITCH)
+      }
+      else if (keyboardShown() || isKeyboardHold(e.relatedTarget)) {
         hideFor(SHOW_AFTER_SWITCH)
       }
       else if (tapping || isKeyboardHold(e.target)) {
         hideFor(SHOW_AFTER_FOCUS)
-        scrollBeforeKeyboard(e.target)
+        if (tappedBar) {
+          requestAnimationFrame(() => document.activeElement === e.target && scrollBeforeKeyboard(e.target as HTMLElement))
+        }
+        else {
+          scrollBeforeKeyboard(e.target)
+        }
       }
       else {
         scrollBeforeKeyboard(e.target, prefersReducedMotion() ? 'auto' : 'smooth')
@@ -237,6 +274,7 @@ export function useKeyboardScroller(bar: () => HTMLElement | null | undefined, s
     document.removeEventListener('focusin', onFocusIn)
     document.removeEventListener('focusout', onFocusOut)
     clearTimeout(showTimer)
+    clearTimeout(handoverTimer)
     clearTimeout(fadeTimer)
     listen(false)
     cover.remove()
