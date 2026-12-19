@@ -6330,3 +6330,57 @@ test('157. a click, and on a phone a tap, on a link in rich text being edited pu
     await context.close()
   }
 })
+
+test('158. an extension\'s groups are real links down the left with their pages as tabs and live counts, beside lists that fit, and below 1024 a section picker takes their place, with nothing wider than the screen', async ({ cwa: t }) => {
+  const { page, base, settle } = t
+  await page.route(/\/fixture\/(orders|delivery_methods)(\?|$)/, route => route.request().resourceType() === 'document'
+    ? route.fallback()
+    : route.fulfill({ contentType: 'application/ld+json', body: JSON.stringify({ '@id': '/fixture/orders', '@type': 'Collection', 'totalItems': 0, 'member': [] }), headers: { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true' } }))
+  const nav = page.getByRole('navigation', { name: 'Ecommerce', exact: true })
+  const picker = page.getByTestId('side-nav-picker')
+  const tab = name => page.getByRole('tab', { name, exact: true })
+  const at = async (path, section) => {
+    await eventually(() => new URL(page.url()).pathname === `/_cwa/fixture/${path}`, `The page is ${page.url()}, not ${path}`)
+    await eventually(async () => (await nav.locator('[aria-current=true]').textContent()).trim().startsWith(section), `${section} is not the current link on ${path}`)
+  }
+  const fits = async what => assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${what} is wider than the screen`)
+
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto(`${base}/_cwa/fixture`)
+  await at('orders', 'Sales')
+  await nav.getByRole('link', { name: 'Sales 2', exact: true }).waitFor()
+  await tab('Delivery 2').waitFor()
+  assert(!await picker.isVisible(), 'The section picker shows beside the menu at 1280')
+  const [menuBox, tabBox, listBox] = await Promise.all([nav.boundingBox(), page.getByRole('tablist').boundingBox(), page.getByTestId('list-toolbar').boundingBox()])
+  assert(menuBox.x + menuBox.width < tabBox.x && Math.abs(menuBox.y - tabBox.y) < 2, `The menu at ${JSON.stringify(menuBox)} is not beside the tabs at ${JSON.stringify(tabBox)}`)
+  assert(listBox.y >= tabBox.y + tabBox.height, 'The list is not under the tabs')
+  await fits('The area at 1280')
+  process.env.FONT_SHOTS && await page.screenshot({ path: `${process.env.FONT_SHOTS}/groups-1280.png` })
+
+  await page.evaluate(() => window.dispatchEvent(new Event('fixture:delivery-waiting')))
+  await tab('Delivery 3').click()
+  await at('delivery', 'Sales')
+  await nav.getByRole('link', { name: 'Sales 3', exact: true }).waitFor()
+  await nav.getByRole('link', { name: 'Catalogue', exact: true }).press('Enter')
+  await eventually(() => new URL(page.url()).pathname.startsWith('/_cwa/fixture/products'), 'The Catalogue link did not open its page')
+  await eventually(async () => await page.getByRole('tab').count() === 0, 'A section with one page has a tab')
+  await settle()
+  await page.goBack()
+  await at('delivery', 'Sales')
+  assert(await tab('Delivery 3').getAttribute('aria-selected') === 'true', 'Back did not select the Delivery tab')
+
+  for (const width of [1024, 768, 390]) {
+    await page.setViewportSize({ width, height: 800 })
+    await settle()
+    await fits(`The area at ${width}`)
+    assert(await nav.isVisible() === (width >= 1024) && await picker.isVisible() === (width < 1024), `At ${width} the menu and the section picker are not one or the other`)
+    process.env.FONT_SHOTS && await page.screenshot({ path: `${process.env.FONT_SHOTS}/groups-${width}.png` })
+  }
+  await picker.click()
+  await page.getByTestId('kit-menu-sheet').waitFor()
+  process.env.FONT_SHOTS && await page.screenshot({ path: `${process.env.FONT_SHOTS}/groups-390-open.png` })
+  await page.getByRole('menuitem', { name: 'Catalogue', exact: true }).click()
+  await eventually(() => new URL(page.url()).pathname.startsWith('/_cwa/fixture/products'), 'Choosing Catalogue did not open its page')
+  await eventually(async () => (await picker.textContent()).includes('Catalogue'), 'The picker does not name the open section')
+  await settle()
+})

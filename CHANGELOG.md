@@ -6,6 +6,8 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Added
 
+- An extension's admin pages and page-data lists can share a `group`: each group is a link in a menu down the left, or in a section picker on a narrow screen, with its pages as tabs [#786](https://github.com/components-web-app/cwa-nuxt-module/pull/786)
+- An extension's `counts` file returns a live number for each of its admin pages, shown on the page's tab and added up on its group's link [#786](https://github.com/components-web-app/cwa-nuxt-module/pull/786)
 - In edit mode with nothing selected, the top bar says "Select a component to edit" [#784](https://github.com/components-web-app/cwa-nuxt-module/pull/784)
 
 ### Fixed

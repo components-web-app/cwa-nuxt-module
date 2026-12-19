@@ -3,7 +3,7 @@ import path from 'node:path'
 import { scanComponentGroupDeclarations } from '../component-group-declarations'
 import { cwaFileKind, layerOf, resolveLayerAlias } from '../cwa-layers'
 import type { CwaLayer } from '../cwa-layers'
-import { adminShellRoles, checkExtensions, extensionAdminRoles, extensionOverrides } from '../extensions'
+import { adminShellRoles, checkExtensions, extensionAdminRoles, extensionCountFiles, extensionOverrides } from '../extensions'
 import type { CwaExtension, ExtensionNames } from '../extensions'
 import { loadPageDataConfig, pageDataClassNames } from '../page-data-config'
 import { createSfcReader } from '../sfc-source'
@@ -128,7 +128,7 @@ export function createCwaBuild(input: CwaBuildInput) {
     checkExtensions: (builtInAdminPaths: string[]) => checkExtensions({ extensions, namesOf: extensionNames, builtInAdminPaths }),
     extensionOverrides: (components: RegisteredComponent[]) => extensionOverrides({ extensions, namesOf: extensionNames, components, rootDir: input.rootDir }),
     adminShellRoles: () => adminShellRoles(extensions),
-    extensionAreas: () => ({ areas: extensionAreasWithIcons(extensions, readers.lucideIcons, warn), adminRoles: extensionAdminRoles(extensions) }),
+    extensionAreas: () => ({ areas: extensionAreasWithIcons(extensions, readers.lucideIcons, warn), adminRoles: extensionAdminRoles(extensions), countFiles: extensionCountFiles(extensions) }),
     topBarDefault: (topBar: unknown) => topBarDefault(topBar, extensions, readers.lucideIcons, warn),
     configCallSiteWarning(filePath: string) {
       if (isTemplateKind(cwaFileKind(filePath, cwaRoots()))) {
