@@ -77,6 +77,7 @@ function onEscape(event: KeyboardEvent) {
     role="group"
     :aria-labelledby="titleId"
     data-testid="manager-panel"
+    data-cwa-focus-handover
     class="cwa:contents"
     @mousedown="onMousedown"
     @focusin="onFocusIn"

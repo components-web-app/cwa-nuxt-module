@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Fixed
+
+- On a phone, pressing a button that moves from a manager bar field to other text, such as Apply in a link form, Edit on page or a searchable select's arrow, no longer closes the keyboard and opens it again [#PR](https://github.com/components-web-app/cwa-nuxt-module/pull/PR)
+
 ## [2.0.0-alpha.63] - 2026-12-19
 
 The status and role filters need api-components-bundle 2.0.0-alpha.73.

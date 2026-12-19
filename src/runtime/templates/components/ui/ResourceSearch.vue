@@ -266,6 +266,7 @@ const list = computed(() => ({
       >
         <ComboboxAnchor
           ref="anchor"
+          data-cwa-focus-handover
           :class="[fieldBox, fieldFill(tone, inactive), 'cwa:gap-2 cwa:pr-3 cwa:pl-3', { [fieldDisabled]: inactive }]"
           @mousedown="onAnchorMousedown"
         >

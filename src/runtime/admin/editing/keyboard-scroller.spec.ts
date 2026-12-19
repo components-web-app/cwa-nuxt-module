@@ -516,6 +516,39 @@ describe('on a phone in edit mode, the manager bar keeps out of the way while th
     })
   })
 
+  describe('moving from a field in the bar to page text with the keyboard up', () => {
+    function moveToTitle() {
+      const parts = setup()
+      ;(parts.wrapper.get('[data-testid="in-bar"]').element as HTMLElement).focus()
+      parts.viewport.resize({ height: 460 })
+      title.focus()
+      return parts
+    }
+
+    test('leaves the bar where it is, as the keyboard is not moving', () => {
+      moveToTitle()
+      expect(barHidden()).toBe(false)
+      vi.advanceTimersByTime(700)
+      expect(barHidden()).toBe(false)
+      expect(scrollBy).not.toHaveBeenCalled()
+    })
+
+    test('still hides it if the keyboard does change height, or the page scrolls', () => {
+      const { viewport } = moveToTitle()
+      viewport.resize({ height: 420 })
+      expect(barHidden()).toBe(true)
+      vi.advanceTimersByTime(300)
+      expect(barHidden()).toBe(false)
+    })
+
+    test('still scrolls a cursor the bar covers into view', () => {
+      vi.spyOn(title, 'getBoundingClientRect').mockReturnValue(rect(440))
+      moveToTitle()
+      vi.advanceTimersByTime(600)
+      expect(scrollBy).toHaveBeenCalledOnce()
+    })
+  })
+
   test('leaving edit mode shows the bar and leaves nothing behind', async () => {
     typingInTitle()
     tap(other)

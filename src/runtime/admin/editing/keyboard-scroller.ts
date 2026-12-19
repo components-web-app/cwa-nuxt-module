@@ -9,6 +9,7 @@ import { keyboardCover } from './keyboard-cover'
 export const SHOW_AFTER_FOCUS = 250
 export const SHOW_AFTER_SWITCH = 600
 export const SHOW_AFTER_MOTION = 300
+export const HANDOVER_WAIT = 100
 export const SHOW_AFTER_LEAVING = 1200
 export const HIDE_FADE = 'opacity 120ms ease-out'
 export const SHOW_FADE = 'opacity 320ms ease-in-out'
@@ -42,6 +43,7 @@ export function useKeyboardScroller(bar: () => HTMLElement | null | undefined, s
   let lastKeyboard = 0
   let checked: HTMLElement | undefined
   let showTimer: ReturnType<typeof setTimeout> | undefined
+  let handoverTimer: ReturnType<typeof setTimeout> | undefined
   let fadeTimer: ReturnType<typeof setTimeout> | undefined
   let listening = false
   let tapping = false
@@ -64,10 +66,14 @@ export function useKeyboardScroller(bar: () => HTMLElement | null | undefined, s
     now || (fadeTimer = setTimeout(() => hidden.value || (element.style.transition = ''), 320))
   }, { flush: 'sync' })
 
-  function hideFor(ms: number) {
-    hidden.value = true
+  function showAfter(ms: number) {
     clearTimeout(showTimer)
     showTimer = setTimeout(show, ms)
+  }
+
+  function hideFor(ms: number) {
+    hidden.value = true
+    showAfter(ms)
   }
 
   function show() {
@@ -109,8 +115,16 @@ export function useKeyboardScroller(bar: () => HTMLElement | null | undefined, s
   }
 
   function onClick(e: MouseEvent) {
-    const field = document.activeElement
-    pressesBar(e.target) && inBar(field) && (field as HTMLElement).blur()
+    const field = document.activeElement as HTMLElement
+    if (!pressesBar(e.target) || !inBar(field)) {
+      return
+    }
+    if (!(e.target as Element).closest('[data-cwa-focus-handover]')) {
+      field.blur()
+      return
+    }
+    clearTimeout(handoverTimer)
+    handoverTimer = setTimeout(() => field.blur(), HANDOVER_WAIT)
   }
 
   function lineToShow(el: HTMLElement, line: number, resting: number) {
@@ -188,7 +202,10 @@ export function useKeyboardScroller(bar: () => HTMLElement | null | undefined, s
     }
     listen(true)
     if (onPhone() && pageText(e.target)) {
-      if (keyboardShown() || isKeyboardHold(e.relatedTarget)) {
+      if (keyboardShown() && inBar(e.relatedTarget)) {
+        showAfter(SHOW_AFTER_SWITCH)
+      }
+      else if (keyboardShown() || isKeyboardHold(e.relatedTarget)) {
         hideFor(SHOW_AFTER_SWITCH)
       }
       else if (tapping || isKeyboardHold(e.target)) {
@@ -237,6 +254,7 @@ export function useKeyboardScroller(bar: () => HTMLElement | null | undefined, s
     document.removeEventListener('focusin', onFocusIn)
     document.removeEventListener('focusout', onFocusOut)
     clearTimeout(showTimer)
+    clearTimeout(handoverTimer)
     clearTimeout(fadeTimer)
     listen(false)
     cover.remove()
