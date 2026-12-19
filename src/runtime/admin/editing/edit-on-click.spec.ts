@@ -161,6 +161,40 @@ describe('replayEditClick (#648)', () => {
     expect([selection.anchorNode, selection.anchorOffset, selection.isCollapsed]).toEqual([editor.firstChild, 7, true])
   })
 
+  test('text the manager bar has come up over while its editor loads is scrolled clear of the bar, once even on a site that scrolls smoothly, and gets the caret', async () => {
+    vi.stubGlobal('innerHeight', 800)
+    const bar = document.body.appendChild(document.createElement('div'))
+    bar.setAttribute('data-testid', 'manager-bar')
+    vi.spyOn(bar, 'offsetHeight', 'get').mockReturnValue(150)
+    const editor = document.body.appendChild(document.createElement('p'))
+    editor.textContent = 'How we build a kitchen'
+    let top = 700
+    const scrollBy = vi.fn(({ top: by }: ScrollToOptions) => void setTimeout(() => {
+      top -= by!
+    }, 20))
+    vi.stubGlobal('scrollBy', scrollBy)
+    let frames = 0
+    const under = (_: number, y: number) => {
+      if (y > 650) {
+        return bar
+      }
+      if (++frames > 3) {
+        editor.contentEditable = 'true'
+        editor.focus()
+      }
+      return editor
+    }
+    const at = { ...dom(() => null, () => ({ node: editor.firstChild!, offset: 7 }), element => ({ left: 0, top: element === editor ? top : 0, width: 10, height: 20 })), elementFromPoint: vi.fn(under) }
+
+    await replayEditClick(stack(), { start: { x: 40, y: 712 }, anchors: [{ element: editor, left: 0, top: 700 }] }, at)
+    vi.unstubAllGlobals()
+
+    expect(scrollBy).toHaveBeenCalledExactlyOnceWith({ top: 712 + 48 - 650 })
+    expect(document.activeElement).toBe(editor)
+    expect([window.getSelection()!.anchorNode, window.getSelection()!.anchorOffset]).toEqual([editor.firstChild, 7])
+    expect(at.caretFromPoint).toHaveBeenCalledWith(40, 602)
+  })
+
   test('an editor that mounts only after the component is selected still gets the click point', async () => {
     const selected = ref(false)
     const model = fieldModel('How we build a kitchen')

@@ -1,4 +1,4 @@
-// On a phone in edit mode, hides the manager bar while the on-screen keyboard moves, so iOS can scroll the page to the caret itself, and keeps the bar on the keyboard while typing.
+// In edit mode, keeps the caret clear of the manager bar, which on a phone hides while the on-screen keyboard moves, so iOS can scroll the page itself, and sits on the keyboard while typing.
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { Ref } from 'vue'
 import { opensAsSheet, prefersReducedMotion } from '../../templates/components/core/ui/sheet-media'
@@ -45,10 +45,6 @@ function caretBox(el: HTMLElement) {
   return box ?? el.getBoundingClientRect()
 }
 
-function barContentHeight(bar: HTMLElement) {
-  return bar.offsetHeight - (parseFloat(getComputedStyle(bar).paddingBottom) || 0)
-}
-
 export function useKeyboardScroller(bar: () => HTMLElement | null | undefined, spacer: () => HTMLElement | null | undefined, active: () => boolean, selected: (node: Node) => boolean): { inset: Ref<number>, hidden: Ref<boolean> } {
   const inset = ref(0)
   const hidden = ref(false)
@@ -66,7 +62,7 @@ export function useKeyboardScroller(bar: () => HTMLElement | null | undefined, s
 
   const onPhone = () => active() && opensAsSheet()
   const inBar = (node: EventTarget | null) => !!bar()?.contains(node as Node | null)
-  const pageText = (node: EventTarget | null) => isTypedField(node) && !inBar(node)
+  const pageText = (node: EventTarget | null): node is HTMLElement => isTypedField(node) && !inBar(node)
 
   watch(hidden, (now) => {
     const element = bar()
@@ -92,10 +88,10 @@ export function useKeyboardScroller(bar: () => HTMLElement | null | undefined, s
 
   function show() {
     if (isKeyboardHold(document.activeElement)) {
-      hideFor(SHOW_AFTER_FOCUS)
+      onPhone() && hideFor(SHOW_AFTER_FOCUS)
       return
     }
-    if (!retapped && keyboardShown() && clearCaret()) {
+    if (!retapped && clearCaret() && onPhone()) {
       hideFor(SHOW_AFTER_MOTION)
       return
     }
@@ -122,7 +118,7 @@ export function useKeyboardScroller(bar: () => HTMLElement | null | undefined, s
     tappedY = e.clientY
     tappedBar = inBar(e.target)
     if (!(e.target as Element).closest?.('[role="menu"]')) {
-      retapped = onPhone() && selected(e.target as Node)
+      retapped = active() && selected(e.target as Node)
     }
     setTimeout(() => {
       tapping = false
@@ -165,18 +161,21 @@ export function useKeyboardScroller(bar: () => HTMLElement | null | undefined, s
 
   function clearCaret() {
     const el = document.activeElement
-    const visual = window.visualViewport
-    const element = bar()
-    if (!visual || !element || !pageText(el) || checked === el) {
+    if (!bar() || !pageText(el) || checked === el) {
       return false
     }
-    checked = el as HTMLElement
-    const { top, bottom } = caretBox(el as HTMLElement)
-    const shownBottom = visual.height - barContentHeight(element)
-    if ((top >= 0 && bottom <= shownBottom) || bottom - top > shownBottom) {
+    const typing = keyboardShown()
+    const { top, bottom, height } = caretBox(el)
+    const shownBottom = (typing ? window.visualViewport!.height : window.innerHeight) - (spacer()?.offsetHeight ?? 0)
+    const covered = bottom > shownBottom || (top < 0 && onPhone())
+    if (!covered || height > shownBottom) {
+      checked = typing ? el : checked
       return false
     }
-    window.scrollBy({ top: Math.round(top - shownBottom / 3) })
+    checked = el
+    window.scrollBy(onPhone()
+      ? { top: Math.round(top - shownBottom / 3) }
+      : { top: Math.round(bottom + height - shownBottom), behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
     return true
   }
 
@@ -235,6 +234,9 @@ export function useKeyboardScroller(bar: () => HTMLElement | null | undefined, s
       else {
         scrollBeforeKeyboard(e.target, prefersReducedMotion() ? 'auto' : 'smooth')
       }
+    }
+    else if (active() && pageText(e.target)) {
+      showAfter(SHOW_AFTER_FOCUS)
     }
     update()
   }

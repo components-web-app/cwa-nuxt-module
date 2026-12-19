@@ -251,8 +251,8 @@ describe('on a phone in edit mode, the manager bar keeps out of the way while th
     })
 
     test('a cursor the bar would come back over is scrolled clear of it, never the top of the text', () => {
-      const { wrapper, viewport, bar } = setup()
-      vi.spyOn(bar, 'offsetHeight', 'get').mockReturnValue(150)
+      const { wrapper, viewport } = setup()
+      vi.spyOn(spacer, 'offsetHeight', 'get').mockReturnValue(150)
       pressEditOnPage(wrapper)
       vi.advanceTimersByTime(20)
       scrollBy.mockClear()
@@ -459,8 +459,8 @@ describe('on a phone in edit mode, the manager bar keeps out of the way while th
 
   describe('once the keyboard has settled, the caret is checked once per focus', () => {
     test('a caret under the bar is scrolled to a third of the way down what shows, and the bar waits for that scroll to settle', () => {
-      const { viewport, bar } = setup()
-      vi.spyOn(bar, 'offsetHeight', 'get').mockReturnValue(160)
+      const { viewport } = setup()
+      vi.spyOn(spacer, 'offsetHeight', 'get').mockReturnValue(160)
       tap(title)
       scrollBy.mockClear()
       vi.spyOn(title, 'getBoundingClientRect').mockReturnValue(rect(400))
@@ -473,8 +473,8 @@ describe('on a phone in edit mode, the manager bar keeps out of the way while th
     })
 
     test('a caret above what shows is scrolled down to the same place', () => {
-      const { viewport, bar } = setup()
-      vi.spyOn(bar, 'offsetHeight', 'get').mockReturnValue(160)
+      const { viewport } = setup()
+      vi.spyOn(spacer, 'offsetHeight', 'get').mockReturnValue(160)
       tap(title)
       scrollBy.mockClear()
       vi.spyOn(title, 'getBoundingClientRect').mockReturnValue(rect(-60))
@@ -484,8 +484,8 @@ describe('on a phone in edit mode, the manager bar keeps out of the way while th
     })
 
     test('a caret in view is never moved, and a scroll made after the check is never undone', () => {
-      const { viewport, bar } = setup()
-      vi.spyOn(bar, 'offsetHeight', 'get').mockReturnValue(160)
+      const { viewport } = setup()
+      vi.spyOn(spacer, 'offsetHeight', 'get').mockReturnValue(160)
       tap(title)
       viewport.resize({ height: 460 })
       vi.advanceTimersByTime(300)
@@ -605,6 +605,96 @@ describe('on a phone in edit mode, the manager bar keeps out of the way while th
       title.focus()
       stubVisualViewport({ height: 800 })
       expect(pressInSafari(publish).prevented).toBe(false)
+    })
+  })
+
+  describe('with no on-screen keyboard, a cursor the bar comes up over is scrolled clear of it', () => {
+    beforeEach(() => {
+      selected.value = undefined
+    })
+
+    function clickText(y: number) {
+      vi.spyOn(title, 'getBoundingClientRect').mockReturnValue(rect(y, 20))
+      const parts = setup()
+      vi.spyOn(spacer, 'offsetHeight', 'get').mockReturnValue(150)
+      tap(title, y + 10)
+      scrollBy.mockClear()
+      return parts
+    }
+
+    test('on a desktop or tablet, by just enough to leave a line below it', () => {
+      onPhone(false)
+      clickText(700)
+      expect(scrollBy).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(250)
+      expect(scrollBy).toHaveBeenCalledExactlyOnceWith({ top: 720 + 20 - 650, behavior: 'smooth' })
+      expect(barHidden()).toBe(false)
+    })
+
+    test('at once under reduced motion', () => {
+      onPhone(false, { reducedMotion: true })
+      clickText(700)
+      vi.advanceTimersByTime(250)
+      expect(scrollBy).toHaveBeenCalledExactlyOnceWith({ top: 90, behavior: 'auto' })
+    })
+
+    test('on a phone with a hardware keyboard, as the bar comes back', () => {
+      clickText(700)
+      vi.advanceTimersByTime(250)
+      expect(barHidden()).toBe(true)
+      expect(scrollBy).toHaveBeenCalledOnce()
+      vi.advanceTimersByTime(300)
+      expect(barHidden()).toBe(false)
+      expect(scrollBy).toHaveBeenCalledOnce()
+    })
+
+    test('and a phone keyboard that comes late still gets its own check', () => {
+      const { viewport } = clickText(300)
+      vi.advanceTimersByTime(250)
+      expect(scrollBy).not.toHaveBeenCalled()
+      vi.mocked(title.getBoundingClientRect).mockReturnValue(rect(400, 20))
+      viewport.resize({ height: 460 })
+      vi.advanceTimersByTime(300)
+      expect(scrollBy).toHaveBeenCalledOnce()
+    })
+
+    test('never one in view, nor one above the screen on a desktop', () => {
+      onPhone(false)
+      clickText(600)
+      vi.advanceTimersByTime(1000)
+      expect(scrollBy).not.toHaveBeenCalled()
+      button.focus()
+      vi.mocked(title.getBoundingClientRect).mockReturnValue(rect(-60, 20))
+      tap(title)
+      vi.advanceTimersByTime(1000)
+      expect(scrollBy).not.toHaveBeenCalled()
+    })
+
+    test('never in the component already selected', () => {
+      onPhone(false)
+      selected.value = title
+      clickText(700)
+      vi.advanceTimersByTime(1000)
+      expect(scrollBy).not.toHaveBeenCalled()
+    })
+
+    test('never outside edit mode', () => {
+      onPhone(false)
+      editing.value = false
+      clickText(700)
+      vi.advanceTimersByTime(1000)
+      expect(scrollBy).not.toHaveBeenCalled()
+    })
+
+    test('a tablet waiting for a slow editor keeps its bar', () => {
+      onPhone(false)
+      setup()
+      const hold = document.body.appendChild(document.createElement('input'))
+      hold.setAttribute('data-cwa-keyboard-hold', '')
+      tap(hold)
+      vi.advanceTimersByTime(1000)
+      expect(barHidden()).toBe(false)
+      expect(scrollBy).not.toHaveBeenCalled()
     })
   })
 
