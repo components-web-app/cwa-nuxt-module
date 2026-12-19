@@ -154,7 +154,7 @@
     "postcss-cli": "^12.0.0",
     "satori": "^0.65.0",
     "tailwindcss": "^4.3.5",
-    "typescript": "^6.0.3",
+    "typescript": "^7.0.2",
     "unbuild": "^3.6.1",
     "vite-tsconfig-paths": "^6.1.1",
     "vitest": "^5.1.2",
