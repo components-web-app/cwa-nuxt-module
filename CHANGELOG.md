@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Changed
+
+- `CwaUiDataTable` centres every cell in its row, so text lines up with a button or select beside it; `align-top` keeps cells at the top, for a table whose text wraps [#794](https://github.com/components-web-app/cwa-nuxt-module/pull/794)
+
 ## [2.0.0-alpha.65] - 2026-12-19
 
 ### Fixed
