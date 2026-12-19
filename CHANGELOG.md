@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Fixed
+
+- Two pages rendered on the server at the same moment no longer mix up their scheduled go-live dates or fail with an error [#797](https://github.com/components-web-app/cwa-nuxt-module/pull/797)
+
 ## [2.0.0-alpha.66] - 2026-12-19
 
 ### Added
