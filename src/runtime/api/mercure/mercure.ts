@@ -4,8 +4,8 @@ import { storeToRefs } from 'pinia'
 import type { ComputedRef } from 'vue'
 import type { NuxtApp } from 'nuxt/app'
 import type { CwaMercureStoreInterface, MercureStore } from '../../storage/stores/mercure/mercure-store'
-import type { ResourcesStore } from '../../storage/stores/resources/resources-store'
-import type { FetcherStore } from '../../storage/stores/fetcher/fetcher-store'
+import type { CwaResourcesStoreInterface, ResourcesStore } from '../../storage/stores/resources/resources-store'
+import type { CwaFetcherStoreInterface, FetcherStore } from '../../storage/stores/fetcher/fetcher-store'
 import { lazyImport } from '../../utils/lazy-import'
 import { afterHydration } from '../../utils/after-hydration'
 import type Fetcher from '../fetcher/fetcher'
@@ -18,6 +18,8 @@ export default class Mercure {
   private requestCount?: ComputedRef<number>
   private sink?: MercureSink
   private readonly mercureStore: CwaMercureStoreInterface
+  private readonly resourcesStore: CwaResourcesStoreInterface
+  private readonly fetcherStore: CwaFetcherStoreInterface
   private readonly client = lazyImport(() => import('./mercure-client').then(({ default: MercureClient }) => {
     const client = new MercureClient(this.mercureStoreDefinition, this.resourcesStoreDefinition, this.fetcherStoreDefinition)
     this.fetcher && client.setFetcher(this.fetcher)
@@ -27,13 +29,10 @@ export default class Mercure {
     return client
   }))
 
-  private readonly goLive = lazyImport(() => import('./go-live').then(({ GoLive }) => {
-    const resources = this.resourcesStoreDefinition.useStore()
-    return new GoLive({
-      revalidate: iris => this.client.load().then(client => client.revalidate(iris)),
-      onScreen: iri => resources.current.currentIds.includes(iri),
-    })
-  }))
+  private readonly goLive = lazyImport(() => import('./go-live').then(({ GoLive }) => new GoLive({
+    revalidate: iris => this.client.load().then(client => client.revalidate(iris)),
+    onScreen: iri => this.resourcesStore.current.currentIds.includes(iri),
+  })))
 
   constructor(
     private readonly mercureStoreDefinition: MercureStore,
@@ -42,6 +41,8 @@ export default class Mercure {
     private readonly nuxtApp: NuxtApp,
   ) {
     this.mercureStore = mercureStoreDefinition.useStore()
+    this.resourcesStore = resourcesStoreDefinition.useStore()
+    this.fetcherStore = fetcherStoreDefinition.useStore()
   }
 
   public setFetcher(fetcher: Fetcher) {
@@ -80,7 +81,7 @@ export default class Mercure {
     if (useProcess().isServer) {
       const date = headers.get('date')
       if (expires && date && Date.parse(expires) > Date.parse(date)) {
-        this.fetcherStoreDefinition.useStore().goLive[iri] = expires
+        this.fetcherStore.goLive[iri] = expires
       }
       return
     }
@@ -95,7 +96,7 @@ export default class Mercure {
     if (known) {
       return Promise.resolve(known)
     }
-    if (!this.resourcesStoreDefinition.useStore().current.byId[iri]?.data?.publishedResource || !this.goLive.loaded?.hasGoneLive(iri)) {
+    if (!this.resourcesStore.current.byId[iri]?.data?.publishedResource || !this.goLive.loaded?.hasGoneLive(iri)) {
       return
     }
     return this.client.load().then(client => client.revalidate([iri]).then(() => client.wentLive.get(iri)))
@@ -103,7 +104,7 @@ export default class Mercure {
 
   public init(forceRestart?: boolean): void {
     const { isServer } = useProcess()
-    const scheduled = this.fetcherStoreDefinition.useStore().goLive
+    const scheduled = this.fetcherStore.goLive
     if (!isServer && Object.keys(scheduled).length) {
       const carried = { ...scheduled }
       Object.keys(carried).forEach(iri => delete scheduled[iri])
