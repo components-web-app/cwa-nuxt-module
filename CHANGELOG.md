@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+## [2.0.0-alpha.63] - 2026-12-19
+
+The status and role filters need api-components-bundle 2.0.0-alpha.73.
+
 ### Added
 
 - An extension's admin pages and page-data lists can share a `group`: each group is a link in a menu down the left, or in a section picker on a narrow screen, with its pages as tabs [#786](https://github.com/components-web-app/cwa-nuxt-module/pull/786)
@@ -922,7 +926,8 @@ Needs api-components-bundle 2.0.0-alpha.54.
 
 - First tagged release of `@cwa/nuxt`; releases are now published from `v*` tags ([7c61b7c](https://github.com/components-web-app/cwa-nuxt-module/commit/7c61b7ce331ec4a0cb8e76951a5de2ff806ed07a))
 
-[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.62...HEAD
+[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.63...HEAD
+[2.0.0-alpha.63]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.62...v2.0.0-alpha.63
 [2.0.0-alpha.62]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.61...v2.0.0-alpha.62
 [2.0.0-alpha.61]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.60...v2.0.0-alpha.61
 [2.0.0-alpha.60]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.59...v2.0.0-alpha.60
