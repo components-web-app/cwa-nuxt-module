@@ -4,6 +4,8 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+## [2.0.0-alpha.67] - 2026-12-19
+
 ### Fixed
 
 - Two pages rendered on the server at the same moment no longer mix up their scheduled go-live dates or fail with an error [#797](https://github.com/components-web-app/cwa-nuxt-module/pull/797)
@@ -952,7 +954,8 @@ Needs api-components-bundle 2.0.0-alpha.54.
 
 - First tagged release of `@cwa/nuxt`; releases are now published from `v*` tags ([7c61b7c](https://github.com/components-web-app/cwa-nuxt-module/commit/7c61b7ce331ec4a0cb8e76951a5de2ff806ed07a))
 
-[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.66...HEAD
+[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.67...HEAD
+[2.0.0-alpha.67]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.66...v2.0.0-alpha.67
 [2.0.0-alpha.66]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.65...v2.0.0-alpha.66
 [2.0.0-alpha.65]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.63...v2.0.0-alpha.65
 [2.0.0-alpha.63]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.62...v2.0.0-alpha.63
