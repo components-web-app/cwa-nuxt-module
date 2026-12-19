@@ -1,4 +1,6 @@
 // The extension area shape, its route names, the pages a user's roles can open and their groups.
+import type { MaybeRefOrGetter } from 'vue'
+
 export interface CwaExtensionAreaPage {
   path: string
   label: string
@@ -18,7 +20,7 @@ export interface CwaExtensionArea {
 export type CwaExtensionCounts = Record<string, number | undefined>
 
 export interface CwaExtensionCountsModule {
-  default: () => CwaExtensionCounts | { readonly value: CwaExtensionCounts } | (() => CwaExtensionCounts)
+  default: () => MaybeRefOrGetter<CwaExtensionCounts>
 }
 
 export interface CwaExtensionAreaSection {
