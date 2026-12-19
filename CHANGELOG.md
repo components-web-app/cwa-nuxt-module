@@ -8,6 +8,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 - An extension's admin pages and page-data lists take an optional `position`, a whole number, to set their order in its area's menu and tabs, so a page-data list can sit before an admin page [#792](https://github.com/components-web-app/cwa-nuxt-module/pull/792)
 
+### Fixed
+
+- A message shown while a dialog is open, such as a refused action's error, is no longer hidden behind the dialog, and pressing it no longer closes the dialog [#793](https://github.com/components-web-app/cwa-nuxt-module/pull/793)
+
 ## [2.0.0-alpha.65] - 2026-12-19
 
 ### Fixed

@@ -14,7 +14,7 @@ export const useCwaToast = () => {
   const load = () => {
     let toaster = toasters.get(vueApp)
     if (!toaster) {
-      toaster = import('../admin/toaster').then(({ mountToaster }) => mountToaster(vueApp))
+      toaster = import('../admin/toaster').then(({ mountToaster }) => mountToaster())
       toasters.set(vueApp, toaster)
       toaster.catch((error) => {
         toasters.delete(vueApp)

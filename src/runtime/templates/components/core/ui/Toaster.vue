@@ -336,6 +336,7 @@ defineExpose({ show, dismiss: remove })
     <div
       :id="listId"
       data-testid="toaster-list"
+      data-cwa-toasts
       class="cwa:flex cwa:flex-col cwa:gap-3"
       :class="expanded ? ['cwa:-m-2 cwa:p-2 cwa:max-h-[calc(100dvh-11rem)] cwa:overflow-y-auto cwa:overscroll-contain', seeThrough ? 'cwa:pointer-events-none' : 'cwa:pointer-events-auto'] : undefined"
     >
@@ -350,6 +351,7 @@ defineExpose({ show, dismiss: remove })
           :key="toast.id"
           :ref="(instance) => setElement(toast.id, instance)"
           :data-toast-id="toast.id"
+          data-cwa-toasts
           v-bind="toast.view"
           :class="seeThrough ? 'cwa:pointer-events-none' : 'cwa:pointer-events-auto'"
           @dismiss="remove(toast.id)"
@@ -365,6 +367,7 @@ defineExpose({ show, dismiss: remove })
       v-if="waiting || expanded"
       ref="overflow"
       data-testid="toaster-overflow"
+      data-cwa-toasts
       class="cwa:flex cwa:justify-end cwa:gap-2"
       :class="seeThrough ? 'cwa:pointer-events-none' : 'cwa:pointer-events-auto'"
       @focusin="onOverflowFocusIn"
