@@ -1,8 +1,9 @@
 // Registry of every on-screen instance of each manageable resource, looked up by IRI or node.
-import { shallowReactive, watch } from 'vue'
+import { shallowReactive, unref, watch } from 'vue'
 import type { Ref } from 'vue'
 import type Cwa from '#cwa/cwa'
 import { pageOffset } from './page-offset'
+import { CwaResourceTypes, getResourceTypeFromIri } from '#cwa/resources/resource-utils'
 
 export type InstanceRegistry = Map<string, ReadonlySet<Ref<HTMLElement[]>>>
 
@@ -78,6 +79,28 @@ export function allInstances($cwa: Cwa): { iri: string, elements: Ref<HTMLElemen
 
 export function instancesAt($cwa: Cwa, node: Node) {
   return allInstances($cwa).filter(({ elements }) => elements.value.some(element => element.contains?.(node)))
+}
+
+export function componentAt($cwa: Cwa, node: Node) {
+  let innermost: { iri: string, element: HTMLElement, elements: Ref<HTMLElement[]> } | undefined
+  for (const { iri, elements } of instancesAt($cwa, node)) {
+    if (getResourceTypeFromIri(iri) !== CwaResourceTypes.COMPONENT) {
+      continue
+    }
+    const element = elements.value.find(candidate => candidate.contains(node))!
+    if (!innermost || innermost.element.contains(element)) {
+      innermost = { iri, element, elements }
+    }
+  }
+  return innermost
+}
+
+export function inSelectedComponent($cwa: Cwa, node: Node) {
+  const selected = $cwa.admin.resourceStackManager.currentStackItem.value
+  const component = selected && componentAt($cwa, node)
+  return !!component
+    && unref(selected.domElements).includes(component.element)
+    && [component.iri, ...$cwa.resources.findAllPublishableIris(component.iri)].includes(selected.iri)
 }
 
 export function boundsOf(elements: HTMLElement[]) {

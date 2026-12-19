@@ -8,6 +8,7 @@ import { onPhone, stubVisualViewport } from '../../../../test/utils/sheet-media'
 enableAutoUnmount(afterEach)
 
 const editing = ref(true)
+const selected = ref<HTMLElement>()
 let spacer: HTMLElement
 let barInset: () => number
 let barHidden: () => boolean
@@ -15,7 +16,7 @@ let barHidden: () => boolean
 const Manager = defineComponent({
   setup() {
     const bar = useTemplateRef<HTMLElement>('bar')
-    const scroller = useKeyboardScroller(() => bar.value, () => spacer, () => editing.value)
+    const scroller = useKeyboardScroller(() => bar.value, () => spacer, () => editing.value, node => selected.value?.contains(node) ?? false)
     barInset = () => scroller.inset.value
     barHidden = () => scroller.hidden.value
     return () => h('div', { ref: 'bar', style: 'background-color: rgb(20, 20, 30)' }, [h('input', { 'type': 'text', 'data-testid': 'in-bar' }), h('button', { 'data-testid': 'bar-button' })])
@@ -35,6 +36,7 @@ describe('on a phone in edit mode, the manager bar keeps out of the way while th
   beforeEach(() => {
     vi.useFakeTimers()
     editing.value = true
+    selected.value = undefined
     onPhone()
     localStorage.clear()
     vi.stubGlobal('innerHeight', 800)
@@ -69,8 +71,8 @@ describe('on a phone in edit mode, the manager bar keeps out of the way while th
     return { viewport, wrapper, bar }
   }
 
-  function tap(element: HTMLElement) {
-    element.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+  function tap(element: HTMLElement, clientY = 0) {
+    element.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, clientY }))
     element.focus()
   }
 
@@ -176,6 +178,84 @@ describe('on a phone in edit mode, the manager bar keeps out of the way while th
     expect(barHidden()).toBe(false)
   })
 
+  describe('text taller than the screen, whose top is nowhere near where it was tapped', () => {
+    beforeEach(() => {
+      vi.spyOn(title, 'getBoundingClientRect').mockReturnValue(rect(-900, 2000))
+      title.style.lineHeight = '20px'
+      title.textContent = 'Body text'
+    })
+
+    test('scrolls the tapped line above the keyboard, never the top of the text', () => {
+      setup()
+      tap(title, 700)
+      expect(scrollBy).toHaveBeenCalledExactlyOnceWith({ top: 700 - 10 - (800 - 376 - 20) / 2, behavior: 'auto' })
+    })
+
+    test('focused after the tap has ended, scrolls to its cursor, or stays put when no cursor is in it yet', () => {
+      setup()
+      title.focus()
+      expect(scrollBy).not.toHaveBeenCalled()
+      button.focus()
+
+      const range = document.createRange()
+      range.setStart(title.firstChild!, 2)
+      vi.spyOn(range, 'getBoundingClientRect').mockReturnValue(rect(600, 20))
+      window.getSelection()!.removeAllRanges()
+      window.getSelection()!.addRange(range)
+      title.focus()
+      expect(scrollBy).toHaveBeenCalledExactlyOnceWith({ top: 600 - (800 - 376 - 20) / 2, behavior: 'smooth' })
+    })
+  })
+
+  describe('text in the component already selected is tapped again: iOS alone scrolls the page', () => {
+    function holdField() {
+      const field = document.body.appendChild(document.createElement('input'))
+      field.setAttribute('data-cwa-keyboard-hold', '')
+      vi.spyOn(field, 'getBoundingClientRect').mockReturnValue(rect(700, 20))
+      return field
+    }
+
+    test.each([
+      ['as its editor takes the focus', () => tap(title, 700)],
+      ['as a field holds the keyboard for an editor still loading', () => {
+        title.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, clientY: 700 }))
+        holdField().focus()
+      }],
+      ['as its editor takes the focus late', () => {
+        title.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, clientY: 700 }))
+        vi.advanceTimersByTime(50)
+        title.focus()
+      }],
+      ['as Edit is chosen in the menu its link opened', () => {
+        title.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, clientY: 700 }))
+        const menu = document.body.appendChild(document.createElement('div'))
+        menu.setAttribute('role', 'menu')
+        menu.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+        holdField().focus()
+      }],
+    ])('%s', (_, focusText) => {
+      vi.spyOn(title, 'getBoundingClientRect').mockReturnValue(rect(690))
+      selected.value = title
+      const { viewport } = setup()
+      focusText()
+      title.focus()
+      viewport.resize({ height: 460 })
+      vi.advanceTimersByTime(2000)
+      expect(scrollBy).not.toHaveBeenCalled()
+      expect(barHidden()).toBe(false)
+    })
+
+    test('and text in another component is scrolled to as before', () => {
+      vi.spyOn(other, 'getBoundingClientRect').mockReturnValue(rect(690))
+      selected.value = title
+      setup()
+      tap(title)
+      button.focus()
+      tap(other, 700)
+      expect(scrollBy).toHaveBeenCalledTimes(1)
+    })
+  })
+
   describe('text focused by the page after the tap has ended, which brings no keyboard on iOS', () => {
     test('is scrolled to smoothly, and the bar stays', () => {
       vi.spyOn(title, 'getBoundingClientRect').mockReturnValue(rect(500))
@@ -202,6 +282,31 @@ describe('on a phone in edit mode, the manager bar keeps out of the way while th
       viewport.resize({ height: 460 })
       expect(barHidden()).toBe(true)
     })
+  })
+
+  test('while the tapped text\'s editor is still loading the bar stays away, as it would cover the text the editor is looked for under, and comes back once the editor has the focus or the wait is given up', () => {
+    setup()
+    const hold = () => {
+      const field = document.body.appendChild(document.createElement('input'))
+      field.setAttribute('data-cwa-keyboard-hold', '')
+      tap(field)
+      return field
+    }
+    const slow = hold()
+    vi.advanceTimersByTime(2500)
+    expect(barHidden()).toBe(true)
+    title.focus()
+    slow.remove()
+    vi.advanceTimersByTime(600)
+    expect(barHidden()).toBe(false)
+
+    button.focus()
+    const never = hold()
+    vi.advanceTimersByTime(3000)
+    expect(barHidden()).toBe(true)
+    never.remove()
+    vi.advanceTimersByTime(250)
+    expect(barHidden()).toBe(false)
   })
 
   test('the field holding the keyboard open scrolls the page and hides the bar as tapped text does, and handing the focus to the editor scrolls no more', () => {

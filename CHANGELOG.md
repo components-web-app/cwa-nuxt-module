@@ -14,6 +14,8 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Fixed
 
+- On a phone, tapping text in the component already selected no longer scrolls the page, and Edit in a link's menu no longer jumps to the top of the text and back [#NNN](https://github.com/components-web-app/cwa-nuxt-module/pull/NNN)
+- On a phone, tapping text near the bottom of the page puts the cursor in it even when its editor is slow to load [#NNN](https://github.com/components-web-app/cwa-nuxt-module/pull/NNN)
 - Clicking or tapping a link in text you are editing puts the cursor in it, instead of opening the Edit / Visit menu and closing the editor [#785](https://github.com/components-web-app/cwa-nuxt-module/pull/785)
 
 ## [2.0.0-alpha.62] - 2026-12-18

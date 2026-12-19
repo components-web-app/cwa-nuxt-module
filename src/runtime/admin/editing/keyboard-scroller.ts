@@ -35,7 +35,7 @@ function barContentHeight(bar: HTMLElement) {
   return bar.offsetHeight - (parseFloat(getComputedStyle(bar).paddingBottom) || 0)
 }
 
-export function useKeyboardScroller(bar: () => HTMLElement | null | undefined, spacer: () => HTMLElement | null | undefined, active: () => boolean): { inset: Ref<number>, hidden: Ref<boolean> } {
+export function useKeyboardScroller(bar: () => HTMLElement | null | undefined, spacer: () => HTMLElement | null | undefined, active: () => boolean, selected: (node: Node) => boolean): { inset: Ref<number>, hidden: Ref<boolean> } {
   const inset = ref(0)
   const hidden = ref(false)
   const cover = keyboardCover()
@@ -45,6 +45,8 @@ export function useKeyboardScroller(bar: () => HTMLElement | null | undefined, s
   let fadeTimer: ReturnType<typeof setTimeout> | undefined
   let listening = false
   let tapping = false
+  let tappedY = 0
+  let retapped = false
 
   const onPhone = () => active() && opensAsSheet()
   const inBar = (node: EventTarget | null) => !!bar()?.contains(node as Node | null)
@@ -69,7 +71,11 @@ export function useKeyboardScroller(bar: () => HTMLElement | null | undefined, s
   }
 
   function show() {
-    if (keyboardShown() && clearCaret()) {
+    if (isKeyboardHold(document.activeElement)) {
+      hideFor(SHOW_AFTER_FOCUS)
+      return
+    }
+    if (!retapped && keyboardShown() && clearCaret()) {
       hideFor(SHOW_AFTER_MOTION)
       return
     }
@@ -93,6 +99,10 @@ export function useKeyboardScroller(bar: () => HTMLElement | null | undefined, s
   function onMousedown(e: MouseEvent) {
     pressesBar(e.target) && e.preventDefault()
     tapping = true
+    tappedY = e.clientY
+    if (!(e.target as Element).closest?.('[role="menu"]')) {
+      retapped = onPhone() && selected(e.target as Node)
+    }
     setTimeout(() => {
       tapping = false
     })
@@ -103,11 +113,24 @@ export function useKeyboardScroller(bar: () => HTMLElement | null | undefined, s
     pressesBar(e.target) && inBar(field) && (field as HTMLElement).blur()
   }
 
+  function lineToShow(el: HTMLElement, line: number, resting: number) {
+    if (tapping) {
+      return tappedY - line / 2
+    }
+    const caret = caretBox(el)
+    return caret.height < el.getBoundingClientRect().height ? caret.top : resting
+  }
+
   function scrollBeforeKeyboard(el: HTMLElement, behavior: ScrollBehavior = 'auto') {
+    if (retapped) {
+      return
+    }
     const keyboard = lastKeyboard || storedKeyboard() || Math.round(window.innerHeight * KEYBOARD_GUESS)
     const box = el.getBoundingClientRect()
     const line = Math.min(box.height, parseFloat(getComputedStyle(el).lineHeight) || box.height)
-    const by = Math.round(box.top - (window.innerHeight - keyboard - line) / 2)
+    const resting = (window.innerHeight - keyboard - line) / 2
+    const top = Math.max(box.top, Math.min(lineToShow(el, line, resting), box.bottom - line))
+    const by = Math.round(top - resting)
     Math.abs(by) > 2 && window.scrollBy({ top: by, behavior })
   }
 

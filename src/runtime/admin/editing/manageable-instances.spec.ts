@@ -1,7 +1,7 @@
 import { describe, expect, test, vi } from 'vitest'
 import { nextTick, ref, watch } from 'vue'
 import type { Ref } from 'vue'
-import { allInstances, instancesAt, instancesOf, registerInstance, registeredIriOf, selectOnPage, unregisterInstance } from './manageable-instances'
+import { allInstances, inSelectedComponent, instancesAt, instancesOf, registerInstance, registeredIriOf, selectOnPage, unregisterInstance } from './manageable-instances'
 import type Cwa from '#cwa/cwa'
 import { CwaServices } from '#cwa/cwa-services'
 
@@ -153,6 +153,37 @@ describe('manageable instances', () => {
       { iri: '/_/component_positions/p1', elements: outerElements },
       { iri: '/component/inner', elements: innerElements },
     ])
+  })
+})
+
+describe('whether a tap is in the component already selected', () => {
+  function page() {
+    const $cwa = buildCwa({ [PUBLISHED_IRI]: [DRAFT_IRI, PUBLISHED_IRI], [DRAFT_IRI]: [DRAFT_IRI, PUBLISHED_IRI] }) as any
+    const [outer, inner, copy] = [0, 1, 2].map(() => ref([document.createElement('div')]))
+    outer!.value[0]!.append(inner!.value[0]!)
+    registerInstance($cwa, '/_/component_positions/p1', inner!)
+    registerInstance($cwa, '/component/outer', outer!)
+    registerInstance($cwa, DRAFT_IRI, inner!)
+    registerInstance($cwa, DRAFT_IRI, copy!)
+    const select = (iri?: string, domElements = inner!) => {
+      $cwa.admin = { resourceStackManager: { currentStackItem: ref(iri && { iri, domElements }) } }
+      return $cwa as Cwa
+    }
+    return { select, outer: outer!, inner: inner!, copy: copy! }
+  }
+
+  test('its own elements are, draft and live as one', () => {
+    const { select, inner } = page()
+    expect(inSelectedComponent(select(DRAFT_IRI), inner.value[0]!)).toBe(true)
+    expect(inSelectedComponent(select(PUBLISHED_IRI), inner.value[0]!)).toBe(true)
+  })
+
+  test('a component inside it, another copy of it, its own position being selected, and nothing selected are not', () => {
+    const { select, inner, outer, copy } = page()
+    expect(inSelectedComponent(select('/component/outer', outer), inner.value[0]!)).toBe(false)
+    expect(inSelectedComponent(select(DRAFT_IRI), copy.value[0]!)).toBe(false)
+    expect(inSelectedComponent(select('/_/component_positions/p1'), inner.value[0]!)).toBe(false)
+    expect(inSelectedComponent(select(), inner.value[0]!)).toBe(false)
   })
 })
 
