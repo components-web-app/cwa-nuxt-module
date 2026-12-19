@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Added
+
+- An extension's admin pages and page-data lists take an optional `position`, a whole number, to set their order in its area's menu and tabs, so a page-data list can sit before an admin page [#792](https://github.com/components-web-app/cwa-nuxt-module/pull/792)
+
 ## [2.0.0-alpha.65] - 2026-12-19
 
 ### Fixed
