@@ -37,10 +37,13 @@ export const startInEditMode: boolean = ${startInEditMode}
 `
 }
 
-export function extensionAreasTemplate({ areas, adminRoles }: { areas: CwaExtensionArea[], adminRoles: { role: string, label: string }[] }) {
-  return `import type { CwaExtensionArea } from '#cwa/build-shared/extension-areas'
+export function extensionAreasTemplate({ areas, adminRoles, countFiles }: { areas: CwaExtensionArea[], adminRoles: { role: string, label: string }[], countFiles: Record<string, string> }) {
+  const loaders = Object.entries(countFiles).map(([segment, file]) => `  ${JSON.stringify(segment)}: () => import(${JSON.stringify(file)}),\n`)
+  return `import type { CwaExtensionArea, CwaExtensionCountsModule } from '#cwa/build-shared/extension-areas'
 export const extensionAreas: CwaExtensionArea[] = ${json(areas)}
 export const extensionAdminRoles: { role: string, label: string }[] = ${json(adminRoles)}
+export const extensionCounts: Record<string, () => Promise<CwaExtensionCountsModule>> = {
+${loaders.join('')}}
 `
 }
 

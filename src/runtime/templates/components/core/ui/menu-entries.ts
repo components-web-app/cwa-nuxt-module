@@ -14,6 +14,10 @@ export interface MenuItem {
   dot?: string
   /** @internal */
   icon?: string
+  /** @internal */
+  count?: number
+  /** @internal */
+  current?: boolean
 }
 
 export interface MenuGroup {
