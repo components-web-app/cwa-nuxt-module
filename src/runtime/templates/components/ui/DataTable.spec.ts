@@ -149,6 +149,28 @@ describe('CwaUiDataTable', () => {
     expect(['table', 'thead', 'tbody', 'tbody tr', 'th', 'td'].map(tag => wrapper.get(tag).attributes('role'))).toEqual(['table', 'rowgroup', 'rowgroup', 'row', 'columnheader', 'cell'])
   })
 
+  describe('where a row\'s cells sit', () => {
+    const withRowHeader = [{ ...columns[0]!, rowHeader: true }, ...columns.slice(1)]
+    const cells = (alignTop?: boolean) => mount(DataTable, { props: { columns: withRowHeader, rows, summary: [{ product: 'Total', total: 1200 }], label: 'Order lines', alignTop } })
+      .findAll('tbody th, tbody td, tfoot th, tfoot td').map(cell => cell.classes())
+
+    test('every cell is centred in its row, so text lines up with a button beside it, and beside its label once stacked', () => {
+      expect(cells()).toHaveLength(9)
+      for (const classes of cells()) {
+        expect(classes).toEqual(expect.arrayContaining(['cwa:align-middle', 'cwa:@max-[30rem]:items-center']))
+        expect(classes).not.toContain('cwa:align-top')
+      }
+    })
+
+    test('with align-top every cell starts at the top of its row instead, for a table whose text wraps', () => {
+      expect(cells(true)).toHaveLength(9)
+      for (const classes of cells(true)) {
+        expect(classes).toEqual(expect.arrayContaining(['cwa:align-top', 'cwa:@max-[30rem]:items-start']))
+        expect(classes).not.toContain('cwa:align-middle')
+      }
+    })
+  })
+
   test('a table in another\'s cell stacks with the outer one, never by the width of its cell', () => {
     const wrapper = mount(DataTable, {
       props: { columns: [{ key: 'allocations', label: 'Allocations' }], rows: [{ allocations: [{ item: 'Tea' }] }], label: 'Order lines' },
