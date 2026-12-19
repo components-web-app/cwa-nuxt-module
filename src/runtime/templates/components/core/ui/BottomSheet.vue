@@ -1,5 +1,6 @@
 <!-- The phone bottom sheet that menus and pickers open in, with swipe to close and staged choices. -->
 <script setup lang="ts">
+import { isKeyboardHold } from '#cwa/admin/editing/keyboard-hold'
 import { focusRingInset } from '#cwa/templates/components/core/ui/focus-ring'
 import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { DialogContent, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
@@ -82,7 +83,7 @@ function release() {
   window.visualViewport?.removeEventListener('resize', measure)
   window.visualViewport?.removeEventListener('scroll', measure)
   const target = returnTo
-  nextTick(() => target?.isConnected && target.focus({ preventScroll: true }))
+  nextTick(() => target?.isConnected && !isKeyboardHold(document.activeElement) && target.focus({ preventScroll: true }))
 }
 
 watch(open, isOpen => isOpen ? hold() : release(), { immediate: true })

@@ -6443,3 +6443,55 @@ test('159. a list\'s status and role dropdowns filter it from the address, turn 
   assert(!await clear.isVisible(), 'Clear filters shows with nothing chosen')
   await settle()
 })
+
+test('160. on a phone, Edit in a link\'s menu puts the cursor in the link with one scroll at most, and tapping the selected text again never scrolls the page', async ({ cwa: t }) => {
+  const { page, base, seed } = t
+  const filler = Array.from({ length: 30 }, (_, i) => `<p>Paragraph ${i + 1} of a text taller than the screen</p>`)
+  const html = [...filler.slice(0, 15), '<p><a href="/elsewhere">linked words</a></p>', ...filler.slice(15)].join('')
+  const draft = await t.api.patch(seed.iris.source, { html })
+  t.api.track(draft['@id'])
+  const context = await page.context().browser().newContext({ ignoreHTTPSErrors: true, viewport: { width: 390, height: 800 }, hasTouch: true, isMobile: true })
+  await context.addCookies(await page.context().cookies())
+  const tab = await context.newPage()
+  await tab.addInitScript(() => {
+    window.__scrolls = []
+    const scrollBy = window.scrollBy.bind(window)
+    window.scrollBy = (...args) => {
+      typeof args[0] === 'object' && window.__scrolls.push(args[0].top)
+      scrollBy(...args)
+    }
+  })
+  const scrolls = () => tab.evaluate(() => window.__scrolls.splice(0))
+  const centre = async (locator) => {
+    await locator.evaluate(element => window.scrollTo(0, window.scrollY + element.getBoundingClientRect().top - 400))
+    await tab.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
+  }
+  await tab.goto(`${base}${seed.paths.home}`)
+  await tab.getByRole('button', { name: 'Edit', exact: true }).tap()
+  await tab.getByRole('button', { name: 'Done', exact: true }).waitFor()
+  await tab.waitForLoadState('networkidle')
+
+  const link = tab.getByRole('link', { name: 'linked words', exact: true }).first()
+  await centre(link)
+  await link.tap()
+  await tab.getByTestId('link-menu-edit').waitFor()
+  await scrolls()
+  await tab.getByTestId('link-menu-edit').tap()
+  const editor = tab.locator('.ProseMirror[contenteditable=true]').filter({ hasText: 'linked words' })
+  await eventually(() => editor.evaluate(element => element === document.activeElement && !!document.getSelection().anchorNode?.parentElement?.closest('a')), 'Edit did not put the cursor in the link')
+  await tab.waitForLoadState('networkidle')
+  const made = await scrolls()
+  assert(made.length <= 1, `Edit scrolled the page ${made.length} times: ${JSON.stringify(made)}`)
+  const { y } = await editor.locator('a').boundingBox()
+  assert(y > 0 && y < 600, `The link is at ${y} after Edit, off the screen or under the bar`)
+
+  await editor.evaluate(element => element.blur())
+  await tab.getByTestId('manager-bar').waitFor()
+  await centre(editor.getByText('Paragraph 25 of', { exact: false }))
+  await scrolls()
+  await editor.getByText('Paragraph 25 of', { exact: false }).tap()
+  await eventually(() => editor.evaluate(element => element === document.activeElement && document.getSelection().anchorNode?.textContent.startsWith('Paragraph 25')), 'Tapping the selected text again did not move the cursor there')
+  await tab.waitForLoadState('networkidle')
+  assert(!(await scrolls()).length, 'Tapping the selected text again scrolled the page')
+  await context.close()
+})

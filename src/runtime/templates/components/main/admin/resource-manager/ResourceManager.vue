@@ -44,6 +44,7 @@ import { componentGroupCapacity } from '#cwa/resources/component-group-capacity'
 import type { EditPoints } from '#cwa/admin/editing/edit-on-click'
 import { barActionKey } from '#cwa/admin/editing/action-focus'
 import { isTypedField } from '#cwa/admin/editing/keyboard-inset'
+import { inSelectedComponent } from '#cwa/admin/editing/manageable-instances'
 import { useKeyboardScroller } from '#cwa/admin/editing/keyboard-scroller'
 
 const ComponentUsageBadge = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/_cta/ComponentUsageBadge.vue'))
@@ -63,7 +64,7 @@ const managerHolder = useTemplateRef<HTMLElement | null>('managerHolder')
 const managerBar = useTemplateRef<HTMLElement | null>('managerBar')
 const managerGrip = useTemplateRef<HTMLElement | null>('managerGrip')
 const onPhone = matching(SHEET_QUERY)
-const keyboardScroller = useKeyboardScroller(() => managerBar.value, () => spacer.value, () => $cwa.admin.isEditing)
+const keyboardScroller = useKeyboardScroller(() => managerBar.value, () => spacer.value, () => $cwa.admin.isEditing, node => inSelectedComponent($cwa, node))
 const barTransition = computed(() => onPhone.value ? {} : slideUp)
 const barSwipe = useSwipeDown(() => managerBar.value ?? undefined, () => {
   managerBar.value?.style.setProperty('translate', '0 100%')
