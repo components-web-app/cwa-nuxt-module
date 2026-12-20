@@ -45,6 +45,14 @@ describe('FilterToggle (#461)', () => {
     expect(button.find('svg').exists()).toBe(true)
   })
 
+  test('with no page type it has no mark, and turns the accent colour with a check when on', async () => {
+    const wrapper = mount(FilterToggle, { props: { label: 'Failed sign-ins' }, attachTo: document.body })
+    expect(wrapper.find('[data-testid="filter-toggle-mark"]').exists()).toBe(false)
+    await wrapper.setProps({ modelValue: true })
+    expect(wrapper.get('button').classes()).toEqual(expect.arrayContaining(['cwa:bg-accent', 'cwa:text-white']))
+    expect(wrapper.find('svg').exists()).toBe(true)
+  })
+
   test('draws the keyboard focus ring', () => {
     expect(drawsFocusRing(mountToggle().get('button').classes())).toBe(true)
   })

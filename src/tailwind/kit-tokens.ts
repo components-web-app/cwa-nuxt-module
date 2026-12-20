@@ -140,6 +140,8 @@ function statPairs(): KitContrastPair[] {
 export const kitContrastPairs: KitContrastPair[] = [
   { fg: 'fg', bg: 'surface', min: 4.5, use: 'Text' },
   { fg: 'fg-muted', bg: 'surface-hover', min: 4.5, use: 'Secondary text in a hovered row' },
+  { fg: 'fg-secondary', bg: 'surface-hover', min: 4.5, use: 'Text of an open log line' },
+  { fg: 'danger-fg', bg: 'surface-hover', min: 4.5, use: 'Failed log line while hovered or open' },
   { fg: 'accent-fg', bg: 'surface-hover', min: 4.5, use: 'Link in a hovered row' },
   { fg: 'fg', bg: 'surface-raised', min: 4.5, use: 'Text on a modal footer' },
   { fg: 'fg', bg: 'surface-menu', min: 4.5, use: 'Text in a menu' },

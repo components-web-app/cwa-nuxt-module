@@ -1,67 +1,81 @@
-<!-- One security log entry's detail: who, what, the target, the result and the browser. -->
+<!-- An open security log line's detail: who, what, the target, the result and the browser, with ways to narrow the log to them. -->
 <script setup lang="ts">
 import { focusRing } from '#cwa/templates/components/core/ui/focus-ring'
 import { computed } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
-import CwaUiDialog from '#cwa/templates/components/ui/Dialog.vue'
 import CwaUiBadge from '#cwa/templates/components/ui/Badge.vue'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
+import CopyButton from '#cwa/templates/components/core/ui/CopyButton.vue'
 import CopyableText from './CopyableText.vue'
 import type { AuditLogEntry } from '#cwa/api/reports/audit-log'
 import { actedByAssistant, browserName, entryActor, entryAssistantName, entryImpersonator, entryProvider, entryReason, entryResult, eventWords, isUnknownUsername, targetName, targetTypeWords } from '#cwa/admin/settings/audit-log-values'
 import { isDeletedUser } from '#cwa/admin/settings/log-words'
-import { formatDateTime } from '#cwa/resources/date-time-input'
+import { aroundEntry, rawLine } from '#cwa/admin/settings/audit-log-lines'
+import { formatLongDay, formatTime } from '#cwa/resources/date-time-input'
 
-const { entry } = defineProps<{
-  entry: AuditLogEntry
+export type SecurityLogNarrowing = { actor: string } | { target: string } | { event: string, outcome?: string } | { after: string, before: string }
+
+const { entries } = defineProps<{
+  entries: [AuditLogEntry, ...AuditLogEntry[]]
 }>()
 
 const emit = defineEmits<{
-  close: []
-  filter: [filter: { actor: string } | { target: string }]
+  filter: [filter: SecurityLogNarrowing]
 }>()
+
+const entry = computed(() => entries[0])
+const times = computed(() => entries.map(({ createdAt }) => formatTime(createdAt)))
+const lines = computed(() => entries.map(rawLine).join('\n'))
 
 const linkLook = `${focusRing} cwa:text-label cwa:text-accent-fg cwa:underline cwa:underline-offset-2`
 
-const title = computed(() => eventWords(entry))
-const person = computed(() => entryActor(entry))
-const assistantName = computed(() => entryAssistantName(entry))
-const result = computed(() => entryResult(entry))
-const provider = computed(() => entryProvider(entry))
-const reason = computed(() => provider.value ? undefined : entryReason(entry))
-const unknownUsername = computed(() => isUnknownUsername(entry))
-const targetIri = computed(() => entry.target?.['@id'] || undefined)
-const targetLabel = computed(() => targetName(entry))
-const browser = computed(() => browserName(entry.userAgent))
+const title = computed(() => eventWords(entry.value))
+const person = computed(() => entryActor(entry.value))
+const assistantName = computed(() => entryAssistantName(entry.value))
+const result = computed(() => entryResult(entry.value))
+const provider = computed(() => entryProvider(entry.value))
+const reason = computed(() => provider.value ? undefined : entryReason(entry.value))
+const unknownUsername = computed(() => isUnknownUsername(entry.value))
+const targetIri = computed(() => entry.value.target?.['@id'] || undefined)
+const targetLabel = computed(() => targetName(entry.value))
+const browser = computed(() => browserName(entry.value.userAgent))
 
-const actorPseudonym = computed(() => actedByAssistant(entry) || !isDeletedUser(entry.actor?.username) ? undefined : entry.actor!.username!)
-const targetPseudonym = computed(() => entry.target?.type === 'User' && isDeletedUser(entry.target.label) ? entry.target.label! : undefined)
-const impersonator = computed(() => entryImpersonator(entry))
-const impersonatorPseudonym = computed(() => isDeletedUser(entry.impersonatedBy?.label) ? entry.impersonatedBy!.label! : undefined)
+const actorPseudonym = computed(() => actedByAssistant(entry.value) || !isDeletedUser(entry.value.actor?.username) ? undefined : entry.value.actor!.username!)
+const targetPseudonym = computed(() => entry.value.target?.type === 'User' && isDeletedUser(entry.value.target.label) ? entry.value.target.label! : undefined)
+const impersonator = computed(() => entryImpersonator(entry.value))
+const impersonatorPseudonym = computed(() => isDeletedUser(entry.value.impersonatedBy?.label) ? entry.value.impersonatedBy!.label! : undefined)
 
 function userLink(iri: string | null | undefined): RouteLocationRaw | undefined {
   return iri ? { name: '_cwa-users-user-iri', params: { iri } } : undefined
 }
 
-const targetLink = computed(() => entry.target?.type === 'User' && entry.event !== 'user_deleted' && !targetPseudonym.value ? userLink(targetIri.value) : undefined)
-const impersonatorLink = computed(() => impersonatorPseudonym.value ? undefined : userLink(entry.impersonatedBy?.['@id']))
+const targetLink = computed(() => entry.value.target?.type === 'User' && entry.value.event !== 'user_deleted' && !targetPseudonym.value ? userLink(targetIri.value) : undefined)
+const impersonatorLink = computed(() => impersonatorPseudonym.value ? undefined : userLink(entry.value.impersonatedBy?.['@id']))
 </script>
 
 <template>
-  <CwaUiDialog
-    :title="title"
-    placement="right"
-    @close="emit('close')"
-  >
+  <div>
     <dl
-      class="cwa:m-0 cwa:grid cwa:grid-cols-[auto_minmax(0,1fr)] cwa:gap-x-6 cwa:gap-y-stack cwa:text-control"
+      class="cwa:m-0 cwa:grid cwa:items-baseline cwa:grid-cols-[auto_minmax(0,1fr)] cwa:gap-x-6 cwa:gap-y-3 cwa:text-control"
       data-testid="security-entry-details"
     >
       <dt class="cwa:text-label cwa:text-fg">
         When
       </dt>
-      <dd class="cwa:m-0 cwa:text-fg-secondary">
-        {{ formatDateTime(entry.createdAt) }}
+      <dd
+        class="cwa:m-0 cwa:text-fg-secondary"
+        data-testid="security-entry-when"
+      >
+        <template v-if="entries.length > 1">
+          {{ entries.length }} times on {{ formatLongDay(entry.createdAt) }}, from {{ times.at(-1) }} to {{ times[0] }}
+          <span
+            class="cwa:mt-1 cwa:block cwa:font-mono cwa:text-helper cwa:text-fg-muted"
+            data-testid="security-entry-times"
+          >{{ times.join(', ') }}</span>
+        </template>
+        <template v-else>
+          {{ formatLongDay(entry.createdAt) }}, {{ times[0] }}
+        </template>
       </dd>
       <dt class="cwa:text-label cwa:text-fg">
         Result
@@ -254,5 +268,28 @@ const impersonatorLink = computed(() => impersonatorPseudonym.value ? undefined 
         >{{ entry.userAgent }}</span>
       </dd>
     </dl>
-  </CwaUiDialog>
+    <div class="cwa:mt-4 cwa:flex cwa:flex-wrap cwa:items-center cwa:gap-2">
+      <CwaUiButton
+        size="sm"
+        label="Around this time"
+        aria-label="Everything within 15 minutes of this"
+        data-testid="security-filter-around"
+        @click="emit('filter', aroundEntry(entry))"
+      />
+      <CwaUiButton
+        size="sm"
+        label="Only this event"
+        :aria-label="`Only events like “${title}”`"
+        data-testid="security-filter-event"
+        @click="emit('filter', { event: entry.event, outcome: result === 'failure' ? 'failure' : undefined })"
+      />
+      <CopyButton
+        :text="lines"
+        :label="entries.length > 1 ? 'Copy these lines' : 'Copy this line'"
+        :copied="entries.length > 1 ? 'Lines copied' : 'Line copied'"
+        failed="The text couldn't be copied"
+        data-testid="security-copy-line"
+      />
+    </div>
+  </div>
 </template>
