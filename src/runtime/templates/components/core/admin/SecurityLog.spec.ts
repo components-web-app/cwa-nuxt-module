@@ -449,9 +449,9 @@ describe('events that arrive while it is open', () => {
     expect(await axe(document.body)).toHaveNoViolations()
   })
 
-  test('opening the log asks for the Mercure connection, as a page opened at its own address has read nothing that names the hub', async () => {
+  test('opening the log asks for the Mercure connection, as a page opened at its own address has read nothing that names the hub, and through the log itself, which is all a user admin may read', async () => {
     const { connectMercure } = await setup()
-    expect(connectMercure).toHaveBeenCalledOnce()
+    expect(connectMercure).toHaveBeenCalledExactlyOnceWith('/_/audit_log_entries')
   })
 
   test('one new event is singular, and none shows nothing', async () => {

@@ -1,7 +1,7 @@
 // Counts the security log's events newer than those on screen, when Mercure says it changed and once a minute.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type Cwa from '#cwa/cwa'
-import { auditLogRefusal, readAuditLog } from '#cwa/api/reports/audit-log'
+import { AUDIT_LOG_PATH, auditLogRefusal, readAuditLog } from '#cwa/api/reports/audit-log'
 import type { AuditLogPage } from '#cwa/api/reports/audit-log'
 import { apiFilters } from '#cwa/admin/settings/audit-log-filters'
 import type { SecurityLogFilters } from '#cwa/admin/settings/audit-log-filters'
@@ -68,7 +68,7 @@ export function useNewAuditLogEvents($cwa: Pick<Cwa, 'cwaFetch' | 'connectMercur
 
   onMounted(() => {
     window.addEventListener(UPDATED, updated)
-    $cwa.connectMercure()
+    $cwa.connectMercure(AUDIT_LOG_PATH)
     check = setInterval(() => document.visibilityState === 'visible' && read(), CHECK_EVERY)
   })
   onBeforeUnmount(stop)

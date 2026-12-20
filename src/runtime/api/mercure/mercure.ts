@@ -107,9 +107,9 @@ export default class Mercure {
     !this.mercureStore.hub && !useProcess().isServer && this.init()
   }
 
-  public connect() {
+  public connect(source: string) {
     !this.mercureStore.hub && !useProcess().isServer && this.client.load()
-      .then(client => client.findHub())
+      .then(client => client.findHub(source))
       .catch(error => logger.error('Could not load the Mercure client', error))
   }
 

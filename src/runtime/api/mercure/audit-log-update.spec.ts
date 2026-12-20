@@ -48,8 +48,8 @@ test('looking for the hub connects to the one a response names, so a log opened 
   client.onLinkHeader = () => {
     store.useStore().hub = 'https://example.com/hub'
   }
-  await client.findHub()
-  expect(fetch).toHaveBeenCalledWith(expect.objectContaining({ background: true }))
+  await client.findHub('/_/audit_log_entries')
+  expect(fetch).toHaveBeenCalledWith(expect.objectContaining({ path: '/_/audit_log_entries', background: true }))
   source.deliver({ '@type': 'CwaAuditLogUpdate' })
   expect(heard).toHaveBeenCalledOnce()
 })

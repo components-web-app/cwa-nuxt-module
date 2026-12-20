@@ -329,22 +329,22 @@ describe('Mercure -> go-live of scheduled drafts', () => {
 })
 
 describe('connecting for a page that has read nothing naming the hub', () => {
-  test('the hub is looked for', async () => {
-    createMercure().connect()
-    await vi.waitFor(() => expect(client().findHub).toHaveBeenCalledOnce())
+  test('the hub is looked for in the answer the page names', async () => {
+    createMercure().connect('/_/audit_log_entries')
+    await vi.waitFor(() => expect(client().findHub).toHaveBeenCalledExactlyOnceWith('/_/audit_log_entries'))
   })
 
   test('nothing is asked once the hub is known, since the connection is already being made', async () => {
     const mercure = createMercure()
     mercure.setMercureHubFromLinkHeader(validLinkHeader)
-    mercure.connect()
+    mercure.connect('/_/audit_log_entries')
     await flushPromises()
     expect(MercureClient).not.toHaveBeenCalled()
   })
 
   test('nothing is asked on the server', async () => {
     vi.spyOn(processComposables, 'useProcess').mockReturnValue({ isServer: true, isClient: false } as never)
-    createMercure().connect()
+    createMercure().connect('/_/audit_log_entries')
     await flushPromises()
     expect(MercureClient).not.toHaveBeenCalled()
   })

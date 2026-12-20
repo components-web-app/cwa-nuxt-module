@@ -184,8 +184,8 @@ export default class Cwa {
   }
 
   /** @internal */
-  public connectMercure() {
-    this.mercure.connect()
+  public connectMercure(source: string) {
+    this.mercure.connect(source)
   }
 
   private startRealtime() {
