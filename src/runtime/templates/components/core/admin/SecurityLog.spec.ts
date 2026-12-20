@@ -5,11 +5,9 @@ import { resetLocalTimeZone } from '@internationalized/date'
 import { createMemoryHistory, createRouter, routerKey } from 'vue-router'
 import { axe } from '../../../../../../test/utils/axe'
 import SecurityLog from './SecurityLog.vue'
-import Select from '#cwa/templates/components/ui/Select.vue'
 import Segmented from '#cwa/templates/components/ui/Segmented.vue'
 import DayRangePicker from '#cwa/templates/components/ui/DayRangePicker.vue'
 import type { AuditLogEntry } from '#cwa/api/reports/audit-log'
-import type { MenuEntry } from '#cwa/templates/components/core/ui/menu-entries'
 import * as cwaComposable from '#cwa/composables/cwa'
 import { httpError } from '../../../../../../test/utils/http-error'
 
@@ -38,14 +36,18 @@ function page(entries: AuditLogEntry[], totalItems = entries.length, number = 1)
   return { '@id': '/_/audit_log_entries', '@type': 'AuditLog', totalItems, 'itemsPerPage': 50, 'page': number, entries }
 }
 
+function countsOf(overrides: Record<string, unknown> = {}) {
+  return { totalItems: 1, failures: 0, timedOut: 0, from: null, to: null, buckets: [], values: { event: [], outcome: [], source: [], clientAddress: [], actor: [] }, ...overrides }
+}
+
 type Answer = unknown | (() => Promise<unknown>)
 
 let router: ReturnType<typeof createRouter>
 
-async function setup(answers: Answer[] = [page([entry('1')])], path = '/_cwa/settings#security') {
+async function setup(answers: Answer[] = [page([entry('1')])], path = '/_cwa/settings#security', counts: Answer = countsOf()) {
   const left = [...answers]
-  const fetch = vi.fn(async (_path: string, _options: any = {}) => {
-    const answer = left.length > 1 ? left.shift() : left[0]
+  const fetch = vi.fn(async (path: string, _options: any = {}) => {
+    const answer = path.endsWith('/counts') ? counts : left.length > 1 ? left.shift() : left[0]
     const value = typeof answer === 'function' ? await (answer as () => Promise<unknown>)() : answer
     if (value instanceof Error) {
       throw value
@@ -67,13 +69,14 @@ async function setup(answers: Answer[] = [page([entry('1')])], path = '/_cwa/set
     wrapper,
     fetch,
     reads: () => fetch.mock.calls.filter(([path]) => path === '/_/audit_log_entries').map(([, options]) => options.query),
+    countReads: () => fetch.mock.calls.filter(([path]) => path === '/_/audit_log_entries/counts').map(([, options]) => options.query),
     rows: () => wrapper.findAll('[data-testid="log-list-line"]').map(row => words(row.element)),
     route: () => router.currentRoute.value,
   }
 }
 
 function words(element: Element) {
-  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT, node => node.parentElement?.closest('[data-testid^="security-filter-"], [data-testid^="security-hide-"]') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT)
   const parts: string[] = []
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const part = node.textContent?.replace(/\s+/g, ' ').trim()
@@ -150,8 +153,8 @@ describe('the list', () => {
     expect(rows()).toEqual(['10:00:00 Site setting changed Claude, alice\'s assistant 192.0.2.10'])
   })
 
-  test('the bundle\'s newer events read in words, a session\'s end by its reason, and each can be chosen as the filter', async () => {
-    const { rows, wrapper, reads } = await setup([page([
+  test('the bundle\'s newer events read in words, a session\'s end by its reason', async () => {
+    const { rows } = await setup([page([
       entry('6', { event: 'impersonation_ended', actor: { '@id': '/users/9', 'username': 'root' }, target: { '@id': '/users/2', 'type': 'User', 'label': 'bob' } }),
       entry('5', { event: 'impersonation_started', actor: { '@id': '/users/9', 'username': 'root' }, target: { '@id': '/users/2', 'type': 'User', 'label': 'bob' } }),
       entry('4', { event: 'user_forgotten', actor: { '@id': '/users/9', 'username': 'root' }, target: null }),
@@ -165,25 +168,16 @@ describe('the list', () => {
       '10:00:00 Started acting as another user root · as bob 192.0.2.10',
       '10:00:00 User forgotten root 192.0.2.10',
       '10:00:00 Session ended after inactivity alice 192.0.2.10',
-      '10:00:00 Session ended alice 192.0.2.10',
+      '10:00:00 Failed: Ended session used again alice 192.0.2.10',
       '10:00:00 Signed out everywhere alice 192.0.2.10',
       '10:00:00 Personal data downloaded alice 192.0.2.10',
     ])
     expect(await axe(document.body)).toHaveNoViolations()
-    for (const event of ['sign_out_everywhere', 'session_refresh', 'personal_data_exported', 'user_forgotten', 'impersonation_started', 'impersonation_ended']) {
-      wrapper.getComponent(Select).vm.$emit('update:modelValue', event)
-      await flushPromises()
-      expect(reads().at(-1)).toEqual({ event })
-    }
   })
 
-  test('a session that ended has no failure mark, yet the Failure result still lists it, as the API counts it a failure', async () => {
-    const { wrapper, reads } = await setup([page([entry('1', { event: 'session_refresh', outcome: 'failure', reason: 'idle_timeout' })])])
+  test('a session that timed out has no failure mark', async () => {
+    const { wrapper } = await setup([page([entry('1', { event: 'session_refresh', outcome: 'failure', reason: 'idle_timeout' })])])
     expect(wrapper.findAll('[data-testid="log-list-failed"]')).toHaveLength(0)
-    wrapper.getComponent(Segmented).vm.$emit('update:modelValue', 'failure')
-    await flushPromises()
-    expect(reads().at(-1)).toEqual({ outcome: 'failure' })
-    expect(wrapper.findAll('[data-testid="log-list-line"]')).toHaveLength(1)
   })
 
   test('a deleted user reads Deleted user, as who acted and as who it was about', async () => {
@@ -302,45 +296,10 @@ describe('filters kept in the query', () => {
       'createdAt[before]': '2026-07-02T22:59:59.999Z',
       'page': '2',
     }])
-    expect(wrapper.getComponent(Select).props('modelValue')).toBe('sign_in')
-    expect(wrapper.getComponent(Segmented).props('modelValue')).toBe('failure')
+    expect(pressed(wrapper)).toEqual(['Failed sign-ins'])
     expect(wrapper.get('[data-testid="day-range-trigger"]').text()).toBe('1 Jul 2026 – 2 Jul 2026')
     const unknown = await setup(undefined, '/_cwa/settings?event=coffee&outcome=maybe#security')
     expect(unknown.reads()).toEqual([{}])
-  })
-
-  test('the event is chosen from a list grouped by kind, and All events clears it', async () => {
-    const { wrapper, route, reads } = await setup()
-    const select = wrapper.getComponent(Select)
-    const options = select.props('options') as MenuEntry[]
-    expect(options.map(option => 'group' in option ? option.group : option.label)).toEqual(['All events', 'Signing in', 'Linked accounts', 'Password and email', 'Users', 'Personal data', 'Acting as another user', 'Two-factor', 'Assistants', 'Settings', 'Access'])
-    expect((options[10] as { items: { label: string }[] }).items.map(item => item.label)).toEqual(['Access refused'])
-    expect((options[1] as { items: { label: string }[] }).items.map(item => item.label)).toEqual(['Signed in', 'Signed out', 'Signed out everywhere', 'Session ended'])
-    expect((options[5] as { items: { label: string }[] }).items.map(item => item.label)).toEqual(['Personal data downloaded'])
-    expect((options[6] as { items: { label: string }[] }).items.map(item => item.label)).toEqual(['Started acting as another user', 'Stopped acting as another user'])
-    expect((options[2] as { items: { label: string }[] }).items.map(item => item.label)).toEqual(['Linked account added', 'Linked account removed'])
-    expect((options[4] as { items: { label: string }[] }).items.map(item => item.label)).toEqual(['User created', 'Username changed', 'User enabled', 'User disabled', 'User deleted', 'User forgotten', 'Roles changed'])
-    select.vm.$emit('update:modelValue', 'two_factor_locked')
-    await flushPromises()
-    expect(route().query).toEqual({ event: 'two_factor_locked' })
-    expect(route().hash).toBe('#security')
-    expect(reads().at(-1)).toEqual({ event: 'two_factor_locked' })
-    select.vm.$emit('update:modelValue', 'all')
-    await flushPromises()
-    expect(route().query).toEqual({})
-  })
-
-  test('the result is All, Success or Failure, and starts again at the first page', async () => {
-    const { wrapper, route, reads } = await setup(undefined, '/_cwa/settings?page=3#security')
-    const segmented = wrapper.getComponent(Segmented)
-    expect((segmented.props('options') as { label: string }[]).map(option => option.label)).toEqual(['All', 'Success', 'Failure'])
-    segmented.vm.$emit('update:modelValue', 'failure')
-    await flushPromises()
-    expect(route().query).toEqual({ outcome: 'failure' })
-    expect(reads().at(-1)).toEqual({ outcome: 'failure' })
-    segmented.vm.$emit('update:modelValue', 'all')
-    await flushPromises()
-    expect(route().query).toEqual({})
   })
 
   test('a day range goes into the query as days and to the API as the editor\'s whole days', async () => {
@@ -388,7 +347,7 @@ describe('filters kept in the query', () => {
   test('only a deleted user\'s events can still be shown, since the API filters by the user\'s IRI, which a deleted user keeps', async () => {
     const { wrapper, route } = await setup([page([entry('1', { actor: { '@id': '/users/2', 'username': 'deleted-user-3f9a0c1d2e4b5a6f' } })])])
     await openRow(wrapper)
-    expect(document.querySelector('[data-testid="security-filter-actor"]')!.getAttribute('aria-label')).toBe('Only events by this deleted user')
+    expect(document.querySelector('[data-testid="security-filter-actor"]')!.getAttribute('aria-label')).toBe('Only this: this deleted user')
     document.querySelector<HTMLElement>('[data-testid="security-filter-actor"]')!.click()
     await flushPromises()
     expect(route().query).toEqual({ actor: '/users/2' })
@@ -433,8 +392,8 @@ describe('an event opened', () => {
     await openRow(wrapper)
     expect(wrapper.get('[data-testid="log-list-line"] .cwa\\:font-semibold').text()).toBe('Signed in')
     expect(detail('security-entry-result')).toBe('Success')
-    expect(detail('security-entry-person')).toBe('alice Only this person')
-    expect(detail('security-entry-target')).toBe('bob /users/2 Open this user Only this item')
+    expect(detail('security-entry-person')).toBe('alice')
+    expect(detail('security-entry-target')).toBe('bob /users/2 Open this user')
     expect(document.querySelector('[data-testid="security-entry-target"] [data-testid="copy-text"]')!.getAttribute('aria-label')).toBe('Copy ID /users/2')
     expect(JSON.parse(document.querySelector('[data-testid="security-entry-open-user"]')!.getAttribute('href')!)).toEqual({ name: '_cwa-users-user-iri', params: { iri: '/users/2' } })
     expect(detail('security-entry-address')).toBe('192.0.2.10')
@@ -460,7 +419,7 @@ describe('an event opened', () => {
     await openRow(wrapper)
     expect(wrapper.get('[data-testid="log-list-line"] .cwa\\:font-semibold').text()).toBe('Access refused')
     expect(detail('security-entry-result')).toBe('Failed Cannot publish')
-    expect(detail('security-entry-target')).toBe('/component/html_contents/1 Only this item')
+    expect(detail('security-entry-target')).toBe('/component/html_contents/1')
   })
 
   test('an unknown username shows its fingerprint as text with Copy, and no item', async () => {
@@ -476,8 +435,8 @@ describe('an event opened', () => {
   test('an assistant\'s event names the assistant with its badge, and has no user to open', async () => {
     const acting = await setup([page([entry('1', { event: 'site_setting_changed', assistant: { id: 'c1', name: 'Claude' }, target: { '@id': '/_/site_config_parameters/siteName', 'type': 'SiteConfigParameter' } })])])
     await openRow(acting.wrapper)
-    expect(detail('security-entry-person')).toBe('Claude, alice\'s assistant Assistant Only this person')
-    expect(detail('security-entry-target')).toBe('/_/site_config_parameters/siteName Only this item')
+    expect(detail('security-entry-person')).toBe('Claude, alice\'s assistant Assistant')
+    expect(detail('security-entry-target')).toBe('/_/site_config_parameters/siteName')
     expect(document.querySelector('[data-testid="security-entry-open-user"]')).toBeNull()
     expect(await axe(document.body)).toHaveNoViolations()
   })
@@ -485,14 +444,14 @@ describe('an event opened', () => {
   test('connecting an assistant is done by the person, and names the assistant it connected', async () => {
     const connected = await setup([page([entry('1', { event: 'assistant_connected', assistant: { id: 'c1', name: 'Claude' } })])])
     await openRow(connected.wrapper)
-    expect(detail('security-entry-person')).toBe('alice Only this person')
+    expect(detail('security-entry-person')).toBe('alice')
     expect(detail('security-entry-assistant-name')).toBe('Claude')
   })
 
   test('a deleted user is not opened, and an entry with no address or browser says none was kept', async () => {
     const { wrapper } = await setup([page([entry('1', { event: 'user_deleted', target: { '@id': '/users/2', 'type': 'User' }, clientAddress: null, userAgent: null })])])
     await openRow(wrapper)
-    expect(detail('security-entry-target')).toBe('/users/2 Only this item')
+    expect(detail('security-entry-target')).toBe('/users/2')
     expect(detail('security-entry-address')).toBe('None kept')
     expect(detail('security-entry-browser')).toBe('None recorded')
   })
@@ -501,9 +460,9 @@ describe('an event opened', () => {
     const pseudonym = 'deleted-user-3f9a0c1d2e4b5a6f'
     const { wrapper } = await setup([page([entry('1', { event: 'user_roles_changed', actor: { '@id': '/users/2', 'username': pseudonym }, target: { '@id': '/users/3', 'type': 'User', 'label': pseudonym } })])])
     await openRow(wrapper)
-    expect(detail('security-entry-person')).toBe(`Deleted user Only this person ${pseudonym} The same deleted user has this name in every entry, so their events can be matched.`)
+    expect(detail('security-entry-person')).toBe(`Deleted user ${pseudonym} The same deleted user has this name in every entry, so their events can be matched.`)
     expect(document.querySelector('[data-testid="security-entry-person"] [data-testid="copy-text"]')!.getAttribute('aria-label')).toBe(`Copy pseudonym ${pseudonym}`)
-    expect(detail('security-entry-target')).toBe(`Deleted user ${pseudonym} /users/3 Only this item`)
+    expect(detail('security-entry-target')).toBe(`Deleted user ${pseudonym} /users/3`)
     expect(document.querySelector('[data-testid="security-entry-open-user"]')).toBeNull()
     expect(await axe(document.body)).toHaveNoViolations()
   })
@@ -511,7 +470,7 @@ describe('an event opened', () => {
   test('an event done while acting as someone names them as who did it, and the admin acting as them with a link to their user', async () => {
     const { wrapper } = await setup([page([entry('1', { event: 'password_changed', actor: { '@id': '/users/2', 'username': 'bob' }, target: { '@id': '/users/2', 'type': 'User', 'label': 'bob' }, impersonatedBy: { '@id': '/users/9', 'label': 'root' } })])])
     await openRow(wrapper)
-    expect(detail('security-entry-person')).toBe('bob Only this person')
+    expect(detail('security-entry-person')).toBe('bob')
     expect(detail('security-entry-impersonator')).toBe('root Open this user')
     expect(JSON.parse(document.querySelector('[data-testid="security-entry-open-impersonator"]')!.getAttribute('href')!)).toEqual({ name: '_cwa-users-user-iri', params: { iri: '/users/9' } })
     expect(await axe(document.body)).toHaveNoViolations()
@@ -602,25 +561,30 @@ describe('periods and shortcuts', () => {
     expect(reads()).toEqual([{}])
   })
 
-  test('a shortcut sets its event and result from the first page, is on only when both match, and pressing it again clears them', async () => {
+  test('a shortcut sets its events and result from the first page, is on only when both match, and pressing it again clears them', async () => {
     const { wrapper, route, reads } = await setup(undefined, '/_cwa/settings?page=2&period=7d#security')
-    expect(shortcuts(wrapper).map(shortcut => shortcut.text())).toEqual(['Failed sign-ins', 'Role changes', 'Refused access'])
+    expect(shortcuts(wrapper).map(shortcut => shortcut.text())).toEqual(['Failed sign-ins', 'Changes to users', 'Two-factor', 'Assistants', 'Refused access'])
     expect(pressed(wrapper)).toEqual([])
     await shortcuts(wrapper)[0]!.trigger('click')
     await flushPromises()
     expect(route().query).toEqual({ period: '7d', event: 'sign_in', outcome: 'failure' })
     expect(reads().at(-1)).toMatchObject({ event: 'sign_in', outcome: 'failure' })
     expect(pressed(wrapper)).toEqual(['Failed sign-ins'])
-    segmented(wrapper, 'Result').vm.$emit('update:modelValue', 'all')
-    await flushPromises()
-    expect(pressed(wrapper)).toEqual([])
+    expect(wrapper.find('[data-testid="security-log-clear-event"]').exists()).toBe(false)
     await shortcuts(wrapper)[1]!.trigger('click')
     await flushPromises()
-    expect(route().query).toEqual({ period: '7d', event: 'user_roles_changed' })
-    expect(pressed(wrapper)).toEqual(['Role changes'])
+    expect(route().query).toEqual({ period: '7d', event: ['user_created', 'username_changed', 'user_enabled', 'user_disabled', 'user_deleted', 'user_forgotten', 'user_roles_changed'] })
+    expect(reads().at(-1)['event[]']).toHaveLength(7)
+    expect(pressed(wrapper)).toEqual(['Changes to users'])
     await shortcuts(wrapper)[1]!.trigger('click')
     await flushPromises()
     expect(route().query).toEqual({ period: '7d' })
+  })
+
+  test('a shortcut is not on when only part of it matches, and then what is chosen shows as its own filter', async () => {
+    const { wrapper } = await setup(undefined, '/_cwa/settings?event=sign_in#security')
+    expect(pressed(wrapper)).toEqual([])
+    expect(wrapper.get('[data-testid="security-log-clear-event"]').text()).toBe('Sign-in')
   })
 })
 
@@ -666,17 +630,209 @@ describe('the lines', () => {
     expect(route().query).toEqual({})
   })
 
-  test('Only this event keeps a failure to failures, and a success to its event', async () => {
-    const failure = await setup([page(attack)])
-    await openRow(failure.wrapper)
-    await failure.wrapper.get('[data-testid="security-filter-event"]').trigger('click')
+  test.each([
+    ['event', 'sign_in', 'Sign-in', 'Hidden: sign-in'],
+    ['actor', '/users/1', 'Events by alice', 'Hidden: events by alice'],
+    ['clientAddress', '192.0.2.10', 'From 192.0.2.10', 'Hidden: from 192.0.2.10'],
+    ['userAgent', CHROME, 'With Chrome 131 on macOS', 'Hidden: with Chrome 131 on macOS'],
+  ])('a line\'s %s can be kept to, or hidden, and either undone', async (field, value, only, hidden) => {
+    const { wrapper, route, reads } = await setup()
+    const hideField = `hide${field[0]!.toUpperCase()}${field.slice(1)}`
+    await openRow(wrapper)
+    await wrapper.get(`[data-testid="security-hide-${field}"]`).trigger('click')
     await flushPromises()
-    expect(failure.route().query).toEqual({ event: 'sign_in', outcome: 'failure' })
-    failure.wrapper.unmount()
-    const success = await setup()
-    await openRow(success.wrapper)
-    await success.wrapper.get('[data-testid="security-filter-event"]').trigger('click')
+    expect(route().query).toEqual({ [hideField]: value })
+    expect(reads().at(-1)).toEqual({ [`not[${field}]`]: value })
+    expect(wrapper.get(`[data-testid="security-log-show-${field}"]`).text()).toBe(hidden)
+    await openRow(wrapper)
+    await wrapper.get(`[data-testid="security-filter-${field}"]`).trigger('click')
     await flushPromises()
-    expect(success.route().query).toEqual({ event: 'sign_in' })
+    expect(route().query).toEqual({ [field]: value })
+    expect(wrapper.get(`[data-testid="security-log-clear-${field}"]`).text()).toBe(only)
+    await openRow(wrapper)
+    await wrapper.get(`[data-testid="security-hide-${field}"]`).trigger('click')
+    await flushPromises()
+    expect(route().query).toEqual({ [hideField]: value })
+    await wrapper.get(`[data-testid="security-log-show-${field}"]`).trigger('click')
+    await flushPromises()
+    expect(route().query).toEqual({})
+    expect(document.activeElement).toBe(wrapper.get('[data-log-list]').element)
+    expect(await axe(document.body)).toHaveNoViolations()
+  })
+})
+
+describe('search', () => {
+  test('waits for a pause, then reads from the first page, and Clear filters empties the box', async () => {
+    const { wrapper, route, reads, countReads } = await setup([page([])], '/_cwa/settings?page=2#security')
+    vi.useFakeTimers()
+    const box = wrapper.get('[data-testid="search-field"] input')
+    await box.setValue('sam')
+    await box.setValue('sam 203.0')
+    vi.advanceTimersByTime(249)
+    expect(route().query).toEqual({ page: '2' })
+    vi.advanceTimersByTime(1)
+    vi.useRealTimers()
+    await flushPromises()
+    expect(route().query).toEqual({ q: 'sam 203.0' })
+    expect(reads().at(-1)).toEqual({ q: 'sam 203.0' })
+    expect(countReads().at(-1)).toMatchObject({ q: 'sam 203.0' })
+    await wrapper.get('[data-testid="security-log-clear-filters"]').trigger('click')
+    await flushPromises()
+    expect((box.element as HTMLInputElement).value).toBe('')
+    expect(route().query).toEqual({})
+  })
+})
+
+describe('filters that would leave nothing to see', () => {
+  test('a shortcut shows its events again when they were hidden', async () => {
+    const { wrapper, route } = await setup(undefined, '/_cwa/settings?hideEvent=sign_in&hideOutcome=failure&hideActor=%2Fusers%2F1#security')
+    await shortcuts(wrapper)[0]!.trigger('click')
+    await flushPromises()
+    expect(route().query).toEqual({ hideActor: '/users/1', event: 'sign_in', outcome: 'failure' })
+  })
+
+  test.each([
+    ['Clear filters', '[data-testid="security-log-clear-filters"]', []],
+    ['Around this time', '[data-testid="security-filter-around"]', [entry('1')]],
+  ])('%s also drops a search still being typed, or it would come back a moment later', async (_name, button, entries) => {
+    const { wrapper, route } = await setup([page(entries)], '/_cwa/settings?outcome=failure#security')
+    entries.length && await openRow(wrapper)
+    vi.useFakeTimers()
+    await wrapper.get('[data-testid="search-field"] input').setValue('sam')
+    await wrapper.get(button).trigger('click')
+    await vi.advanceTimersByTimeAsync(1000)
+    vi.useRealTimers()
+    await flushPromises()
+    expect(route().query).not.toHaveProperty('q')
+    expect((wrapper.get('[data-testid="search-field"] input').element as HTMLInputElement).value).toBe('')
+  })
+})
+
+describe('the chart and the counts', () => {
+  const COUNTS = countsOf({
+    totalItems: 51,
+    failures: 27,
+    timedOut: 4,
+    from: '2026-12-20T15:00:00+00:00',
+    to: '2026-12-20T18:00:00+00:00',
+    buckets: [
+      { from: '2026-12-20T15:00:00+00:00', to: '2026-12-20T16:00:00+00:00', success: 4, failure: 4, timedOut: 4 },
+      { from: '2026-12-20T16:00:00+00:00', to: '2026-12-20T17:00:00+00:00', success: 20, failure: 23, timedOut: 0 },
+      { from: '2026-12-20T17:00:00+00:00', to: '2026-12-20T18:00:00+00:00', success: 0, failure: 0, timedOut: 0 },
+    ],
+    values: {
+      outcome: [{ value: 'failure', count: 27 }, { value: 'success', count: 24 }],
+      event: [{ value: 'sign_in', count: 41 }, { value: 'user_created', count: 1 }],
+      actor: [{ value: '/users/1', label: 'sam', count: 15 }, { value: '/users/2', label: 'deleted-user-3f9a0c1d2e4b5a6f', count: 2 }, { value: null, label: null, count: 1 }],
+      clientAddress: [{ value: '203.0.113.77', count: 15 }],
+      source: [{ value: 'anonymous', count: 21 }],
+    },
+  })
+  const values = (wrapper: Awaited<ReturnType<typeof setup>>['wrapper'], key: string) => wrapper.findAll(`aside [data-testid="filter-counts-${key}"] [data-testid="filter-counts-value"]`)
+
+  test('sessions that timed out are not failures in the chart, so an ordinary day is not red, and the total names them apart, as the Failed filter counts both', async () => {
+    const { wrapper, countReads } = await setup([page([entry('1')], 51)], undefined, COUNTS)
+    expect(countReads()).toEqual([{ buckets: '30' }])
+    expect(wrapper.get('[data-testid="security-log-count"]').text()).toBe('51 events, 23 failed, 4 timed out')
+    expect(wrapper.findAll('[data-testid="activity-bar"]').map(bar => bar.attributes('aria-label'))).toEqual([
+      'Sunday 20 December 2026, 15:00:00 to 16:00:00: 8 events',
+      'Sunday 20 December 2026, 16:00:00 to 17:00:00: 43 events, 23 failed',
+    ])
+    expect(await axe(document.body)).toHaveNoViolations()
+  })
+
+  test('only what there is is named beside the total', async () => {
+    const timedOut = await setup([page([entry('1')], 4)], undefined, countsOf({ totalItems: 4, failures: 4, timedOut: 4 }))
+    expect(timedOut.wrapper.get('[data-testid="security-log-count"]').text()).toBe('4 events, 4 timed out')
+    timedOut.wrapper.unmount()
+    const { wrapper } = await setup([page([entry('1')], 4)], undefined, countsOf({ totalItems: 4, failures: 1 }))
+    expect(wrapper.get('[data-testid="security-log-count"]').text()).toBe('4 events, 1 failed')
+  })
+
+  test('pressing a bar looks at that time alone, keeping the other filters, and moves the focus to the list', async () => {
+    const { wrapper, route, countReads } = await setup([page([entry('1')], 51)], '/_cwa/settings?period=24h&actor=%2Fusers%2F1#security', COUNTS)
+    await wrapper.findAll('[data-testid="activity-bar"]')[1]!.trigger('click')
+    await flushPromises()
+    expect(route().query).toEqual({ actor: '/users/1', after: '2026-12-20T16:00:00.000Z', before: '2026-12-20T16:59:59.999Z' })
+    expect(countReads().at(-1)).toMatchObject({ 'actor': '/users/1', 'createdAt[after]': '2026-12-20T16:00:00.000Z' })
+    expect(document.activeElement).toBe(wrapper.get('[data-log-list]').element)
+  })
+
+  test('each list names its values with their counts, and pressing one adds it, and pressing it again takes it away', async () => {
+    const { wrapper, route } = await setup([page([entry('1')], 51)], '/_cwa/settings?page=2#security', COUNTS)
+    expect(wrapper.findAll('aside [role="group"] > p').map(heading => heading.text())).toEqual(['Result', 'What', 'Who', 'IP address', 'Done through'])
+    expect(values(wrapper, 'outcome').map(value => value.text())).toEqual(['Failed27 events', 'Success24 events'])
+    expect(values(wrapper, 'event').map(value => value.text())).toEqual(['Sign-in41 events', 'User created1 event'])
+    expect(values(wrapper, 'actor').map(value => value.text())).toEqual(['sam15 events', 'Deleted user2 events'])
+    expect(values(wrapper, 'source').map(value => value.text())).toEqual(['Not signed in21 events'])
+    await values(wrapper, 'event')[0]!.trigger('click')
+    await flushPromises()
+    await values(wrapper, 'event')[1]!.trigger('click')
+    await flushPromises()
+    expect(route().query).toEqual({ event: ['sign_in', 'user_created'] })
+    expect(values(wrapper, 'event').map(value => value.attributes('aria-pressed'))).toEqual(['true', 'true'])
+    await values(wrapper, 'event')[0]!.trigger('click')
+    await flushPromises()
+    expect(route().query).toEqual({ event: 'user_created' })
+  })
+
+  test('what is chosen stays listed when the counts no longer hold it, so it can be taken away', async () => {
+    const { wrapper } = await setup(undefined, '/_cwa/settings?clientAddress=192.0.2.99#security', COUNTS)
+    expect(values(wrapper, 'clientAddress').map(value => [value.text(), value.attributes('aria-pressed')])).toEqual([['192.0.2.99', 'true'], ['203.0.113.7715 events', 'false']])
+  })
+
+  test('turning the page does not count again', async () => {
+    const { wrapper, countReads } = await setup([page([entry('1')], 75), page([entry('51')], 75, 2)], undefined, COUNTS)
+    await wrapper.get('[data-testid="pagination"] button[aria-label="Next page"]').trigger('click')
+    await flushPromises()
+    expect(countReads()).toHaveLength(1)
+  })
+
+  test('a slower earlier count never replaces a newer one', async () => {
+    const answers: ((value: unknown) => void)[] = []
+    const { wrapper } = await setup([page([entry('1')], 51)], undefined, () => new Promise(resolve => answers.push(resolve)))
+    expect(wrapper.find('[data-testid="activity-timeline"]').exists()).toBe(false)
+    await shortcuts(wrapper)[4]!.trigger('click')
+    await flushPromises()
+    answers[1]!(COUNTS)
+    await flushPromises()
+    answers[0]!(countsOf({ failures: 99 }))
+    await flushPromises()
+    expect(wrapper.get('[data-testid="security-log-count"]').text()).toBe('51 events, 23 failed, 4 timed out')
+  })
+
+  test('counts that fail leave the list in place, say so, and can be tried again', async () => {
+    let fail = true
+    const { wrapper, rows } = await setup(undefined, undefined, async () => {
+      if (fail) {
+        throw httpError(500)
+      }
+      return COUNTS
+    })
+    expect(rows()).toHaveLength(1)
+    expect(wrapper.get('[data-testid="security-log-counts-failed"]').text()).toContain('The chart and the counts couldn\'t be loaded.')
+    expect(await axe(document.body)).toHaveNoViolations()
+    fail = false
+    await wrapper.get('[data-testid="security-log-counts-retry"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="security-log-counts-failed"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="activity-timeline"]').exists()).toBe(true)
+  })
+
+  test('when the list fails too, only that is said', async () => {
+    const { wrapper } = await setup([httpError(500)], undefined, httpError(500))
+    expect(wrapper.findAll('[data-testid="alert"]')).toHaveLength(1)
+    expect(wrapper.find('[data-testid="security-log-counts-failed"]').exists()).toBe(false)
+  })
+
+  test('the Filters button opens the same lists in a sheet', async () => {
+    const { wrapper, route } = await setup([page([entry('1')], 51)], undefined, COUNTS)
+    await wrapper.get('[data-testid="security-log-filters-open"]').trigger('click')
+    await flushPromises()
+    const value = document.querySelector<HTMLElement>('[data-testid="security-log-sheet"] [data-testid="filter-counts-clientAddress"] [data-testid="filter-counts-value"]')!
+    value.click()
+    await flushPromises()
+    expect(route().query).toEqual({ clientAddress: '203.0.113.77' })
+    expect(document.querySelector('[data-testid="security-log-sheet"]')).not.toBeNull()
   })
 })

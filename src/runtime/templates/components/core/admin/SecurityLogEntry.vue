@@ -7,13 +7,16 @@ import CwaUiBadge from '#cwa/templates/components/ui/Badge.vue'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import CopyButton from '#cwa/templates/components/core/ui/CopyButton.vue'
 import CopyableText from './CopyableText.vue'
-import type { AuditLogEntry } from '#cwa/api/reports/audit-log'
-import { actedByAssistant, browserName, entryActor, entryAssistantName, entryImpersonator, entryProvider, entryReason, entryResult, eventWords, isUnknownUsername, targetName, targetTypeWords } from '#cwa/admin/settings/audit-log-values'
+import SecurityLogNarrow from './SecurityLogNarrow.vue'
+import type { AuditField, AuditLogEntry } from '#cwa/api/reports/audit-log'
+import { actedByAssistant, browserName, entryActor, entryAssistantName, entryImpersonator, entryProvider, entryReason, entryResult, eventWords, filterValueWords, isUnknownUsername, targetName, targetTypeWords } from '#cwa/admin/settings/audit-log-values'
 import { isDeletedUser } from '#cwa/admin/settings/log-words'
 import { aroundEntry, rawLine } from '#cwa/admin/settings/audit-log-lines'
 import { formatLongDay, formatTime } from '#cwa/resources/date-time-input'
 
-export type SecurityLogNarrowing = { actor: string } | { target: string } | { event: string, outcome?: string } | { after: string, before: string }
+export type SecurityLogNarrowing
+  = { how: 'only' | 'hide', field: AuditField, value: string }
+    | { after: string, before: string }
 
 const { entries } = defineProps<{
   entries: [AuditLogEntry, ...AuditLogEntry[]]
@@ -26,6 +29,10 @@ const emit = defineEmits<{
 const entry = computed(() => entries[0])
 const times = computed(() => entries.map(({ createdAt }) => formatTime(createdAt)))
 const lines = computed(() => entries.map(rawLine).join('\n'))
+
+function narrow(how: 'only' | 'hide', field: AuditField, value: string) {
+  emit('filter', { how, field, value })
+}
 
 const linkLook = `${focusRing} cwa:text-label cwa:text-accent-fg cwa:underline cwa:underline-offset-2`
 
@@ -78,6 +85,23 @@ const impersonatorLink = computed(() => impersonatorPseudonym.value ? undefined 
         </template>
       </dd>
       <dt class="cwa:text-label cwa:text-fg">
+        Event
+      </dt>
+      <dd
+        class="cwa:m-0 cwa:flex cwa:flex-wrap cwa:items-center cwa:gap-2 cwa:text-fg-secondary"
+        data-testid="security-entry-event"
+      >
+        {{ title }}
+        <SecurityLogNarrow
+          v-if="entry.event"
+          field="event"
+          :name="filterValueWords('event', entry.event)"
+          class="cwa:sm:ms-auto"
+          @only="narrow('only', 'event', entry.event)"
+          @hide="narrow('hide', 'event', entry.event)"
+        />
+      </dd>
+      <dt class="cwa:text-label cwa:text-fg">
         Result
       </dt>
       <dd
@@ -121,14 +145,13 @@ const impersonatorLink = computed(() => impersonatorPseudonym.value ? undefined 
         >
           Assistant
         </CwaUiBadge>
-        <CwaUiButton
+        <SecurityLogNarrow
           v-if="entry.actor?.['@id']"
-          size="sm"
-          variant="ghost"
-          label="Only this person"
-          :aria-label="actorPseudonym ? 'Only events by this deleted user' : `Only events by ${entry.actor.username ?? 'this person'}`"
-          data-testid="security-filter-actor"
-          @click="emit('filter', { actor: entry.actor['@id'] })"
+          field="actor"
+          :name="actorPseudonym ? 'this deleted user' : entry.actor.username ?? 'this person'"
+          class="cwa:sm:ms-auto"
+          @only="narrow('only', 'actor', entry.actor['@id'])"
+          @hide="narrow('hide', 'actor', entry.actor['@id'])"
         />
         <span
           v-if="actorPseudonym"
@@ -223,19 +246,21 @@ const impersonatorLink = computed(() => impersonatorPseudonym.value ? undefined 
             :text="targetIri"
             class="cwa:min-w-0 cwa:font-mono cwa:text-helper cwa:wrap-anywhere"
           />
-          <span class="cwa:flex cwa:flex-wrap cwa:items-center cwa:gap-2">
+          <span class="cwa:flex cwa:w-full cwa:flex-wrap cwa:items-center cwa:gap-2">
             <NuxtLink
               v-if="targetLink"
               :to="targetLink"
               :class="linkLook"
               data-testid="security-entry-open-user"
             >Open this user</NuxtLink>
-            <CwaUiButton
-              size="sm"
-              variant="ghost"
-              label="Only this item"
-              data-testid="security-filter-target"
-              @click="emit('filter', { target: targetIri })"
+            <SecurityLogNarrow
+              v-if="targetIri"
+              field="target"
+              :name="targetLabel ?? 'this item'"
+              :hideable="false"
+              class="cwa:sm:ms-auto"
+              @only="narrow('only', 'target', targetIri!)"
+              @hide="narrow('hide', 'target', targetIri!)"
             />
           </span>
         </dd>
@@ -244,7 +269,7 @@ const impersonatorLink = computed(() => impersonatorPseudonym.value ? undefined 
         IP address
       </dt>
       <dd
-        class="cwa:m-0 cwa:text-fg-secondary"
+        class="cwa:m-0 cwa:flex cwa:flex-wrap cwa:items-center cwa:gap-2 cwa:text-fg-secondary"
         data-testid="security-entry-address"
       >
         <span
@@ -252,6 +277,14 @@ const impersonatorLink = computed(() => impersonatorPseudonym.value ? undefined 
           class="cwa:font-mono cwa:wrap-anywhere"
         >{{ entry.clientAddress }}</span>
         <span v-else>None kept</span>
+        <SecurityLogNarrow
+          v-if="entry.clientAddress"
+          field="clientAddress"
+          :name="entry.clientAddress"
+          class="cwa:sm:ms-auto"
+          @only="narrow('only', 'clientAddress', entry.clientAddress)"
+          @hide="narrow('hide', 'clientAddress', entry.clientAddress)"
+        />
       </dd>
       <dt class="cwa:text-label cwa:text-fg">
         Browser
@@ -260,7 +293,17 @@ const impersonatorLink = computed(() => impersonatorPseudonym.value ? undefined 
         class="cwa:m-0 cwa:flex cwa:min-w-0 cwa:flex-col cwa:gap-1 cwa:text-fg-secondary"
         data-testid="security-entry-browser"
       >
-        <span>{{ browser ?? 'None recorded' }}</span>
+        <span class="cwa:flex cwa:flex-wrap cwa:items-center cwa:gap-2">
+          {{ browser ?? 'None recorded' }}
+          <SecurityLogNarrow
+            v-if="entry.userAgent"
+            field="userAgent"
+            :name="browser!"
+            class="cwa:sm:ms-auto"
+            @only="narrow('only', 'userAgent', entry.userAgent)"
+            @hide="narrow('hide', 'userAgent', entry.userAgent)"
+          />
+        </span>
         <span
           v-if="entry.userAgent && browser !== entry.userAgent"
           class="cwa:font-mono cwa:text-helper cwa:text-fg-muted cwa:wrap-anywhere"
@@ -275,13 +318,6 @@ const impersonatorLink = computed(() => impersonatorPseudonym.value ? undefined 
         aria-label="Everything within 15 minutes of this"
         data-testid="security-filter-around"
         @click="emit('filter', aroundEntry(entry))"
-      />
-      <CwaUiButton
-        size="sm"
-        label="Only this event"
-        :aria-label="`Only events like “${title}”`"
-        data-testid="security-filter-event"
-        @click="emit('filter', { event: entry.event, outcome: result === 'failure' ? 'failure' : undefined })"
       />
       <CopyButton
         :text="lines"

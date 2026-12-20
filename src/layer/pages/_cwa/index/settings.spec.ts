@@ -1473,7 +1473,7 @@ describe('Site settings tabs (#461)', () => {
     expect(mockFetchOrphanReport).not.toHaveBeenCalled()
     expect(mockFetchFileReport).not.toHaveBeenCalled()
     expect(mockFetch).not.toHaveBeenCalled()
-    expect(mockHistoryFetch.mock.calls.map(([path]) => path)).toEqual(['/_/audit_log_entries'])
+    expect(mockHistoryFetch.mock.calls.map(([path]) => path).sort()).toEqual(['/_/audit_log_entries', '/_/audit_log_entries/counts'])
     expect(await axe(document.body)).toHaveNoViolations()
   })
 
@@ -1509,7 +1509,7 @@ describe('Site settings tabs (#461)', () => {
     await select(wrapper, 'security')
     expect(currentRouter.currentRoute.value.query).toEqual({})
     expect(currentRouter.currentRoute.value.hash).toBe('#security')
-    expect(mockHistoryFetch).toHaveBeenLastCalledWith('/_/audit_log_entries', expect.objectContaining({ query: {} }))
+    expect(mockHistoryFetch).toHaveBeenCalledWith('/_/audit_log_entries', expect.objectContaining({ query: {} }))
   })
 
   test('the URL hash picks the tab, and an unknown hash opens General', async () => {

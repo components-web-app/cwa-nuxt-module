@@ -1,4 +1,4 @@
-// Reads the security log with its filters and words its refusals.
+// Reads the security log and its counts with their filters, and words their refusals.
 import type { FetchError } from 'ofetch'
 import type Cwa from '#cwa/cwa'
 import { dayEndInstant, dayStartInstant } from '#cwa/resources/date-time-input'
@@ -22,7 +22,17 @@ export const AUDIT_OUTCOMES = ['success', 'failure'] as const
 
 export type AuditOutcome = typeof AUDIT_OUTCOMES[number]
 
-export type AuditSource = 'console' | 'anonymous' | 'user' | 'assistant'
+export const AUDIT_SOURCES = ['user', 'anonymous', 'assistant', 'console'] as const
+
+export type AuditSource = typeof AUDIT_SOURCES[number]
+
+export const AUDIT_FIELDS = ['event', 'outcome', 'source', 'actor', 'target', 'clientAddress', 'userAgent'] as const
+
+export type AuditField = typeof AUDIT_FIELDS[number]
+
+export type HiddenAuditField = `hide${Capitalize<AuditField>}`
+
+export const MOST_VALUES = 20
 
 export interface AuditLogEntry {
   id: string
@@ -47,11 +57,32 @@ export interface AuditLogPage {
   entries: AuditLogEntry[]
 }
 
-export interface AuditLogFilters {
-  actor?: string
-  event?: string
-  target?: string
-  outcome?: string
+export interface AuditLogValue {
+  value: string | null
+  count: number
+  label?: string | null
+}
+
+export interface AuditLogBucket {
+  from: string
+  to: string
+  success: number
+  failure: number
+  timedOut: number
+}
+
+export interface AuditLogCounts {
+  totalItems: number
+  failures: number
+  timedOut: number
+  from: string | null
+  to: string | null
+  buckets: AuditLogBucket[]
+  values: Record<'event' | 'outcome' | 'source' | 'clientAddress' | 'actor', AuditLogValue[]>
+}
+
+export type AuditLogFilters = Partial<Record<AuditField | HiddenAuditField, string[]>> & {
+  q?: string
   from?: string
   to?: string
   after?: string
@@ -59,7 +90,7 @@ export interface AuditLogFilters {
   page?: number
 }
 
-export type AuditLogFilterName = 'actor' | 'event' | 'target' | 'outcome' | 'dates' | 'page'
+export type AuditLogFilterName = AuditField | 'q' | 'dates' | 'page'
 
 export type AuditLogRefusal
   = | { kind: 'signed-out' }
@@ -73,27 +104,31 @@ const PATH = '/_/audit_log_entries'
 const TIMEOUT = 15000
 const NAMED_FILTERS: [RegExp, AuditLogFilterName][] = [
   [/^createdAt\b/, 'dates'],
-  [/^actor\b/, 'actor'],
-  [/^event\b/, 'event'],
-  [/^target\b/, 'target'],
-  [/^outcome\b/, 'outcome'],
   [/^page\b/, 'page'],
+  [/^q\b/, 'q'],
+  ...AUDIT_FIELDS.map((field): [RegExp, AuditLogFilterName] => [new RegExp(`^(?:not\\[)?${field}\\b`), field]),
 ]
+const KNOWN: Partial<Record<AuditField, readonly string[]>> = { event: AUDIT_EVENTS, outcome: AUDIT_OUTCOMES, source: AUDIT_SOURCES }
 
-export function isAuditEvent(value: unknown): value is AuditEvent {
-  return AUDIT_EVENTS.includes(value as AuditEvent)
+export function hiddenField(field: AuditField) {
+  return `hide${field.charAt(0).toUpperCase()}${field.slice(1)}` as HiddenAuditField
 }
 
-export function isAuditOutcome(value: unknown): value is AuditOutcome {
-  return AUDIT_OUTCOMES.includes(value as AuditOutcome)
+export function auditFieldValues(field: AuditField, values: readonly string[] | undefined): string[] | undefined {
+  const known = KNOWN[field]
+  const taken = [...new Set(values)].filter(value => value && (!known || known.includes(value))).slice(-MOST_VALUES)
+  return taken.length ? taken : undefined
 }
 
 export function auditLogQuery(filters: AuditLogFilters) {
-  const query: Record<string, string> = {}
-  filters.actor && (query.actor = filters.actor)
-  isAuditEvent(filters.event) && (query.event = filters.event)
-  filters.target && (query.target = filters.target)
-  isAuditOutcome(filters.outcome) && (query.outcome = filters.outcome)
+  const query: Record<string, string | string[]> = {}
+  for (const field of AUDIT_FIELDS) {
+    for (const [name, values] of [[field, filters[field]], [`not[${field}]`, filters[hiddenField(field)]]] as const) {
+      const taken = auditFieldValues(field, values)
+      taken && (taken.length > 1 ? query[`${name}[]`] = taken : query[name] = taken[0]!)
+    }
+  }
+  filters.q && (query.q = filters.q)
   const after = filters.after ?? dayStartInstant(filters.from)
   const before = filters.before ?? dayEndInstant(filters.to)
   after && (query['createdAt[after]'] = after)
@@ -106,6 +141,14 @@ export async function readAuditLog($cwa: AuditLogApi, filters: AuditLogFilters) 
   const answer = await $cwa.cwaFetch.fetch<AuditLogPage>(PATH, { query: auditLogQuery(filters), timeout: TIMEOUT, cache: 'no-store' })
   if (!answer || !Array.isArray(answer.entries) || typeof answer.totalItems !== 'number') {
     throw new Error('The API did not answer with the security log')
+  }
+  return answer
+}
+
+export async function readAuditLogCounts($cwa: AuditLogApi, { page: _page, ...filters }: AuditLogFilters, buckets: number) {
+  const answer = await $cwa.cwaFetch.fetch<AuditLogCounts>(`${PATH}/counts`, { query: { ...auditLogQuery(filters), buckets: String(buckets) }, timeout: TIMEOUT, cache: 'no-store' })
+  if (!answer || !Array.isArray(answer.buckets) || !answer.values) {
+    throw new Error('The API did not answer with the security log\'s counts')
   }
   return answer
 }

@@ -1,20 +1,7 @@
 // Words for the security log: event groups, actors, targets, reasons and results.
-import type { AuditEvent, AuditLogEntry } from '#cwa/api/reports/audit-log'
+import type { AuditField, AuditLogEntry } from '#cwa/api/reports/audit-log'
 import { assistantAuthor } from '#cwa/admin/settings/assistant-author'
 import { humanise, isDeletedUser } from '#cwa/admin/settings/log-words'
-
-export const AUDIT_EVENT_GROUPS: { group: string, events: AuditEvent[] }[] = [
-  { group: 'Signing in', events: ['sign_in', 'sign_out', 'sign_out_everywhere', 'session_refresh'] },
-  { group: 'Linked accounts', events: ['sso_linked', 'sso_unlinked'] },
-  { group: 'Password and email', events: ['password_changed', 'password_reset_requested', 'password_reset_completed', 'email_address_change_requested', 'email_address_changed'] },
-  { group: 'Users', events: ['user_created', 'username_changed', 'user_enabled', 'user_disabled', 'user_deleted', 'user_forgotten', 'user_roles_changed'] },
-  { group: 'Personal data', events: ['personal_data_exported'] },
-  { group: 'Acting as another user', events: ['impersonation_started', 'impersonation_ended'] },
-  { group: 'Two-factor', events: ['two_factor_enabled', 'two_factor_disabled', 'two_factor_reset', 'two_factor_locked', 'step_up'] },
-  { group: 'Assistants', events: ['assistant_connected', 'assistant_live_changes_enabled', 'assistant_live_changes_disabled', 'assistant_disconnected'] },
-  { group: 'Settings', events: ['site_setting_changed'] },
-  { group: 'Access', events: ['access_denied'] },
-]
 
 const EVENT_WORDS: Record<string, string> = {
   sign_in: 'Signed in',
@@ -51,19 +38,35 @@ const EVENT_WORDS: Record<string, string> = {
   access_denied: 'Access refused',
 }
 
+const EVENT_FILTER_WORDS: Record<string, string> = {
+  sign_in: 'Sign-in',
+}
+
+const OUTCOME_WORDS: Record<string, string> = {
+  success: 'Success',
+  failure: 'Failed',
+}
+
+const SOURCE_WORDS: Record<string, string> = {
+  user: 'Signed-in user',
+  anonymous: 'Not signed in',
+  assistant: 'Assistant',
+  console: 'Console',
+}
+
 const FAILED_EVENT_WORDS: Record<string, string> = {
   sign_in: 'Sign-in failed',
 }
 
 const REASON_TITLED_EVENTS = new Set(['session_refresh'])
 
-const NEUTRAL_FAILURE_EVENTS = new Set(['session_refresh'])
+const TIMED_OUT_REASONS = new Set(['idle_timeout', 'session_expired'])
 
 const IMPERSONATION_EVENTS = new Set(['impersonation_started', 'impersonation_ended'])
 
 const REASON_WORDS: Record<string, string> = {
   idle_timeout: 'Session ended after inactivity',
-  session_revoked: 'Session ended',
+  session_revoked: 'Ended session used again',
   invalid_credentials: 'Wrong username or password',
   account_status: 'Account disabled or not verified',
   too_many_attempts: 'Too many attempts',
@@ -130,11 +133,26 @@ export function eventWords(entry: Pick<AuditLogEntry, 'event' | 'outcome'> & Par
   return failed ?? reasoned ?? EVENT_WORDS[entry.event] ?? humanise(entry.event)
 }
 
-export function entryResult(entry: Pick<AuditLogEntry, 'event' | 'outcome'>): 'success' | 'failure' | 'neutral' {
+export function filterValueWords(field: AuditField, value: string): string {
+  switch (field) {
+    case 'event':
+      return EVENT_FILTER_WORDS[value] ?? eventWords({ event: value, outcome: 'success' })
+    case 'outcome':
+      return OUTCOME_WORDS[value] ?? value
+    case 'source':
+      return SOURCE_WORDS[value] ?? value
+    case 'userAgent':
+      return browserName(value) ?? value
+    default:
+      return value
+  }
+}
+
+export function entryResult(entry: Pick<AuditLogEntry, 'event' | 'outcome' | 'reason'>): 'success' | 'failure' | 'neutral' {
   if (entry.outcome !== 'failure') {
     return 'success'
   }
-  return NEUTRAL_FAILURE_EVENTS.has(entry.event) ? 'neutral' : 'failure'
+  return entry.event === 'session_refresh' && TIMED_OUT_REASONS.has(entry.reason ?? '') ? 'neutral' : 'failure'
 }
 
 export function entryReason(entry: Pick<AuditLogEntry, 'event' | 'reason'>): string | undefined {

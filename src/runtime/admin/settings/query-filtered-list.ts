@@ -1,7 +1,9 @@
-// A paged list whose filters live in the URL query, with Retry and a request-id guard.
-import { computed, onMounted, ref, shallowRef, watch } from 'vue'
+// A paged list whose filters and search live in the URL query, with Retry and a request-id guard.
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import type { LocationQuery, LocationQueryRaw } from 'vue-router'
+
+const SEARCH_DELAY = 250
 
 export interface FilteredListPage {
   totalItems: number
@@ -17,7 +19,24 @@ export function queryValue(query: LocationQuery, key: string) {
   return typeof first === 'string' && first.trim() ? first : undefined
 }
 
-export function useQueryFilteredList<K extends string, F extends Partial<Record<K, string>> & { from?: string, to?: string }, P extends FilteredListPage, U>(options: {
+export function queryValues(query: LocationQuery, key: string) {
+  return [query[key] ?? []].flat().filter((value): value is string => !!value?.trim())
+}
+
+export function useQuerySearch(q: () => string | undefined, setQuery: (patch: { q: string | undefined }) => unknown) {
+  const search = ref<string | null | undefined>(q() ?? '')
+  const typed = () => search.value?.trim() || undefined
+  let timer: ReturnType<typeof setTimeout> | undefined
+  watch(search, () => {
+    clearTimeout(timer)
+    timer = setTimeout(() => typed() !== q() && setQuery({ q: typed() }), SEARCH_DELAY)
+  })
+  watch(q, now => typed() !== now && (search.value = now ?? ''))
+  onBeforeUnmount(() => clearTimeout(timer))
+  return search
+}
+
+export function useQueryFilteredList<K extends string, F extends Partial<Record<K, string | string[]>> & { from?: string, to?: string }, P extends FilteredListPage, U>(options: {
   keys: readonly K[]
   filters: (query: LocationQuery) => F
   read: (filters: F & { page: number }) => Promise<P>
@@ -41,14 +60,14 @@ export function useQueryFilteredList<K extends string, F extends Partial<Record<
 
   const filtered = computed(() => options.keys.some(key => !!filters.value[key]))
 
-  type QueryPatch = Partial<Record<K | 'page', string | undefined>>
+  type QueryPatch = Partial<Record<K | 'page', string | string[] | undefined>>
 
   function setQuery(patch: QueryPatch) {
     const query: LocationQueryRaw = { ...route.value.query }
     const resetPage = !('page' in patch)
-    for (const [key, value] of Object.entries({ ...patch, ...(resetPage ? { page: undefined } : {}) })) {
-      if (value) {
-        query[key] = value as string
+    for (const [key, value] of Object.entries<string | string[] | undefined>({ ...patch, ...(resetPage ? { page: undefined } : {}) })) {
+      if (value?.length) {
+        query[key] = Array.isArray(value) && value.length === 1 ? value[0] : value
       }
       else {
         delete query[key]

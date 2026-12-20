@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
-import { aroundEntry, auditLogDays, periodStart, rawLine } from './audit-log-lines'
+import { aroundEntry, auditLogDays, betweenWords, bucketRange, periodStart, rawLine } from './audit-log-lines'
 import type { AuditLogEntry } from '#cwa/api/reports/audit-log'
 
 const zone = process.env.TZ
@@ -102,5 +102,17 @@ describe('periods', () => {
 
   test('around an entry is fifteen minutes either side of it', () => {
     expect(aroundEntry(failed('1', '2026-12-20T16:00:00+00:00'))).toEqual({ after: '2026-12-20T15:45:00.000Z', before: '2026-12-20T16:15:00.000Z' })
+  })
+
+  test('between two times names the day once, or both days when it spans more than one', () => {
+    expect(betweenWords('2026-12-20T16:00:00Z', '2026-12-20T17:00:00Z')).toBe('Sunday 20 December 2026, 16:00:00 to 17:00:00')
+    expect(betweenWords('2026-12-19T16:00:00Z', '2026-12-20T17:00:00Z')).toBe('Saturday 19 December 2026, 16:00:00 to Sunday 20 December 2026, 17:00:00')
+  })
+
+  test('a bar stops just before the next one starts, so an event on the line is only in one, and the last reaches its end', () => {
+    const bucket = (from: string, to: string) => ({ from, to, success: 1, failure: 0, timedOut: 0 })
+    const buckets = [bucket('2026-12-20T16:00:00+00:00', '2026-12-20T17:00:00+00:00'), bucket('2026-12-20T17:00:00+00:00', '2026-12-20T17:00:00+00:00')]
+    expect(bucketRange(buckets, 0)).toEqual({ after: '2026-12-20T16:00:00.000Z', before: '2026-12-20T16:59:59.999Z' })
+    expect(bucketRange(buckets, 1)).toEqual({ after: '2026-12-20T17:00:00.000Z', before: '2026-12-20T17:00:00.000Z' })
   })
 })

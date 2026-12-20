@@ -1,6 +1,6 @@
 <!-- Site settings' History tab: the filtered list of changes and the entry they open. -->
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, shallowRef, useTemplateRef } from 'vue'
 import type { FetchError } from 'ofetch'
 import CwaUiAlert from '#cwa/templates/components/ui/Alert.vue'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
@@ -14,13 +14,12 @@ import XMarkIcon from '#cwa/templates/components/ui/icon/XMarkIcon.vue'
 import ChangeHistoryEntryDialog from './ChangeHistoryEntry.vue'
 import { CHANGE_KINDS, isChangeKind, readChangeHistory } from '#cwa/api/reports/change-history'
 import type { ChangeHistoryEntry, ChangeHistoryFilters } from '#cwa/api/reports/change-history'
-import { queryValue, useQueryFilteredList } from '#cwa/admin/settings/query-filtered-list'
+import { queryValue, useQueryFilteredList, useQuerySearch } from '#cwa/admin/settings/query-filtered-list'
 import { entryByline, entryTitle, KIND_WORDS } from '#cwa/admin/settings/change-history-values'
 import { formatDateTime } from '#cwa/resources/date-time-input'
 import { useCwa } from '#cwa/composables/cwa'
 
 const FILTER_KEYS = ['q', 'kind', 'from', 'to', 'user', 'resource'] as const
-const SEARCH_DELAY = 250
 const ALL = 'all'
 
 const $cwa = useCwa()
@@ -47,20 +46,7 @@ const { filters, filtered, setQuery, clearFilters: clearQuery, page, days, data:
   },
 })
 
-const search = ref(filters.value.q ?? '')
-let searchTimer: ReturnType<typeof setTimeout> | undefined
-watch(search, (typed) => {
-  clearTimeout(searchTimer)
-  searchTimer = setTimeout(() => {
-    (typed?.trim() || undefined) !== filters.value.q && setQuery({ q: typed?.trim() || undefined })
-  }, SEARCH_DELAY)
-})
-watch(() => filters.value.q, (q) => {
-  if ((search.value?.trim() || undefined) !== q) {
-    search.value = q ?? ''
-  }
-})
-onBeforeUnmount(() => clearTimeout(searchTimer))
+const search = useQuerySearch(() => filters.value.q, setQuery)
 
 const kindOptions = [{ label: 'All changes', value: ALL }, ...CHANGE_KINDS.map(kind => ({ label: KIND_WORDS[kind], value: kind }))]
 const kind = computed({

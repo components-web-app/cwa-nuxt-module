@@ -52,9 +52,9 @@ function move(event: KeyboardEvent, by: 1 | -1) {
   next?.focus()
 }
 
-async function focusList() {
+async function focusList(options?: FocusOptions) {
   await nextTick()
-  root.value?.querySelector<HTMLElement>('[data-log-list]')?.focus()
+  root.value?.querySelector<HTMLElement>('[data-log-list]')?.focus(options)
 }
 
 watch(() => failed, now => !now && root.value?.querySelector('[data-testid="alert"]')?.contains(document.activeElement) && focusList())
@@ -126,7 +126,7 @@ defineExpose({ focusList })
               class="cwa:w-full cwa:cursor-pointer cwa:px-4 cwa:text-start cwa:text-fg-secondary cwa:aria-expanded:bg-surface-hover"
               :class="[focusRingInset, hoverRow, raw
                 ? 'cwa:block cwa:min-h-8 cwa:py-1 cwa:pointer-coarse:min-h-hit'
-                : 'cwa:grid cwa:min-h-9 cwa:grid-cols-[0.75rem_minmax(0,1fr)_auto] cwa:items-center cwa:gap-x-3 cwa:py-1.5 cwa:pointer-coarse:min-h-hit cwa:@2xl:grid-cols-[4.25rem_0.75rem_minmax(0,12rem)_minmax(0,1fr)_minmax(0,8.5rem)_0.75rem]']"
+                : 'cwa:grid cwa:min-h-9 cwa:grid-cols-[0.75rem_minmax(0,1fr)_auto] cwa:items-center cwa:gap-x-3 cwa:py-1.5 cwa:pointer-coarse:min-h-hit cwa:@xl:grid-cols-[4.25rem_0.75rem_minmax(0,10.5rem)_minmax(0,1fr)_minmax(0,7rem)_0.75rem]']"
               @click="toggle(line.key)"
               @keydown.down.prevent="move($event, 1)"
               @keydown.up.prevent="move($event, -1)"
@@ -138,8 +138,8 @@ defineExpose({ focusList })
                 :class="line.failed ? 'cwa:text-danger-fg' : 'cwa:text-fg-secondary'"
               >{{ line.raw }}</span>
               <template v-else>
-                <span class="cwa:col-start-3 cwa:row-start-1 cwa:font-mono cwa:text-helper cwa:text-fg-muted cwa:@2xl:col-start-1">{{ line.time }}</span>
-                <span class="cwa:col-start-1 cwa:row-start-1 cwa:text-danger-fg cwa:@2xl:col-start-2">
+                <span class="cwa:col-start-3 cwa:row-start-1 cwa:font-mono cwa:text-helper cwa:text-fg-muted cwa:@xl:col-start-1">{{ line.time }}</span>
+                <span class="cwa:col-start-1 cwa:row-start-1 cwa:text-danger-fg cwa:@xl:col-start-2">
                   <template v-if="line.failed">
                     <XMarkIcon
                       aria-hidden="true"
@@ -148,7 +148,7 @@ defineExpose({ focusList })
                     /><span class="cwa:sr-only">Failed: </span>
                   </template>
                 </span>
-                <span class="cwa:col-start-2 cwa:row-start-1 cwa:flex cwa:min-w-0 cwa:items-center cwa:gap-2 cwa:@2xl:col-start-3">
+                <span class="cwa:col-start-2 cwa:row-start-1 cwa:flex cwa:min-w-0 cwa:items-center cwa:gap-2 cwa:@xl:col-start-3">
                   <span
                     class="cwa:truncate cwa:text-label cwa:font-semibold"
                     :class="line.failed ? 'cwa:text-danger-fg' : 'cwa:text-fg'"
@@ -159,10 +159,10 @@ defineExpose({ focusList })
                     class="cwa:shrink-0 cwa:bg-button cwa:px-1.5 cwa:text-helper cwa:font-semibold cwa:tabular-nums cwa:text-fg"
                   ><span aria-hidden="true">×{{ line.count }}</span><span class="cwa:sr-only">{{ line.count }} times</span></span>
                 </span>
-                <span class="cwa:col-span-2 cwa:col-start-2 cwa:row-start-2 cwa:truncate cwa:text-label cwa:@2xl:col-span-1 cwa:@2xl:col-start-4 cwa:@2xl:row-start-1">{{ line.text }}</span>
-                <span class="cwa:hidden cwa:truncate cwa:font-mono cwa:text-helper cwa:text-fg-muted cwa:@2xl:col-start-5 cwa:@2xl:row-start-1 cwa:@2xl:block">{{ line.end }}</span>
+                <span class="cwa:col-span-2 cwa:col-start-2 cwa:row-start-2 cwa:truncate cwa:text-label cwa:@xl:col-span-1 cwa:@xl:col-start-4 cwa:@xl:row-start-1">{{ line.text }}</span>
+                <span class="cwa:hidden cwa:truncate cwa:font-mono cwa:text-helper cwa:text-fg-muted cwa:@xl:col-start-5 cwa:@xl:row-start-1 cwa:@xl:block">{{ line.end }}</span>
                 <ChevronGlyph
-                  class="cwa:hidden cwa:text-fg-muted cwa:@2xl:col-start-6 cwa:@2xl:row-start-1 cwa:@2xl:block"
+                  class="cwa:hidden cwa:text-fg-muted cwa:@xl:col-start-6 cwa:@xl:row-start-1 cwa:@xl:block"
                   :class="{ 'cwa:-rotate-90': opened !== line.key }"
                 />
               </template>
@@ -171,7 +171,7 @@ defineExpose({ focusList })
               v-if="opened === line.key"
               :id="`${id}-${dayIndex}-${index}`"
               data-testid="log-list-detail"
-              class="cwa:bg-surface-hover cwa:px-4 cwa:pt-2 cwa:pb-5 cwa:@2xl:ps-[7.25rem]"
+              class="cwa:bg-surface-hover cwa:px-4 cwa:pt-2 cwa:pb-5 cwa:@xl:ps-[7.25rem]"
             >
               <slot
                 name="detail"
