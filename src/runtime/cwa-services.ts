@@ -27,6 +27,7 @@ export interface CwaServiceTypes {
   managerPanel: ShallowRef<ManagerPanel | undefined>
   presence: PresenceServices
   pageDataPresence: { answer?: Promise<boolean> }
+  trashPresence: { answer?: Promise<boolean> }
   sessionLock: SessionLock
   heldUploads: HeldUploads
   remoteChanges: RealtimeState

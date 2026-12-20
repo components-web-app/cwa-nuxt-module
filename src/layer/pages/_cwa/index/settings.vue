@@ -347,6 +347,9 @@
         <template #history>
           <ChangeHistory v-if="historyShown" />
         </template>
+        <template #trash>
+          <Trash v-if="trashShown" />
+        </template>
         <template #security>
           <SecurityLog v-if="securityShown" />
         </template>
@@ -451,6 +454,7 @@ import { PageCacheWarmInterruptedError } from '#cwa/api/site/page-cache-warm'
 import type { PageCacheWarmFailure, PageCacheWarmProgress, PageCacheWarmSummary } from '#cwa/api/site/page-cache-warm'
 import { options } from '#build/cwa-options'
 import { formatDateTime } from '#cwa/resources/date-time-input'
+import { hasTrash } from '#cwa/admin/components/component-trash'
 import { useOrphanedFileReport, useOrphanedResourceReport } from '#cwa-layer/_composables/useOrphanReport'
 import { useSiteSettingsForm } from '#cwa-layer/_composables/useSiteSettingsForm'
 import { useHashTab } from '#cwa-layer/_composables/useHashTab'
@@ -468,16 +472,18 @@ const installedExtensions = extensionAreas as CwaExtensionArea[]
 
 const contentAdmin = $cwa.auth.hasRole('ROLE_CMS_ADMIN')
 const securityTab: DialogTab = { key: 'security', label: 'Security log', outsideForm: true }
-const tabs: [DialogTab, ...DialogTab[]] = contentAdmin
+const trashTab = ref(false)
+const tabs = computed<[DialogTab, ...DialogTab[]]>(() => contentAdmin
   ? [
       { key: 'general', label: 'General' },
       { key: 'seo', label: 'SEO' },
       { key: 'maintenance', label: 'Maintenance' },
       { key: 'history', label: 'History', outsideForm: true },
+      ...(trashTab.value ? [{ key: 'trash', label: 'Trash', outsideForm: true }] : []),
       ...($cwa.auth.hasRole('ROLE_USER_ADMIN') ? [securityTab] : []),
       { key: 'about', label: 'About' },
     ]
-  : [securityTab]
+  : [securityTab])
 
 const tab = useHashTab(tabs, { queryPerTab: true })
 
@@ -528,10 +534,13 @@ const idleTimeoutOptions = [
 
 const ChangeHistory = defineAsyncComponent(() => import('#cwa/templates/components/core/admin/ChangeHistory.vue'))
 const SecurityLog = defineAsyncComponent(() => import('#cwa/templates/components/core/admin/SecurityLog.vue'))
+const Trash = defineAsyncComponent(() => import('#cwa/templates/components/core/admin/Trash.vue'))
 const historyShown = ref(false)
+const trashShown = ref(false)
 const securityShown = ref(false)
 watch(tab, (key) => {
   key === 'history' && (historyShown.value = true)
+  key === 'trash' && (trashShown.value = true)
   key === 'security' && (securityShown.value = true)
 }, { immediate: true })
 
@@ -772,6 +781,11 @@ onMounted(() => {
     return
   }
   setApiVersion()
+  if ($cwa.auth.canPublish.value) {
+    hasTrash($cwa).then((has) => {
+      trashTab.value = has
+    })
+  }
   loadOrphanReport()
   loadFileReport()
   load()
