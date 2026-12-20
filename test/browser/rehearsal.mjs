@@ -139,7 +139,7 @@ export async function startRehearsal({ port, mode, dir = rehearsalsDir, target, 
     })
   }
 
-  function replay(request) {
+  function replay({ anonymous, ...request }) {
     const exact = requestKey(request)
     const key = scenario.byKey.has(exact) ? exact : requestKey({ ...request, path: undefined })
     const candidates = scenario.byKey.get(key)
@@ -148,8 +148,10 @@ export async function startRehearsal({ port, mode, dir = rehearsalsDir, target, 
     }
     const settled = candidates.filter(entry => entry.epoch <= scenario.epoch)
     const epoch = settled.length ? settled.at(-1).epoch : candidates[0].epoch
-    const group = candidates.filter(entry => entry.epoch === epoch)
-    const usedKey = `${epoch}|${key}`
+    const sameEpoch = candidates.filter(entry => entry.epoch === epoch)
+    const own = sameEpoch.filter(entry => entry.request.anonymous === anonymous)
+    const group = own.length ? own : sameEpoch
+    const usedKey = `${epoch}|${own.length ? anonymous : ''}|${key}`
     const used = scenario.used.get(usedKey) ?? 0
     scenario.used.set(usedKey, used + 1)
     const entry = group[Math.min(used, group.length - 1)]
@@ -207,7 +209,7 @@ export async function startRehearsal({ port, mode, dir = rehearsalsDir, target, 
         send(res, req, 200, { 'content-type': 'application/json' }, passwordPolicy)
         return
       }
-      const request = { method: req.method, url: req.url, path: req.headers.path, body: parseBody(raw) }
+      const request = { method: req.method, url: req.url, path: req.headers.path, body: parseBody(raw), anonymous: !req.headers.cookie }
       const isWrite = writeMethods.has(req.method)
       if (isWrite && !req.headers[seedHeader]) {
         current.writes.push({ method: req.method, path: req.url, body: request.body })

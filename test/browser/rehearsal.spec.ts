@@ -193,6 +193,24 @@ describe('rehearsal proxy', () => {
     })
   })
 
+  test('someone signed in and a visitor asking the same thing each get the answer recorded for them, whichever asks first', async () => {
+    const api = await startFakeApi(req => req.headers.cookie ? { body: { username: 'admin' } } : { status: 401, body: {} })
+    const signedIn = { headers: { cookie: 'api_component=abc' } }
+    await record(api, async (origin) => {
+      await getJson(`${origin}/_api/me`, signedIn)
+      await getJson(`${origin}/_api/me`)
+      await getJson(`${origin}/_api/me`, signedIn)
+    })
+    await api.stop()
+
+    await replay(async (origin) => {
+      expect((await getJson(`${origin}/_api/me`)).status).toBe(401)
+      expect((await getJson(`${origin}/_api/me`, signedIn)).status).toBe(200)
+      expect((await getJson(`${origin}/_api/me`, signedIn)).status).toBe(200)
+      expect((await getJson(`${origin}/_api/me`)).status).toBe(401)
+    })
+  })
+
   test('a path header that differs from the recording, as during a redirect, falls back to the request without it', async () => {
     const api = await startFakeApi(req => ({ body: { path: req.headers.path } }))
     await record(api, async (origin) => {
