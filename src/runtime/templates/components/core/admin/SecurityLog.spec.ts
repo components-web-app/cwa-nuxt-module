@@ -278,9 +278,112 @@ describe('the list', () => {
     const { wrapper, reads, route } = await setup([page([entry('1')], 75), page([entry('51')], 75, 2)])
     await wrapper.get('[data-testid="pagination"] button[aria-label="Next page"]').trigger('click')
     await flushPromises()
-    expect(route().query).toEqual({ page: '2' })
+    expect(route().query).toEqual({ page: '2', upTo: '1' })
     expect(route().hash).toBe('#security')
-    expect(reads().at(-1)).toEqual({ page: '2' })
+    expect(reads().at(-1)).toEqual({ page: '2', upTo: '1' })
+  })
+})
+
+describe('a place kept while new events arrive', () => {
+  async function turn(wrapper: Awaited<ReturnType<typeof setup>>['wrapper'], button: string) {
+    await wrapper.get(`[data-testid="pagination"] button[aria-label="${button}"]`).trigger('click')
+    await flushPromises()
+  }
+
+  test('every page is read up to the first event of page 1 as it was first read, page 1 included, and so are the chart and totals, or an event would be shown twice', async () => {
+    const { wrapper, reads, countReads, route } = await setup([page([entry('e75')], 125), page([entry('e25')], 125, 2), page([entry('e1')], 125, 3), page([entry('e75')], 125)])
+    await turn(wrapper, 'Next page')
+    await turn(wrapper, 'Next page')
+    await turn(wrapper, 'Page 1')
+    expect(reads()).toEqual([{}, { page: '2', upTo: 'e75' }, { page: '3', upTo: 'e75' }, { upTo: 'e75' }])
+    expect(route().query).toEqual({ upTo: 'e75' })
+    expect(countReads()).toEqual([{ buckets: '30' }, { buckets: '30', upTo: 'e75' }])
+  })
+
+  test('a reload or a shared link keeps its place, with no filter named for it', async () => {
+    const { reads, countReads, wrapper } = await setup([page([], 0)], '/_cwa/settings?page=2&upTo=e75#security')
+    expect(reads()).toEqual([{ page: '2', upTo: 'e75' }])
+    expect(countReads()).toEqual([{ buckets: '30', upTo: 'e75' }])
+    expect(wrapper.get('[data-testid="log-list-empty"]').text()).toContain('No security events yet.')
+    expect(wrapper.find('[data-testid="security-log-clear-filters"]').exists()).toBe(false)
+  })
+
+  test('an old link to a later page has no first page to go by, so it sends no place until page 1 has been read', async () => {
+    const { wrapper, reads } = await setup([page([entry('e25')], 125, 2), page([entry('e1')], 125, 3), page([entry('e75')], 125), page([entry('e25')], 125, 2)], '/_cwa/settings?page=2#security')
+    await turn(wrapper, 'Next page')
+    await turn(wrapper, 'Page 1')
+    await turn(wrapper, 'Next page')
+    expect(reads()).toEqual([{ page: '2' }, { page: '3' }, {}, { page: '2', upTo: 'e75' }])
+  })
+
+  test('a filter, a search or Clear filters starts from the newest event again', async () => {
+    const { wrapper, route, reads } = await setup([page([entry('e75')], 125)], '/_cwa/settings?page=2&upTo=e75#security')
+    await shortcuts(wrapper)[0]!.trigger('click')
+    await flushPromises()
+    expect(route().query).toEqual({ event: 'sign_in', outcome: 'failure' })
+    expect(reads().at(-1)).toEqual({ event: 'sign_in', outcome: 'failure' })
+  })
+
+  test('the first event of another filter\'s list is never the place, even while the new list is still loading', async () => {
+    const { wrapper, route } = await setup([page([entry('e75')], 125), () => new Promise(() => {})])
+    await shortcuts(wrapper)[0]!.trigger('click')
+    await flushPromises()
+    await turn(wrapper, 'Next page')
+    expect(route().query).toEqual({ event: 'sign_in', outcome: 'failure', page: '2' })
+  })
+
+  test('an event the log no longer keeps drops the place and reads page 1 once, with no error on the list or the chart', async () => {
+    const lost = httpError(400, { detail: 'Bad Request', parameter: 'upTo' })
+    let counted = 0
+    const { reads, countReads, route, rows, wrapper } = await setup([lost, page([entry('1')])], '/_cwa/settings?page=2&upTo=gone&event=sign_in#security', async () => {
+      if (!counted++) {
+        throw lost
+      }
+      return countsOf()
+    })
+    await flushPromises()
+    expect(reads()).toEqual([{ page: '2', upTo: 'gone', event: 'sign_in' }, { event: 'sign_in' }])
+    expect(countReads()).toEqual([{ buckets: '30', upTo: 'gone', event: 'sign_in' }, { buckets: '30', event: 'sign_in' }])
+    expect(route().query).toEqual({ event: 'sign_in' })
+    expect(rows()).toHaveLength(1)
+    expect(wrapper.find('[data-testid="alert"]').exists()).toBe(false)
+  })
+
+  test('when only the counts find the event gone, the list starts again with them', async () => {
+    let counted = 0
+    const { reads, route, wrapper } = await setup([page([entry('1')])], '/_cwa/settings?page=2&upTo=gone#security', async () => {
+      if (!counted++) {
+        throw httpError(400, { parameter: 'upTo' })
+      }
+      return countsOf()
+    })
+    await flushPromises()
+    expect(route().query).toEqual({})
+    expect(reads().at(-1)).toEqual({})
+    expect(wrapper.find('[data-testid="security-log-counts-failed"]').exists()).toBe(false)
+  })
+
+  test('when only the list finds the event gone, the counts start again with it', async () => {
+    const { reads, countReads, route, rows } = await setup([httpError(400, { parameter: 'upTo' }), page([entry('1')])], '/_cwa/settings?page=2&upTo=gone#security')
+    await flushPromises()
+    expect(route().query).toEqual({})
+    expect(reads()).toEqual([{ page: '2', upTo: 'gone' }, {}])
+    expect(countReads()).toEqual([{ buckets: '30', upTo: 'gone' }, { buckets: '30' }])
+    expect(rows()).toHaveLength(1)
+  })
+
+  test('a filter the API refuses keeps the place and is named, as the place is not what is wrong', async () => {
+    const { reads, route, wrapper } = await setup([httpError(400, { parameter: 'actor' })], '/_cwa/settings?actor=x&page=2&upTo=e75#security')
+    expect(reads()).toHaveLength(1)
+    expect(route().query).toEqual({ actor: 'x', page: '2', upTo: 'e75' })
+    expect(wrapper.get('[data-testid="alert"]').text()).toContain('The API refused the Person filter.')
+  })
+
+  test('an API that refuses the place when none was sent is an ordinary refusal, never read again in a loop', async () => {
+    const { reads, countReads, wrapper } = await setup([httpError(400, { parameter: 'upTo' })], undefined, httpError(400, { parameter: 'upTo' }))
+    expect(reads()).toHaveLength(1)
+    expect(countReads()).toHaveLength(1)
+    expect(wrapper.get('[data-testid="alert"]').text()).toContain('The API refused these filters.')
   })
 })
 
@@ -781,8 +884,8 @@ describe('the chart and the counts', () => {
     expect(values(wrapper, 'clientAddress').map(value => [value.text(), value.attributes('aria-pressed')])).toEqual([['192.0.2.99', 'true'], ['203.0.113.7715 events', 'false']])
   })
 
-  test('turning the page does not count again', async () => {
-    const { wrapper, countReads } = await setup([page([entry('1')], 75), page([entry('51')], 75, 2)], undefined, COUNTS)
+  test('turning on to a third page does not count again', async () => {
+    const { wrapper, countReads } = await setup([page([entry('51')], 175, 2), page([entry('101')], 175, 3)], '/_cwa/settings?page=2&upTo=1#security', COUNTS)
     await wrapper.get('[data-testid="pagination"] button[aria-label="Next page"]').trigger('click')
     await flushPromises()
     expect(countReads()).toHaveLength(1)

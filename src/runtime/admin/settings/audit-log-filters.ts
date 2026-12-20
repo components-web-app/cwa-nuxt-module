@@ -45,6 +45,7 @@ export function filtersFromQuery(query: LocationQuery): SecurityLogFilters {
     period: LOG_PERIODS.find(({ value }) => value === queryValue(query, 'period'))?.value,
     after: instant(queryValue(query, 'after')),
     before: instant(queryValue(query, 'before')),
+    upTo: queryValue(query, 'upTo'),
   }
 }
 

@@ -88,6 +88,8 @@ export type AuditLogFilters = Partial<Record<AuditField | HiddenAuditField, stri
   after?: string
   before?: string
   page?: number
+  upTo?: string
+  newerThan?: string
 }
 
 export type AuditLogFilterName = AuditField | 'q' | 'dates' | 'page'
@@ -133,6 +135,7 @@ export function auditLogQuery(filters: AuditLogFilters) {
   const before = filters.before ?? dayEndInstant(filters.to)
   after && (query['createdAt[after]'] = after)
   before && (query['createdAt[before]'] = before)
+  filters.upTo && (query.upTo = filters.upTo)
   filters.page && filters.page > 1 && (query.page = String(Math.floor(filters.page)))
   return query
 }
@@ -151,6 +154,11 @@ export async function readAuditLogCounts($cwa: AuditLogApi, { page: _page, ...fi
     throw new Error('The API did not answer with the security log\'s counts')
   }
   return answer
+}
+
+export function isUnknownPlace(error: unknown) {
+  const { statusCode, data } = (error ?? {}) as FetchError
+  return statusCode === 400 && data?.parameter === 'upTo'
 }
 
 function namedFilter(text: unknown): AuditLogFilterName | undefined {

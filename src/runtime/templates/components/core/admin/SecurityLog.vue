@@ -17,7 +17,7 @@ import SearchField from '#cwa/templates/components/core/ui/SearchField.vue'
 import XMarkIcon from '#cwa/templates/components/ui/icon/XMarkIcon.vue'
 import SecurityLogEntry from './SecurityLogEntry.vue'
 import type { SecurityLogNarrowing } from './SecurityLogEntry.vue'
-import { AUDIT_FIELDS, auditLogRefusal, hiddenField, readAuditLog } from '#cwa/api/reports/audit-log'
+import { AUDIT_FIELDS, auditLogRefusal, hiddenField, isUnknownPlace, readAuditLog } from '#cwa/api/reports/audit-log'
 import type { AuditField, AuditLogFilterName } from '#cwa/api/reports/audit-log'
 import { entryResult, entrySummary, eventWords, filterValueWords, targetName, targetTypeWords, userWords } from '#cwa/admin/settings/audit-log-values'
 import { auditLogDays, betweenWords, bucketRange, LOG_PERIODS, rawLine } from '#cwa/admin/settings/audit-log-lines'
@@ -60,10 +60,11 @@ const raw = ref(false)
 const custom = ref(false)
 const sheetOpen = ref(false)
 
-const { filters, filtered, setQuery, clearFilters, page, data: log, loading, failed, clearable, unavailable, load } = useQueryFilteredList({
+const { filters, filtered, setQuery, clearFilters, page, data: log, loading, failed, clearable, unavailable, load, startAgain } = useQueryFilteredList({
   keys: FILTER_KEYS,
   filters: filtersFromQuery,
   read: (filters: SecurityLogFilters) => readAuditLog($cwa, apiFilters(filters)),
+  place: { key: 'upTo', of: ({ entries }) => entries[0]?.id, lost: isUnknownPlace },
   refused: (error) => {
     const refusal = auditLogRefusal(error)
     switch (refusal.kind) {
@@ -82,7 +83,7 @@ const { filters, filtered, setQuery, clearFilters, page, data: log, loading, fai
 })
 
 const search = useQuerySearch(() => filters.value.q, setQuery)
-const { counts, loading: counting, failed: countsFailed, load: loadCounts } = useAuditLogCounts($cwa, () => filters.value)
+const { counts, loading: counting, failed: countsFailed, load: loadCounts } = useAuditLogCounts($cwa, () => filters.value, startAgain)
 
 const shownPeriod = computed(() => {
   const { after, before, from, to, period } = filters.value
