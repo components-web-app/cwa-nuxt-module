@@ -26,6 +26,8 @@ export const KIND_WORDS: Record<ChangeKind, string> = {
   reorder: 'Reordered',
   restore: 'Restored',
   delete: 'Deleted',
+  bin: 'Moved to Trash',
+  unbin: 'Restored from Trash',
 }
 
 const OMITTED = '@omitted'

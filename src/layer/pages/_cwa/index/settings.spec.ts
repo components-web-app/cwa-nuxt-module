@@ -1,6 +1,6 @@
 // @vitest-environment nuxt
 import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter, routerKey } from 'vue-router'
 import { axe } from '../../../../../test/utils/axe'
@@ -62,9 +62,12 @@ const config = {
   maintenanceModeEnabled: false,
 }
 
+const { mockHasTrash } = vi.hoisted(() => ({ mockHasTrash: vi.fn(async () => false) }))
+vi.mock('#cwa/admin/components/component-trash', () => ({ hasTrash: mockHasTrash }))
+
 let currentRouter: ReturnType<typeof createRouter>
 
-async function setup(opts: { stored?: Record<string, any>, loadFails?: boolean, heading?: boolean, api?: { version: string, reference: string | null } | { statusCode?: number }, appPackage?: { version: string, name: string }, hash?: string, roles?: string[], query?: string } = {}) {
+async function setup(opts: { stored?: Record<string, any>, loadFails?: boolean, heading?: boolean, api?: { version: string, reference: string | null } | { statusCode?: number }, appPackage?: { version: string, name: string }, hash?: string, roles?: string[], query?: string, canPublish?: boolean } = {}) {
   storedConfig.value = { ...config, ...opts.stored }
   const api = opts.api ?? { statusCode: 404 }
   mockFetch.mockReset().mockImplementation(() => ({
@@ -89,7 +92,7 @@ async function setup(opts: { stored?: Record<string, any>, loadFails?: boolean, 
       requestFileScan: mockRequestFileScan,
     },
     fetch: mockFetch,
-    auth: { hasRole: (role: string) => (opts.roles ?? ['ROLE_CMS_ADMIN']).includes(role) },
+    auth: { hasRole: (role: string) => (opts.roles ?? ['ROLE_CMS_ADMIN']).includes(role), canPublish: computed(() => opts.canPublish ?? true) },
     cwaFetch: { fetch: mockHistoryFetch },
     getApiDocumentation: mockGetApiDocumentation,
     currentModulePackageInfo: opts.appPackage ?? { version: '2.0.0-alpha.32', name: '@cwa/nuxt' },
@@ -1378,6 +1381,35 @@ describe('Site settings tabs (#461)', () => {
     await flushPromises()
 
     expect(selected(wrapper)).toEqual(['seo'])
+  })
+
+  test('Trash is a tab its hash opens once the API says it has one, whose list is read only then, with no Cancel or Save', async () => {
+    mockHasTrash.mockResolvedValueOnce(true)
+    const closed = await setup()
+    expect(tab(closed, 'trash').text()).toBe('Trash')
+    expect(mockHistoryFetch).not.toHaveBeenCalled()
+    closed.unmount()
+
+    mockHasTrash.mockResolvedValueOnce(true)
+    const wrapper = await setup({ hash: '#trash' })
+    await flushPromises()
+    expect(selected(wrapper)).toEqual(['trash'])
+    await vi.waitFor(() => expect(mockHistoryFetch.mock.calls.map(([path]) => path)).toEqual(['/_/component_bin']))
+    expect(panel(wrapper, 'trash').find('[data-testid="trash"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="form-group-save"]').exists()).toBe(false)
+  })
+
+  test('there is no Trash tab where the API has none, or for someone who can\'t publish', async () => {
+    const without = await setup({ hash: '#trash' })
+    expect(mockHasTrash).toHaveBeenCalledTimes(1)
+    expect(selected(without)).toEqual(['general'])
+    expect(without.findAll('[role="tab"]').map(item => item.text())).not.toContain('Trash')
+    without.unmount()
+
+    mockHasTrash.mockClear()
+    const drafts = await setup({ canPublish: false })
+    expect(mockHasTrash).not.toHaveBeenCalled()
+    expect(drafts.findAll('[role="tab"]').map(item => item.text())).not.toContain('Trash')
   })
 
   test('History is a tab its hash opens, whose list is read only once it is opened, with no Cancel or Save of its own', async () => {

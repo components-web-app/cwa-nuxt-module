@@ -17,6 +17,7 @@ const REFUSALS: Record<RestoreRefusal['kind'], { tone: 'danger' | 'warning', tit
   'place-gone': { tone: 'danger', title: 'The component group this version puts it back in no longer exists, so it can\'t be restored.', final: true },
   'race': { tone: 'warning', title: 'Someone changed it while this version was being restored. Nothing was restored.' },
   'address-reused': { tone: 'danger', title: 'Another item now uses this address, so this version can\'t be restored.', final: true },
+  'in-trash': { tone: 'warning', title: 'It is in Trash. Restore it from Trash first, then restore this version.', final: true },
   'conflict': { tone: 'danger', title: 'This version wasn\'t restored.' },
   'not-restorable': { tone: 'danger', title: 'This change has no version to restore.', final: true },
   'refused': { tone: 'danger', title: 'This version wasn\'t restored.' },

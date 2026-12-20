@@ -8,6 +8,7 @@ export interface ComponentUsagePage {
 }
 
 export interface ComponentUsageLocation {
+  componentPosition: string | null
   pageDataProperty: string | null
   layout: { reference: string } | null
   renderedOn: ComponentUsagePage[]
