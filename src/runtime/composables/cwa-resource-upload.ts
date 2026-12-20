@@ -44,6 +44,7 @@ export const useCwaResourceUpload = (iri: ComputedRef<string | undefined>, { fie
   }, { flush: 'sync' })
 
   const updating = ref(false)
+  const readOnly = computed(() => !!iri.value && $cwa.resources.viewedIri === iri.value)
 
   const IDLE: CwaFieldState = { status: 'idle', waiting: false, slow: false }
   const state = computed<CwaFieldState>(() => resource.value?.fieldStates?.[field] ?? IDLE)
@@ -106,7 +107,7 @@ export const useCwaResourceUpload = (iri: ComputedRef<string | undefined>, { fie
   const { endpoint: deleteEndpoint } = useCwaResourceEndpoint(iri)
 
   async function handleInputChangeFile(newFile: File | undefined) {
-    if (!newFile) {
+    if (!newFile || readOnly.value) {
       return
     }
     updating.value = true
@@ -156,7 +157,7 @@ export const useCwaResourceUpload = (iri: ComputedRef<string | undefined>, { fie
   }
 
   async function handleInputDeleteFile() {
-    if (!fileExists.value) {
+    if (!fileExists.value || readOnly.value) {
       return
     }
     if (!fileData.value) {
@@ -198,6 +199,7 @@ export const useCwaResourceUpload = (iri: ComputedRef<string | undefined>, { fie
   return {
     sendTo,
     state,
+    readOnly,
     retry,
     reset,
     file,

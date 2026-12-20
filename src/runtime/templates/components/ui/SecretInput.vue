@@ -43,11 +43,11 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits<{ 'update:modelValue': [value: SecretValue | undefined] }>()
 
-const { model, value, state, unbound } = useFieldModel<SecretValue>(props, emit)
+const { model, value, state, locked } = useFieldModel<SecretValue>(props, emit)
 const id = useId()
 const input = useTemplateRef<HTMLInputElement>('input')
 
-const inactive = computed(() => props.disabled || unbound)
+const inactive = computed(() => props.disabled || locked.value)
 
 function isSet(stored: unknown) {
   return typeof stored === 'object' && stored !== null && (stored as { set?: unknown }).set === true

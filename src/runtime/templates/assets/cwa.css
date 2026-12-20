@@ -3792,6 +3792,9 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  .cwa\:sm\:px-3 {
+    padding-inline: calc(var(--cwa-spacing) * 3);
+  }
   .cwa\:sm\:px-6 {
     padding-inline: calc(var(--cwa-spacing) * 6);
   }

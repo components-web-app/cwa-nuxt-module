@@ -3,6 +3,7 @@
 import { computed, defineAsyncComponent, ref, useId, useTemplateRef } from 'vue'
 import Field from '../core/ui/Field.vue'
 import { useFieldModel } from '../core/ui/field-context'
+import { EARLIER_VERSION } from '#cwa/admin/publish-permission'
 import CwaUiButton from './Button.vue'
 import { findInlineEditor, openInlineEditor } from '#cwa/admin/editing/inline-editors'
 import { useCwa } from '#cwa/composables/cwa'
@@ -29,7 +30,7 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{ 'update:modelValue': [value: string | null | undefined] }>()
 
 const $cwa = useCwa()
-const { model, value, state } = useFieldModel<string>(props, emit)
+const { model, value, state, locked } = useFieldModel<string>(props, emit)
 const id = useId()
 const labelId = useId()
 const previewId = useId()
@@ -104,6 +105,8 @@ function closeDialog() {
         variant="soft"
         :label="pageEditor ? 'Edit on page' : 'Edit…'"
         :aria-describedby="`${labelId} ${previewId}`"
+        :disabled="locked"
+        :disabled-reason="EARLIER_VERSION"
         data-testid="inline-handoff-edit"
         data-cwa-focus-handover
         @click="edit"

@@ -56,7 +56,7 @@ async function setup(answers: Answer[] = [page([entry('1')])], path = '/_cwa/set
     }
     return value
   })
-  vi.spyOn(cwaComposable, 'useCwa').mockImplementation(() => ({ cwaFetch: { fetch } }) as never)
+  vi.spyOn(cwaComposable, 'useCwa').mockImplementation(() => ({ cwaFetch: { fetch }, resources: { findAllPublishableIris: (iri: string) => [iri] }, resourcesManager: { settleUpdates: async () => {} } }) as never)
   router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:any(.*)', component: { render: () => null } }] })
   await router.push(path)
   const wrapper = mount(ChangeHistory, {

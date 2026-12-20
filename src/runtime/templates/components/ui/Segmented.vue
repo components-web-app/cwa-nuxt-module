@@ -42,9 +42,9 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits<{ 'update:modelValue': [value: string | null | undefined] }>()
 
-const { model, value, state, unbound } = useFieldModel<string>(props, emit)
+const { model, value, state, locked } = useFieldModel<string>(props, emit)
 const id = useId()
-const fieldProps = useFieldProps(props, { state, model, controlId: id, inactive: () => unbound })
+const fieldProps = useFieldProps(props, { state, model, controlId: id, inactive: () => locked.value })
 
 function choose(next: unknown) {
   if (typeof next === 'string' && next !== value.value) {
@@ -64,7 +64,7 @@ function choose(next: unknown) {
         :id="id"
         type="single"
         :model-value="value ?? undefined"
-        :disabled="disabled || unbound"
+        :disabled="disabled || locked"
         :roving-focus="false"
         :aria-labelledby="labelId"
         :aria-describedby="describedBy"
@@ -77,7 +77,7 @@ function choose(next: unknown) {
           v-for="option in options"
           :key="option.value"
           :value="option.value"
-          :class="[focusRingInset, { [segmentDisabled]: disabled || unbound }]"
+          :class="[focusRingInset, { [segmentDisabled]: disabled || locked }]"
           class="cwa:h-full cwa:cursor-pointer cwa:whitespace-nowrap cwa:px-4 cwa:text-control cwa:text-fg-secondary cwa:transition-colors cwa:duration-(--cwa-duration-fast) cwa:enabled:hover:bg-field-hover cwa:focus-visible:z-1 cwa:disabled:cursor-not-allowed cwa:data-[state=on]:bg-accent cwa:data-[state=on]:text-white cwa:data-[state=on]:enabled:hover:bg-accent-hover cwa:motion-reduce:transition-none"
         >
           <OptionIcon

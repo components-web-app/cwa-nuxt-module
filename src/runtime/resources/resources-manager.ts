@@ -200,8 +200,9 @@ export class ResourcesManager {
     }
   }
 
-  private async settleUpdates(iri: string) {
-    await Promise.all([...(this.pendingUpdates.get(iri) ?? [])].map(flush => flush()))
+  /** @internal */
+  public async settleUpdates(iri: string, keepConflict = true) {
+    await Promise.all([...(this.pendingUpdates.get(iri) ?? [])].map(flush => flush(keepConflict)))
     let requests: Set<Promise<void>> | undefined
     while ((requests = this.inFlight.get(iri))) {
       await Promise.all(requests)

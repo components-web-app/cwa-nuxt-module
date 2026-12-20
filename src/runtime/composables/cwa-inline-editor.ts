@@ -29,7 +29,7 @@ export function useCwaInlineEditor(model: ResourceModelField<any>, element: Mayb
   const editor: InlineEditor = {
     key,
     element: target,
-    enabled: ops.enabled ?? (() => true),
+    enabled: () => !model.readOnly?.value && (ops.enabled?.() ?? true),
     model,
     label: ops.label,
     focus: () => {

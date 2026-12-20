@@ -54,7 +54,7 @@ async function setup(shown: Entry = entry(), answers: { preview?: unknown[], res
     }
     return value
   })
-  vi.spyOn(cwaComposable, 'useCwa').mockImplementation(() => ({ cwaFetch: { fetch } }) as never)
+  vi.spyOn(cwaComposable, 'useCwa').mockImplementation(() => ({ cwaFetch: { fetch }, resources: { findAllPublishableIris: (iri: string) => [iri] }, resourcesManager: { settleUpdates: async () => {} } }) as never)
   const wrapper = mount(ChangeHistoryEntry, {
     attachTo: document.body,
     props: { entry: shown },
@@ -257,7 +257,7 @@ describe('restoring this version', () => {
   test('nothing restorable leaves nothing to press', async () => {
     await setup(entry(), { preview: [{ changes: { body: { now: 'x', restored: null, restorable: false, reason: 'omitted' } }, result: 'draft' }] })
     await click('[data-testid="history-open-restore"]')
-    expect(text('[data-testid="history-preview-nothing"]')).toBe('It already matches this version, so restoring would change nothing.')
+    expect(text('[data-testid="history-preview-nothing"]')).toBe('Nothing else differs, so restoring would change nothing.')
     expect(q('[data-testid="history-restore"]')!.getAttribute('aria-disabled') === 'true' || q<HTMLButtonElement>('[data-testid="history-restore"]')!.disabled).toBe(true)
   })
 

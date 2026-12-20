@@ -50,6 +50,7 @@ const tabModule = vi.hoisted(() => async (name: string) => {
 vi.mock('#cwa/templates/components/main/admin/resource-manager/_tabs/Info.vue', () => tabModule('Info'))
 vi.mock('#cwa/templates/components/main/admin/resource-manager/_tabs/component/Ui.vue', () => tabModule('Ui'))
 vi.mock('#cwa/templates/components/main/admin/resource-manager/_tabs/component/Order.vue', () => tabModule('Order'))
+vi.mock('#cwa/templates/components/main/admin/resource-manager/_tabs/component/History.vue', () => tabModule('History'))
 
 function stackItem(iri: string) {
   const resource = { data: { '@id': iri, '@type': 'HtmlContent', '_metadata': { persisted: true } } }
@@ -157,7 +158,7 @@ describe('ResourceManager keeps its tabs while the selection is rebuilt (#642)',
     cwaState.cwa.admin.resourceStackManager.currentStackItem.value = stackItem(iri)
     await vi.waitFor(async () => {
       await nextFrame()
-      expect(shown(wrapper)).toEqual({ tabs: ['Info', 'Ui', 'Order'], content: `Info ${iri}` })
+      expect(shown(wrapper)).toEqual({ tabs: ['Info', 'Ui', 'Order', 'History'], content: `Info ${iri}` })
     }, { timeout: 10000 })
     return wrapper
   }
@@ -167,7 +168,7 @@ describe('ResourceManager keeps its tabs while the selection is rebuilt (#642)',
 
     cwaState.cwa.admin.resourceStackManager.currentStackItem.value = stackItem('/component/1')
 
-    expect(await framesWhile(wrapper, 4)).toEqual(Array(4).fill({ tabs: ['Info', 'Ui', 'Order'], content: 'Info /component/1' }))
+    expect(await framesWhile(wrapper, 4)).toEqual(Array(4).fill({ tabs: ['Info', 'Ui', 'Order', 'History'], content: 'Info /component/1' }))
   })
 
   test('a click that rebuilds the stack for the selected component keeps the tab the admin chose', async () => {
@@ -187,8 +188,8 @@ describe('ResourceManager keeps its tabs while the selection is rebuilt (#642)',
     cwaState.cwa.admin.resourceStackManager.currentStackItem.value = stackItem('/component/1-draft')
     const frames = await framesWhile(wrapper, 4)
 
-    expect(frames.every(frame => frame.tabs.join() === 'Info,Ui,Order' && frame.content?.startsWith('Info /component/1'))).toBe(true)
-    expect(frames.at(-1)).toEqual({ tabs: ['Info', 'Ui', 'Order'], content: 'Info /component/1-draft' })
+    expect(frames.every(frame => frame.tabs.join() === 'Info,Ui,Order,History' && frame.content?.startsWith('Info /component/1'))).toBe(true)
+    expect(frames.at(-1)).toEqual({ tabs: ['Info', 'Ui', 'Order', 'History'], content: 'Info /component/1-draft' })
   })
 
   test('selecting another component, as after "Edit the shared layout?", shows its tabs from the first frame', async () => {
@@ -196,6 +197,6 @@ describe('ResourceManager keeps its tabs while the selection is rebuilt (#642)',
 
     cwaState.cwa.admin.resourceStackManager.currentStackItem.value = stackItem('/component/2')
 
-    expect(await framesWhile(wrapper, 4)).toEqual(Array(4).fill({ tabs: ['Info', 'Ui', 'Order'], content: 'Info /component/2' }))
+    expect(await framesWhile(wrapper, 4)).toEqual(Array(4).fill({ tabs: ['Info', 'Ui', 'Order', 'History'], content: 'Info /component/2' }))
   })
 })

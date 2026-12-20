@@ -16,6 +16,7 @@ export interface CwaUploadField {
   file: { readonly value: { name: string, size: string, url?: string, downloadUrl?: string, mimeType?: string } | undefined }
   state: { readonly value: CwaFieldState }
   updating: { readonly value: boolean }
+  readOnly?: { readonly value: boolean }
   handleInputChangeFile: (file: File | undefined) => Promise<void>
   handleInputDeleteFile: () => Promise<void>
   retry: () => Promise<void>
@@ -56,7 +57,7 @@ const state = computed(() => bound.value?.state.value ?? IDLE_STATE)
 const file = computed(() => bound.value?.file.value)
 const brokenUrl = ref<string>()
 const isImage = computed(() => !!file.value?.mimeType?.startsWith('image/') && !!file.value.url && file.value.url !== brokenUrl.value)
-const inactive = computed(() => props.disabled || !bound.value || !!bound.value.updating.value)
+const inactive = computed(() => props.disabled || !!bound.value?.readOnly?.value || !bound.value || !!bound.value.updating.value)
 
 const surface = inject(formSurfaceKey, undefined)
 const announce = useAnnounce()
@@ -75,6 +76,7 @@ watch(() => state.value.status, (status) => {
 const statusModel = computed<ResourceModelField<string>>(() => ({
   model: { value: file.value?.name },
   remoteChange: { value: undefined },
+  readOnly: bound.value?.readOnly,
   retry: () => bound.value?.retry() ?? Promise.resolve(),
   reset: () => bound.value?.reset() ?? Promise.resolve(),
 }))

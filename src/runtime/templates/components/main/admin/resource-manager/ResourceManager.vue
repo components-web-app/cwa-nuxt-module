@@ -48,6 +48,7 @@ import { inSelectedComponent } from '#cwa/admin/editing/manageable-instances'
 import { useKeyboardScroller } from '#cwa/admin/editing/keyboard-scroller'
 
 const ComponentUsageBadge = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/_cta/ComponentUsageBadge.vue'))
+const VersionCta = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/_cta/VersionCta.vue'))
 const SharedInstancesHighlight = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/_parts/SharedInstancesHighlight.vue'))
 const PeerOutlines = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/_parts/PeerOutlines.vue'))
 const ClonePlacementMenu = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/_parts/ClonePlacementMenu.vue'))
@@ -595,9 +596,12 @@ defineExpose({
           class="cwa:flex cwa:h-manager-tabs cwa:items-center cwa:gap-cta-inset cwa:pt-cta-inset cwa:pr-cta-inset cwa:pb-[calc(var(--cwa-spacing-cta-inset)+1px)] cwa:pl-[calc(1px+var(--cwa-spacing-cta-inset))] cwa:shadow-[inset_1px_0_0_var(--cwa-color-line),inset_0_-1px_0_var(--cwa-color-line)]"
           data-testid="manager-pin"
         >
-          <BarSummary @show="showField" />
-          <ComponentUsageBadge />
-          <ResourceManagerCtaButton />
+          <VersionCta v-if="$cwa.resources.viewedIri" />
+          <template v-else>
+            <BarSummary @show="showField" />
+            <ComponentUsageBadge />
+            <ResourceManagerCtaButton />
+          </template>
         </div>
         <div
           :id="`${tabsId}-panel`"
