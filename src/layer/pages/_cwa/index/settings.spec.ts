@@ -1521,6 +1521,14 @@ describe('Site settings tabs (#461)', () => {
     await vi.waitFor(() => expect(wrapper.find('[data-testid="security-log"]').exists()).toBe(true))
   })
 
+  test('coming back from signing in again for an export, with no hash in the address, opens the Security log with its filters kept', async () => {
+    sessionStorage.setItem('cwa_sso_reauthenticating', JSON.stringify({ id: 'google', provider: 'Google', button: 'Export', hash: '#security' }))
+    const wrapper = await setup({ roles: ['ROLE_CMS_ADMIN', 'ROLE_USER_ADMIN'], query: '?event=sign_in&sso_reauthenticated=google' })
+    await vi.waitFor(() => expect(selected(wrapper)).toEqual(['security']))
+    expect(currentRouter.currentRoute.value.query).toEqual({ event: 'sign_in' })
+    expect(currentRouter.currentRoute.value.hash).toBe('#security')
+  })
+
   test('the URL hash picks the tab, and an unknown hash opens General', async () => {
     const wrapper = await setup({ hash: '#maintenance' })
     expect(selected(wrapper)).toEqual(['maintenance'])

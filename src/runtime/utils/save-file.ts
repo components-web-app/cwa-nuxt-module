@@ -1,6 +1,12 @@
-// Saves text to a file in the browser through a temporary download link.
-export function saveFile({ name, text, type }: { name: string, text: string, type: string }) {
-  const url = URL.createObjectURL(new Blob([text], { type }))
+// Saves text or a blob to a file in the browser through a temporary download link.
+export interface SavedFile {
+  name: string
+  content: string | Blob
+  type: string
+}
+
+export function saveFile({ name, content, type }: SavedFile) {
+  const url = URL.createObjectURL(new Blob([content], { type }))
   const link = document.createElement('a')
   link.href = url
   link.download = name

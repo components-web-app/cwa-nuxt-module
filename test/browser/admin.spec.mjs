@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import * as Y from 'yjs'
 import { expect, test } from './fixtures.mjs'
 import { apiPrefix } from './api-client.mjs'
@@ -5485,9 +5486,9 @@ async function auditShot(target, name) {
   await target.screenshot({ path: `${process.env.AUDIT_SHOTS}/${name}.png`, ...('context' in target ? { fullPage: true } : {}) })
 }
 
-test('138. Site settings\' Security log lists sign-ins and account changes in words with failures marked and whose account each was, searches them, narrows them by the counted filters, a bar of the chart and a person in the address, hides an address, opens one below its line to show its address, browser and the fingerprint of an unknown name, folds a repeated failure into one line, shows the raw text of each, and says which filter the API refused, and a user admin who is not a content admin opens it alone from the Dashboard', async ({ cwa: t }) => {
+test('138. Site settings\' Security log lists sign-ins and account changes in words with failures marked and whose account each was, searches them, narrows them by the counted filters, a bar of the chart and a person in the address, hides an address, opens one below its line to show its address, browser and the fingerprint of an unknown name, folds a repeated failure into one line, shows the raw text of each, says how many events are new without moving a line and keeps its place while they arrive, exports what the filters show after the password, and says which filter the API refused, and a user admin who is not a content admin opens it alone from the Dashboard', async ({ cwa: t }) => {
   const { page, base, settle } = t
-  const headers = { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'content-type,x-cwa-client-id', 'access-control-allow-methods': 'GET' }
+  const headers = { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'content-type,x-cwa-client-id,x-cwa-background', 'access-control-allow-methods': 'GET,POST', 'access-control-expose-headers': 'content-disposition' }
   const chrome = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
   const event = (id, overrides) => ({ id, createdAt: '2026-12-01T10:00:00+00:00', event: 'sign_in', outcome: 'success', reason: null, source: 'user', actor: { '@id': `${apiPrefix}/users/1`, 'username': 'admin' }, assistant: null, target: { '@id': `${apiPrefix}/users/1`, 'type': 'User', 'label': 'admin' }, clientAddress: '192.0.2.10', userAgent: chrome, attemptFingerprint: null, ...overrides })
   const entries = [
@@ -5505,6 +5506,8 @@ test('138. Site settings\' Security log lists sign-ins and account changes in wo
   await page.route('**/_/uploadable_health', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ generatedAt: '2026-12-01T10:00:00.000000+00:00', orphanedFiles: [], missingFiles: [] }), headers: answered }))
   await page.route('**/_/version', route => route.fulfill({ contentType: 'application/json', body: '{"version":"2.0.0"}', headers: answered }))
   const reads = []
+  const exports = []
+  let perPage = 50
   await page.route(/\/_api\/_\/audit_log_entries/, async (route) => {
     const request = route.request()
     if (request.method() === 'OPTIONS') {
@@ -5512,8 +5515,16 @@ test('138. Site settings\' Security log lists sign-ins and account changes in wo
     }
     const { pathname, searchParams } = new URL(request.url())
     const query = Object.fromEntries(searchParams)
+    if (pathname.endsWith('/export')) {
+      const body = request.postDataJSON()
+      exports.push({ query, body })
+      return body.password === 'admin'
+        ? route.fulfill({ status: 200, headers: { ...headers, 'content-disposition': 'attachment; filename=security-log-2026-12-20.csv' }, contentType: 'text/csv; charset=utf-8', body: '\uFEFFWhen,Event\r\n' })
+        : route.fulfill({ status: 422, headers, contentType: 'application/problem+json', body: JSON.stringify({ violations: [{ propertyPath: 'password', message: 'The password is not correct.' }] }) })
+    }
     const counting = pathname.endsWith('/counts')
-    counting || reads.push(query)
+    const isBackground = request.headers()['x-cwa-background'] === '1'
+    counting || isBackground || reads.push(query)
     if (query.actor && !query.actor.includes('/users/')) {
       return route.fulfill({ status: 400, headers, contentType: 'application/problem+json', body: JSON.stringify({ title: 'An error occurred', status: 400, detail: 'Bad Request', parameter: 'actor' }) })
     }
@@ -5526,7 +5537,11 @@ test('138. Site settings\' Security log lists sign-ins and account changes in wo
       clientAddress: entry => entry.clientAddress,
     }
     const asked = name => [...searchParams.getAll(name), ...searchParams.getAll(`${name}[]`)]
-    const matching = except => entries.filter(entry => Object.entries(read).every(([field, of]) =>
+    const place = name => entries.findIndex(({ id }) => id === query[name])
+    if (query.upTo && place('upTo') < 0) {
+      return route.fulfill({ status: 400, headers, contentType: 'application/problem+json', body: JSON.stringify({ detail: 'Bad Request', parameter: 'upTo' }) })
+    }
+    const matching = except => entries.filter((entry, index) => (!query.upTo || index >= place('upTo')) && (!query.newerThan || index < place('newerThan')) && Object.entries(read).every(([field, of]) =>
       (field === except || !asked(field).length || asked(field).includes(of(entry))) && !asked(`not[${field}]`).includes(of(entry)))
     && (query.q ?? '').toLowerCase().split(' ').every(word => JSON.stringify(entry).toLowerCase().includes(word))
     && (!query['createdAt[after]'] || new Date(entry.createdAt) >= new Date(query['createdAt[after]']))
@@ -5552,7 +5567,7 @@ test('138. Site settings\' Security log lists sign-ins and account changes in wo
         values: Object.fromEntries(['event', 'outcome', 'source', 'actor', 'clientAddress'].map(field => [field, counted(field)])),
       }) })
     }
-    return route.fulfill({ status: 200, headers, contentType: 'application/json', body: JSON.stringify({ '@id': `${apiPrefix}/_/audit_log_entries`, '@type': 'AuditLog', 'totalItems': shown.length, 'itemsPerPage': 50, 'page': 1, 'entries': shown }) })
+    return route.fulfill({ status: 200, headers, contentType: 'application/json', body: JSON.stringify({ '@id': `${apiPrefix}/_/audit_log_entries`, '@type': 'AuditLog', 'totalItems': shown.length, 'itemsPerPage': perPage, 'page': Number(query.page ?? 1), 'entries': shown.slice((Number(query.page ?? 1) - 1) * perPage).slice(0, perPage) }) })
   })
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto(`${base}/_cwa/settings#security`)
@@ -5670,7 +5685,76 @@ test('138. Site settings\' Security log lists sign-ins and account changes in wo
   await log.getByRole('button', { name: 'Readable', exact: true }).click()
   entries.splice(0, 3)
 
-  t.allowConsoleErrors(/status of 400 \(Bad Request\)/)
+  const newEvents = log.getByTestId('security-log-new')
+  const arrive = (...ids) => entries.unshift(...ids.map(id => event(id, { createdAt: '2026-12-02T10:30:00+00:00' })))
+  const lineTops = () => rows.evaluateAll(found => found.map(row => row.getBoundingClientRect().top))
+  await page.route(/\/_api\/me(\?|$)/, async (route) => {
+    if (route.request().method() !== 'GET') {
+      return route.fallback()
+    }
+    const response = await route.fetch()
+    return route.fulfill({ response, headers: { ...response.headers(), link: `${response.headers().link}, <${new URL(route.request().url()).origin}${mercurePath}>; rel="mercure"` } })
+  })
+  perPage = 5
+  const connected = page.waitForRequest(request => new URL(request.url()).pathname === mercurePath)
+  await page.goto(`${base}/_cwa/settings#security`)
+  await expect(rows).toHaveCount(5)
+  await connected
+  await settle()
+  for (const width of [1280, 700, 390]) {
+    await page.setViewportSize({ width, height: 900 })
+    await settle()
+    const tops = await lineTops()
+    arrive(`new-${width}`)
+    t.publish({ '@type': 'CwaAuditLogUpdate' })
+    await expect(newEvents).toHaveText('1 new event')
+    await settle()
+    expect(await lineTops()).toEqual(tops)
+    assert(await page.evaluate(() => document.documentElement.scrollWidth) <= width, `The Security log is wider than ${width}px`)
+    await auditShot(page, `security-new-${width}`)
+    if (width !== 390) {
+      await newEvents.click()
+      await expect(newEvents).toHaveCount(0)
+      await expect(log.locator('[data-log-list]')).toBeFocused()
+    }
+  }
+  await page.setViewportSize({ width: 1280, height: 900 })
+  const firstLine = await rows.first().textContent()
+  await log.getByRole('button', { name: 'Next page' }).click()
+  await expect(page).toHaveURL(/\?page=2&upTo=new-700#security$/)
+  await expect(newEvents).toHaveText('1 new event')
+  await page.reload()
+  await expect(rows).toHaveCount(5)
+  await log.getByRole('button', { name: 'Page 1', exact: true }).click()
+  await expect(page).toHaveURL(/\?upTo=new-700#security$/)
+  await expect(rows.first()).toHaveText(firstLine)
+  entries.splice(0, 3)
+  perPage = 50
+  t.allowConsoleErrors(/status of 400 \(Bad Request\)/, refusedResource)
+  await page.goto(`${base}/_cwa/settings?page=2&upTo=gone#security`)
+  await expect(page).toHaveURL(/\/_cwa\/settings#security$/)
+  await expect(rows).toHaveCount(8)
+  await expect(log.getByTestId('alert')).toHaveCount(0)
+
+  await log.getByRole('button', { name: 'Failed sign-ins' }).click()
+  await expect(rows).toHaveCount(2)
+  await log.getByRole('button', { name: 'Export', exact: true }).click()
+  const confirm = page.getByRole('alertdialog')
+  await expect(confirm).toContainText('The export is recorded in this log.')
+  await settle()
+  await auditShot(page, 'security-export')
+  await confirm.getByLabel(/password/i).first().fill('wrong')
+  await confirm.getByRole('button', { name: 'Export', exact: true }).click()
+  await expect(confirm).toContainText('The password is not correct.')
+  await confirm.getByLabel(/password/i).first().fill('admin')
+  const downloading = page.waitForEvent('download')
+  await confirm.getByRole('button', { name: 'Export', exact: true }).click()
+  const file = await downloading
+  expect(file.suggestedFilename()).toBe('security-log-2026-12-20.csv')
+  expect(await readFile(await file.path(), 'utf8')).toBe('\uFEFFWhen,Event\r\n')
+  expect(exports.at(-1)).toEqual({ query: { event: 'sign_in', outcome: 'failure' }, body: { password: 'admin' } })
+  await expect(confirm).toHaveCount(0)
+
   await page.goto(`${base}/_cwa/settings?actor=${encodeURIComponent(`${apiPrefix}/_/pages/1`)}#security`)
   await expect(log.getByTestId('alert')).toContainText('The API refused the Person filter. Change it, or clear the filters.')
   await log.getByTestId('security-log-clear-filters').click()

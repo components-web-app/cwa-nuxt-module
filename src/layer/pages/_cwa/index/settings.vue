@@ -453,6 +453,7 @@ import { definePageMeta, useCwa, useRequestURL, useHead } from '#imports'
 import { PageCacheWarmInterruptedError } from '#cwa/api/site/page-cache-warm'
 import type { PageCacheWarmFailure, PageCacheWarmProgress, PageCacheWarmSummary } from '#cwa/api/site/page-cache-warm'
 import { options } from '#build/cwa-options'
+import { useSsoStepUp } from '#cwa/composables/internal/sso-step-up'
 import { formatDateTime } from '#cwa/resources/date-time-input'
 import { publishBlocked } from '#cwa/admin/publish-permission'
 import { hasTrash } from '#cwa/admin/components/component-trash'
@@ -462,6 +463,7 @@ import { useHashTab } from '#cwa-layer/_composables/useHashTab'
 import { useAdminAction } from '#cwa-layer/_composables/useAdminAction'
 
 const $cwa = useCwa()
+const ssoStepUp = useSsoStepUp()
 const group = useTemplateRef<InstanceType<typeof FormGroup>>('group')
 
 const linkButton = `cwa:inline-flex cwa:h-control cwa:items-center cwa:px-4 cwa:text-label cwa:no-underline cwa:transition-colors cwa:duration-(--cwa-duration-fast) ${buttonLooks.soft.accent.rest} ${buttonLooks.soft.accent.hover} ${focusRing}`
@@ -777,6 +779,7 @@ function warmPageCache() {
 }
 
 onMounted(() => {
+  ssoStepUp.showLanding()
   if (!contentAdmin) {
     return
   }

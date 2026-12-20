@@ -1,17 +1,17 @@
-// Requests a personal data export, names the downloaded file and words its refusals.
+// Requests a personal data export and words its refusals.
 import type Cwa from '#cwa/cwa'
 import type { CwaConfirmFactor } from '#cwa/types/confirm'
-import { twoFactorRefusal, userIdOf } from './two-factor'
+import type { SavedFile } from '#cwa/utils/save-file'
+import { userIdOf } from './two-factor'
 import { jsonPost, proofBody } from './json-post'
+import { downloadName, downloadRefusal } from './download-file'
 
 export interface PersonalDataProof {
   password: string
   twoFactorCode?: CwaConfirmFactor
 }
 
-export interface PersonalDataExportFile {
-  name: string
-  text: string
+export interface PersonalDataExportFile extends SavedFile {
   truncated: string[]
 }
 
@@ -22,36 +22,8 @@ function exportPath(userIri?: string) {
   return userIri ? `/users/${encodeURIComponent(userIdOf(userIri))}/export` : '/me/export'
 }
 
-function localDate(now: Date) {
-  const pad = (value: number) => String(value).padStart(2, '0')
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
-}
-
-function decodedName(encoded: string) {
-  try {
-    return decodeURIComponent(encoded)
-  }
-  catch {
-    return undefined
-  }
-}
-
-function dispositionName(disposition: string | null | undefined) {
-  if (!disposition) {
-    return undefined
-  }
-  const encoded = /filename\*\s*=\s*(?:UTF-8|utf-8)''([^;]+)/.exec(disposition)?.[1]
-  const decoded = encoded ? decodedName(encoded.trim()) : undefined
-  if (decoded) {
-    return decoded
-  }
-  const plain = /filename\s*=\s*(?:"((?:[^"\\]|\\.)*)"|([^;\s]+))/.exec(disposition)
-  return plain?.[1]?.replace(/\\(.)/g, '$1') ?? plain?.[2]
-}
-
 export function exportFileName(disposition: string | null | undefined, now: Date) {
-  const name = dispositionName(disposition)?.split(/[/\\]/).pop()?.trim()
-  return name || `cwa-data-${localDate(now)}.json`
+  return downloadName(disposition, day => `cwa-data-${day}.json`, now)
 }
 
 export function truncatedLists(data: unknown) {
@@ -73,7 +45,8 @@ export async function requestPersonalDataExport($cwa: Pick<Cwa, 'cwaFetch'>, pro
   const data = response._data
   return {
     name: exportFileName(response.headers.get('content-disposition'), now),
-    text: `${JSON.stringify(data, null, 2)}\n`,
+    content: `${JSON.stringify(data, null, 2)}\n`,
+    type: 'application/json;charset=utf-8',
     truncated: truncatedLists(data),
   }
 }
@@ -89,6 +62,5 @@ export function exportRefusal(error: unknown) {
   if (caught?.statusCode === 404) {
     return 'This user wasn\'t found. They may have been deleted.'
   }
-  const refusal = twoFactorRefusal(error)
-  return refusal.kind === 'failed' || refusal.kind === 'forbidden' || refusal.kind === 'field' ? 'The site couldn\'t prepare the file. Try again.' : refusal.message
+  return downloadRefusal(error)
 }

@@ -10,6 +10,7 @@ const EVENT_WORDS: Record<string, string> = {
   session_refresh: 'Session ended',
   personal_data_exported: 'Personal data downloaded',
   user_forgotten: 'User forgotten',
+  audit_log_exported: 'Security log exported',
   impersonation_started: 'Started acting as another user',
   impersonation_ended: 'Stopped acting as another user',
   password_changed: 'Password changed',
@@ -223,6 +224,9 @@ export function targetName(entry: Pick<AuditLogEntry, 'target'>): string | undef
 
 function targetMention(entry: AuditLogEntry): string | undefined {
   const name = targetName(entry)
+  if (entry.event === 'audit_log_exported') {
+    return name && `${name} ${name === '1' ? 'event' : 'events'}`
+  }
   if (!name || entry.target?.type !== 'User') {
     return name
   }

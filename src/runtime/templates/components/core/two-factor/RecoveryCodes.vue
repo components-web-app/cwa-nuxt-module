@@ -28,7 +28,7 @@ async function copy() {
 }
 
 function download() {
-  saveFile({ name: `recovery-codes-${site.replace(/[^\w.-]+/g, '-')}.txt`, text: file.value, type: 'text/plain;charset=utf-8' })
+  saveFile({ name: `recovery-codes-${site.replace(/[^\w.-]+/g, '-')}.txt`, content: file.value, type: 'text/plain;charset=utf-8' })
   announce('Recovery codes downloaded')
 }
 </script>

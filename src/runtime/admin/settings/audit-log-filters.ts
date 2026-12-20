@@ -1,7 +1,7 @@
 // The security log's filters: reading them from the query, shortcuts, and the query changes that narrow or hide.
 import type { LocationQuery } from 'vue-router'
 import { AUDIT_FIELDS, auditFieldValues, hiddenField } from '#cwa/api/reports/audit-log'
-import type { AuditEvent, AuditField, AuditLogFilters, HiddenAuditField } from '#cwa/api/reports/audit-log'
+import type { AuditEvent, AuditField, AuditLogFilterName, AuditLogFilters, HiddenAuditField } from '#cwa/api/reports/audit-log'
 import { LOG_PERIODS, periodStart } from '#cwa/admin/settings/audit-log-lines'
 import { queryValue, queryValues } from '#cwa/admin/settings/query-filtered-list'
 
@@ -11,6 +11,22 @@ export type SecurityLogPatch = { [K in AuditField | HiddenAuditField]?: string[]
 export const FILTER_KEYS = [...AUDIT_FIELDS, ...AUDIT_FIELDS.map(hiddenField), 'q', 'from', 'to', 'period', 'after', 'before'] as const
 
 export const NO_DATES = { period: undefined, from: undefined, to: undefined, after: undefined, before: undefined }
+
+const FILTER_NAMES: Record<AuditLogFilterName, string> = {
+  actor: 'Person',
+  event: 'Event',
+  outcome: 'Result',
+  source: 'Done through',
+  target: 'Item',
+  clientAddress: 'IP address',
+  userAgent: 'Browser',
+  q: 'Search',
+  dates: 'Dates',
+  page: 'Page',
+}
+export function refusedFilterWords(filter?: AuditLogFilterName) {
+  return filter ? `The API refused the ${FILTER_NAMES[filter]} filter. Change it, or clear the filters.` : 'The API refused these filters. Change them, or clear the filters.'
+}
 
 export interface SecurityLogShortcut {
   label: string

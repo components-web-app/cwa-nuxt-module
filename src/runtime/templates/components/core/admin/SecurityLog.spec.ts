@@ -11,6 +11,11 @@ import type { AuditLogEntry } from '#cwa/api/reports/audit-log'
 import * as cwaComposable from '#cwa/composables/cwa'
 import { httpError } from '../../../../../../test/utils/http-error'
 
+const { confirm, toast, ready } = vi.hoisted(() => ({ confirm: vi.fn(), toast: vi.fn(), ready: vi.fn(async () => true) }))
+vi.mock('#cwa/composables/cwa-confirm', () => ({ useCwaConfirm: () => confirm }))
+vi.mock('#cwa/composables/cwa-toast', () => ({ useCwaToast: () => ({ show: toast, dismiss: vi.fn() }) }))
+vi.mock('#cwa/composables/internal/sso-step-up', () => ({ useSsoStepUp: () => ({ ready, reauthenticate: vi.fn(), showLanding: vi.fn() }) }))
+
 enableAutoUnmount(afterEach)
 
 const CHROME = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
@@ -54,7 +59,8 @@ async function setup(answers: Answer[] = [page([entry('1')])], path = '/_cwa/set
     }
     return value
   })
-  vi.spyOn(cwaComposable, 'useCwa').mockImplementation(() => ({ cwaFetch: { fetch } }) as never)
+  const raw = vi.fn()
+  vi.spyOn(cwaComposable, 'useCwa').mockImplementation(() => ({ cwaFetch: { fetch: Object.assign(fetch, { raw }) }, auth: { user: {} } }) as never)
   router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:any(.*)', component: { render: () => null } }] })
   await router.push(path)
   const wrapper = mount(SecurityLog, {
@@ -68,6 +74,7 @@ async function setup(answers: Answer[] = [page([entry('1')])], path = '/_cwa/set
   return {
     wrapper,
     fetch,
+    raw,
     reads: () => fetch.mock.calls.filter(([path]) => path === '/_/audit_log_entries').map(([, options]) => options.query),
     countReads: () => fetch.mock.calls.filter(([path]) => path === '/_/audit_log_entries/counts').map(([, options]) => options.query),
     rows: () => wrapper.findAll('[data-testid="log-list-line"]').map(row => words(row.element)),
@@ -599,6 +606,98 @@ describe('events that arrive while it is open', () => {
     await message()
     await wait(120000)
     expect(asked()).toHaveLength(1)
+  })
+})
+
+describe('Export', () => {
+  const saved: { name: string, blob: Blob }[] = []
+
+  beforeEach(() => {
+    saved.length = 0
+    confirm.mockReset()
+    toast.mockReset()
+    let made!: Blob
+    vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => {
+      made = blob as Blob
+      return 'blob:log'
+    })
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      saved.push({ name: this.download, blob: made })
+    })
+  })
+
+  async function pressExport(wrapper: Awaited<ReturnType<typeof setup>>['wrapper']) {
+    await wrapper.get('[data-testid="security-log-export"]').trigger('click')
+    await flushPromises()
+  }
+
+  const lines = () => confirm.mock.calls[0]![0].lines.map(({ text }: { text: string }) => text)
+
+  test('asks first, saying what the file holds and that the export is recorded, then for the password, and saves the events the filters show', async () => {
+    const { wrapper, raw } = await setup([page([entry('1')], 125, 2)], '/_cwa/settings?event=sign_in&page=2&upTo=e75#security')
+    raw.mockResolvedValue({ _data: new Blob(['\uFEFFWhen']), headers: new Headers({ 'content-disposition': 'attachment; filename=security-log-2026-12-20.csv' }) })
+    confirm.mockImplementation(async ({ password }) => password.submit('secret', '123456'))
+    await pressExport(wrapper)
+    expect(confirm.mock.calls[0]![0]).toMatchObject({ title: 'Export the security log?', go: 'Export', keep: 'Cancel', tone: 'accent' })
+    expect(lines()).toEqual([
+      'This downloads a CSV file of the events the current filters show.',
+      'The file holds people\'s names and IP addresses, so keep it somewhere safe. The export is recorded in this log.',
+    ])
+    expect(ready).toHaveBeenCalledWith({ button: 'Export', hash: '#security' })
+    expect(raw).toHaveBeenCalledExactlyOnceWith('/_/audit_log_entries/export', expect.objectContaining({ query: { event: 'sign_in' }, body: { password: 'secret', twoFactorCode: '123456' } }))
+    expect(saved.map(({ name }) => name)).toEqual(['security-log-2026-12-20.csv'])
+    expect(saved[0]!.blob.type).toBe('text/csv;charset=utf-8')
+    expect(toast).not.toHaveBeenCalled()
+  })
+
+  test.each([
+    [10000, undefined],
+    [12345, 'Only the newest 10,000 of the 12,345 events are included. Use the filters to export the others.'],
+  ])('with %i events it says beforehand what is left out: %s', async (total, words) => {
+    const { wrapper } = await setup([page([entry('1')], total)])
+    await pressExport(wrapper)
+    expect(lines().find((text: string) => text.startsWith('Only'))).toBe(words)
+  })
+
+  test('a refused export says why, and saves nothing', async () => {
+    const { wrapper, raw } = await setup()
+    raw.mockRejectedValue(httpError(403))
+    confirm.mockImplementation(async ({ password }) => password.submit('secret'))
+    await pressExport(wrapper)
+    expect(toast).toHaveBeenCalledExactlyOnceWith({ tone: 'error', title: 'The security log wasn\'t exported.', description: 'Only a user admin can export the security log.' })
+    expect(saved).toEqual([])
+  })
+
+  test('pressing it again while it asks opens no second dialog', async () => {
+    const { wrapper } = await setup()
+    confirm.mockReturnValue(new Promise(() => {}))
+    await pressExport(wrapper)
+    await pressExport(wrapper)
+    expect(confirm).toHaveBeenCalledTimes(1)
+  })
+
+  test('with no events it is unavailable and says so', async () => {
+    const { wrapper } = await setup([page([])])
+    expect(wrapper.get('[data-testid="security-log-export"]').attributes('aria-disabled')).toBe('true')
+    expect(wrapper.get('[data-testid="security-log-export"]').attributes('title')).toBe('There are no events to export.')
+    await pressExport(wrapper)
+    expect(confirm).not.toHaveBeenCalled()
+    expect(await axe(document.body)).toHaveNoViolations()
+  })
+
+  test('an export shows in the log with how many events it held, which is nothing to narrow to', async () => {
+    const { wrapper, rows } = await setup([page([
+      entry('2', { event: 'audit_log_exported', target: { '@id': null, 'type': 'AuditLog', 'label': '312' } }),
+      entry('1', { event: 'audit_log_exported', target: { '@id': null, 'type': 'AuditLog', 'label': '1' } }),
+    ])])
+    expect(rows()).toEqual([
+      '10:00:00 Security log exported alice · 312 events 192.0.2.10',
+      '10:00:00 Security log exported alice · 1 event 192.0.2.10',
+    ])
+    await openRow(wrapper)
+    expect(document.querySelector('[data-testid="security-filter-target"]')).toBeNull()
+    expect(document.querySelector('[data-testid="security-filter-actor"]')).not.toBeNull()
+    expect(await axe(document.body)).toHaveNoViolations()
   })
 })
 
