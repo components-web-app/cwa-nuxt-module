@@ -4,6 +4,8 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+## [2.0.0-alpha.71] - 2026-12-20
+
 ### Added
 
 - The Security log has a search, a chart of events and failures over time, lists of each filter's values with how many events they have, and Only this and Hide on an entry's details. It needs the API bundle 2.0.0-alpha.78 [#809](https://github.com/components-web-app/cwa-nuxt-module/pull/809)
@@ -999,7 +1001,8 @@ Needs api-components-bundle 2.0.0-alpha.54.
 
 - First tagged release of `@cwa/nuxt`; releases are now published from `v*` tags ([7c61b7c](https://github.com/components-web-app/cwa-nuxt-module/commit/7c61b7ce331ec4a0cb8e76951a5de2ff806ed07a))
 
-[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.70...HEAD
+[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.71...HEAD
+[2.0.0-alpha.71]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.70...v2.0.0-alpha.71
 [2.0.0-alpha.70]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.69...v2.0.0-alpha.70
 [2.0.0-alpha.69]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.68...v2.0.0-alpha.69
 [2.0.0-alpha.68]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.67...v2.0.0-alpha.68
