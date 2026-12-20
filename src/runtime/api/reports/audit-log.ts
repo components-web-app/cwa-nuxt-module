@@ -54,6 +54,8 @@ export interface AuditLogFilters {
   outcome?: string
   from?: string
   to?: string
+  after?: string
+  before?: string
   page?: number
 }
 
@@ -92,8 +94,8 @@ export function auditLogQuery(filters: AuditLogFilters) {
   isAuditEvent(filters.event) && (query.event = filters.event)
   filters.target && (query.target = filters.target)
   isAuditOutcome(filters.outcome) && (query.outcome = filters.outcome)
-  const after = dayStartInstant(filters.from)
-  const before = dayEndInstant(filters.to)
+  const after = filters.after ?? dayStartInstant(filters.from)
+  const before = filters.before ?? dayEndInstant(filters.to)
   after && (query['createdAt[after]'] = after)
   before && (query['createdAt[before]'] = before)
   filters.page && filters.page > 1 && (query.page = String(Math.floor(filters.page)))

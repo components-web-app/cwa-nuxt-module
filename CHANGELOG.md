@@ -10,6 +10,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 - Deleting a component moves it to Trash, with Undo; Site settings' Trash tab restores it, puts it in a new place or deletes it for good. Needs bundle 2.0.0-alpha.77 [#807](https://github.com/components-web-app/cwa-nuxt-module/pull/807)
 
+### Changed
+
+- The Security log shows one line per event that opens in place, folds repeated failures, has a Raw view, periods and shortcuts, and shows what else happened around an event [#808](https://github.com/components-web-app/cwa-nuxt-module/pull/808)
+
 ## [2.0.0-alpha.69] - 2026-12-20
 
 ### Added

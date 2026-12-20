@@ -25,6 +25,14 @@ export function formatDay(value?: string | null): string {
   return parsed.isValid() ? parsed.format('D MMMM YYYY') : ''
 }
 
+export function formatLongDay(value: string): string {
+  return dayjs(toMillisecondPrecision(value)).format('dddd D MMMM YYYY')
+}
+
+export function formatTime(value: string): string {
+  return dayjs(toMillisecondPrecision(value)).format('HH:mm:ss')
+}
+
 function dateTimeOffsetLabel(at?: string | null): string {
   const date = at ? new Date(toMillisecondPrecision(at)) : new Date()
   const offsetMinutes = -(Number.isNaN(date.getTime()) ? new Date() : date).getTimezoneOffset()
