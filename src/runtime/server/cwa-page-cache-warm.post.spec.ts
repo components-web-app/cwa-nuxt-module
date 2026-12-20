@@ -244,7 +244,7 @@ describe('POST /_cwa/page-cache/warm warming', () => {
     expect(response.statusCode).toBe(200)
     expect(response.headers['content-type']).toBe('application/x-ndjson')
     expect(response.headers['x-accel-buffering']).toBe('no')
-    expect(response.headers['cache-control']).toBe('no-store')
+    expect(response.headers['cache-control']).toBe('private, no-store')
 
     const all = await readAll(response)
     expect(all[0]).toEqual({ type: 'start', total: 2 })

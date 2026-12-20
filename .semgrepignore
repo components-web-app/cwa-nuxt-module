@@ -1,0 +1,12 @@
+# Replaces Semgrep's own list, which also skips every build/ folder, src/build included.
+.git/
+.claude/
+.semgrep/
+.nuxt/
+.output/
+node_modules/
+coverage/
+dist/
+*.spec.ts
+*.spec.mjs
+test/browser/rehearsals/

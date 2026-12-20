@@ -28,6 +28,7 @@ flatConfigComposer.override('nuxt/vue/rules', {
   rules: {
     'vue/multi-word-component-names': 'off',
     'vue/no-multiple-template-root': 'off',
+    'vue/no-v-html': 'error',
     'vue/html-comment-content-spacing': [
       'error',
       'always',
@@ -74,6 +75,20 @@ flatConfigComposer.append({
         message: 'src/runtime/build-shared is loaded by module.ts in Node at build time: import only from this folder or a plain package, or use a type import.',
       }],
     }],
+  },
+})
+
+// Their HTML comes from the app's own code at build time, never from stored content, which goes through v-cwa-html.
+flatConfigComposer.append({
+  files: [
+    'src/runtime/templates/components/core/ui/OptionIcon.vue',
+    'src/runtime/templates/components/core/admin/AreaIcon.vue',
+    'src/runtime/templates/components/main/admin/resource-manager/_parts/AddComponentDialog.vue',
+    'src/runtime/templates/components/main/admin/resource-manager/_parts/AddComponentLead.vue',
+    'playground/app/cwa/components/Form/ui/ExampleForm.vue',
+  ],
+  rules: {
+    'vue/no-v-html': 'off',
   },
 })
 
