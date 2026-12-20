@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Fixed
+
+- Site settings and the Dashboard's "Needs attention" load on a site that refuses requests without its own cookie: reading the settings now sends cookies, as saving them does [#798](https://github.com/components-web-app/cwa-nuxt-module/pull/798)
+
 ## [2.0.0-alpha.67] - 2026-12-19
 
 ### Fixed

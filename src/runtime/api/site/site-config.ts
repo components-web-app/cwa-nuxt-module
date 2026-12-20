@@ -48,9 +48,7 @@ export default class SiteConfig {
     })
     let response: CwaResource
     try {
-      response = await this.cwaFetch.fetch('/_/site_config_parameters', {
-        credentials: 'omit',
-      })
+      response = await this.cwaFetch.fetch('/_/site_config_parameters')
     }
     catch (error) {
       this.store.$patch({
