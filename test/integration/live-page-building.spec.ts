@@ -357,6 +357,40 @@ describe('a draft added to a page a visitor has open', () => {
     await vi.waitFor(() => expect(titles()).toEqual(['Live']))
   })
 
+  test.each([
+    ['together', false],
+    ['one at a time, the first to arrive landing on its neighbour\'s number', true],
+  ])('raises no notice when it goes in before others and renumbers them %s', async (_how, apart) => {
+    const { api, deliver, titles, store } = await open({ editor: false, prepare: api => ['One', 'Two', 'Three'].forEach(title => api.addComponent(title)) })
+    expect(titles()).toEqual(['One', 'Two', 'Three'])
+    const draft = api.addDraft('Draft')
+    api.save({ '@id': draft.position, 'sortValue': 1 })
+    api.save({ '@id': '/_/component_positions/1', 'sortValue': 3 })
+    api.save({ '@id': '/_/component_positions/2', 'sortValue': 4 })
+    api.save({ '@id': '/_/component_positions/3', 'sortValue': 5 })
+    for (const iri of [draft.position, draft.group, '/_/component_positions/1', '/_/component_positions/2', '/_/component_positions/3']) {
+      deliver(iri)
+      apart && await settle()
+    }
+    await settle()
+    expect(store.hasNewResources).toBe(false)
+    expect(titles()).toEqual(['One', 'Two', 'Three'])
+    expect(store.current.byId['/_/component_positions/3']!.data!.sortValue).toBe(5)
+  })
+
+  test('still raises the notice when the components a visitor sees change places', async () => {
+    const { api, deliver, titles, store, resourcesManager } = await open({ editor: false, prepare: api => ['One', 'Two'].forEach(title => api.addComponent(title)) })
+    api.save({ '@id': '/_/component_positions/1', 'sortValue': 2 })
+    api.save({ '@id': '/_/component_positions/2', 'sortValue': 1 })
+    deliver('/_/component_positions/1', '/_/component_positions/2')
+    await settle()
+    expect(store.hasNewResources).toBe(true)
+    expect(titles()).toEqual(['One', 'Two'])
+
+    resourcesManager.mergeNewResources()
+    await vi.waitFor(() => expect(titles()).toEqual(['Two', 'One']))
+  })
+
   test('raises the notice when a component is taken down, which stays on the page until Update', async () => {
     const { api, deliver, titles, store, resourcesManager } = await open({ editor: false, prepare: api => api.addComponent('Live') })
     expect(titles()).toEqual(['Live'])

@@ -6,7 +6,8 @@ import type { ComputedRef } from 'vue'
 import type { CwaMercureStoreInterface, MercureStore } from '../../storage/stores/mercure/mercure-store'
 import type { CwaResourcesStoreInterface, ResourcesStore } from '../../storage/stores/resources/resources-store'
 import type { CwaResource } from '../../resources/resource-utils'
-import { CwaResourceTypes, getPublishedResourceIri, getResourceTypeFromIri } from '../../resources/resource-utils'
+import { CwaResourceTypes, getPublishedResourceIri, getResourceTypeFromIri, isCwaResourceSame } from '../../resources/resource-utils'
+import { compareSortValues } from '../../resources/component-position-order'
 import type { CwaFetcherStoreInterface, FetcherStore } from '../../storage/stores/fetcher/fetcher-store'
 import type Fetcher from '../fetcher/fetcher'
 import { encodePathHeader } from '../fetcher/path-header'
@@ -149,12 +150,30 @@ export default class MercureClient {
       return
     }
     const unseen = this.isUnseenChange(resource)
+    const group = this.resourcesStore.current.byId[resource['@id']]?.data?.componentGroup
     this.resourcesStore.saveResource({
       resource,
       path,
       isNew: true,
     })
     unseen && this.resourcesStore.mergeNewResource(resource['@id'])
+    group && this.mergeUnseenOrder(group)
+  }
+
+  private mergeUnseenOrder(group: string) {
+    const { current, new: waiting } = this.resourcesStore
+    const positions: CwaResource[] = (current.byId[group]?.data?.componentPositions ?? [])
+      .map((iri: string) => current.byId[iri]?.data)
+      .filter((position: CwaResource | undefined) => !isEmptyPosition(position))
+    const renumbered = new Map(positions.flatMap((position) => {
+      const next = waiting.byId[position['@id']]?.resource
+      return next && isCwaResourceSame({ ...position, sortValue: next.sortValue }, next) ? [[position['@id'], next.sortValue as number]] : []
+    }))
+    const orderBy = (sortValue: (position: CwaResource) => number | undefined) =>
+      [...positions].sort((a, b) => compareSortValues(sortValue(a), a['@id'], sortValue(b), b['@id'])).map(position => position['@id']).join()
+    if (orderBy(position => position.sortValue) === orderBy(position => renumbered.get(position['@id']) ?? position.sortValue)) {
+      renumbered.forEach((_, iri) => this.resourcesStore.mergeNewResource(iri))
+    }
   }
 
   private isUnseenChange(resource: CwaResource) {
