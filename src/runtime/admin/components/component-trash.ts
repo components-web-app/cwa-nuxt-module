@@ -16,8 +16,7 @@ interface TrashedPlace {
 export function hasTrash($cwa: Cwa): Promise<boolean> {
   const slot = $cwa.services.get('trashPresence', () => ({}))
   slot.answer ??= readBin($cwa).then(() => true, (error) => {
-    const { status } = binRefusal(error)
-    if (status !== 404 && status !== 403) {
+    if (binRefusal(error).status !== 404) {
       slot.answer = undefined
     }
     return false

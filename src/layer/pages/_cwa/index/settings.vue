@@ -454,6 +454,7 @@ import { PageCacheWarmInterruptedError } from '#cwa/api/site/page-cache-warm'
 import type { PageCacheWarmFailure, PageCacheWarmProgress, PageCacheWarmSummary } from '#cwa/api/site/page-cache-warm'
 import { options } from '#build/cwa-options'
 import { formatDateTime } from '#cwa/resources/date-time-input'
+import { publishBlocked } from '#cwa/admin/publish-permission'
 import { hasTrash } from '#cwa/admin/components/component-trash'
 import { useOrphanedFileReport, useOrphanedResourceReport } from '#cwa-layer/_composables/useOrphanReport'
 import { useSiteSettingsForm } from '#cwa-layer/_composables/useSiteSettingsForm'
@@ -472,14 +473,15 @@ const installedExtensions = extensionAreas as CwaExtensionArea[]
 
 const contentAdmin = $cwa.auth.hasRole('ROLE_CMS_ADMIN')
 const securityTab: DialogTab = { key: 'security', label: 'Security log', outsideForm: true }
-const trashTab = ref(false)
+const trashTab: DialogTab = { key: 'trash', label: 'Trash', outsideForm: true }
+const trashFound = ref(false)
 const tabs = computed<[DialogTab, ...DialogTab[]]>(() => contentAdmin
   ? [
       { key: 'general', label: 'General' },
       { key: 'seo', label: 'SEO' },
       { key: 'maintenance', label: 'Maintenance' },
       { key: 'history', label: 'History', outsideForm: true },
-      ...(trashTab.value ? [{ key: 'trash', label: 'Trash', outsideForm: true }] : []),
+      ...(trashFound.value ? [trashTab] : []),
       ...($cwa.auth.hasRole('ROLE_USER_ADMIN') ? [securityTab] : []),
       { key: 'about', label: 'About' },
     ]
@@ -781,9 +783,9 @@ onMounted(() => {
     return
   }
   setApiVersion()
-  if ($cwa.auth.canPublish.value) {
+  if (!publishBlocked($cwa)) {
     hasTrash($cwa).then((has) => {
-      trashTab.value = has
+      trashFound.value = has
     })
   }
   loadOrphanReport()
