@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'vitest'
 import { AUDIT_EVENTS } from '#cwa/api/reports/audit-log'
 import type { AuditLogEntry } from '#cwa/api/reports/audit-log'
-import { actedByAssistant, AUDIT_EVENT_GROUPS, browserName, entryResult, entryActor, entryImpersonator, entryPerson, entrySummary, entryProvider, eventWords, isUnknownUsername, reasonWords, targetName, userWords } from './audit-log-values'
+import { actedByAssistant, browserName, entryResult, entryActor, entryImpersonator, entryPerson, entrySummary, entryProvider, eventWords, isUnknownUsername, reasonWords, targetName, userWords } from './audit-log-values'
 
 function entry(overrides: Partial<AuditLogEntry> = {}): AuditLogEntry {
   return {
@@ -22,9 +22,7 @@ function entry(overrides: Partial<AuditLogEntry> = {}): AuditLogEntry {
 }
 
 describe('an event in words', () => {
-  test('every event the API takes is in exactly one group of the filter and has words of its own', () => {
-    const grouped = AUDIT_EVENT_GROUPS.flatMap(({ events }) => events)
-    expect([...grouped].sort()).toEqual([...AUDIT_EVENTS].sort())
+  test('every event the API takes has words of its own', () => {
     for (const event of AUDIT_EVENTS) {
       expect(eventWords({ event, outcome: 'success' })).not.toBe(event)
       expect(eventWords({ event, outcome: 'success' })).not.toMatch(/_/)
@@ -74,7 +72,7 @@ describe('an event in words', () => {
 
   test.each([
     ['idle_timeout', 'Session ended after inactivity'],
-    ['session_revoked', 'Session ended'],
+    ['session_revoked', 'Ended session used again'],
     ['session_expired', 'Session reached its maximum length'],
     [null, 'Session ended'],
   ])('a session that ended with the reason %s reads “%s”, and its reason is not repeated after it', (reason, words) => {
@@ -83,7 +81,10 @@ describe('an event in words', () => {
     expect(entrySummary(ended)).toBe('alice')
   })
 
-  test('a refused session refresh is the API\'s failure but is shown neutrally, while any other failure is a failure', () => {
+  test('a session that timed out is the API\'s failure but is shown neutrally, while an ended session used again, which can be a stolen one, is a failure as any other is', () => {
+    expect(entryResult(entry({ event: 'session_refresh', outcome: 'failure', reason: 'session_expired' }))).toBe('neutral')
+    expect(entryResult(entry({ event: 'session_refresh', outcome: 'failure', reason: 'session_revoked' }))).toBe('failure')
+    expect(entryResult(entry({ event: 'access_denied', outcome: 'failure', reason: 'session_expired' }))).toBe('failure')
     expect(entryResult(entry({ event: 'session_refresh', outcome: 'failure', reason: 'idle_timeout' }))).toBe('neutral')
     expect(entryResult(entry({ event: 'session_refresh', outcome: 'success' }))).toBe('success')
     expect(entryResult(entry({ outcome: 'failure', reason: 'invalid_credentials' }))).toBe('failure')
@@ -99,7 +100,7 @@ describe('an event in words', () => {
 
   test.each([
     ['invalid_token', 'Sign-in token refused'],
-    ['session_revoked', 'Session ended'],
+    ['session_revoked', 'Ended session used again'],
   ])('a refused credential with the reason %s reads “%s” after Access refused', (reason, words) => {
     const denied = entry({ event: 'access_denied', outcome: 'failure', reason, target: null })
     expect(eventWords(denied)).toBe('Access refused')
@@ -110,11 +111,6 @@ describe('an event in words', () => {
     const denied = entry({ event: 'access_denied', outcome: 'failure', reason: 'cannot_publish', target: { '@id': '/component/html_contents/1', 'type': 'HtmlContent' } })
     expect(entrySummary(denied)).toBe('alice · Cannot publish')
   })
-
-  test('lists access_denied under Access in the event filter', () => {
-    expect(AUDIT_EVENT_GROUPS.find(({ group }) => group === 'Access')?.events).toEqual(['access_denied'])
-  })
-
   test('no reason has no words', () => {
     expect(reasonWords(null)).toBeUndefined()
   })
