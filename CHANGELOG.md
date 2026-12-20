@@ -8,6 +8,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 - The manager bar's History tab steps through a component's earlier versions, shows each one on the page and in its tabs without changing anything, and restores the one you choose [#646](https://github.com/components-web-app/cwa-nuxt-module/issues/646) [#805](https://github.com/components-web-app/cwa-nuxt-module/pull/805)
 - `useCwaResourceModel` and `useCwaResourceUpload` return `readOnly`, true while an earlier version of the component is shown, so an editor can show plain text instead [#805](https://github.com/components-web-app/cwa-nuxt-module/pull/805)
+- Deleting a component moves it to Trash, with Undo; Site settings' Trash tab restores it, puts it in a new place or deletes it for good. Needs bundle 2.0.0-alpha.77 [#PR]
 
 ### Changed
 
