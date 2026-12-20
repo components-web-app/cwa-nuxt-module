@@ -4,6 +4,17 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+## [2.0.0-alpha.72] - 2026-12-20
+
+### Added
+
+- The Security log's pages keep their place while new events arrive, and a button above it says how many are new, at once over Mercure or within a minute without it. It needs the API bundle 2.0.0-alpha.79 [#811](https://github.com/components-web-app/cwa-nuxt-module/pull/811)
+- The Security log has an Export button, which downloads the events its filters show as a CSV file after your password and code. It needs the API bundle 2.0.0-alpha.79 [#811](https://github.com/components-web-app/cwa-nuxt-module/pull/811)
+
+### Changed
+
+- Site settings' History shows one line per version under its day, as the Security log does, and opens each one, its preview and Restore in place [#811](https://github.com/components-web-app/cwa-nuxt-module/pull/811)
+
 ## [2.0.0-alpha.71] - 2026-12-20
 
 ### Added
@@ -998,7 +1009,8 @@ Needs api-components-bundle 2.0.0-alpha.54.
 
 - First tagged release of `@cwa/nuxt`; releases are now published from `v*` tags ([7c61b7c](https://github.com/components-web-app/cwa-nuxt-module/commit/7c61b7ce331ec4a0cb8e76951a5de2ff806ed07a))
 
-[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.71...HEAD
+[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.72...HEAD
+[2.0.0-alpha.72]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.71...v2.0.0-alpha.72
 [2.0.0-alpha.71]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.70...v2.0.0-alpha.71
 [2.0.0-alpha.70]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.69...v2.0.0-alpha.70
 [2.0.0-alpha.69]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.68...v2.0.0-alpha.69

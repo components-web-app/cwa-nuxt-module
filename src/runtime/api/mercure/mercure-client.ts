@@ -12,6 +12,7 @@ import type { CwaFetcherStoreInterface, FetcherStore } from '../../storage/store
 import type Fetcher from '../fetcher/fetcher'
 import { encodePathHeader } from '../fetcher/path-header'
 import type { RealtimeEvent } from '#cwa/admin/realtime/presence'
+import type { AuditLogUpdateEvent } from '#cwa/admin/settings/new-audit-log-events'
 import { useProcess } from '#cwa/utils/process'
 
 const HUB_SOURCE = '/_/site_config_parameters'
@@ -23,6 +24,7 @@ const CONTENT_PROPERTIES: Partial<Record<CwaResourceTypes, string[]>> = {
   [CwaResourceTypes.COMPONENT]: ['componentGroups', 'publishedResource'],
 }
 const REALTIME_EVENT_TYPE = 'CwaRealtimeEvent'
+const AUDIT_LOG_UPDATE_TYPE = 'CwaAuditLogUpdate'
 const RECONNECT_FIRST_MS = 2000
 const RECONNECT_MAX_MS = 60000
 
@@ -61,7 +63,7 @@ export default class MercureClient {
   private fetcher?: Fetcher
   private sink?: MercureSink
   public onPushed?: (iri: string) => void
-  public onLinkHeader?: (link: string) => void
+  public onLinkHeader?: (link: string, answeredBy: string) => void
   public readonly wentLive = new Map<string, string>()
   private readonly requestCount = shallowRef<ComputedRef<number>>()
   private readonly requestsInProgress: ComputedRef<boolean>
@@ -130,10 +132,10 @@ export default class MercureClient {
     this.listenForOnline()
   }
 
-  private async findHub() {
-    const response = await this.fetcher!.fetch({ path: HUB_SOURCE, noQuery: true, background: true }).response.catch(() => undefined)
+  public async findHub(source = HUB_SOURCE) {
+    const response = await this.fetcher!.fetch({ path: source, noQuery: true, background: true }).response.catch(() => undefined)
     const link = response?.headers.get('link')
-    link && this.onLinkHeader?.(link)
+    link && this.onLinkHeader?.(link, response!.url)
     this.hub && this.init()
   }
 
@@ -295,6 +297,10 @@ export default class MercureClient {
 
     if (mercureMessage.data?.['@type'] === REALTIME_EVENT_TYPE) {
       this.sink?.receiveEvent(mercureMessage.data as RealtimeEvent)
+      return
+    }
+    if (mercureMessage.data?.['@type'] === AUDIT_LOG_UPDATE_TYPE) {
+      window.dispatchEvent(new Event('cwa:audit-log-update' satisfies AuditLogUpdateEvent))
       return
     }
     if (mercureMessage.data && this.sink?.isOwnEcho(mercureMessage.data)) {

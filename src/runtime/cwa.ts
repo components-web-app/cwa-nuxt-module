@@ -183,6 +183,11 @@ export default class Cwa {
     this.sessionStart = hydrated.then(start).catch(error => console.error('Could not check the session', error))
   }
 
+  /** @internal */
+  public connectMercure(source: string) {
+    this.mercure.connect(source)
+  }
+
   private startRealtime() {
     afterHydration(this.nuxtApp, () => this.services.get('realtimeWatch', () => watchRealtime({
       $cwa: this,

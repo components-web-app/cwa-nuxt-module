@@ -5,6 +5,7 @@ import Alert from '../../ui/Alert.vue'
 import Button from '../../ui/Button.vue'
 import XMarkIcon from '../../ui/icon/XMarkIcon.vue'
 import ChevronGlyph from './ChevronGlyph.vue'
+import { belongsToOpenControl } from './escape-owner'
 import { focusRingInset } from './focus-ring'
 import { hoverRow } from './kit-looks'
 
@@ -16,7 +17,7 @@ export interface LogListLine {
   end?: string
   count?: number
   failed?: boolean
-  raw: string
+  raw?: string
 }
 
 export interface LogListDay {
@@ -50,6 +51,16 @@ function move(event: KeyboardEvent, by: 1 | -1) {
   const lines = [...root.value!.querySelectorAll<HTMLElement>('[data-testid="log-list-line"]')]
   const next = lines[lines.indexOf(event.currentTarget as HTMLElement) + by]
   next?.focus()
+}
+
+function closeFromInside(event: KeyboardEvent) {
+  const detail = event.currentTarget as HTMLElement
+  if (event.defaultPrevented || belongsToOpenControl(event, detail)) {
+    return
+  }
+  event.preventDefault()
+  opened.value = undefined
+  detail.parentElement?.querySelector<HTMLElement>('[data-testid="log-list-line"]')?.focus()
 }
 
 async function focusList(options?: FocusOptions) {
@@ -172,6 +183,7 @@ defineExpose({ focusList })
               :id="`${id}-${dayIndex}-${index}`"
               data-testid="log-list-detail"
               class="cwa:bg-surface-hover cwa:px-4 cwa:pt-2 cwa:pb-5 cwa:@xl:ps-[7.25rem]"
+              @keydown.esc="closeFromInside"
             >
               <slot
                 name="detail"

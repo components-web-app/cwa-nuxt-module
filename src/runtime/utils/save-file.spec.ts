@@ -17,7 +17,7 @@ test('saving makes a blob of the type given, clicks a download link named after 
     clicked.push([this.download, this.getAttribute('href'), this.isConnected])
   })
 
-  saveFile({ name: 'personal-data-1.json', text: '{}\n', type: 'application/json;charset=utf-8' })
+  saveFile({ name: 'personal-data-1.json', content: '{}\n', type: 'application/json;charset=utf-8' })
 
   const blob = createObjectURL.mock.calls[0]![0]
   expect(blob.type).toBe('application/json;charset=utf-8')

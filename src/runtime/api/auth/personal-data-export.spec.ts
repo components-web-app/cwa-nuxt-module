@@ -66,7 +66,7 @@ describe('the request', () => {
     const { raw, $cwa } = api(data)
     const file = await requestPersonalDataExport($cwa, { password: 'secret', twoFactorCode: '123456' }, undefined, now)
     expect(raw).toHaveBeenCalledWith('/me/export', expect.objectContaining({ method: 'POST', headers: { 'content-type': 'application/json' }, body: { password: 'secret', twoFactorCode: '123456' }, retry: 0 }))
-    expect(file).toEqual({ name: 'personal-data-1.json', text: `${JSON.stringify(data, null, 2)}\n`, truncated: ['security log'] })
+    expect(file).toEqual({ name: 'personal-data-1.json', content: `${JSON.stringify(data, null, 2)}\n`, type: 'application/json;charset=utf-8', truncated: ['security log'] })
   })
 
   test('another user\'s goes to /users/{id}/export, and an empty password or a missing code is left out', async () => {

@@ -161,7 +161,6 @@ function onRestored(result: RestoreResult | undefined) {
     <ChangeHistoryEntryDialog
       v-if="opened"
       :entry="opened"
-      :filterable="false"
       @close="opened = undefined"
       @restored="onRestored"
     />

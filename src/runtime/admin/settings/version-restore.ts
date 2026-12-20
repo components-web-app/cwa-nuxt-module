@@ -30,6 +30,8 @@ export interface VersionRestoreOps {
   changed: () => unknown
 }
 
+export type VersionRestore = ReturnType<typeof useVersionRestore>
+
 export function useVersionRestore($cwa: Cwa, entry: () => ChangeHistoryVersion, { preview = shallowRef<RestorePreview>(), restored, changed }: VersionRestoreOps) {
   const confirm = useCwaConfirm()
   const toast = useCwaToast()

@@ -11,7 +11,7 @@ export const AUDIT_EVENTS = [
   'assistant_connected', 'assistant_live_changes_enabled', 'assistant_live_changes_disabled', 'assistant_disconnected',
   'site_setting_changed',
   'sso_linked', 'sso_unlinked',
-  'personal_data_exported', 'user_forgotten',
+  'personal_data_exported', 'user_forgotten', 'audit_log_exported',
   'impersonation_started', 'impersonation_ended',
   'access_denied',
 ] as const
@@ -88,6 +88,8 @@ export type AuditLogFilters = Partial<Record<AuditField | HiddenAuditField, stri
   after?: string
   before?: string
   page?: number
+  upTo?: string
+  newerThan?: string
 }
 
 export type AuditLogFilterName = AuditField | 'q' | 'dates' | 'page'
@@ -100,7 +102,7 @@ export type AuditLogRefusal
 
 type AuditLogApi = Pick<Cwa, 'cwaFetch'>
 
-const PATH = '/_/audit_log_entries'
+export const AUDIT_LOG_PATH = '/_/audit_log_entries'
 const TIMEOUT = 15000
 const NAMED_FILTERS: [RegExp, AuditLogFilterName][] = [
   [/^createdAt\b/, 'dates'],
@@ -133,12 +135,14 @@ export function auditLogQuery(filters: AuditLogFilters) {
   const before = filters.before ?? dayEndInstant(filters.to)
   after && (query['createdAt[after]'] = after)
   before && (query['createdAt[before]'] = before)
+  filters.newerThan && (query.newerThan = filters.newerThan)
+  filters.upTo && (query.upTo = filters.upTo)
   filters.page && filters.page > 1 && (query.page = String(Math.floor(filters.page)))
   return query
 }
 
-export async function readAuditLog($cwa: AuditLogApi, filters: AuditLogFilters) {
-  const answer = await $cwa.cwaFetch.fetch<AuditLogPage>(PATH, { query: auditLogQuery(filters), timeout: TIMEOUT, cache: 'no-store' })
+export async function readAuditLog($cwa: AuditLogApi, filters: AuditLogFilters, { background = false }: { background?: boolean } = {}) {
+  const answer = await $cwa.cwaFetch.fetch<AuditLogPage>(AUDIT_LOG_PATH, { query: auditLogQuery(filters), timeout: TIMEOUT, cache: 'no-store', ...(background && { background, retry: 0 }) })
   if (!answer || !Array.isArray(answer.entries) || typeof answer.totalItems !== 'number') {
     throw new Error('The API did not answer with the security log')
   }
@@ -146,11 +150,16 @@ export async function readAuditLog($cwa: AuditLogApi, filters: AuditLogFilters) 
 }
 
 export async function readAuditLogCounts($cwa: AuditLogApi, { page: _page, ...filters }: AuditLogFilters, buckets: number) {
-  const answer = await $cwa.cwaFetch.fetch<AuditLogCounts>(`${PATH}/counts`, { query: { ...auditLogQuery(filters), buckets: String(buckets) }, timeout: TIMEOUT, cache: 'no-store' })
+  const answer = await $cwa.cwaFetch.fetch<AuditLogCounts>(`${AUDIT_LOG_PATH}/counts`, { query: { ...auditLogQuery(filters), buckets: String(buckets) }, timeout: TIMEOUT, cache: 'no-store' })
   if (!answer || !Array.isArray(answer.buckets) || !answer.values) {
     throw new Error('The API did not answer with the security log\'s counts')
   }
   return answer
+}
+
+export function isUnknownPlace(error: unknown) {
+  const { statusCode, data } = (error ?? {}) as FetchError
+  return statusCode === 400 && data?.parameter === 'upTo'
 }
 
 function namedFilter(text: unknown): AuditLogFilterName | undefined {
