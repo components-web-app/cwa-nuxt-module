@@ -43,9 +43,10 @@ test('it never reaches the resource updates, and no other message is taken for o
 
 test('looking for the hub connects to the one a response names, so a log opened at its own address hears of new events', async () => {
   const { source, client, heard, store } = connected('')
-  const fetch = vi.fn(() => ({ response: Promise.resolve({ headers: new Headers({ link: 'the hub' }) }) }))
+  const fetch = vi.fn(() => ({ response: Promise.resolve({ url: 'https://api.test/_/audit_log_entries', headers: new Headers({ link: 'the hub' }) }) }))
   client.setFetcher({ fetch } as never)
-  client.onLinkHeader = () => {
+  client.onLinkHeader = (link, answeredBy) => {
+    expect([link, answeredBy]).toEqual(['the hub', 'https://api.test/_/audit_log_entries'])
     store.useStore().hub = 'https://example.com/hub'
   }
   await client.findHub('/_/audit_log_entries')

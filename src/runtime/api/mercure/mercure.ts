@@ -25,7 +25,7 @@ export default class Mercure {
     this.fetcher && client.setFetcher(this.fetcher)
     this.requestCount && client.setRequestCount(this.requestCount)
     client.setSink(this.sink)
-    client.onLinkHeader = link => this.setMercureHubFromLinkHeader(link)
+    client.onLinkHeader = (link, answeredBy) => this.setMercureHubFromLinkHeader(link, answeredBy)
     client.onPushed = iri => this.goLive.loaded?.pushed(iri)
     return client
   }))
@@ -61,7 +61,7 @@ export default class Mercure {
     this.client.loaded?.setSink(sink)
   }
 
-  public setMercureHubFromLinkHeader(linkHeader: string) {
+  public setMercureHubFromLinkHeader(linkHeader: string, answeredBy?: string) {
     if (this.mercureStore.hub) {
       return
     }
@@ -73,7 +73,7 @@ export default class Mercure {
     }
 
     const { hub } = storeToRefs(this.mercureStore)
-    hub.value = matches[1]
+    hub.value = answeredBy ? new URL(matches[1], answeredBy).href : matches[1]
     logger.debug('Mercure hub set', this.mercureStore.hub)
   }
 

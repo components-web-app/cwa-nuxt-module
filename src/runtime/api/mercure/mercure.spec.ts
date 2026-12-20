@@ -348,4 +348,14 @@ describe('connecting for a page that has read nothing naming the hub', () => {
     await flushPromises()
     expect(MercureClient).not.toHaveBeenCalled()
   })
+
+  test.each([
+    ['a relative address is resolved against the API that answered', '</.well-known/mercure>; rel="mercure"', 'https://api.test/.well-known/mercure'],
+    ['a full address is kept', '<https://hub.test/.well-known/mercure>; rel="mercure"', 'https://hub.test/.well-known/mercure'],
+  ])('%s', async (_, link, hub) => {
+    createMercure().connect('/_/audit_log_entries')
+    await vi.waitFor(() => expect(client().findHub).toHaveBeenCalled())
+    client().onLinkHeader(link, 'https://api.test/_api/_/audit_log_entries')
+    expect(mercureStoreDef.useStore().hub).toBe(hub)
+  })
 })

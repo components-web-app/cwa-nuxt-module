@@ -63,7 +63,7 @@ export default class MercureClient {
   private fetcher?: Fetcher
   private sink?: MercureSink
   public onPushed?: (iri: string) => void
-  public onLinkHeader?: (link: string) => void
+  public onLinkHeader?: (link: string, answeredBy: string) => void
   public readonly wentLive = new Map<string, string>()
   private readonly requestCount = shallowRef<ComputedRef<number>>()
   private readonly requestsInProgress: ComputedRef<boolean>
@@ -135,7 +135,7 @@ export default class MercureClient {
   public async findHub(source = HUB_SOURCE) {
     const response = await this.fetcher!.fetch({ path: source, noQuery: true, background: true }).response.catch(() => undefined)
     const link = response?.headers.get('link')
-    link && this.onLinkHeader?.(link)
+    link && this.onLinkHeader?.(link, response!.url)
     this.hub && this.init()
   }
 
