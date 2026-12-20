@@ -206,8 +206,8 @@ const countText = computed(() => {
   if (typeof total !== 'number') {
     return undefined
   }
-  const failures = counts.value && !counting.value ? counts.value.failures - counts.value.timedOut : 0
-  return `${total} ${total === 1 ? 'event' : 'events'}${failures ? `, ${failures} failed` : ''}`
+  const { failures = 0, timedOut = 0 } = (!counting.value && counts.value) || {}
+  return [`${total} ${total === 1 ? 'event' : 'events'}`, failures > timedOut && `${failures - timedOut} failed`, timedOut && `${timedOut} timed out`].filter(Boolean).join(', ')
 })
 
 async function narrow(patch: Parameters<typeof setQuery>[0], options?: FocusOptions) {

@@ -730,15 +730,23 @@ describe('the chart and the counts', () => {
   })
   const values = (wrapper: Awaited<ReturnType<typeof setup>>['wrapper'], key: string) => wrapper.findAll(`aside [data-testid="filter-counts-${key}"] [data-testid="filter-counts-value"]`)
 
-  test('sessions that timed out are not failures in the chart or the total, so an ordinary day is not red', async () => {
+  test('sessions that timed out are not failures in the chart, so an ordinary day is not red, and the total names them apart, as the Failed filter counts both', async () => {
     const { wrapper, countReads } = await setup([page([entry('1')], 51)], undefined, COUNTS)
     expect(countReads()).toEqual([{ buckets: '30' }])
-    expect(wrapper.get('[data-testid="security-log-count"]').text()).toBe('51 events, 23 failed')
+    expect(wrapper.get('[data-testid="security-log-count"]').text()).toBe('51 events, 23 failed, 4 timed out')
     expect(wrapper.findAll('[data-testid="activity-bar"]').map(bar => bar.attributes('aria-label'))).toEqual([
       'Sunday 20 December 2026, 15:00:00 to 16:00:00: 8 events',
       'Sunday 20 December 2026, 16:00:00 to 17:00:00: 43 events, 23 failed',
     ])
     expect(await axe(document.body)).toHaveNoViolations()
+  })
+
+  test('only what there is is named beside the total', async () => {
+    const timedOut = await setup([page([entry('1')], 4)], undefined, countsOf({ totalItems: 4, failures: 4, timedOut: 4 }))
+    expect(timedOut.wrapper.get('[data-testid="security-log-count"]').text()).toBe('4 events, 4 timed out')
+    timedOut.wrapper.unmount()
+    const { wrapper } = await setup([page([entry('1')], 4)], undefined, countsOf({ totalItems: 4, failures: 1 }))
+    expect(wrapper.get('[data-testid="security-log-count"]').text()).toBe('4 events, 1 failed')
   })
 
   test('pressing a bar looks at that time alone, keeping the other filters, and moves the focus to the list', async () => {
@@ -790,7 +798,7 @@ describe('the chart and the counts', () => {
     await flushPromises()
     answers[0]!(countsOf({ failures: 99 }))
     await flushPromises()
-    expect(wrapper.get('[data-testid="security-log-count"]').text()).toBe('51 events, 23 failed')
+    expect(wrapper.get('[data-testid="security-log-count"]').text()).toBe('51 events, 23 failed, 4 timed out')
   })
 
   test('counts that fail leave the list in place, say so, and can be tried again', async () => {
