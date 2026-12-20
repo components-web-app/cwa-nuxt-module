@@ -8,6 +8,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 - The readiness check and the page cache warm answer `private, no-store`, so a shared cache never hands one request's answer to another [#799](https://github.com/components-web-app/cwa-nuxt-module/pull/799)
 - The error page shows a development error's message as text, never as HTML [#799](https://github.com/components-web-app/cwa-nuxt-module/pull/799)
+- Site settings and the Dashboard's "Needs attention" load on a site that refuses requests without its own cookie: reading the settings now sends cookies, as saving them does [#798](https://github.com/components-web-app/cwa-nuxt-module/pull/798)
 
 ## [2.0.0-alpha.67] - 2026-12-19
 

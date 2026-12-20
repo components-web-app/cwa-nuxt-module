@@ -1,7 +1,8 @@
 // @vitest-environment nuxt
-import { describe, expect, test, vi, beforeEach } from 'vitest'
+import { afterEach, describe, expect, test, vi, beforeEach } from 'vitest'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import SiteConfig from '#cwa/api/site/site-config'
+import CwaFetch from '#cwa/api/fetcher/cwa-fetch'
 import { createPinia, setActivePinia } from 'pinia'
 import { SiteConfigStore } from '#cwa/storage/stores/site-config/site-config-store'
 import { defaultSiteConfig } from '#cwa/build-shared/site-config'
@@ -25,6 +26,7 @@ function buildSiteConfig(opts: {
   getConfig?: Record<string, any>
   userConfig?: Record<string, any>
   fetchResponse?: any
+  cwaFetch?: CwaFetch
 } = {}) {
   const mockPatch = vi.fn((patch: Record<string, any>) => {
     Object.assign(mockStore, patch, patch.config ? { getConfig: patch.config } : {})
@@ -45,7 +47,7 @@ function buildSiteConfig(opts: {
     useStore: vi.fn().mockReturnValue(mockStore),
   }
 
-  const siteConfig = new SiteConfig(mockCwaFetch, mockStoreDefinition, opts.userConfig ?? {})
+  const siteConfig = new SiteConfig(opts.cwaFetch ?? mockCwaFetch, mockStoreDefinition, opts.userConfig ?? {})
 
   return { siteConfig, mockStore, mockPatch, mockFetch, mockGetRequestOptions }
 }
@@ -53,6 +55,10 @@ function buildSiteConfig(opts: {
 describe('SiteConfig', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
   })
 
   describe('loadConfig', () => {
@@ -71,10 +77,16 @@ describe('SiteConfig', () => {
       expect(mockPatch).toHaveBeenLastCalledWith({ isLoading: false })
     })
 
-    test('fetches from /_/site_config_parameters with credentials: omit', async () => {
-      const { siteConfig, mockFetch } = buildSiteConfig()
-      await siteConfig.loadConfig()
-      expect(mockFetch).toHaveBeenCalledWith('/_/site_config_parameters', { credentials: 'omit' })
+    test('sends the browser\'s cookies, so the settings load on a site that refuses requests without its own cookie', async () => {
+      const browserFetch = vi.fn(async (_request: RequestInfo | URL, _init?: RequestInit) => Response.json({ member: [{ key: 'siteName', value: 'Private demo' }] }))
+      vi.stubGlobal('fetch', browserFetch)
+      const { siteConfig } = buildSiteConfig({ cwaFetch: new CwaFetch('https://demo.example/_api') })
+
+      expect((await siteConfig.loadConfig()).siteName).toBe('Private demo')
+      expect(browserFetch).toHaveBeenCalledOnce()
+      const [request, init] = browserFetch.mock.calls[0]!
+      expect(String(request)).toBe('https://demo.example/_api/_/site_config_parameters')
+      expect(init?.credentials).toBe('include')
     })
 
     test('patches store with resolved config', async () => {
@@ -264,11 +276,11 @@ describe('SiteConfig', () => {
     test('a save before loadConfig reads what is stored first, so a stored key is changed, a new one created and an equal one not sent', async () => {
       const { fetch, siteConfig } = realStore()
       await siteConfig.loadRenderConfig()
-      fetch.mockReset().mockImplementation(async (_path: string, { body }: any) => body ?? fetchResponse)
+      fetch.mockReset().mockImplementation(async (_path: string, options?: any) => options?.body ?? fetchResponse)
 
       await expect(siteConfig.saveConfig({ siteName: 'Kitchens', robotsText: 'User-agent: x', indexable: false })).resolves.toEqual([])
 
-      expect(fetch.mock.calls.map(([path, { method }]) => [path, method])).toEqual([
+      expect(fetch.mock.calls.map(([path, options]) => [path, options?.method])).toEqual([
         ['/_/site_config_parameters', undefined],
         ['/_/site_config_parameters/robotsText', 'PATCH'],
         ['/_/site_config_parameters', 'POST'],
