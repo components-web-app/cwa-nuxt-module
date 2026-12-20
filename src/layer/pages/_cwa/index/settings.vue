@@ -351,7 +351,7 @@
           <Trash v-if="trashShown" />
         </template>
         <template #security>
-          <SecurityLog v-if="securityShown" />
+          <SecurityLog v-if="tab === 'security'" />
         </template>
         <template #about>
           <CwaUiFormSection title="CWA version">
@@ -539,11 +539,9 @@ const SecurityLog = defineAsyncComponent(() => import('#cwa/templates/components
 const Trash = defineAsyncComponent(() => import('#cwa/templates/components/core/admin/Trash.vue'))
 const historyShown = ref(false)
 const trashShown = ref(false)
-const securityShown = ref(false)
 watch(tab, (key) => {
   key === 'history' && (historyShown.value = true)
   key === 'trash' && (trashShown.value = true)
-  key === 'security' && (securityShown.value = true)
 }, { immediate: true })
 
 const {

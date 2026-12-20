@@ -135,13 +135,14 @@ export function auditLogQuery(filters: AuditLogFilters) {
   const before = filters.before ?? dayEndInstant(filters.to)
   after && (query['createdAt[after]'] = after)
   before && (query['createdAt[before]'] = before)
+  filters.newerThan && (query.newerThan = filters.newerThan)
   filters.upTo && (query.upTo = filters.upTo)
   filters.page && filters.page > 1 && (query.page = String(Math.floor(filters.page)))
   return query
 }
 
-export async function readAuditLog($cwa: AuditLogApi, filters: AuditLogFilters) {
-  const answer = await $cwa.cwaFetch.fetch<AuditLogPage>(PATH, { query: auditLogQuery(filters), timeout: TIMEOUT, cache: 'no-store' })
+export async function readAuditLog($cwa: AuditLogApi, filters: AuditLogFilters, { background = false }: { background?: boolean } = {}) {
+  const answer = await $cwa.cwaFetch.fetch<AuditLogPage>(PATH, { query: auditLogQuery(filters), timeout: TIMEOUT, cache: 'no-store', ...(background && { background, retry: 0 }) })
   if (!answer || !Array.isArray(answer.entries) || typeof answer.totalItems !== 'number') {
     throw new Error('The API did not answer with the security log')
   }

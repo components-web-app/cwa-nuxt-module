@@ -387,6 +387,221 @@ describe('a place kept while new events arrive', () => {
   })
 })
 
+describe('events that arrive while it is open', () => {
+  type Live = (query: Record<string, string>) => unknown
+
+  async function live(answer: Live, { first = page([entry('e9')], 125), path }: { first?: Answer, path?: string } = {}) {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
+    const mounted = await setup([first], path)
+    const answerOther = mounted.fetch.getMockImplementation()!
+    const background = () => mounted.fetch.mock.calls.filter(([, options]) => options.background)
+    mounted.fetch.mockImplementation(async (path: string, options: any = {}) => {
+      if (!options.background) {
+        return answerOther(path, options)
+      }
+      const value = await answer(options.query)
+      if (value instanceof Error) {
+        throw value
+      }
+      return value
+    })
+    return {
+      ...mounted,
+      background,
+      asked: () => background().map(([, options]) => options.query),
+      button: () => mounted.wrapper.find('[data-testid="security-log-new"]'),
+      async message() {
+        window.dispatchEvent(new Event('cwa:audit-log-update'))
+        await flushPromises()
+      },
+      async wait(ms: number) {
+        await vi.advanceTimersByTimeAsync(ms)
+        await flushPromises()
+      },
+    }
+  }
+
+  function visible(state: DocumentVisibilityState) {
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state)
+  }
+
+  test('a message reads how many are newer than the first event, in the background and never retried, and says so politely in a button, moving no line', async () => {
+    const { wrapper, message, asked, background, button, rows } = await live(() => page([entry('e12'), entry('e11'), entry('e10')], 3))
+    const before = rows()
+    const status = wrapper.get('[data-testid="security-log-count"]').element.parentElement!.querySelector('[role="status"]')!
+    expect(status.textContent).toBe('')
+    await message()
+    expect(asked()).toEqual([{ newerThan: 'e9' }])
+    expect(background()[0]).toEqual(['/_/audit_log_entries', expect.objectContaining({ background: true, retry: 0 })])
+    expect(button().text()).toBe('3 new events')
+    expect(status.contains(button().element)).toBe(true)
+    expect(rows()).toEqual(before)
+    vi.useRealTimers()
+    expect(await axe(document.body)).toHaveNoViolations()
+  })
+
+  test('one new event is singular, and none shows nothing', async () => {
+    let total = 0
+    const { message, button } = await live(() => page([], total))
+    await message()
+    expect(button().exists()).toBe(false)
+    total = 1
+    await message()
+    expect(button().text()).toBe('1 new event')
+  })
+
+  test('each message is read again 6 seconds later, as the API sends one message for everything in 5 seconds', async () => {
+    const { message, wait, asked } = await live(() => page([], 1))
+    await message()
+    await wait(5000)
+    await message()
+    expect(asked()).toHaveLength(2)
+    await wait(5999)
+    expect(asked()).toHaveLength(2)
+    await wait(1)
+    expect(asked()).toHaveLength(3)
+    await wait(20000)
+    expect(asked()).toHaveLength(3)
+  })
+
+  test('with no message it checks once a minute, only while the tab is visible', async () => {
+    const { wait, asked, button } = await live(() => page([], 2))
+    await wait(59999)
+    expect(asked()).toHaveLength(0)
+    await wait(1)
+    expect(asked()).toHaveLength(1)
+    expect(button().text()).toBe('2 new events')
+    visible('hidden')
+    await wait(120000)
+    expect(asked()).toHaveLength(1)
+    visible('visible')
+    await wait(60000)
+    expect(asked()).toHaveLength(2)
+  })
+
+  test('asks with the filters on screen and the place kept, never the page', async () => {
+    const { message, asked } = await live(() => page([], 2), { path: '/_cwa/settings?event=sign_in&hideActor=%2Fusers%2F1&q=sam&page=2&upTo=e75#security' })
+    await message()
+    expect(asked()).toEqual([{ 'event': 'sign_in', 'not[actor]': '/users/1', 'q': 'sam', 'newerThan': 'e75' }])
+  })
+
+  test.each([
+    ['an empty log', page([], 0), undefined, 2, '2 new events'],
+    ['an old link to a later page', page([entry('e25')], 125), '/_cwa/settings?page=2#security', 128, '3 new events'],
+    ['a log that has been cleared out since', page([entry('e25')], 125), '/_cwa/settings?page=2#security', 100, undefined],
+  ])('%s has no event to go by, so the totals are compared', async (_name, first, path, total, words) => {
+    const { message, asked, button } = await live(() => page([], total), { first, path })
+    await message()
+    expect(asked()).toEqual([{}])
+    expect(button().exists() ? button().text() : undefined).toBe(words)
+  })
+
+  test.each([
+    ['days that have passed', 'from=2026-01-01&to=2026-01-02', 0],
+    ['between two fixed times', 'after=2026-01-01T00%3A00%3A00.000Z&before=2126-01-01T00%3A00%3A00.000Z', 0],
+    ['days that have not passed', 'from=2026-01-01&to=2126-01-02', 1],
+    ['the last 24 hours', 'period=24h', 1],
+  ])('looking at %s (%s) reads %i times, as nothing new can be among events that have ended', async (_name, query, reads) => {
+    const { message, asked } = await live(() => page([], 1), { path: `/_cwa/settings?${query}#security` })
+    await message()
+    expect(asked()).toHaveLength(reads as number)
+  })
+
+  test('pressing it starts from the newest event with the filters kept, closes the open line, counts again and moves the focus to the list', async () => {
+    const { wrapper, message, button, reads, countReads, route } = await live(() => page([], 3), { path: '/_cwa/settings?event=sign_in&page=2&upTo=e75#security' })
+    await openRow(wrapper)
+    await message()
+    await button().trigger('click')
+    await flushPromises()
+    expect(route().query).toEqual({ event: 'sign_in' })
+    expect(reads().at(-1)).toEqual({ event: 'sign_in' })
+    expect(countReads()).toEqual([{ buckets: '30', event: 'sign_in', upTo: 'e75' }, { buckets: '30', event: 'sign_in' }])
+    expect(button().exists()).toBe(false)
+    expect(wrapper.find('[data-testid="log-list-detail"]').exists()).toBe(false)
+    expect(document.activeElement).toBe(wrapper.get('[data-log-list]').element)
+  })
+
+  test('pressing it on page 1, where the address does not change, still reads the list and the counts once more', async () => {
+    const { message, button, fetch } = await live(() => page([], 3))
+    await message()
+    fetch.mockClear()
+    await button().trigger('click')
+    await flushPromises()
+    expect(fetch.mock.calls.map(([path]) => path).sort()).toEqual(['/_/audit_log_entries', '/_/audit_log_entries/counts'])
+    expect(button().exists()).toBe(false)
+  })
+
+  test('turning the page keeps the number, and a filter drops it with any answer still on its way', async () => {
+    let answerLate: (value: unknown) => void = () => {}
+    let late = false
+    const { wrapper, message, button } = await live(() => late ? new Promise(resolve => (answerLate = resolve)) : page([], 3))
+    await message()
+    await wrapper.get('[data-testid="pagination"] button[aria-label="Next page"]').trigger('click')
+    await flushPromises()
+    expect(button().text()).toBe('3 new events')
+    late = true
+    await message()
+    await shortcuts(wrapper)[0]!.trigger('click')
+    await flushPromises()
+    expect(button().exists()).toBe(false)
+    answerLate(page([], 9))
+    await flushPromises()
+    expect(button().exists()).toBe(false)
+  })
+
+  test('nothing is read while the list itself is loading or failed, as there is nothing to compare with', async () => {
+    const { message, asked } = await live(() => page([], 3), { first: httpError(500) })
+    await message()
+    expect(asked()).toEqual([])
+  })
+
+  test('a filter whose list failed asks nothing, as the events still shown are another filter\'s', async () => {
+    const { wrapper, message, asked, fetch } = await live(() => page([], 3))
+    const answer = fetch.getMockImplementation()!
+    fetch.mockImplementation(async (path: string, options: any = {}) => {
+      if (!options.background && options.query.event) {
+        throw httpError(500)
+      }
+      return answer(path, options)
+    })
+    await shortcuts(wrapper)[0]!.trigger('click')
+    await flushPromises()
+    await message()
+    expect(asked()).toEqual([])
+  })
+
+  test.each([401, 403, 404])('a %i stops every later read, as the API records a refusal and each record sends another message', async (status) => {
+    const { message, wait, asked } = await live(() => httpError(status))
+    await message()
+    expect(asked()).toHaveLength(1)
+    await message()
+    await wait(120000)
+    expect(asked()).toHaveLength(1)
+  })
+
+  test.each([[500], [429], [400], [undefined]])('after a failure such as %s it waits for the next message or minute, and shows no error', async (status) => {
+    const { wrapper, message, wait, asked, button } = await live(() => asked().length === 1 ? httpError(status, { parameter: 'newerThan' }) : page([], 2))
+    await wait(60000)
+    expect(asked()).toHaveLength(1)
+    await wait(30000)
+    expect(asked()).toHaveLength(1)
+    expect(wrapper.find('[data-testid="alert"]').exists()).toBe(false)
+    await message()
+    expect(asked()).toHaveLength(2)
+    expect(button().text()).toBe('2 new events')
+  })
+
+  test('closing the log ends every timer and stops listening', async () => {
+    const { wrapper, message, wait, asked } = await live(() => page([], 1))
+    await message()
+    wrapper.unmount()
+    expect(vi.getTimerCount()).toBe(0)
+    await message()
+    await wait(120000)
+    expect(asked()).toHaveLength(1)
+  })
+})
+
 describe('filters kept in the query', () => {
   test('are read from the query on opening, into the request and the controls, and anything the API would refuse is left out', async () => {
     const { reads, wrapper } = await setup(undefined, '/_cwa/settings?actor=%2Fusers%2F1&event=sign_in&outcome=failure&target=%2Fusers%2F2&from=2026-07-01&to=2026-07-02&page=2#security')

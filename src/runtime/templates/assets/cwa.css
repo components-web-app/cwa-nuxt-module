@@ -825,6 +825,9 @@
 .cwa\:min-h-40 {
   min-height: calc(var(--cwa-spacing) * 40);
 }
+.cwa\:min-h-control {
+  min-height: var(--cwa-spacing-control);
+}
 .cwa\:min-h-control-lg {
   min-height: var(--cwa-spacing-control-lg);
 }
@@ -1055,6 +1058,9 @@
 }
 .cwa\:basis-60 {
   flex-basis: calc(var(--cwa-spacing) * 60);
+}
+.cwa\:basis-80 {
+  flex-basis: calc(var(--cwa-spacing) * 80);
 }
 .cwa\:border-collapse {
   border-collapse: collapse;

@@ -7,7 +7,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 ### Added
 
 - The Security log has a search, a chart of events and failures over time, lists of each filter's values with how many events they have, and Only this and Hide on an entry's details. It needs the API bundle 2.0.0-alpha.78 [#809](https://github.com/components-web-app/cwa-nuxt-module/pull/809)
-- The Security log's pages keep their place while new events arrive. It needs the API bundle release after 2.0.0-alpha.78 [#PRNUM](https://github.com/components-web-app/cwa-nuxt-module/pull/PRNUM)
+- The Security log's pages keep their place while new events arrive, and a button above it says how many are new, at once over Mercure or within a minute without it. It needs the API bundle release after 2.0.0-alpha.78 [#PRNUM](https://github.com/components-web-app/cwa-nuxt-module/pull/PRNUM)
 
 ### Changed
 

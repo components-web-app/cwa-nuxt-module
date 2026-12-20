@@ -24,6 +24,7 @@ import { auditLogDays, betweenWords, bucketRange, LOG_PERIODS, rawLine } from '#
 import { activeShortcut, apiFilters, FILTER_KEYS, filtersFromQuery, hideValue, NO_DATES, onlyValue, SHORTCUTS, showValue, toggleValue } from '#cwa/admin/settings/audit-log-filters'
 import type { SecurityLogFilters, SecurityLogShortcut } from '#cwa/admin/settings/audit-log-filters'
 import { useAuditLogCounts } from '#cwa/admin/settings/audit-log-counts'
+import { useNewAuditLogEvents } from '#cwa/admin/settings/new-audit-log-events'
 import { useQueryFilteredList, useQuerySearch } from '#cwa/admin/settings/query-filtered-list'
 import { formatDateTime, formatTime } from '#cwa/resources/date-time-input'
 import { useCwa } from '#cwa/composables/cwa'
@@ -84,6 +85,7 @@ const { filters, filtered, setQuery, clearFilters, page, data: log, loading, fai
 
 const search = useQuerySearch(() => filters.value.q, setQuery)
 const { counts, loading: counting, failed: countsFailed, load: loadCounts } = useAuditLogCounts($cwa, () => filters.value, startAgain)
+const newEvents = useNewAuditLogEvents($cwa, () => filters.value, () => loading.value || failed.value ? undefined : log.value)
 
 const shownPeriod = computed(() => {
   const { after, before, from, to, period } = filters.value
@@ -215,6 +217,14 @@ async function narrow(patch: Parameters<typeof setQuery>[0], options?: FocusOpti
   opened.value = undefined
   list.value?.focusList(options)
   await setQuery(patch)
+}
+
+async function showNewEvents() {
+  opened.value = undefined
+  list.value?.focusList()
+  const countedWithList = !!filters.value.upTo
+  await startAgain()
+  countedWithList || loadCounts()
 }
 
 async function onFilter(filter: SecurityLogNarrowing) {
@@ -358,12 +368,26 @@ function toggle(field: string, value: string) {
           />
         </div>
         <div class="cwa:flex cwa:flex-wrap cwa:items-end cwa:justify-between cwa:gap-3">
-          <p
-            class="cwa:m-0 cwa:text-helper cwa:tabular-nums cwa:text-fg-muted"
-            data-testid="security-log-count"
-          >
-            {{ countText }}
-          </p>
+          <div class="cwa:flex cwa:min-h-control cwa:min-w-0 cwa:grow cwa:basis-80 cwa:items-center cwa:gap-3 cwa:pointer-coarse:min-h-hit">
+            <p
+              class="cwa:m-0 cwa:min-w-0 cwa:text-helper cwa:tabular-nums cwa:text-fg-muted"
+              data-testid="security-log-count"
+            >
+              {{ countText }}
+            </p>
+            <div
+              role="status"
+              class="cwa:shrink-0"
+            >
+              <CwaUiButton
+                v-if="newEvents"
+                size="sm"
+                :label="`${newEvents} new ${newEvents === 1 ? 'event' : 'events'}`"
+                data-testid="security-log-new"
+                @click="showNewEvents"
+              />
+            </div>
+          </div>
           <div class="cwa:flex cwa:gap-3">
             <CwaUiButton
               v-if="countGroups.length"

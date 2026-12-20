@@ -1512,6 +1512,15 @@ describe('Site settings tabs (#461)', () => {
     expect(mockHistoryFetch).toHaveBeenCalledWith('/_/audit_log_entries', expect.objectContaining({ query: {} }))
   })
 
+  test('the Security log is closed when another tab opens, so it no longer checks for new events, and is read afresh when opened again', async () => {
+    const wrapper = await setup({ roles: ['ROLE_CMS_ADMIN', 'ROLE_USER_ADMIN'], hash: '#security' })
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="security-log"]').exists()).toBe(true))
+    await select(wrapper, 'about')
+    expect(wrapper.find('[data-testid="security-log"]').exists()).toBe(false)
+    await select(wrapper, 'security')
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="security-log"]').exists()).toBe(true))
+  })
+
   test('the URL hash picks the tab, and an unknown hash opens General', async () => {
     const wrapper = await setup({ hash: '#maintenance' })
     expect(selected(wrapper)).toEqual(['maintenance'])
