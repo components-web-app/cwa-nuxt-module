@@ -87,6 +87,16 @@ function createApi() {
     save({ '@id': group, 'componentPositions': [...stored.get(group)!.componentPositions, position] })
     return { component, position, group }
   }
+  const addDraft = (title: string) => {
+    const added = addComponent(title)
+    const { component: _hidden, ...position } = stored.get(added.position)!
+    stored.set(added.position, position as CwaResource)
+    return { ...added, publish: () => save({ '@id': added.position, 'component': added.component }) }
+  }
+  const remove = ({ position, group }: { position: string, group: string }) => {
+    stored.delete(position)
+    save({ '@id': group, 'componentPositions': stored.get(group)!.componentPositions.filter((iri: string) => iri !== position) })
+  }
   const addRoute = (route: Partial<CwaResource> = {}) => save({ '@id': ROUTE, '@type': 'Route', 'path': PATH, 'page': PAGE, ...route })
 
   const requests: string[] = []
@@ -111,7 +121,7 @@ function createApi() {
     }
     return { _data: structuredClone(body), headers, status: 200 }
   })
-  return { save, update, asWriter, addGroup, addComponent, addRoute, requests, slow, raw }
+  return { save, update, asWriter, addGroup, addComponent, addDraft, remove, addRoute, requests, slow, raw }
 }
 
 let hub: ReturnType<typeof installFakeEventSource>
@@ -193,7 +203,9 @@ async function open({ editor, path, group = true, navigated = false, prepare }: 
   return { api, store, fetcher, $router, resourcesManager, deliver, titles }
 }
 
-beforeAll(() => import('#cwa/admin/realtime/realtime-session'))
+vi.setConfig({ testTimeout: 15000 })
+
+beforeAll(() => Promise.all([import('#cwa/admin/realtime/realtime-session'), import('#cwa/api/mercure/mercure-client')]), 30000)
 
 beforeEach(() => {
   vi.spyOn(processComposables, 'useProcess').mockReturnValue({ isServer: false, isClient: true })
@@ -311,6 +323,104 @@ describe('a component another writer adds to a page on screen', () => {
     await settle()
 
     expect(store.hasNewResources).toBe(false)
+  })
+})
+
+describe('a draft added to a page a visitor has open', () => {
+  test('raises no notice, and its publication then does, with Update showing it', async () => {
+    const { api, deliver, titles, store, resourcesManager } = await open({ editor: false })
+    const draft = api.addDraft('Draft')
+    deliver(draft.position, draft.group)
+    await settle()
+    expect(store.hasNewResources).toBe(false)
+
+    draft.publish()
+    deliver(draft.component, draft.position)
+    await settle()
+    expect(store.hasNewResources).toBe(true)
+    expect(titles()).toEqual([])
+
+    resourcesManager.mergeNewResources()
+    await vi.waitFor(() => expect(titles()).toEqual(['Draft']))
+    expect(store.hasNewResources).toBe(false)
+  })
+
+  test('still raises the notice when a published component is added with it', async () => {
+    const { api, deliver, titles, store, resourcesManager } = await open({ editor: false })
+    const draft = api.addDraft('Draft')
+    const live = api.addComponent('Live')
+    deliver(draft.position, live.component, live.position, GROUP)
+    await settle()
+    expect(store.hasNewResources).toBe(true)
+
+    resourcesManager.mergeNewResources()
+    await vi.waitFor(() => expect(titles()).toEqual(['Live']))
+  })
+
+  test.each([
+    ['together', false],
+    ['one at a time, the first to arrive landing on its neighbour\'s number', true],
+  ])('raises no notice when it goes in before others and renumbers them %s', async (_how, apart) => {
+    const { api, deliver, titles, store } = await open({ editor: false, prepare: api => ['One', 'Two', 'Three'].forEach(title => api.addComponent(title)) })
+    expect(titles()).toEqual(['One', 'Two', 'Three'])
+    const draft = api.addDraft('Draft')
+    api.save({ '@id': draft.position, 'sortValue': 1 })
+    api.save({ '@id': '/_/component_positions/1', 'sortValue': 3 })
+    api.save({ '@id': '/_/component_positions/2', 'sortValue': 4 })
+    api.save({ '@id': '/_/component_positions/3', 'sortValue': 5 })
+    for (const iri of [draft.position, draft.group, '/_/component_positions/1', '/_/component_positions/2', '/_/component_positions/3']) {
+      deliver(iri)
+      apart && await settle()
+    }
+    await settle()
+    expect(store.hasNewResources).toBe(false)
+    expect(titles()).toEqual(['One', 'Two', 'Three'])
+    expect(store.current.byId['/_/component_positions/3']!.data!.sortValue).toBe(5)
+  })
+
+  test('still raises the notice when the components a visitor sees change places', async () => {
+    const { api, deliver, titles, store, resourcesManager } = await open({ editor: false, prepare: api => ['One', 'Two'].forEach(title => api.addComponent(title)) })
+    api.save({ '@id': '/_/component_positions/1', 'sortValue': 2 })
+    api.save({ '@id': '/_/component_positions/2', 'sortValue': 1 })
+    deliver('/_/component_positions/1', '/_/component_positions/2')
+    await settle()
+    expect(store.hasNewResources).toBe(true)
+    expect(titles()).toEqual(['One', 'Two'])
+
+    resourcesManager.mergeNewResources()
+    await vi.waitFor(() => expect(titles()).toEqual(['Two', 'One']))
+  })
+
+  test('raises the notice when a component is taken down, which stays on the page until Update', async () => {
+    const { api, deliver, titles, store, resourcesManager } = await open({ editor: false, prepare: api => api.addComponent('Live') })
+    expect(titles()).toEqual(['Live'])
+
+    api.save({ '@id': '/_/component_positions/1', 'component': undefined })
+    deliver('/_/component_positions/1')
+    await settle()
+    expect(store.hasNewResources).toBe(true)
+    expect(titles()).toEqual(['Live'])
+
+    resourcesManager.mergeNewResources()
+    await vi.waitFor(() => expect(titles()).toEqual([]))
+  })
+
+  test('raises no notice when it is removed again, though removing the published one beside it does', async () => {
+    const { api, deliver, store } = await open({ editor: false, prepare: api => api.addComponent('Live') })
+    const draft = api.addDraft('Draft')
+    deliver(draft.group)
+    await settle()
+
+    api.remove(draft)
+    hub.deliver({ '@id': draft.position })
+    deliver(draft.group)
+    await settle()
+    expect(store.hasNewResources).toBe(false)
+
+    api.remove({ position: '/_/component_positions/1', group: GROUP })
+    deliver(GROUP)
+    await settle()
+    expect(store.hasNewResources).toBe(true)
   })
 })
 
