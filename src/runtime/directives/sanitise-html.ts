@@ -244,6 +244,7 @@ function allowedAttributes(tag: Tag) {
 export function sanitiseHtml(html: string): string {
   const tokens = new Tokens(html.replace(/\r\n?/g, '\n'))
   const open: string[] = []
+  const counts = new Map<string, number>()
   let output = ''
   let dropping: { name: string, depth: number } | undefined
 
@@ -287,16 +288,19 @@ export function sanitiseHtml(html: string): string {
       output += `<${token.name}${allowedAttributes(token)}>`
       if (!VOID_ELEMENTS.has(token.name)) {
         open.push(token.name)
+        counts.set(token.name, (counts.get(token.name) ?? 0) + 1)
       }
       continue
     }
-    const index = open.lastIndexOf(token.name)
-    if (index === -1) {
+    if (!counts.get(token.name)) {
       continue
     }
-    while (open.length > index) {
-      output += `</${open.pop()}>`
-    }
+    let name: string
+    do {
+      name = open.pop()!
+      counts.set(name, counts.get(name)! - 1)
+      output += `</${name}>`
+    } while (name !== token.name)
   }
   while (open.length) {
     output += `</${open.pop()}>`

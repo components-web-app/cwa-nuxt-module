@@ -12,6 +12,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 - Components another editor or an assistant adds to the page on screen appear without a reload, with the groups inside them, and a visitor's Update shows them [#801](https://github.com/components-web-app/cwa-nuxt-module/pull/801)
 - A new page no longer tells visitors on every other page of its layout that their content is outdated [#801](https://github.com/components-web-app/cwa-nuxt-module/pull/801)
+- Rich text with badly nested tags is cleaned faster [#800](https://github.com/components-web-app/cwa-nuxt-module/pull/800)
 - The readiness check and the page cache warm answer `private, no-store`, so a shared cache never hands one request's answer to another [#799](https://github.com/components-web-app/cwa-nuxt-module/pull/799)
 - The error page shows a development error's message as text, never as HTML [#799](https://github.com/components-web-app/cwa-nuxt-module/pull/799)
 - Site settings and the Dashboard's "Needs attention" load on a site that refuses requests without its own cookie: reading the settings now sends cookies, as saving them does [#798](https://github.com/components-web-app/cwa-nuxt-module/pull/798)
