@@ -6542,3 +6542,47 @@ test('161. an action refused in an open dialog says why above the dialog, and it
     assert(await dialog.isVisible(), `At ${size.width}px Dismiss closed the dialog`)
   }
 })
+
+test('162. a page made at the address of a 404 appears by itself for an editor, and for a visitor once it is live and they press Update, and what is added to it then does the same', async ({ cwa: t }) => {
+  const { page, base, seed, rehearsal, settle, allowConsoleErrors } = t
+  allowConsoleErrors(/404/)
+  const path = `/e2e-${rehearsal.token}-new`
+  const context = await page.context().browser().newContext({ ignoreHTTPSErrors: true, viewport: page.viewportSize() })
+  const visitor = await context.newPage()
+  const missing = viewer => viewer.getByRole('heading', { name: 'This Page Doesn’t Exist' })
+  const update = visitor.getByTestId('outdated-content-notice').getByRole('button', { name: 'Update' })
+  const connected = viewer => eventually(() => viewer.evaluate(() => document.querySelector('#__nuxt').__vue_app__?.$nuxt.$cwa.storage.stores.mercure.useStore().connected), 'The 404 page is not listening for updates')
+  for (const viewer of [page, visitor]) {
+    const response = await viewer.goto(`${base}${path}`)
+    assert(response.status() === 404, `The missing page answered ${response.status()}`)
+    await missing(viewer).waitFor()
+    await connected(viewer)
+  }
+  await settle()
+
+  const created = await t.api.create('/_/pages', { reference: `e2e-${rehearsal.token}-new`, title: 'E2E new page', layout: seed.iris.layout, uiComponent: 'CwaPagePrimaryPageTemplate', isTemplate: false })
+  const group = await t.api.create('/_/component_groups', { reference: `primary_${created['@id']}`, location: created['@id'], pages: [created['@id']] })
+  const first = await t.api.create('/_/component_positions', { componentGroup: group['@id'], component: seed.iris.pageAOther })
+  const route = await t.api.create('/_/routes', { path, name: `e2e-${rehearsal.token}-new`, page: created['@id'] })
+  t.publish(route)
+
+  await page.getByText(texts.pageAOther, { exact: true }).waitFor()
+  await missing(page).waitFor({ state: 'detached' })
+  await update.waitFor()
+  await missing(visitor).waitFor()
+  await update.click()
+  await visitor.getByText(texts.pageAOther, { exact: true }).waitFor()
+  await missing(visitor).waitFor({ state: 'detached' })
+  await update.waitFor({ state: 'detached' })
+  await settle()
+
+  const second = await t.api.create('/_/component_positions', { componentGroup: group['@id'], component: seed.iris.third })
+  t.publish({ ...await t.api.get(group['@id']), componentPositions: [first['@id'], second['@id']] })
+  await page.getByText(texts.third, { exact: true }).waitFor()
+  await update.waitFor()
+  assert(!await visitor.getByText(texts.third, { exact: true }).isVisible(), 'The visitor got the new component without pressing Update')
+  await update.click()
+  await visitor.getByText(texts.third, { exact: true }).waitFor()
+  await settle()
+  await context.close()
+})
