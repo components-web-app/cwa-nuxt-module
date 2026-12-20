@@ -185,6 +185,7 @@ describe('Group synchronizer', () => {
 
       expect(resourcesManager.createResource).toHaveBeenCalledWith({
         endpoint: '/_/component_groups',
+        onScreen: true,
         data: {
           reference: 'mockReference',
           location: '/component/missing-location',
@@ -261,6 +262,7 @@ describe('Group synchronizer', () => {
 
     expect(resourcesManager.createResource).toHaveBeenCalledWith({
       endpoint: '/_/component_groups',
+      onScreen: true,
       data: {
         reference: syncWatcherOps.fullReference.value,
         location: syncWatcherOps.location,
@@ -284,6 +286,7 @@ describe('Group synchronizer', () => {
 
     expect(resourcesManager.createResource).toHaveBeenCalledWith({
       endpoint: '/_/component_groups',
+      onScreen: true,
       data: {
         reference: syncWatcherOps.fullReference.value,
         location: syncWatcherOps.location,
@@ -964,6 +967,7 @@ describe('Group synchronizer', () => {
 
       expect(resourcesManager.createResource).toHaveBeenCalledWith({
         endpoint: '/_/component_groups',
+        onScreen: true,
         data: {
           reference: REFERENCE,
           location: LAYOUT,
@@ -1064,6 +1068,7 @@ describe('Group synchronizer', () => {
 
       expect(resourcesManager.createResource).toHaveBeenCalledWith({
         endpoint: '/_/component_groups',
+        onScreen: true,
         data: {
           reference: syncWatcherOps.fullReference.value,
           location: syncWatcherOps.location,
