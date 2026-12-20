@@ -10,6 +10,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Fixed
 
+- Adding or removing a draft on a live page no longer tells visitors that their content is outdated [#802](https://github.com/components-web-app/cwa-nuxt-module/pull/802)
 - Components another editor or an assistant adds to the page on screen appear without a reload, with the groups inside them, and a visitor's Update shows them [#801](https://github.com/components-web-app/cwa-nuxt-module/pull/801)
 - A new page no longer tells visitors on every other page of its layout that their content is outdated [#801](https://github.com/components-web-app/cwa-nuxt-module/pull/801)
 - Rich text with badly nested tags is cleaned faster [#800](https://github.com/components-web-app/cwa-nuxt-module/pull/800)

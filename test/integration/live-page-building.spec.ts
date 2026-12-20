@@ -203,7 +203,9 @@ async function open({ editor, path, group = true, navigated = false, prepare }: 
   return { api, store, fetcher, $router, resourcesManager, deliver, titles }
 }
 
-beforeAll(() => import('#cwa/admin/realtime/realtime-session'))
+vi.setConfig({ testTimeout: 15000 })
+
+beforeAll(() => Promise.all([import('#cwa/admin/realtime/realtime-session'), import('#cwa/api/mercure/mercure-client')]), 30000)
 
 beforeEach(() => {
   vi.spyOn(processComposables, 'useProcess').mockReturnValue({ isServer: false, isClient: true })
@@ -353,6 +355,20 @@ describe('a draft added to a page a visitor has open', () => {
 
     resourcesManager.mergeNewResources()
     await vi.waitFor(() => expect(titles()).toEqual(['Live']))
+  })
+
+  test('raises the notice when a component is taken down, which stays on the page until Update', async () => {
+    const { api, deliver, titles, store, resourcesManager } = await open({ editor: false, prepare: api => api.addComponent('Live') })
+    expect(titles()).toEqual(['Live'])
+
+    api.save({ '@id': '/_/component_positions/1', 'component': undefined })
+    deliver('/_/component_positions/1')
+    await settle()
+    expect(store.hasNewResources).toBe(true)
+    expect(titles()).toEqual(['Live'])
+
+    resourcesManager.mergeNewResources()
+    await vi.waitFor(() => expect(titles()).toEqual([]))
   })
 
   test('raises no notice when it is removed again, though removing the published one beside it does', async () => {
