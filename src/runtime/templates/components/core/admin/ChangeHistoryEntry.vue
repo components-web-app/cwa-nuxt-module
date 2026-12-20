@@ -12,7 +12,7 @@ import Spinner from '#cwa/templates/components/ui/Spinner.vue'
 import CopyableText from './CopyableText.vue'
 import ChangeHistoryValue from './ChangeHistoryValue.vue'
 import { previewRestore, restoreRefusal, restoreVersion } from '#cwa/api/reports/change-history'
-import type { ChangeHistoryEntry, RestorePreview, RestoreRefusal } from '#cwa/api/reports/change-history'
+import type { ChangeHistoryEntry, RestoredField, RestorePreview, RestoreRefusal } from '#cwa/api/reports/change-history'
 import { changedFields, entryAuthor, entryTitle, fieldLabel, KIND_WORDS } from '#cwa/admin/settings/change-history-values'
 import { humanise, isDeletedUser } from '#cwa/admin/settings/log-words'
 import { formatDateTime } from '#cwa/resources/date-time-input'
@@ -47,6 +47,16 @@ const REFUSALS: Record<RestoreRefusal['kind'], { tone: 'danger' | 'warning', tit
   'not-restorable': { tone: 'danger', title: 'This change has no version to restore.', final: true },
   'refused': { tone: 'danger', title: 'This version wasn\'t restored.' },
   'unreachable': { tone: 'danger', title: 'This version wasn\'t restored. Check your connection, then try again.' },
+}
+
+const UNRESTORABLE: Record<NonNullable<RestoredField['reason']>, string> = {
+  omitted: 'the old value was too large to keep in the history.',
+  removed: 'this field no longer exists.',
+  not_kept: 'earlier files aren\'t kept.',
+}
+
+function unrestorableText(reason: RestoredField['reason']) {
+  return reason && UNRESTORABLE[reason] ? `Can't be restored: ${UNRESTORABLE[reason]}` : 'Can\'t be restored.'
 }
 
 const title = computed(() => entryTitle(entry))
@@ -421,7 +431,7 @@ const details = computed(() => [
                 class="cwa:m-0 cwa:mt-1 cwa:text-fg-muted"
                 data-testid="history-preview-unrestorable"
               >
-                {{ change.reason === 'removed' ? 'Can\'t be restored: this field no longer exists.' : 'Can\'t be restored: the old value was too large to keep in the history.' }}
+                {{ unrestorableText(change.reason) }}
               </p>
               <div class="cwa:mt-1 cwa:grid cwa:grid-cols-1 cwa:gap-2 cwa:sm:grid-cols-2 cwa:sm:gap-6">
                 <div class="cwa:min-w-0">
