@@ -226,6 +226,7 @@ jobs:
 
   release:
     runs-on: ubuntu-latest
+    environment: npm-release
     needs: [test, fresh-install]
     if: |
       startsWith(github.ref, 'refs/tags/v') &&
