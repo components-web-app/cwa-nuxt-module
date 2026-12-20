@@ -30,7 +30,7 @@ import { type SetCookie, stringifySetCookie } from 'cookie'
 import { useProcess } from '#cwa/utils/process'
 import { clearsSentCookie } from '#cwa/api/auth/cleared-cookies'
 
-export interface SaveResourceEvent { resource: CwaResource, isNew?: undefined | false }
+export interface SaveResourceEvent { resource: CwaResource, isNew?: undefined | false, onScreen?: boolean }
 export interface SaveNewResourceEvent { resource: CwaResource, isNew: true, path: string | undefined }
 
 export interface DeleteResourceEvent { resource: string, noCascade?: boolean }
@@ -348,7 +348,7 @@ export default function (resourcesState: CwaResourcesStateInterface, resourcesGe
     const data = initResource({
       resourcesState,
       iri,
-      isCurrent: resourcesState.current.currentIds.includes(iri),
+      isCurrent: !!event.onScreen || resourcesState.current.currentIds.includes(iri),
     })
 
     const previous = data.data

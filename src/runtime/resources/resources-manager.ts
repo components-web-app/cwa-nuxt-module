@@ -45,6 +45,8 @@ interface DataApiResourceEvent extends DeleteApiResourceEvent {
   onRequest?: (iri: string, done?: Promise<{ resource?: CwaResource, error?: FetchError<any> }>) => void
   /** @internal */
   retry?: () => unknown
+  /** @internal */
+  onScreen?: true
 }
 
 export type ApiResourceEvent = DataApiResourceEvent | DeleteApiResourceEvent
@@ -102,6 +104,11 @@ export class ResourcesManager {
   }
 
   public mergeNewResources() {
+    const { missingPage } = this.fetchStatusManager
+    if (missingPage && this.resourcesStore.new.byId[missingPage]) {
+      this.fetcher.reloadPage()
+      return
+    }
     this.resourcesStore.mergeNewResources()
     this.admin.emitRedraw()
   }
@@ -400,6 +407,7 @@ export class ResourcesManager {
       if ('data' in event) {
         this.storeResource({
           resource,
+          ...(event.onScreen ? { onScreen: true } : {}),
         })
       }
       else {

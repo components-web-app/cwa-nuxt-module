@@ -249,6 +249,7 @@ export default class FetchStatusManager {
         showErrorPage,
         nuxtApp: this.nuxtApp,
       })
+      showErrorPage && error?.statusCode === 404 && this.mercure.connectForMissingPage()
     }
 
     if (!event.success) {
@@ -437,6 +438,12 @@ export default class FetchStatusManager {
 
   public get primaryFetchPath(): string | undefined {
     return this.fetcherStore.primaryFetchPath
+  }
+
+  public get missingPage(): string | undefined {
+    const iri = this.primaryFetchPath
+    const apiState = iri ? this.resourcesStore.current.byId?.[iri]?.apiState : undefined
+    return apiState?.status === CwaResourceApiStatuses.ERROR && apiState.error?.statusCode === 404 ? iri : undefined
   }
 
   public get isCurrentSuccessResourcesResolved(): boolean {

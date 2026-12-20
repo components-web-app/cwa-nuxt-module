@@ -26,7 +26,7 @@ beforeEach(() => {
   fetcherStoreDef = new FetcherStore('cwa')
   resourcesStore = resourcesStoreDef.useStore()
   fetcherStore = fetcherStoreDef.useStore()
-  manager = new FetchStatusManager(fetcherStoreDef, {} as never, {} as never, resourcesStoreDef, undefined, { runWithContext: (fn: () => unknown) => fn() } as never)
+  manager = new FetchStatusManager(fetcherStoreDef, { connectForMissingPage() {} } as never, {} as never, resourcesStoreDef, undefined, { runWithContext: (fn: () => unknown) => fn() } as never)
   resources = new Resources(resourcesStoreDef, fetcherStoreDef)
 })
 

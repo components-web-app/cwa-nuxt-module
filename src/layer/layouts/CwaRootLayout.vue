@@ -13,7 +13,7 @@
       <LazyCwaAdminHeader v-if="showHeader" />
       <OutdatedContentNotice
         v-else
-        class="cwa:absolute cwa:top-0 cwa:mt-1.5 cwa:left-1/2 cwa:-translate-x-1/2 cwa:z-50"
+        class="cwa:absolute cwa:top-0 cwa:mt-1.5 cwa:left-1/2 cwa:-translate-x-1/2 cwa:z-notifications"
       />
       <SessionLock v-if="showHeader || $cwa.auth.twoFactorEnrolmentRequired" />
       <EditorWarning

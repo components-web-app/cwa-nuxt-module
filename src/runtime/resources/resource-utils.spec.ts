@@ -38,6 +38,16 @@ describe('Resource isCwaResourceSame function', () => {
       resource2: { '@id': 'id', '@type': 'type', '_metadata': { persisted: true }, '@context': { '@vocab': 'https://example.com/' } },
       result: true,
     },
+    {
+      resource1: { '@id': '/_/layouts/main', '@type': 'Layout', '_metadata': { persisted: true }, 'pages': ['/_/pages/a'] },
+      resource2: { '@id': '/_/layouts/main', '@type': 'Layout', '_metadata': { persisted: true }, 'pages': ['/_/pages/a', '/_/pages/hidden'] },
+      result: true,
+    },
+    {
+      resource1: { '@id': '/_/component_groups/shared', '@type': 'ComponentGroup', '_metadata': { persisted: true }, 'pages': ['/_/pages/a'] },
+      resource2: { '@id': '/_/component_groups/shared', '@type': 'ComponentGroup', '_metadata': { persisted: true }, 'pages': ['/_/pages/a', '/_/pages/b'] },
+      result: false,
+    },
   ])('If resource 1 is $resource1 and resource 2 is $resource2 then the result should be $result', ({ resource1, resource2, result }) => {
     expect(isCwaResourceSame(resource1, resource2)).toBe(result)
   })

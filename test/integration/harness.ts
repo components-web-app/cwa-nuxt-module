@@ -18,7 +18,7 @@ export function buildHarness(cassette: Cassette, opts: { manual?: boolean } = {}
   const fetcherStoreDef = new FetcherStore('cwa')
   const replay = new ReplayCwaFetch(cassette, { manual: opts.manual })
 
-  const mercure = { setMercureHubFromLinkHeader() {}, setDocsPathFromLinkHeader() {}, init() {}, observeExpiry() {}, liveFor() {} }
+  const mercure = { setMercureHubFromLinkHeader() {}, setDocsPathFromLinkHeader() {}, init() {}, observeExpiry() {}, connectForMissingPage() {}, liveFor() {} }
   const apiDocumentation = { setDocsPathFromLinkHeader() {} }
   const router = { currentRoute: { value: { query: {} } } }
 
