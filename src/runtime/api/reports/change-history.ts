@@ -46,7 +46,7 @@ export interface RestoredField {
   now: unknown
   restored: unknown
   restorable?: false
-  reason?: 'omitted' | 'removed'
+  reason?: 'omitted' | 'removed' | 'not_kept'
 }
 
 export interface FilesNotRestored {
