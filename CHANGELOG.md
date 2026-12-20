@@ -4,17 +4,23 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Added
+
+- The Security log's pages keep their place while new events arrive, and a button above it says how many are new, at once over Mercure or within a minute without it. It needs the API bundle release after 2.0.0-alpha.78 [#811](https://github.com/components-web-app/cwa-nuxt-module/pull/811)
+- The Security log has an Export button, which downloads the events its filters show as a CSV file after your password and code. It needs the API bundle release after 2.0.0-alpha.78 [#811](https://github.com/components-web-app/cwa-nuxt-module/pull/811)
+
+### Changed
+
+- Site settings' History shows one line per version under its day, as the Security log does, and opens each one, its preview and Restore in place [#811](https://github.com/components-web-app/cwa-nuxt-module/pull/811)
+
 ## [2.0.0-alpha.71] - 2026-12-20
 
 ### Added
 
 - The Security log has a search, a chart of events and failures over time, lists of each filter's values with how many events they have, and Only this and Hide on an entry's details. It needs the API bundle 2.0.0-alpha.78 [#809](https://github.com/components-web-app/cwa-nuxt-module/pull/809)
-- The Security log's pages keep their place while new events arrive, and a button above it says how many are new, at once over Mercure or within a minute without it. It needs the API bundle release after 2.0.0-alpha.78 [#PRNUM](https://github.com/components-web-app/cwa-nuxt-module/pull/PRNUM)
-- The Security log has an Export button, which downloads the events its filters show as a CSV file after your password and code. It needs the API bundle release after 2.0.0-alpha.78 [#PRNUM](https://github.com/components-web-app/cwa-nuxt-module/pull/PRNUM)
 
 ### Changed
 
-- Site settings' History shows one line per version under its day, as the Security log does, and opens each one, its preview and Restore in place [#PRNUM](https://github.com/components-web-app/cwa-nuxt-module/pull/PRNUM)
 - The Security log shows one line per event that opens in place, folds repeated failures, has a Raw view, periods and shortcuts, and shows what else happened around an event [#808](https://github.com/components-web-app/cwa-nuxt-module/pull/808)
 
 ## [2.0.0-alpha.70] - 2026-12-20
