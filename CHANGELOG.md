@@ -4,6 +4,8 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+## [2.0.0-alpha.70] - 2026-12-20
+
 ### Added
 
 - Deleting a component moves it to Trash, with Undo; Site settings' Trash tab restores it, puts it in a new place or deletes it for good. Needs bundle 2.0.0-alpha.77 [#807](https://github.com/components-web-app/cwa-nuxt-module/pull/807)
@@ -991,7 +993,8 @@ Needs api-components-bundle 2.0.0-alpha.54.
 
 - First tagged release of `@cwa/nuxt`; releases are now published from `v*` tags ([7c61b7c](https://github.com/components-web-app/cwa-nuxt-module/commit/7c61b7ce331ec4a0cb8e76951a5de2ff806ed07a))
 
-[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.69...HEAD
+[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.70...HEAD
+[2.0.0-alpha.70]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.69...v2.0.0-alpha.70
 [2.0.0-alpha.69]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.68...v2.0.0-alpha.69
 [2.0.0-alpha.68]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.67...v2.0.0-alpha.68
 [2.0.0-alpha.67]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.66...v2.0.0-alpha.67
