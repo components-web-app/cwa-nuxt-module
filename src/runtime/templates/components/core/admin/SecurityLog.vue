@@ -17,31 +17,22 @@ import SearchField from '#cwa/templates/components/core/ui/SearchField.vue'
 import XMarkIcon from '#cwa/templates/components/ui/icon/XMarkIcon.vue'
 import SecurityLogEntry from './SecurityLogEntry.vue'
 import type { SecurityLogNarrowing } from './SecurityLogEntry.vue'
-import { AUDIT_FIELDS, auditLogRefusal, hiddenField, readAuditLog } from '#cwa/api/reports/audit-log'
-import type { AuditField, AuditLogFilterName } from '#cwa/api/reports/audit-log'
+import { AUDIT_FIELDS, auditLogRefusal, hiddenField, isUnknownPlace, readAuditLog } from '#cwa/api/reports/audit-log'
+import type { AuditField } from '#cwa/api/reports/audit-log'
 import { entryResult, entrySummary, eventWords, filterValueWords, targetName, targetTypeWords, userWords } from '#cwa/admin/settings/audit-log-values'
 import { auditLogDays, betweenWords, bucketRange, LOG_PERIODS, rawLine } from '#cwa/admin/settings/audit-log-lines'
-import { activeShortcut, apiFilters, FILTER_KEYS, filtersFromQuery, hideValue, NO_DATES, onlyValue, SHORTCUTS, showValue, toggleValue } from '#cwa/admin/settings/audit-log-filters'
+import { activeShortcut, apiFilters, FILTER_KEYS, filtersFromQuery, hideValue, NO_DATES, onlyValue, refusedFilterWords, SHORTCUTS, showValue, toggleValue } from '#cwa/admin/settings/audit-log-filters'
 import type { SecurityLogFilters, SecurityLogShortcut } from '#cwa/admin/settings/audit-log-filters'
 import { useAuditLogCounts } from '#cwa/admin/settings/audit-log-counts'
+import { useNewAuditLogEvents } from '#cwa/admin/settings/new-audit-log-events'
 import { useQueryFilteredList, useQuerySearch } from '#cwa/admin/settings/query-filtered-list'
 import { formatDateTime, formatTime } from '#cwa/resources/date-time-input'
+import { auditLogExportRefusal, MOST_EXPORTED, requestAuditLogExport } from '#cwa/api/reports/audit-log-export'
 import { useCwa } from '#cwa/composables/cwa'
+import { useStepUpDownload } from '#cwa/composables/internal/step-up-download'
 
 const ALL = 'all'
 const CUSTOM = 'custom'
-const FILTER_NAMES: Record<AuditLogFilterName, string> = {
-  actor: 'Person',
-  event: 'Event',
-  outcome: 'Result',
-  source: 'Done through',
-  target: 'Item',
-  clientAddress: 'IP address',
-  userAgent: 'Browser',
-  q: 'Search',
-  dates: 'Dates',
-  page: 'Page',
-}
 const ONLY_WORDS: Partial<Record<AuditField, string>> = { actor: 'Events by', target: 'Events about', source: 'Done through:', clientAddress: 'From', userAgent: 'With' }
 const SENTENCE_CASE = /^[A-Z][a-z]/
 const COUNTED = [
@@ -60,10 +51,11 @@ const raw = ref(false)
 const custom = ref(false)
 const sheetOpen = ref(false)
 
-const { filters, filtered, setQuery, clearFilters, page, data: log, loading, failed, clearable, unavailable, load } = useQueryFilteredList({
+const { filters, filtered, setQuery, clearFilters, page, data: log, loading, failed, clearable, unavailable, load, startAgain } = useQueryFilteredList({
   keys: FILTER_KEYS,
   filters: filtersFromQuery,
   read: (filters: SecurityLogFilters) => readAuditLog($cwa, apiFilters(filters)),
+  place: { key: 'upTo', of: ({ entries }) => entries[0]?.id, lost: isUnknownPlace },
   refused: (error) => {
     const refusal = auditLogRefusal(error)
     switch (refusal.kind) {
@@ -72,7 +64,7 @@ const { filters, filtered, setQuery, clearFilters, page, data: log, loading, fai
         return { unavailable: refusal.kind }
       case 'bad-filter':
         return {
-          failed: refusal.filter ? `The API refused the ${FILTER_NAMES[refusal.filter]} filter. Change it, or clear the filters.` : 'The API refused these filters. Change them, or clear the filters.',
+          failed: refusedFilterWords(refusal.filter),
           clearable: true,
         }
       default:
@@ -82,7 +74,8 @@ const { filters, filtered, setQuery, clearFilters, page, data: log, loading, fai
 })
 
 const search = useQuerySearch(() => filters.value.q, setQuery)
-const { counts, loading: counting, failed: countsFailed, load: loadCounts } = useAuditLogCounts($cwa, () => filters.value)
+const { counts, loading: counting, failed: countsFailed, load: loadCounts } = useAuditLogCounts($cwa, () => filters.value, startAgain)
+const newEvents = useNewAuditLogEvents($cwa, () => filters.value, () => loading.value || failed.value ? undefined : log.value)
 
 const shownPeriod = computed(() => {
   const { after, before, from, to, period } = filters.value
@@ -214,6 +207,37 @@ async function narrow(patch: Parameters<typeof setQuery>[0], options?: FocusOpti
   opened.value = undefined
   list.value?.focusList(options)
   await setQuery(patch)
+}
+
+const saveExport = useStepUpDownload()
+
+function exportLog() {
+  const total = log.value?.totalItems ?? 0
+  return saveExport({
+    step: { button: 'Export', hash: '#security' },
+    confirm: {
+      title: 'Export the security log?',
+      lines: [
+        { text: 'This downloads a CSV file of the events the current filters show.' },
+        ...(total > MOST_EXPORTED ? [{ text: `Only the newest ${MOST_EXPORTED.toLocaleString('en')} of the ${total.toLocaleString('en')} events are included. Use the filters to export the others.`, emphasis: 'strong' as const }] : []),
+        { text: 'The file holds people\'s names and IP addresses, so keep it somewhere safe. The export is recorded in this log.' },
+      ],
+      keep: 'Cancel',
+      go: 'Export',
+      tone: 'accent',
+    },
+    send: proof => requestAuditLogExport($cwa, apiFilters(filters.value), proof),
+    failed: 'The security log wasn\'t exported.',
+    refusal: auditLogExportRefusal,
+  })
+}
+
+async function showNewEvents() {
+  opened.value = undefined
+  list.value?.focusList()
+  const countedWithList = !!filters.value.upTo
+  await startAgain()
+  countedWithList || loadCounts()
 }
 
 async function onFilter(filter: SecurityLogNarrowing) {
@@ -357,13 +381,27 @@ function toggle(field: string, value: string) {
           />
         </div>
         <div class="cwa:flex cwa:flex-wrap cwa:items-end cwa:justify-between cwa:gap-3">
-          <p
-            class="cwa:m-0 cwa:text-helper cwa:tabular-nums cwa:text-fg-muted"
-            data-testid="security-log-count"
-          >
-            {{ countText }}
-          </p>
-          <div class="cwa:flex cwa:gap-3">
+          <div class="cwa:flex cwa:min-h-control cwa:min-w-0 cwa:grow cwa:basis-80 cwa:items-center cwa:gap-3 cwa:pointer-coarse:min-h-hit">
+            <p
+              class="cwa:m-0 cwa:min-w-0 cwa:text-helper cwa:tabular-nums cwa:text-fg-muted"
+              data-testid="security-log-count"
+            >
+              {{ countText }}
+            </p>
+            <div
+              role="status"
+              class="cwa:shrink-0"
+            >
+              <CwaUiButton
+                v-if="newEvents"
+                size="sm"
+                :label="`${newEvents} new ${newEvents === 1 ? 'event' : 'events'}`"
+                data-testid="security-log-new"
+                @click="showNewEvents"
+              />
+            </div>
+          </div>
+          <div class="cwa:flex cwa:flex-wrap cwa:gap-3">
             <CwaUiButton
               v-if="countGroups.length"
               ref="filtersButton"
@@ -379,6 +417,13 @@ function toggle(field: string, value: string) {
               label="View"
               label-hidden
               :options="viewOptions"
+            />
+            <CwaUiButton
+              label="Export"
+              :disabled="!log?.totalItems"
+              :disabled-reason="log ? 'There are no events to export.' : undefined"
+              data-testid="security-log-export"
+              @click="exportLog"
             />
           </div>
         </div>

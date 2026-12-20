@@ -71,7 +71,7 @@ async function setup(answers: Answer[] = [page([entry('1')])], path = '/_cwa/set
     wrapper,
     fetch,
     reads: () => fetch.mock.calls.filter(([path, options]) => path === '/_/change_history_entries' && !options?.method).map(([, options]) => options.query),
-    rows: () => wrapper.findAll('[data-testid="item-list-row"]').map(row => words(row.element)),
+    rows: () => wrapper.findAll('[data-testid="log-list-line"]').map(row => words(row.element)),
     route: () => router.currentRoute.value,
   }
 }
@@ -105,39 +105,40 @@ afterEach(() => {
 describe('the list', () => {
   test('each version shows what it is, what was done by whom, and when, newest first as the API sends them', async () => {
     const { rows, reads, wrapper } = await setup([page([
-      entry('2', { kind: 'publish', label: 'Home', resourceType: 'Page', createdAt: '2026-12-02T09:30:00+00:00' }),
+      entry('2', { kind: 'publish', label: 'Home', resourceType: 'Page', modifiedAt: '2026-12-02T09:30:00+00:00' }),
       entry('1', { label: null, resource: '/_/component_positions/1', resourceType: 'ComponentPosition', user: null }),
       entry('0', { user: { '@id': null, 'username': 'deleted-user-0f3a9c2b7d1e5a40' } }),
     ], 3)])
     expect(reads()).toEqual([{}])
     expect(rows()).toEqual([
-      'Home Published by alice 2 Dec 2026, 09:30',
-      'Component position Edited 1 Dec 2026, 10:00',
-      'Text 0 Edited by a deleted user 1 Dec 2026, 10:00',
+      '09:30:00 Published Home · by alice',
+      '10:00:00 Edited Component position',
+      '10:00:00 Edited Text 0 · by a deleted user',
     ])
+    expect(wrapper.findAll('[data-testid="log-list-day"]').map(day => day.text())).toEqual(['Wednesday 2 December 2026', 'Tuesday 1 December 2026'])
     expect(wrapper.get('[data-testid="history-count"]').text()).toBe('3 changes')
     expect(await axe(document.body)).toHaveNoViolations()
   })
 
   test('an assistant\'s change is marked as one, and says whose assistant it was', async () => {
     const { rows } = await setup([page([entry('1', { agent: { id: 'c1', name: 'Claude' } })])])
-    expect(rows()).toEqual(['Text 1 Edited by Claude, alice\'s assistant 1 Dec 2026, 10:00 Assistant'])
+    expect(rows()).toEqual(['10:00:00 Edited Text 1 · by Claude, alice\'s assistant Assistant'])
   })
 
   test('an entry with no label is called by what it is, also on its chip', async () => {
     const { rows, wrapper } = await setup([page([entry('1', { label: null })])], '/_cwa/settings?resource=%2Fcomponent%2Fhtml_contents%2F1#history')
-    expect(rows()).toEqual(['Component (Body Text) Edited by alice 1 Dec 2026, 10:00'])
+    expect(rows()).toEqual(['10:00:00 Edited Component (Body Text) · by alice'])
     expect(wrapper.get('[data-testid="history-clear-resource"]').text()).toBe('Changes to Component (Body Text)')
   })
 
   test('a restore is a version of its own that says which version it restored', async () => {
     const { rows } = await setup([page([entry('3', { kind: 'restore', restoredFrom: { id: '1', createdAt: '2026-11-30T09:15:00+00:00' } })])])
-    expect(rows()[0]).toBe('Text 3 Restored from 30 Nov 2026, 09:15 by alice 1 Dec 2026, 10:00')
+    expect(rows()[0]).toBe('10:00:00 Restored Text 3 · from 30 Nov 2026, 09:15 · by alice')
   })
 
   test('with nothing recorded it says so', async () => {
     const { wrapper } = await setup([page([])])
-    expect(wrapper.get('[data-testid="item-list-empty"]').text()).toBe('No changes yet. Changes to pages, components and layouts show here.')
+    expect(wrapper.get('[data-testid="log-list-empty"]').text()).toBe('No changes yet. Changes to pages, components and layouts show here.')
     expect(wrapper.find('[data-testid="history-clear-filters"]').exists()).toBe(false)
     expect(await axe(document.body)).toHaveNoViolations()
   })
@@ -148,7 +149,7 @@ describe('the list', () => {
   ])('a %s says why there is no history, with nothing to retry', async (status, title) => {
     const { wrapper } = await setup([httpError(status)])
     expect(wrapper.get('[data-testid="history-unavailable"]').text()).toContain(title)
-    expect(wrapper.find('[data-testid="item-list-retry"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="log-list-retry"]').exists()).toBe(false)
     expect(wrapper.find('input[type="search"]').exists()).toBe(false)
   })
 
@@ -157,14 +158,14 @@ describe('the list', () => {
     await router.replace({ hash: '#history', query: { kind: 'publish' } })
     await flushPromises()
     expect(wrapper.get('[data-testid="alert"]').text()).toContain('The history couldn\'t be loaded. The server answered 500.')
-    expect(rows()).toEqual(['Text 1 Edited by alice 1 Dec 2026, 10:00'])
-    expect(wrapper.get('[data-testid="item-list"]').element.parentElement!.className).toContain('cwa:opacity-60')
+    expect(rows()).toEqual(['10:00:00 Edited Text 1 · by alice'])
+    expect(wrapper.get('[data-testid="log-list"]').element.parentElement!.className).toContain('cwa:opacity-60')
     expect(await axe(document.body)).toHaveNoViolations()
-    await wrapper.get('[data-testid="item-list-retry"]').trigger('click')
+    await wrapper.get('[data-testid="log-list-retry"]').trigger('click')
     await flushPromises()
     expect(reads()).toHaveLength(3)
     expect(reads()[2]).toEqual({ kind: 'publish' })
-    expect(rows()).toEqual(['Text 2 Edited by alice 1 Dec 2026, 10:00'])
+    expect(rows()).toEqual(['10:00:00 Edited Text 2 · by alice'])
     expect(wrapper.find('[data-testid="alert"]').exists()).toBe(false)
   })
 
@@ -178,7 +179,7 @@ describe('the list', () => {
     await flushPromises()
     answerFirst(page([entry('old')]))
     await flushPromises()
-    expect(rows()).toEqual(['Text new Edited by alice 1 Dec 2026, 10:00'])
+    expect(rows()).toEqual(['10:00:00 Edited Text new · by alice'])
   })
 
   test('more than a page of versions gets paging, kept in the query', async () => {
@@ -247,7 +248,7 @@ describe('filters kept in the query', () => {
 
   test('nothing matching says so apart from an empty history, and Clear filters clears every filter but keeps the tab', async () => {
     const { wrapper, route } = await setup([page([]), page([entry('1')])], '/_cwa/settings?q=nobody&kind=delete&user=%2Fusers%2F9#history')
-    expect(wrapper.get('[data-testid="item-list-empty"]').text()).toBe('No changes match these filters.')
+    expect(wrapper.get('[data-testid="log-list-empty"]').text()).toBe('No changes match these filters.')
     expect(await axe(document.body)).toHaveNoViolations()
     await wrapper.get('[data-testid="history-clear-filters"]').trigger('click')
     await flushPromises()
@@ -258,14 +259,15 @@ describe('filters kept in the query', () => {
 
   test('the person and the resource are narrowed to from an entry, named, and can be cleared one by one', async () => {
     const { wrapper, route } = await setup()
-    await wrapper.get('[data-testid="item-list-open"]').trigger('click')
+    await wrapper.get('[data-testid="log-list-line"]').trigger('click')
     await flushPromises()
     document.querySelector<HTMLElement>('[data-testid="history-filter-user"]')!.click()
     await flushPromises()
-    expect(document.querySelector('[data-testid="dialog"]')).toBeNull()
+    expect(wrapper.find('[data-testid="log-list-detail"]').exists()).toBe(false)
+    expect(document.activeElement).toBe(wrapper.get('[data-log-list]').element)
     expect(route().query).toEqual({ user: '/users/1' })
     expect(wrapper.get('[data-testid="history-clear-user"]').text()).toBe('Changes by alice')
-    await wrapper.get('[data-testid="item-list-open"]').trigger('click')
+    await wrapper.get('[data-testid="log-list-line"]').trigger('click')
     await flushPromises()
     document.querySelector<HTMLElement>('[data-testid="history-filter-resource"]')!.click()
     await flushPromises()
@@ -278,48 +280,100 @@ describe('filters kept in the query', () => {
 })
 
 describe('a version opened', () => {
-  test('opens its detail, and closing it returns focus to its row', async () => {
-    const { wrapper } = await setup()
-    await wrapper.get('[data-testid="item-list-open"]').trigger('click')
+  async function open(wrapper: Awaited<ReturnType<typeof setup>>['wrapper'], index = 0) {
+    const line = wrapper.findAll('[data-testid="log-list-line"]')[index]!
+    ;(line.element as HTMLElement).focus()
+    await line.trigger('click')
     await flushPromises()
-    expect(document.querySelector('[data-testid="dialog"] h2')!.textContent!.trim()).toBe('Text 1')
-    document.querySelector<HTMLElement>('[data-testid="dialog-close"]')!.click()
+    return line
+  }
+
+  async function press(testId: string) {
+    document.querySelector<HTMLElement>(`[data-testid="${testId}"]`)!.click()
     await flushPromises()
-    await new Promise(resolve => setTimeout(resolve, 450))
-    await flushPromises()
+  }
+
+  const preview = async () => ({ changes: { title: { now: 'B', restored: 'A' } }, result: 'draft' })
+  const details = () => [...document.querySelectorAll('[data-testid="history-entry-name"]')].map(name => name.textContent)
+
+  test('opens in place below its line, with no dialog, and Escape closes it and gives the line the focus back', async () => {
+    const { wrapper } = await setup([page([entry('2'), entry('1')])])
+    const line = await open(wrapper, 1)
     expect(document.querySelector('[data-testid="dialog"]')).toBeNull()
-    expect(document.activeElement).toBe(wrapper.get('[data-testid="item-list-open"]').element)
+    expect(line.element.nextElementSibling!.textContent).toContain('What changed')
+    expect(details()).toEqual(['Text 1'])
+    expect(document.activeElement).toBe(line.element)
+    expect(await axe(document.body)).toHaveNoViolations()
+    const filter = wrapper.get('[data-testid="history-filter-user"]')
+    ;(filter.element as HTMLElement).focus()
+    await filter.trigger('keydown', { key: 'Escape' })
+    expect(details()).toEqual([])
+    expect(document.activeElement).toBe(line.element)
   })
 
-  test('restored, the list is read again from the first page, where the restore is the newest version', async () => {
+  test('restored, the list is read again from the first page, where the restore is the newest version, and has the focus', async () => {
     const restoredAt = entry('9', { kind: 'restore', restoredFrom: { id: '31', createdAt: '2026-12-01T10:00:00+00:00' } })
     const { wrapper, reads, route, rows, fetch } = await setup([page([entry('31')], 45, 2), page([restoredAt, entry('1')], 46)], '/_cwa/settings?kind=update&page=2#history')
-    fetch.mockImplementationOnce(async () => ({ changes: { title: { now: 'B', restored: 'A' } }, result: 'draft' }))
-    await wrapper.get('[data-testid="item-list-open"]').trigger('click')
-    await flushPromises()
-    document.querySelector<HTMLElement>('[data-testid="history-open-restore"]')!.click()
-    await flushPromises()
-    document.querySelector<HTMLElement>('[data-testid="history-restore"]')!.click()
-    await flushPromises()
-    expect(document.querySelector('[data-testid="dialog"]')).toBeNull()
+    fetch.mockImplementationOnce(preview)
+    await open(wrapper)
+    await press('history-open-restore')
+    await press('history-restore')
+    expect(details()).toEqual([])
     expect(route().query).toEqual({ kind: 'update' })
     expect(reads().at(-1)).toEqual({ kind: 'update' })
-    expect(rows()[0]).toBe('Text 9 Restored from 1 Dec 2026, 10:00 by alice 1 Dec 2026, 10:00')
+    expect(rows()[0]).toBe('10:00:00 Restored Text 9 · from 1 Dec 2026, 10:00 · by alice')
+    expect(document.activeElement).toBe(wrapper.get('[data-log-list]').element)
+    await open(wrapper)
+    expect(details()).toEqual(['Text 9'])
   })
 
-  test('a restore refused because it changed meanwhile reads the list again behind the dialog', async () => {
-    const { wrapper, reads, fetch } = await setup()
-    fetch.mockImplementationOnce(async () => ({ changes: { title: { now: 'B', restored: 'A' } }, result: 'draft' }))
+  test('a restore refused because it changed meanwhile reads the list again, and the line stays open to say so even when newer versions pushed it off the page', async () => {
+    const newer = [entry('3', { modifiedAt: '2026-12-01T12:00:00+00:00' }), entry('2', { modifiedAt: '2026-12-01T11:00:00+00:00' })]
+    const { wrapper, reads, fetch, rows } = await setup([page([entry('2', { modifiedAt: '2026-12-01T11:00:00+00:00' }), entry('1')], 60), page([...newer, entry('0', { modifiedAt: '2026-12-01T09:00:00+00:00' })], 61)])
+    fetch.mockImplementationOnce(preview)
     fetch.mockImplementationOnce(async () => {
       throw httpError(409, { detail: 'The resource of this version no longer exists.', current: null })
     })
-    await wrapper.get('[data-testid="item-list-open"]').trigger('click')
-    await flushPromises()
-    document.querySelector<HTMLElement>('[data-testid="history-open-restore"]')!.click()
-    await flushPromises()
-    document.querySelector<HTMLElement>('[data-testid="history-restore"]')!.click()
-    await flushPromises()
+    await open(wrapper, 1)
+    await press('history-open-restore')
+    await press('history-restore')
     expect(document.querySelector('[data-testid="history-restore-refused"]')).not.toBeNull()
     expect(reads()).toHaveLength(2)
+    expect(rows().map(row => row.split(' ')[0])).toEqual(['12:00:00', '11:00:00', '10:00:00', '09:00:00'])
+    expect(details()).toEqual(['Text 1'])
+    await open(wrapper, 2)
+    expect(rows().map(row => row.split(' ')[0])).toEqual(['12:00:00', '11:00:00', '09:00:00'])
+  })
+
+  test('the line stays open until its restore has answered, whatever is pressed meanwhile, or its refusal would be lost', async () => {
+    const { wrapper, fetch } = await setup([page([entry('2'), entry('1')])])
+    fetch.mockImplementationOnce(preview)
+    let refuse: (error: Error) => void = () => {}
+    fetch.mockImplementationOnce(() => new Promise((_resolve, reject) => {
+      refuse = reject
+    }))
+    await open(wrapper, 1)
+    await press('history-open-restore')
+    await press('history-restore')
+    await open(wrapper, 0)
+    await open(wrapper, 1)
+    await press('history-filter-user')
+    await router.replace({ hash: '#history', query: { kind: 'move' } })
+    await flushPromises()
+    expect(details()).toEqual(['Text 1'])
+    refuse(httpError(403, { detail: 'You may not change this.' }))
+    await flushPromises()
+    expect(document.querySelector('[data-testid="history-restore-refused"]')!.textContent).toContain('You may not change this.')
+    await open(wrapper, 0)
+    expect(details()).toEqual(['Text 2'])
+  })
+
+  test('another page or filter closes the open line', async () => {
+    const { wrapper } = await setup()
+    await open(wrapper)
+    await router.replace({ hash: '#history', query: { kind: 'update' } })
+    await flushPromises()
+    expect(wrapper.findAll('[data-testid="log-list-line"]')).toHaveLength(1)
+    expect(details()).toEqual([])
   })
 })

@@ -1,4 +1,4 @@
-// A paged list whose filters and search live in the URL query, with Retry and a request-id guard.
+// A paged list whose filters, search and place live in the URL query, with Retry and a request-id guard.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import type { LocationQuery, LocationQueryRaw } from 'vue-router'
@@ -41,6 +41,7 @@ export function useQueryFilteredList<K extends string, F extends Partial<Record<
   filters: (query: LocationQuery) => F
   read: (filters: F & { page: number }) => Promise<P>
   refused: (error: unknown) => FilteredListRefusal<U>
+  place?: { key: 'upTo', of: (firstPage: P) => string | undefined, lost: (error: unknown) => boolean }
 }) {
   const router = useRouter()
   const route = router.currentRoute
@@ -60,12 +61,12 @@ export function useQueryFilteredList<K extends string, F extends Partial<Record<
 
   const filtered = computed(() => options.keys.some(key => !!filters.value[key]))
 
-  type QueryPatch = Partial<Record<K | 'page', string | string[] | undefined>>
+  type QueryPatch = Partial<Record<K | 'page' | 'upTo', string | string[] | undefined>>
 
   function setQuery(patch: QueryPatch) {
     const query: LocationQueryRaw = { ...route.value.query }
     const resetPage = !('page' in patch)
-    for (const [key, value] of Object.entries<string | string[] | undefined>({ ...patch, ...(resetPage ? { page: undefined } : {}) })) {
+    for (const [key, value] of Object.entries<string | string[] | undefined>({ ...patch, ...(resetPage ? { page: undefined, ...(options.place && { [options.place.key]: undefined }) } : {}) })) {
       if (value?.length) {
         query[key] = Array.isArray(value) && value.length === 1 ? value[0] : value
       }
@@ -80,10 +81,24 @@ export function useQueryFilteredList<K extends string, F extends Partial<Record<
     return setQuery(Object.fromEntries(options.keys.map(key => [key, undefined])) as QueryPatch)
   }
 
+  const place = () => options.place && queryValue(route.value.query, options.place.key)
+  const listKey = (of: F & { page: number }) => JSON.stringify({ ...of, page: undefined })
+  let firstPage: { list: string, starts?: string } | undefined
+
+  function keptPlace() {
+    return options.place && { [options.place.key]: place() ?? (firstPage?.list === listKey(filters.value) ? firstPage.starts : undefined) }
+  }
+
+  async function startAgain() {
+    const before = JSON.stringify(filters.value)
+    await setQuery({})
+    before === JSON.stringify(filters.value) && await load()
+  }
+
   const page = computed({
     get: () => filters.value.page,
     set: (value: number) => {
-      setQuery({ page: value > 1 ? String(value) : undefined } as QueryPatch)
+      setQuery({ page: value > 1 ? String(value) : undefined, ...keptPlace() } as QueryPatch)
     },
   })
 
@@ -98,7 +113,8 @@ export function useQueryFilteredList<K extends string, F extends Partial<Record<
     const thisRequest = ++requestId
     loading.value = true
     try {
-      const read = await options.read(filters.value)
+      const asked = filters.value
+      const read = await options.read(asked)
       if (thisRequest !== requestId) {
         return
       }
@@ -108,12 +124,17 @@ export function useQueryFilteredList<K extends string, F extends Partial<Record<
         return
       }
       data.value = read
+      asked.page === 1 && (firstPage = { list: listKey(asked), starts: options.place?.of(read) })
       failed.value = undefined
       clearable.value = false
       unavailable.value = undefined
     }
     catch (error) {
       if (thisRequest !== requestId) {
+        return
+      }
+      if (place() && options.place!.lost(error)) {
+        await setQuery({})
         return
       }
       const refusal = options.refused(error)
@@ -133,5 +154,5 @@ export function useQueryFilteredList<K extends string, F extends Partial<Record<
   watch(() => JSON.stringify(filters.value), load)
   onMounted(load)
 
-  return { route, filters, filtered, setQuery, clearFilters, page, days, data, loading, failed, clearable, unavailable, load }
+  return { route, filters, filtered, setQuery, clearFilters, page, days, data, loading, failed, clearable, unavailable, load, startAgain }
 }

@@ -113,6 +113,7 @@ describe('what an entry shows', () => {
     expect(text('[data-testid="history-entry-resource"]')).toContain('/component/html_contents/abc')
     expect(q('button[aria-label="Copy ID /component/html_contents/abc"]')).not.toBeNull()
     expect(q('[data-testid="history-entry-view"]')).toBeNull()
+    expect(q('[data-testid^="history-filter-"]')).toBeNull()
     expect(qa('[data-testid="history-entry-change"]').map(item => words(item))).toEqual(['Title Before Hello After Welcome'])
     expect(await axe(document.body)).toHaveNoViolations()
   })
@@ -123,10 +124,9 @@ describe('what an entry shows', () => {
     expect(text('[data-testid="history-entry-assistant"]')).toBe('Assistant')
   })
 
-  test('a change by a deleted user, named by the API\'s pseudonym, says Deleted user and offers no filter by them (#620)', async () => {
+  test('a change by a deleted user, named by the API\'s pseudonym, says Deleted user (#620)', async () => {
     await setup(entry({ user: { '@id': null, 'username': 'deleted-user-0f3a9c2b7d1e5a40' } }))
     expect(text('[data-testid="history-entry-author"]')).toBe('Deleted user')
-    expect(q('[data-testid="history-filter-user"]')).toBeNull()
     expect(await axe(document.body)).toHaveNoViolations()
   })
 
@@ -135,10 +135,9 @@ describe('what an entry shows', () => {
     expect(text('[data-testid="history-entry-author"]')).toBe('Deleted user')
   })
 
-  test('a deleted user\'s assistant\'s change says so, marked as an assistant, with no filter by them (#620)', async () => {
+  test('a deleted user\'s assistant\'s change says so, marked as an assistant (#620)', async () => {
     await setup(entry({ user: { '@id': null, 'username': 'deleted-user-0f3a9c2b7d1e5a40' }, agent: { id: 'c1', name: null } }))
     expect(text('[data-testid="history-entry-author"]')).toBe('a deleted user\'s assistant Assistant')
-    expect(q('[data-testid="history-filter-user"]')).toBeNull()
   })
 
   test('a change with no user, as a console write has, is Not recorded (#620)', async () => {
@@ -205,13 +204,6 @@ describe('what an entry shows', () => {
     await setup(entry({ resource, resourceType }))
     expect(JSON.parse(q('[data-testid="history-entry-view"]')!.getAttribute('href')!)).toEqual(to)
     expect(text('[data-testid="history-entry-view"]')).toBe('View Welcome')
-  })
-
-  test('the history can be narrowed to the person or the resource from an entry', async () => {
-    const { wrapper } = await setup()
-    await click('[data-testid="history-filter-user"]')
-    await click('[data-testid="history-filter-resource"]')
-    expect(wrapper.emitted('filter')).toEqual([[{ user: '/users/1' }], [{ resource: '/component/html_contents/abc' }]])
   })
 })
 
