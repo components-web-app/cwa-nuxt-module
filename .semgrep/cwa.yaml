@@ -1,0 +1,19 @@
+rules:
+  - id: cwa-no-store-without-private-js
+    message: A bare no-store response is coalesced by Souin and one visitor can get another visitor's response. Add private.
+    severity: ERROR
+    languages: [js, ts]
+    patterns:
+      - pattern-either:
+          - pattern: setResponseHeader($E, $K, "$V")
+          - pattern: setHeader($E, $K, "$V")
+          - pattern: appendResponseHeader($E, $K, "$V")
+          - pattern: $X.setHeader($K, "$V")
+          - pattern: $X.headers.set($K, "$V")
+          - patterns:
+              - pattern-inside: |
+                  {..., $K: "$V", ...}
+              - pattern: |
+                  $K: "$V"
+      - metavariable-regex: {metavariable: $K, regex: "(?i)^[\"\u0027]?cache-control[\"\u0027]?$"}
+      - metavariable-regex: {metavariable: $V, regex: "(?is)^(?!.*\\bprivate\\b).*\\bno-store\\b"}

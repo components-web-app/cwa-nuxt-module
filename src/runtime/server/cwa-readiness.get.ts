@@ -38,7 +38,7 @@ export default defineEventHandler(async (event) => {
   }
 
   setResponseHeaders(event, {
-    'cache-control': 'no-store',
+    'cache-control': 'private, no-store',
     'x-robots-tag': 'noindex, nofollow',
   })
   if (!ready) {

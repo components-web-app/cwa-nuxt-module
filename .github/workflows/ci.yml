@@ -145,6 +145,25 @@ jobs:
       - name: Audit
         run: pnpm audit
 
+  security-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Scan the code with Semgrep
+        run: |
+          code=0
+          sh scripts/security-scan.sh || code=$?
+          if [ "$code" = 2 ]; then
+            echo "::warning::The security scan couldn't run."
+            exit 0
+          fi
+          exit "$code"
+
   fresh-install:
     runs-on: ubuntu-latest
     if: github.event_name == 'push'
@@ -201,7 +220,7 @@ jobs:
       - run: pnpm dev:prepare
       - run: pnpm build
       - name: Release Edge
-        run: ./scripts/release-edge.sh ${{ github.ref == 'refs/heads/dev' && 'latest' || '1x' }}
+        run: ./scripts/release-edge.sh latest
         env:
           NPM_CONFIG_PROVENANCE: true
 
