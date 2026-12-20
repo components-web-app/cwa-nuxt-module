@@ -10,6 +10,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Fixed
 
+- Change history says earlier files aren't kept when a version's file can't be restored, not that it was too large, and three more refusals for an editor who can't publish are said in plain words [#803](https://github.com/components-web-app/cwa-nuxt-module/pull/803)
 - Components another editor or an assistant adds to the page on screen appear without a reload, with the groups inside them, and a visitor's Update shows them [#801](https://github.com/components-web-app/cwa-nuxt-module/pull/801)
 - A new page no longer tells visitors on every other page of its layout that their content is outdated [#801](https://github.com/components-web-app/cwa-nuxt-module/pull/801)
 - Rich text with badly nested tags is cleaned faster [#800](https://github.com/components-web-app/cwa-nuxt-module/pull/800)

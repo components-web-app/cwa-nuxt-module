@@ -239,6 +239,9 @@ describe('Errors -> a write refused to someone who cannot publish (#634)', () =>
     ['publish_permission_delete', 'This is published or scheduled. Someone who can publish needs to delete it.'],
     ['publish_permission_new_draft_only', 'Only a new draft can be added here. Someone who can publish needs to do this.'],
     ['publish_permission_empty_group', 'A new group has to start empty. Someone who can publish needs to do this.'],
+    ['publish_permission_other_position', 'This position already holds another component. Someone who can publish needs to do this.'],
+    ['publish_permission_other_group', 'This component group belongs to something else. Someone who can publish needs to do this.'],
+    ['publish_permission_scheduled', 'This is scheduled to be published. Someone who can publish needs to do this.'],
   ])('%s says so in plain words, never the raw detail', (reason, detail) => {
     const err = refuse(reason)
 
