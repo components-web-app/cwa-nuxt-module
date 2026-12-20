@@ -38,7 +38,7 @@ const PUBLISH_REFUSALS: Record<string, string> = {
   publish_permission_scheduled: 'This is scheduled to be published.',
 }
 
-function publishRefusal(reason: unknown) {
+export function publishRefusal(reason: unknown) {
   if (reason === 'publish_permission_delete') {
     return 'This is published or scheduled. Someone who can publish needs to delete it.'
   }
