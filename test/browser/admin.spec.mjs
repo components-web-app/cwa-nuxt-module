@@ -5461,7 +5461,7 @@ async function auditShot(target, name) {
   await target.screenshot({ path: `${process.env.AUDIT_SHOTS}/${name}.png`, ...('context' in target ? { fullPage: true } : {}) })
 }
 
-test('138. Site settings\' Security log lists sign-ins and account changes in words with failures marked and whose account each was, filters them by event, result and person in the address, opens one below its line to show its address, browser and the fingerprint of an unknown name, folds a repeated failure into one line, shows the raw text of each, and says which filter the API refused, and a user admin who is not a content admin opens it alone from the Dashboard', async ({ cwa: t }) => {
+test('138. Site settings\' Security log lists sign-ins and account changes in words with failures marked and whose account each was, searches them, narrows them by the counted filters, a bar of the chart and a person in the address, hides an address, opens one below its line to show its address, browser and the fingerprint of an unknown name, folds a repeated failure into one line, shows the raw text of each, and says which filter the API refused, and a user admin who is not a content admin opens it alone from the Dashboard', async ({ cwa: t }) => {
   const { page, base, settle } = t
   const headers = { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'content-type,x-cwa-client-id', 'access-control-allow-methods': 'GET' }
   const chrome = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
@@ -5486,12 +5486,48 @@ test('138. Site settings\' Security log lists sign-ins and account changes in wo
     if (request.method() === 'OPTIONS') {
       return route.fulfill({ status: 204, headers })
     }
-    const query = Object.fromEntries(new URL(request.url()).searchParams)
-    reads.push(query)
+    const { pathname, searchParams } = new URL(request.url())
+    const query = Object.fromEntries(searchParams)
+    const counting = pathname.endsWith('/counts')
+    counting || reads.push(query)
     if (query.actor && !query.actor.includes('/users/')) {
       return route.fulfill({ status: 400, headers, contentType: 'application/problem+json', body: JSON.stringify({ title: 'An error occurred', status: 400, detail: 'Bad Request', parameter: 'actor' }) })
     }
-    const shown = entries.filter(entry => (!query.event || entry.event === query.event) && (!query.outcome || entry.outcome === query.outcome) && (!query.actor || entry.actor?.['@id'] === query.actor) && (!query.target || entry.target?.['@id'] === query.target))
+    const read = {
+      event: entry => entry.event,
+      outcome: entry => entry.outcome,
+      source: entry => entry.source,
+      actor: entry => entry.actor?.['@id'],
+      target: entry => entry.target?.['@id'],
+      clientAddress: entry => entry.clientAddress,
+    }
+    const asked = name => [...searchParams.getAll(name), ...searchParams.getAll(`${name}[]`)]
+    const matching = except => entries.filter(entry => Object.entries(read).every(([field, of]) =>
+      (field === except || !asked(field).length || asked(field).includes(of(entry))) && !asked(`not[${field}]`).includes(of(entry)))
+    && (query.q ?? '').toLowerCase().split(' ').every(word => JSON.stringify(entry).toLowerCase().includes(word))
+    && (!query['createdAt[after]'] || new Date(entry.createdAt) >= new Date(query['createdAt[after]']))
+    && (!query['createdAt[before]'] || new Date(entry.createdAt) <= new Date(query['createdAt[before]'])))
+    const shown = matching()
+    if (counting) {
+      const times = shown.map(entry => new Date(entry.createdAt).getTime())
+      const [from, to] = [Math.min(...times), Math.max(...times)]
+      const size = Math.max(1, Math.ceil((to - from) / Number(query.buckets)))
+      const buckets = times.length ? Array.from({ length: Math.max(1, Math.ceil((to - from) / size)) }, (_, index) => ({ from: from + size * index, to: Math.min(to, from + size * (index + 1)) })) : []
+      const counted = field => Object.entries(Object.groupBy(matching(field).filter(read[field]), read[field])).map(([value, found]) => ({ value, count: found.length, label: found[0].actor?.username ?? null })).sort((one, other) => other.count - one.count)
+      return route.fulfill({ status: 200, headers, contentType: 'application/json', body: JSON.stringify({
+        totalItems: shown.length,
+        failures: shown.filter(entry => entry.outcome === 'failure').length,
+        timedOut: 0,
+        from: times.length ? new Date(from).toISOString() : null,
+        to: times.length ? new Date(to).toISOString() : null,
+        buckets: buckets.map((bucket, index) => {
+          const found = shown.filter(({ createdAt }) => Math.min(buckets.length - 1, Math.floor((new Date(createdAt) - from) / size)) === index)
+          const failure = found.filter(entry => entry.outcome === 'failure').length
+          return { from: new Date(bucket.from).toISOString(), to: new Date(bucket.to).toISOString(), success: found.length - failure, failure, timedOut: 0 }
+        }),
+        values: Object.fromEntries(['event', 'outcome', 'source', 'actor', 'clientAddress'].map(field => [field, counted(field)])),
+      }) })
+    }
     return route.fulfill({ status: 200, headers, contentType: 'application/json', body: JSON.stringify({ '@id': `${apiPrefix}/_/audit_log_entries`, '@type': 'AuditLog', 'totalItems': shown.length, 'itemsPerPage': 50, 'page': 1, 'entries': shown }) })
   })
   await page.setViewportSize({ width: 1280, height: 900 })
@@ -5518,15 +5554,24 @@ test('138. Site settings\' Security log lists sign-ins and account changes in wo
   await auditShot(page, 'security-list')
   await auditShot(rows.nth(1), 'security-failure-row')
 
-  await log.getByRole('group', { name: 'Result' }).getByRole('button', { name: 'Failure', exact: true }).click()
+  const filters = log.getByRole('complementary', { name: 'Security log filters' })
+  await expect(log.getByTestId('security-log-count')).toHaveText('8 events, 2 failed')
+  await filters.getByRole('group', { name: 'Result' }).getByRole('button', { name: /^Failed/ }).click()
   await expect(page).toHaveURL(/\?outcome=failure#security$/)
   await expect(rows).toHaveCount(2)
-  await log.getByLabel('Event', { exact: true }).click()
-  await expect(page.getByRole('option', { name: 'Two-factor locked' })).toBeVisible()
+  await filters.getByRole('group', { name: 'Result' }).getByRole('button', { name: /^Failed/ }).click()
+  await expect(rows).toHaveCount(8)
+  await log.getByTestId('activity-bar').last().click()
+  await expect(page).toHaveURL(/\?after=.*&before=.*#security$/)
+  await expect(rows).toHaveCount(3)
   await settle()
   await auditShot(page, 'security-filters')
-  await page.getByRole('option', { name: 'User deleted' }).click()
-  await expect(page).toHaveURL(/\?outcome=failure&event=user_deleted#security$/)
+  await log.getByTestId('security-log-clear-between').click()
+  await expect(rows).toHaveCount(8)
+  await log.getByRole('searchbox', { name: 'Search the security log' }).fill('alice roles')
+  await expect(page).toHaveURL(/\?q=alice\+roles#security$/)
+  await expect(rows).toHaveCount(1)
+  await log.getByRole('searchbox', { name: 'Search the security log' }).fill('nobody')
   await expect(log.getByTestId('log-list-empty')).toHaveText('No events match these filters.')
   await settle()
   await auditShot(page, 'security-filtered-empty')
@@ -5539,10 +5584,15 @@ test('138. Site settings\' Security log lists sign-ins and account changes in wo
   await expect(dialog.getByTestId('security-entry-unknown-username')).toHaveText('Unknown username')
   await expect(dialog.getByTestId('security-entry-fingerprint')).toContainText(entries[1].attemptFingerprint)
   await expect(dialog.getByRole('button', { name: `Copy fingerprint ${entries[1].attemptFingerprint}` })).toBeVisible()
-  await expect(dialog.getByTestId('security-entry-address')).toHaveText('192.0.2.10')
+  await expect(dialog.getByTestId('security-entry-address')).toContainText('192.0.2.10')
   await expect(dialog.getByTestId('security-entry-browser')).toContainText('Chrome 131 on macOS')
   await settle()
   await auditShot(page, 'security-detail')
+  await dialog.getByTestId('security-hide-clientAddress').click()
+  await expect(page).toHaveURL(/\?hideClientAddress=192\.0\.2\.10#security$/)
+  await expect(rows).toHaveCount(1)
+  await log.getByTestId('security-log-show-clientAddress').click()
+  await expect(rows).toHaveCount(8)
 
   await log.getByTestId('log-list-line').first().click()
   await expect(dialog.getByTestId('security-entry-person')).toContainText('Claude, alice\'s assistant')
@@ -5610,6 +5660,15 @@ test('138. Site settings\' Security log lists sign-ins and account changes in wo
   await expect(dialog.getByTestId('security-entry-fingerprint')).toBeVisible()
   await settle()
   await auditShot(page, 'security-detail-phone')
+  await log.getByTestId('security-log-filters-open').click()
+  const sheet = page.getByTestId('security-log-sheet')
+  await expect(sheet.getByRole('group', { name: 'What' })).toBeVisible()
+  await settle()
+  await auditShot(page, 'security-sheet-phone')
+  await sheet.getByRole('button', { name: /^Roles changed/ }).click()
+  await page.keyboard.press('Escape')
+  await expect(sheet).toHaveCount(0)
+  await expect(rows).toHaveCount(1)
 
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.route(/\/_api\/me(\?|$)/, async (route) => {

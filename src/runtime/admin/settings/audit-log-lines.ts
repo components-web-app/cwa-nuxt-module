@@ -1,7 +1,7 @@
 // Turns security log entries into lines: days, folded repeats, periods and the raw text of each entry.
-import type { AuditLogEntry } from '#cwa/api/reports/audit-log'
+import type { AuditLogBucket, AuditLogEntry } from '#cwa/api/reports/audit-log'
 import { entryResult } from '#cwa/admin/settings/audit-log-values'
-import { formatLongDay } from '#cwa/resources/date-time-input'
+import { formatLongDay, formatTime } from '#cwa/resources/date-time-input'
 
 const FOLD_WITHIN = 10 * 60_000
 const AROUND = 15 * 60_000
@@ -58,6 +58,17 @@ export function periodStart(period: string | undefined, now = Date.now()): strin
 
 export function aroundEntry(entry: AuditLogEntry): { after: string, before: string } {
   return { after: new Date(time(entry) - AROUND).toISOString(), before: new Date(time(entry) + AROUND).toISOString() }
+}
+
+export function betweenWords(after: string, before: string): string {
+  const [from, to] = [formatLongDay(after), formatLongDay(before)]
+  return `${from}, ${formatTime(after)} to ${from === to ? '' : `${to}, `}${formatTime(before)}`
+}
+
+export function bucketRange(buckets: AuditLogBucket[], index: number): { after: string, before: string } {
+  const { from, to } = buckets[index]!
+  const end = new Date(to).getTime() - (index < buckets.length - 1 ? 1 : 0)
+  return { after: new Date(from).toISOString(), before: new Date(end).toISOString() }
 }
 
 function rawValue(value: string) {

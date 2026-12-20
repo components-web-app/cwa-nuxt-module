@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Added
+
+- The Security log has a search, a chart of events and failures over time, lists of each filter's values with how many events they have, and Only this and Hide on an entry's details. It needs the API bundle 2.0.0-alpha.78 [#PRNUM](https://github.com/components-web-app/cwa-nuxt-module/pull/PRNUM)
+
 ### Changed
 
 - The Security log shows one line per event that opens in place, folds repeated failures, has a Raw view, periods and shortcuts, and shows what else happened around an event [#808](https://github.com/components-web-app/cwa-nuxt-module/pull/808)

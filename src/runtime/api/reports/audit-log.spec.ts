@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { resetLocalTimeZone } from '@internationalized/date'
-import { auditLogQuery, auditLogRefusal, readAuditLog } from './audit-log'
+import { auditLogQuery, auditLogRefusal, readAuditLog, readAuditLogCounts } from './audit-log'
 import { httpError } from '../../../../test/utils/http-error'
 
 function api(answer?: unknown) {
@@ -19,7 +19,7 @@ describe('the list request', () => {
   test('sends each filter by the API\'s own name, with the day range as RFC 3339 instants for the editor\'s whole days', () => {
     process.env.TZ = 'Europe/London'
     resetLocalTimeZone()
-    expect(auditLogQuery({ actor: '/_api/users/1', event: 'sign_in', target: '/_api/users/2', outcome: 'failure', from: '2026-07-01', to: '2026-07-02', page: 3 })).toEqual({
+    expect(auditLogQuery({ actor: ['/_api/users/1'], event: ['sign_in'], target: ['/_api/users/2'], outcome: ['failure'], from: '2026-07-01', to: '2026-07-02', page: 3 })).toEqual({
       'actor': '/_api/users/1',
       'event': 'sign_in',
       'target': '/_api/users/2',
@@ -31,13 +31,38 @@ describe('the list request', () => {
   })
 
   test('leaves out what is empty, an event or result the API does not take, a day that is not a day, and the first page', () => {
-    expect(auditLogQuery({ actor: '', event: 'passkey_added', outcome: 'maybe', from: 'yesterday', to: '', page: 1 })).toEqual({})
+    expect(auditLogQuery({ actor: [''], event: ['passkey_added'], outcome: ['maybe'], source: [], hideEvent: ['coffee'], q: '', from: 'yesterday', to: '', page: 1 })).toEqual({})
+  })
+
+  test('sends several values of one filter as a list, what is hidden under not, and the search', () => {
+    expect(auditLogQuery({ event: ['sign_in', 'sign_out', 'sign_in'], hideClientAddress: ['192.0.2.1', '192.0.2.2'], hideActor: ['/users/1'], userAgent: ['curl/8'], source: ['console'], q: 'sam' })).toEqual({
+      'event[]': ['sign_in', 'sign_out'],
+      'not[clientAddress][]': ['192.0.2.1', '192.0.2.2'],
+      'not[actor]': '/users/1',
+      'userAgent': 'curl/8',
+      'source': 'console',
+      'q': 'sam',
+    })
+  })
+
+  test('never sends more than the 20 values of one filter the API takes, keeping the newest', () => {
+    const addresses = Array.from({ length: 21 }, (_, index) => `192.0.2.${index}`)
+    expect(auditLogQuery({ clientAddress: addresses })).toEqual({ 'clientAddress[]': addresses.slice(1) })
+  })
+
+  test('the counts take the same filters, never the page, and an answer that is not counts is refused', async () => {
+    const counts = { buckets: [], values: {} }
+    const { fetch, $cwa } = api(counts)
+    await expect(readAuditLogCounts($cwa, { event: ['sign_out'], page: 4 }, 12)).resolves.toBe(counts)
+    expect(fetch).toHaveBeenCalledWith('/_/audit_log_entries/counts', { query: { event: 'sign_out', buckets: '12' }, timeout: 15000, cache: 'no-store' })
+    await expect(readAuditLogCounts(api({ values: {} }).$cwa, {}, 30)).rejects.toThrow('counts')
+    await expect(readAuditLogCounts(api({ buckets: [] }).$cwa, {}, 30)).rejects.toThrow('counts')
   })
 
   test('reads the list unstored, with a timeout, and refuses an answer that is not the log', async () => {
     const page = { totalItems: 0, itemsPerPage: 50, page: 1, entries: [] }
     const { fetch, $cwa } = api(page)
-    await expect(readAuditLog($cwa, { event: 'sign_out' })).resolves.toBe(page)
+    await expect(readAuditLog($cwa, { event: ['sign_out'] })).resolves.toBe(page)
     expect(fetch).toHaveBeenCalledWith('/_/audit_log_entries', { query: { event: 'sign_out' }, timeout: 15000, cache: 'no-store' })
     await expect(readAuditLog(api({ entries: [] }).$cwa, {})).rejects.toThrow('The API did not answer with the security log')
     await expect(readAuditLog(api({ totalItems: 1 }).$cwa, {})).rejects.toThrow('The API did not answer with the security log')
@@ -72,6 +97,10 @@ describe('a refused read', () => {
     ['target', 'target'],
     ['outcome', 'outcome'],
     ['page', 'page'],
+    ['q', 'q'],
+    ['source', 'source'],
+    ['userAgent', 'userAgent'],
+    ['not[clientAddress]', 'clientAddress'],
   ])('a 400 whose parameter is %s names the %s filter, whatever its detail says', (parameter, filter) => {
     expect(auditLogRefusal(httpError(400, { parameter, detail: 'Bad Request' }))).toEqual({ kind: 'bad-filter', filter })
     expect(auditLogRefusal(httpError(400, { parameter, detail: 'page must be a positive integer.' }))).toEqual({ kind: 'bad-filter', filter })

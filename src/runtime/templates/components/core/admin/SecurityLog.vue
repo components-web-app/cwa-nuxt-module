@@ -1,69 +1,69 @@
-<!-- Site settings' Security log: the filtered audit log and the entry it opens. -->
+<!-- Site settings' Security log: search, shortcuts, the chart, filters with counts, and a line per event. -->
 <script setup lang="ts">
 import { computed, ref, useTemplateRef } from 'vue'
 import CwaUiAlert from '#cwa/templates/components/ui/Alert.vue'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
-import CwaUiSelect from '#cwa/templates/components/ui/Select.vue'
 import CwaUiSegmented from '#cwa/templates/components/ui/Segmented.vue'
 import CwaUiDayRangePicker from '#cwa/templates/components/ui/DayRangePicker.vue'
+import ActivityTimeline from '#cwa/templates/components/core/ui/ActivityTimeline.vue'
+import BottomSheet from '#cwa/templates/components/core/ui/BottomSheet.vue'
+import FilterCounts from '#cwa/templates/components/core/ui/FilterCounts.vue'
+import type { FilterCountsGroup } from '#cwa/templates/components/core/ui/FilterCounts.vue'
 import FilterToggle from '#cwa/templates/components/core/ui/FilterToggle.vue'
 import LogList from '#cwa/templates/components/core/ui/LogList.vue'
 import type { LogListDay } from '#cwa/templates/components/core/ui/LogList.vue'
 import Pagination from '#cwa/templates/components/core/ui/Pagination.vue'
+import SearchField from '#cwa/templates/components/core/ui/SearchField.vue'
 import XMarkIcon from '#cwa/templates/components/ui/icon/XMarkIcon.vue'
-import type { MenuEntry } from '#cwa/templates/components/core/ui/menu-entries'
 import SecurityLogEntry from './SecurityLogEntry.vue'
 import type { SecurityLogNarrowing } from './SecurityLogEntry.vue'
-import { auditLogRefusal, isAuditEvent, isAuditOutcome, readAuditLog } from '#cwa/api/reports/audit-log'
-import type { AuditLogFilterName, AuditLogFilters } from '#cwa/api/reports/audit-log'
-import { AUDIT_EVENT_GROUPS, entryResult, entrySummary, eventWords, targetName as entryTargetName, targetTypeWords, userWords } from '#cwa/admin/settings/audit-log-values'
-import { auditLogDays, LOG_PERIODS, periodStart, rawLine } from '#cwa/admin/settings/audit-log-lines'
-import { queryValue, useQueryFilteredList } from '#cwa/admin/settings/query-filtered-list'
-import { formatLongDay, formatTime } from '#cwa/resources/date-time-input'
+import { AUDIT_FIELDS, auditLogRefusal, hiddenField, readAuditLog } from '#cwa/api/reports/audit-log'
+import type { AuditField, AuditLogFilterName } from '#cwa/api/reports/audit-log'
+import { entryResult, entrySummary, eventWords, filterValueWords, targetName, targetTypeWords, userWords } from '#cwa/admin/settings/audit-log-values'
+import { auditLogDays, betweenWords, bucketRange, LOG_PERIODS, rawLine } from '#cwa/admin/settings/audit-log-lines'
+import { activeShortcut, apiFilters, FILTER_KEYS, filtersFromQuery, hideValue, NO_DATES, onlyValue, SHORTCUTS, showValue, toggleValue } from '#cwa/admin/settings/audit-log-filters'
+import type { SecurityLogFilters, SecurityLogShortcut } from '#cwa/admin/settings/audit-log-filters'
+import { useAuditLogCounts } from '#cwa/admin/settings/audit-log-counts'
+import { useQueryFilteredList, useQuerySearch } from '#cwa/admin/settings/query-filtered-list'
+import { formatDateTime, formatTime } from '#cwa/resources/date-time-input'
 import { useCwa } from '#cwa/composables/cwa'
 
-const FILTER_KEYS = ['actor', 'event', 'outcome', 'target', 'from', 'to', 'period', 'after', 'before'] as const
 const ALL = 'all'
 const CUSTOM = 'custom'
-const SHORTCUTS = [
-  { label: 'Failed sign-ins', event: 'sign_in', outcome: 'failure' },
-  { label: 'Role changes', event: 'user_roles_changed', outcome: undefined },
-  { label: 'Refused access', event: 'access_denied', outcome: undefined },
-]
 const FILTER_NAMES: Record<AuditLogFilterName, string> = {
   actor: 'Person',
   event: 'Event',
   outcome: 'Result',
+  source: 'Done through',
   target: 'Item',
+  clientAddress: 'IP address',
+  userAgent: 'Browser',
+  q: 'Search',
   dates: 'Dates',
   page: 'Page',
 }
+const ONLY_WORDS: Partial<Record<AuditField, string>> = { actor: 'Events by', target: 'Events about', source: 'Done through:', clientAddress: 'From', userAgent: 'With' }
+const SENTENCE_CASE = /^[A-Z][a-z]/
+const COUNTED = [
+  { key: 'outcome', label: 'Result' },
+  { key: 'event', label: 'What' },
+  { key: 'actor', label: 'Who' },
+  { key: 'clientAddress', label: 'IP address', mono: true },
+  { key: 'source', label: 'Done through' },
+] as const
 
 const $cwa = useCwa()
 const list = useTemplateRef<InstanceType<typeof LogList>>('list')
+const filtersButton = useTemplateRef<{ $el: HTMLElement }>('filtersButton')
 const opened = ref<string>()
 const raw = ref(false)
 const custom = ref(false)
-
-function instant(value: string | undefined) {
-  const date = new Date(value ?? '')
-  return Number.isNaN(date.getTime()) ? undefined : date.toISOString()
-}
+const sheetOpen = ref(false)
 
 const { filters, filtered, setQuery, clearFilters, page, data: log, loading, failed, clearable, unavailable, load } = useQueryFilteredList({
   keys: FILTER_KEYS,
-  filters: query => ({
-    actor: queryValue(query, 'actor'),
-    event: isAuditEvent(queryValue(query, 'event')) ? queryValue(query, 'event') : undefined,
-    outcome: isAuditOutcome(queryValue(query, 'outcome')) ? queryValue(query, 'outcome') : undefined,
-    target: queryValue(query, 'target'),
-    from: queryValue(query, 'from'),
-    to: queryValue(query, 'to'),
-    period: LOG_PERIODS.find(({ value }) => value === queryValue(query, 'period'))?.value,
-    after: instant(queryValue(query, 'after')),
-    before: instant(queryValue(query, 'before')),
-  }),
-  read: ({ period, ...filters }: AuditLogFilters & { period?: string }) => readAuditLog($cwa, { ...filters, after: filters.after ?? periodStart(period) }),
+  filters: filtersFromQuery,
+  read: (filters: SecurityLogFilters) => readAuditLog($cwa, apiFilters(filters)),
   refused: (error) => {
     const refusal = auditLogRefusal(error)
     switch (refusal.kind) {
@@ -81,24 +81,8 @@ const { filters, filtered, setQuery, clearFilters, page, data: log, loading, fai
   },
 })
 
-const eventOptions: MenuEntry[] = [
-  { label: 'All events', value: ALL },
-  ...AUDIT_EVENT_GROUPS.map(({ group, events }) => ({ group, items: events.map(event => ({ label: eventWords({ event, outcome: 'success' }), value: event })) })),
-]
-const event = computed({
-  get: () => filters.value.event ?? ALL,
-  set: (value: string | null | undefined) => {
-    setQuery({ event: value && value !== ALL ? value : undefined })
-  },
-})
-
-const outcomeOptions = [{ label: 'All', value: ALL }, { label: 'Success', value: 'success' }, { label: 'Failure', value: 'failure' }]
-const outcome = computed({
-  get: () => filters.value.outcome ?? ALL,
-  set: (value: string | null | undefined) => {
-    setQuery({ outcome: value && value !== ALL ? value : undefined })
-  },
-})
+const search = useQuerySearch(() => filters.value.q, setQuery)
+const { counts, loading: counting, failed: countsFailed, load: loadCounts } = useAuditLogCounts($cwa, () => filters.value)
 
 const shownPeriod = computed(() => {
   const { after, before, from, to, period } = filters.value
@@ -108,7 +92,6 @@ const shownPeriod = computed(() => {
   return period ?? (custom.value || from || to ? CUSTOM : ALL)
 })
 const periodOptions = [{ label: 'All', value: ALL }, ...LOG_PERIODS.map(({ label, value }) => ({ label, value })), { label: 'Custom', value: CUSTOM }]
-const NO_DATES = { period: undefined, from: undefined, to: undefined, after: undefined, before: undefined }
 const period = computed({
   get: () => shownPeriod.value,
   set: (value: string | null | undefined) => {
@@ -125,21 +108,20 @@ const days = computed({
 
 function clearAll() {
   custom.value = false
+  search.value = ''
   clearFilters()
 }
 
 const betweenText = computed(() => {
   const { after, before } = filters.value
-  return after && before ? `${formatLongDay(after)}, ${formatTime(after)} to ${formatTime(before)}` : undefined
+  return after && before ? betweenWords(after, before) : undefined
 })
 
-function isShortcut({ event, outcome }: typeof SHORTCUTS[number]) {
-  return filters.value.event === event && filters.value.outcome === outcome
-}
+const shortcut = computed(() => activeShortcut(filters.value))
 
-function toggleShortcut(shortcut: typeof SHORTCUTS[number]) {
-  const { event, outcome } = isShortcut(shortcut) ? {} as Partial<typeof shortcut> : shortcut
-  setQuery({ event, outcome })
+function toggleShortcut(pressed: SecurityLogShortcut) {
+  const { event, outcome } = shortcut.value === pressed ? {} as Partial<SecurityLogShortcut> : pressed
+  setQuery({ event, outcome, hideEvent: undefined, hideOutcome: undefined })
 }
 
 const viewOptions = [{ label: 'Readable', value: 'readable' }, { label: 'Raw', value: 'raw' }]
@@ -166,38 +148,101 @@ const shownDays = computed<LogListDay[] | undefined>(() => logDays.value?.map(({
   })),
 })))
 
-const actorName = computed(() => {
-  const username = log.value?.entries.find(entry => entry.actor?.['@id'] === filters.value.actor)?.actor?.username
+function actorName(iri: string) {
+  const username = counts.value?.values.actor.find(({ value }) => value === iri)?.label
+    ?? log.value?.entries.find(entry => entry.actor?.['@id'] === iri)?.actor?.username
   return username ? userWords(username) : 'one person'
-})
-const targetName = computed(() => {
-  const shown = log.value?.entries.find(entry => entry.target?.['@id'] === filters.value.target)
-  if (!shown) {
-    return 'one item'
-  }
-  return entryTargetName(shown) ?? `one ${targetTypeWords(shown.target?.type).toLowerCase()}`
-})
+}
+
+function itemName(iri: string) {
+  const shown = log.value?.entries.find(entry => entry.target?.['@id'] === iri)
+  return shown ? targetName(shown) ?? `one ${targetTypeWords(shown.target?.type).toLowerCase()}` : 'one item'
+}
+
+function valueWords(field: AuditField, value: string) {
+  return field === 'actor' ? actorName(value) : field === 'target' ? itemName(value) : filterValueWords(field, value)
+}
+
+const chips = computed(() => AUDIT_FIELDS.flatMap((field) => {
+  const inShortcut = shortcut.value && (field === 'event' || field === 'outcome')
+  const named = (value: string) => [ONLY_WORDS[field], valueWords(field, value)].filter(Boolean).join(' ')
+  return [
+    ...(inShortcut ? [] : filters.value[field] ?? []).map(value => ({
+      key: `${field}:${value}`,
+      label: named(value),
+      name: `Stop showing only ${lowerFirst(named(value))}`,
+      testId: `security-log-clear-${field}`,
+      patch: () => toggleValue(filters.value, field, value),
+    })),
+    ...(filters.value[hiddenField(field)] ?? []).map(value => ({
+      key: `${hiddenField(field)}:${value}`,
+      label: `Hidden: ${lowerFirst(named(value))}`,
+      name: `Stop hiding ${lowerFirst(named(value))}`,
+      testId: `security-log-show-${field}`,
+      patch: () => showValue(filters.value, field, value),
+    })),
+  ]
+}))
+
+function lowerFirst(text: string) {
+  return SENTENCE_CASE.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : text
+}
+
+const countGroups = computed<FilterCountsGroup[]>(() => COUNTED.map(({ key, label, ...look }) => {
+  const chosen = filters.value[key] ?? []
+  const counted = (counts.value?.values[key] ?? []).flatMap(({ value, count }) => value ? [{ value, count }] : [])
+  const missing = chosen.filter(value => !counted.some(option => option.value === value)).map(value => ({ value, count: undefined }))
+  return { key, label, ...look, options: [...missing, ...counted].map(option => ({ ...option, label: valueWords(key, option.value), on: chosen.includes(option.value) })) }
+}).filter(({ options }) => options.length))
+
+const bars = computed(() => counts.value?.buckets.map(({ from, to, success, failure, timedOut }) => ({
+  label: betweenWords(from, to),
+  total: success + failure,
+  failed: failure - timedOut,
+})) ?? [])
 
 const countText = computed(() => {
   const total = log.value?.totalItems
-  return typeof total === 'number' ? `${total} ${total === 1 ? 'event' : 'events'}` : undefined
+  if (typeof total !== 'number') {
+    return undefined
+  }
+  const failures = counts.value && !counting.value ? counts.value.failures - counts.value.timedOut : 0
+  return `${total} ${total === 1 ? 'event' : 'events'}${failures ? `, ${failures} failed` : ''}`
 })
 
-async function onFilter(filter: SecurityLogNarrowing) {
+async function narrow(patch: Parameters<typeof setQuery>[0], options?: FocusOptions) {
   opened.value = undefined
-  list.value?.focusList()
+  list.value?.focusList(options)
+  await setQuery(patch)
+}
+
+async function onFilter(filter: SecurityLogNarrowing) {
   if ('after' in filter) {
     custom.value = false
-    await setQuery({ ...Object.fromEntries(FILTER_KEYS.map(key => [key, undefined])), ...filter })
+    search.value = ''
+    await narrow({ ...Object.fromEntries(FILTER_KEYS.map(key => [key, undefined])), ...filter })
+    return
   }
-  else {
-    await setQuery(filter)
-  }
+  const { how, field, value } = filter
+  await narrow(how === 'only' ? onlyValue(filters.value, field, value) : hideValue(filters.value, field, value))
+}
+
+async function lookAt(index: number) {
+  custom.value = false
+  await narrow({ ...NO_DATES, ...bucketRange(counts.value!.buckets, index) }, { preventScroll: true })
+}
+
+function toggle(field: string, value: string) {
+  opened.value = undefined
+  setQuery(toggleValue(filters.value, field as AuditField, value))
 }
 </script>
 
 <template>
-  <div data-testid="security-log">
+  <div
+    data-testid="security-log"
+    class="cwa:@container"
+  >
     <CwaUiAlert
       v-if="unavailable"
       tone="info"
@@ -218,20 +263,17 @@ async function onFilter(filter: SecurityLogNarrowing) {
         data-testid="security-log-filters"
       >
         <div class="cwa:flex cwa:flex-wrap cwa:items-end cwa:gap-3">
-          <CwaUiSelect
-            v-model="event"
-            label="Event"
-            width="md"
-            :options="eventOptions"
-          />
-          <CwaUiSegmented
-            v-model="outcome"
-            label="Result"
-            :options="outcomeOptions"
-          />
+          <div class="cwa:min-w-64 cwa:flex-1">
+            <SearchField
+              v-model="search"
+              label="Search the security log"
+              placeholder="Search names, addresses, events"
+            />
+          </div>
           <CwaUiSegmented
             v-model="period"
             label="Period"
+            label-hidden
             :options="periodOptions"
           />
           <CwaUiDayRangePicker
@@ -246,36 +288,28 @@ async function onFilter(filter: SecurityLogNarrowing) {
           class="cwa:flex cwa:flex-wrap cwa:gap-2"
         >
           <FilterToggle
-            v-for="shortcut in SHORTCUTS"
-            :key="shortcut.label"
-            :label="shortcut.label"
-            :model-value="isShortcut(shortcut)"
+            v-for="one in SHORTCUTS"
+            :key="one.label"
+            :label="one.label"
+            :model-value="shortcut === one"
             data-testid="security-log-shortcut"
-            @update:model-value="toggleShortcut(shortcut)"
+            @update:model-value="toggleShortcut(one)"
           />
         </div>
         <div
-          v-if="filters.actor || filters.target || betweenText"
+          v-if="chips.length || betweenText"
           class="cwa:flex cwa:flex-wrap cwa:gap-2"
         >
           <CwaUiButton
-            v-if="filters.actor"
+            v-for="chip in chips"
+            :key="chip.key"
             size="sm"
             :icon="XMarkIcon"
-            :label="`Events by ${actorName}`"
-            :aria-label="`Stop showing only events by ${actorName}`"
-            data-testid="security-log-clear-actor"
-            @click="setQuery({ actor: undefined })"
-          />
-          <CwaUiButton
-            v-if="filters.target"
-            size="sm"
-            :icon="XMarkIcon"
-            :label="`Events about ${targetName}`"
-            :aria-label="`Stop showing only events about ${targetName}`"
+            :label="chip.label"
+            :aria-label="chip.name"
             truncate
-            data-testid="security-log-clear-target"
-            @click="setQuery({ target: undefined })"
+            :data-testid="chip.testId"
+            @click="narrow(chip.patch(), { preventScroll: true })"
           />
           <CwaUiButton
             v-if="betweenText"
@@ -283,8 +317,43 @@ async function onFilter(filter: SecurityLogNarrowing) {
             :icon="XMarkIcon"
             :label="betweenText"
             :aria-label="`Stop showing only ${betweenText}`"
+            truncate
             data-testid="security-log-clear-between"
-            @click="setQuery(NO_DATES)"
+            @click="narrow(NO_DATES, { preventScroll: true })"
+          />
+        </div>
+        <CwaUiAlert
+          v-if="countsFailed && !failed"
+          tone="warning"
+          title="The chart and the counts couldn't be loaded."
+          data-testid="security-log-counts-failed"
+        >
+          <template #actions>
+            <CwaUiButton
+              label="Retry"
+              data-testid="security-log-counts-retry"
+              @click="loadCounts"
+            />
+          </template>
+        </CwaUiAlert>
+        <div
+          v-if="!countsFailed && (!counts || counts.totalItems)"
+          class="cwa:bg-surface cwa:p-4"
+          :class="{ 'cwa:opacity-60 cwa:transition-opacity': counting && counts }"
+          :aria-busy="counting ? 'true' : undefined"
+          data-testid="security-log-chart"
+        >
+          <ActivityTimeline
+            v-if="counts"
+            :bars="bars"
+            label="Events over time"
+            :start="formatDateTime(counts.from)"
+            :end="formatDateTime(counts.to)"
+            @select="lookAt"
+          />
+          <span
+            v-else
+            class="cwa:skeleton cwa:block cwa:h-26"
           />
         </div>
         <div class="cwa:flex cwa:flex-wrap cwa:items-end cwa:justify-between cwa:gap-3">
@@ -294,36 +363,74 @@ async function onFilter(filter: SecurityLogNarrowing) {
           >
             {{ countText }}
           </p>
-          <CwaUiSegmented
-            v-model="view"
-            label="View"
-            label-hidden
-            :options="viewOptions"
-          />
+          <div class="cwa:flex cwa:gap-3">
+            <CwaUiButton
+              v-if="countGroups.length"
+              ref="filtersButton"
+              label="Filters"
+              aria-haspopup="dialog"
+              :aria-expanded="sheetOpen"
+              class="cwa:@3xl:hidden"
+              data-testid="security-log-filters-open"
+              @click="sheetOpen = true"
+            />
+            <CwaUiSegmented
+              v-model="view"
+              label="View"
+              label-hidden
+              :options="viewOptions"
+            />
+          </div>
         </div>
       </div>
-      <div
-        :class="{ 'cwa:opacity-60 cwa:transition-opacity': (loading || failed) && log }"
-        :aria-busy="loading ? 'true' : undefined"
-      >
-        <LogList
-          ref="list"
-          v-model:opened="opened"
-          label="Security events"
-          :days="shownDays"
-          :raw="raw"
-          :empty="filtered ? 'No events match these filters.' : 'No security events yet. Sign-ins, account changes and setting changes show here.'"
-          :failed="failed"
-          @retry="load"
+      <div :class="{ 'cwa:@3xl:grid cwa:@3xl:grid-cols-[11rem_minmax(0,1fr)] cwa:@3xl:gap-6': countGroups.length }">
+        <aside
+          v-if="countGroups.length"
+          aria-label="Security log filters"
+          class="cwa:hidden cwa:@3xl:block"
+          :class="{ 'cwa:opacity-60 cwa:transition-opacity': counting }"
         >
-          <template #detail="{ line }">
-            <SecurityLogEntry
-              :entries="entriesByKey.get(line.key)!"
-              @filter="onFilter"
-            />
-          </template>
-        </LogList>
+          <FilterCounts
+            :groups="countGroups"
+            @toggle="toggle"
+          />
+        </aside>
+        <div
+          class="cwa:min-w-0"
+          :class="{ 'cwa:opacity-60 cwa:transition-opacity': (loading || failed) && log }"
+          :aria-busy="loading ? 'true' : undefined"
+        >
+          <LogList
+            ref="list"
+            v-model:opened="opened"
+            label="Security events"
+            :days="shownDays"
+            :raw="raw"
+            :empty="filtered ? 'No events match these filters.' : 'No security events yet. Sign-ins, account changes and setting changes show here.'"
+            :failed="failed"
+            @retry="load"
+          >
+            <template #detail="{ line }">
+              <SecurityLogEntry
+                :entries="entriesByKey.get(line.key)!"
+                @filter="onFilter"
+              />
+            </template>
+          </LogList>
+        </div>
       </div>
+      <BottomSheet
+        v-model:open="sheetOpen"
+        label="Security log filters"
+        :return-to="filtersButton?.$el"
+        test-id="security-log-sheet"
+      >
+        <FilterCounts
+          :groups="countGroups"
+          class="cwa:px-2 cwa:py-4"
+          @toggle="toggle"
+        />
+      </BottomSheet>
       <CwaUiButton
         v-if="filtered && (clearable || (log && !log.entries.length))"
         class="cwa:mt-stack"
