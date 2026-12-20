@@ -1,7 +1,7 @@
 // @vitest-environment nuxt
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
-import { computed, createApp, defineComponent, h, nextTick, provide, ref } from 'vue'
+import { computed, createApp, defineComponent, h, markRaw, nextTick, provide, reactive, ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
@@ -65,13 +65,13 @@ function newestFirst(count: number) {
 
 type Answer = (options: any) => unknown
 
-function setup({ draft = false, versions = newestFirst(3), usage = 1, canPublish = true, data = {} }: { draft?: boolean, versions?: ReturnType<typeof version>[], usage?: number, canPublish?: boolean, data?: Record<string, unknown> } = {}) {
+function setup({ draft = false, versions = newestFirst(3), usage = 1, canPublish = true, data = {}, shownTab = 'history' }: { draft?: boolean, versions?: ReturnType<typeof version>[], usage?: number, canPublish?: boolean, data?: Record<string, unknown>, shownTab?: 'history' | 'fields' | 'info' } = {}) {
   setActivePinia(createPinia())
   const storeDef = new ResourcesStore('cwa')
   const store = storeDef.useStore()
   const resources = new Resources(storeDef, new FetcherStore('cwa'))
   const { stackManager, select } = selectedIn(storeDef)
-  const admin = { isEditing: true, emptyStack: vi.fn(), emitRedraw: vi.fn(), eventBus: { emit: vi.fn(), on: vi.fn(), off: vi.fn() }, resourceStackManager: stackManager }
+  const admin = reactive({ isEditing: true, emptyStack: vi.fn(), emitRedraw: vi.fn(), eventBus: { emit: vi.fn(), on: vi.fn(), off: vi.fn() }, resourceStackManager: markRaw(stackManager) })
   const listed = { versions }
   const calls: { path: string, method: string, query?: any, body?: any }[] = []
   const answers: Record<string, Answer> = {}
@@ -136,7 +136,7 @@ function setup({ draft = false, versions = newestFirst(3), usage = 1, canPublish
       ])
     },
   })
-  const tab = ref<'history' | 'fields' | 'info'>('history')
+  const tab = ref(shownTab)
   const App = defineComponent(() => () => h('div', [
     h(Page, { iri: iri.value ?? LIVE, editable: true, key: 'selected' }),
     h(Page, { iri: OTHER }),
@@ -176,16 +176,14 @@ afterEach(() => {
 
 describe('listing a component\'s versions (#646)', () => {
   test('nothing is read until the History tab is shown, then one page of the component\'s own versions without their values', async () => {
-    const view = setup()
-    view.tab.value = 'fields'
-    await nextTick()
-    const before = view.calls.length
+    const view = setup({ shownTab: 'fields' })
+    await flushPromises()
     const meta = mount(defineComponent(() => {
       provide(tabMetaOnlyKey, true)
       return () => h(HistoryTab)
     }))
     await flushPromises()
-    expect(view.calls.length).toBe(before)
+    expect(view.calls).toEqual([])
     meta.unmount()
 
     view.tab.value = 'history'
@@ -300,7 +298,6 @@ describe('viewing an earlier version (#646)', () => {
     ['stepping to the newest', view => view.click('item-next')],
     ['leaving edit mode', (view) => {
       view.admin.isEditing = false
-      holder.cwa.admin.resourceStackManager.showManager.value = false
     }],
     ['selecting another component', view => view.select(OTHER)],
   ])('%s brings the current version back, with what was typed before', async (_, leave) => {
@@ -328,6 +325,35 @@ describe('viewing an earlier version (#646)', () => {
     await flushPromises()
     expect(view.previews()).toEqual([])
     expect(view.resources.viewedIri).toBeUndefined()
+    expect(view.position()).toBe('3 of 3')
+  })
+
+  test('choosing the published version while the draft\'s earlier version is shown ends it', async () => {
+    const view = setup({ draft: true })
+    await flushPromises()
+    await view.click('item-previous')
+    expect(view.resources.viewedIri).toBe(DRAFT)
+    view.stackManager.forcePublishedVersion.value = true
+    expect(view.resources.viewedIri).toBeUndefined()
+    await flushPromises()
+    expect(view.onPage()).toBe('Current')
+  })
+
+  test('selecting another component while the first one\'s typing is being saved steps neither back', async () => {
+    const view = setup()
+    await flushPromises()
+    let saved!: () => void
+    view.answers[`PATCH ${LIVE}`] = ({ body }) => new Promise((resolve) => {
+      saved = () => resolve({ ...view.store.getResource(LIVE)!.data, ...body })
+    })
+    view.models[LIVE].model.value = 'Just typed'
+    await nextTick()
+    await view.click('item-previous')
+    view.select(OTHER)
+    await flushPromises()
+    saved()
+    await flushPromises()
+    expect(view.previews()).toEqual([])
     expect(view.position()).toBe('3 of 3')
   })
 
@@ -490,6 +516,25 @@ describe('restoring the version on the page (#646)', () => {
     await view.click('version-restore')
     expect(view.stackManager.currentIri.value).toBe(DRAFT)
     expect(view.onPage()).toBe('Title 2')
+  })
+
+  test('from What changed on the current version, typing not saved yet is saved before it is compared and restored', async () => {
+    const view = setup()
+    await flushPromises()
+    await view.click('version-changes')
+    await vi.waitFor(() => expect(document.querySelector('[data-testid="history-open-restore"]')).not.toBeNull())
+    const press = async (id: string) => {
+      document.querySelector<HTMLElement>(`[data-testid="${id}"]`)!.click()
+      await flushPromises()
+    }
+    view.models[LIVE].model.value = 'Just typed'
+    await nextTick()
+    await press('history-open-restore')
+    const order = view.calls.slice(-2).map(({ path, method }) => `${method} ${path}`)
+    expect(order).toEqual([`PATCH ${LIVE}`, 'GET /_/change_history_entries/v3/restore'])
+    await press('history-restore')
+    expect(view.writes().map(({ method }) => method)).toEqual(['PATCH', 'POST'])
+    expect(view.store.getResource(LIVE)?.data?.title).toBe('Title 3')
   })
 
   test('refusing the question restores nothing and stays on the version', async () => {

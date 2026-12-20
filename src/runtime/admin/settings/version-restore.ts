@@ -68,10 +68,15 @@ export function useVersionRestore($cwa: Cwa, entry: () => ChangeHistoryVersion, 
     return read
   }
 
+  function settleTyping() {
+    return Promise.all($cwa.resources.findAllPublishableIris(entry().resource).map(iri => $cwa.resourcesManager.settleUpdates(iri, false)))
+  }
+
   async function readPreview() {
     previewLoading.value = true
     previewFailed.value = false
     try {
+      await settleTyping()
       preview.value = await previewRestore($cwa, entry())
     }
     catch (error) {
