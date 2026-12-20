@@ -4,16 +4,19 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
-## [2.0.0-alpha.70] - 2026-12-20
-
 ### Added
 
-- Deleting a component moves it to Trash, with Undo; Site settings' Trash tab restores it, puts it in a new place or deletes it for good. Needs bundle 2.0.0-alpha.77 [#807](https://github.com/components-web-app/cwa-nuxt-module/pull/807)
 - The Security log has a search, a chart of events and failures over time, lists of each filter's values with how many events they have, and Only this and Hide on an entry's details. It needs the API bundle 2.0.0-alpha.78 [#809](https://github.com/components-web-app/cwa-nuxt-module/pull/809)
 
 ### Changed
 
 - The Security log shows one line per event that opens in place, folds repeated failures, has a Raw view, periods and shortcuts, and shows what else happened around an event [#808](https://github.com/components-web-app/cwa-nuxt-module/pull/808)
+
+## [2.0.0-alpha.70] - 2026-12-20
+
+### Added
+
+- Deleting a component moves it to Trash, with Undo; Site settings' Trash tab restores it, puts it in a new place or deletes it for good. Needs bundle 2.0.0-alpha.77 [#807](https://github.com/components-web-app/cwa-nuxt-module/pull/807)
 
 ## [2.0.0-alpha.69] - 2026-12-20
 
