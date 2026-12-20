@@ -232,6 +232,18 @@ describe('sanitiseHtml output', () => {
     expect(reparsed(sanitiseHtml(html))).toBe(sanitiseHtml(html))
   })
 
+  test.each([
+    ['unclosed tags, each followed by a stray closing tag', '<b></i>'.repeat(70_000), '<b>'.repeat(70_000) + '</b>'.repeat(70_000)],
+    ['deeply nested tags, then stray closing tags', '<div>'.repeat(50_000) + '</p>'.repeat(62_500), '<div>'.repeat(50_000) + '</div>'.repeat(50_000)],
+  ])('cleans 500 KB of %s quickly, so one saved text cannot stall the server for every visitor', (_, html, expected) => {
+    const start = performance.now()
+    const output = sanitiseHtml(html)
+    const took = performance.now() - start
+
+    expect(output === expected).toBe(true)
+    expect(took).toBeLessThan(2000)
+  })
+
   test('needs no DOM, so the server render and the browser give the same html', () => {
     vi.stubGlobal('document', undefined)
     vi.stubGlobal('window', undefined)
