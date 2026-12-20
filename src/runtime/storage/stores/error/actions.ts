@@ -33,6 +33,9 @@ const PUBLISH_REFUSALS: Record<string, string> = {
   publish_permission_published_version: 'This would change the published version.',
   publish_permission_new_draft_only: 'Only a new draft can be added here.',
   publish_permission_empty_group: 'A new group has to start empty.',
+  publish_permission_other_position: 'This position already holds another component.',
+  publish_permission_other_group: 'This component group belongs to something else.',
+  publish_permission_scheduled: 'This is scheduled to be published.',
 }
 
 function publishRefusal(reason: unknown) {

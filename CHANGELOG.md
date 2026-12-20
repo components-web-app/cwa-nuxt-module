@@ -4,6 +4,23 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+## [2.0.0-alpha.68] - 2026-12-20
+
+### Added
+
+- A 404 page opens by itself for an editor when a page is created at, or moved to, its address, and shows a visitor the outdated notice once that page is live [#801](https://github.com/components-web-app/cwa-nuxt-module/pull/801)
+
+### Fixed
+
+- Adding or removing a draft on a live page no longer tells visitors that their content is outdated [#802](https://github.com/components-web-app/cwa-nuxt-module/pull/802)
+- Change history says earlier files aren't kept when a version's file can't be restored, not that it was too large, and three more refusals for an editor who can't publish are said in plain words [#803](https://github.com/components-web-app/cwa-nuxt-module/pull/803)
+- Components another editor or an assistant adds to the page on screen appear without a reload, with the groups inside them, and a visitor's Update shows them [#801](https://github.com/components-web-app/cwa-nuxt-module/pull/801)
+- A new page no longer tells visitors on every other page of its layout that their content is outdated [#801](https://github.com/components-web-app/cwa-nuxt-module/pull/801)
+- Rich text with badly nested tags is cleaned faster [#800](https://github.com/components-web-app/cwa-nuxt-module/pull/800)
+- The readiness check and the page cache warm answer `private, no-store`, so a shared cache never hands one request's answer to another [#799](https://github.com/components-web-app/cwa-nuxt-module/pull/799)
+- The error page shows a development error's message as text, never as HTML [#799](https://github.com/components-web-app/cwa-nuxt-module/pull/799)
+- Site settings and the Dashboard's "Needs attention" load on a site that refuses requests without its own cookie: reading the settings now sends cookies, as saving them does [#798](https://github.com/components-web-app/cwa-nuxt-module/pull/798)
+
 ## [2.0.0-alpha.67] - 2026-12-19
 
 ### Fixed
@@ -954,7 +971,8 @@ Needs api-components-bundle 2.0.0-alpha.54.
 
 - First tagged release of `@cwa/nuxt`; releases are now published from `v*` tags ([7c61b7c](https://github.com/components-web-app/cwa-nuxt-module/commit/7c61b7ce331ec4a0cb8e76951a5de2ff806ed07a))
 
-[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.67...HEAD
+[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.68...HEAD
+[2.0.0-alpha.68]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.67...v2.0.0-alpha.68
 [2.0.0-alpha.67]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.66...v2.0.0-alpha.67
 [2.0.0-alpha.66]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.65...v2.0.0-alpha.66
 [2.0.0-alpha.65]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.63...v2.0.0-alpha.65

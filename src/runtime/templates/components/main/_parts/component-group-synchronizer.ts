@@ -178,6 +178,7 @@ export class ComponentGroupUtilSynchronizer {
 
     return this.resourcesManager.createResource({
       endpoint: COMPONENT_GROUPS_ENDPOINT,
+      onScreen: true,
       data: {
         reference: fullReference.value,
         location: iri,

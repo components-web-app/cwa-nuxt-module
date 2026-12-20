@@ -25,6 +25,7 @@ export default class Mercure {
     this.fetcher && client.setFetcher(this.fetcher)
     this.requestCount && client.setRequestCount(this.requestCount)
     client.setSink(this.sink)
+    client.onLinkHeader = link => this.setMercureHubFromLinkHeader(link)
     client.onPushed = iri => this.goLive.loaded?.pushed(iri)
     return client
   }))
@@ -100,6 +101,10 @@ export default class Mercure {
       return
     }
     return this.client.load().then(client => client.revalidate([iri]).then(() => client.wentLive.get(iri)))
+  }
+
+  public connectForMissingPage() {
+    !this.mercureStore.hub && !useProcess().isServer && this.init()
   }
 
   public init(forceRestart?: boolean): void {

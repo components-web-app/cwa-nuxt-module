@@ -220,6 +220,7 @@ describe('restoring this version', () => {
     const { previews, posts } = await setup(entry(), { preview: [{ changes: {
       body: { now: 'x', restored: null, restorable: false, reason: 'omitted' },
       legacy: { now: null, restored: null, restorable: false, reason: 'removed' },
+      file: { now: 'new.jpg', restored: null, restorable: false, reason: 'not_kept' },
       title: { now: 'Welcome back', restored: 'Welcome' },
     }, result: 'draft' }] })
     await click('[data-testid="history-open-restore"]')
@@ -228,10 +229,11 @@ describe('restoring this version', () => {
     expect(text('[data-testid="sub-view-title"]')).toBe('Restore this version?')
     expect(text('[data-testid="history-preview-result"]')).toBe('It comes back as a draft. Visitors see it only once it is published.')
     const rows = qa('[data-testid="history-preview-change"]')
-    expect(rows.map(row => row.getAttribute('data-restorable'))).toEqual(['false', 'false', 'true'])
+    expect(rows.map(row => row.getAttribute('data-restorable'))).toEqual(['false', 'false', 'false', 'true'])
+    expect(rows[2]!.querySelector('[data-testid="history-preview-unrestorable"]')!.textContent!.trim()).toBe('Can\'t be restored: earlier files aren\'t kept.')
     expect(rows[0]!.querySelector('[data-testid="history-preview-unrestorable"]')!.textContent!.trim()).toBe('Can\'t be restored: the old value was too large to keep in the history.')
     expect(rows[1]!.querySelector('[data-testid="history-preview-unrestorable"]')!.textContent!.trim()).toBe('Can\'t be restored: this field no longer exists.')
-    expect(words(rows[2])).toBe('Title Now Welcome back Restored Welcome')
+    expect(words(rows[3])).toBe('Title Now Welcome back Restored Welcome')
     expect(q<HTMLButtonElement>('[data-testid="history-restore"]')!.disabled).toBe(false)
     expect(await axe(document.body)).toHaveNoViolations()
   })

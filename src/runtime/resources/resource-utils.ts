@@ -119,6 +119,9 @@ export function isCwaResourceSame(resource1: CwaResource, resource2: CwaResource
     if (getResourceTypeFromIri(newObj['@id']) === CwaResourceTypes.COMPONENT) {
       delete newObj.componentPositions
     }
+    if (getResourceTypeFromIri(newObj['@id']) === CwaResourceTypes.LAYOUT) {
+      delete newObj.pages
+    }
     Object.keys(newObj).forEach(k => newObj[k] === null && delete newObj[k])
     return JSON.stringify(newObj)
   }

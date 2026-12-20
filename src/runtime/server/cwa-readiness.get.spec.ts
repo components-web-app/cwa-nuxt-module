@@ -108,7 +108,7 @@ describe('the readiness route', () => {
 
     await probe()
 
-    expect(mockSetResponseHeaders).toHaveBeenCalledWith({}, expect.objectContaining({ 'cache-control': 'no-store' }))
+    expect(mockSetResponseHeaders).toHaveBeenCalledWith({}, expect.objectContaining({ 'cache-control': 'private, no-store' }))
   })
 
   test('does not send the visitor cookie to the API', async () => {

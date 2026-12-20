@@ -6,13 +6,22 @@ import type { ComputedRef } from 'vue'
 import type { CwaMercureStoreInterface, MercureStore } from '../../storage/stores/mercure/mercure-store'
 import type { CwaResourcesStoreInterface, ResourcesStore } from '../../storage/stores/resources/resources-store'
 import type { CwaResource } from '../../resources/resource-utils'
-import { CwaResourceTypes, getPublishedResourceIri, getResourceTypeFromIri } from '../../resources/resource-utils'
+import { CwaResourceTypes, getPublishedResourceIri, getResourceTypeFromIri, isCwaResourceSame } from '../../resources/resource-utils'
+import { compareSortValues } from '../../resources/component-position-order'
 import type { CwaFetcherStoreInterface, FetcherStore } from '../../storage/stores/fetcher/fetcher-store'
 import type Fetcher from '../fetcher/fetcher'
 import { encodePathHeader } from '../fetcher/path-header'
 import type { RealtimeEvent } from '#cwa/admin/realtime/presence'
 import { useProcess } from '#cwa/utils/process'
 
+const HUB_SOURCE = '/_/site_config_parameters'
+const CONTENT_PROPERTIES: Partial<Record<CwaResourceTypes, string[]>> = {
+  [CwaResourceTypes.PAGE]: ['componentGroups'],
+  [CwaResourceTypes.LAYOUT]: ['componentGroups'],
+  [CwaResourceTypes.COMPONENT_GROUP]: ['componentPositions'],
+  [CwaResourceTypes.COMPONENT_POSITION]: ['component'],
+  [CwaResourceTypes.COMPONENT]: ['componentGroups', 'publishedResource'],
+}
 const REALTIME_EVENT_TYPE = 'CwaRealtimeEvent'
 const RECONNECT_FIRST_MS = 2000
 const RECONNECT_MAX_MS = 60000
@@ -23,6 +32,10 @@ function serverTime(value: unknown) {
 
 function isDelete(resource: CwaResource) {
   return Object.keys(resource).length === 1 && !!resource['@id']
+}
+
+function isEmptyPosition(position: CwaResource | undefined) {
+  return !position || (!position.component && !position._metadata?.isDynamicPosition)
 }
 
 export interface MercureSink {
@@ -44,9 +57,11 @@ export default class MercureClient {
   private onlineListenerAttached = false
   private reconnect?: { timer?: ReturnType<typeof setTimeout>, delay: number }
   private mercureMessageQueue: MercureMessageInterface[] = []
+  private processing: Promise<void> = Promise.resolve()
   private fetcher?: Fetcher
   private sink?: MercureSink
   public onPushed?: (iri: string) => void
+  public onLinkHeader?: (link: string) => void
   public readonly wentLive = new Map<string, string>()
   private readonly requestCount = shallowRef<ComputedRef<number>>()
   private readonly requestsInProgress: ComputedRef<boolean>
@@ -86,6 +101,10 @@ export default class MercureClient {
     }
 
     if (!this.hubUrl) {
+      if (this.fetcher?.missingPage) {
+        this.findHub()
+        return
+      }
       logger.warn('Cannot initialize Mercure. Hub URL is not set.')
       this.closeMercure()
       return
@@ -111,19 +130,66 @@ export default class MercureClient {
     this.listenForOnline()
   }
 
+  private async findHub() {
+    const response = await this.fetcher!.fetch({ path: HUB_SOURCE, noQuery: true, background: true }).response.catch(() => undefined)
+    const link = response?.headers.get('link')
+    link && this.onLinkHeader?.(link)
+    this.hub && this.init()
+  }
+
   private save(resource: CwaResource, path: string | undefined, wentLive?: boolean) {
     if (isDelete(resource) && !this.resourcesStore.current.byId[resource['@id']]) {
+      return
+    }
+    if (this.sink && resource['@id'] === this.fetcher?.missingPage) {
+      this.fetcher.reloadPage()
       return
     }
     if (this.sink) {
       this.sink.receive(resource, path, wentLive)
       return
     }
+    const unseen = this.isUnseenChange(resource)
+    const group = this.resourcesStore.current.byId[resource['@id']]?.data?.componentGroup
     this.resourcesStore.saveResource({
       resource,
       path,
       isNew: true,
     })
+    unseen && this.resourcesStore.mergeNewResource(resource['@id'])
+    group && this.mergeUnseenOrder(group)
+  }
+
+  private mergeUnseenOrder(group: string) {
+    const { current, new: waiting } = this.resourcesStore
+    const positions: CwaResource[] = (current.byId[group]?.data?.componentPositions ?? [])
+      .map((iri: string) => current.byId[iri]?.data)
+      .filter((position: CwaResource | undefined) => !isEmptyPosition(position))
+    const renumbered = new Map(positions.flatMap((position) => {
+      const next = waiting.byId[position['@id']]?.resource
+      return next && isCwaResourceSame({ ...position, sortValue: next.sortValue }, next) ? [[position['@id'], next.sortValue as number]] : []
+    }))
+    const orderBy = (sortValue: (position: CwaResource) => number | undefined) =>
+      [...positions].sort((a, b) => compareSortValues(sortValue(a), a['@id'], sortValue(b), b['@id'])).map(position => position['@id']).join()
+    if (orderBy(position => position.sortValue) === orderBy(position => renumbered.get(position['@id']) ?? position.sortValue)) {
+      renumbered.forEach((_, iri) => this.resourcesStore.mergeNewResource(iri))
+    }
+  }
+
+  private isUnseenChange(resource: CwaResource) {
+    const iri = resource['@id']
+    const type = getResourceTypeFromIri(iri)
+    const stored = this.resourcesStore.current.byId[iri]?.data
+    if (type === CwaResourceTypes.COMPONENT_POSITION) {
+      return isEmptyPosition(stored) && isEmptyPosition(resource)
+    }
+    if (type !== CwaResourceTypes.COMPONENT_GROUP || !stored || isDelete(resource)) {
+      return false
+    }
+    const { current, new: waiting } = this.resourcesStore
+    const before = (stored.componentPositions ?? []).filter((position: string) => !isEmptyPosition(current.byId[position]?.data))
+    const after = (resource.componentPositions ?? []).filter((position: string) => !isEmptyPosition(waiting.byId[position]?.resource ?? current.byId[position]?.data))
+    return before.join() === after.join()
   }
 
   private isOlderThanStored(resource: CwaResource) {
@@ -282,15 +348,22 @@ export default class MercureClient {
     ]
   }
 
-  private async processMessageQueue() {
+  private processMessageQueue() {
+    this.processing = this.processing.then(() => this.processMessages()).catch(error => logger.error('Could not apply the Mercure updates', error))
+    return this.processing
+  }
+
+  private async processMessages() {
     const messages = this.mercureMessageQueue
     this.mercureMessageQueue = []
     const path = this._fetcherStore.primaryFetchPath
     const resourceActions = this.collectResourceActions(messages)
     const depthPaths = this.requestDepthPaths(resourceActions.toFetch)
     const fetchedResources = await this.fetch(resourceActions.toFetch)
-    const fetchedComponents = await this.fetch(this.unheldPositionComponents(fetchedResources))
-    const toSave = [...resourceActions.toSave, ...fetchedResources, ...fetchedComponents]
+    const samePage = () => this._fetcherStore.primaryFetchPath === path
+    const unheld = await this.fetchUnheldContent([...resourceActions.toSave, ...fetchedResources], depthPaths, samePage)
+    const updated = [...resourceActions.toSave, ...fetchedResources]
+    const toSave = samePage() ? [...unheld, ...updated] : updated.filter(resource => this.resourcesStore.current.currentIds.includes(resource['@id']))
     for (const resource of toSave) {
       this.save(resource, depthPaths[resource['@id']] ?? path)
     }
@@ -332,12 +405,37 @@ export default class MercureClient {
     }
   }
 
-  private unheldPositionComponents(resources: CwaResource[]) {
-    const components = resources
-      .filter(resource => getResourceTypeFromIri(resource['@id']) === CwaResourceTypes.COMPONENT_POSITION)
-      .map(position => position.component)
-      .filter((iri): iri is string => typeof iri === 'string' && !this.resourcesStore.current.byId[iri]?.data)
-    return [...new Set(components)]
+  private async fetchUnheldContent(resources: CwaResource[], depthPaths: Record<string, string | undefined>, samePage: () => boolean) {
+    const fetched: CwaResource[] = []
+    const asked = new Set<string>()
+    let parents = resources
+    while (parents.length && samePage()) {
+      const iris = this.unheldContentOf(parents).filter(iri => !asked.has(iri))
+      iris.forEach(iri => asked.add(iri))
+      Object.assign(depthPaths, this.requestDepthPaths(iris))
+      parents = await this.fetch(iris)
+      fetched.unshift(...parents)
+    }
+    return fetched
+  }
+
+  private unheldContentOf(resources: CwaResource[]) {
+    const { iriDepths } = this._fetcherStore
+    const unheld = new Set<string>()
+    for (const resource of resources) {
+      const type = getResourceTypeFromIri(resource['@id'])
+      for (const property of (type && CONTENT_PROPERTIES[type]) || []) {
+        for (const iri of [resource[property]].flat()) {
+          if (typeof iri !== 'string' || this.resourcesStore.current.byId[iri]?.data) {
+            continue
+          }
+          const depth = iriDepths[resource['@id']]
+          depth !== undefined && this._fetcherStore.registerIriDepth({ iri, depth })
+          unheld.add(property === 'publishedResource' ? `${iri}?published=true` : iri)
+        }
+      }
+    }
+    return [...unheld]
   }
 
   private positionsBoundToChangedPageData(pageData: CwaResource) {

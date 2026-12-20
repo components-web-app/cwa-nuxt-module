@@ -52,7 +52,7 @@ export default defineEventHandler(async (event) => {
   setResponseHeaders(event, {
     'content-type': 'application/x-ndjson',
     'x-accel-buffering': 'no',
-    'cache-control': 'no-store',
+    'cache-control': 'private, no-store',
   })
 
   const encoder = new TextEncoder()

@@ -73,7 +73,7 @@ function buildAnonymousRender() {
   const resourcesStore = new ResourcesStore('cwa')
   const fetcherStore = new FetcherStore('cwa')
   const cwaFetch = new CwaFetch(apiUrl)
-  const mercure = { setMercureHubFromLinkHeader() {}, setDocsPathFromLinkHeader() {}, init() {}, observeExpiry() {}, liveFor() {} }
+  const mercure = { setMercureHubFromLinkHeader() {}, setDocsPathFromLinkHeader() {}, init() {}, observeExpiry() {}, connectForMissingPage() {}, liveFor() {} }
   const apiDocumentation = { setDocsPathFromLinkHeader() {} }
   const nuxtApp = { runWithContext: (fn: () => unknown) => fn() }
   const manager = new FetchStatusManager(fetcherStore, mercure as never, apiDocumentation as never, resourcesStore, undefined, nuxtApp as never)

@@ -137,6 +137,19 @@ export default class Fetcher {
     })
   }
 
+  /** @internal */
+  public get missingPage() {
+    return this.fetchStatusManager.missingPage
+  }
+
+  /** @internal */
+  public async reloadPage() {
+    const resource = await this.fetchRoute(this.router.currentRoute.value)
+    if (resource?.redirectPath && this.followsRedirects(resource)) {
+      await this.router.replace(resource.redirectPath)
+    }
+  }
+
   public async fetchResource({ path, token, manifestPath, preload, shallowFetch, noSave, isPrimary, iri: userProvidedIri, background, pageQuery }: FetchResourceEvent): Promise<CwaResource | undefined> {
     const iri = (userProvidedIri || path.split('?')[0]) as string
     const startFetchResult = this.fetchStatusManager.startFetch({

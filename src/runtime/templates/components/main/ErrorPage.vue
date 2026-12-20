@@ -13,25 +13,6 @@ const props = defineProps<{
 }>()
 const _error = props.error
 
-// TODO: extract to a separate utility
-const stacktrace = _error.stack
-  ? _error.stack
-      .split('\n')
-      .splice(1)
-      .map((line: string) => {
-        const text = line
-          .replace('webpack:/', '')
-          .replace('.vue', '.js') // TODO: Support sourcemap
-          .trim()
-        return {
-          text,
-          internal: (line.includes('node_modules') && !line.includes('.cache'))
-            || line.includes('internal')
-            || line.includes('new Promise'),
-        }
-      }).map((i: { text: string, internal: boolean }) => `<span class="stack${i.internal ? ' internal' : ''}">${i.text}</span>`).join('\n')
-  : ''
-
 const $route = useRoute()
 const $cwa = useCwa()
 
@@ -98,7 +79,7 @@ const description = computed(() => {
   }
   return _error.message || _error.toString()
 })
-const stack = import.meta.dev && !is404 ? _error.message || `${stacktrace}` : undefined
+const stack = import.meta.dev && !is404 ? _error.message || _error.stack : undefined
 
 useHead({
   bodyAttrs: {
@@ -139,8 +120,7 @@ onMounted(() => {
           >
             <pre
               class="cwa:font-light cwa:leading-tight cwa:p-4 cwa:text-sm cwa:whitespace-pre-wrap cwa:wrap-anywhere cwa:z-10"
-              v-html="stack"
-            />
+            >{{ stack }}</pre>
           </div>
           <div
             data-testid="error-actions"
