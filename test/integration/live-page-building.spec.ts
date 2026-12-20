@@ -87,6 +87,16 @@ function createApi() {
     save({ '@id': group, 'componentPositions': [...stored.get(group)!.componentPositions, position] })
     return { component, position, group }
   }
+  const addDraft = (title: string) => {
+    const added = addComponent(title)
+    const { component: _hidden, ...position } = stored.get(added.position)!
+    stored.set(added.position, position as CwaResource)
+    return { ...added, publish: () => save({ '@id': added.position, 'component': added.component }) }
+  }
+  const remove = ({ position, group }: { position: string, group: string }) => {
+    stored.delete(position)
+    save({ '@id': group, 'componentPositions': stored.get(group)!.componentPositions.filter((iri: string) => iri !== position) })
+  }
   const addRoute = (route: Partial<CwaResource> = {}) => save({ '@id': ROUTE, '@type': 'Route', 'path': PATH, 'page': PAGE, ...route })
 
   const requests: string[] = []
@@ -111,7 +121,7 @@ function createApi() {
     }
     return { _data: structuredClone(body), headers, status: 200 }
   })
-  return { save, update, asWriter, addGroup, addComponent, addRoute, requests, slow, raw }
+  return { save, update, asWriter, addGroup, addComponent, addDraft, remove, addRoute, requests, slow, raw }
 }
 
 let hub: ReturnType<typeof installFakeEventSource>
@@ -311,6 +321,56 @@ describe('a component another writer adds to a page on screen', () => {
     await settle()
 
     expect(store.hasNewResources).toBe(false)
+  })
+})
+
+describe('a draft added to a page a visitor has open', () => {
+  test('raises no notice, and its publication then does, with Update showing it', async () => {
+    const { api, deliver, titles, store, resourcesManager } = await open({ editor: false })
+    const draft = api.addDraft('Draft')
+    deliver(draft.position, draft.group)
+    await settle()
+    expect(store.hasNewResources).toBe(false)
+
+    draft.publish()
+    deliver(draft.component, draft.position)
+    await settle()
+    expect(store.hasNewResources).toBe(true)
+    expect(titles()).toEqual([])
+
+    resourcesManager.mergeNewResources()
+    await vi.waitFor(() => expect(titles()).toEqual(['Draft']))
+    expect(store.hasNewResources).toBe(false)
+  })
+
+  test('still raises the notice when a published component is added with it', async () => {
+    const { api, deliver, titles, store, resourcesManager } = await open({ editor: false })
+    const draft = api.addDraft('Draft')
+    const live = api.addComponent('Live')
+    deliver(draft.position, live.component, live.position, GROUP)
+    await settle()
+    expect(store.hasNewResources).toBe(true)
+
+    resourcesManager.mergeNewResources()
+    await vi.waitFor(() => expect(titles()).toEqual(['Live']))
+  })
+
+  test('raises no notice when it is removed again, though removing the published one beside it does', async () => {
+    const { api, deliver, store } = await open({ editor: false, prepare: api => api.addComponent('Live') })
+    const draft = api.addDraft('Draft')
+    deliver(draft.group)
+    await settle()
+
+    api.remove(draft)
+    hub.deliver({ '@id': draft.position })
+    deliver(draft.group)
+    await settle()
+    expect(store.hasNewResources).toBe(false)
+
+    api.remove({ position: '/_/component_positions/1', group: GROUP })
+    deliver(GROUP)
+    await settle()
+    expect(store.hasNewResources).toBe(true)
   })
 })
 

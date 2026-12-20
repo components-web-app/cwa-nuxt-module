@@ -33,6 +33,10 @@ function isDelete(resource: CwaResource) {
   return Object.keys(resource).length === 1 && !!resource['@id']
 }
 
+function isEmptyPosition(position: CwaResource | undefined) {
+  return !position || (!position.component && !position._metadata?.isDynamicPosition)
+}
+
 export interface MercureSink {
   receive: (resource: CwaResource, path: string | undefined, wentLive?: boolean) => unknown
   isOwnEcho: (resource: CwaResource) => boolean
@@ -144,11 +148,29 @@ export default class MercureClient {
       this.sink.receive(resource, path, wentLive)
       return
     }
+    const unseen = this.isUnseenChange(resource)
     this.resourcesStore.saveResource({
       resource,
       path,
       isNew: true,
     })
+    unseen && this.resourcesStore.mergeNewResource(resource['@id'])
+  }
+
+  private isUnseenChange(resource: CwaResource) {
+    const iri = resource['@id']
+    const type = getResourceTypeFromIri(iri)
+    const stored = this.resourcesStore.current.byId[iri]?.data
+    if (type === CwaResourceTypes.COMPONENT_POSITION) {
+      return isEmptyPosition(stored) && isEmptyPosition(resource)
+    }
+    if (type !== CwaResourceTypes.COMPONENT_GROUP || !stored || isDelete(resource)) {
+      return false
+    }
+    const { current, new: waiting } = this.resourcesStore
+    const before = (stored.componentPositions ?? []).filter((position: string) => !isEmptyPosition(current.byId[position]?.data))
+    const after = (resource.componentPositions ?? []).filter((position: string) => !isEmptyPosition(waiting.byId[position]?.resource ?? current.byId[position]?.data))
+    return before.join() === after.join()
   }
 
   private isOlderThanStored(resource: CwaResource) {
