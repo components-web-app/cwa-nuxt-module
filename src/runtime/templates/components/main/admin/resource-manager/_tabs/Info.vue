@@ -6,6 +6,7 @@ import { useNuxtApp } from '#app/nuxt'
 import { useCwaResourceManagerTab } from '#cwa/composables/cwa-resource-manager-tab'
 import { DEFAULT_TAB_ORDER } from '#cwa/admin/manager-tabs-resolver'
 import { isNewResource } from '#cwa/storage/stores/resources/state'
+import { hasTrash, trashablePositions, useComponentTrash } from '#cwa/admin/components/component-trash'
 import { fetchComponentUsage } from '#cwa/admin/components/component-usage'
 import type { ComponentUsage } from '#cwa/admin/components/component-usage'
 import type { CwaConfirmLine } from '#cwa/types/confirm'
@@ -25,6 +26,7 @@ const { exposeMeta, iri, $cwa, resource } = useCwaResourceManagerTab({
 defineExpose(exposeMeta)
 
 const { vueApp } = useNuxtApp()
+const { moveToTrash } = useComponentTrash($cwa)
 const disableButton = ref(false)
 const blocked = computed(() => publishBlocked($cwa))
 const usage = ref<ComponentUsage>()
@@ -47,18 +49,33 @@ watch([iri, isPersistedComponent], async ([currentIri, persisted]) => {
 type DeleteChoice = 'here' | 'draft' | 'all'
 type DraftState = 'live' | 'never' | undefined
 
-function deleteLines(total: number, here: boolean, draft: DraftState): CwaConfirmLine[] {
+interface TrashChoice {
+  here: boolean
+  all: boolean
+}
+
+function placesText(total: number, all: boolean) {
+  return total > 1 && all ? ` from all ${total} places` : ''
+}
+
+function deleteLines(total: number, here: boolean, draft: DraftState, trash: TrashChoice): CwaConfirmLine[] {
   const shared = total > 1
   const others = total - 1
   const lines: string[] = []
   if (here) {
-    lines.push(`Remove from here takes it off this location only. It stays in the other ${others === 1 ? 'place' : `${others} places`}.`)
+    const stays = `It stays in the other ${others === 1 ? 'place' : `${others} places`}.`
+    lines.push(trash.here ? `Remove from here moves this place to Trash. ${stays}` : `Remove from here takes it off this location only. ${stays}`)
   }
   if (draft === 'live') {
     lines.push(
       'Delete draft discards the unpublished changes. The live version stays.',
-      `Delete entire component deletes the draft and the live version${shared ? ` from all ${total} places it is used` : ''}.`,
+      trash.all
+        ? `Delete entire component moves the draft and the live version to Trash${placesText(total, true)}.`
+        : `Delete entire component deletes the draft and the live version${shared ? ` from all ${total} places it is used` : ''}.`,
     )
+  }
+  else if (trash.all) {
+    lines.push(`Delete from all ${total} places moves it to Trash, where each place can be restored on its own.`)
   }
   else if (draft === 'never') {
     lines.push(`Delete draft deletes ${shared ? `it from all ${total} places` : 'the component'}, as there is no live version to keep.`)
@@ -66,13 +83,15 @@ function deleteLines(total: number, here: boolean, draft: DraftState): CwaConfir
   else {
     lines.push(`Delete from all ${total} places deletes it everywhere it is used.`)
   }
-  const undo = draft === 'live'
-    ? (here ? 'Neither delete can be undone.' : 'Neither can be undone.')
-    : (here ? 'Deleting can\'t be undone.' : 'This can\'t be undone.')
-  return [...lines.map(text => ({ text })), { text: undo, emphasis: 'strong' }]
+  const undo = trash.all
+    ? (draft === 'live' ? 'Deleting the draft can\'t be undone.' : undefined)
+    : draft === 'live'
+      ? (here ? 'Neither delete can be undone.' : 'Neither can be undone.')
+      : (here ? 'Deleting can\'t be undone.' : 'This can\'t be undone.')
+  return [...lines.map(text => ({ text })), ...(undo ? [{ text: undo, emphasis: 'strong' as const }] : [])]
 }
 
-async function chooseDelete(componentIri: string, total: number, here: boolean, draft: DraftState): Promise<DeleteChoice | undefined> {
+async function chooseDelete(componentIri: string, total: number, here: boolean, draft: DraftState, trash: TrashChoice): Promise<DeleteChoice | undefined> {
   const { confirmChoice, editingNotice } = await import('#cwa/admin/dialogs/resource-confirm')
   const notice = await editingNotice($cwa, componentIri)
   const shared = total > 1
@@ -88,10 +107,10 @@ async function chooseDelete(componentIri: string, total: number, here: boolean, 
     ...(choices[0] ? { extra: labels[choices[0]] } : {}),
     ...(choices[0] === 'draft' ? { extraTone: 'danger' as const } : {}),
     ...(choices[1] ? { alternative: labels[choices[1]], alternativeTone: 'danger' as const } : {}),
-    go: draft === 'live' ? 'Delete entire component' : draft === 'never' ? 'Delete draft' : `Delete from all ${total} places`,
+    go: draft === 'live' ? 'Delete entire component' : draft === 'never' && !trash.all ? 'Delete draft' : `Delete from all ${total} places`,
     lines: [
       ...(notice ? [{ text: notice }] : []),
-      ...deleteLines(total, here, draft),
+      ...deleteLines(total, here, draft, trash),
     ],
     ...(blocked.value ? { blocked: refused } : {}),
   })
@@ -130,21 +149,34 @@ async function deleteEverywhere(componentIri: string, liveIri: string | undefine
 
 async function deleteSelected(componentIri: string) {
   const positionIri = $cwa.admin.resourceStackManager.getClosestStackItemByType(CwaResourceTypes.COMPONENT_POSITION)
-  const total = isPersistedComponent.value ? (await fetchComponentUsage($cwa, componentIri))?.total ?? 0 : 0
+  const used = isPersistedComponent.value ? await fetchComponentUsage($cwa, componentIri) : undefined
+  const total = used?.total ?? 0
+  const trashable = total && !blocked.value && await hasTrash($cwa) ? trashablePositions(used) : new Set<string>()
+  const trash = { here: !!positionIri && trashable.has(positionIri), all: total > 0 && trashable.size === total }
+  const name = $cwa.admin.resourceStackManager.currentStackItem.value?.displayName || 'Component'
   const refreshEndpoints = $cwa.resources.getRefreshEndpointsForDelete(componentIri)
   const publishedResource = resource.value?.data?.publishedResource
   const liveIri = getPublishedResourceState(resource.value ?? {}) === false && typeof publishedResource === 'string' ? publishedResource : undefined
   const here = !!positionIri && total > 1
   const draft: DraftState = liveIri ? 'live' : getPublishedResourceState(resource.value ?? {}) === false ? 'never' : undefined
+  if (trash.all && !here && draft !== 'live') {
+    return moveToTrash(componentIri, name, [...trashable])
+  }
   if (!here && !draft) {
     return $cwa.resourcesManager.deleteResource({ endpoint: componentIri, refreshEndpoints })
   }
-  const choice = await chooseDelete(componentIri, total, here, draft)
+  const choice = await chooseDelete(componentIri, total, here, draft, trash)
+  if (choice === 'all' && trash.all) {
+    return moveToTrash(componentIri, name, [...trashable])
+  }
   if (choice === 'all') {
     return deleteEverywhere(componentIri, liveIri, refreshEndpoints)
   }
   if (choice === 'draft') {
     return $cwa.resourcesManager.deleteResource({ endpoint: componentIri, refreshEndpoints }, true)
+  }
+  if (choice === 'here' && positionIri && trash.here) {
+    return moveToTrash(componentIri, name, [positionIri])
   }
   if (choice === 'here' && positionIri) {
     return removeFromLocation(positionIri, $cwa.admin.resourceStackManager.getClosestStackItemByType(CwaResourceTypes.COMPONENT_GROUP))

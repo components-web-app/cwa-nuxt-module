@@ -76,6 +76,7 @@ describe('restoring a version', () => {
     ['the moved group gone', httpError(409, { status: 409, reason: 'group_gone', detail: 'Reworded.', current: { componentGroup: '/_/component_groups/2' } }), { kind: 'place-gone' }],
     ['a change meanwhile', httpError(409, { status: 409, reason: 'changed', detail: 'Reworded.', current: { title: 'C' } }), { kind: 'race' }],
     ['a change meanwhile that removed it', httpError(409, { status: 409, reason: 'changed', current: null }), { kind: 'race' }],
+    ['the place in Trash', httpError(409, { status: 409, reason: 'binned', detail: 'Reworded.', current: null }), { kind: 'in-trash' }],
     ['another item at its address', httpError(409, { status: 409, reason: 'address_reused', detail: 'Reworded.', current: null }), { kind: 'address-reused' }],
     ['a conflict with no reason, by its words alone', httpError(409, { detail: 'The resource of this version no longer exists.', current: null }), { kind: 'conflict', detail: 'The resource of this version no longer exists.' }],
     ['a conflict with a reason not known yet', httpError(409, { reason: 'something_new', detail: 'Something new.', current: { title: 'C' } }), { kind: 'conflict', detail: 'Something new.' }],

@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Added
+
+- Deleting a component moves it to Trash, with Undo; Site settings' Trash tab restores it, puts it in a new place or deletes it for good. Needs bundle 2.0.0-alpha.77 [#807](https://github.com/components-web-app/cwa-nuxt-module/pull/807)
+
 ## [2.0.0-alpha.69] - 2026-12-20
 
 ### Added
