@@ -75,6 +75,15 @@ function moveWrite(t) {
   return eventually(() => t.rehearsal.writes.find(w => w.method === 'POST' && w.path.endsWith('/move')), 'No move was POSTed')
 }
 
+async function binned(t, what = 'Nothing was moved to Trash') {
+  const write = await eventually(() => t.rehearsal.writes.find(w => w.method === 'POST' && w.path.endsWith('/bin')), what)
+  return write.path.slice(0, -'/bin'.length)
+}
+
+function removals(t) {
+  return t.rehearsal.writes.filter(w => w.method === 'DELETE' || w.path.endsWith('/bin')).map(w => `${w.method} ${w.path}`)
+}
+
 function assertMove(write, componentIri, body) {
   assert(write.path === `${componentIri}/move`, `POSTed the move to ${write.path}`)
   assert(JSON.stringify(write.body) === JSON.stringify(body), `POSTed ${JSON.stringify(write.body)}`)
@@ -384,7 +393,7 @@ test('12. Move up in the Order tab PATCHes the group order and the page keeps th
   assert(await sourceAbove(page, texts.pageAOther) === false, 'The new order did not persist')
 })
 
-test('13. removing a component from one location DELETEs its position without ?published=', async ({ cwa: t }) => {
+test('13. removing a component from one location moves its position to Trash and leaves the component', async ({ cwa: t }) => {
   const { page, settle } = t
   await openEditMode(t)
   await select(page, texts.source)
@@ -392,8 +401,8 @@ test('13. removing a component from one location DELETEs its position without ?p
   await page.getByTestId('component-delete').getByRole('button', { name: 'Delete', exact: true }).click()
   const dialog = dialogWith(page, 'Delete this component?')
   await dialog.getByRole('button', { name: 'Remove from here', exact: true }).click()
-  const del = await eventually(() => t.rehearsal.writes.find(w => w.method === 'DELETE'), 'Nothing was DELETEd')
-  assert(del.path === t.seed.positions.aSource, `DELETEd ${del.path}`)
+  const del = await binned(t)
+  assert(del === t.seed.positions.aSource, `moved ${del} to Trash`)
   await eventually(async () => (await page.getByText(texts.source, { exact: true }).count()) === 0, 'The removed instance is still on the page')
   await settle()
   assert(await page.getByText(texts.pageAOther, { exact: true }).isVisible(), 'The other component went too')
@@ -824,7 +833,7 @@ test('19. Escape on the shared delete dialog cancels it and Delete works again',
   await eventually(() => deleteButton.isEnabled(), 'Delete stayed disabled after Escape')
   await deleteButton.click()
   await dialogWith(page, 'Delete this component?').getByText('Delete this component?').waitFor()
-  assert(!t.rehearsal.writes.some(w => w.method === 'DELETE'), 'Escape deleted something')
+  assert(!removals(t).length, 'Escape deleted something')
 })
 
 test('20. the shared delete dialog focuses Remove from here, so Enter removes just this one', async ({ cwa: t }) => {
@@ -837,8 +846,8 @@ test('20. the shared delete dialog focuses Remove from here, so Enter removes ju
   const here = dialog.getByRole('button', { name: 'Remove from here', exact: true })
   await eventually(() => here.evaluate(el => el === document.activeElement), 'Remove from here is not focused')
   await page.keyboard.press('Enter')
-  const del = await eventually(() => t.rehearsal.writes.find(w => w.method === 'DELETE'), 'Enter deleted nothing')
-  assert(del.path === t.seed.positions.aSource, `Enter DELETEd ${del.path}`)
+  const del = await binned(t, 'Enter moved nothing to Trash')
+  assert(del === t.seed.positions.aSource, `Enter moved ${del} to Trash`)
   assert(await t.api.status(t.seed.iris.source) === 200, 'Enter deleted the component from every location')
 })
 
@@ -1853,19 +1862,19 @@ test('65. a shared component with unpublished changes offers Remove from here, D
   await dialog.getByText('It is used in 2 places and has unpublished changes.').waitFor()
   const labels = await dialog.getByRole('button').allInnerTexts()
   assert(JSON.stringify(labels.map(label => label.trim())) === JSON.stringify(['Cancel', 'Remove from here', 'Delete draft', 'Delete entire component']), `The choices are ${JSON.stringify(labels)}`)
-  await dialog.getByText('Delete entire component deletes the draft and the live version from all 2 places it is used.').waitFor()
-  await dialog.getByText('Neither delete can be undone.').waitFor()
+  await dialog.getByText(/^Delete entire component moves the draft and the live version to Trash/).waitFor()
+  await dialog.getByText('Deleting the draft can\'t be undone.').waitFor()
   await eventually(() => dialog.getByRole('button', { name: 'Remove from here', exact: true }).evaluate(el => el === document.activeElement), 'Remove from here is not focused')
   await dialog.evaluate(el => Promise.all(el.getAnimations({ subtree: true }).map(animation => animation.finished.catch(() => undefined))))
   const boxes = await Promise.all(['Cancel', 'Remove from here', 'Delete draft', 'Delete entire component'].map(name => dialog.getByRole('button', { name, exact: true }).boundingBox()))
   assert(new Set(boxes.map(box => Math.round(box.y))).size === 1, `The buttons are not in one row: ${JSON.stringify(boxes)}`)
   assert(boxes[1].x - (boxes[0].x + boxes[0].width) > boxes[2].x - (boxes[1].x + boxes[1].width), `Cancel is not on its own side: ${JSON.stringify(boxes)}`)
   await dialog.getByRole('button', { name: 'Remove from here', exact: true }).click()
-  const del = await eventually(() => t.rehearsal.writes.find(w => w.method === 'DELETE'), 'Nothing was DELETEd')
-  assert(del.path === t.seed.positions.aSource, `DELETEd ${del.path}`)
+  const del = await binned(t)
+  assert(del === t.seed.positions.aSource, `moved ${del} to Trash`)
   await eventually(async () => (await page.getByText(draftText, { exact: true }).count()) === 0, 'The removed instance is still on the page')
   await settle()
-  assert(t.rehearsal.writes.filter(w => w.method === 'DELETE').length === 1, `DELETEd ${JSON.stringify(t.rehearsal.writes.filter(w => w.method === 'DELETE').map(w => w.path))}`)
+  assert(removals(t).length === 1, `Removed ${JSON.stringify(removals(t))}`)
   assert(await t.api.status(t.seed.iris.source) === 200, 'The live component was deleted')
   assert(await t.api.status(draft['@id']) === 200, 'The draft was deleted')
 })
@@ -2563,7 +2572,7 @@ test('75. a Collection\'s Data category shows the stored page data collection, a
   assert((await reloaded.innerText()).trim() === 'Blog articles', `After a reload the Data category shows ${await reloaded.innerText()}`)
 })
 
-test('76. a component on the page three times with unpublished changes: Remove from here on the second takes that one off at the first press, with one DELETE of its position, and the draft and live stay (#461)', async ({ cwa: t }) => {
+test('76. a component on the page three times with unpublished changes: Remove from here on the second takes that one off at the first press, with one request for its position, and the draft and live stay (#461)', async ({ cwa: t }) => {
   const { page, settle } = t
   const second = (await t.api.create('/_/component_positions', { componentGroup: t.seed.iris.pageAGroup, component: t.seed.iris.source }))['@id']
   const third = (await t.api.create('/_/component_positions', { componentGroup: t.seed.iris.pageAGroup, component: t.seed.iris.source }))['@id']
@@ -2582,16 +2591,17 @@ test('76. a component on the page three times with unpublished changes: Remove f
   const dialog = dialogWith(page, 'Delete this component?')
   await dialog.getByText('It is used in 4 places and has unpublished changes.').waitFor()
   await dialog.getByRole('button', { name: 'Remove from here', exact: true }).click()
-  const del = await eventually(() => t.rehearsal.writes.find(w => w.method === 'DELETE'), 'Nothing was DELETEd')
-  assert(del.path === second, `DELETEd ${del.path}, not the second instance's position ${second}`)
+  const del = await binned(t)
+  assert(del === second, `moved ${del} to Trash, not the second instance's position ${second}`)
   await eventually(async () => await instances.count() === 2, 'The removed instance is still on the page')
   await settle()
   assert(await instances.count() === 2, `${await instances.count()} instances are on the page`)
-  assert(t.rehearsal.writes.filter(w => w.method === 'DELETE').length === 1, `DELETEd ${JSON.stringify(t.rehearsal.writes.filter(w => w.method === 'DELETE').map(w => w.path))}`)
+  assert(removals(t).length === 1, `Removed ${JSON.stringify(removals(t))}`)
   assert(await t.api.status(t.seed.iris.source) === 200, 'The live component was deleted')
   assert(await t.api.status(draft['@id']) === 200, 'The draft was deleted')
-  assert(await t.api.status(second) === 404, 'The second position is still there')
-  assert(await t.api.status(third) === 200, 'The third position was deleted')
+  const left = (await t.api.get(t.seed.iris.pageAGroup)).componentPositions
+  assert(!left.includes(second), 'The second position is still in its group')
+  assert(left.includes(third), 'The third position was deleted')
 })
 
 test('77. a navigation in edit mode drops a selection that left with the page, so Remove from here after selecting the instance on the page shown takes off that one, never the position on the page left behind (#461)', async ({ cwa: t }) => {
@@ -2608,8 +2618,8 @@ test('77. a navigation in edit mode drops a selection that left with the page, s
   await page.getByTestId('component-delete').getByRole('button', { name: 'Delete', exact: true }).click()
   const dialog = dialogWith(page, 'Delete this component?')
   await dialog.getByRole('button', { name: 'Remove from here', exact: true }).click()
-  const del = await eventually(() => t.rehearsal.writes.find(w => w.method === 'DELETE'), 'Nothing was DELETEd')
-  assert(del.path === t.seed.positions.bSource, `DELETEd ${del.path}, not this page's position ${t.seed.positions.bSource} (home's is ${t.seed.positions.aSource})`)
+  const del = await binned(t)
+  assert(del === t.seed.positions.bSource, `moved ${del} to Trash, not this page's position ${t.seed.positions.bSource} (home's is ${t.seed.positions.aSource})`)
   await eventually(async () => await page.getByText(texts.source, { exact: true }).count() === 0, 'The removed instance is still on the page')
   await settle()
   assert(await t.api.status(t.seed.positions.aSource) === 200, 'The position on the page left behind was deleted')
@@ -6656,4 +6666,68 @@ test('163. the History tab shows a title\'s earlier versions on the page one at 
   const restored = managerPanel(page).getByRole('textbox', { name: 'Title' })
   expect(await restored.inputValue()).toBe('Second wording')
   expect(await restored.isDisabled()).toBe(false)
+})
+
+test('164. Delete moves a component to Trash with Undo, Site settings\' Trash puts it back in its old place, and when that place is full Choose a new place puts it on another page', async ({ cwa: t }) => {
+  const { page, base, seed, settle, rehearsal, allowConsoleErrors } = t
+  allowConsoleErrors(/status of 409/, notFoundResource)
+  const position = seed.positions.aOther
+  const text = page.getByText(texts.pageAOther, { exact: true })
+  const row = page.getByTestId('trash-row').filter({ hasText: seed.paths.home })
+  const writes = () => rehearsal.writes.filter(({ path }) => path.includes('component_positions')).map(({ method, path }) => `${method} ${path}`)
+  const openTrash = async () => {
+    await page.goto(`${base}/_cwa/settings#trash`)
+    await row.waitFor()
+    await settle()
+  }
+  const deleteIt = async () => {
+    await page.getByRole('tab', { name: 'Info', exact: true }).click()
+    await page.getByTestId('component-delete').getByRole('button', { name: 'Delete', exact: true }).click()
+    await page.getByText(/ moved to Trash$/).waitFor()
+    await text.waitFor({ state: 'detached' })
+  }
+
+  await openEditMode(t)
+  await select(page, texts.pageAOther)
+  await deleteIt()
+  await page.getByTestId('component-menu').waitFor({ state: 'detached' })
+  assert(await page.getByRole('alertdialog').count() === 0, 'Delete asked before moving it to Trash')
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  await text.waitFor()
+  await page.getByTestId('component-menu').waitFor()
+  expect(writes()).toEqual([`POST ${position}/bin`, `POST ${position}/restore`])
+  assert(await sourceAbove(page, texts.pageAOther), 'It did not come back below the component it was under')
+  await settle()
+
+  await deleteIt()
+  await openTrash()
+  await row.getByText('From E2E page a', { exact: false }).waitFor()
+  await row.getByText('Deleted by admin on', { exact: false }).waitFor()
+  await row.getByRole('button', { name: /^Restore / }).click()
+  await row.waitFor({ state: 'detached' })
+  await page.goto(`${base}${seed.paths.home}`)
+  await text.waitFor()
+  assert(await sourceAbove(page, texts.pageAOther), 'It did not come back below the component it was under')
+
+  await openEditMode(t)
+  await select(page, texts.pageAOther)
+  await deleteIt()
+  await t.api.patch(seed.iris.pageAGroup, { maxComponents: 1 })
+  await openTrash()
+  await row.getByRole('button', { name: /^Restore / }).click()
+  await row.getByText('Its old place is full.', { exact: true }).waitFor()
+  await row.getByRole('button', { name: /^Choose a new place/ }).click()
+  await page.getByTestId('clone-mode-bar').waitFor()
+  await expectPath(page, seed.paths.home)
+  assert(await page.getByTestId('clone-mode-cancel').evaluate(el => el === document.activeElement), 'Cancel in the Moving bar does not have the focus')
+  await arriveForPlacing(t, 'Second', texts.pageBOther)
+  await placeInMove(page, texts.pageBOther, 'Add after')
+  const move = await moveWrite(t)
+  assertMove(move, seed.iris.pageAOther, { from: { componentPosition: position }, to: { componentGroup: seed.iris.pageBGroup, after: seed.positions.bOther } })
+  await text.waitFor()
+  await settle()
+  await page.goto(`${base}/_cwa/settings#trash`)
+  await page.getByTestId('trash').waitFor()
+  await settle()
+  assert(await row.count() === 0, 'It is still in Trash after being moved out of it')
 })

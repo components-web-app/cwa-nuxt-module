@@ -3,7 +3,7 @@ import type { FetchError } from 'ofetch'
 import type Cwa from '#cwa/cwa'
 import { dayEndInstant, dayStartInstant } from '#cwa/resources/date-time-input'
 
-export const CHANGE_KINDS = ['create', 'update', 'publish', 'schedule', 'move', 'reorder', 'restore', 'delete'] as const
+export const CHANGE_KINDS = ['create', 'update', 'publish', 'schedule', 'move', 'reorder', 'restore', 'delete', 'bin', 'unbin'] as const
 
 export type ChangeKind = typeof CHANGE_KINDS[number]
 
@@ -80,6 +80,7 @@ export type RestoreRefusal
     | { kind: 'place-gone' }
     | { kind: 'race' }
     | { kind: 'address-reused' }
+    | { kind: 'in-trash' }
     | { kind: 'conflict', detail?: string }
     | { kind: 'not-restorable' }
     | { kind: 'refused', detail?: string }
@@ -94,6 +95,7 @@ const CONFLICTS: Record<string, RestoreRefusal> = {
   group_gone: { kind: 'place-gone' },
   changed: { kind: 'race' },
   address_reused: { kind: 'address-reused' },
+  binned: { kind: 'in-trash' },
 }
 
 export function isChangeKind(value: unknown): value is ChangeKind {

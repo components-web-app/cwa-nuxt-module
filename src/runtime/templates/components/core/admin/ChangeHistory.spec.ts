@@ -223,7 +223,7 @@ describe('filters kept in the query', () => {
   test('the kind is chosen from every kind of change, and All changes clears it', async () => {
     const { wrapper, route, reads } = await setup()
     const select = wrapper.getComponent(Select)
-    expect((select.props('options') as { label: string }[]).map(option => option.label)).toEqual(['All changes', 'Created', 'Edited', 'Published', 'Scheduled', 'Moved', 'Reordered', 'Restored', 'Deleted'])
+    expect((select.props('options') as { label: string }[]).map(option => option.label)).toEqual(['All changes', 'Created', 'Edited', 'Published', 'Scheduled', 'Moved', 'Reordered', 'Restored', 'Deleted', 'Moved to Trash', 'Restored from Trash'])
     select.vm.$emit('update:modelValue', 'schedule')
     await flushPromises()
     expect(route().query).toEqual({ kind: 'schedule' })
