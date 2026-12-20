@@ -50,7 +50,7 @@ function backToCurrent() {
 
 <template>
   <span
-    class="cwa:sr-only cwa:whitespace-nowrap cwa:px-2 cwa:text-label cwa:text-fg cwa:sm:not-sr-only"
+    class="cwa:sr-only cwa:whitespace-nowrap cwa:text-label cwa:text-fg cwa:sm:not-sr-only cwa:sm:px-3"
     data-testid="version-viewing"
   >{{ viewing }}</span>
   <CwaUiButton

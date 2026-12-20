@@ -261,10 +261,14 @@ describe('viewing an earlier version (#646)', () => {
     expect(view.wrapper.find(`[data-page="${LIVE}"] [role="button"]`).exists()).toBe(false)
 
     view.models[LIVE].model.value = 'Typed into the old version'
-    await vi.waitFor(() => expect(view.onPage()).toBe('Title 2'))
+    await nextTick()
+    await view.resourcesManager.settleUpdates(LIVE)
     await flushPromises()
+    expect(view.onPage()).toBe('Title 2')
     expect(view.writes()).toEqual([])
     expect(view.store.getResource(LIVE)?.data?.title).toBe('Current')
+    await view.click('version-back')
+    expect(view.onPage()).toBe('Current')
   })
 
   test('each version is read only when it is stepped to, and a second page of the list only when needed', async () => {
@@ -349,12 +353,14 @@ describe('viewing an earlier version (#646)', () => {
     view.models[LIVE].model.value = 'Just typed'
     await nextTick()
     await view.click('item-previous')
+    view.tab.value = 'fields'
+    await nextTick()
     view.select(OTHER)
     await flushPromises()
     saved()
     await flushPromises()
     expect(view.previews()).toEqual([])
-    expect(view.position()).toBe('3 of 3')
+    expect(view.resources.viewedIri).toBeUndefined()
   })
 
   test('an Escape a dialog is using leaves the version on the page', async () => {
