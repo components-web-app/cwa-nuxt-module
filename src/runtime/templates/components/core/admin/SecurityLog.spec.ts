@@ -60,7 +60,8 @@ async function setup(answers: Answer[] = [page([entry('1')])], path = '/_cwa/set
     return value
   })
   const raw = vi.fn()
-  vi.spyOn(cwaComposable, 'useCwa').mockImplementation(() => ({ cwaFetch: { fetch: Object.assign(fetch, { raw }) }, auth: { user: {} } }) as never)
+  const connectMercure = vi.fn()
+  vi.spyOn(cwaComposable, 'useCwa').mockImplementation(() => ({ connectMercure, cwaFetch: { fetch: Object.assign(fetch, { raw }) }, auth: { user: {} } }) as never)
   router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:any(.*)', component: { render: () => null } }] })
   await router.push(path)
   const wrapper = mount(SecurityLog, {
@@ -75,6 +76,7 @@ async function setup(answers: Answer[] = [page([entry('1')])], path = '/_cwa/set
     wrapper,
     fetch,
     raw,
+    connectMercure,
     reads: () => fetch.mock.calls.filter(([path]) => path === '/_/audit_log_entries').map(([, options]) => options.query),
     countReads: () => fetch.mock.calls.filter(([path]) => path === '/_/audit_log_entries/counts').map(([, options]) => options.query),
     rows: () => wrapper.findAll('[data-testid="log-list-line"]').map(row => words(row.element)),
@@ -445,6 +447,11 @@ describe('events that arrive while it is open', () => {
     expect(rows()).toEqual(before)
     vi.useRealTimers()
     expect(await axe(document.body)).toHaveNoViolations()
+  })
+
+  test('opening the log asks for the Mercure connection, as a page opened at its own address has read nothing that names the hub', async () => {
+    const { connectMercure } = await setup()
+    expect(connectMercure).toHaveBeenCalledOnce()
   })
 
   test('one new event is singular, and none shows nothing', async () => {

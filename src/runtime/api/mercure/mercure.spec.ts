@@ -16,6 +16,7 @@ vi.mock('./mercure-client', () => ({
   default: vi.fn(function () {
     return {
       init: vi.fn(),
+      findHub: vi.fn(),
       setFetcher: vi.fn(),
       setRequestCount: vi.fn(),
       setSink: vi.fn(),
@@ -324,5 +325,27 @@ describe('Mercure -> go-live of scheduled drafts', () => {
       await expect(mercure.liveFor('/draft')).resolves.toBe('/live')
       expect(client().revalidate).toHaveBeenCalledOnce()
     })
+  })
+})
+
+describe('connecting for a page that has read nothing naming the hub', () => {
+  test('the hub is looked for', async () => {
+    createMercure().connect()
+    await vi.waitFor(() => expect(client().findHub).toHaveBeenCalledOnce())
+  })
+
+  test('nothing is asked once the hub is known, since the connection is already being made', async () => {
+    const mercure = createMercure()
+    mercure.setMercureHubFromLinkHeader(validLinkHeader)
+    mercure.connect()
+    await flushPromises()
+    expect(MercureClient).not.toHaveBeenCalled()
+  })
+
+  test('nothing is asked on the server', async () => {
+    vi.spyOn(processComposables, 'useProcess').mockReturnValue({ isServer: true, isClient: false } as never)
+    createMercure().connect()
+    await flushPromises()
+    expect(MercureClient).not.toHaveBeenCalled()
   })
 })

@@ -23,7 +23,7 @@ function lostAccess(error: unknown) {
   return refusal.kind === 'signed-out' || refusal.kind === 'forbidden' || (refusal.kind === 'failed' && refusal.status === 404)
 }
 
-export function useNewAuditLogEvents($cwa: Pick<Cwa, 'cwaFetch'>, filters: () => SecurityLogFilters, shown: () => AuditLogPage | undefined) {
+export function useNewAuditLogEvents($cwa: Pick<Cwa, 'cwaFetch' | 'connectMercure'>, filters: () => SecurityLogFilters, shown: () => AuditLogPage | undefined) {
   const count = ref(0)
   const since = computed(() => {
     const { page = 1, upTo, ...chosen } = filters()
@@ -68,6 +68,7 @@ export function useNewAuditLogEvents($cwa: Pick<Cwa, 'cwaFetch'>, filters: () =>
 
   onMounted(() => {
     window.addEventListener(UPDATED, updated)
+    $cwa.connectMercure()
     check = setInterval(() => document.visibilityState === 'visible' && read(), CHECK_EVERY)
   })
   onBeforeUnmount(stop)

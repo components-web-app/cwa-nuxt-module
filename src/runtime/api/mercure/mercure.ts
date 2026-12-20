@@ -107,6 +107,12 @@ export default class Mercure {
     !this.mercureStore.hub && !useProcess().isServer && this.init()
   }
 
+  public connect() {
+    !this.mercureStore.hub && !useProcess().isServer && this.client.load()
+      .then(client => client.findHub())
+      .catch(error => logger.error('Could not load the Mercure client', error))
+  }
+
   public init(forceRestart?: boolean): void {
     const { isServer } = useProcess()
     const scheduled = this.fetcherStore.goLive

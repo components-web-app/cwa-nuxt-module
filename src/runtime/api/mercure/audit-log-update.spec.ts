@@ -11,16 +11,16 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function connected() {
+function connected(hub: string | undefined = 'https://example.com/hub') {
   setActivePinia(createPinia())
   const source = installFakeEventSource()
   const store = new MercureStore('cwa')
-  store.useStore().hub = 'https://example.com/hub'
+  hub && (store.useStore().hub = hub)
   const client = new MercureClient(store, new ResourcesStore('cwa'), new FetcherStore('cwa'))
   client.init()
   const heard = vi.fn()
   window.addEventListener('cwa:audit-log-update', heard)
-  return { source, client, heard }
+  return { source, client, heard, store }
 }
 
 test('a security log message, which names nothing, is passed on to the page, even to a user admin who can\'t edit and so has no sink', () => {
@@ -38,5 +38,18 @@ test('it never reaches the resource updates, and no other message is taken for o
   source.deliver({ '@type': 'CwaRealtimeEvent' })
   source.deliver({ '@type': 'CwaAnotherMessage' })
   source.deliver({ '@id': '/component/titles/1', '@type': 'Title' })
+  expect(heard).toHaveBeenCalledOnce()
+})
+
+test('looking for the hub connects to the one a response names, so a log opened at its own address hears of new events', async () => {
+  const { source, client, heard, store } = connected('')
+  const fetch = vi.fn(() => ({ response: Promise.resolve({ headers: new Headers({ link: 'the hub' }) }) }))
+  client.setFetcher({ fetch } as never)
+  client.onLinkHeader = () => {
+    store.useStore().hub = 'https://example.com/hub'
+  }
+  await client.findHub()
+  expect(fetch).toHaveBeenCalledWith(expect.objectContaining({ background: true }))
+  source.deliver({ '@type': 'CwaAuditLogUpdate' })
   expect(heard).toHaveBeenCalledOnce()
 })

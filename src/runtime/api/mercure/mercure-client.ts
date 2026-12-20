@@ -132,7 +132,7 @@ export default class MercureClient {
     this.listenForOnline()
   }
 
-  private async findHub() {
+  public async findHub() {
     const response = await this.fetcher!.fetch({ path: HUB_SOURCE, noQuery: true, background: true }).response.catch(() => undefined)
     const link = response?.headers.get('link')
     link && this.onLinkHeader?.(link)
