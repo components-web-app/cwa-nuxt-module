@@ -6,12 +6,12 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Added
 
-- The manager bar's History tab steps through a component's earlier versions, shows each one on the page and in its tabs without changing anything, and restores the one you choose [#646](https://github.com/components-web-app/cwa-nuxt-module/issues/646) [#PRNUM](https://github.com/components-web-app/cwa-nuxt-module/pull/PRNUM)
-- `useCwaResourceModel` and `useCwaResourceUpload` return `readOnly`, true while an earlier version of the component is shown, so an editor can show plain text instead [#PRNUM](https://github.com/components-web-app/cwa-nuxt-module/pull/PRNUM)
+- The manager bar's History tab steps through a component's earlier versions, shows each one on the page and in its tabs without changing anything, and restores the one you choose [#646](https://github.com/components-web-app/cwa-nuxt-module/issues/646) [#805](https://github.com/components-web-app/cwa-nuxt-module/pull/805)
+- `useCwaResourceModel` and `useCwaResourceUpload` return `readOnly`, true while an earlier version of the component is shown, so an editor can show plain text instead [#805](https://github.com/components-web-app/cwa-nuxt-module/pull/805)
 
 ### Changed
 
-- Restoring a component from Site settings' History says how many places use it [#PRNUM](https://github.com/components-web-app/cwa-nuxt-module/pull/PRNUM)
+- Restoring a component from Site settings' History says how many places use it [#805](https://github.com/components-web-app/cwa-nuxt-module/pull/805)
 
 ## [2.0.0-alpha.68] - 2026-12-20
 
