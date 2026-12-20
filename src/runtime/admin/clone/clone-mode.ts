@@ -1,4 +1,5 @@
 // Holds clone and move mode per Cwa: the source, the clicked target and the placed flash.
+import { isFreeEscape } from '#cwa/admin/editing/free-escape'
 import { effectScope, shallowReadonly, shallowRef, watch } from 'vue'
 import type { EffectScope, Ref } from 'vue'
 import type Cwa from '#cwa/cwa'
@@ -61,10 +62,6 @@ export function excerptOf(elements: readonly Node[]): string | undefined {
   return `${(space > 0 ? cut.slice(0, space) : cut).trimEnd()}…`
 }
 
-function isDialogOpen() {
-  return !!document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"], [aria-modal="true"]')
-}
-
 function createCloneMode($cwa: Cwa): CloneMode {
   const source = shallowRef<CloneSource | undefined>()
   const placed = shallowRef<string | undefined>()
@@ -73,7 +70,7 @@ function createCloneMode($cwa: Cwa): CloneMode {
   let scope: EffectScope | undefined
 
   function onKeydown(event: KeyboardEvent) {
-    if (event.key !== 'Escape' || event.defaultPrevented || isDialogOpen()) {
+    if (!isFreeEscape(event)) {
       return
     }
     end()

@@ -31,6 +31,7 @@ export interface ResourceModelField<T = unknown> {
   }
   blur?: () => void
   state?: { readonly value: CwaFieldState }
+  readOnly?: { readonly value: boolean }
   retry?: () => Promise<void>
   reset?: () => Promise<void>
   invalid?: (message?: string) => void

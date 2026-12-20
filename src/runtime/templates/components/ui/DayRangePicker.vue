@@ -48,9 +48,9 @@ const emit = defineEmits<{
   'update:modelValue': [value: DayRange | null | undefined]
 }>()
 
-const { model, value, state, unbound } = useFieldModel<DayRange>(props, emit)
+const { model, value, state, locked } = useFieldModel<DayRange>(props, emit)
 const id = useId()
-const inactive = computed(() => props.disabled || unbound)
+const inactive = computed(() => props.disabled || locked.value)
 const open = ref(false)
 
 function toDate(day?: string) {

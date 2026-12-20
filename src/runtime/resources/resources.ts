@@ -1,5 +1,5 @@
 // The Resources service ($cwa.resources): computed reads of stored resources and the page on screen at each depth.
-import { computed, inject } from 'vue'
+import { computed, inject, shallowRef } from 'vue'
 import type { ComputedRef } from 'vue'
 import type { CwaResourcesStoreInterface, ResourcesStore } from '../storage/stores/resources/resources-store'
 import { CwaResourceApiStatuses, isNewResource, NEW_RESOURCE_IRI } from '../storage/stores/resources/state'
@@ -22,7 +22,13 @@ export interface PageLoadStatus {
   percent: number
 }
 
+export interface ViewedVersion {
+  iri: string
+  apply: (stored: CwaResource) => CwaResource
+}
+
 export class Resources {
+  private readonly viewedVersion = shallowRef<ViewedVersion>()
   private readonly _resourcesStore: CwaResourcesStoreInterface
   private readonly _fetcherStore: CwaFetcherStoreInterface
   constructor(readonly resourcesStoreDefinition: ResourcesStore, readonly fetcherStoreDefinition: FetcherStore) {
@@ -48,8 +54,20 @@ export class Resources {
 
   public getResource(id: string) {
     return computed(() => {
-      return this.resourcesStore.getResource(id)
+      const stored = this.resourcesStore.getResource(id)
+      const viewed = this.viewedVersion.value
+      return viewed?.iri === id && stored?.data ? { ...stored, data: viewed.apply(stored.data) } : stored
     })
+  }
+
+  /** @internal */
+  public get viewedIri() {
+    return this.viewedVersion.value?.iri
+  }
+
+  /** @internal */
+  public viewVersion(version: ViewedVersion | undefined) {
+    this.viewedVersion.value = version
   }
 
   public getChildIris(iri: string, addResourceEvent: undefined | AddResourceEvent) {

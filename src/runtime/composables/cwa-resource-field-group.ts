@@ -47,7 +47,7 @@ export const useCwaResourceFieldGroup = (iri: Ref<string | undefined>, options: 
   const active = computed(() => chosen.value ?? setOptions.value[0] ?? 0)
   const bothSet = computed(() => setOptions.value.length > 1)
 
-  watch(key, () => {
+  watch([key, () => $cwa.resources.viewedIri], () => {
     chosen.value = undefined
     cleared.value = undefined
     undoing.clear()

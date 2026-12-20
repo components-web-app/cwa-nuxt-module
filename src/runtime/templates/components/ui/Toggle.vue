@@ -31,9 +31,9 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits<{ 'update:modelValue': [value: boolean | null | undefined] }>()
 
-const { model, value, state, unbound } = useFieldModel<boolean>(props, emit)
+const { model, value, state, locked } = useFieldModel<boolean>(props, emit)
 const id = useId()
-const fieldProps = useFieldProps(props, { state, model, controlId: id, inactive: () => unbound })
+const fieldProps = useFieldProps(props, { state, model, controlId: id, inactive: () => locked.value })
 
 function onChecked(checked: boolean) {
   value.value = checked
@@ -50,12 +50,12 @@ function onChecked(checked: boolean) {
       <span
         v-if="modal"
         class="cwa:flex cwa:flex-wrap cwa:items-center cwa:gap-x-2"
-        :class="[{ 'cwa:sr-only': labelHidden }, { 'cwa:opacity-50': disabled || unbound }]"
+        :class="[{ 'cwa:sr-only': labelHidden }, { 'cwa:opacity-50': disabled || locked }]"
       >
         <label
           :for="id"
           class="cwa:text-label cwa:text-fg"
-          :class="disabled || unbound ? 'cwa:cursor-not-allowed' : 'cwa:cursor-pointer'"
+          :class="disabled || locked ? 'cwa:cursor-not-allowed' : 'cwa:cursor-pointer'"
         >{{ label }}</label>
         <InfoPopover
           v-if="help && helpId"
@@ -76,18 +76,18 @@ function onChecked(checked: boolean) {
         v-else
         :for="id"
         class="cwa:whitespace-nowrap cwa:text-label cwa:text-fg-muted"
-        :class="[labelHidden ? 'cwa:sr-only' : '', disabled || unbound ? 'cwa:cursor-not-allowed cwa:opacity-50' : 'cwa:cursor-pointer']"
+        :class="[labelHidden ? 'cwa:sr-only' : '', disabled || locked ? 'cwa:cursor-not-allowed cwa:opacity-50' : 'cwa:cursor-pointer']"
       >{{ label }}</label>
     </template>
     <template #default="{ describedBy, busy, modal }">
       <div
         class="cwa:flex cwa:items-center"
-        :class="[modal ? 'cwa:min-h-hit cwa:px-1' : 'cwa:h-control cwa:px-1 cwa:pointer-coarse:h-hit', { 'cwa:opacity-50': disabled || unbound }]"
+        :class="[modal ? 'cwa:min-h-hit cwa:px-1' : 'cwa:h-control cwa:px-1 cwa:pointer-coarse:h-hit', { 'cwa:opacity-50': disabled || locked }]"
       >
         <SwitchRoot
           :id="id"
           :model-value="!!value"
-          :disabled="disabled || unbound"
+          :disabled="disabled || locked"
           :aria-describedby="describedBy"
           :aria-busy="busy ? 'true' : undefined"
           :class="[focusRing, 'cwa:relative cwa:inline-flex cwa:h-5 cwa:w-9 cwa:shrink-0 cwa:items-center cwa:rounded-toggle cwa:bg-toggle-off cwa:p-0.5 cwa:transition-colors cwa:duration-(--cwa-duration-fast) cwa:motion-reduce:transition-none cwa:data-[state=checked]:bg-accent cwa:disabled:cursor-not-allowed cwa:cursor-pointer']"

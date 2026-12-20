@@ -54,9 +54,9 @@ if (inBar && import.meta.env.DEV && app && !warnedApps.has(app)) {
   consola.warn(`CwaUiTextarea "${props.label}" renders nothing in a manager tab: the bar is one row. Edit multi-line text on the page with an inline editor (useCwaInlineEditor, offered from the bar by CwaUiInlineHandoff), or in a dialog.`)
 }
 
-const { model, value, state, unbound } = useFieldModel<string>(props, emit)
+const { model, value, state, locked } = useFieldModel<string>(props, emit)
 const id = useId()
-const fieldProps = useFieldProps(props, { state, model, controlId: id, inactive: () => unbound || props.readonly })
+const fieldProps = useFieldProps(props, { state, model, controlId: id, inactive: () => locked.value || props.readonly })
 const counterId = useId()
 const textarea = useTemplateRef<HTMLTextAreaElement>('textarea')
 
@@ -104,14 +104,14 @@ const warnedApps = new WeakSet<object>()
         :value="value ?? ''"
         :placeholder="placeholder"
         :maxlength="maxlength"
-        :disabled="disabled || unbound"
+        :disabled="disabled || locked"
         :readonly="readonly"
         rows="3"
         :aria-describedby="[describedBy, counter ? counterId : undefined].filter(Boolean).join(' ') || undefined"
         :aria-invalid="tone === 'danger' ? 'true' : undefined"
         data-testid="textarea"
         class="cwa:block cwa:w-full cwa:resize-none cwa:appearance-none cwa:border-0 cwa:px-3 cwa:py-2.5 cwa:text-control cwa:leading-5 cwa:[field-sizing:content] cwa:focus:ring-0 cwa:pointer-coarse:text-base"
-        :class="[focusRing, readonly ? 'cwa:bg-transparent' : fieldFill(tone, disabled || unbound), disabled || unbound ? fieldDisabled : 'cwa:text-fg', placeholderLook(disabled || unbound)]"
+        :class="[focusRing, readonly ? 'cwa:bg-transparent' : fieldFill(tone, disabled || locked), disabled || locked ? fieldDisabled : 'cwa:text-fg', placeholderLook(disabled || locked)]"
         :style="{ minHeight, maxHeight }"
         @input="onInput"
       />

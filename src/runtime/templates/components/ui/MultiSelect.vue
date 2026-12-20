@@ -59,10 +59,10 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits<{ 'update:modelValue': [value: string[] | null | undefined] }>()
 
-const { model, value, state, unbound } = useFieldModel<string[]>(props, emit)
+const { model, value, state, locked } = useFieldModel<string[]>(props, emit)
 const announce = useAnnounce()
 const id = useId()
-const fieldProps = useFieldProps(props, { state, model, controlId: id, inactive: () => unbound })
+const fieldProps = useFieldProps(props, { state, model, controlId: id, inactive: () => locked.value })
 const search = ref('')
 const armed = ref(false)
 const anchor = useTemplateRef<{ $el: HTMLElement }>('anchor')
@@ -144,7 +144,7 @@ function onKeydown(event: KeyboardEvent) {
   remove(chosen.value.at(-1)!)
 }
 
-const inactive = computed(() => props.disabled || unbound)
+const inactive = computed(() => props.disabled || locked.value)
 </script>
 
 <template>

@@ -15,7 +15,7 @@ import CwaUiInput from '#cwa/templates/components/ui/Input.vue'
 import CopyButton from '#cwa/templates/components/core/ui/CopyButton.vue'
 import CwaUiManagerRowDivider from '#cwa/templates/components/ui/ManagerRowDivider.vue'
 import CwaUiManagerTab from '#cwa/templates/components/ui/ManagerTab.vue'
-import { publishBlocked } from '#cwa/admin/publish-permission'
+import { EARLIER_VERSION, publishBlocked } from '#cwa/admin/publish-permission'
 
 const { exposeMeta, iri, $cwa, resource } = useCwaResourceManagerTab({
   name: 'Info',
@@ -190,6 +190,9 @@ const isDeleteEnabled = computed(() => {
 })
 
 const deleteBlocked = computed(() => {
+  if ($cwa.resources.viewedIri) {
+    return EARLIER_VERSION
+  }
   if (!blocked.value || !iri.value || isAddingNew.value) {
     return
   }
