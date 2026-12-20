@@ -90,10 +90,11 @@ function createApi() {
   const addRoute = (route: Partial<CwaResource> = {}) => save({ '@id': ROUTE, '@type': 'Route', 'path': PATH, 'page': PAGE, ...route })
 
   const requests: string[] = []
+  const slow = new Set<string>()
   const raw = vi.fn(async (url: string) => {
     requests.push(url)
     requestsInFlight++
-    await new Promise(resolve => setTimeout(resolve, 5))
+    await new Promise(resolve => setTimeout(resolve, slow.has(url.split('?')[0]!) ? 60 : 5))
     requestsInFlight--
     const headers = new Headers()
     const path = url.split('?')[0]!
@@ -110,7 +111,7 @@ function createApi() {
     }
     return { _data: structuredClone(body), headers, status: 200 }
   })
-  return { save, update, asWriter, addGroup, addComponent, addRoute, requests, raw }
+  return { save, update, asWriter, addGroup, addComponent, addRoute, requests, slow, raw }
 }
 
 let hub: ReturnType<typeof installFakeEventSource>
@@ -124,9 +125,9 @@ async function settle() {
   } while (requestsInFlight)
 }
 
-interface PageOptions { editor: boolean, path?: string, group?: boolean, prepare?: (api: ReturnType<typeof createApi>) => void }
+interface PageOptions { editor: boolean, path?: string, group?: boolean, navigated?: boolean, prepare?: (api: ReturnType<typeof createApi>) => void }
 
-async function open({ editor, path, group = true, prepare }: PageOptions) {
+async function open({ editor, path, group = true, navigated = false, prepare }: PageOptions) {
   ResourceTypeFromIri.setPathPrefix(undefined)
   const pinia = createPinia()
   setActivePinia(pinia)
@@ -182,7 +183,7 @@ async function open({ editor, path, group = true, prepare }: PageOptions) {
   }
   await settle()
   setActivePinia(pinia)
-  mercure.init()
+  !navigated && mercure.init()
   await vi.waitFor(() => expect(hub.instances.length).toBeGreaterThan(0), { timeout: 5000 })
   watchRealtime({ $cwa: $cwa as never, nuxtApp, resourcesStore: store, mercureStore: mercureStoreDef.useStore(), setSink: sink => mercure.setSink(sink) })
   editor && await vi.waitFor(() => expect(writeHeaders['X-CWA-Client-Id']).toBeDefined(), { timeout: 10000 })
@@ -232,6 +233,21 @@ describe('a component another writer adds to a page on screen', () => {
     await vi.waitFor(() => expect(titles()).toEqual(['One', 'Two', 'Three']))
     await settle()
     expect(titles()).toEqual(['One', 'Two', 'Three'])
+  })
+
+  test('ends on the newest version of the group when an earlier update takes longer to read', async () => {
+    const { api, deliver, titles } = await open({ editor: true })
+    const removed = api.addComponent('Removed')
+    api.slow.add(removed.component)
+    deliver(removed.group)
+    await new Promise(resolve => setTimeout(resolve, 10))
+
+    api.save({ '@id': GROUP, 'componentPositions': [] })
+    deliver(GROUP)
+    await new Promise(resolve => setTimeout(resolve, 120))
+    await settle()
+
+    expect(titles()).toEqual([])
   })
 
   test('follows a later edit to the component it added', async () => {
@@ -311,6 +327,15 @@ describe('a page created at the address of the 404 on screen', () => {
     await vi.waitFor(() => expect(store.current.byId[PAGE]?.data).toBeDefined())
     expect(store.current.byId[ROUTE]?.data?.page).toBe(PAGE)
     expect(store.hasNewResources).toBe(false)
+  })
+
+  test('appears by itself for an editor who followed a link to it from a page with no live updates', async () => {
+    const { api, deliver, store } = await open({ editor: true, path: PATH, navigated: true })
+
+    api.addRoute()
+    deliver(ROUTE)
+
+    await vi.waitFor(() => expect(store.current.byId[PAGE]?.data).toBeDefined())
   })
 
   test('raises the notice for a visitor once it is live, and Update opens it', async () => {
