@@ -4,6 +4,11 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Fixed
+
+- The readiness check and the page cache warm answer `private, no-store`, so a shared cache never hands one request's answer to another [#799](https://github.com/components-web-app/cwa-nuxt-module/pull/799)
+- The error page shows a development error's message as text, never as HTML [#799](https://github.com/components-web-app/cwa-nuxt-module/pull/799)
+
 ## [2.0.0-alpha.67] - 2026-12-19
 
 ### Fixed
