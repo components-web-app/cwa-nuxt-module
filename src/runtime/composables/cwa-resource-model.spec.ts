@@ -96,17 +96,22 @@ describe('useCwaResourceModel', () => {
     expect(editorKey.iri()).toBe('/component/1-draft')
   })
 
-  const iri = ref<string | undefined>('/my/resource')
+  let iri = ref<string | undefined>('/my/resource')
 
   beforeEach(() => {
+    vi.useFakeTimers()
     cwaServices.current = new CwaServices()
-    iri.value = '/my/resource'
+    iri = ref('/my/resource')
     mockEndpoint.value = '/my/resource'
     vi.clearAllMocks()
     pendingUpdates.clear()
     registeredEditors.length = 0
     mockGetResource.mockReturnValue(ref(undefined))
     mockUpdateResource.mockResolvedValue(undefined)
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
   })
 
   describe('model getter', () => {
@@ -166,14 +171,6 @@ describe('useCwaResourceModel', () => {
   })
 
   describe('rootProperty and updateResource flow', () => {
-    beforeEach(() => {
-      vi.useFakeTimers()
-    })
-
-    afterEach(() => {
-      vi.useRealTimers()
-    })
-
     async function flushDebounceAndAsync() {
       await nextTick()
       vi.runAllTimers()
@@ -397,14 +394,6 @@ describe('useCwaResourceModel', () => {
   })
 
   describe('one request in flight per model, with the newest value queued (#458)', () => {
-    beforeEach(() => {
-      vi.useFakeTimers()
-    })
-
-    afterEach(() => {
-      vi.useRealTimers()
-    })
-
     function deferredSaves() {
       const answers: ((resource?: unknown) => void)[] = []
       mockUpdateResource.mockImplementation(() => new Promise((resolve) => {
@@ -572,14 +561,6 @@ describe('useCwaResourceModel', () => {
   })
 
   describe('typed mapping, validation and extra fields for the bar controls (#460)', () => {
-    beforeEach(() => {
-      vi.useFakeTimers()
-    })
-
-    afterEach(() => {
-      vi.useRealTimers()
-    })
-
     test('a typed mapping shows the stored value through get and stores what is set through set', async () => {
       mockGetResource.mockReturnValue(ref({ data: { price: 1250 } }))
       const { model } = useCwaResourceModel<number, number>(iri, 'price', { get: pence => pence === null || pence === undefined ? pence : pence / 100, set: pounds => pounds === null || pounds === undefined ? pounds : Math.round(pounds * 100) })
@@ -747,14 +728,6 @@ describe('useCwaResourceModel', () => {
   })
 
   describe('state, retry and reset (#458)', () => {
-    beforeEach(() => {
-      vi.useFakeTimers()
-    })
-
-    afterEach(() => {
-      vi.useRealTimers()
-    })
-
     test('state is idle until the store holds a state for the field', () => {
       mockGetResource.mockReturnValue(ref({ data: { title: 'Store' } }))
       const { state } = useCwaResourceModel(iri, 'title')
@@ -891,14 +864,6 @@ describe('useCwaResourceModel', () => {
   })
 
   describe('the queue after review (#466)', () => {
-    beforeEach(() => {
-      vi.useFakeTimers()
-    })
-
-    afterEach(() => {
-      vi.useRealTimers()
-    })
-
     function deferredSaves() {
       const answers: ((resource?: unknown) => void)[] = []
       mockUpdateResource.mockImplementation(() => new Promise((resolve) => {
@@ -1169,14 +1134,6 @@ describe('useCwaResourceModel', () => {
   })
 
   describe('co-editing: the model is an editor the real-time layer can read and hold (#429)', () => {
-    beforeEach(() => {
-      vi.useFakeTimers()
-    })
-
-    afterEach(() => {
-      vi.useRealTimers()
-    })
-
     async function flushDebounceAndAsync() {
       await nextTick()
       vi.runAllTimers()
@@ -1437,6 +1394,10 @@ describe('useCwaResourceModel', () => {
     })
 
     describe('focusListeners, bound on the root of the field\'s editor', () => {
+      beforeEach(() => {
+        vi.useRealTimers()
+      })
+
       function editorRoot() {
         const root = document.createElement('div')
         const inner = document.createElement('button')

@@ -81,10 +81,10 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{ 'update:modelValue': [value: string | null | undefined] }>()
 
 const $cwa = useCwa()
-const { model, value, state, unbound } = useFieldModel<string>(props, emit)
+const { model, value, state, locked } = useFieldModel<string>(props, emit)
 const announce = useAnnounce()
 const id = useId()
-const fieldProps = useFieldProps(props, { state, model, controlId: id, inactive: () => unbound })
+const fieldProps = useFieldProps(props, { state, model, controlId: id, inactive: () => locked.value })
 const anchor = useTemplateRef<{ $el: HTMLElement }>('anchor')
 const toggle = useTemplateRef<{ $el: HTMLElement }>('toggle')
 const { open, sheetOpen, sheetId, returnTo, setOpen, anyOpen, sheetControls, close, onAnchorMousedown } = useFieldPicker({
@@ -226,7 +226,7 @@ function choose(next: unknown) {
 const firstLoad = computed(() => loading.value && !results.value)
 const chosenFirst = computed(() => !!value.value && !!chosenResource.value && !results.value?.some(resource => resource['@id'] === value.value))
 const more = computed(() => (results.value?.length ?? 0) < total.value)
-const inactive = computed(() => props.disabled || unbound)
+const inactive = computed(() => props.disabled || locked.value)
 const reducedMotion = prefersReducedMotion()
 const list = computed(() => ({
   firstLoad: firstLoad.value,

@@ -50,6 +50,8 @@ export function useCwaResourceModel<T, S = T>(iri: Ref<string | undefined>, prop
   const $cwa = useCwa()
   const resource = computed(() => iri.value ? $cwa.resources.getResource(iri.value).value : undefined)
 
+  const readOnly = computed(() => !!iri.value && $cwa.resources.viewedIri === iri.value)
+
   const { endpoint } = useCwaResourceEndpoint(iri)
 
   const storeValue = computed<T | undefined>(() => (resource.value?.data ? get(resource.value.data, property) : undefined))
@@ -304,6 +306,9 @@ export function useCwaResourceModel<T, S = T>(iri: Ref<string | undefined>, prop
 
   const model = computed<T | undefined | null>({
     get() {
+      if (readOnly.value) {
+        return storeValue.value ?? null
+      }
       if (localValue.value !== undefined) {
         return localValue.value
       }
@@ -317,7 +322,9 @@ export function useCwaResourceModel<T, S = T>(iri: Ref<string | undefined>, prop
       return storeValue.value
     },
     set(value) {
-      localValue.value = value
+      if (!readOnly.value) {
+        localValue.value = value
+      }
     },
   })
 
@@ -392,6 +399,7 @@ export function useCwaResourceModel<T, S = T>(iri: Ref<string | undefined>, prop
 
   return {
     state,
+    readOnly,
     retry,
     reset,
     invalid,

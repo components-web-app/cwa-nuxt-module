@@ -25,7 +25,7 @@ if (import.meta.client) {
 <template>
   <component
     :is="editor"
-    v-if="$cwa.admin.isEditing && editor"
+    v-if="$cwa.admin.isEditing && editor && !props.model.readOnly?.value"
     :model="props.model"
     :label="props.label"
     :placeholder="props.placeholder"

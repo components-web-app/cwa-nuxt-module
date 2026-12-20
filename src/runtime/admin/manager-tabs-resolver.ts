@@ -14,6 +14,7 @@ const DataPageTab = defineAsyncComponent(() => import('#cwa/templates/components
 const DynamicPageTab = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/_tabs/position/DynamicPage.vue'))
 const UiTab = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/_tabs/component/Ui.vue'))
 const OrderTab = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/_tabs/component/Order.vue'))
+const HistoryTab = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/_tabs/component/History.vue'))
 const PublishTab = defineAsyncComponent(() => import('#cwa/templates/components/main/admin/resource-manager/_tabs/component/Publish.vue'))
 
 interface resolveTabsOps { resourceType?: string, resourceConfig?: CwaResourceMeta, resource: CwaCurrentResourceInterface }
@@ -43,6 +44,9 @@ export default class ManagerTabsResolver {
     yield OrderTab
     if (getPublishedResourceState(resource) !== undefined) {
       yield PublishTab
+    }
+    if (resource.data?._metadata?.persisted !== false) {
+      yield HistoryTab
     }
   }
 

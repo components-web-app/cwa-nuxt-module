@@ -1,7 +1,7 @@
 <!-- One change history entry's detail, with its changed fields and Restore. -->
 <script setup lang="ts">
 import { focusRing } from '#cwa/templates/components/core/ui/focus-ring'
-import { computed, ref, shallowRef } from 'vue'
+import { computed, ref } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 import CwaUiDialog from '#cwa/templates/components/ui/Dialog.vue'
 import CwaUiSubView from '#cwa/templates/components/ui/SubView.vue'
@@ -11,43 +11,29 @@ import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import Spinner from '#cwa/templates/components/ui/Spinner.vue'
 import CopyableText from './CopyableText.vue'
 import ChangeHistoryValue from './ChangeHistoryValue.vue'
-import { previewRestore, restoreRefusal, restoreVersion } from '#cwa/api/reports/change-history'
-import type { ChangeHistoryEntry, RestoredField, RestorePreview, RestoreRefusal } from '#cwa/api/reports/change-history'
+import type { ChangeHistoryEntry, RestoredField, RestoreResult } from '#cwa/api/reports/change-history'
 import { changedFields, entryAuthor, entryTitle, fieldLabel, KIND_WORDS } from '#cwa/admin/settings/change-history-values'
 import { humanise, isDeletedUser } from '#cwa/admin/settings/log-words'
 import { formatDateTime } from '#cwa/resources/date-time-input'
 import { CwaResourceTypes, getResourceTypeFromIri } from '#cwa/resources/resource-utils'
 import { useCwa } from '#cwa/composables/cwa'
-import { useCwaConfirm } from '#cwa/composables/cwa-confirm'
-import { useCwaToast } from '#cwa/composables/cwa-toast'
+import { useVersionRestore } from '#cwa/admin/settings/version-restore'
 import { useCwaResourceRoute } from '#cwa/composables/cwa-resource-route'
 
-const { entry } = defineProps<{
+const { entry, filterable = true } = defineProps<{
   entry: ChangeHistoryEntry
+  filterable?: boolean
 }>()
 
 const emit = defineEmits<{
   close: []
-  restored: []
+  restored: [result: RestoreResult | undefined]
   changed: []
   filter: [filter: { user: string } | { resource: string }]
 }>()
 
 const $cwa = useCwa()
-const confirm = useCwaConfirm()
-const toast = useCwaToast()
 const { getInternalResourceLink } = useCwaResourceRoute()
-
-const REFUSALS: Record<RestoreRefusal['kind'], { tone: 'danger' | 'warning', title: string, final?: true }> = {
-  'gone': { tone: 'danger', title: 'It no longer exists, so this version can\'t be restored.', final: true },
-  'place-gone': { tone: 'danger', title: 'The component group this version puts it back in no longer exists, so it can\'t be restored.', final: true },
-  'race': { tone: 'warning', title: 'Someone changed it while this version was being restored. Nothing was restored.' },
-  'address-reused': { tone: 'danger', title: 'Another item now uses this address, so this version can\'t be restored.', final: true },
-  'conflict': { tone: 'danger', title: 'This version wasn\'t restored.' },
-  'not-restorable': { tone: 'danger', title: 'This change has no version to restore.', final: true },
-  'refused': { tone: 'danger', title: 'This version wasn\'t restored.' },
-  'unreachable': { tone: 'danger', title: 'This version wasn\'t restored. Check your connection, then try again.' },
-}
 
 const UNRESTORABLE: Record<NonNullable<RestoredField['reason']>, string> = {
   omitted: 'the old value was too large to keep in the history.',
@@ -60,11 +46,14 @@ function unrestorableText(reason: RestoredField['reason']) {
 }
 
 const title = computed(() => entryTitle(entry))
+const { gone, preview, previewLoading, previewFailed, refusal, refusalText, restorable, restoreReason, restoring, loadPreview, restore, resultText } = useVersionRestore($cwa, () => entry, {
+  restored: result => emit('restored', result),
+  changed: () => emit('changed'),
+})
+const previewFields = computed(() => Object.entries(preview.value?.changes ?? {}))
 const author = computed(() => entryAuthor(entry))
 const fields = computed(() => changedFields(entry))
 const isCreate = computed(() => entry.kind === 'create' || (entry.before === null && entry.after !== null))
-
-const gone = ref(false)
 
 const viewLink = computed<RouteLocationRaw | undefined>(() => {
   if (entry.kind === 'delete' || !entry.canRestore || gone.value) {
@@ -78,112 +67,10 @@ const viewLink = computed<RouteLocationRaw | undefined>(() => {
 })
 
 const previewOpen = ref(false)
-const preview = shallowRef<RestorePreview>()
-const previewLoading = ref(false)
-const previewFailed = ref(false)
-const refusal = shallowRef<RestoreRefusal>()
-const restoring = ref(false)
-
-const previewFields = computed(() => Object.entries(preview.value?.changes ?? {}))
-const restorable = computed(() => previewFields.value.filter(([, change]) => change.restorable !== false))
-const refusalText = computed(() => {
-  const kind = refusal.value?.kind
-  if (kind === 'address-reused') {
-    return { ...REFUSALS[kind], title: `Another ${humanise(entry.resourceType).toLowerCase()} now uses this address, so this version can't be restored.` }
-  }
-  return kind && REFUSALS[kind]
-})
-
-const restoreReason = computed(() => {
-  if (refusalText.value?.final) {
-    return 'This version can\'t be restored.'
-  }
-  if (previewLoading.value || !preview.value) {
-    return 'Wait for what would change.'
-  }
-  return restorable.value.length ? undefined : 'Nothing would change.'
-})
-
-function refuse(error: unknown) {
-  const read = restoreRefusal(error)
-  refusal.value = read
-  ;(read.kind === 'gone' || read.kind === 'address-reused') && (gone.value = true)
-  ;['gone', 'place-gone', 'race', 'address-reused', 'conflict'].includes(read.kind) && emit('changed')
-  return read
-}
-
-async function loadPreview() {
-  previewLoading.value = true
-  previewFailed.value = false
-  try {
-    preview.value = await previewRestore($cwa, entry)
-  }
-  catch (error) {
-    preview.value = undefined
-    const read = restoreRefusal(error)
-    if (REFUSALS[read.kind].final || read.kind === 'conflict') {
-      refuse(error)
-    }
-    else {
-      previewFailed.value = true
-    }
-  }
-  finally {
-    previewLoading.value = false
-  }
-}
 
 async function openPreview() {
-  refusal.value = undefined
   previewOpen.value = true
   await loadPreview()
-}
-
-function resultText(result: RestorePreview['result']) {
-  return result === 'live' ? 'Visitors see it straight away.' : 'It comes back as a draft. Visitors see it only once it is published.'
-}
-
-function filesLine(fields: string[]) {
-  const labels = fields.map(fieldLabel)
-  const named = labels.length > 1 ? `${labels.slice(0, -1).join(', ')} and ${labels.at(-1)}` : labels[0]
-  const keeps = labels.length > 1 ? 'keep their current files' : 'keeps its current file'
-  return `Files aren't restored. ${named} ${keeps}. Upload earlier files again if you need them.`
-}
-
-async function restore() {
-  const shown = preview.value
-  if (!shown || restoring.value || restoreReason.value) {
-    return
-  }
-  if (!await confirm({
-    title: `Restore this version of “${title.value}”?`,
-    lines: [
-      { text: resultText(shown.result), emphasis: shown.result === 'live' ? 'strong' : undefined },
-      ...(shown.files?.fields.length ? [{ text: filesLine(shown.files.fields), emphasis: 'strong' as const }] : []),
-      { text: 'It becomes the newest version in the history, so you can restore another version afterwards.', emphasis: 'muted' },
-    ],
-    keep: 'Don\'t restore',
-    go: 'Restore this version',
-    tone: shown.result === 'live' ? 'danger' : 'accent',
-  })) {
-    return
-  }
-  restoring.value = true
-  refusal.value = undefined
-  try {
-    const restored = await restoreVersion($cwa, entry)
-    const result = restored?.result ?? shown.result
-    toast.show({ tone: 'success', title: `“${title.value}” restored`, description: result === 'live' ? 'Visitors see it now.' : 'It is a draft now. Publish it to show it to visitors.' })
-    emit('restored')
-  }
-  catch (error) {
-    if (refuse(error).kind === 'race') {
-      await loadPreview()
-    }
-  }
-  finally {
-    restoring.value = false
-  }
 }
 
 const details = computed(() => [
@@ -248,7 +135,7 @@ const details = computed(() => [
               Assistant
             </CwaUiBadge>
             <CwaUiButton
-              v-if="entry.user?.['@id']"
+              v-if="filterable && entry.user?.['@id']"
               size="sm"
               variant="ghost"
               :label="`Only changes by ${entry.user.username ?? 'them'}`"
@@ -275,6 +162,7 @@ const details = computed(() => [
                 data-testid="history-entry-view"
               >View {{ title }}</NuxtLink>
               <CwaUiButton
+                v-if="filterable"
                 size="sm"
                 variant="ghost"
                 label="Only changes to this"
@@ -409,7 +297,7 @@ const details = computed(() => [
             class="cwa:m-0 cwa:mt-stack cwa:text-control cwa:text-fg-secondary"
             data-testid="history-preview-nothing"
           >
-            It already matches this version, so restoring would change nothing.
+            {{ previewFields.length ? 'Nothing else differs, so restoring would change nothing.' : 'It already matches this version, so restoring would change nothing.' }}
           </p>
           <ul
             v-if="previewFields.length"

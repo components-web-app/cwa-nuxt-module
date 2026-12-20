@@ -54,10 +54,10 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits<{ 'update:modelValue': [value: number | null | undefined] }>()
 
-const { model, value, state, unbound } = useFieldModel<number | null>(props, emit)
+const { model, value, state, locked } = useFieldModel<number | null>(props, emit)
 const announce = useAnnounce()
 const id = useId()
-const fieldProps = useFieldProps(props, { state, model, controlId: id, inactive: () => unbound })
+const fieldProps = useFieldProps(props, { state, model, controlId: id, inactive: () => locked.value })
 const reasonId = useId()
 const rangeId = useId()
 
@@ -74,7 +74,7 @@ const typed = computed(() => text.value === '' || text.value === '-' ? undefined
 const outOfRange = computed(() => typed.value !== undefined && (typed.value < props.min || typed.value > props.max))
 const atMin = computed(() => typed.value !== undefined && typed.value <= props.min)
 const atMax = computed(() => typed.value !== undefined && typed.value >= props.max)
-const inactive = computed(() => props.disabled || unbound)
+const inactive = computed(() => props.disabled || locked.value)
 const bounded = computed(() => Number.isFinite(props.min) && Number.isFinite(props.max))
 const rangeText = computed(() => bounded.value ? `Between ${props.min} and ${props.max}` : Number.isFinite(props.min) ? `${props.min} or more` : `${props.max} or less`)
 

@@ -127,13 +127,13 @@ describe('ManagerTabsResolver', () => {
       expect(tabs).toHaveLength(2)
     })
 
-    test('component type adds Ui and Order tabs', () => {
+    test('component type adds Ui, Order and History tabs', () => {
       const resolver = new ManagerTabsResolver()
       const tabs = resolver.resolve({
         resourceType: 'Component',
         resource: makeResource(),
       })
-      expect(tabs).toHaveLength(3)
+      expect(tabs).toHaveLength(4)
     })
 
     test('component type adds Publish tab when resource has publishable state', () => {
@@ -142,7 +142,7 @@ describe('ManagerTabsResolver', () => {
         resourceType: 'Component',
         resource: makeResource(true),
       })
-      expect(tabs).toHaveLength(4)
+      expect(tabs).toHaveLength(5)
     })
 
     test('component type does not add Publish tab when no publishable state', () => {
@@ -151,7 +151,15 @@ describe('ManagerTabsResolver', () => {
         resourceType: 'Component',
         resource: makeResource(),
       })
-      expect(tabs).toHaveLength(3)
+      expect(tabs).toHaveLength(4)
+    })
+
+    test('a component that has not been added yet has no History tab', () => {
+      const tabsFor = (persisted: boolean) => new ManagerTabsResolver().resolve({
+        resourceType: 'Component',
+        resource: { data: { '@id': '/component/1', '_metadata': { persisted } } } as any,
+      })
+      expect(tabsFor(true)).toHaveLength(tabsFor(false).length + 1)
     })
   })
 })

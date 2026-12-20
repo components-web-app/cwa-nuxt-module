@@ -32,6 +32,13 @@ export interface ChangeHistoryPage {
   entries: ChangeHistoryEntry[]
 }
 
+export type ChangeHistoryVersion = Omit<ChangeHistoryEntry, 'before' | 'after'>
+
+export interface ChangeHistoryVersions extends Omit<ChangeHistoryPage, 'entries'> {
+  maxAgeDays?: number
+  entries: ChangeHistoryVersion[]
+}
+
 export interface ChangeHistoryFilters {
   q?: string
   kind?: string
@@ -108,12 +115,24 @@ export function changeHistoryQuery(filters: ChangeHistoryFilters) {
   return query
 }
 
-export async function readChangeHistory($cwa: HistoryApi, filters: ChangeHistoryFilters) {
-  const answer = await $cwa.cwaFetch.fetch<ChangeHistoryPage>(PATH, { query: changeHistoryQuery(filters), timeout: TIMEOUT, cache: 'no-store' })
+async function readPage<T extends ChangeHistoryVersions>($cwa: HistoryApi, query: Record<string, string>) {
+  const answer = await $cwa.cwaFetch.fetch<T>(PATH, { query, timeout: TIMEOUT, cache: 'no-store' })
   if (!answer || !Array.isArray(answer.entries) || typeof answer.totalItems !== 'number') {
     throw new Error('The API did not answer with the change history')
   }
   return answer
+}
+
+export function readChangeHistory($cwa: HistoryApi, filters: ChangeHistoryFilters) {
+  return readPage<ChangeHistoryPage>($cwa, changeHistoryQuery(filters))
+}
+
+export function readVersions($cwa: HistoryApi, resource: string, page: number) {
+  return readPage<ChangeHistoryVersions>($cwa, { ...changeHistoryQuery({ resource, page }), values: 'false' })
+}
+
+export async function readVersion($cwa: HistoryApi, entry: Pick<ChangeHistoryEntry, '@id'>) {
+  return await $cwa.cwaFetch.fetch<ChangeHistoryEntry>(entry['@id'], { timeout: TIMEOUT, cache: 'no-store' })
 }
 
 export async function previewRestore($cwa: HistoryApi, entry: Pick<ChangeHistoryEntry, '@id'>) {

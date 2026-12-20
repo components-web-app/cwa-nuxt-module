@@ -65,9 +65,9 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits<{ 'update:modelValue': [value: string | null | undefined] }>()
 
-const { model, value, state, unbound } = useFieldModel<string>(props, emit)
+const { model, value, state, locked } = useFieldModel<string>(props, emit)
 const id = useId()
-const fieldProps = useFieldProps(props, { state, model, controlId: id, inactive: () => unbound || props.readonly })
+const fieldProps = useFieldProps(props, { state, model, controlId: id, inactive: () => locked.value || props.readonly })
 const invalidId = useId()
 const prefixId = useId()
 const suffixId = useId()
@@ -96,7 +96,7 @@ function affixLook(tone: FieldTone) {
   return [
     'cwa:shrink-0 cwa:truncate cwa:cursor-text cwa:select-none cwa:pointer-coarse:text-base',
     props.prefix && props.suffix ? 'cwa:max-w-1/4' : 'cwa:max-w-1/2',
-    props.disabled || unbound ? 'cwa:text-fg-disabled' : tone ? 'cwa:text-fg' : 'cwa:text-muted-on-field',
+    props.disabled || locked.value ? 'cwa:text-fg-disabled' : tone ? 'cwa:text-fg' : 'cwa:text-muted-on-field',
   ]
 }
 
@@ -113,7 +113,7 @@ function onInput(event: Event) {
   >
     <template #default="{ describedBy, tone, busy, labelId }">
       <div
-        :class="[fieldBox, readonly ? 'cwa:bg-transparent' : fieldFill(tone, disabled || unbound), { [fieldDisabled]: disabled || unbound }]"
+        :class="[fieldBox, readonly ? 'cwa:bg-transparent' : fieldFill(tone, disabled || locked), { [fieldDisabled]: disabled || locked }]"
       >
         <span
           v-if="prefix"
@@ -136,14 +136,14 @@ function onInput(event: Event) {
           :inputmode="inputmode"
           :value="value ?? ''"
           :placeholder="placeholder"
-          :disabled="disabled || unbound"
+          :disabled="disabled || locked"
           :readonly="readonly"
           :aria-labelledby="prefix || suffix ? [labelId, prefix && prefixId, suffix && suffixId].filter(Boolean).join(' ') : undefined"
           :aria-describedby="[describedBy, invalid && !onSurface ? invalidId : undefined, passwordRules ? rulesId : undefined].filter(Boolean).join(' ') || undefined"
           :aria-invalid="tone === 'danger' || invalid ? 'true' : undefined"
           :aria-busy="busy ? 'true' : undefined"
           class="cwa:h-full cwa:min-w-0 cwa:flex-1 cwa:appearance-none cwa:border-0 cwa:bg-transparent cwa:text-control cwa:text-inherit cwa:outline-none cwa:focus:ring-0 cwa:disabled:cursor-not-allowed cwa:pointer-coarse:text-base"
-          :class="[placeholderLook(disabled || unbound), prefix ? 'cwa:ps-0' : 'cwa:ps-3', suffix ? 'cwa:pe-0' : 'cwa:pe-3']"
+          :class="[placeholderLook(disabled || locked), prefix ? 'cwa:ps-0' : 'cwa:ps-3', suffix ? 'cwa:pe-0' : 'cwa:pe-3']"
           @input="onInput"
         >
         <span
@@ -162,7 +162,7 @@ function onInput(event: Event) {
           data-testid="input-reveal"
           noun="password"
           :controls="id"
-          :disabled="disabled || unbound"
+          :disabled="disabled || locked"
         />
         <slot name="suffix" />
       </div>

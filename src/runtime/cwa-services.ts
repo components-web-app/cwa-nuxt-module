@@ -1,6 +1,7 @@
 // A per-Cwa registry of services created on first use, each inside one effect scope.
 import { effectScope } from 'vue'
 import type { EffectScope, Ref, ShallowRef, WatchHandle } from 'vue'
+import type { ComponentHistory } from './admin/editing/component-history'
 import type { CloneMode } from './admin/clone/clone-mode'
 import type { RealtimeLoader } from './resources/realtime-view'
 import type { ModelEditor } from './resources/model-editors'
@@ -18,6 +19,7 @@ import type { LoadedPasswordPolicy } from './api/auth/password-policy'
 
 export interface CwaServiceTypes {
   cloneMode: CloneMode
+  componentHistory: ComponentHistory
   realtimeView: RealtimeLoader
   modelEditors: Set<ModelEditor>
   manageableInstances: InstanceRegistry

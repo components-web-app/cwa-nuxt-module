@@ -5,6 +5,7 @@ import { consola } from 'consola'
 import { useCwaResourceModel } from '#cwa/composables/cwa-resource-model'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
 import type { CwaFieldState } from '#cwa/storage/stores/resources/state'
+import { EARLIER_VERSION } from '#cwa/admin/publish-permission'
 import { fieldGroupKey, managerTabKey, tabMetaOnlyKey } from './field-keys'
 import type { FieldWidth } from './Field.vue'
 
@@ -65,8 +66,9 @@ export function useFieldModel<T>(props: FieldBindingProps<T>, emit: (event: 'upd
   })
 
   const state = computed<CwaFieldState>(() => model.value?.state?.value ?? IDLE_STATE)
+  const locked = computed(() => unbound || !!model.value?.readOnly?.value)
 
-  return { model, value, state, unbound, metaOnly }
+  return { model, value, state, locked, metaOnly }
 }
 
 export interface KitFieldProps {
@@ -90,8 +92,8 @@ export function useFieldProps(props: KitFieldProps, { state, model, controlId, i
     optional: props.optional,
     width: props.width,
     name: props.field,
-    disabledReason: props.disabled ? props.disabledReason : undefined,
-    inactive: !!props.disabled || !!inactive?.(),
+    disabledReason: model.value?.readOnly?.value ? EARLIER_VERSION : props.disabled ? props.disabledReason : undefined,
+    inactive: !!props.disabled || !!model.value?.readOnly?.value || !!inactive?.(),
     state: state.value,
     model: model.value,
     controlId,
