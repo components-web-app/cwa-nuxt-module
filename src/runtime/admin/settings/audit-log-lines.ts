@@ -1,6 +1,7 @@
 // Turns security log entries into lines: days, folded repeats, periods and the raw text of each entry.
 import type { AuditLogBucket, AuditLogEntry } from '#cwa/api/reports/audit-log'
 import { entryResult } from '#cwa/admin/settings/audit-log-values'
+import { groupByDay } from '#cwa/admin/settings/log-days'
 import { formatLongDay, formatTime } from '#cwa/resources/date-time-input'
 
 const FOLD_WITHIN = 10 * 60_000
@@ -33,22 +34,19 @@ function sameFailure(one: AuditLogEntry, other: AuditLogEntry) {
 }
 
 export function auditLogDays(entries: AuditLogEntry[], { fold = true }: { fold?: boolean } = {}): AuditLogDay[] {
-  const days: AuditLogDay[] = []
-  for (const entry of entries) {
-    const label = formatLongDay(entry.createdAt)
-    if (days.at(-1)?.label !== label) {
-      days.push({ label, lines: [] })
+  return groupByDay(entries, entry => entry.createdAt).map(({ label, entries }) => {
+    const lines: AuditLogLine[] = []
+    for (const entry of entries) {
+      const last = lines.at(-1)
+      if (fold && last && sameFailure(last.entries.at(-1)!, entry)) {
+        last.entries.push(entry)
+      }
+      else {
+        lines.push({ key: entry.id, entries: [entry] })
+      }
     }
-    const { lines } = days.at(-1)!
-    const last = lines.at(-1)
-    if (fold && last && sameFailure(last.entries.at(-1)!, entry)) {
-      last.entries.push(entry)
-    }
-    else {
-      lines.push({ key: entry.id, entries: [entry] })
-    }
-  }
-  return days
+    return { label, lines }
+  })
 }
 
 export function periodStart(period: string | undefined, now = Date.now()): string | undefined {

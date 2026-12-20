@@ -67,6 +67,18 @@ describe('LogList', () => {
     expect(line.attributes('aria-expanded')).toBe('false')
   })
 
+  test('Escape in an open detail closes it and gives its line the focus, unless something inside used the key', async () => {
+    const wrapper = mount(LogList, { props: { 'label': 'Security events', days, 'opened': 'a', 'onUpdate:opened': (opened?: string) => wrapper.setProps({ opened }) }, slots: { detail: '<button data-inside>Inside</button>' }, attachTo: document.body })
+    const inside = wrapper.get('[data-inside]')
+    inside.element.addEventListener('keydown', event => event.preventDefault(), { once: true })
+    await inside.trigger('keydown', { key: 'Escape' })
+    expect(wrapper.find('[data-inside]').exists()).toBe(true)
+    await inside.trigger('keydown', { key: 'Escape' })
+    await nextTick()
+    expect(wrapper.find('[data-inside]').exists()).toBe(false)
+    expect(document.activeElement).toBe(lines(wrapper as never)[1]!.element)
+  })
+
   test('opening another line closes the one before', async () => {
     const wrapper = mountList()
     await lines(wrapper)[0]!.trigger('click')

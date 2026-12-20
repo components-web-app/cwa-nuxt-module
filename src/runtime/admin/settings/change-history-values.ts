@@ -117,6 +117,14 @@ export function entryByline(entry: Pick<ChangeHistoryEntry, 'kind' | 'user' | 'a
   return author ? `${done} by ${author}` : done
 }
 
+export function entryLine(entry: Pick<ChangeHistoryEntry, 'kind' | 'user' | 'agent' | 'restoredFrom' | 'label' | 'resourceType' | 'resource'>): { title: string, text: string } {
+  const author = entryAuthor(entry)
+  return {
+    title: KIND_WORDS[entry.kind],
+    text: [entryTitle(entry), entry.restoredFrom && `from ${formatDateTime(entry.restoredFrom.createdAt)}`, author && `by ${author}`].filter(Boolean).join(' · '),
+  }
+}
+
 export function changedFields(entry: Pick<ChangeHistoryEntry, 'before' | 'after'>): string[] {
   return [...new Set([...Object.keys(entry.before ?? {}), ...Object.keys(entry.after ?? {})])].sort((a, b) => a.localeCompare(b))
 }

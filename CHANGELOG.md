@@ -10,6 +10,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Changed
 
+- Site settings' History shows one line per version under its day, as the Security log does, and opens each one, its preview and Restore in place [#PRNUM](https://github.com/components-web-app/cwa-nuxt-module/pull/PRNUM)
 - The Security log shows one line per event that opens in place, folds repeated failures, has a Raw view, periods and shortcuts, and shows what else happened around an event [#808](https://github.com/components-web-app/cwa-nuxt-module/pull/808)
 
 ## [2.0.0-alpha.70] - 2026-12-20
