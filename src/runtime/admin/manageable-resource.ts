@@ -307,7 +307,7 @@ export default class ManageableResource {
       consola.error('Manageable resource listener called to select component, but no dom elements found.', this.currentIri?.value)
       return
     }
-    const clickEvent = new Event('click', { bubbles: true })
+    const clickEvent = new Event('click', { bubbles: true, cancelable: true })
     this.$cwa.admin.resourceStackManager.selectFromModule(() => firstDomElement.dispatchEvent(clickEvent))
   }
 
