@@ -16,6 +16,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 ### Fixed
 
 - Component groups can be selected in production on a site that doesn't set `vue.compilerOptions.comments`, so components can be added, cloned and moved there; the setting is no longer needed [#819](https://github.com/components-web-app/cwa-nuxt-module/pull/819)
+- The History tab no longer says no changes have been kept when the selection moves away and back while an edit creates its draft [#820](https://github.com/components-web-app/cwa-nuxt-module/pull/820)
 
 ## [2.0.0-alpha.72] - 2026-12-20
 

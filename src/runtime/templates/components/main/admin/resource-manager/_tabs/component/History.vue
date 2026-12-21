@@ -39,13 +39,13 @@ const UNAVAILABLE: Record<HistoryUnavailable, string> = {
 
 const toast = useCwaToast()
 const history = useComponentHistory($cwa)
-const { entry, position, total, keptDays, loading, unavailable, notice, preview, viewed, ownerIri } = history
+const { entry, position, total, keptDays, loading, unavailable, notice, preview, viewed, timesCleared } = history
 const infoId = useId()
 const opened = shallowRef<ChangeHistoryEntry>()
 const opening = shallowRef(false)
 
 if (!inject(tabMetaOnlyKey, false)) {
-  watch(ownerIri, () => {
+  watch(timesCleared, () => {
     void history.open()
   }, { immediate: true })
 }
