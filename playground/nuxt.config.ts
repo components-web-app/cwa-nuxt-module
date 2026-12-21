@@ -38,11 +38,6 @@ export default defineNuxtConfig({
   css: [
     '~/assets/css/tailwind.css',
   ],
-  vue: {
-    compilerOptions: {
-      comments: true,
-    },
-  },
   runtimeConfig: {
     cwa: {
       apiUrl: 'https://localhost/_api',
