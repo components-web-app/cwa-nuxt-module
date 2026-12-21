@@ -10,6 +10,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Changed
 
+- Delete confirms: the button says "Permanently delete", or "Move to Trash" when that is where the component goes; "This can't be undone." is bold and red; and text shows under a typed name only when it cannot match [#817](https://github.com/components-web-app/cwa-nuxt-module/pull/817)
 - A Copy button's icon becomes a tick once it has copied, or an error sign when it could not [#818](https://github.com/components-web-app/cwa-nuxt-module/pull/818)
 
 ### Fixed
