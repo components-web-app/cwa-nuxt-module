@@ -203,6 +203,11 @@ export class ResourcesManager {
     }
   }
 
+  /** @internal */
+  public trackSave(iri: string) {
+    return this.trackInFlight(iri)
+  }
+
   private failuresOf(iri: string) {
     return this.failedRequests.get(iri) ?? 0
   }

@@ -241,6 +241,33 @@ export function cleared(owner: FieldStateOwner, iri: Iri, field: string) {
   stored(owner, iri) && put(owner, iri, field, undefined)
 }
 
+export function moved(owner: FieldStateOwner, from: Iri, to: Iri, field: string, flying: boolean) {
+  if (!from || !to || from === to) {
+    return
+  }
+  if (flying) {
+    settle(owner, from, field)
+    const { flights } = bookkeepingOf(owner)
+    const flight = flights.get(flightKey(to, field)) ?? { count: 0 }
+    flights.set(flightKey(to, field), flight)
+    flight.count++
+  }
+  const state = stored(owner, from) ? stateOf(owner, from, field) : undefined
+  if (!state) {
+    return
+  }
+  put(owner, from, field, undefined)
+  stored(owner, to) && put(owner, to, field, state)
+}
+
+export function released(owner: FieldStateOwner, iri: Iri, field: string, flying: boolean) {
+  if (!iri) {
+    return
+  }
+  flying && settle(owner, iri, field)
+  cleared(owner, iri, field)
+}
+
 function untouched(owner: FieldStateOwner, iri: string, refused: RefusedWrite, field: string) {
   const state = stateOf(owner, iri, field)
   return !!state && toRaw(state) === refused.written.get(field)

@@ -10,6 +10,7 @@ import BarSummary from './BarSummary.vue'
 import Input from '../../ui/Input.vue'
 import { fakeFieldModel } from '../../../../../../playground/app/kit/fake-field-model'
 import { openBarStatus, registerInlineEditor } from '#cwa/admin/editing/inline-editors'
+import { useCwaFieldSaver } from '#cwa/composables/cwa-field-saver'
 import { formatDateTime } from '#cwa/resources/date-time-input'
 import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
 import type { CwaFieldState } from '#cwa/storage/stores/resources/state'
@@ -38,7 +39,20 @@ vi.mock('#cwa/composables/cwa', () => ({
       isIriPublishableEquivalent: () => false,
       getResource: () => ({ value: { data: data.value, fieldStates } }),
     },
-    resourcesManager: { requestCount, updateResource },
+    resourcesManager: {
+      requestCount,
+      updateResource,
+      registerPendingUpdate: () => () => {},
+      storeResource: vi.fn(),
+      setFieldState: (_iri: string, field: string, state?: CwaFieldState) => {
+        if (state) {
+          fieldStates[field] = state
+        }
+        else {
+          delete fieldStates[field]
+        }
+      },
+    },
   }),
 }))
 
@@ -251,6 +265,77 @@ describe('BarSummary (#459)', () => {
 
     expect(wrapper.emitted('show')).toEqual([['title']])
     expect(popover()).toBeNull()
+  })
+
+  describe('a field an editor saves through the site\'s server (useCwaFieldSaver)', () => {
+    function serverSavedField(label?: string) {
+      let saver!: ReturnType<typeof useCwaFieldSaver>
+      mount(defineComponent({
+        setup() {
+          saver = useCwaFieldSaver(iri, 'body', { flush: async () => false, label })
+          return () => null
+        },
+      }))
+      return saver
+    }
+
+    test('shows its save as saving, then as saved', async () => {
+      const saver = serverSavedField('Body')
+      const { summary } = mountSummary()
+      saver.pending()
+      saver.saving()
+      await vi.dynamicImportSettled()
+      await flushPromises()
+
+      expect(summary().text()).toBe('Saving…')
+      saver.saved()
+      await vi.dynamicImportSettled()
+      await flushPromises()
+      await vi.advanceTimersByTimeAsync(300)
+      expect(summary().text()).toBe('Saved')
+    })
+
+    test('a failure opens from the status naming the field by its label, and Retry calls the editor\'s retry', async () => {
+      const retry = vi.fn()
+      const saver = serverSavedField('Body')
+      const { wrapper, summary } = mountSummary()
+      saver.pending()
+      saver.failed('The server could not reach the API.', retry)
+      await vi.dynamicImportSettled()
+      await flushPromises()
+
+      expect(summary().attributes('aria-label')).toBe('1 not saved, Retry or Reset')
+      await summary().trigger('click')
+      await vi.advanceTimersByTimeAsync(50)
+
+      expect(wrapper.emitted('show')).toBeUndefined()
+      expect(popover()?.textContent).toContain('Body: not saved')
+      expect(popover()?.textContent).toContain('The server could not reach the API.')
+      retryButton()!.click()
+      await vi.advanceTimersByTimeAsync(50)
+
+      expect(retry).toHaveBeenCalledOnce()
+      expect(popover()).toBeNull()
+    })
+
+    test('a failure with no retry offers only Reset, which clears it', async () => {
+      const saver = serverSavedField()
+      const { summary } = mountSummary()
+      saver.failed('Not saved')
+      await vi.dynamicImportSettled()
+      await flushPromises()
+      await summary().trigger('click')
+      await vi.advanceTimersByTimeAsync(50)
+
+      expect(popover()?.textContent).toContain('body: not saved')
+      expect(retryButton()).toBeFalsy()
+      resetButton()!.click()
+      await vi.dynamicImportSettled()
+      await flushPromises()
+
+      expect(fieldStates.body).toBeUndefined()
+      expect(summary().attributes('aria-label')).not.toContain('not saved')
+    })
   })
 
   const DRAFT_ABOUT = 'This is unpublished, so only content administrators can see it. Publish it when you are ready for it to go live.'

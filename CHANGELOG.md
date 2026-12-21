@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Added
+
+- `useCwaFieldSaver`, for an editor whose text the site's server saves: Publish and leaving the page ask that server to save first, and the bar shows the save; and `createCwaServerFetch` for server code to call the API [#831](https://github.com/components-web-app/cwa-nuxt-module/pull/831)
+
 ## [2.0.0-alpha.76] - 2026-12-21
 
 ### Fixed
