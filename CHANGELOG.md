@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Fixed
+
+- A field keeps what was typed on a draft when the save that made the draft is answered later; a precaution, as nothing was lost in a browser [#827](https://github.com/components-web-app/cwa-nuxt-module/pull/827)
+
 ## [2.0.0-alpha.75] - 2026-12-21
 
 ### Fixed
