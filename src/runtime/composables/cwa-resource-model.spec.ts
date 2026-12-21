@@ -454,6 +454,35 @@ describe('useCwaResourceModel', () => {
       answers[1]!(undefined)
     })
 
+    test.each([true, false])('what is typed once the draft a save made is on screen stays when that save is answered, and is saved to the draft (its own save waiting: %s)', async (waiting) => {
+      const draft = ref({ data: { '@id': '/my/draft', 'title': 'A' } })
+      const live = ref({ data: { '@id': '/my/resource', 'title': 'Live' } })
+      mockGetResource.mockImplementation((at: string) => at === '/my/draft' ? draft : live)
+      const answers = deferredSaves()
+      const { model } = useCwaResourceModel(iri, 'title')
+
+      await type(model, 'A')
+      iri.value = mockEndpoint.value = '/my/draft'
+      await nextTick()
+      model.value = 'AB'
+      await nextTick()
+      waiting && vi.runAllTimers()
+      answers[0]!({ '@id': '/my/draft', 'title': 'A' })
+      await microtasks()
+      expect(model.value).toBe('AB')
+
+      vi.runAllTimers()
+      await microtasks()
+      expect(mockUpdateResource.mock.calls.map(([event]) => [event.endpoint, event.data])).toStrictEqual([
+        ['/my/resource', { title: 'A' }],
+        ['/my/draft', { title: 'AB' }],
+      ])
+      draft.value = { data: { '@id': '/my/draft', 'title': 'AB' } }
+      answers[1]!({ '@id': '/my/draft', 'title': 'AB' })
+      await microtasks()
+      expect(model.value).toBe('AB')
+    })
+
     test('a queued value the previous save already stored is not sent again', async () => {
       const stored = ref({ data: { title: 'Store' } })
       mockGetResource.mockReturnValue(stored)

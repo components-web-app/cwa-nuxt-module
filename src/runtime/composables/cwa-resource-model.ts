@@ -287,6 +287,9 @@ export function useCwaResourceModel<T, S = T>(iri: Ref<string | undefined>, prop
   }
 
   function moveLocalValue(from: string, to: string) {
+    if (localValueWithIri.value[from] === undefined) {
+      return
+    }
     savedAs.value[to] = undefined
     localValueWithIri.value[to] = localValueWithIri.value[from]
     resetValue(from)
