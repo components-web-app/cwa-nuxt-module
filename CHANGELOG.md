@@ -4,6 +4,8 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+## [2.0.0-alpha.75] - 2026-12-21
+
 ### Fixed
 
 - In Safari, placing a clone of a link no longer opens that link [#825](https://github.com/components-web-app/cwa-nuxt-module/pull/825)
@@ -1040,7 +1042,8 @@ Needs api-components-bundle 2.0.0-alpha.54.
 
 - First tagged release of `@cwa/nuxt`; releases are now published from `v*` tags ([7c61b7c](https://github.com/components-web-app/cwa-nuxt-module/commit/7c61b7ce331ec4a0cb8e76951a5de2ff806ed07a))
 
-[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.74...HEAD
+[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.75...HEAD
+[2.0.0-alpha.75]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.74...v2.0.0-alpha.75
 [2.0.0-alpha.74]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.73...v2.0.0-alpha.74
 [2.0.0-alpha.73]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.72...v2.0.0-alpha.73
 [2.0.0-alpha.72]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.71...v2.0.0-alpha.72
