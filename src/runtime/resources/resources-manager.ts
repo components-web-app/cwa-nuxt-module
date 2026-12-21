@@ -1,4 +1,5 @@
 // The ResourcesManager service ($cwa.resourcesManager): creates, updates, deletes and orders resources through the API.
+import { carryTypingToLive } from './model-editors'
 import { computed, nextTick, reactive, ref, shallowReactive, watch } from 'vue'
 import type { App, ComputedRef, Ref } from 'vue'
 import type { FetchError } from 'ofetch'
@@ -348,6 +349,8 @@ export class ResourcesManager {
 
     const postSaveFn = (response?: CwaResource) => {
       if (publishedOverLiveResource(response)) {
+        const $cwa = this.vueApp.config.globalProperties.$cwa
+        $cwa && carryTypingToLive($cwa, iri, existingLiveIri!)
         this.removeResource({ resource: event.endpoint, noCascade: true })
       }
     }

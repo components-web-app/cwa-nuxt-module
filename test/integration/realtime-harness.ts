@@ -139,7 +139,9 @@ export function editingCwa({ isAdmin, realtime = false, fetcher, liveFor = vi.fn
     resources,
     auth: { user: { '@id': '/_/users/1' }, canEdit: computed(() => isAdmin.value) },
   }
-  const resourcesManager = new ResourcesManager(cwaFetch as never, resourcesStoreDef, { primaryFetchPath: undefined, liveFor } as never, new ErrorStore('cwa'), { fetchBatch: vi.fn() } as never, admin as never, resources as never, createApp({}))
+  const app = createApp({})
+  app.config.globalProperties.$cwa = $cwa as never
+  const resourcesManager = new ResourcesManager(cwaFetch as never, resourcesStoreDef, { primaryFetchPath: undefined, liveFor } as never, new ErrorStore('cwa'), { fetchBatch: vi.fn() } as never, admin as never, resources as never, app)
   $cwa.resourcesManager = resourcesManager
   const connect = () => startMercure({ $cwa, resourcesStoreDef, fetcher, requestCount: resourcesManager.requestCount })
 

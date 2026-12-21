@@ -348,7 +348,7 @@ export default function (resourcesState: CwaResourcesStateInterface, resourcesGe
     const data = initResource({
       resourcesState,
       iri,
-      isCurrent: !!event.onScreen || [iri, event.resource.publishedResource].some(shown => resourcesState.current.currentIds.includes(shown)),
+      isCurrent: !!event.onScreen || [iri, event.resource.publishedResource].some(shown => typeof shown === 'string' && resourcesState.current.currentIds.includes(shown)),
     })
 
     const previous = data.data

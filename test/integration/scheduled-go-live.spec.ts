@@ -77,8 +77,15 @@ async function editingAScheduledDraft({ selected = LIVE, draftMadeHere = false }
     },
   })
   appCwa.current = cwa.$cwa
-  cwa.api.mockImplementation(async (path: string, { body }: { body: { title: string } }) => {
-    const saved = server.write(path.split('?')[0]!, body.title)
+  cwa.api.mockImplementation(async (path: string, { body }: { body: { title?: string, publishedAt?: string } }) => {
+    if (body.publishedAt) {
+      const draft = path.split('?')[0]!
+      Object.assign(server.live, { title: server.drafts[draft]!.title, version: server.live.version + 1 })
+      delete server.drafts[draft]
+      server.gone.add(draft)
+      return after(() => ({ ...server.liveBody(), draftResource: undefined }))
+    }
+    const saved = server.write(path.split('?')[0]!, body.title!)
     return after(() => saved)
   })
   cwa.seed(server.liveBody())
@@ -141,6 +148,7 @@ async function editingAScheduledDraft({ selected = LIVE, draftMadeHere = false }
       server.goLive()
       due = true
     },
+    publish: () => cwa.resourcesManager.updateResource({ endpoint: DRAFT, data: { publishedAt: 'now' } }),
     saved: () => cwa.sent().map(({ path, body }) => [path, body.title]),
   }
 }
@@ -167,6 +175,22 @@ describe('typing alone on a live component while its first save makes the draft'
     expect(page.server.drafts[DRAFT]?.title).toBe('Abcdefghij')
     expect(page.currentIri.value).toBe(DRAFT)
     expect(page.rendered.filter((value, i) => i && !String(value).startsWith(String(page.rendered[i - 1])))).toStrictEqual([])
+  })
+})
+
+describe('typing on while this admin\'s own Publish is answered', () => {
+  test('every letter stays on screen, in order, and goes to a new draft', async () => {
+    const page = await editingAScheduledDraft()
+    await page.type('b')
+    void page.publish()
+    page.rendered.splice(0)
+    await page.type('cdefgh')
+    await vi.advanceTimersByTimeAsync(2000)
+
+    expect(page.rendered.filter((value, i) => i && !String(value).startsWith(String(page.rendered[i - 1])))).toStrictEqual([])
+    expect(page.model.value).toBe('Abcdefgh')
+    expect(page.server.live.title).toBe('Ab')
+    expect(page.server.drafts[NEXT_DRAFT]?.title).toBe('Abcdefgh')
   })
 })
 
