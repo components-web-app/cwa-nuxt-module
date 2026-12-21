@@ -6852,7 +6852,7 @@ test('164. Delete moves a component to Trash with Undo, Site settings\' Trash pu
   }
   const deleteIt = async () => {
     await page.getByRole('tab', { name: 'Info', exact: true }).click()
-    await page.getByTestId('component-delete').getByRole('button', { name: 'Move to Trash', exact: true }).click()
+    await page.getByTestId('component-delete').getByRole('button', { name: 'Delete', exact: true }).click()
     await page.getByText(/ moved to Trash$/).waitFor()
     await text.waitFor({ state: 'detached' })
   }

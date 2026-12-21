@@ -8,7 +8,6 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 - The admin menu opens at once, with a skeleton in place of Data until the API answers, so a slow API no longer hides Sign out [#824](https://github.com/components-web-app/cwa-nuxt-module/pull/824)
 - The admin menu's Site and Account headings are readable on a phone, whatever the site's text colour [#824](https://github.com/components-web-app/cwa-nuxt-module/pull/824)
-- The Info tab's button says Move to Trash when it moves the component there without asking first [#824](https://github.com/components-web-app/cwa-nuxt-module/pull/824)
 
 ## [2.0.0-alpha.74] - 2026-12-21
 
