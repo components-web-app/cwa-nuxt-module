@@ -634,7 +634,7 @@ async function handleDeleteRoute() {
     title: `Delete the route ${deletingPath}?`,
     lines,
     keep: 'Don\'t delete',
-    go: 'Delete route',
+    go: 'Permanently delete',
     typed: redirectCount.value || childCount.value ? { noun: 'path', value: deletingPath } : undefined,
   })
   if (!confirmed) {
@@ -662,7 +662,7 @@ async function handleDeleteRedirect(redirect: CwaResource) {
       nested ? { text: `Its ${nested} old ${nested === 1 ? 'address goes' : 'addresses go'} too.` } : { text: `Visitors to ${redirect.path} get “Page not found”.` },
     ],
     keep: 'Don\'t delete',
-    go: 'Delete',
+    go: 'Permanently delete',
     typed: nested ? { noun: 'old address', value: redirect.path } : undefined,
   })
   if (!confirmed) {

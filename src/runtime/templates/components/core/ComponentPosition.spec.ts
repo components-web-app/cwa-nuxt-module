@@ -201,6 +201,7 @@ describe('ComponentPosition', () => {
       expect(wrapper.findComponent(ComponentPosition).exists()).toBe(true)
       expect(wrapper.findAllComponents(ResourceLoader)).toHaveLength(1)
       expect(wrapper.find('.placeholder').exists()).toBe(false)
+      expect(wrapper.html()).toMatch(/<!--cwa-start-->[\s\S]*<!--cwa-end-->/)
       expect(wrapper.html().replace(/<!--[\s\S]*?-->/g, '').trim()).toBe('')
       expect(warn).not.toHaveBeenCalled()
     })

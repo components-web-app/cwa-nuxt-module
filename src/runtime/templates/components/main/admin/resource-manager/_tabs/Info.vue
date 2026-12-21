@@ -17,6 +17,7 @@ import CopyButton from '#cwa/templates/components/core/ui/CopyButton.vue'
 import CwaUiManagerRowDivider from '#cwa/templates/components/ui/ManagerRowDivider.vue'
 import CwaUiManagerTab from '#cwa/templates/components/ui/ManagerTab.vue'
 import { EARLIER_VERSION, publishBlocked } from '#cwa/admin/publish-permission'
+import { cantUndo } from '#cwa/admin/dialogs/cant-undo'
 
 const { exposeMeta, iri, $cwa, resource } = useCwaResourceManagerTab({
   name: 'Info',
@@ -54,8 +55,8 @@ interface TrashChoice {
   all: boolean
 }
 
-function placesText(total: number, all: boolean) {
-  return total > 1 && all ? ` from all ${total} places` : ''
+function placesText(total: number) {
+  return total > 1 ? ` from all ${total} places` : ''
 }
 
 function deleteLines(total: number, here: boolean, draft: DraftState, trash: TrashChoice): CwaConfirmLine[] {
@@ -68,27 +69,27 @@ function deleteLines(total: number, here: boolean, draft: DraftState, trash: Tra
   }
   if (draft === 'live') {
     lines.push(
-      'Delete draft discards the unpublished changes. The live version stays.',
+      'Permanently delete draft discards the unpublished changes. The live version stays.',
       trash.all
-        ? `Delete entire component moves the draft and the live version to Trash${placesText(total, true)}.`
-        : `Delete entire component deletes the draft and the live version${shared ? ` from all ${total} places it is used` : ''}.`,
+        ? `Move to Trash takes the draft and the live version${placesText(total)}.`
+        : `Permanently delete removes the draft and the live version${placesText(total)}.`,
     )
   }
   else if (trash.all) {
-    lines.push(`Delete from all ${total} places moves it to Trash, where each place can be restored on its own.`)
+    lines.push(`Move to Trash takes it from all ${total} places. Each place can be restored on its own.`)
   }
   else if (draft === 'never') {
-    lines.push(`Delete draft deletes ${shared ? `it from all ${total} places` : 'the component'}, as there is no live version to keep.`)
+    lines.push(`Permanently delete removes ${shared ? `it from all ${total} places` : 'the component'}, as there is no live version to keep.`)
   }
   else {
-    lines.push(`Delete from all ${total} places deletes it everywhere it is used.`)
+    lines.push(`Permanently delete removes it from all ${total} places.`)
   }
   const undo = trash.all
     ? (draft === 'live' ? 'Deleting the draft can\'t be undone.' : undefined)
     : draft === 'live'
       ? (here ? 'Neither delete can be undone.' : 'Neither can be undone.')
       : (here ? 'Deleting can\'t be undone.' : 'This can\'t be undone.')
-  return [...lines.map(text => ({ text })), ...(undo ? [{ text: undo, emphasis: 'strong' as const }] : [])]
+  return [...lines.map(text => ({ text })), ...(undo ? [cantUndo(undo)] : [])]
 }
 
 async function chooseDelete(componentIri: string, total: number, here: boolean, draft: DraftState, trash: TrashChoice): Promise<DeleteChoice | undefined> {
@@ -96,7 +97,7 @@ async function chooseDelete(componentIri: string, total: number, here: boolean, 
   const notice = await editingNotice($cwa, componentIri)
   const shared = total > 1
   const choices = [...(here ? ['here' as const] : []), ...(draft === 'live' ? ['draft' as const] : [])]
-  const labels: Record<'here' | 'draft', string> = { here: 'Remove from here', draft: 'Delete draft' }
+  const labels: Record<'here' | 'draft', string> = { here: 'Remove from here', draft: 'Permanently delete draft' }
   const state = draft === 'live' ? 'has unpublished changes' : draft === 'never' ? 'has never been published' : undefined
   const slots = { extra: choices[0], alternative: choices[1], go: draft === 'live' ? 'all' : undefined }
   const refused = Object.fromEntries(Object.entries(slots).filter(([, chosen]) => chosen === 'here' || chosen === 'all').map(([slot]) => [slot, blocked.value]))
@@ -107,7 +108,7 @@ async function chooseDelete(componentIri: string, total: number, here: boolean, 
     ...(choices[0] ? { extra: labels[choices[0]] } : {}),
     ...(choices[0] === 'draft' ? { extraTone: 'danger' as const } : {}),
     ...(choices[1] ? { alternative: labels[choices[1]], alternativeTone: 'danger' as const } : {}),
-    go: draft === 'live' ? 'Delete entire component' : draft === 'never' && !trash.all ? 'Delete draft' : `Delete from all ${total} places`,
+    go: trash.all ? 'Move to Trash' : 'Permanently delete',
     lines: [
       ...(notice ? [{ text: notice }] : []),
       ...deleteLines(total, here, draft, trash),

@@ -13,7 +13,7 @@ const typed = {
   lines: [
     { text: '3 pages built from this template are deleted too. Visitors to their 3 addresses get “Page not found”.', emphasis: 'strong' as const },
     { text: 'The route /kitchens/shaker is kept, and visitors to it get “Page not found”.', emphasis: 'muted' as const },
-    { text: 'This can\'t be undone.' },
+    { text: 'This can\'t be undone.', emphasis: 'danger' as const },
   ],
   keep: 'Don\'t delete',
   go: 'Delete page',
@@ -85,7 +85,26 @@ describe('CwaUiConfirm (#461)', () => {
     go().click()
     await flushPromises()
     expect(wrapper.emitted('confirm')).toBeUndefined()
-    expect(q('[data-testid="confirm-helper"]').textContent?.trim()).toBe('Delete page stays off until it matches.')
+  })
+
+  test('a danger line is bold and red, and no other line is', async () => {
+    mountConfirm()
+    await flushPromises()
+
+    const red = [...panel().querySelectorAll('[data-testid="confirm-line"]')].filter(line => line.classList.contains('cwa:text-danger-fg'))
+    expect(red.map(line => line.textContent?.trim())).toEqual(['This can\'t be undone.'])
+    expect(red[0]!.classList.contains('cwa:font-semibold')).toBe(true)
+  })
+
+  test('no text shows under the field while what is typed can still become the name', async () => {
+    mountConfirm()
+    await flushPromises()
+
+    for (const text of ['', 'Sha']) {
+      await type(text)
+      expect(q('[data-testid="confirm-helper"]')).toBeNull()
+      expect(q('[data-testid="confirm-typed"]').hasAttribute('aria-describedby')).toBe(false)
+    }
   })
 
   test('text that can no longer become the name is invalid, with aria-invalid true and the hint', async () => {
@@ -109,7 +128,7 @@ describe('CwaUiConfirm (#461)', () => {
     await type('  shaker KITCHENS ')
 
     expect(go().hasAttribute('aria-disabled')).toBe(false)
-    expect(q('[data-testid="confirm-helper"]').textContent?.trim()).toBe('Matches. Delete page is on.')
+    expect(q('[data-testid="confirm-helper"]')).toBeNull()
     expect(q('[data-testid="confirm-announcer"]').textContent).toBe('Matches. Delete page is on.')
     q('[data-testid="confirm-typed"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
     await flushPromises()

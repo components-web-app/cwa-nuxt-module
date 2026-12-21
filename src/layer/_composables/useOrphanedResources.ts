@@ -123,7 +123,7 @@ export function useOrphanedResources() {
       deletionConfirm({
         title: 'Delete this resource?',
         lines: ['It will be checked again first, then permanently deleted along with anything it contains.'],
-        go: 'Delete resource',
+        go: 'Permanently delete',
       }),
       { iris: [row.iri] },
       [row],
@@ -142,7 +142,7 @@ export function useOrphanedResources() {
       deletionConfirm({
         title: `Delete ${rows.length} orphaned ${rows.length === 1 ? section.singular : section.plural}?`,
         lines: ['Each is checked again first, then permanently deleted along with anything it contains.'],
-        go: `Delete ${countLabel(section, rows.length)}`,
+        go: `Permanently delete ${countLabel(section, rows.length)}`,
         typed: { noun: `number of ${section.plural}`, value: String(rows.length) },
       }),
       { iris: rows.map(row => row.iri) },
@@ -161,7 +161,7 @@ export function useOrphanedResources() {
       deletionConfirm({
         title: `Delete all ${totalCount.value} orphaned resources?`,
         lines: ['Everything is checked again first. Whatever is still unused is permanently deleted along with anything it contains, including anything that has become unused since the last scan.'],
-        go: 'Delete everything',
+        go: 'Permanently delete everything',
         typed: { noun: 'number of resources', value: String(totalCount.value) },
       }),
       { all: true },
