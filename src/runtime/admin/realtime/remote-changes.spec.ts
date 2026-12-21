@@ -82,6 +82,8 @@ function fakeEditor({ iri, field, ...overrides }: Partial<Omit<ModelEditor, 'iri
     localPatch: () => undefined,
     discardLocal: vi.fn(),
     adopt: vi.fn(),
+    carryTo: vi.fn(),
+    moveTo: vi.fn(),
     submit: vi.fn().mockResolvedValue(undefined),
     conflict: vi.fn((next?: { iri: string, change: RemoteFieldChange }) => {
       held.value = next

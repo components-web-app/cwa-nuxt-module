@@ -1,18 +1,12 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { computed, createApp, defineComponent, ref } from 'vue'
+import { defineComponent, ref } from 'vue'
 import type { Ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
-import { createPinia, setActivePinia } from 'pinia'
-import { ResourcesManager } from '#cwa/resources/resources-manager'
-import { ResourcesStore } from '#cwa/storage/stores/resources/resources-store'
-import { ErrorStore } from '#cwa/storage/stores/error/error-store'
 import { useCwaResourceModel } from '#cwa/composables/cwa-resource-model'
 import type { CwaResource } from '#cwa/resources/resource-utils'
-import { CwaServices } from '#cwa/cwa-services'
-import { fakeWriteHeaders } from '../utils/fake-write-headers'
-import { realtimeHooks, selectedIn, startMercure } from './realtime-harness'
+import { editingCwa, realtimeHooks } from './realtime-harness'
 
 const appCwa = vi.hoisted(() => ({ current: undefined as unknown }))
 vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => appCwa.current }))
@@ -34,53 +28,10 @@ function preconditionFailed(body: CwaResource) {
 }
 
 function setup({ realtime = false }: { realtime?: boolean } = {}) {
-  setActivePinia(createPinia())
-  const resourcesStoreDef = new ResourcesStore('cwa')
-  const store = resourcesStoreDef.useStore()
-  const api = vi.fn()
-  const fetch = vi.fn((path: string, options: unknown) => path === '/_/realtime' ? Promise.resolve(undefined) : api(path, options))
-  const { stackManager: resourceStackManager, select } = selectedIn(resourcesStoreDef)
-  const admin = {
-    isEditing: true,
-    emptyStack: vi.fn(),
-    emitRedraw: vi.fn(),
-    eventBus: { emit: vi.fn() },
-    resourceStackManager,
-  }
-  const resources = {
-    getResource: (iri: string) => computed(() => store.current.byId[iri]),
-    displayPageIri: computed(() => '/_/pages/home'),
-    isLoading: computed(() => false),
-    pageDataIriOf: () => computed(() => undefined),
-    findAllPublishableIris: (iri: string) => store.findAllPublishableIris(iri),
-  }
-  const cwaFetch = { fetch, ...fakeWriteHeaders() }
   const isAdmin = hooks.editor(true)
-  const $cwa: Record<string, unknown> = {
-    services: new CwaServices(),
-    realtimeConfig: realtime ? undefined : { enabled: false },
-    apiUrlBase: 'https://api.test',
-    cwaFetch,
-    admin,
-    resources,
-    auth: { user: { '@id': '/_/users/1' }, canEdit: computed(() => isAdmin.value) },
-  }
-  const resourcesManager = new ResourcesManager(cwaFetch as never, resourcesStoreDef, { primaryFetchPath: undefined, liveFor: vi.fn() } as never, new ErrorStore('cwa'), { fetchBatch: vi.fn() } as never, admin as never, resources as never, createApp({}))
-  $cwa.resourcesManager = resourcesManager
-  appCwa.current = $cwa
-
-  const client = startMercure({ $cwa, resourcesStoreDef })
-
-  function seed(resource: CwaResource) {
-    store.saveResource({ resource })
-    store.resetCurrentResources([...store.current.currentIds, resource['@id']])
-  }
-
-  function sent() {
-    return api.mock.calls.map(([path, options]) => ({ path, method: options.method, ifMatch: options.headers['If-Match'], body: options.body }))
-  }
-
-  return { store, api, resourcesManager, resourceStackManager, select, cwaFetch, seed, sent, isAdmin, client }
+  const cwa = editingCwa({ isAdmin, realtime })
+  appCwa.current = cwa.$cwa
+  return { ...cwa, isAdmin, client: cwa.connect() }
 }
 
 function editTitle(iri: Ref<string | undefined>) {

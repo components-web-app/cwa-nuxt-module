@@ -1,17 +1,21 @@
 import { afterEach, beforeAll, beforeEach, vi } from 'vitest'
-import { computed, ref, shallowRef } from 'vue'
+import { computed, createApp, ref, shallowRef } from 'vue'
 import type { App, ComputedRef, Ref } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import { consola as logger } from 'consola'
 import type { NuxtApp } from 'nuxt/app'
+import { createPinia, setActivePinia } from 'pinia'
 import { MercureStore } from '#cwa/storage/stores/mercure/mercure-store'
-import type { ResourcesStore } from '#cwa/storage/stores/resources/resources-store'
+import { ResourcesStore } from '#cwa/storage/stores/resources/resources-store'
 import { FetcherStore } from '#cwa/storage/stores/fetcher/fetcher-store'
+import { ErrorStore } from '#cwa/storage/stores/error/error-store'
 import { AdminStore } from '#cwa/storage/stores/admin/admin-store'
 import * as processComposables from '#cwa/utils/process'
 import MercureClient from '#cwa/api/mercure/mercure-client'
 import { watchRealtime } from '#cwa/admin/realtime/realtime-start'
 import ResourceStackManager from '#cwa/admin/resource-stack-manager'
+import { ResourcesManager } from '#cwa/resources/resources-manager'
+import type { CwaResource } from '#cwa/resources/resource-utils'
 import type { Resources } from '#cwa/resources/resources'
 import type Fetcher from '#cwa/api/fetcher/fetcher'
 import type Cwa from '#cwa/cwa'
@@ -102,4 +106,51 @@ export function startMercure({ $cwa, resourcesStoreDef, fetcherStoreDef, fetcher
   const nuxtApp = { $cwa, $router, runWithContext: (fn: () => unknown) => fn() } as unknown as NuxtApp
   watchRealtime({ $cwa: $cwa as Cwa, nuxtApp, resourcesStore: resourcesStoreDef.useStore(), mercureStore: mercureStoreDef.useStore(), setSink: sink => client.setSink(sink) })
   return client
+}
+
+export function editingCwa({ isAdmin, realtime = false, fetcher, liveFor = vi.fn() }: { isAdmin: Ref<boolean>, realtime?: boolean, fetcher?: Fetcher, liveFor?: (iri: string) => Promise<string | undefined> | undefined }) {
+  setActivePinia(createPinia())
+  const resourcesStoreDef = new ResourcesStore('cwa')
+  const store = resourcesStoreDef.useStore()
+  const api = vi.fn()
+  const fetch = vi.fn((path: string, options: unknown) => path === '/_/realtime' ? Promise.resolve(undefined) : api(path, options))
+  const { stackManager: resourceStackManager, select } = selectedIn(resourcesStoreDef)
+  const admin = {
+    isEditing: true,
+    emptyStack: vi.fn(),
+    emitRedraw: vi.fn(),
+    eventBus: { emit: vi.fn() },
+    resourceStackManager,
+  }
+  const resources = {
+    getResource: (iri: string) => computed(() => store.current.byId[iri]),
+    displayPageIri: computed(() => '/_/pages/home'),
+    isLoading: computed(() => false),
+    pageDataIriOf: () => computed(() => undefined),
+    findAllPublishableIris: (iri: string) => store.findAllPublishableIris(iri),
+  }
+  const cwaFetch = { fetch, ...fakeWriteHeaders() }
+  const $cwa: Record<string, unknown> = {
+    services: new CwaServices(),
+    realtimeConfig: realtime ? undefined : { enabled: false },
+    apiUrlBase: 'https://api.test',
+    cwaFetch,
+    admin,
+    resources,
+    auth: { user: { '@id': '/_/users/1' }, canEdit: computed(() => isAdmin.value) },
+  }
+  const resourcesManager = new ResourcesManager(cwaFetch as never, resourcesStoreDef, { primaryFetchPath: undefined, liveFor } as never, new ErrorStore('cwa'), { fetchBatch: vi.fn() } as never, admin as never, resources as never, createApp({}))
+  $cwa.resourcesManager = resourcesManager
+  const connect = () => startMercure({ $cwa, resourcesStoreDef, fetcher, requestCount: resourcesManager.requestCount })
+
+  function seed(resource: CwaResource) {
+    store.saveResource({ resource })
+    store.resetCurrentResources([...store.current.currentIds, resource['@id']])
+  }
+
+  function sent() {
+    return api.mock.calls.map(([path, options]) => ({ path, method: options.method, ifMatch: options.headers['If-Match'], body: options.body }))
+  }
+
+  return { $cwa, connect, store, api, resourcesManager, resourceStackManager, select, cwaFetch, seed, sent }
 }
