@@ -39,7 +39,7 @@ import { holdScrollPadding } from '#cwa/admin/editing/scroll-padding'
 import { holdKeyboard } from '#cwa/admin/editing/keyboard-hold'
 import { editClickPoints, openedByTap, replayEditClick } from '#cwa/admin/editing/edit-on-click'
 import { clickedControl } from '#cwa/admin/editing/clicked-control'
-import { decideEditClick, decidePageFieldClick } from '#cwa/admin/editing/edit-click'
+import { decideEditClick, decidePageFieldClick, isKeyboardClick } from '#cwa/admin/editing/edit-click'
 import { componentGroupCapacity } from '#cwa/resources/component-group-capacity'
 import type { EditPoints } from '#cwa/admin/editing/edit-on-click'
 import { barActionKey } from '#cwa/admin/editing/action-focus'
@@ -194,7 +194,7 @@ function mousedownHandler(e: MouseEvent) {
 
 function markEditClick(e: MouseEvent) {
   const stackManager = $cwa.admin.resourceStackManager
-  if (!$cwa.admin.isEditing || !e.detail || cloneMode.source.value || stackManager.isModuleSelect || pageFieldAt($cwa, e.target)) {
+  if (!$cwa.admin.isEditing || isKeyboardClick(e) || cloneMode.source.value || stackManager.isModuleSelect || pageFieldAt($cwa, e.target)) {
     return
   }
   const points = editClickPoints(e, { target: mousedownTarget, ...mousedownPoint })
@@ -215,7 +215,7 @@ function clickedLink(e: MouseEvent) {
 
 function clickPoint(e: MouseEvent, link?: HTMLAnchorElement) {
   const anchor = link ?? e.target
-  if (e.detail || !(anchor instanceof Element)) {
+  if (!isKeyboardClick(e) || !(anchor instanceof Element)) {
     return { x: e.clientX, y: e.clientY }
   }
   const box = anchor.getBoundingClientRect()
@@ -256,7 +256,7 @@ function clickPageField(e: MouseEvent, type: 'page' | 'layout') {
     completeStack(e, undefined)
     stackManager.restorePreviousStack()
   }
-  const action = decidePageFieldClick({ ownControl, link: !!link, keyboard: !e.detail, selectingText, pressedElsewhere: e.target !== mousedownTarget })
+  const action = decidePageFieldClick({ ownControl, link: !!link, keyboard: isKeyboardClick(e), selectingText, pressedElsewhere: e.target !== mousedownTarget })
   if (action === 'link') {
     linkTarget.value = { stack: [], type, point: clickPoint(e, link), link: link!, marked, key: ++clickedTargetKey }
   }
@@ -277,7 +277,7 @@ async function clickHandler(e: MouseEvent, type: 'page' | 'layout') {
     pressedElsewhere: e.target !== mousedownTarget,
     populating: stackManager.isPopulating.value,
     link: !!link,
-    keyboard: !e.detail,
+    keyboard: isKeyboardClick(e),
     cloning: !!cloneMode.source.value,
   })
   if (action === 'ignore') {

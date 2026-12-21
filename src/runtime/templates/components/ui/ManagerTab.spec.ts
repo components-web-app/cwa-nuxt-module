@@ -159,6 +159,52 @@ describe('CwaUiManagerTab (#459)', () => {
       expect(scrollBy).toHaveBeenCalledWith({ left: 240, behavior: 'auto' })
     })
 
+    describe('a field that takes the focus while part of it is out of view, which Safari leaves there, as Firefox does a text field', () => {
+      function rowWithField(left: number, right: number) {
+        const wrapper = mount(ManagerTab, { slots: { default: () => h('input') }, attachTo: document.body })
+        const row = wrapper.get('[data-testid="manager-tab"] > div').element as HTMLElement
+        const field = wrapper.get('input').element
+        row.style.overflowX = 'auto'
+        row.style.scrollPaddingLeft = row.style.scrollPaddingRight = '40px'
+        Object.defineProperty(row, 'scrollWidth', { value: 900 })
+        Object.defineProperty(row, 'clientWidth', { value: 300 })
+        row.getBoundingClientRect = () => new DOMRect(10, 0, 300, 50)
+        field.getBoundingClientRect = () => new DOMRect(left, 0, right - left, 40)
+        const scrollBy = vi.fn()
+        row.scrollBy = scrollBy as unknown as HTMLElement['scrollBy']
+        return { field, scrollBy }
+      }
+
+      test.each([
+        ['past the end', 250, 330, 60],
+        ['before the start', 20, 120, -30],
+        ['in view', 60, 200, undefined],
+      ])('%s: the row moves just enough to show it clear of the fade', (_, left, right, by) => {
+        const { field, scrollBy } = rowWithField(left, right)
+
+        field.focus()
+
+        expect(scrollBy.mock.calls).toEqual(by === undefined ? [] : [[{ left: by, behavior: 'instant' }]])
+      })
+
+      test.each([
+        ['a key', () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }))],
+        ['a press outside the row, as on a control that shows the field', () => document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }))],
+      ])('a press on it moves nothing, or its click would land elsewhere, even when the focus comes after the finger has lifted, and after %s its focus shows it again', (_, next) => {
+        const { field, scrollBy } = rowWithField(250, 330)
+
+        field.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+        field.dispatchEvent(new Event('pointerup', { bubbles: true }))
+        field.focus()
+        expect(scrollBy).not.toHaveBeenCalled()
+
+        field.blur()
+        next()
+        field.focus()
+        expect(scrollBy).toHaveBeenCalledOnce()
+      })
+    })
+
     test('the arrows are pointer-only: never a tab stop and hidden from assistive technology, since the row itself is a focusable region the keys scroll; axe passes', async () => {
       const { wrapper } = await overflowing(300)
       const arrows = wrapper.findAll('[data-testid^="scroll-"]')
