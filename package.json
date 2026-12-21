@@ -72,7 +72,7 @@
     "test:browser:rehearse": "node test/browser/rehearse.mjs"
   },
   "dependencies": {
-    "@iconify-json/lucide": "^1.2.166",
+    "@iconify-json/lucide": "^1.2.168",
     "@internationalized/date": "^3.12.4",
     "@nuxt/kit": "^4.6.0",
     "@nuxt/schema": "^4.6.0",
