@@ -206,6 +206,12 @@ describe('on a phone the menu slides over the page from the left', () => {
     expect(document.activeElement?.textContent?.trim()).toBe('Dashboard')
   })
 
+  test('it sets its own text colour, as outside the header its headings would take the site\'s', async () => {
+    const { panel } = await opened()
+
+    expect(panel.className).toContain('cwa:text-light')
+  })
+
   test('the hamburger is a square tap area as tall as the top bar, its glyph centred in it', () => {
     wrapper = mountMenu()
     const toggle = wrapper.get('button').classes()
@@ -472,7 +478,7 @@ describe('the Data link', () => {
     expect(wrapper.findAll('a').map(link => link.text().trim())).toContain('Pages')
   })
 
-  test('the panel shows only once the docs have decided it, so the menu never jumps, and they are read once', async () => {
+  test('the panel shows at once with a skeleton where Data goes, so slow docs never hide Sign out and no link moves when Data arrives, and they are read once', async () => {
     let resolve: (value: unknown) => void = () => undefined
     docs.load.mockReturnValue(new Promise((done) => {
       resolve = done
@@ -482,15 +488,51 @@ describe('the Data link', () => {
     await flushPromises()
     const panel = document.getElementById(wrapper.get('button').attributes('aria-controls')!)!
 
-    expect(panel.style.display).toBe('none')
+    const labels = () => quickLinks(wrapper!).map(link => link.label)
+    expect(panel.style.display).toBe('')
+    expect(panel.textContent).toContain('Sign out')
+    const rows = () => [...panel.querySelector('ul')!.children].map(row => row.querySelector('.cwa\\:skeleton') ? 'skeleton' : row.textContent!.trim())
+    expect(labels()).toStrictEqual(['Dashboard', 'Pages', 'Routes', 'Layouts'])
+    expect(rows()).toStrictEqual(['Dashboard', 'Pages', 'skeleton', 'Routes', 'Layouts'])
+    expect(panel.querySelector('[data-testid="menu-data-loading"]')!.getAttribute('aria-hidden')).toBe('true')
+    const link = panel.querySelectorAll<HTMLElement>('a')[1]!
+    link.focus()
+
     resolve(docs.withPageData)
     await flushPromises()
-    expect(panel.style.display).toBe('')
-    expect(document.activeElement?.textContent?.trim()).toBe('Dashboard')
+    expect(labels()).toStrictEqual(['Dashboard', 'Pages', 'Data', 'Routes', 'Layouts'])
+    expect(rows()).toStrictEqual(['Dashboard', 'Pages', 'Data', 'Routes', 'Layouts'])
+    expect(document.activeElement).toBe(link)
 
     await wrapper.get('button').trigger('click')
     await wrapper.get('button').trigger('click')
     await flushPromises()
     expect(docs.load).toHaveBeenCalledTimes(1)
+  })
+
+  test.each([
+    ['an admin whose quick links leave Data out', () => { account.user = { '@id': '/_/users/admin', 'adminPreferences': { topBar: ['pages'] } } }],
+    ['a user admin who cannot open Data', () => { roles.list = ['ROLE_USER_ADMIN', 'ROLE_USER'] }],
+  ])('no skeleton shows for %s', async (_, prepare) => {
+    docs.load.mockReturnValue(new Promise(() => undefined))
+    prepare()
+    const menu = await openMenu()
+
+    expect(menu.find('[data-testid="menu-data-loading"]').exists()).toBe(false)
+  })
+
+  test('the menu is accessible while the skeleton shows', async () => {
+    docs.load.mockReturnValue(new Promise(() => undefined))
+    const menu = await openMenu()
+
+    expect(menu.find('[data-testid="menu-data-loading"]').exists()).toBe(true)
+    expect(await axe(document.body.innerHTML)).toHaveNoViolations()
+  })
+
+  test('the skeleton goes when the site has no page data', async () => {
+    docs.load.mockResolvedValue({})
+    const menu = await openMenu()
+
+    expect(menu.find('[data-testid="menu-data-loading"]').exists()).toBe(false)
   })
 })
