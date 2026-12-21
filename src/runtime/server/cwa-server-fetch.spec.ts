@@ -20,10 +20,10 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-async function fetchWith(config: Record<string, unknown>, cookie?: string) {
+async function fetchWith(config: Record<string, unknown>, cookie?: string, path = '/me') {
   runtimeConfig.current = config
   const { createCwaServerFetch } = await import('./cwa-server-fetch')
-  const answer = await createCwaServerFetch({ cookie })('/me')
+  const answer = await createCwaServerFetch({ cookie })(path)
   return { answer, request: sent[0]! }
 }
 
@@ -51,5 +51,21 @@ describe('createCwaServerFetch, the API fetch for an app or package\'s own serve
     const { request } = await fetchWith({ cwa: { apiUrl: 'http://php' }, public: {} })
 
     expect(request.headers.has('cookie')).toBe(false)
+  })
+
+  describe('with an API address that has a path prefix', () => {
+    test.each([
+      ['an IRI, which already starts with the prefix, goes to the API\'s origin', 'https://api.test/_api', '/_api/component/html_contents/1', 'https://api.test/_api/component/html_contents/1'],
+      ['the prefix alone goes to the API\'s origin', 'https://api.test/_api', '/_api', 'https://api.test/_api'],
+      ['a path without the prefix still goes under the API address', 'https://api.test/_api', '/me', 'https://api.test/_api/me'],
+      ['a path that only starts with the prefix\'s letters still goes under the API address', 'https://api.test/_api', '/_apis/1', 'https://api.test/_api/_apis/1'],
+      ['a prefix written with a trailing slash is the same prefix', 'https://api.test/_api/', '/_api/component/html_contents/1', 'https://api.test/_api/component/html_contents/1'],
+      ['a bare-host API has no prefix to strip', 'https://api.test', '/component/html_contents/1', 'https://api.test/component/html_contents/1'],
+      ['a bare-host API written with a slash has no prefix to strip', 'https://api.test/', '/component/html_contents/1', 'https://api.test/component/html_contents/1'],
+    ])('%s', async (_name, apiUrl, path, url) => {
+      const { request } = await fetchWith({ cwa: { apiUrl }, public: {} }, undefined, path)
+
+      expect(request.url).toBe(url)
+    })
   })
 })
