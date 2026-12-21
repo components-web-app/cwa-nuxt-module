@@ -10,17 +10,17 @@
     ><Spinner /><span class="cwa:sr-only">Loading</span></span>
   </div>
   <template v-else-if="componentPositions?.length">
-    <!--cwa-start-->
+    <component :is="elementsStart" />
     <ResourceLoader
       v-for="positionIri of componentPositions"
       :key="getResourceKey(positionIri)"
       :iri="positionIri"
       :ui-component="ComponentPosition"
     />
-    <!--cwa-end-->
+    <component :is="elementsEnd" />
   </template>
   <template v-else-if="isNewPosition && $cwa.admin.isEditing">
-    <!--cwa-start-->
+    <component :is="elementsStart" />
     <EditPlaceholder
       label="Empty group"
       info="Add the component to populate this component group."
@@ -34,19 +34,19 @@
         />
       </template>
     </EditPlaceholder>
-    <!--cwa-end-->
+    <component :is="elementsEnd" />
   </template>
   <template v-else-if="hasLocation && !locationResource && !$cwa.resources.isLoading.value">
-    <!--cwa-start-->
+    <component :is="elementsStart" />
     <div>
       <EditorWarning>
         The location provided `{{ resolvedLocation }}` is not a current resource
       </EditorWarning>
     </div>
-    <!--cwa-end-->
+    <component :is="elementsEnd" />
   </template>
   <template v-else-if="signedInAndResourceExists">
-    <!--cwa-start-->
+    <component :is="elementsStart" />
     <EditPlaceholder
       label="Empty group"
       :info="addDisabled ? 'This group is part of the page template. Add components to it on the template.' : 'Visitors see nothing here until a component is added.'"
@@ -60,7 +60,7 @@
         />
       </template>
     </EditPlaceholder>
-    <!--cwa-end-->
+    <component :is="elementsEnd" />
   </template>
 </template>
 
@@ -84,6 +84,7 @@ import type { CwaComponentGroupPair } from '#cwa/templates/components/main/_part
 import type { CwaAllowedComponent } from '#cwa/types'
 import ComponentPosition from '#cwa/templates/components/core/ComponentPosition.vue'
 import ResourceLoader from '#cwa/templates/components/core/ResourceLoader.vue'
+import { elementsEnd, elementsStart } from '#cwa/templates/components/core/element-markers'
 import { CwaResourceApiStatuses, isNewResource } from '#cwa/storage/stores/resources/state'
 import { useCwa } from '#cwa/composables/cwa'
 import { useCwaResourceManageable } from '#cwa/composables/internal/cwa-resource-manageable'
