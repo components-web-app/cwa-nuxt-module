@@ -6,6 +6,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Fixed
 
+- Publish no longer goes ahead when a save of the component fails or a field holds a conflict, so an older version never goes live while the newest typing is unsaved [#830](https://github.com/components-web-app/cwa-nuxt-module/pull/830)
 - Letters typed while your own Publish is answered stay on screen and go to a new draft [#829](https://github.com/components-web-app/cwa-nuxt-module/pull/829)
 - Letters typed in a live title on the page while its first save makes the draft stay where they were typed; they could jump to the end of the title [#829](https://github.com/components-web-app/cwa-nuxt-module/pull/829)
 - Text being typed on a draft is kept, and saved as a new draft, when that draft goes live on schedule or someone else publishes or deletes it [#829](https://github.com/components-web-app/cwa-nuxt-module/pull/829)
