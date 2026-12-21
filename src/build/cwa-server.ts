@@ -1,6 +1,6 @@
-// Adds the module's app plugins, server plugins and handlers and their runtime config: session caches, the script CSP, the page cache, site config, the sitemap and the health checks.
+// Adds the module's app plugins, server plugins, handlers and imports and their runtime config: session caches, the script CSP, the page cache, site config, the sitemap and the health checks.
 import { defu } from 'defu'
-import { addPlugin, addServerHandler, addServerPlugin, addServerTemplate, addTemplate, addTypeTemplate, hasNuxtModule } from '@nuxt/kit'
+import { addPlugin, addServerHandler, addServerImports, addServerPlugin, addServerTemplate, addTemplate, addTypeTemplate, hasNuxtModule } from '@nuxt/kit'
 import { READINESS_DEFAULTS } from '../runtime/build-shared/readiness-defaults'
 import { SITEMAP_CACHE_DEFAULTS } from '../runtime/build-shared/sitemap-cache-defaults'
 import { renderOptionsTemplate, serverOptionsTemplate } from './cwa-build'
@@ -111,6 +111,7 @@ export function addServerRoutes({ nuxt, options, resolve, loginPath }: CwaModule
     handler: resolve('./runtime/server/site-config-middleware'),
   })
   addServerPlugin(resolve('./runtime/server/site-config-plugin'))
+  addServerImports([{ name: 'createCwaServerFetch', from: resolve('./runtime/server/cwa-server-fetch') }])
   addServerPlugin(resolve('./runtime/server/assistant-connect-plugin'))
   addServerHandler({
     route: '/__sitemap__/cwa-urls',

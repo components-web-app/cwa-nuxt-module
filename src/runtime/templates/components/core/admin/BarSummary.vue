@@ -15,6 +15,7 @@ import { useAnnounce } from '../ui/announce'
 import { useStatusPopover } from '../ui/status-popovers'
 import { useCwa } from '#cwa/composables/cwa'
 import { findInlineEditor, registerBarStatus } from '#cwa/admin/editing/inline-editors'
+import { findFailedFieldSaver } from '#cwa/resources/field-savers'
 import { badgeFor, issueShort, issueText } from '#cwa/admin/saving/field-badge'
 import { usePublishState } from '#cwa/admin/saving/publish-state'
 import { CwaResourceTypes, getResourceTypeFromIri } from '#cwa/resources/resource-utils'
@@ -162,8 +163,15 @@ function inPageError(field: string | undefined) {
     return undefined
   }
   const state = fieldStates.value.find(([name, each]) => name === field && each.status === 'error')?.[1]
-  const editor = state && findInlineEditor($cwa, { iri: () => iri.value, field })
-  return state && editor?.model ? { field, state, editor, model: editor.model } : undefined
+  if (!state) {
+    return undefined
+  }
+  const saver = findFailedFieldSaver($cwa, iri.value, field)
+  if (saver?.failure) {
+    return { field, state, label: saver.label, model: saver.failure, canRetry: !!saver.failure.retry }
+  }
+  const editor = findInlineEditor($cwa, { iri: () => iri.value, field })
+  return editor?.model ? { field, state, label: editor.label, model: editor.model, canRetry: state.error?.kind !== 'invalid' } : undefined
 }
 
 function firstToFix() {
@@ -309,7 +317,7 @@ function reset() {
         v-if="shownError"
         side="top"
         align="end"
-        :aria-label="`${shownError.editor.label ?? shownError.field}: not saved`"
+        :aria-label="`${shownError.label ?? shownError.field}: not saved`"
         data-testid="bar-summary-popover"
         class="cwa:w-max cwa:max-w-[min(20rem,calc(100vw-1rem))] cwa:p-popover cwa:text-control"
         @interact-outside="keepForOwnButton"
@@ -317,14 +325,14 @@ function reset() {
         @close-auto-focus="onCloseAutoFocus"
       >
         <FieldStatusTitle
-          :title="`${shownError.editor.label ?? shownError.field}: not saved`"
+          :title="`${shownError.label ?? shownError.field}: not saved`"
           glyph="error"
           @close="onOpenChange(false)"
         />
         <FieldStatusError
           ref="errorBody"
           :message="shownError.state.error?.message"
-          :can-retry="shownError.state.error?.kind !== 'invalid'"
+          :can-retry="shownError.canRetry"
           @retry="retry"
           @reset="reset"
         />

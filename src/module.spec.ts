@@ -24,6 +24,7 @@ vi.mock('@nuxt/kit', async () => {
     addServerTemplate: vi.fn(),
     addServerHandler: vi.fn(),
     addServerPlugin: vi.fn(),
+    addServerImports: vi.fn(),
     addTypeTemplate: vi.fn(),
     updateTemplates: vi.fn(),
     extendPages: vi.fn(),
@@ -1332,6 +1333,14 @@ export type CwaComponentStyles`)
           csp: { scriptSrc: [], edgeNonce: true, reportOnly: false },
         })
         expect(mockNuxt.options.runtimeConfig.public.cwa).not.toHaveProperty('pageCacheWarm')
+      })
+
+      test('gives server code createCwaServerFetch as an auto-import, whether or not the page cache is enabled', async () => {
+        const serverFetch = { name: 'createCwaServerFetch', from: expect.stringMatching(/runtime\/server\/cwa-server-fetch$/) }
+        ;(nuxtKit.addServerImports as Mock).mockClear()
+        await prepare({ pageCache: { enabled: false } })
+
+        expect(nuxtKit.addServerImports as Mock).toHaveBeenCalledWith([serverFetch])
       })
 
       test('registers the readiness route whether or not the page cache is enabled', async () => {
