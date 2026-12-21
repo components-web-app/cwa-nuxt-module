@@ -1,7 +1,7 @@
 // @vitest-environment nuxt
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
-import { computed, defineComponent, h, shallowRef, toRef } from 'vue'
+import { computed, defineComponent, h, nextTick, ref, shallowRef, toRef } from 'vue'
 import { mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
@@ -18,6 +18,8 @@ import { ResourceTypeFromIri } from '#cwa/resources/resource-utils'
 import Admin from '#cwa/admin/admin'
 import { ComponentGroupReorders } from '#cwa/admin/reorder/component-group-reorder'
 import { useCwaResource } from '#cwa/composables/cwa-resource'
+import { useCwaResourceModel } from '#cwa/composables/cwa-resource-model'
+import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
 import ComponentGroup from '#cwa/templates/components/main/ComponentGroup.vue'
 import { fakeWriteHeaders } from '../utils/fake-write-headers'
 import { CwaServices } from '#cwa/cwa-services'
@@ -42,7 +44,7 @@ const CwaComponentTitle = defineComponent({
 })
 
 function createApi() {
-  const state = { added: false, publish: undefined as unknown }
+  const state = { added: false, publish: undefined as unknown, title: undefined as unknown }
   const metadata = (published: boolean) => ({ persisted: true, publishable: { published } })
   const added = () => ({ '@id': ADDED, '@type': 'Title', 'title': 'Typed', 'componentPositions': [ADDED_POSITION], '_metadata': metadata(state.publish === 'now') })
 
@@ -83,6 +85,7 @@ function createApi() {
     if (options.method === 'POST' && url === '/component/titles') {
       state.added = true
       state.publish = options.body.publishedAt
+      state.title = options.body.title
       return added()
     }
     if (url === `${GROUP}/order`) {
@@ -175,5 +178,27 @@ describe('Add and publish', () => {
     expect(frames.filter(frame => frame !== 'ExistingTyped')).toEqual([])
     expect(wrapper.text()).toBe('ExistingTyped')
     expect(wrapper.findAllComponents(CwaComponentTitle).map(title => title.props('iri'))).toEqual([EXISTING, ADDED])
+  })
+
+  test.each([
+    { action: 'Add and publish', publish: true },
+    { action: 'Add draft', publish: false },
+    { action: 'Add', publish: undefined },
+  ])('$action pressed right after typing sends what was typed, without waiting for the save delay', async ({ publish }) => {
+    const { api, resourcesManager } = await openPageAdding()
+    let title!: ReturnType<typeof useCwaResourceModel<string>>
+    const field = mount(defineComponent({
+      setup() {
+        title = useCwaResourceModel<string>(ref(NEW_RESOURCE_IRI), 'title', { debounceTime: 60000 })
+        return () => null
+      },
+    }))
+
+    title.model.value = 'Typed just before Add'
+    await nextTick()
+    await resourcesManager.addResourceAction(publish)
+
+    expect(api.state.title).toBe('Typed just before Add')
+    field.unmount()
   })
 })
