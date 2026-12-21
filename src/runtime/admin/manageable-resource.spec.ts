@@ -715,6 +715,7 @@ describe('ManageableResource Class', () => {
       const dispatched = dispatchEvent.mock.calls[0][0]
       expect(dispatched.type).toBe('click')
       expect(dispatched.bubbles).toBe(true)
+      expect(dispatched.cancelable, 'Safari follows a link on a click that cannot be cancelled').toBe(true)
       expect(vue.watch).not.toHaveBeenCalled()
     })
 

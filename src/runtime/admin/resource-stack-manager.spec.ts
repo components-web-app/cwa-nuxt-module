@@ -878,6 +878,33 @@ describe('Resource Manager', () => {
       expect(seen).toEqual([true, true])
       expect(manager[flag]).toBe(false)
     })
+
+    test('selecting a link from the module selects it and never follows it, even when the site handles the click first', () => {
+      const manager = new ResourceStackManager({ useStore: () => ({ state: reactive({ isEditing: true }) }) } as any, { useStore: () => ({ state: reactive({}), findDraftComponentIri: (iri: string) => iri }) } as any, {} as any, fakeVueApp())
+      const link = document.createElement('a')
+      link.href = '/elsewhere'
+      const heard = vi.fn()
+      link.addEventListener('click', (event) => {
+        heard()
+        event.stopPropagation()
+      })
+      document.body.append(link)
+      const click = () => new MouseEvent('click', { bubbles: true, cancelable: true })
+
+      const fromModule = click()
+      manager.selectFromModule(() => link.dispatchEvent(fromModule))
+      expect(heard).toHaveBeenCalledOnce()
+      expect(fromModule.defaultPrevented).toBe(true)
+
+      const refused = click()
+      expect(() => manager.selectFromModule(() => {
+        throw new Error('handler')
+      })).toThrow('handler')
+      link.addEventListener('click', event => heard(event.defaultPrevented), { once: true })
+      link.dispatchEvent(refused)
+      expect(heard).toHaveBeenLastCalledWith(false)
+      link.remove()
+    })
   })
 
   describe('insertResourceStackItem', () => {
