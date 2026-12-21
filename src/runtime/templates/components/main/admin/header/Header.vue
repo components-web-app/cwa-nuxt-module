@@ -39,6 +39,13 @@
             />
           </template>
           <template v-else-if="$cwa.auth.canEdit.value">
+            <CwaUiButton
+              variant="solid"
+              class="cwa:min-w-24 cwa:max-sm:order-5 cwa:max-sm:self-stretch cwa:max-sm:h-auto! cwa:max-sm:min-w-14"
+              :label="$cwa.admin.isEditing ? 'Done' : 'Edit'"
+              :loading="$cwa.resources.isLoading.value"
+              @click="toggleEditing"
+            />
             <CwaUiMenu
               v-if="unpublished.length"
               :items="unpublishedItems"
@@ -55,13 +62,6 @@
                 <span class="cwa:flex cwa:min-w-5 cwa:h-5 cwa:px-1 cwa:items-center cwa:justify-center cwa:rounded-full cwa:bg-warning cwa:text-helper cwa:font-semibold cwa:text-surface">{{ unpublished.length }}</span>
               </button>
             </CwaUiMenu>
-            <CwaUiButton
-              variant="solid"
-              class="cwa:min-w-24 cwa:max-sm:order-5 cwa:max-sm:self-stretch cwa:max-sm:h-auto! cwa:max-sm:min-w-14"
-              :label="$cwa.admin.isEditing ? 'Done' : 'Edit'"
-              :loading="$cwa.resources.isLoading.value"
-              @click="toggleEditing"
-            />
             <button
               v-if="strandedGroups.length"
               type="button"
@@ -267,8 +267,9 @@ import CogIcon from '#cwa/templates/components/ui/icon/CogIcon.vue'
 import WarningIcon from '#cwa/templates/components/ui/icon/WarningIcon.vue'
 import PageResourceAdminModal from '#cwa/templates/components/core/admin/PageResourceAdminModal.vue'
 import EyeIcon from '#cwa/templates/components/ui/icon/EyeIcon.vue'
-import { unpublishedIris } from '#cwa/admin/editing/unpublished-count'
+import { irisWithin, unpublishedIris } from '#cwa/admin/editing/unpublished-count'
 import { resourcesConfig } from '#build/cwa-config'
+import { useCwaToast } from '#cwa/composables/cwa-toast'
 import { formatDateTime } from '#cwa/resources/date-time-input'
 import { isNewResource } from '#cwa/storage/stores/resources/state'
 import CwaUiMenu from '#cwa/templates/components/ui/Menu.vue'
@@ -348,25 +349,35 @@ const onDashboard = computed(() => route.path === '/_cwa')
 
 const linkClass = `${focusRing} cwa:flex cwa:items-center cwa:justify-center cwa:pointer-coarse:min-h-hit cwa:pointer-coarse:min-w-hit cwa:hover:text-white cwa:aria-[current=page]:text-white cwa:transition-colors cwa:duration-(--cwa-duration-fast) cwa:motion-reduce:transition-none`
 
+const toast = useCwaToast()
 const unpublished = computed(() => unpublishedIris($cwa.resources.currentResources, !!$cwa.resources.newResource.value))
+
+const layoutIris = computed(() => unpublished.value.length ? irisWithin($cwa.resources.layoutIri.value, iri => $cwa.resources.getChildIris(iri, undefined)) : new Set<string>())
 
 function unpublishedDescription(iri: string, publishedAt?: string) {
   if (isNewResource(iri)) {
     return 'Not added yet'
   }
-  return publishedAt ? `Scheduled ${formatDateTime(publishedAt)}` : 'Draft'
+  const state = publishedAt ? `Scheduled ${formatDateTime(publishedAt)}` : 'Draft'
+  return [iri, ...$cwa.resources.findAllPublishableIris(iri)].some(each => layoutIris.value.has(each)) ? `${state} · in the layout` : state
 }
 
 const unpublishedItems = computed<MenuItem[]>(() => unpublished.value.map((iri) => {
   const data = isNewResource(iri) ? $cwa.resources.newResource.value?.data : $cwa.resources.currentResources[iri]?.data
   const type = data?.['@type']
+  const label = (type && (resourcesConfig as Record<string, { name?: string }>)[type]?.name) || type || 'Component'
   return {
-    label: (type && (resourcesConfig as Record<string, { name?: string }>)[type]?.name) || type || 'Component',
+    label,
     description: unpublishedDescription(iri, data?.publishedAt),
     dot: !isNewResource(iri) && data?.publishedAt ? 'cwa:bg-accent-fg' : 'cwa:bg-warning',
     onSelect: async () => {
       const { selectOnPage } = await import('#cwa/admin/editing/manageable-instances')
-      selectOnPage($cwa, iri)
+      selectOnPage($cwa, iri, () => toast.show({
+        id: 'unpublished-not-shown',
+        tone: 'info',
+        title: `${label} isn’t showing on this page`,
+        description: 'It may be in a closed tab or section. Open that, then choose it again.',
+      }))
     },
   }
 }))

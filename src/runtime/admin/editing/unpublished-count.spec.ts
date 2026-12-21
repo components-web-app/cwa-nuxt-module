@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { unpublishedIris } from './unpublished-count'
+import { irisWithin, unpublishedIris } from './unpublished-count'
 import { NEW_RESOURCE_IRI } from '../../storage/stores/resources/state'
 
 const live = (iri: string, draft?: string) => ({ data: { '@id': iri, '_metadata': { publishable: { published: true } }, 'draftResource': draft } })
@@ -25,4 +25,11 @@ describe('the unpublished count beside Done counts the page on screen', () => {
     expect(unpublishedIris({}, true)).toEqual([NEW_RESOURCE_IRI])
     expect(unpublishedIris({}, false)).toEqual([])
   })
+})
+
+test('everything within the layout is found at any depth, a loop ends, and there is nothing without a layout', () => {
+  const children: Record<string, string[]> = { 'layout': ['group'], 'group': ['position'], 'position': ['/component/a'], '/component/a': ['nested'], 'nested': ['/component/b', 'group'], 'page': ['/component/c'] }
+  const within = (iri?: string) => [...irisWithin(iri, each => children[each] ?? [])].sort()
+  expect(within('layout')).toEqual(['/component/a', '/component/b', 'group', 'layout', 'nested', 'position'])
+  expect(within(undefined)).toEqual([])
 })

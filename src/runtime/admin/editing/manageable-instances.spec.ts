@@ -1,7 +1,7 @@
 import { describe, expect, test, vi } from 'vitest'
 import { nextTick, ref, watch } from 'vue'
 import type { Ref } from 'vue'
-import { allInstances, inSelectedComponent, instancesAt, instancesOf, registerInstance, registeredIriOf, selectOnPage, unregisterInstance } from './manageable-instances'
+import { allInstances, inSelectedComponent, instancesAt, instancesOf, registerInstance, registeredIriOf, SELECT_GIVE_UP_MS, selectOnPage, unregisterInstance } from './manageable-instances'
 import type Cwa from '#cwa/cwa'
 import { CwaServices } from '#cwa/cwa-services'
 
@@ -12,6 +12,7 @@ function buildCwa(publishable: Record<string, string[]> = {}) {
   return {
     resources: {
       findAllPublishableIris: vi.fn((iri: string) => publishable[iri] ?? [iri]),
+      currentResources: {},
     },
     services: new CwaServices(),
   } as unknown as Cwa
@@ -245,8 +246,59 @@ describe('selecting a component on the page from outside it (the unpublished lis
     }
   })
 
+  test('outside edit mode a component never published, which shows only while editing, turns edit mode on and is selected once its elements are there', async () => {
+    const $cwa = host(false)
+    $cwa.resources.currentResources = { [DRAFT_IRI]: {} }
+    const missing = vi.fn()
+
+    expect(selectOnPage($cwa, DRAFT_IRI, missing)).toBe(true)
+    expect($cwa.admin.toggleEdit).toHaveBeenCalledWith(true)
+    const shown = ref<HTMLElement[]>([])
+    registerInstance($cwa, DRAFT_IRI, shown)
+    await nextTick()
+    expect($cwa.admin.eventBus.emit).not.toHaveBeenCalled()
+
+    const element = { nodeType: 1, scrollIntoView: vi.fn() } as unknown as HTMLElement
+    shown.value = [element]
+    await nextTick()
+    expect($cwa.admin.eventBus.emit).toHaveBeenCalledExactlyOnceWith('selectResource', DRAFT_IRI)
+    expect(element.scrollIntoView).toHaveBeenCalledWith({ block: 'center' })
+    expect(missing).not.toHaveBeenCalled()
+  })
+
+  test.each([
+    ['still editing, it says so once', true, 1],
+    ['the admin has pressed Done, it says nothing', false, 0],
+  ])('a draft on the page that never shows selects nothing, and with %s', (_, editing, calls) => {
+    vi.useFakeTimers()
+    try {
+      const $cwa = host(false)
+      $cwa.resources.currentResources = { [DRAFT_IRI]: {} }
+      const missing = vi.fn()
+
+      selectOnPage($cwa, DRAFT_IRI, missing)
+      vi.advanceTimersByTime(SELECT_GIVE_UP_MS - 1)
+      expect(missing).not.toHaveBeenCalled()
+      $cwa.admin.isEditing = editing
+      vi.advanceTimersByTime(1)
+      expect(missing).toHaveBeenCalledTimes(calls)
+      expect($cwa.admin.eventBus.emit).not.toHaveBeenCalled()
+    }
+    finally {
+      vi.useRealTimers()
+    }
+  })
+
+  test('while editing, a draft that is not showing says so at once', () => {
+    const missing = vi.fn()
+    expect(selectOnPage(host(true), DRAFT_IRI, missing)).toBe(false)
+    expect(missing).toHaveBeenCalledOnce()
+  })
+
   test('a component not on screen selects nothing and leaves edit mode as it was', () => {
     const $cwa = host(false)
+
+    $cwa.resources.currentResources = { [DRAFT_IRI]: {} }
 
     expect(selectOnPage($cwa, '/component/elsewhere')).toBe(false)
 

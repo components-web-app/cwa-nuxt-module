@@ -18,6 +18,8 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 - Component groups can be selected in production on a site that doesn't set `vue.compilerOptions.comments`, so components can be added, cloned and moved there; the setting is no longer needed [#819](https://github.com/components-web-app/cwa-nuxt-module/pull/819)
 - The History tab no longer says no changes have been kept when the selection moves away and back while an edit creates its draft [#820](https://github.com/components-web-app/cwa-nuxt-module/pull/820)
 - Text the API stores in its own form, such as a line break, counts as saved: History shows earlier versions after it, and another admin's later change no longer raises a false conflict [#821](https://github.com/components-web-app/cwa-nuxt-module/pull/821)
+- Choosing a draft that was never published in the "Unpublished on this page" list selects it from outside edit mode too, and drafts in the layout say so [#822](https://github.com/components-web-app/cwa-nuxt-module/pull/822)
+- On a wide screen Edit and Done sit at the far left of the top bar, with the count of unpublished drafts to their right [#822](https://github.com/components-web-app/cwa-nuxt-module/pull/822)
 
 ## [2.0.0-alpha.72] - 2026-12-20
 
