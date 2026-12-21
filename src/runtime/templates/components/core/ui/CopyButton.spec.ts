@@ -5,6 +5,7 @@ import { announceKey } from './field-keys'
 import CopyButton from './CopyButton.vue'
 import CwaUiButton from '../../ui/Button.vue'
 import CopyGlyph from './CopyGlyph.vue'
+import { COPY_FEEDBACK_TIME } from './copy-feedback'
 
 enableAutoUnmount(afterEach)
 
@@ -20,6 +21,7 @@ function mountCopy(writeText: (text: string) => Promise<void>) {
 
 describe('CopyButton (#461)', () => {
   afterEach(() => {
+    vi.useRealTimers()
     vi.unstubAllGlobals()
   })
 
@@ -45,5 +47,53 @@ describe('CopyButton (#461)', () => {
     await flushPromises()
     expect(announce).toHaveBeenCalledWith('The ID couldn\'t be copied')
     expect(announce).not.toHaveBeenCalledWith('ID copied')
+  })
+
+  test('its icon becomes a tick once copied, keeping its name, then goes back; copying again restarts the time', async () => {
+    vi.useFakeTimers()
+    const { wrapper } = mountCopy(vi.fn().mockResolvedValue(undefined))
+    const tick = () => wrapper.find('[data-glyph="saved"]').exists()
+    expect(tick()).toBe(false)
+
+    await wrapper.get('button').trigger('click')
+    await flushPromises()
+    expect(tick()).toBe(true)
+    expect(wrapper.findComponent(CopyGlyph).exists()).toBe(false)
+    expect(wrapper.get('button').attributes('aria-label')).toBe('Copy ID')
+
+    await vi.advanceTimersByTimeAsync(COPY_FEEDBACK_TIME - 1)
+    await wrapper.get('button').trigger('click')
+    await flushPromises()
+    await vi.advanceTimersByTimeAsync(COPY_FEEDBACK_TIME - 1)
+    expect(tick()).toBe(true)
+
+    await vi.advanceTimersByTimeAsync(1)
+    expect(tick()).toBe(false)
+    expect(wrapper.findComponent(CopyGlyph).exists()).toBe(true)
+  })
+
+  test('its icon becomes the error sign, never the tick, when the clipboard refuses', async () => {
+    const { wrapper } = mountCopy(vi.fn().mockRejectedValue(new Error('denied')))
+    await wrapper.get('button').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-glyph="error"]').exists()).toBe(true)
+    expect(wrapper.find('[data-glyph="saved"]').exists()).toBe(false)
+  })
+
+  test('leaves no timer behind when it goes away, before or after the copy finishes', async () => {
+    vi.useFakeTimers()
+    let finish!: () => void
+    const { wrapper } = mountCopy(vi.fn().mockResolvedValueOnce(undefined).mockReturnValueOnce(new Promise<void>((resolve) => {
+      finish = resolve
+    })))
+    await wrapper.get('button').trigger('click')
+    await flushPromises()
+    expect(vi.getTimerCount()).toBe(1)
+    await wrapper.get('button').trigger('click')
+    wrapper.unmount()
+    expect(vi.getTimerCount()).toBe(0)
+    finish()
+    await flushPromises()
+    expect(vi.getTimerCount()).toBe(0)
   })
 })
