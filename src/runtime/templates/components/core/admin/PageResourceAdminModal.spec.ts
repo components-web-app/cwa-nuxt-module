@@ -675,7 +675,7 @@ describe('PageResourceAdminModal delete (#461)', () => {
         { text: 'This can\'t be undone.', emphasis: 'danger' },
       ],
       keep: 'Don\'t delete',
-      go: 'Delete page',
+      go: 'Permanently delete',
       typed: { noun: 'page name', value: 'Shaker kitchens' },
     })
     expect(handlers.deleteResource).not.toHaveBeenCalled()

@@ -1,6 +1,7 @@
 // The kit confirms for deleting or discarding a resource, and for choices with extra actions.
 import type { App } from 'vue'
 import { createConfirmDialog } from './confirm-dialog'
+import { cantUndo } from './cant-undo'
 import type Cwa from '#cwa/cwa'
 import type { CwaConfirmOptions } from '#cwa/types/confirm'
 import type { ButtonTone } from '#cwa/templates/components/core/ui/kit-looks'
@@ -24,9 +25,9 @@ const discardDraft: CwaConfirmOptions = {
 const confirmations: Record<'delete' | 'discard', CwaConfirmOptions> = {
   delete: {
     title: 'Delete this resource?',
-    description: 'This can\'t be undone.',
+    lines: [cantUndo()],
     keep: 'Don\'t delete',
-    go: 'Delete',
+    go: 'Permanently delete',
   },
   discard: {
     title: 'Discard this new component?',

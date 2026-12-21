@@ -1850,7 +1850,7 @@ test('64. by keyboard alone a rich-text component is reached with Tab, selected 
   await eventually(() => page.evaluate(() => document.activeElement?.getAttribute('aria-label') === 'Body Text component'), 'Shift+F6 did not return to the component')
 })
 
-test('65. a shared component with unpublished changes offers Remove from here, Delete draft and Delete entire component in one row with Cancel on its own side, focuses Remove from here, and Remove from here takes only this instance off the page (#461)', async ({ cwa: t }) => {
+test('65. a shared component with unpublished changes offers Remove from here, Permanently delete draft and Move to Trash in one row with Cancel on its own side, focuses Remove from here, and Remove from here takes only this instance off the page (#461)', async ({ cwa: t }) => {
   const { page, settle } = t
   const draftText = 'Shared source component, unpublished'
   const draft = await t.api.patch(t.seed.iris.source, { html: `<p>${draftText}</p>` })
@@ -1862,12 +1862,12 @@ test('65. a shared component with unpublished changes offers Remove from here, D
   const dialog = dialogWith(page, 'Delete this component?')
   await dialog.getByText('It is used in 2 places and has unpublished changes.').waitFor()
   const labels = await dialog.getByRole('button').allInnerTexts()
-  assert(JSON.stringify(labels.map(label => label.trim())) === JSON.stringify(['Cancel', 'Remove from here', 'Delete draft', 'Delete entire component']), `The choices are ${JSON.stringify(labels)}`)
-  await dialog.getByText(/^Delete entire component moves the draft and the live version to Trash/).waitFor()
+  assert(JSON.stringify(labels.map(label => label.trim())) === JSON.stringify(['Cancel', 'Remove from here', 'Permanently delete draft', 'Move to Trash']), `The choices are ${JSON.stringify(labels)}`)
+  await dialog.getByText(/^Move to Trash takes the draft and the live version/).waitFor()
   await dialog.getByText('Deleting the draft can\'t be undone.').waitFor()
   await eventually(() => dialog.getByRole('button', { name: 'Remove from here', exact: true }).evaluate(el => el === document.activeElement), 'Remove from here is not focused')
   await dialog.evaluate(el => Promise.all(el.getAnimations({ subtree: true }).map(animation => animation.finished.catch(() => undefined))))
-  const boxes = await Promise.all(['Cancel', 'Remove from here', 'Delete draft', 'Delete entire component'].map(name => dialog.getByRole('button', { name, exact: true }).boundingBox()))
+  const boxes = await Promise.all(['Cancel', 'Remove from here', 'Permanently delete draft', 'Move to Trash'].map(name => dialog.getByRole('button', { name, exact: true }).boundingBox()))
   assert(new Set(boxes.map(box => Math.round(box.y))).size === 1, `The buttons are not in one row: ${JSON.stringify(boxes)}`)
   assert(boxes[1].x - (boxes[0].x + boxes[0].width) > boxes[2].x - (boxes[1].x + boxes[1].width), `Cancel is not on its own side: ${JSON.stringify(boxes)}`)
   await dialog.getByRole('button', { name: 'Remove from here', exact: true }).click()
@@ -3246,7 +3246,7 @@ test('87. after Delete draft the published rich text and title are on the page, 
   const deleteDraft = async () => {
     await page.getByRole('tab', { name: 'Info', exact: true }).click()
     await page.getByTestId('component-delete').getByRole('button', { name: 'Delete', exact: true }).click()
-    await dialogWith(page, 'Delete this component?').getByRole('button', { name: 'Delete draft', exact: true }).click()
+    await dialogWith(page, 'Delete this component?').getByRole('button', { name: 'Permanently delete draft', exact: true }).click()
     await waitForNoDialog(page, 'The delete dialog did not close')
   }
   await openEditMode(t)
@@ -3627,7 +3627,7 @@ test('101. deleting another page from settings opened through data-cwa-page stay
     await dialog.getByRole('tab', { name: 'Info', exact: true }).click()
     await page.getByTestId('page-delete').click()
     await page.getByTestId('confirm-typed').fill(reference)
-    await page.getByTestId('confirm').getByRole('button', { name: 'Delete page', exact: true }).click()
+    await page.getByTestId('confirm').getByRole('button', { name: 'Permanently delete', exact: true }).click()
     await dialog.waitFor({ state: 'detached' })
     assert(t.rehearsal.writes.some(w => w.method === 'DELETE' && w.path.startsWith(iri)), `${reference} was not deleted`)
     await settle()
@@ -3859,7 +3859,7 @@ test('107. a private file on an extension\'s own resource, in its dialog: a file
   const href = await name.getAttribute('href')
   assert(href === `${base}/fixture/orders/1/download/invoice?download=true`, `The download is ${href}`)
   await field.getByTestId('file-remove').click()
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete', exact: true }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Permanently delete', exact: true }).click()
   await name.getByText('No file').waitFor()
 })
 
@@ -6247,9 +6247,9 @@ test('151. a user admin forgets a user after a typed confirm and their own proof
       await settle()
       await exportShot(page, 'delete-confirm')
     }
-    await dialog.getByRole('button', { name: 'Delete my account', exact: true }).click()
+    await dialog.getByRole('button', { name: 'Permanently delete my account', exact: true }).click()
     await expect(dialog).toContainText('To delete your account, confirm it\'s you.')
-    await stepUp(dialog, 'Delete my account')
+    await stepUp(dialog, 'Permanently delete my account')
     await expect(dialog).toHaveCount(0)
     if (attempt === 1) {
       await expect(page.getByTestId('toast-description').filter({ hasText: 'Deleting your own account is turned off on this site. Ask a user admin.' })).toBeVisible()

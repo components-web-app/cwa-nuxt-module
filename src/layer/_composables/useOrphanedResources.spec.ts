@@ -200,9 +200,9 @@ describe('useOrphanedResources', () => {
       await orphans.deleteRow(orphans.sections[1]!.rows[0]!)
       expect(mockReveal).toHaveBeenCalledWith({
         title: 'Delete this resource?',
-        lines: [{ text: 'It will be checked again first, then permanently deleted along with anything it contains.' }, { text: 'This can\'t be undone.' }],
+        lines: [{ text: 'It will be checked again first, then permanently deleted along with anything it contains.' }, { text: 'This can\'t be undone.', emphasis: 'danger' }],
         keep: 'Don\'t delete',
-        go: 'Delete resource',
+        go: 'Permanently delete',
         typed: undefined,
       })
       expect(mockDeleteOrphans).toHaveBeenCalledTimes(1)
@@ -224,9 +224,9 @@ describe('useOrphanedResources', () => {
       expect(mockReveal).toHaveBeenCalledTimes(1)
       expect(mockReveal).toHaveBeenCalledWith({
         title: 'Delete 2 orphaned components?',
-        lines: [{ text: 'Each is checked again first, then permanently deleted along with anything it contains.' }, { text: 'This can\'t be undone.' }],
+        lines: [{ text: 'Each is checked again first, then permanently deleted along with anything it contains.' }, { text: 'This can\'t be undone.', emphasis: 'danger' }],
         keep: 'Don\'t delete',
-        go: 'Delete 2 components',
+        go: 'Permanently delete 2 components',
         typed: { noun: 'number of components', value: '2' },
       })
       expect(mockDeleteOrphans).toHaveBeenCalledTimes(1)
@@ -260,9 +260,9 @@ describe('useOrphanedResources', () => {
       expect(mockReveal).toHaveBeenCalledTimes(1)
       expect(mockReveal).toHaveBeenCalledWith({
         title: 'Delete all 4 orphaned resources?',
-        lines: [{ text: 'Everything is checked again first. Whatever is still unused is permanently deleted along with anything it contains, including anything that has become unused since the last scan.' }, { text: 'This can\'t be undone.' }],
+        lines: [{ text: 'Everything is checked again first. Whatever is still unused is permanently deleted along with anything it contains, including anything that has become unused since the last scan.' }, { text: 'This can\'t be undone.', emphasis: 'danger' }],
         keep: 'Don\'t delete',
-        go: 'Delete everything',
+        go: 'Permanently delete everything',
         typed: { noun: 'number of resources', value: '4' },
       })
       expect(mockDeleteOrphans).toHaveBeenCalledTimes(1)

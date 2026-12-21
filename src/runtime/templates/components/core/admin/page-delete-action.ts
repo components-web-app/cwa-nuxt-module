@@ -87,7 +87,7 @@ export function usePageDelete({ resource, form, isPage, isDisplayedPage, name, t
       title: `Delete “${name.value || title.value}”?`,
       lines: [...(notice ? [{ text: notice }] : []), ...pageDeleteConfirmLines(deleteFacts.value, form.unsavedFields.length)],
       keep: 'Don\'t delete',
-      go: 'Delete page',
+      go: 'Permanently delete',
       typed: name.value.trim() ? { noun: 'page name', value: name.value } : undefined,
     })
     if (!confirmed) {

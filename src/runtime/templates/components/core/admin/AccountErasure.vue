@@ -29,6 +29,7 @@ import { useCwaToast } from '#cwa/composables/cwa-toast'
 import { useStepUpAction } from '#cwa/composables/internal/step-up-action'
 import { usePersonalDataDownload } from '#cwa/composables/internal/personal-data-download'
 import { confirmChoice } from '#cwa/admin/dialogs/resource-confirm'
+import { cantUndo } from '#cwa/admin/dialogs/cant-undo'
 import { deleteOwnAccount, erasureRefusal, forgetUser } from '#cwa/api/auth/account-erasure'
 
 const { user, disabledReason, hash } = defineProps<{
@@ -48,6 +49,7 @@ const stepUp = useStepUpAction()
 const { download } = usePersonalDataDownload(() => ({ hash }))
 
 const label = computed(() => user ? 'Forget this user' : 'Delete my account')
+const go = computed(() => user ? label.value : 'Permanently delete my account')
 const working = ref(false)
 
 function ownConfirm() {
@@ -60,11 +62,11 @@ function ownConfirm() {
       { text: 'This deletes your sign-in details, sessions, two-factor sign-in, passkeys, linked accounts and assistant connections.' },
       { text: 'Your content edits stay. Your name is removed from the change history and the security log.' },
       { text: 'If you want a copy of your data, download it first.' },
-      { text: 'This can\'t be undone.', emphasis: 'strong' },
+      cantUndo(),
     ],
     keep: 'Cancel',
     extra: 'Download my data first',
-    go: 'Delete my account',
+    go: go.value,
     tone: 'danger',
     typed: value.trim() ? { noun: own?.emailAddress ? 'email' : 'username', value } : undefined,
   })
@@ -78,10 +80,10 @@ function forgetConfirm(target: NonNullable<typeof user>) {
       { text: 'Their account is deleted, and they are signed out everywhere.', emphasis: 'strong' },
       { text: 'Their name and email are removed from the security log, from the change history, and from any content field that holds exactly their name, email or user address.' },
       { text: 'The edits they made stay, without their name.' },
-      { text: 'This can\'t be undone.', emphasis: 'strong' },
+      cantUndo(),
     ],
     keep: 'Cancel',
-    go: 'Forget this user',
+    go: go.value,
     tone: 'danger',
     typed: value.trim() ? { noun: target.email ? 'email' : 'username', value } : undefined,
   })
@@ -108,7 +110,7 @@ async function erase() {
         title: 'Confirm it\'s you',
         description: user ? `To forget ${user.name}, confirm it's you.` : 'To delete your account, confirm it\'s you.',
         keep: 'Cancel',
-        go: label.value,
+        go: go.value,
         tone: 'danger',
       },
       send: proof => user ? forgetUser($cwa, proof, user.iri) : deleteOwnAccount($cwa, proof),

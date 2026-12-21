@@ -111,6 +111,7 @@ import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import type { MenuEntry } from '#cwa/templates/components/core/ui/menu-entries'
 import type { DialogTab } from '#cwa/templates/components/core/ui/dialog-form'
 import { useCwaConfirm } from '#cwa/composables/cwa-confirm'
+import { cantUndo } from '#cwa/admin/dialogs/cant-undo'
 import { selectedStyleKeys } from '#cwa/composables/internal/cwa-styles'
 import type { CwaStyles } from '#cwa/types'
 
@@ -230,10 +231,10 @@ async function handleDeleteClick() {
       ...(notice ? [{ text: notice }] : []),
       ...(deleteSentence.value ? [{ text: deleteSentence.value, emphasis: 'strong' as const }] : []),
       ...(form.unsavedFields.length ? [{ text: `Your ${form.unsavedFields.length} unsaved ${form.unsavedFields.length === 1 ? 'change is' : 'changes are'} discarded too.` }] : []),
-      { text: 'This can\'t be undone.' },
+      cantUndo(),
     ],
     keep: 'Don\'t delete',
-    go: 'Delete layout',
+    go: 'Permanently delete',
     typed: layoutName.value.trim() ? { noun: 'layout name', value: layoutName.value } : undefined,
   })
   if (!confirmed) {

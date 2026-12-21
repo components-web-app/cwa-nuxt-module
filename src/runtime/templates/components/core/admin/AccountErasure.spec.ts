@@ -102,7 +102,7 @@ describe('Delete my account, in My profile (#620)', () => {
 
     expect(choose).toHaveBeenCalledOnce()
     const options = choose.mock.calls[0]![1]
-    expect(options).toMatchObject({ title: 'Delete your account?', keep: 'Cancel', extra: 'Download my data first', go: 'Delete my account', tone: 'danger', typed: { noun: 'email', value: 'me@example.com' } })
+    expect(options).toMatchObject({ title: 'Delete your account?', keep: 'Cancel', extra: 'Download my data first', go: 'Permanently delete my account', tone: 'danger', typed: { noun: 'email', value: 'me@example.com' } })
     expect(options.lines.map(({ text }: { text: string }) => text)).toEqual([
       'Your account is deleted, and you are signed out everywhere.',
       'This deletes your sign-in details, sessions, two-factor sign-in, passkeys, linked accounts and assistant connections.',
@@ -110,7 +110,7 @@ describe('Delete my account, in My profile (#620)', () => {
       'If you want a copy of your data, download it first.',
       'This can\'t be undone.',
     ])
-    expect(options.lines.at(-1).emphasis).toBe('strong')
+    expect(options.lines.at(-1).emphasis).toBe('danger')
     expect(ready).not.toHaveBeenCalled()
     expect(confirm).not.toHaveBeenCalled()
     expect(fetch).not.toHaveBeenCalled()
@@ -133,7 +133,7 @@ describe('Delete my account, in My profile (#620)', () => {
     const { erase, requests, endSession } = await setup([undefined])
     await erase()
 
-    expect(confirm.mock.calls[0]![0]).toMatchObject({ title: 'Confirm it\'s you', description: 'To delete your account, confirm it\'s you.', keep: 'Cancel', go: 'Delete my account', tone: 'danger' })
+    expect(confirm.mock.calls[0]![0]).toMatchObject({ title: 'Confirm it\'s you', description: 'To delete your account, confirm it\'s you.', keep: 'Cancel', go: 'Permanently delete my account', tone: 'danger' })
     expect(requests()).toEqual([['/me/delete', { password: 'secret' }, 'application/json', 'POST']])
     expect(endSession).toHaveBeenCalledOnce()
     expect(show).toHaveBeenCalledExactlyOnceWith({ tone: 'success', title: 'Your account was deleted' })
@@ -251,6 +251,7 @@ describe('Forget this user, in the user dialog (#620)', () => {
       'The edits they made stay, without their name.',
       'This can\'t be undone.',
     ])
+    expect(options.lines.at(-1).emphasis).toBe('danger')
     expect(confirm.mock.calls[0]![0]).toMatchObject({ description: 'To forget someone, confirm it\'s you.', go: 'Forget this user', tone: 'danger' })
     expect(requests()).toEqual([['/users/0b6f/forget', { password: 'admin-secret', twoFactorCode: '123456' }, 'application/json', 'POST']])
     expect(show).toHaveBeenCalledExactlyOnceWith({ tone: 'success', title: '“someone” was forgotten' })

@@ -32,7 +32,7 @@ function cwaWith(peers: RealtimePeer[] | undefined) {
 
 describe('confirmResourceAction: the resource manager\'s prompts, in the kit confirm, loaded only when asked (#429, #461)', () => {
   test.each([
-    { action: 'delete' as const, options: { title: 'Delete this resource?', description: 'This can\'t be undone.', keep: 'Don\'t delete', go: 'Delete' } },
+    { action: 'delete' as const, options: { title: 'Delete this resource?', lines: [{ text: 'This can\'t be undone.', emphasis: 'danger' }], keep: 'Don\'t delete', go: 'Permanently delete' } },
     { action: 'discard' as const, options: { title: 'Discard this new component?', description: 'It hasn\'t been saved.', keep: 'Keep editing', go: 'Discard' } },
   ])('$action asks with the kit confirm and is confirmed unless cancelled', async ({ action, options }) => {
     reveal.mockResolvedValueOnce({ isCanceled: false, data: 'go' }).mockResolvedValueOnce({ isCanceled: true })
@@ -62,10 +62,9 @@ describe('confirmResourceAction: the resource manager\'s prompts, in the kit con
     expect(view!.peers).toHaveBeenCalledWith(COMPONENT)
     expect(reveal).toHaveBeenCalledWith({
       title: 'Delete this resource?',
-      description: 'This can\'t be undone.',
+      lines: [{ text: 'Sam is editing this.' }, { text: 'This can\'t be undone.', emphasis: 'danger' }],
       keep: 'Don\'t delete',
-      go: 'Delete',
-      lines: [{ text: 'Sam is editing this.' }],
+      go: 'Permanently delete',
     })
   })
 })
@@ -111,7 +110,7 @@ describe('deleting a draft (#461)', () => {
     const { app } = appWith(data)
 
     await confirmResourceAction(app, 'delete', COMPONENT)
-    expect(reveal).toHaveBeenCalledWith(expect.objectContaining({ title: 'Delete this resource?', go: 'Delete' }))
+    expect(reveal).toHaveBeenCalledWith(expect.objectContaining({ title: 'Delete this resource?', go: 'Permanently delete' }))
   })
 })
 

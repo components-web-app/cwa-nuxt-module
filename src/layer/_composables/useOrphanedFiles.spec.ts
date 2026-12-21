@@ -201,9 +201,9 @@ describe('useOrphanedFiles', () => {
       await orphans.deleteRow(orphans.orphanedFiles.rows[0]!)
       expect(mockReveal).toHaveBeenCalledWith({
         title: 'Delete this file?',
-        lines: [{ text: 'It will be checked again first, then permanently deleted from storage, from every adapter where it is orphaned.' }, { text: 'This can\'t be undone.' }],
+        lines: [{ text: 'It will be checked again first, then permanently deleted from storage, from every adapter where it is orphaned.' }, { text: 'This can\'t be undone.', emphasis: 'danger' }],
         keep: 'Don\'t delete',
-        go: 'Delete file',
+        go: 'Permanently delete',
         typed: undefined,
       })
       expect(mockDeleteOrphanedFiles).toHaveBeenCalledTimes(1)
@@ -226,9 +226,9 @@ describe('useOrphanedFiles', () => {
       expect(mockReveal).toHaveBeenCalledTimes(1)
       expect(mockReveal).toHaveBeenCalledWith({
         title: 'Delete 3 orphaned files?',
-        lines: [{ text: 'Each is checked again first, then permanently deleted from storage.' }, { text: 'This can\'t be undone.' }],
+        lines: [{ text: 'Each is checked again first, then permanently deleted from storage.' }, { text: 'This can\'t be undone.', emphasis: 'danger' }],
         keep: 'Don\'t delete',
-        go: 'Delete 3 files',
+        go: 'Permanently delete 3 files',
         typed: { noun: 'number of files', value: '3' },
       })
       expect(mockDeleteOrphanedFiles).toHaveBeenCalledTimes(1)
@@ -247,9 +247,9 @@ describe('useOrphanedFiles', () => {
       await orphans.deleteAll()
       expect(mockReveal).toHaveBeenCalledWith({
         title: 'Delete all 3 orphaned files?',
-        lines: [{ text: 'Everything is checked again first. Whatever is still unused is permanently deleted from storage, including anything that has become unused since the last scan. Unknown files, missing files and invalid files are never deleted.' }, { text: 'This can\'t be undone.' }],
+        lines: [{ text: 'Everything is checked again first. Whatever is still unused is permanently deleted from storage, including anything that has become unused since the last scan. Unknown files, missing files and invalid files are never deleted.' }, { text: 'This can\'t be undone.', emphasis: 'danger' }],
         keep: 'Don\'t delete',
-        go: 'Delete everything',
+        go: 'Permanently delete everything',
         typed: { noun: 'number of files', value: '3' },
       })
       expect(mockDeleteOrphanedFiles).toHaveBeenCalledTimes(1)

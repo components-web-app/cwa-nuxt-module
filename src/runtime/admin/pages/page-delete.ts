@@ -1,5 +1,6 @@
 // The page delete confirm's lines, and the counts of pages and addresses built from a template.
 import { mergeQueryIntoPath } from '#cwa/api/fetcher/query-utils'
+import { cantUndo } from '#cwa/admin/dialogs/cant-undo'
 import type { CwaConfirmLine } from '#cwa/types/confirm'
 import type Cwa from '#cwa/cwa'
 
@@ -58,7 +59,7 @@ export function pageDeleteConfirmLines(facts: PageDeleteFacts, unsaved: number):
   return [
     ...pageDeleteLines(facts),
     ...(unsaved ? [{ text: `Your ${unsaved} unsaved ${plural(unsaved, 'change is', 'changes are')} discarded too.` }] : []),
-    { text: 'This can\'t be undone.', emphasis: 'danger' },
+    cantUndo(),
   ]
 }
 

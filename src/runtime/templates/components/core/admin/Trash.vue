@@ -1,4 +1,4 @@
-<!-- Site settings' Trash tab: deleted components, with Restore, Choose a new place and Delete for good. -->
+<!-- Site settings' Trash tab: deleted components, with Restore, Choose a new place and Permanently delete. -->
 <script setup lang="ts">
 import { computed, nextTick, reactive, ref, useTemplateRef } from 'vue'
 import type { FetchError } from 'ofetch'
@@ -20,6 +20,7 @@ import { formatDateTime } from '#cwa/resources/date-time-input'
 import { useCwa } from '#cwa/composables/cwa'
 import { useCwaConfirm } from '#cwa/composables/cwa-confirm'
 import { useCwaToast } from '#cwa/composables/cwa-toast'
+import { cantUndo } from '#cwa/admin/dialogs/cant-undo'
 
 type Action = 'restore' | 'place' | 'delete'
 
@@ -54,7 +55,7 @@ const rows = computed(() => bin.value?.entries.map((entry) => {
     type: entry.label?.trim() && entry.componentType ? componentTypeName(entry.componentType) : undefined,
     origin: trashOrigin(entry),
     deleted: `Deleted${author ? ` by ${author}` : ''} on ${formatDateTime(entry.deletedAt)}`,
-    removed: entry.removedAt ? `Will be deleted for good from ${formatDateTime(entry.removedAt)}` : undefined,
+    removed: entry.removedAt ? `Will be permanently deleted from ${formatDateTime(entry.removedAt)}` : undefined,
     refusal: refusal?.text,
     note: refusal
       ? undefined
@@ -139,15 +140,15 @@ function choosePlace(row: Row) {
 function deleteForGood(row: Row) {
   return work(row, 'delete', async () => {
     if (!await confirm({
-      title: `Delete “${row.name}” for good?`,
-      lines: [{ text: 'It will be removed from Trash. This can\'t be undone.', emphasis: 'strong' }],
+      title: `Permanently delete “${row.name}”?`,
+      lines: [{ text: 'It will be removed from Trash.' }, cantUndo()],
       keep: 'Keep in Trash',
-      go: 'Delete for good',
+      go: 'Permanently delete',
     })) {
       return
     }
     await deletePosition($cwa, row.entry.position)
-    toast.show({ tone: 'success', title: `“${row.name}” deleted for good` })
+    toast.show({ tone: 'success', title: `“${row.name}” permanently deleted` })
     await removed(row)
   })
 }
@@ -168,7 +169,7 @@ function deleteForGood(row: Row) {
     />
     <template v-else>
       <p class="cwa:mt-0 cwa:mb-section-head cwa:text-helper cwa:text-fg-muted">
-        Components you delete from a page or layout are kept here for a while, so you can put them back. Pages, page data and any component that page data holds are deleted for good straight away.
+        Components you delete from a page or layout are kept here for a while, so you can put them back. Pages, page data and any component that page data holds are permanently deleted straight away.
       </p>
       <p
         v-if="countText"
@@ -263,8 +264,8 @@ function deleteForGood(row: Row) {
                 <CwaUiButton
                   size="sm"
                   tone="danger"
-                  label="Delete for good"
-                  :aria-label="`Delete ${row.name} for good`"
+                  label="Permanently delete"
+                  :aria-label="`Permanently delete ${row.name}`"
                   :loading="isBusy(row, 'delete')"
                   :disabled="!!busy && !isBusy(row, 'delete')"
                   data-testid="trash-delete"

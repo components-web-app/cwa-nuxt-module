@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import type { Ref } from 'vue'
 import { consola as logger } from 'consola'
 import { useCwaConfirm } from '#cwa/composables/cwa-confirm'
+import { cantUndo } from '#cwa/admin/dialogs/cant-undo'
 import type { CwaConfirmOptions } from '#cwa/types/confirm'
 import { statusLabel } from './useOrphanReport'
 
@@ -19,7 +20,7 @@ export interface OrphanDeleteOutcome<TRejected> {
 export function deletionConfirm({ title, lines, go, typed }: { title: string, lines: string[], go: string, typed?: CwaConfirmOptions['typed'] }): CwaConfirmOptions {
   return {
     title,
-    lines: [...lines.map(text => ({ text })), { text: 'This can\'t be undone.' }],
+    lines: [...lines.map(text => ({ text })), cantUndo()],
     keep: 'Don\'t delete',
     go,
     typed,

@@ -10,7 +10,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Changed
 
-- Confirms that ask you to type a name show text under the field only when it cannot match, and "This can't be undone." is bold and red when deleting a page [#817](https://github.com/components-web-app/cwa-nuxt-module/pull/817)
+- Delete confirms: the button says "Permanently delete", or "Move to Trash" when that is where the component goes; "This can't be undone." is bold and red; and text shows under a typed name only when it cannot match [#817](https://github.com/components-web-app/cwa-nuxt-module/pull/817)
 
 ## [2.0.0-alpha.72] - 2026-12-20
 
