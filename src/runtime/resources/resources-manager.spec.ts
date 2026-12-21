@@ -9,6 +9,7 @@ import { FetcherStore } from '#cwa/storage/stores/fetcher/fetcher-store'
 import { ErrorStore } from '#cwa/storage/stores/error/error-store'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 import { confirmResourceAction } from '#cwa/admin/dialogs/resource-confirm'
+import { CwaServices } from '#cwa/cwa-services'
 
 vi.mock('#cwa/templates/components/core/ui/Confirm.vue', () => ({ default: {} }))
 vi.mock('#cwa/admin/dialogs/resource-confirm', async (importOriginal) => {
@@ -32,6 +33,7 @@ function createResourcesManager(opts: { includeAdmin?: boolean, fetcher?: any, r
     getResource: vi.fn(),
     mergeNewResources: vi.fn(),
     resetNewResource: vi.fn(),
+    findAllPublishableIris: vi.fn((iri: string) => [iri]),
   }
   const mockResourcesStore = {
     useStore() {
@@ -70,6 +72,7 @@ function createResourcesManager(opts: { includeAdmin?: boolean, fetcher?: any, r
       }
     : undefined
 
+  const app = createApp({})
   const resourcesManager = new ResourcesManager(
     // @ts-expect-error
     mockCwaFetch,
@@ -79,10 +82,11 @@ function createResourcesManager(opts: { includeAdmin?: boolean, fetcher?: any, r
     opts.fetcher ?? undefined,
     mockAdmin,
     opts.resources ?? undefined,
-    createApp({}),
+    app,
   )
 
   return {
+    app,
     resourcesManager,
     cwaFetch: mockCwaFetch,
     fetchPath: mockFetchPath,
@@ -704,6 +708,88 @@ describe('Resources manager', () => {
       answers[1]!(stillDraftResponse)
       await Promise.all([second, publishing])
       expect(cwaFetch.fetch.mock.calls.map(call => call[1].body)).toEqual([{ html: 'one' }, { html: 'two' }, { publishedAt: 'now' }])
+    })
+
+    describe('a save of the resource that fails stops the publish, so an older version never goes live while the newest typing is unsaved', () => {
+      const serverError = () => Object.assign(new Error('Server Error'), { statusCode: 500 })
+
+      test('a waiting save that fails sends no publish', async () => {
+        const { resourcesManager, cwaFetch, resourcesStoreActions } = createResourcesManager({ includeAdmin: true })
+        resourcesStoreActions.getResource.mockImplementation(publishableThings())
+        cwaFetch.fetch.mockRejectedValueOnce(serverError()).mockResolvedValue(publishedLiveResponse)
+        vi.spyOn(resourcesManager, 'storeResource').mockImplementation(() => {})
+        resourcesManager.registerPendingUpdate('/things/draft', () => resourcesManager.updateResource({ endpoint: '/things/draft?published=false', data: { html: 'last keystroke' } }))
+        const published = await resourcesManager.updateResource({ endpoint: '/things/draft', data: { publishedAt: 'now' } })
+        expect(published).toBeUndefined()
+        expect(cwaFetch.fetch.mock.calls.map(call => call[1].body)).toEqual([{ html: 'last keystroke' }])
+      })
+
+      test('a save already in flight that fails sends no publish', async () => {
+        const { resourcesManager, cwaFetch, resourcesStoreActions } = createResourcesManager({ includeAdmin: true })
+        resourcesStoreActions.getResource.mockImplementation(publishableThings())
+        let failSave: (error: unknown) => void = () => {}
+        cwaFetch.fetch
+          .mockImplementationOnce(() => new Promise((_resolve, reject) => { failSave = reject }))
+          .mockResolvedValue(publishedLiveResponse)
+        vi.spyOn(resourcesManager, 'storeResource').mockImplementation(() => {})
+        const saving = resourcesManager.updateResource({ endpoint: '/things/draft?published=false', data: { html: 'last keystroke' }, source: 'input_1' })
+        const publishing = resourcesManager.updateResource({ endpoint: '/things/draft', data: { publishedAt: 'now' } })
+        await new Promise(resolve => setTimeout(resolve, 0))
+        failSave(serverError())
+        await saving
+        expect(await publishing).toBeUndefined()
+        expect(cwaFetch.fetch).toHaveBeenCalledOnce()
+      })
+
+      test('a save refused with a 412 that a conflict handler takes sends no publish, so it never goes ahead over a conflict', async () => {
+        const { resourcesManager, cwaFetch, resourcesStoreActions, errorStoreActions } = createResourcesManager({ includeAdmin: true })
+        resourcesStoreActions.getResource.mockImplementation(publishableThings())
+        cwaFetch.fetch.mockRejectedValueOnce(Object.assign(new Error('Precondition Failed'), { statusCode: 412, data: { '@id': '/things/draft' } })).mockResolvedValue(publishedLiveResponse)
+        vi.spyOn(resourcesManager, 'storeResource').mockImplementation(() => {})
+        resourcesManager.onPreconditionFailed(() => true)
+        resourcesManager.registerPendingUpdate('/things/draft', () => resourcesManager.updateResource({ endpoint: '/things/draft?published=false', data: { html: 'last keystroke' } }))
+        expect(await resourcesManager.updateResource({ endpoint: '/things/draft', data: { publishedAt: 'now' } })).toBeUndefined()
+        expect(cwaFetch.fetch).toHaveBeenCalledOnce()
+        expect(errorStoreActions.error).not.toHaveBeenCalled()
+      })
+
+      test('a save that failed before the next publish does not stop it once it is saved', async () => {
+        const { resourcesManager, cwaFetch, resourcesStoreActions } = createResourcesManager({ includeAdmin: true })
+        resourcesStoreActions.getResource.mockImplementation(publishableThings())
+        cwaFetch.fetch.mockRejectedValueOnce(serverError()).mockResolvedValue(publishedLiveResponse)
+        vi.spyOn(resourcesManager, 'storeResource').mockImplementation(() => {})
+        await resourcesManager.updateResource({ endpoint: '/things/draft?published=false', data: { html: 'last keystroke' } })
+        expect(await resourcesManager.updateResource({ endpoint: '/things/draft', data: { publishedAt: 'now' } })).toEqual(publishedLiveResponse)
+      })
+
+      test.each([
+        ['/things/draft', 'error'],
+        ['/things/live', 'error'],
+        ['/things/draft', 'conflict'],
+        ['/things/live', 'conflict'],
+      ])('a field of %s whose save is in %s sends no publish', async (holder, status) => {
+        const { app, resourcesManager, cwaFetch, resourcesStoreActions } = createResourcesManager({ includeAdmin: true })
+        app.config.globalProperties.$cwa = { services: new CwaServices() } as never
+        const things = publishableThings()
+        resourcesStoreActions.getResource.mockImplementation((iri: string) => {
+          const stored = things(iri)
+          return iri === holder ? { ...stored, fieldStates: { html: { status, waiting: false, slow: false } } } : stored
+        })
+        resourcesStoreActions.findAllPublishableIris.mockImplementation(() => ['/things/draft', '/things/live'])
+        cwaFetch.fetch.mockResolvedValue(publishedLiveResponse)
+        expect(await resourcesManager.updateResource({ endpoint: '/things/draft', data: { publishedAt: 'now' } })).toBeUndefined()
+        expect(cwaFetch.fetch).not.toHaveBeenCalled()
+      })
+
+      test('a field that is only saving or saved still lets it publish', async () => {
+        const { resourcesManager, cwaFetch, resourcesStoreActions } = createResourcesManager({ includeAdmin: true })
+        const things = publishableThings()
+        resourcesStoreActions.getResource.mockImplementation((iri: string) => ({ ...things(iri), fieldStates: { html: { status: 'saved', waiting: false, slow: false } } }))
+        resourcesStoreActions.findAllPublishableIris.mockImplementation(() => ['/things/draft', '/things/live'])
+        cwaFetch.fetch.mockResolvedValue(publishedLiveResponse)
+        vi.spyOn(resourcesManager, 'storeResource').mockImplementation(() => {})
+        expect(await resourcesManager.updateResource({ endpoint: '/things/draft', data: { publishedAt: 'now' } })).toEqual(publishedLiveResponse)
+      })
     })
 
     test('flushPendingUpdates, used by the presence links, sends every waiting save without resolving held conflicts, and settles once they are sent, so leaving the page never loses an edit (#429)', async () => {

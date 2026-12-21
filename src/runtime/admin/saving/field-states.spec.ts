@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { computed } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
-import { edited, failed, failedSaves, forgetFailedSave, held, cleared, invalid, onFailedSavesChange, retryWrite, settled, skipped, started, succeeded, trackFailedSave, unqueued, violationField, writeRefused, writeSaved } from './field-states'
+import { edited, failed, failedSaves, forgetFailedSave, held, holdsFailedSave, cleared, invalid, onFailedSavesChange, retryWrite, settled, skipped, started, succeeded, trackFailedSave, unqueued, violationField, writeRefused, writeSaved } from './field-states'
 import type { FailedSave } from './field-states'
 import { ResourcesStore } from '#cwa/storage/stores/resources/resources-store'
 import { CwaServices } from '#cwa/cwa-services'
@@ -505,5 +505,39 @@ describe('a whole-resource write refused for a field shows on that field as a fa
     writeSaved(owner, image)
     expect(retryWrite(owner, image, 'file')).toBe(false)
     expect(retry).toHaveBeenCalledOnce()
+  })
+})
+
+describe('a failed save or a conflict on a field stops a publish, but a refused publish\'s own errors never stop it being sent again', () => {
+  test('a field whose save failed, or that holds a conflict, holds a failed save', () => {
+    const page = entry()
+    edited(owner, page, 'title')
+    unqueued(owner, page, 'title')
+    started(owner, page, ['title'])
+    failed(owner, page, ['title'], httpError(500, { detail: 'Boom' }))
+    expect(holdsFailedSave(owner, page, statesOf(page)!)).toBe(true)
+
+    const other = entry()
+    held(owner, other, 'title', { value: 'Theirs' })
+    expect(holdsFailedSave(owner, other, statesOf(other)!)).toBe(true)
+  })
+
+  test('a field in error only because a whole-resource write was refused does not, until it is edited', () => {
+    const image = entry()
+    writeRefused(owner, image, { publishedAt: 'Choose a later time.' }, 422)
+    expect(holdsFailedSave(owner, image, statesOf(image)!)).toBe(false)
+
+    edited(owner, image, 'publishedAt')
+    unqueued(owner, image, 'publishedAt')
+    started(owner, image, ['publishedAt'])
+    failed(owner, image, ['publishedAt'], httpError(500, { detail: 'Boom' }))
+    expect(holdsFailedSave(owner, image, statesOf(image)!)).toBe(true)
+  })
+
+  test('a refused field that also holds a conflict holds a failed save', () => {
+    const image = entry()
+    held(owner, image, 'alt', { value: 'Theirs' })
+    writeRefused(owner, image, { alt: 'Describe it.' }, 422)
+    expect(holdsFailedSave(owner, image, statesOf(image)!)).toBe(true)
   })
 })
