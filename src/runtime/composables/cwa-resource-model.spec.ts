@@ -863,6 +863,110 @@ describe('useCwaResourceModel', () => {
     })
   })
 
+  describe('a save the API stores in its own form', () => {
+    type Stored = Record<string, string>
+
+    function normalising(stored: Record<string, Stored>, normalise: (value: string) => string, answerIri?: string) {
+      const resources = Object.fromEntries(Object.entries(stored).map(([at, data]) => [at, ref({ data: { '@id': at, ...data } })]))
+      mockGetResource.mockImplementation((at: string) => resources[at])
+      mockUpdateResource.mockImplementation(async (event: any) => {
+        const at = answerIri ?? event.endpoint
+        const saved = { '@id': at, ...Object.fromEntries(Object.entries(event.data).map(([field, value]) => [field, normalise(value as string)])) }
+        event.onRequest?.(event.endpoint, Promise.resolve({ resource: saved }))
+        await Promise.resolve()
+        resources[at]!.value = { data: { ...resources[at]!.value.data, ...saved } }
+        return resources[at]!.value.data
+      })
+      return resources
+    }
+
+    async function type(model: { value: unknown }, value: string) {
+      model.value = value
+      await nextTick()
+      vi.runAllTimers()
+      await microtasks()
+    }
+
+    const editor = () => registeredEditors.at(-1) as ModelEditor
+
+    test.each([
+      ['tidied HTML', 'One<br>two', 'One<br />two', (value: string) => value.replace('<br>', '<br />')],
+      ['trimmed text', 'Hello ', 'Hello', (value: string) => value.trim()],
+    ])('%s counts as saved, and the field keeps showing what was typed', async (_, typed, stored, normalise) => {
+      const resources = normalising({ '/my/resource': { title: 'Old' } }, normalise)
+      const { model } = useCwaResourceModel<string>(iri, 'title')
+      await type(model, typed)
+
+      expect(resources['/my/resource']!.value.data.title).toBe(stored)
+      expect(model.value).toBe(typed)
+      expect(editor().hasUnsentChange()).toBe(false)
+      expect(editor().hasLocalChange()).toBe(false)
+    })
+
+    test('typing more is unsaved until it is sent too', async () => {
+      normalising({ '/my/resource': { title: 'Old' } }, value => value.trim())
+      const { model } = useCwaResourceModel<string>(iri, 'title')
+      await type(model, 'Hello ')
+
+      model.value = 'Hello you '
+      expect(editor().hasUnsentChange()).toBe(true)
+      expect(editor().hasLocalChange()).toBe(true)
+      await nextTick()
+      vi.runAllTimers()
+      await microtasks()
+      expect(mockUpdateResource).toHaveBeenCalledTimes(2)
+      expect(editor().hasUnsentChange()).toBe(false)
+    })
+
+    test('a later change of the stored value, by a restore or someone else, is shown and not sent back', async () => {
+      const resources = normalising({ '/my/resource': { title: 'Old' } }, value => value.trim())
+      const { model } = useCwaResourceModel<string>(iri, 'title')
+      await type(model, 'Mine ')
+
+      resources['/my/resource']!.value = { data: { '@id': '/my/resource', 'title': 'Theirs' } }
+      expect(model.value).toBe('Theirs')
+      expect(editor().localAt('/my/resource')).toBeUndefined()
+      expect(editor().hasUnsentChange()).toBe(false)
+      await nextTick()
+      vi.runAllTimers()
+      await microtasks()
+      expect(mockUpdateResource).toHaveBeenCalledOnce()
+
+      await type(model, 'Mine ')
+      expect(model.value).toBe('Mine ')
+      expect(mockUpdateResource).toHaveBeenCalledTimes(2)
+    })
+
+    test('a save that made a draft counts as saved on the draft, and is not sent again when the field moves to it', async () => {
+      normalising({ '/my/resource': { title: 'Old' }, '/my/draft': { title: 'Old' } }, value => value.trim(), '/my/draft')
+      const { model } = useCwaResourceModel<string>(iri, 'title')
+      await type(model, 'Hello ')
+
+      await nextTick()
+      iri.value = '/my/draft'
+      await nextTick()
+      vi.runAllTimers()
+      await microtasks()
+      expect(model.value).toBe('Hello ')
+      expect(editor().hasUnsentChange()).toBe(false)
+      expect(mockUpdateResource).toHaveBeenCalledOnce()
+    })
+
+    test('a save the API refused still counts as unsaved', async () => {
+      normalising({ '/my/resource': { title: 'Old' } }, value => value)
+      mockUpdateResource.mockImplementation(async (event: any) => {
+        event.onRequest?.(event.endpoint, Promise.resolve({ error: new Error('refused') }))
+        await microtasks()
+      })
+      const { model } = useCwaResourceModel<string>(iri, 'title')
+      await type(model, 'Hello')
+
+      expect(model.value).toBe('Hello')
+      expect(editor().hasUnsentChange()).toBe(true)
+      expect(editor().hasLocalChange()).toBe(true)
+    })
+  })
+
   describe('the queue after review (#466)', () => {
     function deferredSaves() {
       const answers: ((resource?: unknown) => void)[] = []
