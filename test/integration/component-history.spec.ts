@@ -404,6 +404,24 @@ describe('viewing an earlier version (#646)', () => {
     expect(view.models[LIVE].model.value).toBe('Not saved')
   })
 
+  test('text the API stores in its own form counts as saved, so an earlier version can be viewed', async () => {
+    const view = setup()
+    await flushPromises()
+    view.answers[`PATCH ${LIVE}`] = ({ body }) => ({ ...view.store.getResource(LIVE)!.data, title: body.title.replace('<br>', '<br />') })
+    view.models[LIVE].model.value = 'One<br>two'
+    await vi.waitFor(() => expect(view.writes()).toHaveLength(1))
+    await flushPromises()
+    expect(view.onPage()).toBe('One<br>two')
+
+    await view.click('item-previous')
+    expect(view.resources.viewedIri).toBe(LIVE)
+    expect(view.wrapper.text()).not.toContain('Save or reset the field')
+
+    await view.click('version-back')
+    expect(view.onPage()).toBe('One<br>two')
+    expect(view.writes()).toHaveLength(1)
+  })
+
   test('someone else\'s save while it is viewed stays underneath, and shows on return', async () => {
     const view = setup()
     await flushPromises()
