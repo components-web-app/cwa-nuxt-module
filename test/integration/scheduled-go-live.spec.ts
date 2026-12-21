@@ -30,7 +30,15 @@ function fakeApi() {
   const drafts: Record<string, { title: string, version: number }> = { [DRAFT]: { title: 'A', version: 1 } }
   const liveBody = (): CwaResource => ({ '@id': LIVE, '@type': 'Title', 'title': live.title, '_metadata': { persisted: true, version: live.version, publishable: { published: true } } })
   const draftBody = (iri: string): CwaResource => ({ '@id': iri, '@type': 'Title', ...drafts[iri], 'publishedResource': LIVE, '_metadata': { persisted: true, version: drafts[iri]!.version, publishable: { published: false } } })
+  let first = false
+  const gone = new Set<string>()
   return {
+    gone,
+    noDraftYet() {
+      delete drafts[DRAFT]
+      live.title = 'A'
+      first = true
+    },
     liveBody,
     draftBody,
     goLive() {
@@ -39,8 +47,12 @@ function fakeApi() {
     },
     read: (iri: string) => (iri === LIVE || !drafts[iri] ? liveBody() : draftBody(iri)),
     write(iri: string, typed: string) {
+      if (gone.has(iri)) {
+        throw Object.assign(new Error('Not Found'), { statusCode: 404 })
+      }
       const title = typed.trim()
-      const target = drafts[iri] ? iri : NEXT_DRAFT
+      const target = drafts[iri] ? iri : first ? DRAFT : NEXT_DRAFT
+      first = false
       drafts[target] = { title, version: (drafts[target]?.version ?? 0) + 1 }
       return draftBody(target)
     },
@@ -49,8 +61,9 @@ function fakeApi() {
   }
 }
 
-async function editingAScheduledDraft({ selected = LIVE } = {}) {
+async function editingAScheduledDraft({ selected = LIVE, draftMadeHere = false } = {}) {
   const server = fakeApi()
+  draftMadeHere && server.noDraftYet()
   const connected: { client?: MercureClient } = {}
   let due = false
   const after = <V>(value: () => V) => new Promise<V>(resolve => setTimeout(() => resolve(value()), ANSWER_MS))
@@ -64,12 +77,12 @@ async function editingAScheduledDraft({ selected = LIVE } = {}) {
     },
   })
   appCwa.current = cwa.$cwa
-  cwa.api.mockImplementation((path: string, { body }: { body: { title: string } }) => {
+  cwa.api.mockImplementation(async (path: string, { body }: { body: { title: string } }) => {
     const saved = server.write(path.split('?')[0]!, body.title)
     return after(() => saved)
   })
   cwa.seed(server.liveBody())
-  cwa.seed(server.draftBody(DRAFT))
+  draftMadeHere || cwa.seed(server.draftBody(DRAFT))
   cwa.select(selected)
   connected.client = cwa.connect()
   await vi.waitFor(() => expect(cwa.cwaFetch.writeHeaders['X-CWA-Client-Id']).toBeDefined())
@@ -97,6 +110,7 @@ async function editingAScheduledDraft({ selected = LIVE } = {}) {
     remoteChange: field.remoteChange,
     async publishedElsewhere(gap: number) {
       server.goLive()
+      server.gone.add(DRAFT)
       hooks.hub.deliver({ ...server.liveBody(), _metadata: { ...server.liveBody()._metadata, lastWrite: OTHER_TAB } })
       gap && await new Promise(resolve => setTimeout(resolve, gap))
       hooks.hub.deliver({ '@id': DRAFT })
@@ -108,11 +122,13 @@ async function editingAScheduledDraft({ selected = LIVE } = {}) {
       hooks.hub.deliver({ ...body, _metadata: { ...body._metadata, lastWrite: OTHER_TAB } })
     },
     restored() {
+      server.gone.delete(DRAFT)
       server.drafts[DRAFT] = { title: 'A', version: 5 }
       cwa.seed(server.draftBody(DRAFT))
     },
     deletedElsewhere() {
       delete server.drafts[DRAFT]
+      server.gone.add(DRAFT)
       hooks.hub.deliver({ '@id': DRAFT })
     },
     reread: () => connected.client!.revalidate([DRAFT]),
@@ -247,6 +263,23 @@ describe('someone else ends the draft while this admin is typing in it', () => {
 
     expect(page.shown).toStrictEqual([...text].map((_, i) => `A${text.slice(0, i + 1)}`))
     expect(page.server.drafts[NEXT_DRAFT]?.title).toBe(`A${text}`)
+  })
+
+  test.each([
+    ['published', (page: Awaited<ReturnType<typeof editingAScheduledDraft>>) => page.publishedElsewhere(30)],
+    ['deleted', (page: Awaited<ReturnType<typeof editingAScheduledDraft>>) => page.deletedElsewhere()],
+  ])('a draft this window made by typing on the live component is %s: every letter stays on screen and goes to a new draft', async (_, end) => {
+    const page = await editingAScheduledDraft({ draftMadeHere: true })
+    await page.type('b')
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(page.server.drafts[DRAFT]?.title).toBe('Ab')
+
+    setTimeout(() => void end(page), 90)
+    await page.type(text)
+    await vi.advanceTimersByTimeAsync(3000)
+
+    expect(page.shown.slice(1)).toStrictEqual([...text].map((_, i) => `Ab${text.slice(0, i + 1)}`))
+    expect(page.server.drafts[NEXT_DRAFT]?.title).toBe(`Ab${text}`)
   })
 
   test('a deleted draft that comes back from the Trash takes its own saves again', async () => {
