@@ -310,12 +310,15 @@ export default class ResourceStackManager {
   }
 
   public selectFromModule(dispatchClick: () => void) {
+    const cancel = (event: Event) => event.preventDefault()
+    window.addEventListener('click', cancel, true)
     this.moduleSelecting = true
     try {
       dispatchClick()
     }
     finally {
       this.moduleSelecting = false
+      window.removeEventListener('click', cancel, true)
     }
   }
 
