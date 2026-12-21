@@ -8,6 +8,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 - `cwa make:component` runs without prompts when given the name and `--type`, with flags for each behaviour, `--json`, `--help` and exit code 2 for a usage error; the API command it prints ends `--no-interaction` [#816](https://github.com/components-web-app/cwa-nuxt-module/pull/816)
 
+### Changed
+
+- Confirms that ask you to type a name show text under the field only when it cannot match, and "This can't be undone." is bold and red when deleting a page [#817](https://github.com/components-web-app/cwa-nuxt-module/pull/817)
+
 ## [2.0.0-alpha.72] - 2026-12-20
 
 ### Added
