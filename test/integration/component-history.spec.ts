@@ -219,6 +219,20 @@ describe('listing a component\'s versions (#646)', () => {
   })
 
   test.each([
+    ['once its versions are listed', true],
+    ['while its versions are still loading', false],
+  ])('a selection that leaves a component and is back on it in the same moment, %s, still lists its versions', async (_, listedFirst) => {
+    const view = setup()
+    listedFirst && await flushPromises()
+    view.select(OTHER)
+    view.select(LIVE)
+    await flushPromises()
+    expect(view.position()).toBe('3 of 3')
+    expect(view.wrapper.text()).not.toContain('No changes to this component have been kept')
+    expect(view.lists().every(({ resource }) => resource === LIVE)).toBe(true)
+  })
+
+  test.each([
     [404, 'The change history isn’t turned on for this site.', false],
     [403, 'Your account can’t see the change history.', false],
     [500, 'The history couldn’t be loaded.', true],
