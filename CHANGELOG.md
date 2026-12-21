@@ -4,6 +4,12 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+## [2.0.0-alpha.74] - 2026-12-21
+
+### Fixed
+
+- Text typed just before pressing Add, + Draft or Add and publish is no longer lost [#823](https://github.com/components-web-app/cwa-nuxt-module/pull/823)
+
 ## [2.0.0-alpha.73] - 2026-12-21
 
 ### Added
@@ -1028,7 +1034,8 @@ Needs api-components-bundle 2.0.0-alpha.54.
 
 - First tagged release of `@cwa/nuxt`; releases are now published from `v*` tags ([7c61b7c](https://github.com/components-web-app/cwa-nuxt-module/commit/7c61b7ce331ec4a0cb8e76951a5de2ff806ed07a))
 
-[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.73...HEAD
+[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.74...HEAD
+[2.0.0-alpha.74]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.73...v2.0.0-alpha.74
 [2.0.0-alpha.73]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.72...v2.0.0-alpha.73
 [2.0.0-alpha.72]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.71...v2.0.0-alpha.72
 [2.0.0-alpha.71]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.70...v2.0.0-alpha.71

@@ -170,6 +170,7 @@ async function open({ editor, path, group = true, navigated = false, prepare }: 
   mercure.setFetcher(fetcher)
   mercure.setRequestCount(resourcesManager.requestCount)
   const store = resourcesStoreDef.useStore()
+  const mercureStore = mercureStoreDef.useStore()
   const $cwa = holder.cwa = {
     services: new CwaServices(),
     realtimeConfig: undefined,
@@ -188,14 +189,14 @@ async function open({ editor, path, group = true, navigated = false, prepare }: 
 
   await fetcher.fetchRoute(route as never)
   if (!path) {
-    mercureStoreDef.useStore().hub = HUB
+    mercureStore.hub = HUB
     wrapper = mount(ComponentGroup, { props: { reference: 'primary', location: PAGE }, attachTo: document.body, global: { components: { CwaComponentTitle } } })
   }
   await settle()
   setActivePinia(pinia)
   !navigated && mercure.init()
   await vi.waitFor(() => expect(hub.instances.length).toBeGreaterThan(0), { timeout: 5000 })
-  watchRealtime({ $cwa: $cwa as never, nuxtApp, resourcesStore: store, mercureStore: mercureStoreDef.useStore(), setSink: sink => mercure.setSink(sink) })
+  watchRealtime({ $cwa: $cwa as never, nuxtApp, resourcesStore: store, mercureStore, setSink: sink => mercure.setSink(sink) })
   editor && await vi.waitFor(() => expect(writeHeaders['X-CWA-Client-Id']).toBeDefined(), { timeout: 10000 })
 
   const deliver = (...iris: string[]) => iris.forEach(iri => hub.deliver(editor ? api.asWriter(iri) : api.update(iri)))
