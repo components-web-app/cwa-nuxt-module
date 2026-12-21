@@ -6,6 +6,8 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Fixed
 
+- In Firefox, Enter on a link in edit mode opens its menu [#828](https://github.com/components-web-app/cwa-nuxt-module/pull/828)
+- In Safari and Firefox, a field partly out of view in the manager bar scrolls into view when it takes the focus [#828](https://github.com/components-web-app/cwa-nuxt-module/pull/828)
 - A field keeps what was typed on a draft when the save that made the draft is answered later; a precaution, as nothing was lost in a browser [#827](https://github.com/components-web-app/cwa-nuxt-module/pull/827)
 
 ## [2.0.0-alpha.75] - 2026-12-21
