@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Fixed
+
+- In Safari, placing a clone of a link no longer opens that link [#825](https://github.com/components-web-app/cwa-nuxt-module/pull/825)
+
 ## [2.0.0-alpha.74] - 2026-12-21
 
 ### Fixed
