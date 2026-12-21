@@ -324,7 +324,7 @@ export class RemoteChanges {
 
     const handled = afterRemoval.map(after => after?.())
     if (unsaved.length) {
-      const saved = live && await this.$cwa.resourcesManager.updateResource({ endpoint: `${liveIri}?published=false`, data: patch })
+      const saved = live && await this.$cwa.resourcesManager.updateResource({ endpoint: `${liveIri}?published=false`, data: patch, requestCompleteFn: answer => unsaved.forEach(editor => editor.handOver(answer?.['@id'])) })
       saved && unsaved.forEach(editor => editor.moveTo(live['@id'], saved['@id']))
       moved(!!saved)
     }

@@ -50,6 +50,7 @@ export interface ModelEditor {
   localPatch: () => unknown
   discardLocal: () => void
   adopt: (value: unknown) => void
+  handOver: (to: string | undefined) => void
   moveTo: (from: string, to: string) => void
   carryTo: (from: string, to: string) => void
   submit: () => Promise<void>

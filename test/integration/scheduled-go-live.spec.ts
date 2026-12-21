@@ -87,10 +87,14 @@ async function editingAScheduledDraft({ selected = LIVE, draftMadeHere = false }
   connected.client = cwa.connect()
   await vi.waitFor(() => expect(cwa.cwaFetch.writeHeaders['X-CWA-Client-Id']).toBeDefined())
   let field!: ReturnType<typeof useCwaResourceModel<string>>
+  const rendered: unknown[] = []
   mounted.push(mount(defineComponent({
     setup() {
       field = useCwaResourceModel<string>(cwa.resourceStackManager.currentIri, 'title')
-      return () => field.model.value
+      return () => {
+        rendered.push(field.model.value)
+        return field.model.value
+      }
     },
   })))
   const shown: unknown[] = []
@@ -105,6 +109,7 @@ async function editingAScheduledDraft({ selected = LIVE, draftMadeHere = false }
     server,
     type,
     shown,
+    rendered,
     model: field.model,
     currentIri: cwa.resourceStackManager.currentIri,
     remoteChange: field.remoteChange,
@@ -148,6 +153,21 @@ afterEach(async () => {
   mounted.splice(0).forEach(wrapper => wrapper.unmount())
   await vi.runOnlyPendingTimersAsync()
   vi.useRealTimers()
+})
+
+describe('typing alone on a live component while its first save makes the draft', () => {
+  test('the field never shows less than was typed, so a caret on the page stays where the typing is', async () => {
+    const page = await editingAScheduledDraft({ draftMadeHere: true })
+    await page.type('b')
+    await vi.advanceTimersByTimeAsync(260)
+    page.rendered.splice(0)
+    await page.type('cdefghij')
+    await vi.advanceTimersByTimeAsync(1000)
+
+    expect(page.server.drafts[DRAFT]?.title).toBe('Abcdefghij')
+    expect(page.currentIri.value).toBe(DRAFT)
+    expect(page.rendered.filter((value, i) => i && !String(value).startsWith(String(page.rendered[i - 1])))).toStrictEqual([])
+  })
 })
 
 describe('a scheduled draft goes live while someone is typing in it', () => {
@@ -275,9 +295,11 @@ describe('someone else ends the draft while this admin is typing in it', () => {
     expect(page.server.drafts[DRAFT]?.title).toBe('Ab')
 
     setTimeout(() => void end(page), 90)
+    page.rendered.splice(0)
     await page.type(text)
     await vi.advanceTimersByTimeAsync(3000)
 
+    expect(page.rendered.filter((value, i) => i && !String(value).startsWith(String(page.rendered[i - 1])))).toStrictEqual([])
     expect(page.shown.slice(1)).toStrictEqual([...text].map((_, i) => `Ab${text.slice(0, i + 1)}`))
     expect(page.server.drafts[NEXT_DRAFT]?.title).toBe(`Ab${text}`)
   })
