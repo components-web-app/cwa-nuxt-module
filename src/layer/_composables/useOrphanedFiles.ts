@@ -121,7 +121,7 @@ export function useOrphanedFiles() {
       deletionConfirm({
         title: 'Delete this file?',
         lines: ['It will be checked again first, then permanently deleted from storage, from every adapter where it is orphaned.'],
-        go: 'Delete file',
+        go: 'Permanently delete',
       }),
       { paths: [row.path] },
       orphanedFiles.rows.filter(({ path }) => path === row.path),
@@ -140,7 +140,7 @@ export function useOrphanedFiles() {
       deletionConfirm({
         title: `Delete ${rows.length} orphaned ${rows.length === 1 ? 'file' : 'files'}?`,
         lines: ['Each is checked again first, then permanently deleted from storage.'],
-        go: `Delete ${filesLabel(rows.length)}`,
+        go: `Permanently delete ${filesLabel(rows.length)}`,
         typed: { noun: 'number of files', value: String(rows.length) },
       }),
       { paths: rows.map(row => row.path) },
@@ -159,7 +159,7 @@ export function useOrphanedFiles() {
       deletionConfirm({
         title: `Delete all ${totalCount.value} orphaned files?`,
         lines: ['Everything is checked again first. Whatever is still unused is permanently deleted from storage, including anything that has become unused since the last scan. Unknown files, missing files and invalid files are never deleted.'],
-        go: 'Delete everything',
+        go: 'Permanently delete everything',
         typed: { noun: 'number of files', value: String(totalCount.value) },
       }),
       { all: true },

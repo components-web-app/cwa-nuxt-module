@@ -41,6 +41,7 @@ function createComponentHistory($cwa: Cwa) {
   const notice = ref<HistoryNotice>()
   const preview = shallowRef<RestorePreview>()
   const viewed = shallowRef<ChangeHistoryVersion>()
+  const timesCleared = ref(0)
   let request = 0
   let turns = 0
 
@@ -216,11 +217,12 @@ function createComponentHistory($cwa: Cwa) {
     leave()
     pages.value = {}
     total.value = 0
+    timesCleared.value++
   }, { flush: 'sync' })
   window.addEventListener('keydown', onKeydown)
   onScopeDispose(() => window.removeEventListener('keydown', onKeydown))
 
-  return { entry, position, total, keptDays, loading, unavailable, notice, preview, viewed, ownerIri, open, load, show, leave, restored }
+  return { entry, position, total, keptDays, loading, unavailable, notice, preview, viewed, timesCleared, open, load, show, leave, restored }
 }
 
 export function useComponentHistory($cwa: Cwa) {

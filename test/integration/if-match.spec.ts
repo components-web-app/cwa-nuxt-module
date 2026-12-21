@@ -231,6 +231,25 @@ describe('ResourcesManager: optimistic concurrency with If-Match (api-components
     expect(sent().map(({ path, ifMatch }) => ({ path, ifMatch }))).toStrictEqual([{ path: LIVE, ifMatch: '"3"' }])
   })
 
+  test('text the API stored in its own form is not in conflict with another admin\'s later change, which is shown', async () => {
+    const { seed, api, cwaFetch } = setup({ realtime: true })
+    await vi.waitFor(() => expect(cwaFetch.writeHeaders['X-CWA-Client-Id']).toBeDefined())
+    seed({ '@id': TITLE, '@type': 'Title', 'title': 'old', '_metadata': { persisted: true, version: 2 } })
+    api.mockResolvedValueOnce({ '@id': TITLE, '@type': 'Title', 'title': 'One<br />two', '_metadata': { persisted: true, version: 3 } })
+    const field = editTitle(ref(TITLE))
+    field.model.value = 'One<br>two'
+    await vi.waitFor(() => expect(field.state.value.status).toBe('saved'))
+    await flushPromises()
+    expect(field.model.value).toBe('One<br>two')
+
+    await hooks.deliver({ '@id': TITLE, '@type': 'Title', 'title': 'theirs', '_metadata': { persisted: true, version: 4, ...THEIRS } })
+    await flushPromises()
+
+    expect(field.remoteChange.value).toBeUndefined()
+    expect(field.model.value).toBe('theirs')
+    expect(api).toHaveBeenCalledOnce()
+  })
+
   describe('a 412 for an admin with real-time co-editing', () => {
     async function realtimeSetup() {
       const context = setup({ realtime: true })

@@ -147,12 +147,12 @@ export const useCwaResourceUpload = (iri: ComputedRef<string | undefined>, { fie
   }
 
   async function confirmDelete() {
-    const { confirmResourceAction } = await import('#cwa/admin/dialogs/resource-confirm')
+    const [{ confirmResourceAction }, { cantUndo }] = await Promise.all([import('#cwa/admin/dialogs/resource-confirm'), import('#cwa/admin/dialogs/cant-undo')])
     return confirmResourceAction(vueApp, {
       title: `Delete this ${label.toLowerCase()}?`,
-      description: 'This can\'t be undone.',
+      lines: [cantUndo()],
       keep: 'Don\'t delete',
-      go: 'Delete',
+      go: 'Permanently delete',
     })
   }
 

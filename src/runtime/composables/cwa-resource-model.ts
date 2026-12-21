@@ -66,20 +66,28 @@ export function useCwaResourceModel<T, S = T>(iri: Ref<string | undefined>, prop
   const isNestedProperty = computed(() => Array.isArray(property) ? property.length > 1 : rootProperty.value !== property)
 
   const localValueWithIri = ref<{ [iri: string]: T | null | undefined }>({})
+  const savedAs = ref<{ [iri: string]: { stored: unknown } | undefined }>({})
   const localValue = computed({
     get() {
-      if (!iri.value) {
-        return undefined
-      }
-      return localValueWithIri.value[iri.value]
+      return iri.value ? localAt(iri.value) : undefined
     },
     set(newValue: T | null | undefined) {
-      if (!iri.value) {
+      if (!iri.value || (isSaved(iri.value) && isEqual(localAt(iri.value), newValue))) {
         return
       }
+      savedAs.value[iri.value] = undefined
       localValueWithIri.value[iri.value] = newValue
     },
   })
+
+  function localAt(at: string) {
+    const saved = savedAs.value[at]
+    return saved && !isEqual(storedAt(at), saved.stored) ? undefined : localValueWithIri.value[at]
+  }
+
+  function isSaved(at: string | undefined) {
+    return !!at && !!savedAs.value[at] && localAt(at) !== undefined
+  }
 
   const pendingSubmit = ref(false)
 
@@ -114,6 +122,11 @@ export function useCwaResourceModel<T, S = T>(iri: Ref<string | undefined>, prop
 
   function resourceAt(at: string | undefined) {
     return at === iri.value ? resource.value : at ? $cwa.resources.getResource(at).value : undefined
+  }
+
+  function storedAt(at: string | undefined) {
+    const data = resourceAt(at)?.data
+    return data ? get(data, property) : undefined
   }
 
   type States = Parameters<Parameters<typeof writeFieldStates>[0]>[0]
@@ -217,7 +230,7 @@ export function useCwaResourceModel<T, S = T>(iri: Ref<string | undefined>, prop
     const submittingResource = resourceAt(submittingIri)
     const extra = submittingResource && ops?.alsoSend?.(rootValue(newLocalValue, submittingIri), submittingIri)
     const hasExtra = !!extra && Object.keys(extra).length > 0
-    if (submittingResource === undefined || (!isSubmitting.value && !hasExtra && isUnchanged(submittingResource.data ? get(submittingResource.data, property) : undefined, newLocalValue))) {
+    if (submittingResource === undefined || (!isSubmitting.value && !hasExtra && isUnchanged(storedAt(submittingIri), newLocalValue))) {
       pendingSubmit.value = debouncing || queue.hasWaiting()
       record(submittingIri, (states, target, field) => states.skipped($cwa, target, field))
       submittingIri === iri.value && !debouncing && isEqual(localValue.value, newLocalValue) && resetValue()
@@ -257,11 +270,24 @@ export function useCwaResourceModel<T, S = T>(iri: Ref<string | undefined>, prop
       moveLocalValue(submittingIri, newResource['@id'])
     }
 
-    isEqual(storeValue.value, submittingValue) && isEqual(storeValue.value, localValue.value) && resetValue()
+    if (isEqual(storeValue.value, submittingValue) && isEqual(storeValue.value, localValue.value)) {
+      resetValue()
+    }
+    else if (newResource && !failed && !local) {
+      markSaved(newIriReturned ? newResource['@id'] : submittingIri, newLocalValue)
+    }
     return newResource?.['@id']
   }
 
+  function markSaved(at: string, sent: unknown) {
+    const local = localValueWithIri.value[at]
+    if (local !== undefined && !isHeld() && isEqual(local, sent)) {
+      savedAs.value[at] = { stored: storedAt(at) }
+    }
+  }
+
   function moveLocalValue(from: string, to: string) {
+    savedAs.value[to] = undefined
     localValueWithIri.value[to] = localValueWithIri.value[from]
     resetValue(from)
   }
@@ -271,11 +297,12 @@ export function useCwaResourceModel<T, S = T>(iri: Ref<string | undefined>, prop
     if (!useIri) {
       return
     }
+    savedAs.value[useIri] = undefined
     localValueWithIri.value[useIri] = undefined
   }
 
   const unwatchLocalValue = watch(localValue, (newLocalValue) => {
-    if (newLocalValue === undefined) {
+    if (newLocalValue === undefined || isSaved(iri.value)) {
       return
     }
     if (debounced) {
@@ -332,10 +359,10 @@ export function useCwaResourceModel<T, S = T>(iri: Ref<string | undefined>, prop
     iri: () => iri.value,
     field: () => rootProperty.value,
     property: Array.isArray(property) ? property.join('.') : property,
-    localAt: at => localValueWithIri.value[at],
+    localAt,
     value: data => get(data, property),
-    hasLocalChange: () => localValue.value !== undefined,
-    hasUnsentChange: () => pendingSubmit.value || (localValue.value !== undefined && !isSubmitting.value),
+    hasLocalChange: () => localValue.value !== undefined && !isSaved(iri.value),
+    hasUnsentChange: () => pendingSubmit.value || (localValue.value !== undefined && !isSubmitting.value && !isSaved(iri.value)),
     localPatch: () => rootValue(localValue.value),
     discardLocal: () => {
       cancelPending()
@@ -355,7 +382,7 @@ export function useCwaResourceModel<T, S = T>(iri: Ref<string | undefined>, prop
   const unregisterEditor = registerModelEditor($cwa, editor)
 
   function retry() {
-    if (localValue.value === undefined) {
+    if (localValue.value === undefined || isSaved(iri.value)) {
       record(iri.value, (states, target, field) => states.retryWrite($cwa, target, field))
       return Promise.resolve()
     }

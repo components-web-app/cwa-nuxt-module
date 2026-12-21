@@ -219,6 +219,20 @@ describe('listing a component\'s versions (#646)', () => {
   })
 
   test.each([
+    ['once its versions are listed', true],
+    ['while its versions are still loading', false],
+  ])('a selection that leaves a component and is back on it in the same moment, %s, still lists its versions', async (_, listedFirst) => {
+    const view = setup()
+    listedFirst && await flushPromises()
+    view.select(OTHER)
+    view.select(LIVE)
+    await flushPromises()
+    expect(view.position()).toBe('3 of 3')
+    expect(view.wrapper.text()).not.toContain('No changes to this component have been kept')
+    expect(view.lists().every(({ resource }) => resource === LIVE)).toBe(true)
+  })
+
+  test.each([
     [404, 'The change history isn’t turned on for this site.', false],
     [403, 'Your account can’t see the change history.', false],
     [500, 'The history couldn’t be loaded.', true],
@@ -388,6 +402,24 @@ describe('viewing an earlier version (#646)', () => {
     expect(view.wrapper.get('[data-testid="version-notice"]').text()).toBe('Save or reset the field that isn’t saved first.')
     expect(view.resources.viewedIri).toBeUndefined()
     expect(view.models[LIVE].model.value).toBe('Not saved')
+  })
+
+  test('text the API stores in its own form counts as saved, so an earlier version can be viewed', async () => {
+    const view = setup()
+    await flushPromises()
+    view.answers[`PATCH ${LIVE}`] = ({ body }) => ({ ...view.store.getResource(LIVE)!.data, title: body.title.replace('<br>', '<br />') })
+    view.models[LIVE].model.value = 'One<br>two'
+    await vi.waitFor(() => expect(view.writes()).toHaveLength(1))
+    await flushPromises()
+    expect(view.onPage()).toBe('One<br>two')
+
+    await view.click('item-previous')
+    expect(view.resources.viewedIri).toBe(LIVE)
+    expect(view.wrapper.text()).not.toContain('Save or reset the field')
+
+    await view.click('version-back')
+    expect(view.onPage()).toBe('One<br>two')
+    expect(view.writes()).toHaveLength(1)
   })
 
   test('someone else\'s save while it is viewed stays underneath, and shows on return', async () => {

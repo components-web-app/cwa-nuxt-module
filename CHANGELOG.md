@@ -4,6 +4,25 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+## [2.0.0-alpha.73] - 2026-12-21
+
+### Added
+
+- `cwa make:component` runs without prompts when given the name and `--type`, with flags for each behaviour, `--json`, `--help` and exit code 2 for a usage error; the API command it prints ends `--no-interaction` [#816](https://github.com/components-web-app/cwa-nuxt-module/pull/816)
+
+### Changed
+
+- Delete confirms: the button says "Permanently delete", or "Move to Trash" when that is where the component goes; "This can't be undone." is bold and red; and text shows under a typed name only when it cannot match [#817](https://github.com/components-web-app/cwa-nuxt-module/pull/817)
+- A Copy button's icon becomes a tick once it has copied, or an error sign when it could not [#818](https://github.com/components-web-app/cwa-nuxt-module/pull/818)
+
+### Fixed
+
+- Component groups can be selected in production on a site that doesn't set `vue.compilerOptions.comments`, so components can be added, cloned and moved there; the setting is no longer needed [#819](https://github.com/components-web-app/cwa-nuxt-module/pull/819)
+- The History tab no longer says no changes have been kept when the selection moves away and back while an edit creates its draft [#820](https://github.com/components-web-app/cwa-nuxt-module/pull/820)
+- Text the API stores in its own form, such as a line break, counts as saved: History shows earlier versions after it, and another admin's later change no longer raises a false conflict [#821](https://github.com/components-web-app/cwa-nuxt-module/pull/821)
+- Choosing a draft that was never published in the "Unpublished on this page" list selects it from outside edit mode too, and drafts in the layout say so [#822](https://github.com/components-web-app/cwa-nuxt-module/pull/822)
+- On a wide screen Edit and Done sit at the far left of the top bar, with the count of unpublished drafts to their right [#822](https://github.com/components-web-app/cwa-nuxt-module/pull/822)
+
 ## [2.0.0-alpha.72] - 2026-12-20
 
 ### Added
@@ -1009,7 +1028,8 @@ Needs api-components-bundle 2.0.0-alpha.54.
 
 - First tagged release of `@cwa/nuxt`; releases are now published from `v*` tags ([7c61b7c](https://github.com/components-web-app/cwa-nuxt-module/commit/7c61b7ce331ec4a0cb8e76951a5de2ff806ed07a))
 
-[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.72...HEAD
+[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.73...HEAD
+[2.0.0-alpha.73]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.72...v2.0.0-alpha.73
 [2.0.0-alpha.72]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.71...v2.0.0-alpha.72
 [2.0.0-alpha.71]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.70...v2.0.0-alpha.71
 [2.0.0-alpha.70]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.69...v2.0.0-alpha.70

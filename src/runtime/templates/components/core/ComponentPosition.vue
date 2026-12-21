@@ -1,6 +1,6 @@
 <!-- Renders a component position: its component (draft, live or one being added), or a placeholder while editing. -->
 <template>
-  <!--cwa-start-->
+  <component :is="elementsStart" />
   <ResourceLoader
     v-if="componentIri"
     ref="resourceLoaderRef"
@@ -12,12 +12,13 @@
     :name="resource?.data?.pageDataProperty"
     :iri="iri"
   />
-  <!--cwa-end-->
+  <component :is="elementsEnd" />
 </template>
 
 <script setup lang="ts">
 import { computed, defineAsyncComponent, ref, toRef, useTemplateRef, watchEffect } from 'vue'
 import ResourceLoader from './ResourceLoader.vue'
+import { elementsEnd, elementsStart } from './element-markers'
 import { useCwa, useCwaResource } from '#imports'
 import { useCwaResourceManageable } from '#cwa/composables/internal/cwa-resource-manageable'
 import type { IriProp } from '#cwa/composables/cwa-resource'
@@ -25,6 +26,8 @@ import type { ManageableResourceOps } from '#cwa/admin/manageable-resource'
 import { isNewResource, NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
 
 const ComponentPlaceholder = defineAsyncComponent(() => import('./ComponentPlaceholder.vue'))
+
+defineOptions({ inheritAttrs: false })
 
 const $cwa = useCwa()
 const props = defineProps<IriProp>()

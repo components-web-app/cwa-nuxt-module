@@ -479,7 +479,7 @@ describe('useCwaResourceUpload', () => {
       vi.mocked(createConfirmDialog).mockReturnValue({ reveal } as any)
       const { handleInputDeleteFile } = useCwaResourceUpload(iri, { label: 'Image' })
       await handleInputDeleteFile()
-      expect(reveal).toHaveBeenCalledWith({ title: 'Delete this image?', description: 'This can\'t be undone.', keep: 'Don\'t delete', go: 'Delete' })
+      expect(reveal).toHaveBeenCalledWith({ title: 'Delete this image?', lines: [{ text: 'This can\'t be undone.', emphasis: 'danger' }], keep: 'Don\'t delete', go: 'Permanently delete' })
     })
 
     test('does not call updateResource when dialog is cancelled', async () => {

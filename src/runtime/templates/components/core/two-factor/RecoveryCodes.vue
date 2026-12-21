@@ -3,8 +3,8 @@
 import LiveRegion from '#cwa/templates/components/core/ui/LiveRegion.vue'
 import { computed } from 'vue'
 import CwaUiButton from '../../ui/Button.vue'
-import CopyGlyph from '../ui/CopyGlyph.vue'
 import { createAnnouncer } from '../ui/announce'
+import { useCopyFeedback } from '../ui/copy-feedback'
 import { recoveryCodesFile } from '#cwa/api/auth/two-factor'
 import { saveFile } from '#cwa/utils/save-file'
 
@@ -14,17 +14,12 @@ const { codes, site } = defineProps<{
 }>()
 
 const { message, announce } = createAnnouncer()
+const { copy, icon } = useCopyFeedback()
 
 const file = computed(() => recoveryCodesFile(codes, site))
 
-async function copy() {
-  try {
-    await navigator.clipboard.writeText(codes.join('\n'))
-    announce('Recovery codes copied')
-  }
-  catch {
-    announce('The recovery codes couldn\'t be copied. Select them and copy them yourself.')
-  }
+async function copyCodes() {
+  announce(await copy(codes.join('\n')) ? 'Recovery codes copied' : 'The recovery codes couldn\'t be copied. Select them and copy them yourself.')
 }
 
 function download() {
@@ -56,9 +51,9 @@ function download() {
     <div class="cwa:flex cwa:flex-wrap cwa:gap-actions">
       <CwaUiButton
         label="Copy codes"
-        :icon="CopyGlyph"
+        :icon="icon"
         data-testid="recovery-codes-copy"
-        @click="copy"
+        @click="copyCodes"
       />
       <CwaUiButton
         label="Download .txt"

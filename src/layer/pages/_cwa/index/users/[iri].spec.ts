@@ -1232,7 +1232,8 @@ describe('admin user dialog (#461)', () => {
 
       expect(mockConfirm).toHaveBeenCalledWith(expect.objectContaining({
         title: 'Delete “someone”?',
-        go: 'Delete user',
+        lines: [{ text: 'This can\'t be undone.', emphasis: 'danger' }],
+        go: 'Permanently delete',
         keep: 'Don\'t delete',
         typed: { noun: 'email', value: 'old@example.com' },
       }))

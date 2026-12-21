@@ -95,7 +95,7 @@ describe('usePageDelete, deleting a page or page data from its dialog', () => {
     expect(remove.checkingDelete.value).toBe(false)
     expect(mocks.confirm).toHaveBeenCalledWith(expect.objectContaining({
       title: 'Delete “Home”?',
-      go: 'Delete page',
+      go: 'Permanently delete',
       typed: { noun: 'page name', value: 'Home' },
       lines: expect.arrayContaining([{ text: 'Ann is editing this.' }, { text: 'Your 1 unsaved change is discarded too.' }]),
     }))

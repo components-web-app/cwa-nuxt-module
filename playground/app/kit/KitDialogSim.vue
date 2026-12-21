@@ -65,7 +65,7 @@ const dialogKind = computed(() => {
 const confirm = useCwaConfirm()
 
 async function deletePage() {
-  const go = await confirm({ title: `Delete ${title.value}?`, description: 'Its route is kept, and visitors to it get “Page not found”.', keep: 'Keep it', go: 'Delete page', tone: 'danger' })
+  const go = await confirm({ title: `Delete ${title.value}?`, description: 'Its route is kept, and visitors to it get “Page not found”.', keep: 'Keep it', go: 'Permanently delete', tone: 'danger' })
   result.value = go ? 'Delete confirmed (nothing deleted in the kit)' : 'Delete cancelled'
 }
 

@@ -47,29 +47,46 @@ export function registeredIriOf($cwa: Cwa, iri: string): string | undefined {
 }
 
 export const SELECT_DRAFT_WAIT_MS = 1000
+export const SELECT_GIVE_UP_MS = 5000
 
 function select($cwa: Cwa, target: string) {
   $cwa.admin.eventBus.emit('selectResource', target)
   instancesOf($cwa, target)[0]?.value.find(element => element.nodeType === 1)?.scrollIntoView?.({ block: 'center' })
 }
 
-export function selectOnPage($cwa: Cwa, iri: string) {
+function isOnPage($cwa: Cwa, iri: string) {
+  const current = $cwa.resources.currentResources
+  return [iri, ...$cwa.resources.findAllPublishableIris(iri)].some(each => !!current[each])
+}
+
+export function selectOnPage($cwa: Cwa, iri: string, onMissing?: () => void) {
   const target = registeredIriOf($cwa, iri)
-  if (!target) {
-    return false
-  }
   if ($cwa.admin.isEditing) {
-    select($cwa, target)
-    return true
+    target ? select($cwa, target) : onMissing?.()
+    return !!target
+  }
+  if (!target && !isOnPage($cwa, iri)) {
+    onMissing?.()
+    return false
   }
   $cwa.admin.toggleEdit(true)
   const finish = (chosen: string | undefined) => {
     stop()
     clearTimeout(timeout)
-    chosen && select($cwa, chosen)
+    if ($cwa.admin.isEditing) {
+      chosen ? select($cwa, chosen) : onMissing?.()
+    }
   }
-  const stop = watch(() => registryOf($cwa).get(iri)?.size, size => size && finish(iri))
-  const timeout = setTimeout(() => finish(registeredIriOf($cwa, iri)), SELECT_DRAFT_WAIT_MS)
+  const hasElement = () => [...(registryOf($cwa).get(iri) ?? [])].some(elements => elements.value.some(element => element.nodeType === 1))
+  const stop = watch(hasElement, shown => shown && finish(iri))
+  let timeout = setTimeout(() => {
+    const chosen = registeredIriOf($cwa, iri)
+    if (chosen) {
+      finish(chosen)
+      return
+    }
+    timeout = setTimeout(() => finish(registeredIriOf($cwa, iri)), SELECT_GIVE_UP_MS - SELECT_DRAFT_WAIT_MS)
+  }, SELECT_DRAFT_WAIT_MS)
   return true
 }
 

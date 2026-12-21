@@ -25,13 +25,13 @@ exports[`ComponentGroup > snapshots > should match snapshot IF resource is not f
   data-v-app=""
 >
   
-  <!--cwa-start-->
+  <undefined-stub />
   <div>
     <editorwarning-stub>
        The location provided \`mockLocation\` is not a current resource 
     </editorwarning-stub>
   </div>
-  <!--cwa-end-->
+  <undefined-stub />
   
 </div>
 `;
@@ -41,7 +41,7 @@ exports[`ComponentGroup > snapshots > should match snapshot IF there are compone
   data-v-app=""
 >
   
-  <!--cwa-start-->
+  <undefined-stub />
   
   <resourceloader-stub
     componentprefix=""
@@ -59,7 +59,7 @@ exports[`ComponentGroup > snapshots > should match snapshot IF there are compone
     uicomponent="[object Object]"
   />
   
-  <!--cwa-end-->
+  <undefined-stub />
   
 </div>
 `;
@@ -69,13 +69,13 @@ exports[`ComponentGroup > snapshots > should match snapshot IF there are no comp
   data-v-app=""
 >
   
-  <!--cwa-start-->
+  <undefined-stub />
   <div>
     <editorwarning-stub>
        The location provided \`mockLocation\` is not a current resource 
     </editorwarning-stub>
   </div>
-  <!--cwa-end-->
+  <undefined-stub />
   
 </div>
 `;
@@ -85,7 +85,7 @@ exports[`ComponentGroup > snapshots > should match snapshot IF user is logged in
   data-v-app=""
 >
   
-  <!--cwa-start-->
+  <undefined-stub />
   <editplaceholder-stub
     info="This group is part of the page template. Add components to it on the template."
     label="Empty group"
@@ -95,7 +95,7 @@ exports[`ComponentGroup > snapshots > should match snapshot IF user is logged in
       screen-reader-action="Add a component to this group"
     />
   </editplaceholder-stub>
-  <!--cwa-end-->
+  <undefined-stub />
   
 </div>
 `;

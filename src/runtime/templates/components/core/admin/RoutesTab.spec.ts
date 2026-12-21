@@ -688,7 +688,7 @@ describe('RoutesTab', () => {
         title: 'Delete the route /conference/programme?',
         lines: [{ text: 'Visitors to /conference/programme get “Page not found”.' }],
         keep: 'Don\'t delete',
-        go: 'Delete route',
+        go: 'Permanently delete',
         typed: undefined,
       })
       expect(itemPage.deleteResource).toHaveBeenCalledWith(undefined, expect.any(Function), true)
@@ -1014,7 +1014,7 @@ describe('RoutesTab', () => {
         title: 'Delete the old address /shaker?',
         lines: [{ text: 'Its 1 old address goes too.' }],
         keep: 'Don\'t delete',
-        go: 'Delete',
+        go: 'Permanently delete',
         typed: { noun: 'old address', value: '/shaker' },
       })
       expect(cwa.resourcesManager.deleteResource).toHaveBeenCalledWith({ endpoint: '/_/routes//shaker', requestCompleteFn: expect.any(Function) }, true)

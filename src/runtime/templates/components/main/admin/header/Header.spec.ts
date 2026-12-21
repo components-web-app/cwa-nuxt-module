@@ -76,6 +76,8 @@ vi.mock('./_parts/top-bar-measure', () => ({
   })),
 }))
 
+const { showToast } = vi.hoisted(() => ({ showToast: vi.fn() }))
+vi.mock('#cwa/composables/cwa-toast', () => ({ useCwaToast: () => ({ show: showToast, dismiss: vi.fn() }) }))
 const { selectOnPage } = vi.hoisted(() => ({ selectOnPage: vi.fn(() => true) }))
 vi.mock('#cwa/admin/editing/manageable-instances', async importOriginal => ({ ...(await importOriginal<object>()), selectOnPage }))
 
@@ -133,6 +135,9 @@ function buildResources(overrides: Record<string, any> = {}) {
     isLoading: { value: false },
     newResource: { value: null },
     currentResources: {},
+    layoutIri: { value: '/_/layouts/1' },
+    getChildIris: () => [],
+    findAllPublishableIris: (iri: string) => [iri],
     displayPageIri: { value: '/_/pages/uuid-self' },
     getResource: () => computed(() => ({ apiState: { status: CwaResourceApiStatuses.SUCCESS } })),
     ...overrides,
@@ -540,9 +545,38 @@ describe('Header', () => {
       ])
 
       await menu.props('items')[0].onSelect()
-      expect(selectOnPage).toHaveBeenCalledWith(expect.anything(), '/component/a?draft')
+      expect(selectOnPage).toHaveBeenCalledWith(expect.anything(), '/component/a?draft', expect.any(Function))
       await menu.props('items')[2].onSelect()
-      expect(selectOnPage).toHaveBeenLastCalledWith(expect.anything(), NEW_RESOURCE_IRI)
+      expect(selectOnPage).toHaveBeenLastCalledWith(expect.anything(), NEW_RESOURCE_IRI, expect.any(Function))
+    })
+
+    test.each([[false, 'Edit'], [true, 'Done']])('editing %s, on a wide screen %s is at the far left with the count of unpublished drafts to its right', (isEditing, label) => {
+      mockCwa({ admin: buildAdmin({ isEditing }), resources: buildResources({ currentResources: { '/component/a': { data: { '@type': 'Text', '_metadata': { publishable: { published: false } } } } } }) })
+      const start = mountHeader().get('[data-testid="header-start"]')
+      const [first, second] = start.findAll('button')
+
+      expect(first!.text()).toBe(label)
+      expect(second!.attributes('data-testid')).toBe('unpublished-count')
+    })
+
+    test('a draft in the layout says so in the list, also when its position holds the live version, and one that is not showing is named in a message', async () => {
+      const draft = (type: string) => ({ data: { '@type': type, '_metadata': { publishable: { published: false } } } })
+      const children: Record<string, string[]> = { '/_/layouts/1': ['/_/component_groups/1'], '/_/component_groups/1': ['/component/live'] }
+      mockCwa({ resources: buildResources({
+        currentResources: { '/component/draft': draft('Logo'), '/component/page': draft('Text') },
+        getChildIris: (iri: string) => children[iri] ?? [],
+        findAllPublishableIris: (iri: string) => iri === '/component/draft' ? ['/component/live', '/component/draft'] : [iri],
+      }) })
+      const wrapper = mountHeader()
+      const items = wrapper.findAllComponents({ name: 'CwaUiMenu' }).find(each => each.props('label') === 'Unpublished on this page')!.props('items') as MenuItem[]
+
+      expect(items.map(({ label, description }) => [label, description])).toEqual([['Logo', 'Draft · in the layout'], ['Text', 'Draft']])
+
+      await items[0]!.onSelect!()
+      const [, , onMissing] = selectOnPage.mock.lastCall as unknown as [unknown, string, () => void]
+      expect(showToast).not.toHaveBeenCalled()
+      onMissing()
+      expect(showToast).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ title: 'Logo isn’t showing on this page' }))
     })
 
     test('a content editor gets Edit, but not the page settings, which only a content admin can change (#634)', () => {

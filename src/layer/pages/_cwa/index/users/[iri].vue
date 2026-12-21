@@ -354,6 +354,7 @@ import type { MenuEntry } from '#cwa/templates/components/core/ui/menu-entries'
 import type { DialogTab } from '#cwa/templates/components/core/ui/dialog-form'
 import { buttonLooks } from '#cwa/templates/components/core/ui/kit-looks'
 import type { RouteLocationRaw } from 'vue-router'
+import { cantUndo } from '#cwa/admin/dialogs/cant-undo'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
 import type { CwaFieldState } from '#cwa/storage/stores/resources/state'
 
@@ -629,10 +630,10 @@ async function handleDeleteClick() {
     title: `Delete “${username.value || email || dialogTitle.value}”?`,
     lines: [
       ...(form.unsavedFields.length ? [{ text: `Your ${form.unsavedFields.length} unsaved ${form.unsavedFields.length === 1 ? 'change is' : 'changes are'} discarded too.` }] : []),
-      { text: 'This can\'t be undone.' },
+      cantUndo(),
     ],
     keep: 'Don\'t delete',
-    go: 'Delete user',
+    go: 'Permanently delete',
     typed: email.trim() ? { noun: 'email', value: email } : undefined,
   })
   if (!confirmed) {
