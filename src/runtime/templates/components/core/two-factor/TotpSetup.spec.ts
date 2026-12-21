@@ -67,13 +67,15 @@ describe('the authenticator setup (#657)', () => {
 describe('the recovery codes (#657)', () => {
   const codes = ['AAAA-BBBB', 'CCCC-DDDD', 'EEEE-FFFF']
 
-  test('lists every code once, copies them one a line and announces it', async () => {
+  test('lists every code once, copies them one a line, shows a tick and announces it', async () => {
     const writeText = vi.fn(async () => undefined)
     vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
     vi.useFakeTimers()
     const wrapper = mount(RecoveryCodes, { props: { codes, site: 'example.com' }, attachTo: document.body })
     expect(wrapper.findAll('[data-testid="recovery-code"]').map(item => item.text())).toEqual(codes)
     await wrapper.get('[data-testid="recovery-codes-copy"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="recovery-codes-copy"] [data-glyph="saved"]').exists()).toBe(true)
     await vi.runAllTimersAsync()
     expect(writeText).toHaveBeenCalledWith('AAAA-BBBB\nCCCC-DDDD\nEEEE-FFFF')
     expect(wrapper.get('[data-testid="recovery-codes-announcer"]').text()).toBe('Recovery codes copied')

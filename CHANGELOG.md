@@ -8,6 +8,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 - `cwa make:component` runs without prompts when given the name and `--type`, with flags for each behaviour, `--json`, `--help` and exit code 2 for a usage error; the API command it prints ends `--no-interaction` [#816](https://github.com/components-web-app/cwa-nuxt-module/pull/816)
 
+### Changed
+
+- A Copy button's icon becomes a tick once it has copied, or an error sign when it could not [#818](https://github.com/components-web-app/cwa-nuxt-module/pull/818)
+
 ### Fixed
 
 - Component groups can be selected in production on a site that doesn't set `vue.compilerOptions.comments`, so components can be added, cloned and moved there; the setting is no longer needed [#819](https://github.com/components-web-app/cwa-nuxt-module/pull/819)
