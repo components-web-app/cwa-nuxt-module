@@ -5,6 +5,7 @@ import type { ComponentHistory } from './admin/editing/component-history'
 import type { CloneMode } from './admin/clone/clone-mode'
 import type { RealtimeLoader } from './resources/realtime-view'
 import type { ModelEditor } from './resources/model-editors'
+import type { FieldSaver } from './resources/field-savers'
 import type { InstanceRegistry } from './admin/editing/manageable-instances'
 import type { AdminBar } from './admin/editing/one-bar'
 import type { ManagerPanel } from './admin/editing/manager-panel'
@@ -22,6 +23,7 @@ export interface CwaServiceTypes {
   componentHistory: ComponentHistory
   realtimeView: RealtimeLoader
   modelEditors: Set<ModelEditor>
+  fieldSavers: Set<FieldSaver>
   wentLiveDrafts: Map<string, string>
   manageableInstances: InstanceRegistry
   oneBar: Ref<AdminBar>

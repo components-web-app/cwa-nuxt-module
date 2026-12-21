@@ -4,6 +4,12 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+## [2.0.0-alpha.77] - 2026-12-21
+
+### Added
+
+- `useCwaFieldSaver`, for an editor whose text the site's server saves: Publish and leaving the page ask that server to save first, and the bar shows the save; and `createCwaServerFetch` for server code to call the API [#831](https://github.com/components-web-app/cwa-nuxt-module/pull/831)
+
 ## [2.0.0-alpha.76] - 2026-12-21
 
 ### Fixed
@@ -1054,7 +1060,8 @@ Needs api-components-bundle 2.0.0-alpha.54.
 
 - First tagged release of `@cwa/nuxt`; releases are now published from `v*` tags ([7c61b7c](https://github.com/components-web-app/cwa-nuxt-module/commit/7c61b7ce331ec4a0cb8e76951a5de2ff806ed07a))
 
-[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.76...HEAD
+[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.77...HEAD
+[2.0.0-alpha.77]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.76...v2.0.0-alpha.77
 [2.0.0-alpha.76]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.75...v2.0.0-alpha.76
 [2.0.0-alpha.75]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.74...v2.0.0-alpha.75
 [2.0.0-alpha.74]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.73...v2.0.0-alpha.74
