@@ -5,12 +5,12 @@ exports[`ComponentPosition > snapshots > should match snapshot with ResourceLoad
   data-v-app=""
 >
   
-  <!--cwa-start-->
+  <undefined-stub />
   <resourceloader-stub
     componentprefix="CwaComponent"
     iri="test"
   />
-  <!--cwa-end-->
+  <undefined-stub />
   
 </div>
 `;
