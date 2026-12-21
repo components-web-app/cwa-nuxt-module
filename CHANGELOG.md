@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Fixed
+
+- The admin menu opens at once, with a skeleton in place of Data until the API answers, so a slow API no longer hides Sign out [#824](https://github.com/components-web-app/cwa-nuxt-module/pull/824)
+
 ## [2.0.0-alpha.74] - 2026-12-21
 
 ### Fixed
