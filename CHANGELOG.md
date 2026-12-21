@@ -9,6 +9,8 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 - Letters typed while your own Publish is answered stay on screen and go to a new draft [#829](https://github.com/components-web-app/cwa-nuxt-module/pull/829)
 - Letters typed in a live title on the page while its first save makes the draft stay where they were typed; they could jump to the end of the title [#829](https://github.com/components-web-app/cwa-nuxt-module/pull/829)
 - Text being typed on a draft is kept, and saved as a new draft, when that draft goes live on schedule or someone else publishes or deletes it [#829](https://github.com/components-web-app/cwa-nuxt-module/pull/829)
+- In Firefox, Enter on a link in edit mode opens its menu [#828](https://github.com/components-web-app/cwa-nuxt-module/pull/828)
+- In Safari and Firefox, a field partly out of view in the manager bar scrolls into view when it takes the focus [#828](https://github.com/components-web-app/cwa-nuxt-module/pull/828)
 - A field keeps what was typed on a draft when the save that made the draft is answered later; a precaution, as nothing was lost in a browser [#827](https://github.com/components-web-app/cwa-nuxt-module/pull/827)
 
 ## [2.0.0-alpha.75] - 2026-12-21
