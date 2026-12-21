@@ -43,9 +43,9 @@ describe('what deleting a page does (#461)', () => {
   test('the confirm adds the unsaved changes and that it cannot be undone, last', () => {
     expect(pageDeleteConfirmLines({ template: false, hasRoute: false }, 3)).toEqual([
       { text: 'Your 3 unsaved changes are discarded too.' },
-      { text: 'This can\'t be undone.' },
+      { text: 'This can\'t be undone.', emphasis: 'danger' },
     ])
-    expect(pageDeleteConfirmLines({ template: false, hasRoute: false }, 0)).toEqual([{ text: 'This can\'t be undone.' }])
+    expect(pageDeleteConfirmLines({ template: false, hasRoute: false }, 0)).toEqual([{ text: 'This can\'t be undone.', emphasis: 'danger' }])
   })
 })
 

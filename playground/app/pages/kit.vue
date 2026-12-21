@@ -320,7 +320,7 @@ async function confirmTyped() {
     lines: [
       { text: '14 pages built from this template are deleted too. Visitors to their 14 addresses get “Page not found”.', emphasis: 'strong' },
       { text: 'The route /kitchens/shaker is kept, and visitors to it get “Page not found”.', emphasis: 'muted' },
-      { text: 'This can\'t be undone.' },
+      { text: 'This can\'t be undone.', emphasis: 'danger' },
     ],
     keep: 'Don\'t delete',
     go: 'Delete page',

@@ -58,7 +58,7 @@ export function pageDeleteConfirmLines(facts: PageDeleteFacts, unsaved: number):
   return [
     ...pageDeleteLines(facts),
     ...(unsaved ? [{ text: `Your ${unsaved} unsaved ${plural(unsaved, 'change is', 'changes are')} discarded too.` }] : []),
-    { text: 'This can\'t be undone.' },
+    { text: 'This can\'t be undone.', emphasis: 'danger' },
   ]
 }
 
