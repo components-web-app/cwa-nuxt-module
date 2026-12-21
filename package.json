@@ -18,7 +18,11 @@
       "types": "./dist/types.d.mts",
       "import": "./dist/module.mjs"
     },
-    "./layer": "./dist/layer/nuxt.config.ts"
+    "./layer": "./dist/layer/nuxt.config.ts",
+    "./server": {
+      "types": "./dist/runtime/server/public.d.ts",
+      "import": "./dist/runtime/server/public.js"
+    }
   },
   "main": "./dist/module.mjs",
   "directories": {
@@ -28,6 +32,9 @@
     "*": {
       ".": [
         "./dist/types.d.mts"
+      ],
+      "server": [
+        "./dist/runtime/server/public.d.ts"
       ]
     }
   },
