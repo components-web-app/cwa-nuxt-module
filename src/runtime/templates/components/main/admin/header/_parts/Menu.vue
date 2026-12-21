@@ -30,6 +30,7 @@
           :id="panelId"
           ref="menu"
           aria-label="Admin menu"
+          class="cwa:text-light"
           :class="onPhone ? 'cwa:admin-font cwa:fixed cwa:inset-y-0 cwa:left-0 cwa:z-dialog cwa:w-[85vw] cwa:max-w-sm cwa:overflow-y-auto cwa:overscroll-contain cwa:bg-dark cwa:pt-6 cwa:pb-12 cwa:px-8' : 'cwa:absolute cwa:z-10 cwa:-top-1.5 cwa:-right-2 cwa:bg-dark cwa:pt-6 cwa:pb-12 cwa:px-12 cwa:w-[90vw] cwa:max-w-lg cwa:origin-top-right'"
           @keydown.esc="closeToToggle"
           @focusout="closeOnFocusLeaving"

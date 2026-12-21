@@ -206,6 +206,12 @@ describe('on a phone the menu slides over the page from the left', () => {
     expect(document.activeElement?.textContent?.trim()).toBe('Dashboard')
   })
 
+  test('it sets its own text colour, as outside the header its headings would take the site\'s', async () => {
+    const { panel } = await opened()
+
+    expect(panel.className).toContain('cwa:text-light')
+  })
+
   test('the hamburger is a square tap area as tall as the top bar, its glyph centred in it', () => {
     wrapper = mountMenu()
     const toggle = wrapper.get('button').classes()

@@ -1,7 +1,7 @@
 <!-- The manager bar's Info tab: ID, Copy ID, usage and Delete. -->
 <script lang="ts" setup>
 import { CwaResourceTypes, getPublishedResourceState, getResourceTypeFromIri } from '#cwa/resources/resource-utils'
-import { computed, ref, watch } from 'vue'
+import { computed, inject, ref, watch } from 'vue'
 import { useNuxtApp } from '#app/nuxt'
 import { useCwaResourceManagerTab } from '#cwa/composables/cwa-resource-manager-tab'
 import { DEFAULT_TAB_ORDER } from '#cwa/admin/manager-tabs-resolver'
@@ -10,6 +10,7 @@ import { hasTrash, trashablePositions, useComponentTrash } from '#cwa/admin/comp
 import { fetchComponentUsage } from '#cwa/admin/components/component-usage'
 import type { ComponentUsage } from '#cwa/admin/components/component-usage'
 import type { CwaConfirmLine } from '#cwa/types/confirm'
+import { tabMetaOnlyKey } from '#cwa/templates/components/core/ui/field-keys'
 import CwaUiBadge from '#cwa/templates/components/ui/Badge.vue'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import CwaUiInput from '#cwa/templates/components/ui/Input.vue'
@@ -31,6 +32,8 @@ const { moveToTrash } = useComponentTrash($cwa)
 const disableButton = ref(false)
 const blocked = computed(() => publishBlocked($cwa))
 const usage = ref<ComponentUsage>()
+const trashExists = ref(false)
+const metaOnly = inject(tabMetaOnlyKey, false)
 
 const isPersistedComponent = computed(() => !!iri.value
   && getResourceTypeFromIri(iri.value) === CwaResourceTypes.COMPONENT
@@ -42,10 +45,26 @@ watch([iri, isPersistedComponent], async ([currentIri, persisted]) => {
     return
   }
   const fetched = await fetchComponentUsage($cwa, currentIri)
-  if (iri.value === currentIri) {
-    usage.value = fetched
+  if (iri.value !== currentIri) {
+    return
+  }
+  usage.value = fetched
+  if (!metaOnly && goesStraightToTrash(fetched)) {
+    trashExists.value = await hasTrash($cwa)
   }
 }, { immediate: true })
+
+function draftState(): DraftState {
+  const data = resource.value?.data
+  if (getPublishedResourceState(resource.value ?? {}) !== false) {
+    return undefined
+  }
+  return typeof data?.publishedResource === 'string' ? 'live' : 'never'
+}
+
+function goesStraightToTrash(used?: ComponentUsage) {
+  return used?.total === 1 && trashablePositions(used).size === 1 && !blocked.value && draftState() !== 'live'
+}
 
 type DeleteChoice = 'here' | 'draft' | 'all'
 type DraftState = 'live' | 'never' | undefined
@@ -156,10 +175,9 @@ async function deleteSelected(componentIri: string) {
   const trash = { here: !!positionIri && trashable.has(positionIri), all: total > 0 && trashable.size === total }
   const name = $cwa.admin.resourceStackManager.currentStackItem.value?.displayName || 'Component'
   const refreshEndpoints = $cwa.resources.getRefreshEndpointsForDelete(componentIri)
-  const publishedResource = resource.value?.data?.publishedResource
-  const liveIri = getPublishedResourceState(resource.value ?? {}) === false && typeof publishedResource === 'string' ? publishedResource : undefined
+  const draft = draftState()
+  const liveIri = draft === 'live' ? resource.value?.data?.publishedResource : undefined
   const here = !!positionIri && total > 1
-  const draft: DraftState = liveIri ? 'live' : getPublishedResourceState(resource.value ?? {}) === false ? 'never' : undefined
   if (trash.all && !here && draft !== 'live') {
     return moveToTrash(componentIri, name, [...trashable])
   }
@@ -238,7 +256,10 @@ const isAddingNew = computed(() => {
 })
 
 const deleteLabel = computed(() => {
-  return isAddingNew.value ? 'Discard' : 'Delete'
+  if (isAddingNew.value) {
+    return 'Discard'
+  }
+  return trashExists.value && goesStraightToTrash(usage.value) ? 'Move to Trash' : 'Delete'
 })
 </script>
 

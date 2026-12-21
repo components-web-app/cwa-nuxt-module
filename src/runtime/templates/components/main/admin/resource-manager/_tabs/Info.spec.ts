@@ -4,6 +4,7 @@ import { enableAutoUnmount, mount, flushPromises } from '@vue/test-utils'
 import { computed, ref } from 'vue'
 import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
 import { axe } from '../../../../../../../../test/utils/axe'
+import { tabMetaOnlyKey } from '#cwa/templates/components/core/ui/field-keys'
 import InfoTab from './Info.vue'
 import { CwaResourceTypes } from '#cwa/resources/resource-utils'
 
@@ -732,6 +733,69 @@ describe('Info tab — where the API has a Trash', () => {
     expect(mocks.moveToTrash.mock.calls).toEqual([['/component/abc', 'Text', [P1]]])
     expect(mockCwa.resourcesManager.deleteResource).not.toHaveBeenCalled()
     expect(mockCwa.admin.emptyStack).toHaveBeenCalledTimes(1)
+  })
+
+  async function label() {
+    const wrapper = mountInfoTab()
+    await flushPromises()
+    return wrapper.get('[data-testid="component-delete"] button').text()
+  }
+
+  test.each([
+    ['a component', () => {}],
+    ['a draft that has never been published', () => draftOf()],
+  ])('the button says Move to Trash for %s it moves there without asking', async (_name, given) => {
+    given()
+    usedIn([P1])
+    expect(await label()).toBe('Move to Trash')
+  })
+
+  test.each([
+    ['it is in several places', () => usedIn([P1, P2])],
+    ['it is the draft of a live component', () => {
+      draftOf('/component/live')
+      usedIn([P1])
+    }],
+    ['page data holds it', () => usedIn([], { pageData: 1 })],
+    ['the API has no Trash', () => {
+      mocks.hasTrash.mockResolvedValue(false)
+      usedIn([P1])
+    }],
+    ['they can\'t publish', () => {
+      canPublish.value = false
+      draftOf()
+      usedIn([P1])
+    }],
+  ])('the button says Delete when a question comes first because %s', async (_why, given) => {
+    given()
+    expect(await label()).toBe('Delete')
+  })
+
+  test('mounted only to learn the tab\'s name, it never asks the API about Trash', async () => {
+    usedIn([P1])
+    mount(InfoTab, { global: { provide: { [tabMetaOnlyKey]: true } } })
+    await flushPromises()
+
+    expect(mockCwa.fetch).toHaveBeenCalled()
+    expect(mocks.hasTrash).not.toHaveBeenCalled()
+  })
+
+  test('another component selected while the first is still being checked never takes its label', async () => {
+    let answer: (value: boolean) => void = () => undefined
+    mocks.hasTrash.mockReturnValueOnce(new Promise((resolve) => {
+      answer = resolve
+    }))
+    usedIn([P1])
+    const wrapper = mountInfoTab()
+    await flushPromises()
+    iri.value = '/component/other'
+    resourceData.value = { '@id': iri.value, '_metadata': { persisted: true } }
+    usedIn([P1, P2])
+    await flushPromises()
+    answer(true)
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="component-delete"] button').text()).toBe('Delete')
   })
 
   test('the bar stays open when nothing moved', async () => {
