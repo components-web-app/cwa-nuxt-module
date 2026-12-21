@@ -2603,6 +2603,11 @@
   transition-timing-function: var(--tw-ease, var(--cwa-default-transition-timing-function));
   transition-duration: var(--tw-duration, var(--cwa-default-transition-duration));
 }
+.cwa\:transition-\[scale\,opacity\] {
+  transition-property: scale,opacity;
+  transition-timing-function: var(--tw-ease, var(--cwa-default-transition-timing-function));
+  transition-duration: var(--tw-duration, var(--cwa-default-transition-duration));
+}
 .cwa\:transition-\[stroke\] {
   transition-property: stroke;
   transition-timing-function: var(--tw-ease, var(--cwa-default-transition-timing-function));
@@ -4179,6 +4184,17 @@
     .cwa\:dark\:hover\:text-white:hover {
       color: var(--cwa-color-white);
     }
+  }
+}
+@starting-style {
+  .cwa\:starting\:scale-50 {
+    --tw-scale-x: 50%;
+    --tw-scale-y: 50%;
+    --tw-scale-z: 50%;
+    scale: var(--tw-scale-x) var(--tw-scale-y);
+  }
+  .cwa\:starting\:opacity-0 {
+    opacity: 0%;
   }
 }
 @media (pointer: coarse) {
