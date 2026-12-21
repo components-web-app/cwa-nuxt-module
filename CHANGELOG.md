@@ -12,6 +12,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 - A Copy button's icon becomes a tick once it has copied, or an error sign when it could not [#818](https://github.com/components-web-app/cwa-nuxt-module/pull/818)
 
+### Fixed
+
+- The History tab no longer says no changes have been kept when the selection moves away and back while an edit creates its draft [#820](https://github.com/components-web-app/cwa-nuxt-module/pull/820)
+
 ## [2.0.0-alpha.72] - 2026-12-20
 
 ### Added
