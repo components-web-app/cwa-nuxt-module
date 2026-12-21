@@ -4,6 +4,8 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+## [2.0.0-alpha.73] - 2026-12-21
+
 ### Added
 
 - `cwa make:component` runs without prompts when given the name and `--type`, with flags for each behaviour, `--json`, `--help` and exit code 2 for a usage error; the API command it prints ends `--no-interaction` [#816](https://github.com/components-web-app/cwa-nuxt-module/pull/816)
@@ -1026,7 +1028,8 @@ Needs api-components-bundle 2.0.0-alpha.54.
 
 - First tagged release of `@cwa/nuxt`; releases are now published from `v*` tags ([7c61b7c](https://github.com/components-web-app/cwa-nuxt-module/commit/7c61b7ce331ec4a0cb8e76951a5de2ff806ed07a))
 
-[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.72...HEAD
+[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.73...HEAD
+[2.0.0-alpha.73]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.72...v2.0.0-alpha.73
 [2.0.0-alpha.72]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.71...v2.0.0-alpha.72
 [2.0.0-alpha.71]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.70...v2.0.0-alpha.71
 [2.0.0-alpha.70]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.69...v2.0.0-alpha.70
