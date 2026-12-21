@@ -32,7 +32,7 @@ export interface FieldStateBookkeeping {
 const SLOW_AFTER = 1000
 const PRECONDITION_FAILED = 'Someone else saved this first, so your change was not saved.'
 
-function bookkeepingOf(owner: FieldStateOwner): FieldStateBookkeeping {
+function bookkeepingOf(owner: Owner): FieldStateBookkeeping {
   return owner.services.get('fieldStates', () => ({ flights: new Map(), refused: new Map() }))
 }
 
@@ -277,6 +277,11 @@ export function writeRefused(owner: FieldStateOwner, iri: Iri, messages: Record<
     put(owner, iri, field, next)
   }
   bookkeepingOf(owner).refused.set(iri, refused)
+}
+
+export function holdsFailedSave(owner: Owner, iri: string, states: Record<string, CwaFieldState>) {
+  const refused = bookkeepingOf(owner).refused.get(iri)
+  return Object.entries(states).some(([field, state]) => state.status === 'conflict' || (state.status === 'error' && toRaw(state) !== refused?.written.get(field)))
 }
 
 export function retryWrite(owner: FieldStateOwner, iri: Iri, field: string) {

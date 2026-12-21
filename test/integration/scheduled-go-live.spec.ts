@@ -149,6 +149,7 @@ async function editingAScheduledDraft({ selected = LIVE, draftMadeHere = false }
       due = true
     },
     publish: () => cwa.resourcesManager.updateResource({ endpoint: DRAFT, data: { publishedAt: 'now' } }),
+    publishes: () => cwa.sent().filter(({ body }) => body.publishedAt),
     saved: () => cwa.sent().map(({ path, body }) => [path, body.title]),
   }
 }
@@ -191,6 +192,24 @@ describe('typing on while this admin\'s own Publish is answered', () => {
     expect(page.model.value).toBe('Abcdefgh')
     expect(page.server.live.title).toBe('Ab')
     expect(page.server.drafts[NEXT_DRAFT]?.title).toBe('Abcdefgh')
+  })
+})
+
+describe('a save that fails as this admin presses Publish', () => {
+  test('nothing is published and the draft is kept, so the older text never goes live while the newest typing is unsaved', async () => {
+    const page = await editingAScheduledDraft({ selected: DRAFT })
+    page.server.write = () => {
+      throw Object.assign(new Error('Server Error'), { statusCode: 500 })
+    }
+    await page.type('b')
+    const published = page.publish()
+    await vi.advanceTimersByTimeAsync(2000)
+
+    expect(await published).toBeUndefined()
+    expect(page.publishes()).toStrictEqual([])
+    expect(page.server.live.title).toBe('Live')
+    expect(page.server.drafts[DRAFT]?.title).toBe('A')
+    expect(page.model.value).toBe('Ab')
   })
 })
 
