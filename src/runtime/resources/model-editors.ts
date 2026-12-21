@@ -50,7 +50,9 @@ export interface ModelEditor {
   localPatch: () => unknown
   discardLocal: () => void
   adopt: (value: unknown) => void
+  handOver: (to: string | undefined) => void
   moveTo: (from: string, to: string) => void
+  carryTo: (from: string, to: string) => void
   submit: () => Promise<void>
   conflict: (held?: { iri: string, change: RemoteFieldChange }) => void
 }
@@ -77,6 +79,19 @@ export function registerModelEditor($cwa: Cwa, editor: ModelEditor) {
 
 export function modelEditors($cwa: Cwa): ModelEditor[] {
   return [...editorsOf($cwa)]
+}
+
+function wentLiveDrafts($cwa: Cwa) {
+  return $cwa.services.get('wentLiveDrafts', () => new Map<string, string>())
+}
+
+export function carryTypingToLive($cwa: Cwa, draftIri: string, liveIri: string) {
+  wentLiveDrafts($cwa).set(draftIri, liveIri)
+  editorsOf($cwa).forEach(editor => editor.carryTo(draftIri, liveIri))
+}
+
+export function editedIri($cwa: Cwa, iri: string) {
+  return wentLiveDrafts($cwa).get(iri) ?? iri
 }
 
 export function typedLocalValue($cwa: Cwa, property: string, at: string) {

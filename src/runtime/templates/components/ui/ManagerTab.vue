@@ -4,6 +4,8 @@ import { focusRingInset } from '#cwa/templates/components/core/ui/focus-ring'
 import { computed, inject, onBeforeUnmount, onMounted, onUpdated, provide, useTemplateRef } from 'vue'
 import { managerTabKey, managerTabMountedKey, presenceLayerKey, tabFieldsKey, tabMetaOnlyKey } from '../core/ui/field-keys'
 import { useScrollOverflow } from '../core/ui/scroll-overflow'
+import { revealDelta } from '../core/ui/reveal'
+import { scrollBy, spanOf, viewOf } from '../core/ui/reveal-geometry'
 import ScrollArrows from '../core/ui/ScrollArrows.vue'
 import { useCwa } from '#cwa/composables/cwa'
 
@@ -31,6 +33,27 @@ const mounted = import.meta.env.DEV ? inject(managerTabMountedKey, undefined) : 
 let unmounted: (() => void) | undefined
 const { start: overflowStart, end: overflowEnd, measure, step } = useScrollOverflow(row)
 
+let pressed = false
+
+function forgetPress() {
+  pressed = false
+  window.removeEventListener('pointerdown', forgetPress, true)
+  window.removeEventListener('keydown', forgetPress, true)
+}
+
+function rememberPress() {
+  pressed = true
+  window.addEventListener('pointerdown', forgetPress, true)
+  window.addEventListener('keydown', forgetPress, true)
+}
+
+function showFocused({ target }: FocusEvent) {
+  const el = row.value
+  const span = !pressed && el && target instanceof Element && target !== el ? spanOf(target, 'x') : undefined
+  const delta = span && revealDelta(viewOf(el!, 'x', span, target as Element), span)
+  delta && scrollBy(el!, 'x', delta, false)
+}
+
 onMounted(() => {
   if (row.value) {
     unmounted = mounted?.(row.value)
@@ -39,7 +62,10 @@ onMounted(() => {
 
 onUpdated(measure)
 
-onBeforeUnmount(() => unmounted?.())
+onBeforeUnmount(() => {
+  unmounted?.()
+  forgetPress()
+})
 
 defineExpose({ measure })
 </script>
@@ -59,6 +85,8 @@ defineExpose({ measure })
       :tabindex="overflowStart || overflowEnd ? 0 : undefined"
       :role="overflowStart || overflowEnd ? 'region' : undefined"
       :aria-label="overflowStart || overflowEnd ? 'Fields' : undefined"
+      @pointerdown="rememberPress"
+      @focusin="showFocused"
     >
       <slot />
     </div>

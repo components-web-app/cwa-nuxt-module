@@ -4,6 +4,18 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+## [2.0.0-alpha.76] - 2026-12-21
+
+### Fixed
+
+- Publish no longer goes ahead when a save of the component fails or a field holds a conflict, so an older version never goes live while the newest typing is unsaved [#830](https://github.com/components-web-app/cwa-nuxt-module/pull/830)
+- Letters typed while your own Publish is answered stay on screen and go to a new draft [#829](https://github.com/components-web-app/cwa-nuxt-module/pull/829)
+- Letters typed in a live title on the page while its first save makes the draft stay where they were typed; they could jump to the end of the title [#829](https://github.com/components-web-app/cwa-nuxt-module/pull/829)
+- Text being typed on a draft is kept, and saved as a new draft, when that draft goes live on schedule or someone else publishes or deletes it [#829](https://github.com/components-web-app/cwa-nuxt-module/pull/829)
+- In Firefox, Enter on a link in edit mode opens its menu [#828](https://github.com/components-web-app/cwa-nuxt-module/pull/828)
+- In Safari and Firefox, a field partly out of view in the manager bar scrolls into view when it takes the focus [#828](https://github.com/components-web-app/cwa-nuxt-module/pull/828)
+- A field keeps what was typed on a draft when the save that made the draft is answered later; a precaution, as nothing was lost in a browser [#827](https://github.com/components-web-app/cwa-nuxt-module/pull/827)
+
 ## [2.0.0-alpha.75] - 2026-12-21
 
 ### Fixed
@@ -1042,7 +1054,8 @@ Needs api-components-bundle 2.0.0-alpha.54.
 
 - First tagged release of `@cwa/nuxt`; releases are now published from `v*` tags ([7c61b7c](https://github.com/components-web-app/cwa-nuxt-module/commit/7c61b7ce331ec4a0cb8e76951a5de2ff806ed07a))
 
-[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.75...HEAD
+[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.76...HEAD
+[2.0.0-alpha.76]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.75...v2.0.0-alpha.76
 [2.0.0-alpha.75]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.74...v2.0.0-alpha.75
 [2.0.0-alpha.74]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.73...v2.0.0-alpha.74
 [2.0.0-alpha.73]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.72...v2.0.0-alpha.73

@@ -22,7 +22,7 @@ vi.mock('#cwa/composables/cwa', async () => {
     }),
   }
 })
-vi.mock('#cwa/resources/model-editors', () => ({ registerModelEditor: vi.fn(() => () => {}), typedLocalValue: () => undefined, labelModelField: vi.fn(), modelFieldLabel: vi.fn() }))
+vi.mock('#cwa/resources/model-editors', () => ({ registerModelEditor: vi.fn(() => () => {}), typedLocalValue: () => undefined, editedIri: (_: unknown, iri: string) => iri, labelModelField: vi.fn(), modelFieldLabel: vi.fn() }))
 vi.mock('#cwa/resources/realtime-view', () => ({
   realtimeView: () => ({
     view: { value: { focusedBy: () => view.peers } },

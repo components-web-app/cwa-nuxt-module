@@ -6901,3 +6901,82 @@ test('164. Delete moves a component to Trash with Undo, Site settings\' Trash pu
   await settle()
   assert(await row.count() === 0, 'It is still in Trash after being moved out of it')
 })
+
+test('165. a component with unpublished changes goes to Trash with its draft, and Undo and Site settings\' Trash both bring the draft back in its place, with the live version unchanged', async ({ cwa: t }) => {
+  const { page, base, seed, settle, rehearsal } = t
+  t.allowConsoleErrors(notFoundResource)
+  const draftText = 'Page A target component, unpublished'
+  const draft = await t.api.patch(seed.iris.pageAOther, { html: `<p>${draftText}</p>` })
+  t.api.track(draft['@id'])
+  const position = seed.positions.aOther
+  const shown = page.getByText(draftText, { exact: true })
+  const row = page.getByTestId('trash-row').filter({ hasText: seed.paths.home })
+  const deletes = () => rehearsal.writes.filter(({ method }) => method === 'DELETE').map(({ path }) => path)
+  const moveIt = async () => {
+    await page.getByRole('tab', { name: 'Info', exact: true }).click()
+    await page.getByTestId('component-delete').getByRole('button', { name: 'Delete', exact: true }).click()
+    const dialog = page.getByRole('alertdialog')
+    await dialog.getByText('It has unpublished changes.').waitFor()
+    await dialog.getByRole('button', { name: 'Move to Trash', exact: true }).click()
+    await page.getByText(/ moved to Trash$/).waitFor()
+    await shown.waitFor({ state: 'detached' })
+    assert(await page.getByText(texts.pageAOther, { exact: true }).count() === 0, 'The live version is still on the page')
+  }
+  const cameBack = async () => {
+    await shown.waitFor()
+    await settle()
+    assert(await sourceAbove(page, draftText), 'It did not come back below the component it was under')
+    assert(await page.getByText(texts.pageAOther, { exact: true }).count() === 0, 'The live version came back in place of the draft')
+  }
+
+  await openEditMode(t)
+  await select(page, draftText)
+  await moveIt()
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  await cameBack()
+
+  await moveIt()
+  await page.goto(`${base}/_cwa/settings#trash`)
+  await row.waitFor()
+  await settle()
+  await row.getByRole('button', { name: /^Restore / }).click()
+  await row.waitFor({ state: 'detached' })
+  await openEditMode(t)
+  await cameBack()
+
+  expect(rehearsal.writes.filter(({ path }) => path.startsWith(position)).map(({ method, path }) => `${method} ${path}`)).toEqual([`POST ${position}/bin`, `POST ${position}/restore`, `POST ${position}/bin`, `POST ${position}/restore`])
+  assert(!deletes().length, `Something was deleted for good: ${deletes().join(', ')}`)
+  const live = await t.api.get(`${seed.iris.pageAOther}?published=true`)
+  assert(live.html === `<p>${texts.pageAOther}</p>`, `The live version now holds ${live.html}`)
+})
+
+test('166. outside edit mode the list of unpublished drafts opens one never published on the page, and one in the layout, in edit mode and selected', async ({ cwa: t }) => {
+  const { page, base, seed, settle } = t
+  const pageText = 'A draft on the page, never published'
+  const inPage = await t.api.create('/component/html_contents', { html: `<p>${pageText}</p>` })
+  await t.api.create('/_/component_positions', { componentGroup: seed.iris.pageAGroup, component: inPage['@id'] })
+  const inLayout = await t.api.create('/component/navigation_links', { label: 'Draft link', rawPath: '/draft-link' })
+  await t.api.create('/_/component_positions', { componentGroup: seed.iris.topGroup, component: inLayout['@id'] })
+  const count = page.getByTestId('unpublished-count')
+  const option = name => page.getByRole('menuitem', { name })
+  const choose = async (name, { layout = false } = {}) => {
+    await page.goto(`${base}${seed.paths.home}`)
+    await count.waitFor()
+    await settle()
+    assert(await count.innerText() === '2', `The count reads ${await count.innerText()}`)
+    assert(await page.getByRole('button', { name: 'Edit', exact: true }).isVisible(), 'The page opened in edit mode')
+    await count.click()
+    await option(name).click()
+    await page.getByRole('button', { name: 'Done', exact: true }).waitFor()
+    layout && await dialogWith(page, 'Edit the shared layout?').getByRole('button', { name: 'Edit layout', exact: true }).click()
+    await page.getByTestId('component-menu').waitFor()
+    await settle()
+    assert(new URL(page.url()).pathname === seed.paths.home, `Choosing it left the page for ${page.url()}`)
+  }
+
+  await choose(/^Body Text\s*Draft$/)
+  await page.locator('.ProseMirror[contenteditable=true]').filter({ hasText: pageText }).waitFor()
+
+  await choose(/in the layout/, { layout: true })
+  await page.getByTestId('path-selector').filter({ hasText: /Link/ }).waitFor()
+})

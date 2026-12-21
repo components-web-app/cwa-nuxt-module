@@ -1,9 +1,10 @@
 // Applies other editors' Mercure updates in place and raises conflicts on fields with unsent changes.
+import { nextTick } from 'vue'
 import type Cwa from '#cwa/cwa'
 import type { CwaResourcesStoreInterface } from '#cwa/storage/stores/resources/resources-store'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 import { CwaResourceTypes, getResourceTypeFromIri } from '#cwa/resources/resource-utils'
-import { modelEditors } from '#cwa/resources/model-editors'
+import { carryTypingToLive, modelEditors } from '#cwa/resources/model-editors'
 import type { ModelEditor, RemoteFieldChange, RemoteUser } from '#cwa/resources/model-editors'
 import { peerName, usePresence } from '#cwa/admin/realtime/presence'
 import type { ApiResourceEvent } from '#cwa/resources/resources-manager'
@@ -159,10 +160,12 @@ export class RemoteChanges {
 
   private saveInPlace(resource: CwaResource, path: string | undefined) {
     const iri = resource['@id']
+    const draft = this.stored(this.store.publishedToDraftIris[iri])
     this.store.saveResource({ resource, path, isNew: true })
     this.store.mergeNewResource(iri)
     const stored = this.stored(iri)
     stored && stored._metadata?.version !== resource._metadata?.version && this.store.saveResource({ resource: { ...stored, _metadata: resource._metadata } })
+    draft && !this.store.publishedToDraftIris[iri] && this.store.saveResource({ resource: draft })
   }
 
   private refused(event: ApiResourceEvent, iri: string, resource: CwaResource) {
@@ -279,10 +282,15 @@ export class RemoteChanges {
   private async wentLive(iri: string, resource: CwaResource, path: string | undefined) {
     const liveIri = this.stored(iri)?.publishedResource
     this.latest.delete(iri)
-    this.clearConflicts(iri, true)
+    const cleared = this.clearConflicts(iri, true)
+    typeof liveIri === 'string' && carryTypingToLive(this.$cwa, iri, liveIri)
     this.store.saveResource({ resource, path, isNew: true })
     this.store.mergeNewResource(iri)
     typeof liveIri === 'string' && this.$cwa.admin.resourceStackManager.followPublished(iri, liveIri)
+    if (cleared.length) {
+      await nextTick()
+      cleared.filter(editor => editor.hasUnsentChange()).forEach(editor => editor.submit())
+    }
   }
 
   private async removed(iri: string, resource: CwaResource, path: string | undefined) {
@@ -291,6 +299,7 @@ export class RemoteChanges {
     const live = typeof liveIri === 'string' ? this.stored(liveIri) : undefined
     const unsaved = modelEditors(this.$cwa).filter(editor => editor.iri() === iri && editor.hasLocalChange())
     const patch = Object.fromEntries(unsaved.map(editor => [editor.field(), editor.localPatch()]))
+    typeof liveIri === 'string' && live && carryTypingToLive(this.$cwa, iri, liveIri)
     unsaved.forEach((editor) => {
       editor.discardLocal()
     })
@@ -315,7 +324,9 @@ export class RemoteChanges {
 
     const handled = afterRemoval.map(after => after?.())
     if (unsaved.length) {
-      moved(!!live && !!await this.$cwa.resourcesManager.updateResource({ endpoint: `${liveIri}?published=false`, data: patch }))
+      const saved = live && await this.$cwa.resourcesManager.updateResource({ endpoint: `${liveIri}?published=false`, data: patch, requestCompleteFn: answer => unsaved.forEach(editor => editor.handOver(answer?.['@id'])) })
+      saved && unsaved.forEach(editor => editor.moveTo(live['@id'], saved['@id']))
+      moved(!!saved)
     }
     await Promise.all(handled)
   }

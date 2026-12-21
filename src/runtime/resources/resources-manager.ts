@@ -1,4 +1,5 @@
 // The ResourcesManager service ($cwa.resourcesManager): creates, updates, deletes and orders resources through the API.
+import { carryTypingToLive } from './model-editors'
 import { computed, nextTick, reactive, ref, shallowReactive, watch } from 'vue'
 import type { App, ComputedRef, Ref } from 'vue'
 import type { FetchError } from 'ofetch'
@@ -73,6 +74,7 @@ export class ResourcesManager {
   private readonly groupWrites = keyedQueue<string>()
   private readonly versionedWrites = keyedQueue<string>()
   private readonly inFlight = shallowReactive(new Map<string, Set<Promise<void>>>())
+  private readonly failedRequests = new Map<string, number>()
   private requestsInProgress = reactive<{ [source: string]: { [id: string]: { event: ApiResourceEvent, args: [string, RequestOptions] } } }>({})
   private readonly reqCount = ref(0)
   private readonly _addResourceEvent: Ref<undefined | AddResourceEvent> = ref()
@@ -191,7 +193,8 @@ export class ResourcesManager {
     const requests = this.inFlight.get(iri) ?? new Set()
     requests.add(request)
     this.inFlight.has(iri) || this.inFlight.set(iri, requests)
-    return () => {
+    return (failed = false) => {
+      failed && this.failedRequests.set(iri, this.failuresOf(iri) + 1)
       done()
       requests.delete(request)
       if (!requests.size && this.inFlight.get(iri) === requests) {
@@ -200,13 +203,31 @@ export class ResourcesManager {
     }
   }
 
+  private failuresOf(iri: string) {
+    return this.failedRequests.get(iri) ?? 0
+  }
+
   /** @internal */
   public async settleUpdates(iri: string, keepConflict = true) {
+    const failures = this.failuresOf(iri)
     await Promise.all([...(this.pendingUpdates.get(iri) ?? [])].map(flush => flush(keepConflict)))
     let requests: Set<Promise<void>> | undefined
     while ((requests = this.inFlight.get(iri))) {
       await Promise.all(requests)
     }
+    return this.failuresOf(iri) === failures
+  }
+
+  private async holdsFailedSave(iri: string) {
+    const held = this.resourcesStore.findAllPublishableIris(iri)
+      .map(at => [at, this.resourcesStore.getResource(at)?.fieldStates ?? {}] as const)
+      .filter(([, states]) => Object.values(states).some(({ status }) => status === 'error' || status === 'conflict'))
+    if (!held.length) {
+      return false
+    }
+    const { holdsFailedSave } = await import('../admin/saving/field-states')
+    const $cwa = this.vueApp.config.globalProperties.$cwa
+    return held.some(([at, states]) => holdsFailedSave($cwa, at, states))
   }
 
   public createResource(event: DataApiResourceEvent) {
@@ -278,7 +299,9 @@ export class ResourcesManager {
     const iri = (event.iri || event.endpoint).split('?')[0] as string
 
     if (!(event.data instanceof FormData) && event.data && 'publishedAt' in event.data) {
-      await this.settleUpdates(iri)
+      if (!await this.settleUpdates(iri) || await this.holdsFailedSave(iri)) {
+        return
+      }
     }
     else {
       const liveIri = await this.fetchStatusManager.liveFor(iri)
@@ -348,6 +371,8 @@ export class ResourcesManager {
 
     const postSaveFn = (response?: CwaResource) => {
       if (publishedOverLiveResource(response)) {
+        const $cwa = this.vueApp.config.globalProperties.$cwa
+        $cwa && carryTypingToLive($cwa, iri, existingLiveIri!)
         this.removeResource({ resource: event.endpoint, noCascade: true })
       }
     }
@@ -388,6 +413,7 @@ export class ResourcesManager {
 
     set(this.requestsInProgress, [source, id], { event, args })
     const settled = this.trackInFlight(iri)
+    let failed = false
 
     this.errorStore.removeByEndpoint(args[0])
 
@@ -428,6 +454,7 @@ export class ResourcesManager {
       return resource
     }
     catch (err) {
+      failed = true
       const error = err as FetchError<any>
       if ((error?.statusCode !== 412 || ![...this.preconditionFailedHandlers].some(handler => handler(event, iri, error.data))) && event.reportErrors !== false) {
         this.errorStore.error(event, error)
@@ -436,7 +463,7 @@ export class ResourcesManager {
     }
     finally {
       unset(this.requestsInProgress, [source, id])
-      settled()
+      settled(failed)
     }
   }
 

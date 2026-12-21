@@ -82,6 +82,8 @@ function fakeEditor({ iri, field, ...overrides }: Partial<Omit<ModelEditor, 'iri
     localPatch: () => undefined,
     discardLocal: vi.fn(),
     adopt: vi.fn(),
+    carryTo: vi.fn(),
+    moveTo: vi.fn(),
     submit: vi.fn().mockResolvedValue(undefined),
     conflict: vi.fn((next?: { iri: string, change: RemoteFieldChange }) => {
       held.value = next
@@ -605,7 +607,7 @@ describe('RemoteChanges: another admin\'s saved drafts reach a signed-in admin (
 
       expect(editor.discardLocal).toHaveBeenCalledOnce()
       expect(stored(DRAFT)).toBeUndefined()
-      expect(cwa.mocks.resourcesManager.updateResource).toHaveBeenCalledWith({ endpoint: `${LIVE}?published=false`, data: { title: 'mine' } })
+      expect(cwa.mocks.resourcesManager.updateResource).toHaveBeenCalledWith({ endpoint: `${LIVE}?published=false`, data: { title: 'mine' }, requestCompleteFn: expect.any(Function) })
       expect(cwa.mocks.resourcesManager.addError).toHaveBeenCalledWith(expect.objectContaining({ detail: 'The draft you were editing was removed by someone else. Your unsaved changes were saved to a new draft.' }))
     })
 
@@ -641,7 +643,7 @@ describe('RemoteChanges: another admin\'s saved drafts reach a signed-in admin (
         await remote.receive({ '@id': DRAFT }, '/page')
 
         expect(editor.conflict).not.toHaveBeenCalledWith(expect.objectContaining({ change: expect.anything() }))
-        expect(cwa.mocks.resourcesManager.updateResource).toHaveBeenCalledWith({ endpoint: `${LIVE}?published=false`, data: { title: 'mine' } })
+        expect(cwa.mocks.resourcesManager.updateResource).toHaveBeenCalledWith({ endpoint: `${LIVE}?published=false`, data: { title: 'mine' }, requestCompleteFn: expect.any(Function) })
         expect(toast.show).toHaveBeenCalledExactlyOnceWith({ tone, title: 'Draft published by someone else', description })
         expect(cwa.mocks.resourcesManager.addError).not.toHaveBeenCalled()
       })
