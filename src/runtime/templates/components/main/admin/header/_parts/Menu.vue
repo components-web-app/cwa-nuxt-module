@@ -17,7 +17,7 @@
     >
       <Transition v-bind="overlayTransition">
         <div
-          v-if="onPhone && panelShown"
+          v-if="onPhone && showMenu"
           data-testid="menu-scrim"
           aria-hidden="true"
           class="cwa:fixed cwa:inset-0 cwa:z-dialog cwa:bg-black/50"
@@ -26,7 +26,7 @@
       </Transition>
       <Transition v-bind="onPhone ? slideFromLeft : menuTransition">
         <nav
-          v-show="panelShown"
+          v-show="showMenu"
           :id="panelId"
           ref="menu"
           aria-label="Admin menu"
@@ -84,7 +84,19 @@
                     v-for="item in quickLinks"
                     :key="item.id"
                   >
+                    <div
+                      v-if="item.id === 'data' && hasPageData === undefined"
+                      data-testid="menu-data-loading"
+                      aria-hidden="true"
+                      class="cwa:flex cwa:gap-x-2 cwa:items-center cwa:h-7 cwa:pointer-coarse:min-h-hit"
+                    >
+                      <div class="cwa:w-10">
+                        <span class="cwa:skeleton cwa:block cwa:size-7" />
+                      </div>
+                      <span class="cwa:skeleton cwa:block cwa:h-3.5 cwa:w-12" />
+                    </div>
                     <MenuPrimaryLink
+                      v-else
                       :label="item.label"
                       :to="item.to"
                     >
@@ -168,19 +180,16 @@ const slideFromLeft = {
 const route = useRoute()
 
 const showMenu = ref(false)
-const hasPageData = ref(false)
-const pageDataDecided = ref(false)
-const panelShown = computed(() => showMenu.value && (pageDataDecided.value || !$cwa.auth.isAdmin.value))
+const hasPageData = ref<boolean>()
 
 const quickLinks = computed(() => topBarItems(
   extensionAreas as CwaExtensionArea[],
   { own: $cwa.auth.user?.adminPreferences?.topBar, developer: topBarDefault },
-  { hasRole: role => $cwa.auth.hasRole(role), hasPageData: hasPageData.value },
+  { hasRole: role => $cwa.auth.hasRole(role), hasPageData: hasPageData.value !== false },
 ))
 
 async function decidePageData() {
   hasPageData.value = await hasPageDataTypes($cwa)
-  pageDataDecided.value = true
 }
 
 const menu = useTemplateRef('menu')
@@ -210,16 +219,11 @@ function closeOnFocusLeaving(event: FocusEvent) {
   showMenu.value = false
 }
 
-watch(showMenu, (open) => {
-  if (open && $cwa.auth.isAdmin.value) {
-    decidePageData()
-  }
-})
-
-watch(panelShown, async (open) => {
+watch(showMenu, async (open) => {
   if (!open) {
     return
   }
+  $cwa.auth.isAdmin.value && decidePageData()
   await nextTick()
   menu.value?.querySelector<HTMLElement>('a[href], button:not([data-testid="menu-close"])')?.focus()
 })
