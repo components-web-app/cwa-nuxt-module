@@ -590,6 +590,7 @@ export class ResourcesManager {
   }
 
   async addResourceAction(publish?: boolean, retry?: () => unknown) {
+    await this.settleUpdates(NEW_RESOURCE_IRI)
     const addEvent = this._addResourceEvent.value
     if (!addEvent || !this.resourcesStore.adding?.resource) {
       throw new Error('Cannot add resource. No addResource event is present')

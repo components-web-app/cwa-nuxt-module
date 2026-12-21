@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Fixed
+
+- Text typed just before pressing Add, + Draft or Add and publish is no longer lost [#823](https://github.com/components-web-app/cwa-nuxt-module/pull/823)
+
 ## [2.0.0-alpha.73] - 2026-12-21
 
 ### Added
