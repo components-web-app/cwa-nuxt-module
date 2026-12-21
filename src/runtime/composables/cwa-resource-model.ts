@@ -7,7 +7,7 @@ import isObject from 'lodash-es/isObject'
 import set from 'lodash-es/set'
 import { useCwa } from '#cwa/composables/cwa'
 import { useCwaResourceEndpoint } from '#cwa/composables/cwa-resource-endpoint'
-import { modelFieldLabel, registerModelEditor, typedLocalValue } from '#cwa/resources/model-editors'
+import { editedIri, modelFieldLabel, registerModelEditor, typedLocalValue } from '#cwa/resources/model-editors'
 import type { ModelEditor } from '#cwa/resources/model-editors'
 import { writeFieldStates } from '#cwa/resources/field-state-writer'
 import { latestChangeQueue } from '#cwa/composables/internal/latest-change-queue'
@@ -90,6 +90,7 @@ export function useCwaResourceModel<T, S = T>(iri: Ref<string | undefined>, prop
   }
 
   const pendingSubmit = ref(false)
+  const handingOver = ref<{ to: string, value: T | null | undefined }>()
 
   const debounceTime = ops?.debounceTime !== undefined ? ops.debounceTime : 250
   let debounced: any
@@ -208,18 +209,25 @@ export function useCwaResourceModel<T, S = T>(iri: Ref<string | undefined>, prop
     return getNormalizedValue(value1) === getNormalizedValue(value2)
   }
 
+  function whereSaved(at: string) {
+    return resourceAt(at)?.data ? at : editedIri($cwa, at)
+  }
+
   function isUnchanged(stored: any, value: any) {
     return isEqual(stored ?? '', value ?? '')
   }
 
-  async function updateResource(newLocalValue: any, submittingIri: string | undefined, submittingEndpoint: string): Promise<string | undefined> {
-    if (!submittingIri) {
+  async function updateResource(newLocalValue: any, typedIri: string | undefined, typedEndpoint: string): Promise<string | undefined> {
+    if (!typedIri) {
       return
     }
 
     const mergeFromRoot = isNestedProperty.value || isObject(newLocalValue)
 
-    mergeFromRoot && await $cwa.resourcesManager.getWaitForRequestPromise(submittingEndpoint, rootProperty.value, source)
+    mergeFromRoot && await $cwa.resourcesManager.getWaitForRequestPromise(typedEndpoint, rootProperty.value, source)
+
+    const submittingIri = whereSaved(typedIri)
+    const submittingEndpoint = typedEndpoint.replace(typedIri, submittingIri)
 
     if (ops?.valid && !ops.valid(newLocalValue)) {
       pendingSubmit.value = debouncing || queue.hasWaiting()
@@ -252,6 +260,7 @@ export function useCwaResourceModel<T, S = T>(iri: Ref<string | undefined>, prop
       endpoint: submittingEndpoint,
       data,
       source,
+      requestCompleteFn: answer => handOver(answer?.['@id']),
       onRequest: (sentTo, done) => {
         onRequest(sentTo, done, { endpoint: submittingEndpoint, data, value: newLocalValue })
         local = !done
@@ -265,16 +274,18 @@ export function useCwaResourceModel<T, S = T>(iri: Ref<string | undefined>, prop
       ops?.saved?.()
     }
 
-    const newIriReturned = newResource?.['@id'] && newResource['@id'] !== submittingIri
+    const sentIri = whereSaved(submittingIri)
+    const newIriReturned = newResource?.['@id'] && newResource['@id'] !== sentIri
     if (newIriReturned) {
-      moveLocalValue(submittingIri, newResource['@id'])
+      moveLocalValue(sentIri, newResource['@id'])
     }
+    handingOver.value = undefined
 
     if (isEqual(storeValue.value, submittingValue) && isEqual(storeValue.value, localValue.value)) {
       resetValue()
     }
     else if (newResource && !failed && !local) {
-      markSaved(newIriReturned ? newResource['@id'] : submittingIri, newLocalValue)
+      markSaved(newIriReturned ? newResource['@id'] : sentIri, newLocalValue)
     }
     return newResource?.['@id']
   }
@@ -286,13 +297,30 @@ export function useCwaResourceModel<T, S = T>(iri: Ref<string | undefined>, prop
     }
   }
 
+  function handOver(to: string | undefined) {
+    handingOver.value = to && localValue.value !== undefined ? { to, value: localValue.value } : undefined
+  }
+
+  function handedOver(at: string | undefined) {
+    return at && handingOver.value?.to === at ? handingOver.value.value : undefined
+  }
+
   function moveLocalValue(from: string, to: string) {
+    handingOver.value = undefined
     if (localValueWithIri.value[from] === undefined) {
       return
     }
     savedAs.value[to] = undefined
     localValueWithIri.value[to] = localValueWithIri.value[from]
     resetValue(from)
+  }
+
+  function carryLocalValue(from: string, to: string) {
+    const local = localAt(from)
+    if (local !== undefined && !isSaved(from)) {
+      savedAs.value[to] = undefined
+      localValueWithIri.value[to] = local
+    }
   }
 
   function resetValue(resetIri?: string) {
@@ -362,7 +390,7 @@ export function useCwaResourceModel<T, S = T>(iri: Ref<string | undefined>, prop
     iri: () => iri.value,
     field: () => rootProperty.value,
     property: Array.isArray(property) ? property.join('.') : property,
-    localAt,
+    localAt: at => localAt(at) ?? handedOver(at),
     value: data => get(data, property),
     hasLocalChange: () => localValue.value !== undefined && !isSaved(iri.value),
     hasUnsentChange: () => pendingSubmit.value || (localValue.value !== undefined && !isSubmitting.value && !isSaved(iri.value)),
@@ -374,7 +402,9 @@ export function useCwaResourceModel<T, S = T>(iri: Ref<string | undefined>, prop
     adopt: (value) => {
       localValue.value = value as T
     },
+    handOver,
     moveTo: moveLocalValue,
+    carryTo: carryLocalValue,
     submit: () => {
       const value = localValue.value
       cancelPending()

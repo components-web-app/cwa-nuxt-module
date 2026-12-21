@@ -22,6 +22,7 @@ export interface CwaServiceTypes {
   componentHistory: ComponentHistory
   realtimeView: RealtimeLoader
   modelEditors: Set<ModelEditor>
+  wentLiveDrafts: Map<string, string>
   manageableInstances: InstanceRegistry
   oneBar: Ref<AdminBar>
   managerPanel: ShallowRef<ManagerPanel | undefined>
