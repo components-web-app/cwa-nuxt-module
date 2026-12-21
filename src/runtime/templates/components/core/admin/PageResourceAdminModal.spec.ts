@@ -672,10 +672,10 @@ describe('PageResourceAdminModal delete (#461)', () => {
       title: 'Delete “Shaker kitchens”?',
       lines: [
         { text: '14 pages built from this template are deleted too. Visitors to their 12 addresses get “Page not found”.', emphasis: 'strong' },
-        { text: 'This can\'t be undone.' },
+        { text: 'This can\'t be undone.', emphasis: 'danger' },
       ],
       keep: 'Don\'t delete',
-      go: 'Delete page',
+      go: 'Permanently delete',
       typed: { noun: 'page name', value: 'Shaker kitchens' },
     })
     expect(handlers.deleteResource).not.toHaveBeenCalled()
@@ -694,7 +694,7 @@ describe('PageResourceAdminModal delete (#461)', () => {
     expect(realtime.peers).toHaveBeenCalledWith('/_/pages/uuid-self')
     expect(confirmMock.mock.calls[0]![0].lines).toEqual([
       { text: 'Sam is editing this.' },
-      { text: 'This can\'t be undone.' },
+      { text: 'This can\'t be undone.', emphasis: 'danger' },
     ])
   })
 
@@ -707,7 +707,7 @@ describe('PageResourceAdminModal delete (#461)', () => {
 
     await clickDelete(wrapper)
 
-    expect(confirmMock.mock.calls[0]![0].lines).toEqual([{ text: 'This can\'t be undone.' }])
+    expect(confirmMock.mock.calls[0]![0].lines).toEqual([{ text: 'This can\'t be undone.', emphasis: 'danger' }])
   })
 
   test('the count check starts at once, so the API docs it waits for are inside its 3 s limit (§8.6)', async () => {

@@ -282,8 +282,9 @@ describe('Layout admin dialog (#461)', () => {
       lines: [
         { text: '1 page uses this layout.', emphasis: 'strong' },
         { text: 'Your 1 unsaved change is discarded too.' },
-        { text: 'This can\'t be undone.' },
+        { text: 'This can\'t be undone.', emphasis: 'danger' },
       ],
+      go: 'Permanently delete',
       typed: { noun: 'layout name', value: 'My Layout' },
     }))
     expect(deleteResource).toHaveBeenCalledWith(undefined, expect.any(Function), true)
@@ -305,7 +306,7 @@ describe('Layout admin dialog (#461)', () => {
     expect(realtime.peers).toHaveBeenCalledWith('/_/layouts/uuid-self')
     expect(mockConfirm.mock.calls[0]![0].lines).toEqual([
       { text: 'Sam is editing this.' },
-      { text: 'This can\'t be undone.' },
+      { text: 'This can\'t be undone.', emphasis: 'danger' },
     ])
   })
 
@@ -320,7 +321,7 @@ describe('Layout admin dialog (#461)', () => {
     await vi.dynamicImportSettled()
     await flushPromises()
 
-    expect(mockConfirm.mock.calls[0]![0].lines).toEqual([{ text: 'This can\'t be undone.' }])
+    expect(mockConfirm.mock.calls[0]![0].lines).toEqual([{ text: 'This can\'t be undone.', emphasis: 'danger' }])
   })
 
   test('a delete that is not confirmed deletes nothing', async () => {

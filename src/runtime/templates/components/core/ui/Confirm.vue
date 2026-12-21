@@ -71,16 +71,6 @@ const codeLabel = computed(() => allowsRecovery.value ? 'Code from your authenti
 const multiple = computed(() => !!(extra || alternative))
 const matches = computed(() => (!typed || typedMatches(text.value, typed.value)) && (!password || (hasPassword.value && (!twoFactor.value || code.value.trim() !== ''))))
 const invalid = computed(() => !!typed && !matches.value && text.value.trim() !== '' && !typedCanStillMatch(text.value, typed.value))
-const helper = computed(() => {
-  if (!typed) {
-    return undefined
-  }
-  if (matches.value) {
-    return `Matches. ${go} is on.`
-  }
-  return invalid.value ? `That doesn't match. Type ${typed.value.trim()}.` : `${go} stays off until it matches.`
-})
-
 watch(matches, (now) => {
   announcement.value = now ? `Matches. ${go} is on.` : `${go} is off.`
 })
@@ -237,7 +227,7 @@ function onEnter() {
             v-for="(line, index) in lines"
             :key="index"
             class="cwa:m-0"
-            :class="{ 'cwa:font-semibold cwa:text-fg': line.emphasis === 'strong', 'cwa:text-fg-muted': line.emphasis === 'muted' }"
+            :class="{ 'cwa:font-semibold cwa:text-fg': line.emphasis === 'strong', 'cwa:text-fg-muted': line.emphasis === 'muted', 'cwa:font-semibold cwa:text-danger-fg': line.emphasis === 'danger' }"
             data-testid="confirm-line"
           >
             {{ line.text }}
@@ -264,28 +254,22 @@ function onEnter() {
               spellcheck="false"
               data-testid="confirm-typed"
               :aria-invalid="invalid ? 'true' : undefined"
-              :aria-describedby="helperId"
+              :aria-describedby="invalid ? helperId : undefined"
               class="cwa:h-full cwa:min-w-0 cwa:flex-1 cwa:appearance-none cwa:border-0 cwa:bg-transparent cwa:px-3 cwa:text-control cwa:text-inherit cwa:outline-none cwa:focus:ring-0 cwa:pointer-coarse:text-base"
               @keydown.enter.prevent="onEnter"
             >
           </div>
           <p
+            v-if="invalid"
             :id="helperId"
             data-testid="confirm-helper"
-            class="cwa:mt-2 cwa:mb-0 cwa:flex cwa:items-start cwa:gap-1.5 cwa:text-helper"
-            :class="invalid ? 'cwa:text-danger-fg' : 'cwa:text-fg-muted'"
+            class="cwa:mt-2 cwa:mb-0 cwa:flex cwa:items-start cwa:gap-1.5 cwa:text-helper cwa:text-danger-fg"
           >
             <StateGlyph
-              v-if="invalid"
               kind="error"
               class="cwa:mt-0.5"
             />
-            <StateGlyph
-              v-else-if="matches"
-              kind="saved"
-              class="cwa:mt-0.5"
-            />
-            <span>{{ helper }}</span>
+            <span>That doesn't match. Type {{ typed.value.trim() }}.</span>
           </p>
           <span
             role="status"

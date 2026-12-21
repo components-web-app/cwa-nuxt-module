@@ -86,12 +86,12 @@ describe('Trash', () => {
   test('says what each item is, where it came from, who deleted it and when it goes for good', async () => {
     const { wrapper, rows, actions } = await setup([entry('1'), entry('2', { label: null, deletedBy: null, removedAt: null, layout: { iri: '/_/layouts/1', reference: 'main' } })])
     expect(wrapper.get('[data-testid="trash-count"]').text()).toBe('2 components')
-    expect(rows()[0]!.text()).toMatch(/Item 1.*Image gallery · From Home \(\/\).*Deleted by alice on .*2026.*Will be deleted for good from .*2026/s)
+    expect(rows()[0]!.text()).toMatch(/Item 1.*Image gallery · From Home \(\/\).*Deleted by alice on .*2026.*Will be permanently deleted from .*2026/s)
     expect(rows()[1]!.text()).toMatch(/Image gallery.*From the layout main.*Deleted on /s)
     expect(rows()[1]!.get('[data-testid="trash-origin"]').text()).toBe('From the layout main')
     expect(rows()[1]!.text()).not.toContain('Will be deleted')
-    expect(actions()).toEqual(['Restore', 'Delete for good'])
-    expect(rows()[0]!.findAll('button').map(button => button.attributes('aria-label'))).toEqual(['Restore Item 1', 'Delete Item 1 for good'])
+    expect(actions()).toEqual(['Restore', 'Permanently delete'])
+    expect(rows()[0]!.findAll('button').map(button => button.attributes('aria-label'))).toEqual(['Restore Item 1', 'Permanently delete Item 1'])
     expect(await axe(wrapper.element)).toHaveNoViolations()
   })
 
@@ -102,7 +102,7 @@ describe('Trash', () => {
 
   test('says which deletes never come here, and when it is empty', async () => {
     const { wrapper } = await setup([])
-    expect(wrapper.text()).toContain('Pages, page data and any component that page data holds are deleted for good straight away.')
+    expect(wrapper.text()).toContain('Pages, page data and any component that page data holds are permanently deleted straight away.')
     expect(wrapper.get('[data-testid="trash-empty"]').text()).toBe('Trash is empty.')
     expect(wrapper.find('[data-testid="trash-count"]').exists()).toBe(false)
   })
@@ -138,7 +138,7 @@ describe('Trash', () => {
     const { actions, press, refusal, rows } = await setup([entry('1')], { refuse: method => method === 'POST' ? httpError(409, { reason }) : undefined })
     await press('restore')
     expect(refusal()).toBe(text)
-    expect(actions()).toEqual(['Choose a new place', 'Delete for good'])
+    expect(actions()).toEqual(['Choose a new place', 'Permanently delete'])
     await press('place')
     expect(chooseNewPlace).toHaveBeenCalledWith(expect.anything(), expect.anything(), expect.objectContaining({ position: '/_/component_positions/1' }), 'Item 1')
     expect(rows()).toHaveLength(1)
@@ -153,7 +153,7 @@ describe('Trash', () => {
     const { actions, press, refusal } = await setup([entry('1')], { refuse: method => method === 'POST' ? error : undefined })
     await press('restore')
     expect(refusal()).toBe(text)
-    expect(actions()).toEqual(['Restore', 'Delete for good'])
+    expect(actions()).toEqual(['Restore', 'Permanently delete'])
   })
 
   test('one someone else has already taken out of Trash leaves the list', async () => {
@@ -171,19 +171,19 @@ describe('Trash', () => {
 
   test('when the old place is known to be gone, offers a new place straight away', async () => {
     const { actions, rows } = await setup([entry('1', { originalPlaceExists: false, renderedOn: [] })])
-    expect(actions()).toEqual(['Choose a new place', 'Delete for good'])
+    expect(actions()).toEqual(['Choose a new place', 'Permanently delete'])
     expect(rows()[0]!.get('[data-testid="trash-note"]').text()).toBe('Its old place no longer exists.')
   })
 
   test('when its old place is itself not on a page, says where Restore would put it', async () => {
     const { actions, rows } = await setup([entry('1', { renderedOn: [], renderedOnCount: 0 })])
-    expect(actions()).toEqual(['Restore', 'Delete for good'])
+    expect(actions()).toEqual(['Restore', 'Permanently delete'])
     expect(rows()[0]!.get('[data-testid="trash-note"]').text()).toContain('such as another component in Trash. Restoring puts it back there.')
   })
 
   test('with its content gone, can only be deleted for good', async () => {
     const { actions } = await setup([entry('1', { component: null, componentType: null, label: null })])
-    expect(actions()).toEqual(['Delete for good'])
+    expect(actions()).toEqual(['Permanently delete'])
   })
 
   test('a new place that can\'t be started says so and stays on offer', async () => {
@@ -194,22 +194,22 @@ describe('Trash', () => {
     expect(actions()).toContain('Choose a new place')
   })
 
-  test('Delete for good asks first, saying it can\'t be undone, and Keep in Trash sends nothing', async () => {
+  test('Permanently delete asks first, saying it can\'t be undone, and Keep in Trash sends nothing', async () => {
     const { press, writes, rows } = await setup([entry('1')])
     confirm.mockResolvedValue(false)
     await press('delete')
     expect(confirm).toHaveBeenCalledWith({
-      title: 'Delete “Item 1” for good?',
-      lines: [{ text: 'It will be removed from Trash. This can\'t be undone.', emphasis: 'strong' }],
+      title: 'Permanently delete “Item 1”?',
+      lines: [{ text: 'It will be removed from Trash.' }, { text: 'This can\'t be undone.', emphasis: 'danger' }],
       keep: 'Keep in Trash',
-      go: 'Delete for good',
+      go: 'Permanently delete',
     })
     expect(writes).toEqual([])
     confirm.mockResolvedValue(true)
     await press('delete')
     expect(writes).toEqual(['DELETE /_/component_positions/1'])
     expect(rows()).toHaveLength(0)
-    expect(show.mock.calls[0]![0].title).toBe('“Item 1” deleted for good')
+    expect(show.mock.calls[0]![0].title).toBe('“Item 1” permanently deleted')
   })
 
   test('a failed read offers Retry and keeps nothing hidden', async () => {

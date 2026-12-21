@@ -221,11 +221,11 @@ describe('Info tab — a component in several locations', () => {
       description: 'It is used in 3 places.',
       keep: 'Cancel',
       extra: 'Remove from here',
-      go: 'Delete from all 3 places',
+      go: 'Permanently delete',
       lines: [
         { text: 'Remove from here takes it off this location only. It stays in the other 2 places.' },
-        { text: 'Delete from all 3 places deletes it everywhere it is used.' },
-        { text: 'Deleting can\'t be undone.', emphasis: 'strong' },
+        { text: 'Permanently delete removes it from all 3 places.' },
+        { text: 'Deleting can\'t be undone.', emphasis: 'danger' },
       ],
     })
     expect(mockCwa.resourcesManager.deleteResource).not.toHaveBeenCalled()
@@ -247,8 +247,8 @@ describe('Info tab — a component in several locations', () => {
     expect(mocks.confirmChoice).toHaveBeenCalledWith(mocks.vueApp, expect.objectContaining({ lines: [
       { text: 'Sam is editing this.' },
       { text: 'Remove from here takes it off this location only. It stays in the other 2 places.' },
-      { text: 'Delete from all 3 places deletes it everywhere it is used.' },
-      { text: 'Deleting can\'t be undone.', emphasis: 'strong' },
+      { text: 'Permanently delete removes it from all 3 places.' },
+      { text: 'Deleting can\'t be undone.', emphasis: 'danger' },
     ] }))
   })
 
@@ -429,13 +429,13 @@ describe('Info tab — a component in several locations', () => {
         title: 'Delete this component?',
         description: 'It has unpublished changes.',
         keep: 'Cancel',
-        extra: 'Delete draft',
+        extra: 'Permanently delete draft',
         extraTone: 'danger',
-        go: 'Delete entire component',
+        go: 'Permanently delete',
         lines: [
-          { text: 'Delete draft discards the unpublished changes. The live version stays.' },
-          { text: 'Delete entire component deletes the draft and the live version.' },
-          { text: 'Neither can be undone.', emphasis: 'strong' },
+          { text: 'Permanently delete draft discards the unpublished changes. The live version stays.' },
+          { text: 'Permanently delete removes the draft and the live version.' },
+          { text: 'Neither can be undone.', emphasis: 'danger' },
         ],
       })
       expect(mockCwa.resourcesManager.deleteResource).not.toHaveBeenCalled()
@@ -490,14 +490,14 @@ describe('Info tab — a component in several locations', () => {
         description: 'It is used in 3 places and has unpublished changes.',
         keep: 'Cancel',
         extra: 'Remove from here',
-        alternative: 'Delete draft',
+        alternative: 'Permanently delete draft',
         alternativeTone: 'danger',
-        go: 'Delete entire component',
+        go: 'Permanently delete',
         lines: [
           { text: 'Remove from here takes it off this location only. It stays in the other 2 places.' },
-          { text: 'Delete draft discards the unpublished changes. The live version stays.' },
-          { text: 'Delete entire component deletes the draft and the live version from all 3 places it is used.' },
-          { text: 'Neither delete can be undone.', emphasis: 'strong' },
+          { text: 'Permanently delete draft discards the unpublished changes. The live version stays.' },
+          { text: 'Permanently delete removes the draft and the live version from all 3 places.' },
+          { text: 'Neither delete can be undone.', emphasis: 'danger' },
         ],
       })
     })
@@ -542,7 +542,7 @@ describe('Info tab — a component in several locations', () => {
 
       await clickDelete()
 
-      expect(mocks.confirmChoice).toHaveBeenCalledWith(mocks.vueApp, expect.objectContaining({ extra: 'Delete draft', extraTone: 'danger', go: 'Delete entire component' }))
+      expect(mocks.confirmChoice).toHaveBeenCalledWith(mocks.vueApp, expect.objectContaining({ extra: 'Permanently delete draft', extraTone: 'danger', go: 'Permanently delete' }))
       expect(mocks.confirmChoice.mock.calls[0]![1]).not.toHaveProperty('alternative')
     })
 
@@ -581,10 +581,10 @@ describe('Info tab — a component in several locations', () => {
         title: 'Delete this component?',
         description: 'It has never been published.',
         keep: 'Cancel',
-        go: 'Delete draft',
+        go: 'Permanently delete',
         lines: [
-          { text: 'Delete draft deletes the component, as there is no live version to keep.' },
-          { text: 'This can\'t be undone.', emphasis: 'strong' },
+          { text: 'Permanently delete removes the component, as there is no live version to keep.' },
+          { text: 'This can\'t be undone.', emphasis: 'danger' },
         ],
       })
     })
@@ -601,11 +601,11 @@ describe('Info tab — a component in several locations', () => {
         description: 'It is used in 3 places and has never been published.',
         keep: 'Cancel',
         extra: 'Remove from here',
-        go: 'Delete draft',
+        go: 'Permanently delete',
         lines: [
           { text: 'Remove from here takes it off this location only. It stays in the other 2 places.' },
-          { text: 'Delete draft deletes it from all 3 places, as there is no live version to keep.' },
-          { text: 'Deleting can\'t be undone.', emphasis: 'strong' },
+          { text: 'Permanently delete removes it from all 3 places, as there is no live version to keep.' },
+          { text: 'Deleting can\'t be undone.', emphasis: 'danger' },
         ],
       })
     })
@@ -748,10 +748,10 @@ describe('Info tab — where the API has a Trash', () => {
     await clickDelete()
     expect(asked()).toMatchObject({
       extra: 'Remove from here',
-      go: 'Delete from all 3 places',
+      go: 'Move to Trash',
       lines: [
         { text: 'Remove from here moves this place to Trash. It stays in the other 2 places.' },
-        { text: 'Delete from all 3 places moves it to Trash, where each place can be restored on its own.' },
+        { text: 'Move to Trash takes it from all 3 places. Each place can be restored on its own.' },
       ],
     })
     expect(mocks.moveToTrash.mock.calls).toEqual([['/component/abc', 'Text', [P1, P2, P3]]])
@@ -771,12 +771,12 @@ describe('Info tab — where the API has a Trash', () => {
     revealChoosing('go')
     await clickDelete()
     expect(asked()).toMatchObject({
-      extra: 'Delete draft',
-      go: 'Delete entire component',
+      extra: 'Permanently delete draft',
+      go: 'Move to Trash',
       lines: [
-        { text: 'Delete draft discards the unpublished changes. The live version stays.' },
-        { text: 'Delete entire component moves the draft and the live version to Trash.' },
-        { text: 'Deleting the draft can\'t be undone.', emphasis: 'strong' },
+        { text: 'Permanently delete draft discards the unpublished changes. The live version stays.' },
+        { text: 'Move to Trash takes the draft and the live version.' },
+        { text: 'Deleting the draft can\'t be undone.', emphasis: 'danger' },
       ],
     })
     expect(mocks.moveToTrash.mock.calls).toEqual([['/component/abc', 'Text', [P1]]])
@@ -792,8 +792,8 @@ describe('Info tab — where the API has a Trash', () => {
     await clickDelete()
     expect(asked().lines).toEqual([
       { text: 'Remove from here moves this place to Trash. It stays in the other place.' },
-      { text: 'Delete from all 2 places deletes it everywhere it is used.' },
-      { text: 'Deleting can\'t be undone.', emphasis: 'strong' },
+      { text: 'Permanently delete removes it from all 2 places.' },
+      { text: 'Deleting can\'t be undone.', emphasis: 'danger' },
     ])
     expect(mocks.moveToTrash).not.toHaveBeenCalled()
     expect(mockCwa.resourcesManager.deleteResource).toHaveBeenCalledWith(expect.objectContaining({ endpoint: '/component/abc' }), true)
@@ -821,7 +821,7 @@ describe('Info tab — where the API has a Trash', () => {
     usedIn([P1])
     revealChoosing('all')
     await clickDelete()
-    expect(asked().lines.at(-1)).toEqual({ text: 'This can\'t be undone.', emphasis: 'strong' })
+    expect(asked().lines.at(-1)).toEqual({ text: 'This can\'t be undone.', emphasis: 'danger' })
     expect(mocks.hasTrash).not.toHaveBeenCalled()
     expect(mocks.moveToTrash).not.toHaveBeenCalled()
     expect(mockCwa.resourcesManager.deleteResource).toHaveBeenCalledTimes(1)
@@ -880,7 +880,7 @@ describe('Info tab — someone who cannot publish (#634)', () => {
 
     await clickDelete()
 
-    expect(mocks.confirmChoice.mock.calls[0]![1]).toMatchObject({ extra: 'Remove from here', alternative: 'Delete draft', go: 'Delete entire component', blocked: { extra: REASON, go: REASON } })
+    expect(mocks.confirmChoice.mock.calls[0]![1]).toMatchObject({ extra: 'Remove from here', alternative: 'Permanently delete draft', go: 'Permanently delete', blocked: { extra: REASON, go: REASON } })
     expect(mockCwa.resourcesManager.deleteResource.mock.calls).toEqual([[{ endpoint: '/component/abc', refreshEndpoints: ['/_/component_positions/p1'] }, true]])
   })
 
@@ -892,7 +892,7 @@ describe('Info tab — someone who cannot publish (#634)', () => {
 
     await clickDelete()
 
-    expect(mocks.confirmChoice.mock.calls[0]![1]).toMatchObject({ extra: 'Remove from here', go: 'Delete draft', blocked: { extra: REASON } })
+    expect(mocks.confirmChoice.mock.calls[0]![1]).toMatchObject({ extra: 'Remove from here', go: 'Permanently delete', blocked: { extra: REASON } })
     expect(mocks.confirmChoice.mock.calls[0]![1].blocked.go).toBeUndefined()
     expect(mockCwa.resourcesManager.deleteResource).toHaveBeenCalledTimes(1)
   })
