@@ -1,4 +1,8 @@
 // Decides what a click in edit mode does: ignore it, select, place a clone, or open the link menu.
+export function isKeyboardClick(event: MouseEvent) {
+  return !event.detail || (event as PointerEvent).pointerType === ''
+}
+
 export type EditClick = 'ignore' | 'select' | 'place' | 'link'
 
 export interface EditClickState {

@@ -1459,13 +1459,16 @@ describe('ResourceManager', () => {
       expect(wrapper.findComponent({ name: 'LinkMenu' }).exists()).toBe(false)
     })
 
-    test('Enter on a focused link, a click with no pointer, opens the menu at the link\'s lower left corner even when no component is under it', async () => {
+    test.each([
+      ['Chrome and Safari', { detail: 0 }],
+      ['Firefox, which counts it as one click', { detail: 1, pointerType: '' }],
+    ])('Enter on a focused link, a click with no pointer (%s), opens the menu at the link\'s lower left corner even when no component is under it', async (_, event) => {
       const { link } = linkWith()
       link.getBoundingClientRect = () => ({ left: 30, bottom: 64, top: 40, right: 90, width: 60, height: 24 }) as DOMRect
       const stackManager = makeStackManager({ isPopulating: ref(false), resourceStack: ref([]) })
       cwaState.cwa = makeCwa({ isEditing: true, stackManager })
       const wrapper = await mountManager()
-      ;(wrapper.vm as any).clickHandler({ target: link, clientX: 0, clientY: 0, detail: 0, preventDefault: vi.fn() } as unknown as MouseEvent, 'page')
+      ;(wrapper.vm as any).clickHandler({ target: link, clientX: 0, clientY: 0, ...event, preventDefault: vi.fn() } as unknown as MouseEvent, 'page')
       await flushPromises()
 
       expect(wrapper.findComponent({ name: 'LinkMenu' }).props('point')).toEqual({ x: 30, y: 64 })
@@ -1878,12 +1881,15 @@ describe('ResourceManager', () => {
       expect(replayEditClick).not.toHaveBeenCalled()
     })
 
-    test('Enter on a focused link in opted-in text, a click with no pointer, opens the link menu with no point for Edit to replay', async () => {
+    test.each([
+      ['Chrome and Safari', { detail: 0 }],
+      ['Firefox, which counts it as one click', { detail: 1, pointerType: '' }],
+    ])('Enter on a focused link in opted-in text, a click with no pointer (%s), opens the link menu with no point for Edit to replay', async (_, event) => {
       const { link } = page()
       link.getBoundingClientRect = () => ({ left: 30, bottom: 64, top: 40, right: 90, width: 60, height: 24 }) as DOMRect
       const { wrapper, stop } = await setUp()
 
-      link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 0 }))
+      link.dispatchEvent(new PointerEvent('click', { bubbles: true, cancelable: true, ...event }))
       await flushPromises()
       stop()
 
