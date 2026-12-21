@@ -53,6 +53,14 @@ describe('createCwaServerFetch, the API fetch for an app or package\'s own serve
     expect(request.headers.has('cookie')).toBe(false)
   })
 
+  test('sends a Request to the address it names', async () => {
+    runtimeConfig.current = { cwa: { apiUrl: 'https://api.test/_api' }, public: {} }
+    const { createCwaServerFetch } = await import('./cwa-server-fetch')
+    await createCwaServerFetch({})(new Request('https://api.test/_api/me'))
+
+    expect(sent[0]!.url).toBe('https://api.test/_api/me')
+  })
+
   describe('with an API address that has a path prefix', () => {
     test.each([
       ['an IRI, which already starts with the prefix, goes to the API\'s origin', 'https://api.test/_api', '/_api/component/html_contents/1', 'https://api.test/_api/component/html_contents/1'],

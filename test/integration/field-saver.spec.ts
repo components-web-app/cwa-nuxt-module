@@ -214,6 +214,38 @@ describe('useCwaFieldSaver, for an editor whose text the site\'s server saves to
 
       expect(page.stateAt(DRAFT)).toMatchObject({ status: 'error', waiting: false, error: { message: 'Hocuspocus could not reach the API.' } })
     })
+
+    test('saving reported again while it saves is the same save, so one saved ends it', async () => {
+      const page = editing()
+      const { saver } = editor(ref(DRAFT), async () => false)
+      saver.pending()
+      saver.saving()
+      saver.saving()
+      saver.saved()
+      await settle()
+
+      expect(page.stateAt(DRAFT)).toMatchObject({ status: 'saved' })
+    })
+  })
+
+  describe('before its IRI is known', () => {
+    test('writes no save state and holds no Publish, and typing reported then is flushed once the IRI arrives', async () => {
+      const page = editing()
+      const iri = ref<string | undefined>(undefined)
+      const flush = vi.fn(async () => draft(2))
+      const { saver } = editor(iri, flush)
+      saver.pending()
+      saver.saving()
+      await settle()
+
+      expect(Object.values(page.store.current.byId).some(resource => resource?.fieldStates)).toBe(false)
+      await page.resourcesManager.flushPendingUpdates()
+      expect(flush).not.toHaveBeenCalled()
+
+      iri.value = DRAFT
+      expect(await page.publish()).toMatchObject({ '@id': LIVE })
+      expect(flush).toHaveBeenCalledOnce()
+    })
   })
 
   describe('a draft the server made', () => {
@@ -307,6 +339,23 @@ describe('useCwaFieldSaver, for an editor whose text the site\'s server saves to
       await page.resourcesManager.flushPendingUpdates()
       expect(await page.publish()).toMatchObject({ '@id': LIVE })
       expect(flush).not.toHaveBeenCalled()
+    })
+
+    test('mid-save, the editor that mounts in its place ends its own save as saved', async () => {
+      const page = editing()
+      const first = editor(ref(DRAFT), async () => false)
+      first.saver.pending()
+      first.saver.saving()
+      first.wrapper.unmount()
+      mounted.splice(mounted.indexOf(first.wrapper), 1)
+
+      const { saver } = editor(ref(DRAFT), async () => false)
+      saver.pending()
+      saver.saving()
+      saver.saved()
+      await settle()
+
+      expect(page.stateAt(DRAFT)).toMatchObject({ status: 'saved' })
     })
   })
 })
