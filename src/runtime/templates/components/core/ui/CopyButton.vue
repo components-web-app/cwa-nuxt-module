@@ -1,8 +1,8 @@
-<!-- An icon button that copies text to the clipboard and announces whether it worked. -->
+<!-- An icon button that copies text to the clipboard, then shows and announces whether it worked. -->
 <script setup lang="ts">
 import CwaUiButton from '../../ui/Button.vue'
-import CopyGlyph from './CopyGlyph.vue'
 import { useAnnounce } from './announce'
+import { useCopyFeedback } from './copy-feedback'
 
 const { text, label, copied, failed } = defineProps<{
   text: string
@@ -12,15 +12,10 @@ const { text, label, copied, failed } = defineProps<{
 }>()
 
 const announce = useAnnounce()
+const { copy, icon } = useCopyFeedback()
 
-async function copy() {
-  try {
-    await navigator.clipboard.writeText(text)
-    announce(copied)
-  }
-  catch {
-    announce(failed)
-  }
+async function onClick() {
+  announce(await copy(text) ? copied : failed)
 }
 </script>
 
@@ -29,8 +24,8 @@ async function copy() {
     variant="ghost"
     size="sm"
     icon-only
-    :icon="CopyGlyph"
+    :icon="icon"
     :label="label"
-    @click="copy"
+    @click="onClick"
   />
 </template>
