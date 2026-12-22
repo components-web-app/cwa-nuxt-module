@@ -4,6 +4,12 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+## [2.0.0-alpha.85] - 2026-12-22
+
+### Fixed
+
+- Republishes 2.0.0-alpha.84, whose release was stopped by a browser test recorded before publishes stopped being History steps ([b49f0090](https://github.com/components-web-app/cwa-nuxt-module/commit/b49f0090cc0b5d4dbe012887ce34fbc0fab8b619))
+
 ## [2.0.0-alpha.84] - 2026-12-22
 
 ### Fixed
@@ -1115,7 +1121,8 @@ Needs api-components-bundle 2.0.0-alpha.54.
 
 - First tagged release of `@cwa/nuxt`; releases are now published from `v*` tags ([7c61b7c](https://github.com/components-web-app/cwa-nuxt-module/commit/7c61b7ce331ec4a0cb8e76951a5de2ff806ed07a))
 
-[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.84...HEAD
+[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.85...HEAD
+[2.0.0-alpha.85]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.84...v2.0.0-alpha.85
 [2.0.0-alpha.84]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.83...v2.0.0-alpha.84
 [2.0.0-alpha.83]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.82...v2.0.0-alpha.83
 [2.0.0-alpha.82]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.81...v2.0.0-alpha.82
