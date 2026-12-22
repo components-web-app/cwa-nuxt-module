@@ -1,6 +1,6 @@
 // An ofetch instance whose own hooks still run when a request passes hooks of its own.
 import { $fetch } from 'ofetch'
-import type { $Fetch, FetchHooks, FetchOptions } from 'ofetch'
+import type { $Fetch, FetchHooks, FetchOptions, FetchRequest } from 'ofetch'
 
 const RESPONSE_HOOKS = ['onRequestError', 'onResponse', 'onResponseError'] as const
 
@@ -27,8 +27,8 @@ export function createFetchKeepingHooks(defaults: FetchOptions): $Fetch {
     return { ...options, ...hooks }
   }
 
-  const fetch = ((request, options) => created(request, withOwnHooks(options))) as $Fetch
-  fetch.raw = (request, options) => created.raw(request, withOwnHooks(options))
+  const fetch = ((request: FetchRequest, options?: FetchOptions) => created(request, withOwnHooks(options))) as $Fetch
+  fetch.raw = ((request: FetchRequest, options?: FetchOptions) => created.raw(request, withOwnHooks(options))) as $Fetch['raw']
   fetch.native = created.native
   fetch.create = more => createFetchKeepingHooks({ ...defaults, ...withOwnHooks(more) })
   return fetch
