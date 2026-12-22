@@ -1,7 +1,7 @@
 <!-- A field for picking a range of whole days from a calendar popover. -->
 <script setup lang="ts">
 import PopoverSurface from '#cwa/templates/components/core/ui/PopoverSurface.vue'
-import { computed, ref, useId } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 import type { DateValue } from '@internationalized/date'
 import { parseDate } from '@internationalized/date'
 import type { DateRange } from 'reka-ui'
@@ -52,6 +52,11 @@ const { model, value, state, locked, held } = useFieldModel<DayRange>(props, emi
 const id = useId()
 const inactive = computed(() => props.disabled || locked.value)
 const open = ref(false)
+watch(held, (conflicted) => {
+  if (conflicted) {
+    open.value = false
+  }
+})
 
 function toDate(day?: string) {
   if (!day) {
@@ -109,8 +114,8 @@ function clear() {
     <template #default="{ describedBy, tone, busy, labelId }">
       <span class="cwa:flex cwa:min-w-0 cwa:items-center cwa:gap-2">
         <PopoverRoot
-          :open="open && !held"
-          @update:open="open = $event"
+          :open="open"
+          @update:open="open = $event && !held"
         >
           <PopoverTrigger
             :id="id"

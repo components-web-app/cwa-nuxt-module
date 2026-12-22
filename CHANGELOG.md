@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Fixed
+
+- A date or day range picker open when a conflict arrived, or pressed during one, no longer opens again once the conflict is resolved ([#852](https://github.com/components-web-app/cwa-nuxt-module/pull/852), [#850](https://github.com/components-web-app/cwa-nuxt-module/issues/850))
+
 ## [2.0.0-alpha.88] - 2026-12-22
 
 ### Fixed

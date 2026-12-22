@@ -268,6 +268,60 @@ describe('Field and its status (#459)', () => {
     expect(document.body.querySelector('[data-testid="day-range-popover"]')).toBeNull()
   })
 
+  test('#850 a date picker\'s calendar open when a conflict arrives closes, and stays closed once it is resolved', async () => {
+    const model = fakeFieldModel<string>('2026-12-01T10:00:00.000Z', 'idle', '2026-12-02T10:00:00.000Z')
+    const wrapper = mount(DatePicker, { props: { label: 'Go live', model }, attachTo: document.body })
+    await wrapper.get('[data-date-picker-trigger]').trigger('click')
+    await flushPromises()
+    expect(document.body.querySelector('[data-month-label]')).not.toBeNull()
+
+    model.status.value = 'conflict'
+    await flushPromises()
+    expect(document.body.querySelector('[data-month-label]')).toBeNull()
+    model.status.value = 'idle'
+    await flushPromises()
+
+    expect(document.body.querySelector('[data-month-label]')).toBeNull()
+  })
+
+  test('#850 a date picker\'s calendar pressed during a conflict does not open once it is resolved', async () => {
+    const model = fakeFieldModel<string>('2026-12-01T10:00:00.000Z', 'conflict', '2026-12-02T10:00:00.000Z')
+    const wrapper = mount(DatePicker, { props: { label: 'Go live', model }, attachTo: document.body })
+    await wrapper.get('[data-date-picker-trigger]').trigger('click')
+    await flushPromises()
+    model.status.value = 'idle'
+    await flushPromises()
+
+    expect(document.body.querySelector('[data-month-label]')).toBeNull()
+  })
+
+  test('#850 a day range picker open when a conflict arrives closes, and stays closed once it is resolved', async () => {
+    const model = fakeFieldModel<[string, string]>(['2026-12-01', '2026-12-07'], 'idle', ['2026-12-02', '2026-12-08'])
+    const wrapper = mount(DayRangePicker, { props: { label: 'Show between', model }, attachTo: document.body })
+    await wrapper.get('[data-testid="day-range-trigger"]').trigger('click')
+    await flushPromises()
+    expect(document.body.querySelector('[data-testid="day-range-popover"]')).not.toBeNull()
+
+    model.status.value = 'conflict'
+    await flushPromises()
+    expect(document.body.querySelector('[data-testid="day-range-popover"]')).toBeNull()
+    model.status.value = 'idle'
+    await flushPromises()
+
+    expect(document.body.querySelector('[data-testid="day-range-popover"]')).toBeNull()
+  })
+
+  test('#850 a day range picker pressed during a conflict does not open once it is resolved', async () => {
+    const model = fakeFieldModel<[string, string]>(['2026-12-01', '2026-12-07'], 'conflict', ['2026-12-02', '2026-12-08'])
+    const wrapper = mount(DayRangePicker, { props: { label: 'Show between', model }, attachTo: document.body })
+    await wrapper.get('[data-testid="day-range-trigger"]').trigger('click')
+    await flushPromises()
+    model.status.value = 'idle'
+    await flushPromises()
+
+    expect(document.body.querySelector('[data-testid="day-range-popover"]')).toBeNull()
+  })
+
   test('a toggle in conflict is read-only: it stays focusable and a press changes nothing', async () => {
     const model = fakeFieldModel<boolean>(false, 'conflict', true)
     const wrapper = mount(Toggle, { props: { label: 'Featured', model }, attachTo: document.body })
