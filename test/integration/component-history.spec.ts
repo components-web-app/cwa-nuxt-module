@@ -715,6 +715,43 @@ describe('the version before the oldest change kept, and publishes (api-componen
     expect(view.restores().at(-1)).toEqual(['GET', '/_/change_history_entries/v1/restore', { version: 'before' }])
   })
 
+  test('a history whose oldest kept entry is a publish (#842) offers the published wording as the oldest step, marked Published, restored with version=before on the edit after the publish', async () => {
+    const view = setup({ versions: [version(2), version(1, { kind: 'publish' })] })
+    await flushPromises()
+    expect(view.position()).toBe('2 of 2')
+    await view.click('item-previous')
+    expect(view.position()).toBe('1 of 2')
+    expect(view.onPage()).toBe('Before 2')
+    expect(view.text('version-published')).toBe('Published')
+    expect(view.text('version-details')).toBe('Before 2 Dec 2026, 10:00As it was before it was edited by alice')
+    expect(view.wrapper.get('[data-testid="item-previous"]').attributes('aria-disabled')).toBe('true')
+    await view.click('version-restore')
+    expect(view.restores()).toEqual([
+      ['GET', '/_/change_history_entries/v2/restore', { version: 'before' }],
+      ['POST', '/_/change_history_entries/v2/restore', { version: 'before' }],
+    ])
+    expect(view.store.getResource(LIVE)?.data?.title).toBe('Before 2')
+  })
+
+  test.each([
+    ['an edit, a publish and an edit', [version(3), version(2, { kind: 'publish' }), version(1)], [['v3', undefined, false], ['v1', undefined, true], ['v1', 'before', false]]],
+    ['publishes in a row before the oldest edit', [version(3), version(2, { kind: 'publish' }), version(1, { kind: 'publish' })], [['v3', undefined, false], ['v3', 'before', true]]],
+    ['a create under a publish', [version(3), version(2, { kind: 'publish' }), version(1, { kind: 'create' })], [['v3', undefined, false], ['v1', undefined, true]]],
+    ['edits with no create', [version(2), version(1)], [['v2', undefined, false], ['v1', undefined, false], ['v1', 'before', false]]],
+  ])('a history of %s offers one step per content change and a publish only as a marker (#842)', async (_, versions, expected) => {
+    const view = setup({ versions })
+    await flushPromises()
+    expect(view.position()).toBe(`${expected.length} of ${expected.length}`)
+    const shown: unknown[] = [[expected[0]![0], undefined, view.wrapper.find('[data-testid="version-published"]').exists()]]
+    for (let step = 1; step < expected.length; step++) {
+      await view.click('item-previous')
+      const [, path, query] = view.restores().at(-1)!
+      shown.push([String(path).match(/v\d+/)![0], (query as { version?: string } | undefined)?.version, view.wrapper.find('[data-testid="version-published"]').exists()])
+    }
+    expect(view.wrapper.get('[data-testid="item-previous"]').attributes('aria-disabled')).toBe('true')
+    expect(shown).toEqual(expected)
+  })
+
   test('a history of one page asks for no counts', async () => {
     const view = setup()
     await flushPromises()
