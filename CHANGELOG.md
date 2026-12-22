@@ -6,6 +6,9 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Added
 
+- A component's History tab and Site settings' History can restore the version from before a change, so content whose history starts with an edit (fixtures, or older than the history keeps) can be put back; publishes are a Published marker, not versions of their own, and a restore of the earlier version reads "Restored from before <date>"; needs api-components-bundle 2.0.0-alpha.82 [#840](https://github.com/components-web-app/cwa-nuxt-module/pull/840)
+- `CwaRuntimeConfig` names the type of the private `runtimeConfig.cwa`, so another package can add its own keys to it with `declare module '@cwa/nuxt'` ([#841](https://github.com/components-web-app/cwa-nuxt-module/pull/841))
+
 ### Changed
 
 - Pressing Publish while a field holds a failed save or an unanswered conflict opens that field's Use theirs / Keep mine or Retry / Reset, as clicking the bar status does, instead of doing nothing [#839](https://github.com/components-web-app/cwa-nuxt-module/pull/839)
@@ -13,7 +16,6 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 ### Fixed
 
 - A Publish or field save to a draft someone else published or deleted before your page's live updates connected is sent to the component's current draft instead of failing with a 404 [#837](https://github.com/components-web-app/cwa-nuxt-module/pull/837)
-
 
 ## [2.0.0-alpha.82] - 2026-12-22
 
