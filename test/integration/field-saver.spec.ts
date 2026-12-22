@@ -464,7 +464,7 @@ describe('useCwaFieldSaver, for an editor whose text the site\'s server saves to
         expect(unhandled).not.toHaveBeenCalled()
         expect(saver.remoteChange.value).toBeUndefined()
         expect(page.stateAt(DRAFT)).toMatchObject({ status: 'error', error: { message: 'The server refused your version.' } })
-        const failure = findFailedFieldSaver(page.$cwa, DRAFT, 'html')?.failure
+        const failure = findFailedFieldSaver(page.$cwa as never, DRAFT, 'html')?.failure
         expect(failure?.retry).toBeTypeOf('function')
 
         failure!.retry!()
