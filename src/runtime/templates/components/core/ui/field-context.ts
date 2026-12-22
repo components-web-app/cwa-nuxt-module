@@ -51,12 +51,16 @@ export function useFieldModel<T>(props: FieldBindingProps<T>, emit: (event: 'upd
   }
 
   const model = computed<ResourceModelField<T> | undefined>(() => fieldModel ?? props.model)
+  const held = computed(() => !!model.value?.remoteChange?.value)
 
   const value = computed<T | null | undefined>({
     get() {
       return model.value ? model.value.model.value : props.modelValue
     },
     set(next) {
+      if (held.value) {
+        return
+      }
       if (model.value) {
         model.value.model.value = next
         return
@@ -68,7 +72,7 @@ export function useFieldModel<T>(props: FieldBindingProps<T>, emit: (event: 'upd
   const state = computed<CwaFieldState>(() => model.value?.state?.value ?? IDLE_STATE)
   const locked = computed(() => unbound || !!model.value?.readOnly?.value)
 
-  return { model, value, state, locked, metaOnly }
+  return { model, value, state, locked, held, metaOnly }
 }
 
 export interface KitFieldProps {

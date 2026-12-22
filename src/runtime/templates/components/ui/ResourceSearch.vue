@@ -81,7 +81,7 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{ 'update:modelValue': [value: string | null | undefined] }>()
 
 const $cwa = useCwa()
-const { model, value, state, locked } = useFieldModel<string>(props, emit)
+const { model, value, state, locked, held } = useFieldModel<string>(props, emit)
 const announce = useAnnounce()
 const id = useId()
 const fieldProps = useFieldProps(props, { state, model, controlId: id, inactive: () => locked.value })
@@ -91,6 +91,7 @@ const { open, sheetOpen, sheetId, returnTo, setOpen, anyOpen, sheetControls, clo
   id,
   anchor: () => anchor.value?.$el,
   fallback: () => toggle.value?.$el,
+  canOpen: () => !held.value,
 })
 const query = ref('')
 const results = ref<CwaResource[]>()

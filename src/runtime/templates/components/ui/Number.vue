@@ -54,7 +54,7 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits<{ 'update:modelValue': [value: number | null | undefined] }>()
 
-const { model, value, state, locked } = useFieldModel<number | null>(props, emit)
+const { model, value, state, locked, held } = useFieldModel<number | null>(props, emit)
 const announce = useAnnounce()
 const id = useId()
 const fieldProps = useFieldProps(props, { state, model, controlId: id, inactive: () => locked.value })
@@ -211,6 +211,7 @@ function toneOf(tone: FieldTone) {
           role="spinbutton"
           :value="text"
           :disabled="inactive"
+          :readonly="held"
           :aria-valuemin="Number.isFinite(min) ? min : undefined"
           :aria-valuemax="Number.isFinite(max) ? max : undefined"
           :aria-valuenow="typed"

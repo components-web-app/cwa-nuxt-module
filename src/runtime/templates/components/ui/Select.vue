@@ -77,7 +77,7 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits<{ 'update:modelValue': [value: string | null | undefined] }>()
 
-const { model, value, state, locked } = useFieldModel<string>(props, emit)
+const { model, value, state, locked, held } = useFieldModel<string>(props, emit)
 const id = useId()
 const fieldProps = useFieldProps(props, { state, model, controlId: id, inactive: () => locked.value })
 
@@ -132,7 +132,7 @@ const listbox = useTemplateRef<{ highlightSelected: () => void }>('listbox')
 const { open, sheetOpen, sheetId, returnTo, setOpen, anyOpen, sheetControls } = useFieldPicker({
   id,
   fallback: () => trigger.value?.$el,
-  canOpen: () => !blocked.value,
+  canOpen: () => !blocked.value && !held.value,
 })
 
 function enterList(event: Event) {
@@ -168,6 +168,7 @@ function chooseInSheet(next: unknown) {
           :aria-busy="busy ? 'true' : undefined"
           :aria-disabled="blocked ? 'true' : undefined"
           data-testid="select-trigger"
+          :aria-readonly="held ? 'true' : undefined"
           :class="[focusRing, fieldBox, highlighted && !tone ? [highlightedLook.rest, highlightedLook.hover] : fieldFill(tone, inactive), blocked ? 'cwa:cursor-not-allowed' : 'cwa:cursor-pointer', 'cwa:gap-2 cwa:px-3 cwa:text-left cwa:data-[state=open]:outline-2 cwa:data-[state=open]:outline-offset-2 cwa:data-[state=open]:outline-accent-fg cwa:disabled:cursor-not-allowed', { [fieldDisabled]: inactive }]"
         >
           <button

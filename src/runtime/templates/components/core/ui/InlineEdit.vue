@@ -22,7 +22,7 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits<{ 'update:modelValue': [value: string | null | undefined] }>()
 
-const { value } = useFieldModel<string>(props, emit)
+const { value, held } = useFieldModel<string>(props, emit)
 
 const root = useTemplateRef<HTMLElement>('root')
 const valueEl = useTemplateRef<HTMLElement>('valueEl')
@@ -99,6 +99,10 @@ function onBeforeInput(event: InputEvent) {
   if (inputType === 'insertParagraph' || inputType === 'insertLineBreak') {
     event.preventDefault()
     event.isComposing || commit(true)
+    return
+  }
+  if (held.value) {
+    event.preventDefault()
     return
   }
   if (inputType.startsWith('format')) {
@@ -195,6 +199,7 @@ useCwaInlineEditor(props.model, root, { focus: start, label: props.label })
       data-testid="inline-edit-editor"
       :aria-label="label"
       :aria-placeholder="placeholder"
+      :aria-readonly="held ? 'true' : undefined"
       :data-placeholder="text ? undefined : placeholder || '\u200B'"
       v-bind="invalid"
       class="cwa:cursor-text cwa:[line-break:inherit] cwa:[overflow-wrap:inherit] cwa:[white-space-collapse:preserve] cwa:not-supports-[white-space-collapse:preserve]:whitespace-pre-wrap cwa:outline-none cwa:data-placeholder:before:opacity-60 cwa:data-placeholder:before:content-[attr(data-placeholder)]"

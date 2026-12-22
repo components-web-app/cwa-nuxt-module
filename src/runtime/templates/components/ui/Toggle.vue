@@ -31,7 +31,7 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits<{ 'update:modelValue': [value: boolean | null | undefined] }>()
 
-const { model, value, state, locked } = useFieldModel<boolean>(props, emit)
+const { model, value, state, locked, held } = useFieldModel<boolean>(props, emit)
 const id = useId()
 const fieldProps = useFieldProps(props, { state, model, controlId: id, inactive: () => locked.value })
 
@@ -88,6 +88,7 @@ function onChecked(checked: boolean) {
           :id="id"
           :model-value="!!value"
           :disabled="disabled || locked"
+          :aria-readonly="held ? 'true' : undefined"
           :aria-describedby="describedBy"
           :aria-busy="busy ? 'true' : undefined"
           :class="[focusRing, 'cwa:relative cwa:inline-flex cwa:h-5 cwa:w-9 cwa:shrink-0 cwa:items-center cwa:rounded-toggle cwa:bg-toggle-off cwa:p-0.5 cwa:transition-colors cwa:duration-(--cwa-duration-fast) cwa:motion-reduce:transition-none cwa:data-[state=checked]:bg-accent cwa:disabled:cursor-not-allowed cwa:cursor-pointer']"

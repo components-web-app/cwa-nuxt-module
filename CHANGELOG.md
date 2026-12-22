@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Changed
+
+- A field holding a conflict is read-only until Use theirs or Keep mine is chosen, so nothing typed is lost or saved unread ([#848](https://github.com/components-web-app/cwa-nuxt-module/pull/848)).
+
 ## [2.0.0-alpha.86] - 2026-12-22
 
 ### Fixed

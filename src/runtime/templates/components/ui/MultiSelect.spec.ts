@@ -36,6 +36,16 @@ function labels(menu: HTMLElement) {
 }
 
 describe('CwaUiMultiSelect (#460)', () => {
+  test('a multi-select in conflict does not open, and opens again once a choice is made', async () => {
+    const model = fakeFieldModel<string[]>(['dark'], 'conflict', ['padding'])
+    const wrapper = mountMulti({ modelValue: undefined, model })
+
+    expect(await open(wrapper)).toBeNull()
+    model.remoteChange.value!.accept()
+    await flushPromises()
+    expect(await open(wrapper)).not.toBeNull()
+  })
+
   test('an option\'s icon is shown beside it in the menu (#455)', async () => {
     const menu = await open(mountMulti({ options: [{ label: 'Red', value: 'red', icon: '<svg data-red></svg>' }, { label: 'White', value: 'white' }], modelValue: ['red'] }))
 
