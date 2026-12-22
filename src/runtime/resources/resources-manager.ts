@@ -47,6 +47,8 @@ interface DataApiResourceEvent extends DeleteApiResourceEvent {
   /** @internal */
   retry?: () => unknown
   /** @internal */
+  onHeld?: () => void
+  /** @internal */
   onScreen?: true
 }
 
@@ -305,6 +307,7 @@ export class ResourcesManager {
 
     if (!(event.data instanceof FormData) && event.data && 'publishedAt' in event.data) {
       if (!await this.settleUpdates(iri) || await this.holdsFailedSave(iri)) {
+        event.onHeld?.()
         return
       }
     }

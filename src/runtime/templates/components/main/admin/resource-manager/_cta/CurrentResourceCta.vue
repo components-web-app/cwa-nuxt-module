@@ -17,7 +17,7 @@ import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import type { MenuEntry, MenuItem } from '#cwa/templates/components/core/ui/menu-entries'
 import { useAnnounce } from '#cwa/templates/components/core/ui/announce'
 import { barActionKey, focusComponent, focusWhenReady, managerBar } from '#cwa/admin/editing/action-focus'
-import { focusFirstField } from '#cwa/admin/saving/write-violations'
+import { showBarIssue } from '#cwa/admin/editing/inline-editors'
 
 const props = defineProps<{
   currentIri: string
@@ -83,8 +83,8 @@ const invalidFields = computed(() => $cwa.resources.findAllPublishableIris(props
 
 const invalidReason = computed(() => publish.action.value && invalidFields.value.length ? 'Fix the field that can’t be saved first' : undefined)
 
-function showInvalidField() {
-  focusFirstField($cwa, invalidFields.value)
+function showFieldToFix() {
+  showBarIssue($cwa)
 }
 
 function blockedItem(item: MenuItem): MenuItem {
@@ -205,7 +205,7 @@ function handleOption({ value }: MenuItem) {
     :loading="publish.saving.value"
     :disabled="!!blocked || !!invalidReason || (publish.action.value === 'Schedule' && !publish.scheduleValue.value)"
     :disabled-reason="blocked ?? invalidReason ?? 'Choose a date first'"
-    :on-blocked="!blocked && invalidReason ? showInvalidField : undefined"
+    :on-blocked="!blocked && invalidReason ? showFieldToFix : undefined"
     @click="handleManagerCtaClick"
     @select="handleOption"
   />

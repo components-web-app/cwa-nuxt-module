@@ -16,6 +16,7 @@ import { useAnnounce } from '../ui/announce'
 import { useStatusPopover } from '../ui/status-popovers'
 import { useCwa } from '#cwa/composables/cwa'
 import { findInlineEditor, registerBarStatus } from '#cwa/admin/editing/inline-editors'
+import { barFieldOrder } from '#cwa/admin/saving/write-violations'
 import { findConflictedFieldSaver, findFailedFieldSaver } from '#cwa/resources/field-savers'
 import { badgeFor, issueShort, issueText } from '#cwa/admin/saving/field-badge'
 import { usePublishState } from '#cwa/admin/saving/publish-state'
@@ -93,7 +94,7 @@ watch(iri, () => {
 const button = useTemplateRef<HTMLButtonElement>('button')
 let unregisterStatus: (() => void) | undefined
 onMounted(() => {
-  unregisterStatus = registerBarStatus($cwa, { open: field => openError(field) })
+  unregisterStatus = registerBarStatus($cwa, { open: field => openError(field), showFirst: showFirstToFix })
 })
 
 onBeforeUnmount(() => {
@@ -181,11 +182,13 @@ function inPageError(field: string | undefined) {
 }
 
 function firstToFix() {
+  const bar = barFieldOrder($cwa)
+  const rank = (field: string) => bar.includes(field) ? bar.indexOf(field) : bar.length
   const order: CwaFieldState['status'][] = ['conflict', 'error']
   for (const kind of order) {
-    const found = fieldStates.value.find(([, state]) => state.status === kind)
-    if (found) {
-      return found[0]
+    const found = fieldStates.value.filter(([, state]) => state.status === kind).map(([field]) => field)
+    if (found.length) {
+      return found.sort((a, b) => rank(a) - rank(b))[0]
     }
   }
   return undefined
@@ -234,13 +237,19 @@ function act() {
       errorField.value = undefined
       return
     }
-    const field = firstToFix()
-    if (field && !openError(field)) {
-      emit('show', field)
-    }
+    showFirstToFix()
     return
   }
   publish.retry()
+}
+
+function showFirstToFix() {
+  const field = firstToFix()
+  if (!field) {
+    return false
+  }
+  openError(field) || emit('show', field)
+  return true
 }
 
 function onOpenChange(next: boolean) {

@@ -9,7 +9,8 @@ import { announceKey } from '../ui/field-keys'
 import BarSummary from './BarSummary.vue'
 import Input from '../../ui/Input.vue'
 import { fakeFieldModel } from '../../../../../../playground/app/kit/fake-field-model'
-import { openBarStatus, registerInlineEditor } from '#cwa/admin/editing/inline-editors'
+import { openBarStatus, registerInlineEditor, showBarIssue } from '#cwa/admin/editing/inline-editors'
+import { registerBarFields } from '#cwa/admin/saving/write-violations'
 import { useCwaFieldSaver } from '#cwa/composables/cwa-field-saver'
 import { formatDateTime } from '#cwa/resources/date-time-input'
 import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
@@ -265,6 +266,103 @@ describe('BarSummary (#459)', () => {
 
     expect(wrapper.emitted('show')).toEqual([['title']])
     expect(popover()).toBeNull()
+  })
+
+  describe('a Publish that a failed save or a conflict holds back opens what the status click opens', () => {
+    let unregisterBar: (() => void) | undefined
+    afterEach(() => {
+      unregisterBar?.()
+      unregisterBar = undefined
+    })
+
+    function barHolds(fields: string[]) {
+      unregisterBar = registerBarFields(cwa as never, { iri: () => iri.value, fields: () => fields, show: vi.fn() })
+    }
+
+    test('a conflict on a bar field shows that field, as clicking the status does', async () => {
+      fieldStates.title = of('conflict')
+      const { wrapper } = mountSummary()
+      await nextTick()
+
+      expect(showBarIssue(cwa)).toBe(true)
+      await vi.advanceTimersByTimeAsync(50)
+
+      expect(wrapper.emitted('show')).toEqual([['title']])
+      expect(popover()).toBeNull()
+    })
+
+    test('a conflict on a field saved through the site\'s server opens its Use theirs and Keep mine, with Use theirs focused', async () => {
+      let saver!: ReturnType<typeof useCwaFieldSaver>
+      mount(defineComponent({
+        setup() {
+          saver = useCwaFieldSaver(iri, 'body', { flush: async () => false, label: 'Body' })
+          return () => null
+        },
+      }))
+      const { wrapper } = mountSummary()
+      saver.pending()
+      saver.conflict({ user: { id: '/_/users/sam', name: 'Sam', isSelf: false }, value: 'Restored text', keepMine: vi.fn(), loadNew: vi.fn() })
+      await vi.dynamicImportSettled()
+      await flushPromises()
+
+      expect(showBarIssue(cwa)).toBe(true)
+      await vi.advanceTimersByTimeAsync(50)
+
+      expect(wrapper.emitted('show')).toBeUndefined()
+      expect(popover()?.getAttribute('aria-label')).toBe('Body: changed by Sam')
+      expect(document.activeElement).toBe(popover()?.querySelector('[data-testid="field-status-theirs"]'))
+    })
+
+    test('a failed save of an in-page editor opens its Retry and Reset, with Retry focused', async () => {
+      const editor = inPageEditor('title', 'Title')
+      fieldStates.title = failed('The server is unavailable.')
+      const { wrapper } = mountSummary()
+      await nextTick()
+
+      expect(showBarIssue(cwa)).toBe(true)
+      await vi.advanceTimersByTimeAsync(50)
+
+      expect(wrapper.emitted('show')).toBeUndefined()
+      expect(popover()?.getAttribute('aria-label')).toBe('Title: not saved')
+      expect(resetButton()).toBeTruthy()
+      expect(document.activeElement).toBe(retryButton())
+      editor.unregister()
+    })
+
+    test('with a failed save and a conflict, the conflict opens first', async () => {
+      fieldStates.title = failed()
+      fieldStates.body = of('conflict')
+      const { wrapper } = mountSummary()
+      await nextTick()
+
+      showBarIssue(cwa)
+
+      expect(wrapper.emitted('show')).toEqual([['body']])
+    })
+
+    test('of fields with the same trouble, the first in the bar\'s tab order opens, not the first to fail', async () => {
+      barHolds(['alt', 'caption', 'file'])
+      fieldStates.file = failed()
+      fieldStates.caption = failed()
+      fieldStates.notInBar = failed()
+      const { wrapper } = mountSummary()
+      await nextTick()
+
+      showBarIssue(cwa)
+
+      expect(wrapper.emitted('show')).toEqual([['caption']])
+    })
+
+    test('with nothing to fix, or no status mounted, nothing opens', async () => {
+      const { wrapper } = mountSummary()
+      await nextTick()
+
+      expect(showBarIssue(cwa)).toBe(false)
+      expect(wrapper.emitted('show')).toBeUndefined()
+      wrapper.unmount()
+      fieldStates.title = of('conflict')
+      expect(showBarIssue(cwa)).toBe(false)
+    })
   })
 
   describe('a field an editor saves through the site\'s server (useCwaFieldSaver)', () => {
@@ -669,7 +767,7 @@ describe('BarSummary (#459)', () => {
     expect(summary().text()).toContain('Not published · Retry')
 
     await summary().trigger('click')
-    expect(updateResource).toHaveBeenCalledWith({ endpoint: '/component/c1', data: { publishedAt: 'now' }, retry: expect.any(Function) })
+    expect(updateResource).toHaveBeenCalledWith({ endpoint: '/component/c1', data: { publishedAt: 'now' }, retry: expect.any(Function), onHeld: expect.any(Function) })
   })
 
   test.each([[{}], [{ title: of('error') }]])('has no axe violations (%o)', async (states) => {

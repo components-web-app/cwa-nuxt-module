@@ -1,4 +1,4 @@
-// Registry of on-page text editors per Cwa, and the bar status they open on a failed save.
+// Registry of on-page text editors per Cwa, and the bar status that opens a field's failed save or conflict.
 import { shallowReactive } from 'vue'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
 import { opensAsSheet, prefersReducedMotion } from '#cwa/templates/components/core/ui/sheet-media'
@@ -90,6 +90,7 @@ export function returnFromInlineEditor(editor: InlineEditor) {
 
 export interface BarStatus {
   open: (field: string) => boolean
+  showFirst: () => boolean
 }
 
 export function registerBarStatus(owner: Owner, status: BarStatus) {
@@ -104,4 +105,8 @@ export function registerBarStatus(owner: Owner, status: BarStatus) {
 
 export function openBarStatus(owner: Owner, field: string) {
   return inlineEditorsOf(owner).barStatus?.open(field) ?? false
+}
+
+export function showBarIssue(owner: Owner) {
+  return inlineEditorsOf(owner).barStatus?.showFirst() ?? false
 }

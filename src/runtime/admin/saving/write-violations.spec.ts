@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { computed, reactive } from 'vue'
-import { focusFirstField, registerBarFields, unclaimedViolations } from './write-violations'
+import { barFieldOrder, registerBarFields, unclaimedViolations } from './write-violations'
 import { ErrorType } from '#cwa/storage/stores/error/state'
 import type { CwaErrorEvent, CwaViolationError } from '#cwa/storage/stores/error/state'
 import { CwaResourceApiStatuses, NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
@@ -39,10 +39,9 @@ function setup(current: string = DRAFT, fields = ['alt', 'file']) {
     },
   }
   const show = vi.fn()
-  const focus = vi.fn()
-  unregister = registerBarFields($cwa as unknown as Cwa, { iri: () => current, fields: () => fields, show, focus })
+  unregister = registerBarFields($cwa as unknown as Cwa, { iri: () => current, fields: () => fields, show })
   const claim = (error: CwaErrorEvent) => unclaimedViolations($cwa as unknown as Cwa, error)
-  return { $cwa, entries, show, focus, claim }
+  return { $cwa, entries, show, claim }
 }
 
 let timestamp = 0
@@ -150,27 +149,16 @@ describe('a refused write of the selected resource puts its violations on the ba
   })
 })
 
-describe('going to the first of some fields in the bar', () => {
+describe('the bar\'s fields in its tab order', () => {
   afterEach(() => {
     unregister?.()
   })
 
-  test('focuses the first of them in the bar\'s tab order, not the order given', () => {
-    const { $cwa, focus } = setup(DRAFT, ['alt', 'caption', 'file'])
-
-    focusFirstField($cwa as unknown as Cwa, ['file', 'caption'])
-
-    expect(focus).toHaveBeenCalledTimes(1)
-    expect(focus).toHaveBeenCalledWith('caption')
-  })
-
-  test('does nothing for fields the bar does not hold, or with no bar', () => {
-    const { $cwa, focus } = setup(DRAFT, ['alt'])
-    focusFirstField($cwa as unknown as Cwa, ['caption'])
-    expect(focus).not.toHaveBeenCalled()
+  test('are those the registered bar holds, in its order, and none with no bar', () => {
+    const { $cwa } = setup(DRAFT, ['alt', 'caption', 'file'])
+    expect(barFieldOrder($cwa as unknown as Cwa)).toEqual(['alt', 'caption', 'file'])
 
     unregister?.()
-    expect(() => focusFirstField($cwa as unknown as Cwa, ['alt'])).not.toThrow()
-    expect(focus).not.toHaveBeenCalled()
+    expect(barFieldOrder($cwa as unknown as Cwa)).toEqual([])
   })
 })

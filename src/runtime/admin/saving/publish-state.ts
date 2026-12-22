@@ -4,6 +4,7 @@ import type { Ref } from 'vue'
 import type Cwa from '#cwa/cwa'
 import { getPublishedResourceState } from '#cwa/resources/resource-utils'
 import type { CwaResource } from '#cwa/resources/resource-utils'
+import { showBarIssue } from '#cwa/admin/editing/inline-editors'
 
 export type PublishAction = 'Publish now' | 'Schedule'
 
@@ -66,6 +67,7 @@ export function usePublishState($cwa: Cwa, iri: Ref<string | undefined>, given?:
         endpoint,
         data: { publishedAt },
         retry,
+        onHeld: () => showBarIssue($cwa),
       })
       persisted && !saved && stack.setState(FAILED, publishedAt)
       return saved
