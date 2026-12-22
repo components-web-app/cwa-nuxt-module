@@ -391,7 +391,7 @@ On by default (`cwa.pageCache.enabled`; the `?? true` in `module.ts` and `resolv
 
 ## Dependencies
 
-- **`typescript` held at `^6`** (vue-tsc will not support TS 7: checking Vue files with it needs a new implementation) and **`vue-tsc` pinned to `3.3.11`** (3.3.12 adds `.value` to template bindings that are not refs, vuejs/language-tools#6267): `pnpm up --latest -r "!typescript" "!vue-tsc"`. Trap: it also moves `h3` to `^2` (Nuxt 4 and Nitro 2 run h3 1) and `@nuxt/kit`/`@nuxt/schema` to the newest Nuxt, which raises `meta.compatibility.nuxt`; put `h3` back to `^1` and the kit/schema floor back to the supported minimum.
+- **`typescript` held at `^6`** (vue-tsc will not support TS 7: checking Vue files with it needs a new implementation): `pnpm up --latest -r "!typescript"`. Trap: it also moves `h3` to `^2` (Nuxt 4 and Nitro 2 run h3 1) and `@nuxt/kit`/`@nuxt/schema` to the newest Nuxt, which raises `meta.compatibility.nuxt`; put `h3` back to `^1` and the kit/schema floor back to the supported minimum.
 - **reka-ui 2.12 loads popover, tooltip and hover-card content lazily**, so it renders a tick or more after opening the first time; `setup.ts` preloads it for specs.
 - **`vite` pinned to `^8` by override** — a mixed vite 7/8 tree stops every test file starting.
 - `@pinia/nuxt ^1` is required by `moduleDependencies` (breaking for apps).
