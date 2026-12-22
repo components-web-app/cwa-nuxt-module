@@ -323,6 +323,37 @@ describe('useCwaFieldSaver, for an editor whose text the site\'s server saves to
     })
   })
 
+  describe('a save the server made into the live version, which the API answered with a new draft', () => {
+    test('moves the selection off the published version onto the new draft, so the field can be edited again', async () => {
+      const page = editing({ seeded: [live()], selected: LIVE })
+      await settle()
+      page.resourceStackManager.forcePublishedVersion.value = true
+      await settle()
+      const { saver } = editor(ref(LIVE), async () => false)
+      saver.pending()
+      saver.saving()
+      saver.saved(draft(2, '<p>Typed by someone else</p>'))
+      await settle()
+
+      expect(page.resourceStackManager.currentIri.value).toBe(DRAFT)
+    })
+
+    test('leaves a selection of another component as it is', async () => {
+      const OTHER = '/component/html_contents/other'
+      const page = editing({ seeded: [live(), { ...live(), '@id': OTHER }], selected: OTHER })
+      await settle()
+      page.resourceStackManager.forcePublishedVersion.value = true
+      await settle()
+      const { saver } = editor(ref(LIVE), async () => false)
+      saver.pending()
+      saver.saving()
+      saver.saved(draft(2, '<p>Typed by someone else</p>'))
+      await settle()
+
+      expect(page.resourceStackManager.forcePublishedVersion.value).toBe(true)
+    })
+  })
+
   describe('when its IRI changes', () => {
     test('the pending registration and the save state move to the new IRI', async () => {
       const page = editing()

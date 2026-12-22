@@ -5,6 +5,7 @@ import { useCwa } from '#cwa/composables/cwa'
 import { writeFieldStates } from '#cwa/resources/field-state-writer'
 import { registerFieldSaver } from '#cwa/resources/field-savers'
 import type { FieldSaver } from '#cwa/resources/field-savers'
+import { getPublishedResourceState } from '#cwa/resources/resource-utils'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 
 export interface CwaFieldSaverOptions {
@@ -112,7 +113,10 @@ export function useCwaFieldSaver(iri: MaybeRefOrGetter<string | undefined>, fiel
     saved(resource) {
       settle()
       saver.failure = undefined
+      const stackManager = $cwa.admin.resourceStackManager
+      const moved = !!resource && !stopped && !!at && resource['@id'] !== at && stackManager.currentIri.value === at
       resource && !stopped && $cwa.resourcesManager.storeResource({ resource })
+      moved && (stackManager.forcePublishedVersion.value = getPublishedResourceState({ data: resource }) === true ? undefined : false)
       record((states, target) => {
         states.unqueued($cwa, target, field)
         states.succeeded($cwa, target, [field], resource?.['@id'])
