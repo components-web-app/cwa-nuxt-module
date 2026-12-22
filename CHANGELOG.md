@@ -6,11 +6,11 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Fixed
 
-- The visitor's cookie is sent only to the API's own origin, whatever form a request's address takes, from the server fetches of both `CwaFetch` and `createCwaServerFetch` ([#PR](https://github.com/components-web-app/cwa-nuxt-module/pull/PR))
-- A field in a conflict also looks read-only and refuses changes through its other controls: Number's step buttons and keys, Segmented, the secret's Replace, Remove and Keep current, and both date pickers' calendars ([#PR](https://github.com/components-web-app/cwa-nuxt-module/pull/PR), [#850](https://github.com/components-web-app/cwa-nuxt-module/issues/850))
-- A Publish whose draft another admin's publish removed while it was being sent still compares the current draft with what the admin had ([#PR](https://github.com/components-web-app/cwa-nuxt-module/pull/PR))
-- A hook a request passes as `undefined` no longer replaces the fetch's own ([#PR](https://github.com/components-web-app/cwa-nuxt-module/pull/PR))
-- A failed Keep mine of a field saver says "Your version could not be saved." instead of the request's error ([#PR](https://github.com/components-web-app/cwa-nuxt-module/pull/PR))
+- The visitor's cookie is sent only to the API's own origin, whatever form a request's address takes, from the server fetches of both `CwaFetch` and `createCwaServerFetch` ([#851](https://github.com/components-web-app/cwa-nuxt-module/pull/851))
+- A field in a conflict also looks read-only and refuses changes through its other controls: Number's step buttons and keys, Segmented, the secret's Replace, Remove and Keep current, and both date pickers' calendars ([#851](https://github.com/components-web-app/cwa-nuxt-module/pull/851), [#850](https://github.com/components-web-app/cwa-nuxt-module/issues/850))
+- A Publish whose draft another admin's publish removed while it was being sent still compares the current draft with what the admin had ([#851](https://github.com/components-web-app/cwa-nuxt-module/pull/851))
+- A hook a request passes as `undefined` no longer replaces the fetch's own ([#851](https://github.com/components-web-app/cwa-nuxt-module/pull/851))
+- A failed Keep mine of a field saver says "Your version could not be saved." instead of the request's error ([#851](https://github.com/components-web-app/cwa-nuxt-module/pull/851))
 
 ## [2.0.0-alpha.87] - 2026-12-22
 
