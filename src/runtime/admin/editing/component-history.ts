@@ -2,15 +2,27 @@
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import type { FetchError } from 'ofetch'
 import type Cwa from '#cwa/cwa'
-import { previewRestore, readVersions } from '#cwa/api/reports/change-history'
-import type { ChangeHistoryVersion, RestorePreview, RestoreResult } from '#cwa/api/reports/change-history'
+import { previewRestore, readVersions, restoreRefusal } from '#cwa/api/reports/change-history'
+import type { ChangeHistoryVersion, RestorePreview, RestoreResult, VersionSide } from '#cwa/api/reports/change-history'
 import { modelEditors } from '#cwa/resources/model-editors'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 import { isFreeEscape } from '#cwa/admin/editing/free-escape'
 
 export type ComponentHistory = ReturnType<typeof createComponentHistory>
 
-export type HistoryNotice = 'unsaved' | 'schedule' | 'failed'
+export type HistoryNotice = 'unsaved' | 'schedule' | 'failed' | 'no-before'
+
+export interface HistoryStep {
+  entry: ChangeHistoryVersion
+  version: VersionSide
+  published?: ChangeHistoryVersion
+}
+
+interface ListCounts {
+  entries: number
+  publishes: number
+  created: boolean
+}
 
 export type HistoryUnavailable = 'off' | 'forbidden' | 'failed'
 
@@ -27,40 +39,88 @@ export function versionData(stored: CwaResource, compared: CwaResource | undefin
   return data
 }
 
+function hasBefore({ entries, publishes, created }: ListCounts) {
+  return entries > publishes && !created
+}
+
+function stepCount(counts: ListCounts) {
+  return counts.entries - counts.publishes + (hasBefore(counts) ? 1 : 0)
+}
+
+export function historySteps(entries: ChangeHistoryVersion[], counts: ListCounts): HistoryStep[] {
+  const steps: HistoryStep[] = []
+  let published: ChangeHistoryVersion | undefined
+  for (const entry of entries) {
+    if (entry.kind === 'publish') {
+      published ??= entry
+      continue
+    }
+    steps.push({ entry, version: 'after', published })
+    published = undefined
+  }
+  const oldest = entries.at(-1)
+  if (oldest && entries.length >= counts.entries && hasBefore(counts)) {
+    steps.push({ entry: oldest, version: 'before', published })
+  }
+  return steps
+}
+
 function createComponentHistory($cwa: Cwa) {
   const { resources, resourcesManager, admin } = $cwa
   const currentIri = admin.resourceStackManager.currentIri
   const ownerIri = computed(() => currentIri.value ? resources.findPublishedComponentIri(currentIri.value).value ?? currentIri.value : undefined)
   const pages = shallowRef<Record<number, ChangeHistoryVersion[]>>({})
-  const total = ref(0)
-  const itemsPerPage = ref(30)
+  const counts = ref<ListCounts>({ entries: 0, publishes: 0, created: false })
+  const total = computed(() => stepCount(counts.value))
   const keptDays = ref<number>()
   const position = ref(1)
   const loading = ref(false)
   const unavailable = ref<HistoryUnavailable>()
   const notice = ref<HistoryNotice>()
   const preview = shallowRef<RestorePreview>()
-  const viewed = shallowRef<ChangeHistoryVersion>()
+  const viewed = shallowRef<HistoryStep>()
   const timesCleared = ref(0)
   let request = 0
   let turns = 0
 
-  function entryAt(at: number) {
-    const index = at - 1
-    return pages.value[Math.floor(index / itemsPerPage.value) + 1]?.[index % itemsPerPage.value]
+  function pagesRead() {
+    let read = 0
+    while (pages.value[read + 1]) {
+      read++
+    }
+    return read
   }
 
-  const entry = computed(() => entryAt(position.value))
+  const listed = computed(() => Array.from({ length: pagesRead() }, (_, index) => pages.value[index + 1]!).flat())
+  const steps = computed(() => historySteps(listed.value, counts.value))
+  const step = computed(() => steps.value[position.value - 1])
 
-  async function loadPage(owner: string, page: number) {
-    const answer = await readVersions($cwa, owner, page)
+  async function loadFirst(owner: string) {
+    const answer = await readVersions($cwa, owner, 1)
+    const all = answer.totalItems > answer.entries.length
+    const [publishes = 0, creates = 0] = all
+      ? (await Promise.all([readVersions($cwa, owner, 1, 'publish'), readVersions($cwa, owner, 1, 'create')])).map(({ totalItems }) => totalItems)
+      : [answer.entries.filter(({ kind }) => kind === 'publish').length, answer.entries.filter(({ kind }) => kind === 'create').length]
     if (owner !== ownerIri.value) {
       return
     }
-    total.value = answer.totalItems
-    itemsPerPage.value = answer.itemsPerPage
     keptDays.value = answer.maxAgeDays
-    pages.value = { ...pages.value, [page]: answer.entries }
+    counts.value = { entries: answer.totalItems, publishes, created: creates > 0 }
+    pages.value = { 1: answer.entries }
+  }
+
+  async function loadPage(owner: string, page: number) {
+    const answer = await readVersions($cwa, owner, page)
+    if (owner === ownerIri.value) {
+      pages.value = { ...pages.value, [page]: answer.entries }
+    }
+    return answer.entries.length > 0
+  }
+
+  async function reach(owner: string, at: number, id: number) {
+    while (id === request && steps.value.length < at && listed.value.length < counts.value.entries && await loadPage(owner, pagesRead() + 1)) {
+      continue
+    }
   }
 
   function reset() {
@@ -89,7 +149,7 @@ function createComponentHistory($cwa: Cwa) {
     unavailable.value = undefined
     pages.value = {}
     try {
-      await loadPage(owner, 1)
+      await loadFirst(owner)
     }
     catch (error) {
       const status = (error as FetchError).statusCode
@@ -132,7 +192,7 @@ function createComponentHistory($cwa: Cwa) {
       await Promise.all(iris().map(iri => resourcesManager.settleUpdates(iri, false)))
       if (turn === turns) {
         loading.value = true
-        await step(at)
+        await stepTo(at)
       }
     }
     finally {
@@ -140,31 +200,32 @@ function createComponentHistory($cwa: Cwa) {
     }
   }
 
-  async function step(at: number) {
+  async function stepTo(at: number) {
     const shown = currentIri.value!
     const owner = ownerIri.value!
     const id = ++request
+    let target: HistoryStep | undefined
     notice.value = undefined
     try {
       if (position.value === 1) {
         pages.value = {}
-        await loadPage(owner, 1)
+        await loadFirst(owner)
       }
-      const target = Math.min(at, total.value)
-      if (id !== request || target <= 1) {
+      const to = Math.min(at, total.value)
+      if (id !== request || to <= 1) {
         return
       }
-      position.value = target
-      entryAt(target) || await loadPage(owner, Math.ceil(target / itemsPerPage.value))
-      const version = entryAt(target)
+      position.value = to
+      await reach(owner, to, id)
+      target = steps.value[to - 1]
       if (id !== request) {
         return
       }
-      if (!version || version.kind === 'schedule') {
-        clearView(version ? 'schedule' : 'failed')
+      if (!target || target.entry.kind === 'schedule') {
+        clearView(target ? 'schedule' : 'failed')
         return
       }
-      const answer = await previewRestore($cwa, version)
+      const answer = await previewRestore($cwa, target.entry, target.version)
       if (id !== request) {
         return
       }
@@ -176,14 +237,15 @@ function createComponentHistory($cwa: Cwa) {
       const draftIri = resources.findDraftComponentIri(shown).value
       const compared = () => draftIri && draftIri !== shown ? resources.getResource(draftIri).value?.data : undefined
       preview.value = answer
-      viewed.value = version
+      viewed.value = target
       resources.viewVersion({
         iri: shown,
         apply: stored => versionData(stored, compared(), preview.value?.changes ?? {}, route => resources.getResource(route).value?.data?.path),
       })
     }
-    catch {
-      id === request && clearView('failed')
+    catch (error) {
+      const refused = target?.version === 'before' && ['nothing-before', 'before-refused'].includes(restoreRefusal(error, 'before').kind)
+      id === request && clearView(refused ? 'no-before' : 'failed')
     }
   }
 
@@ -216,13 +278,13 @@ function createComponentHistory($cwa: Cwa) {
   watch(ownerIri, () => {
     leave()
     pages.value = {}
-    total.value = 0
+    counts.value = { entries: 0, publishes: 0, created: false }
     timesCleared.value++
   }, { flush: 'sync' })
   window.addEventListener('keydown', onKeydown)
   onScopeDispose(() => window.removeEventListener('keydown', onKeydown))
 
-  return { entry, position, total, keptDays, loading, unavailable, notice, preview, viewed, timesCleared, open, load, show, leave, restored }
+  return { step, position, total, keptDays, loading, unavailable, notice, preview, viewed, timesCleared, open, load, show, leave, restored }
 }
 
 export function useComponentHistory($cwa: Cwa) {

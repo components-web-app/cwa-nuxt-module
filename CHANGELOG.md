@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Added
+
+- A component's History tab and Site settings' History can restore the version from before a change, so content whose history starts with an edit (fixtures, or older than the history keeps) can be put back; publishes are a Published marker, not versions of their own, and a restore of the earlier version reads "Restored from before <date>"; needs api-components-bundle 2.0.0-alpha.82 [#PR](https://github.com/components-web-app/cwa-nuxt-module/pull/PR)
+
 ## [2.0.0-alpha.81] - 2026-12-22
 
 ### Fixed

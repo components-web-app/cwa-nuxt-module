@@ -15,7 +15,10 @@ const toast = useCwaToast()
 const announce = useAnnounce()
 const barAction = inject(barActionKey, undefined)
 const history = useComponentHistory($cwa)
-const viewing = computed(() => history.viewed.value && `Viewing the version from ${formatDateTime(history.viewed.value.createdAt)}`)
+const viewing = computed(() => {
+  const viewed = history.viewed.value
+  return viewed && `Viewing the version from ${viewed.version === 'before' ? 'before ' : ''}${formatDateTime(viewed.entry.createdAt)}`
+})
 
 watch(viewing, text => text && announce(text), { immediate: true })
 
@@ -23,7 +26,8 @@ function returnFocus() {
   barAction && focusWhenReady(barAction)
 }
 
-const { refusal, refusalText, restoreReason, restoring, restore } = useVersionRestore($cwa, () => history.viewed.value!, {
+const { refusal, refusalText, restoreReason, restoring, restore } = useVersionRestore($cwa, () => history.viewed.value!.entry, {
+  version: () => history.viewed.value!.version,
   preview: history.preview,
   restored: async (result) => {
     await history.restored(result)

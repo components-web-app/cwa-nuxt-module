@@ -56,6 +56,7 @@ async function setup(shown = entry(), answers: { preview?: unknown, restore?: un
     wrapper,
     find,
     posts: () => fetch.mock.calls.filter(([, options]) => options?.method === 'POST'),
+    requests: () => fetch.mock.calls.map(([path, options]) => [options?.method ?? 'GET', path, options?.query]),
     click: async (testId: string) => {
       ;(find(testId).element as HTMLElement).focus()
       await find(testId).trigger('click')
@@ -166,5 +167,50 @@ describe('restoring it in place', () => {
     expect(find('history-open-restore').exists()).toBe(false)
     expect(find('history-entry-view').exists()).toBe(false)
     expect(document.activeElement).toBe(find('history-line').element)
+  })
+})
+
+describe('restoring the version before it (api-components-bundle#819)', () => {
+  const RESTORE = '/_/change_history_entries/1/restore'
+
+  test('beside Restore this version, it previews and restores the state before the change under its own heading, and Cancel gives the focus back to it', async () => {
+    const { wrapper, find, click, requests } = await setup()
+    expect(find('history-open-restore').text()).toBe('Restore this version')
+    expect(find('history-open-restore-before').text()).toBe('Restore the version before this change')
+    await click('history-open-restore-before')
+    expect(document.activeElement!.textContent!.trim()).toBe('Restore the version before this change?')
+    expect(find('history-open-restore').exists()).toBe(false)
+    expect(find('history-open-restore-before').exists()).toBe(false)
+    expect(await axe(document.body)).toHaveNoViolations()
+    await click('history-restore-cancel')
+    expect(document.activeElement).toBe(find('history-open-restore-before').element)
+    await click('history-open-restore-before')
+    await click('history-restore')
+    expect(requests()).toEqual([['GET', RESTORE, { version: 'before' }], ['GET', RESTORE, { version: 'before' }], ['POST', RESTORE, { version: 'before' }]])
+    expect(confirm.mock.calls[0]![0].title).toBe('Restore “Home” as it was before this change?')
+    expect(wrapper.emitted('restored')).toHaveLength(1)
+  })
+
+  test('Restore this version still restores the state after the change, with no version sent', async () => {
+    const { click, requests } = await setup()
+    await click('history-open-restore')
+    await click('history-restore')
+    expect(requests()).toEqual([['GET', RESTORE, undefined], ['POST', RESTORE, undefined]])
+  })
+
+  test('a create has no state before it, so it offers only the version after it', async () => {
+    const { find } = await setup(entry({ kind: 'create', before: null }))
+    expect(find('history-open-restore').exists()).toBe(true)
+    expect(find('history-open-restore-before').exists()).toBe(false)
+  })
+
+  test.each([
+    [422, 'There is no version before this change, so it can\'t be restored.'],
+    [400, 'The version before this change can\'t be restored.'],
+  ])('a %i for the version before is said in words, never the API\'s', async (status, words) => {
+    const { find, click } = await setup(entry(), { preview: httpError(status, { detail: 'version must be after or before.' }) })
+    await click('history-open-restore-before')
+    expect(find('history-restore-refused').text()).toBe(words)
+    expect(find('history-restore').attributes('aria-disabled')).toBe('true')
   })
 })

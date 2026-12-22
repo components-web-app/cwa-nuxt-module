@@ -111,9 +111,14 @@ export function entryAuthor(entry: Pick<ChangeHistoryEntry, 'user' | 'agent'>): 
   return entry.agent ? assistantAuthor(entry.agent.name, username) : username
 }
 
+export function restoredFromText(restoredFrom: NonNullable<ChangeHistoryEntry['restoredFrom']>): string {
+  const date = formatDateTime(restoredFrom.createdAt)
+  return restoredFrom.version === 'before' ? `before ${date}` : date
+}
+
 export function entryByline(entry: Pick<ChangeHistoryEntry, 'kind' | 'user' | 'agent' | 'restoredFrom'>): string {
   const author = entryAuthor(entry)
-  const done = entry.restoredFrom ? `Restored from ${formatDateTime(entry.restoredFrom.createdAt)}` : KIND_WORDS[entry.kind]
+  const done = entry.restoredFrom ? `Restored from ${restoredFromText(entry.restoredFrom)}` : KIND_WORDS[entry.kind]
   return author ? `${done} by ${author}` : done
 }
 
@@ -121,7 +126,7 @@ export function entryLine(entry: Pick<ChangeHistoryEntry, 'kind' | 'user' | 'age
   const author = entryAuthor(entry)
   return {
     title: KIND_WORDS[entry.kind],
-    text: [entryTitle(entry), entry.restoredFrom && `from ${formatDateTime(entry.restoredFrom.createdAt)}`, author && `by ${author}`].filter(Boolean).join(' · '),
+    text: [entryTitle(entry), entry.restoredFrom && `from ${restoredFromText(entry.restoredFrom)}`, author && `by ${author}`].filter(Boolean).join(' · '),
   }
 }
 
