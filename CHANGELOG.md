@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Fixed
+
+- History: when a component's oldest kept entry is a publish, its oldest step is the version that went live, marked Published, instead of the content from before the publish ([#844](https://github.com/components-web-app/cwa-nuxt-module/pull/844), [#842](https://github.com/components-web-app/cwa-nuxt-module/issues/842))
+
 ## [2.0.0-alpha.85] - 2026-12-22
 
 ### Fixed
