@@ -7,6 +7,9 @@ import type Cwa from '#cwa/cwa'
 import { retryAfterSeconds } from '#cwa/api/retry-after'
 import type { CwaResourcesStoreInterface } from '#cwa/storage/stores/resources/resources-store'
 import { CwaResourceTypes, getResourceTypeFromIri } from '#cwa/resources/resource-utils'
+import { peerName } from '#cwa/resources/model-editors'
+
+export { peerName }
 
 export type PresenceActivity = 'viewing' | 'selected' | 'editing' | 'idle' | 'left'
 
@@ -158,10 +161,6 @@ export function presenceColour(userId: string) {
 
 export function peerColour(peer: { user: PresenceUser, isSelf: boolean }) {
   return peer.isSelf ? SELF_COLOUR : presenceColour(peer.user.id)
-}
-
-export function peerName(name: string | undefined, isSelf: boolean) {
-  return isSelf ? 'You (other window)' : name || 'Someone'
 }
 
 export function deviceLabel(userAgent: string): string | undefined {
