@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Fixed
+
+- When another admin publishes the draft you are typing in, it stays selected as the live component, so your editor keeps its focus and what you type next is kept [#834](https://github.com/components-web-app/cwa-nuxt-module/pull/834)
+
 ## [2.0.0-alpha.79] - 2026-12-22
 
 ### Fixed
