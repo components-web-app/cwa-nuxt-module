@@ -8,7 +8,6 @@ describe('Mercure State context', () => {
     expect(initialState).toStrictEqual({
       hub: ref(null),
       connected: ref(undefined),
-      openedAt: ref(undefined),
     })
   })
 })

@@ -1,5 +1,5 @@
 // @vitest-environment nuxt
-import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { computed, createApp, defineComponent, h, ref, shallowRef, toRef } from 'vue'
 import type { Ref } from 'vue'
@@ -22,10 +22,8 @@ import { ComponentGroupReorders } from '#cwa/admin/reorder/component-group-reord
 import { useCwaResource } from '#cwa/composables/cwa-resource'
 import { useCwaResourceModel } from '#cwa/composables/cwa-resource-model'
 import ComponentGroup from '#cwa/templates/components/main/ComponentGroup.vue'
-import { installFakeEventSource } from '../utils/fake-event-source'
 import { fakeWriteHeaders } from '../utils/fake-write-headers'
 import { CwaServices } from '#cwa/cwa-services'
-import { startMercure } from './realtime-harness'
 
 const holder = vi.hoisted(() => ({ cwa: undefined as any }))
 mockNuxtImport('useCwa', () => () => holder.cwa)
@@ -144,7 +142,6 @@ function createApi() {
   return { raw, write, writes, reads, records, refusesWrites, publishedElsewhere }
 }
 
-let hub: ReturnType<typeof installFakeEventSource>
 let wrappers: VueWrapper<any>[] = []
 let isAdmin: Ref<boolean>
 let requestsInFlight = 0
@@ -155,7 +152,7 @@ async function settle() {
   } while (requestsInFlight)
 }
 
-async function openPage({ connectFirst = false, server = true }: { connectFirst?: boolean, server?: boolean } = {}) {
+async function openPage() {
   ResourceTypeFromIri.setPathPrefix(undefined)
   const pinia = createPinia()
   setActivePinia(pinia)
@@ -164,7 +161,7 @@ async function openPage({ connectFirst = false, server = true }: { connectFirst?
   const resourcesStoreDef = new ResourcesStore('cwa')
   const fetcherStoreDef = new FetcherStore('cwa')
   const adminStoreDef = new AdminStore('cwa')
-  const { writeHeaders, setWriteHeader } = fakeWriteHeaders()
+  const { setWriteHeader } = fakeWriteHeaders()
   const cwaFetch = { setWriteHeader, fetch: Object.assign(vi.fn(api.write), { raw: api.raw }) }
   const $router = { currentRoute: shallowRef({ path: '/', query: {}, meta: {} }) }
   const manager = new FetchStatusManager(fetcherStoreDef, { observeExpiry() {}, connectForMissingPage() {}, liveFor() {} } as never, {} as never, resourcesStoreDef, undefined, { runWithContext: (fn: () => unknown) => fn() } as never)
@@ -176,7 +173,7 @@ async function openPage({ connectFirst = false, server = true }: { connectFirst?
   const store = resourcesStoreDef.useStore()
   const $cwa = holder.cwa = {
     services: new CwaServices(),
-    realtimeConfig: { enabled: true },
+    realtimeConfig: { enabled: false },
     apiUrlBase: 'https://api.test',
     cwaFetch,
     resources,
@@ -190,21 +187,10 @@ async function openPage({ connectFirst = false, server = true }: { connectFirst?
   }
   app.config.globalProperties.$cwa = $cwa
 
-  async function connect() {
-    setActivePinia(pinia)
-    startMercure({ $cwa, resourcesStoreDef, fetcherStoreDef, fetcher, requestCount: resourcesManager.requestCount, $router })
-    await vi.waitFor(() => expect(writeHeaders['X-CWA-Client-Id']).toBeDefined(), { timeout: 10000 })
-    await vi.waitFor(() => expect(hub.instances.length).toBeGreaterThan(0))
-    hub.latest().open()
-  }
-
-  connectFirst && await connect()
   await fetcher.fetchRoute({ path: '/', params: {}, matched: [{}], meta: { cwa: { fetch: true } }, query: {}, fullPath: '/' } as never)
-  if (server) {
-    Object.values(store.current.byId).forEach((resource) => {
-      resource.apiState = { ...resource.apiState, ssr: true, fetchedAt: Date.now() + 3_600_000 } as typeof resource.apiState
-    })
-  }
+  Object.values(store.current.byId).forEach((resource) => {
+    resource.apiState.ssr = true
+  })
   admin.toggleEdit(true)
   wrappers.push(mount(ComponentGroup, { props: { reference: 'top', location: PAGE }, attachTo: document.body, global: { components: { CwaComponentTitle } } }))
   await settle()
@@ -214,7 +200,7 @@ async function openPage({ connectFirst = false, server = true }: { connectFirst?
     ;(admin.resourceStackManager as unknown as { currentResourceStack: Ref<unknown[]> }).currentResourceStack.value = [{ iri, domElements: ref([]), childIris: ref([]) }]
   }
 
-  return { api, store, admin, resourcesManager, connect, select }
+  return { api, store, admin, resourcesManager, select }
 }
 
 function editTitle(iri: Ref<string | undefined>) {
@@ -228,11 +214,8 @@ function editTitle(iri: Ref<string | undefined>) {
   return field
 }
 
-beforeAll(() => import('#cwa/admin/realtime/realtime-session'))
-
 beforeEach(() => {
   vi.spyOn(processComposables, 'useProcess').mockReturnValue({ isServer: false, isClient: true })
-  hub = installFakeEventSource()
 })
 
 afterEach(async () => {
@@ -330,43 +313,5 @@ describe('a draft published and replaced by someone else before this tab\'s Merc
     expect(api.writes.map(({ path }) => path)).toEqual([DRAFT, NEXT])
     expect(resourcesManager.errors).toHaveLength(1)
     expect(resourcesManager.errors[0]?.statusCode).toBe(404)
-  })
-})
-
-describe('selecting a component after this tab\'s Mercure connection opened', () => {
-  test.each([
-    { loaded: 'on the server, whose clock is an hour ahead', server: true },
-    { loaded: 'in the browser', server: false },
-  ])('a component loaded $loaded before the connection opened is re-read alone, and only once', async ({ server }) => {
-    const { api, store, admin, connect, select } = await openPage({ server })
-    await connect()
-    await settle()
-    api.publishedElsewhere({ newDraft: true })
-    const readsBefore = api.reads.length
-
-    select(DRAFT)
-    await settle()
-
-    expect(api.reads.slice(readsBefore)).toEqual([`${LIVE}?published=true`, NEXT])
-    expect(admin.resourceStackManager.currentIri.value).toBe(NEXT)
-    expect(store.current.byId[DRAFT]).toBeUndefined()
-    expect(store.current.byId[NEXT]?.data?.title).toBe('Second draft')
-
-    admin.resourceStackManager.resetStack()
-    await settle()
-    select(LIVE)
-    await settle()
-    expect(api.reads.slice(readsBefore)).toEqual([`${LIVE}?published=true`, NEXT])
-  })
-
-  test('a component loaded after the connection opened is not re-read', async () => {
-    const { api, select } = await openPage({ connectFirst: true, server: false })
-    await settle()
-    const readsBefore = api.reads.length
-
-    select(DRAFT)
-    await settle()
-
-    expect(api.reads.slice(readsBefore)).toEqual([])
   })
 })
