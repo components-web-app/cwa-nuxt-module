@@ -1496,6 +1496,7 @@ test.describe('in-page editing', () => {
     const shown = page.getByTestId('inline-edit-value').filter({ hasText: 'Title on the page' })
     await shown.click()
     const input = page.getByTestId('inline-edit-editor')
+    await input.press('End')
     await input.fill('Title edited on the page')
     await input.press('Enter')
 
@@ -6283,6 +6284,7 @@ test('152. a content editor types a title on the page, which saves to its draft,
 
   await page.getByTestId('inline-edit-value').filter({ hasText: 'Title on the page' }).click()
   const input = page.getByTestId('inline-edit-editor')
+  await input.press('End')
   await input.fill('Title edited on the page')
   await input.press('Enter')
 
