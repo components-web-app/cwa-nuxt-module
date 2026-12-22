@@ -54,7 +54,7 @@ if (inBar && import.meta.env.DEV && app && !warnedApps.has(app)) {
   consola.warn(`CwaUiTextarea "${props.label}" renders nothing in a manager tab: the bar is one row. Edit multi-line text on the page with an inline editor (useCwaInlineEditor, offered from the bar by CwaUiInlineHandoff), or in a dialog.`)
 }
 
-const { model, value, state, locked } = useFieldModel<string>(props, emit)
+const { model, value, state, locked, held } = useFieldModel<string>(props, emit)
 const id = useId()
 const fieldProps = useFieldProps(props, { state, model, controlId: id, inactive: () => locked.value || props.readonly })
 const counterId = useId()
@@ -105,7 +105,7 @@ const warnedApps = new WeakSet<object>()
         :placeholder="placeholder"
         :maxlength="maxlength"
         :disabled="disabled || locked"
-        :readonly="readonly"
+        :readonly="readonly || held"
         rows="3"
         :aria-describedby="[describedBy, counter ? counterId : undefined].filter(Boolean).join(' ') || undefined"
         :aria-invalid="tone === 'danger' ? 'true' : undefined"

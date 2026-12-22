@@ -83,6 +83,7 @@ function userOf($cwa: Cwa, resource: CwaResource): RemoteUser | undefined {
 export class RemoteChanges {
   private readonly conflicts = new Map<ModelEditor, Conflict>()
   private readonly latest = new Map<string, CwaResource>()
+  private readonly publishedDrafts = new Set<string>()
   private readonly offs: (() => void)[] = []
   private readonly removalHandlers = new Set<RemoteRemovalHandler>()
 
@@ -180,6 +181,9 @@ export class RemoteChanges {
 
   private apply(resource: CwaResource, path: string | undefined) {
     const iri = resource['@id']
+    const draftIri = this.store.publishedToDraftIris[iri]
+    const previous = this.stored(iri)
+    draftIri && previous && 'publishedAt' in resource && resource.publishedAt !== previous.publishedAt && this.publishedDrafts.add(draftIri)
     if (this.isOwnEcho(resource)) {
       this.saveInPlace(resource, path)
       return
@@ -291,8 +295,10 @@ export class RemoteChanges {
     const draft = this.stored(iri)
     const liveIri = draft?.publishedResource
     const live = typeof liveIri === 'string' ? this.stored(liveIri) : undefined
-    const unsaved = modelEditors(this.$cwa).filter(editor => editor.iri() === iri && editor.hasLocalChange())
-    const patch = Object.fromEntries(unsaved.map(editor => [editor.field(), editor.localPatch()]))
+    const publishedHere = this.publishedDrafts.delete(iri)
+    const newer = publishedHere && draft && live ? changedContentOf(draft, live) : []
+    const unsaved = modelEditors(this.$cwa).filter(editor => editor.iri() === iri && (editor.hasLocalChange() || newer.includes(editor.field())))
+    const patch = Object.fromEntries(unsaved.map(editor => [editor.field(), editor.hasLocalChange() ? editor.localPatch() : draft![editor.field()]]))
     typeof liveIri === 'string' && live && carryTypingToLive(this.$cwa, iri, liveIri)
     unsaved.forEach((editor) => {
       editor.discardLocal()
@@ -304,7 +310,7 @@ export class RemoteChanges {
     const removal: RemoteRemoval = {
       iri,
       kind: live ? 'draft' : 'component',
-      published: !!live && !changedContentOf(draft, live).length,
+      published: !!live && (publishedHere || !changedContentOf(draft, live).length),
       liveIri: live ? liveIri as string : undefined,
       unsavedMoved: unsaved.length
         ? new Promise<boolean>((resolve) => {

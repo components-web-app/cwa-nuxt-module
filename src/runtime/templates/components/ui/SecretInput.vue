@@ -43,7 +43,7 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits<{ 'update:modelValue': [value: SecretValue | undefined] }>()
 
-const { model, value, state, locked } = useFieldModel<SecretValue>(props, emit)
+const { model, value, state, locked, held } = useFieldModel<SecretValue>(props, emit)
 const id = useId()
 const input = useTemplateRef<HTMLInputElement>('input')
 
@@ -148,6 +148,7 @@ function onInput(event: Event) {
           :type="revealed ? 'text' : 'password'"
           autocomplete="new-password"
           :value="typeof value === 'string' ? value : ''"
+          :readonly="held"
           :placeholder="placeholder"
           :disabled="inactive"
           :aria-describedby="describedBy"

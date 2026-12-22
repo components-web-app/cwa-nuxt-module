@@ -467,6 +467,32 @@ describe('InlineEdit (#461)', () => {
     expect(model.model.value).toBe('Typed then abandoned')
   })
 
+  test('while a remote change is held the text being edited on the page is read-only: it says so and takes no typing, pasting or dropping, and is editable again once a choice is made', async () => {
+    const remote = ref<RemoteFieldChange<string> | undefined>({ name: 'Alex', value: 'Theirs', accept: vi.fn(), keep: vi.fn() } as unknown as RemoteFieldChange<string>)
+    const { model } = fieldModel('Mine')
+    model.remoteChange = computed(() => remote.value)
+    const wrapper = mount(InlineEdit, { props: { model, label: 'Title' }, attachTo: document.body })
+    const editor = await startEditing(wrapper)
+
+    expect(editor.attributes('aria-readonly')).toBe('true')
+    for (const inputType of ['insertText', 'insertFromPaste', 'insertFromDrop', 'deleteContentBackward']) {
+      const event = new InputEvent('beforeinput', { inputType, data: 'x', cancelable: true })
+      editor.element.dispatchEvent(event)
+      expect(event.defaultPrevented, inputType).toBe(true)
+    }
+    await type(editor, 'Typed over the conflict')
+    expect(model.model.value).toBe('Mine')
+
+    remote.value = undefined
+    await nextTick()
+    expect(editor.attributes('aria-readonly')).toBeUndefined()
+    const typing = new InputEvent('beforeinput', { inputType: 'insertText', data: 'x', cancelable: true })
+    editor.element.dispatchEvent(typing)
+    expect(typing.defaultPrevented).toBe(false)
+    await type(editor, 'Typed after choosing')
+    expect(model.model.value).toBe('Typed after choosing')
+  })
+
   test('shows a held remote change with Use theirs and Keep mine', () => {
     const remote = { name: 'Alex', value: 'Theirs', accept: vi.fn(), keep: vi.fn() } as unknown as RemoteFieldChange<string>
     const wrapper = mount(InlineEdit, { props: { model: fieldModel('Mine', remote).model, label: 'Title' }, attachTo: document.body })

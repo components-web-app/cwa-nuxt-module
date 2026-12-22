@@ -6,6 +6,10 @@ import { axe } from '../../../../../../test/utils/axe'
 import { fakeFieldModel } from '../../../../../../playground/app/kit/fake-field-model'
 import type { FakeStatus } from '../../../../../../playground/app/kit/fake-field-model'
 import Input from '../../ui/Input.vue'
+import NumberInput from '../../ui/Number.vue'
+import Toggle from '../../ui/Toggle.vue'
+import Textarea from '../../ui/Textarea.vue'
+import SecretInput from '../../ui/SecretInput.vue'
 import { modelFieldLabel } from '#cwa/resources/model-editors'
 import type { FocusedPeer } from '#cwa/admin/realtime/presence'
 import { formSurfaceKey } from './field-keys'
@@ -148,6 +152,71 @@ describe('Field and its status (#459)', () => {
 
     expect(model.model.value).toBe('Mine')
     expect(model.status.value).toBe('idle')
+  })
+
+  test('a field in conflict is read-only, so nothing typed is lost to Use theirs or saved by Keep mine unread, and stays focusable, so its popover and buttons can be reached', async () => {
+    const { model, wrapper } = mountInput('conflict')
+    const input = wrapper.get<HTMLInputElement>('input')
+
+    expect(input.attributes('readonly')).toBeDefined()
+    expect(input.attributes('disabled')).toBeUndefined()
+    await input.setValue('Typed over the conflict')
+    expect(model.model.value).toBe('Mine')
+    await focusField(wrapper)
+    expect(document.activeElement).toBe(input.element)
+    expect(document.querySelector('[data-testid="field-status-theirs"]')).not.toBeNull()
+    expect(document.querySelector('[data-testid="field-status-mine"]')).not.toBeNull()
+  })
+
+  test.each([
+    ['Use theirs', 'field-status-theirs', 'Theirs'],
+    ['Keep mine', 'field-status-mine', 'Mine'],
+  ])('after %s the field can be edited again', async (_, button, kept) => {
+    const { model, wrapper } = mountInput('conflict')
+    await focusField(wrapper)
+    document.querySelector<HTMLElement>(`[data-testid="${button}"]`)!.click()
+    await flushPromises()
+    const input = wrapper.get<HTMLInputElement>('input')
+
+    expect(model.model.value).toBe(kept)
+    expect(input.attributes('readonly')).toBeUndefined()
+    await input.setValue('Typed after choosing')
+    expect(model.model.value).toBe('Typed after choosing')
+  })
+
+  test('a number field in conflict is read-only too, through the same field model', async () => {
+    const model = fakeFieldModel<number | null>(3, 'conflict', 5)
+    const wrapper = mount(NumberInput, { props: { label: 'Columns', model }, attachTo: document.body })
+    const input = wrapper.get<HTMLInputElement>('input')
+
+    expect(input.attributes('readonly')).toBeDefined()
+    await input.setValue('9')
+    await input.trigger('change')
+    expect(model.model.value).toBe(3)
+  })
+
+  test.each([
+    ['textarea', Textarea, 'textarea', 'Mine'],
+    ['secret', SecretInput, 'input', 'mine-secret'],
+  ] as const)('a %s field in conflict is read-only too', async (_, component, selector, mine) => {
+    const model = fakeFieldModel<string>(mine, 'conflict', 'theirs')
+    const wrapper = mount(component as never, { props: { label: 'Body', model }, attachTo: document.body })
+    const control = wrapper.get<HTMLInputElement>(selector)
+
+    expect(control.attributes('readonly')).toBeDefined()
+    await control.setValue('Typed over the conflict')
+    expect(model.model.value).toBe(mine)
+  })
+
+  test('a toggle in conflict is read-only: it stays focusable and a press changes nothing', async () => {
+    const model = fakeFieldModel<boolean>(false, 'conflict', true)
+    const wrapper = mount(Toggle, { props: { label: 'Featured', model }, attachTo: document.body })
+    const toggle = wrapper.get<HTMLButtonElement>('[role="switch"]')
+
+    expect(toggle.attributes('disabled')).toBeUndefined()
+    expect(toggle.attributes('aria-readonly')).toBe('true')
+    await toggle.trigger('click')
+    expect(model.model.value).toBe(false)
   })
 
   test('a conflict shows both values and takes theirs on Use theirs', async () => {
