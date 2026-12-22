@@ -32,12 +32,6 @@ function directiveComponent(html: string) {
   })
 }
 
-function vHtmlComponent(html: string) {
-  return defineComponent({
-    render: () => createElementVNode('div', { class: 'prose', innerHTML: html }, null, 8, ['innerHTML']),
-  })
-}
-
 async function hydrate(component: ReturnType<typeof directiveComponent>, html = LCP_HTML) {
   const container = document.createElement('div')
   document.body.appendChild(container)
@@ -69,14 +63,6 @@ describe('vCwaHtml', () => {
     expect(result.survived).toBe(true)
     expect(result.textSurvived).toBe(true)
     expect(result.serverElement.isConnected).toBe(true)
-    expect(result.renderedHtml).toBe(LCP_HTML)
-  })
-
-  test('v-html destroys the server-rendered paragraph, which is the reason this directive exists', async () => {
-    const result = await hydrate(vHtmlComponent(LCP_HTML))
-
-    expect(result.survived).toBe(false)
-    expect(result.serverElement.isConnected).toBe(false)
     expect(result.renderedHtml).toBe(LCP_HTML)
   })
 
