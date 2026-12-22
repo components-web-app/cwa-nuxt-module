@@ -1,21 +1,28 @@
 // createCwaServerFetch: an API fetch for server code, sent with the given cookie to the server's API address.
-import { $fetch } from 'ofetch'
 import type { $Fetch } from 'ofetch'
 import { useRuntimeConfig } from 'nitropack/runtime'
 import type { ApiUrlRuntimeConfig } from '../api/api-url'
 import { resolveApiUrl } from '../api/api-url'
 import { apiRequestBaseUrl } from '../api/api-request-base'
+import { createFetchKeepingHooks } from '../api/fetch-hooks'
 
 export function createCwaServerFetch(options: { cookie?: string }): $Fetch {
   const { url } = resolveApiUrl(useRuntimeConfig() as ApiUrlRuntimeConfig, true)
-  return $fetch.create({
+  const origin = new URL(url).origin
+  return createFetchKeepingHooks({
     baseURL: url,
     headers: {
       accept: 'application/ld+json,application/json',
-      ...(options.cookie && { cookie: options.cookie }),
     },
     onRequest(ctx) {
-      ctx.options.baseURL = apiRequestBaseUrl(url, typeof ctx.request === 'string' ? ctx.request : ctx.request.url)
+      const request = typeof ctx.request === 'string' ? ctx.request : ctx.request.url
+      ctx.options.baseURL = apiRequestBaseUrl(url, request)
+      if (new URL(request, url).origin !== origin) {
+        ctx.options.headers.delete('cookie')
+      }
+      else if (options.cookie) {
+        ctx.options.headers.set('cookie', options.cookie)
+      }
     },
   })
 }

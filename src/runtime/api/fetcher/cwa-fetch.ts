@@ -1,17 +1,18 @@
 // The ofetch wrapper for every API request, with cookies, write headers, held writes and 401 handling.
-import { $fetch } from 'ofetch'
 import type { $Fetch } from 'ofetch'
 import type { RequestHeaders } from 'h3'
 import { useProcess } from '../../utils/process'
 import type { ApiCacheDirectives } from '../site/http-cache'
 import { mergeCacheDirectives, readResponseCacheDirectives } from '../site/http-cache'
 import { apiRequestBaseUrl } from '../api-request-base'
+import { createFetchKeepingHooks } from '../fetch-hooks'
 import { useRequestHeaders } from '#imports'
 
 declare module 'ofetch' {
   interface FetchOptions {
     background?: boolean
     withoutWriteHeaders?: boolean
+    withoutSessionHandlers?: boolean
   }
 }
 
@@ -54,7 +55,7 @@ export default class CwaFetch {
     const writes = this.writes
     const activity = this.activity
 
-    this.fetch = $fetch.create({
+    this.fetch = createFetchKeepingHooks({
       baseURL,
       retryDelay: 200,
       headers: {
@@ -83,6 +84,9 @@ export default class CwaFetch {
       },
       onResponse(ctx) {
         if (!isServer) {
+          if (ctx.options.withoutSessionHandlers) {
+            return
+          }
           if (ctx.response.status === 401) {
             unauthorised.forEach(handler => handler())
           }
