@@ -6,7 +6,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Added
 
-- `CwaRuntimeConfig` names the type of the private `runtimeConfig.cwa`, so another package can add its own keys to it with `declare module '@cwa/nuxt'` ([#PR](https://github.com/components-web-app/cwa-nuxt-module/pull/PR))
+- `CwaRuntimeConfig` names the type of the private `runtimeConfig.cwa`, so another package can add its own keys to it with `declare module '@cwa/nuxt'` ([#841](https://github.com/components-web-app/cwa-nuxt-module/pull/841))
 
 ## [2.0.0-alpha.82] - 2026-12-22
 
