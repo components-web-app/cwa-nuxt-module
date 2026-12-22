@@ -185,7 +185,7 @@ async function openPage() {
     addUniquePromise: async (_group: string, _key: string, fn: () => Promise<void>) => fn(),
     fetchResource: (event: any) => fetcher.fetchResource(event),
   }
-  app.config.globalProperties.$cwa = $cwa
+  app.config.globalProperties.$cwa = $cwa as never
 
   await fetcher.fetchRoute({ path: '/', params: {}, matched: [{}], meta: { cwa: { fetch: true } }, query: {}, fullPath: '/' } as never)
   Object.values(store.current.byId).forEach((resource) => {

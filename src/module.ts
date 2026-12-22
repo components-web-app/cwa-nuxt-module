@@ -61,7 +61,7 @@ declare module 'nuxt/schema' {
     }
   }
   interface RuntimeConfig {
-    cwa: CwaRuntimeConfig
+    cwa: { [K in keyof CwaRuntimeConfig]: CwaRuntimeConfig[K] }
   }
 }
 
