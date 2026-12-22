@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { defineComponent, ref } from 'vue'
+import { computed, defineComponent, ref } from 'vue'
 import type { Ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
@@ -271,6 +271,55 @@ describe('useCwaFieldSaver, for an editor whose text the site\'s server saves to
       await page.resourcesManager.flushPendingUpdates()
 
       expect(page.resourceStackManager.currentIri.value).toBe(DRAFT)
+    })
+  })
+
+  describe('an editor that has no IRI for a moment while its first save\'s draft is stored', () => {
+    function besideTheDraft(page: ReturnType<typeof editing>, propsIri: { value: string }) {
+      return computed(() => {
+        const draftIri = page.store.findDraftComponentIri(propsIri.value) ?? propsIri.value
+        return draftIri === propsIri.value ? propsIri.value : undefined
+      })
+    }
+
+    test('records the save as saved, so no field shows Saving… for good', async () => {
+      const page = editing({ seeded: [live()], selected: LIVE })
+      const propsIri = ref(LIVE)
+      const { saver } = editor(besideTheDraft(page, propsIri), async () => false)
+      saver.pending()
+      saver.saving()
+      await settle()
+      saver.saved(draft(1, '<p>A</p>'))
+      await settle()
+      propsIri.value = DRAFT
+      await settle()
+      saver.pending()
+      saver.saving()
+      saver.saved(draft(2, '<p>AB</p>'))
+      await vi.advanceTimersByTimeAsync(5000)
+
+      expect(page.stateAt(DRAFT)).toMatchObject({ status: 'saved' })
+      expect(page.stateAt(LIVE)).not.toMatchObject({ status: 'saving' })
+    })
+
+    test('a save in flight when the IRI goes leaves no Saving… behind, and the IRI it comes back as shows its save', async () => {
+      const page = editing({ seeded: [live(), draft(1, '<p>A</p>')], selected: LIVE })
+      const iri = ref<string | undefined>(LIVE)
+      const { saver } = editor(iri, async () => false)
+      saver.pending()
+      saver.saving()
+      await settle()
+      iri.value = undefined
+      await settle()
+
+      expect(page.stateAt(LIVE)).toBeUndefined()
+
+      iri.value = DRAFT
+      saver.saved(draft(2, '<p>AB</p>'))
+      await vi.advanceTimersByTimeAsync(5000)
+
+      expect(page.stateAt(LIVE)).toBeUndefined()
+      expect(page.stateAt(DRAFT)).toMatchObject({ status: 'saved' })
     })
   })
 

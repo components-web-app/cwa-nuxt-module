@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Fixed
+
+- A field saved by the site's server (`useCwaFieldSaver`) no longer shows Saving… for good when its editor has no IRI for a moment, as when the server's first save makes the draft [#833](https://github.com/components-web-app/cwa-nuxt-module/pull/833)
+
 ## [2.0.0-alpha.78] - 2026-12-22
 
 ### Added

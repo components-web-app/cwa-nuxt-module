@@ -242,7 +242,10 @@ export function cleared(owner: FieldStateOwner, iri: Iri, field: string) {
 }
 
 export function moved(owner: FieldStateOwner, from: Iri, to: Iri, field: string, flying: boolean) {
-  if (!from || !to || from === to) {
+  if (!to) {
+    return released(owner, from, field, flying)
+  }
+  if (!from || from === to) {
     return
   }
   if (flying) {
