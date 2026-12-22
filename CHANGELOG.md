@@ -4,6 +4,8 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+## [2.0.0-alpha.87] - 2026-12-22
+
 ### Changed
 
 - A field holding a conflict is read-only until Use theirs or Keep mine is chosen, so nothing typed is lost or saved unread ([#848](https://github.com/components-web-app/cwa-nuxt-module/pull/848)).
@@ -1138,7 +1140,8 @@ Needs api-components-bundle 2.0.0-alpha.54.
 
 - First tagged release of `@cwa/nuxt`; releases are now published from `v*` tags ([7c61b7c](https://github.com/components-web-app/cwa-nuxt-module/commit/7c61b7ce331ec4a0cb8e76951a5de2ff806ed07a))
 
-[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.86...HEAD
+[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.87...HEAD
+[2.0.0-alpha.87]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.86...v2.0.0-alpha.87
 [2.0.0-alpha.86]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.85...v2.0.0-alpha.86
 [2.0.0-alpha.85]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.84...v2.0.0-alpha.85
 [2.0.0-alpha.84]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.83...v2.0.0-alpha.84
