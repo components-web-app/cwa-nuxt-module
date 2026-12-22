@@ -17,6 +17,8 @@ export interface RemoteFieldChange<T = unknown> {
   value: T
   accept: () => void
   keep: () => Promise<void>
+  /** @internal */
+  fromPublish?: true
 }
 
 export function peerName(name: string | undefined, isSelf: boolean) {
@@ -57,8 +59,25 @@ export interface ModelEditor {
   handOver: (to: string | undefined) => void
   moveTo: (from: string, to: string) => void
   carryTo: (from: string, to: string) => void
+  holdAt: (at: string, value: unknown) => void
   submit: () => Promise<void>
   conflict: (held?: { iri: string, change: RemoteFieldChange }) => void
+}
+
+const IGNORED_FIELDS = ['@id', '@context', '_metadata']
+const VERSION_FIELDS = ['publishedAt', 'publishedResource', 'draftResource', 'componentPositions', 'componentGroups', 'createdAt', 'modifiedAt']
+
+export function isSame(a: unknown, b: unknown) {
+  return JSON.stringify(a) === JSON.stringify(b)
+}
+
+export function changedFieldsOf(current: CwaResource | undefined, remote: CwaResource) {
+  const fields = new Set([...Object.keys(current ?? {}), ...Object.keys(remote)])
+  return [...fields].filter(field => !IGNORED_FIELDS.includes(field) && !isSame(current?.[field], remote[field]))
+}
+
+export function changedContentOf(seen: CwaResource | undefined, current: CwaResource) {
+  return changedFieldsOf(seen, current).filter(field => !VERSION_FIELDS.includes(field))
 }
 
 const labels = new WeakMap<object, string>()

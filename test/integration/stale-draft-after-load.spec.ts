@@ -22,6 +22,7 @@ import { ComponentGroupReorders } from '#cwa/admin/reorder/component-group-reord
 import { useCwaResource } from '#cwa/composables/cwa-resource'
 import { useCwaResourceModel } from '#cwa/composables/cwa-resource-model'
 import ComponentGroup from '#cwa/templates/components/main/ComponentGroup.vue'
+import { RemoteChanges } from '#cwa/admin/realtime/remote-changes'
 import { fakeWriteHeaders } from '../utils/fake-write-headers'
 import { CwaServices } from '#cwa/cwa-services'
 
@@ -130,12 +131,12 @@ function createApi() {
     return structuredClone(records[path])
   }
 
-  function publishedElsewhere({ newDraft }: { newDraft: boolean }) {
+  function publishedElsewhere({ newDraft, title = 'Second draft', liveTitle }: { newDraft: boolean, title?: string, liveTitle?: string }) {
     const draft = records[DRAFT]!
-    records[LIVE] = { ...records[LIVE]!, title: draft.title, draftResource: newDraft ? NEXT : undefined, _metadata: meta(true, 2) }
+    records[LIVE] = { ...records[LIVE]!, title: liveTitle ?? draft.title, draftResource: newDraft ? NEXT : undefined, _metadata: meta(true, 2) }
     delete records[DRAFT]
     if (newDraft) {
-      records[NEXT] = { '@id': NEXT, '@type': 'Title', 'title': 'Second draft', 'publishedResource': LIVE, 'componentPositions': [], '_metadata': meta(false, 4) }
+      records[NEXT] = { '@id': NEXT, '@type': 'Title', title, 'publishedResource': LIVE, 'componentPositions': [], '_metadata': meta(false, 4) }
     }
   }
 
@@ -152,7 +153,7 @@ async function settle() {
   } while (requestsInFlight)
 }
 
-async function openPage() {
+async function openPage({ realtime = true } = {}) {
   ResourceTypeFromIri.setPathPrefix(undefined)
   const pinia = createPinia()
   setActivePinia(pinia)
@@ -186,6 +187,7 @@ async function openPage() {
     fetchResource: (event: any) => fetcher.fetchResource(event),
   }
   app.config.globalProperties.$cwa = $cwa as never
+  realtime && new RemoteChanges($cwa as never, store as never).connect()
 
   await fetcher.fetchRoute({ path: '/', params: {}, matched: [{}], meta: { cwa: { fetch: true } }, query: {}, fullPath: '/' } as never)
   Object.values(store.current.byId).forEach((resource) => {
@@ -228,11 +230,59 @@ afterEach(async () => {
 })
 
 describe('a draft published and replaced by someone else before this tab\'s Mercure connection opened', () => {
-  test('Publish sent to the deleted draft re-reads the live component, then publishes its current draft with that draft\'s version', async () => {
+  test('Publish sent to the deleted draft finds someone else\'s newer draft, publishes nothing and holds the title as a conflict', async () => {
     const { api, store, resourcesManager, select, admin } = await openPage()
     select(DRAFT)
-    expect(admin.resourceStackManager.currentIri.value).toBe(DRAFT)
+    const field = editTitle(admin.resourceStackManager.currentIri)
     api.publishedElsewhere({ newDraft: true })
+    const onHeld = vi.fn()
+
+    const published = await resourcesManager.updateResource({ endpoint: DRAFT, data: { publishedAt: 'now' }, onHeld })
+    await settle()
+
+    expect(published).toBeUndefined()
+    expect(onHeld).toHaveBeenCalledOnce()
+    expect(api.writes).toEqual([{ method: 'PATCH', path: DRAFT, ifMatch: '"1"', body: { publishedAt: 'now' } }])
+    expect(resourcesManager.errors).toEqual([])
+    expect(admin.resourceStackManager.currentIri.value).toBe(NEXT)
+    expect(store.current.byId[DRAFT]).toBeUndefined()
+    expect(store.current.byId[NEXT]?.data?.title).toBe('Second draft')
+    expect(field.remoteChange.value?.value).toBe('Second draft')
+    expect(field.model.value).toBe('First draft')
+    expect(field.state.value.status).toBe('conflict')
+
+    const pressedAgain = await resourcesManager.updateResource({ endpoint: NEXT, data: { publishedAt: 'now' }, onHeld })
+    expect(pressedAgain).toBeUndefined()
+    expect(onHeld).toHaveBeenCalledTimes(2)
+    expect(api.writes).toHaveLength(1)
+  })
+
+  test.each([
+    { answer: 'Keep mine', keep: true, sent: [{ path: NEXT, ifMatch: '"4"', body: { title: 'First draft' } }, { path: NEXT, ifMatch: '"5"', body: { publishedAt: 'now' } }], live: 'First draft' },
+    { answer: 'Use theirs', keep: false, sent: [{ path: NEXT, ifMatch: '"4"', body: { publishedAt: 'now' } }], live: 'Second draft' },
+  ])('after $answer on the held title, a second Publish publishes what the admin chose', async ({ keep, sent, live }) => {
+    const { api, store, resourcesManager, select, admin } = await openPage()
+    select(DRAFT)
+    const field = editTitle(admin.resourceStackManager.currentIri)
+    api.publishedElsewhere({ newDraft: true })
+    await resourcesManager.updateResource({ endpoint: DRAFT, data: { publishedAt: 'now' } })
+    await settle()
+
+    keep ? await field.remoteChange.value!.keep() : field.remoteChange.value!.accept()
+    await settle()
+    const published = await resourcesManager.updateResource({ endpoint: NEXT, data: { publishedAt: 'now' } })
+    await settle()
+
+    expect(api.writes.slice(1).map(({ path, ifMatch, body }) => ({ path, ifMatch, body }))).toEqual(sent)
+    expect(published?.['@id']).toBe(LIVE)
+    expect(store.current.byId[LIVE]?.data?.title).toBe(live)
+    expect(resourcesManager.errors).toEqual([])
+  })
+
+  test('Publish sent to the deleted draft publishes the current draft when it holds what the admin had', async () => {
+    const { api, store, resourcesManager, select } = await openPage()
+    select(DRAFT)
+    api.publishedElsewhere({ newDraft: true, title: 'First draft' })
     const readsBefore = api.reads.length
 
     const published = await resourcesManager.updateResource({ endpoint: DRAFT, data: { publishedAt: 'now' } })
@@ -247,7 +297,58 @@ describe('a draft published and replaced by someone else before this tab\'s Merc
     expect(resourcesManager.errors).toEqual([])
     expect(store.current.byId[DRAFT]).toBeUndefined()
     expect(store.current.byId[NEXT]).toBeUndefined()
-    expect(store.current.byId[LIVE]?.data?.title).toBe('Second draft')
+    expect(store.current.byId[LIVE]?.data?.title).toBe('First draft')
+  })
+
+  test('Publish sent to a draft someone else published unchanged sends nothing more, as what the admin had is live', async () => {
+    const { api, store, resourcesManager, select, admin } = await openPage()
+    select(DRAFT)
+    api.publishedElsewhere({ newDraft: false })
+
+    const published = await resourcesManager.updateResource({ endpoint: DRAFT, data: { publishedAt: 'now' } })
+    await settle()
+
+    expect(api.writes.map(({ path }) => path)).toEqual([DRAFT])
+    expect(published?.['@id']).toBe(LIVE)
+    expect(resourcesManager.errors).toEqual([])
+    expect(store.current.byId[DRAFT]).toBeUndefined()
+    expect(store.current.byId[LIVE]?.data?.title).toBe('First draft')
+    expect(admin.resourceStackManager.currentIri.value).toBeUndefined()
+  })
+
+  test('Publish sent to a draft someone else changed and published holds the title as a conflict against the live version, and Keep mine saves the admin\'s title', async () => {
+    const { api, resourcesManager, select, admin } = await openPage()
+    select(DRAFT)
+    const field = editTitle(admin.resourceStackManager.currentIri)
+    api.publishedElsewhere({ newDraft: false, liveTitle: 'Their title' })
+
+    const published = await resourcesManager.updateResource({ endpoint: DRAFT, data: { publishedAt: 'now' } })
+    await settle()
+
+    expect(published).toBeUndefined()
+    expect(api.writes.map(({ path }) => path)).toEqual([DRAFT])
+    expect(admin.resourceStackManager.currentIri.value).toBe(LIVE)
+    expect(field.remoteChange.value?.value).toBe('Their title')
+
+    await field.remoteChange.value!.keep()
+    await settle()
+
+    expect(api.writes.slice(1).map(({ path, body }) => ({ path, body }))).toEqual([{ path: LIVE, body: { title: 'First draft' } }])
+    expect(resourcesManager.errors).toEqual([])
+  })
+
+  test('without real-time conflicts, Publish sent to the deleted draft shows the error and publishes nothing it had not seen', async () => {
+    const { api, resourcesManager, select } = await openPage({ realtime: false })
+    select(DRAFT)
+    api.publishedElsewhere({ newDraft: true })
+
+    const published = await resourcesManager.updateResource({ endpoint: DRAFT, data: { publishedAt: 'now' } })
+    await settle()
+
+    expect(published).toBeUndefined()
+    expect(api.writes.map(({ path }) => path)).toEqual([DRAFT])
+    expect(resourcesManager.errors).toHaveLength(1)
+    expect(resourcesManager.errors[0]?.statusCode).toBe(404)
   })
 
   test.each([
@@ -303,7 +404,7 @@ describe('a draft published and replaced by someone else before this tab\'s Merc
   test('a second 404 after the retry stops and shows the error', async () => {
     const { api, resourcesManager, select } = await openPage()
     select(DRAFT)
-    api.publishedElsewhere({ newDraft: true })
+    api.publishedElsewhere({ newDraft: true, title: 'First draft' })
     api.refusesWrites.add(NEXT)
 
     const published = await resourcesManager.updateResource({ endpoint: DRAFT, data: { publishedAt: 'now' } })
