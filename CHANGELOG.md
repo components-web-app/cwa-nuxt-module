@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Added
+
+- A field saved by the site's server (`useCwaFieldSaver`) gets the module's own Use theirs / Keep mine prompt when its stored version changes from outside while you have typing not saved yet, through `conflict()`, `resolved()` and `remoteChange` [#838](https://github.com/components-web-app/cwa-nuxt-module/pull/838)
+
 ## [2.0.0-alpha.81] - 2026-12-22
 
 ### Fixed

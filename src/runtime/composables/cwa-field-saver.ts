@@ -1,10 +1,12 @@
-// useCwaFieldSaver: an editor whose text the site's server saves shows that save's state, and is flushed before a publish or leaving the page.
-import { onScopeDispose, toValue, watch } from 'vue'
-import type { MaybeRefOrGetter } from 'vue'
+// useCwaFieldSaver: an editor whose text the site's server saves shows that save's state and its conflicts, and is flushed before a publish or leaving the page.
+import { onScopeDispose, shallowRef, toValue, watch } from 'vue'
+import type { MaybeRefOrGetter, Ref } from 'vue'
 import { useCwa } from '#cwa/composables/cwa'
 import { writeFieldStates } from '#cwa/resources/field-state-writer'
 import { registerFieldSaver } from '#cwa/resources/field-savers'
 import type { FieldSaver } from '#cwa/resources/field-savers'
+import { peerName } from '#cwa/resources/model-editors'
+import type { RemoteFieldChange, RemoteUser } from '#cwa/resources/model-editors'
 import { getPublishedResourceState } from '#cwa/resources/resource-utils'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 
@@ -18,6 +20,16 @@ export interface CwaFieldSaver {
   saving(): void
   saved(resource?: CwaResource): void
   failed(message: string, retry?: () => void): void
+  conflict(change: CwaFieldSaverConflict): void
+  resolved(): void
+  remoteChange: Readonly<Ref<RemoteFieldChange | undefined>>
+}
+
+export interface CwaFieldSaverConflict {
+  user?: RemoteUser
+  value?: unknown
+  keepMine: () => void | Promise<void>
+  loadNew: () => void
 }
 
 type States = Parameters<Parameters<typeof writeFieldStates>[0]>[0]
@@ -32,6 +44,7 @@ export function useCwaFieldSaver(iri: MaybeRefOrGetter<string | undefined>, fiel
   let touched = false
   let stopped = false
   let unregisterPending: (() => void) | undefined
+  const remoteChange = shallowRef<RemoteFieldChange>()
   const saver: FieldSaver = { iri: () => at, field, label: options.label }
   const unregisterSaver = registerFieldSaver($cwa, saver)
 
@@ -61,7 +74,7 @@ export function useCwaFieldSaver(iri: MaybeRefOrGetter<string | undefined>, fiel
 
   function register() {
     const target = at
-    if (isPending && target && !unregisterPending && !stopped) {
+    if (isPending && target && !unregisterPending && !stopped && !remoteChange.value) {
       unregisterPending = $cwa.resourcesManager.registerPendingUpdate(target, () => flush(target))
     }
   }
@@ -79,6 +92,59 @@ export function useCwaFieldSaver(iri: MaybeRefOrGetter<string | undefined>, fiel
     return wasFlying
   }
 
+  function resolve(change: RemoteFieldChange) {
+    if (remoteChange.value !== change) {
+      return
+    }
+    remoteChange.value = undefined
+    saver.conflict = undefined
+    record((states, target) => states.held($cwa, target, field, undefined))
+    register()
+  }
+
+  function raise({ user, value, keepMine, loadNew }: CwaFieldSaverConflict) {
+    if (stopped) {
+      return
+    }
+    let answered = false
+    const answer = () => {
+      const first = remoteChange.value === change && !answered
+      answered = true
+      return first
+    }
+    const change: RemoteFieldChange = {
+      user,
+      name: peerName(user?.name, !!user?.isSelf),
+      value,
+      accept: () => {
+        if (answer()) {
+          loadNew()
+          resolve(change)
+        }
+      },
+      keep: async () => {
+        if (!answer()) {
+          return
+        }
+        try {
+          await keepMine()
+        }
+        finally {
+          resolve(change)
+        }
+      },
+    }
+    remoteChange.value = change
+    saver.conflict = change
+    unregister()
+    hold(change)
+  }
+
+  function hold(change: RemoteFieldChange) {
+    const { user, name, value } = change
+    record((states, target) => states.held($cwa, target, field, { ...(user && { user: { id: user.id, name } }), value }))
+  }
+
   watch(() => toValue(iri), (next) => {
     const from = at
     at = next
@@ -92,11 +158,18 @@ export function useCwaFieldSaver(iri: MaybeRefOrGetter<string | undefined>, fiel
     const target = at
     const wasFlying = settle()
     stopped = true
+    remoteChange.value = undefined
+    saver.conflict = undefined
     unregisterSaver()
     touched && writeFieldStates(states => states.released($cwa, target, field, wasFlying))
   })
 
   return {
+    remoteChange,
+    conflict: raise,
+    resolved() {
+      remoteChange.value && resolve(remoteChange.value)
+    },
     pending() {
       saver.failure = undefined
       isPending = true
@@ -108,6 +181,7 @@ export function useCwaFieldSaver(iri: MaybeRefOrGetter<string | undefined>, fiel
       if (!flying) {
         flying = true
         record((states, target) => states.started($cwa, target, [field]))
+        remoteChange.value && hold(remoteChange.value)
       }
     },
     saved(resource) {
