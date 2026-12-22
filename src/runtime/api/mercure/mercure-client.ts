@@ -233,6 +233,7 @@ export default class MercureClient {
     this.reconnect = undefined
     const isReconnect = this.mercureStore.connected === false
     this.mercureStore.connected = true
+    this.mercureStore.openedAt ??= Date.now()
     if (!isReconnect) {
       return
     }

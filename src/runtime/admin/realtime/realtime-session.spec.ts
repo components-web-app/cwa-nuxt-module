@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
+import { computed } from 'vue'
 import { RealtimeSession } from './realtime-session'
 import { RemoteChanges } from '#cwa/admin/realtime/remote-changes'
 import { Presence } from '#cwa/admin/realtime/presence'
@@ -23,7 +24,7 @@ vi.mock('#cwa/admin/realtime/presence', () => ({
 }))
 vi.mock('#cwa/admin/realtime/remote-removal-notice', () => ({ remoteRemovalNotice: vi.fn(() => 'NOTICE') }))
 
-const $cwa = { name: 'CWA' }
+const $cwa = { name: 'CWA', admin: { resourceStackManager: { currentIri: computed(() => undefined) } } }
 const store = { name: 'STORE' }
 const nuxtApp = { $router: { name: 'ROUTER' } }
 
@@ -36,7 +37,7 @@ function presence() {
 }
 
 function started(connected = true) {
-  const session = new RealtimeSession($cwa as never, store as never, nuxtApp as never)
+  const session = new RealtimeSession($cwa as never, store as never, nuxtApp as never, { openedAt: undefined } as never)
   session.start(connected)
   return session
 }

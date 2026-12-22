@@ -28,7 +28,7 @@ export function watchRealtime({ $cwa, nuxtApp, resourcesStore, mercureStore, set
     if (!allowed()) {
       return
     }
-    session ??= new RealtimeSession($cwa, resourcesStore, nuxtApp)
+    session ??= new RealtimeSession($cwa, resourcesStore, nuxtApp, mercureStore)
     session.start(mercureStore.connected !== false)
     setSink(session)
   }, { immediate: true })

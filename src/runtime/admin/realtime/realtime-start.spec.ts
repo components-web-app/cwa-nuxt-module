@@ -35,10 +35,10 @@ afterEach(() => {
 
 describe('watchRealtime', () => {
   test('an editor with a Mercure hub gets a real-time session, started as connected and registered as Mercure\'s message sink', async () => {
-    const { $cwa, nuxtApp, resourcesStore, setSink } = setup()
+    const { $cwa, nuxtApp, resourcesStore, mercureStore, setSink } = setup()
     await flushPromises()
 
-    expect(RealtimeSession).toHaveBeenCalledExactlyOnceWith($cwa, resourcesStore, nuxtApp)
+    expect(RealtimeSession).toHaveBeenCalledExactlyOnceWith($cwa, resourcesStore, nuxtApp, mercureStore)
     expect(session().start).toHaveBeenCalledExactlyOnceWith(true)
     expect(setSink).toHaveBeenLastCalledWith(session())
   })

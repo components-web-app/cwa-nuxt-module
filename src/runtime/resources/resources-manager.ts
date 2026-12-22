@@ -1,5 +1,5 @@
 // The ResourcesManager service ($cwa.resourcesManager): creates, updates, deletes and orders resources through the API.
-import { carryTypingToLive } from './model-editors'
+import { carryTypingToLive, editedIri } from './model-editors'
 import { computed, nextTick, reactive, ref, shallowReactive, watch } from 'vue'
 import type { App, ComputedRef, Ref } from 'vue'
 import type { FetchError } from 'ofetch'
@@ -307,6 +307,10 @@ export class ResourcesManager {
       if (!await this.settleUpdates(iri) || await this.holdsFailedSave(iri)) {
         return
       }
+      const draftNow = this.draftReplacing(iri)
+      if (draftNow) {
+        return this.updateResource({ ...event, endpoint: event.endpoint.replace(iri, draftNow), ...(event.iri && { iri: draftNow }) })
+      }
     }
     else {
       const liveIri = await this.fetchStatusManager.liveFor(iri)
@@ -325,19 +329,6 @@ export class ResourcesManager {
     const iri = (event.iri || event.endpoint).split('?')[0] as string
     const currentResource = this.resourcesStore.getResource(iri)?.data
 
-    const reqOps = {
-      ...this.requestOptions(event.data instanceof FormData ? 'POST' : 'PATCH'),
-      body: event.data,
-    }
-    if (event.headers) {
-      reqOps.headers = event.headers
-    }
-    event.data instanceof FormData || this.withVersion(reqOps, iri)
-    const args: [string, RequestOptions] = [
-      event.endpoint,
-      reqOps,
-    ]
-
     if (currentResource?._metadata?.persisted === false) {
       const newResource = mergeWith(currentResource, event.data, (_a, b) => {
         if (isArray(b) || b === null) {
@@ -351,8 +342,53 @@ export class ResourcesManager {
       return
     }
 
-    const currentIsDraft = getPublishedResourceState({ data: currentResource }) === false
-    const existingLiveIri = currentIsDraft && currentResource ? getPublishedResourceIri(currentResource) : null
+    const existingLiveIri = this.liveOfDraft(iri)
+    const done = this.writeUpdate(event)
+    event.onRequest?.(iri, done)
+    const { resource } = await done
+
+    const responseId = resource?.['@id']
+    if (responseId && responseId !== iri) {
+      const publishedOverLive = responseId === existingLiveIri && getPublishedResourceState({ data: resource }) === true
+      this.admin.resourceStackManager.forcePublishedVersion.value = publishedOverLive ? undefined : false
+    }
+
+    return resource
+  }
+
+  private draftReplacing(iri: string) {
+    if (this.resourcesStore.getResource(iri)?.data) {
+      return
+    }
+    const $cwa = this.vueApp.config.globalProperties.$cwa
+    const liveIri = $cwa ? editedIri($cwa, iri) : iri
+    return liveIri === iri ? undefined : this.resourcesStore.publishedToDraftIris[liveIri]
+  }
+
+  private liveOfDraft(iri: string) {
+    const resource = this.resourcesStore.getResource(iri)?.data
+    const liveIri = getPublishedResourceState({ data: resource }) === false && resource ? getPublishedResourceIri(resource) : null
+    return typeof liveIri === 'string' ? liveIri : null
+  }
+
+  private async writeUpdate(event: DataApiResourceEvent, retried = false): Promise<{ resource?: CwaResource, error?: FetchError<any> }> {
+    const iri = (event.iri || event.endpoint).split('?')[0] as string
+    const currentResource = this.resourcesStore.getResource(iri)?.data
+
+    const reqOps = {
+      ...this.requestOptions(event.data instanceof FormData ? 'POST' : 'PATCH'),
+      body: event.data,
+    }
+    if (event.headers) {
+      reqOps.headers = event.headers
+    }
+    event.data instanceof FormData || this.withVersion(reqOps, iri)
+    const args: [string, RequestOptions] = [
+      event.endpoint,
+      reqOps,
+    ]
+
+    const existingLiveIri = this.liveOfDraft(iri)
 
     const publishedOverLiveResource = (response?: CwaResource) => {
       return !!response
@@ -382,19 +418,59 @@ export class ResourcesManager {
       }
     }
 
-    let error: FetchError<any> | undefined
-    const request = this.doResourceRequest(event, args, postRequestFn, postSaveFn, (failure) => {
-      error = failure
-    })
-    event.onRequest?.(iri, request.then(resource => ({ resource, error })))
-    const resource = await request
-
-    const responseId = resource?.['@id']
-    if (responseId && responseId !== iri) {
-      this.admin.resourceStackManager.forcePublishedVersion.value = publishedOverLiveResource(resource) ? undefined : false
+    const mayBeGone = !retried && !!existingLiveIri && !(event.data instanceof FormData)
+    const isGone = (failure: FetchError<any>) => mayBeGone && failure?.statusCode === 404
+    const holding = mayBeGone ? this.trackInFlight(iri) : undefined
+    let outcome: { resource?: CwaResource, error?: FetchError<any> } = {}
+    try {
+      let error: FetchError<any> | undefined
+      const resource = await this.doResourceRequest(event, args, postRequestFn, postSaveFn, (failure) => {
+        error = failure
+      }, isGone)
+      outcome = { resource, error }
+      if (error && isGone(error)) {
+        const retry = await this.toCurrentDraft(event, iri, existingLiveIri!).catch(() => undefined)
+        retry || event.reportErrors === false || this.errorStore.error(event, error)
+        outcome = retry ? await this.writeUpdate(retry, true) : { error }
+      }
+      return outcome
     }
+    finally {
+      holding?.(!!outcome.error)
+    }
+  }
 
-    return resource
+  private async toCurrentDraft(event: DataApiResourceEvent, goneIri: string, liveIri: string): Promise<DataApiResourceEvent | undefined> {
+    await this.rereadComponent(liveIri)
+    const draftIri = this.resourcesStore.publishedToDraftIris[liveIri]
+    const [, query] = event.endpoint.split('?')
+    if (draftIri) {
+      return { ...event, endpoint: event.endpoint.replace(goneIri, draftIri), ...(event.iri && { iri: draftIri }) }
+    }
+    if ('publishedAt' in event.data) {
+      return
+    }
+    return { ...event, endpoint: `${liveIri}?${query ?? 'published=false'}`, ...(event.iri && { iri: liveIri }) }
+  }
+
+  /** @internal */
+  public async rereadComponent(iri: string) {
+    const liveIri = getPublishedResourceState({ data: this.resourcesStore.getResource(iri)?.data }) === true ? iri : this.liveOfDraft(iri)
+    if (!liveIri) {
+      await this.refreshEndpoints([iri])
+      return
+    }
+    const staleDraft = this.resourcesStore.publishedToDraftIris[liveIri]
+    const [live] = await this.fetcher.fetchBatch({ paths: [`${liveIri}?published=true`], shallowFetch: true })
+    const draftIri = live?.draftResource
+    typeof draftIri === 'string' && await this.fetcher.fetchBatch({ paths: [draftIri], shallowFetch: true })
+    if (!staleDraft || staleDraft === this.resourcesStore.publishedToDraftIris[liveIri]) {
+      return
+    }
+    const $cwa = this.vueApp.config.globalProperties.$cwa
+    $cwa && carryTypingToLive($cwa, staleDraft, liveIri)
+    this.admin.resourceStackManager.followPublished(staleDraft, liveIri)
+    this.removeResource({ resource: staleDraft })
   }
 
   /** @internal */
@@ -410,7 +486,7 @@ export class ResourcesManager {
     }
   }
 
-  private async doResourceRequest(event: ApiResourceEvent, args: [string, RequestOptions], postRequestFn?: (resource?: CwaResource) => void | Promise<void>, postSaveFn?: (resource?: CwaResource) => void | Promise<void>, onError?: (error: FetchError<any>) => void) {
+  private async doResourceRequest(event: ApiResourceEvent, args: [string, RequestOptions], postRequestFn?: (resource?: CwaResource) => void | Promise<void>, postSaveFn?: (resource?: CwaResource) => void | Promise<void>, onError?: (error: FetchError<any>) => void, retries?: (error: FetchError<any>) => boolean) {
     const source = 'source' in event ? event.source || 'unknown' : 'delete'
     const id = ++this.reqCount.value
     const eventIriOrEndpoint: string = (event.iri || event.endpoint)
@@ -459,9 +535,10 @@ export class ResourcesManager {
       return resource
     }
     catch (err) {
-      failed = true
       const error = err as FetchError<any>
-      if ((error?.statusCode !== 412 || ![...this.preconditionFailedHandlers].some(handler => handler(event, iri, error.data))) && event.reportErrors !== false) {
+      const retried = !!retries?.(error)
+      failed = !retried
+      if (!retried && (error?.statusCode !== 412 || ![...this.preconditionFailedHandlers].some(handler => handler(event, iri, error.data))) && event.reportErrors !== false) {
         this.errorStore.error(event, error)
       }
       onError?.(error)
