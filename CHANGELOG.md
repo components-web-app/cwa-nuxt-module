@@ -4,6 +4,8 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+## [2.0.0-alpha.82] - 2026-12-22
+
 ### Added
 
 - A field saved by the site's server (`useCwaFieldSaver`) gets the module's own Use theirs / Keep mine prompt when its stored version changes from outside while you have typing not saved yet, through `conflict()`, `resolved()` and `remoteChange` [#838](https://github.com/components-web-app/cwa-nuxt-module/pull/838)
@@ -1096,7 +1098,8 @@ Needs api-components-bundle 2.0.0-alpha.54.
 
 - First tagged release of `@cwa/nuxt`; releases are now published from `v*` tags ([7c61b7c](https://github.com/components-web-app/cwa-nuxt-module/commit/7c61b7ce331ec4a0cb8e76951a5de2ff806ed07a))
 
-[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.81...HEAD
+[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.82...HEAD
+[2.0.0-alpha.82]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.81...v2.0.0-alpha.82
 [2.0.0-alpha.81]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.80...v2.0.0-alpha.81
 [2.0.0-alpha.80]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.79...v2.0.0-alpha.80
 [2.0.0-alpha.79]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.78...v2.0.0-alpha.79
