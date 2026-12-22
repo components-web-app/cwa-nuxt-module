@@ -300,6 +300,31 @@ describe('a draft published and replaced by someone else before this tab\'s Merc
     expect(store.current.byId[LIVE]?.data?.title).toBe('First draft')
   })
 
+  test('Publish whose draft another admin\'s publish removed from the store while it was sent still compares the current draft with what the admin had, and publishes it when it holds the same', async () => {
+    const { api, store, resourcesManager, select } = await openPage()
+    select(DRAFT)
+    api.publishedElsewhere({ newDraft: true, title: 'First draft' })
+
+    const record = api.writes.push.bind(api.writes)
+    api.writes.push = (...sent) => {
+      Reflect.deleteProperty(api.writes, 'push')
+      const count = record(...sent)
+      ;(resourcesManager as unknown as { removeResource: (event: { resource: string }) => void }).removeResource({ resource: DRAFT })
+      return count
+    }
+
+    const published = await resourcesManager.updateResource({ endpoint: DRAFT, data: { publishedAt: 'now' } })
+    await settle()
+
+    expect(api.writes).toEqual([
+      { method: 'PATCH', path: DRAFT, ifMatch: '"1"', body: { publishedAt: 'now' } },
+      { method: 'PATCH', path: NEXT, ifMatch: '"4"', body: { publishedAt: 'now' } },
+    ])
+    expect(published?.['@id']).toBe(LIVE)
+    expect(resourcesManager.errors).toEqual([])
+    expect(store.current.byId[LIVE]?.data?.title).toBe('First draft')
+  })
+
   test('Publish sent to a draft someone else published unchanged sends nothing more, as what the admin had is live', async () => {
     const { api, store, resourcesManager, select, admin } = await openPage()
     select(DRAFT)

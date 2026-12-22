@@ -109,7 +109,7 @@ function settle() {
 }
 
 function stepBy(delta: number) {
-  if (inactive.value) {
+  if (inactive.value || held.value) {
     return
   }
   const from = typed.value ?? (Number.isFinite(props.min) ? props.min : 0)
@@ -196,10 +196,10 @@ function toneOf(tone: FieldTone) {
           type="button"
           data-step="down"
           :aria-label="decrementLabel"
-          :aria-disabled="atMin || inactive ? 'true' : undefined"
+          :aria-disabled="atMin || inactive || held ? 'true' : undefined"
           :aria-describedby="[describedBy, atMin && minReason ? `${reasonId}-min` : undefined].filter(Boolean).join(' ') || undefined"
           :title="atMin ? minReason : undefined"
-          :class="[stepButton, stepLook(atMin)]"
+          :class="[stepButton, stepLook(atMin || held)]"
           @click="press(-step, atMin)"
         >
           −
@@ -228,10 +228,10 @@ function toneOf(tone: FieldTone) {
           type="button"
           data-step="up"
           :aria-label="incrementLabel"
-          :aria-disabled="atMax || inactive ? 'true' : undefined"
+          :aria-disabled="atMax || inactive || held ? 'true' : undefined"
           :aria-describedby="[describedBy, atMax && maxReason ? `${reasonId}-max` : undefined].filter(Boolean).join(' ') || undefined"
           :title="atMax ? maxReason : undefined"
-          :class="[stepButton, stepLook(atMax)]"
+          :class="[stepButton, stepLook(atMax || held)]"
           @click="press(step, atMax)"
         >
           +

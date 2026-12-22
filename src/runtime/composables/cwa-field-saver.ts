@@ -1,4 +1,5 @@
 // useCwaFieldSaver: an editor whose text the site's server saves shows that save's state and its conflicts, and is flushed before a publish or leaving the page.
+import { FetchError } from 'ofetch'
 import { onScopeDispose, shallowRef, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter, Ref } from 'vue'
 import { useCwa } from '#cwa/composables/cwa'
@@ -138,7 +139,7 @@ export function useCwaFieldSaver(iri: MaybeRefOrGetter<string | undefined>, fiel
   async function keepOrFail(keepMine: CwaFieldSaverConflict['keepMine'], answered = () => {}) {
     const refused = await Promise.resolve().then(keepMine).then(() => undefined, (error: unknown) => ({ error }))
     answered()
-    refused && failed(refused.error instanceof Error && refused.error.message ? refused.error.message : KEEP_MINE_FAILED, () => keepOrFail(keepMine))
+    refused && failed(refused.error instanceof Error && !(refused.error instanceof FetchError) && refused.error.message ? refused.error.message : KEEP_MINE_FAILED, () => keepOrFail(keepMine))
   }
 
   function failed(message: string, retry?: () => void) {

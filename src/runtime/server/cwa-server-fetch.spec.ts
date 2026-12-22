@@ -8,8 +8,8 @@ vi.mock('nitropack/runtime', () => ({ useRuntimeConfig: () => runtimeConfig.curr
 const sent: { url: string, headers: Headers }[] = []
 
 beforeEach(() => {
-  vi.stubGlobal('fetch', vi.fn(async (request: Request | string, init?: RequestInit) => {
-    const url = typeof request === 'string' ? request : request.url
+  vi.stubGlobal('fetch', vi.fn(async (request: Request | URL | string, init?: RequestInit) => {
+    const url = typeof request === 'string' ? request : request instanceof URL ? request.href : request.url
     sent.push({ url, headers: new Headers(init?.headers ?? (request as Request).headers) })
     return new Response('{"@id":"/me"}', { headers: { 'content-type': 'application/ld+json' } })
   }))
@@ -118,6 +118,10 @@ describe('createCwaServerFetch, the API fetch for an app or package\'s own serve
       ['another origin with no slashes', 'http:other.example/x'],
       ['the API\'s host on another scheme', 'http://api.test/x'],
       ['the API\'s host on another port', 'https://api.test:8443/x'],
+      ['another origin with its scheme and no slashes, which the address check read as a path on the API', 'https:other.example/x'],
+      ['another origin with its scheme and one slash', 'https:/other.example/x'],
+      ['another origin with its scheme and a backslash', 'https:\\other.example/x'],
+      ['another origin with its scheme in capitals and no slashes', 'HTTPS:other.example/x'],
     ])('it is not sent to %s', async (_name, path) => {
       const { request } = await fetchWith({ cwa: { apiUrl: 'https://api.test/_api' }, public: {} }, 'cwa_auth=1', path)
 
@@ -130,6 +134,15 @@ describe('createCwaServerFetch, the API fetch for an app or package\'s own serve
       const { createCwaServerFetch } = await import('./cwa-server-fetch')
       await createCwaServerFetch({ cookie: 'cwa_auth=1' })('https://other.example/x', { headers: { cookie: 'cwa_auth=1' } })
 
+      expect(sent[0]!.headers.has('cookie')).toBe(false)
+    })
+
+    test('it is not sent for a URL object to another origin, with an API that has no path prefix', async () => {
+      runtimeConfig.current = { cwa: { apiUrl: 'https://api.test' }, public: {} }
+      const { createCwaServerFetch } = await import('./cwa-server-fetch')
+      await createCwaServerFetch({ cookie: 'cwa_auth=1' })(new URL('https://other.example/x') as never)
+
+      expect(new URL(sent[0]!.url).origin).toBe('https://other.example')
       expect(sent[0]!.headers.has('cookie')).toBe(false)
     })
 
