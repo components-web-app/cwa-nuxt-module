@@ -326,7 +326,7 @@ export class ResourcesManager {
     })
   }
 
-  private async sendUpdate(event: DataApiResourceEvent, retryFailed?: (error?: FetchError<any>) => void) {
+  private async sendUpdate(event: DataApiResourceEvent, retryFailed?: (error?: FetchError<any>) => void): Promise<CwaResource | undefined> {
     const iri = (event.iri || event.endpoint).split('?')[0] as string
     const currentResource = this.resourcesStore.getResource(iri)?.data
 
@@ -408,7 +408,7 @@ export class ResourcesManager {
     return resource
   }
 
-  private async sendToCurrentDraft(event: DataApiResourceEvent, goneIri: string, liveIri: string, notFound: FetchError<any>, failed: (error?: FetchError<any>) => void) {
+  private async sendToCurrentDraft(event: DataApiResourceEvent, goneIri: string, liveIri: string, notFound: FetchError<any>, failed: (error?: FetchError<any>) => void): Promise<CwaResource | undefined> {
     const [live] = await this.fetcher.fetchBatch({ paths: [`${liveIri}?published=true`], shallowFetch: true })
     const draftIri = typeof live?.draftResource === 'string' ? live.draftResource : undefined
     draftIri && await this.fetcher.fetchBatch({ paths: [draftIri], shallowFetch: true })
