@@ -4,6 +4,12 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+## [2.0.0-alpha.84] - 2026-12-22
+
+### Fixed
+
+- `runtimeConfig.cwa` in `nuxt.config` again takes only the keys an app sets, which the named `CwaRuntimeConfig` of 2.0.0-alpha.83 (never published) refused ([d2e440d7](https://github.com/components-web-app/cwa-nuxt-module/commit/d2e440d7c60910d68c58a66e312e37336b29c8b0))
+
 ## [2.0.0-alpha.83] - 2026-12-22
 
 ### Added
@@ -1109,7 +1115,8 @@ Needs api-components-bundle 2.0.0-alpha.54.
 
 - First tagged release of `@cwa/nuxt`; releases are now published from `v*` tags ([7c61b7c](https://github.com/components-web-app/cwa-nuxt-module/commit/7c61b7ce331ec4a0cb8e76951a5de2ff806ed07a))
 
-[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.83...HEAD
+[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.84...HEAD
+[2.0.0-alpha.84]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.83...v2.0.0-alpha.84
 [2.0.0-alpha.83]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.82...v2.0.0-alpha.83
 [2.0.0-alpha.82]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.81...v2.0.0-alpha.82
 [2.0.0-alpha.81]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.80...v2.0.0-alpha.81
