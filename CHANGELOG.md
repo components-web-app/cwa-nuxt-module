@@ -4,6 +4,14 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Added
+
+- `@cwa/nuxt/server`, a typed import of `createCwaServerFetch` for server code, so a package needs no `@ts-expect-error` [#832](https://github.com/components-web-app/cwa-nuxt-module/pull/832)
+
+### Fixed
+
+- `createCwaServerFetch` no longer sends the API's path prefix twice when it fetches an IRI from an API with a path, such as `/_api` [#832](https://github.com/components-web-app/cwa-nuxt-module/pull/832)
+
 ## [2.0.0-alpha.77] - 2026-12-21
 
 ### Added

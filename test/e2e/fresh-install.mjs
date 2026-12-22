@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { cpSync, existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync, readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -41,7 +41,23 @@ const APP_FILES = {
   <NuxtPage />
 </template>
 `,
+  'server/api/cwa-server-fetch.get.ts': `import { createCwaServerFetch } from '@cwa/nuxt/server'
+
+export default defineEventHandler(async (event) => {
+  const fetch = createCwaServerFetch({ cookie: getRequestHeader(event, 'cookie') })
+  let sentTo: string | undefined
+  await fetch<{ '@id': string }>('/_api/me', {
+    retry: 0,
+    onRequestError: (context) => {
+      sentTo = typeof context.request === 'string' ? context.request : context.request.url
+    },
+  }).catch(() => undefined)
+  return { sentTo }
+})
+`,
 }
+
+const SERVER_FETCH_API_URL = 'https://api.invalid/_api'
 
 function run(command, args, options = {}) {
   return execFileSync(command, args, { stdio: 'pipe', encoding: 'utf8', ...options })
@@ -67,6 +83,7 @@ function minimumReleaseAgeExclude() {
 
 function writeApp(appDir, tarball, hoist, strict) {
   mkdirSync(join(appDir, 'app'), { recursive: true })
+  mkdirSync(join(appDir, 'server/api'), { recursive: true })
   for (const [file, contents] of Object.entries(APP_FILES)) {
     writeFileSync(join(appDir, file), contents.replace('"@cwa/nuxt": ""', `"@cwa/nuxt": "file:${tarball}"`).replace('STRICT', String(strict)))
   }
@@ -94,6 +111,42 @@ function checkExtension(appDir) {
   }
 }
 
+async function checkServerEntry(appDir) {
+  const port = String(30000 + Math.floor(Math.random() * 20000))
+  const server = spawn('node', [join(appDir, '.output/server/index.mjs')], {
+    cwd: appDir,
+    env: { ...process.env, PORT: port, HOST: '127.0.0.1', NUXT_CWA_API_URL: SERVER_FETCH_API_URL },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  })
+  let output = ''
+  const collect = (chunk) => {
+    output += chunk
+  }
+  server.stdout.on('data', collect)
+  server.stderr.on('data', collect)
+  try {
+    const until = Date.now() + 30000
+    while (Date.now() < until) {
+      if (server.exitCode !== null) {
+        throw new Error(`the built server stopped at start:\n${output}`)
+      }
+      const answer = await fetch(`http://127.0.0.1:${port}/api/cwa-server-fetch`).catch(() => undefined)
+      if (answer) {
+        const body = await answer.json().catch(() => undefined)
+        if (body?.sentTo !== `${SERVER_FETCH_API_URL}/me`) {
+          throw new Error(`a server route importing @cwa/nuxt/server sent /_api/me to ${body?.sentTo}, not ${SERVER_FETCH_API_URL}/me (status ${answer.status}):\n${output}`)
+        }
+        return
+      }
+      await new Promise(done => setTimeout(done, 250))
+    }
+    throw new Error(`the built server never answered:\n${output}`)
+  }
+  finally {
+    server.kill()
+  }
+}
+
 function report(label, error) {
   const output = `${error.stdout || ''}${error.stderr || ''}`.trim()
   console.error(`\n✗ ${label}\n`)
@@ -115,7 +168,8 @@ try {
     try {
       build(appDir)
       checkExtension(appDir)
-      console.log(`✓ ${round.name}: installs, builds and type-checks (${round.strict ? 'strict' : 'not strict'}) with no optional packages and an extension registered through cwa:extend (${Math.round((Date.now() - started) / 1000)}s)`)
+      await checkServerEntry(appDir)
+      console.log(`✓ ${round.name}: installs, builds and type-checks (${round.strict ? 'strict' : 'not strict'}) with no optional packages, an extension registered through cwa:extend and a server route using @cwa/nuxt/server (${Math.round((Date.now() - started) / 1000)}s)`)
     }
     catch (error) {
       failed = true
