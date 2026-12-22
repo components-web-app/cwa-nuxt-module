@@ -1496,6 +1496,7 @@ test.describe('in-page editing', () => {
     const shown = page.getByTestId('inline-edit-value').filter({ hasText: 'Title on the page' })
     await shown.click()
     const input = page.getByTestId('inline-edit-editor')
+    await input.press('End')
     await input.fill('Title edited on the page')
     await input.press('Enter')
 
@@ -6283,6 +6284,7 @@ test('152. a content editor types a title on the page, which saves to its draft,
 
   await page.getByTestId('inline-edit-value').filter({ hasText: 'Title on the page' }).click()
   const input = page.getByTestId('inline-edit-editor')
+  await input.press('End')
   await input.fill('Title edited on the page')
   await input.press('Enter')
 
@@ -6769,7 +6771,7 @@ test('162. a page made at the address of a 404 appears by itself for an editor, 
   await context.close()
 })
 
-test.fixme('163. the History tab shows a title\'s earlier versions on the page one at a time without saving anything, Escape brings the current one back, and Restore puts the one on the page into its draft, on a phone too (#646)', async ({ cwa: t }) => {
+test('163. the History tab shows a title\'s earlier versions on the page one at a time without saving anything, Escape brings the current one back, and Restore puts the one on the page into its draft, on a phone too (#646)', async ({ cwa: t }) => {
   const { page, seed } = t
   const title = (await t.api.create('/component/titles', { title: 'First wording' }))['@id']
   await t.api.create('/_/component_positions', { componentGroup: seed.iris.pageAGroup, component: title })

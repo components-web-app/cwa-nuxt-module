@@ -7,6 +7,7 @@ import type { VueWrapper } from '@vue/test-utils'
 import { useCwaFieldSaver } from '#cwa/composables/cwa-field-saver'
 import RemoteChangeConflict from '#cwa/templates/components/ui/RemoteChangeConflict.vue'
 import type { CwaResource } from '#cwa/resources/resource-utils'
+import { findFailedFieldSaver } from '#cwa/resources/field-savers'
 import { editingCwa, realtimeHooks } from './realtime-harness'
 
 const appCwa = vi.hoisted(() => ({ current: undefined as unknown }))
@@ -446,6 +447,34 @@ describe('useCwaFieldSaver, for an editor whose text the site\'s server saves to
       expect(page.stateAt(DRAFT)).toMatchObject({ status: 'pending' })
       await page.resourcesManager.flushPendingUpdates()
       expect(flush).toHaveBeenCalledOnce()
+    })
+
+    test('a Keep mine that fails shows the field as not saved, with Retry running keepMine again, and raises no unhandled rejection', async () => {
+      vi.useRealTimers()
+      const unhandled = vi.fn()
+      process.on('unhandledRejection', unhandled)
+      try {
+        const { page, saver, keepMine } = inConflict()
+        keepMine.mockRejectedValueOnce(new Error('The server refused your version.'))
+        await settle()
+        void saver.remoteChange.value!.keep()
+        await settle()
+        await new Promise(resolve => setTimeout(resolve))
+
+        expect(unhandled).not.toHaveBeenCalled()
+        expect(saver.remoteChange.value).toBeUndefined()
+        expect(page.stateAt(DRAFT)).toMatchObject({ status: 'error', error: { message: 'The server refused your version.' } })
+        const failure = findFailedFieldSaver(page.$cwa as never, DRAFT, 'html')?.failure
+        expect(failure?.retry).toBeTypeOf('function')
+
+        failure!.retry!()
+        await settle()
+        expect(keepMine).toHaveBeenCalledTimes(2)
+      }
+      finally {
+        process.off('unhandledRejection', unhandled)
+        vi.useFakeTimers()
+      }
     })
 
     test('resolved() clears it from the editor\'s side', async () => {

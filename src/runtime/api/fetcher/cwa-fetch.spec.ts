@@ -13,10 +13,9 @@ mockNuxtImport('useRequestHeaders', () => mockUseRequestHeaders)
 
 describe('Create a fetch instances with defaults', () => {
   test('Correct defaults are set on fetch', () => {
-    // @ts-expect-error
-    vi.spyOn($fetch, 'create').mockImplementation(() => {
-      return 'mockedFetchCreateInstance'
-    })
+    const created = vi.fn()
+    // @ts-expect-error mocked
+    vi.spyOn($fetch, 'create').mockReturnValue(created)
     const cwaFetch = new CwaFetch('https://my-api')
     expect($fetch.create).toBeCalledWith(
       expect.objectContaining({
@@ -26,7 +25,8 @@ describe('Create a fetch instances with defaults', () => {
         },
         credentials: 'include',
       }))
-    expect(cwaFetch.fetch).toBe('mockedFetchCreateInstance')
+    void cwaFetch.fetch('/me')
+    expect(created).toHaveBeenCalledWith('/me', undefined)
   })
 })
 
@@ -125,6 +125,7 @@ describe('CwaFetch -> server-side cookie forwarding', () => {
 
 describe('CwaFetch -> API cache state', () => {
   const createResponseCtx = (cacheControl: string) => ({
+    options: {},
     response: { headers: new Headers({ 'cache-control': cacheControl }) },
   })
 
@@ -218,6 +219,7 @@ describe('CwaFetch -> API cache state', () => {
 
 describe('CwaFetch -> unauthorised responses', () => {
   const createResponseCtx = (status: number) => ({
+    options: {},
     response: { status, headers: new Headers({ 'cache-control': 'private, no-store' }) },
   })
 
@@ -494,10 +496,10 @@ describe('CwaFetch -> background requests, held writes and session ends', () => 
     const second = vi.fn()
     cwaFetch.onUnauthorised(first)
     const stop = cwaFetch.onUnauthorised(second)
-    onResponse({ response: { status: 401, headers: new Headers() } })
+    onResponse({ options: {}, response: { status: 401, headers: new Headers() } })
     stop()
-    onResponse({ response: { status: 401, headers: new Headers() } })
-    onResponse({ response: { status: 403, headers: new Headers() } })
+    onResponse({ options: {}, response: { status: 401, headers: new Headers() } })
+    onResponse({ options: {}, response: { status: 403, headers: new Headers() } })
     expect(first).toHaveBeenCalledTimes(2)
     expect(second).toHaveBeenCalledTimes(1)
   })
@@ -505,7 +507,7 @@ describe('CwaFetch -> background requests, held writes and session ends', () => 
 
 describe('CwaFetch -> a signed-in session that must set up two-factor sign-in (#657)', () => {
   const ENROLMENT = { reason: 'two_factor_enrolment_required', detail: 'Set up two-factor sign-in to continue.' }
-  const refused = (request: string | Request, status = 403, data: unknown = ENROLMENT) => ({ request, response: { status, headers: new Headers(), _data: data } })
+  const refused = (request: string | Request, status = 403, data: unknown = ENROLMENT) => ({ request, options: {}, response: { status, headers: new Headers(), _data: data } })
 
   function instance(isServer = false) {
     vi.spyOn(processComposables, 'useProcess').mockReturnValue({ isClient: !isServer, isServer })

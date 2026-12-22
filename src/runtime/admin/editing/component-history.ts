@@ -58,7 +58,7 @@ export function historySteps(entries: ChangeHistoryVersion[], counts: ListCounts
     steps.push({ entry, version: 'after', published })
     published = undefined
   }
-  const oldest = entries.at(-1)
+  const oldest = entries.findLast(({ kind }) => kind !== 'publish')
   if (oldest && entries.length >= counts.entries && hasBefore(counts)) {
     steps.push({ entry: oldest, version: 'before', published })
   }

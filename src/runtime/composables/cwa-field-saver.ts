@@ -35,6 +35,7 @@ export interface CwaFieldSaverConflict {
 type States = Parameters<Parameters<typeof writeFieldStates>[0]>[0]
 
 const FLUSH_TIMEOUT = 10_000
+const KEEP_MINE_FAILED = 'Your version could not be saved.'
 
 export function useCwaFieldSaver(iri: MaybeRefOrGetter<string | undefined>, field: string, options: CwaFieldSaverOptions): CwaFieldSaver {
   const $cwa = useCwa()
@@ -123,14 +124,8 @@ export function useCwaFieldSaver(iri: MaybeRefOrGetter<string | undefined>, fiel
         }
       },
       keep: async () => {
-        if (!answer()) {
-          return
-        }
-        try {
-          await keepMine()
-        }
-        finally {
-          resolve(change)
+        if (answer()) {
+          await keepOrFail(keepMine, () => resolve(change))
         }
       },
     }
@@ -138,6 +133,27 @@ export function useCwaFieldSaver(iri: MaybeRefOrGetter<string | undefined>, fiel
     saver.conflict = change
     unregister()
     hold(change)
+  }
+
+  async function keepOrFail(keepMine: CwaFieldSaverConflict['keepMine'], answered = () => {}) {
+    const refused = await Promise.resolve().then(keepMine).then(() => undefined, (error: unknown) => ({ error }))
+    answered()
+    refused && failed(refused.error instanceof Error && refused.error.message ? refused.error.message : KEEP_MINE_FAILED, () => keepOrFail(keepMine))
+  }
+
+  function failed(message: string, retry?: () => void) {
+    settle()
+    saver.failure = {
+      retry,
+      reset: () => {
+        saver.failure = undefined
+        record((states, target) => states.cleared($cwa, target, field))
+      },
+    }
+    record((states, target) => {
+      states.unqueued($cwa, target, field)
+      states.failed($cwa, target, [field], { message })
+    })
   }
 
   function hold(change: RemoteFieldChange) {
@@ -196,19 +212,6 @@ export function useCwaFieldSaver(iri: MaybeRefOrGetter<string | undefined>, fiel
         states.succeeded($cwa, target, [field], resource?.['@id'])
       })
     },
-    failed(message, retry) {
-      settle()
-      saver.failure = {
-        retry,
-        reset: () => {
-          saver.failure = undefined
-          record((states, target) => states.cleared($cwa, target, field))
-        },
-      }
-      record((states, target) => {
-        states.unqueued($cwa, target, field)
-        states.failed($cwa, target, [field], { message })
-      })
-    },
+    failed,
   }
 }

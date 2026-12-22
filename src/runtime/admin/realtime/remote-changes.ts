@@ -4,7 +4,7 @@ import type Cwa from '#cwa/cwa'
 import type { CwaResourcesStoreInterface } from '#cwa/storage/stores/resources/resources-store'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 import { CwaResourceTypes, getResourceTypeFromIri } from '#cwa/resources/resource-utils'
-import { carryTypingToLive, modelEditors } from '#cwa/resources/model-editors'
+import { carryTypingToLive, changedContentOf, changedFieldsOf, isSame, modelEditors } from '#cwa/resources/model-editors'
 import type { ModelEditor, RemoteFieldChange, RemoteUser } from '#cwa/resources/model-editors'
 import { peerName, usePresence } from '#cwa/admin/realtime/presence'
 import type { ApiResourceEvent } from '#cwa/resources/resources-manager'
@@ -46,9 +46,6 @@ interface Conflict {
   stored: unknown
 }
 
-const IGNORED_FIELDS = ['@id', '@context', '_metadata']
-const VERSION_FIELDS = ['publishedAt', 'publishedResource', 'draftResource', 'componentPositions', 'componentGroups', 'createdAt', 'modifiedAt']
-
 function createClientId() {
   if (globalThis.crypto.randomUUID) {
     return globalThis.crypto.randomUUID()
@@ -71,15 +68,6 @@ export function subscribeToRemoteChanges($cwa: Cwa, iri: () => string | undefine
   return () => {
     subscriptions.delete(subscription)
   }
-}
-
-function isSame(a: unknown, b: unknown) {
-  return JSON.stringify(a) === JSON.stringify(b)
-}
-
-function changedFieldsOf(current: CwaResource | undefined, remote: CwaResource) {
-  const fields = new Set([...Object.keys(current ?? {}), ...Object.keys(remote)])
-  return [...fields].filter(field => !IGNORED_FIELDS.includes(field) && !isSame(current?.[field], remote[field]))
 }
 
 function userOf($cwa: Cwa, resource: CwaResource): RemoteUser | undefined {
@@ -172,16 +160,20 @@ export class RemoteChanges {
   private refused(event: ApiResourceEvent, iri: string, resource: CwaResource) {
     const target = resource['@id']
     const toDraft = target !== iri
-    const fields = Object.keys(('data' in event && event.data) || {})
-    const editors = modelEditors(this.$cwa).filter(editor => editor.iri() === iri && fields.includes(editor.field()) && editor.hasLocalChange())
+    const data = ('data' in event && event.data) || {}
+    const seen = 'publishedAt' in data ? this.stored(iri) : undefined
+    const fields = seen ? changedContentOf(seen, resource) : Object.keys(data)
+    const editors = modelEditors(this.$cwa).filter(editor => (editor.iri() === iri || (!!seen && editor.iri() === target)) && fields.includes(editor.field()) && (!!seen || editor.hasLocalChange()))
     const current = this.stored(target)
     const kept = toDraft ? {} : Object.fromEntries(editors.map(editor => [editor.field(), current?.[editor.field()]]))
     this.latest.set(target, resource)
     this.store.saveResource({ resource: { ...resource, ...kept } })
     const user = userOf(this.$cwa, resource)
     editors.forEach((editor) => {
+      const typed = editor.hasLocalChange()
       toDraft && editor.moveTo(iri, target)
-      this.raise(editor, target, resource, user, target)
+      seen && !typed && editor.holdAt(target, editor.value(seen))
+      this.raise(editor, target, resource, user, target, !!seen)
     })
     return !!editors.length
   }
@@ -221,7 +213,7 @@ export class RemoteChanges {
     }
   }
 
-  private raise(editor: ModelEditor, iri: string, remote: CwaResource, user: RemoteUser | undefined, editorIri = editor.iri()!) {
+  private raise(editor: ModelEditor, iri: string, remote: CwaResource, user: RemoteUser | undefined, editorIri = editor.iri()!, fromPublish = false) {
     const conflict: Conflict = { iri, remote, stored: this.stored(editorIri)?.[editor.field()] }
     const change: RemoteFieldChange = {
       user,
@@ -231,6 +223,7 @@ export class RemoteChanges {
         this.resolve(editor, conflict, true)
       },
       keep: () => this.resolve(editor, conflict, false),
+      ...(fromPublish && { fromPublish: true as const }),
     }
     this.conflicts.set(editor, conflict)
     editor.conflict({ iri: editorIri, change })
@@ -311,7 +304,7 @@ export class RemoteChanges {
     const removal: RemoteRemoval = {
       iri,
       kind: live ? 'draft' : 'component',
-      published: !!live && changedFieldsOf(draft, live).every(field => VERSION_FIELDS.includes(field)),
+      published: !!live && !changedContentOf(draft, live).length,
       liveIri: live ? liveIri as string : undefined,
       unsavedMoved: unsaved.length
         ? new Promise<boolean>((resolve) => {
