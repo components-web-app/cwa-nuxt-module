@@ -5,6 +5,7 @@ import type { RequestHeaders } from 'h3'
 import { useProcess } from '../../utils/process'
 import type { ApiCacheDirectives } from '../site/http-cache'
 import { mergeCacheDirectives, readResponseCacheDirectives } from '../site/http-cache'
+import { apiRequestBaseUrl } from '../api-request-base'
 import { useRequestHeaders } from '#imports'
 
 declare module 'ofetch' {
@@ -62,20 +63,7 @@ export default class CwaFetch {
       credentials: 'include',
       onRequest(ctx) {
         const baseUrlObj = new URL(baseURL)
-        const prefix = baseUrlObj.pathname
-
-        const checkRequestForPrefix = (reqPath: string) => {
-          if (reqPath.startsWith(prefix)) {
-            ctx.options.baseURL = baseUrlObj.origin
-          }
-        }
-
-        if (typeof ctx.request === 'string') {
-          checkRequestForPrefix(ctx.request)
-        }
-        else {
-          checkRequestForPrefix(ctx.request.url)
-        }
+        ctx.options.baseURL = apiRequestBaseUrl(baseURL, typeof ctx.request === 'string' ? ctx.request : ctx.request.url)
 
         requestCookie && ctx.options.headers.append('cookie', requestCookie)
         if (ctx.options.background) {
