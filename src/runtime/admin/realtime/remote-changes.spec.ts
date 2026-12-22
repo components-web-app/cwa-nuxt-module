@@ -650,6 +650,47 @@ describe('RemoteChanges: another admin\'s saved drafts reach a signed-in admin (
         expect(cwa.mocks.resourcesManager.addError).not.toHaveBeenCalled()
       })
 
+      test('a draft holding a save newer than what went live is still published: the selection follows to the live component, the newer save goes to a new draft, and the notice says so', async () => {
+        seed({ ...draft, title: 'newer' })
+        cwa.stack.value = [{ iri: DRAFT }]
+        cwa.mocks.resourcesManager.updateResource.mockResolvedValueOnce({ '@id': '/component/titles/new-draft' })
+        const { editor } = editorOn({ iri: DRAFT, field: 'title', hasLocalChange: () => false })
+
+        await remote.receive(published, '/page')
+        await remote.receive({ '@id': DRAFT }, '/page')
+
+        expect(cwa.mocks.admin.emptyStack).not.toHaveBeenCalled()
+        expect(cwa.stack.value).toStrictEqual([{ iri: LIVE }])
+        expect(cwa.mocks.resourcesManager.updateResource).toHaveBeenCalledWith({ endpoint: `${LIVE}?published=false`, data: { title: 'newer' }, requestCompleteFn: expect.any(Function) })
+        expect(editor.moveTo).toHaveBeenCalledWith(LIVE, '/component/titles/new-draft')
+        expect(toast.show).toHaveBeenCalledExactlyOnceWith({ tone: 'info', title: 'Draft published by someone else', description: 'Your unsaved changes were saved to a new draft.' })
+        expect(cwa.mocks.resourcesManager.addError).not.toHaveBeenCalled()
+      })
+
+      test('a newer save in a field no model holds (an app\'s own saver) is left to that saver: the selection still follows, and nothing is sent', async () => {
+        seed({ ...draft, title: 'newer' })
+        cwa.stack.value = [{ iri: DRAFT }]
+
+        await remote.receive(published, '/page')
+        await remote.receive({ '@id': DRAFT }, '/page')
+
+        expect(cwa.stack.value).toStrictEqual([{ iri: LIVE }])
+        expect(cwa.mocks.resourcesManager.updateResource).not.toHaveBeenCalled()
+        expect(toast.show).toHaveBeenCalledExactlyOnceWith({ tone: 'info', title: 'Draft published by someone else', description: undefined })
+      })
+
+      test('a live update that does not publish (its publishedAt unchanged), then the draft deleted, is still said to be removed', async () => {
+        seed({ ...draft, title: 'newer' })
+        cwa.stack.value = [{ iri: DRAFT }]
+
+        await remote.receive({ ...live, _metadata: { publishable: { published: true }, version: 2 } }, '/page')
+        await remote.receive({ '@id': DRAFT }, '/page')
+
+        expect(cwa.mocks.admin.emptyStack).toHaveBeenCalledOnce()
+        expect(toast.show).not.toHaveBeenCalled()
+        expect(cwa.mocks.resourcesManager.addError).toHaveBeenCalledWith(expect.objectContaining({ detail: 'The draft you had selected was removed by someone else.' }))
+      })
+
       test('a draft deleted instead, which leaves the live version as it was, is still said to be removed', async () => {
         cwa.stack.value = [{ iri: DRAFT }]
 
