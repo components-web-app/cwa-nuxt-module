@@ -190,7 +190,7 @@ function onInput(event: Event) {
             label="Replace"
             variant="soft"
             :aria-label="`Replace ${label}`"
-            :disabled="inactive"
+            :disabled="inactive || held"
             @click="replace"
           />
           <CwaUiButton
@@ -199,7 +199,7 @@ function onInput(event: Event) {
             variant="ghost"
             tone="danger"
             :aria-label="`Remove ${label}`"
-            :disabled="inactive || required"
+            :disabled="inactive || held || required"
             :disabled-reason="required ? 'Required: replace it instead' : undefined"
             @click="remove"
           />
@@ -210,7 +210,7 @@ function onInput(event: Event) {
           label="Keep current"
           variant="ghost"
           :aria-label="`Keep the current ${label}`"
-          :disabled="inactive"
+          :disabled="inactive || held"
           @click="keep"
         />
       </span>

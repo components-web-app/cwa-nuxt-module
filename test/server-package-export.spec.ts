@@ -58,6 +58,6 @@ describe('@cwa/nuxt/server, the typed entry for an app or package\'s own server 
     const { files, packages } = packagesReachedFrom(ENTRY)
 
     expect(files).toContain('src/runtime/server/cwa-server-fetch.ts')
-    expect(packages.sort()).toEqual(['nitropack/runtime', 'ofetch'])
+    expect(packages.sort()).toEqual(['nitropack/runtime', 'ofetch', 'ufo'])
   })
 })

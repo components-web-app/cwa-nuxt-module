@@ -19,6 +19,13 @@ afterEach(() => {
 })
 
 describe('createFetchKeepingHooks (#843)', () => {
+  test.each(['onRequest', 'onResponse'] as const)('its own %s still runs when a request passes that hook as undefined', async (name) => {
+    const own = vi.fn()
+    await createFetchKeepingHooks({ baseURL: 'https://api.test', [name]: own })('/x', { [name]: undefined })
+
+    expect(own).toHaveBeenCalledOnce()
+  })
+
   test.each(['onRequest', 'onResponse'] as const)('its own %s runs as well as one a request passes', async (name) => {
     const own = vi.fn()
     const theirs = vi.fn()

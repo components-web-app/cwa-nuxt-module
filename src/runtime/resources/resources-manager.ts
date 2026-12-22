@@ -398,7 +398,7 @@ export class ResourcesManager {
       error = failure
       retryFailed?.(failure)
     }, gone)
-      .then(resource => error && gone(error) ? this.sendToCurrentDraft(event, iri, existingLiveIri!, error, (failure) => { error = failure }) : resource)
+      .then(resource => error && gone(error) ? this.sendToCurrentDraft(event, iri, existingLiveIri!, error, (failure) => { error = failure }, currentResource) : resource)
       .finally(() => holding?.(!!error))
     event.onRequest?.(iri, request.then(resource => ({ resource, error })))
     const resource = await request
@@ -411,8 +411,8 @@ export class ResourcesManager {
     return resource
   }
 
-  private async sendToCurrentDraft(event: DataApiResourceEvent, goneIri: string, liveIri: string, notFound: FetchError<any>, failed: (error?: FetchError<any>) => void): Promise<CwaResource | undefined> {
-    const seen = this.resourcesStore.getResource(goneIri)?.data
+  private async sendToCurrentDraft(event: DataApiResourceEvent, goneIri: string, liveIri: string, notFound: FetchError<any>, failed: (error?: FetchError<any>) => void, sentWith?: CwaResource): Promise<CwaResource | undefined> {
+    const seen = this.resourcesStore.getResource(goneIri)?.data ?? sentWith
     const [live] = await this.fetcher.fetchBatch({ paths: [`${liveIri}?published=true`], shallowFetch: true })
     const draftIri = typeof live?.draftResource === 'string' ? live.draftResource : undefined
     const [draft] = draftIri ? await this.fetcher.fetchBatch({ paths: [draftIri], shallowFetch: true }) : []

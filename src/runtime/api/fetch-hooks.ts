@@ -16,11 +16,11 @@ export function createFetchKeepingHooks(defaults: FetchOptions): $Fetch {
       return options
     }
     const hooks: FetchHooks = {}
-    if (options.onRequest && defaults.onRequest) {
+    if ('onRequest' in options && defaults.onRequest) {
       hooks.onRequest = [...list(options.onRequest), ...list(defaults.onRequest)]
     }
     for (const name of RESPONSE_HOOKS) {
-      if (options[name] && defaults[name]) {
+      if (name in options && defaults[name]) {
         hooks[name] = [...list(defaults[name]), ...list(options[name])] as never
       }
     }

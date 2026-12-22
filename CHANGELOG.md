@@ -4,6 +4,16 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+## [2.0.0-alpha.88] - 2026-12-22
+
+### Fixed
+
+- The visitor's cookie is sent only to the API's own origin, whatever form a request's address takes, from the server fetches of both `CwaFetch` and `createCwaServerFetch` ([#851](https://github.com/components-web-app/cwa-nuxt-module/pull/851))
+- A field in a conflict also looks read-only and refuses changes through its other controls: Number's step buttons and keys, Segmented, the secret's Replace, Remove and Keep current, and both date pickers' calendars ([#851](https://github.com/components-web-app/cwa-nuxt-module/pull/851), [#850](https://github.com/components-web-app/cwa-nuxt-module/issues/850))
+- A Publish whose draft another admin's publish removed while it was being sent still compares the current draft with what the admin had ([#851](https://github.com/components-web-app/cwa-nuxt-module/pull/851))
+- A hook a request passes as `undefined` no longer replaces the fetch's own ([#851](https://github.com/components-web-app/cwa-nuxt-module/pull/851))
+- A failed Keep mine of a field saver says "Your version could not be saved." instead of the request's error ([#851](https://github.com/components-web-app/cwa-nuxt-module/pull/851))
+
 ## [2.0.0-alpha.87] - 2026-12-22
 
 ### Changed
@@ -1140,7 +1150,8 @@ Needs api-components-bundle 2.0.0-alpha.54.
 
 - First tagged release of `@cwa/nuxt`; releases are now published from `v*` tags ([7c61b7c](https://github.com/components-web-app/cwa-nuxt-module/commit/7c61b7ce331ec4a0cb8e76951a5de2ff806ed07a))
 
-[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.87...HEAD
+[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.88...HEAD
+[2.0.0-alpha.88]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.87...v2.0.0-alpha.88
 [2.0.0-alpha.87]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.86...v2.0.0-alpha.87
 [2.0.0-alpha.86]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.85...v2.0.0-alpha.86
 [2.0.0-alpha.85]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.84...v2.0.0-alpha.85

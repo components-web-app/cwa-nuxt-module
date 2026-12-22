@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { FetchError } from 'ofetch'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { computed, defineComponent, ref } from 'vue'
 import type { Ref } from 'vue'
@@ -473,6 +474,23 @@ describe('useCwaFieldSaver, for an editor whose text the site\'s server saves to
       }
       finally {
         process.off('unhandledRejection', unhandled)
+        vi.useFakeTimers()
+      }
+    })
+
+    test('a Keep mine that fails with a request error says the version could not be saved, never the request\'s method and address', async () => {
+      vi.useRealTimers()
+      try {
+        const { page, saver, keepMine } = inConflict()
+        keepMine.mockRejectedValueOnce(new FetchError('[PATCH] "https://api.test/_api/component/html_contents/1": 500 Internal Server Error'))
+        await settle()
+        void saver.remoteChange.value!.keep()
+        await settle()
+        await new Promise(resolve => setTimeout(resolve))
+
+        expect(page.stateAt(DRAFT)).toMatchObject({ status: 'error', error: { message: 'Your version could not be saved.' } })
+      }
+      finally {
         vi.useFakeTimers()
       }
     })

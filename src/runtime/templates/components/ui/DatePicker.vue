@@ -58,7 +58,7 @@ const emit = defineEmits<{
   'update:modelValue': [value: string | null | undefined]
 }>()
 
-const { model, value, state, locked } = useFieldModel<string>(props, emit)
+const { model, value, state, locked, held: inConflict } = useFieldModel<string>(props, emit)
 const id = useId()
 const fieldProps = useFieldProps(props, { state, model, controlId: id, inactive: () => locked.value })
 const invalidId = useId()
@@ -167,11 +167,15 @@ function onCalendarUpdate(date?: DateValue) {
         :min-value="localMin"
         :locale="locale"
         :disabled="inactive"
+        :readonly="inConflict"
         :class="[fieldBox, fieldFill(shownInvalid ? 'danger' : tone, inactive), 'cwa:pl-3']"
         @update:model-value="onFieldUpdate"
         @focusout="onFieldFocusout"
       >
-        <PopoverRoot v-model:open="open">
+        <PopoverRoot
+          :open="open && !inConflict"
+          @update:open="open = $event"
+        >
           <PopoverTrigger
             ref="trigger"
             data-date-picker-trigger

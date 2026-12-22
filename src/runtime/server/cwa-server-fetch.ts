@@ -3,7 +3,7 @@ import type { $Fetch } from 'ofetch'
 import { useRuntimeConfig } from 'nitropack/runtime'
 import type { ApiUrlRuntimeConfig } from '../api/api-url'
 import { resolveApiUrl } from '../api/api-url'
-import { apiRequestBaseUrl } from '../api/api-request-base'
+import { apiRequestBaseUrl, requestAddress, sentToOrigin } from '../api/api-request-base'
 import { createFetchKeepingHooks } from '../api/fetch-hooks'
 
 export function createCwaServerFetch(options: { cookie?: string }): $Fetch {
@@ -15,9 +15,9 @@ export function createCwaServerFetch(options: { cookie?: string }): $Fetch {
       accept: 'application/ld+json,application/json',
     },
     onRequest(ctx) {
-      const request = typeof ctx.request === 'string' ? ctx.request : ctx.request.url
+      const request = requestAddress(ctx.request)
       ctx.options.baseURL = apiRequestBaseUrl(url, request)
-      if (new URL(request, url).origin !== origin) {
+      if (!sentToOrigin(request, ctx.options.baseURL, origin)) {
         ctx.options.headers.delete('cookie')
       }
       else if (options.cookie) {
