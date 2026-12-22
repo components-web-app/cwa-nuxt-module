@@ -28,6 +28,28 @@ export type { CwaExtension, CwaExtensionAdminPage, CwaExtensionPageDataList, Cwa
 export type { CwaExtensionCounts } from './runtime/build-shared/extension-areas'
 export type { CwaFieldDescriptor } from './runtime/templates/components/core/ui/field-descriptors'
 
+export interface CwaRuntimeConfig {
+  apiUrl: string
+  pageCacheWarm: {
+    concurrency: number
+    timeout: number
+    origin: string
+  }
+  readiness: {
+    path: string
+    timeout: number
+  }
+  sitemapCache: {
+    sharedMaxAge: number
+    staleWhileRevalidate: number
+  }
+  csp?: {
+    scriptSrc: string[]
+    edgeNonce: boolean
+    reportOnly: boolean
+  }
+}
+
 declare module 'nuxt/schema' {
   interface NuxtHooks {
     'cwa:extend': (register: (extension: CwaExtension) => void) => void | Promise<void>
@@ -39,27 +61,7 @@ declare module 'nuxt/schema' {
     }
   }
   interface RuntimeConfig {
-    cwa: {
-      apiUrl: string
-      pageCacheWarm: {
-        concurrency: number
-        timeout: number
-        origin: string
-      }
-      readiness: {
-        path: string
-        timeout: number
-      }
-      sitemapCache: {
-        sharedMaxAge: number
-        staleWhileRevalidate: number
-      }
-      csp?: {
-        scriptSrc: string[]
-        edgeNonce: boolean
-        reportOnly: boolean
-      }
-    }
+    cwa: CwaRuntimeConfig
   }
 }
 
