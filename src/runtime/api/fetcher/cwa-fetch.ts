@@ -4,7 +4,7 @@ import type { RequestHeaders } from 'h3'
 import { useProcess } from '../../utils/process'
 import type { ApiCacheDirectives } from '../site/http-cache'
 import { mergeCacheDirectives, readResponseCacheDirectives } from '../site/http-cache'
-import { apiRequestBaseUrl } from '../api-request-base'
+import { apiRequestBaseUrl, requestAddress, sentToOrigin } from '../api-request-base'
 import { createFetchKeepingHooks } from '../fetch-hooks'
 import { useRequestHeaders } from '#imports'
 
@@ -64,9 +64,10 @@ export default class CwaFetch {
       credentials: 'include',
       onRequest(ctx) {
         const baseUrlObj = new URL(baseURL)
-        ctx.options.baseURL = apiRequestBaseUrl(baseURL, typeof ctx.request === 'string' ? ctx.request : ctx.request.url)
+        const request = requestAddress(ctx.request)
+        ctx.options.baseURL = apiRequestBaseUrl(baseURL, request)
 
-        requestCookie && ctx.options.headers.append('cookie', requestCookie)
+        requestCookie && sentToOrigin(request, ctx.options.baseURL, baseUrlObj.origin) && ctx.options.headers.append('cookie', requestCookie)
         if (ctx.options.background) {
           ctx.options.headers.set(BACKGROUND_HEADER, '1')
         }

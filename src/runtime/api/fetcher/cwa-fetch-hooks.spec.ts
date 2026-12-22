@@ -31,6 +31,30 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+describe('on the server, CwaFetch sends the visitor\'s cookie only to the API\'s own origin', () => {
+  test.each([
+    ['a path', '/me'],
+    ['an IRI', '/_api/me'],
+    ['an absolute address on the API\'s origin', 'https://api.test/elsewhere'],
+  ])('it is sent for %s', async (_name, path) => {
+    await on('server').fetch(path)
+
+    expect(new URL(sent[0]!.url).origin).toBe('https://api.test')
+    expect(sent[0]!.headers.get('cookie')).toBe('cwa_auth=1')
+  })
+
+  test.each([
+    ['another origin', 'https://other.example/x'],
+    ['another origin with its scheme and no slashes', 'https:other.example/x'],
+    ['the API\'s host on another port', 'https://api.test:8443/x'],
+  ])('it is not sent to %s', async (_name, path) => {
+    await on('server').fetch(path)
+
+    expect(new URL(sent[0]!.url).origin).not.toBe('https://api.test')
+    expect(sent[0]!.headers.has('cookie')).toBe(false)
+  })
+})
+
 describe('CwaFetch keeps its own hooks when a request passes its own (#843)', () => {
   test('an IRI still goes to the API\'s origin, with the request cookie, and the request\'s onRequest runs', async () => {
     const cwaFetch = on('server')

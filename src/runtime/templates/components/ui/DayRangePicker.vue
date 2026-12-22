@@ -48,7 +48,7 @@ const emit = defineEmits<{
   'update:modelValue': [value: DayRange | null | undefined]
 }>()
 
-const { model, value, state, locked } = useFieldModel<DayRange>(props, emit)
+const { model, value, state, locked, held } = useFieldModel<DayRange>(props, emit)
 const id = useId()
 const inactive = computed(() => props.disabled || locked.value)
 const open = ref(false)
@@ -108,7 +108,10 @@ function clear() {
   >
     <template #default="{ describedBy, tone, busy, labelId }">
       <span class="cwa:flex cwa:min-w-0 cwa:items-center cwa:gap-2">
-        <PopoverRoot v-model:open="open">
+        <PopoverRoot
+          :open="open && !held"
+          @update:open="open = $event"
+        >
           <PopoverTrigger
             :id="id"
             :aria-labelledby="`${labelId} ${id}-value`"

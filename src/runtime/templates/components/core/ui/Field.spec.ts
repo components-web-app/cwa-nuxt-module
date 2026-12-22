@@ -10,6 +10,9 @@ import NumberInput from '../../ui/Number.vue'
 import Toggle from '../../ui/Toggle.vue'
 import Textarea from '../../ui/Textarea.vue'
 import SecretInput from '../../ui/SecretInput.vue'
+import Segmented from '../../ui/Segmented.vue'
+import DatePicker from '../../ui/DatePicker.vue'
+import DayRangePicker from '../../ui/DayRangePicker.vue'
 import { modelFieldLabel } from '#cwa/resources/model-editors'
 import type { FocusedPeer } from '#cwa/admin/realtime/presence'
 import { formSurfaceKey } from './field-keys'
@@ -206,6 +209,63 @@ describe('Field and its status (#459)', () => {
     expect(control.attributes('readonly')).toBeDefined()
     await control.setValue('Typed over the conflict')
     expect(model.model.value).toBe(mine)
+  })
+
+  test('#850 a number field in conflict takes no step from its buttons or keys, and its step buttons say they are unavailable', async () => {
+    const model = fakeFieldModel<number | null>(3, 'conflict', 5)
+    const wrapper = mount(NumberInput, { props: { label: 'Columns', model }, attachTo: document.body })
+    const input = wrapper.get<HTMLInputElement>('input')
+
+    for (const step of ['up', 'down']) {
+      const button = wrapper.get(`[data-step="${step}"]`)
+      expect(button.attributes('aria-disabled')).toBe('true')
+      await button.trigger('click')
+    }
+    await input.trigger('keydown', { key: 'ArrowUp' })
+    await input.trigger('keydown', { key: 'PageDown' })
+    expect(model.model.value).toBe(3)
+    expect(input.element.value).toBe('3')
+  })
+
+  test('#850 a segmented field in conflict keeps its choice when another segment is pressed, and its segments say they are unavailable', async () => {
+    const model = fakeFieldModel<string>('page', 'conflict', 'url')
+    const wrapper = mount(Segmented, { props: { label: 'Link to', model, options: [{ label: 'Page', value: 'page' }, { label: 'URL', value: 'url' }] }, attachTo: document.body })
+    const segments = wrapper.get('[data-testid="segmented"]').findAll('button')
+
+    expect(segments.map(segment => segment.attributes('aria-disabled'))).toEqual(['true', 'true'])
+    await segments[1]!.trigger('click')
+    expect(model.model.value).toBe('page')
+    expect(segments[0]!.attributes('aria-pressed')).toBe('true')
+  })
+
+  test('#850 a secret in conflict offers Replace and Remove as unavailable, and Remove changes nothing', async () => {
+    const model = fakeFieldModel<string | { set: boolean } | null>({ set: true }, 'conflict', null)
+    const wrapper = mount(SecretInput, { props: { label: 'API key', model }, attachTo: document.body })
+
+    for (const id of ['secret-replace', 'secret-remove']) {
+      expect(wrapper.get(`[data-testid="${id}"]`).attributes('aria-disabled')).toBe('true')
+    }
+    await wrapper.get('[data-testid="secret-remove"]').trigger('click')
+    expect(model.model.value).toEqual({ set: true })
+  })
+
+  test('#850 a date picker in conflict does not open its calendar, and its date field is read-only', async () => {
+    const model = fakeFieldModel<string>('2026-12-01T10:00:00.000Z', 'conflict', '2026-12-02T10:00:00.000Z')
+    const wrapper = mount(DatePicker, { props: { label: 'Go live', model }, attachTo: document.body })
+
+    expect(wrapper.find('[data-readonly]').exists()).toBe(true)
+    await wrapper.get('[data-date-picker-trigger]').trigger('click')
+    await flushPromises()
+    expect(document.body.querySelector('[data-month-label]')).toBeNull()
+  })
+
+  test('#850 a day range picker in conflict does not open', async () => {
+    const model = fakeFieldModel<[string, string]>(['2026-12-01', '2026-12-07'], 'conflict', ['2026-12-02', '2026-12-08'])
+    const wrapper = mount(DayRangePicker, { props: { label: 'Show between', model }, attachTo: document.body })
+
+    await wrapper.get('[data-testid="day-range-trigger"]').trigger('click')
+    await flushPromises()
+    expect(document.body.querySelector('[data-testid="day-range-popover"]')).toBeNull()
   })
 
   test('a toggle in conflict is read-only: it stays focusable and a press changes nothing', async () => {

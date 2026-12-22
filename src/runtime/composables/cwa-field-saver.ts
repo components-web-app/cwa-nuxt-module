@@ -138,7 +138,7 @@ export function useCwaFieldSaver(iri: MaybeRefOrGetter<string | undefined>, fiel
   async function keepOrFail(keepMine: CwaFieldSaverConflict['keepMine'], answered = () => {}) {
     const refused = await Promise.resolve().then(keepMine).then(() => undefined, (error: unknown) => ({ error }))
     answered()
-    refused && failed(refused.error instanceof Error && refused.error.message ? refused.error.message : KEEP_MINE_FAILED, () => keepOrFail(keepMine))
+    refused && failed(refused.error instanceof Error && refused.error.name !== 'FetchError' && refused.error.message ? refused.error.message : KEEP_MINE_FAILED, () => keepOrFail(keepMine))
   }
 
   function failed(message: string, retry?: () => void) {
