@@ -627,7 +627,8 @@ describe('RemoteChanges: another admin\'s saved drafts reach a signed-in admin (
         await remote.receive(published, '/page')
         await remote.receive({ '@id': DRAFT }, '/page')
 
-        expect(cwa.mocks.admin.emptyStack).toHaveBeenCalledOnce()
+        expect(cwa.mocks.admin.emptyStack).not.toHaveBeenCalled()
+        expect(cwa.stack.value).toStrictEqual([{ iri: LIVE }])
         expect(toast.show).toHaveBeenCalledExactlyOnceWith({ tone: 'info', title: 'Draft published by someone else', description: undefined })
         expect(cwa.mocks.resourcesManager.addError).not.toHaveBeenCalled()
       })
@@ -738,7 +739,7 @@ describe('RemoteChanges: another admin\'s saved drafts reach a signed-in admin (
 
       await bare.receive({ '@id': DRAFT }, '/page')
 
-      expect(first).toHaveBeenCalledExactlyOnceWith({ iri: DRAFT, kind: 'draft', published: false, unsavedMoved: expect.any(Promise) })
+      expect(first).toHaveBeenCalledExactlyOnceWith({ iri: DRAFT, kind: 'draft', published: false, liveIri: LIVE, unsavedMoved: expect.any(Promise) })
       expect(await first.mock.calls[0]![0].unsavedMoved).toBe(true)
       expect(second).toHaveBeenCalledOnce()
       expect(removed).not.toHaveBeenCalled()
