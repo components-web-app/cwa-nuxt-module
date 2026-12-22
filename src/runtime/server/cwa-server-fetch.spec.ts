@@ -76,4 +76,70 @@ describe('createCwaServerFetch, the API fetch for an app or package\'s own serve
       expect(request.url).toBe(url)
     })
   })
+
+  test('#843 a hook passed with one request runs as well as its own, so an IRI still goes to the API\'s origin', async () => {
+    runtimeConfig.current = { cwa: { apiUrl: 'https://api.test/_api' }, public: {} }
+    const { createCwaServerFetch } = await import('./cwa-server-fetch')
+    const onRequest = vi.fn()
+    await createCwaServerFetch({})('/_api/component/html_contents/1', { onRequest })
+
+    expect(onRequest).toHaveBeenCalledOnce()
+    expect(sent[0]!.url).toBe('https://api.test/_api/component/html_contents/1')
+  })
+
+  test('#843 a list of hooks passed with one request all run as well as its own', async () => {
+    runtimeConfig.current = { cwa: { apiUrl: 'https://api.test/_api' }, public: {} }
+    const { createCwaServerFetch } = await import('./cwa-server-fetch')
+    const first = vi.fn()
+    const second = vi.fn()
+    await createCwaServerFetch({})('/_api/component/html_contents/1', { onRequest: [first, second] })
+
+    expect(first).toHaveBeenCalledOnce()
+    expect(second).toHaveBeenCalledOnce()
+    expect(sent[0]!.url).toBe('https://api.test/_api/component/html_contents/1')
+  })
+
+  describe('#843 the cookie is sent only to the API\'s own origin', () => {
+    test.each([
+      ['a path', '/me', 'https://api.test/_api/me'],
+      ['an IRI', '/_api/me', 'https://api.test/_api/me'],
+      ['an absolute address on the API\'s origin', 'https://api.test/elsewhere', 'https://api.test/elsewhere'],
+      ['an address that starts with two slashes, which goes under the API address', '//api.test/me', 'https://api.test/_api//api.test/me'],
+    ])('it is sent for %s', async (_name, path, url) => {
+      const { request } = await fetchWith({ cwa: { apiUrl: 'https://api.test/_api' }, public: {} }, 'cwa_auth=1', path)
+
+      expect(request.url).toBe(url)
+      expect(request.headers.get('cookie')).toBe('cwa_auth=1')
+    })
+
+    test.each([
+      ['another origin', 'https://other.example/x'],
+      ['another origin in capitals', 'HTTPS://other.example/x'],
+      ['another origin with no slashes', 'http:other.example/x'],
+      ['the API\'s host on another scheme', 'http://api.test/x'],
+      ['the API\'s host on another port', 'https://api.test:8443/x'],
+    ])('it is not sent to %s', async (_name, path) => {
+      const { request } = await fetchWith({ cwa: { apiUrl: 'https://api.test/_api' }, public: {} }, 'cwa_auth=1', path)
+
+      expect(new URL(request.url).origin).not.toBe('https://api.test')
+      expect(request.headers.has('cookie')).toBe(false)
+    })
+
+    test('it is not sent to another origin even when the request sets it itself', async () => {
+      runtimeConfig.current = { cwa: { apiUrl: 'https://api.test/_api' }, public: {} }
+      const { createCwaServerFetch } = await import('./cwa-server-fetch')
+      await createCwaServerFetch({ cookie: 'cwa_auth=1' })('https://other.example/x', { headers: { cookie: 'cwa_auth=1' } })
+
+      expect(sent[0]!.headers.has('cookie')).toBe(false)
+    })
+
+    test('it is not sent for a Request to another origin', async () => {
+      runtimeConfig.current = { cwa: { apiUrl: 'https://api.test/_api' }, public: {} }
+      const { createCwaServerFetch } = await import('./cwa-server-fetch')
+      await createCwaServerFetch({ cookie: 'cwa_auth=1' })(new Request('https://other.example/x'))
+
+      expect(sent[0]!.url).toBe('https://other.example/x')
+      expect(sent[0]!.headers.has('cookie')).toBe(false)
+    })
+  })
 })

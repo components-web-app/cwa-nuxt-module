@@ -7,6 +7,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 ### Fixed
 
 - History: when a component's oldest kept entry is a publish, its oldest step is the version that went live, marked Published, instead of the content from before the publish ([#844](https://github.com/components-web-app/cwa-nuxt-module/pull/844), [#842](https://github.com/components-web-app/cwa-nuxt-module/issues/842))
+- A hook passed with one request to `$cwa.cwaFetch.fetch` or `createCwaServerFetch` runs beside the module's own instead of replacing it, so an IRI under a prefixed API no longer has its prefix doubled, and `createCwaServerFetch` sends its cookie only to the API's own origin [#845](https://github.com/components-web-app/cwa-nuxt-module/pull/845) ([#843](https://github.com/components-web-app/cwa-nuxt-module/issues/843))
 
 ## [2.0.0-alpha.85] - 2026-12-22
 

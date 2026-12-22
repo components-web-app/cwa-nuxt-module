@@ -474,7 +474,7 @@ export class Presence {
         body: { clientId: this.clientId, ...request.body },
         retry: 0,
         background: true,
-        onResponse: () => {},
+        withoutSessionHandlers: true,
       })
       this.failures = 0
     }
