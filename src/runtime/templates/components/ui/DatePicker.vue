@@ -66,6 +66,11 @@ const onSurface = !!inject(formSurfaceKey, undefined)
 const inactive = computed(() => props.disabled || locked.value)
 
 const open = ref(false)
+watch(inConflict, (conflicted) => {
+  if (conflicted) {
+    open.value = false
+  }
+})
 const held = shallowRef<DateValue>()
 
 const localValue = computed(() => toLocalDateTime(value.value))
@@ -173,8 +178,8 @@ function onCalendarUpdate(date?: DateValue) {
         @focusout="onFieldFocusout"
       >
         <PopoverRoot
-          :open="open && !inConflict"
-          @update:open="open = $event"
+          :open="open"
+          @update:open="open = $event && !inConflict"
         >
           <PopoverTrigger
             ref="trigger"
