@@ -10,7 +10,6 @@ export interface BarFields {
   iri: () => string | undefined
   fields: () => string[]
   show: (field: string) => void
-  focus: (field: string) => void
 }
 
 export interface WriteViolations {
@@ -33,10 +32,8 @@ export function registerBarFields($cwa: Cwa, bar: BarFields) {
   }
 }
 
-export function focusFirstField($cwa: Cwa, fields: string[]) {
-  const bar = violationsOf($cwa).bar
-  const first = bar && bar.fields().find(field => fields.includes(field))
-  first && bar.focus(first)
+export function barFieldOrder($cwa: Pick<Cwa, 'services'>) {
+  return violationsOf($cwa as Cwa).bar?.fields() ?? []
 }
 
 function iriOf(event: ApiResourceEvent) {
