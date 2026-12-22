@@ -38,7 +38,7 @@ function menu() {
 describe('CwaUiResourceSearch (#460)', () => {
   test('a search in conflict does not open, and opens again once a choice is made', async () => {
     const model = fakeFieldModel<string | null>('/_/routes/a', 'conflict', '/_/routes/b')
-    const wrapper = mountSearch({ modelValue: undefined, model })
+    const wrapper = mountSearch({ modelValue: undefined, model, resolve: async (iri: string) => ({ '@id': iri, 'path': iri }) })
 
     await open(wrapper)
     expect(document.querySelector('[data-testid="search-menu"]')).toBeNull()
