@@ -7,6 +7,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 ### Changed
 
 - A field holding a conflict is read-only until Use theirs or Keep mine is chosen, so nothing typed is lost or saved unread ([#848](https://github.com/components-web-app/cwa-nuxt-module/pull/848)).
+
 ### Fixed
 
 - When another admin publishes a draft you have selected, your selection follows to the live component even if you saved after the version they published, and that newer save goes to a new draft ([#849](https://github.com/components-web-app/cwa-nuxt-module/pull/849)).
