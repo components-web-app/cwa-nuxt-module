@@ -44,7 +44,7 @@ function mountCta(fieldStates?: Record<string, unknown>) {
       getResource: vi.fn((iri: string) => ({ value: fieldStates && iri === '/component/live' ? { fieldStates } : undefined })),
       findAllPublishableIris: vi.fn((iri: string) => [iri, '/component/live']),
     },
-    admin: { resourceStackManager: { resourceStack: { value: [] }, ...stackState() } },
+    admin: { resourceStackManager: { resourceStack: { value: [] }, showManager: ref(true), ...stackState() } },
   }
   vi.spyOn(cwaComposable, 'useCwa').mockReturnValue($cwa as any)
   const showFirst = vi.fn(() => true)
