@@ -4,6 +4,8 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+## [2.0.0-alpha.80] - 2026-12-22
+
 ### Fixed
 
 - When another admin publishes the draft you are typing in, it stays selected as the live component, so your editor keeps its focus and what you type next is kept [#834](https://github.com/components-web-app/cwa-nuxt-module/pull/834)
@@ -1080,7 +1082,8 @@ Needs api-components-bundle 2.0.0-alpha.54.
 
 - First tagged release of `@cwa/nuxt`; releases are now published from `v*` tags ([7c61b7c](https://github.com/components-web-app/cwa-nuxt-module/commit/7c61b7ce331ec4a0cb8e76951a5de2ff806ed07a))
 
-[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.79...HEAD
+[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.80...HEAD
+[2.0.0-alpha.80]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.79...v2.0.0-alpha.80
 [2.0.0-alpha.79]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.78...v2.0.0-alpha.79
 [2.0.0-alpha.78]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.77...v2.0.0-alpha.78
 [2.0.0-alpha.77]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.76...v2.0.0-alpha.77
