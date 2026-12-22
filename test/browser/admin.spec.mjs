@@ -6769,7 +6769,7 @@ test('162. a page made at the address of a 404 appears by itself for an editor, 
   await context.close()
 })
 
-test.fixme('163. the History tab shows a title\'s earlier versions on the page one at a time without saving anything, Escape brings the current one back, and Restore puts the one on the page into its draft, on a phone too (#646)', async ({ cwa: t }) => {
+test('163. the History tab shows a title\'s earlier versions on the page one at a time without saving anything, Escape brings the current one back, and Restore puts the one on the page into its draft, on a phone too (#646)', async ({ cwa: t }) => {
   const { page, seed } = t
   const title = (await t.api.create('/component/titles', { title: 'First wording' }))['@id']
   await t.api.create('/_/component_positions', { componentGroup: seed.iris.pageAGroup, component: title })
