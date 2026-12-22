@@ -6,8 +6,8 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Fixed
 
-- A Publish sent to a draft someone else published no longer publishes their newer draft unseen: each field they changed shows Use theirs / Keep mine, and the next Publish publishes what you chose [#PR](https://github.com/components-web-app/cwa-nuxt-module/pull/PR)
-- Keep mine on an editor whose server save fails shows the field as not saved with Retry, instead of an unhandled rejection [#PR](https://github.com/components-web-app/cwa-nuxt-module/pull/PR)
+- A Publish sent to a draft someone else published no longer publishes their newer draft unseen: each field they changed shows Use theirs / Keep mine, and the next Publish publishes what you chose [#846](https://github.com/components-web-app/cwa-nuxt-module/pull/846)
+- Keep mine on an editor whose server save fails shows the field as not saved with Retry, instead of an unhandled rejection [#846](https://github.com/components-web-app/cwa-nuxt-module/pull/846)
 
 ## [2.0.0-alpha.85] - 2026-12-22
 
