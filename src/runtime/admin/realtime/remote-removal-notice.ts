@@ -7,14 +7,16 @@ import { ErrorType } from '#cwa/storage/stores/error/state'
 import type { RemoteRemoval } from '#cwa/admin/realtime/remote-changes'
 
 export function remoteRemovalNotice($cwa: Cwa, nuxtApp: NuxtApp) {
-  return ({ iri, kind, published, unsavedMoved }: RemoteRemoval) => {
+  return ({ iri, kind, published, liveIri, unsavedMoved }: RemoteRemoval) => {
     const stackManager = $cwa.admin.resourceStackManager
     const selected = stackManager.currentIri.value === iri || stackManager.resourceStack.value.some(item => item.iri === iri)
     const cloneMode = useCloneMode($cwa)
     const cloneSource = cloneMode.source.value
     const isCloneSource = !!cloneSource && (cloneSource.iri === iri || cloneSource.move?.positionIri === iri)
     return async () => {
-      selected && $cwa.admin.emptyStack()
+      if (selected) {
+        published && liveIri ? stackManager.followPublished(iri, liveIri) : $cwa.admin.emptyStack()
+      }
       isCloneSource && cloneMode.end()
 
       let outcome: string | undefined

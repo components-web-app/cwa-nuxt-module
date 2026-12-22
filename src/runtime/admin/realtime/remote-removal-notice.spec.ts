@@ -21,7 +21,9 @@ function setup(stackIris: string[] = []) {
   const stack = shallowRef(stackIris.map(iri => ({ iri })))
   const $cwa = {
     admin: {
-      resourceStackManager: { resourceStack: stack, currentIri: computed(() => stack.value[0]?.iri) },
+      resourceStackManager: { resourceStack: stack, currentIri: computed(() => stack.value[0]?.iri), followPublished: vi.fn((draft: string, live: string) => {
+        stack.value = stack.value.map(item => (item.iri === draft ? { iri: live } : item))
+      }) },
       emptyStack: vi.fn(() => {
         stack.value = []
       }),
@@ -81,9 +83,24 @@ describe('remoteRemovalNotice: what an admin is told when another admin removes 
     expect(mocks.resourcesManager.addError).not.toHaveBeenCalled()
   })
 
+  test('a selected draft someone published stays selected as the live component, so the editor typing in it keeps its focus', async () => {
+    const { notice, mocks } = setup([DRAFT])
+    await notice({ iri: DRAFT, kind: 'draft', published: true, liveIri: '/component/titles/live' })
+    expect(mocks.admin.emptyStack).not.toHaveBeenCalled()
+    expect(mocks.admin.resourceStackManager.followPublished).toHaveBeenCalledExactlyOnceWith(DRAFT, '/component/titles/live')
+    expect(mocks.admin.resourceStackManager.currentIri.value).toBe('/component/titles/live')
+  })
+
+  test('a selected draft someone deleted is still deselected, though its live component stays', async () => {
+    const { notice, mocks } = setup([DRAFT])
+    await notice({ iri: DRAFT, kind: 'draft', published: false, liveIri: '/component/titles/live' })
+    expect(mocks.admin.emptyStack).toHaveBeenCalledOnce()
+    expect(mocks.admin.resourceStackManager.followPublished).not.toHaveBeenCalled()
+  })
+
   test('a selected draft someone published is an info toast with no description', async () => {
     const { notice, mocks } = setup([DRAFT])
-    await notice({ iri: DRAFT, kind: 'draft', published: true })
+    await notice({ iri: DRAFT, kind: 'draft', published: true, liveIri: '/component/titles/live' })
     expect(toast.show).toHaveBeenCalledExactlyOnceWith({ tone: 'info', title: 'Draft published by someone else', description: undefined })
     expect(mocks.resourcesManager.addError).not.toHaveBeenCalled()
   })

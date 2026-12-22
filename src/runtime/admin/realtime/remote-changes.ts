@@ -24,6 +24,7 @@ export interface RemoteRemoval {
   iri: string
   kind: 'draft' | 'component'
   published: boolean
+  liveIri?: string
   unsavedMoved?: Promise<boolean>
 }
 
@@ -311,6 +312,7 @@ export class RemoteChanges {
       iri,
       kind: live ? 'draft' : 'component',
       published: !!live && changedFieldsOf(draft, live).every(field => VERSION_FIELDS.includes(field)),
+      liveIri: live ? liveIri as string : undefined,
       unsavedMoved: unsaved.length
         ? new Promise<boolean>((resolve) => {
             moved = resolve
