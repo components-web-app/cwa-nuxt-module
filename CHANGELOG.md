@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Fixed
+
+- When another admin publishes a draft you have selected, your selection follows to the live component even if you saved after the version they published, and that newer save goes to a new draft ([#849](https://github.com/components-web-app/cwa-nuxt-module/pull/849)).
+
 ## [2.0.0-alpha.86] - 2026-12-22
 
 ### Fixed
