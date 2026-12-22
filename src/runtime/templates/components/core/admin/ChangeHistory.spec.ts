@@ -136,6 +136,11 @@ describe('the list', () => {
     expect(rows()[0]).toBe('10:00:00 Restored Text 3 · from 30 Nov 2026, 09:15 · by alice')
   })
 
+  test('a restore of the state before a change says it came from before that change', async () => {
+    const { rows } = await setup([page([entry('3', { kind: 'restore', restoredFrom: { id: '1', createdAt: '2026-11-30T09:15:00+00:00', version: 'before' } })])])
+    expect(rows()[0]).toBe('10:00:00 Restored Text 3 · from before 30 Nov 2026, 09:15 · by alice')
+  })
+
   test('with nothing recorded it says so', async () => {
     const { wrapper } = await setup([page([])])
     expect(wrapper.get('[data-testid="log-list-empty"]').text()).toBe('No changes yet. Changes to pages, components and layouts show here.')

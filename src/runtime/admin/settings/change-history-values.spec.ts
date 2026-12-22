@@ -113,6 +113,13 @@ describe('who made a change, a deleted user named by the API\'s pseudonym (#620)
     expect(entryByline({ kind: 'update', user: { '@id': null, 'username': 'deleted-user-0f3a9c2b7d1e5a40' }, agent: null, restoredFrom: null })).toBe('Edited by a deleted user')
     expect(entryByline({ kind: 'restore', user: alice, agent: null, restoredFrom: { id: 'x', createdAt: '2026-12-01T10:00:00+00:00' } })).toBe('Restored from 1 Dec 2026, 10:00 by alice')
   })
+
+  test('a restore of the state before a change says so, and one whose version is not named restored the state after it', () => {
+    process.env.TZ = 'UTC'
+    const restore = { kind: 'restore' as const, user: alice, agent: null }
+    expect(entryByline({ ...restore, restoredFrom: { id: 'x', createdAt: '2026-12-01T10:00:00+00:00', version: 'before' } })).toBe('Restored from before 1 Dec 2026, 10:00 by alice')
+    expect(entryByline({ ...restore, restoredFrom: { id: 'x', createdAt: '2026-12-01T10:00:00+00:00', version: 'after' } })).toBe('Restored from 1 Dec 2026, 10:00 by alice')
+  })
 })
 
 test('the changed fields are every field before or after, by name', () => {

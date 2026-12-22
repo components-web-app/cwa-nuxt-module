@@ -152,6 +152,11 @@ describe('what an entry shows', () => {
     expect(q('[data-testid="history-open-restore"]')).not.toBeNull()
   })
 
+  test('a restore of the state before a change names it as the version from before that change', async () => {
+    await setup(entry({ kind: 'restore', before: {}, after: {}, restoredFrom: { id: 'x', createdAt: '2026-11-30T09:15:00+00:00', version: 'before' } }))
+    expect(text('[data-testid="history-entry-restored-from"]')).toBe('The version from before 30 Nov 2026, 09:15')
+  })
+
   test('a restore\'s own changes show the state before it and the state it restored', async () => {
     await setup(entry({ kind: 'restore', before: { title: 'Broken' }, after: { title: 'Hello' }, restoredFrom: { id: 'x', createdAt: '2026-11-30T09:15:00+00:00' } }))
     expect(text('[data-testid="history-entry-change"]')).toBe('Title Before Broken After Hello')

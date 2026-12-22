@@ -3,7 +3,7 @@ import { computed, ref, shallowRef } from 'vue'
 import type { Ref } from 'vue'
 import type Cwa from '#cwa/cwa'
 import { previewRestore, restoreRefusal, restoreVersion } from '#cwa/api/reports/change-history'
-import type { ChangeHistoryVersion, RestorePreview, RestoreRefusal, RestoreResult } from '#cwa/api/reports/change-history'
+import type { ChangeHistoryVersion, RestorePreview, RestoreRefusal, RestoreResult, VersionSide } from '#cwa/api/reports/change-history'
 import { entryTitle, fieldLabel } from '#cwa/admin/settings/change-history-values'
 import { humanise } from '#cwa/admin/settings/log-words'
 import { fetchComponentUsage } from '#cwa/admin/components/component-usage'
@@ -20,11 +20,14 @@ const REFUSALS: Record<RestoreRefusal['kind'], { tone: 'danger' | 'warning', tit
   'in-trash': { tone: 'warning', title: 'It is in Trash. Restore it from Trash first, then restore this version.', final: true },
   'conflict': { tone: 'danger', title: 'This version wasn\'t restored.' },
   'not-restorable': { tone: 'danger', title: 'This change has no version to restore.', final: true },
+  'nothing-before': { tone: 'danger', title: 'There is no version before this change, so it can\'t be restored.', final: true },
+  'before-refused': { tone: 'danger', title: 'The version before this change can\'t be restored.', final: true },
   'refused': { tone: 'danger', title: 'This version wasn\'t restored.' },
   'unreachable': { tone: 'danger', title: 'This version wasn\'t restored. Check your connection, then try again.' },
 }
 
 export interface VersionRestoreOps {
+  version?: () => VersionSide
   preview?: Ref<RestorePreview | undefined>
   restored: (result: RestoreResult | undefined) => unknown
   changed: () => unknown
@@ -32,7 +35,7 @@ export interface VersionRestoreOps {
 
 export type VersionRestore = ReturnType<typeof useVersionRestore>
 
-export function useVersionRestore($cwa: Cwa, entry: () => ChangeHistoryVersion, { preview = shallowRef<RestorePreview>(), restored, changed }: VersionRestoreOps) {
+export function useVersionRestore($cwa: Cwa, entry: () => ChangeHistoryVersion, { version = () => 'after', preview = shallowRef<RestorePreview>(), restored, changed }: VersionRestoreOps) {
   const confirm = useCwaConfirm()
   const toast = useCwaToast()
   const gone = ref(false)
@@ -64,7 +67,7 @@ export function useVersionRestore($cwa: Cwa, entry: () => ChangeHistoryVersion, 
   })
 
   function refuse(error: unknown) {
-    const read = restoreRefusal(error)
+    const read = restoreRefusal(error, version())
     refusal.value = read
     ;(read.kind === 'gone' || read.kind === 'address-reused') && (gone.value = true)
     ;['gone', 'place-gone', 'race', 'address-reused', 'conflict'].includes(read.kind) && changed()
@@ -80,11 +83,11 @@ export function useVersionRestore($cwa: Cwa, entry: () => ChangeHistoryVersion, 
     previewFailed.value = false
     try {
       await settleTyping()
-      preview.value = await previewRestore($cwa, entry())
+      preview.value = await previewRestore($cwa, entry(), version())
     }
     catch (error) {
       preview.value = undefined
-      const read = restoreRefusal(error)
+      const read = restoreRefusal(error, version())
       if (REFUSALS[read.kind].final || read.kind === 'conflict') {
         refuse(error)
       }
@@ -124,13 +127,14 @@ export function useVersionRestore($cwa: Cwa, entry: () => ChangeHistoryVersion, 
     if (!shown || restoring.value || restoreReason.value) {
       return
     }
-    const version = entry()
-    const title = entryTitle(version)
+    const shownEntry = entry()
+    const side = version()
+    const title = entryTitle(shownEntry)
     restoring.value = true
     refusal.value = undefined
     try {
       if (!await confirm({
-        title: `Restore this version of “${title}”?`,
+        title: side === 'before' ? `Restore “${title}” as it was before this change?` : `Restore this version of “${title}”?`,
         lines: [
           { text: resultText(shown.result), emphasis: shown.result === 'live' ? 'strong' : undefined },
           ...await placesLine(),
@@ -143,7 +147,7 @@ export function useVersionRestore($cwa: Cwa, entry: () => ChangeHistoryVersion, 
       })) {
         return
       }
-      const restoredVersion = await restoreVersion($cwa, version)
+      const restoredVersion = await restoreVersion($cwa, shownEntry, side)
       const result = restoredVersion?.result ?? shown.result
       toast.show({ tone: 'success', title: `“${title}” restored`, description: result === 'live' ? 'Visitors see it now.' : 'It is a draft now. Publish it to show it to visitors.' })
       await restored(restoredVersion)

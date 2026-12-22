@@ -60,7 +60,7 @@ function version(number: number, overrides: Record<string, unknown> = {}) {
 }
 
 function newestFirst(count: number) {
-  return Array.from({ length: count }, (_, index) => version(count - index))
+  return Array.from({ length: count }, (_, index) => version(count - index, count - index === 1 ? { kind: 'create' } : {}))
 }
 
 type Answer = (options: any) => unknown
@@ -83,17 +83,19 @@ function setup({ draft = false, versions = newestFirst(3), usage = 1, canPublish
     }
     if (path === '/_/change_history_entries') {
       const page = Number(options.query.page ?? 1)
-      return { totalItems: listed.versions.length, itemsPerPage: 30, page, maxAgeDays: 30, entries: listed.versions.slice((page - 1) * 30, page * 30) }
+      const matching = listed.versions.filter(({ kind }) => !options.query.kind || kind === options.query.kind)
+      return { totalItems: matching.length, itemsPerPage: 30, page, maxAgeDays: 30, entries: matching.slice((page - 1) * 30, page * 30) }
     }
     const entry = path.match(/change_history_entries\/(v(\d+))(\/restore)?$/)
     if (entry && !entry[3]) {
       return { ...version(Number(entry[2])), before: { title: 'Before' }, after: { title: `Title ${entry[2]}` } }
     }
+    const restored = options.query?.version === 'before' ? `Before ${entry?.[2]}` : `Title ${entry?.[2]}`
     if (entry && options.method === 'POST') {
-      return { result: 'draft', entry: null, resource: { ...store.getResource(LIVE)!.data, title: `Title ${entry[2]}`, _metadata: { ...store.getResource(LIVE)!.data!._metadata, version: 9 } } }
+      return { result: 'draft', entry: null, resource: { ...store.getResource(LIVE)!.data, title: restored, _metadata: { ...store.getResource(LIVE)!.data!._metadata, version: 9 } } }
     }
     if (entry) {
-      return { changes: { title: { now: 'Current', restored: `Title ${entry[2]}` } }, result: 'draft' }
+      return { changes: { title: { now: 'Current', restored } }, result: 'draft' }
     }
     if (options.method === 'PATCH') {
       return { ...store.getResource(path.split('?')[0]!)!.data, ...options.body }
@@ -152,6 +154,8 @@ function setup({ draft = false, versions = newestFirst(3), usage = 1, canPublish
     writes: () => calls.filter(({ method }) => method !== 'GET').map(({ path, method, body }) => ({ path, method, body })),
     lists: () => calls.filter(({ path }) => path === '/_/change_history_entries').map(({ query }) => query),
     previews: () => calls.filter(({ path, method }) => method === 'GET' && path.endsWith('/restore')).map(({ path }) => path),
+    restores: () => calls.filter(({ path }) => path.endsWith('/restore')).map(({ path, method, query }) => [method, path, query]),
+    text: (id: string) => wrapper.get(`[data-testid="${id}"]`).text(),
     position: () => wrapper.find('[data-testid="item-position"]').text(),
     click: async (id: string) => {
       await wrapper.get(`[data-testid="${id}"]`).trigger('click')
@@ -467,7 +471,7 @@ describe('viewing an earlier version (#646)', () => {
   })
 
   test('a change to the go-live date alone shows the current version and says why', async () => {
-    const view = setup({ versions: [version(3), version(2, { kind: 'schedule' }), version(1)] })
+    const view = setup({ versions: [version(3), version(2, { kind: 'schedule' }), version(1, { kind: 'create' })] })
     await flushPromises()
     await view.click('item-previous')
     expect(view.position()).toBe('2 of 3')
@@ -616,5 +620,116 @@ describe('restoring the version on the page (#646)', () => {
     expect(holder.show).toHaveBeenCalledWith(expect.objectContaining({ tone: 'warning', title: 'Someone changed it while this version was being restored. Nothing was restored.' }))
     expect(view.previews()).toHaveLength(2)
     expect(view.onPage()).toBe('Title 2 again')
+  })
+})
+
+describe('the version before the oldest change kept, and publishes (api-components-bundle#819)', () => {
+  test('a history that starts with an edit then a publish, as a fixture\'s does, offers the wording from before the edit as the oldest step and restores it with version=before', async () => {
+    const view = setup({ versions: [version(2, { kind: 'publish' }), version(1)] })
+    await flushPromises()
+    expect(view.position()).toBe('2 of 2')
+    await view.click('item-previous')
+    expect(view.position()).toBe('1 of 2')
+    expect(view.onPage()).toBe('Before 1')
+    expect(view.text('version-details')).toBe('Before 1 Dec 2026, 10:00As it was before it was edited by alice')
+    expect(view.text('version-viewing')).toBe('Viewing the version from before 1 Dec 2026, 10:00')
+    await view.click('version-restore')
+    expect(holder.confirm.mock.calls[0]![0].title).toBe('Restore “Welcome” as it was before this change?')
+    expect(view.restores()).toEqual([
+      ['GET', '/_/change_history_entries/v1/restore', { version: 'before' }],
+      ['POST', '/_/change_history_entries/v1/restore', { version: 'before' }],
+    ])
+    expect(view.store.getResource(LIVE)?.data?.title).toBe('Before 1')
+  })
+
+  test('What changed on the step before the oldest change opens that change, whose Restore restores the state before it', async () => {
+    const view = setup({ versions: [version(2), version(1)] })
+    await flushPromises()
+    await view.click('item-previous')
+    await view.click('item-previous')
+    await view.click('version-changes')
+    await vi.waitFor(() => expect(document.querySelector('[data-testid="history-open-restore"]')).not.toBeNull())
+    expect(view.calls.at(-1)?.path).toBe('/_/change_history_entries/v1')
+    const press = async (id: string) => {
+      document.querySelector<HTMLElement>(`[data-testid="${id}"]`)!.click()
+      await flushPromises()
+    }
+    expect(document.querySelector('[data-testid="history-open-restore"]')!.textContent!.trim()).toBe('Restore the version before this change')
+    await press('history-open-restore')
+    await press('history-restore')
+    expect(view.restores().slice(-2)).toEqual([
+      ['GET', '/_/change_history_entries/v1/restore', { version: 'before' }],
+      ['POST', '/_/change_history_entries/v1/restore', { version: 'before' }],
+    ])
+  })
+
+  test('a history that starts with a create offers no step before it', async () => {
+    const view = setup({ versions: [version(2), version(1, { kind: 'create' })] })
+    await flushPromises()
+    expect(view.position()).toBe('2 of 2')
+    await view.click('item-previous')
+    expect(view.onPage()).toBe('Title 1')
+    expect(view.wrapper.get('[data-testid="item-previous"]').attributes('aria-disabled')).toBe('true')
+    expect(view.restores().every(([, , query]) => query === undefined)).toBe(true)
+  })
+
+  test('a publish is a Published marker on the version it published, never a version of its own', async () => {
+    const view = setup({ versions: [version(5), version(4, { kind: 'publish' }), version(3), version(2, { kind: 'publish' }), version(1, { kind: 'create' })] })
+    await flushPromises()
+    expect(view.position()).toBe('3 of 3')
+    expect(view.wrapper.find('[data-testid="version-published"]').exists()).toBe(false)
+    await view.click('item-previous')
+    expect(view.onPage()).toBe('Title 3')
+    expect(view.text('version-published')).toBe('Published')
+    await view.click('item-previous')
+    expect(view.onPage()).toBe('Title 1')
+    expect(view.text('version-published')).toBe('Published')
+    expect(view.previews()).toEqual(['/_/change_history_entries/v3/restore', '/_/change_history_entries/v1/restore'])
+  })
+
+  test('the current version is the newest change to its content, marked Published when a publish came after it', async () => {
+    const view = setup({ versions: [version(3, { kind: 'publish' }), version(2), version(1, { kind: 'create' })] })
+    await flushPromises()
+    expect(view.position()).toBe('2 of 2')
+    expect(view.text('version-details')).toBe('Current version, from 2 Dec 2026, 10:00Edited by alice')
+    expect(view.text('version-published')).toBe('Published')
+  })
+
+  test('over more than one page, publishes and a create are counted by the API, so every step is known before the last page is read', async () => {
+    const versions = newestFirst(31).map(entry => entry.id === 'v31' ? { ...entry, kind: 'publish' } : entry.id === 'v1' ? { ...entry, kind: 'update' } : entry)
+    const view = setup({ versions })
+    await flushPromises()
+    expect(view.lists()).toEqual(expect.arrayContaining([
+      { resource: LIVE, values: 'false', kind: 'publish' },
+      { resource: LIVE, values: 'false', kind: 'create' },
+    ]))
+    expect(view.position()).toBe('31 of 31')
+    for (let step = 0; step < 29; step++) {
+      await view.click('item-previous')
+    }
+    expect(view.position()).toBe('2 of 31')
+    expect(view.onPage()).toBe('Title 1')
+    await view.click('item-previous')
+    expect(view.position()).toBe('1 of 31')
+    expect(view.onPage()).toBe('Before 1')
+    expect(view.restores().at(-1)).toEqual(['GET', '/_/change_history_entries/v1/restore', { version: 'before' }])
+  })
+
+  test('a history of one page asks for no counts', async () => {
+    const view = setup()
+    await flushPromises()
+    expect(view.lists()).toEqual([{ resource: LIVE, values: 'false' }])
+  })
+
+  test.each([422, 400])('a %i for the version before is said in words', async (status) => {
+    const view = setup({ versions: [version(2), version(1)] })
+    view.answers['GET /_/change_history_entries/v1/restore'] = () => {
+      throw httpError(status, { detail: 'version must be after or before.' })
+    }
+    await flushPromises()
+    await view.click('item-previous')
+    await view.click('item-previous')
+    expect(view.text('version-notice')).toBe('There is no earlier version to show.')
+    expect(view.resources.viewedIri).toBeUndefined()
   })
 })
