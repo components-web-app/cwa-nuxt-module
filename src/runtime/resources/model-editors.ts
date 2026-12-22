@@ -19,6 +19,10 @@ export interface RemoteFieldChange<T = unknown> {
   keep: () => Promise<void>
 }
 
+export function peerName(name: string | undefined, isSelf: boolean) {
+  return isSelf ? 'You (other window)' : name || 'Someone'
+}
+
 export interface ResourceModelField<T = unknown> {
   field?: string
   model: { value: T | null | undefined }
