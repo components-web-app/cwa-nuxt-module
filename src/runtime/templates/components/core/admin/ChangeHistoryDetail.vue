@@ -8,7 +8,7 @@ import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import CopyableText from './CopyableText.vue'
 import ChangeHistoryValue from './ChangeHistoryValue.vue'
 import type { ChangeHistoryEntry } from '#cwa/api/reports/change-history'
-import { changedFields, entryAuthor, entryTitle, fieldLabel, KIND_WORDS } from '#cwa/admin/settings/change-history-values'
+import { changedFields, entryAuthor, entryTitle, fieldLabel, KIND_WORDS, restoredFromText } from '#cwa/admin/settings/change-history-values'
 import { humanise, isDeletedUser } from '#cwa/admin/settings/log-words'
 import { formatDateTime } from '#cwa/resources/date-time-input'
 import { CwaResourceTypes, getResourceTypeFromIri } from '#cwa/resources/resource-utils'
@@ -73,7 +73,7 @@ const details = computed(() => [
           class="cwa:m-0 cwa:text-fg-secondary"
           data-testid="history-entry-restored-from"
         >
-          The version of {{ formatDateTime(entry.restoredFrom.createdAt) }}
+          {{ entry.restoredFrom.version === 'before' ? 'The version from' : 'The version of' }} {{ restoredFromText(entry.restoredFrom) }}
         </dd>
       </template>
       <dt class="cwa:text-label cwa:text-fg">

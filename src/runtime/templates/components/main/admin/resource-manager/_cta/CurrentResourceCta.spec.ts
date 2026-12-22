@@ -10,9 +10,7 @@ import { announceKey } from '#cwa/templates/components/core/ui/field-keys'
 import { barActionKey } from '#cwa/admin/editing/action-focus'
 import { registerInstance } from '#cwa/admin/editing/manageable-instances'
 import { CwaServices } from '#cwa/cwa-services'
-import { focusFirstField } from '#cwa/admin/saving/write-violations'
-
-vi.mock('#cwa/admin/saving/write-violations', () => ({ focusFirstField: vi.fn() }))
+import { registerBarStatus } from '#cwa/admin/editing/inline-editors'
 
 const ButtonStub = {
   name: 'CwaUiButton',
@@ -46,9 +44,11 @@ function mountCta(fieldStates?: Record<string, unknown>) {
       getResource: vi.fn((iri: string) => ({ value: fieldStates && iri === '/component/live' ? { fieldStates } : undefined })),
       findAllPublishableIris: vi.fn((iri: string) => [iri, '/component/live']),
     },
-    admin: { resourceStackManager: { resourceStack: { value: [] }, ...stackState() } },
+    admin: { resourceStackManager: { resourceStack: { value: [] }, showManager: ref(true), ...stackState() } },
   }
   vi.spyOn(cwaComposable, 'useCwa').mockReturnValue($cwa as any)
+  const showFirst = vi.fn(() => true)
+  registerBarStatus($cwa, { open: vi.fn(() => false), showFirst })
   const wrapper = mount(CurrentResourceCta, {
     props: {
       currentIri: '/component/draft',
@@ -60,7 +60,7 @@ function mountCta(fieldStates?: Record<string, unknown>) {
     },
     global: { stubs },
   })
-  return { wrapper, updateResource }
+  return { wrapper, updateResource, showFirst }
 }
 
 const cloneModeCwas: any[] = []
@@ -79,16 +79,41 @@ describe('CurrentResourceCta', () => {
     expect(wrapper.findComponent(ButtonStub).props('disabled')).toBe(false)
   })
 
-  test('a field holding a value it refuses to send disables Publish now, and pressing it goes to that field instead of publishing', async () => {
-    const { wrapper, updateResource } = mountCta({ title: { status: 'saved', waiting: false, slow: false }, rawPath: { status: 'error', waiting: false, slow: false, error: { kind: 'invalid', message: 'Use a full address' } } })
+  test('a field holding a value it refuses to send disables Publish now, and pressing it opens what the bar status opens instead of publishing', async () => {
+    const { wrapper, updateResource, showFirst } = mountCta({ title: { status: 'saved', waiting: false, slow: false }, rawPath: { status: 'error', waiting: false, slow: false, error: { kind: 'invalid', message: 'Use a full address' } } })
     const button = wrapper.findComponent(ButtonStub)
 
     expect(button.props('disabled')).toBe(true)
     expect(button.props('disabledReason')).toBe('Fix the field that can’t be saved first')
     button.props('onBlocked')()
 
-    expect(focusFirstField).toHaveBeenCalledWith(expect.anything(), ['rawPath'])
+    expect(showFirst).toHaveBeenCalledOnce()
     expect(updateResource).not.toHaveBeenCalled()
+  })
+
+  test('a Publish held back by a failed save or a conflict opens what the bar status opens', async () => {
+    const { wrapper, updateResource, showFirst } = mountCta()
+    updateResource.mockImplementation(async (event: { onHeld?: () => void }) => {
+      event.onHeld?.()
+      return undefined
+    })
+
+    await wrapper.find('button').trigger('click')
+    await flushPromises()
+
+    expect(updateResource).toHaveBeenCalledOnce()
+    expect(showFirst).toHaveBeenCalledOnce()
+  })
+
+  test('a Publish that goes ahead opens nothing', async () => {
+    const { wrapper, updateResource, showFirst } = mountCta()
+    updateResource.mockResolvedValue({ '@id': '/component/draft', '_metadata': { publishable: { published: true } } })
+
+    await wrapper.find('button').trigger('click')
+    await flushPromises()
+
+    expect(updateResource).toHaveBeenCalledOnce()
+    expect(showFirst).not.toHaveBeenCalled()
   })
 
   test('a failed save does not disable Publish now, which sends waiting saves first', () => {
@@ -122,6 +147,7 @@ describe('CurrentResourceCta', () => {
       endpoint: '/component/draft',
       data: { publishedAt: 'now' },
       retry: expect.any(Function),
+      onHeld: expect.any(Function),
     })
   })
 
@@ -172,7 +198,7 @@ describe('CurrentResourceCta', () => {
       await flushPromises()
 
       expect(updateResource).toHaveBeenCalledTimes(1)
-      expect(updateResource).toHaveBeenCalledWith({ endpoint: '/component/draft', data: { publishedAt: null }, retry: expect.any(Function) })
+      expect(updateResource).toHaveBeenCalledWith({ endpoint: '/component/draft', data: { publishedAt: null }, retry: expect.any(Function), onHeld: expect.any(Function) })
     })
 
     test('with scheduling on the main action reads Schedule and is disabled until a date is chosen, saying why', async () => {
@@ -189,7 +215,7 @@ describe('CurrentResourceCta', () => {
       await nextTick()
       expect(button().props('disabled')).toBe(false)
       await wrapper.find('button').trigger('click')
-      expect(updateResource).toHaveBeenCalledWith({ endpoint: '/component/draft', data: { publishedAt: '2026-10-01T08:00:00.000Z' }, retry: expect.any(Function) })
+      expect(updateResource).toHaveBeenCalledWith({ endpoint: '/component/draft', data: { publishedAt: '2026-10-01T08:00:00.000Z' }, retry: expect.any(Function), onHeld: expect.any(Function) })
     })
 
     test('shows loading while publishing, and a second press does not publish twice', async () => {

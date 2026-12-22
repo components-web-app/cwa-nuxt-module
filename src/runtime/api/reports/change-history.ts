@@ -7,6 +7,8 @@ export const CHANGE_KINDS = ['create', 'update', 'publish', 'schedule', 'move', 
 
 export type ChangeKind = typeof CHANGE_KINDS[number]
 
+export type VersionSide = 'after' | 'before'
+
 export interface ChangeHistoryEntry {
   '@id': string
   'id': string
@@ -21,7 +23,7 @@ export interface ChangeHistoryEntry {
   'modifiedAt': string
   'before': Record<string, unknown> | null
   'after': Record<string, unknown> | null
-  'restoredFrom': { id: string, createdAt: string } | null
+  'restoredFrom': { id: string, createdAt: string, version?: VersionSide } | null
   'canRestore': boolean
 }
 
@@ -83,6 +85,8 @@ export type RestoreRefusal
     | { kind: 'in-trash' }
     | { kind: 'conflict', detail?: string }
     | { kind: 'not-restorable' }
+    | { kind: 'nothing-before' }
+    | { kind: 'before-refused' }
     | { kind: 'refused', detail?: string }
     | { kind: 'unreachable' }
 
@@ -129,27 +133,31 @@ export function readChangeHistory($cwa: HistoryApi, filters: ChangeHistoryFilter
   return readPage<ChangeHistoryPage>($cwa, changeHistoryQuery(filters))
 }
 
-export function readVersions($cwa: HistoryApi, resource: string, page: number) {
-  return readPage<ChangeHistoryVersions>($cwa, { ...changeHistoryQuery({ resource, page }), values: 'false' })
+export function readVersions($cwa: HistoryApi, resource: string, page: number, kind?: ChangeKind) {
+  return readPage<ChangeHistoryVersions>($cwa, { ...changeHistoryQuery({ resource, page, kind }), values: 'false' })
 }
 
 export async function readVersion($cwa: HistoryApi, entry: Pick<ChangeHistoryEntry, '@id'>) {
   return await $cwa.cwaFetch.fetch<ChangeHistoryEntry>(entry['@id'], { timeout: TIMEOUT, cache: 'no-store' })
 }
 
-export async function previewRestore($cwa: HistoryApi, entry: Pick<ChangeHistoryEntry, '@id'>) {
-  const answer = await $cwa.cwaFetch.fetch<RestorePreview>(`${entry['@id']}/restore`, { timeout: TIMEOUT, cache: 'no-store' })
+function versionQuery(version: VersionSide) {
+  return version === 'before' ? { version } : undefined
+}
+
+export async function previewRestore($cwa: HistoryApi, entry: Pick<ChangeHistoryEntry, '@id'>, version: VersionSide = 'after') {
+  const answer = await $cwa.cwaFetch.fetch<RestorePreview>(`${entry['@id']}/restore`, { query: versionQuery(version), timeout: TIMEOUT, cache: 'no-store' })
   if (!answer || typeof answer.changes !== 'object' || Array.isArray(answer.changes) || !['draft', 'live'].includes(answer.result)) {
     throw new Error('The API did not answer with what restoring would change')
   }
   return answer
 }
 
-export async function restoreVersion($cwa: HistoryApi, entry: Pick<ChangeHistoryEntry, '@id'>) {
-  return await $cwa.cwaFetch.fetch<RestoreResult>(`${entry['@id']}/restore`, { method: 'POST', body: {}, retry: 0, timeout: TIMEOUT, withoutWriteHeaders: true })
+export async function restoreVersion($cwa: HistoryApi, entry: Pick<ChangeHistoryEntry, '@id'>, version: VersionSide = 'after') {
+  return await $cwa.cwaFetch.fetch<RestoreResult>(`${entry['@id']}/restore`, { method: 'POST', query: versionQuery(version), body: {}, retry: 0, timeout: TIMEOUT, withoutWriteHeaders: true })
 }
 
-export function restoreRefusal(error: unknown): RestoreRefusal {
+export function restoreRefusal(error: unknown, version: VersionSide = 'after'): RestoreRefusal {
   const { statusCode, data } = (error ?? {}) as FetchError
   const detail = typeof data?.detail === 'string' && data.detail ? data.detail : undefined
   if (statusCode === 409) {
@@ -157,7 +165,10 @@ export function restoreRefusal(error: unknown): RestoreRefusal {
     return (reason && Object.hasOwn(CONFLICTS, reason) && CONFLICTS[reason]) || { kind: 'conflict', detail }
   }
   if (statusCode === 422) {
-    return { kind: 'not-restorable' }
+    return { kind: version === 'before' ? 'nothing-before' : 'not-restorable' }
+  }
+  if (statusCode === 400 && version === 'before') {
+    return { kind: 'before-refused' }
   }
   return statusCode ? { kind: 'refused', detail } : { kind: 'unreachable' }
 }

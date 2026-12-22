@@ -61,6 +61,22 @@ describe('restoring a version', () => {
     expect(fetch.mock.calls[0]![1].method).toBeUndefined()
   })
 
+  test('the state before a change is previewed and restored at the same address with version=before, and the state after it with no parameter, as before', async () => {
+    const { fetch, $cwa } = api({ changes: {}, result: 'draft' })
+    await previewRestore($cwa, entry, 'before')
+    await previewRestore($cwa, entry, 'after')
+    await previewRestore($cwa, entry)
+    await restoreVersion($cwa, entry, 'before')
+    await restoreVersion($cwa, entry)
+    expect(fetch.mock.calls.map(([path, options]) => [path, options.method ?? 'GET', options.query])).toEqual([
+      [`${entry['@id']}/restore`, 'GET', { version: 'before' }],
+      [`${entry['@id']}/restore`, 'GET', undefined],
+      [`${entry['@id']}/restore`, 'GET', undefined],
+      [`${entry['@id']}/restore`, 'POST', { version: 'before' }],
+      [`${entry['@id']}/restore`, 'POST', undefined],
+    ])
+  })
+
   test.each([undefined, { changes: [], result: 'draft' }, { changes: {}, result: 'published' }])('a preview that is not one is a failure: %j', async (answer) => {
     await expect(previewRestore(api(answer).$cwa, entry)).rejects.toThrow()
   })
@@ -87,5 +103,16 @@ describe('restoring a version', () => {
     ['no answer', new Error('offline'), { kind: 'unreachable' }],
   ])('%s is read as the refusal it is', (_case, error, expected) => {
     expect(restoreRefusal(error)).toEqual(expected)
+  })
+
+  test.each([
+    ['a create, which has no state before it', httpError(422, { detail: 'A create has no version before it.' }), { kind: 'nothing-before' }],
+    ['a version the API does not know', httpError(400, { detail: 'version must be after or before.' }), { kind: 'before-refused' }],
+  ])('asking for the state before %s is read as its own refusal, never the API\'s words', (_case, error, expected) => {
+    expect(restoreRefusal(error, 'before')).toEqual(expected)
+  })
+
+  test('a 400 for the state after a change keeps the API\'s words', () => {
+    expect(restoreRefusal(httpError(400, { detail: 'Send the restore as JSON.' }), 'after')).toEqual({ kind: 'refused', detail: 'Send the restore as JSON.' })
   })
 })

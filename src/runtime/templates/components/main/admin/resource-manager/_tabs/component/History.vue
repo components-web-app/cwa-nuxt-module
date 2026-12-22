@@ -6,10 +6,11 @@ import { DEFAULT_TAB_ORDER } from '#cwa/admin/manager-tabs-resolver'
 import { useComponentHistory } from '#cwa/admin/editing/component-history'
 import type { HistoryNotice, HistoryUnavailable } from '#cwa/admin/editing/component-history'
 import { readVersion } from '#cwa/api/reports/change-history'
-import type { ChangeHistoryEntry, RestoreResult } from '#cwa/api/reports/change-history'
-import { entryByline, fieldLabel } from '#cwa/admin/settings/change-history-values'
+import type { ChangeHistoryEntry, RestoreResult, VersionSide } from '#cwa/api/reports/change-history'
+import { entryAuthor, entryByline, fieldLabel, KIND_WORDS } from '#cwa/admin/settings/change-history-values'
 import { formatDateTime } from '#cwa/resources/date-time-input'
 import { useCwaToast } from '#cwa/composables/cwa-toast'
+import CwaUiBadge from '#cwa/templates/components/ui/Badge.vue'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import CwaUiItemStepper from '#cwa/templates/components/ui/ItemStepper.vue'
 import CwaUiManagerTab from '#cwa/templates/components/ui/ManagerTab.vue'
@@ -27,9 +28,10 @@ const { exposeMeta, $cwa } = useCwaResourceManagerTab({
 defineExpose(exposeMeta)
 
 const NOTICES: Record<HistoryNotice, string> = {
-  unsaved: 'Save or reset the field that isn’t saved first.',
-  schedule: 'Only the go-live date changed here, so there is nothing to show.',
-  failed: 'This version couldn’t be shown.',
+  'unsaved': 'Save or reset the field that isn’t saved first.',
+  'schedule': 'Only the go-live date changed here, so there is nothing to show.',
+  'failed': 'This version couldn’t be shown.',
+  'no-before': 'There is no earlier version to show.',
 }
 const UNAVAILABLE: Record<HistoryUnavailable, string> = {
   off: 'The change history isn’t turned on for this site.',
@@ -39,9 +41,10 @@ const UNAVAILABLE: Record<HistoryUnavailable, string> = {
 
 const toast = useCwaToast()
 const history = useComponentHistory($cwa)
-const { entry, position, total, keptDays, loading, unavailable, notice, preview, viewed, timesCleared } = history
+const { step, position, total, keptDays, loading, unavailable, notice, preview, viewed, timesCleared } = history
 const infoId = useId()
 const opened = shallowRef<ChangeHistoryEntry>()
+const openedSide = shallowRef<VersionSide>('after')
 const opening = shallowRef(false)
 
 if (!inject(tabMetaOnlyKey, false)) {
@@ -58,11 +61,22 @@ const shownPosition = computed({
 })
 
 const when = computed(() => {
-  if (!entry.value) {
+  if (!step.value) {
     return
   }
-  const date = formatDateTime(entry.value.createdAt)
+  const date = formatDateTime(step.value.entry.createdAt)
+  if (step.value.version === 'before') {
+    return `Before ${date}`
+  }
   return position.value === 1 ? `Current version, from ${date}` : date
+})
+
+const byline = computed(() => {
+  if (!step.value || step.value.version === 'after') {
+    return step.value && entryByline(step.value.entry)
+  }
+  const author = entryAuthor(step.value.entry)
+  return `As it was before it was ${KIND_WORDS[step.value.entry.kind].toLowerCase()}${author ? ` by ${author}` : ''}`
 })
 
 const filesNote = computed(() => {
@@ -76,12 +90,13 @@ const info = computed(() => [
 ].filter(Boolean).join(' '))
 
 async function openEntry() {
-  if (!entry.value || opening.value) {
+  if (!step.value || opening.value) {
     return
   }
   opening.value = true
+  openedSide.value = step.value.version
   try {
-    opened.value = await readVersion($cwa, entry.value)
+    opened.value = await readVersion($cwa, step.value.entry)
   }
   catch {
     toast.show({ id: 'version-open', tone: 'error', title: 'What changed couldn’t be loaded. Check your connection, then try again.' })
@@ -118,14 +133,21 @@ function onRestored(result: RestoreResult | undefined) {
         :total="total"
         noun="version"
       />
-      <template v-if="entry">
+      <template v-if="step">
         <span
           class="cwa:flex cwa:shrink-0 cwa:flex-col cwa:whitespace-nowrap cwa:text-label"
           data-testid="version-details"
         >
           <span class="cwa:text-fg">{{ when }}</span>
-          <span class="cwa:text-fg-muted">{{ entryByline(entry) }}</span>
+          <span class="cwa:text-fg-muted">{{ byline }}</span>
         </span>
+        <CwaUiBadge
+          v-if="step.published"
+          tone="success"
+          data-testid="version-published"
+        >
+          Published
+        </CwaUiBadge>
         <CwaUiButton
           label="What changed"
           size="sm"
@@ -161,6 +183,7 @@ function onRestored(result: RestoreResult | undefined) {
     <ChangeHistoryEntryDialog
       v-if="opened"
       :entry="opened"
+      :version="openedSide"
       @close="opened = undefined"
       @restored="onRestored"
     />

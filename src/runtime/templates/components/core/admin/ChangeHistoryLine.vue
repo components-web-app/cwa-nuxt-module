@@ -8,7 +8,7 @@ import { belongsToOpenControl } from '#cwa/templates/components/core/ui/escape-o
 import ChangeHistoryDetail from './ChangeHistoryDetail.vue'
 import type { ChangeHistoryNarrowing } from './ChangeHistoryDetail.vue'
 import ChangeHistoryPreview from './ChangeHistoryPreview.vue'
-import type { ChangeHistoryEntry } from '#cwa/api/reports/change-history'
+import type { ChangeHistoryEntry, VersionSide } from '#cwa/api/reports/change-history'
 import { entryTitle } from '#cwa/admin/settings/change-history-values'
 import { useVersionRestore } from '#cwa/admin/settings/version-restore'
 import { useCwa } from '#cwa/composables/cwa'
@@ -23,7 +23,9 @@ const emit = defineEmits<{
   filter: [filter: ChangeHistoryNarrowing]
 }>()
 
+const side = ref<VersionSide>('after')
 const version = useVersionRestore(useCwa(), () => entry, {
+  version: () => side.value,
   restored: () => emit('restored'),
   changed: () => emit('changed'),
 })
@@ -33,6 +35,7 @@ const headingId = useId()
 const root = useTemplateRef<HTMLElement>('root')
 const heading = useTemplateRef<HTMLElement>('heading')
 const opener = useTemplateRef<{ $el: HTMLElement }>('opener')
+const beforeOpener = useTemplateRef<{ $el: HTMLElement }>('beforeOpener')
 const previewOpen = ref(false)
 
 watch(restoring, (now) => {
@@ -42,7 +45,8 @@ onBeforeUnmount(() => {
   restoringNow.value = false
 })
 
-async function openPreview() {
+async function openPreview(chosen: VersionSide) {
+  side.value = chosen
   previewOpen.value = true
   void loadPreview()
   await nextTick()
@@ -55,7 +59,7 @@ async function closePreview() {
   }
   previewOpen.value = false
   await nextTick()
-  ;(opener.value?.$el ?? root.value)?.focus()
+  ;((side.value === 'before' ? beforeOpener : opener).value?.$el ?? root.value)?.focus()
 }
 
 function onEscape(event: KeyboardEvent) {
@@ -81,15 +85,25 @@ function onEscape(event: KeyboardEvent) {
       inline
       @filter="emit('filter', $event)"
     />
-    <CwaUiButton
+    <div
       v-if="entry.canRestore && !gone && !previewOpen"
-      ref="opener"
-      variant="solid"
-      label="Restore this version"
-      class="cwa:mt-stack"
-      data-testid="history-open-restore"
-      @click="openPreview"
-    />
+      class="cwa:mt-stack cwa:flex cwa:flex-wrap cwa:gap-3"
+    >
+      <CwaUiButton
+        ref="opener"
+        variant="solid"
+        label="Restore this version"
+        data-testid="history-open-restore"
+        @click="openPreview('after')"
+      />
+      <CwaUiButton
+        v-if="entry.kind !== 'create'"
+        ref="beforeOpener"
+        label="Restore the version before this change"
+        data-testid="history-open-restore-before"
+        @click="openPreview('before')"
+      />
+    </div>
     <CwaReveal :when="previewOpen">
       <div
         role="group"
@@ -103,7 +117,7 @@ function onEscape(event: KeyboardEvent) {
           tabindex="-1"
           class="cwa:mt-0 cwa:mb-stack cwa:text-section cwa:text-fg cwa:outline-1 cwa:outline-transparent"
         >
-          Restore this version?
+          {{ side === 'before' ? 'Restore the version before this change?' : 'Restore this version?' }}
         </h2>
         <ChangeHistoryPreview
           :version="version"
@@ -113,7 +127,7 @@ function onEscape(event: KeyboardEvent) {
           <CwaUiButton
             variant="solid"
             label="Restore"
-            :aria-label="`Restore this version of ${entryTitle(entry)}`"
+            :aria-label="side === 'before' ? `Restore ${entryTitle(entry)} as it was before this change` : `Restore this version of ${entryTitle(entry)}`"
             :loading="restoring"
             :disabled="!!restoreReason"
             :disabled-reason="restoreReason"

@@ -6,13 +6,14 @@ import CwaUiSubView from '#cwa/templates/components/ui/SubView.vue'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import ChangeHistoryDetail from './ChangeHistoryDetail.vue'
 import ChangeHistoryPreview from './ChangeHistoryPreview.vue'
-import type { ChangeHistoryEntry, RestoreResult } from '#cwa/api/reports/change-history'
+import type { ChangeHistoryEntry, RestoreResult, VersionSide } from '#cwa/api/reports/change-history'
 import { entryTitle } from '#cwa/admin/settings/change-history-values'
 import { useCwa } from '#cwa/composables/cwa'
 import { useVersionRestore } from '#cwa/admin/settings/version-restore'
 
-const { entry } = defineProps<{
+const { entry, version: side = 'after' } = defineProps<{
   entry: ChangeHistoryEntry
+  version?: VersionSide
 }>()
 
 const emit = defineEmits<{
@@ -24,6 +25,7 @@ const emit = defineEmits<{
 const $cwa = useCwa()
 const title = computed(() => entryTitle(entry))
 const version = useVersionRestore($cwa, () => entry, {
+  version: () => side,
   restored: result => emit('restored', result),
   changed: () => emit('changed'),
 })
@@ -45,7 +47,7 @@ async function openPreview() {
     <CwaUiSubView
       :open="previewOpen"
       padded
-      title="Restore this version?"
+      :title="side === 'before' ? 'Restore the version before this change?' : 'Restore this version?'"
       back-label="This change"
       @back="previewOpen = false"
     >
@@ -64,7 +66,7 @@ async function openPreview() {
       <CwaUiButton
         v-if="!previewOpen"
         variant="solid"
-        label="Restore this version"
+        :label="side === 'before' ? 'Restore the version before this change' : 'Restore this version'"
         data-testid="history-open-restore"
         @click="openPreview"
       />
@@ -72,7 +74,7 @@ async function openPreview() {
         v-else
         variant="solid"
         label="Restore"
-        :aria-label="`Restore this version of ${title}`"
+        :aria-label="side === 'before' ? `Restore ${title} as it was before this change` : `Restore this version of ${title}`"
         :loading="restoring"
         :disabled="!!restoreReason"
         :disabled-reason="restoreReason"
