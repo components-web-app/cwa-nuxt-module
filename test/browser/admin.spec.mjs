@@ -6796,10 +6796,9 @@ test('163. the History tab shows a title\'s earlier versions on the page one at 
     await page.setViewportSize(size)
     await older.click()
     await heading('Second wording').waitFor()
-    for (const position of ['2 of 4', '1 of 4']) {
-      await older.click()
-      await page.getByTestId('item-position').filter({ hasText: position }).waitFor()
-    }
+    await page.getByTestId('item-position').filter({ hasText: '2 of 3' }).waitFor()
+    await older.click()
+    await page.getByTestId('item-position').filter({ hasText: '1 of 3' }).waitFor()
     await heading('First wording').waitFor()
     assert(await heading('Third wording').count() === 0, 'The current title is still on the page beside the earlier one')
     const shown = page.getByTestId('version-viewing')
