@@ -336,6 +336,64 @@ describe('BarSummary (#459)', () => {
       expect(fieldStates.body).toBeUndefined()
       expect(summary().attributes('aria-label')).not.toContain('not saved')
     })
+
+    describe('a version changed from outside while it holds typing not saved yet (conflict)', () => {
+      async function conflicted() {
+        const keepMine = vi.fn()
+        const loadNew = vi.fn()
+        const saver = serverSavedField('Body')
+        const mounted = mountSummary()
+        saver.pending()
+        saver.conflict({ user: { id: '/_/users/sam', name: 'Sam', isSelf: false }, value: 'Restored text', keepMine, loadNew })
+        await vi.dynamicImportSettled()
+        await flushPromises()
+        await mounted.summary().trigger('click')
+        await vi.advanceTimersByTimeAsync(50)
+        return { ...mounted, saver, keepMine, loadNew }
+      }
+      const theirsButton = () => popover()?.querySelector<HTMLElement>('[data-testid="field-status-theirs"]')
+      const mineButton = () => popover()?.querySelector<HTMLElement>('[data-testid="field-status-mine"]')
+
+      test('opens from the status with the module\'s Use theirs and Keep mine, naming the field and who changed it', async () => {
+        const { wrapper, summary } = await conflicted()
+
+        expect(wrapper.emitted('show')).toBeUndefined()
+        expect(summary().attributes('aria-label')).toBe('1 conflict, Use theirs or Keep mine')
+        expect(popover()?.getAttribute('aria-label')).toBe('Body: changed by Sam')
+        expect(popover()?.textContent).toContain('Sam changed this while you were editing.')
+        expect(popover()?.textContent).toContain('Restored text')
+        expect(theirsButton()?.textContent).toContain('Use Sam’s')
+        expect(mineButton()?.textContent).toContain('Keep mine')
+        expect(document.activeElement).toBe(theirsButton())
+        vi.useRealTimers()
+        expect(await axe(document.body)).toHaveNoViolations()
+      })
+
+      test('Use theirs runs the editor\'s loadNew and clears it', async () => {
+        const { summary, keepMine, loadNew } = await conflicted()
+        theirsButton()!.click()
+        await vi.dynamicImportSettled()
+        await flushPromises()
+
+        expect(loadNew).toHaveBeenCalledOnce()
+        expect(keepMine).not.toHaveBeenCalled()
+        expect(popover()).toBeNull()
+        expect(fieldStates.body?.status).not.toBe('conflict')
+        expect(summary().attributes('aria-label')).not.toContain('conflict')
+      })
+
+      test('Keep mine runs the editor\'s keepMine and clears it', async () => {
+        const { keepMine, loadNew } = await conflicted()
+        mineButton()!.click()
+        await vi.dynamicImportSettled()
+        await flushPromises()
+
+        expect(keepMine).toHaveBeenCalledOnce()
+        expect(loadNew).not.toHaveBeenCalled()
+        expect(popover()).toBeNull()
+        expect(fieldStates.body?.status).not.toBe('conflict')
+      })
+    })
   })
 
   const DRAFT_ABOUT = 'This is unpublished, so only content administrators can see it. Publish it when you are ready for it to go live.'

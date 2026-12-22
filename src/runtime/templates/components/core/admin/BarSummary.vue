@@ -10,12 +10,13 @@ import Spinner from '../../ui/Spinner.vue'
 import StateGlyph from '../ui/StateGlyph.vue'
 import FieldStatusTitle from '../ui/FieldStatusTitle.vue'
 import FieldStatusError from '../ui/FieldStatusError.vue'
+import FieldStatusConflict from '../ui/FieldStatusConflict.vue'
 import type { GlyphKind } from '../ui/StateGlyph.vue'
 import { useAnnounce } from '../ui/announce'
 import { useStatusPopover } from '../ui/status-popovers'
 import { useCwa } from '#cwa/composables/cwa'
 import { findInlineEditor, registerBarStatus } from '#cwa/admin/editing/inline-editors'
-import { findFailedFieldSaver } from '#cwa/resources/field-savers'
+import { findConflictedFieldSaver, findFailedFieldSaver } from '#cwa/resources/field-savers'
 import { badgeFor, issueShort, issueText } from '#cwa/admin/saving/field-badge'
 import { usePublishState } from '#cwa/admin/saving/publish-state'
 import { CwaResourceTypes, getResourceTypeFromIri } from '#cwa/resources/resource-utils'
@@ -162,6 +163,11 @@ function inPageError(field: string | undefined) {
   if (!field) {
     return undefined
   }
+  const conflicted = fieldStates.value.find(([name, each]) => name === field && each.status === 'conflict')?.[1]
+  const conflictSaver = conflicted && findConflictedFieldSaver($cwa, iri.value, field)
+  if (conflictSaver?.conflict) {
+    return { field, state: conflicted, label: conflictSaver.label, change: conflictSaver.conflict }
+  }
   const state = fieldStates.value.find(([name, each]) => name === field && each.status === 'error')?.[1]
   if (!state) {
     return undefined
@@ -187,12 +193,20 @@ function firstToFix() {
 
 const opensError = computed(() => !!badge.value.kind && !!inPageError(firstToFix()))
 
-const actionLabel = computed(() => badge.value.kind ? `${issueText(badge.value)}, ${opensError.value ? 'Retry or Reset' : 'show the field'}` : 'Not published, retry')
+const opensConflict = computed(() => !!inPageError(firstToFix())?.change)
+
+const actionLabel = computed(() => badge.value.kind ? `${issueText(badge.value)}, ${opensConflict.value ? 'Use theirs or Keep mine' : opensError.value ? 'Retry or Reset' : 'show the field'}` : 'Not published, retry')
 
 const open = ref(false)
 const errorField = ref<string>()
 const shownError = computed(() => inPageError(errorField.value))
 const errorBody = useTemplateRef<{ focusRetry: () => void }>('errorBody')
+const conflictBody = useTemplateRef<{ focusTheirs: () => void }>('conflictBody')
+const shownTitle = computed(() => {
+  const shown = shownError.value
+  const name = shown?.label ?? shown?.field
+  return shown?.change ? `${name}: changed by ${shown.change.name}` : `${name}: not saved`
+})
 
 watch(actionable, (isActionable) => {
   isActionable && (open.value = false)
@@ -251,6 +265,7 @@ function keepForOwnButton(event: CustomEvent<{ originalEvent: Event }>) {
 function onOpenAutoFocus(event: Event) {
   event.preventDefault()
   errorBody.value?.focusRetry()
+  conflictBody.value?.focusTheirs()
 }
 
 function onCloseAutoFocus(event: Event) {
@@ -265,12 +280,22 @@ function closeError(run: () => unknown) {
 
 function retry() {
   const shown = shownError.value
-  closeError(() => shown?.model.retry?.())
+  closeError(() => shown?.model?.retry?.())
 }
 
 function reset() {
   const shown = shownError.value
-  closeError(() => shown?.model.reset?.())
+  closeError(() => shown?.model?.reset?.())
+}
+
+function useTheirs() {
+  const shown = shownError.value
+  closeError(() => shown?.change?.accept())
+}
+
+function keepMine() {
+  const shown = shownError.value
+  closeError(() => shown?.change?.keep())
 }
 </script>
 
@@ -317,7 +342,7 @@ function reset() {
         v-if="shownError"
         side="top"
         align="end"
-        :aria-label="`${shownError.label ?? shownError.field}: not saved`"
+        :aria-label="shownTitle"
         data-testid="bar-summary-popover"
         class="cwa:w-max cwa:max-w-[min(20rem,calc(100vw-1rem))] cwa:p-popover cwa:text-control"
         @interact-outside="keepForOwnButton"
@@ -325,11 +350,20 @@ function reset() {
         @close-auto-focus="onCloseAutoFocus"
       >
         <FieldStatusTitle
-          :title="`${shownError.label ?? shownError.field}: not saved`"
-          glyph="error"
+          :title="shownTitle"
+          :glyph="shownError.change ? 'conflict' : 'error'"
           @close="onOpenChange(false)"
         />
+        <FieldStatusConflict
+          v-if="shownError.change"
+          ref="conflictBody"
+          :who="shownError.change.name"
+          :theirs="shownError.change.value === undefined ? undefined : { value: shownError.change.value }"
+          @theirs="useTheirs"
+          @mine="keepMine"
+        />
         <FieldStatusError
+          v-else
           ref="errorBody"
           :message="shownError.state.error?.message"
           :can-retry="shownError.canRetry"

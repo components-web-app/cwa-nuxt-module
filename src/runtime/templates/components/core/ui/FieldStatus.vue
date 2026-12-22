@@ -6,9 +6,9 @@ import { PopoverArrow, PopoverRoot } from 'reka-ui'
 import CwaUiButton from '../../ui/Button.vue'
 import FieldStatusTitle from './FieldStatusTitle.vue'
 import FieldStatusError from './FieldStatusError.vue'
+import FieldStatusConflict from './FieldStatusConflict.vue'
 import { useStatusPopover } from './status-popovers'
 import type { FieldUndo } from './field-keys'
-import { shownValue } from './field-value'
 import type { FieldValueFormat } from './field-value'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
 import type { CwaFieldState } from '#cwa/storage/stores/resources/state'
@@ -243,10 +243,6 @@ function runUndo() {
   act(() => undo?.run())
 }
 
-function quoted(value: unknown) {
-  return shownValue(value, format)
-}
-
 onBeforeUnmount(() => {
   listen(box, false)
   clearTimeout(savedTimer)
@@ -315,39 +311,15 @@ defineExpose({ line, open: shown })
           />
         </div>
       </template>
-      <template v-else>
-        <p class="cwa:m-0 cwa:trim-text">
-          {{ who }} changed this while you were editing.
-        </p>
-        <dl class="cwa:m-0 cwa:mt-2 cwa:grid cwa:gap-1 cwa:text-helper">
-          <dt class="cwa:text-fg-muted">
-            {{ who }}’s
-          </dt>
-          <dd class="cwa:m-0 cwa:bg-field cwa:px-3 cwa:py-2 cwa:break-words">
-            {{ quoted(theirs) }}
-          </dd>
-          <dt class="cwa:text-fg-muted">
-            Yours
-          </dt>
-          <dd class="cwa:m-0 cwa:bg-field cwa:px-3 cwa:py-2 cwa:break-words">
-            {{ quoted(yours) }}
-          </dd>
-        </dl>
-        <div class="cwa:mt-4 cwa:flex cwa:flex-wrap cwa:justify-end cwa:gap-actions">
-          <CwaUiButton
-            :label="`Use ${who}’s`"
-            size="sm"
-            data-testid="field-status-theirs"
-            @click="useTheirs"
-          />
-          <CwaUiButton
-            label="Keep mine"
-            size="sm"
-            data-testid="field-status-mine"
-            @click="keepMine"
-          />
-        </div>
-      </template>
+      <FieldStatusConflict
+        v-else
+        :who="who"
+        :theirs="{ value: theirs }"
+        :yours="{ value: yours }"
+        :format="format"
+        @theirs="useTheirs"
+        @mine="keepMine"
+      />
       <PopoverArrow
         :width="12"
         :height="6"
