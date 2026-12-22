@@ -1,5 +1,5 @@
 // The ResourcesManager service ($cwa.resourcesManager): creates, updates, deletes and orders resources through the API.
-import { carryTypingToLive } from './model-editors'
+import { carryTypingToLive, editedIri } from './model-editors'
 import { computed, nextTick, reactive, ref, shallowReactive, watch } from 'vue'
 import type { App, ComputedRef, Ref } from 'vue'
 import type { FetchError } from 'ofetch'
@@ -307,6 +307,11 @@ export class ResourcesManager {
       if (!await this.settleUpdates(iri) || await this.holdsFailedSave(iri)) {
         return
       }
+      const $cwa = this.resourcesStore.getResource(iri)?.data ? undefined : this.vueApp.config.globalProperties.$cwa
+      const draftNow = $cwa && this.resourcesStore.publishedToDraftIris[editedIri($cwa, iri)]
+      if (draftNow) {
+        return this.updateResource({ ...event, endpoint: event.endpoint.replace(iri, draftNow) })
+      }
     }
     else {
       const liveIri = await this.fetchStatusManager.liveFor(iri)
@@ -321,7 +326,7 @@ export class ResourcesManager {
     })
   }
 
-  private async sendUpdate(event: DataApiResourceEvent) {
+  private async sendUpdate(event: DataApiResourceEvent, retryFailed?: (error?: FetchError<any>) => void): Promise<CwaResource | undefined> {
     const iri = (event.iri || event.endpoint).split('?')[0] as string
     const currentResource = this.resourcesStore.getResource(iri)?.data
 
@@ -383,9 +388,15 @@ export class ResourcesManager {
     }
 
     let error: FetchError<any> | undefined
+    const mayBeGone = !retryFailed && !!existingLiveIri && !(event.data instanceof FormData)
+    const gone = (failure: FetchError<any>) => mayBeGone && failure?.statusCode === 404
+    const holding = mayBeGone ? this.trackInFlight(iri) : undefined
     const request = this.doResourceRequest(event, args, postRequestFn, postSaveFn, (failure) => {
       error = failure
-    })
+      retryFailed?.(failure)
+    }, gone)
+      .then(resource => error && gone(error) ? this.sendToCurrentDraft(event, iri, existingLiveIri!, error, (failure) => { error = failure }) : resource)
+      .finally(() => holding?.(!!error))
     event.onRequest?.(iri, request.then(resource => ({ resource, error })))
     const resource = await request
 
@@ -395,6 +406,23 @@ export class ResourcesManager {
     }
 
     return resource
+  }
+
+  private async sendToCurrentDraft(event: DataApiResourceEvent, goneIri: string, liveIri: string, notFound: FetchError<any>, failed: (error?: FetchError<any>) => void): Promise<CwaResource | undefined> {
+    const [live] = await this.fetcher.fetchBatch({ paths: [`${liveIri}?published=true`], shallowFetch: true })
+    const draftIri = typeof live?.draftResource === 'string' ? live.draftResource : undefined
+    draftIri && await this.fetcher.fetchBatch({ paths: [draftIri], shallowFetch: true })
+    const $cwa = this.vueApp.config.globalProperties.$cwa
+    $cwa && carryTypingToLive($cwa, goneIri, liveIri)
+    this.admin.resourceStackManager.followPublished(goneIri, liveIri)
+    this.removeResource({ resource: goneIri })
+    if (!draftIri && 'publishedAt' in event.data) {
+      event.reportErrors === false || this.errorStore.error(event, notFound)
+      return
+    }
+    failed(undefined)
+    const endpoint = draftIri ? event.endpoint.replace(goneIri, draftIri) : `${liveIri}?published=false`
+    return this.sendUpdate({ ...event, endpoint, iri: undefined, onRequest: undefined }, failed)
   }
 
   /** @internal */
@@ -410,7 +438,7 @@ export class ResourcesManager {
     }
   }
 
-  private async doResourceRequest(event: ApiResourceEvent, args: [string, RequestOptions], postRequestFn?: (resource?: CwaResource) => void | Promise<void>, postSaveFn?: (resource?: CwaResource) => void | Promise<void>, onError?: (error: FetchError<any>) => void) {
+  private async doResourceRequest(event: ApiResourceEvent, args: [string, RequestOptions], postRequestFn?: (resource?: CwaResource) => void | Promise<void>, postSaveFn?: (resource?: CwaResource) => void | Promise<void>, onError?: (error: FetchError<any>) => void, retries?: (error: FetchError<any>) => boolean) {
     const source = 'source' in event ? event.source || 'unknown' : 'delete'
     const id = ++this.reqCount.value
     const eventIriOrEndpoint: string = (event.iri || event.endpoint)
@@ -459,9 +487,9 @@ export class ResourcesManager {
       return resource
     }
     catch (err) {
-      failed = true
       const error = err as FetchError<any>
-      if ((error?.statusCode !== 412 || ![...this.preconditionFailedHandlers].some(handler => handler(event, iri, error.data))) && event.reportErrors !== false) {
+      failed = !retries?.(error)
+      if (failed && (error?.statusCode !== 412 || ![...this.preconditionFailedHandlers].some(handler => handler(event, iri, error.data))) && event.reportErrors !== false) {
         this.errorStore.error(event, error)
       }
       onError?.(error)

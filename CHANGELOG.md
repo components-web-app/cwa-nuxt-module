@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Fixed
+
+- A Publish or field save to a draft someone else published or deleted before your page's live updates connected is sent to the component's current draft instead of failing with a 404 [#837](https://github.com/components-web-app/cwa-nuxt-module/pull/837)
+
 ## [2.0.0-alpha.82] - 2026-12-22
 
 ### Added
