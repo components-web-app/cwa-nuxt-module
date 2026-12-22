@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { axe } from '../../../../../test/utils/axe'
 import ResourceSearch from './ResourceSearch.vue'
+import { fakeFieldModel } from '../../../../../playground/app/kit/fake-field-model'
 import { failingInk, shownFill } from '../../../../../test/utils/kit-css'
 import { announceKey } from '../core/ui/field-keys'
 import { fieldDisabled, placeholderLook } from '../core/ui/field-looks'
@@ -35,6 +36,18 @@ function menu() {
 }
 
 describe('CwaUiResourceSearch (#460)', () => {
+  test('a search in conflict does not open, and opens again once a choice is made', async () => {
+    const model = fakeFieldModel<string | null>('/_/routes/a', 'conflict', '/_/routes/b')
+    const wrapper = mountSearch({ modelValue: undefined, model })
+
+    await open(wrapper)
+    expect(document.querySelector('[data-testid="search-menu"]')).toBeNull()
+    model.remoteChange.value!.accept()
+    await flushPromises()
+    await open(wrapper)
+    expect(document.querySelector('[data-testid="search-menu"]')).not.toBeNull()
+  })
+
   beforeEach(() => {
     vi.useFakeTimers()
   })

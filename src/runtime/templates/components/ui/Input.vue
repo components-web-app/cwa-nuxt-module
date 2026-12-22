@@ -65,7 +65,7 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits<{ 'update:modelValue': [value: string | null | undefined] }>()
 
-const { model, value, state, locked } = useFieldModel<string>(props, emit)
+const { model, value, state, locked, held } = useFieldModel<string>(props, emit)
 const id = useId()
 const fieldProps = useFieldProps(props, { state, model, controlId: id, inactive: () => locked.value || props.readonly })
 const invalidId = useId()
@@ -137,7 +137,7 @@ function onInput(event: Event) {
           :value="value ?? ''"
           :placeholder="placeholder"
           :disabled="disabled || locked"
-          :readonly="readonly"
+          :readonly="readonly || held"
           :aria-labelledby="prefix || suffix ? [labelId, prefix && prefixId, suffix && suffixId].filter(Boolean).join(' ') : undefined"
           :aria-describedby="[describedBy, invalid && !onSurface ? invalidId : undefined, passwordRules ? rulesId : undefined].filter(Boolean).join(' ') || undefined"
           :aria-invalid="tone === 'danger' || invalid ? 'true' : undefined"

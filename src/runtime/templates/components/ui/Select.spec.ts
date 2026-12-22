@@ -36,6 +36,17 @@ function option(menu: HTMLElement, label: string) {
 }
 
 describe('CwaUiSelect (#460)', () => {
+  test('a select in conflict does not open, so no choice is lost to Use theirs or saved by Keep mine unread, and opens again once a choice is made', async () => {
+    const model = fakeFieldModel<string>('CwaComponentSplit', 'conflict', 'wide')
+    const wrapper = mount(Select, { props: { label: 'UI', options, model }, attachTo: document.body })
+
+    expect(await open(wrapper)).toBeNull()
+    expect(wrapper.get('[data-testid="select-trigger"]').attributes('aria-readonly')).toBe('true')
+    model.remoteChange.value!.accept()
+    await flushPromises()
+    expect(await open(wrapper)).not.toBeNull()
+  })
+
   test('an option\'s icon is shown beside it in the menu and on the closed field (#455)', async () => {
     const wrapper = mountSelect({ options: [{ label: 'Red', value: 'red', icon: '<svg data-red></svg>' }, { label: 'White', value: 'white' }], modelValue: 'red' })
     const menu = await open(wrapper)
