@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Fixed
+
+- After you publish, a field saved by the site's server (`useCwaFieldSaver`) can be edited again once someone else's typing makes a new draft: the selection moves to that draft, as it does after your own save [#835](https://github.com/components-web-app/cwa-nuxt-module/pull/835)
+
 ## [2.0.0-alpha.80] - 2026-12-22
 
 ### Fixed
