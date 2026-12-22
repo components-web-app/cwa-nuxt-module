@@ -14,7 +14,8 @@ overrides:
   esbuild@>=0.17.0 <0.28.1: ^0.28.1
   vite: ^8.3.7
   fflate@>=0.7.0 <0.7.5: ^0.7.5
-  '@tailwindcss/typography>postcss-selector-parser': ^7.1.6
+  '@tailwindcss/typography>postcss-selector-parser': ^7.1.8
+  postcss-selector-parser@>=7.0.0 <7.1.8: ^7.1.8
   node-forge@<1.4.4: ^1.4.4
   cross-spawn@>=7.0.0 <7.1.1: ^7.1.1
   ws@>=8.0.0 <8.23.0: ^8.23.0
@@ -24,6 +25,7 @@ overrides:
   js-beautify>glob: ^14.0.6
   css-what@<8.1.0: ^8.1.0
   semver@>=6.0.0 <6.3.2: ^6.3.2
+  domutils@<4.1.0: ^4.1.2
 minimumReleaseAgeExclude:
   - '@cwa/nuxt-tiptap'
   - nuxt-og-image@7.4.1
