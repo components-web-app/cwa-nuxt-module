@@ -1,5 +1,5 @@
 // The ResourcesManager service ($cwa.resourcesManager): creates, updates, deletes and orders resources through the API.
-import { carryTypingToLive, editedIri } from './model-editors'
+import { carryTypingToLive, changedContentOf, editedIri } from './model-editors'
 import { computed, nextTick, reactive, ref, shallowReactive, watch } from 'vue'
 import type { App, ComputedRef, Ref } from 'vue'
 import type { FetchError } from 'ofetch'
@@ -412,16 +412,29 @@ export class ResourcesManager {
   }
 
   private async sendToCurrentDraft(event: DataApiResourceEvent, goneIri: string, liveIri: string, notFound: FetchError<any>, failed: (error?: FetchError<any>) => void): Promise<CwaResource | undefined> {
+    const seen = this.resourcesStore.getResource(goneIri)?.data
     const [live] = await this.fetcher.fetchBatch({ paths: [`${liveIri}?published=true`], shallowFetch: true })
     const draftIri = typeof live?.draftResource === 'string' ? live.draftResource : undefined
-    draftIri && await this.fetcher.fetchBatch({ paths: [draftIri], shallowFetch: true })
+    const [draft] = draftIri ? await this.fetcher.fetchBatch({ paths: [draftIri], shallowFetch: true }) : []
+    const publishing = 'publishedAt' in event.data
+    const current = draft ?? live
+    const unseen = publishing && (!current || !!changedContentOf(seen, current).length)
+    const held = unseen && !!current && [...this.preconditionFailedHandlers].some(handler => handler(event, goneIri, current))
     const $cwa = this.vueApp.config.globalProperties.$cwa
     $cwa && carryTypingToLive($cwa, goneIri, liveIri)
     this.admin.resourceStackManager.followPublished(goneIri, liveIri)
     this.removeResource({ resource: goneIri })
-    if (!draftIri && 'publishedAt' in event.data) {
+    if (held) {
+      event.onHeld?.()
+      return
+    }
+    if (unseen) {
       event.reportErrors === false || this.errorStore.error(event, notFound)
       return
+    }
+    if (publishing && !draftIri) {
+      this.admin.emptyStack()
+      return live
     }
     failed(undefined)
     const endpoint = draftIri ? event.endpoint.replace(goneIri, draftIri) : `${liveIri}?published=false`

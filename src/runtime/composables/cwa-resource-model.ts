@@ -358,7 +358,7 @@ export function useCwaResourceModel<T, S = T>(iri: Ref<string | undefined>, prop
       return typedIri ? queue.send({ value: newLocalValue, iri: typedIri, endpoint: typedEndpoint, untrack }) : untrack?.()
     }, debounceTime)
     debounced = submit
-    untrackPendingUpdate = iri.value ? $cwa.resourcesManager.registerPendingUpdate(iri.value, (keepConflict = true) => remoteChange.value ? keepConflict && remoteChange.value.keep() : submit.flush()) : undefined
+    untrackPendingUpdate = iri.value ? $cwa.resourcesManager.registerPendingUpdate(iri.value, (keepConflict = true) => remoteChange.value ? keepConflict && !remoteChange.value.fromPublish && remoteChange.value.keep() : submit.flush()) : undefined
     submit()
   })
 
@@ -405,6 +405,10 @@ export function useCwaResourceModel<T, S = T>(iri: Ref<string | undefined>, prop
     handOver,
     moveTo: moveLocalValue,
     carryTo: carryLocalValue,
+    holdAt: (at, value) => {
+      savedAs.value[at] = undefined
+      localValueWithIri.value[at] = value as T
+    },
     submit: () => {
       const value = localValue.value
       cancelPending()
