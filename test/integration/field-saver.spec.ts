@@ -5,6 +5,7 @@ import type { Ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
 import { useCwaFieldSaver } from '#cwa/composables/cwa-field-saver'
+import RemoteChangeConflict from '#cwa/templates/components/ui/RemoteChangeConflict.vue'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 import { editingCwa, realtimeHooks } from './realtime-harness'
 
@@ -395,6 +396,188 @@ describe('useCwaFieldSaver, for an editor whose text the site\'s server saves to
       saver.pending()
 
       expect(await page.publish(DRAFT)).toMatchObject({ '@id': LIVE })
+      expect(flush).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('a stored version changed from outside while this admin has typing the server has not saved (conflict)', () => {
+    const SAM = { id: '/_/users/sam', name: 'Sam', isSelf: false }
+
+    function inConflict(iri: Ref<string | undefined> = ref(DRAFT)) {
+      const page = editing()
+      const flush = vi.fn(async () => draft(2))
+      const keepMine = vi.fn()
+      const loadNew = vi.fn()
+      const { saver, wrapper } = editor(iri, flush, 'Body')
+      saver.pending()
+      saver.conflict({ user: SAM, value: '<p>Restored</p>', keepMine, loadNew })
+      return { page, flush, keepMine, loadNew, saver, wrapper }
+    }
+
+    test('shows the field as in conflict, holding who changed it and their version', async () => {
+      const { page, saver } = inConflict()
+      await settle()
+
+      expect(page.stateAt(DRAFT)).toMatchObject({ status: 'conflict', held: { user: { id: SAM.id, name: 'Sam' }, value: '<p>Restored</p>' } })
+      expect(saver.remoteChange.value).toMatchObject({ user: SAM, name: 'Sam', value: '<p>Restored</p>' })
+    })
+
+    test('Use theirs runs loadNew and clears the conflict', async () => {
+      const { page, saver, keepMine, loadNew } = inConflict()
+      await settle()
+      saver.remoteChange.value!.accept()
+      await settle()
+
+      expect(loadNew).toHaveBeenCalledOnce()
+      expect(keepMine).not.toHaveBeenCalled()
+      expect(saver.remoteChange.value).toBeUndefined()
+      expect(page.stateAt(DRAFT)).not.toMatchObject({ status: 'conflict' })
+    })
+
+    test('Keep mine runs keepMine and clears the conflict, so the typing is flushed again', async () => {
+      const { page, saver, keepMine, loadNew, flush } = inConflict()
+      await settle()
+      await saver.remoteChange.value!.keep()
+      await settle()
+
+      expect(keepMine).toHaveBeenCalledOnce()
+      expect(loadNew).not.toHaveBeenCalled()
+      expect(saver.remoteChange.value).toBeUndefined()
+      expect(page.stateAt(DRAFT)).toMatchObject({ status: 'pending' })
+      await page.resourcesManager.flushPendingUpdates()
+      expect(flush).toHaveBeenCalledOnce()
+    })
+
+    test('resolved() clears it from the editor\'s side', async () => {
+      const { page, saver, keepMine, loadNew } = inConflict()
+      await settle()
+      saver.resolved()
+      await settle()
+
+      expect(saver.remoteChange.value).toBeUndefined()
+      expect(page.stateAt(DRAFT)).not.toMatchObject({ status: 'conflict' })
+      expect(keepMine).not.toHaveBeenCalled()
+      expect(loadNew).not.toHaveBeenCalled()
+    })
+
+    test('a second conflict replaces the first, whose answers then do nothing', async () => {
+      const { page, saver, keepMine, loadNew } = inConflict()
+      const first = saver.remoteChange.value!
+      const loadSecond = vi.fn()
+      saver.conflict({ value: '<p>Edited by the API</p>', keepMine: vi.fn(), loadNew: loadSecond })
+      await settle()
+
+      expect(page.stateAt(DRAFT)).toMatchObject({ status: 'conflict', held: { value: '<p>Edited by the API</p>' } })
+      expect(saver.remoteChange.value).toMatchObject({ name: 'Someone', value: '<p>Edited by the API</p>' })
+      first.accept()
+      await first.keep()
+      await settle()
+      expect(loadNew).not.toHaveBeenCalled()
+      expect(keepMine).not.toHaveBeenCalled()
+      expect(saver.remoteChange.value).toMatchObject({ value: '<p>Edited by the API</p>' })
+      expect(page.stateAt(DRAFT)).toMatchObject({ status: 'conflict' })
+
+      saver.remoteChange.value!.accept()
+      expect(loadSecond).toHaveBeenCalledOnce()
+    })
+
+    test('Publish is not sent and the editor is not flushed until it is answered', async () => {
+      const { page, saver, flush } = inConflict()
+      await settle()
+
+      expect(await page.publish()).toBeUndefined()
+      expect(flush).not.toHaveBeenCalled()
+      expect(page.publishes()).toEqual([])
+
+      saver.remoteChange.value!.accept()
+      saver.saved(draft(2))
+      await settle()
+      expect(await page.publish()).toMatchObject({ '@id': LIVE })
+    })
+
+    test('leaving the page and the header\'s links do not flush it', async () => {
+      const { page, flush } = inConflict()
+      await settle()
+
+      await page.resourcesManager.flushPendingUpdates()
+
+      expect(flush).not.toHaveBeenCalled()
+    })
+
+    test('the server\'s saves of everyone\'s typing go on: saving and saved store the answer and leave the conflict open', async () => {
+      const { page, saver } = inConflict()
+      await settle()
+      saver.saving()
+      await settle()
+      expect(page.stateAt(DRAFT)).toMatchObject({ status: 'conflict', held: { value: '<p>Restored</p>' } })
+
+      saver.saved(draft(3, '<p>Restored, and typed by Sam</p>'))
+      await settle()
+
+      expect(page.store.current.byId[DRAFT]?.data?.html).toBe('<p>Restored, and typed by Sam</p>')
+      expect(page.stateAt(DRAFT)).toMatchObject({ status: 'conflict', held: { user: { id: SAM.id, name: 'Sam' }, value: '<p>Restored</p>' } })
+      expect(saver.remoteChange.value).toMatchObject({ value: '<p>Restored</p>' })
+      expect(await page.publish()).toBeUndefined()
+    })
+
+    test('typing reported during it keeps the conflict and registers no flush until it is answered', async () => {
+      const { page, saver, flush } = inConflict()
+      saver.saved(draft(2))
+      saver.pending()
+      await settle()
+
+      expect(page.stateAt(DRAFT)).toMatchObject({ status: 'conflict' })
+      await page.resourcesManager.flushPendingUpdates()
+      expect(flush).not.toHaveBeenCalled()
+
+      saver.resolved()
+      await page.resourcesManager.flushPendingUpdates()
+      expect(flush).toHaveBeenCalledOnce()
+    })
+
+    test('renders in CwaUiRemoteChangeConflict, whose buttons answer it the same way', async () => {
+      const { saver, keepMine, loadNew } = inConflict()
+      const shown = mount(RemoteChangeConflict, { props: { change: saver.remoteChange.value! } })
+      mounted.push(shown)
+
+      expect(shown.text()).toContain('Sam changed this')
+      await shown.get('[data-testid="remote-change-keep"]').trigger('click')
+      await settle()
+      expect(keepMine).toHaveBeenCalledOnce()
+      expect(saver.remoteChange.value).toBeUndefined()
+
+      saver.conflict({ user: SAM, value: '<p>Again</p>', keepMine, loadNew })
+      await shown.setProps({ change: saver.remoteChange.value! })
+      await shown.get('[data-testid="remote-change-accept"]').trigger('click')
+      expect(loadNew).toHaveBeenCalledOnce()
+      expect(saver.remoteChange.value).toBeUndefined()
+    })
+
+    test('moves with its IRI', async () => {
+      const iri = ref<string | undefined>(LIVE)
+      const { page, saver, loadNew } = inConflict(iri)
+      await settle()
+      iri.value = DRAFT
+      await settle()
+
+      expect(page.stateAt(LIVE)).toBeUndefined()
+      expect(page.stateAt(DRAFT)).toMatchObject({ status: 'conflict', held: { value: '<p>Restored</p>' } })
+      saver.remoteChange.value!.accept()
+      await settle()
+      expect(loadNew).toHaveBeenCalledOnce()
+      expect(page.stateAt(DRAFT)).not.toMatchObject({ status: 'conflict' })
+    })
+
+    test('is released when the editor unmounts, so Publish is no longer held', async () => {
+      const { page, wrapper, flush, saver } = inConflict()
+      await settle()
+      wrapper.unmount()
+      mounted.splice(mounted.indexOf(wrapper), 1)
+      await settle()
+
+      expect(page.stateAt(DRAFT)).toBeUndefined()
+      expect(saver.remoteChange.value).toBeUndefined()
+      expect(await page.publish()).toMatchObject({ '@id': LIVE })
       expect(flush).not.toHaveBeenCalled()
     })
   })
