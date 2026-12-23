@@ -148,7 +148,13 @@ async function deleteEverywhere(componentIri: string, liveIri: string | undefine
   return $cwa.resourcesManager.deleteResource({ endpoint: liveIri, refreshEndpoints }, true)
 }
 
-async function deleteSelected(componentIri: string) {
+type DeleteOutcome = false | { gone: true } | { keptLive: string } | { removedPosition: string }
+
+function gone(result: unknown): DeleteOutcome {
+  return result === false ? false : { gone: true }
+}
+
+async function deleteSelected(componentIri: string): Promise<DeleteOutcome> {
   const positionIri = $cwa.admin.resourceStackManager.getClosestStackItemByType(CwaResourceTypes.COMPONENT_POSITION)
   const used = isPersistedComponent.value ? await fetchComponentUsage($cwa, componentIri) : undefined
   const total = used?.total ?? 0
@@ -161,26 +167,27 @@ async function deleteSelected(componentIri: string) {
   const here = !!positionIri && total > 1
   const draft: DraftState = liveIri ? 'live' : getPublishedResourceState(resource.value ?? {}) === false ? 'never' : undefined
   if (trash.all && !here && draft !== 'live') {
-    return moveToTrash(componentIri, name, [...trashable])
+    return gone(await moveToTrash(componentIri, name, [...trashable]))
   }
   if (!here && !draft) {
-    return $cwa.resourcesManager.deleteResource({ endpoint: componentIri, refreshEndpoints })
+    return gone(await $cwa.resourcesManager.deleteResource({ endpoint: componentIri, refreshEndpoints }))
   }
   const choice = await chooseDelete(componentIri, total, here, draft, trash)
   if (choice === 'all' && trash.all) {
-    return moveToTrash(componentIri, name, [...trashable])
+    return gone(await moveToTrash(componentIri, name, [...trashable]))
   }
   if (choice === 'all') {
-    return deleteEverywhere(componentIri, liveIri, refreshEndpoints)
+    return gone(await deleteEverywhere(componentIri, liveIri, refreshEndpoints))
   }
-  if (choice === 'draft') {
-    return $cwa.resourcesManager.deleteResource({ endpoint: componentIri, refreshEndpoints }, true)
-  }
-  if (choice === 'here' && positionIri && trash.here) {
-    return moveToTrash(componentIri, name, [positionIri])
+  if (choice === 'draft' && liveIri) {
+    await $cwa.resourcesManager.deleteResource({ endpoint: componentIri, refreshEndpoints }, true)
+    return { keptLive: liveIri }
   }
   if (choice === 'here' && positionIri) {
-    return removeFromLocation(positionIri, $cwa.admin.resourceStackManager.getClosestStackItemByType(CwaResourceTypes.COMPONENT_GROUP))
+    const removed = trash.here
+      ? await moveToTrash(componentIri, name, [positionIri])
+      : await removeFromLocation(positionIri, $cwa.admin.resourceStackManager.getClosestStackItemByType(CwaResourceTypes.COMPONENT_GROUP))
+    return removed === false ? false : { removedPosition: positionIri }
   }
   return false
 }
@@ -197,11 +204,29 @@ async function handleDelete() {
   }
 
   disableButton.value = true
+  const stackManager = $cwa.admin.resourceStackManager
   const release = $cwa.resourcesManager.holdEdits(iri.value, 'deleting')
   try {
     await $cwa.resourcesManager.settleAll(iri.value)
-    const result = iri.value ? await deleteSelected(iri.value) : false
-    if (result !== false) {
+    const deleting = iri.value
+    const deleted = new Set(deleting ? $cwa.resources.findAllPublishableIris(deleting) : [])
+    const deletedPositions = new Set<string>([...deleted].flatMap(at => $cwa.resources.getResource(at).value?.data?.componentPositions ?? []))
+    const result = deleting ? await deleteSelected(deleting) : false
+    if (!result) {
+      return
+    }
+    const current = stackManager.currentStackItem.value?.iri
+    const selectsComponent = !!current && deleted.has(current)
+    const selectsDeleted = selectsComponent || (!!current && deletedPositions.has(current))
+    if (deleting && 'keptLive' in result && !$cwa.resources.getResource(deleting).value?.data) {
+      stackManager.followPublished(deleting, result.keptLive)
+      if (selectsComponent) {
+        stackManager.forcePublishedVersion.value = undefined
+      }
+      return
+    }
+    const removedHere = 'removedPosition' in result && stackManager.getClosestStackItemByType(CwaResourceTypes.COMPONENT_POSITION) === result.removedPosition
+    if ('removedPosition' in result ? removedHere : selectsDeleted) {
       $cwa.admin.emptyStack()
     }
   }

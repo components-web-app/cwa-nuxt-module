@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { enableAutoUnmount, mount } from '@vue/test-utils'
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, shallowRef } from 'vue'
 import { resetLocalTimeZone } from '@internationalized/date'
 import { axe } from '../../../../../../../../../test/utils/axe'
 import Publish from './Publish.vue'
@@ -35,6 +35,12 @@ const mockCwa = {
   },
 }
 
+const otherVersion = reactive<{ peers: Record<string, unknown>[] }>({ peers: [] })
+const askedAbout: string[] = []
+const realtime = vi.hoisted(() => ({ view: undefined as unknown }))
+
+vi.mock('#cwa/resources/realtime-view', () => ({ realtimeView: () => realtime }))
+
 vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => mockCwa }))
 
 vi.mock('#cwa/composables/cwa-resource-manager-tab', () => ({
@@ -45,6 +51,15 @@ vi.mock('#cwa/composables/cwa-resource-manager-tab', () => ({
     exposeMeta: { disabled: ref(false), fields: [] },
   }),
 }))
+
+realtime.view = shallowRef({
+  inOtherVersion: (on: string) => {
+    askedAbout.push(on)
+    return otherVersion.peers
+  },
+})
+
+const SAM = { user: { id: '/users/sam', name: 'Sam' }, isSelf: false, clientId: 'c1' }
 
 function mountPublish(attachTo?: HTMLElement) {
   return mount(Publish, { attachTo })
@@ -75,6 +90,8 @@ describe('Publish tab on the kit (#459)', () => {
     updateResource.mockReset()
     canPublish.value = true
     alternate.value = undefined
+    otherVersion.peers = []
+    askedAbout.splice(0)
     mockCwa.admin.resourceStackManager.forcePublishedVersion.value = false
     for (const key of Object.keys(state)) {
       delete state[key]
@@ -204,6 +221,98 @@ describe('Publish tab on the kit (#459)', () => {
       for (const label of ['Edit published version', 'Schedule']) {
         expect(toggleNamed(wrapper, label).props('disabled')).toBe(false)
       }
+    })
+  })
+
+  describe('who is in the other version (#855)', () => {
+    function note(wrapper: ReturnType<typeof mountPublish>) {
+      return wrapper.find('[data-testid="other-version-note"]')
+    }
+
+    function describedText(wrapper: ReturnType<typeof mountPublish>) {
+      const ids = switchNamed(wrapper, 'Edit published version')!.attributes('aria-describedby')?.split(' ') ?? []
+      return ids.map(id => document.getElementById(id)?.textContent ?? '').join(' ')
+    }
+
+    test('names who is editing the draft beside Edit published version, while you have the published version', () => {
+      alternate.value = '/component/draft-of-live'
+      resourceData.value = { '@id': iri.value, '_metadata': { publishable: { published: true } } }
+      otherVersion.peers = [{ ...SAM, state: 'editing', version: 'draft' }]
+      const wrapper = mountPublish(document.body)
+
+      expect(note(wrapper).text()).toBe('Sam is editing the draft')
+      expect(askedAbout).toContain(iri.value)
+    })
+
+    test('names who has the published version open while you edit the draft', () => {
+      alternate.value = '/component/live'
+      draft()
+      otherVersion.peers = [{ ...SAM, state: 'selected', version: 'published' }]
+      const wrapper = mountPublish()
+
+      expect(note(wrapper).text()).toBe('Sam has the published version open')
+    })
+
+    test('says you\'re editing the draft in another window, in the colour presence gives that window', () => {
+      alternate.value = '/component/draft-of-live'
+      resourceData.value = { '@id': iri.value, '_metadata': { publishable: { published: true } } }
+      otherVersion.peers = [{ user: { id: '/users/me', name: 'Me' }, isSelf: true, clientId: 'c2', state: 'editing', version: 'draft', colour: '#a8a29e' }]
+      const wrapper = mountPublish()
+
+      expect(note(wrapper).text()).toBe('You\'re editing the draft in another window')
+      expect((note(wrapper).get('[data-testid="other-version-dot"]').element as HTMLElement).style.backgroundColor).toBe('#a8a29e')
+    })
+
+    test('puts the note in the switch\'s accessible description, not in a live region', () => {
+      alternate.value = '/component/live'
+      draft()
+      otherVersion.peers = [{ ...SAM, state: 'editing', version: 'published' }]
+      const wrapper = mountPublish(document.body)
+
+      expect(describedText(wrapper)).toContain('Sam is editing the published version')
+      expect(note(wrapper).attributes('aria-hidden')).toBe('true')
+      expect(wrapper.find('[aria-live]').exists()).toBe(false)
+    })
+
+    test('a truncated note keeps its full text on hover', () => {
+      alternate.value = '/component/live'
+      draft()
+      otherVersion.peers = [{ ...SAM, state: 'editing', version: 'published' }]
+      const wrapper = mountPublish()
+
+      expect(note(wrapper).attributes('title')).toBe('Sam is editing the published version')
+      expect(note(wrapper).classes()).toContain('cwa:truncate')
+    })
+
+    test('removes the note when the peer leaves the other version', async () => {
+      alternate.value = '/component/live'
+      draft()
+      otherVersion.peers = [{ ...SAM, state: 'editing', version: 'published' }]
+      const wrapper = mountPublish(document.body)
+      expect(note(wrapper).exists()).toBe(true)
+
+      otherVersion.peers = []
+      await wrapper.vm.$nextTick()
+
+      expect(note(wrapper).exists()).toBe(false)
+      expect(describedText(wrapper)).not.toContain('Sam')
+    })
+
+    test('shows no note when the component has no other version', () => {
+      resourceData.value = { '@id': iri.value, '_metadata': { publishable: { published: true } } }
+      otherVersion.peers = [{ ...SAM, state: 'editing', version: 'draft' }]
+      const wrapper = mountPublish()
+
+      expect(note(wrapper).exists()).toBe(false)
+    })
+
+    test('has no axe violations with the note shown', async () => {
+      alternate.value = '/component/live'
+      draft()
+      otherVersion.peers = [{ ...SAM, state: 'editing', version: 'published' }]
+      const wrapper = mountPublish(document.body)
+
+      expect(await axe(wrapper.element as HTMLElement)).toHaveNoViolations()
     })
   })
 })

@@ -43,7 +43,7 @@
               variant="solid"
               class="cwa:min-w-24 cwa:max-sm:order-5 cwa:max-sm:self-stretch cwa:max-sm:h-auto! cwa:max-sm:min-w-14"
               :label="$cwa.admin.isEditing ? 'Done' : 'Edit'"
-              :loading="$cwa.resources.isLoading.value"
+              :loading="!$cwa.admin.isEditing && $cwa.resources.isLoading.value"
               @click="toggleEditing"
             />
             <CwaUiMenu

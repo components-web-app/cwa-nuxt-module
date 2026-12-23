@@ -1,15 +1,21 @@
 <template>
-  <div
-    ref="element"
-    :contenteditable="enabled ? 'true' : 'false'"
-    :aria-readonly="enabled && held ? 'true' : undefined"
-    :data-transport="bySaver ? 'saver' : 'model'"
-    data-testid="test-editor"
-    data-cwa-edit-on-click
-    v-on="enabled ? listeners : {}"
-    @beforeinput="refuseWhileHeld"
-    @input="typed"
-  />
+  <CwaUiFieldPresence
+    :model="model"
+    v-bind="enabled ? listeners : {}"
+  >
+    <div
+      v-bind="$attrs"
+      ref="element"
+      :contenteditable="enabled ? 'true' : 'false'"
+      :aria-readonly="enabled && held ? 'true' : undefined"
+      :data-transport="bySaver ? 'saver' : 'model'"
+      data-testid="test-editor"
+      data-cwa-edit-on-click
+      @beforeinput="refuseWhileHeld"
+      @input="typed"
+      @click="focusOnClick"
+    />
+  </CwaUiFieldPresence>
 </template>
 
 <script setup lang="ts">
@@ -19,6 +25,8 @@ import { useCwaResourceModel } from '#cwa/composables/cwa-resource-model'
 import { useCwaFieldSaver } from '#cwa/composables/cwa-field-saver'
 import { useCwaInlineEditor } from '#cwa/composables/cwa-inline-editor'
 import type { CwaResource } from '#cwa/resources/resource-utils'
+
+defineOptions({ inheritAttrs: false })
 
 const props = withDefaults(defineProps<{
   iri: string
@@ -94,6 +102,11 @@ function write(html: string | null | undefined) {
   if (el && el.innerHTML !== (html ?? '')) {
     el.innerHTML = html ?? ''
   }
+}
+
+function focusOnClick() {
+  const el = element.value
+  enabled.value && el && document.activeElement !== el && el.focus({ preventScroll: true })
 }
 
 function refuseWhileHeld(event: InputEvent) {
