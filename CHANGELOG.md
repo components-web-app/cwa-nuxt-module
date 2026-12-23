@@ -7,6 +7,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 ### Added
 
 - Editors see who is in the other version of a component: the Publish tab names who has the draft or published version open or is editing it, the selected component's flag says which version they are in, and `useCwaRealtime` peers carry `version` ([23effd1f](https://github.com/components-web-app/cwa-nuxt-module/commit/23effd1f), [#855](https://github.com/components-web-app/cwa-nuxt-module/issues/855))
+- `@cwa/nuxt/test-utils`, a test kit for package authors' Vitest specs, which may change in a minor release: the manager bar's panel area (`CwaManagerPanelArea`), field saver and field model doubles typed by `useCwaFieldSaver` and `useCwaResourceModel`, and edit holds that treat a draft and its live version as one, as the module does (`createCwaEditHolds($cwa)`) ([7520bd9c](https://github.com/components-web-app/cwa-nuxt-module/commit/7520bd9c))
 
 ### Changed
 
