@@ -3053,7 +3053,8 @@ test('88. in edit mode a component shown as a draft has an orange dot that names
   await page.locator('.ProseMirror[contenteditable=true]').press('End')
   await page.keyboard.type('!')
   const edited = `${texts.pageAOther}!`
-  await eventually(() => t.rehearsal.writes.find(w => w.method === 'PATCH'), 'The edit was not saved')
+  await eventually(() => t.rehearsal.writes.find(w => w.method === 'PATCH' && w.path.includes('/component/html_contents/')), 'The edit was not saved')
+  await page.getByTestId('component-menu').getByRole('button', { name: 'Publish now', exact: true }).waitFor()
   await settle()
   assert(!await dotOn(edited), 'The selected component has a dot')
 
