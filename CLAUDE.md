@@ -228,6 +228,8 @@ Tests use **vitest** with `happy-dom` and `vitest-environment-nuxt`, with the pl
 - **`mount` props are shallow since `@vue/test-utils` 2.6**, as a parent's usually are: an object kept in a deep `ref` is a proxy and never `===` the prop it came from, so hold it in a `shallowRef` (`CwaUiMenu`'s ⓘ never showed open).
 - **Mutation-test guard assertions** (break the code, watch the test fail). Several past tests passed for the wrong reason.
 
+**`@cwa/nuxt/test-utils` is the test kit for package authors' specs** (`src/runtime/test-utils/`, a public path that never moves, though its API may change in a minor release), so `@cwa/nuxt-tiptap` tests through public API and never imports `#cwa` internals: `CwaManagerPanelArea` (the bar's panel area alone, with the real `ManagerPanel` and `followSelection`), `createCwaFieldSaverDouble` and `createCwaResourceModelDouble` (typed by the real composables, so a contract change breaks the double's compile here and the package's there), `createCwaEditHolds($cwa)` (the holds `ResourcesManager` itself uses, keyed by `liveVersionKey`, so a draft and its live version are one; with no `$cwa`, by IRI) and `createCwaServices`. It runs only in Vitest's `nuxt` environment, as it imports `#cwa`; it imports no package but `vue` (never Vitest or `@vue/test-utils`, which no app installs), and nothing in `src` imports it (`test/test-utils-package-export.spec.ts`). Add to it only what a package's spec uses, with a spec here that uses it that way (`test/integration/editor-test-kit.spec.ts`) and a type test.
+
 ---
 
 ## Deprecations and temporary code
@@ -638,4 +640,4 @@ Replay is not trusted. On reconnect (`connected` going `false` → `true`; `unde
 ## Future ideas
 
 - Component placeholders per type (`app/cwa/components/<Name>/placeholder.vue`) laid out from `resourceTree` — front-end only ([#255](https://github.com/components-web-app/cwa-nuxt-module/issues/255)).
-- `mockCwaResource` test utility (separate `test-utils` export); `defineCwaComponent()` macro.
+- `mockCwaResource` test utility (in `@cwa/nuxt/test-utils`); `defineCwaComponent()` macro.
