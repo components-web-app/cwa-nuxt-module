@@ -18,7 +18,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 - Publishing, deleting or adding a component holds new typing in its fields until it has finished, with the reason shown and announced, so nothing typed meanwhile is lost or goes live unseen ([#854](https://github.com/components-web-app/cwa-nuxt-module/pull/854))
 - Deleting a component right after typing in it waits for the save first, so it offers to delete the draft that save made rather than treating the component as live ([#854](https://github.com/components-web-app/cwa-nuxt-module/pull/854))
 - Signing out first sends what was just typed and waits for it, for up to 10 seconds, so the last edits are saved before the session ends ([#854](https://github.com/components-web-app/cwa-nuxt-module/pull/854))
-- A failed save from an editor the site's server saves now raises the failed-save toast, with Retry and Reset, when the bar shows another component ([#854](https://github.com/components-web-app/cwa-nuxt-module/pull/854))
+- A failed save from an editor the site's server saves now raises the failed-save toast, with Retry and Reset, when the bar shows another component or edit mode ends ([#854](https://github.com/components-web-app/cwa-nuxt-module/pull/854))
 - The script policy allows only the inline scripts Nuxt and its modules add to the page ([#854](https://github.com/components-web-app/cwa-nuxt-module/pull/854))
 
 ## [2.0.0-alpha.88] - 2026-12-22

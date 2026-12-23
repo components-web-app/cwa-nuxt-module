@@ -148,8 +148,9 @@ export function useCwaFieldSaver(iri: MaybeRefOrGetter<string | undefined>, fiel
     const failure: FieldSaverFailure = {
       retry,
       reset: () => {
+        const target = at
         saver.failure = undefined
-        record((states, target) => states.cleared($cwa, target, field))
+        target && writeFieldStates(states => states.cleared($cwa, target, field))
       },
     }
     saver.failure = failure
@@ -181,7 +182,7 @@ export function useCwaFieldSaver(iri: MaybeRefOrGetter<string | undefined>, fiel
     remoteChange.value = undefined
     saver.conflict = undefined
     unregisterSaver()
-    touched && writeFieldStates(states => states.released($cwa, target, field, wasFlying))
+    touched && !saver.failure && writeFieldStates(states => states.released($cwa, target, field, wasFlying))
   })
 
   return {

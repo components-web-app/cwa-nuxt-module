@@ -749,6 +749,30 @@ describe('useCwaFieldSaver, for an editor whose text the site\'s server saves to
 
       expect(toastOf()).toMatchObject({ description: 'Your last edit to Body wasn\'t saved.' })
     })
+
+    test('a failure still shown when its editor unmounts, as Done unmounts it, stays not saved with its toast, whose Retry and Reset still work', async () => {
+      const page = editing({ selected: OTHER })
+      withToasts(page)
+      const retry = vi.fn()
+      const { saver, wrapper } = editor(ref(DRAFT), async () => false, 'Body')
+      saver.pending()
+      saver.saving()
+      saver.failed('Not saved', retry)
+      await settle()
+
+      wrapper.unmount()
+      mounted.splice(mounted.indexOf(wrapper), 1)
+      await settle()
+
+      expect(page.stateAt(DRAFT)).toMatchObject({ status: 'error' })
+      expect(toastOf()).toMatchObject({ description: 'Your last edit to Body wasn\'t saved.' })
+      action('Retry')!.onClick()
+      expect(retry).toHaveBeenCalledOnce()
+      action('Reset')!.onClick()
+      await settle()
+      expect(page.stateAt(DRAFT)).toBeUndefined()
+      expect(toastOf()).toBeUndefined()
+    })
   })
 
   describe('once its editor unmounts', () => {
