@@ -145,8 +145,9 @@ describe('the field saver and field model doubles, driving the playground\'s tes
     harness.select(DRAFT)
     const pageHolds = createCwaEditHolds(iri => harness.store.current.byId[iri]?.data?.publishedResource as string | undefined ?? iri)
     holds = pageHolds
-    const editor = mount(TestEditor, { props: { iri: DRAFT, field: 'html', transport, saveDelay: 250 }, attachTo: document.body })
-    mounted.push(editor)
+    const wrapper = mount(TestEditor, { props: { iri: DRAFT, field: 'html', transport, saveDelay: 250 }, attachTo: document.body })
+    mounted.push(wrapper)
+    const editor = wrapper.get<HTMLElement>('[data-testid="test-editor"]')
     const element = editor.element as HTMLElement
     const refused = () => {
       const event = new InputEvent('beforeinput', { cancelable: true, inputType: 'insertText', data: 'x' })
