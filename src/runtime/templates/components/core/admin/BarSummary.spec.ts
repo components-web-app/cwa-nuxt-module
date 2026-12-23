@@ -512,7 +512,7 @@ describe('BarSummary (#459)', () => {
     ['a component group', () => {
       iri.value = '/_/component_groups/g1'
       data.value = { '@id': iri.value, '_metadata': {} }
-    }, 'Group', 'A component group holds the components placed in it. It is not live itself: each of its components is.'],
+    }, 'Group', 'A component group holds the components placed in it. It isn\'t published itself: each of its components is published on its own.'],
     ['a resource that is not published separately', () => {
       iri.value = '/_/component_positions/p1'
       data.value = { '@id': iri.value, '_metadata': {} }
