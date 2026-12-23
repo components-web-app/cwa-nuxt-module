@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest'
-import { ref, nextTick } from 'vue'
+import { defineComponent, ref, nextTick, watch } from 'vue'
 import { mount, flushPromises, enableAutoUnmount } from '@vue/test-utils'
 import { consola } from 'consola'
 import ListContent from './ListContent.vue'
@@ -9,6 +9,7 @@ import Pagination from '#cwa/templates/components/core/ui/Pagination.vue'
 import { axe } from '../../../../../../test/utils/axe'
 import { drawsFocusRing } from '../../../../../../test/utils/focus-ring'
 import * as cwaComposable from '#cwa/composables/cwa'
+import { useListRoutes } from '#cwa-layer/_composables/useListRoutes'
 
 vi.mock('consola')
 
@@ -133,7 +134,7 @@ describe('ListContent', () => {
     mockCwa({ fetchImpl: vi.fn(() => makeFetchResponse([{ '@id': '/a' }])) })
     mountComponent()
     await flushPromises()
-    expect(fetchMock).toHaveBeenCalledWith({ path: '/_/routes', noQuery: true })
+    expect(fetchMock).toHaveBeenCalledWith({ path: '/_/routes?perPage=20', noQuery: true })
   })
 
   describe('fetched url', () => {
@@ -146,7 +147,7 @@ describe('ListContent', () => {
       mockRoute.query = { reference: 'my search', uiComponent: 'my search' }
       mountComponent()
       await flushPromises()
-      expect(fetchedPath()).toBe('/_/routes?reference=my+search&uiComponent=my+search')
+      expect(fetchedPath()).toBe('/_/routes?reference=my+search&uiComponent=my+search&perPage=20')
     })
 
     test('the sort parameter reaches the api', async () => {
@@ -154,7 +155,7 @@ describe('ListContent', () => {
       mockRoute.query = { 'order[createdAt]': 'desc' }
       mountComponent()
       await flushPromises()
-      expect(fetchedPath()).toBe('/_/routes?order%5BcreatedAt%5D=desc')
+      expect(fetchedPath()).toBe('/_/routes?order%5BcreatedAt%5D=desc&perPage=20')
     })
 
     test('page and perPage reach the api', async () => {
@@ -170,7 +171,7 @@ describe('ListContent', () => {
       mockRoute.query = { 'isTemplate[]': ['true', 'false'] }
       mountComponent()
       await flushPromises()
-      expect(fetchedPath()).toBe('/_/routes?isTemplate%5B%5D=true&isTemplate%5B%5D=false')
+      expect(fetchedPath()).toBe('/_/routes?isTemplate%5B%5D=true&isTemplate%5B%5D=false&perPage=20')
     })
 
     test('a fetch url with its own query gains the page query as one query string', async () => {
@@ -178,16 +179,16 @@ describe('ListContent', () => {
       mockRoute.query = { page: '2' }
       mountComponent({}, '/page_data/blog_articles?isTemplate=true')
       await flushPromises()
-      expect(fetchedPath()).toBe('/page_data/blog_articles?isTemplate=true&page=2')
+      expect(fetchedPath()).toBe('/page_data/blog_articles?isTemplate=true&page=2&perPage=20')
       expect(fetchedPath().split('?')).toHaveLength(2)
     })
 
     test('the fetch url keeps its own value for a parameter the page also has', async () => {
       mockCwa()
       mockRoute.query = { isTemplate: 'false' }
-      mountComponent({}, '/_/pages?isTemplate=true')
+      mountComponent({}, '/_/pages?isTemplate=true&perPage=20')
       await flushPromises()
-      expect(fetchedPath()).toBe('/_/pages?isTemplate=true')
+      expect(fetchedPath()).toBe('/_/pages?isTemplate=true&perPage=20')
     })
 
     test('the search value is also sent under each legacy search field', async () => {
@@ -195,7 +196,7 @@ describe('ListContent', () => {
       mockRoute.query = { search: 'my search' }
       mountComponent({}, '/_/layouts', ['reference', 'uiComponent'])
       await flushPromises()
-      expect(fetchedPath()).toBe('/_/layouts?search=my+search&reference=my+search&uiComponent=my+search')
+      expect(fetchedPath()).toBe('/_/layouts?search=my+search&perPage=20&reference=my+search&uiComponent=my+search')
     })
 
     test('the search value is sent alone when the list declares no legacy search fields', async () => {
@@ -203,7 +204,7 @@ describe('ListContent', () => {
       mockRoute.query = { search: 'my search' }
       mountComponent({}, '/_/layouts')
       await flushPromises()
-      expect(fetchedPath()).toBe('/_/layouts?search=my+search')
+      expect(fetchedPath()).toBe('/_/layouts?search=my+search&perPage=20')
     })
 
     test('a legacy search field already in the page query keeps its own value', async () => {
@@ -211,7 +212,7 @@ describe('ListContent', () => {
       mockRoute.query = { search: 'from search', reference: 'from reference' }
       mountComponent({}, '/_/layouts', ['reference', 'uiComponent'])
       await flushPromises()
-      expect(fetchedPath()).toBe('/_/layouts?search=from+search&reference=from+reference&uiComponent=from+search')
+      expect(fetchedPath()).toBe('/_/layouts?search=from+search&reference=from+reference&perPage=20&uiComponent=from+search')
     })
 
     test('legacy search fields add nothing when there is no search value', async () => {
@@ -219,7 +220,7 @@ describe('ListContent', () => {
       mockRoute.query = { page: '2' }
       mountComponent({}, '/_/layouts', ['reference', 'uiComponent'])
       await flushPromises()
-      expect(fetchedPath()).toBe('/_/layouts?page=2')
+      expect(fetchedPath()).toBe('/_/layouts?page=2&perPage=20')
     })
 
     test('the fetcher is told not to add the page query itself', async () => {
@@ -544,6 +545,76 @@ describe('ListContent', () => {
       mockRoute.query = { page: '2' }
       await flushPromises()
       expect(fetchMock.mock.calls.length).toBeGreaterThan(before)
+    })
+  })
+
+  describe('opening a list with no page size in the address (#861)', () => {
+    function landPerPageInTheAddress() {
+      return watch(models.perPageModel, (perPage) => {
+        setTimeout(() => {
+          mockRoute.query = { ...mockRoute.query, perPage: String(perPage) }
+        }, 5)
+      })
+    }
+
+    test('reads the list once, already with the default page size, and the page size reaching the address reads nothing more', async () => {
+      const stop = landPerPageInTheAddress()
+      mockCwa({ fetchImpl: vi.fn(() => makeFetchResponse([{ '@id': '/a' }], { totalItems: 1 })) })
+      const wrapper = mountComponent()
+      await flushPromises()
+      await new Promise(resolve => setTimeout(resolve, 20))
+      await flushPromises()
+      stop()
+
+      expect(mockRoute.query).toEqual({ perPage: '20' })
+      expect(fetchMock.mock.calls.map(([{ path }]) => path)).toEqual(['/_/routes?perPage=20'])
+      expect(wrapper.emitted('loaded')).toHaveLength(1)
+    })
+
+    test('the Pages list asks for its rows\' routes once', async () => {
+      const stop = landPerPageInTheAddress()
+      mockCwa({ fetchImpl: vi.fn(({ path }: { path: string }) => path.startsWith('/_/routes?pages') ? makeFetchResponse([]) : makeFetchResponse([{ '@id': '/_/pages/1', 'route': '/_/routes/1' }], { totalItems: 1 })) })
+      mount(defineComponent({
+        components: { ListContent },
+        setup: () => ({ load: useListRoutes('pages').load }),
+        template: `<ListContent fetch-url="/_/pages" @loaded="load">${itemSlot}</ListContent>`,
+      }), { attachTo: document.body })
+      await flushPromises()
+      await new Promise(resolve => setTimeout(resolve, 20))
+      await flushPromises()
+      stop()
+
+      expect(fetchMock.mock.calls.map(([{ path }]) => path)).toEqual(['/_/pages?perPage=20', '/_/routes?pages%5B%5D=%2F_%2Fpages%2F1&perPage=100'])
+    })
+
+    test('a page size already in the address is the one read', async () => {
+      mockCwa()
+      mockRoute.query = { perPage: '50' }
+      models.perPageModel.value = 50
+      mountComponent()
+      await flushPromises()
+      expect(fetchMock.mock.calls.map(([{ path }]) => path)).toEqual(['/_/routes?perPage=50'])
+    })
+
+    test('changing the page size in the address reads the list again', async () => {
+      mockCwa()
+      mountComponent()
+      await flushPromises()
+      mockRoute.query = { perPage: '50' }
+      await flushPromises()
+      expect(fetchMock.mock.calls.map(([{ path }]) => path)).toEqual(['/_/routes?perPage=20', '/_/routes?perPage=50'])
+    })
+
+    test('going back to the first page from the second reads it again', async () => {
+      mockCwa()
+      mockRoute.query = { perPage: '20' }
+      mountComponent()
+      await flushPromises()
+      mockRoute.query = { perPage: '20', page: '2' }
+      await flushPromises()
+      mockRoute.query = { perPage: '20' }
+      await flushPromises()
+      expect(fetchMock.mock.calls.map(([{ path }]) => path)).toEqual(['/_/routes?perPage=20', '/_/routes?perPage=20&page=2', '/_/routes?perPage=20'])
     })
   })
 
