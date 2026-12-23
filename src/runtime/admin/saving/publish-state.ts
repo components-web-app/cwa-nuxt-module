@@ -5,6 +5,10 @@ import type Cwa from '#cwa/cwa'
 import { getPublishedResourceState } from '#cwa/resources/resource-utils'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 import { showBarIssue } from '#cwa/admin/editing/inline-editors'
+import { tryUseNuxtApp } from '#app/nuxt'
+import { useCwaConfirm } from '#cwa/composables/cwa-confirm'
+import { realtimeView } from '#cwa/resources/realtime-view'
+import { publishOverLiveConfirm } from '#cwa/admin/realtime/other-version'
 
 export type PublishAction = 'Publish now' | 'Schedule'
 
@@ -15,6 +19,8 @@ const FAILED = 'publishFailed'
 
 export function usePublishState($cwa: Cwa, iri: Ref<string | undefined>, given?: Ref<CwaResource | undefined>) {
   const stack = $cwa.admin.resourceStackManager
+  const nuxtApp = tryUseNuxtApp()
+  let asking = false
   const resource = computed(() => given ? given.value : iri.value ? $cwa.resources.getResource(iri.value).value?.data : undefined)
   const published = computed(() => resource.value ? getPublishedResourceState({ data: resource.value }) : undefined)
 
@@ -56,7 +62,7 @@ export function usePublishState($cwa: Cwa, iri: Ref<string | undefined>, given?:
 
   async function save(publishedAt: string | null) {
     const endpoint = iri.value
-    if (!endpoint || saving.value) {
+    if (!endpoint || saving.value || asking) {
       return
     }
     const persisted = resource.value?._metadata?.persisted !== false
@@ -77,13 +83,26 @@ export function usePublishState($cwa: Cwa, iri: Ref<string | undefined>, given?:
     }
   }
 
-  function run() {
-    if (action.value === 'Publish now') {
-      return save('now')
-    }
-    const chosen = scheduleValue.value
-    if (action.value !== 'Schedule' || !chosen) {
+  async function goesOverLive(endpoint: string) {
+    const view = await realtimeView($cwa).load()
+    const options = publishOverLiveConfirm(view?.inOtherVersion(endpoint) ?? [])
+    return !options || await nuxtApp!.runWithContext(() => useCwaConfirm())(options)
+  }
+
+  async function run() {
+    const endpoint = iri.value
+    const chosen = action.value === 'Publish now' ? 'now' : action.value === 'Schedule' ? scheduleValue.value : undefined
+    if (!endpoint || !chosen || saving.value || asking) {
       return
+    }
+    asking = true
+    try {
+      if (!await goesOverLive(endpoint)) {
+        return
+      }
+    }
+    finally {
+      asking = false
     }
     return save(due(chosen))
   }
@@ -94,7 +113,7 @@ export function usePublishState($cwa: Cwa, iri: Ref<string | undefined>, given?:
   }
 
   function cancelSchedule() {
-    if (saving.value) {
+    if (saving.value || asking) {
       return
     }
     stack.setState(SCHEDULE_VALUE, undefined)

@@ -2,6 +2,35 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { reactive, ref } from 'vue'
 import { usePublishState } from './publish-state'
 
+const confirm = vi.hoisted(() => vi.fn())
+const live = vi.hoisted(() => ({ peers: [] as Record<string, unknown>[], askedAbout: [] as string[] }))
+
+vi.mock('#cwa/composables/cwa-confirm', () => ({ useCwaConfirm: () => confirm }))
+vi.mock('#app/nuxt', () => ({ tryUseNuxtApp: () => ({ runWithContext: (run: () => unknown) => run() }) }))
+vi.mock('#cwa/resources/realtime-view', () => ({
+  realtimeView: () => ({
+    load: async () => ({
+      inOtherVersion: (iri: string) => {
+        live.askedAbout.push(iri)
+        return live.peers
+      },
+    }),
+  }),
+}))
+
+const SAM = { user: { id: '/users/sam', name: 'Sam' }, isSelf: false }
+const ME = { user: { id: '/users/me', name: 'Me' }, isSelf: true }
+
+const settled = () => new Promise(resolve => setTimeout(resolve, 0))
+
+function answer() {
+  let resolve: (went: boolean) => void = () => {}
+  confirm.mockImplementationOnce(() => new Promise<boolean>((done) => {
+    resolve = done
+  }))
+  return (went: boolean) => resolve(went)
+}
+
 const NOW = new Date('2026-09-25T12:00:00Z')
 
 function setup(data: Record<string, any>) {
@@ -35,6 +64,9 @@ describe('usePublishState (#459)', () => {
   })
   afterEach(() => {
     vi.useRealTimers()
+    confirm.mockReset()
+    live.peers = []
+    live.askedAbout = []
   })
 
   test('a draft not being scheduled publishes now, sending "now" for the API\'s clock (#381), and is saving until the request ends', async () => {
@@ -42,6 +74,7 @@ describe('usePublishState (#459)', () => {
 
     expect(publish.action.value).toBe('Publish now')
     const running = publish.run()
+    await settled()
     expect(updateResource).toHaveBeenCalledWith({ endpoint: '/component/c1', data: { publishedAt: 'now' }, retry: expect.any(Function), onHeld: expect.any(Function) })
     expect(publish.saving.value).toBe(true)
     finish()
@@ -49,25 +82,27 @@ describe('usePublishState (#459)', () => {
     expect(publish.saving.value).toBe(false)
   })
 
-  test('scheduling sends the chosen time, and nothing until one is chosen', () => {
+  test('scheduling sends the chosen time, and nothing until one is chosen', async () => {
     const { publish, updateResource } = setup(draft())
 
     publish.scheduling.value = true
     expect(publish.action.value).toBe('Schedule')
-    publish.run()
+    await publish.run()
     expect(updateResource).not.toHaveBeenCalled()
 
     publish.scheduleValue.value = '2026-10-01T08:00:00.000Z'
     publish.run()
+    await settled()
     expect(updateResource).toHaveBeenCalledWith({ endpoint: '/component/c1', data: { publishedAt: '2026-10-01T08:00:00.000Z' }, retry: expect.any(Function), onHeld: expect.any(Function) })
   })
 
-  test('a chosen time already past when saved publishes now (#381)', () => {
+  test('a chosen time already past when saved publishes now (#381)', async () => {
     const { publish, updateResource } = setup(draft())
 
     publish.scheduling.value = true
     publish.scheduleValue.value = '2026-09-25T11:00:00.000Z'
     publish.run()
+    await settled()
     expect(updateResource).toHaveBeenCalledWith({ endpoint: '/component/c1', data: { publishedAt: 'now' }, retry: expect.any(Function), onHeld: expect.any(Function) })
   })
 
@@ -85,6 +120,7 @@ describe('usePublishState (#459)', () => {
     const { publish, updateResource, finish } = setup(draft())
 
     const first = publish.run()
+    await settled()
     finish()
     await first
     expect(publish.failed.value).toBe(true)
@@ -101,6 +137,7 @@ describe('usePublishState (#459)', () => {
     const { publish, updateResource, finish } = setup(draft())
 
     const first = publish.run()
+    await settled()
     finish()
     await first
     const { retry } = (updateResource.mock.calls[0] as unknown as [{ retry: () => Promise<void> }])[0]
@@ -119,6 +156,7 @@ describe('usePublishState (#459)', () => {
     publish.scheduleValue.value = '2026-09-25T12:05:00.000Z'
 
     const first = publish.run()
+    await settled()
     finish()
     await first
     vi.setSystemTime(new Date('2026-09-25T12:10:00Z'))
@@ -127,12 +165,13 @@ describe('usePublishState (#459)', () => {
     expect(updateResource).toHaveBeenLastCalledWith({ endpoint: '/component/c1', data: { publishedAt: 'now' }, retry: expect.any(Function), onHeld: expect.any(Function) })
   })
 
-  test('a second press while publishing sends nothing more', () => {
+  test('a second press while publishing sends nothing more', async () => {
     const { publish, updateResource } = setup(draft())
 
     publish.run()
     publish.run()
     publish.cancelSchedule()
+    await settled()
 
     expect(updateResource).toHaveBeenCalledTimes(1)
   })
@@ -142,5 +181,159 @@ describe('usePublishState (#459)', () => {
 
     expect(publish.action.value).toBeUndefined()
     expect(publish.scheduledAt.value).toBeUndefined()
+  })
+
+  describe('publishing over someone in the live version', () => {
+    test('asks nothing and publishes with nobody else in the live version', async () => {
+      const { publish, updateResource } = setup(draft())
+
+      publish.run()
+      await settled()
+
+      expect(live.askedAbout).toStrictEqual(['/component/c1'])
+      expect(confirm).not.toHaveBeenCalled()
+      expect(updateResource).toHaveBeenCalledTimes(1)
+    })
+
+    test('asks nothing when only your other window has the live version', async () => {
+      live.peers = [{ ...ME, state: 'editing' }]
+      const { publish, updateResource } = setup(draft())
+
+      publish.run()
+      await settled()
+
+      expect(confirm).not.toHaveBeenCalled()
+      expect(updateResource).toHaveBeenCalledTimes(1)
+    })
+
+    test('asks before publishing over someone editing the live version, Cancel first, Publish not a danger', async () => {
+      live.peers = [{ ...SAM, state: 'editing' }]
+      const { publish } = setup(draft())
+      const went = answer()
+
+      publish.run()
+      await settled()
+
+      expect(confirm).toHaveBeenCalledWith({ title: 'Publish over Sam\'s changes?', description: 'Sam is editing the live version.', keep: 'Cancel', go: 'Publish', tone: 'accent' })
+      went(false)
+    })
+
+    test('Cancel publishes nothing and leaves the draft as it was', async () => {
+      live.peers = [{ ...SAM, state: 'selected' }]
+      const { publish, updateResource } = setup(draft())
+      confirm.mockResolvedValueOnce(false)
+
+      const saved = await publish.run()
+
+      expect(saved).toBeUndefined()
+      expect(updateResource).not.toHaveBeenCalled()
+      expect(publish.saving.value).toBe(false)
+      expect(publish.failed.value).toBe(false)
+    })
+
+    test('Publish publishes once, as without the question', async () => {
+      live.peers = [{ ...SAM, state: 'selected' }]
+      const { publish, updateResource, finish } = setup(draft())
+      confirm.mockResolvedValueOnce(true)
+
+      const running = publish.run()
+      await settled()
+      finish({ '@id': '/component/c1' })
+      await running
+
+      expect(updateResource).toHaveBeenCalledTimes(1)
+      expect(updateResource).toHaveBeenCalledWith({ endpoint: '/component/c1', data: { publishedAt: 'now' }, retry: expect.any(Function), onHeld: expect.any(Function) })
+    })
+
+    test('nothing is sent, flushed or held while the question is open, and the button does not read as publishing', async () => {
+      live.peers = [{ ...SAM, state: 'editing' }]
+      const { publish, updateResource } = setup(draft())
+      const went = answer()
+
+      publish.run()
+      await settled()
+      expect(confirm).toHaveBeenCalledTimes(1)
+      expect(updateResource).not.toHaveBeenCalled()
+      expect(publish.saving.value).toBe(false)
+
+      went(true)
+      await settled()
+      expect(updateResource).toHaveBeenCalledTimes(1)
+    })
+
+    test('a second press while the question is open asks nothing more and sends nothing more', async () => {
+      live.peers = [{ ...SAM, state: 'editing' }]
+      const { publish, updateResource } = setup(draft())
+      const went = answer()
+
+      publish.run()
+      await settled()
+      publish.run()
+      publish.cancelSchedule()
+      await settled()
+      expect(confirm).toHaveBeenCalledTimes(1)
+      expect(updateResource).not.toHaveBeenCalled()
+
+      went(true)
+      await settled()
+      expect(updateResource).toHaveBeenCalledTimes(1)
+    })
+
+    test('Retry while the question is open sends nothing', async () => {
+      const { publish, updateResource, finish } = setup(draft())
+      const first = publish.run()
+      await settled()
+      finish()
+      await first
+      live.peers = [{ ...SAM, state: 'editing' }]
+      const went = answer()
+
+      publish.run()
+      await settled()
+      publish.retry()
+
+      expect(updateResource).toHaveBeenCalledTimes(1)
+      went(false)
+    })
+
+    test('Schedule asks too, then sends the chosen time', async () => {
+      live.peers = [{ ...SAM, state: 'editing' }]
+      const { publish, updateResource } = setup(draft())
+      publish.scheduling.value = true
+      publish.scheduleValue.value = '2026-10-01T08:00:00.000Z'
+      confirm.mockResolvedValueOnce(true)
+
+      publish.run()
+      await settled()
+
+      expect(confirm).toHaveBeenCalledTimes(1)
+      expect(updateResource).toHaveBeenCalledWith(expect.objectContaining({ data: { publishedAt: '2026-10-01T08:00:00.000Z' } }))
+    })
+
+    test('a scheduled time that passes while the question is open publishes now (#381)', async () => {
+      live.peers = [{ ...SAM, state: 'editing' }]
+      const { publish, updateResource } = setup(draft())
+      publish.scheduling.value = true
+      publish.scheduleValue.value = '2026-09-25T12:05:00.000Z'
+      const went = answer()
+
+      publish.run()
+      await settled()
+      vi.setSystemTime(new Date('2026-09-25T12:10:00Z'))
+      went(true)
+      await settled()
+
+      expect(updateResource).toHaveBeenCalledWith(expect.objectContaining({ data: { publishedAt: 'now' } }))
+    })
+
+    test('Cancel schedule never asks', async () => {
+      live.peers = [{ ...SAM, state: 'editing' }]
+      const { publish, updateResource } = setup(draft('2026-10-01T08:00:00+00:00'))
+
+      publish.cancelSchedule()
+
+      expect(confirm).not.toHaveBeenCalled()
+      expect(updateResource).toHaveBeenCalledWith(expect.objectContaining({ data: { publishedAt: null } }))
+    })
   })
 })

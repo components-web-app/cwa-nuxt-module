@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { otherVersionNote, otherVersionPart } from './other-version'
+import { otherVersionNote, otherVersionPart, publishOverLiveConfirm } from './other-version'
 
 const SAM = { user: { id: '/users/sam', name: 'Sam' }, isSelf: false }
 const ALEX = { user: { id: '/users/alex', name: 'Alex' }, isSelf: false }
@@ -60,5 +60,45 @@ describe('otherVersionPart (#855)', () => {
   test('is what one person in a list is doing in the other version', () => {
     expect(otherVersionPart(true, 'draft')).toBe('editing the draft')
     expect(otherVersionPart(false, 'published')).toBe('has the live version open')
+  })
+})
+
+describe('publishOverLiveConfirm', () => {
+  const confirmFor = (title: string, description: string) => ({ title, description, keep: 'Cancel', go: 'Publish', tone: 'accent' })
+
+  test('asks nothing with nobody in the live version', () => {
+    expect(publishOverLiveConfirm([])).toBeUndefined()
+  })
+
+  test('asks nothing when only your other window is in the live version', () => {
+    expect(publishOverLiveConfirm([{ ...ME, state: 'editing' }])).toBeUndefined()
+  })
+
+  test('names one person editing the live version', () => {
+    expect(publishOverLiveConfirm([{ ...SAM, state: 'editing' }])).toStrictEqual(confirmFor('Publish over Sam\'s changes?', 'Sam is editing the live version.'))
+  })
+
+  test('names one person with the live version open', () => {
+    expect(publishOverLiveConfirm([{ ...SAM, state: 'selected' }])).toStrictEqual(confirmFor('Publish over Sam\'s changes?', 'Sam has the live version open.'))
+  })
+
+  test('names two people', () => {
+    expect(publishOverLiveConfirm([{ ...SAM, state: 'editing' }, { ...ALEX, state: 'selected' }])).toStrictEqual(confirmFor('Publish over Sam and Alex\'s changes?', 'Sam and Alex are in the live version.'))
+  })
+
+  test('names three people with commas and and', () => {
+    expect(publishOverLiveConfirm([{ ...SAM, state: 'editing' }, { ...ALEX, state: 'selected' }, { ...JO, state: 'selected' }])).toStrictEqual(confirmFor('Publish over Sam, Alex and Jo\'s changes?', 'Sam, Alex and Jo are in the live version.'))
+  })
+
+  test('calls someone with no name Someone', () => {
+    expect(publishOverLiveConfirm([{ user: { id: '/users/x' }, isSelf: false, state: 'selected' }])).toStrictEqual(confirmFor('Publish over Someone\'s changes?', 'Someone has the live version open.'))
+  })
+
+  test('leaves your other window out beside someone else', () => {
+    expect(publishOverLiveConfirm([{ ...ME, state: 'editing' }, { ...SAM, state: 'editing' }])).toStrictEqual(confirmFor('Publish over Sam\'s changes?', 'Sam is editing the live version.'))
+  })
+
+  test('counts one person once across their windows', () => {
+    expect(publishOverLiveConfirm([{ ...SAM, state: 'selected' }, { ...SAM, state: 'editing' }])).toStrictEqual(confirmFor('Publish over Sam\'s changes?', 'Sam is editing the live version.'))
   })
 })
