@@ -4,6 +4,7 @@ import { focusRing } from '#cwa/templates/components/core/ui/focus-ring'
 import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
 import CwaUiRemoteChangeConflict from '../../ui/RemoteChangeConflict.vue'
 import { useFieldModel } from './field-context'
+import { BUSY_TEXT } from '#cwa/admin/publish-permission'
 import { useCwa } from '#cwa/composables/cwa'
 import { useCwaInlineEditor } from '#cwa/composables/cwa-inline-editor'
 import { focusAtEnd } from '#cwa/utils/focus-at-end'
@@ -35,7 +36,12 @@ const remoteChange = computed(() => props.model.remoteChange.value)
 const $cwa = useCwa()
 const failed = computed(() => props.model.state?.value.status === 'error')
 const failedId = useId()
-const invalid = computed(() => failed.value ? { 'aria-invalid': 'true' as const, 'aria-describedby': failedId } : {})
+const busy = computed(() => props.model.busy?.value || undefined)
+const busyId = useId()
+const invalid = computed(() => ({
+  ...(failed.value && { 'aria-invalid': 'true' as const }),
+  ...((failed.value || busy.value) && { 'aria-describedby': [failed.value && failedId, busy.value && busyId].filter(Boolean).join(' ') }),
+}))
 
 function singleLine(source: string) {
   return source.replace(/\r\n|[\r\n\u2028\u2029]/g, ' ')
@@ -233,6 +239,11 @@ useCwaInlineEditor(props.model, root, { focus: start, label: props.label })
       :id="failedId"
       class="cwa:sr-only"
     >Not saved. Press Escape for Retry and Reset.</span>
+    <span
+      v-if="busy"
+      :id="busyId"
+      class="cwa:sr-only"
+    >{{ BUSY_TEXT[busy] }}</span>
     <CwaUiRemoteChangeConflict
       v-if="remoteChange"
       :change="remoteChange"

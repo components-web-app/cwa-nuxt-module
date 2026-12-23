@@ -22,6 +22,7 @@ const usageResponses = new Map<string, Promise<unknown>>()
 const storedResources = new Map<string, Record<string, any>>()
 const closestStackItems = new Map<string, string>()
 const canPublish = ref(true)
+const holds = ref(0)
 
 const mockCwa = {
   fetch: vi.fn(({ path }: { path: string }) => ({
@@ -39,6 +40,15 @@ const mockCwa = {
     deleteResource: vi.fn(async () => undefined),
     updateResource: vi.fn(async () => undefined),
     queueComponentGroupWrite: vi.fn(async (_groupIri: string, write: () => Promise<unknown>) => write()),
+    settleAll: vi.fn(async (_iri: string) => {}),
+    holdEdits: vi.fn((_iri: string, _reason: string) => {
+      holds.value++
+      let released = false
+      return () => {
+        released || holds.value--
+        released = true
+      }
+    }),
   },
   admin: {
     emptyStack: vi.fn(),
@@ -691,6 +701,7 @@ describe('Info tab — where the API has a Trash', () => {
     mocks.confirmChoice.mockReset()
     mocks.hasTrash.mockReset().mockResolvedValue(false)
     mocks.moveToTrash.mockReset().mockResolvedValue(true)
+    mockCwa.resourcesManager.settleAll.mockReset().mockResolvedValue(undefined)
     canPublish.value = true
   })
 
@@ -763,6 +774,49 @@ describe('Info tab — where the API has a Trash', () => {
     revealChoosing('here')
     await clickDelete()
     expect(mocks.moveToTrash.mock.calls).toEqual([['/component/abc', 'Text', [P1]]])
+  })
+
+  test('Delete waits for a save in flight, and offers Permanently delete draft for the draft that save created', async () => {
+    usedIn([P1])
+    usageResponses.set('/component/draft/usage', usageResponses.get('/component/abc/usage')!)
+    mockCwa.resourcesManager.settleAll.mockImplementationOnce(async () => {
+      iri.value = '/component/draft'
+      resourceData.value = { '@id': '/component/draft', '_metadata': { persisted: true, publishable: { published: false } }, 'publishedResource': '/component/abc' }
+    })
+    revealChoosing('extra')
+    await clickDelete()
+    expect(mockCwa.resourcesManager.settleAll).toHaveBeenCalledExactlyOnceWith('/component/abc')
+    expect(asked()).toMatchObject({ extra: 'Permanently delete draft', go: 'Move to Trash' })
+    expect(mocks.moveToTrash).not.toHaveBeenCalled()
+    expect(mockCwa.resourcesManager.deleteResource.mock.calls).toEqual([[expect.objectContaining({ endpoint: '/component/draft' }), true]])
+  })
+
+  test('Delete holds new typing on the component from before it waits for saves until the delete has finished', async () => {
+    usedIn([P1])
+    const heldWhen: Record<string, number> = {}
+    mockCwa.resourcesManager.settleAll.mockImplementationOnce(async () => {
+      heldWhen.settling = holds.value
+    })
+    mocks.moveToTrash.mockImplementationOnce(async () => {
+      heldWhen.deleting = holds.value
+      return true
+    })
+    await clickDelete()
+    expect(mockCwa.resourcesManager.holdEdits).toHaveBeenCalledExactlyOnceWith('/component/abc', 'deleting')
+    expect(heldWhen).toEqual({ settling: 1, deleting: 1 })
+    expect(holds.value).toBe(0)
+  })
+
+  test('a Delete after a failed save still offers its choices, and Permanently delete draft discards the draft', async () => {
+    draftOf('/component/live')
+    usedIn([P1])
+    usageResponses.set('/component/live/usage', usageResponses.get('/component/abc/usage')!)
+    mockCwa.resourcesManager.settleAll.mockResolvedValueOnce(undefined)
+    revealChoosing('extra')
+    await clickDelete()
+    expect(asked()).toMatchObject({ extra: 'Permanently delete draft' })
+    expect(mockCwa.resourcesManager.deleteResource.mock.calls).toEqual([[expect.objectContaining({ endpoint: '/component/abc' }), true]])
+    expect(holds.value).toBe(0)
   })
 
   test('a draft of a live component still asks: the draft alone is deleted for good, the entire component goes to Trash', async () => {

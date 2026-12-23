@@ -4,6 +4,7 @@ import type Cwa from '#cwa/cwa'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 import type { FocusedPeer } from '#cwa/admin/realtime/presence'
 import type { CwaFieldState } from '#cwa/storage/stores/resources/state'
+import type { BusyReason } from '#cwa/resources/resources-manager'
 
 export interface RemoteUser {
   id: string
@@ -38,6 +39,7 @@ export interface ResourceModelField<T = unknown> {
   blur?: () => void
   state?: { readonly value: CwaFieldState }
   readOnly?: { readonly value: boolean }
+  busy?: { readonly value: BusyReason | false }
   retry?: () => Promise<void>
   reset?: () => Promise<void>
   invalid?: (message?: string) => void

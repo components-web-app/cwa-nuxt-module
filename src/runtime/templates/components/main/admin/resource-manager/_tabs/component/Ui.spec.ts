@@ -24,6 +24,7 @@ const mockCwa = {
     findPublishedComponentIri: (at: string) => computed(() => store.published[at] ?? at),
   },
   resourcesManager: {
+    isBusy: () => false,
     getWaitForRequestPromise: vi.fn().mockResolvedValue(undefined),
     updateResource: mockUpdateResource,
     registerPendingUpdate: vi.fn(() => () => {}),

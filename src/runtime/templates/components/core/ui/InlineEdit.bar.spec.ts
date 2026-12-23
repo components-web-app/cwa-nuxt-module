@@ -24,6 +24,7 @@ vi.mock('#cwa/composables/cwa', async () => {
       isIriPublishableEquivalent: () => false,
     },
     resourcesManager: {
+      isBusy: () => false,
       getWaitForRequestPromise: () => Promise.resolve(),
       registerPendingUpdate: () => () => {},
       updateResource: (event: { endpoint: string, data: Record<string, unknown> }) => new Promise((resolve) => {

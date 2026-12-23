@@ -9,6 +9,8 @@ import { useCwaFieldSaver } from '#cwa/composables/cwa-field-saver'
 import RemoteChangeConflict from '#cwa/templates/components/ui/RemoteChangeConflict.vue'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 import { findFailedFieldSaver } from '#cwa/resources/field-savers'
+import FailedSaveToasts from '#cwa/templates/components/main/admin/header/_parts/FailedSaveToasts.vue'
+import type { CwaToastOptions } from '#cwa/admin/toaster'
 import { editingCwa, realtimeHooks } from './realtime-harness'
 
 const appCwa = vi.hoisted(() => ({ current: undefined as unknown }))
@@ -17,9 +19,14 @@ vi.mock('#app/nuxt', () => ({ useNuxtApp: () => ({ vueApp: { _container: null } 
 vi.mock('#cwa/templates/components/main/admin/resource-manager/_parts/ComponentFocus.vue', () => ({
   default: { name: 'ComponentFocus', render: () => null },
 }))
+vi.mock('#build/cwa-config', () => ({ resourcesConfig: { HtmlContent: { name: 'Text' } } }))
+vi.mock('#app/composables/router', () => ({ useRouter: () => ({ currentRoute: ref({ fullPath: '/' }), resolve: vi.fn(), push: vi.fn() }) }))
+const toasts = vi.hoisted(() => ({ open: new Map<string, any>(), show: vi.fn(), dismiss: vi.fn() }))
+vi.mock('#cwa/composables/cwa-toast', () => ({ useCwaToast: () => toasts }))
 
 const LIVE = '/component/html_contents/live'
 const DRAFT = '/component/html_contents/draft'
+const OTHER = '/component/titles/other'
 
 const hooks = realtimeHooks()
 
@@ -74,6 +81,36 @@ afterEach(async () => {
 })
 
 describe('useCwaFieldSaver, for an editor whose text the site\'s server saves to the API', () => {
+  describe('busy, which an editor reads to stop new typing while the component is published', () => {
+    test('is publishing from before the flush until the publish\'s answer is stored, then free', async () => {
+      const page = editing()
+      const seen: unknown[] = []
+      const { saver } = editor(ref(DRAFT), async () => {
+        seen.push(saver.busy.value)
+        return draft(2, '<p>Typed</p>')
+      })
+      saver.pending()
+      expect(saver.busy.value).toBe(false)
+      const publishing = page.publish()
+      expect(saver.busy.value).toBe('publishing')
+      await publishing
+      await settle()
+      expect(seen).toEqual(['publishing'])
+      expect(page.publishes()).toHaveLength(1)
+      expect(saver.busy.value).toBe(false)
+    })
+
+    test('is free again when a flush that fails holds the publish, so the editor can answer Retry', async () => {
+      const page = editing()
+      const { saver } = editor(ref(DRAFT), async () => false)
+      saver.pending()
+      await page.publish()
+      await settle()
+      expect(page.publishes()).toHaveLength(0)
+      expect(saver.busy.value).toBe(false)
+    })
+  })
+
   describe('Publish with typing the server has not saved yet', () => {
     test('asks the server to save first, then publishes with the version that save answered with', async () => {
       const page = editing()
@@ -626,6 +663,91 @@ describe('useCwaFieldSaver, for an editor whose text the site\'s server saves to
       expect(saver.remoteChange.value).toBeUndefined()
       expect(await page.publish()).toMatchObject({ '@id': LIVE })
       expect(flush).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('a failure while the bar shows another resource raises the failed-save toast, as a field model\'s does', () => {
+    const toastOf = () => toasts.open.get(`cwa-save-failed-${DRAFT}`) as CwaToastOptions | undefined
+    const action = (label: string) => toastOf()?.actions?.find(each => each.label === label)
+
+    function withToasts(page: ReturnType<typeof editing>) {
+      Object.assign(page.$cwa.resources as object, { isIriPublishableEquivalent: (a: string, b: string) => page.store.isIriPublishableEquivalent(a, b) })
+      toasts.show.mockImplementation((options: CwaToastOptions) => toasts.open.set(options.id!, options))
+      toasts.dismiss.mockImplementation((id: string) => toasts.open.delete(id))
+      mounted.push(mount(FailedSaveToasts))
+    }
+
+    beforeEach(() => {
+      toasts.open.clear()
+    })
+
+    test('a failure while another component is selected raises one toast naming the saver\'s label, whose Retry runs the saver\'s retry', async () => {
+      const page = editing({ selected: OTHER })
+      withToasts(page)
+      const retry = vi.fn()
+      const { saver } = editor(ref(DRAFT), async () => false, 'Body')
+      saver.pending()
+      saver.saving()
+      saver.failed('Hocuspocus could not reach the API.', retry)
+      await settle()
+
+      expect(toastOf()).toMatchObject({ tone: 'error', description: 'Your last edit to Body wasn\'t saved.' })
+      action('Retry')!.onClick()
+      expect(retry).toHaveBeenCalledOnce()
+    })
+
+    test('a saver with no label is named by its field', async () => {
+      const page = editing({ selected: OTHER })
+      withToasts(page)
+      const { saver } = editor(ref(DRAFT), async () => false)
+      saver.failed('Not saved')
+      await settle()
+
+      expect(toastOf()?.description).toBe('Your last edit to html wasn\'t saved.')
+    })
+
+    test('a failure with no retry offers Reset but no Retry, and Reset clears the error', async () => {
+      const page = editing({ selected: OTHER })
+      withToasts(page)
+      const { saver } = editor(ref(DRAFT), async () => false, 'Body')
+      saver.failed('Not saved')
+      await settle()
+
+      expect(toastOf()?.actions?.map(each => each.label)).not.toContain('Retry')
+      action('Reset')!.onClick()
+      await settle()
+      expect(page.stateAt(DRAFT)).toBeUndefined()
+      expect(toastOf()).toBeUndefined()
+    })
+
+    test('the toast goes once a later save of the field succeeds', async () => {
+      const page = editing({ selected: OTHER })
+      withToasts(page)
+      const { saver } = editor(ref(DRAFT), async () => false, 'Body')
+      saver.failed('Not saved', vi.fn())
+      await settle()
+      expect(toastOf()).toBeDefined()
+
+      saver.pending()
+      saver.saving()
+      saver.saved()
+      await settle()
+
+      expect(toastOf()).toBeUndefined()
+    })
+
+    test('no toast while the bar shows the resource, its live version included, and deselecting it raises one', async () => {
+      const page = editing({ selected: LIVE })
+      withToasts(page)
+      const { saver } = editor(ref(DRAFT), async () => false, 'Body')
+      saver.failed('Not saved', vi.fn())
+      await settle()
+      expect(toastOf()).toBeUndefined()
+
+      page.select(OTHER)
+      await settle()
+
+      expect(toastOf()).toMatchObject({ description: 'Your last edit to Body wasn\'t saved.' })
     })
   })
 

@@ -51,6 +51,7 @@ export function useCwaResourceModel<T, S = T>(iri: Ref<string | undefined>, prop
   const resource = computed(() => iri.value ? $cwa.resources.getResource(iri.value).value : undefined)
 
   const readOnly = computed(() => !!iri.value && $cwa.resources.viewedIri === iri.value)
+  const busy = computed(() => iri.value ? $cwa.resourcesManager.isBusy(iri.value) : false)
 
   const { endpoint } = useCwaResourceEndpoint(iri)
 
@@ -380,7 +381,7 @@ export function useCwaResourceModel<T, S = T>(iri: Ref<string | undefined>, prop
       return storeValue.value
     },
     set(value) {
-      if (!readOnly.value) {
+      if (!readOnly.value && !busy.value) {
         localValue.value = value
       }
     },
@@ -464,6 +465,7 @@ export function useCwaResourceModel<T, S = T>(iri: Ref<string | undefined>, prop
   return {
     state,
     readOnly,
+    busy,
     retry,
     reset,
     invalid,

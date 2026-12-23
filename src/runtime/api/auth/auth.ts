@@ -50,6 +50,7 @@ interface ResetPasswordEvent extends BaseTokenUserEvent {
   }
 }
 
+const SIGN_OUT_SETTLE_MS = 10_000
 const SIGN_OUT_RETRY_DELAYS = [1000, 2000]
 const SIGN_OUT_RETRY_STATUSES = [502, 503, 504]
 
@@ -77,6 +78,7 @@ export default class Auth {
     resourcesStoreDefinition: ResourcesStore,
     fetcherStoreDefinition: FetcherStore,
     private readonly authCookie: CookieRef<string | null>,
+    private readonly settleWrites: () => Promise<unknown> = () => Promise.resolve(),
   ) {
     this.loading = ref(false)
     this._authStore = authStoreDefinition.useStore()
@@ -239,6 +241,11 @@ export default class Auth {
     this.loading.value = true
     const cancelledReads = this.fetcher.cancelReads()
     try {
+      let timer: ReturnType<typeof setTimeout> | undefined
+      await Promise.race([this.settleWrites().catch(() => {}), new Promise((resolve) => {
+        timer = setTimeout(resolve, SIGN_OUT_SETTLE_MS)
+      })])
+      clearTimeout(timer)
       for (const wait of [...SIGN_OUT_RETRY_DELAYS, undefined]) {
         try {
           const result = await this.cwaFetch.fetch('/logout', {

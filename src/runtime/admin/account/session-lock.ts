@@ -409,7 +409,7 @@ export class SessionLock {
       return
     }
     const refused = this.state.reason === 'enrolled' || this.state.reason === 'skipped' ? [401, 403] : [401]
-    this.retries = [...failedSaves(this.$cwa).values()].filter(save => refused.includes(this.$cwa.resources.getResource(save.iri).value?.fieldStates?.[save.field]?.error?.status as number))
+    this.retries = [...failedSaves(this.$cwa).values()].filter(save => save.retry && refused.includes(this.$cwa.resources.getResource(save.iri).value?.fieldStates?.[save.field]?.error?.status as number))
     this.state.retryable = this.retries.length
     this.ending = undefined
     this.dismissed = undefined
@@ -420,7 +420,7 @@ export class SessionLock {
   }
 
   public retryFailed() {
-    this.retries.splice(0).forEach(save => save.retry())
+    this.retries.splice(0).forEach(save => save.retry?.())
     this.state.retryable = 0
   }
 

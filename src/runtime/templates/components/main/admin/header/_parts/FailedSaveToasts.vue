@@ -157,7 +157,7 @@ watch(pending, ({ resolved, groups }) => {
       description: `Your last edit to ${listOf(labels)} wasn't saved.`,
       actions: [
         ...(group.canShow ? [{ label: 'Show me', primary: true, onClick: () => showMe(group.iri) }] : []),
-        { label: 'Retry', onClick: () => group.saves.forEach(save => save.retry()) },
+        ...(group.saves.some(save => save.retry) ? [{ label: 'Retry', onClick: () => group.saves.forEach(save => save.retry?.()) }] : []),
         { label: 'Reset', onClick: () => group.saves.forEach(save => save.reset()) },
       ],
       onClose: () => forget(group.id, group.saves),

@@ -30,6 +30,7 @@ vi.mock('#cwa/composables/cwa', () => ({
       getWaitForRequestPromise: mockGetWaitForRequestPromise,
       updateResource: mockUpdateResource,
       registerPendingUpdate: mockRegisterPendingUpdate,
+      isBusy: (at: string) => busy.value?.iri === at ? busy.value.reason : false,
       setFieldState: (...args: Parameters<ReturnType<typeof fakeSetFieldState>>) => fakeSetFieldState(iri => mockGetResource(iri)?.value)(...args),
     },
   }),
@@ -57,6 +58,8 @@ const mockEndpoint = vi.hoisted(() => ({ value: '/my/resource' }))
 vi.mock('#cwa/composables/cwa-resource-endpoint', () => ({
   useCwaResourceEndpoint: () => ({ endpoint: mockEndpoint }),
 }))
+
+const busy = shallowRef<{ iri: string, reason: string }>()
 
 async function microtasks() {
   for (let i = 0; i < 20; i++) {
@@ -105,6 +108,7 @@ describe('useCwaResourceModel', () => {
     mockEndpoint.value = '/my/resource'
     vi.clearAllMocks()
     pendingUpdates.clear()
+    busy.value = undefined
     registeredEditors.length = 0
     mockGetResource.mockReturnValue(ref(undefined))
     mockUpdateResource.mockResolvedValue(undefined)
@@ -112,6 +116,44 @@ describe('useCwaResourceModel', () => {
 
   afterEach(() => {
     vi.useRealTimers()
+  })
+
+  describe('while its resource is being published, deleted or added', () => {
+    test('typing is refused and the field says why, so nothing typed meanwhile is lost or saved behind the action', async () => {
+      mockGetResource.mockReturnValue(ref({ data: { '@id': '/my/resource', 'title': 'stored' } }))
+      const { model, busy: fieldBusy } = useCwaResourceModel(iri, 'title')
+      busy.value = { iri: '/my/resource', reason: 'publishing' }
+      expect(fieldBusy.value).toBe('publishing')
+      model.value = 'typed during publish'
+      expect(model.value).toBe('stored')
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(mockUpdateResource).not.toHaveBeenCalled()
+      busy.value = undefined
+      model.value = 'typed after'
+      expect(model.value).toBe('typed after')
+    })
+
+    test('what was typed before the action still goes when the action flushes it', async () => {
+      mockGetResource.mockReturnValue(ref({ data: { '@id': '/my/resource', 'title': 'stored' } }))
+      const { model } = useCwaResourceModel(iri, 'title')
+      model.value = 'typed before'
+      await nextTick()
+      busy.value = { iri: '/my/resource', reason: 'publishing' }
+      await pendingUpdates.get('/my/resource')?.()
+      await microtasks()
+      expect(mockUpdateResource).toHaveBeenCalledWith(expect.objectContaining({ data: { title: 'typed before' } }))
+    })
+
+    test('a field mounted again once the action has settled is free, as the hold is the action\'s, not the field\'s', () => {
+      mockGetResource.mockReturnValue(ref({ data: { '@id': '/my/resource', 'title': 'stored' } }))
+      busy.value = { iri: '/my/resource', reason: 'publishing' }
+      useCwaResourceModel(iri, 'title')
+      busy.value = undefined
+      const { model, busy: fieldBusy } = useCwaResourceModel(iri, 'title')
+      expect(fieldBusy.value).toBe(false)
+      model.value = 'typed'
+      expect(model.value).toBe('typed')
+    })
   })
 
   describe('model getter', () => {

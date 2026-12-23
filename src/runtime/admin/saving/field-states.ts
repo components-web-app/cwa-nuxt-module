@@ -327,7 +327,7 @@ export interface FailedSave {
   iri: string
   field: string
   label: () => string
-  retry: () => void
+  retry?: () => void
   reset: () => void
 }
 

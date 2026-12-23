@@ -179,19 +179,21 @@ describe('typing alone on a live component while its first save makes the draft'
   })
 })
 
-describe('typing on while this admin\'s own Publish is answered', () => {
-  test('every letter stays on screen, in order, and goes to a new draft', async () => {
+describe('typing while this admin\'s own Publish is answered', () => {
+  test('is refused until the publish is stored, so what goes live is what was on screen, and typing after it goes to a new draft', async () => {
     const page = await editingAScheduledDraft()
     await page.type('b')
-    void page.publish()
-    page.rendered.splice(0)
+    const publishing = page.publish()
     await page.type('cdefgh')
+    expect(page.model.value).toBe('Ab')
     await vi.advanceTimersByTimeAsync(2000)
-
-    expect(page.rendered.filter((value, i) => i && !String(value).startsWith(String(page.rendered[i - 1])))).toStrictEqual([])
-    expect(page.model.value).toBe('Abcdefgh')
+    await publishing
     expect(page.server.live.title).toBe('Ab')
-    expect(page.server.drafts[NEXT_DRAFT]?.title).toBe('Abcdefgh')
+
+    await page.type('c')
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(page.model.value).toBe('Abc')
+    expect(page.server.drafts[NEXT_DRAFT]?.title).toBe('Abc')
   })
 })
 

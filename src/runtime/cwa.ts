@@ -105,6 +105,7 @@ export default class Cwa {
       this.storage.stores.resources,
       this.storage.stores.fetcher,
       useCookie('cwa_auth', { sameSite: 'strict' }),
+      () => this.resourcesManager.settleEverything(),
     )
     this.cwaFetch.onEnrolmentRequired(() => {
       this.auth.twoFactorEnrolmentRequired = true

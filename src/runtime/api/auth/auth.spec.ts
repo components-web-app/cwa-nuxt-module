@@ -96,7 +96,7 @@ function createAuthWithCapturedApp(capturedApp: any, otherApp: any) {
   return created
 }
 
-function createAuth() {
+function createAuth(settleWrites?: () => Promise<unknown>) {
   const mockUserData = {
     data: {
       user: {},
@@ -153,6 +153,7 @@ function createAuth() {
     mockResourcesStore,
     mockFetcherStore,
     mockCookie,
+    settleWrites,
   )
 
   return {
@@ -694,6 +695,66 @@ describe('Auth', () => {
       expect(await signingOut).toBe(last)
       expect(cwaFetch.fetch).toHaveBeenCalledTimes(3)
       expect(clearSessionSpy).not.toHaveBeenCalled()
+    })
+
+    test('signing out sends the waiting saves and waits for them before sign-out is sent, so the last typing is saved with a live session', async () => {
+      const { auth, cwaFetch } = createAuth(vi.fn(() => new Promise<void>((resolve) => {
+        finish = resolve
+      })))
+      let finish = () => {}
+      cwaFetch.fetch = vi.fn().mockResolvedValue(undefined)
+
+      const signingOut = auth.signOut()
+      await new Promise(resolve => setTimeout(resolve, 0))
+      expect(cwaFetch.fetch).not.toHaveBeenCalled()
+
+      finish()
+      await signingOut
+      expect(cwaFetch.fetch).toHaveBeenCalledExactlyOnceWith('/logout', { method: 'POST' })
+    })
+
+    test('a save that never answers holds sign-out no longer than 10 seconds, then it signs out', async () => {
+      vi.useFakeTimers()
+      const { auth, cwaFetch } = createAuth(() => new Promise(() => {}))
+      cwaFetch.fetch = vi.fn().mockResolvedValue(undefined)
+
+      const signingOut = auth.signOut()
+      await vi.advanceTimersByTimeAsync(9_999)
+      expect(cwaFetch.fetch).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(1)
+      await signingOut
+      expect(cwaFetch.fetch).toHaveBeenCalledExactlyOnceWith('/logout', { method: 'POST' })
+    })
+
+    test('a session that has already ended refuses the waiting saves at once, and sign-out goes on without waiting out its 10 seconds', async () => {
+      vi.useFakeTimers()
+      const { auth, cwaFetch } = createAuth(() => new Promise((_resolve, reject) => {
+        setTimeout(() => reject(Object.assign(new Error('Unauthorized'), { statusCode: 401 })), 20)
+      }))
+      cwaFetch.fetch = vi.fn().mockResolvedValue(undefined)
+
+      const signingOut = auth.signOut()
+      await vi.advanceTimersByTimeAsync(20)
+      expect(cwaFetch.fetch).toHaveBeenCalledExactlyOnceWith('/logout', { method: 'POST' })
+      await signingOut
+    })
+
+    test('a save that fails still signs out, as the field already shows the failure', async () => {
+      const { auth, cwaFetch } = createAuth(() => Promise.reject(new Error('refused')))
+      cwaFetch.fetch = vi.fn().mockResolvedValue(undefined)
+
+      await auth.signOut()
+      expect(cwaFetch.fetch).toHaveBeenCalledExactlyOnceWith('/logout', { method: 'POST' })
+    })
+
+    test('the reads are cancelled before the waiting saves are sent, so the saves never queue behind them', async () => {
+      const settleWrites = vi.fn(() => Promise.resolve())
+      const { auth, cwaFetch, fetcher } = createAuth(settleWrites)
+      fetcher.cancelReads = vi.fn(() => true)
+      cwaFetch.fetch = vi.fn().mockResolvedValue(undefined)
+
+      await auth.signOut()
+      expect(fetcher.cancelReads.mock.invocationCallOrder[0]).toBeLessThan(settleWrites.mock.invocationCallOrder[0])
     })
 
     test('the reads this tab still has waiting are cancelled before sign-out is sent, as the API runs them first', async () => {

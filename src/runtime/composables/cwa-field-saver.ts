@@ -1,14 +1,15 @@
 // useCwaFieldSaver: an editor whose text the site's server saves shows that save's state and its conflicts, and is flushed before a publish or leaving the page.
-import { onScopeDispose, shallowRef, toValue, watch } from 'vue'
+import { computed, onScopeDispose, shallowRef, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter, Ref } from 'vue'
 import { useCwa } from '#cwa/composables/cwa'
 import { writeFieldStates } from '#cwa/resources/field-state-writer'
 import { registerFieldSaver } from '#cwa/resources/field-savers'
-import type { FieldSaver } from '#cwa/resources/field-savers'
+import type { FieldSaver, FieldSaverFailure } from '#cwa/resources/field-savers'
 import { peerName } from '#cwa/resources/model-editors'
 import type { RemoteFieldChange, RemoteUser } from '#cwa/resources/model-editors'
 import { getPublishedResourceState } from '#cwa/resources/resource-utils'
 import type { CwaResource } from '#cwa/resources/resource-utils'
+import type { BusyReason } from '#cwa/resources/resources-manager'
 
 export interface CwaFieldSaverOptions {
   flush: () => Promise<CwaResource | false>
@@ -23,6 +24,7 @@ export interface CwaFieldSaver {
   conflict(change: CwaFieldSaverConflict): void
   resolved(): void
   remoteChange: Readonly<Ref<RemoteFieldChange | undefined>>
+  busy: Readonly<Ref<BusyReason | false>>
 }
 
 export interface CwaFieldSaverConflict {
@@ -143,16 +145,18 @@ export function useCwaFieldSaver(iri: MaybeRefOrGetter<string | undefined>, fiel
 
   function failed(message: string, retry?: () => void) {
     settle()
-    saver.failure = {
+    const failure: FieldSaverFailure = {
       retry,
       reset: () => {
         saver.failure = undefined
         record((states, target) => states.cleared($cwa, target, field))
       },
     }
+    saver.failure = failure
     record((states, target) => {
       states.unqueued($cwa, target, field)
       states.failed($cwa, target, [field], { message })
+      states.trackFailedSave($cwa, { iri: target, field, label: () => options.label ?? field, ...failure })
     })
   }
 
@@ -182,6 +186,10 @@ export function useCwaFieldSaver(iri: MaybeRefOrGetter<string | undefined>, fiel
 
   return {
     remoteChange,
+    busy: computed(() => {
+      const target = toValue(iri)
+      return target ? $cwa.resourcesManager.isBusy(target) : false
+    }),
     conflict: raise,
     resolved() {
       remoteChange.value && resolve(remoteChange.value)

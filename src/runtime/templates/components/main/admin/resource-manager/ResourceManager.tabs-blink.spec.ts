@@ -85,6 +85,7 @@ function makeCwa() {
   return {
     services: new CwaServices(),
     navigationDisabled: true,
+    resourcesManager: { isBusy: () => false },
     admin: { isEditing: true, resourceStackManager: stackManager, emitRedraw: vi.fn() },
     auth: { user: { '@id': '/_/users/admin' }, hasRole: vi.fn(() => true), isAdmin: computed(() => true), canEdit: computed(() => true) },
     resources: {
