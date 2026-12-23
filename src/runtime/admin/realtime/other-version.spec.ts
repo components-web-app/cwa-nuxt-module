@@ -11,12 +11,12 @@ describe('otherVersionNote (#855)', () => {
     expect(otherVersionNote([{ ...SAM, state: 'editing' }], 'draft')).toBe('Sam is editing the draft')
   })
 
-  test('says one person is editing the published version', () => {
-    expect(otherVersionNote([{ ...SAM, state: 'editing' }], 'published')).toBe('Sam is editing the published version')
+  test('says one person is editing the live version', () => {
+    expect(otherVersionNote([{ ...SAM, state: 'editing' }], 'published')).toBe('Sam is editing the live version')
   })
 
-  test('says one person has the published version open', () => {
-    expect(otherVersionNote([{ ...SAM, state: 'selected' }], 'published')).toBe('Sam has the published version open')
+  test('says one person has the live version open', () => {
+    expect(otherVersionNote([{ ...SAM, state: 'selected' }], 'published')).toBe('Sam has the live version open')
   })
 
   test('says one person is editing when any of their windows is', () => {
@@ -28,7 +28,7 @@ describe('otherVersionNote (#855)', () => {
   })
 
   test('names three people with commas and and', () => {
-    expect(otherVersionNote([{ ...SAM, state: 'editing' }, { ...ALEX, state: 'selected' }, { ...JO, state: 'editing' }], 'published')).toBe('Sam, Alex and Jo are in the published version')
+    expect(otherVersionNote([{ ...SAM, state: 'editing' }, { ...ALEX, state: 'selected' }, { ...JO, state: 'editing' }], 'published')).toBe('Sam, Alex and Jo are in the live version')
   })
 
   test('says you\'re editing the draft in another window', () => {
@@ -59,6 +59,6 @@ describe('otherVersionNote (#855)', () => {
 describe('otherVersionPart (#855)', () => {
   test('is what one person in a list is doing in the other version', () => {
     expect(otherVersionPart(true, 'draft')).toBe('editing the draft')
-    expect(otherVersionPart(false, 'published')).toBe('has the published version open')
+    expect(otherVersionPart(false, 'published')).toBe('has the live version open')
   })
 })

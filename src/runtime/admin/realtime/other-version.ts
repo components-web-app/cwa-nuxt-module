@@ -8,7 +8,7 @@ interface VersionPeer {
   state: PresenceActivity
 }
 
-const VERSION_NAMES: Record<PresenceVersion, string> = { draft: 'the draft', published: 'the published version' }
+const VERSION_NAMES: Record<PresenceVersion, string> = { draft: 'the draft', published: 'the live version' }
 
 export function otherVersionPart(editing: boolean, version: PresenceVersion) {
   return editing ? `editing ${VERSION_NAMES[version]}` : `has ${VERSION_NAMES[version]} open`
