@@ -1,19 +1,13 @@
 <template>
   <article>
-    <LazyCwaTipTapEditor
+    <TestEditor
       v-if="$cwa.admin.isEditing"
-      :model="resourceModel"
       :iri="iri"
       field="html"
-      :disabled="disableEditor"
-      data-placeholder="[Empty HTML Content Area]"
-      :class="{ 'is-empty opacity-50 text-inherit': disableEditor && !htmlContent }"
-      :hidden="!editorReady"
-      :editor-classes="proseClasses"
-      @ready="editorReady = true"
+      :class="proseClasses"
     />
     <div
-      v-if="!$cwa.admin.isEditing || !editorReady"
+      v-else
       ref="htmlContainer"
       v-cwa-html="htmlContent"
       :class="proseClasses"
@@ -22,9 +16,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, toRef } from 'vue'
+import { computed, ref } from 'vue'
 import type { IriProp } from '#cwa/composables/cwa-resource'
-import { useCwaComponent, useCwaHtmlContent, useCwaHtmlField, defineCwaConfig } from '#imports'
+import { useCwaComponent, useCwaHtmlContent, defineCwaConfig } from '#imports'
 
 defineCwaConfig({
   name: 'Body Text',
@@ -45,20 +39,5 @@ const htmlContainer = ref<null | HTMLElement>(null)
 const htmlContent = computed<string>(() => resource.value?.data?.html)
 const { vCwaHtml } = useCwaHtmlContent(htmlContainer, htmlContent)
 
-const { resourceModel, disableEditor, editorReady } = useCwaHtmlField(toRef(props, 'iri'))
-
 const proseClasses = 'prose prose-invert prose-primary max-w-none'
 </script>
-
-<style>
-.prose
-{
-  p.is-editor-empty:first-child::before,
-  > div.is-empty::before {
-    content: attr(data-placeholder);
-    float: left;
-    height: 0;
-    pointer-events: none;
-  }
-}
-</style>
