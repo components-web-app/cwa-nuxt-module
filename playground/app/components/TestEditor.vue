@@ -112,12 +112,12 @@ function typed() {
   timer = setTimeout(save, props.saveDelay)
 }
 
-watch(() => !bySaver.value ? model.model.value : stored.value, (value) => {
+watch(() => [props.iri, !bySaver.value ? model.model.value : stored.value] as const, ([at, value], [was]) => {
   if (!bySaver.value || unsent === undefined) {
     write(value)
     return
   }
-  if (value === sent || value === unsent) {
+  if (at !== was || value === undefined || value === sent || value === unsent) {
     return
   }
   const userId = $cwa.resources.getResource(props.iri).value?.data?._metadata?.lastWrite?.userId as string | undefined
@@ -125,6 +125,7 @@ watch(() => !bySaver.value ? model.model.value : stored.value, (value) => {
     user: userId ? { id: userId, isSelf: userId === $cwa.auth.user?.['@id'] } : undefined,
     value,
     keepMine: async () => {
+      unsent = element.value?.innerHTML ?? unsent
       if (await save() === false) {
         throw new Error('Your version could not be saved.')
       }
