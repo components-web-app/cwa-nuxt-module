@@ -12,6 +12,9 @@ import { findFailedFieldSaver } from '#cwa/resources/field-savers'
 import FailedSaveToasts from '#cwa/templates/components/main/admin/header/_parts/FailedSaveToasts.vue'
 import type { CwaToastOptions } from '#cwa/admin/toaster'
 import { editingCwa, realtimeHooks } from './realtime-harness'
+import { useCwaResourceModel } from '#cwa/composables/cwa-resource-model'
+import { RemoteDeleting } from '#cwa/admin/realtime/remote-deleting'
+import type Cwa from '#cwa/cwa'
 
 const appCwa = vi.hoisted(() => ({ current: undefined as unknown }))
 vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => appCwa.current }))
@@ -163,6 +166,23 @@ describe('useCwaFieldSaver, for an editor whose text the site\'s server saves to
       await vi.advanceTimersByTimeAsync(1)
       await deleting
 
+      expect(saver.busy.value).toBe(false)
+    })
+
+    test('another window deleting the component never reaches a server-saved editor, whose server already holds every window through that window\'s own deleting hold, while a model field says so (#858)', async () => {
+      const page = editing()
+      const { saver } = editor(ref(DRAFT), async () => draft())
+      let model!: ReturnType<typeof useCwaResourceModel<string>>
+      mounted.push(mount(defineComponent({
+        setup() {
+          model = useCwaResourceModel<string>(ref(DRAFT), 'html')
+          return () => null
+        },
+      })))
+
+      new RemoteDeleting(page.$cwa as unknown as Cwa).receive(LIVE, {})
+
+      expect(model.busy.value).toBe('beingDeleted')
       expect(saver.busy.value).toBe(false)
     })
 

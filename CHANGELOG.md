@@ -11,7 +11,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Changed
 
-- Delete lets you keep typing while its question is open, and once you choose, it stays open with a loader until the component is deleted ("Still working…" after a few seconds); other editors see "This component is being deleted." on its fields meanwhile, and a draft someone made of it while it was deleted goes too ([8a88382d](https://github.com/components-web-app/cwa-nuxt-module/commit/8a88382d), [#858](https://github.com/components-web-app/cwa-nuxt-module/issues/858))
+- Delete lets you keep typing while its question is open, and once you choose, it stays open with a loader until the component is deleted ("Still working…" after a few seconds); other editors see "This component is being deleted." on its fields meanwhile (`useCwaResourceModel().busy` can now be `'beingDeleted'`; `useCwaFieldSaver().busy` never is), and a draft someone made of it while it was deleted goes too ([8a88382d](https://github.com/components-web-app/cwa-nuxt-module/commit/8a88382d), [#858](https://github.com/components-web-app/cwa-nuxt-module/issues/858))
 
 ### Fixed
 

@@ -219,6 +219,14 @@ describe('the field saver and field model doubles, driving the playground\'s tes
     expect([first, model.writes, element.innerHTML]).toEqual(['<p>Stored</p>', ['<p>Typed</p>'], '<p>Theirs</p>'])
   })
 
+  test('the saver double, like useCwaFieldSaver, is never busy because another window is deleting the component (#858)', async () => {
+    const { holds } = page('saver')
+    holds.hold(LIVE, 'beingDeleted')
+    await nextTick()
+
+    expect(savers[0]!.busy.value).toBe(false)
+  })
+
   test('the model double is busy while its resource\'s edits are held, and read-only when set, which turns the editor off', async () => {
     const { holds, editor, refused } = page('model')
     const model = models[0]!

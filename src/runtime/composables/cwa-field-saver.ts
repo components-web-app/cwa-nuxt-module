@@ -24,7 +24,7 @@ export interface CwaFieldSaver {
   conflict(change: CwaFieldSaverConflict): void
   resolved(): void
   remoteChange: Readonly<Ref<RemoteFieldChange | undefined>>
-  busy: Readonly<Ref<BusyReason | false>>
+  busy: Readonly<Ref<Exclude<BusyReason, 'beingDeleted'> | false>>
 }
 
 export interface CwaFieldSaverConflict {
@@ -202,7 +202,8 @@ export function useCwaFieldSaver(iri: MaybeRefOrGetter<string | undefined>, fiel
     remoteChange,
     busy: computed(() => {
       const target = toValue(iri)
-      return target ? $cwa.resourcesManager.isBusy(target) : false
+      const reason = target ? $cwa.resourcesManager.isBusy(target) : false
+      return reason === 'beingDeleted' ? false : reason
     }),
     conflict: raise,
     resolved() {
