@@ -139,30 +139,51 @@ function removeFromLocation(positionIri: string, groupIri?: string) {
   }, true))
 }
 
-function lateDrafts(liveIri: string, refreshEndpoints: string[]) {
-  const components = refreshEndpoints
+function placedComponents(refreshEndpoints: string[]) {
+  return new Map(refreshEndpoints
     .filter(at => getResourceTypeFromIri(at) === CwaResourceTypes.COMPONENT_POSITION)
-    .map(at => $cwa.resources.getResource(at).value?.data)
-    .filter(position => position && !position.pageDataProperty)
-    .map(position => position?.component)
-  return [...new Set(components.filter((component): component is string => typeof component === 'string' && component !== liveIri))]
+    .map(at => [at, $cwa.resources.getResource(at).value?.data] as const)
+    .filter(([, position]) => position && !position.pageDataProperty)
+    .map(([at, position]) => [at, typeof position?.component === 'string' ? position.component : undefined]))
 }
 
-async function deleteEverywhere(componentIri: string, liveIri: string | undefined) {
-  const live = liveIri ?? componentIri
-  const draftIri = liveIri ? componentIri : $cwa.resources.findAllPublishableIris(live).find(at => at !== live)
+async function isDraftOf(component: string, liveIri: string, liveType: unknown) {
+  if (!$cwa.resources.getResource(component).value?.data) {
+    await $cwa.fetchResource({ path: component })
+  }
+  const data = $cwa.resources.getResource(component).value?.data
+  if (data?.publishedResource === liveIri) {
+    return true
+  }
+  return !!data && getPublishedResourceState({ data }) === false && data['@type'] === liveType
+}
+
+async function lateDrafts(liveIri: string, liveType: unknown, before: Map<string, string | undefined>, refreshEndpoints: string[]) {
+  const found = new Set<string>()
+  for (const [at, component] of placedComponents(refreshEndpoints)) {
+    if (component && component !== liveIri && component !== before.get(at) && await isDraftOf(component, liveIri, liveType)) {
+      found.add(component)
+    }
+  }
+  return [...found]
+}
+
+async function deleteEverywhere(draftIri: string | undefined, live: string) {
+  const draft = draftIri ?? $cwa.resources.findAllPublishableIris(live).find(at => at !== live)
   const refreshEndpoints = $cwa.resources.getRefreshEndpointsForDelete(live)
-  if (draftIri) {
-    await $cwa.resourcesManager.deleteResource({ endpoint: draftIri, refreshEndpoints: [] }, true)
-    if ($cwa.resources.getResource(draftIri).value?.data) {
+  if (draft) {
+    await $cwa.resourcesManager.deleteResource({ endpoint: draft, refreshEndpoints: [] }, true)
+    if ($cwa.resources.getResource(draft).value?.data) {
       return false
     }
   }
+  const liveType = $cwa.resources.getResource(live).value?.data?.['@type']
+  const before = placedComponents(refreshEndpoints)
   const result = await $cwa.resourcesManager.deleteResource({ endpoint: live, refreshEndpoints }, true)
   if (result === false) {
     return false
   }
-  for (const late of lateDrafts(live, refreshEndpoints)) {
+  for (const late of await lateDrafts(live, liveType, before, refreshEndpoints)) {
     await $cwa.resourcesManager.deleteResource({ endpoint: late, refreshEndpoints }, true)
   }
   return result
@@ -195,20 +216,23 @@ async function deleteSelected(componentIri: string): Promise<DeleteOutcome> {
   const trash = { here: !!positionIri && trashable.has(positionIri), all: total > 0 && trashable.size === total }
   const name = $cwa.admin.resourceStackManager.currentStackItem.value?.displayName || 'Component'
   const publishedResource = resource.value?.data?.publishedResource
-  const liveIri = getPublishedResourceState(resource.value ?? {}) === false && typeof publishedResource === 'string' ? publishedResource : undefined
+  const isDraft = getPublishedResourceState(resource.value ?? {}) === false
+  const liveIri = isDraft && typeof publishedResource === 'string' ? publishedResource : undefined
+  const draftIri = isDraft ? componentIri : $cwa.resources.findAllPublishableIris(componentIri).find(at => at !== componentIri)
+  const live = liveIri ?? (isDraft ? undefined : componentIri)
   const here = !!positionIri && total > 1
-  const draft: DraftState = liveIri ? 'live' : getPublishedResourceState(resource.value ?? {}) === false ? 'never' : undefined
+  const draft: DraftState = live && draftIri ? 'live' : isDraft ? 'never' : undefined
 
   const run = async (choice: DeleteChoice): Promise<DeleteOutcome> => {
     if (choice === 'all' && trash.all) {
       return gone(await moveToTrash(componentIri, name, [...trashable]))
     }
     if (choice === 'all') {
-      return gone(await deleteEverywhere(componentIri, liveIri))
+      return gone(live ? await deleteEverywhere(draftIri, live) : await $cwa.resourcesManager.deleteResource({ endpoint: componentIri, refreshEndpoints: $cwa.resources.getRefreshEndpointsForDelete(componentIri) }, true))
     }
-    if (choice === 'draft' && liveIri) {
-      await $cwa.resourcesManager.deleteResource({ endpoint: componentIri, refreshEndpoints: $cwa.resources.getRefreshEndpointsForDelete(componentIri) }, true)
-      return { keptLive: liveIri }
+    if (choice === 'draft' && live && draftIri) {
+      await $cwa.resourcesManager.deleteResource({ endpoint: draftIri, refreshEndpoints: $cwa.resources.getRefreshEndpointsForDelete(draftIri) }, true)
+      return { keptLive: live }
     }
     if (choice === 'here' && positionIri) {
       const removed = trash.here
@@ -260,6 +284,10 @@ async function handleDelete() {
     const current = stackManager.currentStackItem.value?.iri
     const selectsComponent = !!current && deleted.has(current)
     const selectsDeleted = selectsComponent || (!!current && deletedPositions.has(current))
+    if ('keptLive' in result && result.keptLive === deleting) {
+      stackManager.forcePublishedVersion.value = undefined
+      return
+    }
     if ('keptLive' in result && !$cwa.resources.getResource(deleting).value?.data) {
       stackManager.followPublished(deleting, result.keptLive)
       if (selectsComponent) {
