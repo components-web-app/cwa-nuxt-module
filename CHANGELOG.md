@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Fixed
+
+- A click straight after deleting a draft is no longer lost: Done leaves edit mode while the page is still updating, and a component selected again meanwhile stays selected ([121374a9](https://github.com/components-web-app/cwa-nuxt-module/commit/121374a9), [#857](https://github.com/components-web-app/cwa-nuxt-module/issues/857))
+
 ## [2.0.0-beta.1] - 2026-12-23
 
 ### Changed
