@@ -144,6 +144,9 @@ export function useCwaFieldSaver(iri: MaybeRefOrGetter<string | undefined>, fiel
   }
 
   function failed(message: string, retry?: () => unknown) {
+    if (stopped) {
+      return
+    }
     settle()
     const failure: FieldSaverFailure = {
       retry: retry && (() => {
@@ -206,12 +209,18 @@ export function useCwaFieldSaver(iri: MaybeRefOrGetter<string | undefined>, fiel
       remoteChange.value && resolve(remoteChange.value)
     },
     pending() {
+      if (stopped) {
+        return
+      }
       saver.failure = undefined
       isPending = true
       register()
       record((states, target) => states.edited($cwa, target, field))
     },
     saving() {
+      if (stopped) {
+        return
+      }
       saver.failure = undefined
       if (!flying) {
         flying = true
@@ -220,6 +229,9 @@ export function useCwaFieldSaver(iri: MaybeRefOrGetter<string | undefined>, fiel
       }
     },
     saved(resource) {
+      if (stopped) {
+        return
+      }
       settle()
       saver.failure = undefined
       const stackManager = $cwa.admin.resourceStackManager

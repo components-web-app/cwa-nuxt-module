@@ -796,6 +796,33 @@ describe('useCwaFieldSaver, for an editor whose text the site\'s server saves to
       expect(toastOf()).toBeUndefined()
       expect(page.store.current.byId[DRAFT]?.data).toMatchObject({ html: '<p>Saved</p>', _metadata: { version: 2 } })
     })
+
+    test('after its editor unmounts, the saver ignores pending, saving, saved and failed, so only Retry\'s answer ends the failure', async () => {
+      const page = editing({ selected: OTHER })
+      withToasts(page)
+      let answer: CwaResource | false = false
+      const { saver, wrapper } = editor(ref(DRAFT), async () => false, 'Body')
+      saver.failed('Not saved', async () => answer)
+      await settle()
+      wrapper.unmount()
+      mounted.splice(mounted.indexOf(wrapper), 1)
+      await settle()
+
+      saver.pending()
+      saver.saving()
+      saver.failed('Still not saved', vi.fn())
+      action('Retry')!.onClick()
+      await settle()
+      expect(page.stateAt(DRAFT)).toMatchObject({ status: 'error' })
+      expect(toastOf()).toBeDefined()
+
+      answer = draft(2, '<p>Saved</p>')
+      saver.saved(answer)
+      action('Retry')!.onClick()
+      await settle()
+      expect(page.stateAt(DRAFT)).toBeUndefined()
+      expect(toastOf()).toBeUndefined()
+    })
   })
 
   describe('once its editor unmounts', () => {
