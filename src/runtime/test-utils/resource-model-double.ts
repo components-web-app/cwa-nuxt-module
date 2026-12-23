@@ -1,4 +1,4 @@
-// A stand-in for useCwaResourceModel's field model, with the real shape, whose stored value, state and conflict a spec sets.
+// A stand-in for useCwaResourceModel's field model, with the real shape, whose stored value, state and conflict a spec sets, and no presence: focusedBy is always empty and focus, blur and the listeners do nothing.
 import { computed, shallowRef, toValue } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 import type { useCwaResourceModel } from '#cwa/composables/cwa-resource-model'
