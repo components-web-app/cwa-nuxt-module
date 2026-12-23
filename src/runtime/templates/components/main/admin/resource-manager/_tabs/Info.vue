@@ -210,15 +210,17 @@ async function handleDelete() {
     await $cwa.resourcesManager.settleAll(iri.value)
     const deleting = iri.value
     const deleted = new Set(deleting ? $cwa.resources.findAllPublishableIris(deleting) : [])
+    const deletedPositions = new Set<string>([...deleted].flatMap(at => $cwa.resources.getResource(at).value?.data?.componentPositions ?? []))
     const result = deleting ? await deleteSelected(deleting) : false
     if (!result) {
       return
     }
     const current = stackManager.currentStackItem.value?.iri
-    const selectsDeleted = !!current && deleted.has(current)
+    const selectsComponent = !!current && deleted.has(current)
+    const selectsDeleted = selectsComponent || (!!current && deletedPositions.has(current))
     if (deleting && 'keptLive' in result && !$cwa.resources.getResource(deleting).value?.data) {
       stackManager.followPublished(deleting, result.keptLive)
-      if (selectsDeleted) {
+      if (selectsComponent) {
         stackManager.forcePublishedVersion.value = undefined
       }
       return

@@ -266,6 +266,20 @@ describe('a click straight after Permanently delete draft (#857)', () => {
     expect(stackManager.showManager.value).toBe(false)
   })
 
+  test('selecting the deleted component\'s position while Permanently delete is sent still ends the selection', async () => {
+    confirm.confirmChoice.mockResolvedValueOnce('go')
+    const { api, stackManager, info } = await openPageWithDraftSelected()
+    await permanentlyDeleteDraft(info)
+
+    await stackManager.selectStack([POSITION, GROUP].map(at => ({ iri: at, domElements: ref([document.querySelector('h2') as HTMLElement]), childIris: ref([]) })), 'page')
+    expect(stackManager.currentIri.value).toBe(POSITION)
+    api.state.deleteAnswer.open()
+
+    await vi.waitFor(() => expect(document.body.textContent).not.toContain('title'))
+    await flushPromises()
+    expect(stackManager.showManager.value).toBe(false)
+  })
+
   test('selecting the same component in another place while Remove from here is sent keeps it selected there', async () => {
     confirm.confirmChoice.mockResolvedValueOnce('extra')
     const { api, stackManager, info } = await openPageWithDraftSelected({ places: 2 })
