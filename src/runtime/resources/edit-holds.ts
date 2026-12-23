@@ -27,6 +27,9 @@ export function createEditHolds(keyOf: (iri: string) => string = iri => iri): Ed
         left.length ? holds.set(key, left) : holds.delete(key)
       }
     },
-    isBusy: iri => holds.get(keyOf(iri))?.[0]?.reason ?? false,
+    isBusy(iri) {
+      const held = holds.get(keyOf(iri)) ?? []
+      return (held.find(({ reason }) => reason !== 'beingDeleted') ?? held[0])?.reason ?? false
+    },
   }
 }

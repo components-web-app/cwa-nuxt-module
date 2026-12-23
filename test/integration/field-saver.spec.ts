@@ -186,6 +186,25 @@ describe('useCwaFieldSaver, for an editor whose text the site\'s server saves to
       expect(saver.busy.value).toBe(false)
     })
 
+    test('this window\'s own Publish taken after another window\'s delete is what both a server-saved editor and a model field see, and the delete shows again once it is released (#858)', async () => {
+      const page = editing()
+      const { saver } = editor(ref(DRAFT), async () => draft())
+      let model!: ReturnType<typeof useCwaResourceModel<string>>
+      mounted.push(mount(defineComponent({
+        setup() {
+          model = useCwaResourceModel<string>(ref(DRAFT), 'html')
+          return () => null
+        },
+      })))
+      new RemoteDeleting(page.$cwa as unknown as Cwa).receive(LIVE, {})
+
+      const release = page.resourcesManager.holdEdits(DRAFT, 'publishing')
+      const held = [saver.busy.value, model.busy.value]
+      release()
+
+      expect([held, saver.busy.value, model.busy.value]).toEqual([['publishing', 'publishing'], false, 'beingDeleted'])
+    })
+
     test('a flush that throws sends no publish', async () => {
       const page = editing()
       const { saver } = editor(ref(DRAFT), async () => {
