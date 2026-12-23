@@ -9,6 +9,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 ### Changed
 
 - Dependencies are at their latest versions, among them Vue 3.5.48, Pinia 4.1.1 and the Nuxt SEO modules ([bc7aaf85](https://github.com/components-web-app/cwa-nuxt-module/commit/bc7aaf85))
+- `vue` is a peer dependency (`^3.5.22`), so the module always uses the app's own Vue and never installs a second copy beside it ([#854](https://github.com/components-web-app/cwa-nuxt-module/pull/854))
 
 ### Fixed
 
