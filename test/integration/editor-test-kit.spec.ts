@@ -16,6 +16,9 @@ vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => kit.cwa }))
 vi.mock('#cwa/composables/cwa-field-saver', () => ({ useCwaFieldSaver: (...args: unknown[]) => kit.saver(...args) }))
 vi.mock('#cwa/composables/cwa-resource-model', () => ({ useCwaResourceModel: (...args: unknown[]) => kit.model(...args) }))
 vi.mock('#app/nuxt', () => ({ useNuxtApp: () => ({ vueApp: { _container: null } }) }))
+vi.mock('#cwa/templates/components/main/admin/resource-manager/_parts/ComponentFocus.vue', () => ({
+  default: { name: 'ComponentFocus', render: () => null },
+}))
 
 const LIVE = '/component/html_contents/live'
 const DRAFT = '/component/html_contents/draft'
