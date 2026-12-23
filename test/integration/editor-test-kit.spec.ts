@@ -146,7 +146,7 @@ describe('the field saver and field model doubles, driving the playground\'s tes
     harness.seed({ '@id': LIVE, '@type': 'HtmlContent', 'html': '<p>Live</p>', '_metadata': { persisted: true } } as CwaResource)
     harness.seed({ '@id': DRAFT, '@type': 'HtmlContent', 'html': '<p>Stored</p>', 'publishedResource': LIVE, '_metadata': { persisted: true } } as CwaResource)
     harness.select(DRAFT)
-    const pageHolds = createCwaEditHolds(iri => harness.store.current.byId[iri]?.data?.publishedResource as string | undefined ?? iri)
+    const pageHolds = createCwaEditHolds(harness.$cwa as never)
     holds = pageHolds
     const wrapper = mount(TestEditor, { props: { iri: DRAFT, field: 'html', transport, saveDelay: 250 }, attachTo: document.body })
     mounted.push(wrapper)

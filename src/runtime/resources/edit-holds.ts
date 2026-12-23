@@ -8,6 +8,13 @@ export interface EditHolds {
   isBusy(iri: string): BusyReason | false
 }
 
+export function liveVersionKey(dataOf: (iri: string) => { publishedResource?: unknown } | undefined) {
+  return (iri: string) => {
+    const published = dataOf(iri)?.publishedResource
+    return typeof published === 'string' ? published : iri
+  }
+}
+
 export function createEditHolds(keyOf: (iri: string) => string = iri => iri): EditHolds {
   const holds = shallowReactive(new Map<string, { reason: BusyReason }[]>())
   return {

@@ -43,10 +43,12 @@ export function theModelDoubleIsTheRealModel() {
 }
 
 export function theEditHoldsTakeOnlyTheRealReasons() {
-  const holds = createCwaEditHolds(iri => iri)
+  const holds = createCwaEditHolds()
   expectTypeOf(holds.hold('/component/html_contents/1', 'publishing')).toEqualTypeOf<() => void>()
   // @ts-expect-error
   holds.hold('/component/html_contents/1', 'saving')
+  // @ts-expect-error
+  createCwaEditHolds(iri => iri)
 }
 
 export function theAreaAndServicesNeedNoArguments() {

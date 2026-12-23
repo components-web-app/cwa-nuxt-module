@@ -24,7 +24,7 @@ import type { CwaResource } from './resource-utils'
 import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
 import type { CwaFieldState } from '#cwa/storage/stores/resources/state'
 import { keyedQueue } from './keyed-queue'
-import { createEditHolds } from './edit-holds'
+import { createEditHolds, liveVersionKey } from './edit-holds'
 import type { BusyReason } from './edit-holds'
 import type Fetcher from '#cwa/api/fetcher/fetcher'
 import type { AddResourceEvent, ResourceStackItem } from '#cwa/admin/resource-stack-manager'
@@ -81,7 +81,7 @@ export class ResourcesManager {
   private readonly versionedWrites = keyedQueue<string>()
   private readonly inFlight = shallowReactive(new Map<string, Set<Promise<void>>>())
   private readonly failedRequests = new Map<string, number>()
-  private readonly editHolds = createEditHolds(iri => this.holdKey(iri))
+  private readonly editHolds = createEditHolds(liveVersionKey(iri => this.resourcesStore.getResource(iri)?.data))
   private requestsInProgress = reactive<{ [source: string]: { [id: string]: { event: ApiResourceEvent, args: [string, RequestOptions] } } }>({})
   private readonly reqCount = ref(0)
   private readonly _addResourceEvent: Ref<undefined | AddResourceEvent> = ref()
@@ -190,11 +190,6 @@ export class ResourcesManager {
   // @internal
   public groupWritesSettled(groupIri: string) {
     return this.groupWrites.settled(groupIri)
-  }
-
-  private holdKey(iri: string) {
-    const published = this.resourcesStore.getResource(iri)?.data?.publishedResource
-    return typeof published === 'string' ? published : iri
   }
 
   /** @internal */
