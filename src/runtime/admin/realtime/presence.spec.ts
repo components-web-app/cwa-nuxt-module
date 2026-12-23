@@ -1598,6 +1598,16 @@ describe('Presence: draft and published version (#855)', () => {
     expect(focusedBy(DRAFT, 'title')).toMatchObject([{ user: { name: 'Sam' } }])
   })
 
+  test('keeps in focusedBy peers in either version on a field of the position, which has no versions', () => {
+    bothVersions()
+    const built = start(build())
+    built.presence.receive(peerEvent({ state: 'editing', component: LIVE, componentPosition: POSITION, field: 'sortValue', version: 'published' }))
+    built.presence.receive(peerEvent({ state: 'editing', component: LIVE, componentPosition: POSITION, field: 'sortValue', version: 'draft' }, ALEX))
+    const { focusedBy } = usePresence(built.$cwa)
+
+    expect(focusedBy(POSITION, 'sortValue').map(peer => peer.name)).toStrictEqual(['Sam', 'Alex'])
+  })
+
   test('keeps in focusedBy a peer that sent no version, as before', () => {
     bothVersions()
     const built = start(build())

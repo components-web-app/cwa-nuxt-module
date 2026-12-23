@@ -69,7 +69,7 @@ defineExpose(exposeMeta)
       :disabled-reason="blocked"
     />
     <span
-      v-if="alternateIri && otherVersion"
+      v-if="otherVersion"
       data-testid="other-version-note"
       aria-hidden="true"
       :title="otherVersion.text"

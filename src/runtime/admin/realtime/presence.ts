@@ -228,7 +228,7 @@ export function usePresence($cwa: Cwa) {
     })),
     focusedBy: (iri: string, field: string): FocusedPeer[] => {
       const byUser = new Map<string, FocusedPeer>()
-      const mine = version(iri)
+      const mine = getResourceTypeFromIri(iri) === CwaResourceTypes.COMPONENT ? version(iri) : undefined
       for (const peer of peersOn(iri).filter(peer => peer.field === field && !inAnotherVersion(peer, mine))) {
         const focused = byUser.get(peer.user.id) ?? { user: { ...peer.user }, name: peerName(peer.user.name, peer.isSelf), colour: peerColour(peer), isSelf: peer.isSelf, clientIds: [] }
         focused.clientIds.push(peer.clientId)
