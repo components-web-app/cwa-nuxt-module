@@ -58,6 +58,9 @@ const mockCwa = {
       isComponentGroupDisabled: () => false,
       currentIri: iri,
       currentStackItem: computed(() => ({ displayName: 'Text' })),
+      resourceStack: computed(() => []),
+      forcePublishedVersion: ref<boolean | undefined>(false),
+      followPublished: vi.fn(),
     },
   },
 }
@@ -451,7 +454,7 @@ describe('Info tab — a component in several locations', () => {
       expect(mockCwa.resourcesManager.deleteResource).not.toHaveBeenCalled()
     })
 
-    test('Delete draft deletes only the draft', async () => {
+    test('Delete draft deletes only the draft, and keeps the component selected on its live version (#860)', async () => {
       inLocations(1)
       inStackPosition()
       revealChoosing('extra')
@@ -459,7 +462,9 @@ describe('Info tab — a component in several locations', () => {
       await clickDelete()
 
       expect(mockCwa.resourcesManager.deleteResource.mock.calls).toEqual([[{ endpoint: '/component/abc', refreshEndpoints: ['/_/component_positions/p1'] }, true]])
-      expect(mockCwa.admin.emptyStack).toHaveBeenCalled()
+      expect(mockCwa.admin.resourceStackManager.followPublished).toHaveBeenCalledWith('/component/abc', '/component/live')
+      expect(mockCwa.admin.resourceStackManager.forcePublishedVersion.value).toBeUndefined()
+      expect(mockCwa.admin.emptyStack).not.toHaveBeenCalled()
     })
 
     test('Delete entire component removes the draft and then the live component, so no position is left on either', async () => {

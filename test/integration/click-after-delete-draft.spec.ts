@@ -59,7 +59,7 @@ function gate() {
 }
 
 function createApi() {
-  const state = { draftDeleted: false, deleteAnswer: gate(), positionRead: undefined as ReturnType<typeof gate> | undefined }
+  const state = { draftDeleted: false, liveDeleted: false, deleteAnswer: gate(), positionRead: undefined as ReturnType<typeof gate> | undefined }
   const metadata = (published: boolean) => ({ persisted: true, publishable: { published } })
   const shown = () => state.draftDeleted ? LIVE : DRAFT
 
@@ -72,11 +72,11 @@ function createApi() {
       case PAGE:
         return { '@id': PAGE, '@type': 'Page', 'componentGroups': [GROUP], '_metadata': { persisted: true } }
       case GROUP:
-        return { '@id': GROUP, '@type': 'ComponentGroup', 'reference': `top_${PAGE}`, 'componentPositions': [POSITION], '_metadata': { persisted: true } }
+        return { '@id': GROUP, '@type': 'ComponentGroup', 'reference': `top_${PAGE}`, 'componentPositions': state.liveDeleted ? [] : [POSITION], '_metadata': { persisted: true } }
       case POSITION:
-        return { '@id': POSITION, '@type': 'ComponentPosition', 'componentGroup': GROUP, 'component': shown(), 'sortValue': 0, '_metadata': { persisted: true } }
+        return state.liveDeleted ? undefined : { '@id': POSITION, '@type': 'ComponentPosition', 'componentGroup': GROUP, 'component': shown(), 'sortValue': 0, '_metadata': { persisted: true } }
       case LIVE:
-        return { '@id': LIVE, '@type': 'Title', 'title': 'Live title', 'componentPositions': [POSITION], ...(state.draftDeleted ? {} : { draftResource: DRAFT }), '_metadata': metadata(true) }
+        return state.liveDeleted ? undefined : { '@id': LIVE, '@type': 'Title', 'title': 'Live title', 'componentPositions': [POSITION], ...(state.draftDeleted ? {} : { draftResource: DRAFT }), '_metadata': metadata(true) }
       case DRAFT:
         return state.draftDeleted ? undefined : { '@id': DRAFT, '@type': 'Title', 'title': 'Draft title', 'publishedResource': LIVE, 'componentPositions': [], '_metadata': metadata(false) }
     }
@@ -96,7 +96,8 @@ function createApi() {
   async function fetch(url: string, options?: { method?: string }) {
     if (options?.method === 'DELETE') {
       await state.deleteAnswer.opened
-      state.draftDeleted = url.startsWith(DRAFT)
+      state.draftDeleted ||= url.startsWith(DRAFT)
+      state.liveDeleted ||= url.startsWith(LIVE)
     }
     return undefined
   }
@@ -181,13 +182,55 @@ describe('a click straight after Permanently delete draft (#857)', () => {
     expect(stackManager.currentIri.value).toBe(LIVE)
   })
 
-  test('a delete with no click after it still ends the selection', async () => {
+  test('with no click after it, the component stays selected on its live version (#860)', async () => {
     const { api, stackManager, info } = await openPageWithDraftSelected()
     await permanentlyDeleteDraft(info)
 
     api.state.deleteAnswer.open()
 
     await vi.waitFor(() => expect(document.body.textContent).toContain('Live title'))
+    await flushPromises()
+    expect(stackManager.showManager.value).toBe(true)
+    expect(stackManager.currentIri.value).toBe(LIVE)
+  })
+
+  test('the draft chosen over the live version in the bar still ends on the live version (#860)', async () => {
+    const { api, stackManager, info } = await openPageWithDraftSelected()
+    stackManager.forcePublishedVersion.value = false
+    await permanentlyDeleteDraft(info)
+
+    api.state.deleteAnswer.open()
+
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Live title'))
+    await flushPromises()
+    expect(stackManager.forcePublishedVersion.value).toBeUndefined()
+    expect(stackManager.currentIri.value).toBe(LIVE)
+  })
+
+  test.each([
+    ['Permanently delete draft', 'extra', 'Live title'],
+    ['Permanently delete', 'go', ''],
+  ])('a click on another part of the page while %s is sent keeps that selected', async (_label, choice, after) => {
+    confirm.confirmChoice.mockResolvedValueOnce(choice)
+    const { api, stackManager, info } = await openPageWithDraftSelected()
+    await permanentlyDeleteDraft(info)
+
+    await stackManager.selectStack([{ iri: GROUP, domElements: ref([document.querySelector('h2') as HTMLElement]), childIris: ref([]) }], 'page')
+    api.state.deleteAnswer.open()
+
+    await vi.waitFor(() => expect(document.querySelector('h2')?.textContent ?? '').toBe(after))
+    await flushPromises()
+    expect(stackManager.currentIri.value).toBe(GROUP)
+  })
+
+  test('deleting the whole component, which leaves the page, still ends the selection', async () => {
+    confirm.confirmChoice.mockResolvedValueOnce('go')
+    const { api, stackManager, info } = await openPageWithDraftSelected()
+    await permanentlyDeleteDraft(info)
+
+    api.state.deleteAnswer.open()
+
+    await vi.waitFor(() => expect(document.body.textContent).not.toContain('title'))
     await flushPromises()
     expect(stackManager.currentIri.value).toBeUndefined()
   })

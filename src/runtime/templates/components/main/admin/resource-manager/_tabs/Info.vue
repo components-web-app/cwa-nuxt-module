@@ -173,8 +173,9 @@ async function deleteSelected(componentIri: string) {
   if (choice === 'all') {
     return deleteEverywhere(componentIri, liveIri, refreshEndpoints)
   }
-  if (choice === 'draft') {
-    return $cwa.resourcesManager.deleteResource({ endpoint: componentIri, refreshEndpoints }, true)
+  if (choice === 'draft' && liveIri) {
+    await $cwa.resourcesManager.deleteResource({ endpoint: componentIri, refreshEndpoints }, true)
+    return { keptLive: liveIri }
   }
   if (choice === 'here' && positionIri && trash.here) {
     return moveToTrash(componentIri, name, [positionIri])
@@ -203,16 +204,21 @@ async function handleDelete() {
   try {
     await $cwa.resourcesManager.settleAll(iri.value)
     const deleting = iri.value
-    const liveIri = resource.value?.data?.publishedResource
     const result = deleting ? await deleteSelected(deleting) : false
     if (result === false) {
       return
     }
-    if (stackManager.currentStackItem.value === selected) {
-      $cwa.admin.emptyStack()
+    const stillSelected = stackManager.currentStackItem.value === selected
+    const keptLive = typeof result === 'object' && result && 'keptLive' in result ? result.keptLive : undefined
+    if (deleting && keptLive && !$cwa.resources.getResource(deleting).value?.data) {
+      if (stillSelected || stackManager.resourceStack.value.some(item => item.iri === deleting)) {
+        stackManager.forcePublishedVersion.value = undefined
+        stackManager.followPublished(deleting, keptLive)
+      }
+      return
     }
-    else if (deleting && typeof liveIri === 'string' && !$cwa.resources.getResource(deleting).value?.data) {
-      stackManager.followPublished(deleting, liveIri)
+    if (stillSelected) {
+      $cwa.admin.emptyStack()
     }
   }
   finally {
