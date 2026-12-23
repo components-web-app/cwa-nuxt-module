@@ -151,7 +151,7 @@ describe('inline editors (#461)', () => {
       expect(document.activeElement).toBe(button)
     })
 
-    test('is found only while enabled, as a TipTap editor is only while its component is selected', async () => {
+    test('is found only while enabled, as an app\'s editor is only while its component is selected', async () => {
       const enabled = ref(false)
       await mountEditor(() => enabled.value)
 

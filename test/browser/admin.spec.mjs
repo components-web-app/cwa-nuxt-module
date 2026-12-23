@@ -53,11 +53,11 @@ async function openEditMode({ page, base, settle, seed }, path = seed.paths.home
 async function select(page, text, { editable = true } = {}) {
   await page.getByText(text, { exact: true }).first().click()
   await page.getByTestId('component-menu').waitFor()
-  editable && await page.locator('.ProseMirror[contenteditable=true]').filter({ hasText: text }).first().waitFor()
+  editable && await page.locator('[data-testid="test-editor"][contenteditable="true"]').filter({ hasText: text }).first().waitFor()
 }
 
 async function selectableText(page, text) {
-  await page.locator('.ProseMirror').filter({ hasText: text }).first().waitFor()
+  await page.locator('[data-testid="test-editor"]').filter({ hasText: text }).first().waitFor()
   const component = page.getByText(text, { exact: true }).first()
   await component.waitFor()
   await page.locator('[tabindex="0"]', { has: component }).first().waitFor()
@@ -508,7 +508,7 @@ test('23. Move within a group POSTs the clicked position\'s move after its new n
   await page.getByText(texts.pageAOther, { exact: true }).click()
   await moveMenu(page).getByRole('menuitem', { name: 'Add after', exact: true }).click()
   assertMove(await moveWrite(t), t.seed.iris.source, { from: { componentPosition: t.seed.positions.aSource }, to: { componentGroup: t.seed.iris.pageAGroup, after: t.seed.positions.aOther } })
-  assert(contentWrites(t).length === 1, `A move wrote more than once: ${JSON.stringify(contentWrites(t))}`)
+  assert(t.rehearsal.writes.length === 1, `A move wrote more than once: ${JSON.stringify(t.rehearsal.writes)}`)
   await assertCloneModeEnded(page, 'Move mode did not end')
   await settle()
   assert(await sourceAbove(page, texts.pageAOther) === false, 'The page did not show the new order')
@@ -663,7 +663,7 @@ test('31. switching scope in clone mode asks "Edit the page?" or "Edit the share
   const toPage = dialogWith(page, 'Edit the page?')
   await toPage.getByRole('button', { name: 'Edit page', exact: true }).waitFor()
   assert(await toPage.getByRole('button', { name: 'Cancel', exact: true }).isVisible(), 'The page confirm has no Cancel')
-  assert(!contentWrites(t).some(w => w.method === 'POST'), 'It placed before the scope was confirmed')
+  assert(!t.rehearsal.writes.some(w => w.method === 'POST'), 'It placed before the scope was confirmed')
   await toPage.getByRole('button', { name: 'Edit page', exact: true }).click()
   await eventually(() => t.rehearsal.writes.find(w => w.method === 'POST' && w.path.endsWith('/_/component_positions')), 'No position was POSTed')
   await assertCloneModeEnded(page, 'Clone mode did not end')
@@ -677,7 +677,7 @@ test('31. switching scope in clone mode asks "Edit the page?" or "Edit the share
   await toLayout.getByRole('button', { name: 'Edit layout', exact: true }).waitFor()
   await toLayout.getByRole('button', { name: 'Cancel', exact: true }).click()
   await waitForNoDialog(page, 'Cancel did not close the layout confirm')
-  assert(contentWrites(t).filter(w => w.method === 'POST').length === 1, 'Cancel placed something')
+  assert(t.rehearsal.writes.filter(w => w.method === 'POST').length === 1, 'Cancel placed something')
   assert(await page.getByTestId('clone-mode-bar').isVisible(), 'Cancel ended clone mode')
 })
 
@@ -810,7 +810,7 @@ test('39. in move mode an occupied page-data slot is disabled with the reason, a
   assert(!(await itself.getByTestId('clone-option').count()), 'Use here is offered on the slot moved from')
   const itselfReasons = await reasonsBehind(page, itself, 'Nothing can be placed here')
   assert(itselfReasons.includes('This is where it already is'), `The reason is "${itselfReasons}"`)
-  assert(contentWrites(t).length === 0, `Something was written: ${JSON.stringify(contentWrites(t))}`)
+  assert(t.rehearsal.writes.length === 0, `Something was written: ${JSON.stringify(t.rehearsal.writes)}`)
 })
 
 test('40. Move is never offered from a page-data slot showing the template\'s fallback', async ({ cwa: t }) => {
@@ -968,7 +968,7 @@ test('43. a click on a target in clone mode outlines it in solid blue at once an
   await page.getByTestId('clone-mode-source').click()
   await waitForNoMenu(page, 'A click outside did not close the menu')
   assert(await page.getByTestId('clone-mode-bar').isVisible(), 'A click outside the menu ended clone mode')
-  assert(contentWrites(t).length === 0, `Something was written: ${JSON.stringify(contentWrites(t))}`)
+  assert(t.rehearsal.writes.length === 0, `Something was written: ${JSON.stringify(t.rehearsal.writes)}`)
 })
 
 test('44. where nothing can be placed the menu has one disabled row whose alert gives the reasons on click, and Escape closes the alert before the menu', async ({ cwa: t }) => {
@@ -1114,7 +1114,7 @@ test.describe('presence', () => {
     await input.evaluate(el => el.blur())
     const back = await eventually(() => t.rehearsal.realtime.slice(sentBeforeBlur).find(body => body?.event === 'presence'), 'Nothing was sent on blur')
     assert(JSON.stringify(back.data) === JSON.stringify(selected.data), `Sent ${JSON.stringify(back.data)} on blur`)
-    assert(contentWrites(t).length === 0, `Something was written: ${JSON.stringify(contentWrites(t))}`)
+    assert(t.rehearsal.writes.length === 0, `Something was written: ${JSON.stringify(t.rehearsal.writes)}`)
   })
 
   test('49. another admin editing a component on this page outlines it with their name flag, and left removes the outline', async ({ cwa: t }) => {
@@ -1187,7 +1187,7 @@ async function clickTextEnd(locator) {
 }
 
 function editorParagraph(page, text) {
-  return page.locator('.ProseMirror p').filter({ hasText: text })
+  return page.locator('[data-testid="test-editor"] p').filter({ hasText: text })
 }
 
 async function placeCaret(page, text, edge) {
@@ -1210,34 +1210,16 @@ function caretOffset(page, text) {
     const range = document.createRange()
     range.setStart(paragraph, 0)
     range.setEnd(selection.focusNode, selection.focusOffset)
-    const before = range.cloneContents()
-    before.querySelectorAll('[data-remote-cursor]').forEach(cursor => cursor.remove())
-    return before.textContent.length
+    return range.toString().length
   })
 }
 
 function editorTexts(page) {
-  return page.locator('.ProseMirror p').evaluateAll(paragraphs => paragraphs.map((paragraph) => {
-    const shown = paragraph.cloneNode(true)
-    shown.querySelectorAll('[data-remote-cursor]').forEach(cursor => cursor.remove())
-    return shown.textContent
-  }))
+  return page.locator('[data-testid="test-editor"] p').evaluateAll(paragraphs => paragraphs.map(paragraph => paragraph.textContent))
 }
 
 function htmlWrite(t, iri, includes, from = 0) {
   return eventually(() => t.rehearsal.writes.slice(from).find(w => w.method === 'PATCH' && w.path === iri && w.body?.html?.includes(includes)), `No PATCH of ${iri} with "${includes}": ${JSON.stringify(t.rehearsal.writes)}`)
-}
-
-function isStateCreate(write) {
-  return write.method === 'POST' && write.path.includes('/_/collaboration_states')
-}
-
-function contentWrites(t) {
-  return t.rehearsal.writes.filter(write => !isStateCreate(write))
-}
-
-function stateCreated(t) {
-  return eventually(() => t.rehearsal.writes.find(isStateCreate), `The Yjs state was never created: ${JSON.stringify(t.rehearsal.writes)}`)
 }
 
 test.describe('co-editing', () => {
@@ -1302,7 +1284,7 @@ test.describe('co-editing', () => {
     assert(!row.includes('admin'), `The row names you as another editor: "${row}"`)
   })
 
-  test('53. TipTap in a co-edited text: a peer editing it shows in the header, and typing here is saved', async ({ cwa: t }) => {
+  test('53. in a co-edited text a peer editing it shows in the header, and typing here is saved', async ({ cwa: t }) => {
     const { page, seed } = t
     const live = (await t.api.create('/component/html_contents', { html: '<p>Co-edited live text</p>', publishedAt: 'now' }))['@id']
     const position = (await t.api.create('/_/component_positions', { componentGroup: seed.iris.pageAGroup, component: live }))['@id']
@@ -1310,7 +1292,6 @@ test.describe('co-editing', () => {
     await editorParagraph(page, 'Co-edited live text').waitFor()
     await eventually(() => t.rehearsal.mercureSubscriptions > 0, 'Mercure was never subscribed to')
     await select(page, 'Co-edited live text')
-    await stateCreated(t)
 
     const peer = peerPresence(t, { key: '1', name: 'Pat Peer', page: seed.iris.pageA })
     t.publish({ ...peer, data: { v: 1, page: seed.iris.pageA, state: 'editing', component: live, componentPosition: position, field: 'html' } })
@@ -1320,8 +1301,6 @@ test.describe('co-editing', () => {
     await eventually(async () => await caretOffset(page, 'Co-edited live text') === 'Co-edited live text'.length, 'The caret is not at the end of the text')
     await page.keyboard.type(' and mine')
     await htmlWrite(t, live, 'Co-edited live text and mine')
-    const saved = t.rehearsal.writes.findIndex(w => w.method === 'PATCH' && w.body?.html === '<p>Co-edited live text and mine</p>')
-    await eventually(() => t.rehearsal.writes.slice(saved + 1).some(w => w.path.includes('/_/collaboration_states')), 'The text\'s shared state was not stored after it was saved')
     await page.getByTestId('component-menu').getByRole('button', { name: 'Publish now', exact: true }).waitFor()
     await t.settle()
   })
@@ -1447,33 +1426,10 @@ test.describe('in-page editing', () => {
     const button = page.getByTestId('inline-handoff-edit')
     await eventually(async () => (await button.textContent()).trim() === 'Edit on page', 'The Content tab never offered Edit on page')
     await button.click()
-    await eventually(() => page.evaluate(() => document.activeElement?.classList.contains('ProseMirror')), 'Edit on page did not focus the editor')
+    await eventually(() => page.evaluate(() => document.activeElement?.getAttribute('data-testid') === 'test-editor'), 'Edit on page did not focus the editor')
 
     await page.keyboard.press('Escape')
     await eventually(() => button.evaluate(el => document.activeElement === el), 'Escape did not return to Edit on page')
-  })
-
-  test('59. Link in the rich-text editor opens the link popover, and Enter links the selected words', async ({ cwa: t }) => {
-    const { page, settle } = t
-    await openEditMode(t)
-    await select(page, texts.source)
-
-    await placeCaret(page, texts.source, 'start')
-    await page.keyboard.press('Shift+End')
-    await page.getByRole('button', { name: 'Link', exact: true }).click()
-    const popover = page.getByTestId('link-popover')
-    await popover.waitFor()
-    const url = popover.getByRole('textbox', { name: 'URL' })
-    await eventually(() => url.evaluate(el => document.activeElement === el), 'The URL field was not focused')
-    await url.fill('/kitchens')
-    await url.press('Enter')
-
-    await eventually(() => t.rehearsal.writes.find(w => w.method === 'PATCH' && w.body?.html?.includes('href="/kitchens"')), `No PATCH with the link: ${JSON.stringify(t.rehearsal.writes)}`)
-    assert(await popover.count() === 0, 'The popover stayed open after Enter')
-    const linkWrite = t.rehearsal.writes.findIndex(w => w.method === 'PATCH' && w.body?.html?.includes('href="/kitchens"'))
-    await eventually(() => t.rehearsal.writes.slice(linkWrite + 1).some(w => w.path.includes('/_/collaboration_states')), 'The text\'s shared state was not stored after the link was saved')
-    await page.getByTestId('component-menu').getByRole('button', { name: 'Publish now', exact: true }).waitFor()
-    await settle()
   })
 
   test('60. empty placeholders show only in edit mode: a draft-only position shows nothing to an admin who is not editing, and its draft once editing', async ({ cwa: t }) => {
@@ -2114,7 +2070,7 @@ test('67. a component dragged by the handle that shows over it moves nothing unt
   await settle()
   const grip = await moveHandleOf(page, other)
   await page.mouse.click(grip.x, grip.y)
-  await page.locator('.ProseMirror[contenteditable=true]').filter({ hasText: texts.pageAOther }).waitFor()
+  await page.locator('[data-testid="test-editor"][contenteditable="true"]').filter({ hasText: texts.pageAOther }).waitFor()
   await other.hover()
   await settle()
   assert(await page.getByTestId('move-handle').count() === 0, 'The selected component has a move handle')
@@ -3050,7 +3006,7 @@ test('88. in edit mode a component shown as a draft has an orange dot that names
   await settle()
 
   await select(page, texts.pageAOther)
-  await page.locator('.ProseMirror[contenteditable=true]').press('End')
+  await page.locator('[data-testid="test-editor"][contenteditable="true"]').press('End')
   await page.keyboard.type('!')
   const edited = `${texts.pageAOther}!`
   await eventually(() => t.rehearsal.writes.find(w => w.method === 'PATCH' && w.path.includes('/component/html_contents/')), 'The edit was not saved')
@@ -3059,7 +3015,7 @@ test('88. in edit mode a component shown as a draft has an orange dot that names
   assert(!await dotOn(edited), 'The selected component has a dot')
 
   await (await dotOn(draftText)).click()
-  await page.locator('.ProseMirror[contenteditable=true]').filter({ hasText: draftText }).waitFor()
+  await page.locator('[data-testid="test-editor"][contenteditable="true"]').filter({ hasText: draftText }).waitFor()
   await eventually(() => dotOn(edited), 'The component edited for the first time has no dot once deselected')
   assert(!await dotOn(draftText), 'The component selected from its dot still has it')
 
@@ -3115,7 +3071,6 @@ test('86. Edit published version shows the published rich text and title on the 
   assert(await shownTitle('Live title').count() === 0, 'The published title is still on the page')
 
   await select(page, 'Draft text')
-  await stateCreated(t)
   await placeCaret(page, 'Draft text', 'end')
   await page.keyboard.type(' typed')
   await htmlWrite(t, html.draft, 'Draft text typed')
@@ -3124,7 +3079,7 @@ test('86. Edit published version shows the published rich text and title on the 
   await eventually(() => htmlOnPage(page, 'Live text'), `The published text never showed: ${JSON.stringify(await editorTexts(page))}`)
   assert(!await htmlOnPage(page, 'Draft text typed'), 'The draft text is still on the page')
 
-  await page.locator('.ProseMirror[contenteditable=true]').filter({ hasText: 'Live text' }).waitFor()
+  await page.locator('[data-testid="test-editor"][contenteditable="true"]').filter({ hasText: 'Live text' }).waitFor()
   await placeCaret(page, 'Live text', 'end')
   await page.keyboard.type(' typed')
   const liveWrite = await eventually(() => t.rehearsal.writes.find(w => w.method === 'PATCH' && w.path.startsWith(html.live)), `The published text was never saved: ${JSON.stringify(t.rehearsal.writes)}`)
@@ -3134,7 +3089,7 @@ test('86. Edit published version shows the published rich text and title on the 
   await toggle.click()
   await eventually(() => htmlOnPage(page, 'Draft text typed'), `The draft text never came back: ${JSON.stringify(await editorTexts(page))}`)
   assert(!await htmlOnPage(page, 'Live text typed'), 'The published text is still on the page')
-  await page.locator('.ProseMirror[contenteditable=true]').filter({ hasText: 'Draft text typed' }).waitFor()
+  await page.locator('[data-testid="test-editor"][contenteditable="true"]').filter({ hasText: 'Draft text typed' }).waitFor()
   await t.settle()
 
   expect((await t.api.get(`${html.live}?published=true`)).html).toBe('<p>Live text typed</p>')
@@ -3166,7 +3121,6 @@ test('87. after Delete draft the published rich text and title are on the page, 
   await page.keyboard.press('Enter')
 
   await select(page, 'Live text')
-  await stateCreated(t)
   await placeCaret(page, 'Live text', 'end')
   await page.keyboard.type(' typed')
   await htmlWrite(t, html.live, 'Live text typed')
@@ -3177,7 +3131,7 @@ test('87. after Delete draft the published rich text and title are on the page, 
   const deletedAt = t.rehearsal.writes.length
 
   await select(page, 'Live text')
-  await page.locator('.ProseMirror[contenteditable=true]').filter({ hasText: 'Live text' }).waitFor()
+  await page.locator('[data-testid="test-editor"][contenteditable="true"]').filter({ hasText: 'Live text' }).waitFor()
   await t.settle()
   await eventually(() => htmlOnPage(page, 'Live text'), `The page shows ${JSON.stringify(await editorTexts(page))}`)
 
@@ -3185,7 +3139,7 @@ test('87. after Delete draft the published rich text and title are on the page, 
   await page.getByRole('button', { name: 'Edit', exact: true }).click()
   await select(page, 'Live text')
   await t.settle()
-  const written = t.rehearsal.writes.slice(deletedAt).filter(w => !w.path.includes('/_/collaboration_states'))
+  const written = t.rehearsal.writes.slice(deletedAt)
   assert(written.length === 0, `Something was written after the draft was deleted: ${JSON.stringify(written)}`)
   for (const iri of [html.live, title.live]) {
     const resource = await t.api.get(iri)
@@ -3657,7 +3611,7 @@ test('106. the admin takes the site\'s fonts until the site sets --cwa-admin-fon
   await select(page, texts.source)
   await isAdmin('The header', page.getByRole('button', { name: 'Done', exact: true }))
   await isAdmin('The bar', page.getByTestId('manager-bar'))
-  await isSite('The in-page editor', page.locator('.ProseMirror[contenteditable=true]').filter({ hasText: texts.source }))
+  await isSite('The in-page editor', page.locator('[data-testid="test-editor"][contenteditable="true"]').filter({ hasText: texts.source }))
   await isSite('The page', page.getByText(texts.pageAOther, { exact: true }))
   await page.getByTestId('component-menu').getByTestId('button-options').click()
   await isAdmin('The menu', page.getByRole('menu'))
@@ -4555,7 +4509,6 @@ test('125. another admin in the text you are editing has one name tag, clear of 
   await eventually(() => t.rehearsal.mercureSubscriptions > 0, 'Mercure was never subscribed to')
   await page.addStyleTag({ content: 'body { padding-bottom: 1500px }' })
   await select(page, 'Co-edited live text')
-  await stateCreated(t)
 
   const shot = name => process.env.FONT_SHOTS && page.screenshot({ path: `${process.env.FONT_SHOTS}/tags-${name}.png` })
   const peer = peerPresence(t, { key: '1', name: 'Pat Peer', page: seed.iris.pageA })
@@ -4580,7 +4533,7 @@ test('125. another admin in the text you are editing has one name tag, clear of 
       outline: box(document.querySelector('[data-testid="focus-outline"]')),
       header: box(document.querySelector('[data-cwa-sticky]')),
       outlines: document.querySelectorAll('[data-testid="peer-outline"]').length,
-      fieldFlags: [...document.querySelectorAll('.ProseMirror')].flatMap(editor => [...editor.closest('article').querySelectorAll('[data-testid="field-presence-flag"]')]).filter(flag => flag.checkVisibility()).length,
+      fieldFlags: [...document.querySelectorAll('[data-testid="test-editor"]')].flatMap(editor => [...editor.closest('article').querySelectorAll('[data-testid="field-presence-flag"]')]).filter(flag => flag.checkVisibility()).length,
       width: document.documentElement.scrollWidth,
     }
     const marks = document.querySelector('[data-testid="selected-peers"]')
@@ -6313,7 +6266,7 @@ test('154. on a phone, entering and leaving edit mode never removes or moves any
   await page.getByRole('button', { name: 'Edit', exact: true }).click()
   const entering = await sampledLayoutTexts(page, 45)
   assert(entering.length === 0, `Entering edit mode removed or moved: ${[...new Set(entering)].join(', ')}`)
-  await page.locator('.ProseMirror').filter({ hasText: texts.source }).first().waitFor()
+  await page.locator('[data-testid="test-editor"]').filter({ hasText: texts.source }).first().waitFor()
   await settle()
 
   await sampleLayoutTexts(page, 45)
@@ -6322,7 +6275,7 @@ test('154. on a phone, entering and leaving edit mode never removes or moves any
   assert(leaving.length === 0, `Leaving edit mode removed or moved: ${[...new Set(leaving)].join(', ')}`)
 })
 
-test('156. entering and leaving edit mode never removes or moves the text of a title and rich text on the page in any frame, even on the first press of Edit (#713)', async ({ cwa: t }) => {
+test('156. entering and leaving edit mode never removes or moves the text of a title on the page in any frame, even on the first press of Edit (#713)', async ({ cwa: t }) => {
   const { page, base, settle, seed } = t
   await seedDrafts(t, { drafted: false })
   await page.goto(`${base}${seed.paths.home}`)
@@ -6335,7 +6288,7 @@ test('156. entering and leaving edit mode never removes or moves the text of a t
   const entering = await sampledLayoutTexts(page, 45)
   assert(entering.length === 0, `Entering edit mode removed or moved: ${[...new Set(entering)].join(', ')}`)
   await page.getByTestId('inline-edit-value').filter({ hasText: 'Live title' }).waitFor()
-  await page.locator('.ProseMirror').filter({ hasText: 'Live text' }).first().waitFor()
+  await page.locator('[data-testid="test-editor"]').filter({ hasText: 'Live text' }).first().waitFor()
   await settle()
 
   await sampleLayoutTexts(page, 45)
@@ -6363,7 +6316,7 @@ test('157. a click, and on a phone a tap, on a link in rich text being edited pu
     await press(tab.getByRole('button', { name: 'Edit', exact: true }))
     await tab.getByRole('button', { name: 'Done', exact: true }).waitFor()
     await press(tab.getByText('Opening words', { exact: true }).first())
-    const editor = tab.locator('.ProseMirror[contenteditable=true]').filter({ hasText: 'Opening words' })
+    const editor = tab.locator('[data-testid="test-editor"][contenteditable="true"]').filter({ hasText: 'Opening words' })
     await editor.waitFor()
     await eventually(() => editor.evaluate(element => element === document.activeElement), `The ${how} on the text did not start editing it`)
     await tab.waitForLoadState('networkidle')
@@ -6531,7 +6484,7 @@ test('160. on a phone, Edit in a link\'s menu puts the cursor in the link with o
   await tab.getByTestId('link-menu-edit').waitFor()
   await scrolls()
   await tab.getByTestId('link-menu-edit').tap()
-  const editor = tab.locator('.ProseMirror[contenteditable=true]').filter({ hasText: 'linked words' })
+  const editor = tab.locator('[data-testid="test-editor"][contenteditable="true"]').filter({ hasText: 'linked words' })
   await eventually(() => editor.evaluate(element => element === document.activeElement && !!document.getSelection().anchorNode?.parentElement?.closest('a')), 'Edit did not put the cursor in the link')
   await tab.waitForLoadState('networkidle')
   const made = await scrolls()
@@ -6840,7 +6793,7 @@ test('166. outside edit mode the list of unpublished drafts opens one never publ
   }
 
   await choose(/^Body Text\s*Draft$/)
-  await page.locator('.ProseMirror[contenteditable=true]').filter({ hasText: pageText }).waitFor()
+  await page.locator('[data-testid="test-editor"][contenteditable="true"]').filter({ hasText: pageText }).waitFor()
 
   await choose(/in the layout/, { layout: true })
   await page.getByTestId('path-selector').filter({ hasText: /Link/ }).waitFor()

@@ -138,7 +138,7 @@ describe('useCwaInlineEditor read-only textbox (#668)', () => {
     await settle()
   }
 
-  test('a read-only editor that calls itself a textbox, as TipTap always does, is named for its field and marked read-only', async () => {
+  test('a read-only editor that calls itself a textbox, as an app\'s editor may, is named for its field and marked read-only', async () => {
     const element = shallowRef<HTMLElement | undefined>(editable({ contenteditable: 'false', role: 'textbox' }))
     mountEditor(element, { label: 'Content' })
     await settle()
