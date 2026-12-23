@@ -1,27 +1,18 @@
 import { execFileSync, spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { createServer } from 'node:net'
 import { fileURLToPath } from 'node:url'
 import { setMaintenanceMode, startStubApi } from './stub-api.mjs'
+import { freePort } from './free-port.mjs'
 
 const fixture = fileURLToPath(new URL('../fixtures/login-path', import.meta.url))
-const apiPort = 45531
-const appPort = 45532
+const apiPort = await freePort()
+const appPort = await freePort()
 const appBase = `http://127.0.0.1:${appPort}`
 const form = 'name="username"'
 
 let stub
 let app
 let appLog = ''
-
-function assertPortFree(port) {
-  return new Promise((resolve, reject) => {
-    const server = createServer()
-    server.once('error', () => reject(new Error(`Port ${port} is already in use.`)))
-    server.once('listening', () => server.close(() => resolve()))
-    server.listen(port, '127.0.0.1')
-  })
-}
 
 async function waitForApp() {
   for (let attempt = 0; attempt < 100; attempt++) {
@@ -49,7 +40,6 @@ function expect(condition, message) {
 
 async function startFixture(env) {
   execFileSync('pnpm', ['exec', 'nuxi', 'build', fixture], { stdio: ['ignore', 'ignore', 'inherit'], env: { ...process.env, ...env } })
-  await assertPortFree(appPort)
   const apiUrl = `http://127.0.0.1:${apiPort}/_api`
   app = spawn(process.execPath, [`${fixture}/.output/server/index.mjs`], {
     env: { ...process.env, HOST: '127.0.0.1', PORT: String(appPort), NUXT_CWA_API_URL: apiUrl, NUXT_PUBLIC_CWA_API_URL_BROWSER: apiUrl },
@@ -60,7 +50,6 @@ async function startFixture(env) {
 }
 
 async function main() {
-  await assertPortFree(apiPort)
   stub = await startStubApi(apiPort)
   await startFixture({})
 

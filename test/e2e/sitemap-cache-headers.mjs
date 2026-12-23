@@ -1,12 +1,12 @@
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import net from 'node:net'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { setSitemapRoutePaths, startStubApi } from './stub-api.mjs'
+import { freePort } from './free-port.mjs'
 
-const apiPort = Number(process.env.E2E_API_PORT || 18344)
-const appPort = Number(process.env.E2E_APP_PORT || 3344)
+const apiPort = await freePort()
+const appPort = await freePort()
 const serverEntry = resolve(dirname(fileURLToPath(import.meta.url)), '../../playground/.output/server/index.mjs')
 const appBase = `http://127.0.0.1:${appPort}`
 
@@ -60,14 +60,6 @@ process.on('unhandledRejection', (error) => {
   finish(1)
 })
 
-function assertPortFree(port) {
-  return new Promise((resolvePort, reject) => {
-    const probe = net.createServer()
-    probe.once('error', () => reject(new Error(`Port ${port} is already in use`)))
-    probe.listen(port, '127.0.0.1', () => probe.close(resolvePort))
-  })
-}
-
 async function waitForApp() {
   const deadline = Date.now() + 60000
   while (Date.now() < deadline) {
@@ -120,8 +112,6 @@ async function main() {
   if (!existsSync(serverEntry)) {
     throw new Error(`No playground build at ${serverEntry}. Run "pnpm run dev:build" first.`)
   }
-  await assertPortFree(apiPort)
-  await assertPortFree(appPort)
 
   setSitemapRoutePaths(['/real'])
   stub = await startStubApi(apiPort)
