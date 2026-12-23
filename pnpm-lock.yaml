@@ -262,8 +262,8 @@ importers:
         specifier: workspace:*
         version: link:..
       '@cwa/nuxt-tiptap':
-        specifier: 0.1.0-alpha.7
-        version: 0.1.0-alpha.7(@cwa/nuxt@+)(@floating-ui/dom@1.8.0)(@nuxt/schema@4.7.1)(confbox@0.3.2)(dotenv@17.4.2)(giget@3.3.0)(happy-dom@21.0.4)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(nuxt@4.7.1(1f982c277a0513707a5a8eae46ebb6f9))(oxc-parser@0.163.0)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-view@1.42.8)(rolldown@1.5.0)(srvx@1.0.8)(supports-color@10.2.2)(unplugin@3.7.0(esbuild@0.28.2)(rolldown@1.5.0)(rollup@4.68.8)(vite@8.4.4(@types/node@26.2.0)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))(vue@3.5.48(typescript@6.0.3))
+        specifier: 0.1.0-alpha.9
+        version: 0.1.0-alpha.9(@cwa/nuxt@+)(@floating-ui/dom@1.8.0)(@nuxt/schema@4.7.1)(confbox@0.3.2)(dotenv@17.4.2)(giget@3.3.0)(happy-dom@21.0.4)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(nuxt@4.7.1(1f982c277a0513707a5a8eae46ebb6f9))(oxc-parser@0.163.0)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-view@1.42.8)(rolldown@1.5.0)(srvx@1.0.8)(supports-color@10.2.2)(unplugin@3.7.0(esbuild@0.28.2)(rolldown@1.5.0)(rollup@4.68.8)(vite@8.4.4(@types/node@26.2.0)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))(vue@3.5.48(typescript@6.0.3))
       '@heroicons/vue':
         specifier: ^2.2.0
         version: 2.2.0(vue@3.5.48(typescript@6.0.3))
@@ -657,10 +657,10 @@ packages:
     resolution: {integrity: sha512-OoKoR0f76dCY666JlcbhmVTs2drYj1GUXZTYTcbUgJjh9Nv41aFfZ21bPQTERm5+L5cBDo466NltB2lplS5GBw==}
     engines: {node: '>=20.19.0'}
 
-  '@cwa/nuxt-tiptap@0.1.0-alpha.7':
-    resolution: {integrity: sha512-XCZ364KTaO8XH9LXpfuwtjsW+Nok2BHDkOaVK6zhnonH/FPIF77sJYVT1rcAMsQIwByr5IGeVhgdRms6yef3cQ==}
+  '@cwa/nuxt-tiptap@0.1.0-alpha.9':
+    resolution: {integrity: sha512-QxytPu4rO7aKp/+Sgme2tMZQzNa8n2QuCoqHPEB61hDSX+UGcaaKDAAZcQZ9YV40QsxqdexiSkheSDsatOvDIg==}
     peerDependencies:
-      '@cwa/nuxt': ^2.0.0-alpha.87
+      '@cwa/nuxt': ^2.0.0-alpha.88
       nuxt: ^4.6.4
       vue: ^3.5.0
 
@@ -939,9 +939,6 @@ packages:
     peerDependencies:
       y-protocols: ^1.0.6
       yjs: ^13.6.8
-
-  '@hocuspocus/extension-throttle@4.11.0':
-    resolution: {integrity: sha512-//4FTZwmpNBbJ4wEy9xIQLL7HVPssF6Hdft6Ws2uK3M97lqjsb8GOD+tsml5J67aVuQUtO0vV+c4moN8JXOWCA==}
 
   '@hocuspocus/provider@4.11.0':
     resolution: {integrity: sha512-X0aYuC33vU3hZAfJ8xirrzBjTmZ1bEr4U1oks9NRfQlpyJ33F6PpIaeG2lhMq5DuLVqImT0MHTx6ll/OtcDbHg==}
@@ -5383,11 +5380,6 @@ packages:
     resolution: {integrity: sha512-+bT2uH4E5LGE7h/n3evcS/sQlJXCpIp6ym8OWJ5eV6+67Dsql/LaaT7qJBAt2rzfoa/5QBGBhxDix1dMt2kQKQ==}
     engines: {node: '>= 0.8.0'}
 
-  lib0@0.2.117:
-    resolution: {integrity: sha512-DeXj9X5xDCjgKLU/7RR+/HQEVzuuEUiwldwOGsHK/sfAfELGWEyTcf0x+uOvCvK3O2zPmZePXWL85vtia6GyZw==}
-    engines: {node: '>=16'}
-    hasBin: true
-
   lib0@0.2.121:
     resolution: {integrity: sha512-w86wgI9XTeaTaqkl7SRAKE18in8zsPsYXmAEZZddCNj2LiqPk8x76w8ukr6Y4SroVdPJ35Bq2JqG+rJW3GR+tQ==}
     engines: {node: '>=16'}
@@ -8305,12 +8297,11 @@ snapshots:
 
   '@csstools/css-tokenizer@4.0.2': {}
 
-  '@cwa/nuxt-tiptap@0.1.0-alpha.7(@cwa/nuxt@+)(@floating-ui/dom@1.8.0)(@nuxt/schema@4.7.1)(confbox@0.3.2)(dotenv@17.4.2)(giget@3.3.0)(happy-dom@21.0.4)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(nuxt@4.7.1(1f982c277a0513707a5a8eae46ebb6f9))(oxc-parser@0.163.0)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-view@1.42.8)(rolldown@1.5.0)(srvx@1.0.8)(supports-color@10.2.2)(unplugin@3.7.0(esbuild@0.28.2)(rolldown@1.5.0)(rollup@4.68.8)(vite@8.4.4(@types/node@26.2.0)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))(vue@3.5.48(typescript@6.0.3))':
+  '@cwa/nuxt-tiptap@0.1.0-alpha.9(@cwa/nuxt@+)(@floating-ui/dom@1.8.0)(@nuxt/schema@4.7.1)(confbox@0.3.2)(dotenv@17.4.2)(giget@3.3.0)(happy-dom@21.0.4)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(nuxt@4.7.1(1f982c277a0513707a5a8eae46ebb6f9))(oxc-parser@0.163.0)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-view@1.42.8)(rolldown@1.5.0)(srvx@1.0.8)(supports-color@10.2.2)(unplugin@3.7.0(esbuild@0.28.2)(rolldown@1.5.0)(rollup@4.68.8)(vite@8.4.4(@types/node@26.2.0)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))(vue@3.5.48(typescript@6.0.3))':
     dependencies:
       '@cwa/nuxt': link:.
       '@hocuspocus/extension-logger': 4.11.0(srvx@1.0.8)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33)
       '@hocuspocus/extension-redis': 4.11.0(srvx@1.0.8)(supports-color@10.2.2)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33)
-      '@hocuspocus/extension-throttle': 4.11.0(srvx@1.0.8)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33)
       '@hocuspocus/provider': 4.11.0(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33)
       '@hocuspocus/server': 4.11.0(srvx@1.0.8)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33)
       '@nuxt/kit': 4.7.1(@nuxt/schema@4.7.1)(confbox@0.3.2)(dotenv@17.4.2)(giget@3.3.0)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(oxc-parser@0.163.0)(rolldown@1.5.0)(unplugin@3.7.0(esbuild@0.28.2)(rolldown@1.5.0)(rollup@4.68.8)(vite@8.4.4(@types/node@26.2.0)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))
@@ -8593,14 +8584,6 @@ snapshots:
     transitivePeerDependencies:
       - srvx
       - supports-color
-
-  '@hocuspocus/extension-throttle@4.11.0(srvx@1.0.8)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33)':
-    dependencies:
-      '@hocuspocus/server': 4.11.0(srvx@1.0.8)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33)
-    transitivePeerDependencies:
-      - srvx
-      - y-protocols
-      - yjs
 
   '@hocuspocus/provider@4.11.0(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33)':
     dependencies:
@@ -11343,7 +11326,7 @@ snapshots:
 
   '@tiptap/y-tiptap@3.3.2(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-view@1.42.8)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33)':
     dependencies:
-      lib0: 0.2.117
+      lib0: 0.2.121
       prosemirror-model: 1.25.12
       prosemirror-state: 1.4.4
       prosemirror-transform: 1.12.4
@@ -13701,10 +13684,6 @@ snapshots:
     dependencies:
       prelude-ls: 1.2.1
       type-check: 0.4.0
-
-  lib0@0.2.117:
-    dependencies:
-      isomorphic.js: 0.2.5
 
   lib0@0.2.121:
     dependencies:
@@ -16915,7 +16894,7 @@ snapshots:
 
   y-protocols@1.0.7(yjs@13.6.33):
     dependencies:
-      lib0: 0.2.117
+      lib0: 0.2.121
       yjs: 13.6.33
 
   y18n@5.0.8: {}
@@ -16946,7 +16925,7 @@ snapshots:
 
   yjs@13.6.33:
     dependencies:
-      lib0: 0.2.117
+      lib0: 0.2.121
 
   yocto-queue@0.1.0: {}
 
