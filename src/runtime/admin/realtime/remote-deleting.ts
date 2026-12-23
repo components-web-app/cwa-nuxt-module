@@ -37,9 +37,12 @@ export class RemoteDeleting {
     if (!iri) {
       return
     }
-    this.clear(iri)
     const stored = () => !!this.$cwa.resources.getResource(iri).value?.data
     if ((data as DeletingData | null)?.ended === true || !stored()) {
+      this.clear(iri)
+      return
+    }
+    if (this.held.has(iri)) {
       return
     }
     const release = this.$cwa.resourcesManager.holdEdits(iri, 'beingDeleted')

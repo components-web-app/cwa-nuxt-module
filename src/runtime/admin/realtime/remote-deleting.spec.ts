@@ -168,15 +168,26 @@ describe('another window deleting a component (#858)', () => {
     expect(manager.isBusy(DRAFT)).toBe(false)
   })
 
-  test('a second message starts the minute again, holding it once', async () => {
+  test('a message repeated for a component already held never starts the minute again, so repeated sends can\'t keep its fields locked past a minute from the first', async () => {
     const { manager } = build()
     seedDraftOfLive()
     presence.receive(deletingEvent())
-    await vi.advanceTimersByTimeAsync(REMOTE_DELETING_MS / 2)
+    await vi.advanceTimersByTimeAsync(50_000)
 
     presence.receive(deletingEvent())
-    await vi.advanceTimersByTimeAsync(REMOTE_DELETING_MS - 1)
+    await vi.advanceTimersByTimeAsync(9_999)
     expect(manager.isBusy(DRAFT)).toBe('beingDeleted')
+    await vi.advanceTimersByTimeAsync(1)
+
+    expect(manager.isBusy(DRAFT)).toBe(false)
+  })
+
+  test('a repeated message holds the component once, so its end frees it', () => {
+    const { manager } = build()
+    seedDraftOfLive()
+    presence.receive(deletingEvent())
+    presence.receive(deletingEvent())
+
     presence.receive(deletingEvent({ ended: true }))
 
     expect(manager.isBusy(DRAFT)).toBe(false)
