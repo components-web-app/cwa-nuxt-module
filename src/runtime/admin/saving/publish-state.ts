@@ -86,7 +86,7 @@ export function usePublishState($cwa: Cwa, iri: Ref<string | undefined>, given?:
   async function goesOverLive(endpoint: string, publishing: PublishAction) {
     const view = await realtimeView($cwa).load()
     const options = publishOverLiveConfirm(view?.inOtherVersion(endpoint) ?? [], publishing)
-    return !options || await nuxtApp!.runWithContext(() => useCwaConfirm())(options)
+    return !options || await (nuxtApp ? nuxtApp.runWithContext(() => useCwaConfirm()) : useCwaConfirm())(options)
   }
 
   async function run() {

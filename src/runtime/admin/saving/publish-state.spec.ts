@@ -6,7 +6,8 @@ const confirm = vi.hoisted(() => vi.fn())
 const live = vi.hoisted(() => ({ peers: [] as Record<string, unknown>[], askedAbout: [] as string[] }))
 
 vi.mock('#cwa/composables/cwa-confirm', () => ({ useCwaConfirm: () => confirm }))
-vi.mock('#app/nuxt', () => ({ tryUseNuxtApp: () => ({ runWithContext: (run: () => unknown) => run() }) }))
+const nuxt = vi.hoisted(() => ({ app: { runWithContext: (run: () => unknown) => run() } as { runWithContext: (run: () => unknown) => unknown } | undefined }))
+vi.mock('#app/nuxt', () => ({ tryUseNuxtApp: () => nuxt.app }))
 vi.mock('#cwa/resources/realtime-view', () => ({
   realtimeView: () => ({
     load: async () => ({
@@ -67,6 +68,7 @@ describe('usePublishState (#459)', () => {
     confirm.mockReset()
     live.peers = []
     live.askedAbout = []
+    nuxt.app = { runWithContext: (run: () => unknown) => run() }
   })
 
   test('a draft not being scheduled publishes now, sending "now" for the API\'s clock (#381), and is saving until the request ends', async () => {
@@ -216,6 +218,21 @@ describe('usePublishState (#459)', () => {
 
       expect(confirm).toHaveBeenCalledWith({ title: 'Publish over Sam\'s changes?', description: 'Sam is editing the live version.', keep: 'Cancel', go: 'Publish', tone: 'accent' })
       went(false)
+    })
+
+    test('with no Nuxt app at setup it still asks, and throws nothing', async () => {
+      nuxt.app = undefined
+      live.peers = [{ ...SAM, state: 'editing' }]
+      const { publish, updateResource, finish } = setup(draft())
+      confirm.mockResolvedValueOnce(true)
+
+      const running = publish.run()
+      await settled()
+      finish({ '@id': '/component/c1' })
+
+      await expect(running).resolves.toStrictEqual({ '@id': '/component/c1' })
+      expect(confirm).toHaveBeenCalledOnce()
+      expect(updateResource).toHaveBeenCalledOnce()
     })
 
     test('Cancel publishes nothing and leaves the draft as it was', async () => {
