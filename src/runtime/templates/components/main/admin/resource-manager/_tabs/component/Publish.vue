@@ -10,6 +10,8 @@ import CwaUiManagerTab from '#cwa/templates/components/ui/ManagerTab.vue'
 import CwaUiManagerRowDivider from '#cwa/templates/components/ui/ManagerRowDivider.vue'
 import CwaUiToggle from '#cwa/templates/components/ui/Toggle.vue'
 import CwaReveal from '#cwa/templates/components/core/ui/Reveal.vue'
+import { realtimeView } from '#cwa/resources/realtime-view'
+import { otherVersionNote } from '#cwa/admin/realtime/other-version'
 
 const { exposeMeta, $cwa, iri } = useCwaResourceManagerTab({
   name: 'Publish',
@@ -33,6 +35,14 @@ const alternateIri = computed(() => {
   return $cwa.resources.findPublishedComponentIri(iri.value).value
 })
 
+const { view } = realtimeView($cwa)
+const otherVersion = computed(() => {
+  const on = iri.value
+  const peers = alternateIri.value && on && view.value ? view.value.inOtherVersion(on) : []
+  const text = peers.length ? otherVersionNote(peers, publishableState.value ? 'draft' : 'published') : undefined
+  return text ? { text, colour: peers[0]!.colour } : undefined
+})
+
 // todo: selecting the live version when toggled, not highlighting... why?
 // todo: resetting forcePublishedVersion if the next selected item is not one of the 2 draft.published resources
 watch(editLiveVersion, (isEditLive) => {
@@ -54,9 +64,21 @@ defineExpose(exposeMeta)
       v-model="editLiveVersion"
       label="Edit published version"
       info="Changes to the published version go live immediately."
+      :description="otherVersion?.text"
       :disabled="!!blocked"
       :disabled-reason="blocked"
     />
+    <span
+      v-if="otherVersion"
+      data-testid="other-version-note"
+      aria-hidden="true"
+      :title="otherVersion.text"
+      class="cwa:flex cwa:min-w-0 cwa:max-w-60 cwa:shrink-0 cwa:items-center cwa:gap-1.5 cwa:whitespace-nowrap cwa:text-label cwa:text-fg-muted cwa:truncate"
+    ><span
+      data-testid="other-version-dot"
+      class="cwa:size-2 cwa:shrink-0"
+      :style="{ backgroundColor: otherVersion.colour }"
+    /><span class="cwa:truncate">{{ otherVersion.text }}</span></span>
     <CwaUiManagerRowDivider v-if="alternateIri && publishableState === false" />
     <template v-if="publishableState === false">
       <CwaUiToggle

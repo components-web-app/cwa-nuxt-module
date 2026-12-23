@@ -4,6 +4,14 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Added
+
+- Editors see who is in the other version of a component: the Publish tab names who has the draft or published version open or is editing it, the selected component's flag says which version they are in, and `useCwaRealtime` peers carry `version` ([23effd1f](https://github.com/components-web-app/cwa-nuxt-module/commit/23effd1f), [#855](https://github.com/components-web-app/cwa-nuxt-module/issues/855))
+
+### Fixed
+
+- Someone editing a field of a component's draft no longer shows as in that field of its published version, and the reverse ([23effd1f](https://github.com/components-web-app/cwa-nuxt-module/commit/23effd1f), [#855](https://github.com/components-web-app/cwa-nuxt-module/issues/855))
+
 ## [2.0.0-beta.1] - 2026-12-23
 
 ### Changed

@@ -6,13 +6,15 @@ import { useCwa } from '#cwa/composables/cwa'
 import { boundsOf, instancesOf } from '#cwa/admin/editing/manageable-instances'
 import { useOverlayLayer } from '#cwa/admin/editing/overlay-layer'
 import { peerColour, peerName, usePresence } from '#cwa/admin/realtime/presence'
-import type { PresencePeer } from '#cwa/admin/realtime/presence'
+import type { PresencePeer, PresenceVersion } from '#cwa/admin/realtime/presence'
+import { otherVersionNote, otherVersionPart } from '#cwa/admin/realtime/other-version'
+import { CwaResourceTypes, getResourceTypeFromIri } from '#cwa/resources/resource-utils'
 import { useFreshFlags } from '#cwa/admin/realtime/presence-flags'
 import { placeRemoteCaretLabels } from '#cwa/admin/realtime/remote-caret-labels'
 
 const $cwa = useCwa()
 const { teleportTarget, redrawCount, redraw, redrawAfterRender } = useOverlayLayer($cwa, { captured: ['scroll'] })
-const { onThisPage, elsewhere } = usePresence($cwa)
+const { onThisPage, elsewhere, versionOf } = usePresence($cwa)
 const hovered = ref<string[]>([])
 const textAnchor = shallowRef<Node | null>()
 const HEADER_PX = 72
@@ -40,25 +42,42 @@ const peersByIri = computed(() => {
 
 const fresh = useFreshFlags(() => Object.fromEntries(Object.entries(peersByIri.value).map(([iri, peers]) => [
   iri,
-  JSON.stringify(peers.map(peer => [peer.clientId, peer.state, peer.field, peer.component, peer.componentPosition])),
+  JSON.stringify(peers.map(peer => [peer.clientId, peer.state, peer.field, peer.component, peer.componentPosition, peer.version])),
 ])))
 
-function labelOf(peers: PresencePeer[]) {
-  const people = new Map<string, { name: string, editing: boolean }>()
+function selectionVersion(iri: string): PresenceVersion | undefined {
+  const current = $cwa.admin.resourceStackManager.currentIri.value
+  if (!current) {
+    return
+  }
+  if (getResourceTypeFromIri(current) === CwaResourceTypes.COMPONENT) {
+    return versionOf(current)
+  }
+  return versionOf(iri) && 'draft'
+}
+
+function labelOf(peers: PresencePeer[], mine?: PresenceVersion) {
+  const other = (peer: PresencePeer) => mine && peer.version && peer.version !== mine ? peer.version : undefined
+  const people = new Map<string, { name: string, editing: boolean, version: PresenceVersion | undefined }>()
   for (const peer of peers) {
-    const person = people.get(peer.user.id) ?? { name: peerName(peer.user.name, peer.isSelf), editing: false }
+    const person = people.get(peer.user.id) ?? { name: peerName(peer.user.name, peer.isSelf), editing: false, version: other(peer) }
     person.editing ||= peer.state === 'editing'
+    person.version &&= other(peer)
     people.set(peer.user.id, person)
   }
   const list = [...people.values()]
+  const theirs = list[0]?.version
+  if (theirs && list.every(person => person.version)) {
+    return otherVersionNote(peers, theirs)!
+  }
   const names = list.map(person => person.name)
   if (list.length === 1) {
     return list[0]!.editing ? `${names[0]} is editing` : names[0]!
   }
-  if (list.every(person => person.editing)) {
+  if (list.every(person => person.editing && !person.version)) {
     return `${names.slice(0, -1).join(', ')} and ${names.at(-1)} are editing`
   }
-  return list.map(person => person.editing ? `${person.name} (editing)` : person.name).join(', ')
+  return list.map(person => person.version ? `${person.name} (${otherVersionPart(person.editing, person.version)})` : person.editing ? `${person.name} (editing)` : person.name).join(', ')
 }
 
 type Bounds = NonNullable<ReturnType<typeof boundsOf>>
@@ -119,7 +138,7 @@ const reached = computed(() => {
       const bounds = boundsOf(elements)
       const isSelected = !!bounds && selected.includes(JSON.stringify(bounds))
       const peers = isSelected ? all : all.filter(peer => onThisPage.value.includes(peer))
-      return bounds && peers.length ? [{ elements, bounds, isSelected, peers, colour: peerColour(peers[0]!), label: labelOf(peers), faded }] : []
+      return bounds && peers.length ? [{ elements, bounds, isSelected, peers, colour: peerColour(peers[0]!), label: labelOf(peers, isSelected ? selectionVersion(iri) : undefined), faded }] : []
     })
   })
 })
