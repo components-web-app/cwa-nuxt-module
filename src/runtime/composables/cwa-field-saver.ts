@@ -20,7 +20,7 @@ export interface CwaFieldSaver {
   pending(): void
   saving(): void
   saved(resource?: CwaResource): void
-  failed(message: string, retry?: () => void): void
+  failed(message: string, retry?: () => unknown): void
   conflict(change: CwaFieldSaverConflict): void
   resolved(): void
   remoteChange: Readonly<Ref<RemoteFieldChange | undefined>>
@@ -143,10 +143,20 @@ export function useCwaFieldSaver(iri: MaybeRefOrGetter<string | undefined>, fiel
     refused && failed(refused.error instanceof Error && refused.error.name !== 'FetchError' && refused.error.message ? refused.error.message : KEEP_MINE_FAILED, () => keepOrFail(keepMine))
   }
 
-  function failed(message: string, retry?: () => void) {
+  function failed(message: string, retry?: () => unknown) {
     settle()
     const failure: FieldSaverFailure = {
-      retry,
+      retry: retry && (() => {
+        const target = at
+        Promise.resolve(retry()).then((answer) => {
+          if (!stopped || !answer || !target || saver.failure !== failure) {
+            return
+          }
+          saver.failure = undefined
+          typeof answer === 'object' && $cwa.resourcesManager.storeResource({ resource: answer as CwaResource })
+          writeFieldStates(states => states.cleared($cwa, target, field))
+        }, () => {})
+      }),
       reset: () => {
         const target = at
         saver.failure = undefined

@@ -773,6 +773,29 @@ describe('useCwaFieldSaver, for an editor whose text the site\'s server saves to
       expect(page.stateAt(DRAFT)).toBeUndefined()
       expect(toastOf()).toBeUndefined()
     })
+
+    test('after its editor unmounts, a Retry that answers with the saved resource stores it and ends the failure and its toast, and one that answers false keeps both', async () => {
+      const page = editing({ selected: OTHER })
+      withToasts(page)
+      const answers: (CwaResource | false)[] = [false, draft(2, '<p>Saved</p>')]
+      const { saver, wrapper } = editor(ref(DRAFT), async () => false, 'Body')
+      saver.failed('Not saved', async () => answers.shift()!)
+      await settle()
+      wrapper.unmount()
+      mounted.splice(mounted.indexOf(wrapper), 1)
+      await settle()
+
+      action('Retry')!.onClick()
+      await settle()
+      expect(page.stateAt(DRAFT)).toMatchObject({ status: 'error' })
+      expect(toastOf()).toBeDefined()
+
+      action('Retry')!.onClick()
+      await settle()
+      expect(page.stateAt(DRAFT)).toBeUndefined()
+      expect(toastOf()).toBeUndefined()
+      expect(page.store.current.byId[DRAFT]?.data).toMatchObject({ html: '<p>Saved</p>', _metadata: { version: 2 } })
+    })
   })
 
   describe('once its editor unmounts', () => {
