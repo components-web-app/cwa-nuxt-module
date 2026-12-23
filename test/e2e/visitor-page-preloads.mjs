@@ -1,13 +1,13 @@
 import { spawn } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
-import net from 'node:net'
 import { gzipSync } from 'node:zlib'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { startStubApi } from './stub-api.mjs'
+import { freePort } from './free-port.mjs'
 
-const apiPort = Number(process.env.E2E_API_PORT || 18382)
-const appPort = Number(process.env.E2E_APP_PORT || 3382)
+const apiPort = await freePort()
+const appPort = await freePort()
 const outputDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../playground/.output')
 const serverEntry = resolve(outputDir, 'server/index.mjs')
 const chunkDir = resolve(outputDir, 'public/_nuxt')
@@ -90,14 +90,6 @@ process.on('unhandledRejection', (error) => {
   finish(1)
 })
 
-function assertPortFree(port) {
-  return new Promise((resolvePort, reject) => {
-    const probe = net.createServer()
-    probe.once('error', () => reject(new Error(`Port ${port} is already in use`)))
-    probe.listen(port, '127.0.0.1', () => probe.close(resolvePort))
-  })
-}
-
 async function waitForApp() {
   const deadline = Date.now() + 60000
   while (Date.now() < deadline) {
@@ -135,8 +127,6 @@ async function main() {
   if (!existsSync(serverEntry)) {
     throw new Error(`No playground build at ${serverEntry}. Run "pnpm run dev:build" first.`)
   }
-  await assertPortFree(apiPort)
-  await assertPortFree(appPort)
 
   stub = await startStubApi(apiPort)
 

@@ -1,12 +1,12 @@
 import { execFileSync, spawn } from 'node:child_process'
-import { createServer } from 'node:net'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright-core'
 import { startStubApi } from './stub-api.mjs'
+import { freePort } from './free-port.mjs'
 
 const fixture = fileURLToPath(new URL('../fixtures/app-pages', import.meta.url))
-const apiPort = 45551
-const appPort = 45552
+const apiPort = await freePort()
+const appPort = await freePort()
 const apiUrl = `http://127.0.0.1:${apiPort}/_api`
 const appBase = `http://127.0.0.1:${appPort}`
 const ROOT = 'id="cwa-root-layout"'
@@ -24,15 +24,6 @@ function check(label, passed, detail = '') {
   if (!passed) {
     failures++
   }
-}
-
-function assertPortFree(port) {
-  return new Promise((resolve, reject) => {
-    const server = createServer()
-    server.once('error', () => reject(new Error(`Port ${port} is already in use.`)))
-    server.once('listening', () => server.close(() => resolve()))
-    server.listen(port, '127.0.0.1')
-  })
 }
 
 async function waitForApp() {
@@ -229,8 +220,6 @@ async function checkNavigation() {
 }
 
 async function main() {
-  await assertPortFree(apiPort)
-  await assertPortFree(appPort)
   stub = await startStubApi(apiPort)
   stub.on('request', request => apiRequests.push(new URL(request.url, 'http://stub').pathname))
   execFileSync('pnpm', ['exec', 'nuxi', 'build', fixture], { stdio: ['ignore', 'ignore', 'inherit'] })
