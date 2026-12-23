@@ -30,6 +30,8 @@ export interface CwaConfirmPassword {
   passkey?: () => Promise<Record<string, unknown>>
 }
 
+export type CwaConfirmChoice = 'go' | 'extra' | 'alternative'
+
 export interface CwaConfirmOptions {
   title: string
   description?: string
@@ -39,4 +41,5 @@ export interface CwaConfirmOptions {
   tone?: 'danger' | 'accent'
   typed?: CwaConfirmTyped
   password?: CwaConfirmPassword
+  work?: (choice: CwaConfirmChoice) => Promise<unknown>
 }

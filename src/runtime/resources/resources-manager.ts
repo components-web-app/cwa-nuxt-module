@@ -67,7 +67,7 @@ interface RequestOptions {
   body?: any
 }
 
-export type BusyReason = 'publishing' | 'deleting' | 'adding'
+export type BusyReason = 'publishing' | 'deleting' | 'adding' | 'beingDeleted'
 
 export type SendOutcome<T> = { ok: true, body: T | undefined } | { ok: false, error: FetchError<any> }
 
