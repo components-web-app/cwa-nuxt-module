@@ -11,6 +11,8 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 ### Fixed
 
 - Someone editing a field of a component's draft no longer shows as in that field of its published version, and the reverse ([23effd1f](https://github.com/components-web-app/cwa-nuxt-module/commit/23effd1f), [#855](https://github.com/components-web-app/cwa-nuxt-module/issues/855))
+- A click straight after deleting a draft is no longer lost: Done leaves edit mode while the page is still updating, and a component selected again meanwhile stays selected ([121374a9](https://github.com/components-web-app/cwa-nuxt-module/commit/121374a9), [#857](https://github.com/components-web-app/cwa-nuxt-module/issues/857))
+- Permanently delete draft keeps the component selected on its live version, so its fields stay editable with no extra click ([4137d974](https://github.com/components-web-app/cwa-nuxt-module/commit/4137d974), [#860](https://github.com/components-web-app/cwa-nuxt-module/issues/860))
 
 ## [2.0.0-beta.1] - 2026-12-23
 

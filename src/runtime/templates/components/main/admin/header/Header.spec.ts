@@ -624,6 +624,22 @@ describe('Header', () => {
       }
     })
 
+    test('Done leaves edit mode while the page is loading, as straight after Permanently delete draft its position is read again (#857)', async () => {
+      const { adm } = mockCwa({ admin: buildAdmin({ isEditing: true }), resources: buildResources({ isLoading: { value: true } }) })
+      const wrapper = mountHeader({ stubs: { CwaUiButton: false } })
+      await wrapper.findAll('button').find(button => button.text().trim() === 'Done')!.trigger('click')
+      await flushPromises()
+      expect(adm.toggleEdit).toHaveBeenCalledWith(false)
+    })
+
+    test('Edit still waits for the page to load', async () => {
+      const { adm } = mockCwa({ admin: buildAdmin({ isEditing: false }), resources: buildResources({ isLoading: { value: true } }) })
+      const wrapper = mountHeader({ stubs: { CwaUiButton: false } })
+      await wrapper.findAll('button').find(button => button.text().trim() === 'Edit')!.trigger('click')
+      await flushPromises()
+      expect(adm.toggleEdit).not.toHaveBeenCalled()
+    })
+
     test('Edit never asks about a new component', async () => {
       const { adm, cwa } = mockCwa({ admin: buildAdmin({ isEditing: false }) })
       const wrapper = mountHeader()

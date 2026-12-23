@@ -151,6 +151,21 @@ describe('useCwaFieldSaver, for an editor whose text the site\'s server saves to
       expect(page.publishes()).toEqual([])
     })
 
+    test('Delete\'s wait for a flush that does not answer ends after 10 seconds, so the editor is free again (#858)', async () => {
+      const page = editing()
+      const { saver } = editor(ref(DRAFT), () => new Promise<CwaResource | false>(() => {}))
+      saver.pending()
+
+      const release = page.resourcesManager.holdEdits(DRAFT, 'deleting')
+      const deleting = page.resourcesManager.settleAll(DRAFT).then(release)
+      await vi.advanceTimersByTimeAsync(9_999)
+      expect(saver.busy.value).toBe('deleting')
+      await vi.advanceTimersByTimeAsync(1)
+      await deleting
+
+      expect(saver.busy.value).toBe(false)
+    })
+
     test('a flush that throws sends no publish', async () => {
       const page = editing()
       const { saver } = editor(ref(DRAFT), async () => {
