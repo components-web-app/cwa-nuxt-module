@@ -84,7 +84,7 @@ function contract({ seeded = [live(), draft()], selected = DRAFT, realtime = fal
   }
 
   async function type(wrapper: VueWrapper, html: string) {
-    const element = wrapper.element as HTMLElement
+    const element = editorEl(wrapper).element as HTMLElement
     element.innerHTML = html
     element.dispatchEvent(new Event('input'))
     await settle()
@@ -120,9 +120,13 @@ async function settle() {
   await nextTick()
 }
 
+function editorEl(wrapper: VueWrapper) {
+  return wrapper.get<HTMLElement>('[data-testid="test-editor"]')
+}
+
 function refusedInput(wrapper: VueWrapper) {
   const event = new InputEvent('beforeinput', { cancelable: true, inputType: 'insertText', data: 'x' })
-  wrapper.element.dispatchEvent(event)
+  editorEl(wrapper).element.dispatchEvent(event)
   return event.defaultPrevented
 }
 
@@ -170,7 +174,7 @@ describe('the server-save contract: an editor whose saves the site\'s server mak
 
       const publishing = page.publish()
       await settle()
-      expect(wrapper.attributes('aria-readonly')).toBe('true')
+      expect(editorEl(wrapper).attributes('aria-readonly')).toBe('true')
       expect(refusedInput(wrapper)).toBe(true)
       open()
       await publishing
@@ -181,7 +185,7 @@ describe('the server-save contract: an editor whose saves the site\'s server mak
         'server answered /component/html_contents/draft v2',
         'publish /component/html_contents/draft If-Match "2" stored v2 busy=publishing',
       ])
-      expect(wrapper.attributes('aria-readonly')).toBeUndefined()
+      expect(editorEl(wrapper).attributes('aria-readonly')).toBeUndefined()
       expect(refusedInput(wrapper)).toBe(false)
       expect(page.resourcesManager.isBusy(LIVE)).toBe(false)
     })
@@ -246,7 +250,7 @@ describe('the server-save contract: an editor whose saves the site\'s server mak
       await page.type(wrapper, '<p>Typed</p>')
       const release = page.resourcesManager.holdEdits(DRAFT, 'deleting')
       await settle()
-      expect(wrapper.attributes('aria-readonly')).toBe('true')
+      expect(editorEl(wrapper).attributes('aria-readonly')).toBe('true')
 
       await page.resourcesManager.settleAll(DRAFT)
       await page.resourcesManager.deleteResource({ endpoint: DRAFT }, true)
@@ -324,7 +328,7 @@ describe('the server-save contract: an editor whose saves the site\'s server mak
       const { page, wrapper } = await inConflict()
 
       expect(page.stateAt(DRAFT)).toMatchObject({ status: 'conflict', held: { value: '<p>Theirs</p>' } })
-      expect(wrapper.attributes('aria-readonly')).toBe('true')
+      expect(editorEl(wrapper).attributes('aria-readonly')).toBe('true')
       expect(refusedInput(wrapper)).toBe(true)
       expect(await page.publish()).toBeUndefined()
       expect(page.calls).toEqual([])
@@ -345,9 +349,9 @@ describe('the server-save contract: an editor whose saves the site\'s server mak
       change()!.accept()
       await settle()
 
-      expect(wrapper.element.innerHTML).toBe('<p>Theirs</p>')
+      expect(editorEl(wrapper).element.innerHTML).toBe('<p>Theirs</p>')
       expect(page.stateAt(DRAFT)?.status).not.toBe('conflict')
-      expect(wrapper.attributes('aria-readonly')).toBeUndefined()
+      expect(editorEl(wrapper).attributes('aria-readonly')).toBeUndefined()
       await vi.advanceTimersByTimeAsync(SAVE_DELAY)
       expect(page.calls).toEqual([])
       expect(await page.publish()).toMatchObject({ '@id': LIVE })
