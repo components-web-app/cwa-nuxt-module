@@ -25,8 +25,19 @@ import { CwaServices } from '#cwa/cwa-services'
 const holder = vi.hoisted(() => ({ cwa: undefined as any }))
 mockNuxtImport('useCwa', () => () => holder.cwa)
 
-const confirm = vi.hoisted(() => ({ confirmChoice: vi.fn(async () => 'extra'), editingNotice: vi.fn(async () => undefined) }))
-vi.mock('#cwa/admin/dialogs/resource-confirm', () => confirm)
+const confirm = vi.hoisted(() => {
+  const answers: string[] = []
+  return {
+    answers,
+    confirmChoice: vi.fn(async (_app: unknown, options: { work?: (choice: string) => Promise<unknown> }) => {
+      const answer = answers.shift() ?? 'extra'
+      await options.work?.(answer)
+      return answer
+    }),
+    editingNotice: vi.fn(async () => undefined),
+  }
+})
+vi.mock('#cwa/admin/dialogs/resource-confirm', () => ({ confirmChoice: confirm.confirmChoice, editingNotice: confirm.editingNotice }))
 vi.mock('#cwa/admin/components/component-trash', async importOriginal => ({
   ...await importOriginal<typeof import('#cwa/admin/components/component-trash')>(),
   hasTrash: async () => false,
@@ -166,6 +177,7 @@ afterEach(async () => {
   wrappers = []
   await flushPromises()
   confirm.confirmChoice.mockClear()
+  confirm.answers.splice(0)
   vi.restoreAllMocks()
 })
 
@@ -212,7 +224,7 @@ describe('a click straight after Permanently delete draft (#857)', () => {
     ['Permanently delete draft', 'extra', 'Live title'],
     ['Permanently delete', 'go', ''],
   ])('a click on another part of the page while %s is sent keeps that selected', async (_label, choice, after) => {
-    confirm.confirmChoice.mockResolvedValueOnce(choice)
+    confirm.answers.push(choice)
     const { api, stackManager, info } = await openPageWithDraftSelected()
     await permanentlyDeleteDraft(info)
 
@@ -225,7 +237,7 @@ describe('a click straight after Permanently delete draft (#857)', () => {
   })
 
   test('deleting the whole component, which leaves the page, still ends the selection', async () => {
-    confirm.confirmChoice.mockResolvedValueOnce('go')
+    confirm.answers.push('go')
     const { api, stackManager, info } = await openPageWithDraftSelected()
     await permanentlyDeleteDraft(info)
 
@@ -240,7 +252,7 @@ describe('a click straight after Permanently delete draft (#857)', () => {
     ['Permanently delete, which deletes it everywhere', 1, 'go'],
     ['Remove from here', 2, 'extra'],
   ])('clicking the same component again while %s is sent still ends the selection', async (_label, places, choice) => {
-    confirm.confirmChoice.mockResolvedValueOnce(choice)
+    confirm.answers.push(choice)
     const { api, stackManager, info, select } = await openPageWithDraftSelected({ places })
     await permanentlyDeleteDraft(info)
 
@@ -253,7 +265,7 @@ describe('a click straight after Permanently delete draft (#857)', () => {
   })
 
   test('clicking the same component again by its live address while Permanently delete is sent still ends the selection', async () => {
-    confirm.confirmChoice.mockResolvedValueOnce('go')
+    confirm.answers.push('go')
     const { api, stackManager, info } = await openPageWithDraftSelected()
     await permanentlyDeleteDraft(info)
 
@@ -267,7 +279,7 @@ describe('a click straight after Permanently delete draft (#857)', () => {
   })
 
   test('selecting the deleted component\'s position while Permanently delete is sent still ends the selection', async () => {
-    confirm.confirmChoice.mockResolvedValueOnce('go')
+    confirm.answers.push('go')
     const { api, stackManager, info } = await openPageWithDraftSelected()
     await permanentlyDeleteDraft(info)
 
@@ -281,7 +293,7 @@ describe('a click straight after Permanently delete draft (#857)', () => {
   })
 
   test('selecting the same component in another place while Remove from here is sent keeps it selected there', async () => {
-    confirm.confirmChoice.mockResolvedValueOnce('extra')
+    confirm.answers.push('extra')
     const { api, stackManager, info } = await openPageWithDraftSelected({ places: 2 })
     await permanentlyDeleteDraft(info)
 
