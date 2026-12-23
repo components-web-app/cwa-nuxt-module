@@ -6,44 +6,40 @@ import { flushPromises, mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
 import { useCwaManagerPanel, useCwaManagerPanelView } from '#cwa/composables/cwa-manager-panel'
 import type { CwaResource } from '#cwa/resources/resource-utils'
-import { CwaManagerPanelArea, createCwaEditHolds, createCwaServices } from '../../src/runtime/test-utils'
+import { CwaManagerPanelArea, createCwaEditHolds, createCwaFieldSaverDouble, createCwaResourceModelDouble, createCwaServices } from '../../src/runtime/test-utils'
 import type { CwaEditHolds, CwaFieldSaverDouble, CwaResourceModelDouble } from '../../src/runtime/test-utils'
 import TestEditor from '../../playground/app/components/TestEditor.vue'
 import { editingCwa } from './realtime-harness'
 
-const kit = vi.hoisted(() => ({ cwa: undefined as unknown, holds: undefined as CwaEditHolds | undefined, savers: [] as CwaFieldSaverDouble[], models: [] as CwaResourceModelDouble<string>[] }))
+const kit = vi.hoisted(() => ({ cwa: undefined as unknown, saver: undefined as unknown as (...args: unknown[]) => unknown, model: undefined as unknown as (...args: unknown[]) => unknown }))
 vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => kit.cwa }))
-vi.mock('#cwa/composables/cwa-field-saver', async () => {
-  const { createCwaFieldSaverDouble } = await import('../../src/runtime/test-utils')
-  return {
-    useCwaFieldSaver: (iri: () => string | undefined, _field: string, options: Parameters<typeof createCwaFieldSaverDouble>[1]) => {
-      const saver = createCwaFieldSaverDouble(iri, options, { holds: kit.holds })
-      kit.savers.push(saver)
-      return saver
-    },
-  }
-})
-vi.mock('#cwa/composables/cwa-resource-model', async () => {
-  const { createCwaResourceModelDouble } = await import('../../src/runtime/test-utils')
-  return {
-    useCwaResourceModel: (iri: Ref<string | undefined>, field: string) => {
-      const model = createCwaResourceModelDouble<string>(iri, field, { value: '<p>Stored</p>', holds: kit.holds })
-      kit.models.push(model)
-      return model
-    },
-  }
-})
+vi.mock('#cwa/composables/cwa-field-saver', () => ({ useCwaFieldSaver: (...args: unknown[]) => kit.saver(...args) }))
+vi.mock('#cwa/composables/cwa-resource-model', () => ({ useCwaResourceModel: (...args: unknown[]) => kit.model(...args) }))
 vi.mock('#app/nuxt', () => ({ useNuxtApp: () => ({ vueApp: { _container: null } }) }))
 
 const LIVE = '/component/html_contents/live'
 const DRAFT = '/component/html_contents/draft'
 const OTHER = '/component/titles/other'
 const mounted: VueWrapper[] = []
+const savers: CwaFieldSaverDouble[] = []
+const models: CwaResourceModelDouble<string>[] = []
+let holds: CwaEditHolds | undefined
+
+kit.saver = (iri, _field, options) => {
+  const saver = createCwaFieldSaverDouble(iri as () => string | undefined, options as Parameters<typeof createCwaFieldSaverDouble>[1], { holds })
+  savers.push(saver)
+  return saver
+}
+kit.model = (iri, field) => {
+  const model = createCwaResourceModelDouble<string>(iri as Ref<string | undefined>, field as string, { value: '<p>Stored</p>', holds })
+  models.push(model)
+  return model
+}
 
 beforeEach(() => {
-  kit.savers.length = 0
-  kit.models.length = 0
-  kit.holds = undefined
+  savers.length = 0
+  models.length = 0
+  holds = undefined
 })
 
 afterEach(() => {
@@ -147,7 +143,8 @@ describe('the field saver and field model doubles, driving the playground\'s tes
     harness.seed({ '@id': LIVE, '@type': 'HtmlContent', 'html': '<p>Live</p>', '_metadata': { persisted: true } } as CwaResource)
     harness.seed({ '@id': DRAFT, '@type': 'HtmlContent', 'html': '<p>Stored</p>', 'publishedResource': LIVE, '_metadata': { persisted: true } } as CwaResource)
     harness.select(DRAFT)
-    kit.holds = createCwaEditHolds(iri => harness.store.current.byId[iri]?.data?.publishedResource as string | undefined ?? iri)
+    const pageHolds = createCwaEditHolds(iri => harness.store.current.byId[iri]?.data?.publishedResource as string | undefined ?? iri)
+    holds = pageHolds
     const editor = mount(TestEditor, { props: { iri: DRAFT, field: 'html', transport, saveDelay: 250 }, attachTo: document.body })
     mounted.push(editor)
     const element = editor.element as HTMLElement
@@ -161,7 +158,7 @@ describe('the field saver and field model doubles, driving the playground\'s tes
       element.dispatchEvent(new Event('input'))
       await flushPromises()
     }
-    return { ...harness, holds: kit.holds, editor, element, refused, type }
+    return { ...harness, holds: pageHolds, editor, element, refused, type }
   }
 
   test('the saver double hears pending as the editor is typed in, then saving and saved with the server\'s answer', async () => {
@@ -170,30 +167,30 @@ describe('the field saver and field model doubles, driving the playground\'s tes
     const answer = { '@id': DRAFT, '@type': 'HtmlContent', 'html': '<p>Typed</p>' }
     api.mockResolvedValue(answer)
     await type('<p>Typed</p>')
-    const typed = kit.savers[0]!.calls.map(([name]) => name)
+    const typed = savers[0]!.calls.map(([name]) => name)
 
     await vi.advanceTimersByTimeAsync(250)
 
-    expect([typed, kit.savers[0]!.calls, kit.savers[0]!.target()]).toEqual([['pending'], [['pending'], ['saving'], ['saved', answer]], DRAFT])
+    expect([typed, savers[0]!.calls, savers[0]!.target()]).toEqual([['pending'], [['pending'], ['saving'], ['saved', answer]], DRAFT])
   })
 
   test('the saver double is busy while the live version\'s edits are held, draft and live as one through the hold key, and the editor refuses typing', async () => {
     const { holds, editor, refused } = page('saver')
     const release = holds.hold(LIVE, 'publishing')
     await nextTick()
-    const held = [kit.savers[0]!.busy.value, editor.attributes('aria-readonly'), refused()]
+    const held = [savers[0]!.busy.value, editor.attributes('aria-readonly'), refused()]
 
     release()
     await nextTick()
 
-    expect([held, kit.savers[0]!.busy.value, editor.attributes('aria-readonly'), refused()]).toEqual([['publishing', 'true', true], false, undefined, false])
+    expect([held, savers[0]!.busy.value, editor.attributes('aria-readonly'), refused()]).toEqual([['publishing', 'true', true], false, undefined, false])
   })
 
   test('a conflict raised on the saver double holds the editor, and only its first answer runs', async () => {
     const { editor } = page('saver')
     const loadNew = vi.fn()
     const keepMine = vi.fn()
-    const saver = kit.savers[0]!
+    const saver = savers[0]!
     saver.conflict({ user: { id: '/_/users/sam', name: 'Sam', isSelf: false }, value: '<p>Theirs</p>', keepMine, loadNew })
     await nextTick()
     const change = saver.remoteChange.value!
@@ -208,7 +205,7 @@ describe('the field saver and field model doubles, driving the playground\'s tes
 
   test('the model double records what the editor writes and shows a value stored from outside', async () => {
     const { element, type } = page('model')
-    const model = kit.models[0]!
+    const model = models[0]!
     const first = element.innerHTML
     await type('<p>Typed</p>')
 
@@ -220,7 +217,7 @@ describe('the field saver and field model doubles, driving the playground\'s tes
 
   test('the model double is busy while its resource\'s edits are held, and read-only when set, which turns the editor off', async () => {
     const { holds, editor, refused } = page('model')
-    const model = kit.models[0]!
+    const model = models[0]!
     const release = holds.hold(DRAFT, 'deleting')
     await nextTick()
     const held = [model.busy.value, refused()]
