@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Added
+
+- `@cwa/nuxt/test-utils`, a test kit for a package's Vitest specs: the manager bar's panel area (`CwaManagerPanelArea`), field saver and field model doubles typed by `useCwaFieldSaver` and `useCwaResourceModel`, and edit holds that treat a draft and its live version as one ([7520bd9c](https://github.com/components-web-app/cwa-nuxt-module/commit/7520bd9c))
+
 ## [2.0.0-beta.1] - 2026-12-23
 
 ### Changed
