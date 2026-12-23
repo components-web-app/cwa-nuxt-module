@@ -197,12 +197,22 @@ async function handleDelete() {
   }
 
   disableButton.value = true
+  const stackManager = $cwa.admin.resourceStackManager
+  const selected = stackManager.currentStackItem.value
   const release = $cwa.resourcesManager.holdEdits(iri.value, 'deleting')
   try {
     await $cwa.resourcesManager.settleAll(iri.value)
-    const result = iri.value ? await deleteSelected(iri.value) : false
-    if (result !== false) {
+    const deleting = iri.value
+    const liveIri = resource.value?.data?.publishedResource
+    const result = deleting ? await deleteSelected(deleting) : false
+    if (result === false) {
+      return
+    }
+    if (stackManager.currentStackItem.value === selected) {
       $cwa.admin.emptyStack()
+    }
+    else if (deleting && typeof liveIri === 'string' && !$cwa.resources.getResource(deleting).value?.data) {
+      stackManager.followPublished(deleting, liveIri)
     }
   }
   finally {
