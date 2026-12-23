@@ -139,33 +139,14 @@ function removeFromLocation(positionIri: string, groupIri?: string) {
   }, true))
 }
 
-function placedComponents(refreshEndpoints: string[]) {
-  return new Map(refreshEndpoints
+function lateDrafts(liveIri: string, linked: Set<string>, refreshEndpoints: string[]) {
+  const components = refreshEndpoints
     .filter(at => getResourceTypeFromIri(at) === CwaResourceTypes.COMPONENT_POSITION)
-    .map(at => [at, $cwa.resources.getResource(at).value?.data] as const)
-    .filter(([, position]) => position && !position.pageDataProperty)
-    .map(([at, position]) => [at, typeof position?.component === 'string' ? position.component : undefined]))
-}
-
-async function isDraftOf(component: string, liveIri: string, liveType: unknown) {
-  if (!$cwa.resources.getResource(component).value?.data) {
-    await $cwa.fetchResource({ path: component })
-  }
-  const data = $cwa.resources.getResource(component).value?.data
-  if (data?.publishedResource === liveIri) {
-    return true
-  }
-  return !!data && getPublishedResourceState({ data }) === false && data['@type'] === liveType
-}
-
-async function lateDrafts(liveIri: string, liveType: unknown, before: Map<string, string | undefined>, refreshEndpoints: string[]) {
-  const found = new Set<string>()
-  for (const [at, component] of placedComponents(refreshEndpoints)) {
-    if (component && component !== liveIri && component !== before.get(at) && await isDraftOf(component, liveIri, liveType)) {
-      found.add(component)
-    }
-  }
-  return [...found]
+    .map(at => $cwa.resources.getResource(at).value?.data)
+    .filter(position => position && !position.pageDataProperty)
+    .map(position => position?.component)
+    .filter((component): component is string => typeof component === 'string' && component !== liveIri)
+  return [...new Set(components)].filter(component => linked.has(component) || $cwa.resources.getResource(component).value?.data?.publishedResource === liveIri)
 }
 
 async function deleteEverywhere(draftIri: string | undefined, live: string) {
@@ -177,13 +158,13 @@ async function deleteEverywhere(draftIri: string | undefined, live: string) {
       return false
     }
   }
-  const liveType = $cwa.resources.getResource(live).value?.data?.['@type']
-  const before = placedComponents(refreshEndpoints)
-  const result = await $cwa.resourcesManager.deleteResource({ endpoint: live, refreshEndpoints }, true)
+  const linked = new Set<string>()
+  const stopLinking = watch(() => $cwa.resources.findAllPublishableIris(live), iris => iris.forEach(at => at !== live && at !== draft && linked.add(at)), { immediate: true, flush: 'sync' })
+  const result = await $cwa.resourcesManager.deleteResource({ endpoint: live, refreshEndpoints }, true).finally(stopLinking)
   if (result === false) {
     return false
   }
-  for (const late of await lateDrafts(live, liveType, before, refreshEndpoints)) {
+  for (const late of lateDrafts(live, linked, refreshEndpoints)) {
     await $cwa.resourcesManager.deleteResource({ endpoint: late, refreshEndpoints }, true)
   }
   return result

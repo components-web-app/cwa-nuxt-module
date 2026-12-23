@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { enableAutoUnmount, mount, flushPromises } from '@vue/test-utils'
-import { computed, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
 import { axe } from '../../../../../../../../test/utils/axe'
 import InfoTab from './Info.vue'
@@ -26,17 +26,13 @@ const mocks = vi.hoisted(() => ({
 
 const usageResponses = new Map<string, Promise<unknown>>()
 const storedResources = new Map<string, Record<string, any>>()
-const related = new Map<string, string>()
+const related = reactive(new Map<string, string>())
 const closestStackItems = new Map<string, string>()
 const canPublish = ref(true)
 const holds = ref(0)
 
-const fetchedResources = new Map<string, Record<string, any>>()
-
 const mockCwa = {
-  fetchResource: vi.fn(async ({ path }: { path: string }) => {
-    fetchedResources.has(path) && storedResources.set(path, fetchedResources.get(path)!)
-  }),
+  fetchResource: vi.fn(),
   fetch: vi.fn(({ path }: { path: string }) => ({
     response: usageResponses.get(path) ?? Promise.resolve({ _data: { positionCount: 1, pageDataCount: 0, total: 1 } }),
     headers: {},
@@ -113,7 +109,6 @@ enableAutoUnmount(afterEach)
 
 afterEach(() => {
   related.clear()
-  fetchedResources.clear()
 })
 
 function mountInfoTab() {
@@ -1150,61 +1145,73 @@ describe('Info tab — Delete holds the component only once a choice is made (#8
   })
 
   const LATE = '/component/late'
-  const unpublished = { '@type': 'Text', '_metadata': { publishable: { published: false } } }
 
-  function movedOnto(component: Record<string, any>, { stored = true, before }: { stored?: boolean, before?: string } = {}) {
+  function movedOnto(component: Record<string, any>) {
     storedResources.set(LIVE, { '@id': LIVE, '@type': 'Text', '_metadata': { persisted: true, publishable: { published: true } } })
-    storedResources.set(P1, { '@id': P1, 'component': before ?? LIVE })
-    before && storedResources.set(before, { '@id': before, ...component })
+    storedResources.set(P1, { '@id': P1, 'component': LIVE })
     mockCwa.resourcesManager.deleteResource.mockImplementation(async ({ endpoint }: { endpoint: string }) => {
       if (endpoint === LIVE) {
         storedResources.delete(LIVE)
         storedResources.set(P1, { '@id': P1, 'component': LATE })
-        stored ? storedResources.set(LATE, { '@id': LATE, ...component }) : fetchedResources.set(LATE, { '@id': LATE, ...component })
+        storedResources.set(LATE, { '@id': LATE, ...component })
       }
       return undefined
     })
   }
 
-  const deletedLate = [
-    [{ endpoint: LIVE, refreshEndpoints: [P1] }, true],
-    [{ endpoint: LATE, refreshEndpoints: [P1] }, true],
-  ]
+  const deletedLive = [{ endpoint: LIVE, refreshEndpoints: [P1] }, true]
 
-  test.each([
-    ['an unpublished component of the same type', unpublished, true],
-    ['one the store still links to the deleted live version', { '@type': 'Text', 'publishedResource': LIVE }, true],
-    ['an unpublished component of the same type, read once found', unpublished, false],
-  ])('a draft someone else made while it was deleted, which the API moved its place onto, is deleted too: %s', async (_name, component, stored) => {
+  test('a draft someone else made while it was deleted, which the API moved its place onto, is deleted too when the store links it to the deleted live version', async () => {
     inLocations(1)
-    movedOnto(component, { stored })
+    movedOnto({ '@type': 'Text', 'publishedResource': LIVE, '_metadata': { publishable: { published: false } } })
 
     await clickDelete()
 
-    expect(mockCwa.resourcesManager.deleteResource.mock.calls).toEqual(deletedLate)
-    expect(mockCwa.fetchResource.mock.calls).toEqual(stored ? [] : [[{ path: LATE }]])
+    expect(mockCwa.resourcesManager.deleteResource.mock.calls).toEqual([deletedLive, [{ endpoint: LATE, refreshEndpoints: [P1] }, true]])
+  })
+
+  test('a draft the store linked to the live version while it was deleted is deleted too, though the API cleared that link before it was read again', async () => {
+    inLocations(1)
+    movedOnto({ '@type': 'Text', '_metadata': { publishable: { published: false } } })
+    const deleteLive = mockCwa.resourcesManager.deleteResource.getMockImplementation()!
+    mockCwa.resourcesManager.deleteResource.mockImplementation(async (event: { endpoint: string }) => {
+      if (event.endpoint === LIVE) {
+        related.set(LIVE, LATE)
+        related.delete(LIVE)
+      }
+      return deleteLive(event)
+    })
+
+    await clickDelete()
+
+    expect(mockCwa.resourcesManager.deleteResource.mock.calls).toEqual([deletedLive, [{ endpoint: LATE, refreshEndpoints: [P1] }, true]])
   })
 
   test.each([
+    ['an unpublished component of the same type someone pointed it at meanwhile (Use here, a restore from Trash)', { '@type': 'Text', '_metadata': { publishable: { published: false } } }],
     ['a live component', { '@type': 'Text', '_metadata': { publishable: { published: true } } }],
-    ['an unpublished component of another type', { '@type': 'Image', '_metadata': { publishable: { published: false } } }],
-    ['a component that is not publishable', { '@type': 'Text', '_metadata': {} }],
-  ])('another component someone put in its place meanwhile is left alone: %s', async (_name, component) => {
+    ['a draft of another live component', { '@type': 'Text', 'publishedResource': '/component/elsewhere', '_metadata': { publishable: { published: false } } }],
+  ])('a component its place holds afterwards is left on the page, where the admin can see it, unless it is provably the deleted live\'s draft: %s', async (_name, component) => {
     inLocations(1)
     movedOnto(component)
 
     await clickDelete()
 
-    expect(mockCwa.resourcesManager.deleteResource.mock.calls).toEqual([deletedLate[0]])
+    expect(mockCwa.resourcesManager.deleteResource.mock.calls).toEqual([deletedLive])
   })
 
-  test('a component already in that place before the delete is left alone, even when it looks like a draft', async () => {
+  test('a component its place holds afterwards that this window has not loaded is left alone, and not read', async () => {
     inLocations(1)
-    movedOnto(unpublished, { before: LATE })
+    movedOnto({})
+    mockCwa.resourcesManager.deleteResource.mockImplementation(async ({ endpoint }: { endpoint: string }) => {
+      endpoint === LIVE && storedResources.set(P1, { '@id': P1, 'component': LATE })
+      return undefined
+    })
 
     await clickDelete()
 
-    expect(mockCwa.resourcesManager.deleteResource.mock.calls).toEqual([deletedLate[0]])
+    expect(mockCwa.resourcesManager.deleteResource.mock.calls).toEqual([deletedLive])
+    expect(mockCwa.fetchResource).not.toHaveBeenCalled()
   })
 
   test.each([
