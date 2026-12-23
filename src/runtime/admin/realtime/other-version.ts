@@ -45,7 +45,7 @@ export function otherVersionNote(peers: VersionPeer[], version: PresenceVersion)
   return `${namesOf(list.map(person => person.name))} are in ${where}`
 }
 
-export function publishOverLiveConfirm(peers: VersionPeer[]): CwaConfirmOptions | undefined {
+export function publishOverLiveConfirm(peers: VersionPeer[], action: 'Publish now' | 'Schedule' = 'Publish now'): CwaConfirmOptions | undefined {
   const others = peers.filter(peer => !peer.isSelf)
   const description = otherVersionNote(others, 'published')
   if (!description) {
@@ -55,7 +55,7 @@ export function publishOverLiveConfirm(peers: VersionPeer[]): CwaConfirmOptions 
     title: `Publish over ${namesOf(peopleOf(others).map(person => person.name))}'s changes?`,
     description: `${description}.`,
     keep: 'Cancel',
-    go: 'Publish',
+    go: action === 'Schedule' ? 'Schedule' : 'Publish',
     tone: 'accent',
   }
 }

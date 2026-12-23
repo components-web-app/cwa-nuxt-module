@@ -83,21 +83,22 @@ export function usePublishState($cwa: Cwa, iri: Ref<string | undefined>, given?:
     }
   }
 
-  async function goesOverLive(endpoint: string) {
+  async function goesOverLive(endpoint: string, publishing: PublishAction) {
     const view = await realtimeView($cwa).load()
-    const options = publishOverLiveConfirm(view?.inOtherVersion(endpoint) ?? [])
+    const options = publishOverLiveConfirm(view?.inOtherVersion(endpoint) ?? [], publishing)
     return !options || await nuxtApp!.runWithContext(() => useCwaConfirm())(options)
   }
 
   async function run() {
     const endpoint = iri.value
-    const chosen = action.value === 'Publish now' ? 'now' : action.value === 'Schedule' ? scheduleValue.value : undefined
-    if (!endpoint || !chosen || saving.value || asking) {
+    const publishing = action.value
+    const chosen = publishing === 'Publish now' ? 'now' : publishing === 'Schedule' ? scheduleValue.value : undefined
+    if (!endpoint || !publishing || !chosen || saving.value || asking) {
       return
     }
     asking = true
     try {
-      if (!await goesOverLive(endpoint)) {
+      if (!await goesOverLive(endpoint, publishing)) {
         return
       }
     }

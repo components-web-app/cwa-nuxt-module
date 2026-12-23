@@ -98,6 +98,10 @@ describe('publishOverLiveConfirm', () => {
     expect(publishOverLiveConfirm([{ ...ME, state: 'editing' }, { ...SAM, state: 'editing' }])).toStrictEqual(confirmFor('Publish over Sam\'s changes?', 'Sam is editing the live version.'))
   })
 
+  test('reads Schedule on the button for a schedule, keeping the title and body', () => {
+    expect(publishOverLiveConfirm([{ ...SAM, state: 'editing' }], 'Schedule')).toStrictEqual({ ...confirmFor('Publish over Sam\'s changes?', 'Sam is editing the live version.'), go: 'Schedule' })
+  })
+
   test('counts one person once across their windows', () => {
     expect(publishOverLiveConfirm([{ ...SAM, state: 'selected' }, { ...SAM, state: 'editing' }])).toStrictEqual(confirmFor('Publish over Sam\'s changes?', 'Sam is editing the live version.'))
   })

@@ -296,7 +296,7 @@ describe('usePublishState (#459)', () => {
       went(false)
     })
 
-    test('Schedule asks too, then sends the chosen time', async () => {
+    test('Schedule asks too, its button reading Schedule, then sends the chosen time', async () => {
       live.peers = [{ ...SAM, state: 'editing' }]
       const { publish, updateResource } = setup(draft())
       publish.scheduling.value = true
@@ -307,6 +307,7 @@ describe('usePublishState (#459)', () => {
       await settled()
 
       expect(confirm).toHaveBeenCalledTimes(1)
+      expect(confirm).toHaveBeenCalledWith({ title: 'Publish over Sam\'s changes?', description: 'Sam is editing the live version.', keep: 'Cancel', go: 'Schedule', tone: 'accent' })
       expect(updateResource).toHaveBeenCalledWith(expect.objectContaining({ data: { publishedAt: '2026-10-01T08:00:00.000Z' } }))
     })
 
