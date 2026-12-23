@@ -8,7 +8,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Changed
 
-- The first beta: the same code as 2.0.0-alpha.89, which every downstream project has checked (PRLINK)
+- The first beta: the same code as 2.0.0-alpha.89, which every downstream project has checked ([#856](https://github.com/components-web-app/cwa-nuxt-module/pull/856))
 
 ## [2.0.0-alpha.89] - 2026-12-23
 
