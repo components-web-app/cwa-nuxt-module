@@ -7,11 +7,11 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 ### Added
 
 - Editors see who is in the other version of a component: the Publish tab names who has the draft or published version open or is editing it, the selected component's flag says which version they are in, and `useCwaRealtime` peers carry `version` ([23effd1f](https://github.com/components-web-app/cwa-nuxt-module/commit/23effd1f), [#855](https://github.com/components-web-app/cwa-nuxt-module/issues/855))
-- Publish now and Schedule ask first while another person has the component's live version open or is editing it, naming them, and Cancel publishes nothing ([c0a36a66](https://github.com/components-web-app/cwa-nuxt-module/commit/c0a36a66), [#855](https://github.com/components-web-app/cwa-nuxt-module/issues/855))
+- Publish now and Schedule ask first while another person has the component's live version open or is editing it, naming them, and Cancel publishes nothing ([c0a36a66](https://github.com/components-web-app/cwa-nuxt-module/commit/c0a36a66), [549ebf6b](https://github.com/components-web-app/cwa-nuxt-module/commit/549ebf6b), [#855](https://github.com/components-web-app/cwa-nuxt-module/issues/855))
 
 ### Changed
 
-- The admin calls a component's published version the live version: Edit live version, "Sam is editing the live version", and the refusal for someone who can't publish ([1c17de66](https://github.com/components-web-app/cwa-nuxt-module/commit/1c17de66), [#855](https://github.com/components-web-app/cwa-nuxt-module/issues/855))
+- The admin calls a component's published version the live version: Edit live version, "Sam is editing the live version", the bar status ("This is live, so visitors can see it") and the refusal for someone who can't publish ([1c17de66](https://github.com/components-web-app/cwa-nuxt-module/commit/1c17de66), [6b337e1f](https://github.com/components-web-app/cwa-nuxt-module/commit/6b337e1f), [#855](https://github.com/components-web-app/cwa-nuxt-module/issues/855))
 
 ### Fixed
 
