@@ -62,8 +62,8 @@ defineExpose(exposeMeta)
     <CwaUiToggle
       v-if="alternateIri"
       v-model="editLiveVersion"
-      label="Edit published version"
-      info="Changes to the published version go live immediately."
+      label="Edit live version"
+      info="Visitors see changes to the live version immediately."
       :description="otherVersion?.text"
       :disabled="!!blocked"
       :disabled-reason="blocked"

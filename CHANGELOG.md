@@ -7,10 +7,12 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 ### Added
 
 - Editors see who is in the other version of a component: the Publish tab names who has the draft or published version open or is editing it, the selected component's flag says which version they are in, and `useCwaRealtime` peers carry `version` ([23effd1f](https://github.com/components-web-app/cwa-nuxt-module/commit/23effd1f), [#855](https://github.com/components-web-app/cwa-nuxt-module/issues/855))
+- Publish now and Schedule ask first while another person has the component's live version open or is editing it, naming them, and Cancel publishes nothing ([c0a36a66](https://github.com/components-web-app/cwa-nuxt-module/commit/c0a36a66), [549ebf6b](https://github.com/components-web-app/cwa-nuxt-module/commit/549ebf6b), [#855](https://github.com/components-web-app/cwa-nuxt-module/issues/855))
 - `@cwa/nuxt/test-utils`, a test kit for package authors' Vitest specs, which may change in a minor release: the manager bar's panel area (`CwaManagerPanelArea`), field saver and field model doubles typed by `useCwaFieldSaver` and `useCwaResourceModel`, and edit holds that treat a draft and its live version as one, as the module does (`createCwaEditHolds($cwa)`) ([7520bd9c](https://github.com/components-web-app/cwa-nuxt-module/commit/7520bd9c))
 
 ### Changed
 
+- The admin calls a component's published version the live version: Edit live version, "Sam is editing the live version", the bar status ("This is live, so visitors can see it") and the refusal for someone who can't publish ([1c17de66](https://github.com/components-web-app/cwa-nuxt-module/commit/1c17de66), [6b337e1f](https://github.com/components-web-app/cwa-nuxt-module/commit/6b337e1f), [#855](https://github.com/components-web-app/cwa-nuxt-module/issues/855))
 - Delete lets you keep typing while its question is open, and once you choose, it stays open with a loader until the component is deleted ("Still working…" after a few seconds); other editors see "This component is being deleted." on its fields meanwhile (`useCwaResourceModel().busy` can now be `'beingDeleted'`; `useCwaFieldSaver().busy` never is), and a draft someone made of it while it was deleted goes too ([8a88382d](https://github.com/components-web-app/cwa-nuxt-module/commit/8a88382d), [#858](https://github.com/components-web-app/cwa-nuxt-module/issues/858))
 
 ### Fixed
