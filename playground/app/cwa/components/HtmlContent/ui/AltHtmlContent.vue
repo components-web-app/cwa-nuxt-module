@@ -7,19 +7,13 @@
       src="/logo.svg"
       placeholder
     />
-    <LazyCwaTipTapEditor
+    <TestEditor
       v-if="$cwa.admin.isEditing"
-      :model="resourceModel"
       :iri="iri"
       field="html"
-      :disabled="disableEditor"
-      data-placeholder="[Empty HTML Content Area]"
-      :class="{ 'is-empty opacity-50 text-inherit': disableEditor && !htmlContent }"
-      :hidden="!editorReady"
-      @ready="editorReady = true"
     />
     <div
-      v-if="!$cwa.admin.isEditing || !editorReady"
+      v-else
       ref="htmlContainer"
       v-cwa-html="htmlContent"
     />
@@ -29,7 +23,7 @@
 <script setup lang="ts">
 import { computed, ref, toRef } from 'vue'
 import type { IriProp } from '#cwa/composables/cwa-resource'
-import { useCwaResource, useCwaHtmlContent, useCwaHtmlField, defineCwaConfig } from '#imports'
+import { useCwaResource, useCwaHtmlContent, defineCwaConfig } from '#imports'
 
 defineCwaConfig({
   name: 'Alternative',
@@ -48,20 +42,4 @@ const htmlContainer = ref<null | HTMLElement>(null)
 
 const htmlContent = computed<string>(() => resource.value?.data?.html)
 const { vCwaHtml } = useCwaHtmlContent(htmlContainer, htmlContent)
-
-// This deals with the HTML editor
-const { resourceModel, disableEditor, editorReady } = useCwaHtmlField(iriRef)
 </script>
-
-<style>
-.prose
-{
-  p.is-editor-empty:first-child::before,
-  > div.is-empty::before {
-    content: attr(data-placeholder);
-    float: left;
-    height: 0;
-    pointer-events: none;
-  }
-}
-</style>

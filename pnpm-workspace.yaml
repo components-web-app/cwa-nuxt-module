@@ -27,5 +27,4 @@ overrides:
   semver@>=6.0.0 <6.3.2: ^6.3.2
   domutils@<4.1.0: ^4.1.2
 minimumReleaseAgeExclude:
-  - '@cwa/nuxt-tiptap'
   - nuxt-og-image@7.4.1
