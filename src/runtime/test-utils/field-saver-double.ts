@@ -32,7 +32,8 @@ export function createCwaFieldSaverDouble(iri: MaybeRefOrGetter<string | undefin
     remoteChange,
     busy: computed(() => {
       const at = target()
-      return at && holds ? holds.isBusy(at) : false
+      const reason = at && holds ? holds.isBusy(at) : false
+      return reason === 'beingDeleted' ? false : reason
     }),
     pending: () => void calls.push(['pending']),
     saving: () => void calls.push(['saving']),

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { enableAutoUnmount, mount, flushPromises } from '@vue/test-utils'
-import { computed, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
 import { axe } from '../../../../../../../../test/utils/axe'
 import InfoTab from './Info.vue'
@@ -13,6 +13,12 @@ const resourceData = ref<Record<string, any>>({})
 const mocks = vi.hoisted(() => ({
   vueApp: { name: 'vue-app' },
   confirmChoice: vi.fn(),
+  confirmResourceAction: vi.fn(async (_app: unknown, _action: string, _iri?: string, work?: (choice: 'go') => Promise<unknown>) => {
+    await work?.('go')
+    return true
+  }),
+  deletingEnded: vi.fn(),
+  announceDeleting: vi.fn((_cwa: unknown, _iri: string): () => void => mocks.deletingEnded),
   editingNotice: vi.fn(async (): Promise<string | undefined> => undefined),
   hasTrash: vi.fn(async () => false),
   moveToTrash: vi.fn(async () => true),
@@ -20,11 +26,13 @@ const mocks = vi.hoisted(() => ({
 
 const usageResponses = new Map<string, Promise<unknown>>()
 const storedResources = new Map<string, Record<string, any>>()
+const related = reactive(new Map<string, string>())
 const closestStackItems = new Map<string, string>()
 const canPublish = ref(true)
 const holds = ref(0)
 
 const mockCwa = {
+  fetchResource: vi.fn(),
   fetch: vi.fn(({ path }: { path: string }) => ({
     response: usageResponses.get(path) ?? Promise.resolve({ _data: { positionCount: 1, pageDataCount: 0, total: 1 } }),
     headers: {},
@@ -32,7 +40,7 @@ const mockCwa = {
   resources: {
     isDataPage: computed(() => false),
     getRefreshEndpointsForDelete: vi.fn(() => ['/_/component_positions/p1']),
-    findAllPublishableIris: (id: string) => [id],
+    findAllPublishableIris: (id: string) => related.has(id) ? [id, related.get(id)!] : [id],
     getResource: (id: string) => computed(() => storedResources.has(id) ? { data: storedResources.get(id) } : undefined),
     pageDataIriOf: (id: string) => computed(() => id === '/_/component_positions/dynamic' ? '/page_data/pd1' : undefined),
   },
@@ -81,6 +89,11 @@ vi.mock('#cwa/admin/components/component-trash', async importOriginal => ({
 vi.mock('#cwa/admin/dialogs/resource-confirm', () => ({
   editingNotice: mocks.editingNotice,
   confirmChoice: mocks.confirmChoice,
+  confirmResourceAction: mocks.confirmResourceAction,
+}))
+
+vi.mock('#cwa/admin/realtime/remote-deleting', () => ({
+  announceDeleting: mocks.announceDeleting,
 }))
 
 vi.mock('#cwa/composables/cwa-resource-manager-tab', () => ({
@@ -93,6 +106,10 @@ vi.mock('#cwa/composables/cwa-resource-manager-tab', () => ({
 }))
 
 enableAutoUnmount(afterEach)
+
+afterEach(() => {
+  related.clear()
+})
 
 function mountInfoTab() {
   return mount(InfoTab, { attachTo: document.body })
@@ -112,7 +129,11 @@ function inStackPosition(positionIri = '/_/component_positions/p1', groupIri = '
 }
 
 function revealChoosing(choice?: 'go' | 'extra' | 'alternative' | 'all' | 'here') {
-  mocks.confirmChoice.mockResolvedValue(choice === 'all' ? 'go' : choice === 'here' ? 'extra' : choice)
+  const answer = choice === 'all' ? 'go' : choice === 'here' ? 'extra' : choice
+  mocks.confirmChoice.mockImplementation(async (_app: unknown, options: { work?: (chosen: string) => Promise<unknown> }) => {
+    answer && await options.work?.(answer)
+    return answer
+  })
 }
 
 function publishable(published: boolean) {
@@ -235,6 +256,7 @@ describe('Info tab — a component in several locations', () => {
       keep: 'Cancel',
       extra: 'Remove from here',
       go: 'Permanently delete',
+      work: expect.any(Function),
       lines: [
         { text: 'Remove from here takes it off this location only. It stays in the other 2 places.' },
         { text: 'Permanently delete removes it from all 3 places.' },
@@ -382,10 +404,11 @@ describe('Info tab — a component in several locations', () => {
     await flushPromises()
 
     expect(mocks.confirmChoice).not.toHaveBeenCalled()
+    expect(mocks.confirmResourceAction).toHaveBeenCalledWith(mocks.vueApp, 'delete', '/component/abc', expect.any(Function))
     expect(mockCwa.resourcesManager.deleteResource).toHaveBeenCalledWith({
       endpoint: '/component/abc',
       refreshEndpoints: ['/_/component_positions/p1'],
-    })
+    }, true)
     expect(mockCwa.admin.emptyStack).toHaveBeenCalled()
   }
 
@@ -445,6 +468,7 @@ describe('Info tab — a component in several locations', () => {
         extra: 'Permanently delete draft',
         extraTone: 'danger',
         go: 'Permanently delete',
+        work: expect.any(Function),
         lines: [
           { text: 'Permanently delete draft discards the unpublished changes. The live version stays.' },
           { text: 'Permanently delete removes the draft and the live version.' },
@@ -508,6 +532,7 @@ describe('Info tab — a component in several locations', () => {
         alternative: 'Permanently delete draft',
         alternativeTone: 'danger',
         go: 'Permanently delete',
+        work: expect.any(Function),
         lines: [
           { text: 'Remove from here takes it off this location only. It stays in the other 2 places.' },
           { text: 'Permanently delete draft discards the unpublished changes. The live version stays.' },
@@ -597,6 +622,7 @@ describe('Info tab — a component in several locations', () => {
         description: 'It has never been published.',
         keep: 'Cancel',
         go: 'Permanently delete',
+        work: expect.any(Function),
         lines: [
           { text: 'Permanently delete removes the component, as there is no live version to keep.' },
           { text: 'This can\'t be undone.', emphasis: 'danger' },
@@ -617,6 +643,7 @@ describe('Info tab — a component in several locations', () => {
         keep: 'Cancel',
         extra: 'Remove from here',
         go: 'Permanently delete',
+        work: expect.any(Function),
         lines: [
           { text: 'Remove from here takes it off this location only. It stays in the other 2 places.' },
           { text: 'Permanently delete removes it from all 3 places, as there is no live version to keep.' },
@@ -781,22 +808,32 @@ describe('Info tab — where the API has a Trash', () => {
     expect(mocks.moveToTrash.mock.calls).toEqual([['/component/abc', 'Text', [P1]]])
   })
 
-  test('Delete waits for a save in flight, and offers Permanently delete draft for the draft that save created', async () => {
-    usedIn([P1])
-    usageResponses.set('/component/draft/usage', usageResponses.get('/component/abc/usage')!)
+  test('Delete asks from what was selected when pressed, and settles a save in flight only after the choice (#858)', async () => {
+    usedIn([P1, P2])
+    const order: string[] = []
+    mocks.confirmChoice.mockImplementationOnce(async (_app: unknown, options: { work: (choice: string) => Promise<unknown> }) => {
+      order.push(`asked with ${holds.value} held`)
+      await options.work('go')
+      return 'go'
+    })
     mockCwa.resourcesManager.settleAll.mockImplementationOnce(async () => {
+      order.push(`settled with ${holds.value} held`)
       iri.value = '/component/draft'
       resourceData.value = { '@id': '/component/draft', '_metadata': { persisted: true, publishable: { published: false } }, 'publishedResource': '/component/abc' }
     })
-    revealChoosing('extra')
+    mocks.moveToTrash.mockImplementationOnce(async () => {
+      order.push('moved to Trash')
+      return true
+    })
     await clickDelete()
+    expect(asked()).toMatchObject({ extra: 'Remove from here', go: 'Move to Trash' })
+    expect(asked()).not.toHaveProperty('alternative')
+    expect(order).toEqual(['asked with 0 held', 'settled with 1 held', 'moved to Trash'])
     expect(mockCwa.resourcesManager.settleAll).toHaveBeenCalledExactlyOnceWith('/component/abc')
-    expect(asked()).toMatchObject({ extra: 'Permanently delete draft', go: 'Move to Trash' })
-    expect(mocks.moveToTrash).not.toHaveBeenCalled()
-    expect(mockCwa.resourcesManager.deleteResource.mock.calls).toEqual([[expect.objectContaining({ endpoint: '/component/draft' }), true]])
+    expect(mocks.moveToTrash.mock.calls).toEqual([['/component/abc', 'Text', [P1, P2]]])
   })
 
-  test('Delete holds new typing on the component from before it waits for saves until the delete has finished', async () => {
+  test('Delete with nothing to ask holds new typing on the component from before it waits for saves until the delete has finished', async () => {
     usedIn([P1])
     const heldWhen: Record<string, number> = {}
     mockCwa.resourcesManager.settleAll.mockImplementationOnce(async () => {
@@ -862,7 +899,8 @@ describe('Info tab — where the API has a Trash', () => {
     usedIn([], { pageData: 1 })
     await clickDelete()
     expect(mocks.moveToTrash).not.toHaveBeenCalled()
-    expect(mockCwa.resourcesManager.deleteResource).toHaveBeenCalledWith({ endpoint: '/component/abc', refreshEndpoints: ['/_/component_positions/p1'] })
+    expect(mocks.confirmResourceAction).toHaveBeenCalledWith(mocks.vueApp, 'delete', '/component/abc', expect.any(Function))
+    expect(mockCwa.resourcesManager.deleteResource).toHaveBeenCalledWith({ endpoint: '/component/abc', refreshEndpoints: ['/_/component_positions/p1'] }, true)
   })
 
   test('where the API has no Trash, Delete asks and deletes for good as before', async () => {
@@ -871,7 +909,8 @@ describe('Info tab — where the API has a Trash', () => {
     await clickDelete()
     expect(mocks.hasTrash).toHaveBeenCalled()
     expect(mocks.moveToTrash).not.toHaveBeenCalled()
-    expect(mockCwa.resourcesManager.deleteResource).toHaveBeenCalledWith({ endpoint: '/component/abc', refreshEndpoints: ['/_/component_positions/p1'] })
+    expect(mocks.confirmResourceAction).toHaveBeenCalledWith(mocks.vueApp, 'delete', '/component/abc', expect.any(Function))
+    expect(mockCwa.resourcesManager.deleteResource).toHaveBeenCalledWith({ endpoint: '/component/abc', refreshEndpoints: ['/_/component_positions/p1'] }, true)
   })
 
   test('someone who can\'t publish deletes their own draft for good, as Trash is not theirs to use', async () => {
@@ -954,5 +993,328 @@ describe('Info tab — someone who cannot publish (#634)', () => {
     expect(mocks.confirmChoice.mock.calls[0]![1]).toMatchObject({ extra: 'Remove from here', go: 'Permanently delete', blocked: { extra: REASON } })
     expect(mocks.confirmChoice.mock.calls[0]![1].blocked.go).toBeUndefined()
     expect(mockCwa.resourcesManager.deleteResource).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('Info tab — Delete holds the component only once a choice is made (#858)', () => {
+  const LIVE = '/component/abc'
+  const DRAFT = '/component/draft'
+  const P1 = '/_/component_positions/p1'
+
+  beforeEach(() => {
+    iri.value = LIVE
+    resourceData.value = { '@id': LIVE, '_metadata': { persisted: true } }
+    usageResponses.clear()
+    storedResources.clear()
+    closestStackItems.clear()
+    inStackPosition(P1)
+  })
+
+  afterEach(() => {
+    mocks.confirmChoice.mockReset()
+    mocks.confirmResourceAction.mockReset()
+    mockCwa.resourcesManager.settleAll.mockReset().mockResolvedValue(undefined)
+    mockCwa.resourcesManager.deleteResource.mockReset().mockResolvedValue(undefined)
+  })
+
+  async function clickDelete() {
+    const wrapper = mountInfoTab()
+    await flushPromises()
+    await wrapper.find('[data-testid="component-delete"] button').trigger('click')
+    await flushPromises()
+  }
+
+  function answering(choice: 'go' | 'extra' | 'alternative' | undefined, seen: Record<string, unknown>) {
+    return async (_app: unknown, options: { work?: (chosen: string) => Promise<unknown> }) => {
+      seen.heldWhileAsked = holds.value
+      seen.settledWhileAsked = mockCwa.resourcesManager.settleAll.mock.calls.length
+      seen.announcedWhileAsked = mocks.announceDeleting.mock.calls.length
+      choice && await options.work?.(choice)
+      return choice
+    }
+  }
+
+  test.each([
+    ['the question with choices', 3, mocks.confirmChoice],
+    ['the simple question', 1, mocks.confirmResourceAction],
+  ])('while %s is open nothing is held, settled or told to others, so typing goes on', async (_name, total, confirm) => {
+    inLocations(total)
+    const seen: Record<string, unknown> = {}
+    confirm.mockImplementationOnce(answering(undefined, seen) as never)
+
+    await clickDelete()
+
+    expect(seen).toEqual({ heldWhileAsked: 0, settledWhileAsked: 0, announcedWhileAsked: 0 })
+    expect(mockCwa.resourcesManager.holdEdits).not.toHaveBeenCalled()
+    expect(mockCwa.resourcesManager.settleAll).not.toHaveBeenCalled()
+    expect(mocks.announceDeleting).not.toHaveBeenCalled()
+  })
+
+  test('on the choice it holds typing, settles a save on its way, then deletes, all inside the confirm\'s work, and lets go after', async () => {
+    inLocations(3)
+    const order: string[] = []
+    mocks.confirmChoice.mockImplementationOnce(async (_app: unknown, options: { work: (chosen: string) => Promise<unknown> }) => {
+      order.push('asked')
+      await options.work('go')
+      order.push(`work done with ${holds.value} held`)
+      return 'go'
+    })
+    mockCwa.resourcesManager.settleAll.mockImplementationOnce(async () => {
+      order.push(`settled with ${holds.value} held`)
+    })
+    mockCwa.resourcesManager.deleteResource.mockImplementationOnce(async () => {
+      order.push(`deleted with ${holds.value} held`)
+      return undefined
+    })
+
+    await clickDelete()
+
+    expect(order).toEqual(['asked', 'settled with 1 held', 'deleted with 1 held', 'work done with 0 held'])
+    expect(mockCwa.resourcesManager.holdEdits).toHaveBeenCalledExactlyOnceWith(LIVE, 'deleting')
+  })
+
+  test('a save that fails while it settles never stops the delete', async () => {
+    inLocations(1)
+    mockCwa.resourcesManager.settleAll.mockRejectedValueOnce(new Error('The save failed'))
+
+    await clickDelete()
+
+    expect(mockCwa.resourcesManager.deleteResource).toHaveBeenCalledWith({ endpoint: LIVE, refreshEndpoints: [P1] }, true)
+    expect(holds.value).toBe(0)
+    expect(mockCwa.admin.emptyStack).toHaveBeenCalled()
+  })
+
+  test.each([
+    ['Permanently delete', 'go'],
+    ['Permanently delete draft', 'alternative'],
+  ] as const)('%s tells other windows the component is being deleted once chosen, and that it ended once done', async (_label, choice) => {
+    resourceData.value = { '@id': LIVE, '_metadata': { persisted: true, publishable: { published: false } }, 'publishedResource': '/component/live' }
+    inLocations(3)
+    const order: string[] = []
+    mocks.announceDeleting.mockImplementationOnce(() => {
+      order.push('announced')
+      return () => order.push('ended')
+    })
+    mockCwa.resourcesManager.deleteResource.mockImplementation(async () => {
+      order.push('deleted')
+      return undefined
+    })
+    revealChoosing(choice)
+
+    await clickDelete()
+
+    expect(mocks.announceDeleting).toHaveBeenCalledExactlyOnceWith(mockCwa, LIVE)
+    expect(order[0]).toBe('announced')
+    expect(order.at(-1)).toBe('ended')
+  })
+
+  test('Remove from here tells no one, as the component stays', async () => {
+    inLocations(3)
+    revealChoosing('here')
+
+    await clickDelete()
+
+    expect(mockCwa.resourcesManager.deleteResource).toHaveBeenCalled()
+    expect(mocks.announceDeleting).not.toHaveBeenCalled()
+  })
+
+  test('deleting a group tells no one, as it is not a component', async () => {
+    iri.value = '/_/component_groups/g1'
+    resourceData.value = { '@id': iri.value }
+
+    await clickDelete()
+
+    expect(mockCwa.resourcesManager.deleteResource).toHaveBeenCalledWith(expect.objectContaining({ endpoint: '/_/component_groups/g1' }), true)
+    expect(mocks.announceDeleting).not.toHaveBeenCalled()
+  })
+
+  test('a draft made by a save settled after the choice is deleted first, so the live component\'s delete leaves nothing behind', async () => {
+    inLocations(1)
+    mockCwa.resourcesManager.settleAll.mockImplementationOnce(async () => {
+      related.set(LIVE, DRAFT)
+      related.set(DRAFT, LIVE)
+    })
+
+    await clickDelete()
+
+    expect(mockCwa.resourcesManager.deleteResource.mock.calls).toEqual([
+      [{ endpoint: DRAFT, refreshEndpoints: [] }, true],
+      [{ endpoint: LIVE, refreshEndpoints: [P1] }, true],
+    ])
+    expect(mockCwa.admin.emptyStack).toHaveBeenCalled()
+  })
+
+  const LATE = '/component/late'
+
+  function movedOnto(component: Record<string, any>) {
+    storedResources.set(LIVE, { '@id': LIVE, '@type': 'Text', '_metadata': { persisted: true, publishable: { published: true } } })
+    storedResources.set(P1, { '@id': P1, 'component': LIVE })
+    mockCwa.resourcesManager.deleteResource.mockImplementation(async ({ endpoint }: { endpoint: string }) => {
+      if (endpoint === LIVE) {
+        storedResources.delete(LIVE)
+        storedResources.set(P1, { '@id': P1, 'component': LATE })
+        storedResources.set(LATE, { '@id': LATE, ...component })
+      }
+      return undefined
+    })
+  }
+
+  const deletedLive = [{ endpoint: LIVE, refreshEndpoints: [P1] }, true]
+
+  test('a draft someone else made while it was deleted, which the API moved its place onto, is deleted too when the store links it to the deleted live version', async () => {
+    inLocations(1)
+    movedOnto({ '@type': 'Text', 'publishedResource': LIVE, '_metadata': { publishable: { published: false } } })
+
+    await clickDelete()
+
+    expect(mockCwa.resourcesManager.deleteResource.mock.calls).toEqual([deletedLive, [{ endpoint: LATE, refreshEndpoints: [P1] }, true]])
+  })
+
+  test('a draft the store linked to the live version while it was deleted is deleted too, though the API cleared that link before it was read again', async () => {
+    inLocations(1)
+    movedOnto({ '@type': 'Text', '_metadata': { publishable: { published: false } } })
+    const deleteLive = mockCwa.resourcesManager.deleteResource.getMockImplementation()!
+    mockCwa.resourcesManager.deleteResource.mockImplementation(async (event: { endpoint: string }) => {
+      if (event.endpoint === LIVE) {
+        related.set(LIVE, LATE)
+        related.delete(LIVE)
+      }
+      return deleteLive(event)
+    })
+
+    await clickDelete()
+
+    expect(mockCwa.resourcesManager.deleteResource.mock.calls).toEqual([deletedLive, [{ endpoint: LATE, refreshEndpoints: [P1] }, true]])
+  })
+
+  test.each([
+    ['an unpublished component of the same type someone pointed it at meanwhile (Use here, a restore from Trash)', { '@type': 'Text', '_metadata': { publishable: { published: false } } }],
+    ['a live component', { '@type': 'Text', '_metadata': { publishable: { published: true } } }],
+    ['a draft of another live component', { '@type': 'Text', 'publishedResource': '/component/elsewhere', '_metadata': { publishable: { published: false } } }],
+  ])('a component its place holds afterwards is left on the page, where the admin can see it, unless it is provably the deleted live\'s draft: %s', async (_name, component) => {
+    inLocations(1)
+    movedOnto(component)
+
+    await clickDelete()
+
+    expect(mockCwa.resourcesManager.deleteResource.mock.calls).toEqual([deletedLive])
+  })
+
+  test('a component its place holds afterwards that this window has not loaded is left alone, and not read', async () => {
+    inLocations(1)
+    movedOnto({})
+    mockCwa.resourcesManager.deleteResource.mockImplementation(async ({ endpoint }: { endpoint: string }) => {
+      endpoint === LIVE && storedResources.set(P1, { '@id': P1, 'component': LATE })
+      return undefined
+    })
+
+    await clickDelete()
+
+    expect(mockCwa.resourcesManager.deleteResource.mock.calls).toEqual([deletedLive])
+    expect(mockCwa.fetchResource).not.toHaveBeenCalled()
+  })
+
+  test.each([
+    ['still holds the deleted component, as its refresh failed', { '@id': P1, 'component': LIVE }],
+    ['is a page data slot, whose component is the page data\'s', { '@id': P1, 'component': '/component/other', 'pageDataProperty': 'hero' }],
+  ])('nothing else is deleted when its place %s', async (_name, position) => {
+    inLocations(1)
+    storedResources.set(P1, position)
+
+    await clickDelete()
+
+    expect(mockCwa.resourcesManager.deleteResource.mock.calls).toEqual([[{ endpoint: LIVE, refreshEndpoints: [P1] }, true]])
+  })
+
+  test('a failed delete deletes no late draft and keeps the stack', async () => {
+    inLocations(1)
+    storedResources.set(P1, { '@id': P1, 'component': '/component/other' })
+    mockCwa.resourcesManager.deleteResource.mockResolvedValueOnce(false as never)
+
+    await clickDelete()
+
+    expect(mockCwa.resourcesManager.deleteResource).toHaveBeenCalledOnce()
+    expect(mockCwa.admin.emptyStack).not.toHaveBeenCalled()
+  })
+})
+
+describe('Info tab — the live version selected while a draft exists (#858)', () => {
+  const LIVE = '/component/abc'
+  const DRAFT = '/component/draft'
+  const P1 = '/_/component_positions/p1'
+
+  beforeEach(() => {
+    iri.value = LIVE
+    resourceData.value = { '@id': LIVE, '_metadata': { persisted: true, publishable: { published: true } } }
+    usageResponses.clear()
+    storedResources.clear()
+    closestStackItems.clear()
+    inStackPosition(P1)
+    inLocations(1)
+    related.set(LIVE, DRAFT)
+    related.set(DRAFT, LIVE)
+    mockCwa.admin.resourceStackManager.forcePublishedVersion.value = true
+  })
+
+  afterEach(() => {
+    mocks.confirmChoice.mockReset()
+    mocks.confirmResourceAction.mockReset()
+    mockCwa.resourcesManager.deleteResource.mockReset().mockResolvedValue(undefined)
+  })
+
+  async function clickDelete() {
+    const wrapper = mountInfoTab()
+    await flushPromises()
+    await wrapper.find('[data-testid="component-delete"] button').trigger('click')
+    await flushPromises()
+  }
+
+  test('asks with the choice that names the draft, never the simple question', async () => {
+    await clickDelete()
+
+    expect(mocks.confirmResourceAction).not.toHaveBeenCalled()
+    expect(mocks.confirmChoice.mock.calls[0]![1]).toMatchObject({
+      description: 'It has unpublished changes.',
+      extra: 'Permanently delete draft',
+      go: 'Permanently delete',
+      lines: [
+        { text: 'Permanently delete draft discards the unpublished changes. The live version stays.' },
+        { text: 'Permanently delete removes the draft and the live version.' },
+        { text: 'Neither can be undone.', emphasis: 'danger' },
+      ],
+    })
+  })
+
+  test('where the API has a Trash it still asks, rather than moving it there unasked', async () => {
+    mocks.hasTrash.mockResolvedValueOnce(true)
+    usageResponses.set(`${LIVE}/usage`, Promise.resolve({ _data: { positionCount: 1, pageDataCount: 0, total: 1, locations: [{ componentPosition: P1, pageDataProperty: null, layout: null, renderedOn: [], renderedOnCount: 0 }] } }))
+
+    await clickDelete()
+
+    expect(mocks.confirmChoice.mock.calls[0]![1]).toMatchObject({ extra: 'Permanently delete draft', go: 'Move to Trash' })
+    expect(mocks.moveToTrash).not.toHaveBeenCalled()
+  })
+
+  test('Permanently delete draft deletes the draft and keeps the live version selected', async () => {
+    revealChoosing('extra')
+
+    await clickDelete()
+
+    expect(mockCwa.resourcesManager.deleteResource.mock.calls).toEqual([[{ endpoint: DRAFT, refreshEndpoints: [P1] }, true]])
+    expect(mockCwa.admin.emptyStack).not.toHaveBeenCalled()
+    expect(mockCwa.admin.resourceStackManager.followPublished).not.toHaveBeenCalled()
+    expect(mockCwa.admin.resourceStackManager.forcePublishedVersion.value).toBeUndefined()
+  })
+
+  test('Permanently delete removes the draft and then the live version', async () => {
+    revealChoosing('go')
+
+    await clickDelete()
+
+    expect(mockCwa.resourcesManager.deleteResource.mock.calls).toEqual([
+      [{ endpoint: DRAFT, refreshEndpoints: [] }, true],
+      [{ endpoint: LIVE, refreshEndpoints: [P1] }, true],
+    ])
+    expect(mockCwa.admin.emptyStack).toHaveBeenCalled()
   })
 })

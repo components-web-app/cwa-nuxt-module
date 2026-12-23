@@ -608,3 +608,111 @@ describe('a confirm that asks for a second factor beside the password (#657)', (
     expect(wrapper.emitted('confirm')).toBeUndefined()
   })
 })
+
+describe('a confirm that does its work before it closes (#858)', () => {
+  const choices = { title: 'Delete this component?', keep: 'Cancel', extra: 'Remove from here', alternative: 'Permanently delete draft', alternativeTone: 'danger', go: 'Permanently delete' }
+  const button = (id: string) => q<HTMLButtonElement>(`[data-testid="confirm-${id}"]`)
+  const stillWorking = () => document.querySelector('[data-testid="confirm-working"]')?.textContent?.trim() ?? ''
+
+  function working() {
+    let finish!: () => void
+    const work = vi.fn(() => new Promise<void>((resolve) => {
+      finish = resolve
+    }))
+    return { work, finish: () => finish() }
+  }
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  test.each([
+    ['go', 'go'],
+    ['extra', 'extra'],
+    ['alternative', 'alternative'],
+  ] as const)('choosing %s keeps it open with a loader on that action until its work has finished, then answers it', async (id, choice) => {
+    const { work, finish } = working()
+    const wrapper = mountConfirm({ ...choices, work })
+    await flushPromises()
+
+    button(id).click()
+    await flushPromises()
+    expect(work).toHaveBeenCalledExactlyOnceWith(choice)
+    expect(panel()).not.toBeNull()
+    expect(button(id).getAttribute('aria-busy')).toBe('true')
+    expect(wrapper.emitted('confirm')).toBeUndefined()
+
+    finish()
+    await flushPromises()
+    expect(wrapper.emitted('confirm')).toEqual([[choice]])
+    expect(document.querySelector('[data-testid="confirm"]')).toBeNull()
+  })
+
+  test('while it works, the other actions are disabled, and Cancel, Escape and the scrim do nothing', async () => {
+    const { work, finish } = working()
+    const wrapper = mountConfirm({ ...choices, work })
+    await flushPromises()
+
+    button('go').click()
+    await flushPromises()
+    expect(button('extra').getAttribute('aria-disabled')).toBe('true')
+    expect(button('alternative').getAttribute('aria-disabled')).toBe('true')
+    button('extra').click()
+    button('keep').click()
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    q('[data-testid="confirm-scrim"]').click()
+    await flushPromises()
+    expect(work).toHaveBeenCalledOnce()
+    expect(panel()).not.toBeNull()
+    expect(wrapper.emitted('cancel')).toBeUndefined()
+    expect(wrapper.emitted('confirm')).toBeUndefined()
+
+    finish()
+    await flushPromises()
+    expect(wrapper.emitted('confirm')).toEqual([['go']])
+    expect(wrapper.emitted('cancel')).toBeUndefined()
+  })
+
+  test('says "Still working…" under the actions once it has worked for 3 seconds, and not before', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const { work, finish } = working()
+    mountConfirm({ ...choices, work })
+    await flushPromises()
+
+    button('go').click()
+    await flushPromises()
+    await vi.advanceTimersByTimeAsync(2999)
+    expect(stillWorking()).toBe('')
+    await vi.advanceTimersByTimeAsync(1)
+    expect(stillWorking()).toBe('Still working…')
+    expect(q('[data-testid="confirm-working"]').getAttribute('role')).toBe('status')
+    const actions = button('go').closest('[data-testid="confirm"] > div:not([data-testid])')
+    expect(actions && (actions.compareDocumentPosition(q('[data-testid="confirm-working"]')) & Node.DOCUMENT_POSITION_FOLLOWING)).toBeTruthy()
+
+    finish()
+    await flushPromises()
+    expect(document.querySelector('[data-testid="confirm"]')).toBeNull()
+  })
+
+  test('without work it closes on the choice, as before', async () => {
+    const wrapper = mountConfirm(choices)
+    await flushPromises()
+
+    button('go').click()
+    await flushPromises()
+    expect(wrapper.emitted('confirm')).toEqual([['go']])
+    expect(document.querySelector('[data-testid="confirm-working"]')).toBeNull()
+  })
+
+  test('while it works it has no axe violations', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const { work } = working()
+    mountConfirm({ ...choices, work })
+    await flushPromises()
+    button('go').click()
+    await vi.advanceTimersByTimeAsync(3000)
+    vi.useRealTimers()
+
+    expect(await axe(document.body)).toHaveNoViolations()
+  })
+})

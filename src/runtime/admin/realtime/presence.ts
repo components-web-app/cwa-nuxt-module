@@ -8,6 +8,7 @@ import { retryAfterSeconds } from '#cwa/api/retry-after'
 import type { CwaResourcesStoreInterface } from '#cwa/storage/stores/resources/resources-store'
 import { CwaResourceTypes, getResourceTypeFromIri } from '#cwa/resources/resource-utils'
 import { peerName } from '#cwa/resources/model-editors'
+import { DELETING_EVENT, RemoteDeleting } from '#cwa/admin/realtime/remote-deleting'
 
 export { peerName }
 
@@ -272,6 +273,7 @@ export class Presence {
   private readonly warned = new Set<string>()
   private readonly outbox = new Map<string, Outgoing>()
   private readonly device = deviceLabel(navigator.userAgent)
+  private readonly deleting: RemoteDeleting
   private lastActivity = 0
   private running = false
   private disabled = false
@@ -312,6 +314,7 @@ export class Presence {
     const presence = presenceOf($cwa)
     this.state = presence.state
     presence.transport = this
+    this.deleting = new RemoteDeleting($cwa)
   }
 
   public start(connected: boolean) {
@@ -349,6 +352,7 @@ export class Presence {
     clearTimeout(this.pruner)
     this.sendTimer = this.helloTimer = this.heartbeat = this.pruner = this.unwatch = undefined
     this.outbox.clear()
+    this.deleting.clear()
     window.removeEventListener('pagehide', this.onPageHide)
     window.removeEventListener('pageshow', this.onPageShow)
     document.removeEventListener('visibilitychange', this.onVisibilityChange)
@@ -382,6 +386,10 @@ export class Presence {
   public receive(event: RealtimeEvent) {
     const { clientId, user, data } = event
     if (!this.running || event.v !== 1 || !clientId || clientId === this.clientId || !user?.id) {
+      return
+    }
+    if (event.event === DELETING_EVENT) {
+      this.deleting.receive(event.iri, event.data)
       return
     }
     if (event.event !== 'presence') {
