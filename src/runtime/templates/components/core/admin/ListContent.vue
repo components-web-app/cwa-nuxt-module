@@ -255,6 +255,7 @@ function describeAge() {
 
 function buildRequestQuery(): LocationQuery {
   const query = withoutUnknownChoices(route.query, props.choices)
+  query.perPage ??= String(PER_PAGE)
   const search = query.search
   if (!search || !props.searchFields) {
     return query
@@ -267,7 +268,15 @@ function buildRequestQuery(): LocationQuery {
   return query
 }
 
+function requestPath() {
+  return mergeQueryIntoPath(props.fetchUrl, sort.withOrder(buildRequestQuery()))
+}
+
+let lastRequestPath: string | undefined
+
 async function reloadItems() {
+  const path = requestPath()
+  lastRequestPath = path
   const thisRequestId = currentRequestId.value + 1
   currentRequestId.value = thisRequestId
   loading.value = true
@@ -281,7 +290,7 @@ async function reloadItems() {
   }
 
   try {
-    const { response } = $cwa.fetch({ path: mergeQueryIntoPath(props.fetchUrl, sort.withOrder(buildRequestQuery())), noQuery: true })
+    const { response } = $cwa.fetch({ path, noQuery: true })
     const { _data: data } = await response
     if (thisRequestId !== currentRequestId.value) {
       return
@@ -337,7 +346,7 @@ watch(() => route.query, (newQuery, oldQuery) => {
 })
 
 watch(() => route.query, (oldQuery, newQuery) => {
-  if (JSON.stringify(oldQuery) === JSON.stringify(newQuery)) {
+  if (JSON.stringify(oldQuery) === JSON.stringify(newQuery) || requestPath() === lastRequestPath) {
     return
   }
   reloadItems()
