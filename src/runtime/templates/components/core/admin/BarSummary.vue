@@ -131,12 +131,12 @@ const rest = computed<{ glyph: GlyphKind, word: string, about: string }>(() => {
     }
   }
   if (publish.published.value === true) {
-    return { glyph: 'live', word: 'Live', about: 'This is published, so visitors can see it. Your changes are saved as a draft, which goes live when you publish it.' }
+    return { glyph: 'live', word: 'Live', about: 'This is live, so visitors can see it. Your changes are saved as a draft, which goes live when you publish it.' }
   }
   if (resourceType.value === CwaResourceTypes.COMPONENT_GROUP) {
-    return { glyph: 'group', word: 'Group', about: 'A component group holds the components placed in it. It is not published itself: each of its components is.' }
+    return { glyph: 'group', word: 'Group', about: 'A component group holds the components placed in it. It is not live itself: each of its components is.' }
   }
-  return { glyph: 'saved', word: 'Saved', about: 'All changes are saved. This is not published separately, so visitors see changes as soon as they are saved.' }
+  return { glyph: 'saved', word: 'Saved', about: 'All changes are saved. This has no separate live version, so visitors see changes as soon as they are saved.' }
 })
 
 const status = computed<{ state: string, glyph?: GlyphKind, full: string, short: string, about?: string }>(() => {

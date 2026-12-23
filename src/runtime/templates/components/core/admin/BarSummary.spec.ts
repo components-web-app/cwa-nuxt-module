@@ -496,7 +496,7 @@ describe('BarSummary (#459)', () => {
 
   const DRAFT_ABOUT = 'This is unpublished, so only content administrators can see it. Publish it when you are ready for it to go live.'
   const LIVE_DRAFT_ABOUT = 'These changes are unpublished, so visitors still see the live version and only content administrators see this draft. Publish it when you are ready for the changes to go live.'
-  const LIVE_ABOUT = 'This is published, so visitors can see it. Your changes are saved as a draft, which goes live when you publish it.'
+  const LIVE_ABOUT = 'This is live, so visitors can see it. Your changes are saved as a draft, which goes live when you publish it.'
 
   test.each([
     ['a draft', () => draft(), 'Draft', DRAFT_ABOUT],
@@ -512,11 +512,11 @@ describe('BarSummary (#459)', () => {
     ['a component group', () => {
       iri.value = '/_/component_groups/g1'
       data.value = { '@id': iri.value, '_metadata': {} }
-    }, 'Group', 'A component group holds the components placed in it. It is not published itself: each of its components is.'],
+    }, 'Group', 'A component group holds the components placed in it. It is not live itself: each of its components is.'],
     ['a resource that is not published separately', () => {
       iri.value = '/_/component_positions/p1'
       data.value = { '@id': iri.value, '_metadata': {} }
-    }, 'Saved', 'All changes are saved. This is not published separately, so visitors see changes as soon as they are saved.'],
+    }, 'Saved', 'All changes are saved. This has no separate live version, so visitors see changes as soon as they are saved.'],
   ])('at rest, %s shows only its status word, is named by it, and opens a popover explaining it', async (_label, given, word, about) => {
     given()
     const { summary, wrapper } = mountSummary()
