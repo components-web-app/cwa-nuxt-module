@@ -506,7 +506,7 @@ describe('PeerOutlines (#429)', () => {
     })
 
     describe('a peer in the other version (#855)', () => {
-      test('names the draft in the flag of a peer editing it while you have the published version', async () => {
+      test('names the draft in the flag of a peer editing it while you have the live version', async () => {
         await selected()
         arrive(ids[0]!, SAM, { state: 'editing', component: COMPONENT, field: 'html', version: 'draft' })
 
@@ -524,14 +524,14 @@ describe('PeerOutlines (#429)', () => {
         expect(flags(wrapper).map(flag => flag.text())).toStrictEqual(['Sam has the draft open'])
       })
 
-      test('names the published version while you have the draft', async () => {
+      test('names the live version while you have the draft', async () => {
         const { current } = await selected()
         current.value = DRAFT
         arrive(ids[0]!, SAM, { state: 'editing', component: COMPONENT, field: 'html', version: 'published' })
 
         const wrapper = await mountOutlines()
 
-        expect(flags(wrapper).map(flag => flag.text())).toStrictEqual(['Sam is editing the published version'])
+        expect(flags(wrapper).map(flag => flag.text())).toStrictEqual(['Sam is editing the live version'])
       })
 
       test('keeps today\'s flag for a peer in the same version', async () => {
@@ -571,7 +571,7 @@ describe('PeerOutlines (#429)', () => {
 
         const wrapper = await mountOutlines()
 
-        expect(flags(wrapper).map(flag => flag.text())).toStrictEqual(['Sam is editing the published version'])
+        expect(flags(wrapper).map(flag => flag.text())).toStrictEqual(['Sam is editing the live version'])
       })
 
       test('shows the flag again when a peer only switches version', async () => {

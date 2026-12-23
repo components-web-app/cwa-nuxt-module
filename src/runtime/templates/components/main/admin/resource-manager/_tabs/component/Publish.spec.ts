@@ -167,13 +167,14 @@ describe('Publish tab on the kit (#459)', () => {
     expect(wrapper.text()).toContain('There is no draft to publish')
   })
 
-  test('with both versions, Edit published version switches what the bar edits, and explains itself in an info popover', async () => {
+  test('with both versions, Edit live version switches what the bar edits, and explains itself in an info popover', async () => {
     draft()
     alternate.value = '/component/live'
     const wrapper = mountPublish()
 
-    expect(wrapper.find('[data-testid="field-info"]').attributes('aria-label')).toBe('About Edit published version')
-    await switchNamed(wrapper, 'Edit published version')!.trigger('click')
+    expect(wrapper.find('[data-testid="field-info"]').attributes('aria-label')).toBe('About Edit live version')
+    expect(wrapper.findAllComponents(Toggle).find(toggle => toggle.props('label') === 'Edit live version')!.props('info')).toBe('Visitors see changes to the live version immediately.')
+    await switchNamed(wrapper, 'Edit live version')!.trigger('click')
 
     expect(mockCwa.admin.resourceStackManager.forcePublishedVersion.value).toBe(true)
   })
@@ -193,24 +194,24 @@ describe('Publish tab on the kit (#459)', () => {
       return wrapper.findAllComponents(Toggle).find(toggle => toggle.props('label') === label)!
     }
 
-    test('Edit published version and Schedule are shown, disabled, saying who can do it', () => {
+    test('Edit live version and Schedule are shown, disabled, saying who can do it', () => {
       canPublish.value = false
       alternate.value = '/component/live'
       draft()
       const wrapper = mountPublish()
 
-      for (const label of ['Edit published version', 'Schedule']) {
+      for (const label of ['Edit live version', 'Schedule']) {
         expect(toggleNamed(wrapper, label).props()).toMatchObject({ disabled: true, disabledReason: REASON })
       }
     })
 
-    test('the published version selected never reads as being edited live', () => {
+    test('the live version selected never reads as being edited live', () => {
       canPublish.value = false
       alternate.value = '/component/draft-of-live'
       resourceData.value = { '@id': iri.value, '_metadata': { publishable: { published: true } } }
       const wrapper = mountPublish()
 
-      expect(toggleNamed(wrapper, 'Edit published version').props('modelValue')).toBe(false)
+      expect(toggleNamed(wrapper, 'Edit live version').props('modelValue')).toBe(false)
     })
 
     test('someone who can publish gets both enabled', () => {
@@ -218,7 +219,7 @@ describe('Publish tab on the kit (#459)', () => {
       draft()
       const wrapper = mountPublish()
 
-      for (const label of ['Edit published version', 'Schedule']) {
+      for (const label of ['Edit live version', 'Schedule']) {
         expect(toggleNamed(wrapper, label).props('disabled')).toBe(false)
       }
     })
@@ -230,11 +231,11 @@ describe('Publish tab on the kit (#459)', () => {
     }
 
     function describedText(wrapper: ReturnType<typeof mountPublish>) {
-      const ids = switchNamed(wrapper, 'Edit published version')!.attributes('aria-describedby')?.split(' ') ?? []
+      const ids = switchNamed(wrapper, 'Edit live version')!.attributes('aria-describedby')?.split(' ') ?? []
       return ids.map(id => document.getElementById(id)?.textContent ?? '').join(' ')
     }
 
-    test('names who is editing the draft beside Edit published version, while you have the published version', () => {
+    test('names who is editing the draft beside Edit live version, while you have the live version', () => {
       alternate.value = '/component/draft-of-live'
       resourceData.value = { '@id': iri.value, '_metadata': { publishable: { published: true } } }
       otherVersion.peers = [{ ...SAM, state: 'editing', version: 'draft' }]
@@ -244,13 +245,13 @@ describe('Publish tab on the kit (#459)', () => {
       expect(askedAbout).toContain(iri.value)
     })
 
-    test('names who has the published version open while you edit the draft', () => {
+    test('names who has the live version open while you edit the draft', () => {
       alternate.value = '/component/live'
       draft()
       otherVersion.peers = [{ ...SAM, state: 'selected', version: 'published' }]
       const wrapper = mountPublish()
 
-      expect(note(wrapper).text()).toBe('Sam has the published version open')
+      expect(note(wrapper).text()).toBe('Sam has the live version open')
     })
 
     test('says you\'re editing the draft in another window, in the colour presence gives that window', () => {
@@ -269,7 +270,7 @@ describe('Publish tab on the kit (#459)', () => {
       otherVersion.peers = [{ ...SAM, state: 'editing', version: 'published' }]
       const wrapper = mountPublish(document.body)
 
-      expect(describedText(wrapper)).toContain('Sam is editing the published version')
+      expect(describedText(wrapper)).toContain('Sam is editing the live version')
       expect(note(wrapper).attributes('aria-hidden')).toBe('true')
       expect(wrapper.find('[aria-live]').exists()).toBe(false)
     })
@@ -280,7 +281,7 @@ describe('Publish tab on the kit (#459)', () => {
       otherVersion.peers = [{ ...SAM, state: 'editing', version: 'published' }]
       const wrapper = mountPublish()
 
-      expect(note(wrapper).attributes('title')).toBe('Sam is editing the published version')
+      expect(note(wrapper).attributes('title')).toBe('Sam is editing the live version')
       expect(note(wrapper).classes()).toContain('cwa:truncate')
     })
 

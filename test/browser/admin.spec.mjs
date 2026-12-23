@@ -3049,10 +3049,10 @@ async function seedDrafts(t, { drafted }) {
   return created
 }
 
-test('86. Edit published version shows the published rich text and title on the page and the drafts again when switched back, and neither version is ever written with the other\'s content (#532)', async ({ cwa: t }) => {
+test('86. Edit live version shows the live rich text and title on the page and the drafts again when switched back, and neither version is ever written with the other\'s content (#532)', async ({ cwa: t }) => {
   const { page } = t
   const { html, title } = await seedDrafts(t, { drafted: true })
-  const toggle = page.getByRole('switch', { name: 'Edit published version' })
+  const toggle = page.getByRole('switch', { name: 'Edit live version' })
   const publishTab = page.getByRole('tab', { name: 'Publish', exact: true })
   const shownTitle = text => page.getByTestId('inline-edit-value').filter({ hasText: text })
   await openEditMode(t)
