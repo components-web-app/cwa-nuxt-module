@@ -4,6 +4,12 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+## [2.0.0-beta.1] - 2026-12-23
+
+### Changed
+
+- The first beta: the same code as 2.0.0-alpha.89, which every downstream project has checked (PRLINK)
+
 ## [2.0.0-alpha.89] - 2026-12-23
 
 ### Changed
@@ -1167,7 +1173,8 @@ Needs api-components-bundle 2.0.0-alpha.54.
 
 - First tagged release of `@cwa/nuxt`; releases are now published from `v*` tags ([7c61b7c](https://github.com/components-web-app/cwa-nuxt-module/commit/7c61b7ce331ec4a0cb8e76951a5de2ff806ed07a))
 
-[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.89...HEAD
+[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-beta.1...HEAD
+[2.0.0-beta.1]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.89...v2.0.0-beta.1
 [2.0.0-alpha.89]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.88...v2.0.0-alpha.89
 [2.0.0-alpha.88]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.87...v2.0.0-alpha.88
 [2.0.0-alpha.87]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.86...v2.0.0-alpha.87
