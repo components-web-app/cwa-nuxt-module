@@ -3,7 +3,7 @@
     ref="element"
     :contenteditable="enabled ? 'true' : 'false'"
     :aria-readonly="enabled && held ? 'true' : undefined"
-    :data-transport="transport"
+    :data-transport="bySaver ? 'saver' : 'model'"
     data-testid="test-editor"
     data-cwa-edit-on-click
     v-on="enabled ? listeners : {}"
@@ -37,6 +37,7 @@ const stack = $cwa.admin.resourceStackManager
 const iri = toRef(props, 'iri')
 const element = ref<HTMLElement | null>(null)
 const model = useCwaResourceModel<string>(iri, props.field)
+const bySaver = computed(() => props.transport === 'saver' && !$cwa.resources.isNewResource(props.iri))
 const stored = computed(() => $cwa.resources.getResource(props.iri).value?.data?.[props.field] as string | undefined)
 
 function componentOf(of: string | undefined) {
@@ -77,15 +78,15 @@ async function save(): Promise<CwaResource | false> {
   }
 }
 
-const saver = useCwaFieldSaver(() => props.transport === 'saver' ? props.iri : undefined, props.field, { flush: save, label: props.label })
+const saver = useCwaFieldSaver(() => bySaver.value ? props.iri : undefined, props.field, { flush: save, label: props.label })
 
-const busy = computed(() => props.transport === 'saver' ? saver.busy.value : model.busy.value)
-const held = computed(() => !!busy.value || !!(props.transport === 'saver' ? saver.remoteChange.value : model.remoteChange.value))
+const busy = computed(() => bySaver.value ? saver.busy.value : model.busy.value)
+const held = computed(() => !!busy.value || !!(bySaver.value ? saver.remoteChange.value : model.remoteChange.value))
 const enabled = computed(() => $cwa.admin.isEditing && !model.readOnly.value && selected.value)
 const listeners = computed(() => model.focusListeners ?? {})
 
 function shown() {
-  return props.transport === 'saver' ? (unsent ?? stored.value) : model.model.value
+  return bySaver.value ? (unsent ?? stored.value) : model.model.value
 }
 
 function write(html: string | null | undefined) {
@@ -101,7 +102,7 @@ function refuseWhileHeld(event: InputEvent) {
 
 function typed() {
   const html = element.value?.innerHTML ?? ''
-  if (props.transport === 'model') {
+  if (!bySaver.value) {
     model.model.value = html
     return
   }
@@ -111,8 +112,8 @@ function typed() {
   timer = setTimeout(save, props.saveDelay)
 }
 
-watch(() => props.transport === 'model' ? model.model.value : stored.value, (value) => {
-  if (props.transport === 'model' || unsent === undefined) {
+watch(() => !bySaver.value ? model.model.value : stored.value, (value) => {
+  if (!bySaver.value || unsent === undefined) {
     write(value)
     return
   }
