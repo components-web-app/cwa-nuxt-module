@@ -8,6 +8,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 - Editors see who is in the other version of a component: the Publish tab names who has the draft or published version open or is editing it, the selected component's flag says which version they are in, and `useCwaRealtime` peers carry `version` ([23effd1f](https://github.com/components-web-app/cwa-nuxt-module/commit/23effd1f), [#855](https://github.com/components-web-app/cwa-nuxt-module/issues/855))
 
+### Changed
+
+- Delete lets you keep typing while its question is open, and once you choose, it stays open with a loader until the component is deleted ("Still working…" after a few seconds); other editors see "This component is being deleted." on its fields meanwhile, and a draft someone made of it while it was deleted goes too ([8a88382d](https://github.com/components-web-app/cwa-nuxt-module/commit/8a88382d), [#858](https://github.com/components-web-app/cwa-nuxt-module/issues/858))
+
 ### Fixed
 
 - Someone editing a field of a component's draft no longer shows as in that field of its published version, and the reverse ([23effd1f](https://github.com/components-web-app/cwa-nuxt-module/commit/23effd1f), [#855](https://github.com/components-web-app/cwa-nuxt-module/issues/855))
