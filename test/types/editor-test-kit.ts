@@ -12,7 +12,7 @@ const flush = () => Promise.resolve(false as const)
 export function theSaverDoubleIsTheRealSaver() {
   const saver = createCwaFieldSaverDouble(() => '/component/html_contents/1', { flush, label: 'Body' }, { holds: createCwaEditHolds() })
   expectTypeOf(saver).toExtend<ReturnType<typeof useCwaFieldSaver>>()
-  expectTypeOf(saver.busy.value).toEqualTypeOf<CwaBusyReason | false>()
+  expectTypeOf(saver.busy.value).toEqualTypeOf<Exclude<CwaBusyReason, 'beingDeleted'> | false>()
   expectTypeOf(saver.options.flush).toEqualTypeOf<() => Promise<CwaResource | false>>()
   expectTypeOf(saver.calls).not.toBeAny()
 }
