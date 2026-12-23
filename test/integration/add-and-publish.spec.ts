@@ -117,7 +117,7 @@ async function openPageAdding() {
   const fetcher = new Fetcher(cwaFetch as never, manager, $router as never, resourcesStoreDef)
   const resources = new Resources(resourcesStoreDef, fetcherStoreDef)
   const admin = new Admin(adminStoreDef, resourcesStoreDef, resources, {} as never)
-  const resourcesManager = new ResourcesManager(cwaFetch as never, resourcesStoreDef, manager, new ErrorStore('cwa'), fetcher, admin, resources, {} as never)
+  const resourcesManager = new ResourcesManager(cwaFetch as never, resourcesStoreDef, manager, new ErrorStore('cwa'), fetcher, admin, resources, { config: { globalProperties: {} } } as never)
   holder.cwa = {
     services: new CwaServices(),
     realtimeConfig: { enabled: false },

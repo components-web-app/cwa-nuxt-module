@@ -77,13 +77,13 @@ async function load(path) {
   return { status: response.status, html, policies, surrogateKey: response.headers.get('surrogate-key') }
 }
 
-async function expectCovered(label, path, { status = 200, framed = false } = {}) {
+async function expectCovered(label, path, { status = 200, framed = false, appScripts = [] } = {}) {
   const page = await load(path)
   const scriptSrc = page.policies.filter(policy => policy.startsWith('script-src '))
   const directives = scriptSrc[0]?.split(';').map(directive => directive.trim()) ?? []
   const sources = directives[0]?.split(' ').slice(1) ?? []
   const scripts = scriptsOf(page.html)
-  const executed = scripts.filter(script => script.src === null && javaScriptTypes.includes(script.type))
+  const executed = scripts.filter(script => script.src === null && javaScriptTypes.includes(script.type) && !appScripts.includes(script.text))
   const expected = [...new Set(executed.map(script => `'sha256-${createHash('sha256').update(script.text, 'utf8').digest('base64')}'`))]
   const hashes = sources.filter(source => source.startsWith('\'sha256-'))
   const entries = scripts.filter(script => script.src !== null && script.type === 'module')
@@ -98,6 +98,9 @@ async function expectCovered(label, path, { status = 200, framed = false } = {})
   check(`${label}: the JSON payload is not hashed`, scripts.some(script => script.type === 'application/json') && !scripts.filter(script => script.type === 'application/json').some(script => hashes.includes(`'sha256-${createHash('sha256').update(script.text, 'utf8').digest('base64')}'`)))
   check(`${label}: its entry module is served from the site itself`, entries.length > 0 && entries.every(script => script.src.startsWith('/') && !script.src.startsWith('//')), entries.map(script => script.src).join(' '))
   check(`${label}: ${framed ? 'keeps' : 'has no'} frame-ancestors policy beside it`, page.policies.includes('frame-ancestors \'self\'') === framed, page.policies.filter(policy => !policy.startsWith('script-src')).join(' | '))
+  for (const text of appScripts) {
+    check(`${label}: only the inline scripts Nuxt and its modules add are allowed (${text} is not)`, scripts.some(script => script.text === text) && !hashes.includes(`'sha256-${createHash('sha256').update(text, 'utf8').digest('base64')}'`))
+  }
   return page
 }
 
@@ -133,6 +136,7 @@ async function main() {
   await expectCovered('an API failure during the render', '/broken', { status: 500 })
   await expectCovered('the sign-in page', '/login', { framed: true })
   await expectCovered('the admin', '/_cwa', { framed: true })
+  await expectCovered('an app page with scripts of its own', '/e2e-page-scripts', { appScripts: ['window.e2ePageScript = 1', 'window.e2eTeleportScript = 1'] })
 
   console.log(`\nwrong: ${failures}`)
   cleanup()

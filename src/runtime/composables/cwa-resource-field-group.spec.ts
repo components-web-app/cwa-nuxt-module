@@ -26,6 +26,7 @@ vi.mock('#cwa/composables/cwa', async () => {
         findPublishedComponentIri: (iri: string) => computed(() => store.published[iri]),
       },
       resourcesManager: {
+        isBusy: () => false,
         getWaitForRequestPromise: vi.fn().mockResolvedValue(undefined),
         updateResource: mockUpdateResource,
         registerPendingUpdate: vi.fn(() => () => {}),

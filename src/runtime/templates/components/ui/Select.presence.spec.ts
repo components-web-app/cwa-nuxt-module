@@ -15,6 +15,7 @@ vi.mock('#cwa/composables/cwa', async () => {
     useCwa: () => ({
       resources: { getResource: () => computed(() => store.entry) },
       resourcesManager: {
+        isBusy: () => false,
         getWaitForRequestPromise: vi.fn().mockResolvedValue(undefined),
         updateResource: vi.fn(),
         registerPendingUpdate: vi.fn(() => () => {}),

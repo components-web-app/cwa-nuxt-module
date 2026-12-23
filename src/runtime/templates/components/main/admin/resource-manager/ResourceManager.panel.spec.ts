@@ -82,6 +82,7 @@ function makeCwa() {
       isIriPublishableEquivalent: (a: string, b: string) => drafts[a] === b,
       findAllPublishableIris: (iri: string) => [iri],
     },
+    resourcesManager: { isBusy: () => false },
   }
 }
 

@@ -16,6 +16,7 @@ vi.mock('#cwa/composables/cwa', () => ({
       findPublishedComponentIri: () => computed(() => undefined),
     },
     resourcesManager: {
+      isBusy: () => false,
       getWaitForRequestPromise: vi.fn().mockResolvedValue(undefined),
       updateResource: mockUpdateResource,
       registerPendingUpdate: vi.fn(() => () => {}),
@@ -30,7 +31,7 @@ vi.mock('#cwa/resources/field-state-writer', async () => {
   const { invalid } = await vi.importActual<typeof import('#cwa/admin/saving/field-states')>('#cwa/admin/saving/field-states')
   const owner = {
     resources: { getResource: () => ({ value: store.entry }) },
-    resourcesManager: { setFieldState: (_iri: string, field: string, state: unknown) => {
+    resourcesManager: { isBusy: () => false, setFieldState: (_iri: string, field: string, state: unknown) => {
       store.entry.fieldStates = { ...store.entry.fieldStates, [field]: state }
     } },
   }

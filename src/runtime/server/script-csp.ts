@@ -32,6 +32,21 @@ function isExecutedInline(attributes: Map<string, string>) {
   return EXECUTED_TYPES.has((attributes.get('type') ?? '').trim().toLowerCase())
 }
 
+export const NUXT_IMAGE_ERROR_HANDLER = 'this.setAttribute(\'data-error\', 1)'
+
+function rendersNuxtImageHandler(html: string) {
+  if (!html.includes('data-error')) {
+    return false
+  }
+  const parser = new SAXParser()
+  let found = false
+  parser.on('startTag', ({ attrs }) => {
+    found ||= attrs.some(({ name, value }) => name === 'onerror' && value === NUXT_IMAGE_ERROR_HANDLER)
+  })
+  parser.end(html)
+  return found
+}
+
 export function executedInlineScripts(html: string): string[] {
   const scripts: string[] = []
   const parser = new SAXParser()
@@ -63,8 +78,11 @@ export function executedInlineScripts(html: string): string[] {
   return scripts
 }
 
-export function scriptSrcPolicy(html: string, sources: string[] = [], nonce?: string): string {
-  const hashes = executedInlineScripts(html).map(source => `'sha256-${createHash('sha256').update(source, 'utf8').digest('base64')}'`)
+const sha256 = (source: string) => `'sha256-${createHash('sha256').update(source, 'utf8').digest('base64')}'`
+
+export function scriptSrcPolicy(html: string, sources: string[] = [], nonce?: string, ownHtml: string = html): string {
+  const scripts = executedInlineScripts(ownHtml)
   const nonces = nonce ? [`'nonce-${nonce}'`] : []
-  return `${['script-src', '\'self\'', ...new Set([...sources, ...hashes]), ...nonces].join(' ')}; object-src 'none'; base-uri 'self'`
+  const handlers = rendersNuxtImageHandler(html) ? [`script-src-attr 'unsafe-hashes' ${sha256(NUXT_IMAGE_ERROR_HANDLER)}`] : []
+  return [['script-src', '\'self\'', ...new Set([...sources, ...scripts.map(sha256)]), ...nonces].join(' '), ...handlers, 'object-src \'none\'', 'base-uri \'self\''].join('; ')
 }

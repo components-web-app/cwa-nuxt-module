@@ -1,4 +1,5 @@
 import { describe, vi, test, expect, beforeEach, afterEach } from 'vitest'
+import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
 import { computed, createApp } from 'vue'
 import { createConfirmDialog } from 'vuejs-confirm-dialog'
 import { createPinia, setActivePinia } from 'pinia'
@@ -10,6 +11,7 @@ import { ErrorStore } from '#cwa/storage/stores/error/error-store'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 import { confirmResourceAction } from '#cwa/admin/dialogs/resource-confirm'
 import { CwaServices } from '#cwa/cwa-services'
+import { carryTypingToLive, editedIri } from '#cwa/resources/model-editors'
 
 vi.mock('#cwa/templates/components/core/ui/Confirm.vue', () => ({ default: {} }))
 vi.mock('#cwa/admin/dialogs/resource-confirm', async (importOriginal) => {
@@ -841,6 +843,240 @@ describe('Resources manager', () => {
       expect(settled).toBe(true)
     })
 
+    test('settleEverything sends every waiting save without resolving held conflicts and waits for every save in flight, also one a send starts on another resource', async () => {
+      const { resourcesManager } = createResourcesManager({ includeAdmin: true })
+      const inFlight = resourcesManager.trackSave('/things/other')
+      let finishDraft = () => {}
+      const flush = vi.fn(() => {
+        resourcesManager.registerPendingUpdate('/things/draft', () => new Promise<void>((resolve) => {
+          finishDraft = resolve
+        }))
+      })
+      resourcesManager.registerPendingUpdate('/things/live', flush)
+      let settled = false
+      const settling = resourcesManager.settleEverything().then(() => {
+        settled = true
+      })
+      await new Promise(resolve => setTimeout(resolve, 0))
+      expect(flush).toHaveBeenCalledExactlyOnceWith(false)
+      expect(settled).toBe(false)
+
+      inFlight()
+      await new Promise(resolve => setTimeout(resolve, 0))
+      expect(settled).toBe(false)
+
+      finishDraft()
+      await settling
+      expect(settled).toBe(true)
+    })
+
+    test('settleEverything answers as soon as a session that has already ended refuses the waiting save, so sign-out never waits out its limit', async () => {
+      vi.useFakeTimers()
+      const { resourcesManager, cwaFetch, resourcesStoreActions } = createResourcesManager({ includeAdmin: true })
+      resourcesStoreActions.getResource.mockImplementation(publishableThings())
+      cwaFetch.fetch.mockRejectedValue(Object.assign(new Error('Unauthorized'), { statusCode: 401 }))
+      resourcesManager.registerPendingUpdate('/things/draft', () => resourcesManager.updateResource({ endpoint: '/things/draft', data: { html: 'last keystroke' } }))
+      let settled = false
+      const settling = resourcesManager.settleEverything().then(() => {
+        settled = true
+      })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(cwaFetch.fetch).toHaveBeenCalled()
+      expect(settled).toBe(true)
+      await settling
+      vi.useRealTimers()
+    })
+
+    test('settleEverything waits for a save that is only in flight, with nothing waiting', async () => {
+      const { resourcesManager } = createResourcesManager({ includeAdmin: true })
+      const inFlight = resourcesManager.trackSave('/things/other')
+      let settled = false
+      const settling = resourcesManager.settleEverything().then(() => {
+        settled = true
+      })
+      await new Promise(resolve => setTimeout(resolve, 0))
+      expect(settled).toBe(false)
+      inFlight()
+      await settling
+      expect(settled).toBe(true)
+    })
+
+    test('settleEverything settles a save that stays registered only once, so a held conflict never keeps it going', async () => {
+      const { resourcesManager } = createResourcesManager({ includeAdmin: true })
+      const flush = vi.fn()
+      resourcesManager.registerPendingUpdate('/things/held', flush)
+      await resourcesManager.settleEverything()
+      expect(flush).toHaveBeenCalledOnce()
+    })
+
+    describe('settling a component before an action that decides from its versions', () => {
+      test('sends the live component\'s waiting save, then the save of the draft it created, and answers only once both are done', async () => {
+        const { resourcesManager, resourcesStoreActions } = createResourcesManager({ includeAdmin: true })
+        let draftMapped = false
+        resourcesStoreActions.findAllPublishableIris.mockImplementation((iri: string) => draftMapped ? [iri, '/things/draft'] : [iri])
+        const sent: string[] = []
+        let finishLive = () => {}
+        resourcesManager.registerPendingUpdate('/things/live', () => new Promise<void>((resolve) => {
+          finishLive = () => {
+            sent.push('live')
+            draftMapped = true
+            resourcesManager.registerPendingUpdate('/things/draft', () => {
+              sent.push('draft')
+            })
+            resolve()
+          }
+        }))
+        let answered = false
+        const settling = resourcesManager.settleAll('/things/live').then(() => {
+          answered = true
+        })
+        await new Promise(resolve => setTimeout(resolve, 0))
+        expect(answered).toBe(false)
+        finishLive()
+        await settling
+        expect(sent).toEqual(['live', 'draft'])
+        expect(answered).toBe(true)
+      })
+
+      test('never answers a held conflict for the admin, so pressing Delete and then Cancel leaves the conflict to be answered and sends nothing over the peer\'s change', async () => {
+        const { resourcesManager, resourcesStoreActions } = createResourcesManager({ includeAdmin: true })
+        resourcesStoreActions.findAllPublishableIris.mockImplementation((iri: string) => [iri, '/things/draft'])
+        const live = vi.fn()
+        const draft = vi.fn()
+        resourcesManager.registerPendingUpdate('/things/live', live)
+        resourcesManager.registerPendingUpdate('/things/draft', draft)
+        await resourcesManager.settleAll('/things/live')
+        expect(live).toHaveBeenCalledExactlyOnceWith(false)
+        expect(draft).toHaveBeenCalledExactlyOnceWith(false)
+      })
+
+      test('waits for a save of the component already in flight', async () => {
+        const { resourcesManager } = createResourcesManager({ includeAdmin: true })
+        const done = resourcesManager.trackSave('/things/live')
+        let answered = false
+        const settling = resourcesManager.settleAll('/things/live').then(() => {
+          answered = true
+        })
+        await new Promise(resolve => setTimeout(resolve, 0))
+        expect(answered).toBe(false)
+        done()
+        await settling
+        expect(answered).toBe(true)
+      })
+    })
+
+    describe('a publish holds new typing on the component, so nothing typed meanwhile can go live unseen or start a second draft', () => {
+      test('the component and its draft are busy publishing from the start until the answer is stored', async () => {
+        const { resourcesManager, cwaFetch, resourcesStoreActions } = createResourcesManager({ includeAdmin: true })
+        resourcesStoreActions.getResource.mockImplementation(publishableThings())
+        let answer!: (value: unknown) => void
+        cwaFetch.fetch.mockImplementation(() => new Promise((resolve) => {
+          answer = resolve
+        }))
+        const busyWhenStored: unknown[] = []
+        vi.spyOn(resourcesManager, 'storeResource').mockImplementation(() => {
+          busyWhenStored.push(resourcesManager.isBusy('/things/live'))
+        })
+        let flushedWhileBusy: unknown
+        resourcesManager.registerPendingUpdate('/things/draft', () => {
+          flushedWhileBusy = resourcesManager.isBusy('/things/draft')
+        })
+        const publishing = resourcesManager.updateResource({ endpoint: '/things/draft', data: { publishedAt: 'now' } })
+        expect(resourcesManager.isBusy('/things/draft')).toBe('publishing')
+        expect(resourcesManager.isBusy('/things/live')).toBe('publishing')
+        await vi.waitFor(() => expect(cwaFetch.fetch).toHaveBeenCalled())
+        answer(publishedLiveResponse)
+        await publishing
+        expect(flushedWhileBusy).toBe('publishing')
+        expect(busyWhenStored).toEqual(['publishing'])
+        expect(resourcesManager.isBusy('/things/live')).toBe(false)
+        expect(resourcesManager.isBusy('/things/draft')).toBe(false)
+      })
+
+      test('a publish named on a draft that has gone holds the current draft it is sent to, until its answer is stored', async () => {
+        const { app, resourcesManager, cwaFetch, resourcesStoreActions } = createResourcesManager({ includeAdmin: true })
+        const $cwa = { services: new CwaServices() }
+        app.config.globalProperties.$cwa = $cwa as never
+        carryTypingToLive($cwa as never, '/things/gone', '/things/live')
+        resourcesStoreActions.getResource.mockImplementation((iri: string) => iri === '/things/draft2'
+          ? { data: { '@id': '/things/draft2', 'publishedResource': '/things/live', '_metadata': { persisted: true, publishable: { published: false } } } }
+          : iri === '/things/live' ? { data: { '@id': '/things/live', 'draftResource': '/things/draft2', '_metadata': { persisted: true, publishable: { published: true } } } } : undefined)
+        ;(resourcesStoreActions as any).publishedToDraftIris = { '/things/live': '/things/draft2' }
+        let answer!: (value: unknown) => void
+        cwaFetch.fetch.mockImplementation(() => new Promise((resolve) => {
+          answer = resolve
+        }))
+        vi.spyOn(resourcesManager, 'storeResource').mockImplementation(() => {})
+        const publishing = resourcesManager.updateResource({ endpoint: '/things/gone', data: { publishedAt: 'now' } })
+        await vi.waitFor(() => expect(cwaFetch.fetch).toHaveBeenCalledWith('/things/draft2', expect.anything()))
+        expect(resourcesManager.isBusy('/things/draft2')).toBe('publishing')
+        expect(resourcesManager.isBusy('/things/live')).toBe('publishing')
+        answer(publishedLiveResponse)
+        await publishing
+        expect(resourcesManager.isBusy('/things/draft2')).toBe(false)
+        expect(resourcesManager.isBusy('/things/gone')).toBe(false)
+      })
+
+      test('a held publish frees the component before it shows the field to fix, so the admin can answer it', async () => {
+        const { resourcesManager, cwaFetch, resourcesStoreActions } = createResourcesManager({ includeAdmin: true })
+        resourcesStoreActions.getResource.mockImplementation(publishableThings())
+        cwaFetch.fetch.mockRejectedValueOnce(Object.assign(new Error('Server Error'), { statusCode: 500 }))
+        vi.spyOn(resourcesManager, 'storeResource').mockImplementation(() => {})
+        resourcesManager.registerPendingUpdate('/things/draft', () => resourcesManager.updateResource({ endpoint: '/things/draft?published=false', data: { html: 'last keystroke' } }))
+        let busyWhenShown: unknown = 'not shown'
+        await resourcesManager.updateResource({ endpoint: '/things/draft', data: { publishedAt: 'now' }, onHeld: () => {
+          busyWhenShown = resourcesManager.isBusy('/things/draft')
+        } })
+        expect(busyWhenShown).toBe(false)
+      })
+
+      test('a held publish frees only its own hold, so another publish of the component keeps its fields held', async () => {
+        const { resourcesManager, cwaFetch, resourcesStoreActions } = createResourcesManager({ includeAdmin: true })
+        resourcesStoreActions.getResource.mockImplementation(publishableThings())
+        cwaFetch.fetch.mockRejectedValueOnce(Object.assign(new Error('Server Error'), { statusCode: 500 }))
+        vi.spyOn(resourcesManager, 'storeResource').mockImplementation(() => {})
+        const otherPublish = resourcesManager.holdEdits('/things/draft', 'publishing')
+        resourcesManager.registerPendingUpdate('/things/draft', () => resourcesManager.updateResource({ endpoint: '/things/draft?published=false', data: { html: 'last keystroke' } }))
+        let busyWhenShown: unknown = 'not shown'
+        await resourcesManager.updateResource({ endpoint: '/things/draft', data: { publishedAt: 'now' }, onHeld: () => {
+          busyWhenShown = resourcesManager.isBusy('/things/draft')
+        } })
+        expect(busyWhenShown).toBe('publishing')
+        expect(resourcesManager.isBusy('/things/live')).toBe('publishing')
+        otherPublish()
+        expect(resourcesManager.isBusy('/things/live')).toBe(false)
+      })
+
+      test('a publish whose request fails frees the component', async () => {
+        const { resourcesManager, cwaFetch, resourcesStoreActions } = createResourcesManager({ includeAdmin: true })
+        resourcesStoreActions.getResource.mockImplementation(publishableThings())
+        cwaFetch.fetch.mockRejectedValue(Object.assign(new Error('Server Error'), { statusCode: 500 }))
+        await resourcesManager.updateResource({ endpoint: '/things/draft', data: { publishedAt: 'now' } })
+        expect(resourcesManager.isBusy('/things/live')).toBe(false)
+      })
+
+      test('a save that is not a publish holds nothing', async () => {
+        const { resourcesManager, cwaFetch, resourcesStoreActions } = createResourcesManager({ includeAdmin: true })
+        resourcesStoreActions.getResource.mockImplementation(publishableThings())
+        cwaFetch.fetch.mockResolvedValue(stillDraftResponse)
+        vi.spyOn(resourcesManager, 'storeResource').mockImplementation(() => {})
+        const saving = resourcesManager.updateResource({ endpoint: '/things/draft', data: { html: 'typed' } })
+        expect(resourcesManager.isBusy('/things/draft')).toBe(false)
+        await saving
+      })
+
+      test('a hold released twice leaves another action\'s hold in place', () => {
+        const { resourcesManager } = createResourcesManager({ includeAdmin: true })
+        const first = resourcesManager.holdEdits('/things/live', 'publishing')
+        const second = resourcesManager.holdEdits('/things/live', 'deleting')
+        first()
+        first()
+        expect(resourcesManager.isBusy('/things/live')).toBe('deleting')
+        second()
+        expect(resourcesManager.isBusy('/things/live')).toBe(false)
+      })
+    })
+
     test('a response that is still the draft is not a publish, whatever the browser clock says (#373)', async () => {
       const fetcher = { fetchBatch: vi.fn().mockResolvedValue(undefined) }
       const { resourcesManager, cwaFetch, resourcesStoreActions, mockAdmin } = createResourcesManager({ includeAdmin: true, fetcher })
@@ -1083,6 +1319,39 @@ describe('Resources manager', () => {
       } as any
       return { newResourceData, store }
     }
+
+    test('the component being added is busy adding until it has been created, and free again after', async () => {
+      const { resourcesManager, cwaFetch } = createResourcesManager({ includeAdmin: true })
+      let busyWhenSent: unknown
+      cwaFetch.fetch.mockImplementation(async () => {
+        busyWhenSent = resourcesManager.isBusy(NEW_RESOURCE_IRI)
+        return { '@id': '/component/1' }
+      })
+      vi.spyOn(resourcesManager, 'storeResource').mockImplementation(() => {})
+      setupStore(resourcesManager)
+      await resourcesManager.addResourceAction()
+      expect(busyWhenSent).toBe('adding')
+      expect(resourcesManager.isBusy(NEW_RESOURCE_IRI)).toBe(false)
+    })
+
+    test('typing held while the component is created goes to the created component once it exists, and the next add or a discard forgets it', async () => {
+      const { app, resourcesManager, cwaFetch } = createResourcesManager({ includeAdmin: true })
+      const $cwa = { services: new CwaServices() }
+      app.config.globalProperties.$cwa = $cwa as never
+      cwaFetch.fetch.mockResolvedValue({ '@id': '/component/1' })
+      vi.spyOn(resourcesManager, 'storeResource').mockImplementation(() => {})
+      setupStore(resourcesManager)
+      await resourcesManager.addResourceAction()
+      expect(editedIri($cwa as never, NEW_RESOURCE_IRI)).toBe('/component/1')
+      resourcesManager.clearAddResource()
+      expect(editedIri($cwa as never, NEW_RESOURCE_IRI)).toBe(NEW_RESOURCE_IRI)
+    })
+
+    test('an add that throws frees the component being added', async () => {
+      const { resourcesManager } = createResourcesManager({ includeAdmin: true })
+      await expect(resourcesManager.addResourceAction()).rejects.toThrow()
+      expect(resourcesManager.isBusy(NEW_RESOURCE_IRI)).toBe(false)
+    })
 
     test('throws when no addResourceEvent is set', async () => {
       const { resourcesManager } = createResourcesManager({ includeAdmin: true })

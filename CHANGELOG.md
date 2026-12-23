@@ -4,11 +4,22 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
-## [2.0.0-beta.1] - 2026-12-22
+## [2.0.0-alpha.89] - 2026-12-23
+
+### Changed
+
+- Dependencies are at their latest versions, among them Vue 3.5.48, Pinia 4.1.1 and the Nuxt SEO modules ([bc7aaf85](https://github.com/components-web-app/cwa-nuxt-module/commit/bc7aaf85))
+- `vue` is a peer dependency (`^3.5.22`), so the module always uses the app's own Vue and never installs a second copy beside it ([#854](https://github.com/components-web-app/cwa-nuxt-module/pull/854))
 
 ### Fixed
 
 - A date or day range picker open when a conflict arrived, or pressed during one, no longer opens again once the conflict is resolved ([#852](https://github.com/components-web-app/cwa-nuxt-module/pull/852), [#850](https://github.com/components-web-app/cwa-nuxt-module/issues/850))
+- An image from @nuxt/image no longer breaks the page's script policy in a production build, so its error handling works again ([#854](https://github.com/components-web-app/cwa-nuxt-module/pull/854))
+- Publishing, deleting or adding a component holds new typing in its fields until it has finished, with the reason shown and announced, so nothing typed meanwhile is lost or goes live unseen ([#854](https://github.com/components-web-app/cwa-nuxt-module/pull/854))
+- Deleting a component right after typing in it waits for the save first, so it offers to delete the draft that save made rather than treating the component as live ([#854](https://github.com/components-web-app/cwa-nuxt-module/pull/854))
+- Signing out first sends what was just typed and waits for it, for up to 10 seconds, so the last edits are saved before the session ends ([#854](https://github.com/components-web-app/cwa-nuxt-module/pull/854))
+- A failed save from an editor the site's server saves now raises the failed-save toast, with Retry and Reset, when the bar shows another component or edit mode ends ([#854](https://github.com/components-web-app/cwa-nuxt-module/pull/854))
+- The script policy allows only the inline scripts Nuxt and its modules add to the page ([#854](https://github.com/components-web-app/cwa-nuxt-module/pull/854))
 
 ## [2.0.0-alpha.88] - 2026-12-22
 
@@ -1156,8 +1167,8 @@ Needs api-components-bundle 2.0.0-alpha.54.
 
 - First tagged release of `@cwa/nuxt`; releases are now published from `v*` tags ([7c61b7c](https://github.com/components-web-app/cwa-nuxt-module/commit/7c61b7ce331ec4a0cb8e76951a5de2ff806ed07a))
 
-[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-beta.1...HEAD
-[2.0.0-beta.1]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.88...v2.0.0-beta.1
+[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.89...HEAD
+[2.0.0-alpha.89]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.88...v2.0.0-alpha.89
 [2.0.0-alpha.88]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.87...v2.0.0-alpha.88
 [2.0.0-alpha.87]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.86...v2.0.0-alpha.87
 [2.0.0-alpha.86]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.85...v2.0.0-alpha.86

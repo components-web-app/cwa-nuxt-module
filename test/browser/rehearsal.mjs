@@ -40,11 +40,26 @@ function parseBody(raw) {
   }
 }
 
+function isBinary(contentType) {
+  return /^(image|video|audio|font)\/|^application\/(octet-stream|pdf|zip)/.test(String(contentType ?? ''))
+}
+
 function matchedBody(url, body) {
   if (body && typeof body === 'object' && 'state' in body && url.split('?')[0].includes('/_/collaboration_states')) {
     return Object.fromEntries(Object.entries(body).filter(([key]) => key !== 'state'))
   }
   return body
+}
+
+function withOwnStates(states, request, response) {
+  if (!request.url.split('?')[0].includes('/_/collaboration_states') || !response.body || typeof response.body !== 'object') {
+    return response
+  }
+  if (response.status < 300 && typeof request.body?.state === 'string' && response.body['@id']) {
+    states.set(response.body['@id'], request.body.state)
+  }
+  const own = item => item && typeof item === 'object' && states.has(item['@id']) ? { ...item, state: states.get(item['@id']) } : item
+  return { ...response, body: Array.isArray(response.body.member) ? { ...response.body, member: response.body.member.map(own) } : own(response.body) }
 }
 
 function requestKey({ method, url, path, body }) {
@@ -117,10 +132,9 @@ export async function startRehearsal({ port, mode, dir = rehearsalsDir, target, 
         headers['content-length'] = Buffer.byteLength(raw)
       }
       const outgoing = (targetUrl.protocol === 'https:' ? https : http).request(new URL(req.url, targetUrl), { method: req.method, headers, agent }, (res) => {
-        let text = ''
-        res.setEncoding('utf8')
+        const chunks = []
         res.on('data', (chunk) => {
-          text += chunk
+          chunks.push(chunk)
         })
         res.on('end', () => {
           const kept = {}
@@ -129,7 +143,10 @@ export async function startRehearsal({ port, mode, dir = rehearsalsDir, target, 
               kept[name] = res.headers[name]
             }
           }
-          resolve({ status: res.statusCode, headers: kept, body: parseBody(text) })
+          const bytes = Buffer.concat(chunks)
+          resolve(isBinary(res.headers['content-type'])
+            ? { status: res.statusCode, headers: kept, bodyBase64: bytes.toString('base64') }
+            : { status: res.statusCode, headers: kept, body: parseBody(bytes.toString('utf8')) })
         })
         res.on('error', reject)
       })
@@ -164,6 +181,15 @@ export async function startRehearsal({ port, mode, dir = rehearsalsDir, target, 
     res.end(payload)
   }
 
+  function sendResponse(res, req, response, apiOrigin) {
+    if (response.bodyBase64 === undefined) {
+      send(res, req, response.status, response.headers, response.body, apiOrigin)
+      return
+    }
+    res.writeHead(response.status, servedHeaders(req, response.headers, apiOrigin))
+    res.end(Buffer.from(response.bodyBase64, 'base64'))
+  }
+
   const server = http.createServer((req, res) => {
     if (req.method === 'OPTIONS') {
       res.writeHead(204, corsHeaders(req))
@@ -196,7 +222,7 @@ export async function startRehearsal({ port, mode, dir = rehearsalsDir, target, 
           return
         }
         const response = await forward(req, raw).catch(error => ({ status: 502, headers: {}, body: { error: error.message } }))
-        send(res, req, response.status, response.headers, response.body, targetUrl.origin)
+        sendResponse(res, req, response, targetUrl.origin)
         return
       }
       const current = scenario
@@ -227,7 +253,7 @@ export async function startRehearsal({ port, mode, dir = rehearsalsDir, target, 
           })()
           current.pending.add(handling)
           const response = await handling.finally(() => current.pending.delete(handling))
-          send(res, req, response.status, response.headers, response.body, current.apiOrigin)
+          sendResponse(res, req, response, current.apiOrigin)
         }
         catch (error) {
           send(res, req, 502, { 'content-type': 'application/json' }, { error: `Rehearsal proxy could not reach ${target}: ${error.message}` })
@@ -243,7 +269,7 @@ export async function startRehearsal({ port, mode, dir = rehearsalsDir, target, 
       if (isWrite) {
         current.epoch++
       }
-      send(res, req, response.status, response.headers, response.body, current.apiOrigin)
+      sendResponse(res, req, withOwnStates(current.states, request, response), current.apiOrigin)
     })
   })
 
@@ -264,7 +290,7 @@ export async function startRehearsal({ port, mode, dir = rehearsalsDir, target, 
     mode,
     begin(title) {
       const file = join(dir, rehearsalFileName(title))
-      scenario = { title, file, entries: [], writes: [], realtime: [], unrecorded: [], epoch: 0, mercureSubscriptions: 0, used: new Map(), byKey: new Map(), pending: new Set() }
+      scenario = { title, file, entries: [], writes: [], realtime: [], unrecorded: [], states: new Map(), epoch: 0, mercureSubscriptions: 0, used: new Map(), byKey: new Map(), pending: new Set() }
       if (mode === 'record') {
         scenario.token = randomBytes(4).toString('hex')
         scenario.apiOrigin = targetUrl.origin

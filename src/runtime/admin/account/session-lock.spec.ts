@@ -579,6 +579,21 @@ describe('signing in again (#614)', () => {
     t.lock.stop()
   })
 
+  test('a refused save with nothing to retry it (an outside saver\'s without a retry) is not offered', async () => {
+    const t = setup()
+    t.lock.start()
+    const { retry: _retry, ...noRetry } = failedSave('/component/1', 'html')
+    t.fieldStates['/component/1'] = { html: { status: 'error', error: { kind: 'server', status: 401, message: '' } } }
+    trackFailedSave(t.$cwa, noRetry)
+    t.at(30 * MINUTE)
+    t.lock.signedIn()
+    await settle()
+
+    expect(t.lock.state).toMatchObject({ phase: 'active', retryable: 0 })
+    forgetFailedSave(t.$cwa, noRetry)
+    t.lock.stop()
+  })
+
   test('as someone else sends nothing the first user left, and asks to reload', async () => {
     const t = setup()
     t.lock.start()

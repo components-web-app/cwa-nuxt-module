@@ -467,6 +467,28 @@ describe('InlineEdit (#461)', () => {
     expect(model.model.value).toBe('Typed then abandoned')
   })
 
+  test('while its component is being published the text being edited on the page takes no typing, says so to a screen reader, and is editable again after', async () => {
+    const busy = ref<'publishing' | false>('publishing')
+    const { model } = fieldModel('Mine')
+    model.busy = busy
+    const wrapper = mount(InlineEdit, { props: { model, label: 'Title' }, attachTo: document.body })
+    const editor = await startEditing(wrapper)
+
+    expect(editor.attributes('aria-readonly')).toBe('true')
+    const described = (editor.attributes('aria-describedby') ?? '').split(' ').map(id => document.getElementById(id)?.textContent).join(' ')
+    expect(described).toContain('Publishing…')
+    const event = new InputEvent('beforeinput', { inputType: 'insertText', data: 'x', cancelable: true })
+    editor.element.dispatchEvent(event)
+    expect(event.defaultPrevented).toBe(true)
+
+    busy.value = false
+    await nextTick()
+    expect(editor.attributes('aria-readonly')).toBeUndefined()
+    expect(editor.attributes('aria-describedby')).toBeUndefined()
+    await type(editor, 'Typed after publishing')
+    expect(model.model.value).toBe('Typed after publishing')
+  })
+
   test('while a remote change is held the text being edited on the page is read-only: it says so and takes no typing, pasting or dropping, and is editable again once a choice is made', async () => {
     const remote = ref<RemoteFieldChange<string> | undefined>({ name: 'Alex', value: 'Theirs', accept: vi.fn(), keep: vi.fn() } as unknown as RemoteFieldChange<string>)
     const { model } = fieldModel('Mine')

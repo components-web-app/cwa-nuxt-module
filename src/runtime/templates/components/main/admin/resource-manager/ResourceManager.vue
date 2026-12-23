@@ -29,7 +29,7 @@ import { resourceStackLevels } from '#cwa/templates/components/core/ui/resource-
 import { listenForLongPress } from '#cwa/admin/editing/long-press'
 import { listenForPageFieldKeys, pageFieldAt, pageFieldControl, pageFieldTarget } from '#cwa/admin/editing/page-fields'
 import type { PageFieldTarget } from '#cwa/admin/editing/page-fields'
-import { publishBlocked } from '#cwa/admin/publish-permission'
+import { BUSY_TEXT, publishBlocked } from '#cwa/admin/publish-permission'
 import { registerBarFields } from '#cwa/admin/saving/write-violations'
 import type { ResourceStackItem } from '#cwa/admin/resource-stack-manager'
 import { useOneBar } from '#cwa/admin/editing/one-bar'
@@ -137,6 +137,10 @@ const managerTab = useTemplateRef<InstanceType<typeof BarTab> | null>('managerTa
 const scrollPaddingBottom = holdScrollPadding('bottom')
 const announcer = createAnnouncer()
 provide(announceKey, announcer.announce)
+watch(() => {
+  const selected = $cwa.admin.resourceStackManager.currentIri.value
+  return selected ? $cwa.resourcesManager.isBusy(selected) : false
+}, busy => busy && announcer.announce(BUSY_TEXT[busy]))
 provide(barActionKey, barAction)
 
 type ContextPosition = {

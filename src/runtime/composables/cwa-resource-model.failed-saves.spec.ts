@@ -42,6 +42,7 @@ beforeEach(() => {
       findAllPublishableIris: (iri: string) => [iri],
     },
     resourcesManager: {
+      isBusy: () => false,
       getWaitForRequestPromise: vi.fn().mockResolvedValue(undefined),
       registerPendingUpdate: vi.fn(() => () => {}),
       setFieldState: fakeSetFieldState(iri => store[iri]),

@@ -483,6 +483,15 @@ describe('CwaFetch -> background requests, held writes and session ends', () => 
     expect(onRequest(request('/_api/component/one', { method: 'PATCH' }))).toBeUndefined()
   })
 
+  test('says whether writes are held, so sign-out never waits for a save it is holding', () => {
+    const { cwaFetch } = clientInstance()
+    expect(cwaFetch.writesHeld).toBe(false)
+    cwaFetch.holdWrites(new Promise<void>(() => {}))
+    expect(cwaFetch.writesHeld).toBe(true)
+    cwaFetch.holdWrites(undefined)
+    expect(cwaFetch.writesHeld).toBe(false)
+  })
+
   test('a bare-host API tells sign-in requests apart the same way', () => {
     const { cwaFetch, onRequest } = clientInstance('https://my-api')
     cwaFetch.holdWrites(new Promise<void>(() => {}))

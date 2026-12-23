@@ -197,11 +197,18 @@ async function handleDelete() {
   }
 
   disableButton.value = true
-  const result = await deleteSelected(iri.value)
-  if (result !== false) {
-    $cwa.admin.emptyStack()
+  const release = $cwa.resourcesManager.holdEdits(iri.value, 'deleting')
+  try {
+    await $cwa.resourcesManager.settleAll(iri.value)
+    const result = iri.value ? await deleteSelected(iri.value) : false
+    if (result !== false) {
+      $cwa.admin.emptyStack()
+    }
   }
-  disableButton.value = false
+  finally {
+    release()
+    disableButton.value = false
+  }
 }
 
 const isDeleteEnabled = computed(() => {

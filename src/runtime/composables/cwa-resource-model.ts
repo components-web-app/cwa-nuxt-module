@@ -51,6 +51,7 @@ export function useCwaResourceModel<T, S = T>(iri: Ref<string | undefined>, prop
   const resource = computed(() => iri.value ? $cwa.resources.getResource(iri.value).value : undefined)
 
   const readOnly = computed(() => !!iri.value && $cwa.resources.viewedIri === iri.value)
+  const busy = computed(() => iri.value ? $cwa.resourcesManager.isBusy(iri.value) : false)
 
   const { endpoint } = useCwaResourceEndpoint(iri)
 
@@ -332,8 +333,13 @@ export function useCwaResourceModel<T, S = T>(iri: Ref<string | undefined>, prop
     localValueWithIri.value[useIri] = undefined
   }
 
-  const unwatchLocalValue = watch(localValue, (newLocalValue) => {
-    if (newLocalValue === undefined || isSaved(iri.value)) {
+  const unwatchLocalValue = watch(localValue, typed)
+  const unwatchBusy = watch(busy, (now) => {
+    now || typed(localValue.value)
+  })
+
+  function typed(newLocalValue: T | null | undefined) {
+    if (newLocalValue === undefined || isSaved(iri.value) || busy.value) {
       return
     }
     if (debounced) {
@@ -360,7 +366,7 @@ export function useCwaResourceModel<T, S = T>(iri: Ref<string | undefined>, prop
     debounced = submit
     untrackPendingUpdate = iri.value ? $cwa.resourcesManager.registerPendingUpdate(iri.value, (keepConflict = true) => remoteChange.value ? keepConflict && !remoteChange.value.fromPublish && remoteChange.value.keep() : submit.flush()) : undefined
     submit()
-  })
+  }
 
   const model = computed<T | undefined | null>({
     get() {
@@ -446,6 +452,7 @@ export function useCwaResourceModel<T, S = T>(iri: Ref<string | undefined>, prop
     blur()
     unregisterEditor()
     unwatchLocalValue()
+    unwatchBusy()
   })
 
   const map = ops?.get || ops?.set
@@ -464,6 +471,7 @@ export function useCwaResourceModel<T, S = T>(iri: Ref<string | undefined>, prop
   return {
     state,
     readOnly,
+    busy,
     retry,
     reset,
     invalid,
