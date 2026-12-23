@@ -178,6 +178,28 @@ describe('CwaUiInput (#459)', () => {
     })
   })
 
+  describe('while its resource is being published, deleted or added', () => {
+    test('is read-only rather than disabled, keeps its focus, and names the reason to a screen reader', async () => {
+      cwa.current = { services: new CwaServices() }
+      const busy = ref<'publishing' | false>('publishing')
+      const value = ref('stored')
+      const model = { model: value, remoteChange: { value: undefined }, busy }
+      const wrapper = mount(Input, { props: { label: 'Title', model }, attachTo: document.body })
+      const input = wrapper.find('input')
+      expect(input.attributes('readonly')).toBeDefined()
+      expect(input.attributes('disabled')).toBeUndefined()
+      const described = (input.attributes('aria-describedby') ?? '').split(' ').map(id => document.getElementById(id)?.textContent ?? '').join(' ')
+      expect(described).toContain('Publishing…')
+      await input.setValue('typed')
+      expect(value.value).toBe('stored')
+      busy.value = false
+      await flushPromises()
+      expect(wrapper.find('input').attributes('readonly')).toBeUndefined()
+      await wrapper.find('input').setValue('typed')
+      expect(value.value).toBe('typed')
+    })
+  })
+
   describe('a value the browser filled into the server-rendered input before hydration (#386)', () => {
     type Binding = { kind: 'v-model' } | { kind: 'model' } | { kind: 'field' }
 

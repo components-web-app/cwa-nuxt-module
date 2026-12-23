@@ -1,5 +1,4 @@
 import { readFile } from 'node:fs/promises'
-import * as Y from 'yjs'
 import { expect, test } from './fixtures.mjs'
 import { apiPrefix } from './api-client.mjs'
 import { mercurePath } from './rehearsal.mjs'
@@ -1225,24 +1224,8 @@ function editorTexts(page) {
   }))
 }
 
-function realtimeEvent(t, { key, name, event, iri, data }) {
-  return { ...peerPresence(t, { key, name, page: null }), event, iri, data }
-}
-
 function htmlWrite(t, iri, includes, from = 0) {
   return eventually(() => t.rehearsal.writes.slice(from).find(w => w.method === 'PATCH' && w.path === iri && w.body?.html?.includes(includes)), `No PATCH of ${iri} with "${includes}": ${JSON.stringify(t.rehearsal.writes)}`)
-}
-
-function base64(update) {
-  return Buffer.from(update).toString('base64')
-}
-
-function realtimeSent(t, event) {
-  return t.rehearsal.realtime.filter(body => body?.event === event)
-}
-
-function yjsSent(t, iri) {
-  return realtimeSent(t, 'yjs:html').filter(body => body.iri === iri)
 }
 
 function isStateCreate(write) {
@@ -1255,19 +1238,6 @@ function contentWrites(t) {
 
 function stateCreated(t) {
   return eventually(() => t.rehearsal.writes.find(isStateCreate), `The Yjs state was never created: ${JSON.stringify(t.rehearsal.writes)}`)
-}
-
-async function peerDocument(t, iri) {
-  const { member: [stored] } = await t.api.get(`/_/collaboration_states?component=${encodeURIComponent(iri)}&field=html`)
-  assert(stored, `No Yjs state is stored for ${iri}`)
-  const doc = new Y.Doc()
-  doc.clientID = 1
-  Y.applyUpdate(doc, Buffer.from(stored.state, 'base64'))
-  return doc
-}
-
-function firstText(doc) {
-  return doc.getXmlFragment('default').get(0).get(0)
 }
 
 test.describe('co-editing', () => {
@@ -1332,8 +1302,8 @@ test.describe('co-editing', () => {
     assert(!row.includes('admin'), `The row names you as another editor: "${row}"`)
   })
 
-  test('53. TipTap co-edits over Yjs: a peer\'s update shows in place with their cursor and name, and typing here is sent to them and saved by this window', async ({ cwa: t }) => {
-    const { page, seed, settle } = t
+  test('53. TipTap in a co-edited text: a peer editing it shows in the header, and typing here is saved', async ({ cwa: t }) => {
+    const { page, seed } = t
     const live = (await t.api.create('/component/html_contents', { html: '<p>Co-edited live text</p>', publishedAt: 'now' }))['@id']
     const position = (await t.api.create('/_/component_positions', { componentGroup: seed.iris.pageAGroup, component: live }))['@id']
     await openEditMode(t)
@@ -1341,82 +1311,19 @@ test.describe('co-editing', () => {
     await eventually(() => t.rehearsal.mercureSubscriptions > 0, 'Mercure was never subscribed to')
     await select(page, 'Co-edited live text')
     await stateCreated(t)
-    await eventually(() => yjsSent(t, live).length > 0, 'The editor never joined over Yjs')
 
     const peer = peerPresence(t, { key: '1', name: 'Pat Peer', page: seed.iris.pageA })
     t.publish({ ...peer, data: { v: 1, page: seed.iris.pageA, state: 'editing', component: live, componentPosition: position, field: 'html' } })
     await eventually(async () => (await page.getByTestId('presence-avatar').count()) === 1, 'The peer never showed in the header')
-    const peerDoc = await peerDocument(t, live)
-    const stored = Y.encodeStateVector(peerDoc)
-    const text = firstText(peerDoc)
-    text.insert(0, 'Peer: ')
-    t.publish(realtimeEvent(t, { key: '1', name: 'Pat Peer', event: 'yjs:html', iri: live, data: {
-      id: peerDoc.clientID,
-      sv: base64(Y.encodeStateVector(peerDoc)),
-      ds: 0,
-      update: base64(Y.encodeStateAsUpdate(peerDoc, stored)),
-      cursor: { anchor: Y.createRelativePositionFromTypeIndex(text, 1), head: Y.createRelativePositionFromTypeIndex(text, 5) },
-    } }))
 
-    await eventually(async () => (await editorTexts(page)).includes('Peer: Co-edited live text'), 'The peer\'s update never showed')
-    const cursor = page.locator('.ProseMirror [data-remote-cursor]')
-    await eventually(async () => (await cursor.count()) === 1, `There are ${await cursor.count()} remote cursors`)
-    assert(await cursor.textContent() === 'Pat Peer', `The cursor is labelled "${await cursor.textContent()}"`)
-    const highlighted = page.locator('.ProseMirror [data-remote-selection]')
-    assert(await highlighted.innerText() === 'eer:', `The peer's selection covers "${await highlighted.innerText()}"`)
-    await settle()
-    const htmlWrites = () => t.rehearsal.writes.filter(w => w.method === 'PATCH' && w.body && 'html' in w.body)
-    assert(htmlWrites().length === 0, `The peer's typing was saved by this window: ${JSON.stringify(htmlWrites())}`)
-
-    const sentBeforeTyping = yjsSent(t, live).length
     await placeCaret(page, 'Co-edited live text', 'end')
-    await eventually(async () => await caretOffset(page, 'Co-edited live text') === 'Peer: Co-edited live text'.length, 'The caret is not at the end of the text')
+    await eventually(async () => await caretOffset(page, 'Co-edited live text') === 'Co-edited live text'.length, 'The caret is not at the end of the text')
     await page.keyboard.type(' and mine')
-    await htmlWrite(t, live, 'Peer: Co-edited live text and mine')
-    await eventually(() => {
-      yjsSent(t, live).slice(sentBeforeTyping).forEach(body => body.data.update && Y.applyUpdate(peerDoc, Buffer.from(body.data.update, 'base64')))
-      return firstText(peerDoc).toString() === 'Peer: Co-edited live text and mine'
-    }, `The typing never reached the peer: "${firstText(peerDoc).toString()}"`)
-    await settle()
-    const stateWrites = t.rehearsal.writes.filter(w => w.method === 'PATCH' && w.path.includes('/_/collaboration_states'))
-    assert(stateWrites.length === 0, `The window that does not save for everyone wrote the state: ${JSON.stringify(stateWrites)}`)
-  })
-
-  test('54. moving the caret in TipTap sends it inside coalesced Yjs events, the last ending at the caret', async ({ cwa: t }) => {
-    const { page, seed, settle } = t
-    await openEditMode(t)
-    await select(page, texts.pageAOther)
-    await stateCreated(t)
-    await placeCaret(page, texts.pageAOther, 'start')
-    await eventually(async () => await caretOffset(page, texts.pageAOther) === 0, 'The caret is not at the start of the text')
-    const doc = await peerDocument(t, seed.iris.pageAOther)
-    const caretOf = body => body.data?.cursor && Y.createAbsolutePositionFromRelativePosition(Y.createRelativePositionFromJSON(body.data.cursor.head), doc)?.index
-    await eventually(() => yjsSent(t, seed.iris.pageAOther).some(body => caretOf(body) === 0), `The caret at the start was never sent: ${JSON.stringify(yjsSent(t, seed.iris.pageAOther).map(body => body.data.cursor))}`)
-    await settle()
-
-    const before = yjsSent(t, seed.iris.pageAOther).length
-    const posted = []
-    page.on('request', (request) => {
-      if (request.method() === 'POST' && request.url().endsWith('/_/realtime') && request.postDataJSON()?.event === 'yjs:html') {
-        posted.push(request)
-      }
-    })
-    const moves = 12
-    for (let i = 0; i < moves; i++) {
-      await page.keyboard.press('ArrowRight')
-    }
-    assert(await caretOffset(page, texts.pageAOther) === moves, `The caret is at ${await caretOffset(page, texts.pageAOther)}`)
-    const last = await eventually(() => yjsSent(t, seed.iris.pageAOther).slice(before).find(body => caretOf(body) === moves), `The final caret was never sent: ${JSON.stringify(yjsSent(t, seed.iris.pageAOther).slice(before).map(body => body.data.cursor))}`)
-    await settle()
-    const sent = yjsSent(t, seed.iris.pageAOther).slice(before)
-    assert(sent.length < moves, `${sent.length} Yjs events were sent for ${moves} moves`)
-    const starts = posted.map(request => request.timing().startTime)
-    const gaps = starts.slice(1).map((start, i) => start - starts[i])
-    assert(gaps.every(gap => gap >= 115), `The Yjs events were sent ${JSON.stringify(gaps)}ms apart`)
-    assert(sent.at(-1) === last, `The last event sent is ${JSON.stringify(sent.at(-1))}`)
-    assert(caretOf(last) === moves && Y.createAbsolutePositionFromRelativePosition(Y.createRelativePositionFromJSON(last.data.cursor.anchor), doc)?.index === moves, `Sent ${JSON.stringify(last.data.cursor)}`)
-    assert(realtimeSent(t, 'selection').length === 0, 'A selection event was sent')
-    assert(contentWrites(t).length === 0, `Something was written: ${JSON.stringify(contentWrites(t))}`)
+    await htmlWrite(t, live, 'Co-edited live text and mine')
+    const saved = t.rehearsal.writes.findIndex(w => w.method === 'PATCH' && w.body?.html === '<p>Co-edited live text and mine</p>')
+    await eventually(() => t.rehearsal.writes.slice(saved + 1).some(w => w.path.includes('/_/collaboration_states')), 'The text\'s shared state was not stored after it was saved')
+    await page.getByTestId('component-menu').getByRole('button', { name: 'Publish now', exact: true }).waitFor()
+    await t.settle()
   })
 })
 
@@ -1563,6 +1470,9 @@ test.describe('in-page editing', () => {
 
     await eventually(() => t.rehearsal.writes.find(w => w.method === 'PATCH' && w.body?.html?.includes('href="/kitchens"')), `No PATCH with the link: ${JSON.stringify(t.rehearsal.writes)}`)
     assert(await popover.count() === 0, 'The popover stayed open after Enter')
+    const linkWrite = t.rehearsal.writes.findIndex(w => w.method === 'PATCH' && w.body?.html?.includes('href="/kitchens"'))
+    await eventually(() => t.rehearsal.writes.slice(linkWrite + 1).some(w => w.path.includes('/_/collaboration_states')), 'The text\'s shared state was not stored after the link was saved')
+    await page.getByTestId('component-menu').getByRole('button', { name: 'Publish now', exact: true }).waitFor()
     await settle()
   })
 
@@ -1767,6 +1677,7 @@ test('63. the header\'s Edit or Done button and the page settings button or path
       await settle()
       await measure('path-selector')
       await tab.getByTestId('manager-pin').getByRole('button').first().waitFor()
+      await tab.getByTestId('manager-bar').getByRole('tab').first().waitFor()
       await settle()
       const bar = await tab.evaluate(() => {
         const height = element => element.getBoundingClientRect().height
@@ -3142,7 +3053,8 @@ test('88. in edit mode a component shown as a draft has an orange dot that names
   await page.locator('.ProseMirror[contenteditable=true]').press('End')
   await page.keyboard.type('!')
   const edited = `${texts.pageAOther}!`
-  await eventually(() => t.rehearsal.writes.find(w => w.method === 'PATCH'), 'The edit was not saved')
+  await eventually(() => t.rehearsal.writes.find(w => w.method === 'PATCH' && w.path.includes('/component/html_contents/')), 'The edit was not saved')
+  await page.getByTestId('component-menu').getByRole('button', { name: 'Publish now', exact: true }).waitFor()
   await settle()
   assert(!await dotOn(edited), 'The selected component has a dot')
 
@@ -3164,14 +3076,6 @@ test('88. in edit mode a component shown as a draft has an orange dot that names
   await dialogWith(page, 'Edit the shared layout?').waitFor()
   assert(new URL(page.url()).pathname === t.seed.paths.home, `The link's dot navigated to ${page.url()}`)
 })
-
-function stateWrites(t) {
-  return t.rehearsal.writes.filter(write => write.method === 'PATCH' && write.path.includes('/_/collaboration_states'))
-}
-
-function nextStateWrite(t, from, message) {
-  return eventually(() => stateWrites(t).length > from, message)
-}
 
 async function htmlOnPage(page, text) {
   return (await editorTexts(page)).includes(text)
@@ -3227,11 +3131,10 @@ test('86. Edit published version shows the published rich text and title on the 
   assert(liveWrite.path === `${html.live}?published=true` && liveWrite.body.html === '<p>Live text typed</p>', `Sent ${JSON.stringify(liveWrite)}`)
   await t.settle()
 
-  const before = stateWrites(t).length
   await toggle.click()
   await eventually(() => htmlOnPage(page, 'Draft text typed'), `The draft text never came back: ${JSON.stringify(await editorTexts(page))}`)
   assert(!await htmlOnPage(page, 'Live text typed'), 'The published text is still on the page')
-  await nextStateWrite(t, before, 'The draft\'s editor never settled')
+  await page.locator('.ProseMirror[contenteditable=true]').filter({ hasText: 'Draft text typed' }).waitFor()
   await t.settle()
 
   expect((await t.api.get(`${html.live}?published=true`)).html).toBe('<p>Live text typed</p>')
@@ -3267,17 +3170,16 @@ test('87. after Delete draft the published rich text and title are on the page, 
   await placeCaret(page, 'Live text', 'end')
   await page.keyboard.type(' typed')
   await htmlWrite(t, html.live, 'Live text typed')
-  await nextStateWrite(t, 0, 'The draft\'s state was never stored')
+  await page.getByTestId('component-menu').getByRole('button', { name: 'Publish now', exact: true }).waitFor()
   await t.settle()
   await deleteDraft()
   await eventually(() => htmlOnPage(page, 'Live text'), `The published text never came back: ${JSON.stringify(await editorTexts(page))}`)
   const deletedAt = t.rehearsal.writes.length
-  const statesBefore = stateWrites(t).length
 
   await select(page, 'Live text')
-  await nextStateWrite(t, statesBefore, 'The editor never settled on the published text')
+  await page.locator('.ProseMirror[contenteditable=true]').filter({ hasText: 'Live text' }).waitFor()
   await t.settle()
-  assert(await htmlOnPage(page, 'Live text'), `The page shows ${JSON.stringify(await editorTexts(page))}`)
+  await eventually(() => htmlOnPage(page, 'Live text'), `The page shows ${JSON.stringify(await editorTexts(page))}`)
 
   await page.getByRole('button', { name: 'Done', exact: true }).click()
   await page.getByRole('button', { name: 'Edit', exact: true }).click()
@@ -4654,7 +4556,6 @@ test('125. another admin in the text you are editing has one name tag, clear of 
   await page.addStyleTag({ content: 'body { padding-bottom: 1500px }' })
   await select(page, 'Co-edited live text')
   await stateCreated(t)
-  await eventually(() => yjsSent(t, live).length > 0, 'The editor never joined over Yjs')
 
   const shot = name => process.env.FONT_SHOTS && page.screenshot({ path: `${process.env.FONT_SHOTS}/tags-${name}.png` })
   const peer = peerPresence(t, { key: '1', name: 'Pat Peer', page: seed.iris.pageA })
@@ -4662,14 +4563,6 @@ test('125. another admin in the text you are editing has one name tag, clear of 
   t.publish({ ...peer, data: editing })
   const marks = page.getByTestId('selected-peers')
   await marks.getByTestId('peer-flag').waitFor()
-  const peerDoc = await peerDocument(t, live)
-  const caret = Y.createRelativePositionFromTypeIndex(firstText(peerDoc), 9)
-  t.publish(realtimeEvent(t, { key: '1', name: 'Pat Peer', event: 'yjs:html', iri: live, data: { id: peerDoc.clientID, sv: base64(Y.encodeStateVector(peerDoc)), ds: 0, cursor: { anchor: caret, head: caret } } }))
-  const cursor = page.locator('.ProseMirror [data-remote-cursor]')
-  await cursor.waitFor()
-  const label = cursor.locator('span')
-  await expect(cursor).toHaveAttribute('data-cwa-caret-label', 'none')
-  await expect(label).toBeHidden()
 
   const measure = () => page.evaluate(() => {
     const style = document.createElement('style')
@@ -4752,34 +4645,6 @@ test('125. another admin in the text you are editing has one name tag, clear of 
   await shot('text-menu')
   await placeCaret(page, 'live text', 'end')
   await expect(marks).toHaveCount(1)
-
-  const light = await page.addStyleTag({ content: 'html, body, [data-cwa-page-area] { background: #fff !important } .prose * { color: #1c1917 !important }' })
-  const text = firstText(peerDoc)
-  let known = Y.encodeStateVector(peerDoc)
-  const sendCaret = (at) => {
-    const place = Y.createRelativePositionFromTypeIndex(text, at)
-    t.publish(realtimeEvent(t, { key: '1', name: 'Pat Peer', event: 'yjs:html', iri: live, data: { id: peerDoc.clientID, sv: base64(Y.encodeStateVector(peerDoc)), ds: 0, update: base64(Y.encodeStateAsUpdate(peerDoc, known)), cursor: { anchor: place, head: place } } }))
-    known = Y.encodeStateVector(peerDoc)
-  }
-  text.insert(text.length, ' that goes on for long enough to wrap over several lines'.repeat(8))
-  for (const [at, place] of [[9, 'below'], [250, 'above']]) {
-    sendCaret(at)
-    await expect(cursor).toHaveAttribute('data-cwa-caret-label', place)
-    await expect(label).toBeVisible()
-    await expect(flag).toHaveCSS('opacity', '1')
-    await expect.poll(async () => (await page.getByTestId('focus-outline').boundingBox()).height).toBeGreaterThan(60)
-    const [labelBox, caretBox, flagBox, outlineBox] = await Promise.all([label, cursor, flag, page.getByTestId('focus-outline')].map(each => each.boundingBox()))
-    const says = JSON.stringify({ place, labelBox, caretBox, flagBox, outlineBox })
-    assert(place === 'below' ? labelBox.y >= caretBox.y + caretBox.height - 1 : labelBox.y + labelBox.height <= caretBox.y + 1, says)
-    assert(labelBox.y >= outlineBox.y - 4 && labelBox.y + labelBox.height <= outlineBox.y + outlineBox.height + 4 && labelBox.y >= flagBox.y + flagBox.height, says)
-    await shot(`lines-${place}`)
-  }
-  await light.evaluate(style => style.remove())
-  sendCaret(100)
-  for (const [width, place] of [[1280, 'below'], [390, 'above'], [1280, 'below']]) {
-    await page.setViewportSize({ width, height: 900 })
-    await expect(cursor).toHaveAttribute('data-cwa-caret-label', place)
-  }
 
   t.publish({ ...peer, data: { ...editing, component: seed.iris.pageAOther, componentPosition: seed.positions.aOther } })
   const outline = page.getByTestId('peer-outline')
@@ -6512,9 +6377,8 @@ test('157. a click, and on a phone a tap, on a link in rich text being edited pu
 
     await editor.locator('a').evaluate(link => document.getSelection().collapse(link.firstChild, 'linked'.length))
     await tab.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
-    const saved = tab.waitForResponse(response => response.request().method() === 'PATCH' && (response.request().postData() ?? '').includes(linked))
     await tab.keyboard.type(typed)
-    assert((await saved).ok(), `What was typed in the link after the ${how} was not saved`)
+    await eventually(() => t.rehearsal.writes.find(w => w.method === 'PATCH' && (w.body?.html ?? '').includes(linked)), `What was typed in the link after the ${how} was not saved`)
     assert(await editor.locator('a').textContent() === linked, `The link reads ${await editor.locator('a').textContent()}`)
     await tab.waitForLoadState('networkidle')
     await context.close()

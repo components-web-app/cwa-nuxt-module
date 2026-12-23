@@ -220,6 +220,22 @@ describe('a field save that fails out of the bar\'s reach raises a toast (#461)'
     expect(body.reset).toHaveBeenCalledOnce()
   })
 
+  test('Retry is offered only when a failed field can be retried, and runs only those that can', async () => {
+    stored(LIVE, 'HtmlContent', { html: error(), title: error() })
+    mount(FailedSaveToasts)
+    const body = failed(LIVE, 'html', 'Body')
+    delete body.retry
+    trackFailedSave(fake.$cwa, body)
+    await nextTick()
+    expect(actionLabels(toastId(LIVE))).toEqual(['Reset'])
+
+    const title = failed(LIVE, 'title', 'Title')
+    await nextTick()
+    expect(actionLabels(toastId(LIVE))).toEqual(['Retry', 'Reset'])
+    act(toastId(LIVE), 'Retry')
+    expect(title.retry).toHaveBeenCalledOnce()
+  })
+
   test('closing the toast forgets it, so nothing raises it again until the field fails again', async () => {
     stored(LIVE, 'HtmlContent', { html: error() })
     mount(FailedSaveToasts)

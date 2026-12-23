@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 
 // @ts-ignore excessive stack with tailwind issues in dev, not building on server
@@ -56,6 +57,11 @@ export default defineNuxtConfig({
   // breaks things like og-image caching all endpoints
   // '/**': { isr: true },
   // },
+  nitro: {
+    alias: {
+      '@cwa/nuxt/server': fileURLToPath(new URL('../src/runtime/server/public', import.meta.url)),
+    },
+  },
   vite: {
     plugins: [
       // @ts-ignore - builds with this bit errors here sometimes but not in prod

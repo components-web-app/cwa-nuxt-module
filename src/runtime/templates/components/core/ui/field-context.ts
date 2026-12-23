@@ -5,7 +5,7 @@ import { consola } from 'consola'
 import { useCwaResourceModel } from '#cwa/composables/cwa-resource-model'
 import type { ResourceModelField } from '#cwa/resources/model-editors'
 import type { CwaFieldState } from '#cwa/storage/stores/resources/state'
-import { EARLIER_VERSION } from '#cwa/admin/publish-permission'
+import { BUSY_TEXT, EARLIER_VERSION } from '#cwa/admin/publish-permission'
 import { fieldGroupKey, managerTabKey, tabMetaOnlyKey } from './field-keys'
 import type { FieldWidth } from './Field.vue'
 
@@ -51,7 +51,7 @@ export function useFieldModel<T>(props: FieldBindingProps<T>, emit: (event: 'upd
   }
 
   const model = computed<ResourceModelField<T> | undefined>(() => fieldModel ?? props.model)
-  const held = computed(() => !!model.value?.remoteChange?.value)
+  const held = computed(() => !!model.value?.remoteChange?.value || !!model.value?.busy?.value)
 
   const value = computed<T | null | undefined>({
     get() {
@@ -96,7 +96,7 @@ export function useFieldProps(props: KitFieldProps, { state, model, controlId, i
     optional: props.optional,
     width: props.width,
     name: props.field,
-    disabledReason: model.value?.readOnly?.value ? EARLIER_VERSION : props.disabled ? props.disabledReason : undefined,
+    disabledReason: model.value?.readOnly?.value ? EARLIER_VERSION : model.value?.busy?.value ? BUSY_TEXT[model.value.busy.value] : props.disabled ? props.disabledReason : undefined,
     inactive: !!props.disabled || !!model.value?.readOnly?.value || !!inactive?.(),
     state: state.value,
     model: model.value,

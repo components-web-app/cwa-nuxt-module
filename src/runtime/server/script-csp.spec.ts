@@ -1,7 +1,9 @@
 // @vitest-environment node
 import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, test } from 'vitest'
-import { executedInlineScripts, scriptSrcPolicy } from './script-csp'
+import { NUXT_IMAGE_ERROR_HANDLER, executedInlineScripts, scriptSrcPolicy } from './script-csp'
 
 const hash = (source: string) => `'sha256-${createHash('sha256').update(source, 'utf8').digest('base64')}'`
 
@@ -99,7 +101,41 @@ describe('the script-src policy of a page', () => {
     expect(scriptSrcPolicy('<p>a</p>').split('; ').slice(1)).toEqual(['object-src \'none\'', 'base-uri \'self\''])
   })
 
+  test('hashes only the scripts of the HTML it is told is the page\'s own, when given one', () => {
+    expect(scriptSrcPolicy('<script>a()</script><div><script>page()</script></div>', [], undefined, '<script>a()</script>')).toBe(`script-src 'self' ${hash('a()')}${rest}`)
+  })
+
   test('is only the site itself on a page with no inline scripts', () => {
     expect(scriptSrcPolicy('<p>a</p>')).toBe(`script-src 'self'${rest}`)
+  })
+})
+
+describe('inline event handlers on a page', () => {
+  const handler = 'this.setAttribute(\'data-error\', 1)'
+  const allowed = `; script-src-attr 'unsafe-hashes' ${hash(handler)}`
+
+  test.each([
+    ['as written', `<img src="/a.png" onerror="this.setAttribute('data-error', 1)">`],
+    ['escaped as Vue renders it on the server', '<img src="/a.png" onerror="this.setAttribute(&#39;data-error&#39;, 1)">'],
+  ])('allows @nuxt/image\'s server-rendered error handler on a page that has one (%s), by its hash alone, without changing script-src', (_, html) => {
+    expect(scriptSrcPolicy(`<script>a()</script>${html}`)).toBe(`script-src 'self' ${hash('a()')}${allowed}${rest}`)
+  })
+
+  test.each([
+    ['another handler', '<img src="/a.png" onerror="alert(1)">'],
+    ['the same text with more after it', `<img src="/a.png" onerror="this.setAttribute('data-error', 1); x()">`],
+    ['the same text on another event', `<img src="/a.png" onclick="this.setAttribute('data-error', 1); x()">`],
+  ])('never allows any other inline handler: %s', (_, html) => {
+    expect(scriptSrcPolicy(html)).toBe(`script-src 'self'${rest}`)
+  })
+
+  test('adds nothing for a page without that handler, even when its text is on the page', () => {
+    expect(scriptSrcPolicy(`<p>this.setAttribute('data-error', 1)</p><img src="/a.png">`)).toBe(`script-src 'self'${rest}`)
+  })
+
+  test.each(['NuxtImg.vue', 'NuxtPicture.vue'])('allows the handler @nuxt/image\'s %s renders on the server', (file) => {
+    const source = readFileSync(fileURLToPath(new URL(`../../../playground/node_modules/@nuxt/image/dist/runtime/components/${file}`, import.meta.url)), 'utf8')
+    expect(source).toContain(`import.meta.server ? { onerror: ${JSON.stringify(NUXT_IMAGE_ERROR_HANDLER)} } : {}`)
+    expect(NUXT_IMAGE_ERROR_HANDLER).toBe(handler)
   })
 })

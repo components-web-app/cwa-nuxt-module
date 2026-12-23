@@ -138,6 +138,9 @@ function makeCwa(opts: {
       isIriPublishableEquivalent: vi.fn(() => false),
       getResource: vi.fn(() => ({ value: undefined })),
     },
+    resourcesManager: {
+      isBusy: vi.fn((_iri: string): false | 'publishing' => false),
+    } as Record<string, unknown>,
   }
 }
 
@@ -353,6 +356,18 @@ describe('ResourceManager', () => {
       expect(region.text()).toBe('Set to 6, the highest position')
     })
 
+    test('says once in the bar\'s live region that the selected component is being published, however many of its fields are shown', async () => {
+      const busy = ref<false | 'publishing'>(false)
+      const stackManager = makeStackManager({ showManager: ref(true), currentStackItem: ref({ iri: '/component/1', managerTabs: [] }) })
+      cwaState.cwa = makeCwa({ stackManager })
+      cwaState.cwa.resourcesManager.isBusy = (iri: string) => iri === '/component/1' && busy.value
+      const wrapper = await mountManager()
+      busy.value = 'publishing'
+      await nextTick()
+      await new Promise(resolve => setTimeout(resolve, 150))
+      expect(wrapper.get('[data-testid="bar-live-region"]').text()).toBe('Publishing…')
+    })
+
     test('the bar\'s live region stays in the page while the bar is hidden, so what an action that empties the selection announces is still heard (#656)', async () => {
       const AnnouncingTab = {
         name: 'AnnouncingTab',
@@ -477,7 +492,7 @@ describe('ResourceManager', () => {
       })
       const cwa = makeCwa({ stackManager })
       const selected = reactive({ data: { '@id': '/component/1' } })
-      cwaState.cwa = { ...cwa, resourcesManager: { onWriteSaved: () => () => undefined, setFieldState: fakeSetFieldState(() => selected) }, resources: { ...cwa.resources, getResource: () => ({ value: selected }), findAllPublishableIris: (iri: string) => [iri] } }
+      cwaState.cwa = { ...cwa, resourcesManager: { isBusy: () => false, onWriteSaved: () => () => undefined, setFieldState: fakeSetFieldState(() => selected) }, resources: { ...cwa.resources, getResource: () => ({ value: selected }), findAllPublishableIris: (iri: string) => [iri] } }
       const wrapper = await mountManager(document.body)
       resolverState.allMeta.value = [{ name: 'Publish', fields: [] }, { name: 'Upload', fields: ['file'] }]
       await nextTick()
@@ -1491,7 +1506,7 @@ describe('ResourceManager', () => {
       })
       cwaState.cwa = makeCwa({ isEditing: true, navigationDisabled: true, stackManager })
       const initAddResource = vi.fn(async () => {})
-      cwaState.cwa.resourcesManager = { initAddResource }
+      cwaState.cwa.resourcesManager = { isBusy: () => false, initAddResource }
       cwaState.cwa.resources.getResource = vi.fn((iri: string) => ({ value: iri === groupIri ? { data: { '@id': groupIri, 'componentPositions': [], ...opts.group } } : undefined }))
       opts.cloning && useCloneMode(cwaState.cwa as Cwa).start('/component/source', 'Source')
       const wrapper = await mountManager()

@@ -1,5 +1,5 @@
 // The ResourcesManager service ($cwa.resourcesManager): creates, updates, deletes and orders resources through the API.
-import { carryTypingToLive, changedContentOf, editedIri } from './model-editors'
+import { carryTypingToLive, changedContentOf, editedIri, forgetEditedIri } from './model-editors'
 import { computed, nextTick, reactive, ref, shallowReactive, watch } from 'vue'
 import type { App, ComputedRef, Ref } from 'vue'
 import type { FetchError } from 'ofetch'
@@ -67,6 +67,8 @@ interface RequestOptions {
   body?: any
 }
 
+export type BusyReason = 'publishing' | 'deleting' | 'adding'
+
 export type SendOutcome<T> = { ok: true, body: T | undefined } | { ok: false, error: FetchError<any> }
 
 export class ResourcesManager {
@@ -77,6 +79,7 @@ export class ResourcesManager {
   private readonly versionedWrites = keyedQueue<string>()
   private readonly inFlight = shallowReactive(new Map<string, Set<Promise<void>>>())
   private readonly failedRequests = new Map<string, number>()
+  private readonly holds = shallowReactive(new Map<string, { reason: BusyReason }[]>())
   private requestsInProgress = reactive<{ [source: string]: { [id: string]: { event: ApiResourceEvent, args: [string, RequestOptions] } } }>({})
   private readonly reqCount = ref(0)
   private readonly _addResourceEvent: Ref<undefined | AddResourceEvent> = ref()
@@ -187,6 +190,32 @@ export class ResourcesManager {
     return this.groupWrites.settled(groupIri)
   }
 
+  private holdKey(iri: string) {
+    const published = this.resourcesStore.getResource(iri)?.data?.publishedResource
+    return typeof published === 'string' ? published : iri
+  }
+
+  /** @internal */
+  public holdEdits(iri: string, reason: BusyReason) {
+    const key = this.holdKey(iri)
+    const token = { reason }
+    this.holds.set(key, [...(this.holds.get(key) ?? []), token])
+    return () => {
+      const left = (this.holds.get(key) ?? []).filter(held => held !== token)
+      left.length ? this.holds.set(key, left) : this.holds.delete(key)
+    }
+  }
+
+  private publishHeld(event: DataApiResourceEvent, release?: () => void) {
+    release?.()
+    event.onHeld?.()
+  }
+
+  /** @internal */
+  public isBusy(iri: string): BusyReason | false {
+    return this.holds.get(this.holdKey(iri))?.[0]?.reason ?? false
+  }
+
   private trackInFlight(iri: string) {
     let done!: () => void
     const request = new Promise<void>((resolve) => {
@@ -223,6 +252,26 @@ export class ResourcesManager {
       await Promise.all(requests)
     }
     return this.failuresOf(iri) === failures
+  }
+
+  /** @internal */
+  public async settleEverything() {
+    const settled = new Set<string>()
+    let next: string[]
+    while ((next = [...new Set([...this.pendingUpdates.keys(), ...this.inFlight.keys()])].filter(iri => !settled.has(iri))).length) {
+      next.forEach(iri => settled.add(iri))
+      await Promise.all(next.map(iri => this.settleUpdates(iri, false)))
+    }
+  }
+
+  /** @internal */
+  public async settleAll(iri: string) {
+    const settled = new Set<string>()
+    let next: string[]
+    while ((next = this.resourcesStore.findAllPublishableIris(iri).filter(at => !settled.has(at))).length) {
+      next.forEach(at => settled.add(at))
+      await Promise.all(next.map(at => this.settleUpdates(at, false)))
+    }
   }
 
   private async holdsFailedSave(iri: string) {
@@ -302,34 +351,60 @@ export class ResourcesManager {
     return this.resourcesStore.deleteResource(event)
   }
 
-  public async updateResource(event: DataApiResourceEvent): ReturnType<ResourcesManager['sendUpdate']> {
+  public updateResource(event: DataApiResourceEvent): ReturnType<ResourcesManager['sendUpdate']> {
+    return this.update(event)
+  }
+
+  private async update(event: DataApiResourceEvent, hold?: () => void): ReturnType<ResourcesManager['sendUpdate']> {
+    if (hold || event.data instanceof FormData || !event.data || !('publishedAt' in event.data)) {
+      return this.applyUpdate(event, hold)
+    }
+    const release = this.holdEdits((event.iri || event.endpoint).split('?')[0] as string, 'publishing')
+    try {
+      return await this.applyUpdate(event, release)
+    }
+    finally {
+      release()
+    }
+  }
+
+  private async applyUpdate(event: DataApiResourceEvent, hold?: () => void): ReturnType<ResourcesManager['sendUpdate']> {
     const iri = (event.iri || event.endpoint).split('?')[0] as string
 
     if (!(event.data instanceof FormData) && event.data && 'publishedAt' in event.data) {
       if (!await this.settleUpdates(iri) || await this.holdsFailedSave(iri)) {
-        event.onHeld?.()
+        this.publishHeld(event, hold)
         return
       }
       const $cwa = this.resourcesStore.getResource(iri)?.data ? undefined : this.vueApp.config.globalProperties.$cwa
       const draftNow = $cwa && this.resourcesStore.publishedToDraftIris[editedIri($cwa, iri)]
       if (draftNow) {
-        return this.updateResource({ ...event, endpoint: event.endpoint.replace(iri, draftNow) })
+        const moved = this.holdEdits(draftNow, 'publishing')
+        try {
+          return await this.update({ ...event, endpoint: event.endpoint.replace(iri, draftNow) }, () => {
+            moved()
+            hold?.()
+          })
+        }
+        finally {
+          moved()
+        }
       }
     }
     else {
       const liveIri = await this.fetchStatusManager.liveFor(iri)
       if (liveIri) {
-        return this.updateResource({ ...event, endpoint: event.endpoint.replace(iri, liveIri), ...(event.iri && { iri: liveIri }) })
+        return this.update({ ...event, endpoint: event.endpoint.replace(iri, liveIri), ...(event.iri && { iri: liveIri }) }, hold)
       }
     }
 
     return this.versioned(event, iri, (waited) => {
       const draft = waited && !event.endpoint.includes('published=true') && this.resourcesStore.publishedToDraftIris[iri]
-      return this.sendUpdate(draft ? { ...event, endpoint: event.endpoint.replace(iri, draft) } : event)
+      return this.sendUpdate(draft ? { ...event, endpoint: event.endpoint.replace(iri, draft) } : event, undefined, hold)
     })
   }
 
-  private async sendUpdate(event: DataApiResourceEvent, retryFailed?: (error?: FetchError<any>) => void): Promise<CwaResource | undefined> {
+  private async sendUpdate(event: DataApiResourceEvent, retryFailed?: (error?: FetchError<any>) => void, hold?: () => void): Promise<CwaResource | undefined> {
     const iri = (event.iri || event.endpoint).split('?')[0] as string
     const currentResource = this.resourcesStore.getResource(iri)?.data
 
@@ -398,7 +473,7 @@ export class ResourcesManager {
       error = failure
       retryFailed?.(failure)
     }, gone)
-      .then(resource => error && gone(error) ? this.sendToCurrentDraft(event, iri, existingLiveIri!, error, (failure) => { error = failure }, currentResource) : resource)
+      .then(resource => error && gone(error) ? this.sendToCurrentDraft(event, iri, existingLiveIri!, error, (failure) => { error = failure }, currentResource, hold) : resource)
       .finally(() => holding?.(!!error))
     event.onRequest?.(iri, request.then(resource => ({ resource, error })))
     const resource = await request
@@ -411,7 +486,7 @@ export class ResourcesManager {
     return resource
   }
 
-  private async sendToCurrentDraft(event: DataApiResourceEvent, goneIri: string, liveIri: string, notFound: FetchError<any>, failed: (error?: FetchError<any>) => void, sentWith?: CwaResource): Promise<CwaResource | undefined> {
+  private async sendToCurrentDraft(event: DataApiResourceEvent, goneIri: string, liveIri: string, notFound: FetchError<any>, failed: (error?: FetchError<any>) => void, sentWith?: CwaResource, hold?: () => void): Promise<CwaResource | undefined> {
     const seen = this.resourcesStore.getResource(goneIri)?.data ?? sentWith
     const [live] = await this.fetcher.fetchBatch({ paths: [`${liveIri}?published=true`], shallowFetch: true })
     const draftIri = typeof live?.draftResource === 'string' ? live.draftResource : undefined
@@ -425,7 +500,7 @@ export class ResourcesManager {
     this.admin.resourceStackManager.followPublished(goneIri, liveIri)
     this.removeResource({ resource: goneIri })
     if (held) {
-      event.onHeld?.()
+      this.publishHeld(event, hold)
       return
     }
     if (unseen) {
@@ -646,6 +721,8 @@ export class ResourcesManager {
   }
 
   public clearAddResource() {
+    const $cwa = this.vueApp.config.globalProperties.$cwa
+    $cwa && forgetEditedIri($cwa, NEW_RESOURCE_IRI)
     this._addResourceEvent.value = undefined
     this.clearAddResourceEventResource()
   }
@@ -666,6 +743,16 @@ export class ResourcesManager {
   }
 
   async addResourceAction(publish?: boolean, retry?: () => unknown) {
+    const release = this.holdEdits(NEW_RESOURCE_IRI, 'adding')
+    try {
+      return await this.addResource(publish, retry)
+    }
+    finally {
+      release()
+    }
+  }
+
+  private async addResource(publish?: boolean, retry?: () => unknown) {
     await this.settleUpdates(NEW_RESOURCE_IRI)
     const addEvent = this._addResourceEvent.value
     if (!addEvent || !this.resourcesStore.adding?.resource) {
@@ -748,6 +835,8 @@ export class ResourcesManager {
           return created
         })
       : await this.createResource(createResourceEvent)
+    const $cwa = this.vueApp.config.globalProperties.$cwa
+    newResource && $cwa && carryTypingToLive($cwa, NEW_RESOURCE_IRI, newResource['@id'])
 
     const pageDataIri = addEvent.pageDataProperty ? this.resources.pageDataIriOf(addEvent.targetIri).value : undefined
     if (newResource && addEvent.pageDataProperty && pageDataIri) {

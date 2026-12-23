@@ -235,13 +235,17 @@ describe('a draft published and replaced by someone else before this tab\'s Merc
     select(DRAFT)
     const field = editTitle(admin.resourceStackManager.currentIri)
     api.publishedElsewhere({ newDraft: true })
-    const onHeld = vi.fn()
+    const busyWhenShown: unknown[] = []
+    const onHeld = vi.fn(() => {
+      busyWhenShown.push(resourcesManager.isBusy(NEXT))
+    })
 
     const published = await resourcesManager.updateResource({ endpoint: DRAFT, data: { publishedAt: 'now' }, onHeld })
     await settle()
 
     expect(published).toBeUndefined()
     expect(onHeld).toHaveBeenCalledOnce()
+    expect(busyWhenShown).toEqual([false])
     expect(api.writes).toEqual([{ method: 'PATCH', path: DRAFT, ifMatch: '"1"', body: { publishedAt: 'now' } }])
     expect(resourcesManager.errors).toEqual([])
     expect(admin.resourceStackManager.currentIri.value).toBe(NEXT)

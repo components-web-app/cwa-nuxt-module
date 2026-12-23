@@ -383,8 +383,17 @@ describe('Cwa class test', () => {
       stores.resources,
       stores.fetcher,
       ['cwa_auth', { sameSite: 'strict' }],
+      expect.any(Function),
     )
     expect($cwa.auth).toBe(Auth.mock.results[0].value)
+  })
+
+  test('Auth settles every waiting save through the resources manager before signing out', async () => {
+    createCwa({ storeName })
+    const settleEverything = vi.fn(() => Promise.resolve())
+    ResourcesManager.mock.results[0].value.settleEverything = settleEverything
+    await Auth.mock.calls[0][9]()
+    expect(settleEverything).toHaveBeenCalledOnce()
   })
 
   test('Admin is initialised and accessible', () => {
