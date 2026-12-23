@@ -504,7 +504,7 @@ describe('ListContent', () => {
       models.pageModel.value = 4
       mockRoute.query = { filter: 'abc' }
       await flushPromises()
-      expect(fetchMock.mock.calls.length).toBeGreaterThanOrEqual(2)
+      expect(models.pageModel.value).toBe(1)
     })
 
     test('does not reload when query is unchanged', async () => {
@@ -615,6 +615,89 @@ describe('ListContent', () => {
       mockRoute.query = { perPage: '20' }
       await flushPromises()
       expect(fetchMock.mock.calls.map(([{ path }]) => path)).toEqual(['/_/routes?perPage=20', '/_/routes?perPage=20&page=2', '/_/routes?perPage=20'])
+    })
+  })
+
+  describe('a filter or search changed after the first page', () => {
+    function landPageInTheAddress() {
+      return watch(models.pageModel, (page) => {
+        setTimeout(() => {
+          const { page: _, ...rest } = mockRoute.query
+          mockRoute.query = { ...rest, page: String(page) }
+        }, 5)
+      })
+    }
+
+    async function settleTheAddress() {
+      await flushPromises()
+      await new Promise(resolve => setTimeout(resolve, 20))
+      await flushPromises()
+    }
+
+    function startOn(query: Record<string, string>) {
+      mockRoute.query = query
+      models.pageModel.value = Number(query.page)
+      mountComponent()
+    }
+
+    test.each([
+      ['a search', { search: 'x' }, '/_/routes?perPage=20&search=x&page=1'],
+      ['a filter', { isTemplate: 'true' }, '/_/routes?perPage=20&isTemplate=true&page=1'],
+    ])('%s on page 2 reads the list once, for page 1', async (_, added, path) => {
+      mockCwa()
+      startOn({ perPage: '20', page: '2' })
+      await flushPromises()
+      const stop = landPageInTheAddress()
+      fetchMock.mockClear()
+
+      mockRoute.query = { ...mockRoute.query, ...added }
+      await settleTheAddress()
+      stop()
+
+      expect(models.pageModel.value).toBe(1)
+      expect(fetchMock.mock.calls.map(([{ path }]) => path)).toEqual([path])
+    })
+
+    test('a search on the first page reads it at once', async () => {
+      mockCwa()
+      startOn({ perPage: '20', page: '1' })
+      await flushPromises()
+      fetchMock.mockClear()
+
+      mockRoute.query = { ...mockRoute.query, search: 'x' }
+      await flushPromises()
+
+      expect(fetchMock.mock.calls.map(([{ path }]) => path)).toEqual(['/_/routes?perPage=20&page=1&search=x'])
+    })
+
+    test('moving to another page alone reads that page once', async () => {
+      mockCwa()
+      startOn({ perPage: '20', search: 'x', page: '2' })
+      await flushPromises()
+      const stop = landPageInTheAddress()
+      fetchMock.mockClear()
+
+      models.pageModel.value = 3
+      await settleTheAddress()
+      stop()
+
+      expect(fetchMock.mock.calls.map(([{ path }]) => path)).toEqual(['/_/routes?perPage=20&search=x&page=3'])
+    })
+
+    test('Back from a searched first page to the second page without it reads the second page once', async () => {
+      mockCwa()
+      startOn({ perPage: '20', search: 'x', page: '1' })
+      await flushPromises()
+      const stop = landPageInTheAddress()
+      fetchMock.mockClear()
+
+      models.pageModel.value = 2
+      mockRoute.query = { perPage: '20', page: '2' }
+      await settleTheAddress()
+      stop()
+
+      expect(models.pageModel.value).toBe(2)
+      expect(fetchMock.mock.calls.map(([{ path }]) => path)).toEqual(['/_/routes?perPage=20&page=2'])
     })
   })
 

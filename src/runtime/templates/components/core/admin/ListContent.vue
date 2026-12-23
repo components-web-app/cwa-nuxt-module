@@ -329,27 +329,21 @@ function getItemFromStore(item: CwaResource) {
   return storeItemData || item
 }
 
-watch(() => route.query, (newQuery, oldQuery) => {
-  const cleanPaginationFromQuery = (q: LocationQuery) => {
-    const cleanQuery = { ...q }
-    delete cleanQuery.perPage
-    delete cleanQuery.page
-    return cleanQuery
-  }
-  const cleanedOld = cleanPaginationFromQuery(oldQuery)
-  const cleanedNew = cleanPaginationFromQuery(newQuery)
-  if (JSON.stringify(cleanedOld) !== JSON.stringify(cleanedNew)) {
-    pageModel.value = 1
-  }
-}, {
-  deep: true,
-})
+function withoutPaging({ page: _page, perPage: _perPage, ...query }: LocationQuery) {
+  return JSON.stringify(query)
+}
 
-watch(() => route.query, (oldQuery, newQuery) => {
-  if (JSON.stringify(oldQuery) === JSON.stringify(newQuery) || requestPath() === lastRequestPath) {
+watch(() => route.query, (newQuery, oldQuery) => {
+  if (JSON.stringify(newQuery) === JSON.stringify(oldQuery)) {
     return
   }
-  reloadItems()
+  if (withoutPaging(newQuery) !== withoutPaging(oldQuery) && newQuery.page === oldQuery.page && pageModel.value !== 1) {
+    pageModel.value = 1
+    return
+  }
+  if (requestPath() !== lastRequestPath) {
+    reloadItems()
+  }
 })
 
 onMounted(() => {
