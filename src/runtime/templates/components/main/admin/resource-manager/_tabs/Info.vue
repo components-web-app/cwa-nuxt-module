@@ -177,11 +177,11 @@ async function deleteSelected(componentIri: string) {
     await $cwa.resourcesManager.deleteResource({ endpoint: componentIri, refreshEndpoints }, true)
     return { keptLive: liveIri }
   }
-  if (choice === 'here' && positionIri && trash.here) {
-    return moveToTrash(componentIri, name, [positionIri])
-  }
   if (choice === 'here' && positionIri) {
-    return removeFromLocation(positionIri, $cwa.admin.resourceStackManager.getClosestStackItemByType(CwaResourceTypes.COMPONENT_GROUP))
+    const removed = trash.here
+      ? await moveToTrash(componentIri, name, [positionIri])
+      : await removeFromLocation(positionIri, $cwa.admin.resourceStackManager.getClosestStackItemByType(CwaResourceTypes.COMPONENT_GROUP))
+    return removed === false ? false : { removedPosition: positionIri }
   }
   return false
 }
@@ -199,25 +199,27 @@ async function handleDelete() {
 
   disableButton.value = true
   const stackManager = $cwa.admin.resourceStackManager
-  const selected = stackManager.currentStackItem.value
   const release = $cwa.resourcesManager.holdEdits(iri.value, 'deleting')
   try {
     await $cwa.resourcesManager.settleAll(iri.value)
     const deleting = iri.value
+    const deleted = new Set(deleting ? $cwa.resources.findAllPublishableIris(deleting) : [])
     const result = deleting ? await deleteSelected(deleting) : false
     if (result === false) {
       return
     }
-    const stillSelected = stackManager.currentStackItem.value === selected
-    const keptLive = typeof result === 'object' && result && 'keptLive' in result ? result.keptLive : undefined
-    if (deleting && keptLive && !$cwa.resources.getResource(deleting).value?.data) {
-      if (stillSelected || stackManager.resourceStack.value.some(item => item.iri === deleting)) {
+    const outcome = typeof result === 'object' && result ? result : {}
+    const current = stackManager.currentStackItem.value?.iri
+    const selectsDeleted = !!current && deleted.has(current)
+    if (deleting && 'keptLive' in outcome && !$cwa.resources.getResource(deleting).value?.data) {
+      stackManager.followPublished(deleting, outcome.keptLive)
+      if (selectsDeleted) {
         stackManager.forcePublishedVersion.value = undefined
-        stackManager.followPublished(deleting, keptLive)
       }
       return
     }
-    if (stillSelected) {
+    const removedHere = 'removedPosition' in outcome && stackManager.getClosestStackItemByType(CwaResourceTypes.COMPONENT_POSITION) === outcome.removedPosition
+    if ('removedPosition' in outcome ? removedHere : selectsDeleted) {
       $cwa.admin.emptyStack()
     }
   }

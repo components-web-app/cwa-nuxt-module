@@ -14,7 +14,7 @@ import FetchStatusManager from '#cwa/api/fetcher/fetch-status-manager'
 import Fetcher from '#cwa/api/fetcher/fetcher'
 import { Resources } from '#cwa/resources/resources'
 import { ResourcesManager } from '#cwa/resources/resources-manager'
-import { ResourceTypeFromIri } from '#cwa/resources/resource-utils'
+import { CwaResourceTypes, ResourceTypeFromIri } from '#cwa/resources/resource-utils'
 import Admin from '#cwa/admin/admin'
 import { ComponentGroupReorders } from '#cwa/admin/reorder/component-group-reorder'
 import { useCwaResource } from '#cwa/composables/cwa-resource'
@@ -107,7 +107,7 @@ function createApi() {
 
 let wrappers: VueWrapper<any>[] = []
 
-async function openPageWithDraftSelected() {
+async function openPageWithDraftSelected({ places = 1 }: { places?: number } = {}) {
   ResourceTypeFromIri.setPathPrefix(undefined)
   setActivePinia(createPinia())
   const api = createApi()
@@ -134,14 +134,15 @@ async function openPageWithDraftSelected() {
     isStaticRender: false,
     addUniquePromise: async (_group: string, _key: string, fn: () => Promise<void>) => fn(),
     fetchResource: (event: any) => fetcher.fetchResource(event),
-    fetch: () => ({ response: Promise.resolve({ _data: { positionCount: 1, pageDataCount: 0, total: 1 } }), headers: {} }),
+    fetch: () => ({ response: Promise.resolve({ _data: { positionCount: places, pageDataCount: 0, total: places } }), headers: {} }),
   }
   await fetcher.fetchRoute({ path: '/', params: {}, matched: [{}], meta: { cwa: { fetch: true } }, query: {}, fullPath: '/' } as never)
   admin.toggleEdit(true)
   wrappers.push(mount(ComponentGroup, { props: { reference: 'top', location: PAGE }, attachTo: document.body, global: { components: { CwaComponentTitle } } }))
   await vi.waitFor(() => expect(document.body.textContent).toContain('Draft title'))
   const stackManager = admin.resourceStackManager
-  const select = () => stackManager.selectStack([{ iri: DRAFT, domElements: ref([document.querySelector('h2') as HTMLElement]), childIris: ref([]) }], 'page')
+  const level = (at: string) => ({ iri: at, domElements: ref([document.querySelector('h2') as HTMLElement]), childIris: ref([]) })
+  const select = () => stackManager.selectStack([level(DRAFT), level(POSITION), level(GROUP)], 'page')
   await select()
   expect(stackManager.currentIri.value).toBe(DRAFT)
   const info = mount(InfoTab, { attachTo: document.body })
@@ -233,6 +234,68 @@ describe('a click straight after Permanently delete draft (#857)', () => {
     await vi.waitFor(() => expect(document.body.textContent).not.toContain('title'))
     await flushPromises()
     expect(stackManager.currentIri.value).toBeUndefined()
+  })
+
+  test.each([
+    ['Permanently delete, which deletes it everywhere', 1, 'go'],
+    ['Remove from here', 2, 'extra'],
+  ])('clicking the same component again while %s is sent still ends the selection', async (_label, places, choice) => {
+    confirm.confirmChoice.mockResolvedValueOnce(choice)
+    const { api, stackManager, info, select } = await openPageWithDraftSelected({ places })
+    await permanentlyDeleteDraft(info)
+
+    await select()
+    expect(stackManager.currentIri.value).toBe(DRAFT)
+    api.state.deleteAnswer.open()
+
+    await vi.waitFor(() => expect(confirm.confirmChoice).toHaveBeenCalled())
+    await vi.waitFor(() => expect(stackManager.currentIri.value).toBeUndefined())
+  })
+
+  test('clicking the same component again by its live address while Permanently delete is sent still ends the selection', async () => {
+    confirm.confirmChoice.mockResolvedValueOnce('go')
+    const { api, stackManager, info } = await openPageWithDraftSelected()
+    await permanentlyDeleteDraft(info)
+
+    await stackManager.selectStack([LIVE, POSITION, GROUP].map(at => ({ iri: at, domElements: ref([document.querySelector('h2') as HTMLElement]), childIris: ref([]) })), 'page')
+    expect(stackManager.currentIri.value).toBe(DRAFT)
+    api.state.deleteAnswer.open()
+
+    await vi.waitFor(() => expect(document.body.textContent).not.toContain('title'))
+    await flushPromises()
+    expect(stackManager.showManager.value).toBe(false)
+  })
+
+  test('selecting the same component in another place while Remove from here is sent keeps it selected there', async () => {
+    confirm.confirmChoice.mockResolvedValueOnce('extra')
+    const { api, stackManager, info } = await openPageWithDraftSelected({ places: 2 })
+    await permanentlyDeleteDraft(info)
+
+    const elsewhere = '/_/component_positions/elsewhere'
+    await stackManager.selectStack([DRAFT, elsewhere, GROUP].map(at => ({ iri: at, domElements: ref([document.querySelector('h2') as HTMLElement]), childIris: ref([]) })), 'page')
+    api.state.deleteAnswer.open()
+
+    await vi.waitFor(() => expect(info.find('[data-testid="component-delete"] button').attributes('aria-busy')).toBeUndefined())
+    await flushPromises()
+    expect(stackManager.currentIri.value).toBe(DRAFT)
+    expect(stackManager.getClosestStackItemByType(CwaResourceTypes.COMPONENT_POSITION)).toBe(elsewhere)
+  })
+
+  test('a new selection inside the deleted draft keeps the draft or live choice made on it', async () => {
+    const { api, stackManager, info } = await openPageWithDraftSelected()
+    await permanentlyDeleteDraft(info)
+
+    await stackManager.selectStack([{ iri: '/component/titles/inner', domElements: ref([document.querySelector('h2') as HTMLElement]), childIris: ref([]) }, { iri: DRAFT, domElements: ref([]), childIris: ref([]) }], 'page')
+    await flushPromises()
+    stackManager.forcePublishedVersion.value = false
+    await flushPromises()
+    expect(stackManager.forcePublishedVersion.value).toBe(false)
+    api.state.deleteAnswer.open()
+
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Live title'))
+    await flushPromises()
+    expect(stackManager.forcePublishedVersion.value).toBe(false)
+    expect(stackManager.resourceStack.value.map(item => item.iri)).toEqual(['/component/titles/inner', LIVE])
   })
 
   test('the page counts as loading while the deleted draft\'s position is read again, the moment Done must still work', async () => {

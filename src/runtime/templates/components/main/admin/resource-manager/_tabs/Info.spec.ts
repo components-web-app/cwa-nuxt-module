@@ -32,6 +32,7 @@ const mockCwa = {
   resources: {
     isDataPage: computed(() => false),
     getRefreshEndpointsForDelete: vi.fn(() => ['/_/component_positions/p1']),
+    findAllPublishableIris: (id: string) => [id],
     getResource: (id: string) => computed(() => storedResources.has(id) ? { data: storedResources.get(id) } : undefined),
     pageDataIriOf: (id: string) => computed(() => id === '/_/component_positions/dynamic' ? '/page_data/pd1' : undefined),
   },
@@ -57,8 +58,7 @@ const mockCwa = {
       getClosestStackItemByType: vi.fn((type: string) => closestStackItems.get(type)),
       isComponentGroupDisabled: () => false,
       currentIri: iri,
-      currentStackItem: computed(() => ({ displayName: 'Text' })),
-      resourceStack: computed(() => []),
+      currentStackItem: computed(() => ({ displayName: 'Text', iri: iri.value })),
       forcePublishedVersion: ref<boolean | undefined>(false),
       followPublished: vi.fn(),
     },
