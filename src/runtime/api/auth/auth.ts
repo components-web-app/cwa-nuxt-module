@@ -242,9 +242,9 @@ export default class Auth {
     const cancelledReads = this.fetcher.cancelReads()
     try {
       let timer: ReturnType<typeof setTimeout> | undefined
-      await Promise.race([this.settleWrites().catch(() => {}), new Promise((resolve) => {
+      await (this.cwaFetch.writesHeld || Promise.race([this.settleWrites().catch(() => {}), new Promise((resolve) => {
         timer = setTimeout(resolve, SIGN_OUT_SETTLE_MS)
-      })])
+      })]))
       clearTimeout(timer)
       for (const wait of [...SIGN_OUT_RETRY_DELAYS, undefined]) {
         try {

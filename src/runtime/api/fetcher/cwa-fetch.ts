@@ -139,6 +139,11 @@ export default class CwaFetch {
     this.writes.held = until
   }
 
+  /** @internal */
+  public get writesHeld() {
+    return !!this.writes.held
+  }
+
   public markUnstorable() {
     this.cacheState.storable = false
   }

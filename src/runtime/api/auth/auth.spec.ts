@@ -739,6 +739,20 @@ describe('Auth', () => {
       await signingOut
     })
 
+    test('while the session lock holds writes, sign-out sends no waiting save and goes at once, as a held save would only wait out its 10 seconds', async () => {
+      vi.useFakeTimers()
+      const settleWrites = vi.fn(() => new Promise(() => {}))
+      const { auth, cwaFetch } = createAuth(settleWrites)
+      cwaFetch.fetch = vi.fn().mockResolvedValue(undefined)
+      Object.defineProperty(cwaFetch, 'writesHeld', { get: () => true })
+
+      const signingOut = auth.signOut()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(cwaFetch.fetch).toHaveBeenCalledExactlyOnceWith('/logout', { method: 'POST' })
+      expect(settleWrites).not.toHaveBeenCalled()
+      await signingOut
+    })
+
     test('a save that fails still signs out, as the field already shows the failure', async () => {
       const { auth, cwaFetch } = createAuth(() => Promise.reject(new Error('refused')))
       cwaFetch.fetch = vi.fn().mockResolvedValue(undefined)

@@ -1,5 +1,5 @@
 // The ResourcesManager service ($cwa.resourcesManager): creates, updates, deletes and orders resources through the API.
-import { carryTypingToLive, changedContentOf, editedIri } from './model-editors'
+import { carryTypingToLive, changedContentOf, editedIri, forgetEditedIri } from './model-editors'
 import { computed, nextTick, reactive, ref, shallowReactive, watch } from 'vue'
 import type { App, ComputedRef, Ref } from 'vue'
 import type { FetchError } from 'ofetch'
@@ -270,7 +270,7 @@ export class ResourcesManager {
     let next: string[]
     while ((next = this.resourcesStore.findAllPublishableIris(iri).filter(at => !settled.has(at))).length) {
       next.forEach(at => settled.add(at))
-      await Promise.all(next.map(at => this.settleUpdates(at)))
+      await Promise.all(next.map(at => this.settleUpdates(at, false)))
     }
   }
 
@@ -379,7 +379,16 @@ export class ResourcesManager {
       const $cwa = this.resourcesStore.getResource(iri)?.data ? undefined : this.vueApp.config.globalProperties.$cwa
       const draftNow = $cwa && this.resourcesStore.publishedToDraftIris[editedIri($cwa, iri)]
       if (draftNow) {
-        return this.update({ ...event, endpoint: event.endpoint.replace(iri, draftNow) }, hold)
+        const moved = this.holdEdits(draftNow, 'publishing')
+        try {
+          return await this.update({ ...event, endpoint: event.endpoint.replace(iri, draftNow) }, () => {
+            moved()
+            hold?.()
+          })
+        }
+        finally {
+          moved()
+        }
       }
     }
     else {
@@ -712,6 +721,8 @@ export class ResourcesManager {
   }
 
   public clearAddResource() {
+    const $cwa = this.vueApp.config.globalProperties.$cwa
+    $cwa && forgetEditedIri($cwa, NEW_RESOURCE_IRI)
     this._addResourceEvent.value = undefined
     this.clearAddResourceEventResource()
   }
@@ -824,6 +835,8 @@ export class ResourcesManager {
           return created
         })
       : await this.createResource(createResourceEvent)
+    const $cwa = this.vueApp.config.globalProperties.$cwa
+    newResource && $cwa && carryTypingToLive($cwa, NEW_RESOURCE_IRI, newResource['@id'])
 
     const pageDataIri = addEvent.pageDataProperty ? this.resources.pageDataIriOf(addEvent.targetIri).value : undefined
     if (newResource && addEvent.pageDataProperty && pageDataIri) {

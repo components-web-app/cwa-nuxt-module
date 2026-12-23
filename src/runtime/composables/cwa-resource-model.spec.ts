@@ -1,8 +1,10 @@
 // @vitest-environment happy-dom
 import { describe, expect, test, vi, beforeAll, beforeEach, afterEach } from 'vitest'
-import { ref, nextTick, onBeforeUnmount, shallowRef } from 'vue'
+import { effectScope, ref, nextTick, onBeforeUnmount, shallowRef } from 'vue'
 import { useCwaResourceModel } from '#cwa/composables/cwa-resource-model'
 import type { ModelEditor } from '#cwa/resources/model-editors'
+import { carryTypingToLive } from '#cwa/resources/model-editors'
+import { useCwa } from '#cwa/composables/cwa'
 import { CwaServices } from '#cwa/cwa-services'
 import { fakeSetFieldState } from '../../../test/utils/fake-field-states'
 
@@ -119,18 +121,62 @@ describe('useCwaResourceModel', () => {
   })
 
   describe('while its resource is being published, deleted or added', () => {
-    test('typing is refused and the field says why, so nothing typed meanwhile is lost or saved behind the action', async () => {
+    test('a write while busy is kept and sent only once the action has finished, so a field that does not read busy never loses typing or saves behind the action', async () => {
       mockGetResource.mockReturnValue(ref({ data: { '@id': '/my/resource', 'title': 'stored' } }))
-      const { model, busy: fieldBusy } = useCwaResourceModel(iri, 'title')
+      const scope = effectScope()
+      const { model, busy: fieldBusy } = scope.run(() => useCwaResourceModel(iri, 'title'))!
       busy.value = { iri: '/my/resource', reason: 'publishing' }
       expect(fieldBusy.value).toBe('publishing')
       model.value = 'typed during publish'
-      expect(model.value).toBe('stored')
+      await nextTick()
+      expect(model.value).toBe('typed during publish')
+      expect(pendingUpdates.get('/my/resource')).toBeUndefined()
       await vi.advanceTimersByTimeAsync(1000)
       expect(mockUpdateResource).not.toHaveBeenCalled()
       busy.value = undefined
-      model.value = 'typed after'
-      expect(model.value).toBe('typed after')
+      await nextTick()
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(mockUpdateResource).toHaveBeenCalledOnce()
+      expect(mockUpdateResource).toHaveBeenCalledWith(expect.objectContaining({ data: { title: 'typed during publish' } }))
+      scope.stop()
+    })
+
+    test('a write while busy is not sent by the action\'s own flush, so it is never published with it', async () => {
+      mockGetResource.mockReturnValue(ref({ data: { '@id': '/my/resource', 'title': 'stored' } }))
+      const scope = effectScope()
+      const { model } = scope.run(() => useCwaResourceModel(iri, 'title'))!
+      model.value = 'typed before'
+      await nextTick()
+      busy.value = { iri: '/my/resource', reason: 'publishing' }
+      model.value = 'typed during'
+      await nextTick()
+      await pendingUpdates.get('/my/resource')?.()
+      await microtasks()
+      expect(mockUpdateResource).toHaveBeenCalledOnce()
+      expect(mockUpdateResource).toHaveBeenCalledWith(expect.objectContaining({ data: { title: 'typed before' } }))
+      scope.stop()
+    })
+
+    test('a write held while Add creates the component is sent to the created component, never to __new__', async () => {
+      let created = false
+      mockGetResource.mockImplementation((at: string) => ref(at === '/component/created' && created
+        ? { data: { '@id': '/component/created', 'title': 'stored' } }
+        : at === '__new__' && !created ? { data: { '@id': '__new__', 'title': '', '_metadata': { persisted: false } } } : undefined))
+      iri.value = '__new__'
+      mockEndpoint.value = '__new__'
+      const scope = effectScope()
+      const { model } = scope.run(() => useCwaResourceModel(iri, 'title'))!
+      busy.value = { iri: '__new__', reason: 'adding' }
+      model.value = 'typed while adding'
+      await nextTick()
+      created = true
+      carryTypingToLive(useCwa() as never, '__new__', '/component/created')
+      busy.value = undefined
+      await nextTick()
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(mockUpdateResource).toHaveBeenCalledOnce()
+      expect(mockUpdateResource).toHaveBeenCalledWith(expect.objectContaining({ endpoint: '/component/created', data: { title: 'typed while adding' } }))
+      scope.stop()
     })
 
     test('what was typed before the action still goes when the action flushes it', async () => {

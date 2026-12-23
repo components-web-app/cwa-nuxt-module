@@ -115,6 +115,10 @@ export function carryTypingToLive($cwa: Cwa, draftIri: string, liveIri: string) 
   editorsOf($cwa).forEach(editor => editor.carryTo(draftIri, liveIri))
 }
 
+export function forgetEditedIri($cwa: Cwa, iri: string) {
+  wentLiveDrafts($cwa).delete(iri)
+}
+
 export function editedIri($cwa: Cwa, iri: string) {
   return wentLiveDrafts($cwa).get(iri) ?? iri
 }
