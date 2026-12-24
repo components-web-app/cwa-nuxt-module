@@ -131,7 +131,7 @@ describe('ResourcesManager tells the bar when a whole-resource write of a resour
     const { fetch, manager, seed } = setup()
     seed({ '@id': PAGE, '@type': 'Page', 'title': 'Old', '_metadata': { persisted: true } })
     const writeSaved = vi.fn()
-    manager.onWriteSaved(writeSaved)
+    manager.onWriteSucceeded(writeSaved)
     const saved = { '@id': PAGE, '@type': 'Page', 'title': 'Old', '_metadata': { persisted: true } }
     fetch.mockResolvedValueOnce(saved)
     fetch.mockResolvedValueOnce(saved)
@@ -152,8 +152,8 @@ describe('ResourcesManager tells the bar when a whole-resource write of a resour
     seed({ '@id': PAGE, '@type': 'Page', 'title': 'Old', '_metadata': { persisted: true } })
     const first = vi.fn()
     const second = vi.fn()
-    manager.onWriteSaved(first)
-    const removeSecond = manager.onWriteSaved(second)
+    manager.onWriteSucceeded(first)
+    const removeSecond = manager.onWriteSucceeded(second)
     fetch.mockResolvedValue({ '@id': PAGE, '@type': 'Page', 'title': 'Old', '_metadata': { persisted: true } })
 
     await manager.updateResource({ endpoint: PAGE, data: { title: 'Old' } })

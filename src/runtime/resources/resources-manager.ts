@@ -91,7 +91,7 @@ export class ResourcesManager {
   private readonly _resourcesStore: CwaResourcesStoreInterface
   private readonly _errorStore: CwaErrorStoreInterface
   private readonly preconditionFailedHandlers = new Set<(event: ApiResourceEvent, iri: string, resource: CwaResource) => boolean>()
-  private readonly writeSavedHandlers = new Set<(event: DataApiResourceEvent) => void>()
+  private readonly writeSucceededHandlers = new Set<(event: DataApiResourceEvent) => void>()
 
   constructor(
     cwaFetch: CwaFetch,
@@ -578,7 +578,7 @@ export class ResourcesManager {
         await event.saveCompleteFn(resource as CwaResource | undefined)
       }
       if ('data' in event && !event.onRequest) {
-        this.writeSavedHandlers.forEach(handler => handler(event))
+        this.writeSucceededHandlers.forEach(handler => handler(event))
       }
       return resource
     }
@@ -605,10 +605,10 @@ export class ResourcesManager {
   }
 
   /** @internal */
-  public onWriteSaved(handler: (event: DataApiResourceEvent) => void) {
-    this.writeSavedHandlers.add(handler)
+  public onWriteSucceeded(handler: (event: DataApiResourceEvent) => void) {
+    this.writeSucceededHandlers.add(handler)
     return () => {
-      this.writeSavedHandlers.delete(handler)
+      this.writeSucceededHandlers.delete(handler)
     }
   }
 

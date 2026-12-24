@@ -175,6 +175,21 @@ describe('Admin class', () => {
     expect(updated.mock.calls).toEqual([[{ iri: '/c' }]])
   })
 
+  test('the deprecated emitRedraw still asks for a redraw, and warns once in development', () => {
+    vi.stubEnv('DEV', true)
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    admin = createAdmin()
+    const redraw = vi.spyOn(admin, 'redrawFocus')
+
+    admin.emitRedraw()
+    admin.emitRedraw()
+
+    expect(redraw).toHaveBeenCalledTimes(2)
+    expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('redrawFocus()'))
+    warn.mockRestore()
+    vi.unstubAllEnvs()
+  })
+
   describe('the deprecated eventBus', () => {
     test('warns once in development, naming what replaces it', () => {
       vi.stubEnv('DEV', true)

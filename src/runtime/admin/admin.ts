@@ -87,6 +87,7 @@ export default class Admin {
 
   /** @deprecated use redrawFocus() */
   public emitRedraw() {
+    this.events.deprecated('$cwa.admin.emitRedraw()', '$cwa.admin.redrawFocus()')
     this.redrawFocus()
   }
 
