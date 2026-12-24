@@ -362,9 +362,9 @@ describe('Cwa class test', () => {
   })
 
   test('Mercure instance created and accessible', () => {
-    createCwa({ storeName })
+    const $cwa = createCwa({ storeName })
     const stores = Storage.mock.results[0].value.stores
-    expect(Mercure).toBeCalledWith(stores.mercure, stores.resources, stores.fetcher, requestNuxtApp)
+    expect(Mercure).toBeCalledWith(stores.mercure, stores.resources, stores.fetcher, requestNuxtApp, $cwa.events)
     expect(Mercure.mock.results[0].value.setFetcher).toBeCalledWith(Fetcher.mock.results[0].value)
     expect(Mercure.mock.results[0].value.setRequestCount).toBeCalledWith(ResourcesManager.mock.results[0].value.requestCount)
   })
@@ -400,7 +400,7 @@ describe('Cwa class test', () => {
   test('Admin is initialised and accessible', () => {
     const $cwa = createCwa({ storeName })
     const stores = Storage.mock.results[0].value.stores
-    expect(Admin).toBeCalledWith(stores.admin, stores.resources, Resources.mock.results[0].value, requestNuxtApp.vueApp)
+    expect(Admin).toBeCalledWith(stores.admin, stores.resources, Resources.mock.results[0].value, requestNuxtApp.vueApp, $cwa.events)
     expect($cwa.admin).toBe(Admin.mock.results[0].value)
   })
 

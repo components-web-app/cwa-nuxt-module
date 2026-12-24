@@ -1,13 +1,14 @@
 import { describe, expect, test, vi, beforeEach } from 'vitest'
 import type { Mock } from 'vitest'
 import type { App } from 'vue'
-import mitt from 'mitt'
 import { AdminStore } from '../storage/stores/admin/admin-store'
 import { ResourcesStore } from '../storage/stores/resources/resources-store'
 import { Resources } from '../resources/resources'
 import Admin from './admin'
 import ResourceStackManager from './resource-stack-manager'
 import { mockedInstance } from '../../../test/utils/mocked-instance'
+import { CwaEvents } from '#cwa/events/cwa-events'
+import { CWA_EVENTS } from '#cwa/events/event-map'
 
 vi.mock('./resource-manager', () => {
   return {
@@ -54,18 +55,10 @@ vi.mock('../storage/stores/resources/resources-store', () => {
   }
 })
 
-vi.mock('mitt', () => {
-  return {
-    default: vi.fn(() => ({
-      on: vi.fn(),
-    })),
-  }
-})
-
 const vueApp = { name: 'VUE_APP' } as unknown as App
 
-function createAdmin() {
-  return new Admin(new AdminStore('storeName'), new ResourcesStore('storeName'), mockedInstance(Resources), vueApp)
+function createAdmin(events = new CwaEvents(CWA_EVENTS)) {
+  return new Admin(new AdminStore('storeName'), new ResourcesStore('storeName'), mockedInstance(Resources), vueApp, events)
 }
 
 describe('Admin class', () => {
@@ -116,15 +109,144 @@ describe('Admin class', () => {
 
     expect(admin.adminStore).toBe(mockStore)
   })
-  test('event bus was created AND accessible via getter', () => {
-    const mockMitt = { mock: 'mitt', on: vi.fn() }
-
-    mitt.mockReturnValueOnce(mockMitt)
-
+  test('selectResource and reorder reach their listeners until each remover runs', () => {
     admin = createAdmin()
+    const selected = vi.fn()
+    const reordered = vi.fn()
+    const stopSelected = admin.onSelectResource(selected)
+    const stopReordered = admin.onReorder(reordered)
 
-    expect(mitt).toHaveBeenCalled()
-    expect(admin.eventBus).toEqual(mockMitt)
+    admin.selectResource('/a')
+    admin.reorder({ positionIri: '/p', location: 'next' })
+    stopSelected()
+    stopReordered()
+    admin.selectResource('/b')
+    admin.reorder({ positionIri: '/p', location: 'previous' })
+
+    expect(selected.mock.calls).toEqual([['/a']])
+    expect(reordered.mock.calls).toEqual([[{ positionIri: '/p', location: 'next' }]])
+  })
+
+  test('a component mounting asks for a redraw', () => {
+    const events = new CwaEvents(CWA_EVENTS)
+    admin = createAdmin(events)
+    const redrawn = vi.fn()
+    admin.onRedrawFocus(redrawn)
+
+    events.tell('cwa:admin:component:mounted', { iri: '/a', manageable: false })
+
+    expect(redrawn).toHaveBeenCalledOnce()
+  })
+
+  test('redrawFocus is throttled to one redraw at once and one at the end of 40ms', () => {
+    vi.useFakeTimers()
+    const events = new CwaEvents(CWA_EVENTS)
+    admin = createAdmin(events)
+    const redrawn = vi.fn()
+    const stop = admin.onRedrawFocus(redrawn)
+
+    admin.redrawFocus()
+    admin.emitRedraw()
+    admin.redrawFocus()
+    expect(redrawn).toHaveBeenCalledOnce()
+    vi.advanceTimersByTime(40)
+    expect(redrawn).toHaveBeenCalledTimes(2)
+
+    stop()
+    admin.redrawFocus()
+    vi.advanceTimersByTime(40)
+    expect(redrawn).toHaveBeenCalledTimes(2)
+    vi.useRealTimers()
+  })
+
+  test('componentMounted and componentUpdated are told on the dispatcher', () => {
+    const events = new CwaEvents(CWA_EVENTS)
+    admin = createAdmin(events)
+    const mounted = vi.fn()
+    const updated = vi.fn()
+    events.on('cwa:admin:component:mounted', mounted)
+    events.on('cwa:admin:component:updated', updated)
+
+    admin.componentMounted('/a')
+    admin.componentMounted('/b', true)
+    admin.componentUpdated('/c')
+
+    expect(mounted.mock.calls).toEqual([[{ iri: '/a', manageable: false }], [{ iri: '/b', manageable: true }]])
+    expect(updated.mock.calls).toEqual([[{ iri: '/c' }]])
+  })
+
+  describe('the deprecated eventBus', () => {
+    test('warns once in development, naming what replaces it', () => {
+      vi.stubEnv('DEV', true)
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      admin = createAdmin()
+
+      void admin.eventBus
+      void admin.eventBus
+
+      expect(warn).toHaveBeenCalledOnce()
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('useCwaEvents()'))
+      warn.mockRestore()
+      vi.unstubAllEnvs()
+    })
+
+    test('its listeners hear each event under its old name until off removes them', () => {
+      const events = new CwaEvents(CWA_EVENTS)
+      admin = createAdmin(events)
+      const heard: unknown[] = []
+      const handlers = {
+        manageableComponentMounted: (iri: string) => heard.push(['manageable', iri]),
+        componentMounted: (iri: string) => heard.push(['mounted', iri]),
+        componentUpdated: (iri: string) => heard.push(['updated', iri]),
+        selectResource: (iri: string) => heard.push(['select', iri]),
+        reorder: (event: unknown) => heard.push(['reorder', event]),
+      }
+      for (const [name, handler] of Object.entries(handlers)) {
+        admin.eventBus.on(name as never, handler as never)
+      }
+
+      admin.componentMounted('/a', true)
+      admin.componentMounted('/b')
+      admin.componentUpdated('/c')
+      admin.selectResource('/d')
+      admin.reorder({ positionIri: '/p', location: 1 })
+      for (const [name, handler] of Object.entries(handlers)) {
+        admin.eventBus.off(name as never, handler as never)
+      }
+      admin.componentMounted('/a', true)
+      admin.selectResource('/d')
+
+      expect(heard).toEqual([['manageable', '/a'], ['mounted', '/b'], ['updated', '/c'], ['select', '/d'], ['reorder', { positionIri: '/p', location: 1 }]])
+    })
+
+    test('what is emitted on it reaches the new listeners', () => {
+      const events = new CwaEvents(CWA_EVENTS)
+      admin = createAdmin(events)
+      const mounted = vi.fn()
+      const updated = vi.fn()
+      const selected = vi.fn()
+      const reordered = vi.fn()
+      const redrawn = vi.fn()
+      events.on('cwa:admin:component:mounted', mounted)
+      events.on('cwa:admin:component:updated', updated)
+      admin.onSelectResource(selected)
+      admin.onReorder(reordered)
+      admin.onRedrawFocus(redrawn)
+
+      admin.eventBus.emit('manageableComponentMounted', '/a')
+      admin.eventBus.emit('componentMounted', '/b')
+      admin.eventBus.emit('componentUpdated', '/c')
+      admin.eventBus.emit('selectResource', '/d')
+      admin.eventBus.emit('reorder', { positionIri: '/p', location: 'next' })
+      redrawn.mockClear()
+      admin.eventBus.emit('redrawFocus')
+
+      expect(mounted.mock.calls).toEqual([[{ iri: '/a', manageable: true }], [{ iri: '/b', manageable: false }]])
+      expect(updated.mock.calls).toEqual([[{ iri: '/c' }]])
+      expect(selected.mock.calls).toEqual([['/d']])
+      expect(reordered.mock.calls).toEqual([[{ positionIri: '/p', location: 'next' }]])
+      expect(redrawn).toHaveBeenCalledOnce()
+    })
   })
 
   test('should have component manager created', () => {

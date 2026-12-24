@@ -12,6 +12,8 @@ import type Fetcher from '../fetcher/fetcher'
 import type { MercureSink } from './mercure-client'
 import type { GoLiveHeaders } from './go-live'
 import { useProcess } from '#cwa/utils/process'
+import { CwaEvents } from '#cwa/events/cwa-events'
+import { CWA_EVENTS } from '#cwa/events/event-map'
 
 export default class Mercure {
   private fetcher?: Fetcher
@@ -21,12 +23,10 @@ export default class Mercure {
   private readonly resourcesStore: CwaResourcesStoreInterface
   private readonly fetcherStore: CwaFetcherStoreInterface
   private readonly client = lazyImport(() => import('./mercure-client').then(({ default: MercureClient }) => {
-    const client = new MercureClient(this.mercureStoreDefinition, this.resourcesStoreDefinition, this.fetcherStoreDefinition)
+    const client = new MercureClient(this.mercureStoreDefinition, this.resourcesStoreDefinition, this.fetcherStoreDefinition, this.events, iri => this.goLive.loaded?.pushed(iri))
     this.fetcher && client.setFetcher(this.fetcher)
     this.requestCount && client.setRequestCount(this.requestCount)
     client.setSink(this.sink)
-    client.onLinkHeader = (link, answeredBy) => this.setMercureHubFromLinkHeader(link, answeredBy)
-    client.onPushed = iri => this.goLive.loaded?.pushed(iri)
     return client
   }))
 
@@ -40,7 +40,9 @@ export default class Mercure {
     private readonly resourcesStoreDefinition: ResourcesStore,
     private readonly fetcherStoreDefinition: FetcherStore,
     private readonly nuxtApp: NuxtApp,
+    private readonly events = new CwaEvents(CWA_EVENTS),
   ) {
+    events.on('cwa:mercure:discovered', ({ link, answeredBy }) => this.setMercureHubFromLinkHeader(link, answeredBy))
     this.mercureStore = mercureStoreDefinition.useStore()
     this.resourcesStore = resourcesStoreDefinition.useStore()
     this.fetcherStore = fetcherStoreDefinition.useStore()

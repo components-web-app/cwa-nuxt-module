@@ -18,6 +18,7 @@ import { axe } from '../../../../../../../test/utils/axe'
 import { drag, onPhone, stubVisualViewport } from '../../../../../../../test/utils/sheet-media'
 import { fakeSetFieldState } from '../../../../../../../test/utils/fake-field-states'
 import { CwaServices } from '#cwa/cwa-services'
+import { fakeAdmin } from '../../../../../../../test/utils/fake-admin'
 
 vi.mock('#cwa/templates/components/main/admin/resource-manager/_parts/ClonePlacementMenu.vue', () => ({
   __esModule: true,
@@ -116,13 +117,15 @@ function makeCwa(opts: {
   stackManager?: ReturnType<typeof makeStackManager>
 } = {}) {
   const stackManager = opts.stackManager ?? makeStackManager()
+  const { admin, events } = fakeAdmin()
   return {
     services: new CwaServices(),
+    events,
     navigationDisabled: opts.navigationDisabled ?? opts.isEditing ?? false,
     admin: {
+      ...admin,
       isEditing: opts.isEditing ?? false,
       resourceStackManager: stackManager,
-      emitRedraw: vi.fn(),
       emptyStack: vi.fn(() => {
         stackManager.showManager.value = false
       }),
@@ -2111,27 +2114,27 @@ describe('ResourceManager', () => {
       cwaState.cwa = cwa
       const wrapper = await mountManager()
 
-      expect(addSpy).toHaveBeenCalledWith('resize', cwa.admin.emitRedraw, false)
+      expect(addSpy).toHaveBeenCalledWith('resize', cwa.admin.redrawFocus, false)
       expect(addSpy).toHaveBeenCalledWith('mousedown', expect.any(Function))
 
       wrapper.unmount()
-      expect(removeSpy).toHaveBeenCalledWith('resize', cwa.admin.emitRedraw)
+      expect(removeSpy).toHaveBeenCalledWith('resize', cwa.admin.redrawFocus)
     })
 
     test('returning to the window redraws the outlines, while mounted', async () => {
       const cwa = makeCwa()
       cwaState.cwa = cwa
       const wrapper = await mountManager()
-      vi.mocked(cwa.admin.emitRedraw).mockClear()
+      vi.mocked(cwa.admin.redrawFocus).mockClear()
 
       window.dispatchEvent(new Event('focus'))
       document.dispatchEvent(new Event('visibilitychange'))
-      expect(cwa.admin.emitRedraw).toHaveBeenCalledTimes(2)
+      expect(cwa.admin.redrawFocus).toHaveBeenCalledTimes(2)
 
       wrapper.unmount()
       window.dispatchEvent(new Event('focus'))
       document.dispatchEvent(new Event('visibilitychange'))
-      expect(cwa.admin.emitRedraw).toHaveBeenCalledTimes(2)
+      expect(cwa.admin.redrawFocus).toHaveBeenCalledTimes(2)
     })
   })
 
@@ -2283,7 +2286,7 @@ describe('ResourceManager on a short screen (#659)', () => {
     expect(wrapper.get('[data-testid="manager-bar"]').classes()).toContain('cwa:translate-y-full')
     expect(spacerHeight(wrapper)).toBe('0px')
     expect(bars.headerTucked.value).toBe(false)
-    expect(cwaState.cwa.admin.emitRedraw).toHaveBeenCalled()
+    expect(cwaState.cwa.admin.redrawFocus).toHaveBeenCalled()
     expect(await axe(wrapper.get('[data-testid="manager-bar"]').element as HTMLElement)).toHaveNoViolations()
 
     bars.show('manager')

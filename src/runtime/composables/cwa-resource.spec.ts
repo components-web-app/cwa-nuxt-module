@@ -6,6 +6,7 @@ import * as vue from 'vue'
 import * as cwaComposable from '#cwa/composables/cwa'
 import * as cwaResourceManageable from '#cwa/composables/internal/cwa-resource-manageable'
 import { useCwaResource } from '#cwa/composables/cwa-resource'
+import { fakeAdmin } from '../../../test/utils/fake-admin'
 
 vi.mock('vue', async () => {
   const mod = await vi.importActual<typeof import('vue')>('vue')
@@ -18,15 +19,13 @@ vi.mock('vue', async () => {
 
 describe('CWA resources composable', () => {
   const mockManager = { mock: 'manager' }
+  const { admin, events } = fakeAdmin()
   const mockCwa = {
     auth: {
       canEdit: ref(true),
     },
-    admin: {
-      eventBus: {
-        emit: vi.fn(),
-      },
-    },
+    admin,
+    events,
     resources: {
       getResource: vi.fn(),
     },
@@ -54,19 +53,23 @@ describe('CWA resources composable', () => {
   test.each([
     {
       disabled: true,
-      eventName: 'componentMounted',
+      manageable: false,
     },
     {
       disabled: false,
-      eventName: 'manageableComponentMounted',
+      manageable: true,
     },
-  ])('should emit correct eventbus event on mounted if manager is disabled', ({ disabled, eventName }) => {
+  ])('on mounted, tells the component mounted, manageable only when its manager is not disabled (disabled: $disabled)', ({ disabled, manageable }) => {
     vi.spyOn(cwaResourceManageable, 'useCwaResourceManageable').mockImplementation(() => mockManager)
     const mockIri = ref('mock-iri')
+    const heard = vi.fn()
+    const stop = events.on('cwa:admin:component:mounted', heard)
 
     useCwaResource(mockIri, { manager: { disabled } })
+    stop()
 
-    expect(mockCwa.admin.eventBus.emit).toHaveBeenCalledWith(eventName, mockIri.value)
+    expect(mockCwa.admin.componentMounted).toHaveBeenCalledWith(mockIri.value, manageable)
+    expect(heard).toHaveBeenCalledExactlyOnceWith({ iri: mockIri.value, manageable })
   })
 
   test('should return object containing function to get resource by iri provided into composable', () => {
@@ -84,7 +87,7 @@ describe('CWA resources composable', () => {
     expect(mockCwa.resources.getResource).toHaveBeenCalledWith(mockIri.value)
   })
 
-  test('does not emit when element is detached from DOM', () => {
+  test('tells nothing when element is detached from DOM', () => {
     vi.spyOn(cwaResourceManageable, 'useCwaResourceManageable').mockImplementation(() => mockManager)
     vi.spyOn(vue, 'getCurrentInstance').mockReturnValueOnce({
       proxy: { $el: { isConnected: false } },
@@ -93,7 +96,8 @@ describe('CWA resources composable', () => {
     const mockIri = ref('mock-iri')
     useCwaResource(mockIri, { manager: { disabled: false } })
 
-    expect(mockCwa.admin.eventBus.emit).not.toHaveBeenCalled()
+    expect(mockCwa.admin.componentMounted).not.toHaveBeenCalled()
+    expect(mockCwa.admin.componentUpdated).not.toHaveBeenCalled()
   })
 
   describe('uiClassNames', () => {
@@ -132,7 +136,7 @@ describe('CWA resources composable', () => {
   })
 
   describe('root element changes after mounting', () => {
-    test('emits componentUpdated so the admin selection follows the new element', () => {
+    test('tells the admin the component updated so its selection follows the new element', () => {
       vi.spyOn(cwaResourceManageable, 'useCwaResourceManageable').mockImplementation(() => mockManager)
       mockCwa.auth.canEdit.value = true
       let updatedCallback: (() => void) | undefined
@@ -142,13 +146,13 @@ describe('CWA resources composable', () => {
       const mockIri = ref('mock-iri')
 
       useCwaResource(mockIri)
-      mockCwa.admin.eventBus.emit.mockClear()
+      mockCwa.admin.componentMounted.mockClear()
       updatedCallback!()
 
-      expect(mockCwa.admin.eventBus.emit).toHaveBeenCalledWith('componentUpdated', mockIri.value)
+      expect(mockCwa.admin.componentUpdated).toHaveBeenCalledWith(mockIri.value)
     })
 
-    test('emits nothing when the visitor is not an admin', () => {
+    test('tells nothing when the visitor is not an admin', () => {
       vi.spyOn(cwaResourceManageable, 'useCwaResourceManageable').mockImplementation(() => mockManager)
       mockCwa.auth.canEdit.value = false
       let updatedCallback: (() => void) | undefined
@@ -157,14 +161,15 @@ describe('CWA resources composable', () => {
       })
 
       useCwaResource(ref('mock-iri'))
-      mockCwa.admin.eventBus.emit.mockClear()
+      mockCwa.admin.componentMounted.mockClear()
       updatedCallback!()
 
-      expect(mockCwa.admin.eventBus.emit).not.toHaveBeenCalled()
+      expect(mockCwa.admin.componentMounted).not.toHaveBeenCalled()
+      expect(mockCwa.admin.componentUpdated).not.toHaveBeenCalled()
       mockCwa.auth.canEdit.value = true
     })
 
-    test('emits nothing when the element is detached from the DOM', () => {
+    test('tells nothing when the element is detached from the DOM', () => {
       vi.spyOn(cwaResourceManageable, 'useCwaResourceManageable').mockImplementation(() => mockManager)
       mockCwa.auth.canEdit.value = true
       vi.spyOn(vue, 'getCurrentInstance').mockReturnValue({
@@ -176,10 +181,11 @@ describe('CWA resources composable', () => {
       })
 
       useCwaResource(ref('mock-iri'))
-      mockCwa.admin.eventBus.emit.mockClear()
+      mockCwa.admin.componentMounted.mockClear()
       updatedCallback!()
 
-      expect(mockCwa.admin.eventBus.emit).not.toHaveBeenCalled()
+      expect(mockCwa.admin.componentMounted).not.toHaveBeenCalled()
+      expect(mockCwa.admin.componentUpdated).not.toHaveBeenCalled()
     })
   })
 })

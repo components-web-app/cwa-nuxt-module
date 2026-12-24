@@ -10,6 +10,7 @@ import { useCloneMode } from '#cwa/admin/clone/clone-mode'
 import type Cwa from '#cwa/cwa'
 import ResourceManager from './ResourceManager.vue'
 import { CwaServices } from '#cwa/cwa-services'
+import { fakeAdmin } from '../../../../../../../test/utils/fake-admin'
 
 vi.mock('#cwa/templates/components/main/admin/resource-manager/_parts/PageFieldSettings.vue', () => ({
   __esModule: true,
@@ -39,17 +40,18 @@ let selection: Ref<boolean>
 function makeCwa() {
   editing = ref(true)
   selection = ref(false)
+  const { admin, events } = fakeAdmin()
   return {
     services: new CwaServices(),
+    events,
     get navigationDisabled() {
       return editing.value
     },
     admin: {
+      ...admin,
       get isEditing() {
         return editing.value
       },
-      emitRedraw: vi.fn(),
-      eventBus: { on: vi.fn(), off: vi.fn() },
       resourceStackManager: {
         currentStackItem: shallowRef(),
         isEditingLayout: ref(false),

@@ -12,6 +12,7 @@ import type { CwaResource } from '#cwa/resources/resource-utils'
 import { confirmResourceAction } from '#cwa/admin/dialogs/resource-confirm'
 import { CwaServices } from '#cwa/cwa-services'
 import { carryTypingToLive, editedIri } from '#cwa/resources/model-editors'
+import { fakeAdmin } from '../../../test/utils/fake-admin'
 
 vi.mock('#cwa/templates/components/core/ui/Confirm.vue', () => ({ default: {} }))
 vi.mock('#cwa/admin/dialogs/resource-confirm', async (importOriginal) => {
@@ -67,9 +68,8 @@ function createResourcesManager(opts: { includeAdmin?: boolean, fetcher?: any, r
 
   const mockAdmin = opts.includeAdmin
     ? {
-        emitRedraw: vi.fn(),
+        ...fakeAdmin().admin,
         emptyStack: vi.fn(),
-        eventBus: { emit: vi.fn() },
         resourceStackManager: { forcePublishedVersion: { value: undefined } },
       }
     : undefined
@@ -336,11 +336,11 @@ describe('Resources manager', () => {
   })
 
   describe('mergeNewResources', () => {
-    test('calls resourcesStore.mergeNewResources and admin.emitRedraw', () => {
+    test('calls resourcesStore.mergeNewResources and asks the admin to redraw the focus', () => {
       const { resourcesManager, resourcesStoreActions, mockAdmin } = createResourcesManager({ includeAdmin: true })
       resourcesManager.mergeNewResources()
       expect(resourcesStoreActions.mergeNewResources).toHaveBeenCalled()
-      expect(mockAdmin!.emitRedraw).toHaveBeenCalled()
+      expect(mockAdmin!.redrawFocus).toHaveBeenCalled()
     })
   })
 
@@ -1260,7 +1260,7 @@ describe('Resources manager', () => {
       expect(resourcesStoreActions.initNewResource).not.toHaveBeenCalled()
     })
 
-    test('calls initNewResource and emits selectResource when not instantAdd', async () => {
+    test('calls initNewResource and selects the new resource when not instantAdd', async () => {
       const { resourcesManager, resourcesStoreActions, mockAdmin } = createResourcesManager({ includeAdmin: true })
       resourcesStoreActions.initNewResource = vi.fn()
       resourcesManager.addResourceEvent.value = { targetIri: '/x', addAfter: null, closest: {} } as any
@@ -1273,15 +1273,15 @@ describe('Resources manager', () => {
         false,
         undefined,
       )
-      expect(mockAdmin!.eventBus.emit).toHaveBeenCalledWith('selectResource', expect.any(String))
+      expect(mockAdmin!.selectResource).toHaveBeenCalledWith(expect.any(String))
     })
 
-    test('does not emit selectResource when instantAdd is true', async () => {
+    test('does not select the new resource when instantAdd is true', async () => {
       const { resourcesManager, resourcesStoreActions, mockAdmin } = createResourcesManager({ includeAdmin: true })
       resourcesStoreActions.initNewResource = vi.fn()
       resourcesManager.addResourceEvent.value = { targetIri: '/x', addAfter: null, closest: {} } as any
       await resourcesManager.setAddResourceEventResource('MyType', '/endpoint', true, true)
-      expect(mockAdmin!.eventBus.emit).not.toHaveBeenCalled()
+      expect(mockAdmin!.selectResource).not.toHaveBeenCalled()
     })
   })
 

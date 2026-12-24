@@ -25,6 +25,7 @@ import { fakeWriteHeaders } from '../utils/fake-write-headers'
 import { httpError } from '../utils/http-error'
 import { axe } from '../utils/axe'
 import { selectedIn } from './realtime-harness'
+import { fakeAdmin } from '../utils/fake-admin'
 
 const holder = vi.hoisted(() => ({ cwa: undefined as any, confirm: vi.fn(), show: vi.fn() }))
 mockNuxtImport('useCwa', () => () => holder.cwa)
@@ -71,7 +72,7 @@ function setup({ draft = false, versions = newestFirst(3), usage = 1, canPublish
   const store = storeDef.useStore()
   const resources = new Resources(storeDef, new FetcherStore('cwa'))
   const { stackManager, select } = selectedIn(storeDef)
-  const admin = reactive({ isEditing: true, emptyStack: vi.fn(), emitRedraw: vi.fn(), eventBus: { emit: vi.fn(), on: vi.fn(), off: vi.fn() }, resourceStackManager: markRaw(stackManager) })
+  const admin = reactive({ isEditing: true, emptyStack: vi.fn(), ...fakeAdmin().admin, resourceStackManager: markRaw(stackManager) })
   const listed = { versions }
   const calls: { path: string, method: string, query?: any, body?: any }[] = []
   const answers: Record<string, Answer> = {}

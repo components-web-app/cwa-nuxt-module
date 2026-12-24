@@ -11,7 +11,7 @@ import { useNuxtApp } from '#app/nuxt'
 let capturedHeadConfig: { title: () => string | null | undefined } | undefined
 let capturedOgImageArgs: any[] = []
 
-const emitRedraw = vi.fn()
+const redrawFocus = vi.fn()
 
 // eslint-disable-next-line no-var
 var mockElementSize: { width: Ref<number>, height: Ref<number> }
@@ -56,7 +56,7 @@ function mockCwaWithDepths(
       }),
     },
     siteConfig: { config: { fallbackTitle: fallbackTitleEnabled } },
-    admin: { emitRedraw },
+    admin: { redrawFocus },
   }))
   mount(CwaPage, { shallow: true })
 }
@@ -76,7 +76,7 @@ function mockCwaWithSiteName(config: { siteName: string }) {
         return siteConfigState.config
       },
     },
-    admin: { emitRedraw },
+    admin: { redrawFocus },
   }))
   mount(CwaPage, { shallow: true })
   return siteConfigState
@@ -85,7 +85,7 @@ function mockCwaWithSiteName(config: { siteName: string }) {
 describe('CWA page', () => {
   beforeEach(() => {
     defineOgImageSpy.mockClear()
-    emitRedraw.mockClear()
+    redrawFocus.mockClear()
     mockRoute.path = '/'
     mockRoute.name = undefined
     mockElementSize.width.value = 0
@@ -104,7 +104,7 @@ describe('CWA page', () => {
           fallbackTitle: true,
         },
       },
-      admin: { emitRedraw },
+      admin: { redrawFocus },
     }))
 
     return mount(CwaPage, {
@@ -117,18 +117,18 @@ describe('CWA page', () => {
     expect(wrapper.findComponent({ name: 'CwaPage' }).exists()).toBe(true)
   })
 
-  test('emits an admin redraw when the page element resizes', async () => {
+  test('redraws the admin focus when the page element resizes', async () => {
     createWrapper()
-    expect(emitRedraw).not.toHaveBeenCalled()
+    expect(redrawFocus).not.toHaveBeenCalled()
 
     mockElementSize.width.value = 800
     await nextTick()
-    const afterWidth = emitRedraw.mock.calls.length
+    const afterWidth = redrawFocus.mock.calls.length
     expect(afterWidth).toBeGreaterThan(0)
 
     mockElementSize.height.value = 600
     await nextTick()
-    expect(emitRedraw.mock.calls.length).toBeGreaterThan(afterWidth)
+    expect(redrawFocus.mock.calls.length).toBeGreaterThan(afterWidth)
   })
 
   test('provides cwa-page-depth as 0', () => {

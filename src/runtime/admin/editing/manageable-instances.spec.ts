@@ -4,6 +4,7 @@ import type { Ref } from 'vue'
 import { allInstances, inSelectedComponent, instancesAt, instancesOf, registerInstance, registeredIriOf, SELECT_GIVE_UP_MS, selectOnPage, unregisterInstance } from './manageable-instances'
 import type Cwa from '#cwa/cwa'
 import { CwaServices } from '#cwa/cwa-services'
+import { fakeAdmin } from '../../../../test/utils/fake-admin'
 
 const DRAFT_IRI = '/component/html_contents/draft'
 const PUBLISHED_IRI = '/component/html_contents/published'
@@ -191,7 +192,7 @@ describe('whether a tap is in the component already selected', () => {
 describe('selecting a component on the page from outside it (the unpublished list, a failed save\'s Show me)', () => {
   function host(isEditing: boolean, publishable: Record<string, string[]> = {}) {
     const $cwa = buildCwa(publishable) as any
-    $cwa.admin = { isEditing, toggleEdit: vi.fn((on: boolean) => ($cwa.admin.isEditing = on)), eventBus: { emit: vi.fn() } }
+    $cwa.admin = { isEditing, toggleEdit: vi.fn((on: boolean) => ($cwa.admin.isEditing = on)), ...fakeAdmin().admin }
     return $cwa
   }
 
@@ -204,7 +205,7 @@ describe('selecting a component on the page from outside it (the unpublished lis
     expect(selectOnPage($cwa, DRAFT_IRI)).toBe(true)
 
     expect($cwa.admin.toggleEdit).not.toHaveBeenCalled()
-    expect($cwa.admin.eventBus.emit).toHaveBeenCalledWith('selectResource', PUBLISHED_IRI)
+    expect($cwa.admin.selectResource).toHaveBeenCalledWith(PUBLISHED_IRI)
     expect(element.scrollIntoView).toHaveBeenCalledWith({ block: 'center' })
   })
 
@@ -215,13 +216,13 @@ describe('selecting a component on the page from outside it (the unpublished lis
     expect(selectOnPage($cwa, DRAFT_IRI)).toBe(true)
     expect($cwa.admin.toggleEdit).toHaveBeenCalledWith(true)
     await nextTick()
-    expect($cwa.admin.eventBus.emit).not.toHaveBeenCalled()
+    expect($cwa.admin.selectResource).not.toHaveBeenCalled()
 
     const draft = { nodeType: 1, scrollIntoView: vi.fn() } as unknown as HTMLElement
     registerInstance($cwa, DRAFT_IRI, ref([draft]))
     await nextTick()
 
-    expect($cwa.admin.eventBus.emit).toHaveBeenCalledExactlyOnceWith('selectResource', DRAFT_IRI)
+    expect($cwa.admin.selectResource).toHaveBeenCalledExactlyOnceWith(DRAFT_IRI)
     expect(draft.scrollIntoView).toHaveBeenCalledWith({ block: 'center' })
   })
 
@@ -233,13 +234,13 @@ describe('selecting a component on the page from outside it (the unpublished lis
 
       selectOnPage($cwa, DRAFT_IRI)
       vi.advanceTimersByTime(999)
-      expect($cwa.admin.eventBus.emit).not.toHaveBeenCalled()
+      expect($cwa.admin.selectResource).not.toHaveBeenCalled()
       vi.advanceTimersByTime(1)
 
-      expect($cwa.admin.eventBus.emit).toHaveBeenCalledExactlyOnceWith('selectResource', PUBLISHED_IRI)
+      expect($cwa.admin.selectResource).toHaveBeenCalledExactlyOnceWith(PUBLISHED_IRI)
       registerInstance($cwa, DRAFT_IRI, elements())
       await nextTick()
-      expect($cwa.admin.eventBus.emit).toHaveBeenCalledOnce()
+      expect($cwa.admin.selectResource).toHaveBeenCalledOnce()
     }
     finally {
       vi.useRealTimers()
@@ -256,12 +257,12 @@ describe('selecting a component on the page from outside it (the unpublished lis
     const shown = ref<HTMLElement[]>([])
     registerInstance($cwa, DRAFT_IRI, shown)
     await nextTick()
-    expect($cwa.admin.eventBus.emit).not.toHaveBeenCalled()
+    expect($cwa.admin.selectResource).not.toHaveBeenCalled()
 
     const element = { nodeType: 1, scrollIntoView: vi.fn() } as unknown as HTMLElement
     shown.value = [element]
     await nextTick()
-    expect($cwa.admin.eventBus.emit).toHaveBeenCalledExactlyOnceWith('selectResource', DRAFT_IRI)
+    expect($cwa.admin.selectResource).toHaveBeenCalledExactlyOnceWith(DRAFT_IRI)
     expect(element.scrollIntoView).toHaveBeenCalledWith({ block: 'center' })
     expect(missing).not.toHaveBeenCalled()
   })
@@ -282,7 +283,7 @@ describe('selecting a component on the page from outside it (the unpublished lis
       $cwa.admin.isEditing = editing
       vi.advanceTimersByTime(1)
       expect(missing).toHaveBeenCalledTimes(calls)
-      expect($cwa.admin.eventBus.emit).not.toHaveBeenCalled()
+      expect($cwa.admin.selectResource).not.toHaveBeenCalled()
     }
     finally {
       vi.useRealTimers()
@@ -303,6 +304,6 @@ describe('selecting a component on the page from outside it (the unpublished lis
     expect(selectOnPage($cwa, '/component/elsewhere')).toBe(false)
 
     expect($cwa.admin.toggleEdit).not.toHaveBeenCalled()
-    expect($cwa.admin.eventBus.emit).not.toHaveBeenCalled()
+    expect($cwa.admin.selectResource).not.toHaveBeenCalled()
   })
 })

@@ -13,6 +13,7 @@ import { ResourcesStore } from '#cwa/storage/stores/resources/resources-store'
 import type Cwa from '#cwa/cwa'
 import { CwaServices } from '#cwa/cwa-services'
 import { elementAt } from '../../../../../../../../test/utils/element-at'
+import { fakeAdmin } from '../../../../../../../../test/utils/fake-admin'
 
 const appContainer = vi.hoisted(() => ({ element: undefined as HTMLElement | undefined }))
 
@@ -37,7 +38,7 @@ const mounted: { unmount: () => void }[] = []
 const registered: Array<[Cwa, string, Ref<HTMLElement[]>]> = []
 
 function mockCwa() {
-  const handlers: Record<string, Set<() => void>> = {}
+  const { admin } = fakeAdmin()
   const state = reactive({ pageIri: HOME, loading: false })
   const selection = shallowRef<{ iri: string, domElements: Ref<HTMLElement[]> }>()
   const current = ref<string>()
@@ -56,22 +57,15 @@ function mockCwa() {
     },
     resourcesManager: { isUpdating: () => false },
     admin: {
+      ...admin,
       resourceStackManager: { currentIri: computed(() => current.value ?? selection.value?.iri), currentStackItem: computed(() => selection.value), getClosestStackItemByType: () => undefined },
-      eventBus: {
-        on: vi.fn((event: string, handler: () => void) => {
-          (handlers[event] ??= new Set()).add(handler)
-        }),
-        off: vi.fn((event: string, handler: () => void) => {
-          handlers[event]?.delete(handler)
-        }),
-      },
     },
   }
   vi.spyOn(cwaComposable, 'useCwa').mockReturnValue(cwa as unknown as Cwa)
   setActivePinia(createPinia())
   presence = new Presence(cwa as unknown as Cwa, new ResourcesStore('test').useStore(), { currentRoute: computed(() => ({ path: '/', meta: {} })) } as unknown as Router, '0a1b2c3d-1111-4aaa-8bbb-00000000000f')
   presence.start(true)
-  return { cwa: cwa as unknown as Cwa, state, selection, current, emit: (event: string) => handlers[event]?.forEach(handler => handler()) }
+  return { cwa: cwa as unknown as Cwa, state, selection, current, admin }
 }
 
 function arrive(clientId: string, user: { id: string, name?: string }, data: Record<string, unknown>) {
@@ -365,7 +359,7 @@ describe('PeerOutlines (#429)', () => {
   })
 
   test.each(['redrawFocus', 'resize', 'scroll', 'page'])('redraws on %s', async (trigger) => {
-    const { cwa, emit, state } = mockCwa()
+    const { cwa, admin, state } = mockCwa()
     const element = elementAt({ top: 10, left: 20, right: 120, bottom: 60 })
     register(cwa, COMPONENT, [element])
     arrive(ids[0]!, SAM, { component: COMPONENT })
@@ -373,7 +367,7 @@ describe('PeerOutlines (#429)', () => {
     element.getBoundingClientRect = vi.fn(() => ({ top: 400, left: 20, right: 120, bottom: 460 }) as DOMRect)
 
     if (trigger === 'redrawFocus') {
-      emit('redrawFocus')
+      admin.redrawFocus()
     }
     else if (trigger === 'page') {
       state.loading = true
@@ -666,15 +660,17 @@ describe('PeerOutlines (#429)', () => {
   })
 
   test('stops listening once unmounted', async () => {
-    const { cwa } = mockCwa()
+    const { admin } = mockCwa()
+    const stopRedraw = vi.fn()
+    admin.onRedrawFocus.mockReturnValueOnce(stopRedraw)
     const removeSpy = vi.spyOn(window, 'removeEventListener')
     const documentRemoveSpy = vi.spyOn(document, 'removeEventListener')
     const wrapper = mount(PeerOutlines, { global: { stubs: { teleport: true } } })
-    const [[, redrawHandler]] = vi.mocked(cwa.admin.eventBus.on).mock.calls as any
+    const [[redrawHandler]] = admin.onRedrawFocus.mock.calls
 
     wrapper.unmount()
 
-    expect(cwa.admin.eventBus.off).toHaveBeenCalledWith('redrawFocus', redrawHandler)
+    expect(stopRedraw).toHaveBeenCalledTimes(1)
     expect(removeSpy).toHaveBeenCalledWith('resize', redrawHandler)
     expect(removeSpy).toHaveBeenCalledWith('scroll', redrawHandler, true)
     expect(documentRemoveSpy).toHaveBeenCalledWith('mouseover', expect.any(Function))

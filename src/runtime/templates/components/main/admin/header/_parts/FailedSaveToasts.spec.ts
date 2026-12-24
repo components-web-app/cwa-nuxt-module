@@ -10,6 +10,7 @@ import { registerInstance, unregisterInstance } from '#cwa/admin/editing/managea
 import type { CwaToastOptions } from '#cwa/composables/cwa-toast'
 import type { CwaFieldState } from '#cwa/storage/stores/resources/state'
 import { CwaServices } from '#cwa/cwa-services'
+import { fakeAdmin } from '../../../../../../../../test/utils/fake-admin'
 
 const fake = vi.hoisted(() => ({ $cwa: undefined as any, router: undefined as any }))
 vi.mock('#build/cwa-config', () => ({ resourcesConfig: { HtmlContent: { name: 'Text' }, Image: { name: 'Picture' } } }))
@@ -72,19 +73,21 @@ beforeEach(() => {
   store = reactive({ byId: {}, publishable: { [DRAFT]: [LIVE, DRAFT], [LIVE]: [LIVE, DRAFT] } })
   currentIri = ref()
   const same = (a: string, b: string) => (store.publishable[a] ?? [a]).includes(b)
+  const { admin, events } = fakeAdmin()
   fake.$cwa = {
     services: new CwaServices(),
+    events,
     resources: {
       getResource: (iri: string) => computed(() => store.byId[iri]),
       findAllPublishableIris: (iri: string) => store.publishable[iri] ?? [iri],
       isIriPublishableEquivalent: same,
     },
     admin: {
+      ...admin,
       isEditing: true,
       toggleEdit: vi.fn((editing: boolean) => {
         fake.$cwa.admin.isEditing = editing
       }),
-      eventBus: { emit: vi.fn() },
       resourceStackManager: { currentIri },
     },
   }
@@ -274,7 +277,7 @@ describe('a field save that fails out of the bar\'s reach raises a toast (#461)'
     registerInstance(fake.$cwa, DRAFT, draft)
     await nextTick()
 
-    expect(fake.$cwa.admin.eventBus.emit).toHaveBeenCalledWith('selectResource', DRAFT)
+    expect(fake.$cwa.admin.selectResource).toHaveBeenCalledWith(DRAFT)
     expect(element.scrollIntoView).toHaveBeenCalledWith({ block: 'center' })
     expect(fake.router.push).not.toHaveBeenCalled()
     unregisterInstance(fake.$cwa, DRAFT, draft)
@@ -296,16 +299,16 @@ describe('a field save that fails out of the bar\'s reach raises a toast (#461)'
 
     expect(fake.router.resolve).toHaveBeenCalledWith('/about?tab=1')
     expect(fake.router.push).toHaveBeenCalledWith({ path: '/about', query: { tab: '1', cwa_force: 'true' }, hash: '' })
-    expect(fake.$cwa.admin.eventBus.emit).not.toHaveBeenCalled()
+    expect(fake.$cwa.admin.selectResource).not.toHaveBeenCalled()
 
     const elements = ref([document.createElement('div')])
     registerInstance(fake.$cwa, DRAFT, elements)
     await flushPromises()
-    expect(fake.$cwa.admin.eventBus.emit).toHaveBeenCalledExactlyOnceWith('selectResource', DRAFT)
+    expect(fake.$cwa.admin.selectResource).toHaveBeenCalledExactlyOnceWith(DRAFT)
     unregisterInstance(fake.$cwa, DRAFT, elements)
     registerInstance(fake.$cwa, DRAFT, elements)
     await flushPromises()
-    expect(fake.$cwa.admin.eventBus.emit).toHaveBeenCalledOnce()
+    expect(fake.$cwa.admin.selectResource).toHaveBeenCalledOnce()
     unregisterInstance(fake.$cwa, DRAFT, elements)
     wrapper.unmount()
   })

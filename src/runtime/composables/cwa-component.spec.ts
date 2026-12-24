@@ -6,7 +6,7 @@ import { useCwaComponent } from '#cwa/composables/cwa-component'
 
 const mockResource = vi.hoisted(() => ({ value: undefined as any }))
 const mockExposeMeta = vi.hoisted(() => ({ cwaResource: {}, disableManager: false }))
-const mockCwa = vi.hoisted(() => ({ resources: {}, admin: { eventBus: { emit: vi.fn() } } }))
+const mockCwa = vi.hoisted(() => ({ resources: {}, admin: {} }))
 const mockStyleKeys = vi.hoisted(() => ({ value: ['filled'] }))
 const mockUseCwaResource = vi.hoisted(() => vi.fn())
 
