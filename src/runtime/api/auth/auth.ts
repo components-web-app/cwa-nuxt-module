@@ -18,6 +18,7 @@ import type Admin from '#cwa/admin/admin'
 import type ApiDocumentation from '#cwa/api/api-documentation'
 import { CwaEvents } from '#cwa/events/cwa-events'
 import { CWA_EVENTS } from '#cwa/events/event-map'
+import type { CwaSignInMethod } from '#cwa/events/event-map'
 import { afterHydration } from '#cwa/utils/after-hydration'
 
 interface Credentials {
@@ -26,8 +27,6 @@ interface Credentials {
 }
 
 export const SSO_SIGN_IN_KEY = 'cwa_sso_sign_in'
-
-export type CwaSignInMethod = 'password' | { provider: string, name: string }
 
 export enum CwaAuthStatus {
   SIGNED_OUT = 0,

@@ -1,8 +1,29 @@
 // The names, modes and payloads of every CWA event, and the content actions wrappers can surround.
 import type { CwaUser } from '#cwa/storage/stores/auth/state'
-import type { CwaSignInMethod } from '#cwa/api/auth/auth'
 import type { CwaResource } from '#cwa/resources/resource-utils'
-import type { RemoteChangeEvent, RemoteRemoval } from '#cwa/admin/realtime/remote-changes'
+
+export type CwaSignInMethod = 'password' | { provider: string, name: string }
+
+export interface RemoteUser {
+  id: string
+  name?: string
+  isSelf: boolean
+}
+
+export interface RemoteChangeEvent {
+  resource: CwaResource
+  user?: RemoteUser
+  changedFields: string[]
+  accept: () => void
+}
+
+export interface RemoteRemoval {
+  iri: string
+  kind: 'draft' | 'component'
+  published: boolean
+  liveIri?: string
+  unsavedMoved?: Promise<boolean>
+}
 
 export type CwaEventMode = 'told' | 'handled'
 

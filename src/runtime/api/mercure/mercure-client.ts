@@ -305,7 +305,9 @@ export default class MercureClient {
     this.asking++
     this.received = this.received
       .then(() => this.events.ask('cwa:mercure:received', { message: mercureMessage.data }))
-      .then(answer => answer !== true && this.receive(mercureMessage))
+      .then((answer) => {
+        answer !== true && this.receive(mercureMessage)
+      })
       .catch(error => logger.error('A Mercure message could not be applied', error))
       .finally(() => {
         this.asking--

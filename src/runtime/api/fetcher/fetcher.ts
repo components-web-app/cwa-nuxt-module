@@ -48,6 +48,7 @@ export interface FetchEvent {
   noQuery?: boolean
   preload?: string[]
   background?: boolean
+  primary?: boolean
 }
 
 export interface CwaFetchRequestHeaders {
@@ -203,13 +204,13 @@ export default class Fetcher {
     try {
       const collectionIri = path.split('?')[0] as string
       const knownQueryParameters = this.fetchStatusManager.getCollectionQueryParameters(collectionIri) !== undefined
-      cwaFetchRaw = this.fetch({ ...fetchEvent, background }, pageQuery)
+      cwaFetchRaw = this.fetch({ ...fetchEvent, background, ...(isPrimary ? { primary: true } : {}) }, pageQuery)
       let fetchResponse = await cwaFetchRaw.response
       const queryParameters = fetchResponse?._data?._metadata?.collection?.queryParameters
       if (Array.isArray(queryParameters)) {
         this.fetchStatusManager.setCollectionQueryParameters(collectionIri, queryParameters)
         if (!knownQueryParameters && this.requestPath(path, pageQuery) !== path) {
-          cwaFetchRaw = this.fetch({ ...fetchEvent, background }, pageQuery)
+          cwaFetchRaw = this.fetch({ ...fetchEvent, background, ...(isPrimary ? { primary: true } : {}) }, pageQuery)
           fetchResponse = await cwaFetchRaw.response
         }
       }
@@ -359,6 +360,7 @@ export default class Fetcher {
     const response = this.cwaFetch.fetch.raw<any>(url, {
       headers,
       ...(event.background ? { background: true } : {}),
+      ...(event.primary ? { primary: true } : {}),
       ...(signal ? { signal } : {}),
     })
     if (signal) {

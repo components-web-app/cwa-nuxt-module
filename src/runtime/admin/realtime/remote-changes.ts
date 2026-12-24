@@ -5,28 +5,14 @@ import type { CwaResourcesStoreInterface } from '#cwa/storage/stores/resources/r
 import type { CwaResource } from '#cwa/resources/resource-utils'
 import { CwaResourceTypes, getResourceTypeFromIri } from '#cwa/resources/resource-utils'
 import { carryTypingToLive, changedContentOf, changedFieldsOf, isSame, modelEditors } from '#cwa/resources/model-editors'
-import type { ModelEditor, RemoteFieldChange, RemoteUser } from '#cwa/resources/model-editors'
+import type { ModelEditor, RemoteFieldChange } from '#cwa/resources/model-editors'
+import type { RemoteChangeEvent, RemoteRemoval, RemoteUser } from '#cwa/events/event-map'
 import { peerName, usePresence } from '#cwa/admin/realtime/presence'
 import type { ApiResourceEvent } from '#cwa/resources/resources-manager'
 
 export const CLIENT_ID_HEADER = 'X-CWA-Client-Id'
 
-export interface RemoteChangeEvent {
-  resource: CwaResource
-  user?: RemoteUser
-  changedFields: string[]
-  accept: () => void
-}
-
 export type RemoteChangeHandler = (event: RemoteChangeEvent) => void
-
-export interface RemoteRemoval {
-  iri: string
-  kind: 'draft' | 'component'
-  published: boolean
-  liveIri?: string
-  unsavedMoved?: Promise<boolean>
-}
 
 export type RemoteRemovalHandler = (removal: RemoteRemoval) => (() => Promise<void>) | undefined
 

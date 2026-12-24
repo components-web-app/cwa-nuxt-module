@@ -1,5 +1,5 @@
 // The ofetch wrapper for every API request, with cookies, write headers, held writes and 401 handling.
-import type { $Fetch } from 'ofetch'
+import type { $Fetch, FetchOptions, FetchRequest, FetchResponse } from 'ofetch'
 import type { RequestHeaders } from 'h3'
 import { useProcess } from '../../utils/process'
 import type { ApiCacheDirectives } from '../site/http-cache'
@@ -9,12 +9,15 @@ import { createFetchKeepingHooks } from '../fetch-hooks'
 import { useRequestHeaders } from '#imports'
 import { CwaEvents } from '#cwa/events/cwa-events'
 import { CWA_EVENTS } from '#cwa/events/event-map'
+import type { CwaApiFailureKind, CwaApiRequestFailure } from '#cwa/events/event-map'
 
 declare module 'ofetch' {
   interface FetchOptions {
     background?: boolean
     withoutWriteHeaders?: boolean
     withoutSessionHandlers?: boolean
+    primary?: boolean
+    handledByCaller?: boolean
   }
 }
 
@@ -29,6 +32,89 @@ function isSignInPath(request: string, base: URL) {
   const prefix = base.pathname.replace(/\/$/, '')
   const path = new URL(request, base.origin).pathname
   return /^\/(?:login|logout|2fa|sso)(?:\/|$)/.test(prefix && path.startsWith(`${prefix}/`) ? path.slice(prefix.length) : path)
+}
+
+const RETRYABLE_STATUSES = [429, 502, 503, 504]
+
+interface RequestError {
+  name?: string
+  message?: string
+  statusCode?: number
+  data?: { 'detail'?: string, 'hydra:description'?: string } | unknown
+  cause?: { name?: string }
+}
+
+function failureKind(error: RequestError): CwaApiFailureKind {
+  const status = error.statusCode
+  if (!status) {
+    return error.cause?.name === 'TimeoutError' || error.name === 'TimeoutError' ? 'timeout' : 'network'
+  }
+  if (status === 412) {
+    return 'precondition'
+  }
+  if (status === 422) {
+    return 'violation'
+  }
+  return status >= 500 ? 'server' : 'invalid'
+}
+
+function failureOf(error: RequestError, request: FetchRequest, options: FetchOptions | undefined): CwaApiRequestFailure {
+  const path = requestAddress(request)
+  const kind = failureKind(error)
+  const data = error.data as { 'detail'?: string, 'hydra:description'?: string } | undefined
+  return {
+    method: (options?.method ?? 'GET').toUpperCase(),
+    iri: path.split('?')[0],
+    path,
+    ...(options?.primary ? { primary: true } : {}),
+    kind,
+    ...(error.statusCode ? { status: error.statusCode } : {}),
+    retryable: kind === 'network' || kind === 'timeout' || RETRYABLE_STATUSES.includes(error.statusCode ?? 0),
+    message: data?.detail ?? data?.['hydra:description'] ?? error.message ?? '',
+    ...(error.data !== undefined ? { body: error.data } : {}),
+  }
+}
+
+function wasCancelled(error: RequestError, options: FetchOptions | undefined) {
+  return !!options?.signal?.aborted || error.name === 'AbortError' || error.cause?.name === 'AbortError'
+}
+
+function answeredResponse(value: unknown): FetchResponse<unknown> {
+  return Object.assign(new Response(null, { status: 200 }), { _data: value })
+}
+
+function withEvents(fetch: $Fetch, events: CwaEvents): $Fetch {
+  async function send(request: FetchRequest, options: FetchOptions | undefined): Promise<FetchResponse<unknown>> {
+    try {
+      const response = await fetch.raw(request, options as never)
+      if (events.listens('cwa:api:request:succeeded')) {
+        const path = requestAddress(request)
+        events.tell('cwa:api:request:succeeded', {
+          method: (options?.method ?? 'GET').toUpperCase(),
+          iri: (response._data as { '@id'?: string } | undefined)?.['@id'] ?? path.split('?')[0],
+          path,
+          status: response.status,
+          resource: response._data,
+        })
+      }
+      return response
+    }
+    catch (error) {
+      if (options?.handledByCaller || wasCancelled(error as RequestError, options) || !events.listens('cwa:api:request:failed')) {
+        throw error
+      }
+      const answer = await events.ask('cwa:api:request:failed', failureOf(error as RequestError, request, options))
+      if (!answer) {
+        throw error
+      }
+      return answeredResponse(answer.response)
+    }
+  }
+  const sent = ((request: FetchRequest, options?: FetchOptions) => send(request, options).then(response => response._data)) as $Fetch
+  sent.raw = ((request: FetchRequest, options?: FetchOptions) => send(request, options)) as $Fetch['raw']
+  sent.native = fetch.native
+  sent.create = fetch.create
+  return sent
 }
 
 // todo: this is just a utils export of 'fetch' we shouldn't be using a class for this.
@@ -51,7 +137,7 @@ export default class CwaFetch {
     const writes = this.writes
     const activity = this.activity
 
-    this.fetch = createFetchKeepingHooks({
+    this.fetch = withEvents(createFetchKeepingHooks({
       baseURL,
       retryDelay: 200,
       headers: {
@@ -99,7 +185,7 @@ export default class CwaFetch {
         cacheState.storable = merged.storable
         cacheState.sharedMaxAge = merged.sharedMaxAge
       },
-    })
+    }), events)
   }
 
   /** @internal */

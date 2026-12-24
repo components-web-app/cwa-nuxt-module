@@ -17,7 +17,7 @@ mockNuxtImport('useRequestHeaders', () => mockUseRequestHeaders)
 
 describe('Create a fetch instances with defaults', () => {
   test('Correct defaults are set on fetch', () => {
-    const created = vi.fn()
+    const created = Object.assign(vi.fn(), { raw: vi.fn(async () => ({ _data: undefined })) })
     // @ts-expect-error mocked
     vi.spyOn($fetch, 'create').mockReturnValue(created)
     const cwaFetch = new CwaFetch('https://my-api')
@@ -30,7 +30,7 @@ describe('Create a fetch instances with defaults', () => {
         credentials: 'include',
       }))
     void cwaFetch.fetch('/me')
-    expect(created).toHaveBeenCalledWith('/me', undefined)
+    expect(created.raw).toHaveBeenCalledWith('/me', undefined)
   })
 })
 

@@ -4,7 +4,7 @@ import type Cwa from '#cwa/cwa'
 import { useCwaToast } from '#cwa/composables/cwa-toast'
 import { useCloneMode } from '#cwa/admin/clone/clone-mode'
 import { ErrorType } from '#cwa/storage/stores/error/state'
-import type { RemoteRemoval } from '#cwa/admin/realtime/remote-changes'
+import type { RemoteRemoval } from '#cwa/events/event-map'
 
 export function remoteRemovalNotice($cwa: Cwa, nuxtApp: NuxtApp) {
   return ({ iri, kind, published, liveIri, unsavedMoved }: RemoteRemoval) => {

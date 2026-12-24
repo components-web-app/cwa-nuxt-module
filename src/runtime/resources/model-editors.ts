@@ -5,12 +5,7 @@ import type { CwaResource } from '#cwa/resources/resource-utils'
 import type { FocusedPeer } from '#cwa/admin/realtime/presence'
 import type { CwaFieldState } from '#cwa/storage/stores/resources/state'
 import type { BusyReason } from '#cwa/resources/resources-manager'
-
-export interface RemoteUser {
-  id: string
-  name?: string
-  isSelf: boolean
-}
+import type { RemoteUser } from '#cwa/events/event-map'
 
 export interface RemoteFieldChange<T = unknown> {
   user?: RemoteUser
