@@ -11,6 +11,7 @@ import Pagination from '#cwa/templates/components/core/ui/Pagination.vue'
 import OrphanRow from './OrphanRow.vue'
 import { deletePosition, readBin } from '#cwa/api/reports/component-bin'
 import { restoreFromTrash } from '#cwa/admin/components/component-trash'
+import { CwaActionStopped } from '#cwa/events/cwa-events'
 import type { BinEntry } from '#cwa/api/reports/component-bin'
 import { componentTypeName, trashOrigin, trashRefusal, trashTitle } from '#cwa/admin/components/trash-words'
 import type { TrashRefusal } from '#cwa/admin/components/trash-words'
@@ -90,6 +91,10 @@ async function work(row: Row, action: Action, run: () => Promise<unknown>) {
     await run()
   }
   catch (error) {
+    if (error instanceof CwaActionStopped) {
+      console.warn(error.message)
+      return
+    }
     const refusal = trashRefusal(error)
     if (refusal.gone) {
       toast.show({ tone: 'info', title: `“${row.name}” isn't in Trash any more` })

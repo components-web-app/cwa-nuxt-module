@@ -86,6 +86,14 @@ describe('handled', () => {
     expect(later).not.toHaveBeenCalled()
   })
 
+  test('false and null count as no answer, so the next listener is still asked', async () => {
+    const bus = events()
+    bus.on('cwa:test:handled', () => false as never, { priority: 2 })
+    bus.on('cwa:test:handled', () => null as never, { priority: 1 })
+    bus.on('cwa:test:handled', () => 'last')
+    await expect(bus.ask('cwa:test:handled', { n: 1 })).resolves.toBe('last')
+  })
+
   test('a listener that throws or runs out of time counts as no answer and the next is asked', async () => {
     vi.useFakeTimers()
     const bus = events()
@@ -143,6 +151,48 @@ describe('wrappers', () => {
     const action = { name: 'delete', iri: '/component/a', targetIri: '/component/a', recoverable: true } as const
     await bus.run(action, async () => undefined)
     expect(wrapper).toHaveBeenCalledWith(action, expect.any(Function))
+  })
+
+  test('a wrapper that calls next without waiting for it still waits for the action, and its failure still fails the run', async () => {
+    const bus = events()
+    const order: string[] = []
+    let finish!: (value: string) => void
+    bus.wrap('publish', async (_action, next) => {
+      void next()
+    })
+    const running = bus.run({ name: 'publish', iri: '/a', targetIri: '/a' }, () => new Promise<string>((resolve) => {
+      finish = resolve
+    })).then((result) => {
+      order.push(result)
+    })
+    await Promise.resolve()
+    await Promise.resolve()
+    order.push('not yet')
+    finish('stored')
+    await running
+    expect(order).toEqual(['not yet', 'stored'])
+
+    await expect(bus.run({ name: 'publish', iri: '/a', targetIri: '/a' }, async () => {
+      throw new Error('refused')
+    })).rejects.toThrow('refused')
+  })
+
+  test('a wrapper that catches the action\'s failure cannot turn it into a success, and one that throws after a success leaves it a success', async () => {
+    const bus = events()
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const remove = bus.wrap('delete', async (_action, next) => {
+      await next().catch(() => undefined)
+    })
+    await expect(bus.run({ name: 'delete', iri: '/a', targetIri: '/a', recoverable: false }, async () => {
+      throw new Error('refused')
+    })).rejects.toThrow('refused')
+    remove()
+    bus.wrap('delete', async (_action, next) => {
+      await next()
+      throw new Error('after')
+    })
+    await expect(bus.run({ name: 'delete', iri: '/a', targetIri: '/a', recoverable: false }, async () => 'gone')).resolves.toBe('gone')
+    expect(error).toHaveBeenCalledOnce()
   })
 
   test('the action\'s own result is returned, whatever a wrapper returns', async () => {

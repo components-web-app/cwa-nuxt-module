@@ -119,6 +119,14 @@ describe('Trash', () => {
     expect(told).toEqual([[{ iri: '/component/texts/1', targetIri: '/_/component_positions/1', from: 'trash' }, 1]])
   })
 
+  test('a Restore a wrapper stops sends nothing and shows no refusal, as a cancel would', async () => {
+    const { events, writes, press, rows } = await setup([entry('1')])
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    events.wrap('restore', async () => undefined)
+    await press('restore')
+    expect([writes, rows()[0]!.get('[data-testid="trash-refusal"]').text(), show.mock.calls.length, warn.mock.calls.length]).toEqual([[], '', 0, 1])
+  })
+
   test('Restore puts it back, reads the list again, moves focus to the next item and links to its page', async () => {
     const { router, writes, reads, rows, press } = await setup([entry('1'), entry('2')])
     await press('restore')

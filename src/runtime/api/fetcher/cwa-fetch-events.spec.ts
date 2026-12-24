@@ -48,7 +48,6 @@ describe('cwa:api:request:failed', () => {
   })
 
   test.each([
-    [412, 'precondition', false],
     [400, 'invalid', false],
     [404, 'invalid', false],
     [429, 'invalid', true],
@@ -63,6 +62,16 @@ describe('cwa:api:request:failed', () => {
     await cwaFetch.fetch('/x', { retry: 0 }).catch(() => undefined)
 
     expect(failed).toHaveBeenCalledWith(expect.objectContaining({ kind, status, retryable }))
+  })
+
+  test('a 412 asks nothing, as the module turns it into a conflict and the save still failed', async () => {
+    answer(412, { '@id': '/x' })
+    const cwaFetch = client()
+    const failed = vi.fn(() => ({ response: { '@id': '/x' } }))
+    cwaFetch.events.on('cwa:api:request:failed', failed)
+
+    await expect(cwaFetch.fetch('/x', { method: 'PATCH', body: {}, retry: 0 })).rejects.toMatchObject({ statusCode: 412 })
+    expect(failed).not.toHaveBeenCalled()
   })
 
   test('no answer at all is a network failure that can be tried again', async () => {

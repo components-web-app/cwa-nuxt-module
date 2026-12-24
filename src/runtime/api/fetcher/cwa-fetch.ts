@@ -103,7 +103,11 @@ function withEvents(fetch: $Fetch, events: CwaEvents): $Fetch {
       if (options?.handledByCaller || wasCancelled(error as RequestError, options) || !events.listens('cwa:api:request:failed')) {
         throw error
       }
-      const answer = await events.ask('cwa:api:request:failed', failureOf(error as RequestError, request, options))
+      const failure = failureOf(error as RequestError, request, options)
+      if (failure.kind === 'precondition') {
+        throw error
+      }
+      const answer = await events.ask('cwa:api:request:failed', failure)
       if (!answer) {
         throw error
       }

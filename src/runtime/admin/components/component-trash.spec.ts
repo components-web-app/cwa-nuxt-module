@@ -140,6 +140,17 @@ describe('moving to Trash', () => {
     expect(calls.slice(0, 4)).toEqual([`queue ${GROUP}`, `wrap ${LIVE} ${ONE} trash`, `POST ${ONE}/restore`, `told ${JSON.stringify({ iri: LIVE, targetIri: ONE, from: 'trash' })}`])
   })
 
+  test('an Undo a wrapper stops restores nothing and says nothing, as a cancel would', async () => {
+    const { $cwa, calls } = build()
+    await useComponentTrash($cwa).moveToTrash(LIVE, 'Text', [ONE])
+    calls.length = 0
+    const toasts = show.mock.calls.length
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    $cwa.events.wrap('restore', async () => undefined)
+    await undo()
+    expect([calls.filter(call => call.startsWith('POST')), show.mock.calls.length - toasts, warn.mock.calls.length]).toEqual([[], 0, 1])
+  })
+
   test('Undo puts it back where it was and selects it', async () => {
     const { $cwa, calls, admin } = build()
     await useComponentTrash($cwa).moveToTrash(LIVE, 'Text', [ONE])

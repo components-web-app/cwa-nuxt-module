@@ -5,6 +5,7 @@ import type { ComponentUsage } from '#cwa/admin/components/component-usage'
 import { trashRefusal } from '#cwa/admin/components/trash-words'
 import { selectWhenShown } from '#cwa/admin/editing/action-focus'
 import { useCwaToast } from '#cwa/composables/cwa-toast'
+import { CwaActionStopped } from '#cwa/events/cwa-events'
 
 const TOAST_MS = 10_000
 
@@ -84,13 +85,20 @@ export function useComponentTrash($cwa: Cwa) {
         restored.push(place)
       }
       catch (error) {
+        if (error instanceof CwaActionStopped) {
+          console.warn(error.message)
+          continue
+        }
         refusal ??= trashRefusal(error).text
       }
     }
     const shown = restored.find(place => isOnScreen(place.group))
     shown && $cwa.admin.isEditing && selectWhenShown($cwa, shown.position)
-    if (!refusal) {
+    if (!refusal && restored.length === places.length) {
       toast.show({ tone: 'success', title: `“${name}” restored` })
+      return
+    }
+    if (!refusal && !restored.length) {
       return
     }
     toast.show({

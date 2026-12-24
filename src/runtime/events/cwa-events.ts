@@ -79,7 +79,7 @@ export class CwaEvents {
   public async ask<N extends CwaEventName>(name: N, payload: CwaEventMap[N]['payload']): Promise<Answer<N> | undefined> {
     for (const { fn } of this.sorted(this.listeners, name)) {
       const answer = await this.answerOf(name, fn, payload)
-      if (answer !== undefined) {
+      if (answer !== undefined && answer !== false) {
         return answer as Answer<N>
       }
     }
@@ -123,9 +123,13 @@ export class CwaEvents {
         inner ??= next()
         return inner
       }
+      const settleWithAction = (wrapperError?: { error: unknown }) => {
+        inner!.then(resolve, reject)
+        wrapperError && inner!.then(() => console.error(`[CWA] A '${action.name}' wrapper failed after the action.`, wrapperError.error), () => {})
+      }
       Promise.resolve()
         .then(() => wrapper(action, guardedNext))
-        .then((result) => {
+        .then(() => {
           clearTimeout(timer)
           if (stopped) {
             return
@@ -134,12 +138,17 @@ export class CwaEvents {
             reject(new CwaActionStopped(`[CWA] A '${action.name}' wrapper stopped the action.`))
             return
           }
-          resolve(result)
+          settleWithAction()
         }, (error) => {
           clearTimeout(timer)
-          if (!stopped) {
-            reject(entered || error instanceof CwaActionStopped ? error : new CwaActionStopped(`[CWA] A '${action.name}' wrapper stopped the action: ${(error as Error)?.message ?? error}`, { cause: error }))
+          if (stopped) {
+            return
           }
+          if (entered) {
+            settleWithAction({ error })
+            return
+          }
+          reject(error instanceof CwaActionStopped ? error : new CwaActionStopped(`[CWA] A '${action.name}' wrapper stopped the action: ${(error as Error)?.message ?? error}`, { cause: error }))
         })
     })
   }
