@@ -35,7 +35,7 @@ export class CwaEvents {
   }
 
   public wrap<A extends CwaActionName>(name: A, wrapper: CwaActionWrapper<A>, options: CwaListenOptions = {}) {
-    return this.add(this.wrappers, name, wrapper as CwaActionWrapper, options)
+    return this.add(this.wrappers, name, wrapper as unknown as CwaActionWrapper, options)
   }
 
   public deprecated(old: string, replacement: string) {

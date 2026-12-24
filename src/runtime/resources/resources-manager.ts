@@ -119,7 +119,7 @@ export class ResourcesManager {
       return
     }
     this.resourcesStore.mergeNewResources()
-    this.admin.emitRedraw()
+    this.admin.redrawFocus()
   }
 
   public get requestCount() {
@@ -703,7 +703,7 @@ export class ResourcesManager {
     this.resourcesStore.initNewResource(this._addResourceEvent.value, resourceType, endpoint, isPublishable, instantAdd, defaultData)
 
     await nextTick(() => {
-      !instantAdd && this.admin.eventBus.emit('selectResource', NEW_RESOURCE_IRI)
+      !instantAdd && this.admin.selectResource(NEW_RESOURCE_IRI)
     })
   }
 

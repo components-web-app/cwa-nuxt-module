@@ -36,7 +36,7 @@ const orderValue = computed<number | null | undefined>({
     if (!positionIri || typeof newValue !== 'number') {
       return
     }
-    $cwa.admin.eventBus.emit('reorder', {
+    $cwa.admin.reorder({
       positionIri,
       location: newValue,
     })

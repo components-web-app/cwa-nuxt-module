@@ -373,7 +373,7 @@ watch(isInstantAddResourceSaved, async (newlySaved) => {
 
     if (newResource) {
       await nextTick(() => {
-        $cwa.admin.eventBus.emit('selectResource', newResource['@id'])
+        $cwa.admin.selectResource(newResource['@id'])
       })
       showAdded(newResource['@id'])
     }

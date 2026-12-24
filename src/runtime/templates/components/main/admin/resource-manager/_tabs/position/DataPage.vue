@@ -99,7 +99,7 @@ function selectComponent() {
   if (!componentIri) {
     return
   }
-  $cwa.admin.eventBus.emit('selectResource', componentIri)
+  $cwa.admin.selectResource(componentIri)
 }
 </script>
 

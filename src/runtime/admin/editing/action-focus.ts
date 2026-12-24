@@ -52,7 +52,7 @@ export function focusComponent($cwa: Cwa, iri: string, leaving: Leaving = []) {
 
 export function selectWhenShown($cwa: Cwa, iri: string) {
   const isShown = () => instancesOf($cwa, iri).length > 0
-  const select = () => $cwa.admin.eventBus.emit('selectResource', iri)
+  const select = () => $cwa.admin.selectResource(iri)
   void nextTick(() => {
     if (isShown()) {
       select()

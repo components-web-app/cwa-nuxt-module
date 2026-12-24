@@ -13,7 +13,7 @@
   </EditorWarning>
   <template v-else-if="missingWarning && isMounted && $cwa.auth.canEdit.value">
     <EditorWarning
-      @vue:mounted="$cwa.admin.eventBus.emit('componentUpdated', iri)"
+      @vue:mounted="$cwa.admin.componentUpdated(iri)"
     >
       <p>{{ missingWarning }}</p>
     </EditorWarning>

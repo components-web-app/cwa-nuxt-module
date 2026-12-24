@@ -41,15 +41,16 @@ export function useOverlayLayer($cwa: Cwa, { followsPage = true, captured = [] }
   followsPage && watch(() => allInstances($cwa), redrawAfterRender)
   followsPage && watch(() => [$cwa.resources.displayPageIri.value, $cwa.resources.isLoading.value], redrawAfterRender)
 
+  let stopRedraw: (() => void) | undefined
   onMounted(() => {
-    $cwa.admin.eventBus.on('redrawFocus', redraw)
+    stopRedraw = $cwa.admin.onRedrawFocus(redraw)
     window.addEventListener('resize', redraw)
     captured.forEach(event => window.addEventListener(event, redraw, true))
   })
 
   onBeforeUnmount(() => {
     frame !== undefined && cancelAnimationFrame(frame)
-    $cwa.admin.eventBus.off('redrawFocus', redraw)
+    stopRedraw?.()
     window.removeEventListener('resize', redraw)
     captured.forEach(event => window.removeEventListener(event, redraw, true))
   })

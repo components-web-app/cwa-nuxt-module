@@ -36,6 +36,7 @@ const resolveNewIndex = (location: ReorderEvent['location'], currentIndex: numbe
 type PendingPosition = { positionIri: string, resource: CwaResource, path?: string }
 
 class GroupReorder {
+  public stopListening: (() => void) | undefined
   public mounts = 0
   private syncing = false
   private changedWhileSyncing = false
@@ -100,7 +101,7 @@ class GroupReorder {
 
     this.applyPendingSortValues(pendingPositions)
 
-    this.admin.emitRedraw()
+    this.admin.redrawFocus()
 
     this.requestSync()
   }
@@ -229,7 +230,7 @@ export class ComponentGroupReorders {
       this.groups.set(iri, group)
     }
     if (group.mounts === 0) {
-      this.admin.eventBus.on('reorder', group.handleReorderEvent)
+      group.stopListening = this.admin.onReorder(group.handleReorderEvent)
     }
     group.mounts++
   }
@@ -243,7 +244,8 @@ export class ComponentGroupReorders {
     if (group.mounts > 0) {
       return
     }
-    this.admin.eventBus.off('reorder', group.handleReorderEvent)
+    group.stopListening?.()
+    group.stopListening = undefined
     group.flush().then(() => {
       if (group.mounts === 0 && this.groups.get(iri) === group) {
         this.groups.delete(iri)
