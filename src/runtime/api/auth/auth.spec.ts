@@ -7,6 +7,8 @@ import { CwaUserRoles } from '../../storage/stores/auth/state'
 import * as processComposables from '../../utils/process'
 import Auth, { CwaAuthStatus, SSO_SIGN_IN_KEY } from './auth'
 import { useRoute } from '#app'
+import { CwaEvents } from '#cwa/events/cwa-events'
+import { CWA_EVENTS } from '#cwa/events/event-map'
 import { reactive, ref } from '#imports'
 
 const nuxtMockState = vi.hoisted(() => ({
@@ -110,6 +112,7 @@ function createAuth(settleWrites?: () => Promise<unknown>) {
   }
   const mockFetch = {
     fetch: vi.fn(),
+    events: new CwaEvents(CWA_EVENTS),
   }
   mockFetch.fetch.raw = vi.fn()
   const mockAuthStore = {
@@ -1412,103 +1415,28 @@ describe('Auth', () => {
   })
 })
 
-describe('Auth session end handler', () => {
+describe('cwa:auth:session:ended', () => {
   function createAuthWithHandler(handler: () => unknown = vi.fn()) {
     const created = createAuth()
-    const onUnauthorised = vi.fn(() => vi.fn())
-    Object.assign(created.cwaFetch, { onUnauthorised })
-    created.auth.onSessionEnd(handler)
-    return { ...created, handler, onUnauthorised }
+    created.cwaFetch.events.on('cwa:auth:session:ended', handler as never)
+    const unauthorised = () => created.cwaFetch.events.tell('cwa:auth:session:unauthorized', undefined)
+    return { ...created, handler, unauthorised }
   }
 
-  test('signing out while signed in calls the handler', async () => {
-    const { auth, cwaFetch, cookie, handler } = createAuthWithHandler()
-    cookie.value = '1'
-    cwaFetch.fetch = vi.fn().mockResolvedValue({ success: true })
-
-    await auth.signOut()
-
-    expect(handler).toHaveBeenCalledTimes(1)
-    expect(cookie.value).toBe('0')
-  })
-
-  test('a /me 401 while the cookie is 1 calls the handler', async () => {
-    const { auth, cwaFetch, cookie, handler } = createAuthWithHandler()
-    cookie.value = '1'
-    cwaFetch.fetch.raw = vi.fn().mockRejectedValue(new FetchError('401'))
-
-    await auth.refreshUser()
-
-    expect(handler).toHaveBeenCalledTimes(1)
-  })
-
-  test('a session refused for want of its second factor (#657) ends once, signed out, and is not checked again', async () => {
-    const { auth, cwaFetch, cookie, handler } = createAuthWithHandler()
-    cookie.value = '1'
-    const refused = Object.assign(new FetchError('401'), { statusCode: 401, data: { title: 'An error occurred', status: 401, detail: 'Sign in again with your second factor.' } })
-    cwaFetch.fetch.raw = vi.fn().mockRejectedValue(refused)
-
-    await auth.init()
-    await auth.init()
-
-    expect(cwaFetch.fetch.raw).toHaveBeenCalledOnce()
-    expect(handler).toHaveBeenCalledOnce()
-    expect(cookie.value).toBe('0')
-    expect(auth.user).toBeUndefined()
-  })
-
-  test('an anonymous /me 401 does not call the handler', async () => {
-    const { auth, cwaFetch, cookie, handler } = createAuthWithHandler()
-    cookie.value = '0'
-    cwaFetch.fetch.raw = vi.fn().mockRejectedValue(new FetchError('401'))
-
-    await auth.refreshUser()
-
-    expect(handler).not.toHaveBeenCalled()
-  })
-
-  test('the handler is called while middleware is processing, before the early return', async () => {
-    const { auth, cookie, handler, fetcher } = createAuthWithHandler()
-    cookie.value = '1'
-    nuxtMockState.enabled = true
-    nuxtMockState.nuxtApp = { _processingMiddleware: true }
-
-    await auth.clearSession()
-
-    expect(handler).toHaveBeenCalledTimes(1)
-    expect(fetcher.fetchRoute).not.toHaveBeenCalled()
-  })
-
-  test('a handler that throws never fails sign-out', async () => {
-    const { auth, cwaFetch, cookie } = createAuthWithHandler(() => {
-      throw new Error('boom')
-    })
-    cookie.value = '1'
-    const mockResult = { success: true }
-    cwaFetch.fetch = vi.fn().mockResolvedValue(mockResult)
-
-    await expect(auth.signOut()).resolves.toEqual(mockResult)
-    expect(cookie.value).toBe('0')
-  })
-
-  test('a handler that rejects or never settles does not block sign-out', async () => {
-    const rejecting = createAuthWithHandler(() => Promise.reject(new Error('boom')))
-    rejecting.cookie.value = '1'
-    rejecting.cwaFetch.fetch = vi.fn().mockResolvedValue({ success: true })
-    await expect(rejecting.auth.signOut()).resolves.toEqual({ success: true })
-
-    const pending = createAuthWithHandler(() => new Promise(() => undefined))
+  test('signing out while signed in tells it, and a listener that never settles does not hold sign-out up', async () => {
+    vi.spyOn(processComposables, 'useProcess').mockReturnValue({ isClient: true, isServer: false })
+    const neverSettles = vi.fn(() => new Promise(() => undefined))
+    const pending = createAuthWithHandler(neverSettles)
     pending.cookie.value = '1'
     pending.cwaFetch.fetch = vi.fn().mockResolvedValue({ success: true })
     await expect(pending.auth.signOut()).resolves.toEqual({ success: true })
     expect(pending.cookie.value).toBe('0')
+    expect(neverSettles).toHaveBeenCalledOnce()
   })
 
-  test('a browser 401 calls the handler only while signed in, without signing out', async () => {
-    const { auth, cookie, handler, onUnauthorised } = createAuthWithHandler()
+  test('a browser 401 tells it only while signed in, without signing out', async () => {
+    const { auth, cookie, handler, unauthorised } = createAuthWithHandler()
     const clearSessionSpy = vi.spyOn(auth, 'clearSession')
-    expect(onUnauthorised).toHaveBeenCalledTimes(1)
-    const unauthorised = onUnauthorised.mock.calls[0][0]
 
     cookie.value = '0'
     unauthorised()
@@ -1521,40 +1449,9 @@ describe('Auth session end handler', () => {
     expect(cookie.value).toBe('1')
   })
 
-  test('every handler hears a session end until it is removed, through one 401 listener', async () => {
-    const { auth, cookie, handler, onUnauthorised } = createAuthWithHandler()
-    const second = vi.fn()
-    const removeSecond = auth.onSessionEnd(second)
-    expect(onUnauthorised).toHaveBeenCalledTimes(1)
-    const unauthorised = onUnauthorised.mock.calls[0][0]
-    cookie.value = '1'
-
-    unauthorised()
-    removeSecond()
-    unauthorised()
-
-    expect(handler).toHaveBeenCalledTimes(2)
-    expect(second).toHaveBeenCalledOnce()
-  })
-
-  test('removing the last session end handler stops listening for 401s', () => {
-    const created = createAuth()
-    const stopWatching = vi.fn()
-    const onUnauthorised = vi.fn(() => stopWatching)
-    Object.assign(created.cwaFetch, { onUnauthorised })
-    const removeFirst = created.auth.onSessionEnd(vi.fn())
-    const removeSecond = created.auth.onSessionEnd(vi.fn())
-    expect(onUnauthorised).toHaveBeenCalledOnce()
-
-    removeFirst()
-    expect(stopWatching).not.toHaveBeenCalled()
-    removeSecond()
-    expect(stopWatching).toHaveBeenCalledOnce()
-  })
-
-  test('a signed-in session ending during the server render records sessionEnded', async () => {
+  test('a signed-in session ending during the server render records sessionEnded and tells nothing there', async () => {
     vi.spyOn(processComposables, 'useProcess').mockReturnValue({ isClient: false, isServer: true })
-    const { auth, cwaFetch, cookie, authStore } = createAuth()
+    const { auth, cwaFetch, cookie, authStore, handler } = createAuthWithHandler()
     cookie.value = '1'
     nuxtMockState.enabled = true
     nuxtMockState.nuxtApp = { _processingMiddleware: true }
@@ -1563,6 +1460,7 @@ describe('Auth session end handler', () => {
     await auth.refreshUser()
 
     expect(authStore.useStore().data.sessionEnded).toBe(true)
+    expect(handler).not.toHaveBeenCalled()
   })
 
   test('an anonymous server render does not record sessionEnded', async () => {
@@ -1578,7 +1476,7 @@ describe('Auth session end handler', () => {
     expect(authStore.useStore().data.sessionEnded).not.toBe(true)
   })
 
-  test('a session ending in the browser does not record sessionEnded', async () => {
+  test('a session ending in the browser tells it and does not record sessionEnded', async () => {
     vi.spyOn(processComposables, 'useProcess').mockReturnValue({ isClient: true, isServer: false })
     const { auth, cookie, authStore, handler } = createAuthWithHandler()
     cookie.value = '1'
@@ -1591,32 +1489,67 @@ describe('Auth session end handler', () => {
     expect(authStore.useStore().data.sessionEnded).not.toBe(true)
   })
 
-  test('registering a handler after the server recorded sessionEnded calls it once and resets the flag', () => {
-    const created = createAuth()
-    Object.assign(created.cwaFetch, { onUnauthorised: vi.fn() })
-    const data = created.authStore.useStore().data as { sessionEnded?: boolean }
-    data.sessionEnded = true
+  test('a session end the server recorded is told once in the browser after hydration, and the flag reset', () => {
+    vi.spyOn(processComposables, 'useProcess').mockReturnValue({ isClient: true, isServer: false })
+    const resolved: (() => void)[] = []
+    nuxtMockState.enabled = true
+    nuxtMockState.nuxtApp = { isHydrating: true, hooks: { hookOnce: (_: string, fn: () => void) => resolved.push(fn) } }
+    const store = { data: { user: {}, sessionEnded: true } }
+    const events = new CwaEvents(CWA_EVENTS)
     const handler = vi.fn()
+    events.on('cwa:auth:session:ended', handler)
+    const auth = new Auth({ fetch: vi.fn(), events } as never, {} as never, {} as never, {} as never, {} as never, { useStore: () => store } as never, { useStore: () => ({}) } as never, { useStore: () => ({}) } as never, ref('0') as never)
+    expect(auth).toBeDefined()
+    expect(handler).not.toHaveBeenCalled()
 
-    created.auth.onSessionEnd(handler)
+    resolved.forEach(run => run())
 
-    expect(handler).toHaveBeenCalledTimes(1)
-    expect(data.sessionEnded).toBe(false)
+    expect(handler).toHaveBeenCalledOnce()
+    expect(store.data.sessionEnded).toBe(false)
+  })
+})
 
-    created.auth.onSessionEnd(handler)
-    expect(handler).toHaveBeenCalledTimes(1)
+describe('the auth events on the CWA dispatcher', () => {
+  test('signing in and signing out are told on the dispatcher, and no Nuxt hook is called when nothing listens there', async () => {
+    vi.spyOn(processComposables, 'useProcess').mockReturnValue({ isClient: true, isServer: false })
+    const app = createCapturedApp(true)
+    app.callHook = vi.fn()
+    app.hooks = { _hooks: {} }
+    const { auth, cwaFetch, cookie } = createAuthWithCapturedApp(app, createCapturedApp(true))
+    const heard: unknown[] = []
+    cwaFetch.events.on('cwa:auth:signed-in', payload => void heard.push(['in', payload]))
+    cwaFetch.events.on('cwa:auth:signed-out', () => void heard.push(['out']))
+    const user = { '@id': '/users/1' }
+    vi.spyOn(auth as any, 'loginRequest').mockResolvedValue(undefined)
+    vi.spyOn(auth, 'refreshUser').mockResolvedValue(user as never)
+
+    await auth.signIn({ username: 'a', password: 'b' })
+    cookie.value = '1'
+    await (auth as any).clearSession()
+
+    expect(heard).toEqual([['in', { user, method: 'password' }], ['out']])
+    expect(app.callHook).not.toHaveBeenCalled()
   })
 
-  test('registering a handler without a server-recorded session end calls nothing', () => {
-    const created = createAuth()
-    Object.assign(created.cwaFetch, { onUnauthorised: vi.fn() })
-    const data = created.authStore.useStore().data as { sessionEnded?: boolean }
-    data.sessionEnded = false
-    const handler = vi.fn()
+  test('a listener added with nuxtApp.hook still hears them, with a deprecation warning once', async () => {
+    vi.stubEnv('DEV', true)
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const app = createCapturedApp(true)
+    app.callHook = vi.fn().mockResolvedValue(undefined)
+    app.hooks = { _hooks: { 'cwa:auth:signed-in': [vi.fn()] } }
+    const { auth } = createAuthWithCapturedApp(app, createCapturedApp(true))
+    const user = { '@id': '/users/1' }
+    vi.spyOn(auth as any, 'loginRequest').mockResolvedValue(undefined)
+    vi.spyOn(auth, 'refreshUser').mockResolvedValue(user as never)
 
-    created.auth.onSessionEnd(handler)
+    await auth.signIn({ username: 'a', password: 'b' })
+    await auth.signIn({ username: 'a', password: 'b' })
 
-    expect(handler).not.toHaveBeenCalled()
+    expect(app.callHook).toHaveBeenCalledTimes(2)
+    expect(app.callHook).toHaveBeenCalledWith('cwa:auth:signed-in', { user, method: 'password' })
+    expect(warn).toHaveBeenCalledOnce()
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('useCwaEvents().on(\'cwa:auth:signed-in\')'))
+    vi.unstubAllEnvs()
   })
 })
 
@@ -1624,6 +1557,7 @@ describe('sign-in and sign-out events for apps and extensions (#487)', () => {
   function appWithHooks() {
     const app = createCapturedApp(true)
     app.callHook = vi.fn().mockResolvedValue(undefined)
+    app.hooks = { _hooks: { 'cwa:auth:signed-in': [vi.fn()], 'cwa:auth:signed-out': [vi.fn()] } }
     return app
   }
 

@@ -7,6 +7,8 @@ import { mergeCacheDirectives, readResponseCacheDirectives } from '../site/http-
 import { apiRequestBaseUrl, requestAddress, sentToOrigin } from '../api-request-base'
 import { createFetchKeepingHooks } from '../fetch-hooks'
 import { useRequestHeaders } from '#imports'
+import { CwaEvents } from '#cwa/events/cwa-events'
+import { CWA_EVENTS } from '#cwa/events/event-map'
 
 declare module 'ofetch' {
   interface FetchOptions {
@@ -35,22 +37,16 @@ export default class CwaFetch {
 
   private readonly cacheState: ApiCacheDirectives = { storable: true, sharedMaxAge: undefined }
 
-  private readonly unauthorised = new Set<() => void>()
-
-  private readonly enrolmentRequired = new Set<() => void>()
-
   private readonly writes: { held?: Promise<void> } = {}
 
   private readonly writeHeaders: Record<string, string> = {}
 
   private readonly activity = { at: 0 }
 
-  constructor(baseURL: string) {
+  constructor(baseURL: string, /** @internal */ public readonly events = new CwaEvents(CWA_EVENTS)) {
     const { isServer } = useProcess()
     const requestCookie = isServer ? useRequestHeaders(['cookie']).cookie : undefined
     const cacheState = this.cacheState
-    const unauthorised = this.unauthorised
-    const enrolmentRequired = this.enrolmentRequired
     const writeHeaders = this.writeHeaders
     const writes = this.writes
     const activity = this.activity
@@ -89,10 +85,10 @@ export default class CwaFetch {
             return
           }
           if (ctx.response.status === 401) {
-            unauthorised.forEach(handler => handler())
+            events.tell('cwa:auth:session:unauthorized', undefined)
           }
           else if (ctx.response.status === 403 && ctx.response._data?.reason === 'two_factor_enrolment_required' && !isSignInPath(typeof ctx.request === 'string' ? ctx.request : ctx.request.url, new URL(baseURL))) {
-            enrolmentRequired.forEach(handler => handler())
+            events.tell('cwa:auth:2fa:setup-required', undefined)
           }
           return
         }
@@ -104,21 +100,6 @@ export default class CwaFetch {
         cacheState.sharedMaxAge = merged.sharedMaxAge
       },
     })
-  }
-
-  public onUnauthorised(handler: () => void) {
-    this.unauthorised.add(handler)
-    return () => {
-      this.unauthorised.delete(handler)
-    }
-  }
-
-  /** @internal */
-  public onEnrolmentRequired(handler: () => void) {
-    this.enrolmentRequired.add(handler)
-    return () => {
-      this.enrolmentRequired.delete(handler)
-    }
   }
 
   /** @internal */

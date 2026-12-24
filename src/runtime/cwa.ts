@@ -30,6 +30,8 @@ import type { ApiUrlRuntimeConfig } from '#cwa/api/api-url'
 import { resolveApiUrl } from '#cwa/api/api-url'
 import { afterHydration } from '#cwa/utils/after-hydration'
 import { watchRealtime } from '#cwa/admin/realtime/realtime-start'
+import { CwaEvents } from '#cwa/events/cwa-events'
+import { CWA_EVENTS } from '#cwa/events/event-map'
 
 const SESSION_WAIT = 3000
 
@@ -45,6 +47,8 @@ export default class Cwa {
   private readonly fetchStatusManager: FetchStatusManager
   // @internal
   public readonly cwaFetch: CwaFetch
+
+  public readonly events = new CwaEvents(CWA_EVENTS)
 
   public readonly siteConfig: SiteConfig
 
@@ -79,7 +83,7 @@ export default class Cwa {
       ResourceTypeFromIri.setPathPrefix((new URL(this.apiUrl)).pathname)
     }
 
-    this.cwaFetch = new CwaFetch(this.apiUrl)
+    this.cwaFetch = new CwaFetch(this.apiUrl, this.events)
     this.options = options
     this.storage = new Storage(this.options.storeName)
     this.siteConfig = new SiteConfig(this.cwaFetch, this.storage.stores.siteConfig, this.options.siteConfig)
@@ -106,8 +110,9 @@ export default class Cwa {
       this.storage.stores.fetcher,
       useCookie('cwa_auth', { sameSite: 'strict' }),
       () => this.resourcesManager.settleEverything(),
+      this.events,
     )
-    this.cwaFetch.onEnrolmentRequired(() => {
+    this.events.on('cwa:auth:2fa:setup-required', () => {
       this.auth.twoFactorEnrolmentRequired = true
     })
     this.forms = new Forms(this.storage.stores.resources, this.cwaFetch)

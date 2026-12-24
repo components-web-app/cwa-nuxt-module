@@ -54,7 +54,7 @@ describe.each(requests)('$method asks the API to send an email', ({ method, path
     vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 401 })))
     const { auth, cwaFetch } = createAuth()
     const unauthorised = vi.fn()
-    cwaFetch.onUnauthorised(unauthorised)
+    cwaFetch.events.on('cwa:auth:session:unauthorized', unauthorised)
 
     await auth[method]('user')
 

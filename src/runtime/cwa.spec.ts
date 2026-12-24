@@ -295,7 +295,7 @@ describe('Cwa class test', () => {
 
   test('CwaFetch created to provide a fetch instance with defaults', () => {
     createCwa({ storeName })
-    expect(CwaFetch).toBeCalledWith(UNSET_API_URL)
+    expect(CwaFetch).toBeCalledWith(UNSET_API_URL, expect.any(Object))
   })
 
   test('FetchStatusManager is initialised', () => {
@@ -384,6 +384,7 @@ describe('Cwa class test', () => {
       stores.fetcher,
       ['cwa_auth', { sameSite: 'strict' }],
       expect.any(Function),
+      $cwa.events,
     )
     expect($cwa.auth).toBe(Auth.mock.results[0].value)
   })
@@ -578,11 +579,10 @@ describe('Cwa delegation methods and getters', () => {
 
   test('#657 a request refused because the session must set up two-factor sign-in tells auth, which shows the setup', () => {
     const $cwa = createCwa({ storeName })
-    const cwaFetchInstance = CwaFetch.mock.results[0].value
 
-    expect(cwaFetchInstance.onEnrolmentRequired).toHaveBeenCalledOnce()
+    expect(CwaFetch).toBeCalledWith(expect.any(String), $cwa.events)
     expect($cwa.auth.twoFactorEnrolmentRequired).toBeUndefined()
-    cwaFetchInstance.onEnrolmentRequired.mock.calls[0][0]()
+    $cwa.events.tell('cwa:auth:2fa:setup-required', undefined)
 
     expect($cwa.auth.twoFactorEnrolmentRequired).toBe(true)
   })

@@ -16,6 +16,9 @@ import type Fetcher from '../fetcher/fetcher'
 import { useNuxtApp, useRoute, useRouter } from '#imports'
 import type Admin from '#cwa/admin/admin'
 import type ApiDocumentation from '#cwa/api/api-documentation'
+import { CwaEvents } from '#cwa/events/cwa-events'
+import { CWA_EVENTS } from '#cwa/events/event-map'
+import { afterHydration } from '#cwa/utils/after-hydration'
 
 interface Credentials {
   username: string
@@ -60,9 +63,7 @@ export default class Auth {
   private hasCheckedMeEndpointForInit = false
   private sessionCheck?: { done: Promise<void>, controller: AbortController }
   private userRefresh?: Promise<unknown>
-  private readonly sessionEndHandlers = new Set<() => unknown>()
   private readonly sessionHolds = new Set<() => boolean>()
-  private stopWatchingUnauthorised?: () => void
   private readonly _authStore: CwaAuthStoreInterface
   private readonly _resourcesStore: CwaResourcesStoreInterface
   private readonly _fetcherStore: CwaFetcherStoreInterface
@@ -79,12 +80,26 @@ export default class Auth {
     fetcherStoreDefinition: FetcherStore,
     private readonly authCookie: CookieRef<string | null>,
     private readonly settleWrites: () => Promise<unknown> = () => Promise.resolve(),
+    private readonly events: CwaEvents = cwaFetch?.events ?? new CwaEvents(CWA_EVENTS),
   ) {
     this.loading = ref(false)
     this._authStore = authStoreDefinition.useStore()
     this._resourcesStore = resourcesStoreDefinition.useStore()
     this._fetcherStore = fetcherStoreDefinition.useStore()
     this.nuxtApp = useNuxtApp()
+    events.on('cwa:auth:session:unauthorized', () => {
+      if (`${this.authCookie.value}` === '1') {
+        this.sessionEnded()
+      }
+    })
+    if (!useProcess().isServer) {
+      afterHydration(this.nuxtApp, () => {
+        if (this.authStore.data.sessionEnded) {
+          this.authStore.data.sessionEnded = false
+          this.sessionEnded()
+        }
+      })
+    }
   }
 
   public async signIn(credentials: Credentials) {
@@ -429,34 +444,18 @@ export default class Auth {
     }
   }
 
-  public onSessionEnd(handler: () => unknown) {
-    this.sessionEndHandlers.add(handler)
-    this.stopWatchingUnauthorised ??= this.cwaFetch.onUnauthorised(() => {
-      if (`${this.authCookie.value}` === '1') {
-        this.notifySessionEnded()
-      }
-    })
-    if (this.authStore.data.sessionEnded) {
-      this.authStore.data.sessionEnded = false
-      this.notifySessionEnded()
-    }
-    return () => {
-      this.sessionEndHandlers.delete(handler)
-      if (!this.sessionEndHandlers.size) {
-        this.stopWatchingUnauthorised?.()
-        this.stopWatchingUnauthorised = undefined
-      }
-    }
-  }
-
   private announce(...args: ['cwa:auth:signed-in', { user: CwaUser, method: CwaSignInMethod }] | ['cwa:auth:signed-out']) {
-    new Promise(resolve => resolve((this.nuxtApp.callHook as (...hook: unknown[]) => unknown)(...args))).catch(error => console.error(error))
+    const [name, payload] = args
+    this.events.tell(name, payload as never)
+    const nuxtListeners = (this.nuxtApp.hooks as unknown as { _hooks?: Record<string, unknown[] | undefined> })._hooks?.[name]
+    if (nuxtListeners?.length) {
+      this.events.deprecated(`nuxtApp.hook('${name}')`, `useCwaEvents().on('${name}')`)
+      new Promise(resolve => resolve((this.nuxtApp.callHook as (...hook: unknown[]) => unknown)(...args))).catch(error => console.error(error))
+    }
   }
 
-  private notifySessionEnded() {
-    this.sessionEndHandlers.forEach((handler) => {
-      new Promise(resolve => resolve(handler())).catch(() => undefined)
-    })
+  private sessionEnded() {
+    this.events.tell('cwa:auth:session:ended', undefined)
   }
 
   private async loginRequest(credentials: Credentials) {
@@ -496,8 +495,8 @@ export default class Auth {
       }
       else {
         this.announce('cwa:auth:signed-out')
+        this.sessionEnded()
       }
-      this.notifySessionEnded()
     }
     this.admin.toggleEdit(false)
 

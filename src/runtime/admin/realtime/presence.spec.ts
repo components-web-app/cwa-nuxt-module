@@ -601,7 +601,7 @@ describe('Presence: when the API refuses (#429)', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 401 })))
     const cwaFetch = new CwaFetch('https://api.test/_api')
     const sessionEnd = vi.fn()
-    cwaFetch.onUnauthorised(sessionEnd)
+    cwaFetch.events.on('cwa:auth:session:unauthorized', sessionEnd)
     const built = build({ fetch: cwaFetch.fetch as never })
     ;(built.$cwa as unknown as { cwaFetch: CwaFetch }).cwaFetch = cwaFetch
     start(built)
