@@ -8,6 +8,8 @@ import { CwaServices } from '#cwa/cwa-services'
 import type Cwa from '#cwa/cwa'
 import { httpError } from '../../../../test/utils/http-error'
 import { fakeAdmin } from '../../../../test/utils/fake-admin'
+import { CwaEvents } from '#cwa/events/cwa-events'
+import { CWA_EVENTS } from '#cwa/events/event-map'
 
 const { show } = vi.hoisted(() => ({ show: vi.fn() }))
 vi.mock('#cwa/composables/cwa-toast', () => ({ useCwaToast: () => ({ show, dismiss: vi.fn() }) }))
@@ -33,13 +35,14 @@ function build({ refuse = {}, currentIds = [GROUP], isEditing = true, roles = ['
   })
   const $cwa = {
     cwaFetch: { fetch },
+    events: new CwaEvents(CWA_EVENTS),
     services: new CwaServices(),
     auth: { hasRole: (role: string) => roles.includes(role) },
     admin: { isEditing, ...admin },
     resources: {
       currentIds,
       findAllPublishableIris: () => [LIVE, DRAFT],
-      getResource: (iri: string) => computed(() => groups[iri] ? { data: { componentGroup: groups[iri] } } : undefined),
+      getResource: (iri: string) => computed(() => groups[iri] ? { data: { componentGroup: groups[iri], component: LIVE } } : undefined),
     },
     resourcesManager: {
       settleUpdates: vi.fn(async (iri: string, keepConflict: boolean) => {
@@ -122,6 +125,19 @@ describe('moving to Trash', () => {
     await useComponentTrash($cwa).moveToTrash(LIVE, 'Text', [ONE])
     expect(toast().description).toBeUndefined()
     expect(toast().actions).toHaveLength(1)
+  })
+
+  test('Undo runs through the restore wrappers inside the group\'s write queue and is told as a restore from Trash', async () => {
+    const { $cwa, calls } = build()
+    await useComponentTrash($cwa).moveToTrash(LIVE, 'Text', [ONE])
+    calls.length = 0
+    $cwa.events.wrap('restore', async (action, next) => {
+      calls.push(`wrap ${action.iri} ${action.targetIri} ${action.from}`)
+      await next()
+    })
+    $cwa.events.on('cwa:resource:restored', payload => calls.push(`told ${JSON.stringify(payload)}`))
+    await undo()
+    expect(calls.slice(0, 4)).toEqual([`queue ${GROUP}`, `wrap ${LIVE} ${ONE} trash`, `POST ${ONE}/restore`, `told ${JSON.stringify({ iri: LIVE, targetIri: ONE, from: 'trash' })}`])
   })
 
   test('Undo puts it back where it was and selects it', async () => {

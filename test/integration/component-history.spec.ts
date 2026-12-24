@@ -26,6 +26,8 @@ import { httpError } from '../utils/http-error'
 import { axe } from '../utils/axe'
 import { selectedIn } from './realtime-harness'
 import { fakeAdmin } from '../utils/fake-admin'
+import { CwaEvents } from '#cwa/events/cwa-events'
+import { CWA_EVENTS } from '#cwa/events/event-map'
 
 const holder = vi.hoisted(() => ({ cwa: undefined as any, confirm: vi.fn(), show: vi.fn() }))
 mockNuxtImport('useCwa', () => () => holder.cwa)
@@ -103,9 +105,10 @@ function setup({ draft = false, versions = newestFirst(3), usage = 1, canPublish
     }
     throw httpError(404)
   }
-  const cwaFetch = { fetch: vi.fn(api), ...fakeWriteHeaders() }
+  const cwaFetch = { fetch: vi.fn(api), events: new CwaEvents(CWA_EVENTS), ...fakeWriteHeaders() }
   const resourcesManager = new ResourcesManager(cwaFetch as never, storeDef, { primaryFetchPath: undefined, liveFor: vi.fn() } as never, new ErrorStore('cwa'), { fetchBatch: vi.fn() } as never, admin as never, resources, createApp({}))
   holder.cwa = {
+    events: cwaFetch.events,
     services: new CwaServices(),
     realtimeConfig: { enabled: false },
     cwaFetch,

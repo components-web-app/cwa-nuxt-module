@@ -145,6 +145,15 @@ describe('wrappers', () => {
     expect(wrapper).toHaveBeenCalledWith(action, expect.any(Function))
   })
 
+  test('the action\'s own result is returned, whatever a wrapper returns', async () => {
+    const bus = events()
+    bus.wrap('publish', async (_action, next) => {
+      await next()
+      return 'ignored'
+    })
+    await expect(bus.run({ name: 'publish', iri: '/a', targetIri: '/a' }, async () => 'stored')).resolves.toBe('stored')
+  })
+
   test('a wrapper that does not call next, or throws, stops the action', async () => {
     const bus = events()
     const action = vi.fn(async () => 'stored')

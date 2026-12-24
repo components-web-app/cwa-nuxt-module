@@ -29,6 +29,8 @@ import type { BusyReason } from './edit-holds'
 import type Fetcher from '#cwa/api/fetcher/fetcher'
 import type { AddResourceEvent, ResourceStackItem } from '#cwa/admin/resource-stack-manager'
 import type Admin from '#cwa/admin/admin'
+import { CwaEvents, unlessStopped } from '#cwa/events/cwa-events'
+import { CWA_EVENTS } from '#cwa/events/event-map'
 import type { Resources } from '#cwa/resources/resources'
 
 interface DeleteApiResourceEvent {
@@ -350,9 +352,21 @@ export class ResourcesManager {
     if (hold || event.data instanceof FormData || !event.data || !('publishedAt' in event.data)) {
       return this.applyUpdate(event, hold)
     }
-    const release = this.holdEdits((event.iri || event.endpoint).split('?')[0] as string, 'publishing')
+    const targetIri = (event.iri || event.endpoint).split('?')[0] as string
+    const release = this.holdEdits(targetIri, 'publishing')
     try {
-      return await this.applyUpdate(event, release)
+      const publishedAt = event.data.publishedAt
+      if (!publishedAt) {
+        return await this.applyUpdate(event, release)
+      }
+      const stored = this.resourcesStore.getResource(targetIri)?.data?.publishedResource
+      const action = { name: 'publish' as const, iri: typeof stored === 'string' ? stored : targetIri, targetIri, ...(publishedAt !== 'now' ? { at: String(publishedAt) } : {}) }
+      const published = await this.events.run(action, () => this.applyUpdate(event, release)).catch(unlessStopped(undefined))
+      if (published) {
+        const { name: _name, ...told } = action
+        this.events.tell('cwa:resource:published', told)
+      }
+      return published
     }
     finally {
       release()
@@ -736,7 +750,19 @@ export class ResourcesManager {
   async addResourceAction(publish?: boolean, retry?: () => unknown) {
     const release = this.holdEdits(NEW_RESOURCE_IRI, 'adding')
     try {
-      return await this.addResource(publish, retry)
+      const addEvent = this._addResourceEvent.value
+      const action = { name: 'add' as const, iri: NEW_RESOURCE_IRI, targetIri: addEvent?.targetIri ?? NEW_RESOURCE_IRI }
+      const added = await this.events.run(action, async () => {
+        const created = await this.addResource(publish, retry)
+        if (created) {
+          action.iri = created['@id']
+          const position = Array.isArray(created.componentPositions) ? created.componentPositions[0] : undefined
+          action.targetIri = typeof position === 'string' ? position : action.targetIri
+        }
+        return created
+      }).catch(unlessStopped(undefined))
+      added && this.events.tell('cwa:resource:added', { iri: action.iri, targetIri: action.targetIri })
+      return added
     }
     finally {
       release()
@@ -855,6 +881,13 @@ export class ResourcesManager {
     }
     return addEvent.addAfter ? { after: addEvent.closest.position } : { before: addEvent.closest.position }
   }
+
+  private get events(): CwaEvents {
+    this.ownEvents ??= this.cwaFetch.events ?? new CwaEvents(CWA_EVENTS)
+    return this.ownEvents
+  }
+
+  private ownEvents?: CwaEvents
 
   public queueComponentGroupWrite<T>(groupIri: string, write: () => Promise<T>): Promise<T> {
     return this.groupWrites.run(groupIri, () => write())

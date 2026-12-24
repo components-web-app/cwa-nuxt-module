@@ -22,6 +22,18 @@ interface Entry<F> {
   order: number
 }
 
+export class CwaActionStopped extends Error {}
+
+export function unlessStopped<T>(fallback: T) {
+  return (error: unknown): T => {
+    if (!(error instanceof CwaActionStopped)) {
+      throw error
+    }
+    console.warn(error.message)
+    return fallback
+  }
+}
+
 export class CwaEvents {
   private readonly listeners = new Map<string, Entry<(payload: unknown) => unknown>[]>()
   private readonly wrappers = new Map<string, Entry<CwaActionWrapper>[]>()
@@ -78,16 +90,19 @@ export class CwaEvents {
     return this.modes[name]
   }
 
-  public run<T>(action: CwaAction, perform: () => Promise<T>): Promise<T> {
+  public async run<T>(action: CwaAction, perform: () => Promise<T>): Promise<T> {
     const chain = this.sorted(this.wrappers, action.name)
-    const step = (index: number): Promise<unknown> => {
+    const done: { result?: T } = {}
+    const step = async (index: number): Promise<unknown> => {
       const entry = chain[index]
       if (!entry) {
-        return perform()
+        done.result = await perform()
+        return done.result
       }
       return this.within(entry.fn, action, () => step(index + 1))
     }
-    return step(0) as Promise<T>
+    await step(0)
+    return done.result as T
   }
 
   private within(wrapper: CwaActionWrapper, action: CwaAction, next: () => Promise<unknown>) {
@@ -96,13 +111,13 @@ export class CwaEvents {
       let entered = false
       const timer = setTimeout(() => {
         stopped = true
-        reject(new Error(`[CWA] A '${action.name}' wrapper did not continue within ${WRAPPER_TIME_LIMIT}ms.`))
+        reject(new CwaActionStopped(`[CWA] A '${action.name}' wrapper did not continue within ${WRAPPER_TIME_LIMIT}ms.`))
       }, WRAPPER_TIME_LIMIT)
       let inner: Promise<unknown> | undefined
       const guardedNext = () => {
         clearTimeout(timer)
         if (stopped) {
-          return Promise.reject(new Error(`[CWA] The '${action.name}' action was stopped.`))
+          return Promise.reject(new CwaActionStopped(`[CWA] The '${action.name}' action was stopped.`))
         }
         entered = true
         inner ??= next()
@@ -116,14 +131,14 @@ export class CwaEvents {
             return
           }
           if (!entered) {
-            reject(new Error(`[CWA] A '${action.name}' wrapper stopped the action.`))
+            reject(new CwaActionStopped(`[CWA] A '${action.name}' wrapper stopped the action.`))
             return
           }
           resolve(result)
         }, (error) => {
           clearTimeout(timer)
           if (!stopped) {
-            reject(error)
+            reject(entered || error instanceof CwaActionStopped ? error : new CwaActionStopped(`[CWA] A '${action.name}' wrapper stopped the action: ${(error as Error)?.message ?? error}`, { cause: error }))
           }
         })
     })

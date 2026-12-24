@@ -19,6 +19,7 @@ import CwaUiManagerRowDivider from '#cwa/templates/components/ui/ManagerRowDivid
 import CwaUiManagerTab from '#cwa/templates/components/ui/ManagerTab.vue'
 import { EARLIER_VERSION, publishBlocked } from '#cwa/admin/publish-permission'
 import { cantUndo } from '#cwa/admin/dialogs/cant-undo'
+import { unlessStopped } from '#cwa/events/cwa-events'
 
 const { exposeMeta, iri, $cwa, resource } = useCwaResourceManagerTab({
   name: 'Info',
@@ -224,8 +225,15 @@ async function deleteSelected(componentIri: string): Promise<DeleteOutcome> {
     return false
   }
   const done: { outcome: DeleteOutcome } = { outcome: false }
+  const actionOf = (choice: DeleteChoice) => {
+    const targetIri = choice === 'draft' ? draftIri : choice === 'here' ? positionIri : componentIri
+    const recoverable = choice === 'all' ? trash.all : choice === 'here' && trash.here
+    return { name: 'delete' as const, iri: live ?? componentIri, targetIri: targetIri ?? componentIri, recoverable }
+  }
   const work = async (choice: DeleteChoice) => {
-    done.outcome = await whileDeleting(componentIri, choice !== 'here', () => run(choice))
+    const { name: _name, ...action } = actionOf(choice)
+    done.outcome = await whileDeleting(componentIri, choice !== 'here', () => $cwa.events.run({ name: 'delete', ...action }, () => run(choice)).catch(unlessStopped(false as const)))
+    done.outcome === false || $cwa.events.tell('cwa:resource:deleted', action)
   }
 
   if (trash.all && !here && draft !== 'live') {

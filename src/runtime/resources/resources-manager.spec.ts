@@ -13,6 +13,8 @@ import { confirmResourceAction } from '#cwa/admin/dialogs/resource-confirm'
 import { CwaServices } from '#cwa/cwa-services'
 import { carryTypingToLive, editedIri } from '#cwa/resources/model-editors'
 import { fakeAdmin } from '../../../test/utils/fake-admin'
+import { CwaEvents } from '#cwa/events/cwa-events'
+import { CWA_EVENTS } from '#cwa/events/event-map'
 
 vi.mock('#cwa/templates/components/core/ui/Confirm.vue', () => ({ default: {} }))
 vi.mock('#cwa/admin/dialogs/resource-confirm', async (importOriginal) => {
@@ -29,6 +31,7 @@ vi.mock('vuejs-confirm-dialog', () => ({
 function createResourcesManager(opts: { includeAdmin?: boolean, fetcher?: any, resources?: any } = {}) {
   const mockCwaFetch = {
     fetch: vi.fn(),
+    events: new CwaEvents(CWA_EVENTS),
   }
   const resourcesStoreActions = {
     saveResource: vi.fn(),
@@ -1388,6 +1391,46 @@ describe('Resources manager', () => {
       })
       await resourcesManager.addResourceAction()
       expect(newResourceData.componentPositions).toEqual(['/_/component_positions/p1'])
+    })
+
+    test('the add wrappers surround the create inside the adding hold, and read the created component and its position once next() returns', async () => {
+      const { resourcesManager, cwaFetch } = createResourcesManager({ includeAdmin: true })
+      cwaFetch.fetch.mockResolvedValue({ '@id': '/component/1', 'componentPositions': ['/_/component_positions/new'] })
+      vi.spyOn(resourcesManager, 'storeResource').mockImplementation(() => {})
+      vi.spyOn(resourcesManager, 'refreshEndpoints').mockResolvedValue(undefined)
+      setupStore(resourcesManager, {
+        addEventOverrides: { targetIri: '/_/component_positions/p1', addAfter: null, closest: {} },
+      })
+      const seen: unknown[] = []
+      cwaFetch.events.wrap('add', async (action, next) => {
+        seen.push({ ...action, held: resourcesManager.isBusy(NEW_RESOURCE_IRI), sent: cwaFetch.fetch.mock.calls.length })
+        await next()
+        seen.push({ ...action })
+      })
+      cwaFetch.events.on('cwa:resource:added', payload => seen.push(['told', payload]))
+
+      await resourcesManager.addResourceAction()
+
+      expect(seen).toEqual([
+        { name: 'add', iri: NEW_RESOURCE_IRI, targetIri: '/_/component_positions/p1', held: 'adding', sent: 0 },
+        { name: 'add', iri: '/component/1', targetIri: '/_/component_positions/new' },
+        ['told', { iri: '/component/1', targetIri: '/_/component_positions/new' }],
+      ])
+    })
+
+    test('an add a wrapper stops sends nothing and tells nothing', async () => {
+      const { resourcesManager, cwaFetch } = createResourcesManager({ includeAdmin: true })
+      vi.spyOn(console, 'warn').mockImplementation(() => {})
+      setupStore(resourcesManager, {
+        addEventOverrides: { targetIri: '/_/component_positions/p1', addAfter: null, closest: {} },
+      })
+      const told = vi.fn()
+      cwaFetch.events.wrap('add', async () => undefined)
+      cwaFetch.events.on('cwa:resource:added', told)
+
+      await expect(resourcesManager.addResourceAction()).resolves.toBeUndefined()
+
+      expect([cwaFetch.fetch.mock.calls.length, told.mock.calls.length]).toEqual([0, 0])
     })
 
     test('throws when addAfter is null, no pageDataProperty, and targetIri is not a COMPONENT_POSITION', async () => {
