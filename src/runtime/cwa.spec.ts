@@ -127,7 +127,6 @@ vi.mock('./api/fetcher/fetch-status-manager', function () {
     default: vi.fn(function () {
       return {
         clearPrimaryFetch: vi.fn(),
-        onIncompleteRender: vi.fn(),
       }
     }),
   }
@@ -301,7 +300,7 @@ describe('Cwa class test', () => {
   test('FetchStatusManager is initialised', () => {
     createCwa({ storeName })
     const stores = Storage.mock.results[0].value.stores
-    expect(FetchStatusManager).toBeCalledWith(stores.fetcher, Mercure.mock.results[0].value, ApiDocumentation.mock.results[0].value, stores.resources, undefined, requestNuxtApp)
+    expect(FetchStatusManager).toBeCalledWith(stores.fetcher, Mercure.mock.results[0].value, ApiDocumentation.mock.results[0].value, stores.resources, undefined, requestNuxtApp, expect.any(Function))
     expect(nuxtApp.useNuxtApp).toHaveBeenCalled()
   })
 
@@ -568,11 +567,9 @@ describe('Cwa delegation methods and getters', () => {
 
   test('#340 #401 an incomplete render marks the fetch instance unstorable', () => {
     createCwa({ storeName })
-    const fsmInstance = FetchStatusManager.mock.results[0].value
     const cwaFetchInstance = CwaFetch.mock.results[0].value
 
-    expect(fsmInstance.onIncompleteRender).toHaveBeenCalledOnce()
-    fsmInstance.onIncompleteRender.mock.calls[0][0]()
+    vi.mocked(FetchStatusManager).mock.calls[0]![6]!()
 
     expect(cwaFetchInstance.markUnstorable).toHaveBeenCalledOnce()
   })

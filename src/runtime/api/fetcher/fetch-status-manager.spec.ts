@@ -85,7 +85,7 @@ const capturedNuxtApp = {
   }),
 }
 
-function createFetchStatusManager(): FetchStatusManager {
+function createFetchStatusManager(markUnstorable?: () => void): FetchStatusManager {
   const fetcherUseStoreResult = {
     isCurrentFetchingToken: vi.fn(() => true),
     fetches: {},
@@ -119,7 +119,7 @@ function createFetchStatusManager(): FetchStatusManager {
   })
   const mercure = mockedInstance(Mercure)
   const apiDocumentation = mockedInstance(ApiDocumentation)
-  return new FetchStatusManager(fetcherStore, mercure, apiDocumentation, resourcesStore, undefined, capturedNuxtApp as never)
+  return new FetchStatusManager(fetcherStore, mercure, apiDocumentation, resourcesStore, undefined, capturedNuxtApp as never, markUnstorable)
 }
 
 const mockCwaResource = {
@@ -939,14 +939,13 @@ describe('FetchStatusManager -> isCurrentSuccessResourcesResolved', () => {
   })
 })
 
-describe('FetchStatusManager -> onIncompleteRender (#340, #401)', () => {
+describe('FetchStatusManager -> marking an incomplete render unstorable (#340, #401)', () => {
   let fetchStatusManager: FetchStatusManager
   let markUnstorable: ReturnType<typeof vi.fn>
 
   beforeEach(() => {
-    fetchStatusManager = createFetchStatusManager()
     markUnstorable = vi.fn()
-    fetchStatusManager.onIncompleteRender(markUnstorable)
+    fetchStatusManager = createFetchStatusManager(markUnstorable)
   })
 
   afterEach(() => {

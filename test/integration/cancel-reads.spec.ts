@@ -24,9 +24,8 @@ let resourcesStore: ReturnType<ResourcesStore['useStore']>
 let rawFetch: ReturnType<typeof vi.fn>
 
 function create(isServer = false) {
-  const manager = new FetchStatusManager(fetcherStoreDef, mockedInstance(Mercure), mockedInstance(ApiDocumentation), resourcesStoreDef, undefined, { runWithContext: () => undefined } as never)
   const incompleteRender = vi.fn()
-  manager.onIncompleteRender(incompleteRender)
+  const manager = new FetchStatusManager(fetcherStoreDef, mockedInstance(Mercure), mockedInstance(ApiDocumentation), resourcesStoreDef, undefined, { runWithContext: () => undefined } as never, incompleteRender)
   const vueRouter = { currentRoute: { value: { path: '/', query: {} } } }
   const fetcher = new Fetcher({ fetch: { raw: rawFetch } } as never, manager, vueRouter as never, resourcesStoreDef, isServer)
   return { fetcher, incompleteRender }

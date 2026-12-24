@@ -90,8 +90,7 @@ export default class Cwa {
     this.apiDocumentation = new ApiDocumentation(this.cwaFetch, this.storage.stores.apiDocumentation)
     const nuxtApp = this.nuxtApp = useNuxtApp()
     this.mercure = new Mercure(this.storage.stores.mercure, this.storage.stores.resources, this.storage.stores.fetcher, nuxtApp, this.events)
-    this.fetchStatusManager = new FetchStatusManager(this.storage.stores.fetcher, this.mercure, this.apiDocumentation, this.storage.stores.resources, this.options.routeCacheLimit, nuxtApp)
-    this.fetchStatusManager.onIncompleteRender(() => this.cwaFetch.markUnstorable())
+    this.fetchStatusManager = new FetchStatusManager(this.storage.stores.fetcher, this.mercure, this.apiDocumentation, this.storage.stores.resources, this.options.routeCacheLimit, nuxtApp, () => this.cwaFetch.markUnstorable())
 
     this.fetcher = new Fetcher(this.cwaFetch, this.fetchStatusManager, $router, this.storage.stores.resources, isServer, route => this.followsRedirect(route))
 
