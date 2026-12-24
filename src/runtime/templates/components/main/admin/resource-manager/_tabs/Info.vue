@@ -20,6 +20,7 @@ import CwaUiManagerTab from '#cwa/templates/components/ui/ManagerTab.vue'
 import { EARLIER_VERSION, publishBlocked } from '#cwa/admin/publish-permission'
 import { cantUndo } from '#cwa/admin/dialogs/cant-undo'
 import { unlessStopped } from '#cwa/events/cwa-events'
+import type { CwaAction } from '#cwa/events/event-map'
 
 const { exposeMeta, iri, $cwa, resource } = useCwaResourceManagerTab({
   name: 'Info',
@@ -177,12 +178,14 @@ function gone(result: unknown): DeleteOutcome {
   return result === false ? false : { gone: true }
 }
 
-async function whileDeleting(componentIri: string, tellOthers: boolean, work: () => Promise<DeleteOutcome>) {
+async function whileDeleting(componentIri: string, tellOthers: boolean, action: CwaAction & { name: 'delete' }, work: () => Promise<DeleteOutcome>) {
   const release = $cwa.resourcesManager.holdEdits(componentIri, 'deleting')
   const ended = tellOthers && getResourceTypeFromIri(componentIri) === CwaResourceTypes.COMPONENT ? announceDeleting($cwa, componentIri) : undefined
   try {
-    await $cwa.resourcesManager.settleAll(componentIri).catch(() => undefined)
-    return await work()
+    return await $cwa.events.run(action, async () => {
+      await $cwa.resourcesManager.settleAll(componentIri).catch(() => undefined)
+      return await work()
+    }).catch(unlessStopped(false as const))
   }
   finally {
     release()
@@ -232,7 +235,7 @@ async function deleteSelected(componentIri: string): Promise<DeleteOutcome> {
   }
   const work = async (choice: DeleteChoice) => {
     const { name: _name, ...action } = actionOf(choice)
-    done.outcome = await whileDeleting(componentIri, choice !== 'here', () => $cwa.events.run({ name: 'delete', ...action }, () => run(choice)).catch(unlessStopped(false as const)))
+    done.outcome = await whileDeleting(componentIri, choice !== 'here', { name: 'delete', ...action }, () => run(choice))
     done.outcome === false || $cwa.events.tell('cwa:resource:deleted', action)
   }
 

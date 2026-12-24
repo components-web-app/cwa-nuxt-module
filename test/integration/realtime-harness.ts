@@ -130,7 +130,7 @@ export function editingCwa({ isAdmin, realtime = false, fetcher, liveFor = vi.fn
     pageDataIriOf: () => computed(() => undefined),
     findAllPublishableIris: (iri: string) => store.findAllPublishableIris(iri),
   }
-  const cwaFetch = { fetch, ...fakeWriteHeaders() }
+  const cwaFetch = { fetch, events: adminFake.events, ...fakeWriteHeaders() }
   const $cwa: Record<string, unknown> = {
     services: new CwaServices(),
     realtimeConfig: realtime ? undefined : { enabled: false },

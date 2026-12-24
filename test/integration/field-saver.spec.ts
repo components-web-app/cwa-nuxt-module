@@ -84,36 +84,6 @@ afterEach(async () => {
 })
 
 describe('useCwaFieldSaver, for an editor whose text the site\'s server saves to the API', () => {
-  describe('busy, which an editor reads to stop new typing while the component is published', () => {
-    test('is publishing from before the flush until the publish\'s answer is stored, then free', async () => {
-      const page = editing()
-      const seen: unknown[] = []
-      const { saver } = editor(ref(DRAFT), async () => {
-        seen.push(saver.busy.value)
-        return draft(2, '<p>Typed</p>')
-      })
-      saver.pending()
-      expect(saver.busy.value).toBe(false)
-      const publishing = page.publish()
-      expect(saver.busy.value).toBe('publishing')
-      await publishing
-      await settle()
-      expect(seen).toEqual(['publishing'])
-      expect(page.publishes()).toHaveLength(1)
-      expect(saver.busy.value).toBe(false)
-    })
-
-    test('is free again when a flush that fails holds the publish, so the editor can answer Retry', async () => {
-      const page = editing()
-      const { saver } = editor(ref(DRAFT), async () => false)
-      saver.pending()
-      await page.publish()
-      await settle()
-      expect(page.publishes()).toHaveLength(0)
-      expect(saver.busy.value).toBe(false)
-    })
-  })
-
   describe('Publish with typing the server has not saved yet', () => {
     test('asks the server to save first, then publishes with the version that save answered with', async () => {
       const page = editing()
@@ -154,24 +124,24 @@ describe('useCwaFieldSaver, for an editor whose text the site\'s server saves to
       expect(page.publishes()).toEqual([])
     })
 
-    test('Delete\'s wait for a flush that does not answer ends after 10 seconds, so the editor is free again (#858)', async () => {
+    test('Delete\'s wait for a flush that does not answer ends after 10 seconds, so the delete goes on (#858)', async () => {
       const page = editing()
       const { saver } = editor(ref(DRAFT), () => new Promise<CwaResource | false>(() => {}))
       saver.pending()
+      let settled = false
 
-      const release = page.resourcesManager.holdEdits(DRAFT, 'deleting')
-      const deleting = page.resourcesManager.settleAll(DRAFT).then(release)
+      page.resourcesManager.settleAll(DRAFT).then(() => {
+        settled = true
+      })
       await vi.advanceTimersByTimeAsync(9_999)
-      expect(saver.busy.value).toBe('deleting')
+      const before = settled
       await vi.advanceTimersByTimeAsync(1)
-      await deleting
 
-      expect(saver.busy.value).toBe(false)
+      expect([before, settled]).toEqual([false, true])
     })
 
-    test('another window deleting the component never reaches a server-saved editor, whose server already holds every window through that window\'s own deleting hold, while a model field says so (#858)', async () => {
+    test('another window deleting the component is said by a model field (#858)', async () => {
       const page = editing()
-      const { saver } = editor(ref(DRAFT), async () => draft())
       let model!: ReturnType<typeof useCwaResourceModel<string>>
       mounted.push(mount(defineComponent({
         setup() {
@@ -183,12 +153,10 @@ describe('useCwaFieldSaver, for an editor whose text the site\'s server saves to
       new RemoteDeleting(page.$cwa as unknown as Cwa).receive(LIVE, {})
 
       expect(model.busy.value).toBe('beingDeleted')
-      expect(saver.busy.value).toBe(false)
     })
 
-    test('this window\'s own Publish taken after another window\'s delete is what both a server-saved editor and a model field see, and the delete shows again once it is released (#858)', async () => {
+    test('this window\'s own Publish taken after another window\'s delete is what a model field sees, and the delete shows again once it is released (#858)', async () => {
       const page = editing()
-      const { saver } = editor(ref(DRAFT), async () => draft())
       let model!: ReturnType<typeof useCwaResourceModel<string>>
       mounted.push(mount(defineComponent({
         setup() {
@@ -199,10 +167,10 @@ describe('useCwaFieldSaver, for an editor whose text the site\'s server saves to
       new RemoteDeleting(page.$cwa as unknown as Cwa).receive(LIVE, {})
 
       const release = page.resourcesManager.holdEdits(DRAFT, 'publishing')
-      const held = [saver.busy.value, model.busy.value]
+      const held = model.busy.value
       release()
 
-      expect([held, saver.busy.value, model.busy.value]).toEqual([['publishing', 'publishing'], false, 'beingDeleted'])
+      expect([held, model.busy.value]).toEqual(['publishing', 'beingDeleted'])
     })
 
     test('a flush that throws sends no publish', async () => {

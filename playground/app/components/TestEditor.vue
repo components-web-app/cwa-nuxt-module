@@ -23,6 +23,8 @@ import { computed, onBeforeUnmount, onMounted, ref, toRef, watch } from 'vue'
 import { useCwa } from '#cwa/composables/cwa'
 import { useCwaResourceModel } from '#cwa/composables/cwa-resource-model'
 import { useCwaFieldSaver } from '#cwa/composables/cwa-field-saver'
+import { useCwaEvents } from '#cwa/composables/cwa-events'
+import type { CwaAction } from '#cwa/events/event-map'
 import { useCwaInlineEditor } from '#cwa/composables/cwa-inline-editor'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 
@@ -88,7 +90,24 @@ async function save(): Promise<CwaResource | false> {
 
 const saver = useCwaFieldSaver(() => bySaver.value ? props.iri : undefined, props.field, { flush: save, label: props.label })
 
-const busy = computed(() => bySaver.value ? saver.busy.value : model.busy.value)
+const acting = ref<'publishing' | 'deleting'>()
+const { wrap } = useCwaEvents()
+for (const [name, reason] of [['publish', 'publishing'], ['delete', 'deleting']] as const) {
+  wrap(name, async (action: CwaAction, next) => {
+    if (!bySaver.value || ![props.iri, $cwa.resources.findPublishedComponentIri(props.iri).value].includes(action.iri)) {
+      return next()
+    }
+    acting.value = reason
+    try {
+      return await next()
+    }
+    finally {
+      acting.value = undefined
+    }
+  })
+}
+
+const busy = computed(() => bySaver.value ? acting.value ?? false : model.busy.value)
 const held = computed(() => !!busy.value || !!(bySaver.value ? saver.remoteChange.value : model.remoteChange.value))
 const enabled = computed(() => $cwa.admin.isEditing && !model.readOnly.value && selected.value)
 const listeners = computed(() => model.focusListeners ?? {})

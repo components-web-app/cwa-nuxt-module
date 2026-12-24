@@ -10,9 +10,10 @@ import type { CwaBusyReason, CwaFieldSaverCall } from '../../src/runtime/test-ut
 const flush = () => Promise.resolve(false as const)
 
 export function theSaverDoubleIsTheRealSaver() {
-  const saver = createCwaFieldSaverDouble(() => '/component/html_contents/1', { flush, label: 'Body' }, { holds: createCwaEditHolds() })
+  const saver = createCwaFieldSaverDouble(() => '/component/html_contents/1', { flush, label: 'Body' })
   expectTypeOf(saver).toExtend<ReturnType<typeof useCwaFieldSaver>>()
-  expectTypeOf(saver.busy.value).toEqualTypeOf<Exclude<CwaBusyReason, 'beingDeleted'> | false>()
+  expectTypeOf<ReturnType<typeof useCwaFieldSaver>>().not.toHaveProperty('busy')
+  expectTypeOf(saver).not.toHaveProperty('busy')
   expectTypeOf(saver.options.flush).toEqualTypeOf<() => Promise<CwaResource | false>>()
   expectTypeOf(saver.calls).not.toBeAny()
 }

@@ -1,5 +1,5 @@
 // useCwaFieldSaver: an editor whose text the site's server saves shows that save's state and its conflicts, and is flushed before a publish or leaving the page.
-import { computed, onScopeDispose, shallowRef, toValue, watch } from 'vue'
+import { onScopeDispose, shallowRef, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter, Ref } from 'vue'
 import { useCwa } from '#cwa/composables/cwa'
 import { writeFieldStates } from '#cwa/resources/field-state-writer'
@@ -10,7 +10,6 @@ import type { RemoteFieldChange } from '#cwa/resources/model-editors'
 import type { RemoteUser } from '#cwa/events/event-map'
 import { getPublishedResourceState } from '#cwa/resources/resource-utils'
 import type { CwaResource } from '#cwa/resources/resource-utils'
-import type { BusyReason } from '#cwa/resources/resources-manager'
 
 export interface CwaFieldSaverOptions {
   flush: () => Promise<CwaResource | false>
@@ -25,7 +24,6 @@ export interface CwaFieldSaver {
   conflict(change: CwaFieldSaverConflict): void
   resolved(): void
   remoteChange: Readonly<Ref<RemoteFieldChange | undefined>>
-  busy: Readonly<Ref<Exclude<BusyReason, 'beingDeleted'> | false>>
 }
 
 export interface CwaFieldSaverConflict {
@@ -201,11 +199,6 @@ export function useCwaFieldSaver(iri: MaybeRefOrGetter<string | undefined>, fiel
 
   return {
     remoteChange,
-    busy: computed(() => {
-      const target = toValue(iri)
-      const reason = target ? $cwa.resourcesManager.isBusy(target) : false
-      return reason === 'beingDeleted' ? false : reason
-    }),
     conflict: raise,
     resolved() {
       remoteChange.value && resolve(remoteChange.value)

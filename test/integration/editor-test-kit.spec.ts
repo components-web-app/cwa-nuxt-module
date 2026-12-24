@@ -29,7 +29,7 @@ const models: CwaResourceModelDouble<string>[] = []
 let holds: CwaEditHolds | undefined
 
 kit.saver = (iri, _field, options) => {
-  const saver = createCwaFieldSaverDouble(iri as () => string | undefined, options as Parameters<typeof createCwaFieldSaverDouble>[1], { holds })
+  const saver = createCwaFieldSaverDouble(iri as () => string | undefined, options as Parameters<typeof createCwaFieldSaverDouble>[1])
   savers.push(saver)
   return saver
 }
@@ -178,16 +178,21 @@ describe('the field saver and field model doubles, driving the playground\'s tes
     expect([typed, savers[0]!.calls, savers[0]!.target()]).toEqual([['pending'], [['pending'], ['saving'], ['saved', answer]], DRAFT])
   })
 
-  test('the saver double is busy while the live version\'s edits are held, draft and live as one through the hold key, and the editor refuses typing', async () => {
-    const { holds, editor, refused } = page('saver')
-    const release = holds.hold(LIVE, 'publishing')
-    await nextTick()
-    const held = [savers[0]!.busy.value, editor.attributes('aria-readonly'), refused()]
+  test('an editor the server saves refuses typing while its own wrapper surrounds a publish or delete of its component, draft and live as one', async () => {
+    const { $cwa, editor, refused } = page('saver')
+    const events = ($cwa as { events: import('#cwa/events/cwa-events').CwaEvents }).events
+    const held: unknown[] = []
+    const during = async () => {
+      await nextTick()
+      held.push([editor.attributes('aria-readonly'), refused()])
+    }
 
-    release()
+    await events.run({ name: 'publish', iri: LIVE, targetIri: DRAFT }, during)
+    await events.run({ name: 'delete', iri: LIVE, targetIri: LIVE, recoverable: false }, during)
+    await events.run({ name: 'publish', iri: OTHER, targetIri: OTHER }, during)
     await nextTick()
 
-    expect([held, savers[0]!.busy.value, editor.attributes('aria-readonly'), refused()]).toEqual([['publishing', 'true', true], false, undefined, false])
+    expect([held, editor.attributes('aria-readonly'), refused()]).toEqual([[['true', true], ['true', true], [undefined, false]], undefined, false])
   })
 
   test('a conflict raised on the saver double holds the editor, and only its first answer runs', async () => {
@@ -219,12 +224,12 @@ describe('the field saver and field model doubles, driving the playground\'s tes
     expect([first, model.writes, element.innerHTML]).toEqual(['<p>Stored</p>', ['<p>Typed</p>'], '<p>Theirs</p>'])
   })
 
-  test('the saver double, like useCwaFieldSaver, is never busy because another window is deleting the component (#858)', async () => {
-    const { holds } = page('saver')
+  test('an editor the server saves is not held by another window deleting the component, as its server holds the other windows (#858)', async () => {
+    const { holds, refused } = page('saver')
     holds.hold(LIVE, 'beingDeleted')
     await nextTick()
 
-    expect(savers[0]!.busy.value).toBe(false)
+    expect(refused()).toBe(false)
   })
 
   test('the model double is busy while its resource\'s edits are held, and read-only when set, which turns the editor off', async () => {
