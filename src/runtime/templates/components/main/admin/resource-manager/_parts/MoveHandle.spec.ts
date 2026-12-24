@@ -2,7 +2,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { computed, reactive, ref, shallowRef } from 'vue'
 import type { Ref } from 'vue'
-import mitt from 'mitt'
 import { flushPromises, mount } from '@vue/test-utils'
 import HoverOutline from './HoverOutline.vue'
 import InfoTooltip from '#cwa/templates/components/core/ui/InfoTooltip.vue'
@@ -13,6 +12,7 @@ import type { CwaToastOptions } from '#cwa/admin/toaster'
 import type Cwa from '#cwa/cwa'
 import { CwaServices } from '#cwa/cwa-services'
 import { elementAt } from '../../../../../../../../test/utils/element-at'
+import { fakeAdmin } from '../../../../../../../../test/utils/fake-admin'
 
 const appContainer = vi.hoisted(() => ({ element: undefined as HTMLElement | undefined }))
 vi.mock('#app/nuxt', async importOriginal => ({
@@ -52,21 +52,20 @@ async function setup(options: { names?: string[], rect?: (index: number) => Rect
   const isEditingLayout = ref(false)
   const isDataPage = ref(false)
   const displayPageIri = ref('/_/pages/home')
-  const eventBus = mitt<any>()
+  const { admin } = fakeAdmin()
   const reorder = vi.fn(({ positionIri, location }: { positionIri: string, location: number }) => {
     const order = state.order.filter(iri => iri !== positionIri)
     order.splice(location - 1, 0, positionIri)
     state.order = order
   })
-  eventBus.on('reorder', reorder)
+  admin.onReorder(reorder)
   const refreshComponentGroupOrder = vi.fn(async () => {})
   const queueComponentGroupWrite = vi.fn((_group: string, write: () => Promise<void>) => write())
   const cwa = {
     services: new CwaServices(),
     auth: { user: { '@id': '/_/users/admin' }, canPublish: computed(() => options.canPublish ?? true) },
     admin: {
-      eventBus,
-      emitRedraw: vi.fn(),
+      ...admin,
       resourceStackManager: { currentStackItem, isEditingLayout, selectFromModule: vi.fn((dispatch: () => void) => dispatch()) },
     },
     resources: {

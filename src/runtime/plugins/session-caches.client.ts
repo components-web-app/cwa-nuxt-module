@@ -13,6 +13,6 @@ export default defineNuxtPlugin({
   setup(nuxtApp) {
     const names: string[] = options.auth?.clearCachesOnSessionEnd ?? []
     const $cwa = nuxtApp.$cwa as Cwa
-    $cwa.auth.onSessionEnd(() => clearSessionCaches(names))
+    $cwa.events.on('cwa:auth:session:ended', () => clearSessionCaches(names))
   },
 } as ObjectPlugin)

@@ -23,6 +23,8 @@ import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
 import ComponentGroup from '#cwa/templates/components/main/ComponentGroup.vue'
 import { fakeWriteHeaders } from '../utils/fake-write-headers'
 import { CwaServices } from '#cwa/cwa-services'
+import { CwaEvents } from '#cwa/events/cwa-events'
+import { CWA_EVENTS } from '#cwa/events/event-map'
 
 const holder = vi.hoisted(() => ({ cwa: undefined as any }))
 mockNuxtImport('useCwa', () => () => holder.cwa)
@@ -116,7 +118,8 @@ async function openPageAdding() {
   const manager = new FetchStatusManager(fetcherStoreDef, { observeExpiry() {}, connectForMissingPage() {}, liveFor() {} } as never, {} as never, resourcesStoreDef, undefined, { runWithContext: (fn: () => unknown) => fn() } as never)
   const fetcher = new Fetcher(cwaFetch as never, manager, $router as never, resourcesStoreDef)
   const resources = new Resources(resourcesStoreDef, fetcherStoreDef)
-  const admin = new Admin(adminStoreDef, resourcesStoreDef, resources, {} as never)
+  const events = new CwaEvents(CWA_EVENTS)
+  const admin = new Admin(adminStoreDef, resourcesStoreDef, resources, {} as never, events)
   const resourcesManager = new ResourcesManager(cwaFetch as never, resourcesStoreDef, manager, new ErrorStore('cwa'), fetcher, admin, resources, { config: { globalProperties: {} } } as never)
   holder.cwa = {
     services: new CwaServices(),
@@ -126,6 +129,7 @@ async function openPageAdding() {
     resources,
     resourcesManager,
     admin,
+    events,
     componentGroupReorders: new ComponentGroupReorders(admin, resources, resourcesManager),
     auth: { isAdmin: computed(() => true), canEdit: computed(() => true), signedIn: computed(() => true), user: { '@id': '/users/1' }, hasRole: () => true },
     isStaticRender: false,

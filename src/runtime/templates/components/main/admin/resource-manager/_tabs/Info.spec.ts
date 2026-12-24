@@ -6,6 +6,8 @@ import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
 import { axe } from '../../../../../../../../test/utils/axe'
 import InfoTab from './Info.vue'
 import { CwaResourceTypes } from '#cwa/resources/resource-utils'
+import { CwaEvents } from '#cwa/events/cwa-events'
+import { CWA_EVENTS } from '#cwa/events/event-map'
 
 const iri = ref<string>('/component/abc')
 const resourceData = ref<Record<string, any>>({})
@@ -45,6 +47,7 @@ const mockCwa = {
     pageDataIriOf: (id: string) => computed(() => id === '/_/component_positions/dynamic' ? '/page_data/pd1' : undefined),
   },
   auth: { canPublish: computed(() => canPublish.value) },
+  events: new CwaEvents(CWA_EVENTS),
   resourcesManager: {
     deleteResource: vi.fn(async () => undefined),
     updateResource: vi.fn(async () => undefined),
@@ -324,6 +327,52 @@ describe('Info tab — a component in several locations', () => {
     expect(mockCwa.admin.emptyStack).toHaveBeenCalled()
   })
 
+  test('the delete wrappers surround the chosen delete inside the deleting hold, and cwa:resource:deleted is told once it is done', async () => {
+    inLocations(3)
+    inStackPosition('/_/component_positions/p2', '/_/component_groups/g2')
+    revealChoosing('here')
+    const seen: unknown[] = []
+    const stopWrapping = mockCwa.events.wrap('delete', async (action, next) => {
+      seen.push({ ...action, held: mockCwa.resourcesManager.holdEdits.mock.calls.length, sent: mockCwa.resourcesManager.deleteResource.mock.calls.length })
+      await next()
+      seen.push('wrapper returned')
+    })
+    const stopListening = mockCwa.events.on('cwa:resource:deleted', payload => seen.push(['told', payload]))
+    const wrapper = mountInfoTab()
+    await flushPromises()
+
+    await wrapper.find('[data-testid="component-delete"] button').trigger('click')
+    await flushPromises()
+    stopWrapping()
+    stopListening()
+
+    expect(seen).toEqual([
+      { name: 'delete', iri: '/component/abc', targetIri: '/_/component_positions/p2', recoverable: false, held: 1, sent: 0 },
+      'wrapper returned',
+      ['told', { iri: '/component/abc', targetIri: '/_/component_positions/p2', recoverable: false }],
+    ])
+  })
+
+  test('a delete a wrapper stops deletes nothing, tells nothing and keeps the stack', async () => {
+    inLocations(3)
+    inStackPosition()
+    revealChoosing('all')
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const told = vi.fn()
+    const stopWrapping = mockCwa.events.wrap('delete', async () => undefined)
+    const stopListening = mockCwa.events.on('cwa:resource:deleted', told)
+    const wrapper = mountInfoTab()
+    await flushPromises()
+
+    await wrapper.find('[data-testid="component-delete"] button').trigger('click')
+    await flushPromises()
+    stopWrapping()
+    stopListening()
+
+    expect([mockCwa.resourcesManager.deleteResource.mock.calls.length, told.mock.calls.length, mockCwa.admin.emptyStack.mock.calls.length]).toEqual([0, 0, 0])
+    expect(warn).toHaveBeenCalledExactlyOnceWith('[CWA] A \'delete\' wrapper stopped the action.')
+  })
+
   test('Remove from here deletes the position through its group\'s write queue, so it cannot race an insert or reorder there (#415)', async () => {
     inLocations(3)
     inStackPosition('/_/component_positions/p2', '/_/component_groups/g2')
@@ -489,6 +538,19 @@ describe('Info tab — a component in several locations', () => {
       expect(mockCwa.admin.resourceStackManager.followPublished).toHaveBeenCalledWith('/component/abc', '/component/live')
       expect(mockCwa.admin.resourceStackManager.forcePublishedVersion.value).toBeUndefined()
       expect(mockCwa.admin.emptyStack).not.toHaveBeenCalled()
+    })
+
+    test('Delete draft is told as a delete of the draft, naming the live component', async () => {
+      inLocations(1)
+      inStackPosition()
+      revealChoosing('extra')
+      const told = vi.fn()
+      const stopListening = mockCwa.events.on('cwa:resource:deleted', told)
+
+      await clickDelete()
+      stopListening()
+
+      expect(told).toHaveBeenCalledExactlyOnceWith({ iri: LIVE, targetIri: '/component/abc', recoverable: false })
     })
 
     test('Delete entire component removes the draft and then the live component, so no position is left on either', async () => {
@@ -777,6 +839,15 @@ describe('Info tab — where the API has a Trash', () => {
     expect(mockCwa.admin.emptyStack).toHaveBeenCalledTimes(1)
   })
 
+  test('moving to Trash is told as a delete that can be recovered', async () => {
+    usedIn([P1])
+    const told = vi.fn()
+    const stopListening = mockCwa.events.on('cwa:resource:deleted', told)
+    await clickDelete()
+    stopListening()
+    expect(told).toHaveBeenCalledExactlyOnceWith({ iri: '/component/abc', targetIri: '/component/abc', recoverable: true })
+  })
+
   test('the bar stays open when nothing moved', async () => {
     mocks.moveToTrash.mockResolvedValue(false)
     usedIn([P1])
@@ -804,8 +875,12 @@ describe('Info tab — where the API has a Trash', () => {
   test('Remove from here moves only this place to Trash', async () => {
     usedIn([P1, P2])
     revealChoosing('here')
+    const told = vi.fn()
+    const stopListening = mockCwa.events.on('cwa:resource:deleted', told)
     await clickDelete()
+    stopListening()
     expect(mocks.moveToTrash.mock.calls).toEqual([['/component/abc', 'Text', [P1]]])
+    expect(told).toHaveBeenCalledExactlyOnceWith({ iri: '/component/abc', targetIri: P1, recoverable: true })
   })
 
   test('Delete asks from what was selected when pressed, and settles a save in flight only after the choice (#858)', async () => {
@@ -1268,6 +1343,17 @@ describe('Info tab — the live version selected while a draft exists (#858)', (
     await wrapper.find('[data-testid="component-delete"] button').trigger('click')
     await flushPromises()
   }
+
+  test('Permanently delete draft is told as a delete of the draft, with the live version selected', async () => {
+    revealChoosing('extra')
+    const told = vi.fn()
+    const stopListening = mockCwa.events.on('cwa:resource:deleted', told)
+
+    await clickDelete()
+    stopListening()
+
+    expect(told).toHaveBeenCalledExactlyOnceWith({ iri: LIVE, targetIri: DRAFT, recoverable: false })
+  })
 
   test('asks with the choice that names the draft, never the simple question', async () => {
     await clickDelete()

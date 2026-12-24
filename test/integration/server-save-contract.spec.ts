@@ -10,6 +10,7 @@ import FailedSaveToasts from '#cwa/templates/components/main/admin/header/_parts
 import type { CwaToastOptions } from '#cwa/admin/toaster'
 import TestEditor from '../../playground/app/components/TestEditor.vue'
 import { editingCwa, realtimeHooks } from './realtime-harness'
+import type { CwaEvents } from '#cwa/events/cwa-events'
 
 const appCwa = vi.hoisted(() => ({ current: undefined as unknown }))
 vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => appCwa.current }))
@@ -249,13 +250,16 @@ describe('the server-save contract: an editor whose saves the site\'s server mak
       const wrapper = page.editor()
       await page.type(wrapper, '<p>Typed</p>')
       const release = page.resourcesManager.holdEdits(DRAFT, 'deleting')
-      await settle()
-      expect(editorEl(wrapper).attributes('aria-readonly')).toBe('true')
-
-      await page.resourcesManager.settleAll(DRAFT)
-      await page.resourcesManager.deleteResource({ endpoint: DRAFT }, true)
+      let readOnly: string | undefined
+      await (page.$cwa as { events: CwaEvents }).events.run({ name: 'delete', iri: LIVE, targetIri: DRAFT, recoverable: false }, async () => {
+        await settle()
+        readOnly = editorEl(wrapper).attributes('aria-readonly')
+        await page.resourcesManager.settleAll(DRAFT)
+        await page.resourcesManager.deleteResource({ endpoint: DRAFT }, true)
+      })
       release()
       await settle()
+      expect(readOnly).toBe('true')
 
       expect(page.calls).toEqual([
         'server save /component/html_contents/draft <p>Typed</p> busy=deleting',

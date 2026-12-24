@@ -5,6 +5,7 @@ import { mount } from '@vue/test-utils'
 import type Cwa from '#cwa/cwa'
 import { useOverlayLayer } from './overlay-layer'
 import type { OverlayLayer, OverlayLayerOptions } from './overlay-layer'
+import { fakeAdmin } from '../../../../test/utils/fake-admin'
 
 const app = vi.hoisted(() => ({ container: undefined as HTMLElement | undefined }))
 
@@ -20,21 +21,16 @@ vi.mock('#cwa/admin/editing/manageable-instances', () => ({
 }))
 
 function mockCwa() {
-  const handlers: Record<string, Set<() => void>> = {}
+  const { admin } = fakeAdmin()
   const state = reactive({ pageIri: '/_/pages/home', loading: false })
   const cwa = {
-    admin: {
-      eventBus: {
-        on: vi.fn((event: string, handler: () => void) => (handlers[event] ??= new Set()).add(handler)),
-        off: vi.fn((event: string, handler: () => void) => handlers[event]?.delete(handler)),
-      },
-    },
+    admin,
     resources: {
       displayPageIri: computed(() => state.pageIri),
       isLoading: computed(() => state.loading),
     },
   } as unknown as Cwa
-  return { cwa, state, emit: (event: string) => handlers[event]?.forEach(handler => handler()) }
+  return { cwa, state, admin }
 }
 
 function mountLayer(cwa: Cwa, options?: OverlayLayerOptions) {
@@ -88,11 +84,11 @@ describe('useOverlayLayer', () => {
     wrapper.unmount()
   })
 
-  test('redraws on the admin\'s redrawFocus and on resize', () => {
-    const { cwa, emit } = mockCwa()
+  test('redraws when the admin asks for a focus redraw and on resize', () => {
+    const { cwa, admin } = mockCwa()
     const { layer, wrapper } = mountLayer(cwa)
 
-    emit('redrawFocus')
+    admin.redrawFocus()
     window.dispatchEvent(new Event('resize'))
 
     expect(layer.redrawCount.value).toBe(2)
@@ -162,14 +158,14 @@ describe('useOverlayLayer', () => {
   })
 
   test('stops listening and drops a waiting frame once unmounted', async () => {
-    const { cwa, emit } = mockCwa()
+    const { cwa, admin } = mockCwa()
     const { layer, wrapper } = mountLayer(cwa, { captured: ['scroll'] })
     layer.redrawAfterRender()
     await nextTick()
 
     wrapper.unmount()
     runFrames()
-    emit('redrawFocus')
+    admin.redrawFocus()
     window.dispatchEvent(new Event('resize'))
     document.body.dispatchEvent(new Event('scroll'))
     instances.all = ['/component/a']

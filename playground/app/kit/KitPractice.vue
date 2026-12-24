@@ -106,7 +106,7 @@ function wait(ms: number) {
 
 async function select(iri: string, via = iri) {
   for (let attempt = 0; attempt < 40; attempt++) {
-    $cwa.admin.eventBus.emit('selectResource', via)
+    $cwa.admin.selectResource(via)
     await wait(50)
     const index = stack.resourceStack.value.findIndex(item => item.iri === iri)
     if (index > 0) {

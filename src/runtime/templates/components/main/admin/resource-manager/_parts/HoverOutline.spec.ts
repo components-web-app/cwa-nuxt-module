@@ -11,6 +11,7 @@ import type Cwa from '#cwa/cwa'
 import { axe } from '../../../../../../../../test/utils/axe'
 import { CwaServices } from '#cwa/cwa-services'
 import { elementAt } from '../../../../../../../../test/utils/element-at'
+import { fakeAdmin } from '../../../../../../../../test/utils/fake-admin'
 
 const appContainer = vi.hoisted(() => ({ element: undefined as HTMLElement | undefined }))
 
@@ -40,9 +41,9 @@ function mockCwa() {
       getResource: () => ref(undefined),
     },
     admin: {
+      ...fakeAdmin().admin,
       isEditing: true,
       resourceStackManager: { currentStackItem, isEditingLayout: ref(false) },
-      eventBus: { on: vi.fn(), off: vi.fn() },
     },
   }
   vi.spyOn(cwaComposable, 'useCwa').mockReturnValue(cwa as unknown as Cwa)

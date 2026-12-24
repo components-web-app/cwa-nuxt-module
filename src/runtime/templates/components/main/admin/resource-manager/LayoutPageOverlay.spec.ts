@@ -7,6 +7,7 @@ import * as cwaComposable from '#cwa/composables/cwa'
 import { useCloneMode } from '#cwa/admin/clone/clone-mode'
 import type Cwa from '#cwa/cwa'
 import { CwaServices } from '#cwa/cwa-services'
+import { fakeAdmin } from '../../../../../../../test/utils/fake-admin'
 
 let allCtxs: any[]
 function makeCtx() {
@@ -35,12 +36,6 @@ beforeEach(() => {
   HTMLCanvasElement.prototype.getContext = vi.fn(() => makeCtx())
 })
 
-const eventBus = {
-  on: vi.fn(),
-  off: vi.fn(),
-  emit: vi.fn(),
-}
-
 function makeBounded(rect: Partial<DOMRect>, scrollHeight?: number): { getBoundingClientRect(): DOMRect, scrollHeight?: number } {
   const full = {
     top: 0,
@@ -58,14 +53,18 @@ function makeBounded(rect: Partial<DOMRect>, scrollHeight?: number): { getBoundi
 }
 
 let mockedCwa: Record<string, any>
+let admin: ReturnType<typeof fakeAdmin>['admin']
 
 function mockCwa(isEditingLayout = false) {
-  eventBus.on.mockClear()
-  eventBus.off.mockClear()
+  const fake = fakeAdmin()
+  admin = fake.admin
+  const listen = admin.onRedrawFocus.getMockImplementation()!
+  admin.onRedrawFocus.mockImplementation(handler => vi.fn(listen(handler)))
   mockedCwa = {
     services: new CwaServices(),
+    events: fake.events,
     admin: {
-      eventBus,
+      ...admin,
       isEditing: true,
       resourceStackManager: {
         isEditingLayout: ref(isEditingLayout),
@@ -183,24 +182,23 @@ describe('LayoutPageOverlay', () => {
     })
   })
 
-  describe('event bus wiring', () => {
-    test('registers a redrawFocus listener on mount', () => {
+  describe('redraw focus wiring', () => {
+    test('listens for redrawing the focus on mount', () => {
       mountComponent()
-      expect(eventBus.on).toHaveBeenCalledWith('redrawFocus', expect.any(Function))
+      expect(admin.onRedrawFocus).toHaveBeenCalledExactlyOnceWith(expect.any(Function))
     })
 
-    test('removes the redrawFocus listener on unmount', () => {
+    test('stops listening for redrawing the focus on unmount', () => {
       const wrapper = mountComponent()
-      const registered = eventBus.on.mock.calls.find(c => c[0] === 'redrawFocus')?.[1]
+      const stop = admin.onRedrawFocus.mock.results[0]!.value
+      expect(stop).not.toHaveBeenCalled()
       wrapper.unmount()
-      expect(eventBus.off).toHaveBeenCalledWith('redrawFocus', registered)
+      expect(stop).toHaveBeenCalledOnce()
     })
 
-    test('redraw recomputes the div overlays', async () => {
+    test('redrawing the focus recomputes the div overlays', async () => {
       const wrapper = mountComponent({ isEditingLayout: false })
-      const redraw = eventBus.on.mock.calls.find(c => c[0] === 'redrawFocus')?.[1] as () => Promise<void>
-      expect(redraw).toBeTruthy()
-      await redraw()
+      admin.redrawFocus()
       await nextTick()
       await flushPromises()
       expect(wrapper.findAll('.cwa\\:backdrop-blur-\\[1\\.5px\\]')).toHaveLength(4)
@@ -209,8 +207,7 @@ describe('LayoutPageOverlay', () => {
 
   describe('canvas drawing', () => {
     async function triggerRedraw() {
-      const redraw = eventBus.on.mock.calls.find(c => c[0] === 'redrawFocus')?.[1] as () => Promise<void>
-      await redraw()
+      admin.redrawFocus()
       await nextTick()
       await flushPromises()
     }

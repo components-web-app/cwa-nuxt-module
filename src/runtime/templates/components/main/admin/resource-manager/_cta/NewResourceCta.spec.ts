@@ -11,6 +11,7 @@ import { announceKey } from '#cwa/templates/components/core/ui/field-keys'
 import { barActionKey } from '#cwa/admin/editing/action-focus'
 import { registerInstance } from '#cwa/admin/editing/manageable-instances'
 import { CwaServices } from '#cwa/cwa-services'
+import { fakeAdmin } from '../../../../../../../../test/utils/fake-admin'
 
 const toast = vi.hoisted(() => ({ show: vi.fn(), dismiss: vi.fn() }))
 vi.mock('#cwa/composables/cwa-toast', () => ({ useCwaToast: () => toast }))
@@ -25,8 +26,10 @@ function setup(opts: { isPublishable?: boolean, uploads?: (boolean | undefined)[
   const meta = { ...adding, isPublishable: opts.isPublishable ?? true }
   const store = reactive<Record<string, any>>({ __new__: { data: { '@id': '__new__', '_metadata': { persisted: false, adding: meta } } } })
   const answers = [...(opts.uploads ?? [])]
+  const { admin, events } = fakeAdmin()
   const $cwa = {
     services: new CwaServices(),
+    events,
     resources: { getResource: (iri: string) => computed(() => store[iri]), findAllPublishableIris: () => [] },
     resourcesManager: {
       addResourceAction: vi.fn(async () => ({ '@id': CREATED })),
@@ -38,7 +41,7 @@ function setup(opts: { isPublishable?: boolean, uploads?: (boolean | undefined)[
       }),
       confirmDiscardAddingResource: vi.fn(async () => true),
     },
-    admin: { emptyStack: vi.fn(), eventBus: { emit: vi.fn() }, resourceStackManager: { showManager: ref(false), currentIri: ref<string | undefined>() } },
+    admin: { ...admin, emptyStack: vi.fn(), resourceStackManager: { showManager: ref(false), currentIri: ref<string | undefined>() } },
     auth: { canPublish: computed(() => opts.canPublish ?? true) },
   }
   vi.spyOn(cwaComposable, 'useCwa').mockImplementation(() => $cwa as unknown as Cwa)
@@ -232,7 +235,7 @@ describe('NewResourceCta: focus and what is said once it is added (#656)', () =>
     const publishNow = document.createElement('button')
     const { $cwa, announce, button } = setup({ barAction: () => publishNow })
     const stack = $cwa.admin.resourceStackManager
-    $cwa.admin.eventBus.emit.mockImplementation((_event: string, iri: string) => {
+    $cwa.admin.onSelectResource((iri) => {
       stack.currentIri.value = iri
       stack.showManager.value = true
       append(publishNow)
@@ -246,7 +249,7 @@ describe('NewResourceCta: focus and what is said once it is added (#656)', () =>
     await vi.waitFor(() => expect(document.activeElement).toBe(publishNow))
 
     expect($cwa.admin.emptyStack).toHaveBeenCalled()
-    expect($cwa.admin.eventBus.emit).toHaveBeenCalledWith('selectResource', CREATED)
+    expect($cwa.admin.selectResource).toHaveBeenCalledWith(CREATED)
     expect(announce).toHaveBeenCalledWith('Draft added')
   })
 
@@ -266,7 +269,7 @@ describe('NewResourceCta: focus and what is said once it is added (#656)', () =>
     await flushPromises()
     await new Promise(resolve => setTimeout(resolve, 50))
 
-    expect($cwa.admin.eventBus.emit).not.toHaveBeenCalled()
+    expect($cwa.admin.selectResource).not.toHaveBeenCalled()
     expect(document.activeElement).toBe(plusDraft)
   })
 
@@ -308,6 +311,6 @@ describe('NewResourceCta: focus and what is said once it is added (#656)', () =>
     await flushPromises()
 
     expect(announce).not.toHaveBeenCalled()
-    expect($cwa.admin.eventBus.emit).not.toHaveBeenCalled()
+    expect($cwa.admin.selectResource).not.toHaveBeenCalled()
   })
 })

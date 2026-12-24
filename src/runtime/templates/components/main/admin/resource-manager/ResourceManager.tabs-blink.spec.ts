@@ -8,6 +8,7 @@ import type Cwa from '#cwa/cwa'
 import ManagerTabsResolver from '#cwa/admin/manager-tabs-resolver'
 import { CwaResourceTypes } from '#cwa/resources/resource-utils'
 import { CwaServices } from '#cwa/cwa-services'
+import { fakeAdmin } from '../../../../../../../test/utils/fake-admin'
 
 enableAutoUnmount(afterEach)
 
@@ -86,7 +87,7 @@ function makeCwa() {
     services: new CwaServices(),
     navigationDisabled: true,
     resourcesManager: { isBusy: () => false },
-    admin: { isEditing: true, resourceStackManager: stackManager, emitRedraw: vi.fn() },
+    admin: { isEditing: true, resourceStackManager: stackManager, ...fakeAdmin().admin },
     auth: { user: { '@id': '/_/users/admin' }, hasRole: vi.fn(() => true), isAdmin: computed(() => true), canEdit: computed(() => true) },
     resources: {
       displayPageIri: { value: undefined },

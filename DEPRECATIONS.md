@@ -8,6 +8,23 @@ entry with no precondition is not a deprecation, it is a todo.
 
 ---
 
+## Remove at the first 2.0.0 release
+
+### The old event entry points
+
+`nuxtApp.hook('cwa:auth:signed-in' | 'cwa:auth:signed-out')`, `$cwa.admin.eventBus`
+(its `selectResource`, `redrawFocus`, `reorder`, `manageableComponentMounted`,
+`componentMounted` and `componentUpdated`) and `admin.emitRedraw` still work and warn
+once per name in development, through `CwaEvents.deprecated`.
+
+**Delete:** `Auth.announce`'s `callHook` forwarding, `Admin`'s `eventBus` getter,
+`LEGACY_EVENTS` and `emitRedraw`, their tests, and the `cwa:auth:*` entries in
+`RuntimeNuxtHooks` (`src/build/cwa-templates.ts`).
+
+**First:** the first 2.0.0 release (not a pre-release).
+
+---
+
 ## Remove when Nuxt keeps the old page until a new layout has loaded
 
 ### Loading a route rule's layout before navigating

@@ -21,6 +21,8 @@ import { useCwaResource } from '#cwa/composables/cwa-resource'
 import ComponentGroup from '#cwa/templates/components/main/ComponentGroup.vue'
 import InfoTab from '#cwa/templates/components/main/admin/resource-manager/_tabs/Info.vue'
 import { CwaServices } from '#cwa/cwa-services'
+import { CwaEvents } from '#cwa/events/cwa-events'
+import { CWA_EVENTS } from '#cwa/events/event-map'
 
 const holder = vi.hoisted(() => ({ cwa: undefined as any }))
 mockNuxtImport('useCwa', () => () => holder.cwa)
@@ -130,7 +132,8 @@ async function openPageWithDraftSelected({ places = 1 }: { places?: number } = {
   const manager = new FetchStatusManager(fetcherStoreDef, { observeExpiry() {}, connectForMissingPage() {}, liveFor() {} } as never, {} as never, resourcesStoreDef, undefined, { runWithContext: (fn: () => unknown) => fn() } as never)
   const fetcher = new Fetcher(cwaFetch as never, manager, $router as never, resourcesStoreDef)
   const resources = new Resources(resourcesStoreDef, fetcherStoreDef)
-  const admin = new Admin(adminStoreDef, resourcesStoreDef, resources, {} as never)
+  const events = new CwaEvents(CWA_EVENTS)
+  const admin = new Admin(adminStoreDef, resourcesStoreDef, resources, {} as never, events)
   const resourcesManager = new ResourcesManager(cwaFetch as never, resourcesStoreDef, manager, new ErrorStore('cwa'), fetcher, admin, resources, {} as never)
   holder.cwa = {
     services: new CwaServices(),
@@ -140,6 +143,7 @@ async function openPageWithDraftSelected({ places = 1 }: { places?: number } = {
     resources,
     resourcesManager,
     admin,
+    events,
     componentGroupReorders: new ComponentGroupReorders(admin, resources, resourcesManager),
     auth: { isAdmin: computed(() => true), canEdit: computed(() => true), canPublish: computed(() => true), signedIn: computed(() => true), user: { '@id': '/users/1' }, hasRole: () => true },
     isStaticRender: false,

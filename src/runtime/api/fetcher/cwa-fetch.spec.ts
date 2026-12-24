@@ -6,6 +6,10 @@ import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import * as processComposables from '#cwa/utils/process'
 import CwaFetch from './cwa-fetch'
 
+function listenTo(cwaFetch: CwaFetch, name: 'cwa:auth:session:unauthorized' | 'cwa:auth:2fa:setup-required', handler: () => void) {
+  return cwaFetch.events.on(name, handler)
+}
+
 vi.mock('ofetch')
 
 const mockUseRequestHeaders = vi.hoisted(() => vi.fn(() => ({}) as Record<string, string | undefined>))
@@ -13,7 +17,7 @@ mockNuxtImport('useRequestHeaders', () => mockUseRequestHeaders)
 
 describe('Create a fetch instances with defaults', () => {
   test('Correct defaults are set on fetch', () => {
-    const created = vi.fn()
+    const created = Object.assign(vi.fn(), { raw: vi.fn(async () => ({ _data: undefined })) })
     // @ts-expect-error mocked
     vi.spyOn($fetch, 'create').mockReturnValue(created)
     const cwaFetch = new CwaFetch('https://my-api')
@@ -26,7 +30,7 @@ describe('Create a fetch instances with defaults', () => {
         credentials: 'include',
       }))
     void cwaFetch.fetch('/me')
-    expect(created).toHaveBeenCalledWith('/me', undefined)
+    expect(created.raw).toHaveBeenCalledWith('/me', undefined)
   })
 })
 
@@ -240,7 +244,7 @@ describe('CwaFetch -> unauthorised responses', () => {
   test('a 401 in the browser calls the registered handler synchronously', () => {
     const { cwaFetch, onResponse } = createInstance(false)
     const handler = vi.fn()
-    cwaFetch.onUnauthorised(handler)
+    listenTo(cwaFetch, 'cwa:auth:session:unauthorized', handler)
 
     expect(onResponse(createResponseCtx(401))).toBeUndefined()
 
@@ -250,7 +254,7 @@ describe('CwaFetch -> unauthorised responses', () => {
   test('a successful response in the browser does not call the handler', () => {
     const { cwaFetch, onResponse } = createInstance(false)
     const handler = vi.fn()
-    cwaFetch.onUnauthorised(handler)
+    listenTo(cwaFetch, 'cwa:auth:session:unauthorized', handler)
 
     onResponse(createResponseCtx(200))
 
@@ -268,7 +272,7 @@ describe('CwaFetch -> unauthorised responses', () => {
   test('a 401 on the server does not call the handler', () => {
     const { cwaFetch, onResponse } = createInstance(true)
     const handler = vi.fn()
-    cwaFetch.onUnauthorised(handler)
+    listenTo(cwaFetch, 'cwa:auth:session:unauthorized', handler)
 
     onResponse(createResponseCtx(401))
 
@@ -503,8 +507,8 @@ describe('CwaFetch -> background requests, held writes and session ends', () => 
     const { cwaFetch, onResponse } = clientInstance()
     const first = vi.fn()
     const second = vi.fn()
-    cwaFetch.onUnauthorised(first)
-    const stop = cwaFetch.onUnauthorised(second)
+    listenTo(cwaFetch, 'cwa:auth:session:unauthorized', first)
+    const stop = listenTo(cwaFetch, 'cwa:auth:session:unauthorized', second)
     onResponse({ options: {}, response: { status: 401, headers: new Headers() } })
     stop()
     onResponse({ options: {}, response: { status: 401, headers: new Headers() } })
@@ -525,7 +529,7 @@ describe('CwaFetch -> a signed-in session that must set up two-factor sign-in (#
     const cwaFetch = new CwaFetch('https://my-api/_api')
     const { onResponse } = createSpy.mock.calls.at(-1)![0] as { onResponse: (ctx: unknown) => unknown }
     const handler = vi.fn()
-    cwaFetch.onEnrolmentRequired(handler)
+    listenTo(cwaFetch, 'cwa:auth:2fa:setup-required', handler)
     return { onResponse, handler, cwaFetch }
   }
 
@@ -565,7 +569,7 @@ describe('CwaFetch -> a signed-in session that must set up two-factor sign-in (#
   test('every handler is told until it is removed', () => {
     const { onResponse, handler, cwaFetch } = instance()
     const second = vi.fn()
-    const stop = cwaFetch.onEnrolmentRequired(second)
+    const stop = listenTo(cwaFetch, 'cwa:auth:2fa:setup-required', second)
     onResponse(refused('/_api/me'))
     stop()
     onResponse(refused('/_api/me'))

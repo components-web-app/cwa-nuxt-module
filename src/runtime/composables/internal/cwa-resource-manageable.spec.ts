@@ -6,6 +6,7 @@ import { consola } from 'consola'
 import ManageableResource from '../../admin/manageable-resource'
 import * as cwaComposable from '#cwa/composables/cwa'
 import { useCwaResourceManageable } from '#cwa/composables/internal/cwa-resource-manageable'
+import { fakeAdmin } from '../../../../test/utils/fake-admin'
 
 vi.mock('../../admin/manageable-resource', () => {
   return {
@@ -59,20 +60,18 @@ describe('CWA resource manageable composable', () => {
     auth: {
       canEdit: ref(true),
     },
-    admin: {
-      eventBus: {
-        emit: vi.fn(),
-        on: vi.fn(),
-        off: vi.fn(),
-      },
-      resourceStackManager: {
-        refreshFocusForIri: vi.fn(),
-      },
-    },
-  }
+  } as any
 
   beforeEach(() => {
     vi.clearAllMocks()
+    const { admin, events } = fakeAdmin()
+    mockCwa.events = events
+    mockCwa.admin = {
+      ...admin,
+      resourceStackManager: {
+        refreshFocusForIri: vi.fn(),
+      },
+    }
     vi.spyOn(cwaComposable, 'useCwa').mockReturnValue(mockCwa)
     mockCwa.auth.canEdit.value = true
     lazy.loaded = ManageableResource
@@ -123,14 +122,14 @@ describe('CWA resource manageable composable', () => {
 
     expect(lazy.load).toHaveBeenCalledOnce()
     expect(ManageableResource).not.toHaveBeenCalled()
-    expect(mockCwa.admin.eventBus.emit).not.toHaveBeenCalledWith('componentMounted', mockIri.value)
+    expect(mockCwa.admin.componentMounted).not.toHaveBeenCalledWith(mockIri.value)
 
     resolveImport()
     await flushPromises()
 
     expect(ManageableResource).toHaveBeenCalledWith(mockProxy, mockCwa, ops, 0)
     expect(initSpy).toHaveBeenCalledWith(mockIri)
-    expect(mockCwa.admin.eventBus.emit).toHaveBeenCalledWith('componentMounted', mockIri.value)
+    expect(mockCwa.admin.componentMounted).toHaveBeenCalledWith(mockIri.value)
     expect(manager.value?.init).toBe(initSpy)
   })
 
@@ -149,7 +148,7 @@ describe('CWA resource manageable composable', () => {
 
     expect(lazy.load).toHaveBeenCalledOnce()
     expect(ManageableResource).not.toHaveBeenCalled()
-    expect(mockCwa.admin.eventBus.emit).not.toHaveBeenCalledWith('componentMounted', mockIri.value)
+    expect(mockCwa.admin.componentMounted).not.toHaveBeenCalledWith(mockIri.value)
   })
 
   test('losing admin before the import resolves never constructs or inits a ManageableResource', async () => {
@@ -275,7 +274,7 @@ describe('CWA resource manageable composable', () => {
   })
 
   describe('onManageableComponentMounted listener', () => {
-    test('calls initNewIri, refreshFocusForIri, and emits componentMounted when iri matches', () => {
+    test('calls initNewIri, refreshFocusForIri, and tells the admin the component mounted when a manageable component with its iri mounts', () => {
       const mockProxy = { mock: 'proxy' }
       vi.spyOn(vue, 'getCurrentInstance').mockReturnValue({ proxy: mockProxy })
 
@@ -285,16 +284,16 @@ describe('CWA resource manageable composable', () => {
         return { init: vi.fn(), clear: vi.fn(), initNewIri: initNewIriSpy, elements: mockElements }
       })
 
+      vi.spyOn(vue, 'onBeforeUnmount').mockImplementationOnce(() => {})
+
       useCwaResourceManageable(mockIri)
+      mockCwa.admin.componentMounted.mockClear()
 
-      const listenerCall = mockCwa.admin.eventBus.on.mock.calls.find(([name]) => name === 'manageableComponentMounted')
-      const listener = listenerCall?.[1]
-
-      listener(mockIri.value)
+      mockCwa.events.tell('cwa:admin:component:mounted', { iri: mockIri.value, manageable: true })
 
       expect(initNewIriSpy).toHaveBeenCalledOnce()
       expect(mockCwa.admin.resourceStackManager.refreshFocusForIri).toHaveBeenCalledWith(mockIri.value, mockElements)
-      expect(mockCwa.admin.eventBus.emit).toHaveBeenCalledWith('componentMounted', mockIri.value)
+      expect(mockCwa.admin.componentMounted).toHaveBeenCalledWith(mockIri.value)
     })
 
     test('does nothing when iri does not match', () => {
@@ -306,14 +305,30 @@ describe('CWA resource manageable composable', () => {
         return { init: vi.fn(), clear: vi.fn(), initNewIri: initNewIriSpy, elements: ref([]) }
       })
 
+      vi.spyOn(vue, 'onBeforeUnmount').mockImplementationOnce(() => {})
+
       useCwaResourceManageable(mockIri)
 
-      const listenerCall = mockCwa.admin.eventBus.on.mock.calls.find(([name]) => name === 'manageableComponentMounted')
-      const listener = listenerCall?.[1]
-
-      listener('/different-iri')
+      mockCwa.events.tell('cwa:admin:component:mounted', { iri: '/different-iri', manageable: true })
 
       expect(initNewIriSpy).not.toHaveBeenCalled()
+    })
+
+    test('does nothing when the component that mounted is not manageable', () => {
+      vi.spyOn(vue, 'getCurrentInstance').mockReturnValue({ proxy: { mock: 'proxy' } })
+
+      const initNewIriSpy = vi.fn()
+      ManageableResource.mockImplementationOnce(function () {
+        return { init: vi.fn(), clear: vi.fn(), initNewIri: initNewIriSpy, elements: ref([]) }
+      })
+      vi.spyOn(vue, 'onBeforeUnmount').mockImplementationOnce(() => {})
+
+      useCwaResourceManageable(mockIri)
+
+      mockCwa.events.tell('cwa:admin:component:mounted', { iri: mockIri.value, manageable: false })
+
+      expect(initNewIriSpy).not.toHaveBeenCalled()
+      expect(mockCwa.admin.resourceStackManager.refreshFocusForIri).not.toHaveBeenCalled()
     })
   })
 
@@ -375,10 +390,11 @@ describe('CWA resource manageable composable', () => {
         return { init: vi.fn(), clear: vi.fn(), initNewIri: vi.fn(), refreshElements: refreshElementsSpy, elements: ref([]) }
       })
 
+      vi.spyOn(vue, 'onBeforeUnmount').mockImplementationOnce(() => {})
+
       useCwaResourceManageable(mockIri)
 
-      const listener = mockCwa.admin.eventBus.on.mock.calls.find(([name]) => name === 'componentUpdated')?.[1]
-      listener(mockIri.value)
+      mockCwa.events.tell('cwa:admin:component:updated', { iri: mockIri.value })
 
       expect(refreshElementsSpy).toHaveBeenCalledOnce()
     })
@@ -392,10 +408,11 @@ describe('CWA resource manageable composable', () => {
         return { init: vi.fn(), clear: vi.fn(), initNewIri: vi.fn(), refreshElements: refreshElementsSpy, elements: ref([]) }
       })
 
+      vi.spyOn(vue, 'onBeforeUnmount').mockImplementationOnce(() => {})
+
       useCwaResourceManageable(mockIri)
 
-      const listener = mockCwa.admin.eventBus.on.mock.calls.find(([name]) => name === 'componentUpdated')?.[1]
-      listener('/different-iri')
+      mockCwa.events.tell('cwa:admin:component:updated', { iri: '/different-iri' })
 
       expect(refreshElementsSpy).not.toHaveBeenCalled()
     })

@@ -38,11 +38,14 @@ vi.stubGlobal('MessageEvent', MessageEvent)
 let mercureStoreDef: MercureStore
 let resourcesStoreDef: ResourcesStore
 let fetcherStoreDef: FetcherStore
+let pushed: ReturnType<typeof vi.fn>
+
 function createMercure(): Mercure {
   mercureStoreDef = new MercureStore('storeName')
   resourcesStoreDef = new ResourcesStore('storeName')
   fetcherStoreDef = new FetcherStore('storeName')
-  return new Mercure(mercureStoreDef, resourcesStoreDef, fetcherStoreDef)
+  pushed = vi.fn()
+  return new Mercure(mercureStoreDef, resourcesStoreDef, fetcherStoreDef, undefined, pushed)
 }
 
 beforeAll(() => {
@@ -469,15 +472,14 @@ describe('Mercure -> handleMercureMessage', () => {
   })
 
   test('a message for a resource on screen is reported as pushed, and one that is not is not', () => {
-    mercure.onPushed = vi.fn()
     const event = new MessageEvent('message')
     event.data = JSON.stringify({ '@id': '/a' })
     mercure.handleMercureMessage(event)
-    expect(mercure.onPushed).toHaveBeenCalledExactlyOnceWith('/a')
+    expect(pushed).toHaveBeenCalledExactlyOnceWith('/a')
 
     vi.spyOn(mercure, 'isMessageForCurrentResource').mockImplementationOnce(() => false)
     mercure.handleMercureMessage(event)
-    expect(mercure.onPushed).toHaveBeenCalledOnce()
+    expect(pushed).toHaveBeenCalledOnce()
   })
 
   test('We will call to add the message to the queue and process immediately if resources API state is not pending', () => {

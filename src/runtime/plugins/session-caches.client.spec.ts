@@ -1,6 +1,8 @@
 // @vitest-environment nuxt
 
 import { afterEach, describe, expect, test, vi } from 'vitest'
+import { CwaEvents } from '#cwa/events/cwa-events'
+import { CWA_EVENTS } from '#cwa/events/event-map'
 
 vi.mock('#build/cwa-options', () => ({
   options: { auth: { clearCachesOnSessionEnd: ['cwa-api'] } },
@@ -14,17 +16,17 @@ describe('cwa session caches plugin', () => {
     vi.unstubAllGlobals()
   })
 
-  test('registers a session end handler that deletes the configured caches', async () => {
+  test('deletes the configured caches when the session ends', async () => {
     const cacheStorage = { delete: vi.fn(async () => true) }
     vi.stubGlobal('caches', cacheStorage)
-    const onSessionEnd = vi.fn()
+    const events = new CwaEvents(CWA_EVENTS)
     const plugin = await importPlugin()
 
-    plugin.setup({ $cwa: { auth: { onSessionEnd } } } as never)
+    plugin.setup({ $cwa: { events } } as never)
+    expect(cacheStorage.delete).not.toHaveBeenCalled()
 
-    expect(onSessionEnd).toHaveBeenCalledTimes(1)
-    await onSessionEnd.mock.calls[0][0]()
-    expect(cacheStorage.delete).toHaveBeenCalledWith('cwa-api')
+    events.tell('cwa:auth:session:ended', undefined)
+    await vi.waitFor(() => expect(cacheStorage.delete).toHaveBeenCalledWith('cwa-api'))
     expect(cacheStorage.delete).toHaveBeenCalledTimes(1)
   })
 

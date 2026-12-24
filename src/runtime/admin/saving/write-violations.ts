@@ -53,7 +53,7 @@ function clearOnSave($cwa: Cwa) {
     return
   }
   violations.clearing = true
-  $cwa.resourcesManager.onWriteSaved((event) => {
+  $cwa.resourcesManager.onWriteSucceeded((event) => {
     const iri = iriOf(event)
     for (const each of new Set([iri, ...$cwa.resources.findAllPublishableIris(iri)])) {
       writeFieldStates(states => states.writeSaved($cwa, each))

@@ -3,8 +3,11 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { enableAutoUnmount, mount } from '@vue/test-utils'
 import ComponentPlaceholder from './ComponentPlaceholder.vue'
 
-const emit = vi.hoisted(() => vi.fn())
-vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => ({ admin: { eventBus: { emit } } }) }))
+const { admin, events } = await vi.hoisted(async () => {
+  const { fakeAdmin } = await import('../../../../../test/utils/fake-admin')
+  return fakeAdmin()
+})
+vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => ({ admin, events }) }))
 
 enableAutoUnmount(afterEach)
 
@@ -29,8 +32,13 @@ describe('ComponentPlaceholder (#461)', () => {
   })
 
   test('tells the admin it has mounted, so the selection outline can be drawn around it', () => {
-    mount(ComponentPlaceholder, { props: { iri: '/_/component_positions/1' } })
+    const heard = vi.fn()
+    const stop = events.on('cwa:admin:component:mounted', heard)
 
-    expect(emit).toHaveBeenCalledWith('componentMounted', '/_/component_positions/1_placeholder')
+    mount(ComponentPlaceholder, { props: { iri: '/_/component_positions/1' } })
+    stop()
+
+    expect(admin.componentMounted).toHaveBeenCalledWith('/_/component_positions/1_placeholder')
+    expect(heard).toHaveBeenCalledExactlyOnceWith({ iri: '/_/component_positions/1_placeholder', manageable: false })
   })
 })

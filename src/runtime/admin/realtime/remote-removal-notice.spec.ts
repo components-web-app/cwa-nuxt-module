@@ -4,7 +4,7 @@ import { computed, shallowRef } from 'vue'
 import type { NuxtApp } from 'nuxt/app'
 import type Cwa from '#cwa/cwa'
 import { remoteRemovalNotice } from './remote-removal-notice'
-import type { RemoteRemoval } from './remote-changes'
+import type { RemoteRemoval } from '#cwa/events/event-map'
 
 const cloneMode = vi.hoisted(() => ({
   source: { value: undefined as undefined | { iri: string, move?: { positionIri: string } } },

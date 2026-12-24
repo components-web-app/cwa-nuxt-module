@@ -16,7 +16,7 @@ const props = withDefaults(defineProps<{
 const $cwa = useCwa()
 onMounted(() => {
   if (props.iri) {
-    $cwa.admin.eventBus.emit('componentMounted', props.iri + '_placeholder')
+    $cwa.admin.componentMounted(props.iri + '_placeholder')
   }
 })
 </script>

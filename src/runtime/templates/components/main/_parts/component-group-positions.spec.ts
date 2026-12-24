@@ -1,7 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, test, vi, beforeEach, afterEach } from 'vitest'
 import { computed, nextTick, ref } from 'vue'
-import mitt from 'mitt'
 import { createPinia, setActivePinia } from 'pinia'
 import { useComponentGroupPositions } from './component-group-positions'
 import { ComponentGroupReorders } from '#cwa/admin/reorder/component-group-reorder'
@@ -11,6 +10,7 @@ import { FetcherStore } from '#cwa/storage/stores/fetcher/fetcher-store'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 import type { ReorderEvent } from '#cwa/admin/admin'
 import { createPositionDrag } from '#cwa/admin/reorder/position-drag'
+import { fakeAdmin } from '../../../../../../test/utils/fake-admin'
 
 const unmountHooks = vi.hoisted(() => [] as Array<() => void>)
 
@@ -24,19 +24,13 @@ vi.mock('vue', async () => {
 })
 
 function buildCwa(positions: string[], resources: Record<string, any> = {}, iri = '/_/component_groups/1') {
-  let capturedHandler: ((e: ReorderEvent) => void) | undefined
-
   const mockCwa: any = {
     admin: {
+      ...fakeAdmin().admin,
       resourceStackManager: {
         getState: vi.fn().mockReturnValue(true),
         getClosestStackItemByType: vi.fn().mockReturnValue(iri),
       },
-      eventBus: {
-        on: vi.fn((_event: string, handler: any) => { capturedHandler = handler }),
-        off: vi.fn(),
-      },
-      emitRedraw: vi.fn(),
     },
     resources: {
       getOrderedPositionsForGroup: vi.fn().mockReturnValue(positions),
@@ -53,7 +47,7 @@ function buildCwa(positions: string[], resources: Record<string, any> = {}, iri 
   }
 
   mockCwa.componentGroupReorders = new ComponentGroupReorders(mockCwa.admin, mockCwa.resources, mockCwa.resourcesManager)
-  return { mockCwa, getCapturedHandler: () => capturedHandler! }
+  return { mockCwa }
 }
 
 describe('useComponentGroupPositions', () => {
@@ -75,7 +69,7 @@ describe('useComponentGroupPositions', () => {
     })
   })
 
-  describe('handleReorderEvent (via event bus)', () => {
+  describe('handleReorderEvent (via admin.reorder)', () => {
     let resources: Record<string, any>
     let positions: string[]
 
@@ -93,23 +87,23 @@ describe('useComponentGroupPositions', () => {
     })
 
     test('moves the position whatever is selected, as the Order tab and a drag on the selected group both emit it', () => {
-      const { mockCwa, getCapturedHandler } = buildCwa(positions, resources)
+      const { mockCwa } = buildCwa(positions, resources)
       useComponentGroupPositions(iriRef, mockCwa)
-      getCapturedHandler()({ positionIri: '/_/component_positions/a', location: 'next' })
+      mockCwa.admin.reorder({ positionIri: '/_/component_positions/a', location: 'next' })
       expect(mockCwa.resourcesManager.storeResource).toHaveBeenCalledTimes(3)
     })
 
     test('does nothing when positionIri is not in positions', () => {
-      const { mockCwa, getCapturedHandler } = buildCwa(positions, resources)
+      const { mockCwa } = buildCwa(positions, resources)
       useComponentGroupPositions(iriRef, mockCwa)
-      getCapturedHandler()({ positionIri: '/_/component_positions/z', location: 'next' })
+      mockCwa.admin.reorder({ positionIri: '/_/component_positions/z', location: 'next' })
       expect(mockCwa.resourcesManager.storeResource).not.toHaveBeenCalled()
     })
 
     test('location: next moves position forward and updates sortDisplayNumbers', () => {
-      const { mockCwa, getCapturedHandler } = buildCwa(positions, resources)
+      const { mockCwa } = buildCwa(positions, resources)
       useComponentGroupPositions(iriRef, mockCwa)
-      getCapturedHandler()({ positionIri: '/_/component_positions/a', location: 'next' })
+      mockCwa.admin.reorder({ positionIri: '/_/component_positions/a', location: 'next' })
       expect(mockCwa.resourcesManager.storeResource).toHaveBeenCalledTimes(3)
       const calls = mockCwa.resourcesManager.storeResource.mock.calls
       const updated = Object.fromEntries(calls.map(([{ resource }]: any) => [resource['@id'], resource._metadata.sortDisplayNumber]))
@@ -119,9 +113,9 @@ describe('useComponentGroupPositions', () => {
     })
 
     test('location: previous moves position backward', () => {
-      const { mockCwa, getCapturedHandler } = buildCwa(positions, resources)
+      const { mockCwa } = buildCwa(positions, resources)
       useComponentGroupPositions(iriRef, mockCwa)
-      getCapturedHandler()({ positionIri: '/_/component_positions/c', location: 'previous' })
+      mockCwa.admin.reorder({ positionIri: '/_/component_positions/c', location: 'previous' })
       const calls = mockCwa.resourcesManager.storeResource.mock.calls
       const updated = Object.fromEntries(calls.map(([{ resource }]: any) => [resource['@id'], resource._metadata.sortDisplayNumber]))
       expect(updated['/_/component_positions/a']).toBe(1)
@@ -130,18 +124,18 @@ describe('useComponentGroupPositions', () => {
     })
 
     test('location: previous clamps to index 0 when already first', () => {
-      const { mockCwa, getCapturedHandler } = buildCwa(positions, resources)
+      const { mockCwa } = buildCwa(positions, resources)
       useComponentGroupPositions(iriRef, mockCwa)
-      getCapturedHandler()({ positionIri: '/_/component_positions/a', location: 'previous' })
+      mockCwa.admin.reorder({ positionIri: '/_/component_positions/a', location: 'previous' })
       const calls = mockCwa.resourcesManager.storeResource.mock.calls
       const updated = Object.fromEntries(calls.map(([{ resource }]: any) => [resource['@id'], resource._metadata.sortDisplayNumber]))
       expect(updated['/_/component_positions/a']).toBe(1)
     })
 
     test('location: absolute number moves to that position (1-indexed)', () => {
-      const { mockCwa, getCapturedHandler } = buildCwa(positions, resources)
+      const { mockCwa } = buildCwa(positions, resources)
       useComponentGroupPositions(iriRef, mockCwa)
-      getCapturedHandler()({ positionIri: '/_/component_positions/a', location: 3 })
+      mockCwa.admin.reorder({ positionIri: '/_/component_positions/a', location: 3 })
       const calls = mockCwa.resourcesManager.storeResource.mock.calls
       const updated = Object.fromEntries(calls.map(([{ resource }]: any) => [resource['@id'], resource._metadata.sortDisplayNumber]))
       expect(updated['/_/component_positions/a']).toBe(3)
@@ -149,11 +143,11 @@ describe('useComponentGroupPositions', () => {
       expect(updated['/_/component_positions/c']).toBe(2)
     })
 
-    test('calls emitRedraw after reorder', () => {
-      const { mockCwa, getCapturedHandler } = buildCwa(positions, resources)
+    test('redraws the focus after a reorder', () => {
+      const { mockCwa } = buildCwa(positions, resources)
       useComponentGroupPositions(iriRef, mockCwa)
-      getCapturedHandler()({ positionIri: '/_/component_positions/a', location: 'next' })
-      expect(mockCwa.admin.emitRedraw).toHaveBeenCalledOnce()
+      mockCwa.admin.reorder({ positionIri: '/_/component_positions/a', location: 'next' })
+      expect(mockCwa.admin.redrawFocus).toHaveBeenCalledOnce()
     })
 
     test('skips positions with no resource data when updating sortDisplayNumbers', () => {
@@ -162,9 +156,9 @@ describe('useComponentGroupPositions', () => {
         '/_/component_positions/a': { '@id': '/_/component_positions/a', 'sortValue': 1, '_metadata': {} },
         '/_/component_positions/c': { '@id': '/_/component_positions/c', 'sortValue': 3, '_metadata': {} },
       }
-      const { mockCwa, getCapturedHandler } = buildCwa(sparsePositions, sparseResources)
+      const { mockCwa } = buildCwa(sparsePositions, sparseResources)
       useComponentGroupPositions(iriRef, mockCwa)
-      getCapturedHandler()({ positionIri: '/_/component_positions/a', location: 'next' })
+      mockCwa.admin.reorder({ positionIri: '/_/component_positions/a', location: 'next' })
       expect(mockCwa.resourcesManager.storeResource).toHaveBeenCalledTimes(2)
     })
   })
@@ -311,9 +305,8 @@ describe('group reorder queue against the server (#400, api-components-bundle#47
     const serverValuesOf = (group: string) => Object.fromEntries(namesOf(group).map(name => [name, server[name]!]))
     const mockCwa: any = {
       admin: {
+        ...fakeAdmin().admin,
         resourceStackManager: { getState: () => true, getClosestStackItemByType: () => activeGroup },
-        eventBus: mitt(),
-        emitRedraw: vi.fn(),
       },
       resources,
       resourcesManager: {
@@ -357,7 +350,7 @@ describe('group reorder queue against the server (#400, api-components-bundle#47
         serverOrder: () => namesOf(group).sort(byServerOrder(server)),
         move: (name: string, location: any) => {
           activeGroup = group
-          mockCwa.admin.eventBus.emit('reorder', { positionIri: positionIri(name), location })
+          mockCwa.admin.reorder({ positionIri: positionIri(name), location })
         },
         displayed: () => store.getOrderedPositionsForGroup(group)!.map(nameOf),
         localValues: () => Object.fromEntries(names.map(name => [name, store.getResource(positionIri(name))?.data?.sortValue])),
@@ -376,7 +369,7 @@ describe('group reorder queue against the server (#400, api-components-bundle#47
       requests,
       reorders: mockCwa.componentGroupReorders as ComponentGroupReorders,
       mount,
-      eventBus: mockCwa.admin.eventBus,
+      admin: mockCwa.admin,
       group: helpersFor,
       queueWrite: (group: string, write: () => Promise<unknown>) => mockCwa.resourcesManager.queueComponentGroupWrite(group, write),
       releaseRequests: () => heldRequests.splice(0).forEach(resolve => resolve()),
@@ -691,7 +684,7 @@ describe('group reorder queue against the server (#400, api-components-bundle#47
   })
 
   describe('dragging a position by its handle', () => {
-    function dragger(group: ReturnType<typeof createGroup>, eventBus: { emit: (event: 'reorder', data: ReorderEvent) => void }) {
+    function dragger(group: ReturnType<typeof createGroup>, admin: { reorder: (event: ReorderEvent) => void }) {
       const handle = document.body.appendChild(document.createElement('div'))
       const drag = createPositionDrag({
         positions: () => group.displayed().map(positionIri),
@@ -702,7 +695,7 @@ describe('group reorder queue against the server (#400, api-components-bundle#47
         ghostOf: () => ({ elements: [document.createElement('div')], container: document.body }),
         viewport: () => ({ top: -1000, bottom: 5000 }),
         onChange: () => {},
-        onReorder: ({ positionIri: iri, to }) => eventBus.emit('reorder', { positionIri: iri, location: to + 1 }),
+        onReorder: ({ positionIri: iri, to }) => admin.reorder({ positionIri: iri, location: to + 1 }),
       })
       return (name: string, toY: number) => {
         const fromY = group.displayed().indexOf(name) * 100 + 50
@@ -714,7 +707,7 @@ describe('group reorder queue against the server (#400, api-components-bundle#47
 
     test('a drop moves the screen at once and saves the new order in one order request', async () => {
       const group = createGroup({ a: 0, b: 1, c: 2 })
-      const drag = dragger(group, group.eventBus)
+      const drag = dragger(group, group.admin)
       drag('a', 260)
       expect(group.displayed()).toEqual(['b', 'c', 'a'])
       expect(group.displayNumbers()).toEqual([3, 1, 2])
@@ -725,7 +718,7 @@ describe('group reorder queue against the server (#400, api-components-bundle#47
 
     test('drops made while an order request is in flight go in one more request with the newest order', async () => {
       const group = createGroup({ a: 0, b: 1, c: 2, d: 3 }, { holdRequests: true })
-      const drag = dragger(group, group.eventBus)
+      const drag = dragger(group, group.admin)
       drag('d', 10)
       await group.settle()
       drag('c', 10)

@@ -23,7 +23,12 @@ function setup(user: Record<string, unknown> | undefined = { ...ADMIN }) {
     fetch,
     lastUserRequestAt: now,
     holdWrites: vi.fn(),
-    onUnauthorised: vi.fn((handler: () => void) => {
+  }
+  const events = {
+    on: vi.fn((name: string, handler: () => void) => {
+      if (name !== 'cwa:auth:session:unauthorized') {
+        throw new Error(`unexpected ${name}`)
+      }
       handlers.add(handler)
       return () => handlers.delete(handler)
     }),
@@ -34,6 +39,7 @@ function setup(user: Record<string, unknown> | undefined = { ...ADMIN }) {
     services: new CwaServices(),
     auth,
     cwaFetch,
+    events,
     resources: { getResource: (iri: string) => ({ value: { fieldStates: fieldStates[iri] } }) },
   }
   const reload = vi.fn()
@@ -674,7 +680,7 @@ describe('the lock keeps to what it is (#614)', () => {
     const t = setup()
     t.lock.start()
     t.lock.start()
-    expect(t.cwaFetch.onUnauthorised).toHaveBeenCalledOnce()
+    expect(t.$cwa.events.on).toHaveBeenCalledOnce()
     t.lock.stop()
   })
 

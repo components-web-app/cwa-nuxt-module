@@ -22,6 +22,7 @@ import type Cwa from '#cwa/cwa'
 import { CwaServices } from '#cwa/cwa-services'
 import { installFakeEventSource } from '../utils/fake-event-source'
 import { fakeWriteHeaders } from '../utils/fake-write-headers'
+import { fakeAdmin } from '../utils/fake-admin'
 
 export const HUB = 'https://api.test/.well-known/mercure'
 
@@ -115,11 +116,11 @@ export function editingCwa({ isAdmin, realtime = false, fetcher, liveFor = vi.fn
   const api = vi.fn()
   const fetch = vi.fn((path: string, options: unknown) => path === '/_/realtime' ? Promise.resolve(undefined) : api(path, options))
   const { stackManager: resourceStackManager, select } = selectedIn(resourcesStoreDef)
+  const adminFake = fakeAdmin()
   const admin = {
     isEditing: true,
     emptyStack: vi.fn(),
-    emitRedraw: vi.fn(),
-    eventBus: { emit: vi.fn() },
+    ...adminFake.admin,
     resourceStackManager,
   }
   const resources = {
@@ -129,13 +130,14 @@ export function editingCwa({ isAdmin, realtime = false, fetcher, liveFor = vi.fn
     pageDataIriOf: () => computed(() => undefined),
     findAllPublishableIris: (iri: string) => store.findAllPublishableIris(iri),
   }
-  const cwaFetch = { fetch, ...fakeWriteHeaders() }
+  const cwaFetch = { fetch, events: adminFake.events, ...fakeWriteHeaders() }
   const $cwa: Record<string, unknown> = {
     services: new CwaServices(),
     realtimeConfig: realtime ? undefined : { enabled: false },
     apiUrlBase: 'https://api.test',
     cwaFetch,
     admin,
+    events: adminFake.events,
     resources,
     auth: { user: { '@id': '/_/users/1' }, canEdit: computed(() => isAdmin.value) },
   }

@@ -21,6 +21,6 @@ const props = defineProps<IriProp & {
 
 const $cwa = useCwa()
 onMounted(() => {
-  $cwa.admin.eventBus.emit('componentMounted', props.iri + '_placeholder')
+  $cwa.admin.componentMounted(props.iri + '_placeholder')
 })
 </script>

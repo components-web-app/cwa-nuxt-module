@@ -11,6 +11,8 @@ import * as processComposables from '../../utils/process'
 import Mercure from './mercure'
 import MercureClient from './mercure-client'
 import { GoLive } from './go-live'
+import { CwaEvents } from '#cwa/events/cwa-events'
+import { CWA_EVENTS } from '#cwa/events/event-map'
 
 vi.mock('./mercure-client', () => ({
   default: vi.fn(function () {
@@ -57,11 +59,14 @@ function createNuxtApp(isHydrating = false) {
   }
 }
 
+let events: CwaEvents
+
 function createMercure(nuxtApp = createNuxtApp()) {
   mercureStoreDef = new MercureStore('storeName')
   resourcesStoreDef = new ResourcesStore('storeName')
   fetcherStoreDef = new FetcherStore('storeName')
-  return new Mercure(mercureStoreDef, resourcesStoreDef, fetcherStoreDef, nuxtApp as never)
+  events = new CwaEvents(CWA_EVENTS)
+  return new Mercure(mercureStoreDef, resourcesStoreDef, fetcherStoreDef, nuxtApp as never, events)
 }
 
 function client(index = 0) {
@@ -134,7 +139,7 @@ describe('Mercure -> init loads the client lazily (#382)', () => {
     mercure.init(true)
     await flushPromises()
     expect(MercureClient).toHaveBeenCalledOnce()
-    expect(MercureClient).toHaveBeenCalledWith(mercureStoreDef, resourcesStoreDef, fetcherStoreDef)
+    expect(MercureClient).toHaveBeenCalledWith(mercureStoreDef, resourcesStoreDef, fetcherStoreDef, events, expect.any(Function))
     expect(client().init).toHaveBeenCalledWith(true)
   })
 
@@ -288,7 +293,7 @@ describe('Mercure -> go-live of scheduled drafts', () => {
     expect(onScreen('/a')).toBe(true)
     expect(onScreen('/b')).toBe(false)
 
-    client().onPushed('/a')
+    vi.mocked(MercureClient).mock.calls[0]![4]!('/a')
     expect(goLive().pushed).toHaveBeenCalledWith('/a')
   })
 
@@ -355,7 +360,7 @@ describe('connecting for a page that has read nothing naming the hub', () => {
   ])('%s', async (_, link, hub) => {
     createMercure().connect('/_/audit_log_entries')
     await vi.waitFor(() => expect(client().findHub).toHaveBeenCalled())
-    client().onLinkHeader(link, 'https://api.test/_api/_/audit_log_entries')
+    events.tell('cwa:mercure:discovered', { link, answeredBy: 'https://api.test/_api/_/audit_log_entries' })
     expect(mercureStoreDef.useStore().hub).toBe(hub)
   })
 })

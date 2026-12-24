@@ -151,9 +151,9 @@ watch(dragged, (positionIri, _, onCleanup) => {
 
 async function reorder(target: NonNullable<typeof movable.value>, index: number) {
   document.documentElement.setAttribute('data-cwa-reordering', '')
-  await slideAfter($cwa, target.movable, target.element, () => $cwa.admin.eventBus.emit('reorder', { positionIri: target.movable.positionIri, location: index + 1 }))
+  await slideAfter($cwa, target.movable, target.element, () => $cwa.admin.reorder({ positionIri: target.movable.positionIri, location: index + 1 }))
   dragged.value || document.documentElement.removeAttribute('data-cwa-reordering')
-  $cwa.admin.emitRedraw()
+  $cwa.admin.redrawFocus()
 }
 
 function onMoved({ from, to }: { from: number, to: number }) {

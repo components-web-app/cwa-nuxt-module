@@ -34,7 +34,7 @@ function setup(current: string = DRAFT, fields = ['alt', 'file']) {
       findAllPublishableIris: (iri: string) => [DRAFT, LIVE].includes(iri) ? [DRAFT, LIVE] : [iri],
     },
     resourcesManager: {
-      onWriteSaved: vi.fn((_handler: (event: { endpoint: string, data: unknown }) => void) => () => undefined),
+      onWriteSucceeded: vi.fn((_handler: (event: { endpoint: string, data: unknown }) => void) => () => undefined),
       setFieldState: fakeSetFieldState(iri => entries[iri]),
     },
   }
@@ -134,8 +134,8 @@ describe('a refused write of the selected resource puts its violations on the ba
     claim(refused([fileViolation]))
     await vi.waitFor(() => expect(entries[DRAFT]!.fieldStates?.file?.status).toBe('error'))
 
-    expect($cwa.resourcesManager.onWriteSaved).toHaveBeenCalledOnce()
-    $cwa.resourcesManager.onWriteSaved.mock.calls[0]![0]({ endpoint: LIVE, data: { publishedAt: 'now' } })
+    expect($cwa.resourcesManager.onWriteSucceeded).toHaveBeenCalledOnce()
+    $cwa.resourcesManager.onWriteSucceeded.mock.calls[0]![0]({ endpoint: LIVE, data: { publishedAt: 'now' } })
 
     await vi.waitFor(() => expect(entries[DRAFT]!.fieldStates?.file).toBeUndefined())
   })
@@ -145,7 +145,7 @@ describe('a refused write of the selected resource puts its violations on the ba
     claim(refused([fileViolation]))
     claim(refused([fileViolation]))
 
-    expect($cwa.resourcesManager.onWriteSaved).toHaveBeenCalledOnce()
+    expect($cwa.resourcesManager.onWriteSucceeded).toHaveBeenCalledOnce()
   })
 })
 

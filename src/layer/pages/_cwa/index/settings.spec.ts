@@ -11,6 +11,8 @@ import CwaUiSelect from '#cwa/templates/components/ui/Select.vue'
 import * as cwaComposable from '#cwa/composables/cwa'
 import { useRouter } from '#app/composables/router'
 import { PageCacheWarmInterruptedError } from '#cwa/api/site/page-cache-warm'
+import { CwaEvents } from '#cwa/events/cwa-events'
+import { CWA_EVENTS } from '#cwa/events/event-map'
 
 const { mockOptions, mockConfirm, mockPurgePageCache, mockPurgeHttpCache, mockWarmPageCache, mockFetchOrphanReport, mockRequestOrphanScan, mockFetchFileReport, mockRequestFileScan, mockSaveConfig, mockFetch, mockGetApiDocumentation, mockHistoryFetch } = vi.hoisted(() => ({
   mockOptions: { pageCacheEnabled: true },
@@ -94,6 +96,7 @@ async function setup(opts: { stored?: Record<string, any>, loadFails?: boolean, 
     fetch: mockFetch,
     auth: { hasRole: (role: string) => (opts.roles ?? ['ROLE_CMS_ADMIN']).includes(role), canPublish: computed(() => opts.canPublish ?? true) },
     connectMercure: vi.fn(),
+    events: new CwaEvents(CWA_EVENTS),
     cwaFetch: { fetch: mockHistoryFetch },
     getApiDocumentation: mockGetApiDocumentation,
     currentModulePackageInfo: opts.appPackage ?? { version: '2.0.0-alpha.32', name: '@cwa/nuxt' },

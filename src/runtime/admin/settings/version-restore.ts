@@ -1,4 +1,5 @@
 // Previews and restores one change history version, asking first and wording what went wrong.
+import { CwaActionStopped } from '#cwa/events/cwa-events'
 import { computed, ref, shallowRef } from 'vue'
 import type { Ref } from 'vue'
 import type Cwa from '#cwa/cwa'
@@ -147,12 +148,18 @@ export function useVersionRestore($cwa: Cwa, entry: () => ChangeHistoryVersion, 
       })) {
         return
       }
-      const restoredVersion = await restoreVersion($cwa, shownEntry, side)
+      const action = { iri: shownEntry.resource, targetIri: shownEntry.resource, from: 'history' as const }
+      const restoredVersion = await $cwa.events.run({ name: 'restore', ...action }, () => restoreVersion($cwa, shownEntry, side))
+      $cwa.events.tell('cwa:resource:restored', action)
       const result = restoredVersion?.result ?? shown.result
       toast.show({ tone: 'success', title: `“${title}” restored`, description: result === 'live' ? 'Visitors see it now.' : 'It is a draft now. Publish it to show it to visitors.' })
       await restored(restoredVersion)
     }
     catch (error) {
+      if (error instanceof CwaActionStopped) {
+        console.warn(error.message)
+        return
+      }
       if (refuse(error).kind === 'race') {
         await readPreview()
       }

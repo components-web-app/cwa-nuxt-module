@@ -416,7 +416,7 @@ watch([spacer, managerHolder, managerGrip, currentStackItem, selectedIndex, allT
   const newHeight = managerTucked.value ? 0 : managerHolder.value.clientHeight + (managerGrip.value?.clientHeight ?? 0)
   spacer.value.style.height = `${newHeight}px`
   scrollPaddingBottom.set(managerTucked.value ? (managerTab.value?.$el as HTMLElement | undefined)?.clientHeight ?? 0 : newHeight)
-  nextTick().then(() => ($cwa.admin.emitRedraw()))
+  nextTick().then(() => ($cwa.admin.redrawFocus()))
 }, {
   flush: 'post',
 })
@@ -470,14 +470,14 @@ function onPaneKey(e: KeyboardEvent) {
 }
 
 function redrawWhenShown() {
-  document.visibilityState === 'visible' && $cwa.admin.emitRedraw()
+  document.visibilityState === 'visible' && $cwa.admin.redrawFocus()
 }
 
 onMounted(() => {
   window.addEventListener('mousedown', mousedownHandler)
   document.addEventListener('click', markEditClick, true)
-  window.addEventListener('resize', $cwa.admin.emitRedraw, false)
-  window.addEventListener('focus', $cwa.admin.emitRedraw)
+  window.addEventListener('resize', $cwa.admin.redrawFocus, false)
+  window.addEventListener('focus', $cwa.admin.redrawFocus)
   document.addEventListener('visibilitychange', redrawWhenShown)
   document.addEventListener('keydown', onPaneKey)
   watch(() => $cwa.admin.isEditing, (editing) => {
@@ -497,8 +497,8 @@ onBeforeUnmount(() => {
   document.documentElement.removeAttribute('data-cwa-editing')
   window.removeEventListener('mousedown', mousedownHandler)
   document.removeEventListener('click', markEditClick, true)
-  window.removeEventListener('resize', $cwa.admin.emitRedraw)
-  window.removeEventListener('focus', $cwa.admin.emitRedraw)
+  window.removeEventListener('resize', $cwa.admin.redrawFocus)
+  window.removeEventListener('focus', $cwa.admin.redrawFocus)
   document.removeEventListener('visibilitychange', redrawWhenShown)
   document.removeEventListener('keydown', onPaneKey)
   stopLongPress?.()

@@ -9,6 +9,7 @@ import { PLACED_FLASH_MS, useCloneMode } from '#cwa/admin/clone/clone-mode'
 import type Cwa from '#cwa/cwa'
 import { CwaServices } from '#cwa/cwa-services'
 import { elementAt } from '../../../../../../../../test/utils/element-at'
+import { fakeAdmin } from '../../../../../../../../test/utils/fake-admin'
 
 const appContainer = vi.hoisted(() => ({ element: undefined as HTMLElement | undefined }))
 
@@ -21,21 +22,17 @@ const SOURCE_IRI = '/component/html_contents/source'
 const cwas: Cwa[] = []
 
 function mockCwa() {
-  const handlers: Record<string, Set<() => void>> = {}
+  const fake = fakeAdmin()
+  const listen = fake.admin.onRedrawFocus.getMockImplementation()!
+  fake.admin.onRedrawFocus.mockImplementation(handler => vi.fn(listen(handler)))
   const admin = reactive({
+    ...fake.admin,
     isEditing: true,
-    eventBus: {
-      on: vi.fn((event: string, handler: () => void) => {
-        (handlers[event] ??= new Set()).add(handler)
-      }),
-      off: vi.fn((event: string, handler: () => void) => {
-        handlers[event]?.delete(handler)
-      }),
-    },
   })
   const page = reactive<{ iri: string | undefined, loading: boolean }>({ iri: '/_/pages/home', loading: false })
   const cwa = {
     services: new CwaServices(),
+    events: fake.events,
     admin,
     auth: reactive({ user: { '@id': '/_/users/admin' } }),
     resources: {
@@ -49,7 +46,7 @@ function mockCwa() {
   return {
     cwa,
     page,
-    emit: (event: string) => handlers[event]?.forEach(handler => handler()),
+    admin: fake.admin,
   }
 }
 
@@ -265,7 +262,7 @@ describe('CloneHighlight', () => {
   })
 
   test.each(['redrawFocus', 'resize'])('redraws on %s', async (trigger) => {
-    const { cwa, emit } = mockCwa()
+    const { cwa, admin } = mockCwa()
     const element = elementAt({ top: 10, left: 20, right: 120, bottom: 60 })
     registerInstance(cwa, SOURCE_IRI, ref([element]))
     useCloneMode(cwa).start(SOURCE_IRI)
@@ -277,7 +274,7 @@ describe('CloneHighlight', () => {
       window.dispatchEvent(new Event('resize'))
     }
     else {
-      emit('redrawFocus')
+      admin.redrawFocus()
     }
     await nextTick()
 
@@ -343,18 +340,19 @@ describe('CloneHighlight', () => {
   })
 
   test('stops redrawing once unmounted', async () => {
-    const { cwa } = mockCwa()
+    const { cwa, admin } = mockCwa()
     useCloneMode(cwa).start(SOURCE_IRI, 'Html Content')
     const removeSpy = vi.spyOn(window, 'removeEventListener')
     const wrapper = mountHighlight()
-    const [[, redrawHandler]] = vi.mocked(cwa.admin.eventBus.on).mock.calls
+    const [[redrawHandler]] = admin.onRedrawFocus.mock.calls
+    const stopRedraw = admin.onRedrawFocus.mock.results[0]!.value
 
     wrapper.unmount()
     const frames = vi.spyOn(window, 'requestAnimationFrame')
     registerInstance(cwa, SOURCE_IRI, ref([elementAt({ top: 10, left: 20, right: 120, bottom: 60 })]))
     await flushPromises()
 
-    expect(cwa.admin.eventBus.off).toHaveBeenCalledWith('redrawFocus', redrawHandler)
+    expect(stopRedraw).toHaveBeenCalledOnce()
     expect(removeSpy).toHaveBeenCalledWith('resize', redrawHandler)
     expect(frames).not.toHaveBeenCalled()
   })

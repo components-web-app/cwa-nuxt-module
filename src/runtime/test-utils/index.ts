@@ -6,7 +6,7 @@ import type Cwa from '#cwa/cwa'
 
 export { CwaManagerPanelArea } from './manager-panel-area'
 export { createCwaFieldSaverDouble } from './field-saver-double'
-export type { CwaFieldSaverCall, CwaFieldSaverDouble, CwaFieldSaverDoubleOptions } from './field-saver-double'
+export type { CwaFieldSaverCall, CwaFieldSaverDouble } from './field-saver-double'
 export { createCwaResourceModelDouble } from './resource-model-double'
 export type { CwaResourceModel, CwaResourceModelDouble, CwaResourceModelDoubleOptions } from './resource-model-double'
 export type { BusyReason as CwaBusyReason, EditHolds as CwaEditHolds } from '#cwa/resources/edit-holds'

@@ -9,7 +9,9 @@ import CwaUiFormSection from '#cwa/templates/components/ui/FormSection.vue'
 import Spinner from '#cwa/templates/components/ui/Spinner.vue'
 import Pagination from '#cwa/templates/components/core/ui/Pagination.vue'
 import OrphanRow from './OrphanRow.vue'
-import { deletePosition, readBin, restorePosition } from '#cwa/api/reports/component-bin'
+import { deletePosition, readBin } from '#cwa/api/reports/component-bin'
+import { restoreFromTrash } from '#cwa/admin/components/component-trash'
+import { CwaActionStopped } from '#cwa/events/cwa-events'
 import type { BinEntry } from '#cwa/api/reports/component-bin'
 import { componentTypeName, trashOrigin, trashRefusal, trashTitle } from '#cwa/admin/components/trash-words'
 import type { TrashRefusal } from '#cwa/admin/components/trash-words'
@@ -89,6 +91,10 @@ async function work(row: Row, action: Action, run: () => Promise<unknown>) {
     await run()
   }
   catch (error) {
+    if (error instanceof CwaActionStopped) {
+      console.warn(error.message)
+      return
+    }
     const refusal = trashRefusal(error)
     if (refusal.gone) {
       toast.show({ tone: 'info', title: `“${row.name}” isn't in Trash any more` })
@@ -117,7 +123,7 @@ function pageLink({ renderedOn }: BinEntry) {
 
 function restore(row: Row) {
   return work(row, 'restore', async () => {
-    await restorePosition($cwa, row.entry.position)
+    await restoreFromTrash($cwa, row.entry.position, row.entry.component ?? undefined)
     const path = pageLink(row.entry)
     toast.show({
       tone: 'success',

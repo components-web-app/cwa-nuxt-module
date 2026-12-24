@@ -12,6 +12,7 @@ import type Cwa from '#cwa/cwa'
 import { FetchError } from 'ofetch'
 import type { SendOutcome } from '../../resources/resources-manager'
 import { CwaServices } from '#cwa/cwa-services'
+import { fakeAdmin } from '../../../../test/utils/fake-admin'
 
 const DRAFT_IRI = '/component/html_contents/draft-uuid'
 const PUBLISHED_IRI = '/component/html_contents/published-uuid'
@@ -30,7 +31,7 @@ function buildCwa(ops: { published?: Record<string, string | undefined>, pageDat
   const order: string[] = []
   const admin = reactive({
     isEditing: true,
-    eventBus: { emit: vi.fn() },
+    ...fakeAdmin().admin,
   })
   const auth = reactive({ user: { '@id': '/_/users/admin' } as Record<string, any> | undefined })
   const resourcesManager = {
@@ -562,13 +563,13 @@ describe('showing what was placed', () => {
     expect(await cloneComponent($cwa, args() as any)).toBe('added')
     expect(useCloneMode($cwa).placed.value).toBe(placedIri)
     await nextTick()
-    expect(admin.eventBus.emit).not.toHaveBeenCalled()
+    expect(admin.selectResource).not.toHaveBeenCalled()
     await shown($cwa, placedIri)
-    expect(admin.eventBus.emit).toHaveBeenCalledTimes(1)
-    expect(admin.eventBus.emit).toHaveBeenCalledWith('selectResource', placedIri)
+    expect(admin.selectResource).toHaveBeenCalledTimes(1)
+    expect(admin.selectResource).toHaveBeenCalledWith(placedIri)
     await shown($cwa, '/_/component_positions/later')
     await shown($cwa, placedIri)
-    expect(admin.eventBus.emit).toHaveBeenCalledTimes(1)
+    expect(admin.selectResource).toHaveBeenCalledTimes(1)
   })
 
   test('a move flashes and selects the position the API returns, which is already on screen', async () => {
@@ -579,7 +580,7 @@ describe('showing what was placed', () => {
     expect(await moveComponent($cwa, { sourceIri: PUBLISHED_IRI, move, target: { kind: 'position', groupIri: GROUP_IRI, anchor: {} } })).toBe('added')
     expect(useCloneMode($cwa).placed.value).toBe(SOURCE_POSITION_IRI)
     await nextTick()
-    expect(admin.eventBus.emit).toHaveBeenCalledWith('selectResource', SOURCE_POSITION_IRI)
+    expect(admin.selectResource).toHaveBeenCalledWith(SOURCE_POSITION_IRI)
   })
 
   test('a move out of a slot flashes and selects the position the API created, once it is on screen', async () => {
@@ -591,9 +592,9 @@ describe('showing what was placed', () => {
     expect(await moveComponent($cwa, { sourceIri: PUBLISHED_IRI, move, target: { kind: 'position', groupIri: GROUP_IRI, anchor: {} } })).toBe('added')
     expect(useCloneMode($cwa).placed.value).toBe(created)
     await nextTick()
-    expect(admin.eventBus.emit).not.toHaveBeenCalled()
+    expect(admin.selectResource).not.toHaveBeenCalled()
     await shown($cwa, created)
-    expect(admin.eventBus.emit).toHaveBeenCalledWith('selectResource', created)
+    expect(admin.selectResource).toHaveBeenCalledWith(created)
   })
 
   test('selects nothing when the placed instance never appears', async () => {
@@ -603,7 +604,7 @@ describe('showing what was placed', () => {
     await nextTick()
     vi.advanceTimersByTime(5000)
     await shown($cwa, CREATED_POSITION['@id'])
-    expect(admin.eventBus.emit).not.toHaveBeenCalled()
+    expect(admin.selectResource).not.toHaveBeenCalled()
   })
 
   test('a refused or source-gone write places and selects nothing', async () => {
@@ -616,6 +617,6 @@ describe('showing what was placed', () => {
     }
     await shown($cwa, CREATED_POSITION['@id'])
     expect(useCloneMode($cwa).placed.value).toBeUndefined()
-    expect(admin.eventBus.emit).not.toHaveBeenCalled()
+    expect(admin.selectResource).not.toHaveBeenCalled()
   })
 })

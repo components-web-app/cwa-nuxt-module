@@ -1,18 +1,13 @@
-// A stand-in for useCwaFieldSaver that records what an editor reports and is busy while its resource's edits are held.
-import { computed, shallowRef, toValue } from 'vue'
+// A stand-in for useCwaFieldSaver that records what an editor reports.
+import { shallowRef, toValue } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 import type { CwaFieldSaver, CwaFieldSaverOptions } from '#cwa/composables/cwa-field-saver'
 import { peerName } from '#cwa/resources/model-editors'
 import type { RemoteFieldChange } from '#cwa/resources/model-editors'
-import type { EditHolds } from '#cwa/resources/edit-holds'
 
 type Reported = 'pending' | 'saving' | 'saved' | 'failed' | 'conflict' | 'resolved'
 
 export type CwaFieldSaverCall = { [K in Reported]: [K, ...Parameters<CwaFieldSaver[K]>] }[Reported]
-
-export interface CwaFieldSaverDoubleOptions {
-  holds?: EditHolds
-}
 
 export interface CwaFieldSaverDouble extends CwaFieldSaver {
   readonly calls: CwaFieldSaverCall[]
@@ -20,7 +15,7 @@ export interface CwaFieldSaverDouble extends CwaFieldSaver {
   target(): string | undefined
 }
 
-export function createCwaFieldSaverDouble(iri: MaybeRefOrGetter<string | undefined>, options: CwaFieldSaverOptions, { holds }: CwaFieldSaverDoubleOptions = {}): CwaFieldSaverDouble {
+export function createCwaFieldSaverDouble(iri: MaybeRefOrGetter<string | undefined>, options: CwaFieldSaverOptions): CwaFieldSaverDouble {
   const calls: CwaFieldSaverCall[] = []
   const remoteChange = shallowRef<RemoteFieldChange>()
   const target = () => toValue(iri)
@@ -30,11 +25,6 @@ export function createCwaFieldSaverDouble(iri: MaybeRefOrGetter<string | undefin
     options,
     target,
     remoteChange,
-    busy: computed(() => {
-      const at = target()
-      const reason = at && holds ? holds.isBusy(at) : false
-      return reason === 'beingDeleted' ? false : reason
-    }),
     pending: () => void calls.push(['pending']),
     saving: () => void calls.push(['saving']),
     saved: resource => void calls.push(['saved', resource]),

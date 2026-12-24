@@ -37,6 +37,7 @@ export default class ManageableResource {
   private throttledRefreshFn: undefined | DebouncedFunc<() => void>
   private registeredIri: string | undefined
   private stopKeyboardAccess: undefined | WatchStopHandle
+  private stopListening: undefined | (() => void)
   private keyboardAccess = new Map<HTMLElement, string[]>()
 
   constructor(
@@ -55,8 +56,15 @@ export default class ManageableResource {
   public init(iri: Ref<string | undefined>) {
     this.clear(false)
     this.currentIri = iri
-    this.$cwa.admin.eventBus.on('componentMounted', this.componentMountedListener)
-    this.$cwa.admin.eventBus.on('selectResource', this.selectResourceListener)
+    this.stopListening?.()
+    const stopMounted = this.$cwa.events.on('cwa:admin:component:mounted', ({ iri, manageable }) => {
+      !manageable && this.componentMountedListener(iri)
+    })
+    const stopSelect = this.$cwa.admin.onSelectResource(this.selectResourceListener)
+    this.stopListening = () => {
+      stopMounted()
+      stopSelect()
+    }
     // we need to fire this right away to initialise the click handlers before the manageable resource emits a mounted event so this is the first click event rto fire imn the stack
     this.unwatchCurrentIri = watch(this.currentIri, this._initNewIri.bind(this), {
       immediate: true,
@@ -130,7 +138,7 @@ export default class ManageableResource {
     }
     this.removeClickEventListeners()
     this.addClickEventListeners()
-    this.$cwa.admin.eventBus.emit('componentMounted', currentIri)
+    this.$cwa.admin.componentMounted(currentIri)
   }
 
   public clear(soft: boolean = false) {
@@ -146,8 +154,8 @@ export default class ManageableResource {
       this.stopKeyboardAccess?.()
       this.stopKeyboardAccess = undefined
       this.applyKeyboardAccess([], undefined)
-      this.$cwa.admin.eventBus.off('componentMounted', this.componentMountedListener)
-      this.$cwa.admin.eventBus.off('selectResource', this.selectResourceListener)
+      this.stopListening?.()
+      this.stopListening = undefined
       if (this.unwatchCurrentIri) {
         this.unwatchCurrentIri()
         this.unwatchCurrentIri = undefined
@@ -189,7 +197,7 @@ export default class ManageableResource {
 
     if (isChild) {
       this.pendingChildMountedReInit = true
-      this.$cwa.admin.eventBus.emit('componentMounted', currentIri)
+      this.$cwa.admin.componentMounted(currentIri)
       void nextTick(() => {
         this.pendingChildMountedReInit = false
         if (!this.currentIri?.value || !this.isIriInit) {
@@ -205,7 +213,7 @@ export default class ManageableResource {
     const currentIri = this.currentIri?.value
     this.removeClickEventListeners()
     this.addClickEventListeners()
-    if (currentIri) this.$cwa.admin.eventBus.emit('componentMounted', currentIri)
+    if (currentIri) this.$cwa.admin.componentMounted(currentIri)
   }
 
   private selectResourceListener(iri: string) {

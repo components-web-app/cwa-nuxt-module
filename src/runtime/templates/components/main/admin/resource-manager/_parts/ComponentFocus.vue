@@ -23,6 +23,7 @@ const canvas = useTemplateRef<HTMLCanvasElement | undefined>('canvas')
 const windowSize = useWindowSize()
 const elementSizeInstances = ref<ReturnType<typeof useElementSize>[]>([])
 const measured = ref(0)
+const stops: (() => void)[] = []
 const instances = computed(() => instancesOf($cwa, iri.value))
 const otherInstances = computed(() => instances.value.filter(instance => instance !== props.domElements))
 
@@ -196,11 +197,10 @@ function remeasureWhenShown() {
 }
 
 onMounted(() => {
-  $cwa.admin.eventBus.on('redrawFocus', redraw)
-  $cwa.admin.eventBus.on('reorder', remeasure)
+  stops.push($cwa.admin.onRedrawFocus(redraw), $cwa.admin.onReorder(remeasure))
   window.addEventListener('focus', remeasure)
   document.addEventListener('visibilitychange', remeasureWhenShown)
-  watch([totalWidthAndHeight, position, otherPositions], $cwa.admin.emitRedraw)
+  watch([totalWidthAndHeight, position, otherPositions], $cwa.admin.redrawFocus)
   watch(canvas, newCanvas => newCanvas && redraw())
   watch(() => resource.value?.data, async () => {
     await nextTick()
@@ -209,8 +209,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
-  $cwa.admin.eventBus.off('redrawFocus', redraw)
-  $cwa.admin.eventBus.off('reorder', remeasure)
+  stops.splice(0).forEach(stop => stop())
   window.removeEventListener('focus', remeasure)
   document.removeEventListener('visibilitychange', remeasureWhenShown)
 })

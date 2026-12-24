@@ -6,6 +6,8 @@ import ChangeHistoryEntry from './ChangeHistoryEntry.vue'
 import type { ChangeHistoryEntry as Entry } from '#cwa/api/reports/change-history'
 import * as cwaComposable from '#cwa/composables/cwa'
 import { httpError } from '../../../../../../test/utils/http-error'
+import { CwaEvents } from '#cwa/events/cwa-events'
+import { CWA_EVENTS } from '#cwa/events/event-map'
 
 const { confirm, show } = vi.hoisted(() => ({ confirm: vi.fn(), show: vi.fn() }))
 vi.mock('#cwa/composables/cwa-confirm', () => ({ useCwaConfirm: () => confirm }))
@@ -54,7 +56,8 @@ async function setup(shown: Entry = entry(), answers: { preview?: unknown[], res
     }
     return value
   })
-  vi.spyOn(cwaComposable, 'useCwa').mockImplementation(() => ({ cwaFetch: { fetch }, resources: { findAllPublishableIris: (iri: string) => [iri] }, resourcesManager: { settleUpdates: async () => {} } }) as never)
+  const events = new CwaEvents(CWA_EVENTS)
+  vi.spyOn(cwaComposable, 'useCwa').mockImplementation(() => ({ cwaFetch: { fetch }, events, resources: { findAllPublishableIris: (iri: string) => [iri] }, resourcesManager: { settleUpdates: async () => {} } }) as never)
   const wrapper = mount(ChangeHistoryEntry, {
     attachTo: document.body,
     props: { entry: shown },
@@ -64,6 +67,7 @@ async function setup(shown: Entry = entry(), answers: { preview?: unknown[], res
   return {
     wrapper,
     fetch,
+    events,
     previews: () => fetch.mock.calls.filter(([, options]) => !options?.method).map(([path]) => path),
     posts: () => fetch.mock.calls.filter(([, options]) => options?.method === 'POST').map(([path, options]) => [path, options.body]),
   }
@@ -309,6 +313,35 @@ describe('restoring this version', () => {
     await click('[data-testid="history-restore"]')
     expect(confirm).not.toHaveBeenCalled()
     expect(posts()).toEqual([])
+  })
+
+  test('a confirmed restore runs through the restore wrappers and is told as one from history; a kept one calls no wrapper', async () => {
+    const { events, posts } = await setup()
+    const seen: unknown[] = []
+    events.wrap('restore', async (action, next) => {
+      seen.push({ ...action, sent: posts().length })
+      await next()
+    })
+    events.on('cwa:resource:restored', payload => seen.push(['told', payload, posts().length]))
+    confirm.mockResolvedValueOnce(false)
+    await click('[data-testid="history-open-restore"]')
+    await click('[data-testid="history-restore"]')
+    const afterKeep = [...seen]
+    await click('[data-testid="history-restore"]')
+    expect([afterKeep, seen]).toEqual([[], [
+      { name: 'restore', iri: '/component/html_contents/abc', targetIri: '/component/html_contents/abc', from: 'history', sent: 0 },
+      ['told', { iri: '/component/html_contents/abc', targetIri: '/component/html_contents/abc', from: 'history' }, 1],
+    ]])
+  })
+
+  test('a restore a wrapper stops posts nothing and says nothing was restored', async () => {
+    const { events, posts, wrapper } = await setup()
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    events.wrap('restore', async () => undefined)
+    await click('[data-testid="history-open-restore"]')
+    await click('[data-testid="history-restore"]')
+    expect([posts(), show.mock.calls.length, wrapper.emitted('restored'), q('[data-testid="history-restore-refused"]')]).toEqual([[], 0, undefined, null])
+    expect(warn).toHaveBeenCalledExactlyOnceWith('[CWA] A \'restore\' wrapper stopped the action.')
   })
 
   test('once confirmed, posts the restore once, says so and hands back to the list', async () => {

@@ -32,15 +32,13 @@ vi.mock('@vueuse/core', async () => {
 
 const eventHandlers: Record<string, ((...args: any[]) => void)> = {}
 
-function makeEventBus() {
-  return {
-    on: vi.fn((event: string, cb: (...args: any[]) => void) => {
-      eventHandlers[event] = cb
-    }),
-    off: vi.fn((event: string) => {
+function listener(event: string) {
+  return vi.fn((cb: (...args: any[]) => void) => {
+    eventHandlers[event] = cb
+    return () => {
       delete eventHandlers[event]
-    }),
-  }
+    }
+  })
 }
 
 let emitRedraw: ReturnType<typeof vi.fn>
@@ -52,8 +50,9 @@ function mockCwa(getResourceImpl: (iri: string) => any = () => ref(undefined)) {
   const cwa = {
     services: new CwaServices(),
     admin: {
-      eventBus: makeEventBus(),
-      emitRedraw,
+      onRedrawFocus: listener('redrawFocus'),
+      onReorder: listener('reorder'),
+      redrawFocus: emitRedraw,
     },
     resources: {
       getResource: getResourceMock,

@@ -55,16 +55,15 @@ vi.mock('#cwa/storage/stores/resources/state', () => {
 
 vi.mock('../cwa', async () => {
   const { CwaServices } = await import('#cwa/cwa-services')
+  const { fakeAdmin } = await import('../../../test/utils/fake-admin')
   return {
     default: vi.fn(function () {
+      const { admin, events } = fakeAdmin()
       return {
         services: new CwaServices(),
+        events,
         admin: {
-          eventBus: {
-            on: vi.fn(),
-            off: vi.fn(),
-            emit: vi.fn(),
-          },
+          ...admin,
           resourceStackManager: {
             addToStack: vi.fn(),
             selectFromModule: vi.fn((dispatchClick: () => void) => dispatchClick()),
@@ -185,6 +184,26 @@ describe('ManageableResource Class', () => {
         flush: 'post',
       })
     })
+
+    test('hears only components mounting that manage nothing themselves, and the admin selecting a resource, until it is cleared', () => {
+      const { instance, $cwa } = createManageableResource()
+      vi.spyOn(vue, 'watch').mockImplementationOnce(() => vi.fn())
+      vi.spyOn(instance, '_initNewIri').mockImplementationOnce(() => {})
+      const mounted = vi.spyOn(instance, 'componentMountedListener').mockImplementation(() => {})
+      const selected = vi.spyOn(instance, 'selectResourceListener').mockImplementation(() => {})
+      instance.init(ref('/new'))
+      instance.isIriInit = true
+
+      $cwa.events.tell('cwa:admin:component:mounted', { iri: '/a', manageable: true })
+      $cwa.events.tell('cwa:admin:component:mounted', { iri: '/b', manageable: false })
+      $cwa.admin.selectResource('/c')
+      instance.clear()
+      $cwa.events.tell('cwa:admin:component:mounted', { iri: '/d', manageable: false })
+      $cwa.admin.selectResource('/e')
+
+      expect(mounted.mock.calls).toEqual([['/b']])
+      expect(selected.mock.calls).toEqual([['/c']])
+    })
   })
 
   describe('initNewIri function', () => {
@@ -218,14 +237,16 @@ describe('ManageableResource Class', () => {
 
   describe('clear function', () => {
     test('If there is isIriInit is false clear functions will be skipped', () => {
-      const { instance, $cwa } = createManageableResource()
+      const { instance } = createManageableResource()
       vi.spyOn(instance, 'removeClickEventListeners').mockImplementationOnce(() => {})
       const domElements = [createDomElement(1)]
       instance.domElements = domElements
       instance.isIriInit = false
+      const stopListening = vi.fn()
+      instance.stopListening = stopListening
       instance.clear()
 
-      expect($cwa.admin.eventBus.off).not.toHaveBeenCalled()
+      expect(stopListening).not.toHaveBeenCalled()
       expect(instance.removeClickEventListeners).not.toHaveBeenCalled()
       expect(instance.domElements).toEqual(domElements)
     })
@@ -233,10 +254,12 @@ describe('ManageableResource Class', () => {
       { soft: false },
       { soft: true },
     ])('clear functions are carried out', ({ soft }) => {
-      const { instance, $cwa } = createManageableResource()
+      const { instance } = createManageableResource()
       vi.spyOn(instance, 'removeClickEventListeners').mockImplementationOnce(() => {})
 
       const unwatchCurrentIri = vi.fn()
+      const stopListening = vi.fn()
+      instance.stopListening = stopListening
       instance.isIriInit = true
       instance.currentIri = ref('/abc')
       instance.domElements = [createDomElement(1)]
@@ -253,7 +276,8 @@ describe('ManageableResource Class', () => {
         expect(instance.unwatchCurrentIri).toBe(unwatchCurrentIri)
       }
       else {
-        expect($cwa.admin.eventBus.off).toHaveBeenCalled()
+        expect(stopListening).toHaveBeenCalled()
+        expect(instance.stopListening).toBeUndefined()
         expect(instance.currentIri).toBeUndefined()
         expect(unwatchCurrentIri).toHaveBeenCalled()
         expect(instance.unwatchCurrentIri).toBeUndefined()
@@ -303,7 +327,7 @@ describe('ManageableResource Class', () => {
       expect(toRaw(instance.domElements.value[0])).toBe(newElement)
       expect(newElement.addEventListener).toHaveBeenCalledWith('click', expect.any(Function), false)
       expect(previousElement.removeEventListener).toHaveBeenCalledWith('click', expect.any(Function))
-      expect($cwa.admin.eventBus.emit).toHaveBeenCalledWith('componentMounted', position)
+      expect($cwa.admin.componentMounted).toHaveBeenCalledWith(position)
       expect(($cwa.resources as any).positionComponentIri).toHaveBeenCalledWith(position, 0)
     })
   })
@@ -614,7 +638,7 @@ describe('ManageableResource Class', () => {
       instance.componentMountedListener('/child_placeholder')
 
       expect(($cwa.resources as any).findAllPublishableIris).toHaveBeenCalledWith('/child')
-      expect($cwa.admin.eventBus.emit).toHaveBeenCalledWith('componentMounted', '/abc')
+      expect($cwa.admin.componentMounted).toHaveBeenCalledWith('/abc')
 
       await nextTick()
       expect(instance.removeClickEventListeners).toHaveBeenCalled()
@@ -642,7 +666,7 @@ describe('ManageableResource Class', () => {
   })
 
   describe('mockChildMounted function', () => {
-    test('refreshes listeners and emits componentMounted with currentIri', () => {
+    test('refreshes listeners and tells the admin the component at currentIri mounted', () => {
       const { instance, $cwa } = createManageableResource()
       instance.currentIri = ref('/abc')
       vi.spyOn(instance, 'removeClickEventListeners').mockImplementation(() => {})
@@ -654,7 +678,7 @@ describe('ManageableResource Class', () => {
       expect(instance.addClickEventListeners).toHaveBeenCalled()
       expect(instance.addClickEventListeners.mock.invocationCallOrder[0])
         .toBeGreaterThan(instance.removeClickEventListeners.mock.invocationCallOrder[0])
-      expect($cwa.admin.eventBus.emit).toHaveBeenCalledWith('componentMounted', '/abc')
+      expect($cwa.admin.componentMounted).toHaveBeenCalledWith('/abc')
     })
 
     test('does not emit when there is no currentIri', () => {
@@ -667,7 +691,7 @@ describe('ManageableResource Class', () => {
 
       expect(instance.removeClickEventListeners).toHaveBeenCalled()
       expect(instance.addClickEventListeners).toHaveBeenCalled()
-      expect($cwa.admin.eventBus.emit).not.toHaveBeenCalled()
+      expect($cwa.admin.componentMounted).not.toHaveBeenCalled()
     })
   })
 
@@ -811,7 +835,7 @@ describe('ManageableResource Class', () => {
 
       instance.refreshElements()
 
-      expect($cwa.admin.eventBus.emit).toHaveBeenCalledWith('componentMounted', '/abc')
+      expect($cwa.admin.componentMounted).toHaveBeenCalledWith('/abc')
     })
 
     test('does nothing when the elements are unchanged', () => {
@@ -825,7 +849,7 @@ describe('ManageableResource Class', () => {
       instance.refreshElements()
 
       expect(element.addEventListener).not.toHaveBeenCalled()
-      expect($cwa.admin.eventBus.emit).not.toHaveBeenCalled()
+      expect($cwa.admin.componentMounted).not.toHaveBeenCalled()
     })
 
     test('does nothing once the resource has been cleared', () => {

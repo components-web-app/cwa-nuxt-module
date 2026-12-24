@@ -6,6 +6,7 @@ import { axe } from '../../../../../../../../../test/utils/axe'
 import DataPage from './DataPage.vue'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import * as cwaComposable from '#cwa/composables/cwa'
+import { fakeAdmin } from '../../../../../../../../../test/utils/fake-admin'
 
 const cwaConfig = vi.hoisted(() => ({
   resourcesConfig: {} as Record<string, any>,
@@ -23,7 +24,6 @@ interface SetupOpts {
   getComponentMetadata?: (...args: any[]) => any
   initAddResource?: ReturnType<typeof vi.fn>
   setAddResourceEventResource?: ReturnType<typeof vi.fn>
-  emit?: ReturnType<typeof vi.fn>
   canPublish?: boolean
 }
 
@@ -47,19 +47,19 @@ function setup(opts: SetupOpts = {}, errorHandler?: (...args: any[]) => void) {
 
   const initAddResource = opts.initAddResource ?? vi.fn().mockResolvedValue(undefined)
   const setAddResourceEventResource = opts.setAddResourceEventResource ?? vi.fn().mockResolvedValue(undefined)
-  const emit = opts.emit ?? vi.fn()
+  const { admin } = fakeAdmin()
 
   const resourceStack = ref([{ iri: iriRef.value }])
 
   const $cwa: any = {
     admin: {
+      ...admin,
       resourceStackManager: {
         currentIri: iriRef,
         resourceStack,
         getState: vi.fn(),
         setState: vi.fn(),
       },
-      eventBus: { emit },
     },
     resources: {
       getResource,
@@ -83,7 +83,7 @@ function setup(opts: SetupOpts = {}, errorHandler?: (...args: any[]) => void) {
     },
   })
 
-  return { wrapper, $cwa, getResource, initAddResource, setAddResourceEventResource, emit, iriRef, resourcesStore, pageDataIriOf }
+  return { wrapper, $cwa, getResource, initAddResource, setAddResourceEventResource, admin, iriRef, resourcesStore, pageDataIriOf }
 }
 
 function findButton(wrapper: any) {
@@ -135,22 +135,22 @@ describe('DataPage', () => {
       expect(findButton(wrapper).exists()).toBe(false)
     })
 
-    test('clicking Select Component emits selectResource with the component IRI', async () => {
-      const { wrapper, emit } = setup({
+    test('clicking Select Component selects the component IRI', async () => {
+      const { wrapper, admin } = setup({
         resourceData: { data: { component: '/component/foo/1', _metadata: { staticComponent: null } } },
       })
       await findButton(wrapper).trigger('click')
-      expect(emit).toHaveBeenCalledWith('selectResource', '/component/foo/1')
+      expect(admin.selectResource).toHaveBeenCalledWith('/component/foo/1')
     })
   })
 
   describe('selectComponent guard', () => {
-    test('does not emit when there is no component IRI (button hidden, method guarded)', () => {
-      const { wrapper, emit } = setup({
+    test('selects nothing when there is no component IRI (button hidden, method guarded)', () => {
+      const { wrapper, admin } = setup({
         resourceData: { data: { component: null, _metadata: { staticComponent: null }, pageDataProperty: null } },
       })
       expect(findButton(wrapper).exists()).toBe(false)
-      expect(emit).not.toHaveBeenCalled()
+      expect(admin.selectResource).not.toHaveBeenCalled()
     })
   })
 

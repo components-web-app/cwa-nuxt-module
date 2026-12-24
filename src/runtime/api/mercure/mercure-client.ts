@@ -12,7 +12,8 @@ import type { CwaFetcherStoreInterface, FetcherStore } from '../../storage/store
 import type Fetcher from '../fetcher/fetcher'
 import { encodePathHeader } from '../fetcher/path-header'
 import type { RealtimeEvent } from '#cwa/admin/realtime/presence'
-import type { AuditLogUpdateEvent } from '#cwa/admin/settings/new-audit-log-events'
+import { CwaEvents } from '#cwa/events/cwa-events'
+import { CWA_EVENTS } from '#cwa/events/event-map'
 import { useProcess } from '#cwa/utils/process'
 
 const HUB_SOURCE = '/_/site_config_parameters'
@@ -62,8 +63,8 @@ export default class MercureClient {
   private processing: Promise<void> = Promise.resolve()
   private fetcher?: Fetcher
   private sink?: MercureSink
-  public onPushed?: (iri: string) => void
-  public onLinkHeader?: (link: string, answeredBy: string) => void
+  private asking = 0
+  private received: Promise<void> = Promise.resolve()
   public readonly wentLive = new Map<string, string>()
   private readonly requestCount = shallowRef<ComputedRef<number>>()
   private readonly requestsInProgress: ComputedRef<boolean>
@@ -75,6 +76,8 @@ export default class MercureClient {
     mercureStoreDefinition: MercureStore,
     resourcesStoreDefinition: ResourcesStore,
     fetcherStoreDefinition: FetcherStore,
+    private readonly events = new CwaEvents(CWA_EVENTS),
+    private readonly pushed: (iri: string) => void = () => {},
   ) {
     this._mercureStore = mercureStoreDefinition.useStore()
     this._resourcesStore = resourcesStoreDefinition.useStore()
@@ -135,7 +138,7 @@ export default class MercureClient {
   public async findHub(source = HUB_SOURCE) {
     const response = await this.fetcher!.fetch({ path: source, noQuery: true, background: true }).response.catch(() => undefined)
     const link = response?.headers.get('link')
-    link && this.onLinkHeader?.(link, response!.url)
+    link && this.events.tell('cwa:mercure:discovered', { link, answeredBy: response!.url })
     this.hub && this.init()
   }
 
@@ -295,12 +298,28 @@ export default class MercureClient {
       data: JSON.parse(event.data),
     }
 
+    if (!this.asking && !this.events.listens('cwa:mercure:received')) {
+      this.receive(mercureMessage)
+      return
+    }
+    this.asking++
+    this.received = this.received
+      .then(() => this.events.ask('cwa:mercure:received', { message: mercureMessage.data }))
+      .then((answer) => {
+        answer !== true && this.receive(mercureMessage)
+      })
+      .catch(error => logger.error('A Mercure message could not be applied', error))
+      .finally(() => {
+        this.asking--
+      })
+  }
+
+  private receive(mercureMessage: MercureMessageInterface) {
     if (mercureMessage.data?.['@type'] === REALTIME_EVENT_TYPE) {
       this.sink?.receiveEvent(mercureMessage.data as RealtimeEvent)
       return
     }
     if (mercureMessage.data?.['@type'] === AUDIT_LOG_UPDATE_TYPE) {
-      window.dispatchEvent(new Event('cwa:audit-log-update' satisfies AuditLogUpdateEvent))
       return
     }
     if (mercureMessage.data && this.sink?.isOwnEcho(mercureMessage.data)) {
@@ -313,7 +332,7 @@ export default class MercureClient {
     if (!this.isMessageForCurrentResource(mercureMessage)) {
       return
     }
-    this.onPushed?.(mercureMessage.data['@id'])
+    this.pushed(mercureMessage.data['@id'])
 
     this.addMercureMessageToQueue(mercureMessage)
 
