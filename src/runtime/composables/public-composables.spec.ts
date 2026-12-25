@@ -8,7 +8,7 @@ import { beforeAll, describe, expect, test } from 'vitest'
 const folder = dirname(fileURLToPath(import.meta.url))
 const files = readdirSync(folder).filter(name => name.endsWith('.ts') && !name.includes('.spec.'))
 
-const PUBLIC_VALUE = /^(?:useCwa(?:[A-Z]\w*)?|defineCwa[A-Z]\w*|with[A-Z]\w*|onRemoteChange|cwaAdminRoute|CWA_EVENTS|CWA_PRIORITY)$/
+const PUBLIC_VALUE = /^(?:useCwa(?:[A-Z]\w*)?|defineCwa[A-Z]\w*|with[A-Z]\w*|onRemoteChange|cwaAdminRoute|CWA_EVENTS|CWA_PRIORITY|CwaActionRefused)$/
 
 function declaredExports(file: string) {
   const source = ts.createSourceFile(file, readFileSync(join(folder, file), 'utf8'), ts.ScriptTarget.Latest)

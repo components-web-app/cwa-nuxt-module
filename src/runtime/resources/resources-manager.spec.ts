@@ -13,7 +13,7 @@ import { confirmResourceAction } from '#cwa/admin/dialogs/resource-confirm'
 import { CwaServices } from '#cwa/cwa-services'
 import { carryTypingToLive, editedIri } from '#cwa/resources/model-editors'
 import { fakeAdmin } from '../../../test/utils/fake-admin'
-import { CwaEvents } from '#cwa/events/cwa-events'
+import { CwaActionRefused, CwaEvents } from '#cwa/events/cwa-events'
 import { CWA_EVENTS } from '#cwa/events/event-map'
 
 vi.mock('#cwa/templates/components/core/ui/Confirm.vue', () => ({ default: {} }))
@@ -1416,6 +1416,25 @@ describe('Resources manager', () => {
         { name: 'add', iri: '/component/1', targetIri: '/_/component_positions/new' },
         ['told', { iri: '/component/1', targetIri: '/_/component_positions/new' }],
       ])
+    })
+
+    test('an add whose create fails rejects the wrapper\'s next with CwaActionRefused and tells nothing', async () => {
+      const { resourcesManager, cwaFetch } = createResourcesManager({ includeAdmin: true })
+      cwaFetch.fetch.mockRejectedValue(Object.assign(new Error('Boom'), { statusCode: 500 }))
+      setupStore(resourcesManager, {
+        addEventOverrides: { targetIri: '/_/component_positions/p1', addAfter: null, closest: {} },
+      })
+      const seen: unknown[] = []
+      const told = vi.fn()
+      cwaFetch.events.wrap('add', async (_action, next) => {
+        await next().catch(error => seen.push(error))
+      })
+      cwaFetch.events.on('cwa:resource:added', told)
+
+      await expect(resourcesManager.addResourceAction()).resolves.toBeUndefined()
+
+      expect(seen).toEqual([expect.any(CwaActionRefused)])
+      expect(told).not.toHaveBeenCalled()
     })
 
     test('an add a wrapper stops sends nothing and tells nothing', async () => {

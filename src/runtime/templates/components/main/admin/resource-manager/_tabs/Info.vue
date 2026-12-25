@@ -185,7 +185,7 @@ async function whileDeleting(componentIri: string, tellOthers: boolean, action: 
     return await $cwa.events.run(action, async () => {
       await $cwa.resourcesManager.settleAll(componentIri).catch(() => undefined)
       return await work()
-    }).catch(unlessStopped(false as const))
+    }, { refused: outcome => outcome === false }).catch(unlessStopped(false as const))
   }
   finally {
     release()

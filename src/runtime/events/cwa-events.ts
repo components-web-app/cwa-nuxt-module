@@ -24,6 +24,8 @@ interface Entry<F> {
 
 export class CwaActionStopped extends Error {}
 
+export class CwaActionRefused extends Error {}
+
 export function unlessStopped<T>(fallback: T) {
   return (error: unknown): T => {
     if (!(error instanceof CwaActionStopped)) {
@@ -90,18 +92,26 @@ export class CwaEvents {
     return this.modes[name]
   }
 
-  public async run<T>(action: CwaAction, perform: () => Promise<T>): Promise<T> {
+  public async run<T>(action: CwaAction, perform: () => Promise<T>, { refused }: { refused?: (result: T) => boolean } = {}): Promise<T> {
     const chain = this.sorted(this.wrappers, action.name)
-    const done: { result?: T } = {}
+    const done: { result?: T, refused?: CwaActionRefused } = {}
     const step = async (index: number): Promise<unknown> => {
       const entry = chain[index]
       if (!entry) {
         done.result = await perform()
+        if (refused?.(done.result)) {
+          done.refused = new CwaActionRefused(`[CWA] The '${action.name}' action was refused.`)
+          throw done.refused
+        }
         return done.result
       }
       return this.within(entry.fn, action, () => step(index + 1))
     }
-    await step(0)
+    await step(0).catch((error) => {
+      if (error !== done.refused) {
+        throw error
+      }
+    })
     return done.result as T
   }
 

@@ -5,7 +5,7 @@ import { ResourcesManager } from './resources-manager'
 import { ResourcesStore } from '#cwa/storage/stores/resources/resources-store'
 import { ErrorStore } from '#cwa/storage/stores/error/error-store'
 import type { CwaResource } from '#cwa/resources/resource-utils'
-import { CwaEvents } from '#cwa/events/cwa-events'
+import { CwaActionRefused, CwaEvents } from '#cwa/events/cwa-events'
 import { CWA_EVENTS } from '#cwa/events/event-map'
 
 const LIVE = '/component/titles/live'
@@ -96,6 +96,23 @@ describe('a publish runs through the publish wrappers', () => {
     await manager.updateResource({ endpoint: DRAFT, data: { title: 'Typed' } })
 
     expect([fetch.mock.calls.length, wrapper.mock.calls.length]).toEqual([2, 0])
+  })
+
+  test('a publish the module refuses rejects the wrapper\'s next with CwaActionRefused, and one that publishes gives next the live resource', async () => {
+    const { fetch, events, manager, store } = setup()
+    fetch.mockRejectedValueOnce(Object.assign(new Error('Boom'), { statusCode: 500 }))
+    fetch.mockResolvedValueOnce(published)
+    const nexts: unknown[] = []
+    events.wrap('publish', async (_action, next) => {
+      nexts.push(await next().catch(error => error))
+    })
+
+    await expect(manager.updateResource({ endpoint: DRAFT, data: { publishedAt: 'now' } })).resolves.toBeUndefined()
+    store.saveResource({ resource: { '@id': DRAFT, '@type': 'Title', 'publishedResource': LIVE, '_metadata': { persisted: true, publishable: { published: false } } } })
+    await manager.updateResource({ endpoint: DRAFT, data: { publishedAt: 'now' } })
+
+    expect(nexts[0]).toBeInstanceOf(CwaActionRefused)
+    expect(nexts[1]).toMatchObject({ '@id': LIVE })
   })
 
   test('a publish that fails is not told as published, and the wrapper\'s finally still runs once', async () => {

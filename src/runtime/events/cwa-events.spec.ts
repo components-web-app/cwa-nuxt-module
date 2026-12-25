@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { effectScope } from 'vue'
-import { CwaEvents, CWA_PRIORITY } from './cwa-events'
+import { CwaActionRefused, CwaEvents, CWA_PRIORITY } from './cwa-events'
 
 declare module './event-map' {
   interface CwaEventMap {
@@ -193,6 +193,40 @@ describe('wrappers', () => {
     })
     await expect(bus.run({ name: 'delete', iri: '/a', targetIri: '/a', recoverable: false }, async () => 'gone')).resolves.toBe('gone')
     expect(error).toHaveBeenCalledOnce()
+  })
+
+  test('when the module refuses the action, every wrapper\'s next rejects with CwaActionRefused and the run still gives back the action\'s result', async () => {
+    const bus = events()
+    const seen: unknown[] = []
+    bus.wrap('publish', async (_action, next) => {
+      await next().catch((error) => {
+        seen.push(error)
+        throw error
+      })
+    }, { priority: CWA_PRIORITY.OUTERMOST })
+    bus.wrap('publish', async (_action, next) => {
+      await next()
+    })
+
+    const result = await bus.run({ name: 'publish', iri: '/component/a', targetIri: '/component/a' }, async () => undefined, { refused: published => !published })
+
+    expect(result).toBeUndefined()
+    expect(seen).toHaveLength(1)
+    expect(seen[0]).toBeInstanceOf(CwaActionRefused)
+    expect((seen[0] as Error).message).toBe('[CWA] The \'publish\' action was refused.')
+  })
+
+  test('a result is a refusal only when the run says what one looks like, so an action that returns nothing on success is not refused', async () => {
+    const bus = events()
+    const nexts: unknown[] = []
+    bus.wrap('restore', async (_action, next) => {
+      nexts.push(await next())
+    })
+
+    await bus.run({ name: 'restore', iri: '/component/a', targetIri: '/component/a', from: 'trash' }, async () => undefined)
+    await bus.run({ name: 'restore', iri: '/component/a', targetIri: '/component/a', from: 'trash' }, async () => 'kept', { refused: result => !result })
+
+    expect(nexts).toEqual([undefined, 'kept'])
   })
 
   test('the action\'s own result is returned, whatever a wrapper returns', async () => {
