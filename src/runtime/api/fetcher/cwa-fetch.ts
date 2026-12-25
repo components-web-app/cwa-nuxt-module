@@ -34,6 +34,8 @@ function isSignInPath(request: string, base: URL) {
   return /^\/(?:login|logout|2fa|sso)(?:\/|$)/.test(prefix && path.startsWith(`${prefix}/`) ? path.slice(prefix.length) : path)
 }
 
+const HOLDS_SECRETS = /^\/(login|2fa)(\/|$)|\/export$/
+
 const RETRYABLE_STATUSES = [429, 502, 503, 504]
 
 interface RequestError {
@@ -83,18 +85,20 @@ function answeredResponse(value: unknown): FetchResponse<unknown> {
   return Object.assign(new Response(null, { status: 200 }), { _data: value })
 }
 
-function withEvents(fetch: $Fetch, events: CwaEvents): $Fetch {
+function withEvents(fetch: $Fetch, events: CwaEvents, answered: () => void): $Fetch {
   async function send(request: FetchRequest, options: FetchOptions | undefined): Promise<FetchResponse<unknown>> {
     try {
       const response = await fetch.raw(request, options as never)
       if (events.listens('cwa:api:request:succeeded')) {
         const path = requestAddress(request)
+        const bare = path.split('?')[0]!
+        const secret = HOLDS_SECRETS.test(bare)
         events.tell('cwa:api:request:succeeded', {
           method: (options?.method ?? 'GET').toUpperCase(),
-          iri: (response._data as { '@id'?: string } | undefined)?.['@id'] ?? path.split('?')[0],
+          iri: (secret ? undefined : (response._data as { '@id'?: string } | undefined)?.['@id']) ?? bare,
           path,
           status: response.status,
-          resource: response._data,
+          ...(secret ? {} : { resource: response._data }),
         })
       }
       return response
@@ -111,6 +115,7 @@ function withEvents(fetch: $Fetch, events: CwaEvents): $Fetch {
       if (!answer) {
         throw error
       }
+      answered()
       return answeredResponse(answer.response)
     }
   }
@@ -189,7 +194,11 @@ export default class CwaFetch {
         cacheState.storable = merged.storable
         cacheState.sharedMaxAge = merged.sharedMaxAge
       },
-    }), events)
+    }), events, () => {
+      if (isServer) {
+        cacheState.storable = false
+      }
+    })
   }
 
   /** @internal */

@@ -134,6 +134,36 @@ describe('cwa:api:request:failed', () => {
   })
 })
 
+describe('an answered failure during the server render', () => {
+  function serverClient() {
+    vi.spyOn(processComposables, 'useProcess').mockReturnValue({ isServer: true, isClient: false })
+    return new CwaFetch('https://api.test/_api')
+  }
+
+  test('makes the render unstorable, as the page holds what the listener gave, not what the API said', async () => {
+    answer(404, { detail: 'Not Found' })
+    const cwaFetch = serverClient()
+    cwaFetch.events.on('cwa:api:request:failed', () => ({ response: { '@id': '/x', 'title': 'Stale' } }))
+
+    await expect(cwaFetch.fetch('/x', { retry: 0 })).resolves.toEqual({ '@id': '/x', 'title': 'Stale' })
+
+    expect(cwaFetch.httpCacheState.storable).toBe(false)
+  })
+
+  test('leaves it storable when no listener answers, and in the browser', async () => {
+    answer(404, { detail: 'Not Found' })
+    const unanswered = serverClient()
+    unanswered.events.on('cwa:api:request:failed', () => undefined)
+    await unanswered.fetch('/x', { retry: 0 }).catch(() => undefined)
+
+    const browser = client()
+    browser.events.on('cwa:api:request:failed', () => ({ response: {} }))
+    await browser.fetch('/x', { retry: 0 })
+
+    expect([unanswered.httpCacheState.storable, browser.httpCacheState.storable]).toEqual([true, true])
+  })
+})
+
 describe('cwa:api:request:succeeded', () => {
   test('is told with the stored resource, its IRI and the status', async () => {
     answer(201, { '@id': '/component/titles/2', 'title': 'Hi' })
@@ -148,5 +178,27 @@ describe('cwa:api:request:succeeded', () => {
       [{ method: 'POST', iri: '/component/titles/2', path: '/component/titles', status: 201, resource: { '@id': '/component/titles/2', 'title': 'Hi' } }],
       [{ method: 'GET', iri: '/component/titles/2', path: '/component/titles/2', status: 201, resource: { '@id': '/component/titles/2', 'title': 'Hi' } }],
     ])
+  })
+
+  test.each(['/login', '/2fa', '/2fa/totp', '/2fa/recovery_codes?x=1', '/me/export', '/users/0b6f/export', '/_/audit_log_entries/export'])('is told without the body for %s, which can hold a secret or someone\'s data', async (path) => {
+    answer(200, { '@id': '/me', 'secret': 'JBSWY3DPEHPK3PXP' })
+    const cwaFetch = client()
+    const succeeded = vi.fn()
+    cwaFetch.events.on('cwa:api:request:succeeded', succeeded)
+
+    await cwaFetch.fetch(path, { method: 'POST', body: {} })
+
+    expect(succeeded).toHaveBeenCalledExactlyOnceWith({ method: 'POST', iri: path.split('?')[0], path, status: 200 })
+  })
+
+  test.each(['/me', '/2factor', '/users/0b6f', '/me/exports', '/component/login'])('still carries the body for %s', async (path) => {
+    answer(200, { '@id': '/x' })
+    const cwaFetch = client()
+    const succeeded = vi.fn()
+    cwaFetch.events.on('cwa:api:request:succeeded', succeeded)
+
+    await cwaFetch.fetch(path)
+
+    expect(succeeded.mock.calls[0]![0]).toMatchObject({ resource: { '@id': '/x' } })
   })
 })
