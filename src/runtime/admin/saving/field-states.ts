@@ -1,5 +1,5 @@
 // Writes each field's save state to the store and tracks failed saves for their toasts.
-import { toRaw } from 'vue'
+import { shallowReactive, toRaw } from 'vue'
 import type { CwaFieldState } from '#cwa/storage/stores/resources/state'
 import type { CwaResource } from '#cwa/resources/resource-utils'
 import type Cwa from '#cwa/cwa'
@@ -333,11 +333,10 @@ export interface FailedSave {
 
 export interface FailedSaves {
   saves: Map<string, FailedSave>
-  listeners: Set<() => void>
 }
 
 function failuresOf(owner: Owner): FailedSaves {
-  return owner.services.get('failedSaves', () => ({ saves: new Map(), listeners: new Set<() => void>() }))
+  return owner.services.get('failedSaves', () => ({ saves: shallowReactive(new Map()) }))
 }
 
 function failedSaveKey(save: FailedSave) {
@@ -348,21 +347,8 @@ export function failedSaves(owner: Owner): ReadonlyMap<string, FailedSave> {
   return failuresOf(owner).saves
 }
 
-export function onFailedSavesChange(owner: Owner, listener: () => void) {
-  const { listeners } = failuresOf(owner)
-  listeners.add(listener)
-  return () => {
-    listeners.delete(listener)
-  }
-}
-
-function changed(owner: Owner) {
-  failuresOf(owner).listeners.forEach(listener => listener())
-}
-
 export function trackFailedSave(owner: Owner, save: FailedSave) {
   failuresOf(owner).saves.set(failedSaveKey(save), save)
-  changed(owner)
 }
 
 export function forgetFailedSave(owner: Owner, save: FailedSave) {
@@ -370,6 +356,5 @@ export function forgetFailedSave(owner: Owner, save: FailedSave) {
   const key = failedSaveKey(save)
   if (saves.get(key) === save) {
     saves.delete(key)
-    changed(owner)
   }
 }
