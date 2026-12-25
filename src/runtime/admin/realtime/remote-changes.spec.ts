@@ -14,7 +14,7 @@ import type { NuxtApp } from 'nuxt/app'
 import type Cwa from '#cwa/cwa'
 import { fakeWriteHeaders } from '../../../../test/utils/fake-write-headers'
 import { CwaServices } from '#cwa/cwa-services'
-import { CwaEvents } from '#cwa/events/cwa-events'
+import { CWA_PRIORITY, CwaEvents } from '#cwa/events/cwa-events'
 import { CWA_EVENTS } from '#cwa/events/event-map'
 
 const cloneMode = vi.hoisted(() => ({
@@ -124,7 +124,7 @@ describe('RemoteChanges: another admin\'s saved drafts reach a signed-in admin (
     cwa = buildCwa()
     cwa.mocks.resources.findAllPublishableIris = iri => store.findAllPublishableIris(iri)
     remote = new RemoteChanges(cwa.$cwa, store)
-    remote.onRemoved(remoteRemovalNotice(cwa.$cwa, nuxtApp))
+    unregister.push(cwa.$cwa.events.on('cwa:remote:removed', remoteRemovalNotice(cwa.$cwa, nuxtApp), { priority: CWA_PRIORITY.INNERMOST }))
     cloneMode.source.value = undefined
     vi.clearAllMocks()
   })
@@ -795,25 +795,31 @@ describe('RemoteChanges: another admin\'s saved drafts reach a signed-in admin (
       expect(cwa.mocks.resourcesManager.addError).toHaveBeenCalledWith(expect.objectContaining({ detail: 'The component you were editing was removed by someone else. Your unsaved changes could not be saved.' }))
     })
 
-    test('is one typed removal event to every listener, and none to a listener removed by its off', async () => {
+    test('is asked as cwa:remote:removed while the draft is still stored, and an answer above the module\'s notice runs in its place once the store has dropped it', async () => {
       seed({ '@id': LIVE, '@type': 'Title', 'title': 'live', 'draftResource': DRAFT, '_metadata': { publishable: { published: true } } })
       seed({ '@id': DRAFT, '@type': 'Title', 'title': 'old', 'publishedResource': LIVE, '_metadata': { publishable: { published: false } } })
+      cwa.stack.value = [{ iri: DRAFT }]
       editorOn({ iri: DRAFT, field: 'title', hasLocalChange: () => true, localPatch: () => 'mine' })
-      const bare = new RemoteChanges(cwa.$cwa, store)
-      const first = vi.fn()
-      const second = vi.fn()
+      const seen: unknown[] = []
+      const after = vi.fn(async () => {
+        seen.push(stored(DRAFT))
+      })
+      const answering = vi.fn(() => {
+        seen.push(stored(DRAFT)?.title)
+        return after
+      })
+      const silent = vi.fn()
       const removed = vi.fn()
-      bare.onRemoved(first)
-      bare.onRemoved(second)
-      bare.onRemoved(removed)()
+      unregister.push(cwa.$cwa.events.on('cwa:remote:removed', silent, { priority: CWA_PRIORITY.OUTERMOST }))
+      unregister.push(cwa.$cwa.events.on('cwa:remote:removed', answering))
+      cwa.$cwa.events.on('cwa:remote:removed', removed)()
 
-      await bare.receive({ '@id': DRAFT }, '/page')
+      await remote.receive({ '@id': DRAFT }, '/page')
 
-      expect(first).toHaveBeenCalledExactlyOnceWith({ iri: DRAFT, kind: 'draft', published: false, liveIri: LIVE, unsavedMoved: expect.any(Promise) })
-      expect(await first.mock.calls[0]![0].unsavedMoved).toBe(true)
-      expect(second).toHaveBeenCalledOnce()
-      expect(removed).not.toHaveBeenCalled()
-      expect(stored(DRAFT)).toBeUndefined()
+      expect(answering).toHaveBeenCalledExactlyOnceWith({ iri: DRAFT, kind: 'draft', published: false, liveIri: LIVE, unsavedMoved: expect.any(Promise) })
+      expect(await answering.mock.calls[0]![0].unsavedMoved).toBe(true)
+      expect([silent.mock.calls.length, removed.mock.calls.length, after.mock.calls.length]).toEqual([1, 0, 1])
+      expect(seen).toEqual(['old', undefined])
       expect(cwa.mocks.admin.emptyStack).not.toHaveBeenCalled()
       expect(cwa.mocks.resourcesManager.addError).not.toHaveBeenCalled()
     })

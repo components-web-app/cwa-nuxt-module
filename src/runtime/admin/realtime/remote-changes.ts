@@ -14,8 +14,6 @@ export const CLIENT_ID_HEADER = 'X-CWA-Client-Id'
 
 export type RemoteChangeHandler = (event: RemoteChangeEvent) => void
 
-export type RemoteRemovalHandler = (removal: RemoteRemoval) => (() => Promise<void>) | undefined
-
 export interface RealtimeState {
   clientId: string
 }
@@ -70,7 +68,6 @@ export class RemoteChanges {
   private readonly latest = new Map<string, CwaResource>()
   private readonly publishedDrafts = new Set<string>()
   private readonly offs: (() => void)[] = []
-  private readonly removalHandlers = new Set<RemoteRemovalHandler>()
 
   constructor(private readonly $cwa: Cwa, private readonly store: CwaResourcesStoreInterface) {}
 
@@ -88,13 +85,6 @@ export class RemoteChanges {
 
   public disconnect() {
     this.offs.splice(0).forEach(off => off())
-  }
-
-  public onRemoved(handler: RemoteRemovalHandler) {
-    this.removalHandlers.add(handler)
-    return () => {
-      this.removalHandlers.delete(handler)
-    }
   }
 
   public isOwnEcho(resource: CwaResource) {
@@ -277,13 +267,6 @@ export class RemoteChanges {
     const publishedHere = this.publishedDrafts.delete(iri)
     const newer = publishedHere && draft && live ? changedContentOf(draft, live) : []
     const unsaved = modelEditors(this.$cwa).filter(editor => editor.iri() === iri && (editor.hasLocalChange() || newer.includes(editor.field())))
-    const patch = Object.fromEntries(unsaved.map(editor => [editor.field(), editor.hasLocalChange() ? editor.localPatch() : draft![editor.field()]]))
-    typeof liveIri === 'string' && live && carryTypingToLive(this.$cwa, iri, liveIri)
-    unsaved.forEach((editor) => {
-      editor.discardLocal()
-    })
-    this.latest.delete(iri)
-    this.clearConflicts(iri, true)
 
     let moved: (saved: boolean) => void = () => {}
     const removal: RemoteRemoval = {
@@ -297,17 +280,24 @@ export class RemoteChanges {
           })
         : undefined,
     }
-    const afterRemoval = [...this.removalHandlers].map(handler => handler(removal))
+    const afterRemoval = await this.$cwa.events.ask('cwa:remote:removed', removal)
 
+    const patch = Object.fromEntries(unsaved.map(editor => [editor.field(), editor.hasLocalChange() ? editor.localPatch() : draft![editor.field()]]))
+    typeof liveIri === 'string' && live && carryTypingToLive(this.$cwa, iri, liveIri)
+    unsaved.forEach((editor) => {
+      editor.discardLocal()
+    })
+    this.latest.delete(iri)
+    this.clearConflicts(iri, true)
     this.store.saveResource({ resource, path, isNew: true })
     this.store.mergeNewResource(iri)
 
-    const handled = afterRemoval.map(after => after?.())
+    const handled = afterRemoval?.()
     if (unsaved.length) {
       const saved = live && await this.$cwa.resourcesManager.updateResource({ endpoint: `${liveIri}?published=false`, data: patch, requestCompleteFn: answer => unsaved.forEach(editor => editor.handOver(answer?.['@id'])) })
       saved && unsaved.forEach(editor => editor.moveTo(live['@id'], saved['@id']))
       moved(!!saved)
     }
-    await Promise.all(handled)
+    await handled
   }
 }

@@ -3,6 +3,7 @@ import { RealtimeSession } from './realtime-session'
 import { RemoteChanges } from '#cwa/admin/realtime/remote-changes'
 import { Presence } from '#cwa/admin/realtime/presence'
 import { remoteRemovalNotice } from '#cwa/admin/realtime/remote-removal-notice'
+import { CWA_PRIORITY } from '#cwa/events/cwa-events'
 
 vi.mock('#cwa/admin/realtime/remote-changes', () => ({
   RemoteChanges: vi.fn(function () {
@@ -10,7 +11,6 @@ vi.mock('#cwa/admin/realtime/remote-changes', () => ({
       clientId: `client-${vi.mocked(RemoteChanges).mock.calls.length}`,
       connect: vi.fn(),
       disconnect: vi.fn(),
-      onRemoved: vi.fn(),
       receive: vi.fn(() => 'received'),
       isOwnEcho: vi.fn(() => true),
     }
@@ -23,7 +23,8 @@ vi.mock('#cwa/admin/realtime/presence', () => ({
 }))
 vi.mock('#cwa/admin/realtime/remote-removal-notice', () => ({ remoteRemovalNotice: vi.fn(() => 'NOTICE') }))
 
-const $cwa = { name: 'CWA' }
+const offNotice = vi.fn()
+const $cwa = { name: 'CWA', events: { on: vi.fn(() => offNotice) } }
 const store = { name: 'STORE' }
 const nuxtApp = { $router: { name: 'ROUTER' } }
 
@@ -51,7 +52,7 @@ describe('RealtimeSession', () => {
 
     expect(RemoteChanges).toHaveBeenCalledExactlyOnceWith($cwa, store)
     expect(remoteRemovalNotice).toHaveBeenCalledExactlyOnceWith($cwa, nuxtApp)
-    expect(remoteChanges().onRemoved).toHaveBeenCalledExactlyOnceWith('NOTICE')
+    expect($cwa.events.on).toHaveBeenCalledExactlyOnceWith('cwa:remote:removed', 'NOTICE', { priority: CWA_PRIORITY.INNERMOST })
     expect(remoteChanges().connect).toHaveBeenCalledOnce()
     expect(Presence).toHaveBeenCalledExactlyOnceWith($cwa, store, nuxtApp.$router, 'client-1')
     expect(presence().start).toHaveBeenCalledExactlyOnceWith(false)
@@ -80,6 +81,7 @@ describe('RealtimeSession', () => {
     const session = started()
 
     session.stop()
+    expect(offNotice).toHaveBeenCalledOnce()
     expect(remoteChanges().disconnect).toHaveBeenCalledOnce()
     expect(presence().stop).toHaveBeenCalledOnce()
     expect(session.isOwnEcho({ '@id': '/component/titles/1' })).toBe(false)
@@ -87,6 +89,7 @@ describe('RealtimeSession', () => {
     session.start(true)
     expect(RemoteChanges).toHaveBeenCalledTimes(2)
     expect(remoteChanges(1).connect).toHaveBeenCalledOnce()
+    expect($cwa.events.on).toHaveBeenCalledTimes(2)
     expect(Presence).toHaveBeenCalledOnce()
     expect(presence().start).toHaveBeenCalledTimes(2)
   })

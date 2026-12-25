@@ -73,6 +73,7 @@ export interface CwaEventMap {
   'cwa:resource:restored': { payload: { iri: string, targetIri: string, from: CwaRestoreSource } }
   'cwa:form:submitted': { payload: { iri: string, formName: string, success: boolean, status?: number } }
   'cwa:remote:changed': { payload: RemoteChangeEvent }
+  'cwa:remote:removed': { payload: RemoteRemoval, answer: () => Promise<void> }
   'cwa:admin:component:mounted': { payload: { iri: string, manageable: boolean } }
   'cwa:admin:component:updated': { payload: { iri: string } }
   'cwa:mercure:discovered': { payload: { link: string, answeredBy: string } }
@@ -95,6 +96,7 @@ export const CWA_EVENTS = {
   'cwa:resource:restored': 'told',
   'cwa:form:submitted': 'told',
   'cwa:remote:changed': 'told',
+  'cwa:remote:removed': 'handled',
   'cwa:admin:component:mounted': 'told',
   'cwa:admin:component:updated': 'told',
   'cwa:mercure:discovered': 'told',

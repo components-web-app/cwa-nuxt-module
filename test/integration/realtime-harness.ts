@@ -20,6 +20,8 @@ import type { Resources } from '#cwa/resources/resources'
 import type Fetcher from '#cwa/api/fetcher/fetcher'
 import type Cwa from '#cwa/cwa'
 import { CwaServices } from '#cwa/cwa-services'
+import { CwaEvents } from '#cwa/events/cwa-events'
+import { CWA_EVENTS } from '#cwa/events/event-map'
 import { installFakeEventSource } from '../utils/fake-event-source'
 import { fakeWriteHeaders } from '../utils/fake-write-headers'
 import { fakeAdmin } from '../utils/fake-admin'
@@ -74,6 +76,7 @@ export function stubCwa(resourcesStore: ResourcesStoreState, canEdit: Ref<boolea
   const emptyStack = vi.fn()
   const $cwa = {
     services: new CwaServices(),
+    events: new CwaEvents(CWA_EVENTS),
     realtimeConfig: undefined as { enabled?: boolean } | undefined,
     apiUrlBase: 'https://api.test',
     cwaFetch: { setWriteHeader, fetch },
