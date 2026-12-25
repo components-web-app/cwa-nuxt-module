@@ -37,7 +37,7 @@ const forbidden = [
   { marker: 'Blue Background', source: 'defineCwaConfig style label in playground layouts/primary.vue (#453)' },
   { marker: 'data-cwa-admin-icon', source: 'cwa-admin-resources' },
   { marker: 'alt text</strong> for screen readers', source: 'Markdown description HTML in cwa-admin-resources, from playground Image.vue' },
-  { marker: 'assistant_authorization_requests', source: 'api/auth/assistant-connections.ts' },
+  { marker: 'did not answer with an assistant authorization request', source: 'api/auth/assistant-connections.ts' },
   { marker: 'Allow an assistant to use this site', source: 'layer/pages/_cwa/connect.vue' },
   { marker: 'Already in this group', source: 'resource-manager/_parts/AddComponentDialog.vue' },
   { marker: '`pages`,`data`,`routes`,`layouts`,`users`', source: 'cwa-admin-options, the playground\'s cwa.admin.topBar' },
