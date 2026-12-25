@@ -19,6 +19,8 @@ import Fetcher from '#cwa/api/fetcher/fetcher'
 import { installFakeEventSource } from '../../../../test/utils/fake-event-source'
 import { fakeWriteHeaders } from '../../../../test/utils/fake-write-headers'
 import { CwaServices } from '#cwa/cwa-services'
+import { CwaEvents } from '#cwa/events/cwa-events'
+import { CWA_EVENTS } from '#cwa/events/event-map'
 import { mockedInstance } from '../../../../test/utils/mocked-instance'
 
 vi.mock('#cwa/api/mercure/mercure')
@@ -77,6 +79,7 @@ async function connect({ isAdmin = false, query = { page: '2', utm_source: 'mail
   const { writeHeaders, setWriteHeader } = fakeWriteHeaders()
   const $cwa = {
     services: new CwaServices(),
+    events: new CwaEvents(CWA_EVENTS),
     apiUrlBase: 'https://api.test',
     cwaFetch: { setWriteHeader, fetch: vi.fn().mockResolvedValue(undefined) },
     resourcesManager: { onPreconditionFailed: () => () => undefined },
