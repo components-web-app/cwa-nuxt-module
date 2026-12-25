@@ -3,7 +3,7 @@ import { useCwa } from '#cwa/composables/cwa'
 import type { CwaActionWrapper, CwaEventHandler } from '#cwa/events/cwa-events'
 import type { CwaActionName, CwaEventName } from '#cwa/events/event-map'
 
-export { CWA_PRIORITY } from '#cwa/events/cwa-events'
+export { CWA_PRIORITY, CwaActionRefused } from '#cwa/events/cwa-events'
 export { CWA_EVENTS } from '#cwa/events/event-map'
 export type { CwaAction, CwaActionName, CwaEventMap, CwaEventName } from '#cwa/events/event-map'
 

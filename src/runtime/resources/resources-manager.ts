@@ -361,7 +361,7 @@ export class ResourcesManager {
       }
       const stored = this.resourcesStore.getResource(targetIri)?.data?.publishedResource
       const action = { name: 'publish' as const, iri: typeof stored === 'string' ? stored : targetIri, targetIri, ...(publishedAt !== 'now' ? { at: String(publishedAt) } : {}) }
-      const published = await this.events.run(action, () => this.applyUpdate(event, release)).catch(unlessStopped(undefined))
+      const published = await this.events.run(action, () => this.applyUpdate(event, release), { refused: result => !result }).catch(unlessStopped(undefined))
       if (published) {
         const { name: _name, ...told } = action
         this.events.tell('cwa:resource:published', told)
@@ -760,7 +760,7 @@ export class ResourcesManager {
           action.targetIri = typeof position === 'string' ? position : action.targetIri
         }
         return created
-      }).catch(unlessStopped(undefined))
+      }, { refused: created => !created }).catch(unlessStopped(undefined))
       added && this.events.tell('cwa:resource:added', { iri: action.iri, targetIri: action.targetIri })
       return added
     }

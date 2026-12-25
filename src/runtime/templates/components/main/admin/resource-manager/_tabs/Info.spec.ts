@@ -6,7 +6,7 @@ import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
 import { axe } from '../../../../../../../../test/utils/axe'
 import InfoTab from './Info.vue'
 import { CwaResourceTypes } from '#cwa/resources/resource-utils'
-import { CwaEvents } from '#cwa/events/cwa-events'
+import { CwaActionRefused, CwaEvents } from '#cwa/events/cwa-events'
 import { CWA_EVENTS } from '#cwa/events/event-map'
 
 const iri = ref<string>('/component/abc')
@@ -351,6 +351,29 @@ describe('Info tab — a component in several locations', () => {
       'wrapper returned',
       ['told', { iri: '/component/abc', targetIri: '/_/component_positions/p2', recoverable: false }],
     ])
+  })
+
+  test('a delete the API refuses rejects the wrapper\'s next with CwaActionRefused and tells nothing', async () => {
+    inLocations(3)
+    inStackPosition('/_/component_positions/p2', '/_/component_groups/g2')
+    revealChoosing('here')
+    mockCwa.resourcesManager.deleteResource.mockResolvedValueOnce(false)
+    const seen: unknown[] = []
+    const told = vi.fn()
+    const stopWrapping = mockCwa.events.wrap('delete', async (_action, next) => {
+      await next().catch(error => seen.push(error))
+    })
+    const stopListening = mockCwa.events.on('cwa:resource:deleted', told)
+    const wrapper = mountInfoTab()
+    await flushPromises()
+
+    await wrapper.find('[data-testid="component-delete"] button').trigger('click')
+    await flushPromises()
+    stopWrapping()
+    stopListening()
+
+    expect(seen).toEqual([expect.any(CwaActionRefused)])
+    expect(told).not.toHaveBeenCalled()
   })
 
   test('a delete a wrapper stops deletes nothing, tells nothing and keeps the stack', async () => {
