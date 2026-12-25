@@ -180,7 +180,7 @@ describe('cwa:api:request:succeeded', () => {
     ])
   })
 
-  test.each(['/login', '/2fa', '/2fa/totp', '/2fa/recovery_codes?x=1', '/me/export', '/users/0b6f/export', '/_/audit_log_entries/export'])('is told without the body for %s, which can hold a secret or someone\'s data', async (path) => {
+  test.each(['/login', '/2fa', '/2fa/totp', '/2fa/recovery_codes?x=1', '/me/export', '/users/0b6f/export', '/_/audit_log_entries/export', '/_/assistant_authorization_requests/0b6f', '/_/assistant_authorization_requests/0b6f/decision', '/sso/google/link', '/sso/google/reauthenticate', 'https://api.test/_api/login', '/_api/2fa/totp', 'https://api.test/_api/sso/google/link'])('is told without the body for %s, which can hold a secret or someone\'s data', async (path) => {
     answer(200, { '@id': '/me', 'secret': 'JBSWY3DPEHPK3PXP' })
     const cwaFetch = client()
     const succeeded = vi.fn()
@@ -191,7 +191,7 @@ describe('cwa:api:request:succeeded', () => {
     expect(succeeded).toHaveBeenCalledExactlyOnceWith({ method: 'POST', iri: path.split('?')[0], path, status: 200 })
   })
 
-  test.each(['/me', '/2factor', '/users/0b6f', '/me/exports', '/component/login'])('still carries the body for %s', async (path) => {
+  test.each(['/me', '/2factor', '/users/0b6f', '/me/exports', '/component/login', '/component/sso', '/_/assistant_connections', 'https://api.test/_api/me', '/_api/component/login'])('still carries the body for %s', async (path) => {
     answer(200, { '@id': '/x' })
     const cwaFetch = client()
     const succeeded = vi.fn()

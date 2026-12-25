@@ -28,13 +28,17 @@ interface RequestOptions {
   method: 'POST' | 'PATCH' | 'DELETE'
 }
 
-function isSignInPath(request: string, base: URL) {
+function apiPath(request: string, base: URL) {
   const prefix = base.pathname.replace(/\/$/, '')
   const path = new URL(request, base.origin).pathname
-  return /^\/(?:login|logout|2fa|sso)(?:\/|$)/.test(prefix && path.startsWith(`${prefix}/`) ? path.slice(prefix.length) : path)
+  return prefix && path.startsWith(`${prefix}/`) ? path.slice(prefix.length) : path
 }
 
-const HOLDS_SECRETS = /^\/(login|2fa)(\/|$)|\/export$/
+function isSignInPath(request: string, base: URL) {
+  return /^\/(?:login|logout|2fa|sso)(?:\/|$)/.test(apiPath(request, base))
+}
+
+const HOLDS_SECRETS = /^\/(login|2fa|sso|_\/assistant_authorization_requests)(\/|$)|\/export$/
 
 const RETRYABLE_STATUSES = [429, 502, 503, 504]
 
@@ -85,14 +89,14 @@ function answeredResponse(value: unknown): FetchResponse<unknown> {
   return Object.assign(new Response(null, { status: 200 }), { _data: value })
 }
 
-function withEvents(fetch: $Fetch, events: CwaEvents, answered: () => void): $Fetch {
+function withEvents(fetch: $Fetch, base: URL, events: CwaEvents, answered: () => void): $Fetch {
   async function send(request: FetchRequest, options: FetchOptions | undefined): Promise<FetchResponse<unknown>> {
     try {
       const response = await fetch.raw(request, options as never)
       if (events.listens('cwa:api:request:succeeded')) {
         const path = requestAddress(request)
         const bare = path.split('?')[0]!
-        const secret = HOLDS_SECRETS.test(bare)
+        const secret = HOLDS_SECRETS.test(apiPath(bare, base))
         events.tell('cwa:api:request:succeeded', {
           method: (options?.method ?? 'GET').toUpperCase(),
           iri: (secret ? undefined : (response._data as { '@id'?: string } | undefined)?.['@id']) ?? bare,
@@ -194,7 +198,7 @@ export default class CwaFetch {
         cacheState.storable = merged.storable
         cacheState.sharedMaxAge = merged.sharedMaxAge
       },
-    }), events, () => {
+    }), new URL(baseURL), events, () => {
       if (isServer) {
         cacheState.storable = false
       }
