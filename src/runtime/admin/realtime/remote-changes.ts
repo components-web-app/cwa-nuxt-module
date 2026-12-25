@@ -266,7 +266,8 @@ export class RemoteChanges {
     const live = typeof liveIri === 'string' ? this.stored(liveIri) : undefined
     const publishedHere = this.publishedDrafts.delete(iri)
     const newer = publishedHere && draft && live ? changedContentOf(draft, live) : []
-    const unsaved = modelEditors(this.$cwa).filter(editor => editor.iri() === iri && (editor.hasLocalChange() || newer.includes(editor.field())))
+    const typing = () => modelEditors(this.$cwa).filter(editor => editor.iri() === iri && (editor.hasLocalChange() || newer.includes(editor.field())))
+    const typedBefore = typing().length > 0
 
     let moved: (saved: boolean) => void = () => {}
     const removal: RemoteRemoval = {
@@ -274,13 +275,14 @@ export class RemoteChanges {
       kind: live ? 'draft' : 'component',
       published: !!live && (publishedHere || !changedContentOf(draft, live).length),
       liveIri: live ? liveIri as string : undefined,
-      unsavedMoved: unsaved.length
+      unsavedMoved: typedBefore
         ? new Promise<boolean>((resolve) => {
             moved = resolve
           })
         : undefined,
     }
     const afterRemoval = await this.$cwa.events.ask('cwa:remote:removed', removal)
+    const unsaved = typing()
 
     const patch = Object.fromEntries(unsaved.map(editor => [editor.field(), editor.hasLocalChange() ? editor.localPatch() : draft![editor.field()]]))
     typeof liveIri === 'string' && live && carryTypingToLive(this.$cwa, iri, liveIri)
@@ -292,11 +294,14 @@ export class RemoteChanges {
     this.store.saveResource({ resource, path, isNew: true })
     this.store.mergeNewResource(iri)
 
-    const handled = afterRemoval?.()
+    const handled = typeof afterRemoval === 'function' ? afterRemoval() : undefined
     if (unsaved.length) {
       const saved = live && await this.$cwa.resourcesManager.updateResource({ endpoint: `${liveIri}?published=false`, data: patch, requestCompleteFn: answer => unsaved.forEach(editor => editor.handOver(answer?.['@id'])) })
       saved && unsaved.forEach(editor => editor.moveTo(live['@id'], saved['@id']))
       moved(!!saved)
+    }
+    else {
+      moved(true)
     }
     await handled
   }

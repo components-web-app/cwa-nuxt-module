@@ -230,6 +230,17 @@ describe('RemoteChanges: another admin\'s saved drafts reach a signed-in admin (
       expect([onLive.mock.calls.length, onOther.mock.calls.length]).toEqual([1, 0])
     })
 
+    test('onRemoteChange on the draft hears a change to its live version whose message names no draft, through the pairing the store holds', async () => {
+      seed({ '@id': LIVE, '@type': 'Title', 'title': 'old', 'draftResource': DRAFT, '_metadata': { publishable: { published: true } } })
+      seed({ '@id': DRAFT, '@type': 'Title', 'title': 'draft', 'publishedResource': LIVE, '_metadata': { publishable: { published: false } } })
+      const onDraft = vi.fn()
+      unregister.push(subscribeToRemoteChanges(cwa.$cwa, () => DRAFT, onDraft))
+
+      await remote.receive({ '@id': LIVE, '@type': 'Title', 'title': 'new', '_metadata': { publishable: { published: true } } }, '/page')
+
+      expect(onDraft).toHaveBeenCalledOnce()
+    })
+
     test('a handler removed by its unsubscribe is not called', async () => {
       seed({ '@id': DRAFT, '@type': 'Title', 'title': 'old' })
       const handler = vi.fn()
@@ -822,6 +833,52 @@ describe('RemoteChanges: another admin\'s saved drafts reach a signed-in admin (
       expect(seen).toEqual(['old', undefined])
       expect(cwa.mocks.admin.emptyStack).not.toHaveBeenCalled()
       expect(cwa.mocks.resourcesManager.addError).not.toHaveBeenCalled()
+    })
+
+    test('a listener that answers with something other than a function still lets the unsaved typing go to a new draft', async () => {
+      seed({ '@id': LIVE, '@type': 'Title', 'title': 'live', 'draftResource': DRAFT, '_metadata': { publishable: { published: true } } })
+      seed({ '@id': DRAFT, '@type': 'Title', 'title': 'old', 'publishedResource': LIVE, '_metadata': { publishable: { published: false } } })
+      editorOn({ iri: DRAFT, field: 'title', hasLocalChange: () => true, localPatch: () => 'mine' })
+      unregister.push(cwa.$cwa.events.on('cwa:remote:removed', (() => true) as never, { priority: CWA_PRIORITY.OUTERMOST }))
+
+      await remote.receive({ '@id': DRAFT }, '/page')
+
+      expect(cwa.mocks.resourcesManager.updateResource).toHaveBeenCalledWith(expect.objectContaining({ endpoint: `${LIVE}?published=false`, data: { title: 'mine' } }))
+    })
+
+    test('typing that starts while a listener is answering is carried to the new draft too', async () => {
+      seed({ '@id': LIVE, '@type': 'Title', 'title': 'live', 'draftResource': DRAFT, '_metadata': { publishable: { published: true } } })
+      seed({ '@id': DRAFT, '@type': 'Title', 'title': 'old', 'publishedResource': LIVE, '_metadata': { publishable: { published: false } } })
+      let typed = false
+      const { editor } = editorOn({ iri: DRAFT, field: 'title', hasLocalChange: () => typed, localPatch: () => 'late' })
+      unregister.push(cwa.$cwa.events.on('cwa:remote:removed', async () => {
+        typed = true
+        return undefined
+      }, { priority: CWA_PRIORITY.OUTERMOST }))
+
+      await remote.receive({ '@id': DRAFT }, '/page')
+
+      expect(cwa.mocks.resourcesManager.updateResource).toHaveBeenCalledWith(expect.objectContaining({ endpoint: `${LIVE}?published=false`, data: { title: 'late' } }))
+      expect(editor.discardLocal).toHaveBeenCalledOnce()
+    })
+
+    test('typing that was saved by its own field while a listener answered leaves nothing to carry, and the removal still finishes', async () => {
+      seed({ '@id': LIVE, '@type': 'Title', 'title': 'live', 'draftResource': DRAFT, '_metadata': { publishable: { published: true } } })
+      seed({ '@id': DRAFT, '@type': 'Title', 'title': 'old', 'publishedResource': LIVE, '_metadata': { publishable: { published: false } } })
+      let typed = true
+      editorOn({ iri: DRAFT, field: 'title', hasLocalChange: () => typed, localPatch: () => 'mine' })
+      const moved: unknown[] = []
+      unregister.push(cwa.$cwa.events.on('cwa:remote:removed', async ({ unsavedMoved }) => {
+        typed = false
+        return async () => {
+          moved.push(await unsavedMoved)
+        }
+      }, { priority: CWA_PRIORITY.OUTERMOST }))
+
+      await remote.receive({ '@id': DRAFT }, '/page')
+
+      expect(moved).toEqual([true])
+      expect(cwa.mocks.resourcesManager.updateResource).not.toHaveBeenCalled()
     })
 
     test('of anything else only removes it', async () => {
