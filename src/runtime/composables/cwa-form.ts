@@ -42,8 +42,11 @@ export const useCwaForm = (iri: Ref<string | undefined>) => {
 
     success.value = false
     submitting.value = true
+    const formIri = iri.value
+    const formName = rootFormVars.value.name
     const result = await $cwa.forms.submitForm(action, body, method)
     submitting.value = false
+    $cwa.events.tell('cwa:form:submitted', { iri: formIri, formName, success: result.success, ...(result.status === undefined ? {} : { status: result.status }) })
 
     if (result.success) {
       success.value = true

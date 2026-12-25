@@ -7,6 +7,7 @@ const mockGetForm = vi.hoisted(() => vi.fn())
 const mockGetFieldValues = vi.hoisted(() => vi.fn().mockReturnValue({}))
 const mockSubmitForm = vi.hoisted(() => vi.fn())
 const mockSetSubmitAttempted = vi.hoisted(() => vi.fn())
+const mockTell = vi.hoisted(() => vi.fn())
 
 vi.mock('#cwa/composables/cwa', () => ({
   useCwa: () => ({
@@ -16,6 +17,7 @@ vi.mock('#cwa/composables/cwa', () => ({
       submitForm: mockSubmitForm,
       setSubmitAttempted: mockSetSubmitAttempted,
     },
+    events: { tell: mockTell },
   }),
 }))
 
@@ -24,6 +26,7 @@ function makeFormStore(method = 'POST') {
     'contact_form': {
       vars: {
         full_name: 'contact_form',
+        name: 'contact_form',
         action: '/_/contact_requests',
         method,
         errors: [] as string[],
@@ -128,6 +131,27 @@ describe('useCwaForm', () => {
       const { submit } = useCwaForm(iri)
       await submit()
       expect(mockSetSubmitAttempted).toHaveBeenCalledWith('/_/form_components/123', true)
+    })
+
+    test('tells cwa:form:submitted once the submit has answered, with the form, its name and how it went', async () => {
+      const formStore = makeFormStore()
+      mockGetForm.mockReturnValue(computed(() => formStore))
+      mockSubmitForm.mockResolvedValueOnce({ success: true }).mockResolvedValueOnce({ success: false, formErrors: [], status: 422 })
+      mockTell.mockImplementation(() => expect(mockSubmitForm).toHaveBeenCalled())
+      const { submit } = useCwaForm(iri)
+      await submit()
+      await submit()
+      expect(mockTell.mock.calls).toEqual([
+        ['cwa:form:submitted', { iri: '/_/form_components/123', formName: 'contact_form', success: true }],
+        ['cwa:form:submitted', { iri: '/_/form_components/123', formName: 'contact_form', success: false, status: 422 }],
+      ])
+    })
+
+    test('tells nothing when there is no form to submit', async () => {
+      mockGetForm.mockReturnValue(computed(() => undefined))
+      const { submit } = useCwaForm(iri)
+      await submit()
+      expect(mockTell).not.toHaveBeenCalled()
     })
 
     test('does not set success on failed submit', async () => {
