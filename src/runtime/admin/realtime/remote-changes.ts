@@ -16,14 +16,8 @@ export type RemoteChangeHandler = (event: RemoteChangeEvent) => void
 
 export type RemoteRemovalHandler = (removal: RemoteRemoval) => (() => Promise<void>) | undefined
 
-interface Subscription {
-  iri: () => string | undefined
-  handler: RemoteChangeHandler
-}
-
 export interface RealtimeState {
   clientId: string
-  subscriptions: Set<Subscription>
 }
 
 interface Conflict {
@@ -44,16 +38,21 @@ function createClientId() {
 }
 
 function realtimeState($cwa: Cwa): RealtimeState {
-  return $cwa.services.get('remoteChanges', () => ({ clientId: createClientId(), subscriptions: new Set() }))
+  return $cwa.services.get('remoteChanges', () => ({ clientId: createClientId() }))
+}
+
+function sameResource($cwa: Cwa, iri: string, resource?: CwaResource) {
+  const links = [resource?.publishedResource, resource?.draftResource].filter((link): link is string => typeof link === 'string')
+  return [...new Set([...$cwa.resources.findAllPublishableIris(iri), iri, ...links])]
 }
 
 export function subscribeToRemoteChanges($cwa: Cwa, iri: () => string | undefined, handler: RemoteChangeHandler) {
-  const subscription = { iri, handler }
-  const { subscriptions } = realtimeState($cwa)
-  subscriptions.add(subscription)
-  return () => {
-    subscriptions.delete(subscription)
-  }
+  return $cwa.events.on('cwa:remote:changed', (event) => {
+    const subscribed = iri()
+    if (subscribed && sameResource($cwa, event.resource['@id'], event.resource).includes(subscribed)) {
+      handler(event)
+    }
+  })
 }
 
 function userOf($cwa: Cwa, resource: CwaResource): RemoteUser | undefined {
@@ -194,13 +193,7 @@ export class RemoteChanges {
     if (!changedFields.length) {
       return
     }
-    const iris = this.sameResource(iri, resource)
-    for (const { iri: subscribed, handler } of realtimeState(this.$cwa).subscriptions) {
-      const subscribedIri = subscribed()
-      if (subscribedIri && (iris.includes(subscribedIri) || this.sameResource(subscribedIri).includes(iri))) {
-        handler({ resource, user, changedFields, accept: () => this.acceptAll(iri, resource) })
-      }
-    }
+    this.$cwa.events.tell('cwa:remote:changed', { resource, user, changedFields, accept: () => this.acceptAll(iri, resource) })
   }
 
   private raise(editor: ModelEditor, iri: string, remote: CwaResource, user: RemoteUser | undefined, editorIri = editor.iri()!, fromPublish = false) {

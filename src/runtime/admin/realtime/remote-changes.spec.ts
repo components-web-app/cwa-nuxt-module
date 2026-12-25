@@ -14,6 +14,8 @@ import type { NuxtApp } from 'nuxt/app'
 import type Cwa from '#cwa/cwa'
 import { fakeWriteHeaders } from '../../../../test/utils/fake-write-headers'
 import { CwaServices } from '#cwa/cwa-services'
+import { CwaEvents } from '#cwa/events/cwa-events'
+import { CWA_EVENTS } from '#cwa/events/event-map'
 
 const cloneMode = vi.hoisted(() => ({
   source: { value: undefined as undefined | { iri: string, move?: { positionIri: string } } },
@@ -37,10 +39,11 @@ function buildCwa() {
   const groupWrites = new Map<string, Promise<void>>()
   const $cwa = {
     services: new CwaServices(),
+    events: new CwaEvents(CWA_EVENTS),
     cwaFetch: { ...fakeWriteHeaders(), fetch: vi.fn().mockResolvedValue(undefined) },
     apiUrlBase: 'https://api.test',
     auth: { user: { '@id': '/_/users/1' } },
-    resources: { displayPageIri: computed(() => '/_/pages/home') },
+    resources: { displayPageIri: computed(() => '/_/pages/home'), findAllPublishableIris: (_iri: string): string[] => [] },
     admin: {
       resourceStackManager: {
         resourceStack: stack,
@@ -119,6 +122,7 @@ describe('RemoteChanges: another admin\'s saved drafts reach a signed-in admin (
     setActivePinia(createPinia())
     store = new ResourcesStore('test').useStore()
     cwa = buildCwa()
+    cwa.mocks.resources.findAllPublishableIris = iri => store.findAllPublishableIris(iri)
     remote = new RemoteChanges(cwa.$cwa, store)
     remote.onRemoved(remoteRemovalNotice(cwa.$cwa, nuxtApp))
     cloneMode.source.value = undefined
@@ -200,6 +204,30 @@ describe('RemoteChanges: another admin\'s saved drafts reach a signed-in admin (
       expect(onDraft).toHaveBeenCalledOnce()
       expect(onDraft).toHaveBeenCalledWith(expect.objectContaining({ resource, user: { id: '/_/users/2', isSelf: false }, changedFields: ['title'] }))
       expect(onLive).toHaveBeenCalledOnce()
+    })
+
+    test('is told as cwa:remote:changed once it is stored, with what changed, who saved it and a way to take it', async () => {
+      seed({ '@id': DRAFT, '@type': 'Title', 'title': 'old', 'body': 'same' })
+      const changed = vi.fn(() => expect(stored(DRAFT)?.title).toBe('new'))
+      unregister.push(cwa.$cwa.events.on('cwa:remote:changed', changed))
+      const resource = { '@id': DRAFT, '@type': 'Title', 'title': 'new', 'body': 'same', '_metadata': { lastWrite: { clientId: 'other-tab', userId: '/_/users/2' } } }
+
+      await remote.receive(resource, '/page')
+      await remote.receive({ ...resource }, '/page')
+
+      expect(changed).toHaveBeenCalledExactlyOnceWith({ resource, user: { id: '/_/users/2', isSelf: false }, changedFields: ['title'], accept: expect.any(Function) })
+    })
+
+    test('onRemoteChange hears a new draft on its published IRI from the message alone, before the store pairs them, and not on another resource', async () => {
+      seed({ '@id': DRAFT, '@type': 'Title', 'title': 'old' })
+      const onLive = vi.fn()
+      const onOther = vi.fn()
+      unregister.push(subscribeToRemoteChanges(cwa.$cwa, () => LIVE, onLive))
+      unregister.push(subscribeToRemoteChanges(cwa.$cwa, () => '/component/titles/other', onOther))
+
+      await remote.receive({ '@id': DRAFT, '@type': 'Title', 'title': 'new', 'publishedResource': LIVE }, '/page')
+
+      expect([onLive.mock.calls.length, onOther.mock.calls.length]).toEqual([1, 0])
     })
 
     test('a handler removed by its unsubscribe is not called', async () => {
