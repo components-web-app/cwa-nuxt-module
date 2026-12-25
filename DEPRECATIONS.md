@@ -23,6 +23,17 @@ once per name in development, through `CwaEvents.deprecated`.
 
 **First:** the first 2.0.0 release (not a pre-release).
 
+### Receiving `cwa:deleting` from older windows
+
+The real-time message a deleting window sends is now `cwa:resource:removing
+{ recoverable, ended? }`. `Presence.receive` still takes `cwa:deleting`, so a
+window still running the older version holds the component's fields here too.
+
+**Delete:** `LEGACY_DELETING_EVENT` (`admin/realtime/remote-deleting.ts`), its check in
+`Presence.receive`, and the test of a window on the older version.
+
+**First:** the first 2.0.0 release (not a pre-release).
+
 ---
 
 ## Remove when Nuxt keeps the old page until a new layout has loaded

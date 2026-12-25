@@ -20,7 +20,7 @@ const mocks = vi.hoisted(() => ({
     return true
   }),
   deletingEnded: vi.fn(),
-  announceDeleting: vi.fn((_cwa: unknown, _iri: string): () => void => mocks.deletingEnded),
+  announceRemoving: vi.fn((_cwa: unknown, _iri: string): () => void => mocks.deletingEnded),
   editingNotice: vi.fn(async (): Promise<string | undefined> => undefined),
   hasTrash: vi.fn(async () => false),
   moveToTrash: vi.fn(async () => true),
@@ -96,7 +96,7 @@ vi.mock('#cwa/admin/dialogs/resource-confirm', () => ({
 }))
 
 vi.mock('#cwa/admin/realtime/remote-deleting', () => ({
-  announceDeleting: mocks.announceDeleting,
+  announceRemoving: mocks.announceRemoving,
 }))
 
 vi.mock('#cwa/composables/cwa-resource-manager-tab', () => ({
@@ -848,6 +848,12 @@ describe('Info tab — where the API has a Trash', () => {
     expect(told).toHaveBeenCalledExactlyOnceWith({ iri: '/component/abc', targetIri: '/component/abc', recoverable: true })
   })
 
+  test('moving to Trash tells other windows it can be recovered', async () => {
+    usedIn([P1])
+    await clickDelete()
+    expect(mocks.announceRemoving).toHaveBeenCalledExactlyOnceWith(mockCwa, '/component/abc', true)
+  })
+
   test('the bar stays open when nothing moved', async () => {
     mocks.moveToTrash.mockResolvedValue(false)
     usedIn([P1])
@@ -1103,7 +1109,7 @@ describe('Info tab — Delete holds the component only once a choice is made (#8
     return async (_app: unknown, options: { work?: (chosen: string) => Promise<unknown> }) => {
       seen.heldWhileAsked = holds.value
       seen.settledWhileAsked = mockCwa.resourcesManager.settleAll.mock.calls.length
-      seen.announcedWhileAsked = mocks.announceDeleting.mock.calls.length
+      seen.announcedWhileAsked = mocks.announceRemoving.mock.calls.length
       choice && await options.work?.(choice)
       return choice
     }
@@ -1122,7 +1128,7 @@ describe('Info tab — Delete holds the component only once a choice is made (#8
     expect(seen).toEqual({ heldWhileAsked: 0, settledWhileAsked: 0, announcedWhileAsked: 0 })
     expect(mockCwa.resourcesManager.holdEdits).not.toHaveBeenCalled()
     expect(mockCwa.resourcesManager.settleAll).not.toHaveBeenCalled()
-    expect(mocks.announceDeleting).not.toHaveBeenCalled()
+    expect(mocks.announceRemoving).not.toHaveBeenCalled()
   })
 
   test('on the choice it holds typing, settles a save on its way, then deletes, all inside the confirm\'s work, and lets go after', async () => {
@@ -1166,7 +1172,7 @@ describe('Info tab — Delete holds the component only once a choice is made (#8
     resourceData.value = { '@id': LIVE, '_metadata': { persisted: true, publishable: { published: false } }, 'publishedResource': '/component/live' }
     inLocations(3)
     const order: string[] = []
-    mocks.announceDeleting.mockImplementationOnce(() => {
+    mocks.announceRemoving.mockImplementationOnce(() => {
       order.push('announced')
       return () => order.push('ended')
     })
@@ -1178,7 +1184,7 @@ describe('Info tab — Delete holds the component only once a choice is made (#8
 
     await clickDelete()
 
-    expect(mocks.announceDeleting).toHaveBeenCalledExactlyOnceWith(mockCwa, LIVE)
+    expect(mocks.announceRemoving).toHaveBeenCalledExactlyOnceWith(mockCwa, LIVE, false)
     expect(order[0]).toBe('announced')
     expect(order.at(-1)).toBe('ended')
   })
@@ -1190,7 +1196,7 @@ describe('Info tab — Delete holds the component only once a choice is made (#8
     await clickDelete()
 
     expect(mockCwa.resourcesManager.deleteResource).toHaveBeenCalled()
-    expect(mocks.announceDeleting).not.toHaveBeenCalled()
+    expect(mocks.announceRemoving).not.toHaveBeenCalled()
   })
 
   test('deleting a group tells no one, as it is not a component', async () => {
@@ -1200,7 +1206,7 @@ describe('Info tab — Delete holds the component only once a choice is made (#8
     await clickDelete()
 
     expect(mockCwa.resourcesManager.deleteResource).toHaveBeenCalledWith(expect.objectContaining({ endpoint: '/_/component_groups/g1' }), true)
-    expect(mocks.announceDeleting).not.toHaveBeenCalled()
+    expect(mocks.announceRemoving).not.toHaveBeenCalled()
   })
 
   test('a draft made by a save settled after the choice is deleted first, so the live component\'s delete leaves nothing behind', async () => {

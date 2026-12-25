@@ -4,10 +4,12 @@ import type { WatchStopHandle } from 'vue'
 import type Cwa from '#cwa/cwa'
 import { realtimeView } from '#cwa/resources/realtime-view'
 
-export const DELETING_EVENT = 'cwa:deleting'
+export const REMOVING_EVENT = 'cwa:resource:removing'
+export const LEGACY_DELETING_EVENT = 'cwa:deleting'
 export const REMOTE_DELETING_MS = 60_000
 
-interface DeletingData {
+interface RemovingData {
+  recoverable?: boolean
   ended?: boolean
 }
 
@@ -17,13 +19,13 @@ interface Held {
   stop: WatchStopHandle
 }
 
-export function announceDeleting($cwa: Cwa, iri: string) {
+export function announceRemoving($cwa: Cwa, iri: string, recoverable: boolean) {
   const published = $cwa.resources.findPublishedComponentIri(iri).value ?? iri
   const view = realtimeView($cwa).view.value
-  view?.send(published, DELETING_EVENT, {})
+  view?.send(published, REMOVING_EVENT, { recoverable } satisfies RemovingData)
   return () => {
     if ($cwa.resources.getResource(published).value?.data) {
-      view?.send(published, DELETING_EVENT, { ended: true } satisfies DeletingData)
+      view?.send(published, REMOVING_EVENT, { recoverable, ended: true } satisfies RemovingData)
     }
   }
 }
@@ -38,7 +40,7 @@ export class RemoteDeleting {
       return
     }
     const stored = () => !!this.$cwa.resources.getResource(iri).value?.data
-    if ((data as DeletingData | null)?.ended === true || !stored()) {
+    if ((data as RemovingData | null)?.ended === true || !stored()) {
       this.clear(iri)
       return
     }

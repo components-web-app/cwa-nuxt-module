@@ -9,7 +9,7 @@ import { ErrorStore } from '../../storage/stores/error/error-store'
 import { ResourcesManager } from '../../resources/resources-manager'
 import { BUSY_TEXT } from '../publish-permission'
 import { Presence } from './presence'
-import { announceDeleting, DELETING_EVENT, REMOTE_DELETING_MS } from './remote-deleting'
+import { announceRemoving, REMOVING_EVENT, REMOTE_DELETING_MS } from './remote-deleting'
 import { realtimeView } from '#cwa/resources/realtime-view'
 import type Cwa from '#cwa/cwa'
 import { CwaServices } from '#cwa/cwa-services'
@@ -49,7 +49,7 @@ function build() {
   }
   presence = new Presence($cwa as unknown as Cwa, store, { currentRoute: shallowRef({ path: '/', meta: {} }) } as unknown as Router, CLIENT_ID)
   presence.start(true)
-  const sent = () => fetch.mock.calls.map(([, options]) => options.body).filter(body => body.event === DELETING_EVENT)
+  const sent = () => fetch.mock.calls.map(([, options]) => options.body).filter(body => body.event === REMOVING_EVENT)
   return { $cwa: $cwa as unknown as Cwa, manager, sent }
 }
 
@@ -64,7 +64,7 @@ function deletingEvent(data: Record<string, unknown> = {}, overrides: Record<str
     'v': 1,
     'clientId': PEER_ID,
     'user': { id: '/users/sam', name: 'Sam' },
-    'event': DELETING_EVENT,
+    'event': REMOVING_EVENT,
     'iri': LIVE,
     data,
     'sentAt': '2030-01-01T00:00:00.000000+00:00',
@@ -94,6 +94,17 @@ describe('another window deleting a component (#858)', () => {
     expect(manager.isBusy(DRAFT)).toBe('beingDeleted')
     expect(manager.isBusy(LIVE)).toBe('beingDeleted')
     expect(BUSY_TEXT.beingDeleted).toBe('This component is being deleted.')
+  })
+
+  test('a window still on the older version, which sends cwa:deleting, holds it and frees it the same way', () => {
+    const { manager } = build()
+    seedDraftOfLive()
+
+    presence.receive(deletingEvent({}, { event: 'cwa:deleting' }))
+    const held = manager.isBusy(DRAFT)
+    presence.receive(deletingEvent({ ended: true }, { event: 'cwa:deleting' }))
+
+    expect([held, manager.isBusy(DRAFT)]).toEqual(['beingDeleted', false])
   })
 
   test('an idle peer\'s message holds it too', () => {
@@ -215,28 +226,28 @@ describe('this window deleting a component (#858)', () => {
   test('tells other windows the published component is being deleted, draft and live as one', async () => {
     const { $cwa, sent } = await announcing()
 
-    announceDeleting($cwa, DRAFT)
+    announceRemoving($cwa, DRAFT, false)
     await vi.advanceTimersByTimeAsync(1000)
 
-    expect(sent()).toEqual([{ clientId: CLIENT_ID, event: DELETING_EVENT, iri: LIVE, data: {} }])
+    expect(sent()).toEqual([{ clientId: CLIENT_ID, event: REMOVING_EVENT, iri: LIVE, data: { recoverable: false } }])
   })
 
   test('says it ended when the component is still there afterwards, as after deleting only the draft or a failed delete', async () => {
     const { $cwa, sent } = await announcing()
-    const ended = announceDeleting($cwa, DRAFT)
+    const ended = announceRemoving($cwa, DRAFT, false)
     await vi.advanceTimersByTimeAsync(1000)
 
     store.deleteResource({ resource: DRAFT })
     ended()
     await vi.advanceTimersByTimeAsync(1000)
 
-    expect(sent().map(body => body.data)).toEqual([{}, { ended: true }])
+    expect(sent().map(body => body.data)).toEqual([{ recoverable: false }, { recoverable: false, ended: true }])
     expect(sent()[1]!.iri).toBe(LIVE)
   })
 
   test('says nothing more once the component is gone, so other windows wait for its removal', async () => {
     const { $cwa, sent } = await announcing()
-    const ended = announceDeleting($cwa, DRAFT)
+    const ended = announceRemoving($cwa, DRAFT, false)
     await vi.advanceTimersByTimeAsync(1000)
 
     store.deleteResource({ resource: DRAFT })
@@ -244,6 +255,15 @@ describe('this window deleting a component (#858)', () => {
     ended()
     await vi.advanceTimersByTimeAsync(1000)
 
-    expect(sent().map(body => body.data)).toEqual([{}])
+    expect(sent().map(body => body.data)).toEqual([{ recoverable: false }])
+  })
+
+  test('says whether the component is going to Trash', async () => {
+    const { $cwa, sent } = await announcing()
+
+    announceRemoving($cwa, DRAFT, true)
+    await vi.advanceTimersByTimeAsync(1000)
+
+    expect(sent()).toEqual([{ clientId: CLIENT_ID, event: 'cwa:resource:removing', iri: LIVE, data: { recoverable: true } }])
   })
 })

@@ -8,7 +8,7 @@ import { retryAfterSeconds } from '#cwa/api/retry-after'
 import type { CwaResourcesStoreInterface } from '#cwa/storage/stores/resources/resources-store'
 import { CwaResourceTypes, getResourceTypeFromIri } from '#cwa/resources/resource-utils'
 import { peerName } from '#cwa/resources/model-editors'
-import { DELETING_EVENT, RemoteDeleting } from '#cwa/admin/realtime/remote-deleting'
+import { LEGACY_DELETING_EVENT, REMOVING_EVENT, RemoteDeleting } from '#cwa/admin/realtime/remote-deleting'
 
 export { peerName }
 
@@ -388,7 +388,7 @@ export class Presence {
     if (!this.running || event.v !== 1 || !clientId || clientId === this.clientId || !user?.id) {
       return
     }
-    if (event.event === DELETING_EVENT) {
+    if (event.event === REMOVING_EVENT || event.event === LEGACY_DELETING_EVENT) {
       this.deleting.receive(event.iri, event.data)
       return
     }
