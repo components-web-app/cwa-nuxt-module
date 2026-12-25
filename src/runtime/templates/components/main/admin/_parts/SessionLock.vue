@@ -2,7 +2,7 @@
 <script setup lang="ts">
 import { focusRing } from '#cwa/templates/components/core/ui/focus-ring'
 import { useSignOut } from '#cwa/admin/account/sign-out'
-import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, watch } from 'vue'
 import {
   AlertDialogContent,
   AlertDialogDescription,
@@ -28,7 +28,7 @@ import { useCwaToast } from '#cwa/composables/cwa-toast'
 import { formatCountdown } from '#cwa/api/retry-after'
 import { idleMinutesLabel } from '#cwa/api/auth/sessions'
 import { expiryLeadLabel, idleLimitMs, sessionLock, warningLeadLabel } from '#cwa/admin/account/session-lock'
-import { failedSaves, onFailedSavesChange } from '#cwa/admin/saving/field-states'
+import { failedSaves } from '#cwa/admin/saving/field-states'
 import { loginPath } from '#build/cwa-login-path'
 
 const TwoFactorPage = defineAsyncComponent(() => import('#cwa/templates/components/main/auth/TwoFactorPage.vue'))
@@ -65,7 +65,7 @@ const WHY = {
 }
 const why = computed(() => WHY[state.reason ?? 'ended']())
 const ssoOnly = computed(() => $cwa.auth.user?.ssoOnly === true)
-const failed = ref(failedSaves($cwa).size)
+const failed = computed(() => failedSaves($cwa).size)
 const unsaved = computed(() => $cwa.resourcesManager.requestCount.value > 0 || failed.value > 0)
 const ENROL_SSO = 'Your account now needs a second step when you sign in. Sign out, then sign in again with your linked account to set it up.'
 const heading = computed(() => state.phase === 'switched' ? `Signed in as ${state.signedInAs}` : state.phase === 'enrol' ? 'Set up two-factor sign-in' : renewing.value ? 'Start a new session' : 'Sign in again to carry on')
@@ -95,13 +95,8 @@ watch(() => state.phase, (phase, was) => {
   }
 })
 
-const stopFailed = onFailedSavesChange($cwa, () => {
-  failed.value = failedSaves($cwa).size
-})
-
 onMounted(() => lock.start())
 onBeforeUnmount(() => {
-  stopFailed()
   if (state.phase === 'switched') {
     lock.reload()
   }

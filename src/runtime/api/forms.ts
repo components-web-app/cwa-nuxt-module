@@ -179,7 +179,7 @@ export default class Forms {
     endpoint: string,
     body: Record<string, any>,
     method: 'POST' | 'PATCH',
-  ): Promise<{ success: boolean, formErrors?: string[] }> {
+  ): Promise<{ success: boolean, formErrors?: string[], status?: number }> {
     try {
       const response = await this.cwaFetch.fetch(endpoint, {
         method,
@@ -195,11 +195,12 @@ export default class Forms {
       return { success: true }
     }
     catch (e: any) {
+      const status = typeof e?.statusCode === 'number' ? { status: e.statusCode as number } : {}
       if (e?.data?.['@id']) {
         this._resourcesStore.saveResource({ resource: this.normalizeFormResponseId(e.data) })
-        return { success: false, formErrors: viewErrors(e.data?.formView?.vars) ?? [] }
+        return { success: false, formErrors: viewErrors(e.data?.formView?.vars) ?? [], ...status }
       }
-      return { success: false }
+      return { success: false, ...status }
     }
   }
 

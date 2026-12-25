@@ -94,7 +94,7 @@ describe('CWA module', () => {
   describe('extensions', () => {
     const shop = { name: '@acme/shop', prefix: 'Shop', label: 'Shop', dir: '/ext/shop', adminPages: [{ path: 'orders', label: 'Orders', file: '/ext/shop/admin/orders.vue' }], pageCache: { '/basket': false as const } }
 
-    async function setupWithExtension(extension: Record<string, unknown> = shop, options: Record<string, unknown> = {}, moduleOptions: Record<string, unknown> = {}) {
+    async function setupWithExtension(extension: Record<string, unknown> = shop, options: Record<string, unknown> = {}, moduleOptions: Record<string, unknown> = {}, hookName = 'cwa:build:extend') {
       const hooks: Record<string, (...args: any[]) => any> = {}
       const pageCallbacks: ((pages: any[]) => void)[] = []
       vi.spyOn(nuxtKit, 'extendPages').mockImplementation((callback) => {
@@ -108,7 +108,7 @@ describe('CWA module', () => {
           }
         }),
         callHook: vi.fn(async (name: string, register: (extension: unknown) => void) => {
-          if (name === 'cwa:extend') {
+          if (name === hookName) {
             register(extension)
           }
         }),
@@ -121,15 +121,26 @@ describe('CWA module', () => {
       vi.restoreAllMocks()
     })
 
-    test('collects extensions through the cwa:extend hook once every module has set up', async () => {
+    test('collects extensions through the cwa:build:extend hook once every module has set up', async () => {
       const { mockNuxt } = await setupWithExtension()
 
-      expect(mockNuxt.callHook).toHaveBeenCalledWith('cwa:extend', expect.any(Function))
+      expect(mockNuxt.callHook).toHaveBeenCalledWith('cwa:build:extend', expect.any(Function))
+    })
+
+    test.each([true, false])('still collects an extension registered through the deprecated cwa:extend, warning once only in development (dev %s)', async (dev) => {
+      const logger = { info: vi.fn(), warn: vi.fn(), success: vi.fn() }
+      vi.spyOn(nuxtKit, 'useLogger').mockReturnValue(logger as any)
+      const { pageCallbacks } = await setupWithExtension(shop, { dev }, {}, 'cwa:extend')
+      const pages: any[] = [{ path: '/_cwa', children: [] }]
+      pageCallbacks.forEach(callback => callback(pages))
+
+      expect(JSON.stringify(pages)).toContain('orders')
+      expect(logger.warn.mock.calls.filter(([message]) => String(message).includes('cwa:build:extend'))).toHaveLength(dev ? 1 : 0)
     })
 
     test('refuses an extension whose admin area would be the page where an assistant is allowed', async () => {
       const refused = vi.fn()
-      const callHook = vi.fn(async (_name: string, register: (extension: unknown) => void) => register({ ...shop, prefix: 'Connect' }))
+      const callHook = vi.fn(async (name: string, register: (extension: unknown) => void) => name === 'cwa:build:extend' && register({ ...shop, prefix: 'Connect' }))
       const hook = vi.fn((name: string, callback: () => Promise<void>) => {
         name === 'modules:done' && callback().catch(refused)
       })

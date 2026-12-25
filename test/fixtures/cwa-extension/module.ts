@@ -5,7 +5,7 @@ export default defineNuxtModule({
   setup(_options, nuxt) {
     const { resolve } = createResolver(import.meta.url)
 
-    nuxt.hook('cwa:extend', (register) => {
+    nuxt.hook('cwa:build:extend', (register) => {
       register({
         name: 'cwa-fixture-extension',
         prefix: 'Fixture',

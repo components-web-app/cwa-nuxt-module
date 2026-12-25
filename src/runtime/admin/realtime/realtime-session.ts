@@ -8,10 +8,12 @@ import { RemoteChanges } from '#cwa/admin/realtime/remote-changes'
 import { Presence } from '#cwa/admin/realtime/presence'
 import type { RealtimeEvent } from '#cwa/admin/realtime/presence'
 import { remoteRemovalNotice } from '#cwa/admin/realtime/remote-removal-notice'
+import { CWA_PRIORITY } from '#cwa/events/cwa-events'
 
 export class RealtimeSession implements MercureSink {
   private remoteChanges?: RemoteChanges
   private presence?: Presence
+  private offNotice?: () => void
 
   constructor(
     private readonly $cwa: Cwa,
@@ -22,7 +24,7 @@ export class RealtimeSession implements MercureSink {
   public start(connected: boolean) {
     if (!this.remoteChanges) {
       this.remoteChanges = new RemoteChanges(this.$cwa, this.store)
-      this.remoteChanges.onRemoved(remoteRemovalNotice(this.$cwa, this.nuxtApp))
+      this.offNotice = this.$cwa.events.on('cwa:remote:removed', remoteRemovalNotice(this.$cwa, this.nuxtApp), { priority: CWA_PRIORITY.INNERMOST })
     }
     this.remoteChanges.connect()
     this.presence ??= new Presence(this.$cwa, this.store, this.nuxtApp.$router, this.remoteChanges.clientId)
@@ -30,6 +32,8 @@ export class RealtimeSession implements MercureSink {
   }
 
   public stop() {
+    this.offNotice?.()
+    this.offNotice = undefined
     this.remoteChanges?.disconnect()
     this.remoteChanges = undefined
     this.presence?.stop()

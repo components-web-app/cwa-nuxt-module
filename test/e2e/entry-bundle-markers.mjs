@@ -32,7 +32,7 @@ const forbidden = [
   { marker: 'cwa-fullscreen-dialog', source: 'core/ui/Toaster.vue' },
   { marker: 'The request could not be sent.', source: 'admin/saving/field-states.ts' },
   { marker: 'data-cwa-admin-icon', source: 'cwa-admin-resources' },
-  { marker: 'assistant_authorization_requests', source: 'api/auth/assistant-connections.ts' },
+  { marker: 'did not answer with an assistant authorization request', source: 'api/auth/assistant-connections.ts' },
   { marker: 'Allow an assistant to use this site', source: 'layer/pages/_cwa/connect.vue' },
   { marker: 'Already in this group', source: 'resource-manager/_parts/AddComponentDialog.vue' },
   { marker: 'Formats and prices', source: 'cwa-extension-page-data' },

@@ -10,7 +10,7 @@ import { hasTrash, trashablePositions, useComponentTrash } from '#cwa/admin/comp
 import { fetchComponentUsage } from '#cwa/admin/components/component-usage'
 import type { ComponentUsage } from '#cwa/admin/components/component-usage'
 import type { CwaConfirmChoice, CwaConfirmLine } from '#cwa/types/confirm'
-import { announceDeleting } from '#cwa/admin/realtime/remote-deleting'
+import { announceRemoving } from '#cwa/admin/realtime/remote-deleting'
 import CwaUiBadge from '#cwa/templates/components/ui/Badge.vue'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import CwaUiInput from '#cwa/templates/components/ui/Input.vue'
@@ -180,7 +180,7 @@ function gone(result: unknown): DeleteOutcome {
 
 async function whileDeleting(componentIri: string, tellOthers: boolean, action: CwaAction & { name: 'delete' }, work: () => Promise<DeleteOutcome>) {
   const release = $cwa.resourcesManager.holdEdits(componentIri, 'deleting')
-  const ended = tellOthers && getResourceTypeFromIri(componentIri) === CwaResourceTypes.COMPONENT ? announceDeleting($cwa, componentIri) : undefined
+  const ended = tellOthers && getResourceTypeFromIri(componentIri) === CwaResourceTypes.COMPONENT ? announceRemoving($cwa, componentIri, !!action.recoverable) : undefined
   try {
     return await $cwa.events.run(action, async () => {
       await $cwa.resourcesManager.settleAll(componentIri).catch(() => undefined)

@@ -6,6 +6,7 @@ import { Presence } from '#cwa/admin/realtime/presence'
 import { RemoteChanges } from '#cwa/admin/realtime/remote-changes'
 import { remoteRemovalNotice } from '#cwa/admin/realtime/remote-removal-notice'
 import { useCloneMode } from '#cwa/admin/clone/clone-mode'
+import { CWA_PRIORITY } from '#cwa/events/cwa-events'
 import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
 import { createFakeSaveServer, kitFailures } from './fake-save-server'
 import type { KitFailure } from './fake-save-server'
@@ -258,7 +259,7 @@ onMounted(async () => {
   fetcherStore.primaryFetch.displayedToken = DISPLAY_TOKEN
   const wasEditing = $cwa.admin.isEditing
   remote = new RemoteChanges($cwa, resourcesStore)
-  remote.onRemoved(remoteRemovalNotice($cwa, nuxtApp))
+  const offNotice = $cwa.events.on('cwa:remote:removed', remoteRemovalNotice($cwa, nuxtApp), { priority: CWA_PRIORITY.INNERMOST })
   remote.connect()
   ready.value = true
   $cwa.admin.toggleEdit(true)
@@ -266,6 +267,7 @@ onMounted(async () => {
   restore = () => {
     clone.end()
     presence?.stop()
+    offNotice()
     remote?.disconnect()
     stack.resetStack()
     $cwa.admin.toggleEdit(wasEditing)

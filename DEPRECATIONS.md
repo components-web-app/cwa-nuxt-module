@@ -12,14 +12,25 @@ entry with no precondition is not a deprecation, it is a todo.
 
 ### The old event entry points
 
-`nuxtApp.hook('cwa:auth:signed-in' | 'cwa:auth:signed-out')`, `$cwa.admin.eventBus`
+The build hook `cwa:extend` (forwarded after `cwa:build:extend` in `collectExtensions`, `src/build/cwa-routes.ts`), `nuxtApp.hook('cwa:auth:signed-in' | 'cwa:auth:signed-out')`, `$cwa.admin.eventBus`
 (its `selectResource`, `redrawFocus`, `reorder`, `manageableComponentMounted`,
 `componentMounted` and `componentUpdated`) and `admin.emitRedraw` still work and warn
 once per name in development, through `CwaEvents.deprecated`.
 
-**Delete:** `Auth.announce`'s `callHook` forwarding, `Admin`'s `eventBus` getter,
+**Delete:** the `cwa:extend` call and its `NuxtHooks` entry (`src/module.ts`), `Auth.announce`'s `callHook` forwarding, `Admin`'s `eventBus` getter,
 `LEGACY_EVENTS` and `emitRedraw`, their tests, and the `cwa:auth:*` entries in
 `RuntimeNuxtHooks` (`src/build/cwa-templates.ts`).
+
+**First:** the first 2.0.0 release (not a pre-release).
+
+### Receiving `cwa:deleting` from older windows
+
+The real-time message a deleting window sends is now `cwa:resource:removing
+{ recoverable, ended? }`. `Presence.receive` still takes `cwa:deleting`, so a
+window still running the older version holds the component's fields here too.
+
+**Delete:** `LEGACY_DELETING_EVENT` (`admin/realtime/remote-deleting.ts`), its check in
+`Presence.receive`, and the test of a window on the older version.
 
 **First:** the first 2.0.0 release (not a pre-release).
 

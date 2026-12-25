@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { computed } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
-import { edited, failed, failedSaves, forgetFailedSave, held, holdsFailedSave, cleared, invalid, onFailedSavesChange, retryWrite, settled, skipped, started, succeeded, trackFailedSave, unqueued, violationField, writeRefused, writeSaved } from './field-states'
+import { edited, failed, failedSaves, forgetFailedSave, held, holdsFailedSave, cleared, invalid, retryWrite, settled, skipped, started, succeeded, trackFailedSave, unqueued, violationField, writeRefused, writeSaved } from './field-states'
 import type { FailedSave } from './field-states'
 import { ResourcesStore } from '#cwa/storage/stores/resources/resources-store'
 import { CwaServices } from '#cwa/cwa-services'
@@ -411,22 +411,20 @@ describe('failed saves kept for a toast once the bar no longer shows the field (
     return { iri: '/component/titles/1', field: 'title', label: () => 'Title', retry: vi.fn(), reset: vi.fn() }
   }
 
-  test('a newer failure of the same field replaces the older, and forgetting the older keeps the newer', () => {
+  test('a newer failure of the same field replaces the older, forgetting the older keeps the newer, and a computed over the list follows each change', () => {
     const owner = { services: new CwaServices() }
-    const listener = vi.fn()
-    onFailedSavesChange(owner, listener)
+    const shown = computed(() => [...failedSaves(owner).values()])
     const older = save()
     const newer = save()
 
     trackFailedSave(owner, older)
+    const afterOlder = shown.value
     trackFailedSave(owner, newer)
     forgetFailedSave(owner, older)
 
-    expect([...failedSaves(owner).values()]).toEqual([newer])
-    expect(listener).toHaveBeenCalledTimes(2)
+    expect([afterOlder, shown.value]).toEqual([[older], [newer]])
     forgetFailedSave(owner, newer)
-    expect(failedSaves(owner).size).toBe(0)
-    expect(listener).toHaveBeenCalledTimes(3)
+    expect(shown.value).toEqual([])
   })
 })
 

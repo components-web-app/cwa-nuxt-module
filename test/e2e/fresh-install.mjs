@@ -169,7 +169,7 @@ try {
       build(appDir)
       checkExtension(appDir)
       await checkServerEntry(appDir)
-      console.log(`✓ ${round.name}: installs, builds and type-checks (${round.strict ? 'strict' : 'not strict'}) with no optional packages, an extension registered through cwa:extend and a server route using @cwa/nuxt/server (${Math.round((Date.now() - started) / 1000)}s)`)
+      console.log(`✓ ${round.name}: installs, builds and type-checks (${round.strict ? 'strict' : 'not strict'}) with no optional packages, an extension registered through cwa:build:extend and a server route using @cwa/nuxt/server (${Math.round((Date.now() - started) / 1000)}s)`)
     }
     catch (error) {
       failed = true

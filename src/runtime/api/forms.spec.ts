@@ -210,6 +210,14 @@ describe('Forms', () => {
       expect(result).toEqual({ success: false, formErrors: [] })
     })
 
+    test('returns the status the API refused the submit with', async () => {
+      const errorData = { '@id': '/_/contact_requests', 'formView': {} }
+      const { forms } = createForms({ fetchFn: vi.fn().mockRejectedValue({ data: errorData, statusCode: 422 }) })
+      expect(await forms.submitForm('/_/contact_requests', {}, 'POST')).toEqual({ success: false, formErrors: [], status: 422 })
+      const offline = createForms({ fetchFn: vi.fn().mockRejectedValue({ statusCode: 503 }) })
+      expect(await offline.forms.submitForm('/_/contact_requests', {}, 'POST')).toEqual({ success: false, status: 503 })
+    })
+
     test('returns { success: false } on non-API error', async () => {
       const fetchFn = vi.fn().mockRejectedValue(new Error('Network error'))
       const { forms, resourcesStore } = createForms({ fetchFn })

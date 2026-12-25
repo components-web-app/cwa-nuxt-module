@@ -6,6 +6,6 @@ export default defineNuxtConfig({
   compatibilityDate: '2026-01-01',
   telemetry: false,
   hooks: {
-    'cwa:extend': register => register({ name: 'fixture-extra', prefix: 'Extra', label: 'Extra', dir: fileURLToPath(new URL('../extension', import.meta.url)) }),
+    'cwa:build:extend': register => register({ name: 'fixture-extra', prefix: 'Extra', label: 'Extra', dir: fileURLToPath(new URL('../extension', import.meta.url)) }),
   },
 })

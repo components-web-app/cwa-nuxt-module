@@ -52,6 +52,8 @@ export interface CwaRuntimeConfig {
 
 declare module 'nuxt/schema' {
   interface NuxtHooks {
+    'cwa:build:extend': (register: (extension: CwaExtension) => void) => void | Promise<void>
+    /** @deprecated use 'cwa:build:extend' */
     'cwa:extend': (register: (extension: CwaExtension) => void) => void | Promise<void>
   }
   interface PublicRuntimeConfig {

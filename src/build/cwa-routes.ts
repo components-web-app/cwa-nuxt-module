@@ -62,8 +62,16 @@ function builtInAdminPaths(resolve: CwaModuleContext['resolve']) {
   return ['connect', ...new Set(readdirSync(resolve('./layer/pages/_cwa/index')).filter(name => !name.includes('.spec.')).map(name => name.replace(/\.vue$/, '')))]
 }
 
-export async function collectExtensions({ nuxt, resolve, extensions }: CwaModuleContext, { cwaBuild }: CwaModuleBuild) {
+export async function collectExtensions({ nuxt, resolve, logger, extensions }: CwaModuleContext, { cwaBuild }: CwaModuleBuild) {
+  await nuxt.callHook('cwa:build:extend', (extension) => {
+    extensions.push(extension)
+  })
+  let warned = false
   await nuxt.callHook('cwa:extend', (extension) => {
+    if (nuxt.options.dev && !warned) {
+      warned = true
+      logger.warn(`[CWA] '${extension.name}' registers through the 'cwa:extend' hook, which is deprecated and will be removed in 2.0.0. Use 'cwa:build:extend' instead.`)
+    }
     extensions.push(extension)
   })
   cwaBuild().checkExtensions(builtInAdminPaths(resolve))

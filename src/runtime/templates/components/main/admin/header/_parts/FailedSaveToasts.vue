@@ -1,11 +1,11 @@
 <!-- Raises a toast for each resource with a failed field save that the bar no longer shows. -->
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, shallowReactive, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, shallowReactive, watch } from 'vue'
 import { useRouter } from '#app/composables/router'
 import { resourcesConfig } from '#build/cwa-config'
 import { useCwa } from '#cwa/composables/cwa'
 import { useCwaToast } from '#cwa/composables/cwa-toast'
-import { failedSaves, forgetFailedSave, onFailedSavesChange } from '#cwa/admin/saving/field-states'
+import { failedSaves, forgetFailedSave } from '#cwa/admin/saving/field-states'
 import type { FailedSave } from '#cwa/admin/saving/field-states'
 import { registeredIriOf, selectOnPage } from '#cwa/admin/editing/manageable-instances'
 
@@ -22,15 +22,9 @@ const router = useRouter()
 const saves = failedSaves($cwa)
 const currentIri = $cwa.admin.resourceStackManager.currentIri
 const pages = shallowReactive(new Map<string, string>())
-const changes = ref(0)
 const hiding = new Set<string>()
 let shown = new Set<string>()
 let stopWaiting: (() => void) | undefined
-
-const count = () => {
-  changes.value++
-}
-const stopListening = onFailedSavesChange($cwa, count)
 
 watch(currentIri, (iri) => {
   iri && pages.set(iri, router.currentRoute.value.fullPath)
@@ -78,7 +72,6 @@ function listOf(labels: string[]) {
 }
 
 const pending = computed(() => {
-  void changes.value
   const current = currentIri.value
   const resolved: FailedSave[] = []
   const groups: Group[] = []
@@ -166,7 +159,6 @@ watch(pending, ({ resolved, groups }) => {
 }, { immediate: true })
 
 onBeforeUnmount(() => {
-  stopListening()
   stopWaitingToSelect()
   ;[...shown].forEach(hide)
 })
