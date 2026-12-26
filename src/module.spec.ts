@@ -127,7 +127,7 @@ describe('CWA module', () => {
       expect(mockNuxt.callHook).toHaveBeenCalledWith('cwa:build:extend', expect.any(Function))
     })
 
-    test.each([true, false])('still collects an extension registered through the deprecated cwa:extend, warning once only in development (dev %s)', async (dev) => {
+    test.each([true, false])('still collects an extension registered through the deprecated cwa:extend, warning only in development (dev %s)', async (dev) => {
       const logger = { info: vi.fn(), warn: vi.fn(), success: vi.fn() }
       vi.spyOn(nuxtKit, 'useLogger').mockReturnValue(logger as any)
       const { pageCallbacks } = await setupWithExtension(shop, { dev }, {}, 'cwa:extend')
@@ -136,6 +136,29 @@ describe('CWA module', () => {
 
       expect(JSON.stringify(pages)).toContain('orders')
       expect(logger.warn.mock.calls.filter(([message]) => String(message).includes('cwa:build:extend'))).toHaveLength(dev ? 1 : 0)
+    })
+
+    test('names every extension still registered through cwa:extend in development, each once', async () => {
+      const logger = { info: vi.fn(), warn: vi.fn(), success: vi.fn() }
+      vi.spyOn(nuxtKit, 'useLogger').mockReturnValue(logger as any)
+      vi.spyOn(nuxtKit, 'extendPages').mockImplementation(() => {})
+      const books = { name: '@acme/books', prefix: 'Books', label: 'Books', dir: '/ext/books', adminPages: [{ path: 'titles', label: 'Titles', file: '/ext/books/admin/titles.vue' }] }
+      const callHook = vi.fn(async (name: string, register: (extension: unknown) => void) => {
+        if (name === 'cwa:extend') {
+          register(shop)
+          register(books)
+        }
+      })
+      const hook = vi.fn((name: string, callback: () => unknown) => {
+        name === 'modules:done' && callback()
+      })
+      await prepareMockNuxt({}, { hook, callHook, options: { dev: true } })
+
+      const warnings = logger.warn.mock.calls.map(([message]) => String(message)).filter(message => message.includes('cwa:build:extend'))
+      expect(warnings).toEqual([
+        expect.stringContaining('\'@acme/shop\''),
+        expect.stringContaining('\'@acme/books\''),
+      ])
     })
 
     test('refuses an extension whose admin area would be the page where an assistant is allowed', async () => {
