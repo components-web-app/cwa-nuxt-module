@@ -4,6 +4,8 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+## [2.0.0-beta.2] - 2026-12-26
+
 ### Added
 
 - One event system for apps, packages and extensions: `useCwaEvents()` (auto-imported, removed with its component) and `$cwa.events` (for plugins) give `on(name, handler, { priority })` and `wrap(action, wrapper, { priority })`, with every name, its mode and its payload in `CWA_EVENTS` and the priorities in `CWA_PRIORITY`. Told events never wait for a listener; handled ones (`cwa:api:request:failed`, `cwa:mercure:received`) take the first answer within 2 s. Events: `cwa:auth:signed-in`, `:signed-out`, `:session:ended`, `:session:unauthorized`, `:2fa:setup-required`; `cwa:api:request:failed` (answer `{ response }` to resolve the request with it; `handledByCaller` skips it) and `:succeeded`; `cwa:admin:component:mounted` and `:updated`; `cwa:mercure:discovered` and `:received` (answer `true` to take the message); `cwa:resource:added`, `:published`, `:deleted`, `:restored`, told once the answer is stored and every wrapper has returned ([227e00e9](https://github.com/components-web-app/cwa-nuxt-module/commit/227e00e9), [3af34f23](https://github.com/components-web-app/cwa-nuxt-module/commit/3af34f23), [9c0d3d6c](https://github.com/components-web-app/cwa-nuxt-module/commit/9c0d3d6c), [6489a453](https://github.com/components-web-app/cwa-nuxt-module/commit/6489a453))
@@ -1205,7 +1207,8 @@ Needs api-components-bundle 2.0.0-alpha.54.
 
 - First tagged release of `@cwa/nuxt`; releases are now published from `v*` tags ([7c61b7c](https://github.com/components-web-app/cwa-nuxt-module/commit/7c61b7ce331ec4a0cb8e76951a5de2ff806ed07a))
 
-[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-beta.1...HEAD
+[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-beta.2...HEAD
+[2.0.0-beta.2]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-beta.1...v2.0.0-beta.2
 [2.0.0-beta.1]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.89...v2.0.0-beta.1
 [2.0.0-alpha.89]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.88...v2.0.0-alpha.89
 [2.0.0-alpha.88]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.87...v2.0.0-alpha.88
