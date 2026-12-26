@@ -10,6 +10,10 @@ import DayRangePicker from '#cwa/templates/components/ui/DayRangePicker.vue'
 import type { AuditLogEntry } from '#cwa/api/reports/audit-log'
 import * as cwaComposable from '#cwa/composables/cwa'
 import { httpError } from '../../../../../../test/utils/http-error'
+import { CwaEvents } from '#cwa/events/cwa-events'
+import { CWA_EVENTS } from '#cwa/events/event-map'
+
+let events: CwaEvents
 
 const { confirm, toast, ready } = vi.hoisted(() => ({ confirm: vi.fn(), toast: vi.fn(), ready: vi.fn(async () => true) }))
 vi.mock('#cwa/composables/cwa-confirm', () => ({ useCwaConfirm: () => confirm }))
@@ -61,7 +65,8 @@ async function setup(answers: Answer[] = [page([entry('1')])], path = '/_cwa/set
   })
   const raw = vi.fn()
   const connectMercure = vi.fn()
-  vi.spyOn(cwaComposable, 'useCwa').mockImplementation(() => ({ connectMercure, cwaFetch: { fetch: Object.assign(fetch, { raw }) }, auth: { user: {} } }) as never)
+  events = new CwaEvents(CWA_EVENTS)
+  vi.spyOn(cwaComposable, 'useCwa').mockImplementation(() => ({ connectMercure, events, cwaFetch: { fetch: Object.assign(fetch, { raw }) }, auth: { user: {} } }) as never)
   router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:any(.*)', component: { render: () => null } }] })
   await router.push(path)
   const wrapper = mount(SecurityLog, {
@@ -420,8 +425,9 @@ describe('events that arrive while it is open', () => {
       asked: () => background().map(([, options]) => options.query),
       button: () => mounted.wrapper.find('[data-testid="security-log-new"]'),
       async message() {
-        window.dispatchEvent(new Event('cwa:audit-log-update'))
+        const taken = await events.ask('cwa:mercure:received', { message: { '@type': 'CwaAuditLogUpdate' } as never })
         await flushPromises()
+        return taken
       },
       async wait(ms: number) {
         await vi.advanceTimersByTimeAsync(ms)
@@ -605,12 +611,12 @@ describe('events that arrive while it is open', () => {
     expect(button().text()).toBe('2 new events')
   })
 
-  test('closing the log ends every timer and stops listening', async () => {
+  test('while open the log takes its own Mercure message, and closing it ends every timer and stops listening', async () => {
     const { wrapper, message, wait, asked } = await live(() => page([], 1))
-    await message()
+    expect(await message()).toBe(true)
     wrapper.unmount()
     expect(vi.getTimerCount()).toBe(0)
-    await message()
+    expect(await message()).toBeUndefined()
     await wait(120000)
     expect(asked()).toHaveLength(1)
   })

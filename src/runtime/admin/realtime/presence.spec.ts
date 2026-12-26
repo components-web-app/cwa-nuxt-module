@@ -54,6 +54,8 @@ function build(options: { page?: string, routePath?: string, fetch?: ReturnType<
     resourcesManager: { isUpdating: (iri: string) => updating.has(iri) },
     resources: {
       findAllPublishableIris: (iri: string) => store.findAllPublishableIris(iri),
+      findPublishedComponentIri: (iri: string) => computed(() => store.findPublishedComponentIri(iri)),
+      getResource: (iri: string) => computed(() => store.current.byId[iri]),
       displayPageIri: computed(() => displayPageIri.value),
       isLoading: computed(() => isLoading.value),
       pageDataIriOf: (iri: string) => computed(() => pageDataByPosition[iri]),
@@ -226,7 +228,7 @@ describe('Presence: what this tab sends (#429)', () => {
 
     built.stack.value = [{ iri: DRAFT }, { iri: POSITION }]
     await vi.advanceTimersByTimeAsync(250)
-    expect(built.sent()[1]).toStrictEqual({ v: 1, page: HOME, state: 'selected', component: LIVE, componentPosition: POSITION })
+    expect(built.sent()[1]).toStrictEqual({ v: 1, page: HOME, state: 'selected', component: LIVE, componentPosition: POSITION, version: 'draft' })
 
     built.stack.value = []
     await vi.advanceTimersByTimeAsync(250)
@@ -372,11 +374,11 @@ describe('Presence: editing (#429)', () => {
 
     focus(FIELD, DRAFT, 'title')
     await vi.advanceTimersByTimeAsync(250)
-    expect(built.sent().at(-1)).toStrictEqual({ v: 1, page: HOME, state: 'editing', component: LIVE, componentPosition: POSITION, field: 'title' })
+    expect(built.sent().at(-1)).toStrictEqual({ v: 1, page: HOME, state: 'editing', component: LIVE, componentPosition: POSITION, field: 'title', version: 'draft' })
 
     blur(FIELD)
     await vi.advanceTimersByTimeAsync(250)
-    expect(built.sent().at(-1)).toStrictEqual({ v: 1, page: HOME, state: 'selected', component: LIVE, componentPosition: POSITION })
+    expect(built.sent().at(-1)).toStrictEqual({ v: 1, page: HOME, state: 'selected', component: LIVE, componentPosition: POSITION, version: 'draft' })
   })
 
   test('a field of the published version counts for its selected draft, draft and published being one resource', async () => {
@@ -437,7 +439,7 @@ describe('Presence: editing (#429)', () => {
 
     built.updating.add(iri)
     await vi.advanceTimersByTimeAsync(250)
-    expect(built.sent().at(-1)).toStrictEqual({ v: 1, page: HOME, state: 'editing', component: LIVE, componentPosition: POSITION })
+    expect(built.sent().at(-1)).toStrictEqual({ v: 1, page: HOME, state: 'editing', component: LIVE, componentPosition: POSITION, version: 'draft' })
 
     built.updating.delete(iri)
     await vi.advanceTimersByTimeAsync(250)
@@ -599,7 +601,7 @@ describe('Presence: when the API refuses (#429)', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 401 })))
     const cwaFetch = new CwaFetch('https://api.test/_api')
     const sessionEnd = vi.fn()
-    cwaFetch.onUnauthorised(sessionEnd)
+    cwaFetch.events.on('cwa:auth:session:unauthorized', sessionEnd)
     const built = build({ fetch: cwaFetch.fetch as never })
     ;(built.$cwa as unknown as { cwaFetch: CwaFetch }).cwaFetch = cwaFetch
     start(built)
@@ -1522,5 +1524,191 @@ describe('Presence: an app\'s own events, send and on (#429)', () => {
     built.presence.receive(appEvent('cursor', LIVE, 2))
 
     expect(handler.mock.calls.map(([message]) => message.data)).toStrictEqual([2])
+  })
+})
+
+describe('Presence: draft and published version (#855)', () => {
+  const ALEX = { clientId: 'b0c1d2e3-f4a5-4b6c-8d7e-8f9a0b1c2d3e', user: { id: '/users/alex', name: 'Alex' } }
+
+  function bothVersions() {
+    store.saveResource({ resource: { '@id': LIVE, '@type': 'Title', 'draftResource': DRAFT, '_metadata': { persisted: true, publishable: { published: true } } } as never })
+    store.saveResource({ resource: { '@id': DRAFT, '@type': 'Title', 'publishedResource': LIVE, '_metadata': { persisted: true, publishable: { published: false } } } as never })
+    store.saveResource({ resource: { '@id': POSITION, '@type': 'ComponentPosition', 'component': LIVE, '_metadata': { persisted: true } } as never })
+  }
+
+  function selecting(iri: string) {
+    const built = start(build())
+    built.stack.value = [{ iri }, { iri: POSITION }]
+    return built
+  }
+
+  test('sends version published while the published version of a component with a draft is selected', async () => {
+    bothVersions()
+    const { sent } = selecting(LIVE)
+    await settle()
+
+    expect(sent().at(-1)).toMatchObject({ component: LIVE, componentPosition: POSITION, version: 'published' })
+  })
+
+  test('sends version draft while the draft is selected, naming the published component as before', async () => {
+    bothVersions()
+    const { sent } = selecting(DRAFT)
+    await settle()
+
+    expect(sent().at(-1)).toMatchObject({ component: LIVE, version: 'draft' })
+  })
+
+  test('sends no version for a component with only one version', async () => {
+    store.saveResource({ resource: { '@id': LIVE, '@type': 'Title', '_metadata': { persisted: true, publishable: { published: true } } } as never })
+    const { sent } = selecting(LIVE)
+    await settle()
+
+    expect(sent().at(-1)).toMatchObject({ component: LIVE, state: 'selected' })
+    expect(sent().at(-1)).not.toHaveProperty('version')
+  })
+
+  test('a position selected whose component has a draft is in the draft, as the page shows it', async () => {
+    bothVersions()
+    const built = start(build())
+    built.stack.value = [{ iri: POSITION }]
+    await settle()
+
+    expect(built.sent().at(-1)).toMatchObject({ componentPosition: POSITION, version: 'draft' })
+    expect(built.sent().at(-1)).not.toHaveProperty('component')
+  })
+
+  test('sends a presence update when only the version is switched', async () => {
+    bothVersions()
+    const built = selecting(DRAFT)
+    await settle()
+
+    built.stack.value = [{ iri: LIVE }, { iri: POSITION }]
+    await vi.advanceTimersByTimeAsync(250)
+
+    expect(built.sent().map(data => data.version)).toStrictEqual(['draft', 'published'])
+  })
+
+  test('leaves out of focusedBy a peer focused on the same field in the other version', () => {
+    bothVersions()
+    const built = start(build())
+    built.presence.receive(peerEvent({ state: 'editing', component: LIVE, field: 'title', version: 'draft' }))
+    const { focusedBy } = usePresence(built.$cwa)
+
+    expect(focusedBy(LIVE, 'title')).toStrictEqual([])
+    expect(focusedBy(DRAFT, 'title')).toMatchObject([{ user: { name: 'Sam' } }])
+  })
+
+  test('keeps in focusedBy peers in either version on a field of the position, which has no versions', () => {
+    bothVersions()
+    const built = start(build())
+    built.presence.receive(peerEvent({ state: 'editing', component: LIVE, componentPosition: POSITION, field: 'sortValue', version: 'published' }))
+    built.presence.receive(peerEvent({ state: 'editing', component: LIVE, componentPosition: POSITION, field: 'sortValue', version: 'draft' }, ALEX))
+    const { focusedBy } = usePresence(built.$cwa)
+
+    expect(focusedBy(POSITION, 'sortValue').map(peer => peer.name)).toStrictEqual(['Sam', 'Alex'])
+  })
+
+  test('keeps in focusedBy a peer that sent no version, as before', () => {
+    bothVersions()
+    const built = start(build())
+    built.presence.receive(peerEvent({ state: 'editing', component: LIVE, field: 'title' }))
+    const { focusedBy } = usePresence(built.$cwa)
+
+    expect(focusedBy(LIVE, 'title')).toMatchObject([{ user: { name: 'Sam' } }])
+    expect(focusedBy(DRAFT, 'title')).toMatchObject([{ user: { name: 'Sam' } }])
+  })
+
+  test('peers carry the version a peer sent, and none for one that sent none', () => {
+    bothVersions()
+    const built = start(build())
+    built.presence.receive(peerEvent({ state: 'editing', component: LIVE, field: 'title', version: 'draft' }))
+    built.presence.receive(peerEvent({ state: 'selected', component: LIVE }, ALEX))
+    const { peers } = usePresence(built.$cwa)
+
+    expect(peers(LIVE)[0]).toMatchObject({ name: 'Sam', version: 'draft' })
+    expect(peers(LIVE)[1]).not.toHaveProperty('version')
+  })
+
+  test('lists in inOtherVersion a peer in the draft while asked about the published version, editing or with it selected', () => {
+    bothVersions()
+    const built = start(build())
+    built.presence.receive(peerEvent({ state: 'editing', component: LIVE, field: 'title', version: 'draft' }))
+    built.presence.receive(peerEvent({ state: 'selected', component: LIVE, version: 'draft' }, ALEX))
+    const { inOtherVersion } = usePresence(built.$cwa)
+
+    expect(inOtherVersion(LIVE).map(peer => [peer.user.name, peer.state])).toStrictEqual([['Sam', 'editing'], ['Alex', 'selected']])
+    expect(inOtherVersion(DRAFT)).toStrictEqual([])
+  })
+
+  test('lists in inOtherVersion a peer in the published version while asked about the draft', () => {
+    bothVersions()
+    const built = start(build())
+    built.presence.receive(peerEvent({ state: 'editing', component: LIVE, field: 'title', version: 'published' }))
+    const { inOtherVersion } = usePresence(built.$cwa)
+
+    expect(inOtherVersion(DRAFT)).toMatchObject([{ user: { name: 'Sam' } }])
+    expect(inOtherVersion(LIVE)).toStrictEqual([])
+  })
+
+  test('lists in inOtherVersion a peer with only the position selected, in the draft, as one with the component', () => {
+    bothVersions()
+    const built = start(build())
+    built.presence.receive(peerEvent({ state: 'selected', componentPosition: POSITION, version: 'draft' }))
+    const { inOtherVersion } = usePresence(built.$cwa)
+
+    expect(inOtherVersion(LIVE)).toMatchObject([{ user: { name: 'Sam' } }])
+  })
+
+  test('leaves idle and viewing peers out of inOtherVersion', () => {
+    bothVersions()
+    const built = start(build())
+    built.presence.receive(peerEvent({ state: 'idle', component: LIVE, version: 'draft' }))
+    built.presence.receive(peerEvent({ state: 'viewing', component: LIVE, version: 'draft' }, ALEX))
+    const { inOtherVersion } = usePresence(built.$cwa)
+
+    expect(inOtherVersion(LIVE)).toStrictEqual([])
+  })
+
+  test('keeps your other window in inOtherVersion, marked isSelf, in the neutral colour, and others in theirs', () => {
+    bothVersions()
+    const built = start(build())
+    built.presence.receive(peerEvent({ state: 'editing', component: LIVE, version: 'draft' }, { user: { id: ME, name: 'Me' } }))
+    const { inOtherVersion } = usePresence(built.$cwa)
+
+    built.presence.receive(peerEvent({ state: 'editing', component: LIVE, version: 'draft' }, ALEX))
+
+    expect(inOtherVersion(LIVE)).toMatchObject([{ isSelf: true, colour: SELF_COLOUR }, { isSelf: false, colour: presenceColour(ALEX.user.id) }])
+  })
+
+  test('lists nothing in inOtherVersion once the draft is gone from the store, though the peer last said draft', () => {
+    bothVersions()
+    const built = start(build())
+    built.presence.receive(peerEvent({ state: 'editing', component: LIVE, version: 'draft' }))
+    const { inOtherVersion } = usePresence(built.$cwa)
+    expect(inOtherVersion(LIVE)).toHaveLength(1)
+
+    store.deleteResource({ resource: DRAFT })
+    store.saveResource({ resource: { '@id': LIVE, '@type': 'Title', '_metadata': { persisted: true, publishable: { published: true } } } as never })
+
+    expect(inOtherVersion(LIVE)).toStrictEqual([])
+    expect(built.presence['state'].peers[PEER_ID]!.version).toBe('draft')
+  })
+
+  test('lists in inOtherVersion only peers on that component', () => {
+    bothVersions()
+    store.saveResource({ resource: { '@id': '/component/titles/another', '@type': 'Title', '_metadata': { persisted: true, publishable: { published: true } } } as never })
+    const built = start(build())
+    built.presence.receive(peerEvent({ state: 'editing', component: '/component/titles/another', version: 'draft' }))
+
+    expect(usePresence(built.$cwa).inOtherVersion(LIVE)).toStrictEqual([])
+  })
+
+  test('lists nothing in inOtherVersion for a peer in the same version', () => {
+    bothVersions()
+    const built = start(build())
+    built.presence.receive(peerEvent({ state: 'editing', component: LIVE, version: 'published' }))
+    const { inOtherVersion } = usePresence(built.$cwa)
+
+    expect(inOtherVersion(LIVE)).toStrictEqual([])
   })
 })

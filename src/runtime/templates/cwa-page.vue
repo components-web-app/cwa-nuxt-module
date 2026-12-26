@@ -24,7 +24,7 @@ const cwaPage = useTemplateRef('cwaPage')
 const { width, height } = useElementSize(cwaPage)
 
 watch([width, height], () => {
-  $cwa.admin.emitRedraw()
+  $cwa.admin.redrawFocus()
 })
 
 const minimalPriority = {

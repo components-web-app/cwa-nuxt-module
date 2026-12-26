@@ -33,21 +33,23 @@ export const useCwaResourceManageable = (iri: Ref<string | undefined>, ops?: Man
   const canEdit = $cwa.auth.canEdit
   let adminActive = false
 
-  const onManageableComponentMounted = (iriMounted: string) => {
-    if (iriMounted === iri.value && manageableResource.value) {
+  const onManageableComponentMounted = ({ iri: iriMounted, manageable }: { iri: string, manageable: boolean }) => {
+    if (manageable && iriMounted === iri.value && manageableResource.value) {
       manageableResource.value.initNewIri()
       if (iri.value) {
         $cwa.admin.resourceStackManager.refreshFocusForIri(iri.value, manageableResource.value.elements)
       }
-      $cwa.admin.eventBus.emit('componentMounted', iri.value)
+      $cwa.admin.componentMounted(iri.value)
     }
   }
 
-  const onComponentUpdated = (iriUpdated: string) => {
+  const onComponentUpdated = ({ iri: iriUpdated }: { iri: string }) => {
     if (iriUpdated === iri.value) {
       manageableResource.value?.refreshElements()
     }
   }
+
+  let stopListening: (() => void) | undefined
 
   const startManaging = (ManageableResourceClass: typeof ManageableResource) => {
     if (!adminActive) {
@@ -55,7 +57,7 @@ export const useCwaResourceManageable = (iri: Ref<string | undefined>, ops?: Man
     }
     manageableResource.value ??= new ManageableResourceClass(useProxy, $cwa, managerOps, pageDepth)
     manageableResource.value.init(iri)
-    iri.value && $cwa.admin.eventBus.emit('componentMounted', iri.value)
+    iri.value && $cwa.admin.componentMounted(iri.value)
   }
 
   const initAdmin = () => {
@@ -68,14 +70,18 @@ export const useCwaResourceManageable = (iri: Ref<string | undefined>, ops?: Man
         .then(startManaging)
         .catch(error => logger.error('Could not load the admin manager for a resource', error))
     }
-    $cwa.admin.eventBus.on('manageableComponentMounted', onManageableComponentMounted)
-    $cwa.admin.eventBus.on('componentUpdated', onComponentUpdated)
+    stopListening?.()
+    const stops = [
+      $cwa.events.on('cwa:admin:component:mounted', onManageableComponentMounted),
+      $cwa.events.on('cwa:admin:component:updated', onComponentUpdated),
+    ]
+    stopListening = () => stops.forEach(stop => stop())
   }
 
   const clearAdmin = () => {
     adminActive = false
-    $cwa.admin.eventBus.off('manageableComponentMounted', onManageableComponentMounted)
-    $cwa.admin.eventBus.off('componentUpdated', onComponentUpdated)
+    stopListening?.()
+    stopListening = undefined
     manageableResource.value?.clear()
   }
 

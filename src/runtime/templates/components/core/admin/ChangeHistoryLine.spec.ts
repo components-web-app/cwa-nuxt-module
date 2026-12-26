@@ -6,6 +6,8 @@ import ChangeHistoryLine from './ChangeHistoryLine.vue'
 import type { ChangeHistoryEntry } from '#cwa/api/reports/change-history'
 import * as cwaComposable from '#cwa/composables/cwa'
 import { httpError } from '../../../../../../test/utils/http-error'
+import { CwaEvents } from '#cwa/events/cwa-events'
+import { CWA_EVENTS } from '#cwa/events/event-map'
 
 const { confirm, show } = vi.hoisted(() => ({ confirm: vi.fn(), show: vi.fn() }))
 vi.mock('#cwa/composables/cwa-confirm', () => ({ useCwaConfirm: () => confirm }))
@@ -44,7 +46,7 @@ async function setup(shown = entry(), answers: { preview?: unknown, restore?: un
     }
     return value
   })
-  vi.spyOn(cwaComposable, 'useCwa').mockImplementation(() => ({ cwaFetch: { fetch }, resources: { findAllPublishableIris: (iri: string) => [iri] }, resourcesManager: { settleUpdates: async () => {} } }) as never)
+  vi.spyOn(cwaComposable, 'useCwa').mockImplementation(() => ({ cwaFetch: { fetch }, events: new CwaEvents(CWA_EVENTS), resources: { findAllPublishableIris: (iri: string) => [iri] }, resourcesManager: { settleUpdates: async () => {} } }) as never)
   const wrapper = mount(ChangeHistoryLine, {
     attachTo: document.body,
     props: { entry: shown },

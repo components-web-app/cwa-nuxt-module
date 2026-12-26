@@ -13,6 +13,7 @@ import { ResourcesStore } from '#cwa/storage/stores/resources/resources-store'
 import type Cwa from '#cwa/cwa'
 import { CwaServices } from '#cwa/cwa-services'
 import { elementAt } from '../../../../../../../../test/utils/element-at'
+import { fakeAdmin } from '../../../../../../../../test/utils/fake-admin'
 
 const appContainer = vi.hoisted(() => ({ element: undefined as HTMLElement | undefined }))
 
@@ -37,9 +38,10 @@ const mounted: { unmount: () => void }[] = []
 const registered: Array<[Cwa, string, Ref<HTMLElement[]>]> = []
 
 function mockCwa() {
-  const handlers: Record<string, Set<() => void>> = {}
+  const { admin } = fakeAdmin()
   const state = reactive({ pageIri: HOME, loading: false })
   const selection = shallowRef<{ iri: string, domElements: Ref<HTMLElement[]> }>()
+  const current = ref<string>()
   const cwa = {
     services: new CwaServices(),
     apiUrlBase: 'https://api.test',
@@ -50,25 +52,20 @@ function mockCwa() {
       isLoading: computed(() => state.loading),
       pageDataIriOf: () => computed(() => undefined),
       findAllPublishableIris: (iri: string) => [COMPONENT, DRAFT].includes(iri) ? [COMPONENT, DRAFT] : [iri],
+      findPublishedComponentIri: (iri: string) => computed(() => [COMPONENT, DRAFT].includes(iri) ? COMPONENT : iri),
+      getResource: (iri: string) => computed(() => iri === POSITION ? { data: { component: COMPONENT } } : undefined),
     },
     resourcesManager: { isUpdating: () => false },
     admin: {
-      resourceStackManager: { currentIri: computed(() => undefined), currentStackItem: computed(() => selection.value), getClosestStackItemByType: () => undefined },
-      eventBus: {
-        on: vi.fn((event: string, handler: () => void) => {
-          (handlers[event] ??= new Set()).add(handler)
-        }),
-        off: vi.fn((event: string, handler: () => void) => {
-          handlers[event]?.delete(handler)
-        }),
-      },
+      ...admin,
+      resourceStackManager: { currentIri: computed(() => current.value ?? selection.value?.iri), currentStackItem: computed(() => selection.value), getClosestStackItemByType: () => undefined },
     },
   }
   vi.spyOn(cwaComposable, 'useCwa').mockReturnValue(cwa as unknown as Cwa)
   setActivePinia(createPinia())
   presence = new Presence(cwa as unknown as Cwa, new ResourcesStore('test').useStore(), { currentRoute: computed(() => ({ path: '/', meta: {} })) } as unknown as Router, '0a1b2c3d-1111-4aaa-8bbb-00000000000f')
   presence.start(true)
-  return { cwa: cwa as unknown as Cwa, state, selection, emit: (event: string) => handlers[event]?.forEach(handler => handler()) }
+  return { cwa: cwa as unknown as Cwa, state, selection, current, admin }
 }
 
 function arrive(clientId: string, user: { id: string, name?: string }, data: Record<string, unknown>) {
@@ -362,7 +359,7 @@ describe('PeerOutlines (#429)', () => {
   })
 
   test.each(['redrawFocus', 'resize', 'scroll', 'page'])('redraws on %s', async (trigger) => {
-    const { cwa, emit, state } = mockCwa()
+    const { cwa, admin, state } = mockCwa()
     const element = elementAt({ top: 10, left: 20, right: 120, bottom: 60 })
     register(cwa, COMPONENT, [element])
     arrive(ids[0]!, SAM, { component: COMPONENT })
@@ -370,7 +367,7 @@ describe('PeerOutlines (#429)', () => {
     element.getBoundingClientRect = vi.fn(() => ({ top: 400, left: 20, right: 120, bottom: 460 }) as DOMRect)
 
     if (trigger === 'redrawFocus') {
-      emit('redrawFocus')
+      admin.redrawFocus()
     }
     else if (trigger === 'page') {
       state.loading = true
@@ -502,6 +499,102 @@ describe('PeerOutlines (#429)', () => {
       expect(element.hasAttribute('data-cwa-peers')).toBe(false)
     })
 
+    describe('a peer in the other version (#855)', () => {
+      test('names the draft in the flag of a peer editing it while you have the live version', async () => {
+        await selected()
+        arrive(ids[0]!, SAM, { state: 'editing', component: COMPONENT, field: 'html', version: 'draft' })
+
+        const wrapper = await mountOutlines()
+
+        expect(flags(wrapper).map(flag => flag.text())).toStrictEqual(['Sam is editing the draft'])
+      })
+
+      test('says a peer with only the draft selected has it open', async () => {
+        await selected()
+        arrive(ids[0]!, SAM, { component: COMPONENT, version: 'draft' })
+
+        const wrapper = await mountOutlines()
+
+        expect(flags(wrapper).map(flag => flag.text())).toStrictEqual(['Sam has the draft open'])
+      })
+
+      test('names the live version while you have the draft', async () => {
+        const { current } = await selected()
+        current.value = DRAFT
+        arrive(ids[0]!, SAM, { state: 'editing', component: COMPONENT, field: 'html', version: 'published' })
+
+        const wrapper = await mountOutlines()
+
+        expect(flags(wrapper).map(flag => flag.text())).toStrictEqual(['Sam is editing the live version'])
+      })
+
+      test('keeps today\'s flag for a peer in the same version', async () => {
+        await selected()
+        arrive(ids[0]!, SAM, { state: 'editing', component: COMPONENT, field: 'html', version: 'published' })
+
+        const wrapper = await mountOutlines()
+
+        expect(flags(wrapper).map(flag => flag.text())).toStrictEqual(['Sam is editing'])
+      })
+
+      test('names the version beside each person in the other one, in a list with someone in yours', async () => {
+        await selected()
+        arrive(ids[0]!, SAM, { state: 'editing', component: COMPONENT, field: 'html', version: 'draft' })
+        arrive(ids[1]!, ALEX, { component: COMPONENT, version: 'published' })
+
+        const wrapper = await mountOutlines()
+
+        expect(flags(wrapper).map(flag => flag.text())).toStrictEqual(['Sam (editing the draft), Alex'])
+      })
+
+      test('names your other window in the draft as the note does', async () => {
+        await selected()
+        arrive(ids[0]!, ME, { state: 'editing', component: COMPONENT, field: 'html', version: 'draft' })
+
+        const wrapper = await mountOutlines()
+
+        expect(flags(wrapper).map(flag => flag.text())).toStrictEqual(['You\'re editing the draft in another window'])
+      })
+
+      test('with the position selected at the same box you are in the draft the page shows, as with the component', async () => {
+        const mocked = mockCwa()
+        const element = elementAt(BOX)
+        register(mocked.cwa, COMPONENT, [element])
+        mocked.selection.value = { iri: POSITION, domElements: ref([element]) }
+        arrive(ids[0]!, SAM, { state: 'editing', component: COMPONENT, field: 'html', version: 'published' })
+
+        const wrapper = await mountOutlines()
+
+        expect(flags(wrapper).map(flag => flag.text())).toStrictEqual(['Sam is editing the live version'])
+      })
+
+      test('shows the flag again when a peer only switches version', async () => {
+        vi.useFakeTimers()
+        await selected()
+        arrive(ids[0]!, SAM, { component: COMPONENT, version: 'published' })
+        const wrapper = await mountOutlines()
+        vi.advanceTimersByTime(3000)
+        await nextTick()
+        expect(flags(wrapper)[0]!.attributes('data-faded')).toBe('true')
+
+        arrive(ids[0]!, SAM, { component: COMPONENT, version: 'draft' })
+        await nextTick()
+
+        expect(flags(wrapper)[0]!.attributes('data-faded')).toBeUndefined()
+        expect(flags(wrapper)[0]!.text()).toBe('Sam has the draft open')
+      })
+
+      test('a peer outlined elsewhere on the page is named as before, whatever version they are in', async () => {
+        const { cwa } = await selected()
+        register(cwa, OTHER, [elementAt({ top: 600, left: 100, right: 500, bottom: 700 })])
+        arrive(ids[0]!, SAM, { state: 'editing', component: OTHER, field: 'html', version: 'draft' })
+
+        const wrapper = await mountOutlines()
+
+        expect(flags(wrapper).map(flag => flag.text())).toStrictEqual(['Sam is editing'])
+      })
+    })
+
     test('a peer elsewhere on the page keeps their outline, under your selection', async () => {
       const { cwa } = await selected()
       const other = elementAt({ top: 600, left: 100, right: 500, bottom: 700 })
@@ -567,15 +660,17 @@ describe('PeerOutlines (#429)', () => {
   })
 
   test('stops listening once unmounted', async () => {
-    const { cwa } = mockCwa()
+    const { admin } = mockCwa()
+    const stopRedraw = vi.fn()
+    admin.onRedrawFocus.mockReturnValueOnce(stopRedraw)
     const removeSpy = vi.spyOn(window, 'removeEventListener')
     const documentRemoveSpy = vi.spyOn(document, 'removeEventListener')
     const wrapper = mount(PeerOutlines, { global: { stubs: { teleport: true } } })
-    const [[, redrawHandler]] = vi.mocked(cwa.admin.eventBus.on).mock.calls as any
+    const [[redrawHandler]] = admin.onRedrawFocus.mock.calls
 
     wrapper.unmount()
 
-    expect(cwa.admin.eventBus.off).toHaveBeenCalledWith('redrawFocus', redrawHandler)
+    expect(stopRedraw).toHaveBeenCalledTimes(1)
     expect(removeSpy).toHaveBeenCalledWith('resize', redrawHandler)
     expect(removeSpy).toHaveBeenCalledWith('scroll', redrawHandler, true)
     expect(documentRemoveSpy).toHaveBeenCalledWith('mouseover', expect.any(Function))

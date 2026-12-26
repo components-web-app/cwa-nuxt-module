@@ -137,13 +137,14 @@ const getPageCoords = () => {
   }
 }
 
+let stopRedraw: (() => void) | undefined
 onMounted(() => {
-  $cwa.admin.eventBus.on('redrawFocus', redraw)
+  stopRedraw = $cwa.admin.onRedrawFocus(redraw)
   watch(canvas, newCanvas => newCanvas && redraw())
 })
 
 onBeforeUnmount(() => {
-  $cwa.admin.eventBus.off('redrawFocus', redraw)
+  stopRedraw?.()
 })
 
 type DivElementOverlayType = {

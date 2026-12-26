@@ -44,6 +44,14 @@ describe('confirmResourceAction: the resource manager\'s prompts, in the kit con
     expect(reveal).toHaveBeenCalledWith(options)
   })
 
+  test('the work Delete waits for goes to the confirm, which runs it before closing (#858)', async () => {
+    reveal.mockResolvedValueOnce({ isCanceled: false, data: 'go' })
+    const work = vi.fn(async () => undefined)
+
+    expect(await confirmResourceAction(createApp({}), 'delete', undefined, work)).toBe(true)
+    expect(reveal).toHaveBeenCalledWith(expect.objectContaining({ title: 'Delete this resource?', work }))
+  })
+
   test('any other prompt is asked as given', async () => {
     reveal.mockResolvedValueOnce({ isCanceled: true })
 

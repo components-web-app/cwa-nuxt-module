@@ -138,7 +138,7 @@ export class SessionLock {
       target?.removeEventListener('storage', onStorage)
       target?.document.removeEventListener('visibilitychange', onVisible)
     })
-    this.stops.push(this.$cwa.cwaFetch.onUnauthorised(() => this.unauthorised()))
+    this.stops.push(this.$cwa.events.on('cwa:auth:session:unauthorized', () => this.unauthorised()))
     this.stops.push(this.$cwa.auth.holdSession(() => this.running))
     this.lastActivity = this.env.now()
     this.timer = setInterval(() => this.tick(), TICK_MS)

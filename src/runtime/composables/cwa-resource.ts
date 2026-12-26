@@ -39,14 +39,14 @@ export const useCwaResource = (iri: Ref<string>, ops?: CwaResourceUtilsOps) => {
     if (isDetached()) {
       return
     }
-    $cwa.admin.eventBus.emit(disableManager ? 'componentMounted' : 'manageableComponentMounted', iri.value)
+    $cwa.admin.componentMounted(iri.value, !disableManager)
   })
 
   onUpdated(() => {
     if (!$cwa.auth.canEdit.value || isDetached()) {
       return
     }
-    $cwa.admin.eventBus.emit('componentUpdated', iri.value)
+    $cwa.admin.componentUpdated(iri.value)
   })
 
   const exposeMeta: CwaResourceMeta = {

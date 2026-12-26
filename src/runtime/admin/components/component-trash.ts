@@ -5,12 +5,20 @@ import type { ComponentUsage } from '#cwa/admin/components/component-usage'
 import { trashRefusal } from '#cwa/admin/components/trash-words'
 import { selectWhenShown } from '#cwa/admin/editing/action-focus'
 import { useCwaToast } from '#cwa/composables/cwa-toast'
+import { CwaActionStopped } from '#cwa/events/cwa-events'
 
 const TOAST_MS = 10_000
 
 interface TrashedPlace {
   position: string
   group?: string
+  component?: string
+}
+
+export async function restoreFromTrash($cwa: Cwa, position: string, component?: string) {
+  const action = { iri: component ?? position, targetIri: position, from: 'trash' as const }
+  await $cwa.events.run({ name: 'restore', ...action }, () => restorePosition($cwa, position))
+  $cwa.events.tell('cwa:resource:restored', action)
 }
 
 export function hasTrash($cwa: Cwa): Promise<boolean> {
@@ -40,6 +48,7 @@ export function useComponentTrash($cwa: Cwa) {
 
   async function trash(position: string): Promise<TrashedPlace | undefined> {
     const group: string | undefined = resources.getResource(position).value?.data?.componentGroup
+    const component: string | undefined = resources.getResource(position).value?.data?.component
     let undoable = true
     await write(group, async () => {
       try {
@@ -54,12 +63,12 @@ export function useComponentTrash($cwa: Cwa) {
       manager.removeResource({ resource: position })
       isOnScreen(group) && await manager.refreshEndpoints([group]).catch(() => undefined)
     })
-    return undoable ? { position, group } : undefined
+    return undoable ? { position, group, component } : undefined
   }
 
-  async function putBack({ position, group }: TrashedPlace) {
+  async function putBack({ position, group, component }: TrashedPlace) {
     await write(group, async () => {
-      await restorePosition($cwa, position)
+      await restoreFromTrash($cwa, position, component)
       if (isOnScreen(group)) {
         await manager.refreshEndpoints([position, group]).catch(() => undefined)
         await manager.refreshComponentGroupOrder(group)
@@ -76,13 +85,20 @@ export function useComponentTrash($cwa: Cwa) {
         restored.push(place)
       }
       catch (error) {
+        if (error instanceof CwaActionStopped) {
+          console.warn(error.message)
+          continue
+        }
         refusal ??= trashRefusal(error).text
       }
     }
     const shown = restored.find(place => isOnScreen(place.group))
     shown && $cwa.admin.isEditing && selectWhenShown($cwa, shown.position)
-    if (!refusal) {
+    if (!refusal && restored.length === places.length) {
       toast.show({ tone: 'success', title: `“${name}” restored` })
+      return
+    }
+    if (!refusal && !restored.length) {
       return
     }
     toast.show({

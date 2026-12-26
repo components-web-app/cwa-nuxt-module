@@ -198,6 +198,16 @@ describe('CwaUiInput (#459)', () => {
       await wrapper.find('input').setValue('typed')
       expect(value.value).toBe('typed')
     })
+    test('while another window deletes its component it is read-only and says "This component is being deleted." (#858)', () => {
+      cwa.current = { services: new CwaServices() }
+      const model = { model: ref('stored'), remoteChange: { value: undefined }, busy: ref<'beingDeleted'>('beingDeleted') }
+      const wrapper = mount(Input, { props: { label: 'Title', model }, attachTo: document.body })
+      const input = wrapper.find('input')
+      expect(input.attributes('readonly')).toBeDefined()
+      const described = (input.attributes('aria-describedby') ?? '').split(' ').map(id => document.getElementById(id)?.textContent ?? '').join(' ')
+      expect(described).toContain('This component is being deleted.')
+      expect(described).not.toContain('Deleting…')
+    })
   })
 
   describe('a value the browser filled into the server-rendered input before hydration (#386)', () => {

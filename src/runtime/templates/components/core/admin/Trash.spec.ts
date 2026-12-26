@@ -7,6 +7,8 @@ import Trash from './Trash.vue'
 import type { BinEntry } from '#cwa/api/reports/component-bin'
 import * as cwaComposable from '#cwa/composables/cwa'
 import { httpError } from '../../../../../../test/utils/http-error'
+import { CwaEvents } from '#cwa/events/cwa-events'
+import { CWA_EVENTS } from '#cwa/events/event-map'
 
 const { confirm, show, chooseNewPlace } = vi.hoisted(() => ({ confirm: vi.fn(), show: vi.fn(), chooseNewPlace: vi.fn() }))
 vi.mock('#cwa/composables/cwa-confirm', () => ({ useCwaConfirm: () => confirm }))
@@ -51,7 +53,8 @@ async function setup(stored: BinEntry[], { refuse, total, path = '/_cwa/settings
     writes.push(`${method} ${requested}`)
     entries = entries.filter(item => !requested.startsWith(item.position))
   })
-  vi.spyOn(cwaComposable, 'useCwa').mockImplementation(() => ({ cwaFetch: { fetch } }) as never)
+  const events = new CwaEvents(CWA_EVENTS)
+  vi.spyOn(cwaComposable, 'useCwa').mockImplementation(() => ({ cwaFetch: { fetch }, events }) as never)
   const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:any(.*)', component: { render: () => null } }] })
   await router.push(path)
   const wrapper = mount(Trash, { attachTo: document.body, global: { provide: { [routerKey as symbol]: router } } })
@@ -60,6 +63,7 @@ async function setup(stored: BinEntry[], { refuse, total, path = '/_cwa/settings
   return {
     wrapper,
     router,
+    events,
     writes,
     reads,
     rows,
@@ -105,6 +109,22 @@ describe('Trash', () => {
     expect(wrapper.text()).toContain('Pages, page data and any component that page data holds are permanently deleted straight away.')
     expect(wrapper.get('[data-testid="trash-empty"]').text()).toBe('Trash is empty.')
     expect(wrapper.find('[data-testid="trash-count"]').exists()).toBe(false)
+  })
+
+  test('Restore is told as a restore from Trash of its component at its position, after its POST', async () => {
+    const { events, writes, press } = await setup([entry('1')])
+    const told: unknown[] = []
+    events.on('cwa:resource:restored', payload => told.push([payload, writes.length]))
+    await press('restore')
+    expect(told).toEqual([[{ iri: '/component/texts/1', targetIri: '/_/component_positions/1', from: 'trash' }, 1]])
+  })
+
+  test('a Restore a wrapper stops sends nothing and shows no refusal, as a cancel would', async () => {
+    const { events, writes, press, rows } = await setup([entry('1')])
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    events.wrap('restore', async () => undefined)
+    await press('restore')
+    expect([writes, rows()[0]!.get('[data-testid="trash-refusal"]').text(), show.mock.calls.length, warn.mock.calls.length]).toEqual([[], '', 0, 1])
   })
 
   test('Restore puts it back, reads the list again, moves focus to the next item and links to its page', async () => {

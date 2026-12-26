@@ -64,7 +64,6 @@ export default class FetchStatusManager {
 
   private readonly routeCacheLimit: number
   private readonly nuxtApp: NuxtApp
-  private readonly incompleteRender: { handler?: () => void } = {}
   private readonly backgroundFetchLastGoodStates = new Map<string, CwaResourceApiStateSuccess>()
 
   private readonly startStates = new Map<string, CwaResourceApiStateSuccess>()
@@ -76,6 +75,7 @@ export default class FetchStatusManager {
     resourcesStoreDefinition: ResourcesStore,
     routeCacheLimit: number | undefined,
     nuxtApp: NuxtApp,
+    private readonly markUnstorable: () => void = () => {},
   ) {
     this.mercure = mercure
     this.apiDocumentation = apiDocumentation
@@ -83,10 +83,6 @@ export default class FetchStatusManager {
     this._resourcesStore = resourcesStoreDefinition.useStore()
     this.routeCacheLimit = routeCacheLimit ?? 200
     this.nuxtApp = nuxtApp
-  }
-
-  public onIncompleteRender(handler: () => void) {
-    this.incompleteRender.handler = handler
   }
 
   public async getFetchedCurrentResource(iri: string, timeout?: number): Promise<CwaResource | undefined> {
@@ -101,7 +97,7 @@ export default class FetchStatusManager {
     const getResolvedResource = new Promise<CwaResource | undefined>((resolve) => {
       const tooLongTimeout = setTimeout(() => {
         logger.warn(`Timed out ${timeout}ms waiting to fetch current resource '${iri}' in pending API state.`)
-        this.incompleteRender.handler?.()
+        this.markUnstorable()
         resolve(undefined)
       }, timeout)
 
@@ -240,7 +236,7 @@ export default class FetchStatusManager {
         logger.warn(`[CWA] The layout '${event.resource}' this page names could not be loaded, so the default layout is shown.`, error)
       }
       if (isPrimaryResource || !isClientErrorStatus(error?.statusCode)) {
-        this.incompleteRender.handler?.()
+        this.markUnstorable()
       }
       this.resourcesStore.setResourceFetchError({
         iri: event.resource,

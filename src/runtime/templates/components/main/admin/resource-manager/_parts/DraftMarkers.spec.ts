@@ -11,6 +11,7 @@ import { axe } from '../../../../../../../../test/utils/axe'
 import type Cwa from '#cwa/cwa'
 import { CwaServices } from '#cwa/cwa-services'
 import { elementAt } from '../../../../../../../../test/utils/element-at'
+import { fakeAdmin } from '../../../../../../../../test/utils/fake-admin'
 
 const app = vi.hoisted(() => ({ container: undefined as HTMLElement | undefined }))
 
@@ -35,7 +36,7 @@ function focusableAt(top: number, parent: HTMLElement = document.body) {
 }
 
 function setup(selected?: { iri: string, domElements: Ref<HTMLElement[]> }) {
-  const handlers = new Set<() => void>()
+  const { admin } = fakeAdmin()
   const state = reactive({
     selected,
     publishable: { [LIVE]: { published: true, publishedAt: '2020-01-01T00:00:00.000Z' }, [DRAFT]: { published: false }, [PLAIN]: undefined, [POSITION]: { published: false } } as Record<string, Publishable | undefined>,
@@ -44,8 +45,8 @@ function setup(selected?: { iri: string, domElements: Ref<HTMLElement[]> }) {
   const cwa = {
     services: new CwaServices(),
     admin: {
+      ...admin,
       resourceStackManager: { currentStackItem: computed(() => state.selected), selectFromModule },
-      eventBus: { on: (_: string, handler: () => void) => handlers.add(handler), off: (_: string, handler: () => void) => handlers.delete(handler) },
     },
     resources: {
       getResource: (iri: string) => computed(() => iri in state.publishable ? { data: { '@id': iri, '_metadata': { publishable: state.publishable[iri] } } } : undefined),
@@ -54,7 +55,7 @@ function setup(selected?: { iri: string, domElements: Ref<HTMLElement[]> }) {
     },
   } as unknown as Cwa
   vi.spyOn(cwaComposable, 'useCwa').mockReturnValue(cwa)
-  return { cwa, state, selectFromModule, handlers }
+  return { cwa, state, selectFromModule, admin }
 }
 
 const dots = () => [...document.querySelectorAll<HTMLElement>('[data-testid="draft-marker"]')]
@@ -205,7 +206,7 @@ describe('DraftMarkers (#531)', () => {
   })
 
   test('a draft hidden by the page, or cut off by a scrolling or collapsed parent, has no dot until it shows', async () => {
-    const { cwa, handlers } = setup()
+    const { cwa, admin } = setup()
     const hidden = focusableAt(0)
     hidden.style.display = 'none'
     const panel = document.createElement('div')
@@ -224,7 +225,7 @@ describe('DraftMarkers (#531)', () => {
     expect(dots().map(dot => dot.style.top)).toEqual(['107px'])
 
     hidden.style.display = ''
-    handlers.forEach(handler => handler())
+    admin.redrawFocus()
     await nextTick()
     expect(dots()).toHaveLength(2)
   })
@@ -273,15 +274,17 @@ describe('DraftMarkers (#531)', () => {
   })
 
   test('leaves nothing behind when edit mode ends', async () => {
-    const { cwa, handlers } = setup()
+    const { cwa, admin } = setup()
+    const stopRedraw = vi.fn()
+    admin.onRedrawFocus.mockReturnValueOnce(stopRedraw)
     const draft = focusableAt(0)
     registerInstance(cwa, DRAFT, ref([draft]))
     await mountMarkers()
-    expect(handlers.size).toBe(1)
+    expect(admin.onRedrawFocus).toHaveBeenCalledTimes(1)
 
     wrapper!.unmount()
     expect(dots()).toHaveLength(0)
     expect(draft.hasAttribute('aria-describedby')).toBe(false)
-    expect(handlers.size).toBe(0)
+    expect(stopRedraw).toHaveBeenCalledTimes(1)
   })
 })

@@ -9,7 +9,8 @@ import { isNewResource } from '#cwa/storage/stores/resources/state'
 import { hasTrash, trashablePositions, useComponentTrash } from '#cwa/admin/components/component-trash'
 import { fetchComponentUsage } from '#cwa/admin/components/component-usage'
 import type { ComponentUsage } from '#cwa/admin/components/component-usage'
-import type { CwaConfirmLine } from '#cwa/types/confirm'
+import type { CwaConfirmChoice, CwaConfirmLine } from '#cwa/types/confirm'
+import { announceRemoving } from '#cwa/admin/realtime/remote-deleting'
 import CwaUiBadge from '#cwa/templates/components/ui/Badge.vue'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import CwaUiInput from '#cwa/templates/components/ui/Input.vue'
@@ -18,6 +19,8 @@ import CwaUiManagerRowDivider from '#cwa/templates/components/ui/ManagerRowDivid
 import CwaUiManagerTab from '#cwa/templates/components/ui/ManagerTab.vue'
 import { EARLIER_VERSION, publishBlocked } from '#cwa/admin/publish-permission'
 import { cantUndo } from '#cwa/admin/dialogs/cant-undo'
+import { unlessStopped } from '#cwa/events/cwa-events'
+import type { CwaAction } from '#cwa/events/event-map'
 
 const { exposeMeta, iri, $cwa, resource } = useCwaResourceManagerTab({
   name: 'Info',
@@ -92,7 +95,7 @@ function deleteLines(total: number, here: boolean, draft: DraftState, trash: Tra
   return [...lines.map(text => ({ text })), ...(undo ? [cantUndo(undo)] : [])]
 }
 
-async function chooseDelete(componentIri: string, total: number, here: boolean, draft: DraftState, trash: TrashChoice): Promise<DeleteChoice | undefined> {
+async function chooseDelete(componentIri: string, total: number, here: boolean, draft: DraftState, trash: TrashChoice, work: (choice: DeleteChoice) => Promise<void>) {
   const { confirmChoice, editingNotice } = await import('#cwa/admin/dialogs/resource-confirm')
   const notice = await editingNotice($cwa, componentIri)
   const shared = total > 1
@@ -101,7 +104,8 @@ async function chooseDelete(componentIri: string, total: number, here: boolean, 
   const state = draft === 'live' ? 'has unpublished changes' : draft === 'never' ? 'has never been published' : undefined
   const slots = { extra: choices[0], alternative: choices[1], go: draft === 'live' ? 'all' : undefined }
   const refused = Object.fromEntries(Object.entries(slots).filter(([, chosen]) => chosen === 'here' || chosen === 'all').map(([slot]) => [slot, blocked.value]))
-  const choice = await confirmChoice(vueApp, {
+  const chosen = (choice: CwaConfirmChoice): DeleteChoice => choice === 'extra' ? choices[0]! : choice === 'alternative' ? choices[1]! : 'all'
+  await confirmChoice(vueApp, {
     title: 'Delete this component?',
     description: shared ? `It is used in ${total} places${state ? ` and ${state}` : ''}.` : `It ${state}.`,
     keep: 'Cancel',
@@ -114,8 +118,8 @@ async function chooseDelete(componentIri: string, total: number, here: boolean, 
       ...deleteLines(total, here, draft, trash),
     ],
     ...(blocked.value ? { blocked: refused } : {}),
+    work: choice => work(chosen(choice)),
   })
-  return choice === 'go' ? 'all' : choice === 'extra' ? choices[0] : choice === 'alternative' ? choices[1] : undefined
 }
 
 function removeFromLocation(positionIri: string, groupIri?: string) {
@@ -137,52 +141,115 @@ function removeFromLocation(positionIri: string, groupIri?: string) {
   }, true))
 }
 
-async function deleteEverywhere(componentIri: string, liveIri: string | undefined, refreshEndpoints: string[]) {
-  if (!liveIri) {
-    return $cwa.resourcesManager.deleteResource({ endpoint: componentIri, refreshEndpoints }, true)
-  }
-  await $cwa.resourcesManager.deleteResource({ endpoint: componentIri, refreshEndpoints: [] }, true)
-  if ($cwa.resources.getResource(componentIri).value?.data) {
-    return false
-  }
-  return $cwa.resourcesManager.deleteResource({ endpoint: liveIri, refreshEndpoints }, true)
+function lateDrafts(liveIri: string, linked: Set<string>, refreshEndpoints: string[]) {
+  const components = refreshEndpoints
+    .filter(at => getResourceTypeFromIri(at) === CwaResourceTypes.COMPONENT_POSITION)
+    .map(at => $cwa.resources.getResource(at).value?.data)
+    .filter(position => position && !position.pageDataProperty)
+    .map(position => position?.component)
+    .filter((component): component is string => typeof component === 'string' && component !== liveIri)
+  return [...new Set(components)].filter(component => linked.has(component) || $cwa.resources.getResource(component).value?.data?.publishedResource === liveIri)
 }
 
-async function deleteSelected(componentIri: string) {
+async function deleteEverywhere(draftIri: string | undefined, live: string) {
+  const draft = draftIri ?? $cwa.resources.findAllPublishableIris(live).find(at => at !== live)
+  const refreshEndpoints = $cwa.resources.getRefreshEndpointsForDelete(live)
+  if (draft) {
+    await $cwa.resourcesManager.deleteResource({ endpoint: draft, refreshEndpoints: [] }, true)
+    if ($cwa.resources.getResource(draft).value?.data) {
+      return false
+    }
+  }
+  const linked = new Set<string>()
+  const stopLinking = watch(() => $cwa.resources.findAllPublishableIris(live), iris => iris.forEach(at => at !== live && at !== draft && linked.add(at)), { immediate: true, flush: 'sync' })
+  const result = await $cwa.resourcesManager.deleteResource({ endpoint: live, refreshEndpoints }, true).finally(stopLinking)
+  if (result === false) {
+    return false
+  }
+  for (const late of lateDrafts(live, linked, refreshEndpoints)) {
+    await $cwa.resourcesManager.deleteResource({ endpoint: late, refreshEndpoints }, true)
+  }
+  return result
+}
+
+type DeleteOutcome = false | { gone: true } | { keptLive: string } | { removedPosition: string }
+
+function gone(result: unknown): DeleteOutcome {
+  return result === false ? false : { gone: true }
+}
+
+async function whileDeleting(componentIri: string, tellOthers: boolean, action: CwaAction & { name: 'delete' }, work: () => Promise<DeleteOutcome>) {
+  const release = $cwa.resourcesManager.holdEdits(componentIri, 'deleting')
+  const ended = tellOthers && getResourceTypeFromIri(componentIri) === CwaResourceTypes.COMPONENT ? announceRemoving($cwa, componentIri, !!action.recoverable) : undefined
+  try {
+    return await $cwa.events.run(action, async () => {
+      await $cwa.resourcesManager.settleAll(componentIri).catch(() => undefined)
+      return await work()
+    }, { refused: outcome => outcome === false }).catch(unlessStopped(false as const))
+  }
+  finally {
+    release()
+    ended?.()
+  }
+}
+
+async function deleteSelected(componentIri: string): Promise<DeleteOutcome> {
   const positionIri = $cwa.admin.resourceStackManager.getClosestStackItemByType(CwaResourceTypes.COMPONENT_POSITION)
   const used = isPersistedComponent.value ? await fetchComponentUsage($cwa, componentIri) : undefined
   const total = used?.total ?? 0
   const trashable = total && !blocked.value && await hasTrash($cwa) ? trashablePositions(used) : new Set<string>()
   const trash = { here: !!positionIri && trashable.has(positionIri), all: total > 0 && trashable.size === total }
   const name = $cwa.admin.resourceStackManager.currentStackItem.value?.displayName || 'Component'
-  const refreshEndpoints = $cwa.resources.getRefreshEndpointsForDelete(componentIri)
   const publishedResource = resource.value?.data?.publishedResource
-  const liveIri = getPublishedResourceState(resource.value ?? {}) === false && typeof publishedResource === 'string' ? publishedResource : undefined
+  const isDraft = getPublishedResourceState(resource.value ?? {}) === false
+  const liveIri = isDraft && typeof publishedResource === 'string' ? publishedResource : undefined
+  const draftIri = isDraft ? componentIri : $cwa.resources.findAllPublishableIris(componentIri).find(at => at !== componentIri)
+  const live = liveIri ?? (isDraft ? undefined : componentIri)
   const here = !!positionIri && total > 1
-  const draft: DraftState = liveIri ? 'live' : getPublishedResourceState(resource.value ?? {}) === false ? 'never' : undefined
+  const draft: DraftState = live && draftIri ? 'live' : isDraft ? 'never' : undefined
+
+  const run = async (choice: DeleteChoice): Promise<DeleteOutcome> => {
+    if (choice === 'all' && trash.all) {
+      return gone(await moveToTrash(componentIri, name, [...trashable]))
+    }
+    if (choice === 'all') {
+      return gone(live ? await deleteEverywhere(draftIri, live) : await $cwa.resourcesManager.deleteResource({ endpoint: componentIri, refreshEndpoints: $cwa.resources.getRefreshEndpointsForDelete(componentIri) }, true))
+    }
+    if (choice === 'draft' && live && draftIri) {
+      await $cwa.resourcesManager.deleteResource({ endpoint: draftIri, refreshEndpoints: $cwa.resources.getRefreshEndpointsForDelete(draftIri) }, true)
+      return { keptLive: live }
+    }
+    if (choice === 'here' && positionIri) {
+      const removed = trash.here
+        ? await moveToTrash(componentIri, name, [positionIri])
+        : await removeFromLocation(positionIri, $cwa.admin.resourceStackManager.getClosestStackItemByType(CwaResourceTypes.COMPONENT_GROUP))
+      return removed === false ? false : { removedPosition: positionIri }
+    }
+    return false
+  }
+  const done: { outcome: DeleteOutcome } = { outcome: false }
+  const actionOf = (choice: DeleteChoice) => {
+    const targetIri = choice === 'draft' ? draftIri : choice === 'here' ? positionIri : componentIri
+    const recoverable = choice === 'all' ? trash.all : choice === 'here' && trash.here
+    return { name: 'delete' as const, iri: live ?? componentIri, targetIri: targetIri ?? componentIri, recoverable }
+  }
+  const work = async (choice: DeleteChoice) => {
+    const { name: _name, ...action } = actionOf(choice)
+    done.outcome = await whileDeleting(componentIri, choice !== 'here', { name: 'delete', ...action }, () => run(choice))
+    done.outcome === false || $cwa.events.tell('cwa:resource:deleted', action)
+  }
+
   if (trash.all && !here && draft !== 'live') {
-    return moveToTrash(componentIri, name, [...trashable])
+    await work('all')
   }
-  if (!here && !draft) {
-    return $cwa.resourcesManager.deleteResource({ endpoint: componentIri, refreshEndpoints })
+  else if (!here && !draft) {
+    const { confirmResourceAction } = await import('#cwa/admin/dialogs/resource-confirm')
+    await confirmResourceAction(vueApp, 'delete', componentIri, () => work('all'))
   }
-  const choice = await chooseDelete(componentIri, total, here, draft, trash)
-  if (choice === 'all' && trash.all) {
-    return moveToTrash(componentIri, name, [...trashable])
+  else {
+    await chooseDelete(componentIri, total, here, draft, trash, work)
   }
-  if (choice === 'all') {
-    return deleteEverywhere(componentIri, liveIri, refreshEndpoints)
-  }
-  if (choice === 'draft') {
-    return $cwa.resourcesManager.deleteResource({ endpoint: componentIri, refreshEndpoints }, true)
-  }
-  if (choice === 'here' && positionIri && trash.here) {
-    return moveToTrash(componentIri, name, [positionIri])
-  }
-  if (choice === 'here' && positionIri) {
-    return removeFromLocation(positionIri, $cwa.admin.resourceStackManager.getClosestStackItemByType(CwaResourceTypes.COMPONENT_GROUP))
-  }
-  return false
+  return done.outcome
 }
 
 async function handleDelete() {
@@ -197,16 +264,35 @@ async function handleDelete() {
   }
 
   disableButton.value = true
-  const release = $cwa.resourcesManager.holdEdits(iri.value, 'deleting')
+  const stackManager = $cwa.admin.resourceStackManager
   try {
-    await $cwa.resourcesManager.settleAll(iri.value)
-    const result = iri.value ? await deleteSelected(iri.value) : false
-    if (result !== false) {
+    const deleting = iri.value
+    const deleted = new Set($cwa.resources.findAllPublishableIris(deleting))
+    const deletedPositions = new Set<string>([...deleted].flatMap(at => $cwa.resources.getResource(at).value?.data?.componentPositions ?? []))
+    const result = await deleteSelected(deleting)
+    if (!result) {
+      return
+    }
+    const current = stackManager.currentStackItem.value?.iri
+    const selectsComponent = !!current && deleted.has(current)
+    const selectsDeleted = selectsComponent || (!!current && deletedPositions.has(current))
+    if ('keptLive' in result && result.keptLive === deleting) {
+      stackManager.forcePublishedVersion.value = undefined
+      return
+    }
+    if ('keptLive' in result && !$cwa.resources.getResource(deleting).value?.data) {
+      stackManager.followPublished(deleting, result.keptLive)
+      if (selectsComponent) {
+        stackManager.forcePublishedVersion.value = undefined
+      }
+      return
+    }
+    const removedHere = 'removedPosition' in result && stackManager.getClosestStackItemByType(CwaResourceTypes.COMPONENT_POSITION) === result.removedPosition
+    if ('removedPosition' in result ? removedHere : selectsDeleted) {
       $cwa.admin.emptyStack()
     }
   }
   finally {
-    release()
     disableButton.value = false
   }
 }

@@ -59,11 +59,12 @@ export async function confirmChoice(app: App, options: ConfirmChoiceOptions): Pr
   return data === 'extra' || data === 'alternative' ? data : 'go'
 }
 
-export async function confirmResourceAction(app: App, action: keyof typeof confirmations | CwaConfirmOptions, iri?: string) {
+export async function confirmResourceAction(app: App, action: keyof typeof confirmations | CwaConfirmOptions, iri?: string, work?: CwaConfirmOptions['work']) {
   const $cwa = iri ? app.config.globalProperties.$cwa as Cwa | undefined : undefined
   const notice = iri && $cwa ? await editingNotice($cwa, iri) : undefined
   const data = action === 'delete' && iri ? $cwa?.resources?.getResource(iri).value?.data : undefined
   const isDraftOfLive = data?._metadata?.publishable?.published === false && !!data.publishedResource
-  const options = isDraftOfLive ? discardDraft : typeof action === 'string' ? confirmations[action] : action
+  const chosen = isDraftOfLive ? discardDraft : typeof action === 'string' ? confirmations[action] : action
+  const options = work ? { ...chosen, work } : chosen
   return !!await confirmChoice(app, notice ? { ...options, lines: [{ text: notice }, ...(options.lines ?? [])] } : options)
 }

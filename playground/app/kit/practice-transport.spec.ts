@@ -60,7 +60,7 @@ describe('the In practice transport answers the real admin chrome from the fake 
       usage: () => ({ total: 1, positionCount: 1, pageDataCount: 0 }),
       peer: { clientId: 'kit-mia', userId: '/_/users/mia' },
     })
-    await expect(lookup('/_/collaboration_states/1')).rejects.toMatchObject({ statusCode: 404, response: { status: 404 } })
+    await expect(lookup('/component/unknown/1')).rejects.toMatchObject({ statusCode: 404, response: { status: 404 } })
   })
 
   test('a GET answers with a copy, so a reload of a stored resource reaches the watchers that wait for it', async () => {

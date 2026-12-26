@@ -1,16 +1,16 @@
 import { execFileSync, spawn } from 'node:child_process'
 import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
-import { createServer } from 'node:net'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { buildNuxt, loadNuxt } from '@nuxt/kit'
 import { startStubApi } from './stub-api.mjs'
+import { freePort } from './free-port.mjs'
 
 const fixtures = fileURLToPath(new URL('../fixtures/layers', import.meta.url))
 const site = join(fixtures, 'site')
 const modules = join(site, 'node_modules')
-const apiPort = 45541
-const appPort = 45542
+const apiPort = await freePort()
+const appPort = await freePort()
 const appBase = `http://127.0.0.1:${appPort}`
 
 let stub
@@ -39,15 +39,6 @@ function installTheme() {
   cpSync(join(fixtures, 'parts'), join(scope, 'parts'), { recursive: true })
   mkdirSync(join(modules, '@fixture'), { recursive: true })
   symlinkSync(installed, join(modules, '@fixture/theme'), 'dir')
-}
-
-function assertPortFree(port) {
-  return new Promise((resolve, reject) => {
-    const server = createServer()
-    server.once('error', () => reject(new Error(`Port ${port} is already in use.`)))
-    server.once('listening', () => server.close(() => resolve()))
-    server.listen(port, '127.0.0.1')
-  })
 }
 
 function constantOf(source, name) {
@@ -181,8 +172,6 @@ async function waitForApp() {
 
 async function checkBuild() {
   execFileSync('pnpm', ['exec', 'nuxi', 'build', site], { stdio: ['ignore', 'ignore', 'inherit'] })
-  await assertPortFree(apiPort)
-  await assertPortFree(appPort)
   stub = await startStubApi(apiPort)
   const apiUrl = `http://127.0.0.1:${apiPort}/_api`
   app = spawn(process.execPath, [join(site, '.output/server/index.mjs')], {

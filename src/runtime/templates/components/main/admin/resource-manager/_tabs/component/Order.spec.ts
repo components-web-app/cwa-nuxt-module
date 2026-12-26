@@ -5,11 +5,12 @@ import { computed, nextTick, ref } from 'vue'
 import { axe } from '../../../../../../../../../test/utils/axe'
 import Order from './Order.vue'
 import CwaUiNumber from '#cwa/templates/components/ui/Number.vue'
+import { fakeAdmin } from '../../../../../../../../../test/utils/fake-admin'
 
 const requestCount = ref(0)
 const displayNumber = ref(2)
 const syncingNumber = ref<number | undefined>()
-const emit = vi.fn()
+const { admin } = fakeAdmin()
 const reorderFailed = ref(false)
 const retry = vi.fn()
 const dismiss = vi.fn()
@@ -19,11 +20,11 @@ vi.mock('#cwa/composables/cwa-resource-manager-tab', () => ({
   useCwaResourceManagerTab: () => ({
     $cwa: {
       admin: {
+        ...admin,
         resourceStackManager: {
           getClosestStackItemByType: (type: string) => type === 'COMPONENT_POSITION' ? '/_/component_positions/p1' : '/_/component_groups/g1',
           currentIri: ref('/component/c1'),
         },
-        eventBus: { emit },
       },
       resources: {
         getPositionSortDisplayNumber: () => displayNumber.value,
@@ -52,7 +53,7 @@ function positionLine(wrapper: ReturnType<typeof mount>) {
 
 describe('Order tab on the kit (#400, #459)', () => {
   afterEach(() => {
-    emit.mockReset()
+    admin.reorder.mockClear()
     requestCount.value = 0
     displayNumber.value = 2
     syncingNumber.value = undefined
@@ -67,11 +68,11 @@ describe('Order tab on the kit (#400, #459)', () => {
     const wrapper = mount(Order)
 
     await step(wrapper, 'Move up').trigger('click')
-    expect(emit).toHaveBeenCalledWith('reorder', { positionIri: '/_/component_positions/p1', location: 1 })
+    expect(admin.reorder).toHaveBeenCalledWith({ positionIri: '/_/component_positions/p1', location: 1 })
     displayNumber.value = 1
     await nextTick()
     await step(wrapper, 'Move down').trigger('click')
-    expect(emit).toHaveBeenLastCalledWith('reorder', { positionIri: '/_/component_positions/p1', location: 2 })
+    expect(admin.reorder).toHaveBeenLastCalledWith({ positionIri: '/_/component_positions/p1', location: 2 })
   })
 
   test('the position is bounded by the group: the first cannot move up and says why, and an out-of-range number snaps to the last', async () => {
@@ -81,13 +82,13 @@ describe('Order tab on the kit (#400, #459)', () => {
     expect(step(wrapper, 'Move up').attributes('aria-disabled')).toBe('true')
     expect(step(wrapper, 'Move up').attributes('title')).toBe('Already first in this group')
     await step(wrapper, 'Move up').trigger('click')
-    expect(emit).not.toHaveBeenCalled()
+    expect(admin.reorder).not.toHaveBeenCalled()
 
     const input = wrapper.get('input[role="spinbutton"]')
     expect(input.attributes('aria-valuemax')).toBe('3')
     await input.setValue('9')
     await input.trigger('blur')
-    expect(emit).toHaveBeenCalledWith('reorder', { positionIri: '/_/component_positions/p1', location: 3 })
+    expect(admin.reorder).toHaveBeenCalledWith({ positionIri: '/_/component_positions/p1', location: 3 })
   })
 
   test('the position shows saving on its edge line while the new order syncs, then saved', async () => {
@@ -148,6 +149,6 @@ describe('Order tab on the kit (#400, #459)', () => {
 
     expect(wrapper.findComponent(CwaUiNumber).props()).toMatchObject({ disabled: true, disabledReason: 'Someone who can publish needs to do this.' })
     await step(wrapper, 'Move up').trigger('click')
-    expect(emit).not.toHaveBeenCalled()
+    expect(admin.reorder).not.toHaveBeenCalled()
   })
 })

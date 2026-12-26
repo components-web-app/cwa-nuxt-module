@@ -6,6 +6,7 @@ import { renderToString } from 'vue/server-renderer'
 import ResourceLoader from './ResourceLoader.vue'
 import { CwaResourceApiStatuses } from '#cwa/storage/stores/resources/state'
 import * as cwaComposables from '#cwa/composables/cwa'
+import { fakeAdmin } from '../../../../../test/utils/fake-admin'
 
 const styleClasses = vi.hoisted(() => ({ CwaComponentHero: { wide: 'w-full' } }))
 vi.mock('#build/cwa-styles', () => ({ styleClasses }))
@@ -18,13 +19,14 @@ const missingPage = { '@type': 'Page', 'uiComponent': 'CwaPageLanding' }
 
 describe('ResourceLoader when the app has no component for the resource (#563)', () => {
   let app: App | undefined
-  const emit = vi.fn()
+  const { admin, events } = fakeAdmin()
 
   function create(data: Record<string, unknown>, registered: string[], isAdmin: boolean, iri = HERO, componentPrefix = 'CwaComponent') {
     // @ts-expect-error
     vi.spyOn(cwaComposables, 'useCwa').mockImplementation(() => ({
       auth: { user: undefined, signedIn: ref(false), canEdit: computed(() => isAdmin) },
-      admin: { eventBus: { emit } },
+      admin,
+      events,
       resources: { getResource: () => ref({ data, apiState: { status: CwaResourceApiStatuses.SUCCESS } }) },
       isStaticRender: false,
     }))
@@ -56,7 +58,6 @@ describe('ResourceLoader when the app has no component for the resource (#563)',
     document.body.innerHTML = ''
     vi.restoreAllMocks()
     warn.mockClear()
-    emit.mockClear()
   })
 
   test('a visitor gets the component\'s default UI, with its own styles, for a missing UI variant', async () => {
@@ -95,7 +96,7 @@ describe('ResourceLoader when the app has no component for the resource (#563)',
   test('the warning makes the manager read the component\'s elements again, so an admin can select and delete it', async () => {
     await hydrate({ '@type': 'Hero' }, [], true)
 
-    expect(emit).toHaveBeenCalledExactlyOnceWith('componentUpdated', HERO)
+    expect(admin.componentUpdated).toHaveBeenCalledExactlyOnceWith(HERO)
   })
 
   test('the server logs what is missing, as no visitor is told', async () => {

@@ -9,6 +9,7 @@ import { registerInstance, unregisterInstance } from '#cwa/admin/editing/managea
 import type Cwa from '#cwa/cwa'
 import { CwaServices } from '#cwa/cwa-services'
 import { elementAt } from '../../../../../../../../test/utils/element-at'
+import { fakeAdmin } from '../../../../../../../../test/utils/fake-admin'
 
 const appContainer = vi.hoisted(() => ({ element: undefined as HTMLElement | undefined }))
 
@@ -29,20 +30,13 @@ function register(cwa: Cwa, iri: string, elements: Ref<HTMLElement[]>) {
 }
 
 function mockCwa(selected: { iri: string, domElements: Ref<HTMLElement[]> } | undefined) {
-  const handlers: Record<string, Set<() => void>> = {}
+  const { admin } = fakeAdmin()
   const state = reactive({ selected, pageIri: '/_/pages/home', loading: false })
   const cwa = {
     services: new CwaServices(),
     admin: {
+      ...admin,
       resourceStackManager: { currentStackItem: computed(() => state.selected) },
-      eventBus: {
-        on: vi.fn((event: string, handler: () => void) => {
-          (handlers[event] ??= new Set()).add(handler)
-        }),
-        off: vi.fn((event: string, handler: () => void) => {
-          handlers[event]?.delete(handler)
-        }),
-      },
     },
     resources: {
       findAllPublishableIris: vi.fn((iri: string) => [COMPONENT, DRAFT].includes(iri) ? [COMPONENT, DRAFT] : [iri]),
@@ -51,7 +45,7 @@ function mockCwa(selected: { iri: string, domElements: Ref<HTMLElement[]> } | un
     },
   } as unknown as Cwa
   vi.spyOn(cwaComposable, 'useCwa').mockReturnValue(cwa)
-  return { cwa, state, emit: (event: string) => handlers[event]?.forEach(handler => handler()) }
+  return { cwa, state, admin }
 }
 
 function outlines(wrapper: ReturnType<typeof mount>) {
@@ -163,7 +157,7 @@ describe('SharedInstancesHighlight', () => {
 
   test.each(['redrawFocus', 'resize'])('redraws on %s', async (trigger) => {
     const selectedElements = ref([elementAt({ top: 10, left: 20, right: 120, bottom: 60 })])
-    const { cwa, emit } = mockCwa({ iri: COMPONENT, domElements: selectedElements })
+    const { cwa, admin } = mockCwa({ iri: COMPONENT, domElements: selectedElements })
     register(cwa, COMPONENT, selectedElements)
     const copy = elementAt({ top: 300, left: 40, right: 240, bottom: 380 })
     register(cwa, COMPONENT, ref([copy]))
@@ -175,7 +169,7 @@ describe('SharedInstancesHighlight', () => {
       window.dispatchEvent(new Event('resize'))
     }
     else {
-      emit('redrawFocus')
+      admin.redrawFocus()
     }
     await nextTick()
 
@@ -198,14 +192,16 @@ describe('SharedInstancesHighlight', () => {
   })
 
   test('stops listening once unmounted', async () => {
-    const { cwa } = mockCwa(undefined)
+    const { admin } = mockCwa(undefined)
+    const stopRedraw = vi.fn()
+    admin.onRedrawFocus.mockReturnValueOnce(stopRedraw)
     const removeSpy = vi.spyOn(window, 'removeEventListener')
     const wrapper = mount(SharedInstancesHighlight, { global: { stubs: { teleport: true } } })
-    const [[, redrawHandler]] = vi.mocked(cwa.admin.eventBus.on).mock.calls as any
+    const [[redrawHandler]] = admin.onRedrawFocus.mock.calls
 
     wrapper.unmount()
 
-    expect(cwa.admin.eventBus.off).toHaveBeenCalledWith('redrawFocus', redrawHandler)
+    expect(stopRedraw).toHaveBeenCalledTimes(1)
     expect(removeSpy).toHaveBeenCalledWith('resize', redrawHandler)
   })
 })

@@ -50,7 +50,7 @@ export const SELECT_DRAFT_WAIT_MS = 1000
 export const SELECT_GIVE_UP_MS = 5000
 
 function select($cwa: Cwa, target: string) {
-  $cwa.admin.eventBus.emit('selectResource', target)
+  $cwa.admin.selectResource(target)
   instancesOf($cwa, target)[0]?.value.find(element => element.nodeType === 1)?.scrollIntoView?.({ block: 'center' })
 }
 

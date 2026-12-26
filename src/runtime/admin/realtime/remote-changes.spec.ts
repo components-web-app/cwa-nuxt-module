@@ -14,6 +14,8 @@ import type { NuxtApp } from 'nuxt/app'
 import type Cwa from '#cwa/cwa'
 import { fakeWriteHeaders } from '../../../../test/utils/fake-write-headers'
 import { CwaServices } from '#cwa/cwa-services'
+import { CWA_PRIORITY, CwaEvents } from '#cwa/events/cwa-events'
+import { CWA_EVENTS } from '#cwa/events/event-map'
 
 const cloneMode = vi.hoisted(() => ({
   source: { value: undefined as undefined | { iri: string, move?: { positionIri: string } } },
@@ -37,10 +39,11 @@ function buildCwa() {
   const groupWrites = new Map<string, Promise<void>>()
   const $cwa = {
     services: new CwaServices(),
+    events: new CwaEvents(CWA_EVENTS),
     cwaFetch: { ...fakeWriteHeaders(), fetch: vi.fn().mockResolvedValue(undefined) },
     apiUrlBase: 'https://api.test',
     auth: { user: { '@id': '/_/users/1' } },
-    resources: { displayPageIri: computed(() => '/_/pages/home') },
+    resources: { displayPageIri: computed(() => '/_/pages/home'), findAllPublishableIris: (_iri: string): string[] => [] },
     admin: {
       resourceStackManager: {
         resourceStack: stack,
@@ -119,8 +122,9 @@ describe('RemoteChanges: another admin\'s saved drafts reach a signed-in admin (
     setActivePinia(createPinia())
     store = new ResourcesStore('test').useStore()
     cwa = buildCwa()
+    cwa.mocks.resources.findAllPublishableIris = iri => store.findAllPublishableIris(iri)
     remote = new RemoteChanges(cwa.$cwa, store)
-    remote.onRemoved(remoteRemovalNotice(cwa.$cwa, nuxtApp))
+    unregister.push(cwa.$cwa.events.on('cwa:remote:removed', remoteRemovalNotice(cwa.$cwa, nuxtApp), { priority: CWA_PRIORITY.INNERMOST }))
     cloneMode.source.value = undefined
     vi.clearAllMocks()
   })
@@ -200,6 +204,41 @@ describe('RemoteChanges: another admin\'s saved drafts reach a signed-in admin (
       expect(onDraft).toHaveBeenCalledOnce()
       expect(onDraft).toHaveBeenCalledWith(expect.objectContaining({ resource, user: { id: '/_/users/2', isSelf: false }, changedFields: ['title'] }))
       expect(onLive).toHaveBeenCalledOnce()
+    })
+
+    test('is told as cwa:remote:changed once it is stored, with what changed, who saved it and a way to take it', async () => {
+      seed({ '@id': DRAFT, '@type': 'Title', 'title': 'old', 'body': 'same' })
+      const changed = vi.fn(() => expect(stored(DRAFT)?.title).toBe('new'))
+      unregister.push(cwa.$cwa.events.on('cwa:remote:changed', changed))
+      const resource = { '@id': DRAFT, '@type': 'Title', 'title': 'new', 'body': 'same', '_metadata': { lastWrite: { clientId: 'other-tab', userId: '/_/users/2' } } }
+
+      await remote.receive(resource, '/page')
+      await remote.receive({ ...resource }, '/page')
+
+      expect(changed).toHaveBeenCalledExactlyOnceWith({ resource, user: { id: '/_/users/2', isSelf: false }, changedFields: ['title'], accept: expect.any(Function) })
+    })
+
+    test('onRemoteChange hears a new draft on its published IRI from the message alone, before the store pairs them, and not on another resource', async () => {
+      seed({ '@id': DRAFT, '@type': 'Title', 'title': 'old' })
+      const onLive = vi.fn()
+      const onOther = vi.fn()
+      unregister.push(subscribeToRemoteChanges(cwa.$cwa, () => LIVE, onLive))
+      unregister.push(subscribeToRemoteChanges(cwa.$cwa, () => '/component/titles/other', onOther))
+
+      await remote.receive({ '@id': DRAFT, '@type': 'Title', 'title': 'new', 'publishedResource': LIVE }, '/page')
+
+      expect([onLive.mock.calls.length, onOther.mock.calls.length]).toEqual([1, 0])
+    })
+
+    test('onRemoteChange on the draft hears a change to its live version whose message names no draft, through the pairing the store holds', async () => {
+      seed({ '@id': LIVE, '@type': 'Title', 'title': 'old', 'draftResource': DRAFT, '_metadata': { publishable: { published: true } } })
+      seed({ '@id': DRAFT, '@type': 'Title', 'title': 'draft', 'publishedResource': LIVE, '_metadata': { publishable: { published: false } } })
+      const onDraft = vi.fn()
+      unregister.push(subscribeToRemoteChanges(cwa.$cwa, () => DRAFT, onDraft))
+
+      await remote.receive({ '@id': LIVE, '@type': 'Title', 'title': 'new', '_metadata': { publishable: { published: true } } }, '/page')
+
+      expect(onDraft).toHaveBeenCalledOnce()
     })
 
     test('a handler removed by its unsubscribe is not called', async () => {
@@ -767,27 +806,79 @@ describe('RemoteChanges: another admin\'s saved drafts reach a signed-in admin (
       expect(cwa.mocks.resourcesManager.addError).toHaveBeenCalledWith(expect.objectContaining({ detail: 'The component you were editing was removed by someone else. Your unsaved changes could not be saved.' }))
     })
 
-    test('is one typed removal event to every listener, and none to a listener removed by its off', async () => {
+    test('is asked as cwa:remote:removed while the draft is still stored, and an answer above the module\'s notice runs in its place once the store has dropped it', async () => {
+      seed({ '@id': LIVE, '@type': 'Title', 'title': 'live', 'draftResource': DRAFT, '_metadata': { publishable: { published: true } } })
+      seed({ '@id': DRAFT, '@type': 'Title', 'title': 'old', 'publishedResource': LIVE, '_metadata': { publishable: { published: false } } })
+      cwa.stack.value = [{ iri: DRAFT }]
+      editorOn({ iri: DRAFT, field: 'title', hasLocalChange: () => true, localPatch: () => 'mine' })
+      const seen: unknown[] = []
+      const after = vi.fn(async () => {
+        seen.push(stored(DRAFT))
+      })
+      const answering = vi.fn(() => {
+        seen.push(stored(DRAFT)?.title)
+        return after
+      })
+      const silent = vi.fn()
+      const removed = vi.fn()
+      unregister.push(cwa.$cwa.events.on('cwa:remote:removed', silent, { priority: CWA_PRIORITY.OUTERMOST }))
+      unregister.push(cwa.$cwa.events.on('cwa:remote:removed', answering))
+      cwa.$cwa.events.on('cwa:remote:removed', removed)()
+
+      await remote.receive({ '@id': DRAFT }, '/page')
+
+      expect(answering).toHaveBeenCalledExactlyOnceWith({ iri: DRAFT, kind: 'draft', published: false, liveIri: LIVE, unsavedMoved: expect.any(Promise) })
+      expect(await answering.mock.calls[0]![0].unsavedMoved).toBe(true)
+      expect([silent.mock.calls.length, removed.mock.calls.length, after.mock.calls.length]).toEqual([1, 0, 1])
+      expect(seen).toEqual(['old', undefined])
+      expect(cwa.mocks.admin.emptyStack).not.toHaveBeenCalled()
+      expect(cwa.mocks.resourcesManager.addError).not.toHaveBeenCalled()
+    })
+
+    test('a listener that answers with something other than a function still lets the unsaved typing go to a new draft', async () => {
       seed({ '@id': LIVE, '@type': 'Title', 'title': 'live', 'draftResource': DRAFT, '_metadata': { publishable: { published: true } } })
       seed({ '@id': DRAFT, '@type': 'Title', 'title': 'old', 'publishedResource': LIVE, '_metadata': { publishable: { published: false } } })
       editorOn({ iri: DRAFT, field: 'title', hasLocalChange: () => true, localPatch: () => 'mine' })
-      const bare = new RemoteChanges(cwa.$cwa, store)
-      const first = vi.fn()
-      const second = vi.fn()
-      const removed = vi.fn()
-      bare.onRemoved(first)
-      bare.onRemoved(second)
-      bare.onRemoved(removed)()
+      unregister.push(cwa.$cwa.events.on('cwa:remote:removed', (() => true) as never, { priority: CWA_PRIORITY.OUTERMOST }))
 
-      await bare.receive({ '@id': DRAFT }, '/page')
+      await remote.receive({ '@id': DRAFT }, '/page')
 
-      expect(first).toHaveBeenCalledExactlyOnceWith({ iri: DRAFT, kind: 'draft', published: false, liveIri: LIVE, unsavedMoved: expect.any(Promise) })
-      expect(await first.mock.calls[0]![0].unsavedMoved).toBe(true)
-      expect(second).toHaveBeenCalledOnce()
-      expect(removed).not.toHaveBeenCalled()
-      expect(stored(DRAFT)).toBeUndefined()
-      expect(cwa.mocks.admin.emptyStack).not.toHaveBeenCalled()
-      expect(cwa.mocks.resourcesManager.addError).not.toHaveBeenCalled()
+      expect(cwa.mocks.resourcesManager.updateResource).toHaveBeenCalledWith(expect.objectContaining({ endpoint: `${LIVE}?published=false`, data: { title: 'mine' } }))
+    })
+
+    test('typing that starts while a listener is answering is carried to the new draft too', async () => {
+      seed({ '@id': LIVE, '@type': 'Title', 'title': 'live', 'draftResource': DRAFT, '_metadata': { publishable: { published: true } } })
+      seed({ '@id': DRAFT, '@type': 'Title', 'title': 'old', 'publishedResource': LIVE, '_metadata': { publishable: { published: false } } })
+      let typed = false
+      const { editor } = editorOn({ iri: DRAFT, field: 'title', hasLocalChange: () => typed, localPatch: () => 'late' })
+      unregister.push(cwa.$cwa.events.on('cwa:remote:removed', async () => {
+        typed = true
+        return undefined
+      }, { priority: CWA_PRIORITY.OUTERMOST }))
+
+      await remote.receive({ '@id': DRAFT }, '/page')
+
+      expect(cwa.mocks.resourcesManager.updateResource).toHaveBeenCalledWith(expect.objectContaining({ endpoint: `${LIVE}?published=false`, data: { title: 'late' } }))
+      expect(editor.discardLocal).toHaveBeenCalledOnce()
+    })
+
+    test('typing that was saved by its own field while a listener answered leaves nothing to carry, and the removal still finishes', async () => {
+      seed({ '@id': LIVE, '@type': 'Title', 'title': 'live', 'draftResource': DRAFT, '_metadata': { publishable: { published: true } } })
+      seed({ '@id': DRAFT, '@type': 'Title', 'title': 'old', 'publishedResource': LIVE, '_metadata': { publishable: { published: false } } })
+      let typed = true
+      editorOn({ iri: DRAFT, field: 'title', hasLocalChange: () => typed, localPatch: () => 'mine' })
+      const moved: unknown[] = []
+      unregister.push(cwa.$cwa.events.on('cwa:remote:removed', async ({ unsavedMoved }) => {
+        typed = false
+        return async () => {
+          moved.push(await unsavedMoved)
+        }
+      }, { priority: CWA_PRIORITY.OUTERMOST }))
+
+      await remote.receive({ '@id': DRAFT }, '/page')
+
+      expect(moved).toEqual([true])
+      expect(cwa.mocks.resourcesManager.updateResource).not.toHaveBeenCalled()
     })
 
     test('of anything else only removes it', async () => {

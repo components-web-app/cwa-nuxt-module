@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { enableAutoUnmount, mount } from '@vue/test-utils'
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, shallowRef } from 'vue'
 import { resetLocalTimeZone } from '@internationalized/date'
 import { axe } from '../../../../../../../../../test/utils/axe'
 import Publish from './Publish.vue'
@@ -35,6 +35,12 @@ const mockCwa = {
   },
 }
 
+const otherVersion = reactive<{ peers: Record<string, unknown>[] }>({ peers: [] })
+const askedAbout: string[] = []
+const realtime = vi.hoisted(() => ({ view: undefined as unknown }))
+
+vi.mock('#cwa/resources/realtime-view', () => ({ realtimeView: () => realtime }))
+
 vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => mockCwa }))
 
 vi.mock('#cwa/composables/cwa-resource-manager-tab', () => ({
@@ -45,6 +51,15 @@ vi.mock('#cwa/composables/cwa-resource-manager-tab', () => ({
     exposeMeta: { disabled: ref(false), fields: [] },
   }),
 }))
+
+realtime.view = shallowRef({
+  inOtherVersion: (on: string) => {
+    askedAbout.push(on)
+    return otherVersion.peers
+  },
+})
+
+const SAM = { user: { id: '/users/sam', name: 'Sam' }, isSelf: false, clientId: 'c1' }
 
 function mountPublish(attachTo?: HTMLElement) {
   return mount(Publish, { attachTo })
@@ -75,6 +90,8 @@ describe('Publish tab on the kit (#459)', () => {
     updateResource.mockReset()
     canPublish.value = true
     alternate.value = undefined
+    otherVersion.peers = []
+    askedAbout.splice(0)
     mockCwa.admin.resourceStackManager.forcePublishedVersion.value = false
     for (const key of Object.keys(state)) {
       delete state[key]
@@ -150,13 +167,14 @@ describe('Publish tab on the kit (#459)', () => {
     expect(wrapper.text()).toContain('There is no draft to publish')
   })
 
-  test('with both versions, Edit published version switches what the bar edits, and explains itself in an info popover', async () => {
+  test('with both versions, Edit live version switches what the bar edits, and explains itself in an info popover', async () => {
     draft()
     alternate.value = '/component/live'
     const wrapper = mountPublish()
 
-    expect(wrapper.find('[data-testid="field-info"]').attributes('aria-label')).toBe('About Edit published version')
-    await switchNamed(wrapper, 'Edit published version')!.trigger('click')
+    expect(wrapper.find('[data-testid="field-info"]').attributes('aria-label')).toBe('About Edit live version')
+    expect(wrapper.findAllComponents(Toggle).find(toggle => toggle.props('label') === 'Edit live version')!.props('info')).toBe('Visitors see changes to the live version immediately.')
+    await switchNamed(wrapper, 'Edit live version')!.trigger('click')
 
     expect(mockCwa.admin.resourceStackManager.forcePublishedVersion.value).toBe(true)
   })
@@ -176,24 +194,24 @@ describe('Publish tab on the kit (#459)', () => {
       return wrapper.findAllComponents(Toggle).find(toggle => toggle.props('label') === label)!
     }
 
-    test('Edit published version and Schedule are shown, disabled, saying who can do it', () => {
+    test('Edit live version and Schedule are shown, disabled, saying who can do it', () => {
       canPublish.value = false
       alternate.value = '/component/live'
       draft()
       const wrapper = mountPublish()
 
-      for (const label of ['Edit published version', 'Schedule']) {
+      for (const label of ['Edit live version', 'Schedule']) {
         expect(toggleNamed(wrapper, label).props()).toMatchObject({ disabled: true, disabledReason: REASON })
       }
     })
 
-    test('the published version selected never reads as being edited live', () => {
+    test('the live version selected never reads as being edited live', () => {
       canPublish.value = false
       alternate.value = '/component/draft-of-live'
       resourceData.value = { '@id': iri.value, '_metadata': { publishable: { published: true } } }
       const wrapper = mountPublish()
 
-      expect(toggleNamed(wrapper, 'Edit published version').props('modelValue')).toBe(false)
+      expect(toggleNamed(wrapper, 'Edit live version').props('modelValue')).toBe(false)
     })
 
     test('someone who can publish gets both enabled', () => {
@@ -201,9 +219,101 @@ describe('Publish tab on the kit (#459)', () => {
       draft()
       const wrapper = mountPublish()
 
-      for (const label of ['Edit published version', 'Schedule']) {
+      for (const label of ['Edit live version', 'Schedule']) {
         expect(toggleNamed(wrapper, label).props('disabled')).toBe(false)
       }
+    })
+  })
+
+  describe('who is in the other version (#855)', () => {
+    function note(wrapper: ReturnType<typeof mountPublish>) {
+      return wrapper.find('[data-testid="other-version-note"]')
+    }
+
+    function describedText(wrapper: ReturnType<typeof mountPublish>) {
+      const ids = switchNamed(wrapper, 'Edit live version')!.attributes('aria-describedby')?.split(' ') ?? []
+      return ids.map(id => document.getElementById(id)?.textContent ?? '').join(' ')
+    }
+
+    test('names who is editing the draft beside Edit live version, while you have the live version', () => {
+      alternate.value = '/component/draft-of-live'
+      resourceData.value = { '@id': iri.value, '_metadata': { publishable: { published: true } } }
+      otherVersion.peers = [{ ...SAM, state: 'editing', version: 'draft' }]
+      const wrapper = mountPublish(document.body)
+
+      expect(note(wrapper).text()).toBe('Sam is editing the draft')
+      expect(askedAbout).toContain(iri.value)
+    })
+
+    test('names who has the live version open while you edit the draft', () => {
+      alternate.value = '/component/live'
+      draft()
+      otherVersion.peers = [{ ...SAM, state: 'selected', version: 'published' }]
+      const wrapper = mountPublish()
+
+      expect(note(wrapper).text()).toBe('Sam has the live version open')
+    })
+
+    test('says you\'re editing the draft in another window, in the colour presence gives that window', () => {
+      alternate.value = '/component/draft-of-live'
+      resourceData.value = { '@id': iri.value, '_metadata': { publishable: { published: true } } }
+      otherVersion.peers = [{ user: { id: '/users/me', name: 'Me' }, isSelf: true, clientId: 'c2', state: 'editing', version: 'draft', colour: '#a8a29e' }]
+      const wrapper = mountPublish()
+
+      expect(note(wrapper).text()).toBe('You\'re editing the draft in another window')
+      expect((note(wrapper).get('[data-testid="other-version-dot"]').element as HTMLElement).style.backgroundColor).toBe('#a8a29e')
+    })
+
+    test('puts the note in the switch\'s accessible description, not in a live region', () => {
+      alternate.value = '/component/live'
+      draft()
+      otherVersion.peers = [{ ...SAM, state: 'editing', version: 'published' }]
+      const wrapper = mountPublish(document.body)
+
+      expect(describedText(wrapper)).toContain('Sam is editing the live version')
+      expect(note(wrapper).attributes('aria-hidden')).toBe('true')
+      expect(wrapper.find('[aria-live]').exists()).toBe(false)
+    })
+
+    test('a truncated note keeps its full text on hover', () => {
+      alternate.value = '/component/live'
+      draft()
+      otherVersion.peers = [{ ...SAM, state: 'editing', version: 'published' }]
+      const wrapper = mountPublish()
+
+      expect(note(wrapper).attributes('title')).toBe('Sam is editing the live version')
+      expect(note(wrapper).classes()).toContain('cwa:truncate')
+    })
+
+    test('removes the note when the peer leaves the other version', async () => {
+      alternate.value = '/component/live'
+      draft()
+      otherVersion.peers = [{ ...SAM, state: 'editing', version: 'published' }]
+      const wrapper = mountPublish(document.body)
+      expect(note(wrapper).exists()).toBe(true)
+
+      otherVersion.peers = []
+      await wrapper.vm.$nextTick()
+
+      expect(note(wrapper).exists()).toBe(false)
+      expect(describedText(wrapper)).not.toContain('Sam')
+    })
+
+    test('shows no note when the component has no other version', () => {
+      resourceData.value = { '@id': iri.value, '_metadata': { publishable: { published: true } } }
+      otherVersion.peers = [{ ...SAM, state: 'editing', version: 'draft' }]
+      const wrapper = mountPublish()
+
+      expect(note(wrapper).exists()).toBe(false)
+    })
+
+    test('has no axe violations with the note shown', async () => {
+      alternate.value = '/component/live'
+      draft()
+      otherVersion.peers = [{ ...SAM, state: 'editing', version: 'published' }]
+      const wrapper = mountPublish(document.body)
+
+      expect(await axe(wrapper.element as HTMLElement)).toHaveNoViolations()
     })
   })
 })

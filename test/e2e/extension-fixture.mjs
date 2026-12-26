@@ -21,7 +21,7 @@ function check(label, passed) {
   }
 }
 
-console.log('#487 the fixture extension registers through cwa:extend\n')
+console.log('#487 the fixture extension registers through cwa:build:extend\n')
 
 check('its component is a CWA component name', read('cwa-component-names.ts').includes('"FixtureBadge": "FixtureBadge"'))
 check('its component\'s defineCwaConfig is read', /"FixtureBadge": \{\s+"name": "Fixture badge"/.test(read('cwa-config.ts')))

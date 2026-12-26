@@ -13,6 +13,7 @@ import { announceKey } from '#cwa/templates/components/core/ui/field-keys'
 import { NEW_RESOURCE_IRI } from '#cwa/storage/stores/resources/state'
 import type { KitColour } from '../../../../../../../../src/tailwind/kit-tokens'
 import { CwaServices } from '#cwa/cwa-services'
+import { fakeAdmin } from '../../../../../../../../test/utils/fake-admin'
 
 const { dynamicOptions, cwaState, cwaConfig } = vi.hoisted(() => ({
   dynamicOptions: {
@@ -93,8 +94,10 @@ function makeCwa() {
   })
   const addResourceEvent = ref<any>(undefined)
   const newResource = ref<any>(undefined)
+  const { admin, events } = fakeAdmin()
   return {
     services: new CwaServices(),
+    events,
     store,
     getComponentMetadata: vi.fn(async () => componentMetadata),
     getApiDocumentation: vi.fn(async () => undefined),
@@ -116,7 +119,7 @@ function makeCwa() {
       findAllPublishableIris: vi.fn((iri: string) => iri === '/component/images/1' ? [iri, '/component/images/1-draft'] : [iri]),
     },
     admin: {
-      eventBus: { emit: vi.fn() },
+      ...admin,
       resourceStackManager: {
         isEditingLayout: ref(false),
         resourceStack: ref([
@@ -1131,7 +1134,7 @@ describe('the add component dialog (#461)', () => {
     await flushPromises()
 
     expect(cwaState.cwa.resourcesManager.addResourceAction).toHaveBeenCalled()
-    expect(cwaState.cwa.admin.eventBus.emit).toHaveBeenCalledWith('selectResource', '/component/images/new')
+    expect(cwaState.cwa.admin.selectResource).toHaveBeenCalledWith('/component/images/new')
     expect(cwaState.cwa.resourcesManager.clearAddResourceEventResource).toHaveBeenCalled()
   })
 

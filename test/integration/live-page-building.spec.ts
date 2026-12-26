@@ -28,6 +28,8 @@ import { installFakeEventSource } from '../utils/fake-event-source'
 import { fakeWriteHeaders } from '../utils/fake-write-headers'
 import { CwaServices } from '#cwa/cwa-services'
 import { HUB } from './realtime-harness'
+import { CwaEvents } from '#cwa/events/cwa-events'
+import { CWA_EVENTS } from '#cwa/events/event-map'
 
 const holder = vi.hoisted(() => ({ cwa: undefined as any }))
 mockNuxtImport('useCwa', () => () => holder.cwa)
@@ -161,11 +163,12 @@ async function open({ editor, path, group = true, navigated = false, prepare }: 
     : { path: '/', params: {}, matched: [{}], meta: { cwa: { fetch: { iri: PAGE } } }, query: {}, fullPath: '/' }
   const $router = { currentRoute: shallowRef(route), replace: vi.fn() }
   const nuxtApp = { $router, runWithContext: (fn: () => unknown) => fn() } as any
-  const mercure = new Mercure(mercureStoreDef, resourcesStoreDef, fetcherStoreDef, nuxtApp)
+  const events = new CwaEvents(CWA_EVENTS)
+  const mercure = new Mercure(mercureStoreDef, resourcesStoreDef, fetcherStoreDef, nuxtApp, events)
   const manager = new FetchStatusManager(fetcherStoreDef, mercure, { setDocsPathFromLinkHeader() {} } as never, resourcesStoreDef, undefined, nuxtApp)
   const fetcher = new Fetcher(cwaFetch as never, manager, $router as never, resourcesStoreDef)
   const resources = new Resources(resourcesStoreDef, fetcherStoreDef)
-  const admin = new Admin(adminStoreDef, resourcesStoreDef, resources, {} as never)
+  const admin = new Admin(adminStoreDef, resourcesStoreDef, resources, {} as never, events)
   const resourcesManager = new ResourcesManager(cwaFetch as never, resourcesStoreDef, manager, new ErrorStore('cwa'), fetcher, admin, resources, {} as never)
   mercure.setFetcher(fetcher)
   mercure.setRequestCount(resourcesManager.requestCount)
@@ -179,6 +182,7 @@ async function open({ editor, path, group = true, navigated = false, prepare }: 
     resources,
     resourcesManager,
     admin,
+    events,
     componentGroupReorders: new ComponentGroupReorders(admin, resources, resourcesManager),
     auth: { isAdmin: computed(() => canEdit.value), canEdit: computed(() => canEdit.value), signedIn: computed(() => canEdit.value), user: editor ? { '@id': '/users/1' } : undefined, hasRole: () => editor },
     isStaticRender: false,

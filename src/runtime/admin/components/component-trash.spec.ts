@@ -7,6 +7,9 @@ import { registerInstance } from '../editing/manageable-instances'
 import { CwaServices } from '#cwa/cwa-services'
 import type Cwa from '#cwa/cwa'
 import { httpError } from '../../../../test/utils/http-error'
+import { fakeAdmin } from '../../../../test/utils/fake-admin'
+import { CwaEvents } from '#cwa/events/cwa-events'
+import { CWA_EVENTS } from '#cwa/events/event-map'
 
 const { show } = vi.hoisted(() => ({ show: vi.fn() }))
 vi.mock('#cwa/composables/cwa-toast', () => ({ useCwaToast: () => ({ show, dismiss: vi.fn() }) }))
@@ -22,7 +25,7 @@ const ELSEWHERE = '/_/component_groups/elsewhere'
 function build({ refuse = {}, currentIds = [GROUP], isEditing = true, roles = ['ROLE_CMS_ADMIN'] }: { refuse?: Record<string, unknown>, currentIds?: string[], isEditing?: boolean, roles?: string[] } = {}) {
   const calls: string[] = []
   const groups: Record<string, string> = { [ONE]: GROUP, [TWO]: ELSEWHERE }
-  const emit = vi.fn()
+  const { admin } = fakeAdmin()
   const fetch = vi.fn(async (path: string, options: any = {}) => {
     calls.push(`${options.method ?? 'GET'} ${path}`)
     if (refuse[path]) {
@@ -32,13 +35,14 @@ function build({ refuse = {}, currentIds = [GROUP], isEditing = true, roles = ['
   })
   const $cwa = {
     cwaFetch: { fetch },
+    events: new CwaEvents(CWA_EVENTS),
     services: new CwaServices(),
     auth: { hasRole: (role: string) => roles.includes(role) },
-    admin: { isEditing, eventBus: { emit } },
+    admin: { isEditing, ...admin },
     resources: {
       currentIds,
       findAllPublishableIris: () => [LIVE, DRAFT],
-      getResource: (iri: string) => computed(() => groups[iri] ? { data: { componentGroup: groups[iri] } } : undefined),
+      getResource: (iri: string) => computed(() => groups[iri] ? { data: { componentGroup: groups[iri], component: LIVE } } : undefined),
     },
     resourcesManager: {
       settleUpdates: vi.fn(async (iri: string, keepConflict: boolean) => {
@@ -61,7 +65,7 @@ function build({ refuse = {}, currentIds = [GROUP], isEditing = true, roles = ['
       }),
     },
   } as unknown as Cwa
-  return { $cwa, calls, fetch, emit }
+  return { $cwa, calls, fetch, admin }
 }
 
 const toast = () => show.mock.calls.at(-1)![0]
@@ -123,31 +127,55 @@ describe('moving to Trash', () => {
     expect(toast().actions).toHaveLength(1)
   })
 
+  test('Undo runs through the restore wrappers inside the group\'s write queue and is told as a restore from Trash', async () => {
+    const { $cwa, calls } = build()
+    await useComponentTrash($cwa).moveToTrash(LIVE, 'Text', [ONE])
+    calls.length = 0
+    $cwa.events.wrap('restore', async (action, next) => {
+      calls.push(`wrap ${action.iri} ${action.targetIri} ${action.from}`)
+      await next()
+    })
+    $cwa.events.on('cwa:resource:restored', payload => calls.push(`told ${JSON.stringify(payload)}`))
+    await undo()
+    expect(calls.slice(0, 4)).toEqual([`queue ${GROUP}`, `wrap ${LIVE} ${ONE} trash`, `POST ${ONE}/restore`, `told ${JSON.stringify({ iri: LIVE, targetIri: ONE, from: 'trash' })}`])
+  })
+
+  test('an Undo a wrapper stops restores nothing and says nothing, as a cancel would', async () => {
+    const { $cwa, calls } = build()
+    await useComponentTrash($cwa).moveToTrash(LIVE, 'Text', [ONE])
+    calls.length = 0
+    const toasts = show.mock.calls.length
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    $cwa.events.wrap('restore', async () => undefined)
+    await undo()
+    expect([calls.filter(call => call.startsWith('POST')), show.mock.calls.length - toasts, warn.mock.calls.length]).toEqual([[], 0, 1])
+  })
+
   test('Undo puts it back where it was and selects it', async () => {
-    const { $cwa, calls, emit } = build()
+    const { $cwa, calls, admin } = build()
     await useComponentTrash($cwa).moveToTrash(LIVE, 'Text', [ONE])
     calls.length = 0
     registerInstance($cwa, ONE, { value: [] } as never)
     await undo()
     expect(calls).toEqual([`queue ${GROUP}`, `POST ${ONE}/restore`, `refresh ${ONE},${GROUP}`, `order ${GROUP}`, `end ${GROUP}`])
-    expect(emit).toHaveBeenCalledWith('selectResource', ONE)
+    expect(admin.selectResource).toHaveBeenCalledWith(ONE)
     expect(toast()).toEqual({ tone: 'success', title: '“Text” restored' })
   })
 
   test('Undo after leaving edit mode selects nothing', async () => {
-    const { $cwa, emit } = build({ isEditing: false })
+    const { $cwa, admin } = build({ isEditing: false })
     await useComponentTrash($cwa).moveToTrash(LIVE, 'Text', [ONE])
     registerInstance($cwa, ONE, { value: [] } as never)
     await undo()
-    expect(emit).not.toHaveBeenCalled()
+    expect(admin.selectResource).not.toHaveBeenCalled()
   })
 
   test('a refused Undo says why and that nothing was restored', async () => {
-    const { $cwa, emit } = build({ refuse: { [`${ONE}/restore`]: httpError(409, { reason: 'group_full' }) } })
+    const { $cwa, admin } = build({ refuse: { [`${ONE}/restore`]: httpError(409, { reason: 'group_full' }) } })
     await useComponentTrash($cwa).moveToTrash(LIVE, 'Text', [ONE])
     await undo()
     expect(toast()).toEqual({ tone: 'error', title: '“Text” wasn\'t restored', description: 'Its old place is full.' })
-    expect(emit).not.toHaveBeenCalled()
+    expect(admin.selectResource).not.toHaveBeenCalled()
   })
 
   test('from several places, each is its own request, and only the group on screen is read again', async () => {

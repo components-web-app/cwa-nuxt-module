@@ -127,7 +127,6 @@ vi.mock('./api/fetcher/fetch-status-manager', function () {
     default: vi.fn(function () {
       return {
         clearPrimaryFetch: vi.fn(),
-        onIncompleteRender: vi.fn(),
       }
     }),
   }
@@ -295,13 +294,13 @@ describe('Cwa class test', () => {
 
   test('CwaFetch created to provide a fetch instance with defaults', () => {
     createCwa({ storeName })
-    expect(CwaFetch).toBeCalledWith(UNSET_API_URL)
+    expect(CwaFetch).toBeCalledWith(UNSET_API_URL, expect.any(Object))
   })
 
   test('FetchStatusManager is initialised', () => {
     createCwa({ storeName })
     const stores = Storage.mock.results[0].value.stores
-    expect(FetchStatusManager).toBeCalledWith(stores.fetcher, Mercure.mock.results[0].value, ApiDocumentation.mock.results[0].value, stores.resources, undefined, requestNuxtApp)
+    expect(FetchStatusManager).toBeCalledWith(stores.fetcher, Mercure.mock.results[0].value, ApiDocumentation.mock.results[0].value, stores.resources, undefined, requestNuxtApp, expect.any(Function))
     expect(nuxtApp.useNuxtApp).toHaveBeenCalled()
   })
 
@@ -362,9 +361,9 @@ describe('Cwa class test', () => {
   })
 
   test('Mercure instance created and accessible', () => {
-    createCwa({ storeName })
+    const $cwa = createCwa({ storeName })
     const stores = Storage.mock.results[0].value.stores
-    expect(Mercure).toBeCalledWith(stores.mercure, stores.resources, stores.fetcher, requestNuxtApp)
+    expect(Mercure).toBeCalledWith(stores.mercure, stores.resources, stores.fetcher, requestNuxtApp, $cwa.events)
     expect(Mercure.mock.results[0].value.setFetcher).toBeCalledWith(Fetcher.mock.results[0].value)
     expect(Mercure.mock.results[0].value.setRequestCount).toBeCalledWith(ResourcesManager.mock.results[0].value.requestCount)
   })
@@ -384,6 +383,7 @@ describe('Cwa class test', () => {
       stores.fetcher,
       ['cwa_auth', { sameSite: 'strict' }],
       expect.any(Function),
+      $cwa.events,
     )
     expect($cwa.auth).toBe(Auth.mock.results[0].value)
   })
@@ -399,7 +399,7 @@ describe('Cwa class test', () => {
   test('Admin is initialised and accessible', () => {
     const $cwa = createCwa({ storeName })
     const stores = Storage.mock.results[0].value.stores
-    expect(Admin).toBeCalledWith(stores.admin, stores.resources, Resources.mock.results[0].value, requestNuxtApp.vueApp)
+    expect(Admin).toBeCalledWith(stores.admin, stores.resources, Resources.mock.results[0].value, requestNuxtApp.vueApp, $cwa.events)
     expect($cwa.admin).toBe(Admin.mock.results[0].value)
   })
 
@@ -567,22 +567,19 @@ describe('Cwa delegation methods and getters', () => {
 
   test('#340 #401 an incomplete render marks the fetch instance unstorable', () => {
     createCwa({ storeName })
-    const fsmInstance = FetchStatusManager.mock.results[0].value
     const cwaFetchInstance = CwaFetch.mock.results[0].value
 
-    expect(fsmInstance.onIncompleteRender).toHaveBeenCalledOnce()
-    fsmInstance.onIncompleteRender.mock.calls[0][0]()
+    vi.mocked(FetchStatusManager).mock.calls[0]![6]!()
 
     expect(cwaFetchInstance.markUnstorable).toHaveBeenCalledOnce()
   })
 
   test('#657 a request refused because the session must set up two-factor sign-in tells auth, which shows the setup', () => {
     const $cwa = createCwa({ storeName })
-    const cwaFetchInstance = CwaFetch.mock.results[0].value
 
-    expect(cwaFetchInstance.onEnrolmentRequired).toHaveBeenCalledOnce()
+    expect(CwaFetch).toBeCalledWith(expect.any(String), $cwa.events)
     expect($cwa.auth.twoFactorEnrolmentRequired).toBeUndefined()
-    cwaFetchInstance.onEnrolmentRequired.mock.calls[0][0]()
+    $cwa.events.tell('cwa:auth:2fa:setup-required', undefined)
 
     expect($cwa.auth.twoFactorEnrolmentRequired).toBe(true)
   })

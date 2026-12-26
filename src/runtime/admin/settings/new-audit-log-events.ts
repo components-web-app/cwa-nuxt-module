@@ -7,9 +7,7 @@ import { apiFilters } from '#cwa/admin/settings/audit-log-filters'
 import type { SecurityLogFilters } from '#cwa/admin/settings/audit-log-filters'
 import { dayEndInstant } from '#cwa/resources/date-time-input'
 
-export type AuditLogUpdateEvent = 'cwa:audit-log-update'
-
-const UPDATED: AuditLogUpdateEvent = 'cwa:audit-log-update'
+const AUDIT_LOG_UPDATE_TYPE = 'CwaAuditLogUpdate'
 const READ_AGAIN_AFTER = 6000
 const CHECK_EVERY = 60000
 
@@ -23,7 +21,7 @@ function lostAccess(error: unknown) {
   return refusal.kind === 'signed-out' || refusal.kind === 'forbidden' || (refusal.kind === 'failed' && refusal.status === 404)
 }
 
-export function useNewAuditLogEvents($cwa: Pick<Cwa, 'cwaFetch' | 'connectMercure'>, filters: () => SecurityLogFilters, shown: () => AuditLogPage | undefined) {
+export function useNewAuditLogEvents($cwa: Pick<Cwa, 'cwaFetch' | 'connectMercure' | 'events'>, filters: () => SecurityLogFilters, shown: () => AuditLogPage | undefined) {
   const count = ref(0)
   const since = computed(() => {
     const { page = 1, upTo, ...chosen } = filters()
@@ -33,6 +31,7 @@ export function useNewAuditLogEvents($cwa: Pick<Cwa, 'cwaFetch' | 'connectMercur
   let requestId = 0
   let again: ReturnType<typeof setTimeout> | undefined
   let check: ReturnType<typeof setInterval> | undefined
+  let stopListening: (() => void) | undefined
 
   async function read() {
     const { chosen, newerThan, total } = since.value
@@ -56,7 +55,8 @@ export function useNewAuditLogEvents($cwa: Pick<Cwa, 'cwaFetch' | 'connectMercur
   }
 
   function stop() {
-    window.removeEventListener(UPDATED, updated)
+    stopListening?.()
+    stopListening = undefined
     clearTimeout(again)
     clearInterval(check)
   }
@@ -67,7 +67,13 @@ export function useNewAuditLogEvents($cwa: Pick<Cwa, 'cwaFetch' | 'connectMercur
   }, { flush: 'sync' })
 
   onMounted(() => {
-    window.addEventListener(UPDATED, updated)
+    stopListening = $cwa.events.on('cwa:mercure:received', ({ message }) => {
+      if (message?.['@type'] !== AUDIT_LOG_UPDATE_TYPE) {
+        return
+      }
+      updated()
+      return true
+    })
     $cwa.connectMercure(AUDIT_LOG_PATH)
     check = setInterval(() => document.visibilityState === 'visible' && read(), CHECK_EVERY)
   })

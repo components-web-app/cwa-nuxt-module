@@ -12,6 +12,13 @@ import { registerInstance } from '#cwa/admin/editing/manageable-instances'
 import { CwaServices } from '#cwa/cwa-services'
 import { registerBarStatus } from '#cwa/admin/editing/inline-editors'
 
+const confirm = vi.hoisted(() => vi.fn())
+const live = vi.hoisted(() => ({ peers: [] as Record<string, unknown>[] }))
+
+vi.mock('#cwa/composables/cwa-confirm', () => ({ useCwaConfirm: () => confirm }))
+vi.mock('#app/nuxt', async importOriginal => ({ ...await importOriginal<object>(), tryUseNuxtApp: () => ({ runWithContext: (run: () => unknown) => run() }) }))
+vi.mock('#cwa/resources/realtime-view', () => ({ realtimeView: () => ({ load: async () => ({ inOtherVersion: () => live.peers }) }) }))
+
 const ButtonStub = {
   name: 'CwaUiButton',
   props: ['label', 'shortLabel', 'disabled', 'disabledReason', 'options', 'loading', 'largeIcon', 'onBlocked'],
@@ -68,6 +75,8 @@ const cloneModeCwas: any[] = []
 describe('CurrentResourceCta', () => {
   afterEach(() => {
     cloneModeCwas.splice(0).forEach($cwa => useCloneMode($cwa).end())
+    confirm.mockReset()
+    live.peers = []
     vi.restoreAllMocks()
     vi.useRealTimers()
   })
@@ -149,6 +158,18 @@ describe('CurrentResourceCta', () => {
       retry: expect.any(Function),
       onHeld: expect.any(Function),
     })
+  })
+
+  test('Publish asks first while someone has the live version open, and Cancel publishes nothing', async () => {
+    live.peers = [{ user: { id: '/users/sam', name: 'Sam' }, isSelf: false, state: 'selected' }]
+    confirm.mockResolvedValueOnce(false)
+    const { wrapper, updateResource } = mountCta()
+
+    await wrapper.find('button').trigger('click')
+    await flushPromises()
+
+    expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Publish over Sam\'s changes?', description: 'Sam has the live version open.' }))
+    expect(updateResource).not.toHaveBeenCalled()
   })
 
   describe('publishing a draft from the pinned action (#459)', () => {

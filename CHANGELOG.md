@@ -4,6 +4,42 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+## [2.0.0-beta.2] - 2026-12-26
+
+Pairs with api-components-bundle 2.0.0-beta.2, which `@cwa/nuxt-tiptap` needs; the module itself also works with bundle 2.0.0-beta.1.
+
+### Added
+
+- One event system for apps, packages and extensions: `useCwaEvents()` (auto-imported, removed with its component) and `$cwa.events` (for plugins) give `on(name, handler, { priority })` and `wrap(action, wrapper, { priority })`, with every name, its mode and its payload in `CWA_EVENTS` and the priorities in `CWA_PRIORITY`. Told events never wait for a listener; handled ones (`cwa:api:request:failed`, `cwa:mercure:received`) take the first answer within 2 s. Events: `cwa:auth:signed-in`, `:signed-out`, `:session:ended`, `:session:unauthorized`, `:2fa:setup-required`; `cwa:api:request:failed` (answer `{ response }` to resolve the request with it; `handledByCaller` skips it) and `:succeeded`; `cwa:admin:component:mounted` and `:updated`; `cwa:mercure:discovered` and `:received` (answer `true` to take the message); `cwa:resource:added`, `:published`, `:deleted`, `:restored`, told once the answer is stored and every wrapper has returned ([227e00e9](https://github.com/components-web-app/cwa-nuxt-module/commit/227e00e9), [3af34f23](https://github.com/components-web-app/cwa-nuxt-module/commit/3af34f23), [9c0d3d6c](https://github.com/components-web-app/cwa-nuxt-module/commit/9c0d3d6c), [6489a453](https://github.com/components-web-app/cwa-nuxt-module/commit/6489a453))
+- `cwa:api:request:succeeded` carries no body for `/login`, `/2fa/…`, `/sso/…`, an assistant authorization request or an `/export`, and a server render whose failed request a listener answered is never stored ([b59fc2f2](https://github.com/components-web-app/cwa-nuxt-module/commit/b59fc2f2), [60fd976f](https://github.com/components-web-app/cwa-nuxt-module/commit/60fd976f))
+- A wrapper's `next()` rejects with `CwaActionRefused` (auto-imported) when the module refuses a publish, add or delete, as a failed save or a refused request does, so a wrapper can tell it from a success ([ea1d178a](https://github.com/components-web-app/cwa-nuxt-module/commit/ea1d178a))
+- `cwa:form:submitted { iri, formName, success, status? }` once a form's final submit has answered; validation on blur tells nothing ([bfb54d84](https://github.com/components-web-app/cwa-nuxt-module/commit/bfb54d84))
+- `cwa:remote:changed` when another admin's change is stored, which `onRemoteChange` is now built on ([7ce65ca8](https://github.com/components-web-app/cwa-nuxt-module/commit/7ce65ca8))
+- `cwa:remote:removed`, asked when another admin removes a draft or component while the draft is still stored: an answer is a function run once it is dropped, in place of the module's deselect and notice ([ba041a37](https://github.com/components-web-app/cwa-nuxt-module/commit/ba041a37))
+- The real-time message a deleting window sends is `cwa:resource:removing { recoverable, ended? }`, saying whether the component goes to Trash; `cwa:deleting` from a window on an older version is still received until 2.0.0 ([f31b8146](https://github.com/components-web-app/cwa-nuxt-module/commit/f31b8146))
+- Add, publish, delete and restore (Trash or history) run through `wrap` wrappers, inside the action's edit hold and before its saves are flushed, so a package can save what it holds first or refuse the action; a wrapper that does not call `next()` stops it as a cancel would, and Cancel in a confirm runs none ([6489a453](https://github.com/components-web-app/cwa-nuxt-module/commit/6489a453))
+
+- Editors see who is in the other version of a component: the Publish tab names who has the draft or published version open or is editing it, the selected component's flag says which version they are in, and `useCwaRealtime` peers carry `version` ([23effd1f](https://github.com/components-web-app/cwa-nuxt-module/commit/23effd1f), [#855](https://github.com/components-web-app/cwa-nuxt-module/issues/855))
+- Publish now and Schedule ask first while another person has the component's live version open or is editing it, naming them, and Cancel publishes nothing ([c0a36a66](https://github.com/components-web-app/cwa-nuxt-module/commit/c0a36a66), [549ebf6b](https://github.com/components-web-app/cwa-nuxt-module/commit/549ebf6b), [#855](https://github.com/components-web-app/cwa-nuxt-module/issues/855))
+- `@cwa/nuxt/test-utils`, a test kit for package authors' Vitest specs, which may change in a minor release: the manager bar's panel area (`CwaManagerPanelArea`), field saver and field model doubles typed by `useCwaFieldSaver` and `useCwaResourceModel`, and edit holds that treat a draft and its live version as one, as the module does (`createCwaEditHolds($cwa)`) ([7520bd9c](https://github.com/components-web-app/cwa-nuxt-module/commit/7520bd9c))
+
+### Changed
+
+- **Upgrade:** listen to the auth events with `useCwaEvents().on('cwa:auth:signed-in')` instead of `nuxtApp.hook(...)`, and call `$cwa.admin.selectResource()`, `.redrawFocus()` and `.reorder()` instead of emitting on `$cwa.admin.eventBus`; the old ways still work and warn once in development until 2.0.0 ([227e00e9](https://github.com/components-web-app/cwa-nuxt-module/commit/227e00e9), [3af34f23](https://github.com/components-web-app/cwa-nuxt-module/commit/3af34f23))
+- **Upgrade:** an extension registers with `nuxt.hook('cwa:build:extend', …)`; `cwa:extend` is still collected, with a development warning naming each extension that uses it, until 2.0.0 ([1610075f](https://github.com/components-web-app/cwa-nuxt-module/commit/1610075f), [9260872f](https://github.com/components-web-app/cwa-nuxt-module/commit/9260872f))
+- `useCwaFieldSaver()` no longer returns `busy`: an editor the server saves wraps `publish` and `delete` to hold its typing ([837db96e](https://github.com/components-web-app/cwa-nuxt-module/commit/837db96e))
+- The test kit's `createCwaFieldSaverDouble` no longer takes `{ holds }` or returns `busy` ([837db96e](https://github.com/components-web-app/cwa-nuxt-module/commit/837db96e))
+
+- The admin calls a component's published version the live version: Edit live version, "Sam is editing the live version", the bar status ("This is live, so visitors can see it") and the refusal for someone who can't publish ([1c17de66](https://github.com/components-web-app/cwa-nuxt-module/commit/1c17de66), [6b337e1f](https://github.com/components-web-app/cwa-nuxt-module/commit/6b337e1f), [#855](https://github.com/components-web-app/cwa-nuxt-module/issues/855))
+- Delete lets you keep typing while its question is open, and once you choose, it stays open with a loader until the component is deleted ("Still working…" after a few seconds); other editors see "This component is being deleted." on its fields meanwhile (`useCwaResourceModel().busy` can now be `'beingDeleted'`; `useCwaFieldSaver().busy` never is), and a draft someone made of it while it was deleted goes too ([8a88382d](https://github.com/components-web-app/cwa-nuxt-module/commit/8a88382d), [#858](https://github.com/components-web-app/cwa-nuxt-module/issues/858))
+
+### Fixed
+
+- Someone editing a field of a component's draft no longer shows as in that field of its published version, and the reverse ([23effd1f](https://github.com/components-web-app/cwa-nuxt-module/commit/23effd1f), [#855](https://github.com/components-web-app/cwa-nuxt-module/issues/855))
+- A click straight after deleting a draft is no longer lost: Done leaves edit mode while the page is still updating, and a component selected again meanwhile stays selected ([121374a9](https://github.com/components-web-app/cwa-nuxt-module/commit/121374a9), [#857](https://github.com/components-web-app/cwa-nuxt-module/issues/857))
+- Permanently delete draft keeps the component selected on its live version, so its fields stay editable with no extra click ([4137d974](https://github.com/components-web-app/cwa-nuxt-module/commit/4137d974), [#860](https://github.com/components-web-app/cwa-nuxt-module/issues/860))
+- Admin lists load once when opened, already one page long, so a list no longer briefly shows more than a page of rows and the Pages and Data lists read their rows' routes once ([a09e6672](https://github.com/components-web-app/cwa-nuxt-module/commit/a09e6672), [#861](https://github.com/components-web-app/cwa-nuxt-module/issues/861))
+
 ## [2.0.0-beta.1] - 2026-12-23
 
 ### Changed
@@ -1173,7 +1209,8 @@ Needs api-components-bundle 2.0.0-alpha.54.
 
 - First tagged release of `@cwa/nuxt`; releases are now published from `v*` tags ([7c61b7c](https://github.com/components-web-app/cwa-nuxt-module/commit/7c61b7ce331ec4a0cb8e76951a5de2ff806ed07a))
 
-[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-beta.1...HEAD
+[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-beta.2...HEAD
+[2.0.0-beta.2]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-beta.1...v2.0.0-beta.2
 [2.0.0-beta.1]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.89...v2.0.0-beta.1
 [2.0.0-alpha.89]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.88...v2.0.0-alpha.89
 [2.0.0-alpha.88]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.87...v2.0.0-alpha.88

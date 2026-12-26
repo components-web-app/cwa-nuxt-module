@@ -12,6 +12,9 @@ import { findFailedFieldSaver } from '#cwa/resources/field-savers'
 import FailedSaveToasts from '#cwa/templates/components/main/admin/header/_parts/FailedSaveToasts.vue'
 import type { CwaToastOptions } from '#cwa/admin/toaster'
 import { editingCwa, realtimeHooks } from './realtime-harness'
+import { useCwaResourceModel } from '#cwa/composables/cwa-resource-model'
+import { RemoteDeleting } from '#cwa/admin/realtime/remote-deleting'
+import type Cwa from '#cwa/cwa'
 
 const appCwa = vi.hoisted(() => ({ current: undefined as unknown }))
 vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => appCwa.current }))
@@ -81,36 +84,6 @@ afterEach(async () => {
 })
 
 describe('useCwaFieldSaver, for an editor whose text the site\'s server saves to the API', () => {
-  describe('busy, which an editor reads to stop new typing while the component is published', () => {
-    test('is publishing from before the flush until the publish\'s answer is stored, then free', async () => {
-      const page = editing()
-      const seen: unknown[] = []
-      const { saver } = editor(ref(DRAFT), async () => {
-        seen.push(saver.busy.value)
-        return draft(2, '<p>Typed</p>')
-      })
-      saver.pending()
-      expect(saver.busy.value).toBe(false)
-      const publishing = page.publish()
-      expect(saver.busy.value).toBe('publishing')
-      await publishing
-      await settle()
-      expect(seen).toEqual(['publishing'])
-      expect(page.publishes()).toHaveLength(1)
-      expect(saver.busy.value).toBe(false)
-    })
-
-    test('is free again when a flush that fails holds the publish, so the editor can answer Retry', async () => {
-      const page = editing()
-      const { saver } = editor(ref(DRAFT), async () => false)
-      saver.pending()
-      await page.publish()
-      await settle()
-      expect(page.publishes()).toHaveLength(0)
-      expect(saver.busy.value).toBe(false)
-    })
-  })
-
   describe('Publish with typing the server has not saved yet', () => {
     test('asks the server to save first, then publishes with the version that save answered with', async () => {
       const page = editing()
@@ -149,6 +122,55 @@ describe('useCwaFieldSaver, for an editor whose text the site\'s server saves to
       expect(await publishing).toBeUndefined()
       expect(flush).toHaveBeenCalledOnce()
       expect(page.publishes()).toEqual([])
+    })
+
+    test('Delete\'s wait for a flush that does not answer ends after 10 seconds, so the delete goes on (#858)', async () => {
+      const page = editing()
+      const { saver } = editor(ref(DRAFT), () => new Promise<CwaResource | false>(() => {}))
+      saver.pending()
+      let settled = false
+
+      page.resourcesManager.settleAll(DRAFT).then(() => {
+        settled = true
+      })
+      await vi.advanceTimersByTimeAsync(9_999)
+      const before = settled
+      await vi.advanceTimersByTimeAsync(1)
+
+      expect([before, settled]).toEqual([false, true])
+    })
+
+    test('another window deleting the component is said by a model field (#858)', async () => {
+      const page = editing()
+      let model!: ReturnType<typeof useCwaResourceModel<string>>
+      mounted.push(mount(defineComponent({
+        setup() {
+          model = useCwaResourceModel<string>(ref(DRAFT), 'html')
+          return () => null
+        },
+      })))
+
+      new RemoteDeleting(page.$cwa as unknown as Cwa).receive(LIVE, {})
+
+      expect(model.busy.value).toBe('beingDeleted')
+    })
+
+    test('this window\'s own Publish taken after another window\'s delete is what a model field sees, and the delete shows again once it is released (#858)', async () => {
+      const page = editing()
+      let model!: ReturnType<typeof useCwaResourceModel<string>>
+      mounted.push(mount(defineComponent({
+        setup() {
+          model = useCwaResourceModel<string>(ref(DRAFT), 'html')
+          return () => null
+        },
+      })))
+      new RemoteDeleting(page.$cwa as unknown as Cwa).receive(LIVE, {})
+
+      const release = page.resourcesManager.holdEdits(DRAFT, 'publishing')
+      const held = model.busy.value
+      release()
+
+      expect([held, model.busy.value]).toEqual(['publishing', 'beingDeleted'])
     })
 
     test('a flush that throws sends no publish', async () => {

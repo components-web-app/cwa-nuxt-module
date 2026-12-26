@@ -21,6 +21,8 @@ import { useCwaResource } from '#cwa/composables/cwa-resource'
 import ComponentGroup from '#cwa/templates/components/main/ComponentGroup.vue'
 import ResourceManager from '#cwa/templates/components/main/admin/resource-manager/ResourceManager.vue'
 import { CwaServices } from '#cwa/cwa-services'
+import { CwaEvents } from '#cwa/events/cwa-events'
+import { CWA_EVENTS } from '#cwa/events/event-map'
 
 const cwaConfig = vi.hoisted(() => ({
   resourcesConfig: { Title: { name: 'Title', instantAdd: true } } as Record<string, any>,
@@ -141,7 +143,8 @@ function build(opts: { publishable?: boolean } = {}) {
   const fetcher = new Fetcher(cwaFetch as never, fetchStatusManager, router as never, resourcesStoreDef)
   const resources = new Resources(resourcesStoreDef, fetcherStoreDef)
   const { vueApp } = useNuxtApp()
-  const admin = new Admin(adminStoreDef, resourcesStoreDef, resources, vueApp)
+  const events = new CwaEvents(CWA_EVENTS)
+  const admin = new Admin(adminStoreDef, resourcesStoreDef, resources, vueApp, events)
   const resourcesManager = new ResourcesManager(cwaFetch as never, resourcesStoreDef, fetchStatusManager, errorStoreDef, fetcher, admin, resources, vueApp)
 
   const resourcesStore = resourcesStoreDef.useStore()
@@ -160,6 +163,7 @@ function build(opts: { publishable?: boolean } = {}) {
     resources,
     resourcesManager,
     admin,
+    events,
     componentGroupReorders: new ComponentGroupReorders(admin, resources, resourcesManager),
     auth: { isAdmin: computed(() => true), canEdit: computed(() => true), signedIn: computed(() => true), user: { '@id': '/_api/users/admin' }, hasRole: () => true },
     isStaticRender: false,

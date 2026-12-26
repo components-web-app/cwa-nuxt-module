@@ -75,7 +75,7 @@ describe('CwaAdminList', () => {
     mocks.route.query = { status: 'paid' }
     mountList()
     await flushPromises()
-    expect(mocks.fetch).toHaveBeenCalledWith({ path: '/_ecommerce/orders?status=paid', noQuery: true })
+    expect(mocks.fetch).toHaveBeenCalledWith({ path: '/_ecommerce/orders?status=paid&perPage=20', noQuery: true })
   })
 
   test('each item renders through the extension\'s slot with a link to the list\'s own item dialog route', async () => {
@@ -162,7 +162,7 @@ describe('CwaAdminList', () => {
     mocks.route.query = { search: 'ORD' }
     mountList({ searchFields: ['number', 'email'] })
     await flushPromises()
-    expect(mocks.fetch).toHaveBeenCalledWith({ path: '/_ecommerce/orders?search=ORD&number=ORD&email=ORD', noQuery: true })
+    expect(mocks.fetch).toHaveBeenCalledWith({ path: '/_ecommerce/orders?search=ORD&perPage=20&number=ORD&email=ORD', noQuery: true })
   })
 
   test('the list announces one loaded item in the singular, as its count does', async () => {
@@ -188,7 +188,7 @@ describe('CwaAdminList', () => {
 
     await wrapper.setProps({ fetchUrl: '/_ecommerce/orders' })
     await flushPromises()
-    expect(mocks.fetch).toHaveBeenCalledWith({ path: '/_ecommerce/orders', noQuery: true })
+    expect(mocks.fetch).toHaveBeenCalledWith({ path: '/_ecommerce/orders?perPage=20', noQuery: true })
   })
 
   test('outside an area the back link sits above the list\'s own heading', async () => {

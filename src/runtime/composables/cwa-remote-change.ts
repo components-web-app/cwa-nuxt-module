@@ -5,7 +5,8 @@ import { useCwa } from '#cwa/composables/cwa'
 import { useProcess } from '#cwa/utils/process'
 import type { RemoteChangeHandler } from '#cwa/admin/realtime/remote-changes'
 
-export type { RemoteChangeEvent, RemoteChangeHandler } from '#cwa/admin/realtime/remote-changes'
+export type { RemoteChangeHandler } from '#cwa/admin/realtime/remote-changes'
+export type { RemoteChangeEvent } from '#cwa/events/event-map'
 
 export const onRemoteChange = (iri: MaybeRefOrGetter<string | undefined>, handler: RemoteChangeHandler) => {
   const $cwa = useCwa()

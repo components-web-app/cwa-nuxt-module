@@ -17,7 +17,6 @@
   },
   "dependencies": {
     "@cwa/nuxt": "workspace:*",
-    "@cwa/nuxt-tiptap": "0.1.0-alpha.9",
     "@heroicons/vue": "^2.2.0",
     "@internationalized/date": "^3.12.4",
     "@nuxt/image": "^2.2.1",

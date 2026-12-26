@@ -5,6 +5,7 @@ import type { ComponentPublicInstance } from 'vue'
 import { enableAutoUnmount, mount } from '@vue/test-utils'
 import ManageableResource from './manageable-resource'
 import type Cwa from '../cwa'
+import { fakeAdmin } from '../../../test/utils/fake-admin'
 
 vi.mock('./editing/manageable-instances', () => ({ registerInstance: vi.fn(), unregisterInstance: vi.fn() }))
 vi.mock('#build/cwa-config', () => ({ resourcesConfig: { HtmlContent: { name: 'Body Text' }, Title: { name: 'Title' } } }))
@@ -22,9 +23,10 @@ function setup(options: { editing?: boolean, tag?: string, attrs?: Record<string
   const addToStack = vi.fn()
   let moduleSelect = false
   const selections: boolean[] = []
+  const { admin: commands, events } = fakeAdmin()
   const $cwa = {
-    admin: Object.assign(admin, {
-      eventBus: { on: vi.fn(), off: vi.fn(), emit: vi.fn() },
+    events,
+    admin: Object.assign(admin, commands, {
       resourceStackManager: {
         addToStack: (...args: unknown[]) => {
           selections.push(moduleSelect)

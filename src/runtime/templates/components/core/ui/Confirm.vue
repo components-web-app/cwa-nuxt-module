@@ -1,6 +1,6 @@
-<!-- The kit's confirm dialog: title, lines, actions, and an optional typed check, password or two-factor code. -->
+<!-- The kit's confirm dialog: title, lines, actions, an optional typed check, password or two-factor code, and work it waits for before closing. -->
 <script setup lang="ts">
-import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, useId, useTemplateRef, watch } from 'vue'
 import {
   AlertDialogContent,
   AlertDialogDescription,
@@ -15,11 +15,11 @@ import { dialogOpen, overlayOpen } from './open-motion'
 import { moveFocus } from './move-focus'
 import { fieldBox, fieldFill } from './field-looks'
 import { typedCanStillMatch, typedMatches } from './confirm-typed'
-import type { CwaConfirmFactor, CwaConfirmLine, CwaConfirmPassword, CwaConfirmRefused, CwaConfirmTwoFactor, CwaConfirmTyped } from '#cwa/types/confirm'
+import type { CwaConfirmChoice, CwaConfirmFactor, CwaConfirmLine, CwaConfirmPassword, CwaConfirmRefused, CwaConfirmTwoFactor, CwaConfirmTyped } from '#cwa/types/confirm'
 import { canUsePasskeys } from '#cwa/api/auth/passkeys'
 import type { ButtonTone } from './kit-looks'
 
-const { title, description, list = [], lines = [], keep = 'Keep editing', extra, extraTone, alternative, alternativeTone, go, tone = 'danger', typed, password, blocked } = defineProps<{
+const { title, description, list = [], lines = [], keep = 'Keep editing', extra, extraTone, alternative, alternativeTone, go, tone = 'danger', typed, password, blocked, work } = defineProps<{
   title: string
   description?: string
   list?: string[]
@@ -33,10 +33,13 @@ const { title, description, list = [], lines = [], keep = 'Keep editing', extra,
   tone?: 'danger' | 'accent'
   typed?: CwaConfirmTyped
   password?: CwaConfirmPassword
-  blocked?: Partial<Record<'go' | 'extra' | 'alternative', string>>
+  blocked?: Partial<Record<CwaConfirmChoice, string>>
+  work?: (choice: CwaConfirmChoice) => Promise<unknown>
 }>()
 
-const emit = defineEmits<{ confirm: [choice: 'go' | 'extra' | 'alternative'], cancel: [] }>()
+const emit = defineEmits<{ confirm: [choice: CwaConfirmChoice], cancel: [] }>()
+
+const STILL_WORKING_MS = 3000
 
 const open = ref(true)
 const text = ref('')
@@ -55,6 +58,9 @@ const code = ref('')
 const twoFactor = ref<CwaConfirmTwoFactor | undefined>(opening?.twoFactor ?? (password?.twoFactor?.methods.length ? password.twoFactor : undefined))
 const codeError = ref(twoFactor.value?.message)
 const checking = ref(false)
+const working = ref<CwaConfirmChoice>()
+const slow = ref(false)
+let slowTimer: ReturnType<typeof setTimeout> | undefined
 const asksPassword = !!password && password.given === undefined
 const keepButton = useTemplateRef<InstanceType<typeof CwaUiButton>>('keepButton')
 const extraButton = useTemplateRef<InstanceType<typeof CwaUiButton>>('extraButton')
@@ -83,15 +89,35 @@ watch(code, () => {
   codeError.value = undefined
 })
 
-function answer(choice: 'go' | 'extra' | 'alternative' | 'cancel') {
-  if (answered.value) {
-    return
-  }
+function close(choice: CwaConfirmChoice | 'cancel') {
   answered.value = true
   open.value = false
   secret.value = ''
   choice === 'cancel' ? emit('cancel') : emit('confirm', choice)
 }
+
+async function answer(choice: CwaConfirmChoice | 'cancel') {
+  if (answered.value || working.value) {
+    return
+  }
+  if (choice === 'cancel' || !work) {
+    close(choice)
+    return
+  }
+  working.value = choice
+  slowTimer = setTimeout(() => {
+    slow.value = true
+  }, STILL_WORKING_MS)
+  try {
+    await work(choice)
+  }
+  finally {
+    clearTimeout(slowTimer)
+    close(choice)
+  }
+}
+
+onBeforeUnmount(() => clearTimeout(slowTimer))
 
 async function go_(factor?: CwaConfirmFactor) {
   if ((!factor && !matches.value) || checking.value) {
@@ -390,7 +416,8 @@ function onEnter() {
               ref="extraButton"
               :label="extra"
               :tone="extraTone"
-              :disabled="!!blocked?.extra"
+              :disabled="!!blocked?.extra || (!!working && working !== 'extra')"
+              :loading="working === 'extra'"
               :disabled-reason="blocked?.extra"
               data-testid="confirm-extra"
               @click="answer('extra')"
@@ -399,7 +426,8 @@ function onEnter() {
               v-if="alternative"
               :label="alternative"
               :tone="alternativeTone"
-              :disabled="!!blocked?.alternative"
+              :disabled="!!blocked?.alternative || (!!working && working !== 'alternative')"
+              :loading="working === 'alternative'"
               :disabled-reason="blocked?.alternative"
               data-testid="confirm-alternative"
               @click="answer('alternative')"
@@ -408,14 +436,23 @@ function onEnter() {
               :label="go"
               variant="solid"
               :tone="tone"
-              :disabled="!matches || !!blocked?.go"
-              :loading="checking"
+              :disabled="!matches || !!blocked?.go || (!!working && working !== 'go')"
+              :loading="checking || working === 'go'"
               :disabled-reason="blocked?.go ?? (typed ? `Type the ${typed.noun} in the field above to turn this on.` : password && !hasPassword ? 'Enter your password first.' : password && twoFactor?.blocked ? codeError : password ? 'Enter the code first.' : undefined)"
               data-testid="confirm-go"
               @click="go_()"
             />
           </div>
         </div>
+        <p
+          v-if="work"
+          role="status"
+          data-testid="confirm-working"
+          class="cwa:mb-0 cwa:text-helper cwa:text-fg-muted"
+          :class="slow ? 'cwa:mt-3' : 'cwa:mt-0'"
+        >
+          {{ slow ? 'Still working…' : '' }}
+        </p>
       </AlertDialogContent>
     </AlertDialogPortal>
   </AlertDialogRoot>

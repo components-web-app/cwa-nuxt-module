@@ -8,7 +8,7 @@ function change(name: string): RemoteFieldChange {
   return { name, value: 'theirs', accept: vi.fn(), keep: vi.fn(() => Promise.resolve()) }
 }
 
-describe('CwaUiRemoteChangeConflict, for an app\'s own editor such as TipTap (#429)', () => {
+describe('CwaUiRemoteChangeConflict, for an app\'s own editor (#429)', () => {
   test('names who changed the field by the name the change gives them', () => {
     expect(mount(RemoteChangeConflict, { props: { change: change('You (other window)') } }).text()).toContain('You (other window) changed this')
   })

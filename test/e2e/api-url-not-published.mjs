@@ -1,12 +1,12 @@
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { createServer } from 'node:net'
 import { fileURLToPath } from 'node:url'
 import { startStubApi } from './stub-api.mjs'
+import { freePort } from './free-port.mjs'
 
 const serverEntry = fileURLToPath(new URL('../../playground/.output/server/index.mjs', import.meta.url))
-const apiPort = 45521
-const appPort = 45522
+const apiPort = await freePort()
+const appPort = await freePort()
 const appBase = `http://127.0.0.1:${appPort}`
 const browserApiUrl = 'https://browser.example.invalid/_api'
 
@@ -21,15 +21,6 @@ function finish(code) {
     console.error(`\n--- app log ---\n${appLog}`)
   }
   process.exitCode = code
-}
-
-function assertPortFree(port) {
-  return new Promise((resolve, reject) => {
-    const server = createServer()
-    server.once('error', () => reject(new Error(`Port ${port} is already in use.`)))
-    server.once('listening', () => server.close(() => resolve()))
-    server.listen(port, '127.0.0.1')
-  })
 }
 
 async function waitForApp() {
@@ -59,8 +50,6 @@ async function main() {
   if (!existsSync(serverEntry)) {
     throw new Error(`No playground build at ${serverEntry}. Run "pnpm run dev:build" first.`)
   }
-  await assertPortFree(apiPort)
-  await assertPortFree(appPort)
 
   stub = await startStubApi(apiPort)
 

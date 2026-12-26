@@ -1,6 +1,6 @@
 {
   "name": "@cwa/nuxt",
-  "version": "2.0.0-beta.1",
+  "version": "2.0.0-beta.2",
   "license": "MIT",
   "type": "module",
   "description": "Components Web Apps Nuxt Module. UI for creating component-driven web apps with the API Components Bundle",
@@ -22,6 +22,10 @@
     "./server": {
       "types": "./dist/runtime/server/public.d.ts",
       "import": "./dist/runtime/server/public.js"
+    },
+    "./test-utils": {
+      "types": "./dist/runtime/test-utils/index.d.ts",
+      "import": "./dist/runtime/test-utils/index.js"
     }
   },
   "main": "./dist/module.mjs",
@@ -35,6 +39,9 @@
       ],
       "server": [
         "./dist/runtime/server/public.d.ts"
+      ],
+      "test-utils": [
+        "./dist/runtime/test-utils/index.d.ts"
       ]
     }
   },

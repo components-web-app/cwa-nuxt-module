@@ -76,8 +76,7 @@ function buildAnonymousRender() {
   const mercure = { setMercureHubFromLinkHeader() {}, setDocsPathFromLinkHeader() {}, init() {}, observeExpiry() {}, connectForMissingPage() {}, liveFor() {} }
   const apiDocumentation = { setDocsPathFromLinkHeader() {} }
   const nuxtApp = { runWithContext: (fn: () => unknown) => fn() }
-  const manager = new FetchStatusManager(fetcherStore, mercure as never, apiDocumentation as never, resourcesStore, undefined, nuxtApp as never)
-  manager.onIncompleteRender(() => cwaFetch.markUnstorable())
+  const manager = new FetchStatusManager(fetcherStore, mercure as never, apiDocumentation as never, resourcesStore, undefined, nuxtApp as never, () => cwaFetch.markUnstorable())
   const fetcher = new Fetcher(cwaFetch, manager, { currentRoute: { value: { query: {} } } } as never, resourcesStore)
 
   return {

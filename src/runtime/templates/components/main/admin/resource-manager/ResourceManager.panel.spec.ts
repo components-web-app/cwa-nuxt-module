@@ -11,6 +11,7 @@ import ManagerTab from '#cwa/templates/components/ui/ManagerTab.vue'
 import Button from '#cwa/templates/components/ui/Button.vue'
 import { axe } from '../../../../../../../test/utils/axe'
 import ResourceManager from './ResourceManager.vue'
+import { fakeAdmin } from '../../../../../../../test/utils/fake-admin'
 
 const resolver = vi.hoisted(() => ({ meta: null as any }))
 vi.mock('#cwa/templates/components/main/admin/resource-manager/_parts/data-resolver', () => ({
@@ -53,8 +54,7 @@ function makeCwa() {
     navigationDisabled: true,
     admin: {
       isEditing: true,
-      emitRedraw: vi.fn(),
-      eventBus: { on: vi.fn(), off: vi.fn() },
+      ...fakeAdmin().admin,
       resourceStackManager: {
         currentStackItem,
         currentIri: computed(() => currentStackItem.value?.iri),

@@ -235,7 +235,7 @@ describe('Errors -> a write refused to someone who cannot publish (#634)', () =>
   test.each([
     ['publish_permission_live_change', 'This would change the live site straight away. Someone who can publish needs to do this.'],
     ['publish_permission_publish', 'This would publish or schedule it. Someone who can publish needs to do this.'],
-    ['publish_permission_published_version', 'This would change the published version. Someone who can publish needs to do this.'],
+    ['publish_permission_published_version', 'This would change the live version. Someone who can publish needs to do this.'],
     ['publish_permission_delete', 'This is published or scheduled. Someone who can publish needs to delete it.'],
     ['publish_permission_new_draft_only', 'Only a new draft can be added here. Someone who can publish needs to do this.'],
     ['publish_permission_empty_group', 'A new group has to start empty. Someone who can publish needs to do this.'],

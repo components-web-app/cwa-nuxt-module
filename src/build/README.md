@@ -16,7 +16,7 @@ Each file has one job, named in its first line. Put a new function in the file w
 | `cwa-routes.ts` | The routes the module adds and the route rules on them: the CWA pages, the login page, the extension areas and the framing headers. |
 | `cwa-server.ts` | Adds the module's app plugins, server plugins, handlers and imports and their runtime config: session caches, the script CSP, the page cache, site config, the sitemap and the health checks. |
 | `cwa-templates.ts` | Adds the templates written from the build model and the module options, and regenerates them when a file they read changes. |
-| `extensions.ts` | Checks the extensions registered through cwa:extend and turns them into admin pages, route rules and templates. |
+| `extensions.ts` | Checks the extensions registered through cwa:build:extend and turns them into admin pages, route rules and templates. |
 | `frame-ancestors.ts` | Route rules that stop other sites framing the admin, the sign-in path and the auth pages. |
 | `login-path.ts` | Checks cwa.auth.loginPath and moves the login page to it. |
 | `markdown-description.ts` | Converts a component description's inline Markdown to the small, safe HTML the add component dialog shows. |

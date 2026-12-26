@@ -8,10 +8,13 @@ import { retryAfterSeconds } from '#cwa/api/retry-after'
 import type { CwaResourcesStoreInterface } from '#cwa/storage/stores/resources/resources-store'
 import { CwaResourceTypes, getResourceTypeFromIri } from '#cwa/resources/resource-utils'
 import { peerName } from '#cwa/resources/model-editors'
+import { LEGACY_DELETING_EVENT, REMOVING_EVENT, RemoteDeleting } from '#cwa/admin/realtime/remote-deleting'
 
 export { peerName }
 
 export type PresenceActivity = 'viewing' | 'selected' | 'editing' | 'idle' | 'left'
+
+export type PresenceVersion = 'draft' | 'published'
 
 export interface PresenceData {
   v: 1
@@ -21,6 +24,7 @@ export interface PresenceData {
   componentPosition?: string
   pageData?: string
   field?: string
+  version?: PresenceVersion
   device?: string
   hello?: true
 }
@@ -39,6 +43,7 @@ export interface PresencePeer {
   componentPosition?: string
   pageData?: string
   field?: string
+  version?: PresenceVersion
   isSelf: boolean
   device?: string
   receivedAt: number
@@ -51,6 +56,7 @@ export interface RealtimePeer {
   name: string
   state: PresenceActivity
   field?: string
+  version?: PresenceVersion
   expiresAt: number
   colour: string
   isSelf: boolean
@@ -169,6 +175,25 @@ export function deviceLabel(userAgent: string): string | undefined {
   return [browser, system].filter(Boolean).join(' on ') || undefined
 }
 
+interface VersionReader {
+  publishable: (iri: string) => string[]
+  published: (iri: string) => string | undefined
+  componentOf: (position: string) => string | undefined
+}
+
+function versionOf(reader: VersionReader, iri: string): PresenceVersion | undefined {
+  const type = getResourceTypeFromIri(iri)
+  const component = type === CwaResourceTypes.COMPONENT ? iri : type === CwaResourceTypes.COMPONENT_POSITION ? reader.componentOf(iri) : undefined
+  if (!component || reader.publishable(component).length < 2) {
+    return
+  }
+  return component === iri && reader.published(iri) === iri ? 'published' : 'draft'
+}
+
+function inAnotherVersion(peer: { version?: PresenceVersion }, mine: PresenceVersion | undefined) {
+  return !!peer.version && !!mine && peer.version !== mine
+}
+
 export function usePresence($cwa: Cwa) {
   const presence = presenceOf($cwa)
   const { state } = presence
@@ -177,6 +202,12 @@ export function usePresence($cwa: Cwa) {
     const iris = $cwa.resources.findAllPublishableIris(iri)
     return peers.value.filter(peer => [peer.component, peer.componentPosition].some(on => !!on && iris.includes(on)))
   }
+  const reader: VersionReader = {
+    publishable: iri => $cwa.resources.findAllPublishableIris(iri),
+    published: iri => $cwa.resources.findPublishedComponentIri(iri).value,
+    componentOf: position => $cwa.resources.getResource(position).value?.data?.component,
+  }
+  const version = (iri: string) => versionOf(reader, iri)
   return {
     active: computed(() => state.active),
     paused: computed(() => state.active && state.paused),
@@ -189,6 +220,7 @@ export function usePresence($cwa: Cwa) {
       name: peerName(peer.user.name, peer.isSelf),
       state: peer.state,
       ...(peer.field ? { field: peer.field } : {}),
+      ...(peer.version ? { version: peer.version } : {}),
       expiresAt: peer.receivedAt + peer.ttlMs,
       colour: peerColour(peer),
       isSelf: peer.isSelf,
@@ -197,12 +229,25 @@ export function usePresence($cwa: Cwa) {
     })),
     focusedBy: (iri: string, field: string): FocusedPeer[] => {
       const byUser = new Map<string, FocusedPeer>()
-      for (const peer of peersOn(iri).filter(peer => peer.field === field)) {
+      const mine = getResourceTypeFromIri(iri) === CwaResourceTypes.COMPONENT ? version(iri) : undefined
+      for (const peer of peersOn(iri).filter(peer => peer.field === field && !inAnotherVersion(peer, mine))) {
         const focused = byUser.get(peer.user.id) ?? { user: { ...peer.user }, name: peerName(peer.user.name, peer.isSelf), colour: peerColour(peer), isSelf: peer.isSelf, clientIds: [] }
         focused.clientIds.push(peer.clientId)
         byUser.set(peer.user.id, focused)
       }
       return [...byUser.values()]
+    },
+    versionOf: version,
+    inOtherVersion: (iri: string): (PresencePeer & { colour: string })[] => {
+      const mine = version(iri)
+      if (!mine) {
+        return []
+      }
+      const iris = $cwa.resources.findAllPublishableIris(iri)
+      return peers.value.filter((peer) => {
+        const component = peer.component ?? (peer.componentPosition ? reader.componentOf(peer.componentPosition) : undefined)
+        return (peer.state === 'selected' || peer.state === 'editing') && inAnotherVersion(peer, mine) && !!component && iris.includes(component)
+      }).map(peer => ({ ...peer, colour: peerColour(peer) }))
     },
     focus: (owner: symbol, iri: string, field: string) => {
       state.focus = { owner, iri, field }
@@ -228,6 +273,7 @@ export class Presence {
   private readonly warned = new Set<string>()
   private readonly outbox = new Map<string, Outgoing>()
   private readonly device = deviceLabel(navigator.userAgent)
+  private readonly deleting: RemoteDeleting
   private lastActivity = 0
   private running = false
   private disabled = false
@@ -245,6 +291,12 @@ export class Presence {
   private heartbeat?: ReturnType<typeof setInterval>
   private pruner?: ReturnType<typeof setTimeout>
   private unwatch?: () => void
+  private readonly versions: VersionReader = {
+    publishable: iri => this.store.findAllPublishableIris(iri),
+    published: iri => this.store.findPublishedComponentIri(iri),
+    componentOf: position => this.store.current.byId[position]?.data?.component,
+  }
+
   private readonly onPageHide = () => this.sendLeft()
   private readonly onPageShow = (event: PageTransitionEvent) => event.persisted && this.announce(true)
   private readonly onVisibilityChange = () => this.setIdle(document.visibilityState === 'hidden')
@@ -262,6 +314,7 @@ export class Presence {
     const presence = presenceOf($cwa)
     this.state = presence.state
     presence.transport = this
+    this.deleting = new RemoteDeleting($cwa)
   }
 
   public start(connected: boolean) {
@@ -299,6 +352,7 @@ export class Presence {
     clearTimeout(this.pruner)
     this.sendTimer = this.helloTimer = this.heartbeat = this.pruner = this.unwatch = undefined
     this.outbox.clear()
+    this.deleting.clear()
     window.removeEventListener('pagehide', this.onPageHide)
     window.removeEventListener('pageshow', this.onPageShow)
     document.removeEventListener('visibilitychange', this.onVisibilityChange)
@@ -334,6 +388,10 @@ export class Presence {
     if (!this.running || event.v !== 1 || !clientId || clientId === this.clientId || !user?.id) {
       return
     }
+    if (event.event === REMOVING_EVENT || event.event === LEGACY_DELETING_EVENT) {
+      this.deleting.receive(event.iri, event.data)
+      return
+    }
     if (event.event !== 'presence') {
       this.dispatch(event, clientId, user)
       return
@@ -360,6 +418,7 @@ export class Presence {
       componentPosition: data.componentPosition,
       pageData: data.pageData,
       field: data.field,
+      ...(data.version === 'draft' || data.version === 'published' ? { version: data.version } : {}),
       isSelf,
       ...(isSelf && data.device ? { device: data.device } : {}),
       receivedAt: Date.now(),
@@ -409,6 +468,10 @@ export class Presence {
       iris.push(position, positionData?.componentGroup)
     }
     const focus = this.state.focus
+    const version = versionOf(this.versions, selected)
+    if (version) {
+      data.version = version
+    }
     if (focus && iris.includes(focus.iri)) {
       data.state = 'editing'
       data.field = focus.field
