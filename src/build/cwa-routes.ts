@@ -66,10 +66,10 @@ export async function collectExtensions({ nuxt, resolve, logger, extensions }: C
   await nuxt.callHook('cwa:build:extend', (extension) => {
     extensions.push(extension)
   })
-  let warned = false
+  const warned = new Set<string>()
   await nuxt.callHook('cwa:extend', (extension) => {
-    if (nuxt.options.dev && !warned) {
-      warned = true
+    if (nuxt.options.dev && !warned.has(extension.name)) {
+      warned.add(extension.name)
       logger.warn(`[CWA] '${extension.name}' registers through the 'cwa:extend' hook, which is deprecated and will be removed in 2.0.0. Use 'cwa:build:extend' instead.`)
     }
     extensions.push(extension)

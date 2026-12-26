@@ -22,7 +22,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 ### Changed
 
 - **Upgrade:** listen to the auth events with `useCwaEvents().on('cwa:auth:signed-in')` instead of `nuxtApp.hook(...)`, and call `$cwa.admin.selectResource()`, `.redrawFocus()` and `.reorder()` instead of emitting on `$cwa.admin.eventBus`; the old ways still work and warn once in development until 2.0.0 ([227e00e9](https://github.com/components-web-app/cwa-nuxt-module/commit/227e00e9), [3af34f23](https://github.com/components-web-app/cwa-nuxt-module/commit/3af34f23))
-- **Upgrade:** an extension registers with `nuxt.hook('cwa:build:extend', …)`; `cwa:extend` is still collected, with a warning in development, until 2.0.0 ([1610075f](https://github.com/components-web-app/cwa-nuxt-module/commit/1610075f))
+- **Upgrade:** an extension registers with `nuxt.hook('cwa:build:extend', …)`; `cwa:extend` is still collected, with a development warning naming each extension that uses it, until 2.0.0 ([1610075f](https://github.com/components-web-app/cwa-nuxt-module/commit/1610075f), [9260872f](https://github.com/components-web-app/cwa-nuxt-module/commit/9260872f))
 - `useCwaFieldSaver()` no longer returns `busy`: an editor the server saves wraps `publish` and `delete` to hold its typing ([837db96e](https://github.com/components-web-app/cwa-nuxt-module/commit/837db96e))
 - The test kit's `createCwaFieldSaverDouble` no longer takes `{ holds }` or returns `busy` ([837db96e](https://github.com/components-web-app/cwa-nuxt-module/commit/837db96e))
 
