@@ -104,4 +104,11 @@ describe('an app\'s own Nuxt page that loads a CWA page by IRI and renders <CwaR
     expect(page.find('section h1').text()).toBe('Parent page')
     expect(page.find('section article').text()).toBe('Child page')
   })
+
+  test('shows only the named page, with no parent page, when it is given no manifestPath', async () => {
+    const page = await loadByIri({ iri: CHILD })
+
+    expect(page.find('article').text()).toBe('Child page')
+    expect(page.find('section').exists()).toBe(false)
+  })
 })

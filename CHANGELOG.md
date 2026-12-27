@@ -6,7 +6,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Changed
 
-- The page every CWA route renders is the global `<CwaRootPage />` (it was `cwa-page.vue`), which an app's own page loading a CWA page by IRI renders too ([009cc2ab](https://github.com/components-web-app/cwa-nuxt-module/commit/009cc2ab))
+- The page every CWA route renders is the global `<CwaRootPage />` (it was `cwa-page.vue`; the `#cwa/templates/cwa-page.vue` path is gone), which an app's own page loading a CWA page by IRI renders too ([009cc2ab](https://github.com/components-web-app/cwa-nuxt-module/commit/009cc2ab))
 
 ## [2.0.0-beta.2] - 2026-12-26
 
