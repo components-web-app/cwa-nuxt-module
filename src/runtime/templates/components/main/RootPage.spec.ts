@@ -4,7 +4,7 @@ import type { Ref } from 'vue'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
-import CwaPage from './cwa-page.vue'
+import CwaRootPage from './RootPage.vue'
 import * as cwaComposable from '#cwa/composables/cwa'
 import { useNuxtApp } from '#app/nuxt'
 
@@ -58,7 +58,7 @@ function mockCwaWithDepths(
     siteConfig: { config: { fallbackTitle: fallbackTitleEnabled } },
     admin: { redrawFocus },
   }))
-  mount(CwaPage, { shallow: true })
+  mount(CwaRootPage, { shallow: true })
 }
 
 function mockCwaWithSiteName(config: { siteName: string }) {
@@ -78,7 +78,7 @@ function mockCwaWithSiteName(config: { siteName: string }) {
     },
     admin: { redrawFocus },
   }))
-  mount(CwaPage, { shallow: true })
+  mount(CwaRootPage, { shallow: true })
   return siteConfigState
 }
 
@@ -107,7 +107,7 @@ describe('CWA page', () => {
       admin: { redrawFocus },
     }))
 
-    return mount(CwaPage, {
+    return mount(CwaRootPage, {
       shallow: true,
     })
   }

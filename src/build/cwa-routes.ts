@@ -45,7 +45,7 @@ export function addCwaRouteRules({ loginPath, rootLayoutName }: CwaModuleContext
 export function addCwaPages({ nuxt, options, resolve, loginPath, rootLayoutName, vueTemplatesDir, extensions }: CwaModuleContext) {
   extendPages((pages: NuxtPage[]) => {
     moveLoginPage(pages, loginPath, resolve('./layer/pages/login.vue'))
-    pages.push(...cwaPageRoutes(resolve(vueTemplatesDir, 'cwa-page.vue'), options.pagesDepth || 4, rootLayoutName))
+    pages.push(...cwaPageRoutes(resolve(vueTemplatesDir, 'components/main/RootPage.vue'), options.pagesDepth || 4, rootLayoutName))
   })
 
   addRouteMiddleware({ name: 'cwa-extension-area', path: resolve('./runtime/middleware/extension-area-middleware') })
