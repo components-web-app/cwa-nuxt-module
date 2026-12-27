@@ -100,7 +100,7 @@ function createApi({ withDraft }: { withDraft: boolean }) {
     await new Promise(resolve => setTimeout(resolve, 5))
     requestsInFlight--
     const [path] = url.split('?') as [string]
-    if ('publishedAt' in options.body) {
+    if (path === DRAFT && 'publishedAt' in options.body) {
       records[LIVE] = { ...records[LIVE]!, title: records[DRAFT]!.title, draftResource: undefined, _metadata: meta(true, 2) }
       delete records[DRAFT]
       return structuredClone(records[LIVE])
