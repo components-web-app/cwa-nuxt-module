@@ -1,4 +1,4 @@
-<!-- The catch-all CWA page: renders the page tree from depth 0 and sets its head and og image. -->
+<!-- CwaRootPage: renders a CWA page from depth 0 and sets its head and og image. -->
 <template>
   <div
     ref="cwaPage"
@@ -13,7 +13,7 @@ import { useElementSize } from '@vueuse/core'
 import { computed, provide, useTemplateRef, watch } from 'vue'
 import { withoutTrailingSlash } from 'ufo'
 import { titleCase } from 'scule'
-import CwaPage from './components/main/CwaPage.vue'
+import CwaPage from './CwaPage.vue'
 import { useCwa, useError, useHead, useNuxtApp, useRoute } from '#imports'
 import { useCwaPageOgImage } from '#cwa-page-og-image'
 

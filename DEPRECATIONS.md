@@ -63,10 +63,10 @@ page meta's (check that scenario 126 still passes with the plugin removed).
 
 `AbstractPage::$title` used to default to `'Unnamed Page'`, so a page or page
 data made before it defaulted to `null` may still store that string.
-`cwa-page.vue` treats it as no title when it builds `<title>`, so it is not joined into nested titles and page data falls back to its
+`RootPage.vue` treats it as no title when it builds `<title>`, so it is not joined into nested titles and page data falls back to its
 page's title ([#388](https://github.com/components-web-app/cwa-nuxt-module/issues/388)).
 
-**Delete:** `API_DEFAULT_PAGE_TITLE` and `ownTitle` in `cwa-page.vue`, and the
+**Delete:** `API_DEFAULT_PAGE_TITLE` and `ownTitle` in `RootPage.vue`, and the
 three `API default title` tests in `cwa-page.spec.ts`.
 
 **First:** an api-components-bundle migration clearing stored `'Unnamed Page'`
