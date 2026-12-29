@@ -333,7 +333,7 @@ describe('a draft published and replaced by someone else before this tab\'s Merc
     expect(store.current.byId[LIVE]?.data?.title).toBe('First draft')
   })
 
-  test('Publish sent to a draft someone else published unchanged sends nothing more, as what the admin had is live', async () => {
+  test('Publish sent to a draft someone else published unchanged sends nothing more, as what the admin had is live, and keeps the component selected on its live version', async () => {
     const { api, store, resourcesManager, select, admin } = await openPage()
     select(DRAFT)
     api.publishedElsewhere({ newDraft: false })
@@ -346,7 +346,7 @@ describe('a draft published and replaced by someone else before this tab\'s Merc
     expect(resourcesManager.errors).toEqual([])
     expect(store.current.byId[DRAFT]).toBeUndefined()
     expect(store.current.byId[LIVE]?.data?.title).toBe('First draft')
-    expect(admin.resourceStackManager.currentIri.value).toBeUndefined()
+    expect(admin.resourceStackManager.currentIri.value).toBe(LIVE)
   })
 
   test('Publish sent to a draft someone else changed and published holds the title as a conflict against the live version, and Keep mine saves the admin\'s title', async () => {

@@ -16,7 +16,7 @@ overrides:
   fflate@>=0.7.0 <0.7.5: ^0.7.5
   '@tailwindcss/typography>postcss-selector-parser': ^7.1.8
   postcss-selector-parser@>=7.0.0 <7.1.8: ^7.1.8
-  node-forge@<1.4.4: ^1.4.4
+  node-forge@<1.5.0: ^1.5.0
   cross-spawn@>=7.0.0 <7.1.1: ^7.1.1
   ws@>=8.0.0 <8.23.0: ^8.23.0
   tar@<8.0.2: ^8.0.2

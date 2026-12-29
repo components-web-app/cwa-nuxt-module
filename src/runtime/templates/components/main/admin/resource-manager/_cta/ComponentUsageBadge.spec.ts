@@ -198,6 +198,16 @@ describe('ComponentUsageBadge', () => {
     expect(wrapper.find('[data-testid="component-usage-badge"]').exists()).toBe(false)
   })
 
+  test('reads nothing for a selected component the store no longer holds, as a published draft is removed before the selection moves to its live version', async () => {
+    vi.mocked(fetchComponentUsage).mockResolvedValue({ positionCount: 2, pageDataCount: 0, total: 2 })
+    const { state } = mockCwa()
+    const wrapper = await mountBadge()
+    delete state.byId[COMPONENT]
+    await flushPromises()
+    expect(fetchComponentUsage).toHaveBeenCalledTimes(1)
+    expect(wrapper.find('[data-testid="component-usage-badge"]').exists()).toBe(false)
+  })
+
   describe('the list of places', () => {
     test('stays a plain count, not a button, when the API sends no locations, as for a non-admin or an older bundle', async () => {
       vi.mocked(fetchComponentUsage).mockResolvedValue({ positionCount: 2, pageDataCount: 0, total: 2 })

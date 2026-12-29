@@ -73,7 +73,7 @@ function createResourcesManager(opts: { includeAdmin?: boolean, fetcher?: any, r
     ? {
         ...fakeAdmin().admin,
         emptyStack: vi.fn(),
-        resourceStackManager: { forcePublishedVersion: { value: undefined } },
+        resourceStackManager: { forcePublishedVersion: { value: undefined }, followPublished: vi.fn() },
       }
     : undefined
 
@@ -620,13 +620,14 @@ describe('Resources manager', () => {
     const publishedLiveResponse = { '@id': '/things/live', 'draftResource': null, '_metadata': { persisted: true, publishable: { published: true } } }
     const stillDraftResponse = { '@id': '/things/draft', 'publishedResource': '/things/live', '_metadata': { persisted: true, publishable: { published: false } } }
 
-    test('calls admin.emptyStack when the response is the published live resource', async () => {
+    test('moves the selection from the draft to the live resource, keeping it, when the response is the published live resource', async () => {
       const { resourcesManager, cwaFetch, resourcesStoreActions, mockAdmin } = createResourcesManager({ includeAdmin: true })
       resourcesStoreActions.getResource.mockImplementation(publishableThings())
       cwaFetch.fetch.mockResolvedValue(publishedLiveResponse)
       vi.spyOn(resourcesManager, 'storeResource').mockImplementation(() => {})
       await resourcesManager.updateResource({ endpoint: '/things/draft', data: { publishedAt: new Date().toISOString() } })
-      expect(mockAdmin!.emptyStack).toHaveBeenCalled()
+      expect(mockAdmin!.resourceStackManager.followPublished).toHaveBeenCalledWith('/things/draft', '/things/live')
+      expect(mockAdmin!.emptyStack).not.toHaveBeenCalled()
     })
 
     test('removes the draft only when the response is the published live resource (#373)', async () => {
@@ -638,6 +639,18 @@ describe('Resources manager', () => {
       await resourcesManager.updateResource({ endpoint: '/things/draft', data: { publishedAt: new Date().toISOString() } })
       expect(removeSpy).toHaveBeenCalledWith({ resource: '/things/draft', noCascade: true })
       expect(mockAdmin!.resourceStackManager.forcePublishedVersion.value).toBeUndefined()
+    })
+
+    test('moves the selection to the live resource only once the live answer is stored and the draft removed, so the selection never resolves to the deleted draft through its old mapping', async () => {
+      const { resourcesManager, cwaFetch, resourcesStoreActions, mockAdmin } = createResourcesManager({ includeAdmin: true })
+      resourcesStoreActions.getResource.mockImplementation(publishableThings())
+      cwaFetch.fetch.mockResolvedValue(publishedLiveResponse)
+      const stored = vi.spyOn(resourcesManager, 'storeResource').mockImplementation(() => {})
+      const removed = vi.spyOn(resourcesManager, 'removeResource')
+      await resourcesManager.updateResource({ endpoint: '/things/draft', data: { publishedAt: new Date().toISOString() } })
+      const followed = vi.mocked(mockAdmin!.resourceStackManager.followPublished).mock.invocationCallOrder[0]!
+      expect(followed).toBeGreaterThan(stored.mock.invocationCallOrder[0]!)
+      expect(followed).toBeGreaterThan(removed.mock.invocationCallOrder[0]!)
     })
 
     test('refreshes the live resource\'s positions once the response is the published live resource', async () => {
@@ -1101,7 +1114,7 @@ describe('Resources manager', () => {
       vi.spyOn(resourcesManager, 'storeResource').mockImplementation(() => {})
       const removeSpy = vi.spyOn(resourcesManager, 'removeResource')
       await resourcesManager.updateResource({ endpoint: '/things/draft', data: { publishedAt: new Date(Date.now() + 500).toISOString() } })
-      expect(mockAdmin!.emptyStack).toHaveBeenCalled()
+      expect(mockAdmin!.resourceStackManager.followPublished).toHaveBeenCalledWith('/things/draft', '/things/live')
       expect(removeSpy).toHaveBeenCalledWith({ resource: '/things/draft', noCascade: true })
     })
 
@@ -2151,7 +2164,7 @@ describe('Resources manager', () => {
       const fetcher = { fetchBatch: vi.fn().mockResolvedValue(undefined) }
       const admin = {
         emptyStack: vi.fn(),
-        resourceStackManager: { forcePublishedVersion: { value: undefined } },
+        resourceStackManager: { forcePublishedVersion: { value: undefined }, followPublished: vi.fn() },
       }
       const fetchStatusManager = { primaryFetchPath: undefined, liveFor: vi.fn() }
       const resourcesManager = new ResourcesManager(
