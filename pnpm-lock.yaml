@@ -11,7 +11,7 @@ overrides:
   fflate@>=0.7.0 <0.7.5: ^0.7.5
   '@tailwindcss/typography>postcss-selector-parser': ^7.1.8
   postcss-selector-parser@>=7.0.0 <7.1.8: ^7.1.8
-  node-forge@<1.4.4: ^1.4.4
+  node-forge@<1.6.0: ^1.6.0
   cross-spawn@>=7.0.0 <7.1.1: ^7.1.1
   ws@>=8.0.0 <8.23.0: ^8.23.0
   tar@<8.0.2: ^8.0.2
@@ -5701,8 +5701,8 @@ packages:
       encoding:
         optional: true
 
-  node-forge@1.4.4:
-    resolution: {integrity: sha512-T6VRRpF3+czIGcXW/LOeoD7Ej28d8CF1UMEAbJyJRUtYMvyXAgxUPW2kbUibumvV9LiUQAznJOFyeYclzSJMMg==}
+  node-forge@1.6.0:
+    resolution: {integrity: sha512-MB+160A8MGJsG0/G+C7SGrCWEsgVwEjEREP5IVhzAQjXZjOkxAffAI3PkS7ZzWgwR3goxvSmh+AC7udl/1T0dA==}
     engines: {node: '>= 6.13.0'}
 
   node-gyp-build@4.8.4:
@@ -13597,7 +13597,7 @@ snapshots:
       h3: 1.15.11
       http-shutdown: 1.2.2
       jiti: 2.7.0
-      node-forge: 1.4.4
+      node-forge: 1.6.0
       pathe: 2.0.3
       std-env: 4.3.0
       tinyclip: 0.1.15
@@ -13984,7 +13984,7 @@ snapshots:
     dependencies:
       whatwg-url: 5.0.0
 
-  node-forge@1.4.4: {}
+  node-forge@1.6.0: {}
 
   node-gyp-build@4.8.4: {}
 
