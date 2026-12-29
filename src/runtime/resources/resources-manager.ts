@@ -459,7 +459,7 @@ export class ResourcesManager {
       if (positions.length) {
         await this.refreshEndpoints([...new Set(positions)])
       }
-      this.admin.emptyStack()
+      this.admin.resourceStackManager.followPublished(iri, existingLiveIri!)
     }
 
     const postSaveFn = (response?: CwaResource) => {
@@ -513,7 +513,6 @@ export class ResourcesManager {
       return
     }
     if (publishing && !draftIri) {
-      this.admin.emptyStack()
       return live
     }
     failed(undefined)

@@ -3016,8 +3016,10 @@ test('88. in edit mode a component shown as a draft has an orange dot that names
   await eventually(() => dotOn(edited), 'The component edited for the first time has no dot once deselected')
   assert(!await dotOn(draftText), 'The component selected from its dot still has it')
 
-  await page.getByTestId('component-menu').getByRole('button', { name: 'Publish now', exact: true }).click()
-  await eventually(async () => !await page.getByTestId('component-menu').count(), 'Publishing did not finish')
+  const publishNow = page.getByTestId('component-menu').getByRole('button', { name: 'Publish now', exact: true })
+  await publishNow.click()
+  await eventually(async () => !await publishNow.count(), 'Publishing did not finish')
+  assert(await page.getByTestId('component-menu').count() === 1, 'Publishing closed the manager bar')
   await settle()
   assert(!await dotOn(draftText), 'The published component still has a dot')
   assert(await dots.count() === 2, `${await dots.count()} components are marked after publishing`)

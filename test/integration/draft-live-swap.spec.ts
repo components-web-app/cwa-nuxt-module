@@ -218,6 +218,33 @@ describe('a selected component moving between its draft and live versions', () =
     expect(page.text()).toBe('Draft title')
   })
 
+  test('publishing the selected draft keeps its component selected, on the live version', async () => {
+    const { store, admin, resourcesManager } = await openPage({ withDraft: true })
+
+    await resourcesManager.updateResource({ endpoint: DRAFT, data: { publishedAt: 'now' } })
+    await settle()
+
+    expect(store.current.byId[DRAFT]).toBeUndefined()
+    expect(admin.resourceStackManager.currentIri.value).toBe(LIVE)
+    expect(admin.resourceStackManager.showManager.value).toBe(true)
+    expect(probe.log).toEqual([`mounted ${DRAFT}`])
+  })
+
+  test('typing straight after publishing goes to a new draft of the live component, and the selection follows it', async () => {
+    const { store, admin, resourcesManager } = await openPage({ withDraft: true })
+    const field = editTitle(admin.resourceStackManager.currentIri)
+
+    await resourcesManager.updateResource({ endpoint: DRAFT, data: { publishedAt: 'now' } })
+    await settle()
+    field.model.value = 'Typed after publishing'
+    await settle()
+
+    expect(store.current.byId[DRAFT]?.data?.title).toBe('Typed after publishing')
+    expect(store.current.byId[LIVE]?.data?.title).toBe('Draft title')
+    expect(admin.resourceStackManager.currentIri.value).toBe(DRAFT)
+    expect(admin.resourceStackManager.showManager.value).toBe(true)
+  })
+
   test('the first save into a published component moves the field to its new draft in place', async () => {
     const { store, admin, page } = await openPage({ withDraft: false })
     expect(probe.log).toEqual([`mounted ${LIVE}`])
