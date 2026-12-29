@@ -641,6 +641,18 @@ describe('Resources manager', () => {
       expect(mockAdmin!.resourceStackManager.forcePublishedVersion.value).toBeUndefined()
     })
 
+    test('moves the selection to the live resource only once the live answer is stored and the draft removed, so the selection never resolves to the deleted draft through its old mapping', async () => {
+      const { resourcesManager, cwaFetch, resourcesStoreActions, mockAdmin } = createResourcesManager({ includeAdmin: true })
+      resourcesStoreActions.getResource.mockImplementation(publishableThings())
+      cwaFetch.fetch.mockResolvedValue(publishedLiveResponse)
+      const stored = vi.spyOn(resourcesManager, 'storeResource').mockImplementation(() => {})
+      const removed = vi.spyOn(resourcesManager, 'removeResource')
+      await resourcesManager.updateResource({ endpoint: '/things/draft', data: { publishedAt: new Date().toISOString() } })
+      const followed = vi.mocked(mockAdmin!.resourceStackManager.followPublished).mock.invocationCallOrder[0]!
+      expect(followed).toBeGreaterThan(stored.mock.invocationCallOrder[0]!)
+      expect(followed).toBeGreaterThan(removed.mock.invocationCallOrder[0]!)
+    })
+
     test('refreshes the live resource\'s positions once the response is the published live resource', async () => {
       const fetcher = { fetchBatch: vi.fn().mockResolvedValue(undefined) }
       const { resourcesManager, cwaFetch, resourcesStoreActions } = createResourcesManager({ includeAdmin: true, fetcher })

@@ -26,7 +26,7 @@ const component = computed(() => {
     return
   }
   const data = $cwa.resources.getResource(iri).value?.data
-  if (data?._metadata?.persisted === false) {
+  if (!data || data._metadata?.persisted === false) {
     return
   }
   return { iri, positions: (data?.componentPositions ?? []).join(',') }
