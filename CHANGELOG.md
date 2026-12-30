@@ -4,6 +4,16 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+## [2.0.0-beta.3] - 2026-12-30
+
+Works with api-components-bundle 2.0.0-beta.1 or later; no bundle change is needed.
+
+### Changed
+
+- The page every CWA route renders is the global `<CwaRootPage />` (it was `cwa-page.vue`; the `#cwa/templates/cwa-page.vue` path is gone), which an app's own page loading a CWA page by IRI renders too ([009cc2ab](https://github.com/components-web-app/cwa-nuxt-module/commit/009cc2ab))
+- Publish now keeps the component selected, on its live version, so the manager bar stays open instead of closing ([d78f0f55](https://github.com/components-web-app/cwa-nuxt-module/commit/d78f0f55), [97c33b25](https://github.com/components-web-app/cwa-nuxt-module/commit/97c33b25))
+- Someone else deleting the draft you have selected moves the selection to its live version instead of deselecting it, so typing straight through the delete is no longer lost, with an info toast saying so ([#871](https://github.com/components-web-app/cwa-nuxt-module/pull/871))
+
 ## [2.0.0-beta.2] - 2026-12-26
 
 Pairs with api-components-bundle 2.0.0-beta.2, which `@cwa/nuxt-tiptap` needs; the module itself also works with bundle 2.0.0-beta.1.
@@ -1209,7 +1219,8 @@ Needs api-components-bundle 2.0.0-alpha.54.
 
 - First tagged release of `@cwa/nuxt`; releases are now published from `v*` tags ([7c61b7c](https://github.com/components-web-app/cwa-nuxt-module/commit/7c61b7ce331ec4a0cb8e76951a5de2ff806ed07a))
 
-[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-beta.2...HEAD
+[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-beta.3...HEAD
+[2.0.0-beta.3]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-beta.2...v2.0.0-beta.3
 [2.0.0-beta.2]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-beta.1...v2.0.0-beta.2
 [2.0.0-beta.1]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.89...v2.0.0-beta.1
 [2.0.0-alpha.89]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.88...v2.0.0-alpha.89

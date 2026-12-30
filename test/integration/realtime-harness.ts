@@ -93,8 +93,8 @@ export function selectedIn(resourcesStoreDef: ResourcesStore, iri?: string) {
   adminStoreDef.useStore().state.isEditing = true
   const stackManager = new ResourceStackManager(adminStoreDef, resourcesStoreDef, {} as Resources, {} as App)
   stackManager.showManager.value = true
-  const select = (selected: string) => {
-    (stackManager as unknown as { currentResourceStack: Ref<unknown[]> }).currentResourceStack.value = [{ iri: selected, domElements: ref([]), childIris: ref([]) }]
+  const select = (selected: string | undefined) => {
+    (stackManager as unknown as { currentResourceStack: Ref<unknown[]> }).currentResourceStack.value = selected ? [{ iri: selected, domElements: ref([]), childIris: ref([]) }] : []
   }
   iri && select(iri)
   return { stackManager, select }
@@ -122,7 +122,10 @@ export function editingCwa({ isAdmin, realtime = false, fetcher, liveFor = vi.fn
   const adminFake = fakeAdmin()
   const admin = {
     isEditing: true,
-    emptyStack: vi.fn(),
+    emptyStack: vi.fn(() => {
+      select(undefined)
+      resourceStackManager.showManager.value = false
+    }),
     ...adminFake.admin,
     resourceStackManager,
   }

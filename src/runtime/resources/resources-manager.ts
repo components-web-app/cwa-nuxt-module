@@ -459,7 +459,6 @@ export class ResourcesManager {
       if (positions.length) {
         await this.refreshEndpoints([...new Set(positions)])
       }
-      this.admin.emptyStack()
     }
 
     const postSaveFn = (response?: CwaResource) => {
@@ -467,6 +466,7 @@ export class ResourcesManager {
         const $cwa = this.vueApp.config.globalProperties.$cwa
         $cwa && carryTypingToLive($cwa, iri, existingLiveIri!)
         this.removeResource({ resource: event.endpoint, noCascade: true })
+        this.admin.resourceStackManager.followPublished(iri, existingLiveIri!)
       }
     }
 
@@ -513,7 +513,6 @@ export class ResourcesManager {
       return
     }
     if (publishing && !draftIri) {
-      this.admin.emptyStack()
       return live
     }
     failed(undefined)

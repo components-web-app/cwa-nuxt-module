@@ -6,6 +6,24 @@ For example:
 <CwaComponentGroup reference="primary" :location="props.iri" />
 ```
 
+## `<CwaRootPage />`
+
+The page a CWA route renders: the page tree from depth 0, with the page's title, description and og image. Every generated CWA route uses it. An app's own Nuxt page that loads a CWA page by IRI renders it too:
+
+```vue
+<script setup lang="ts">
+definePageMeta({
+  cwa: { fetch: { iri: '/_/pages/<id>', manifestPath: '/_/resource_manifest/<id>' } },
+})
+</script>
+
+<template>
+  <CwaRootPage />
+</template>
+```
+
+Without `manifestPath` no manifest is read, so only the page named renders: none of its parent or child pages. `<CwaPage />` is the next depth inside a page template; it sets no head.
+
 ## `<CwaSignIn />`
 
 The whole sign-in in one component: username and password, the two-factor code (authenticator, passkey, recovery code, trust this browser), the required two-factor setup, the sign-in provider buttons, and the landings back from a provider. Put it on the page at `cwa.auth.loginPath`.

@@ -2200,6 +2200,17 @@ export const componentGroupDeclarations: ComponentGroupDeclarations = {
       ])
     })
 
+    test('renders every generated CWA route with the global <CwaRootPage />', async () => {
+      const { callbacks, mockResolver } = capturePageCallbacks()
+      mockResolver.mockImplementation((...parts: string[]) => parts.join('/'))
+      const mockPages: any[] = []
+
+      await prepareMockNuxt()
+      callbacks[0](mockPages)
+
+      expect(new Set(mockPages.map(page => page.file))).toEqual(new Set(['./runtime/templates/components/main/RootPage.vue']))
+    })
+
     test('pagesDepth limits how many path segments are matched, though Nuxt extends the pages after modules:done', async () => {
       const { callbacks } = capturePageCallbacks()
       const mockPages: any[] = []

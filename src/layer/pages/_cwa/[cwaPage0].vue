@@ -1,7 +1,6 @@
 <!-- Renders any CWA resource by its IRI at its resource link. -->
 <script setup lang="ts">
 import { definePageMeta } from '#imports'
-import CwaPage from '#cwa/templates/cwa-page.vue'
 import { options } from '#build/cwa-options'
 
 definePageMeta({
@@ -14,5 +13,5 @@ definePageMeta({
 </script>
 
 <template>
-  <CwaPage v-bind="$props" />
+  <CwaRootPage v-bind="$props" />
 </template>
