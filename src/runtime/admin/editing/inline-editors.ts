@@ -63,6 +63,15 @@ export function findInlineEditor(owner: EquivalenceSource, key: InlineEditorKey 
   return undefined
 }
 
+export function editorHolding(owner: Owner, element: Element) {
+  for (const editor of registry(owner)) {
+    if (editor.element()?.contains(element)) {
+      return editor
+    }
+  }
+  return undefined
+}
+
 export function openInlineEditor(editor: InlineEditor, returnTo?: HTMLElement) {
   const element = editor.element()
   if (!element) {
