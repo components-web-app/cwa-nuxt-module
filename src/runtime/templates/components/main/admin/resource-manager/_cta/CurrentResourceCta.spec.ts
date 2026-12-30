@@ -655,26 +655,63 @@ describe('CurrentResourceCta: focus and what is said after an action (#656)', ()
     await flushPromises()
   }
 
-  test('Publish now pressed while typing in the component\'s text on the page gives the focus back to that text, so typing straight on reaches it and never presses the bar', async () => {
+  test('Publish now pressed while typing in the component\'s text on the page gives the focus back to that text through its editor when the editor has rebuilt it, so typing straight on reaches it and never presses the bar', async () => {
     const more = append(document.createElement('button'))
-    const { $cwa, wrapper, announce } = mountPublishing({ '@id': LIVE, '_metadata': { publishable: { published: true } } }, { barAction: () => more, attachTo: barWith(), whileSaving: publishNowGoes })
+    const rebuilt = document.createElement('div')
+    rebuilt.contentEditable = 'true'
+    const { $cwa, wrapper, announce } = mountPublishing({ '@id': LIVE, '_metadata': { publishable: { published: true } } }, {
+      barAction: () => more,
+      attachTo: barWith(),
+      whileSaving: () => {
+        publishNowGoes()
+        text.replaceWith(rebuilt)
+      },
+    })
     const { text } = typingInComponent($cwa)
     const editorIri = ref(DRAFT)
-    registerInlineEditor($cwa, { key: { iri: () => editorIri.value, field: 'html' }, element: () => text, enabled: () => true, focus: () => text.focus() })
+    const editorText = ref<HTMLElement>(text)
+    registerInlineEditor($cwa, { key: { iri: () => editorIri.value, field: 'html' }, element: () => editorText.value, enabled: () => true, focus: () => editorText.value.focus() })
 
     await pressPublishNow(wrapper)
     editorIri.value = LIVE
+    editorText.value = rebuilt
 
     expect(announce).toHaveBeenCalledWith('Published')
-    await vi.waitFor(() => expect(document.activeElement).toBe(text))
+    await vi.waitFor(() => expect(document.activeElement).toBe(rebuilt))
     await new Promise(resolve => setTimeout(resolve, 50))
-    expect(document.activeElement).toBe(text)
+    expect(document.activeElement).toBe(rebuilt)
+  })
+
+  test('Publish now pressed while typing mid-word keeps the caret where it was when the same text is still on the page, rather than moving it to the end through its editor', async () => {
+    const more = append(document.createElement('button'))
+    const { $cwa, wrapper } = mountPublishing({ '@id': LIVE, '_metadata': { publishable: { published: true } } }, { barAction: () => more, attachTo: barWith(), whileSaving: publishNowGoes })
+    const { text } = typingInComponent($cwa)
+    text.textContent = 'Keep cheese fresh'
+    const toEnd = vi.fn(() => {
+      text.focus()
+      document.getSelection()?.collapse(text.firstChild, 'Keep cheese fresh'.length)
+    })
+    registerInlineEditor($cwa, { key: { iri: () => LIVE, field: 'html' }, element: () => text, enabled: () => true, focus: toEnd })
+    document.getSelection()?.collapse(text.firstChild, 7)
+
+    await pressPublishNow(wrapper)
+
+    await vi.waitFor(() => expect(document.activeElement).toBe(text))
+    expect(toEnd).not.toHaveBeenCalled()
+    expect(document.getSelection()?.anchorOffset).toBe(7)
   })
 
   test('Publish now pressed while typing in text the module has no editor for gives the focus to the published component, which an editor rebuilding itself takes back', async () => {
     const more = append(document.createElement('button'))
-    const { $cwa, wrapper } = mountPublishing({ '@id': LIVE, '_metadata': { publishable: { published: true } } }, { barAction: () => more, attachTo: barWith(), whileSaving: publishNowGoes })
-    const { component } = typingInComponent($cwa)
+    const { $cwa, wrapper } = mountPublishing({ '@id': LIVE, '_metadata': { publishable: { published: true } } }, {
+      barAction: () => more,
+      attachTo: barWith(),
+      whileSaving: () => {
+        publishNowGoes()
+        text.remove()
+      },
+    })
+    const { component, text } = typingInComponent($cwa)
     registerInstance($cwa, LIVE, ref([component]))
 
     await pressPublishNow(wrapper)

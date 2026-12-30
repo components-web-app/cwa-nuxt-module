@@ -52,22 +52,32 @@ export function focusComponent($cwa: Cwa, iri: string, leaving: Leaving = []) {
 }
 
 export interface FocusedText {
+  element: HTMLElement
   field?: string
+}
+
+function isEditableText(element: Element | null): element is HTMLElement {
+  return element instanceof HTMLElement && (element.isContentEditable || element.matches('input, textarea'))
 }
 
 export function focusedTextIn($cwa: Cwa, iri: string): FocusedText | undefined {
   const active = document.activeElement
-  if (!(active instanceof HTMLElement) || !(active.isContentEditable || active.matches('input, textarea'))) {
+  if (!isEditableText(active)) {
     return undefined
   }
   if (!instancesOf($cwa, iri).some(elements => elements.value.some(element => element.contains(active)))) {
     return undefined
   }
-  return { field: editorHolding($cwa, active)?.key.field }
+  return { element: active, field: editorHolding($cwa, active)?.key.field }
 }
 
 export function focusText($cwa: Cwa, iri: string, text: FocusedText, leaving: Leaving = []) {
-  focusWhenReady(() => (text.field && findInlineEditor($cwa, { iri: () => iri, field: text.field })) || componentElement($cwa, iri), leaving)
+  const stillThere = () => text.element.isConnected && isEditableText(text.element) ? text.element : undefined
+  const editor = () => {
+    const found = text.field ? findInlineEditor($cwa, { iri: () => iri, field: text.field }) : undefined
+    return found?.element()?.isConnected ? found : undefined
+  }
+  focusWhenReady(() => stillThere() || editor() || componentElement($cwa, iri), leaving)
 }
 
 export function selectWhenShown($cwa: Cwa, iri: string) {
