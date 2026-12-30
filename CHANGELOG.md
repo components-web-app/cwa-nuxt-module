@@ -6,7 +6,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Changed
 
-- Publish now pressed while typing in the component's text gives the focus back to that text, so typing straight on reaches it instead of pressing the bar's menu ([#PR](https://github.com/components-web-app/cwa-nuxt-module/pull/PR))
+- Publish now pressed while typing in the component's text gives the focus back to that text, so typing straight on reaches it instead of pressing the bar's menu ([#873](https://github.com/components-web-app/cwa-nuxt-module/pull/873))
 - Text being edited on the page is visibly read-only while someone else's change to it waits for Use theirs or Keep mine: it shows no caret, and keeps the focus so the choice can still be made ([#872](https://github.com/components-web-app/cwa-nuxt-module/pull/872))
 
 ## [2.0.0-beta.3] - 2026-12-30
