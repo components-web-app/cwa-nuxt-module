@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Fixed
+
+- Publish now on a component in a page data slot no longer unmounts it for a moment, which lost the caret and selection of everyone editing it ([#PR](https://github.com/components-web-app/cwa-nuxt-module/pull/PR))
+
 ### Changed
 
 - Text being edited on the page is visibly read-only while someone else's change to it waits for Use theirs or Keep mine: it shows no caret, and keeps the focus so the choice can still be made ([#872](https://github.com/components-web-app/cwa-nuxt-module/pull/872))
