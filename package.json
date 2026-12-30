@@ -3,7 +3,7 @@
   "version": "2.0.0-beta.3",
   "license": "MIT",
   "type": "module",
-  "description": "Components Web Apps Nuxt Module. UI for creating component-driven web apps with the API Components Bundle",
+  "description": "Components Web App Nuxt module: the UI and in-line CMS for component-driven web apps built on the API Components Bundle.",
   "author": "Daniel West <daniel@silverback.is>",
   "homepage": "https://cwa.rocks",
   "repository": {
