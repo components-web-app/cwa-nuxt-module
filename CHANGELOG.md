@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+## [2.0.0-beta.3] - 2026-12-30
+
+Works with api-components-bundle 2.0.0-beta.1 or later; no bundle change is needed.
+
 ### Changed
 
 - The page every CWA route renders is the global `<CwaRootPage />` (it was `cwa-page.vue`; the `#cwa/templates/cwa-page.vue` path is gone), which an app's own page loading a CWA page by IRI renders too ([009cc2ab](https://github.com/components-web-app/cwa-nuxt-module/commit/009cc2ab))
@@ -1215,7 +1219,8 @@ Needs api-components-bundle 2.0.0-alpha.54.
 
 - First tagged release of `@cwa/nuxt`; releases are now published from `v*` tags ([7c61b7c](https://github.com/components-web-app/cwa-nuxt-module/commit/7c61b7ce331ec4a0cb8e76951a5de2ff806ed07a))
 
-[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-beta.2...HEAD
+[Unreleased]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-beta.3...HEAD
+[2.0.0-beta.3]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-beta.2...v2.0.0-beta.3
 [2.0.0-beta.2]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-beta.1...v2.0.0-beta.2
 [2.0.0-beta.1]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.89...v2.0.0-beta.1
 [2.0.0-alpha.89]: https://github.com/components-web-app/cwa-nuxt-module/compare/v2.0.0-alpha.88...v2.0.0-alpha.89
