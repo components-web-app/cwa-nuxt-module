@@ -144,7 +144,7 @@
     "@nuxt/test-utils": "4.5.0",
     "@nuxtjs/seo": "^6.2.1",
     "@oxc-minify/binding-darwin-arm64": "^0.163.0",
-    "@oxc-parser/binding-darwin-arm64": "^0.163.0",
+    "@oxc-parser/binding-darwin-arm64": "^0.164.0",
     "@oxc-transform/binding-darwin-arm64": "^0.163.0",
     "@pinia/testing": "^2.0.3",
     "@playwright/test": "1.66.1",
