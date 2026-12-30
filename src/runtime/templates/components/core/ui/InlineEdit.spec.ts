@@ -515,6 +515,60 @@ describe('InlineEdit (#461)', () => {
     expect(model.model.value).toBe('Typed after choosing')
   })
 
+  test('while a remote change is held, the text being edited on the page is visibly read-only: it stops being editable, keeps the focus so the choice can still be made, and is editable again, still focused, once a choice is made', async () => {
+    const remote = ref<RemoteFieldChange<string> | undefined>()
+    const { model } = fieldModel('Mine')
+    model.remoteChange = computed(() => remote.value)
+    const wrapper = mount(InlineEdit, { props: { model, label: 'Title' }, attachTo: document.body })
+    const editor = await startEditing(wrapper)
+    editor.element.focus()
+    expect(editor.attributes('contenteditable')).toBe('plaintext-only')
+
+    remote.value = { name: 'Alex', value: 'Theirs', accept: vi.fn(), keep: vi.fn() } as unknown as RemoteFieldChange<string>
+    await nextTick()
+    expect(editor.attributes('contenteditable')).toBe('false')
+    expect(editor.attributes('aria-readonly')).toBe('true')
+    expect(document.activeElement).toBe(editor.element)
+    expect(wrapper.find(EDITOR).exists()).toBe(true)
+
+    remote.value = undefined
+    await nextTick()
+    expect(editor.attributes('contenteditable')).toBe('plaintext-only')
+    expect(document.activeElement).toBe(editor.element)
+    await type(editor, 'Typed after choosing')
+    expect(model.model.value).toBe('Typed after choosing')
+  })
+
+  test('an edit started while a remote change is held stays read-only until a choice is made', async () => {
+    const remote = ref<RemoteFieldChange<string> | undefined>({ name: 'Alex', value: 'Theirs', accept: vi.fn(), keep: vi.fn() } as unknown as RemoteFieldChange<string>)
+    const { model } = fieldModel('Mine')
+    model.remoteChange = computed(() => remote.value)
+    const wrapper = mount(InlineEdit, { props: { model, label: 'Title' }, attachTo: document.body })
+    const editor = await startEditing(wrapper)
+    expect(editor.attributes('contenteditable')).toBe('false')
+
+    remote.value = undefined
+    await flushPromises()
+    expect(editor.attributes('contenteditable')).toBe('plaintext-only')
+  })
+
+  test('a browser without plaintext-only edits as ordinary editable text again once a held remote change is answered', async () => {
+    const remote = ref<RemoteFieldChange<string> | undefined>()
+    const { model } = fieldModel('Mine')
+    model.remoteChange = computed(() => remote.value)
+    const wrapper = mount(InlineEdit, { props: { model, label: 'Title' }, attachTo: document.body })
+    const editor = await startEditing(wrapper)
+    remote.value = { name: 'Alex', value: 'Theirs', accept: vi.fn(), keep: vi.fn() } as unknown as RemoteFieldChange<string>
+    await flushPromises()
+    expect(editor.attributes('contenteditable')).toBe('false')
+
+    const editable = vi.spyOn(HTMLElement.prototype, 'isContentEditable', 'get').mockReturnValue(false)
+    remote.value = undefined
+    await flushPromises()
+    editable.mockRestore()
+    expect(editor.attributes('contenteditable')).toBe('true')
+  })
+
   test('shows a held remote change with Use theirs and Keep mine', () => {
     const remote = { name: 'Alex', value: 'Theirs', accept: vi.fn(), keep: vi.fn() } as unknown as RemoteFieldChange<string>
     const wrapper = mount(InlineEdit, { props: { model: fieldModel('Mine', remote).model, label: 'Title' }, attachTo: document.body })
