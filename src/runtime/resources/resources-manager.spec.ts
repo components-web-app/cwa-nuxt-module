@@ -637,7 +637,7 @@ describe('Resources manager', () => {
       vi.spyOn(resourcesManager, 'storeResource').mockImplementation(() => {})
       const removeSpy = vi.spyOn(resourcesManager, 'removeResource')
       await resourcesManager.updateResource({ endpoint: '/things/draft', data: { publishedAt: new Date().toISOString() } })
-      expect(removeSpy).toHaveBeenCalledWith({ resource: '/things/draft', noCascade: true })
+      expect(removeSpy).toHaveBeenCalledWith({ resource: '/things/draft' })
       expect(mockAdmin!.resourceStackManager.forcePublishedVersion.value).toBeUndefined()
     })
 
@@ -1115,7 +1115,7 @@ describe('Resources manager', () => {
       const removeSpy = vi.spyOn(resourcesManager, 'removeResource')
       await resourcesManager.updateResource({ endpoint: '/things/draft', data: { publishedAt: new Date(Date.now() + 500).toISOString() } })
       expect(mockAdmin!.resourceStackManager.followPublished).toHaveBeenCalledWith('/things/draft', '/things/live')
-      expect(removeSpy).toHaveBeenCalledWith({ resource: '/things/draft', noCascade: true })
+      expect(removeSpy).toHaveBeenCalledWith({ resource: '/things/draft' })
     })
 
     test('a published response under the draft\'s own IRI is not treated as replacing the live resource', async () => {

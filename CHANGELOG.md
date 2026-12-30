@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Fixed
+
+- Publish now on a component in a page data slot no longer unmounts it for a moment, which lost the caret and selection of everyone editing it ([#875](https://github.com/components-web-app/cwa-nuxt-module/pull/875))
+
 ### Changed
 
 - Publish now pressed while typing in the component's text gives the focus back to that text, so typing straight on reaches it instead of pressing the bar's menu ([#873](https://github.com/components-web-app/cwa-nuxt-module/pull/873))

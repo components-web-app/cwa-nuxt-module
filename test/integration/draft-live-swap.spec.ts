@@ -35,6 +35,7 @@ vi.mock('#cwa/composables/cwa-toast', () => ({ useCwaToast: () => toast }))
 
 const ROUTE = '/_/routes//'
 const PAGE = '/_/pages/page'
+const PAGE_DATA = '/page_data/articles/article'
 const GROUP = '/_/component_groups/group'
 const POSITION = '/_/component_positions/position'
 const LIVE = '/component/titles/live'
@@ -53,10 +54,10 @@ const CwaComponentTitle = defineComponent({
   },
 })
 
-function createApi({ withDraft }: { withDraft: boolean }) {
+function createApi({ withDraft, dynamic = false }: { withDraft: boolean, dynamic?: boolean }) {
   const meta = (published: boolean, version: number) => ({ persisted: true, publishable: { published }, version })
   const records: Record<string, CwaResource> = {
-    [LIVE]: { '@id': LIVE, '@type': 'Title', 'title': 'Live title', 'componentPositions': [POSITION], '_metadata': meta(true, 1), ...(withDraft ? { draftResource: DRAFT } : {}) },
+    [LIVE]: { '@id': LIVE, '@type': 'Title', 'title': 'Live title', 'componentPositions': dynamic ? [] : [POSITION], '_metadata': meta(true, 1), ...(withDraft ? { draftResource: DRAFT } : {}) },
     ...(withDraft ? { [DRAFT]: { '@id': DRAFT, '@type': 'Title', 'title': 'Draft title', 'publishedResource': LIVE, 'componentPositions': [], '_metadata': meta(false, 1) } } : {}),
   }
 
@@ -67,16 +68,20 @@ function createApi({ withDraft }: { withDraft: boolean }) {
   function respond(url: string): unknown {
     const [path, query] = url.split('?')
     switch (path) {
-      case '/_/resource_manifest//':
-        return { resource_iris: [{ iri: ROUTE, children: [{ iri: PAGE, children: [{ iri: GROUP, children: [{ iri: POSITION, children: [{ iri: shownToAdmin(), children: [] }] }] }] }] }] }
+      case '/_/resource_manifest//': {
+        const pageTree = { iri: PAGE, children: [{ iri: GROUP, children: [{ iri: POSITION, children: [{ iri: shownToAdmin(), children: [] }] }] }] }
+        return { resource_iris: [{ iri: ROUTE, children: [dynamic ? { iri: PAGE_DATA, children: [pageTree] } : pageTree] }] }
+      }
       case ROUTE:
-        return { '@id': ROUTE, '@type': 'Route', 'path': '/', 'page': PAGE, '_metadata': { persisted: true } }
+        return { '@id': ROUTE, '@type': 'Route', 'path': '/', ...(dynamic ? { pageData: PAGE_DATA } : { page: PAGE }), '_metadata': { persisted: true } }
+      case PAGE_DATA:
+        return { '@id': PAGE_DATA, '@type': 'Article', 'page': PAGE, 'title': LIVE, '_metadata': { persisted: true } }
       case PAGE:
         return { '@id': PAGE, '@type': 'Page', 'componentGroups': [GROUP], '_metadata': { persisted: true } }
       case GROUP:
         return { '@id': GROUP, '@type': 'ComponentGroup', 'reference': `top_${PAGE}`, 'componentPositions': [POSITION], '_metadata': { persisted: true } }
       case POSITION:
-        return { '@id': POSITION, '@type': 'ComponentPosition', 'componentGroup': GROUP, 'component': shownToAdmin(), 'sortValue': 0, '_metadata': { persisted: true } }
+        return { '@id': POSITION, '@type': 'ComponentPosition', 'componentGroup': GROUP, 'component': shownToAdmin(), 'sortValue': 0, ...(dynamic ? { pageDataProperty: 'title' } : {}), '_metadata': { persisted: true, isDynamicPosition: dynamic } }
       case LIVE:
         return query === 'published=true' ? records[LIVE] : records[shownToAdmin()]
       default:
@@ -127,12 +132,12 @@ async function settle() {
   } while (requestsInFlight)
 }
 
-async function openPage({ withDraft }: { withDraft: boolean }) {
+async function openPage({ withDraft, dynamic = false }: { withDraft: boolean, dynamic?: boolean }) {
   ResourceTypeFromIri.setPathPrefix(undefined)
   const pinia = createPinia()
   setActivePinia(pinia)
   isAdmin = ref(true)
-  const api = createApi({ withDraft })
+  const api = createApi({ withDraft, dynamic })
   const resourcesStoreDef = new ResourcesStore('cwa')
   const fetcherStoreDef = new FetcherStore('cwa')
   const adminStoreDef = new AdminStore('cwa')
@@ -212,6 +217,8 @@ describe('a selected component moving between its draft and live versions', () =
 
     expect(published?.['@id']).toBe(LIVE)
     expect(store.current.byId[DRAFT]).toBeUndefined()
+    expect(store.current.byId[POSITION]?.data?.component).toBe(LIVE)
+    expect(store.current.byId[GROUP]?.data?.componentPositions).toEqual([POSITION])
     expect(probe.log).toEqual([`mounted ${DRAFT}`])
     expect(probe.iris).toEqual([DRAFT, LIVE])
     expect(page.findComponent(CwaComponentTitle).props('iri')).toBe(LIVE)
@@ -228,6 +235,21 @@ describe('a selected component moving between its draft and live versions', () =
     expect(admin.resourceStackManager.currentIri.value).toBe(LIVE)
     expect(admin.resourceStackManager.showManager.value).toBe(true)
     expect(probe.log).toEqual([`mounted ${DRAFT}`])
+  })
+
+  test('publishing the selected draft in a page data slot keeps its component mounted, on the live version', async () => {
+    const { store, admin, resourcesManager, page } = await openPage({ withDraft: true, dynamic: true })
+    expect(probe.log).toEqual([`mounted ${DRAFT}`])
+
+    await resourcesManager.updateResource({ endpoint: DRAFT, data: { publishedAt: 'now' } })
+    await settle()
+
+    expect(store.current.byId[DRAFT]).toBeUndefined()
+    expect(admin.resourceStackManager.currentIri.value).toBe(LIVE)
+    expect(probe.log).toEqual([`mounted ${DRAFT}`])
+    expect(probe.iris).toEqual([DRAFT, LIVE])
+    expect(page.findComponent(CwaComponentTitle).props('iri')).toBe(LIVE)
+    expect(page.text()).toBe('Draft title')
   })
 
   test('typing straight after publishing goes to a new draft of the live component, and the selection follows it', async () => {

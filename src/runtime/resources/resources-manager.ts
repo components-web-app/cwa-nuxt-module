@@ -465,7 +465,7 @@ export class ResourcesManager {
       if (publishedOverLiveResource(response)) {
         const $cwa = this.vueApp.config.globalProperties.$cwa
         $cwa && carryTypingToLive($cwa, iri, existingLiveIri!)
-        this.removeResource({ resource: event.endpoint, noCascade: true })
+        this.removeResource({ resource: event.endpoint })
         this.admin.resourceStackManager.followPublished(iri, existingLiveIri!)
       }
     }
