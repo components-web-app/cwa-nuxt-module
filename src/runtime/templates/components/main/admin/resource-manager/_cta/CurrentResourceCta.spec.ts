@@ -10,7 +10,7 @@ import { announceKey } from '#cwa/templates/components/core/ui/field-keys'
 import { barActionKey } from '#cwa/admin/editing/action-focus'
 import { registerInstance } from '#cwa/admin/editing/manageable-instances'
 import { CwaServices } from '#cwa/cwa-services'
-import { registerBarStatus } from '#cwa/admin/editing/inline-editors'
+import { registerBarStatus, registerInlineEditor } from '#cwa/admin/editing/inline-editors'
 
 const confirm = vi.hoisted(() => vi.fn())
 const live = vi.hoisted(() => ({ peers: [] as Record<string, unknown>[] }))
@@ -579,6 +579,7 @@ describe('CurrentResourceCta: focus and what is said after an action (#656)', ()
         getResource: vi.fn(() => ({ value: undefined })),
         findAllPublishableIris: vi.fn(() => []),
         pageDataIriOf: vi.fn(() => ({ value: undefined })),
+        isIriPublishableEquivalent: vi.fn((a: string, b: string) => [a, b].every(iri => iri === DRAFT || iri === LIVE)),
       },
       auth: { user: { '@id': '/_/users/1' } },
       admin: {
@@ -628,6 +629,85 @@ describe('CurrentResourceCta: focus and what is said after an action (#656)', ()
     await flushPromises()
 
     expect(announce).toHaveBeenCalledWith('Published')
+    await vi.waitFor(() => expect(document.activeElement).toBe(more))
+  })
+
+  function typingInComponent($cwa: any) {
+    const component = append(document.createElement('article'))
+    component.setAttribute('tabindex', '0')
+    const text = document.createElement('div')
+    text.contentEditable = 'true'
+    component.append(text)
+    registerInstance($cwa, DRAFT, ref([component]))
+    text.focus()
+    return { component, text }
+  }
+
+  function publishNowGoes() {
+    document.querySelector('[data-testid="component-menu"]')?.remove()
+  }
+
+  async function pressPublishNow(wrapper: ReturnType<typeof mountPublishing>['wrapper']) {
+    const button = wrapper.find('button')
+    await button.trigger('pointerdown')
+    ;(button.element as HTMLElement).focus()
+    await button.trigger('click')
+    await flushPromises()
+  }
+
+  test('Publish now pressed while typing in the component\'s text on the page gives the focus back to that text, so typing straight on reaches it and never presses the bar', async () => {
+    const more = append(document.createElement('button'))
+    const { $cwa, wrapper, announce } = mountPublishing({ '@id': LIVE, '_metadata': { publishable: { published: true } } }, { barAction: () => more, attachTo: barWith(), whileSaving: publishNowGoes })
+    const { text } = typingInComponent($cwa)
+    const editorIri = ref(DRAFT)
+    registerInlineEditor($cwa, { key: { iri: () => editorIri.value, field: 'html' }, element: () => text, enabled: () => true, focus: () => text.focus() })
+
+    await pressPublishNow(wrapper)
+    editorIri.value = LIVE
+
+    expect(announce).toHaveBeenCalledWith('Published')
+    await vi.waitFor(() => expect(document.activeElement).toBe(text))
+    await new Promise(resolve => setTimeout(resolve, 50))
+    expect(document.activeElement).toBe(text)
+  })
+
+  test('Publish now pressed while typing in text the module has no editor for gives the focus to the published component, which an editor rebuilding itself takes back', async () => {
+    const more = append(document.createElement('button'))
+    const { $cwa, wrapper } = mountPublishing({ '@id': LIVE, '_metadata': { publishable: { published: true } } }, { barAction: () => more, attachTo: barWith(), whileSaving: publishNowGoes })
+    const { component } = typingInComponent($cwa)
+    registerInstance($cwa, LIVE, ref([component]))
+
+    await pressPublishNow(wrapper)
+
+    await vi.waitFor(() => expect(document.activeElement).toBe(component))
+    await new Promise(resolve => setTimeout(resolve, 50))
+    expect(document.activeElement).toBe(component)
+  })
+
+  test('Publish now pressed while the focus was in the bar, not in the text, still puts the focus on the bar\'s button', async () => {
+    const more = append(document.createElement('button'))
+    const { $cwa, wrapper } = mountPublishing({ '@id': LIVE, '_metadata': { publishable: { published: true } } }, { barAction: () => more, attachTo: barWith(), whileSaving: publishNowGoes })
+    const { component } = typingInComponent($cwa)
+    registerInstance($cwa, LIVE, ref([component]))
+    ;(wrapper.find('button').element as HTMLElement).focus()
+
+    await pressPublishNow(wrapper)
+
+    await vi.waitFor(() => expect(document.activeElement).toBe(more))
+  })
+
+  test('Publish now pressed while typing in another component\'s text leaves that text and puts the focus on the bar\'s button', async () => {
+    const more = append(document.createElement('button'))
+    const { $cwa, wrapper } = mountPublishing({ '@id': LIVE, '_metadata': { publishable: { published: true } } }, { barAction: () => more, attachTo: barWith(), whileSaving: publishNowGoes })
+    const { component } = typingInComponent($cwa)
+    registerInstance($cwa, LIVE, ref([append(document.createElement('article'))]))
+    const other = append(document.createElement('div'))
+    other.contentEditable = 'true'
+    other.focus()
+    expect(component.contains(document.activeElement)).toBe(false)
+
+    await pressPublishNow(wrapper)
+
     await vi.waitFor(() => expect(document.activeElement).toBe(more))
   })
 

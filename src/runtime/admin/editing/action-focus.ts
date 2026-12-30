@@ -2,6 +2,7 @@
 import { nextTick, watch } from 'vue'
 import type { InjectionKey } from 'vue'
 import { instancesOf } from './manageable-instances'
+import { editorHolding, findInlineEditor } from './inline-editors'
 import type Cwa from '#cwa/cwa'
 
 export const ACTION_FOCUS_TIMEOUT_MS = 2000
@@ -13,7 +14,7 @@ export function focusIsLost(leaving: Leaving = []) {
   return !active || active === document.body || !active.isConnected || leaving.some(element => !!element?.contains(active))
 }
 
-export function focusWhenReady(find: () => HTMLElement | null | undefined, leaving: Leaving = []) {
+export function focusWhenReady(find: () => { focus: () => void } | null | undefined, leaving: Leaving = []) {
   const until = Date.now() + ACTION_FOCUS_TIMEOUT_MS
   const attempt = () => {
     if (!focusIsLost(leaving)) {
@@ -48,6 +49,25 @@ export function componentElement($cwa: Cwa, iri: string) {
 
 export function focusComponent($cwa: Cwa, iri: string, leaving: Leaving = []) {
   focusWhenReady(() => componentElement($cwa, iri), leaving)
+}
+
+export interface FocusedText {
+  field?: string
+}
+
+export function focusedTextIn($cwa: Cwa, iri: string): FocusedText | undefined {
+  const active = document.activeElement
+  if (!(active instanceof HTMLElement) || !(active.isContentEditable || active.matches('input, textarea'))) {
+    return undefined
+  }
+  if (!instancesOf($cwa, iri).some(elements => elements.value.some(element => element.contains(active)))) {
+    return undefined
+  }
+  return { field: editorHolding($cwa, active)?.key.field }
+}
+
+export function focusText($cwa: Cwa, iri: string, text: FocusedText, leaving: Leaving = []) {
+  focusWhenReady(() => (text.field && findInlineEditor($cwa, { iri: () => iri, field: text.field })) || componentElement($cwa, iri), leaving)
 }
 
 export function selectWhenShown($cwa: Cwa, iri: string) {

@@ -16,7 +16,8 @@ import { publishBlocked } from '#cwa/admin/publish-permission'
 import CwaUiButton from '#cwa/templates/components/ui/Button.vue'
 import type { MenuEntry, MenuItem } from '#cwa/templates/components/core/ui/menu-entries'
 import { useAnnounce } from '#cwa/templates/components/core/ui/announce'
-import { barActionKey, focusComponent, focusWhenReady, managerBar } from '#cwa/admin/editing/action-focus'
+import { barActionKey, focusComponent, focusText, focusWhenReady, focusedTextIn, managerBar } from '#cwa/admin/editing/action-focus'
+import type { FocusedText } from '#cwa/admin/editing/action-focus'
 import { showBarIssue } from '#cwa/admin/editing/inline-editors'
 
 const props = defineProps<{
@@ -129,7 +130,15 @@ const buttonOptions = computed<MenuEntry[]>(() => {
   return ops
 })
 
+let pressedWhileTyping: FocusedText | undefined
+
+function notePress() {
+  pressedWhileTyping = focusedTextIn($cwa, props.currentIri)
+}
+
 async function handleManagerCtaClick() {
+  const typing = pressedWhileTyping
+  pressedWhileTyping = undefined
   if (blocked.value) {
     return
   }
@@ -146,6 +155,10 @@ async function handleManagerCtaClick() {
     return
   }
   announce('Published')
+  if (typing) {
+    focusText($cwa, saved['@id'], typing, [bar])
+    return
+  }
   if (!$cwa.admin.resourceStackManager.showManager.value) {
     focusComponent($cwa, saved['@id'], [bar])
     return
@@ -206,6 +219,8 @@ function handleOption({ value }: MenuItem) {
     :disabled="!!blocked || !!invalidReason || (publish.action.value === 'Schedule' && !publish.scheduleValue.value)"
     :disabled-reason="blocked ?? invalidReason ?? 'Choose a date first'"
     :on-blocked="!blocked && invalidReason ? showFieldToFix : undefined"
+    @pointerdown.capture="notePress"
+    @keydown.capture="pressedWhileTyping = undefined"
     @click="handleManagerCtaClick"
     @select="handleOption"
   />
