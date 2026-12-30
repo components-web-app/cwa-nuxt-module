@@ -119,6 +119,7 @@ async function editingAScheduledDraft({ selected = LIVE, draftMadeHere = false }
     rendered,
     model: field.model,
     currentIri: cwa.resourceStackManager.currentIri,
+    showManager: cwa.resourceStackManager.showManager,
     remoteChange: field.remoteChange,
     async publishedElsewhere(gap: number) {
       server.goLive()
@@ -346,6 +347,18 @@ describe('someone else ends the draft while this admin is typing in it', () => {
     expect(page.rendered.filter((value, i) => i && !String(value).startsWith(String(page.rendered[i - 1])))).toStrictEqual([])
     expect(page.shown.slice(1)).toStrictEqual([...text].map((_, i) => `Ab${text.slice(0, i + 1)}`))
     expect(page.server.drafts[NEXT_DRAFT]?.title).toBe(`Ab${text}`)
+  })
+
+  test('typing straight through someone else\'s delete of the selected draft goes to a new draft of the live version, and the selection follows it', async () => {
+    const page = await editingAScheduledDraft({ selected: DRAFT })
+    setTimeout(() => page.deletedElsewhere(), 90)
+    await page.type(text)
+    await vi.advanceTimersByTimeAsync(3000)
+
+    expect(page.shown).toStrictEqual([...text].map((_, i) => `A${text.slice(0, i + 1)}`))
+    expect(page.server.drafts[NEXT_DRAFT]?.title).toBe(`A${text}`)
+    expect(page.currentIri.value).toBe(NEXT_DRAFT)
+    expect(page.showManager.value).toBe(true)
   })
 
   test('a deleted draft that comes back from the Trash takes its own saves again', async () => {

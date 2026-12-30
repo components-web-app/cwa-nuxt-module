@@ -15,7 +15,7 @@ export function remoteRemovalNotice($cwa: Cwa, nuxtApp: NuxtApp) {
     const isCloneSource = !!cloneSource && (cloneSource.iri === iri || cloneSource.move?.positionIri === iri)
     return async () => {
       if (selected) {
-        published && liveIri ? stackManager.followPublished(iri, liveIri) : $cwa.admin.emptyStack()
+        liveIri ? stackManager.followPublished(iri, liveIri) : $cwa.admin.emptyStack()
       }
       isCloneSource && cloneMode.end()
 
@@ -27,6 +27,11 @@ export function remoteRemovalNotice($cwa: Cwa, nuxtApp: NuxtApp) {
       }
       if (published && (outcome || (selected && !isCloneSource))) {
         nuxtApp.runWithContext(() => useCwaToast().show({ tone: saved ? 'info' : 'error', title: 'Draft published by someone else', description: outcome }))
+        return
+      }
+      if (liveIri && selected && !isCloneSource) {
+        const description = ['You\'re now editing the live version.', outcome].filter(Boolean).join(' ')
+        nuxtApp.runWithContext(() => useCwaToast().show({ tone: saved ? 'info' : 'error', title: 'Draft deleted by someone else', description }))
         return
       }
       let detail: string | undefined
