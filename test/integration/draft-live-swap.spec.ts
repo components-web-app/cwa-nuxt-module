@@ -217,6 +217,8 @@ describe('a selected component moving between its draft and live versions', () =
 
     expect(published?.['@id']).toBe(LIVE)
     expect(store.current.byId[DRAFT]).toBeUndefined()
+    expect(store.current.byId[POSITION]?.data?.component).toBe(LIVE)
+    expect(store.current.byId[GROUP]?.data?.componentPositions).toEqual([POSITION])
     expect(probe.log).toEqual([`mounted ${DRAFT}`])
     expect(probe.iris).toEqual([DRAFT, LIVE])
     expect(page.findComponent(CwaComponentTitle).props('iri')).toBe(LIVE)
