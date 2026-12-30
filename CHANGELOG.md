@@ -4,6 +4,10 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ## [Unreleased]
 
+### Changed
+
+- Text being edited on the page is visibly read-only while someone else's change to it waits for Use theirs or Keep mine: it shows no caret, and keeps the focus so the choice can still be made ([#PR](https://github.com/components-web-app/cwa-nuxt-module/pull/PR))
+
 ## [2.0.0-beta.3] - 2026-12-30
 
 Works with api-components-bundle 2.0.0-beta.1 or later; no bundle change is needed.

@@ -81,9 +81,7 @@ async function start() {
   if (!el) {
     return
   }
-  if (!el.isContentEditable) {
-    el.contentEditable = 'true'
-  }
+  editableIn(el)
   showText()
   focusAtEnd(el)
 }
@@ -99,6 +97,19 @@ async function finish(refocus: boolean) {
 function onInput() {
   value.value = singleLine(editor.value?.textContent ?? '') || null
 }
+
+const editableMode = ref<'plaintext-only' | 'true'>('plaintext-only')
+
+function editableIn(el: HTMLElement) {
+  if (!held.value && !el.isContentEditable) {
+    editableMode.value = 'true'
+  }
+}
+
+watch(held, async (now) => {
+  await nextTick()
+  !now && editor.value && editableIn(editor.value)
+})
 
 function onBeforeInput(event: InputEvent) {
   const { inputType } = event
@@ -198,7 +209,8 @@ useCwaInlineEditor(props.model, root, { focus: start, label: props.label })
     <span
       v-if="editing"
       ref="editor"
-      contenteditable="plaintext-only"
+      :contenteditable="held ? 'false' : editableMode"
+      :tabindex="held ? -1 : undefined"
       role="textbox"
       aria-multiline="false"
       enterkeyhint="done"
