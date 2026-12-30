@@ -7,6 +7,8 @@ import { realtimeHooks, selectedIn, startMercure, stubCwa } from './realtime-har
 
 const appCwa = vi.hoisted(() => ({ current: undefined as unknown }))
 vi.mock('#cwa/composables/cwa', () => ({ useCwa: () => appCwa.current }))
+const toast = vi.hoisted(() => ({ show: vi.fn(), dismiss: vi.fn() }))
+vi.mock('#cwa/composables/cwa-toast', () => ({ useCwaToast: () => toast }))
 vi.mock('#app/nuxt', () => ({ useNuxtApp: () => ({ vueApp: { _container: null } }) }))
 vi.mock('#cwa/templates/components/main/admin/resource-manager/_parts/ComponentFocus.vue', () => ({
   default: { name: 'ComponentFocus', render: () => null },
@@ -89,7 +91,7 @@ describe('MercureClient: another admin\'s delete with the writer echo (api-compo
     expect(removedBySomeoneElse(addError)).toHaveLength(1)
   })
 
-  test('the draft of the selected live component deleted by someone else empties the selection and says so', async () => {
+  test('the draft of the selected live component deleted by someone else moves the selection to the live component and says so', async () => {
     const { resourcesStore, addError, emptyStack, stackManager } = await pageWithSelectedComponent({ draft: true })
     expect(stackManager.currentIri.value).toBe(DRAFT)
 
@@ -97,8 +99,10 @@ describe('MercureClient: another admin\'s delete with the writer echo (api-compo
     await flushPromises()
 
     expect(resourcesStore.current.byId[DRAFT]).toBeUndefined()
-    expect(emptyStack).toHaveBeenCalledOnce()
-    expect(addError.mock.calls.map(([error]) => error.detail)).toEqual(['The draft you had selected was removed by someone else.'])
+    expect(emptyStack).not.toHaveBeenCalled()
+    expect(stackManager.currentIri.value).toBe(IRI)
+    expect(toast.show).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ tone: 'info', title: 'Draft deleted by someone else' }))
+    expect(addError).not.toHaveBeenCalled()
   })
 
   test('a visitor, who only gets the public delete, keeps the component until Update', async () => {

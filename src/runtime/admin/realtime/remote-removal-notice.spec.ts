@@ -91,11 +91,29 @@ describe('remoteRemovalNotice: what an admin is told when another admin removes 
     expect(mocks.admin.resourceStackManager.currentIri.value).toBe('/component/titles/live')
   })
 
-  test('a selected draft someone deleted is still deselected, though its live component stays', async () => {
+  test('a selected draft someone deleted moves the selection to its live component, so the editor typing in it keeps its focus', async () => {
     const { notice, mocks } = setup([DRAFT])
     await notice({ iri: DRAFT, kind: 'draft', published: false, liveIri: '/component/titles/live' })
-    expect(mocks.admin.emptyStack).toHaveBeenCalledOnce()
-    expect(mocks.admin.resourceStackManager.followPublished).not.toHaveBeenCalled()
+    expect(mocks.admin.emptyStack).not.toHaveBeenCalled()
+    expect(mocks.admin.resourceStackManager.followPublished).toHaveBeenCalledExactlyOnceWith(DRAFT, '/component/titles/live')
+    expect(mocks.admin.resourceStackManager.currentIri.value).toBe('/component/titles/live')
+  })
+
+  test('a selected draft someone deleted is an info toast saying the live version is now being edited', async () => {
+    const { notice, mocks } = setup([DRAFT])
+    await notice({ iri: DRAFT, kind: 'draft', published: false, liveIri: '/component/titles/live' })
+    expect(toast.show).toHaveBeenCalledExactlyOnceWith({ tone: 'info', title: 'Draft deleted by someone else', description: 'You\'re now editing the live version.' })
+    expect(mocks.resourcesManager.addError).not.toHaveBeenCalled()
+  })
+
+  test.each([
+    { saved: true, tone: 'info', description: 'You\'re now editing the live version. Your unsaved changes were saved to a new draft.' },
+    { saved: false, tone: 'error', description: 'You\'re now editing the live version. Your unsaved changes could not be saved.' },
+  ])('a selected draft someone deleted, with unsaved edits here, says where they went: $description', async ({ saved, tone, description }) => {
+    const { notice, mocks } = setup([DRAFT])
+    await notice({ iri: DRAFT, kind: 'draft', published: false, liveIri: '/component/titles/live', unsavedMoved: Promise.resolve(saved) })
+    expect(toast.show).toHaveBeenCalledExactlyOnceWith({ tone, title: 'Draft deleted by someone else', description })
+    expect(mocks.resourcesManager.addError).not.toHaveBeenCalled()
   })
 
   test('a selected draft someone published is an info toast with no description', async () => {

@@ -8,6 +8,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 - The page every CWA route renders is the global `<CwaRootPage />` (it was `cwa-page.vue`; the `#cwa/templates/cwa-page.vue` path is gone), which an app's own page loading a CWA page by IRI renders too ([009cc2ab](https://github.com/components-web-app/cwa-nuxt-module/commit/009cc2ab))
 - Publish now keeps the component selected, on its live version, so the manager bar stays open instead of closing ([d78f0f55](https://github.com/components-web-app/cwa-nuxt-module/commit/d78f0f55), [97c33b25](https://github.com/components-web-app/cwa-nuxt-module/commit/97c33b25))
+- Someone else deleting the draft you have selected moves the selection to its live version instead of deselecting it, so typing straight through the delete is no longer lost, with an info toast saying so ([#871](https://github.com/components-web-app/cwa-nuxt-module/pull/871))
 
 ## [2.0.0-beta.2] - 2026-12-26
 

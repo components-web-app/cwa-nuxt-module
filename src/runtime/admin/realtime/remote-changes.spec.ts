@@ -637,7 +637,7 @@ describe('RemoteChanges: another admin\'s saved drafts reach a signed-in admin (
       expect(cwa.mocks.resourcesManager.addError).toHaveBeenCalledWith(expect.objectContaining({ detail }))
     })
 
-    test('of a draft edited here moves the unsaved edits onto a new draft of the live resource', async () => {
+    test('of a draft edited here moves the unsaved edits onto a new draft of the live resource, and the selection to the live resource', async () => {
       seed({ '@id': LIVE, '@type': 'Title', 'title': 'live', 'draftResource': DRAFT, '_metadata': { publishable: { published: true } } })
       seed({ '@id': DRAFT, '@type': 'Title', 'title': 'old', 'publishedResource': LIVE, '_metadata': { publishable: { published: false } } })
       const { editor } = editorOn({ iri: DRAFT, field: 'title', hasLocalChange: () => true, localPatch: () => 'mine' })
@@ -648,7 +648,9 @@ describe('RemoteChanges: another admin\'s saved drafts reach a signed-in admin (
       expect(editor.discardLocal).toHaveBeenCalledOnce()
       expect(stored(DRAFT)).toBeUndefined()
       expect(cwa.mocks.resourcesManager.updateResource).toHaveBeenCalledWith({ endpoint: `${LIVE}?published=false`, data: { title: 'mine' }, requestCompleteFn: expect.any(Function) })
-      expect(cwa.mocks.resourcesManager.addError).toHaveBeenCalledWith(expect.objectContaining({ detail: 'The draft you were editing was removed by someone else. Your unsaved changes were saved to a new draft.' }))
+      expect(cwa.stack.value).toStrictEqual([{ iri: LIVE }])
+      expect(toast.show).toHaveBeenCalledExactlyOnceWith({ tone: 'info', title: 'Draft deleted by someone else', description: 'You\'re now editing the live version. Your unsaved changes were saved to a new draft.' })
+      expect(cwa.mocks.resourcesManager.addError).not.toHaveBeenCalled()
     })
 
     describe('of a draft someone else published, after the live update the bundle sends first', () => {
@@ -718,25 +720,26 @@ describe('RemoteChanges: another admin\'s saved drafts reach a signed-in admin (
         expect(toast.show).toHaveBeenCalledExactlyOnceWith({ tone: 'info', title: 'Draft published by someone else', description: undefined })
       })
 
-      test('a live update that does not publish (its publishedAt unchanged), then the draft deleted, is still said to be removed', async () => {
+      test('a live update that does not publish (its publishedAt unchanged), then the draft deleted, is said to be deleted, and the selection follows to the live version', async () => {
         seed({ ...draft, title: 'newer' })
         cwa.stack.value = [{ iri: DRAFT }]
 
         await remote.receive({ ...live, _metadata: { publishable: { published: true }, version: 2 } }, '/page')
         await remote.receive({ '@id': DRAFT }, '/page')
 
-        expect(cwa.mocks.admin.emptyStack).toHaveBeenCalledOnce()
-        expect(toast.show).not.toHaveBeenCalled()
-        expect(cwa.mocks.resourcesManager.addError).toHaveBeenCalledWith(expect.objectContaining({ detail: 'The draft you had selected was removed by someone else.' }))
+        expect(cwa.mocks.admin.emptyStack).not.toHaveBeenCalled()
+        expect(cwa.stack.value).toStrictEqual([{ iri: LIVE }])
+        expect(toast.show).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ tone: 'info', title: 'Draft deleted by someone else' }))
+        expect(cwa.mocks.resourcesManager.addError).not.toHaveBeenCalled()
       })
 
-      test('a draft deleted instead, which leaves the live version as it was, is still said to be removed', async () => {
+      test('a draft deleted instead, which leaves the live version as it was, is said to be deleted, not published', async () => {
         cwa.stack.value = [{ iri: DRAFT }]
 
         await remote.receive({ '@id': DRAFT }, '/page')
 
-        expect(toast.show).not.toHaveBeenCalled()
-        expect(cwa.mocks.resourcesManager.addError).toHaveBeenCalledWith(expect.objectContaining({ detail: 'The draft you had selected was removed by someone else.' }))
+        expect(toast.show).toHaveBeenCalledExactlyOnceWith({ tone: 'info', title: 'Draft deleted by someone else', description: 'You\'re now editing the live version.' })
+        expect(cwa.mocks.resourcesManager.addError).not.toHaveBeenCalled()
       })
 
       test('says nothing when it was neither selected nor being edited', async () => {
