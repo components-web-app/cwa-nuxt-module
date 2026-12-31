@@ -42,6 +42,7 @@ vi.mock('#cwa/resources/resource-utils', () => {
     getResourceTypeFromIri: vi.fn(() => 'resourceTypeResolved'),
     CwaResourceTypes: {
       COMPONENT: 'COMPONENT',
+      COMPONENT_POSITION: 'COMPONENT_POSITION',
     },
   }
 })
@@ -312,6 +313,7 @@ describe('ManageableResource Class', () => {
       const slotA = '/component/html_contents/article-a'
       const articleB = '/component/html_contents/article-b'
       const { instance, $cwa } = createManageableResource()
+      ;(getResourceTypeFromIri as ReturnType<typeof vi.fn>).mockImplementation((iri: string) => (iri === position ? 'COMPONENT_POSITION' : 'resourceTypeResolved'))
       ;($cwa.resources as any).getChildIris.mockReturnValue([slotA])
       ;($cwa.resources as any).positionComponentIri.mockImplementation((iri: string, depth?: number) => computed(() => (iri === position && depth === 0 ? articleB : undefined)))
       instance.currentIri = ref(position)
@@ -723,6 +725,24 @@ describe('ManageableResource Class', () => {
 
       expect(instance.childIris.value).toEqual(['/child-1', '/child-2'])
       expect(($cwa.resources as any).getChildIris).toHaveBeenCalledWith('/abc', addResourceEvent)
+    })
+
+    test('a position and a group also list the component a position renders at their depth, which its stored component may not be', () => {
+      const position = '/_/component_positions/shared'
+      const rendered = '/component/titles/rendered'
+      const { instance, $cwa } = createManageableResource()
+      ;(getResourceTypeFromIri as ReturnType<typeof vi.fn>).mockImplementation((iri: string) => (iri === position ? 'COMPONENT_POSITION' : 'resourceTypeResolved'))
+      ;($cwa.resources as any).getChildIris.mockImplementation((iri: string) => ({
+        '/_/component_groups/group': [position, '/component/titles/stored'],
+        [position]: ['/component/titles/stored'],
+        [rendered]: ['/_/component_groups/inside-rendered'],
+      })[iri] ?? [])
+      ;($cwa.resources as any).positionComponentIri.mockImplementation((iri: string, depth: number) => computed(() => (iri === position && depth === 0 ? rendered : undefined)))
+
+      instance.currentIri = ref(position)
+      expect(instance.childIris.value).toEqual(['/component/titles/stored', rendered, '/_/component_groups/inside-rendered'])
+      instance.currentIri = ref('/_/component_groups/group')
+      expect(instance.childIris.value).toEqual([position, '/component/titles/stored', rendered, '/_/component_groups/inside-rendered'])
     })
   })
 
