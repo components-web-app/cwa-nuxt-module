@@ -11,6 +11,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Changed
 
+- Dependencies updated: markdown-it 15.3, fast-xml-parser 5.12.2 and the Lucide icons; `ws`, `js-yaml` and `glob` raised past new advisories in development tooling ([#878](https://github.com/components-web-app/cwa-nuxt-module/pull/878))
 - Publish now pressed while typing in the component's text gives the focus back to that text, so typing straight on reaches it instead of pressing the bar's menu ([#873](https://github.com/components-web-app/cwa-nuxt-module/pull/873))
 - Text being edited on the page is visibly read-only while someone else's change to it waits for Use theirs or Keep mine: it shows no caret, and keeps the focus so the choice can still be made ([#872](https://github.com/components-web-app/cwa-nuxt-module/pull/872))
 
