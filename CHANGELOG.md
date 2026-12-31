@@ -6,6 +6,7 @@ Changes to `@cwa/nuxt`, newest first. Add a line under **Unreleased** with every
 
 ### Fixed
 
+- Clicking a component in a page data slot whose page template a nested page also uses selects the component again, not its position, after someone else's save makes a new draft of it ([#PR](https://github.com/components-web-app/cwa-nuxt-module/pull/PR))
 - Publish now on a component in a page data slot no longer unmounts it for a moment, which lost the caret and selection of everyone editing it ([#875](https://github.com/components-web-app/cwa-nuxt-module/pull/875))
 
 ### Changed

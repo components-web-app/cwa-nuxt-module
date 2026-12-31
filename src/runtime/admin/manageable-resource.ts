@@ -179,11 +179,7 @@ export default class ManageableResource {
       return
     }
 
-    const childIris = [...this.childIris.value]
-    const renderedIri = this.$cwa.resources.positionComponentIri(currentIri, this.pageDepth).value
-    if (renderedIri) {
-      childIris.push(renderedIri)
-    }
+    const childIris = this.childIris.value
     const iris: string[] = []
     if (iri.endsWith('_placeholder')) {
       iris.push(iri)
@@ -224,11 +220,19 @@ export default class ManageableResource {
 
   private get childIris(): ComputedRef<string[]> {
     return computed(() => {
-      if (!this.currentIri?.value) {
+      const iri = this.currentIri?.value
+      if (!iri) {
         return []
       }
       const addResourceEvent = this.$cwa.resourcesManager.addResourceEvent.value
-      return this.$cwa.resources.getChildIris(this.currentIri?.value, addResourceEvent)
+      const childIris = [...this.$cwa.resources.getChildIris(iri, addResourceEvent)]
+      for (const positionIri of [iri, ...childIris].filter(child => getResourceTypeFromIri(child) === CwaResourceTypes.COMPONENT_POSITION)) {
+        const renderedIri = this.$cwa.resources.positionComponentIri(positionIri, this.pageDepth).value
+        if (renderedIri && !childIris.includes(renderedIri)) {
+          childIris.push(renderedIri, ...this.$cwa.resources.getChildIris(renderedIri, addResourceEvent))
+        }
+      }
+      return childIris
     })
   }
 
